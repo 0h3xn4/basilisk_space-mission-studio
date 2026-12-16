@@ -47,7 +47,7 @@ The **Timeline** (`Ctrl+6`) shows four passes over Berlin. The next steps are in
 
 | Area | What | How-to |
 |---|---|---|
-| Scenarios | Build a mission in forms or as JSON; start from 47 templates | [Build your own scenario](SpaceMissionStudio/docs/user-manual/build-your-own-scenario.md) |
+| Scenarios | Build a mission in forms or as JSON; start from 48 templates | [Build your own scenario](SpaceMissionStudio/docs/user-manual/build-your-own-scenario.md) |
 | Orbits | Gravity, Sun and Moon, drag, station keeping, formations, constellations | [Orbit keeping and formations](SpaceMissionStudio/docs/user-manual/orbit-keeping-and-formations.md) |
 | Maneuvers | Burns, Lambert transfers and conditions in a Mission Sequence | [Mission Sequence](SpaceMissionStudio/docs/user-manual/mission-sequence.md) |
 | Attitude | Pointing modes, sensors, actuators, momentum unloading | [Attitude and hardware](SpaceMissionStudio/docs/user-manual/attitude-and-hardware.md) |

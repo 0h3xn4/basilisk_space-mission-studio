@@ -44,7 +44,8 @@ magnetometer, navigation error) in "Attitude and control". Batch B
 "Uncertainty (Monte Carlo)"; 45 (solar activity, a run past 104 days) in
 "Orbits and orbit keeping"; 46 (assignment, if, while, script block) in
 "Maneuvers and Mission Sequence"; 47 (sensor faults) in "Attitude and
-control".
+control". 48 (a detailed thermal model) in "Spacecraft model, thermal and
+budgets", after 34.
 """
 
 from __future__ import annotations
@@ -119,7 +120,8 @@ CATEGORIES: tuple[Category, ...] = (
               "27_flexible_solar_arrays.json",
               "20_thermal_simulation.json",
               "33_microsat_thermal.json",
-              "34_microsat_flexible_thermal.json")),
+              "34_microsat_flexible_thermal.json",
+              "48_eo_detailed_thermal.json")),
     Category("operations", "Operations planning",
              "Plans of images, calibrations and ground contacts for one or more spacecraft.",
              ("35_eo_operations_week.json",

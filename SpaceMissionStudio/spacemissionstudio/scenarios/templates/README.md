@@ -1,7 +1,7 @@
 # Template missions
 
 Ready-to-run scenario files. Use them to learn the app and orbital
-mechanics, and as start points for your own missions. There are 47
+mechanics, and as start points for your own missions. There are 48
 templates in nine categories.
 
 **New here?** Run 22, then 01. Then continue down the catalog. For your
@@ -120,6 +120,7 @@ The spacecraft as designed: 3D model, equipment, flexible arrays, thermal and bu
 | 20 | `20_thermal_simulation.json` | Sensor and wheel-motor temperatures: a panel sensor that heats in the Sun and cools in eclipse, and a wheel motor model (no thermal model: see 33 and 34). |
 | 33 | `33_microsat_thermal.json` | A thermal model on a 3D model: hot, cold and nominal cases, heaters and a radiator. |
 | 34 | `34_microsat_flexible_thermal.json` | Template 33 with flexible arrays as thermal nodes, and thermal studies with a Monte Carlo. |
+| 48 | `48_eo_detailed_thermal.json` | A detailed thermal model (39 nodes): every unit a node, contact and strap conductors, heat pipes, battery heaters, begin- and end-of-life cases. |
 
 ### Operations planning
 

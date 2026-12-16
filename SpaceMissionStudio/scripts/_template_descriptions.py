@@ -864,4 +864,25 @@ Note:
 - A fault also reaches the flight software where it reads these sensors: the Sun heading estimated from \
 sun sensors, and the magnetometer of the torque rods' momentum management.
 - Here the flight software reads the true state, so the faults change the readings only.""",
+    "48": """\
+A 150 kg Earth-observation microsatellite with a detailed thermal model: 39 nodes built from its 3D \
+model. It has bolted-joint and strap conductors, two heat pipes, radiation inside the bus, battery heaters, \
+and five cases from cold safe mode to hot end of life.
+
+What to look at:
+- Spacecraft > eo-thermal > Thermal model: every unit, panel, mirror and the tank is a node; conductors \
+come from contact coefficients and NIST aluminium data.
+- Run > Thermal, Solve (about 4 min; untick Size the heaters for about 30 s): the bus at 4 to 6 degC \
+in standby, 19 degC hot at begin of life and 27 degC at end of life.
+- Hot end of life: aged radiator paint and MLI lift every unit by about 8 K; the focal plane reaches 32 of \
+its 35 degC.
+- Cold safe mode: the bus falls to -8 degC; the mirror, focal plane and tank leave their ranges, and the \
+battery heaters run all the time (sized at about 6.2 W).
+- Run > Thermal, Studies: a Monte Carlo of hot end of life (20 runs) keeps every node in range; the focal \
+plane reaches about 34 degC.
+
+Try changing:
+- The battery heaters' power (Heat loads): 5 W now, the sizing asks for about 6.2 W.
+- The tank heater's power (Heat loads) in cold safe mode: 2 W keeps the tank at 3.7 degC, under its 5 degC.
+- The radiators' size in the 3D model, then run again and Solve the hot end-of-life case.""",
 }

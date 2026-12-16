@@ -1592,15 +1592,17 @@ def build_37_monte_carlo_requirements_and_sensitivity() -> Scenario:
     return scenario
 
 
-def build_26_earth_observation_data_downlink() -> Scenario:
+def build_26_earth_observation_data_downlink(detailed: bool = True) -> Scenario:
     # The microsatellite preset turned to nadir (hillPoint: body x up, so
     # the camera and the S-band patch antenna sit on the -x face), with a
     # camera and housekeeping filling a 3 Gbit memory that Berlin's passes
     # empty at 5 Mbit/s whenever the patch's link closes.
+    # detailed=False gives the spacecraft before templates waves 1 and 2
+    # (no flight detail, no budgets), as template 48 flies it (decision DT-7).
     from spacemissionstudio.engine.spacecraft_templates import SPACECRAFT_TEMPLATES
 
     preset = next(t for t in SPACECRAFT_TEMPLATES if t.name == "Microsatellite (150 kg)")
-    spacecraft = preset.build(with_model=False)  # its 3D model: _template_models
+    spacecraft = preset.build(with_model=False, detailed=detailed)  # its 3D model: _template_models
     spacecraft.name = "eo-sat"
     spacecraft.orbit = _starter_orbit()
     spacecraft.fsw_mode = "hillPoint"
@@ -1622,14 +1624,15 @@ def build_26_earth_observation_data_downlink() -> Scenario:
                      InstrumentConfig("housekeeping", data_rate_bps=4.0e3)],  # [bit/s]
         transmitter_power_w=12.0,  # [W] DC while sending
     )
-    spacecraft.budgets = _t23_budgets(_T26_EQUIPMENT, _T26_MODES, mass_in_model=True)
+    if detailed:
+        spacecraft.budgets = _t23_budgets(_T26_EQUIPMENT, _T26_MODES, mass_in_model=True)
     return Scenario(
         name="26 - Earth observation: data and its downlink",
         description=DESCRIPTIONS["26"],
         epoch_utc=_STARTER_EPOCH_UTC,
         simulation_mode="full_attitude",
-        gravity=GravityConfig(central_body="earth", central_body_degree=_DETAILED_GRAVITY_DEGREE,
-                              third_body_perturbers=["sun", "moon"], albedo=True),
+        gravity=GravityConfig(central_body="earth", central_body_degree=_DETAILED_GRAVITY_DEGREE if detailed else 10,
+                              third_body_perturbers=["sun", "moon"], albedo=detailed),
         sim_settings=SimSettings(duration_days=2.0, dynamics_task_rate_s=1.0, integrator="rkf78",
                                  record_interval_s=10.0),  # [day], [s], [s]
         space_weather=_real_space_weather(),
@@ -3082,6 +3085,37 @@ def build_47_sensor_faults() -> Scenario:
         spacecraft=[spacecraft("healthy-sat", False), spacecraft("faulty-sat", True)],
     )
 
+def build_48_eo_detailed_thermal() -> Scenario:
+    # Template 26's 150 kg imager in nadir pointing, with a 39-node thermal
+    # model built from its 3D model (scripts/_template_detailed_thermal.py):
+    # every panel, unit and radiator a node, five cases with begin- and
+    # end-of-life coatings, after a run of a little over two orbits. It
+    # flies 26's spacecraft without the flight detail of templates wave 1
+    # (detailed=False, as 35 and 36 do; decision DT-7): with it, 48's
+    # attitude on Windows was about 1e-4 of scale off Linux's, though 26's
+    # was bit for bit the same.
+    from _template_detailed_thermal import model as detailed_model
+    from _template_detailed_thermal import thermal as detailed_thermal
+
+    from spacemissionstudio.model3d import model as model3d
+
+    scenario = build_26_earth_observation_data_downlink(detailed=False)
+    spacecraft = scenario.spacecraft[0]
+    spacecraft.name = "eo-thermal"
+    spacecraft.model = detailed_model(spacecraft)
+    derived = model3d.derive(spacecraft.model)
+    if derived.errors or derived.warnings:
+        raise ValueError(f"template 48's model: {derived.errors + derived.warnings}")
+    model3d.apply(spacecraft, derived)
+    spacecraft.thermal = detailed_thermal(spacecraft)
+    scenario.name = "48 - Earth observation microsatellite: detailed thermal model"
+    scenario.description = DESCRIPTIONS["48"]
+    # Two orbits and a bit: the thermal cases are orbit-periodic, so a longer run adds orbits, not accuracy.
+    scenario.sim_settings = SimSettings(duration_days=0.15, dynamics_task_rate_s=1.0, integrator="rkf78",
+                                        record_interval_s=30.0)  # [day], [s], [s]
+    return scenario
+
+
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     _save(build_01_two_body_circular_orbit(), "01_two_body_circular_orbit.json")
@@ -3133,6 +3167,7 @@ def main() -> None:
     _save(build_45_solar_activity_past_104_days(), "45_solar_activity_past_104_days.json")
     _save(build_46_mission_sequence_control_flow(), "46_mission_sequence_control_flow.json")
     _save(build_47_sensor_faults(), "47_sensor_faults.json")
+    _save(build_48_eo_detailed_thermal(), "48_eo_detailed_thermal.json")
 
 
 if __name__ == "__main__":

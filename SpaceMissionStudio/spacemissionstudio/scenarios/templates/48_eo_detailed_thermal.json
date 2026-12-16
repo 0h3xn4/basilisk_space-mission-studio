@@ -1,0 +1,5400 @@
+{
+  "name": "48 - Earth observation microsatellite: detailed thermal model",
+  "epoch_utc": "2030-01-01T08:30:00",
+  "simulation_mode": "full_attitude",
+  "gravity": {
+    "central_body": "earth",
+    "central_body_degree": 10,
+    "third_body_perturbers": [
+      "sun",
+      "moon"
+    ],
+    "polyhedral_gravity": false,
+    "albedo": false
+  },
+  "spacecraft": [
+    {
+      "name": "eo-thermal",
+      "orbit": {
+        "type": "classical_elements",
+        "semi_major_axis_km": 6928.0,
+        "eccentricity": 0.0,
+        "inclination_deg": 97.59,
+        "raan_deg": 259.42,
+        "arg_periapsis_deg": 0.0,
+        "anomaly_type": "true",
+        "true_anomaly_deg": 0.0,
+        "mean_anomaly_deg": null,
+        "position_km": null,
+        "velocity_km_s": null,
+        "tle_line1": null,
+        "tle_line2": null
+      },
+      "dry_mass_kg": 150.0,
+      "inertia_kg_m2": [
+        21.03174273,
+        0.1768092533,
+        -1.21781027,
+        0.1768092533,
+        22.382087,
+        -0.5588943506,
+        -1.21781027,
+        -0.5588943506,
+        14.52730384
+      ],
+      "center_of_mass_b_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "sigma_bn_init": [
+        0.1,
+        0.2,
+        -0.15
+      ],
+      "omega_bn_b_init_rad_s": [
+        0.001,
+        -0.001,
+        0.0005
+      ],
+      "enable_drag": true,
+      "drag_coeff": 2.2,
+      "drag_area_m2": 0.8,
+      "enable_srp": true,
+      "srp_coeff": 1.3,
+      "srp_area_m2": 1.5,
+      "facets": [
+        {
+          "name": "bus: +x",
+          "area_m2": 0.8,
+          "normal_b": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "location_b": [
+            0.4,
+            0.0,
+            0.0
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "bus: -x",
+          "area_m2": 0.8,
+          "normal_b": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "location_b": [
+            -0.4,
+            0.0,
+            0.0
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "bus: +y",
+          "area_m2": 0.8,
+          "normal_b": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "location_b": [
+            0.0,
+            0.4,
+            0.0
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "bus: -y",
+          "area_m2": 0.8,
+          "normal_b": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "location_b": [
+            0.0,
+            -0.4,
+            0.0
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "bus: +z",
+          "area_m2": 0.6400000000000001,
+          "normal_b": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "location_b": [
+            0.0,
+            0.0,
+            0.5
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "bus: -z",
+          "area_m2": 0.6400000000000001,
+          "normal_b": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "location_b": [
+            0.0,
+            0.0,
+            -0.5
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "array panel 1: +z",
+          "area_m2": 0.492,
+          "normal_b": [
+            1.0,
+            -6.123233995736766e-17,
+            6.123233995736766e-17
+          ],
+          "location_b": [
+            0.0125,
+            -7.654042494670958e-19,
+            -0.8575
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.16,
+          "diffuse_coeff": 0.16
+        },
+        {
+          "name": "array panel 1: -z",
+          "area_m2": 0.492,
+          "normal_b": [
+            -1.0,
+            6.123233995736766e-17,
+            -6.123233995736766e-17
+          ],
+          "location_b": [
+            -0.0125,
+            7.654042494670958e-19,
+            -0.8575
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.0,
+          "diffuse_coeff": 0.56
+        },
+        {
+          "name": "array panel 2: +z",
+          "area_m2": 0.492,
+          "normal_b": [
+            1.0,
+            -6.123233995736766e-17,
+            6.123233995736766e-17
+          ],
+          "location_b": [
+            0.0125,
+            -7.654042494670958e-19,
+            -1.4925
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.16,
+          "diffuse_coeff": 0.16
+        },
+        {
+          "name": "array panel 2: -z",
+          "area_m2": 0.492,
+          "normal_b": [
+            -1.0,
+            6.123233995736766e-17,
+            -6.123233995736766e-17
+          ],
+          "location_b": [
+            -0.0125,
+            7.654042494670958e-19,
+            -1.4925
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.0,
+          "diffuse_coeff": 0.56
+        },
+        {
+          "name": "radiator +z: +z",
+          "area_m2": 0.08020224000000001,
+          "normal_b": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "location_b": [
+            0.0,
+            0.0,
+            0.508
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "radiator +z: -z",
+          "area_m2": 0.08020224000000001,
+          "normal_b": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "location_b": [
+            0.0,
+            0.0,
+            0.5
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "radiator -y: +z",
+          "area_m2": 0.2072648,
+          "normal_b": [
+            0.0,
+            -1.0,
+            6.123233995736766e-17
+          ],
+          "location_b": [
+            0.0,
+            -0.40800000000000003,
+            2.4492935982947063e-19
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "radiator -y: -z",
+          "area_m2": 0.2072648,
+          "normal_b": [
+            0.0,
+            1.0,
+            -6.123233995736766e-17
+          ],
+          "location_b": [
+            0.0,
+            -0.4,
+            -2.4492935982947063e-19
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope: +z",
+          "area_m2": 0.0380132711084365,
+          "normal_b": [
+            -1.0,
+            0.0,
+            6.123233995736766e-17
+          ],
+          "location_b": [
+            -0.75,
+            0.1,
+            -0.15
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope: -z",
+          "area_m2": 0.0380132711084365,
+          "normal_b": [
+            1.0,
+            0.0,
+            -6.123233995736766e-17
+          ],
+          "location_b": [
+            -0.39999999999999997,
+            0.1,
+            -0.15
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope: side 1",
+          "area_m2": 0.015118914645400877,
+          "normal_b": [
+            6.123233995736766e-17,
+            0.0,
+            1.0
+          ],
+          "location_b": [
+            -0.575,
+            0.1,
+            -0.039999999999999994
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope: side 2",
+          "area_m2": 0.015118914645400877,
+          "normal_b": [
+            5.657130561438501e-17,
+            0.3826834323650898,
+            0.9238795325112867
+          ],
+          "location_b": [
+            -0.575,
+            0.14209517756015988,
+            -0.04837325142375845
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope: side 3",
+          "area_m2": 0.015118914645400877,
+          "normal_b": [
+            4.329780281177467e-17,
+            0.7071067811865475,
+            0.7071067811865476
+          ],
+          "location_b": [
+            -0.575,
+            0.1777817459305202,
+            -0.07221825406947976
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope: side 4",
+          "area_m2": 0.015118914645400877,
+          "normal_b": [
+            2.3432602026631496e-17,
+            0.9238795325112867,
+            0.38268343236508984
+          ],
+          "location_b": [
+            -0.575,
+            0.20162674857624155,
+            -0.10790482243984012
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope: side 5",
+          "area_m2": 0.015118914645400877,
+          "normal_b": [
+            3.749399456654644e-33,
+            1.0,
+            6.123233995736766e-17
+          ],
+          "location_b": [
+            -0.575,
+            0.21000000000000002,
+            -0.15
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope: side 6",
+          "area_m2": 0.015118914645400877,
+          "normal_b": [
+            -2.3432602026631487e-17,
+            0.9238795325112867,
+            -0.3826834323650897
+          ],
+          "location_b": [
+            -0.575,
+            0.20162674857624155,
+            -0.19209517756015987
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope: side 7",
+          "area_m2": 0.015118914645400877,
+          "normal_b": [
+            -4.329780281177466e-17,
+            0.7071067811865476,
+            -0.7071067811865475
+          ],
+          "location_b": [
+            -0.575,
+            0.17778174593052024,
+            -0.2277817459305202
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope: side 8",
+          "area_m2": 0.015118914645400877,
+          "normal_b": [
+            -5.657130561438501e-17,
+            0.3826834323650899,
+            -0.9238795325112867
+          ],
+          "location_b": [
+            -0.575,
+            0.14209517756015988,
+            -0.25162674857624157
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope: side 9",
+          "area_m2": 0.015118914645400877,
+          "normal_b": [
+            -6.123233995736766e-17,
+            1.2246467991473532e-16,
+            -1.0
+          ],
+          "location_b": [
+            -0.575,
+            0.10000000000000002,
+            -0.26
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope: side 10",
+          "area_m2": 0.015118914645400877,
+          "normal_b": [
+            -5.657130561438503e-17,
+            -0.38268343236508967,
+            -0.9238795325112868
+          ],
+          "location_b": [
+            -0.575,
+            0.05790482243984014,
+            -0.25162674857624157
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope: side 11",
+          "area_m2": 0.015118914645400877,
+          "normal_b": [
+            -4.3297802811774677e-17,
+            -0.7071067811865475,
+            -0.7071067811865477
+          ],
+          "location_b": [
+            -0.575,
+            0.02221825406947979,
+            -0.22778174593052025
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope: side 12",
+          "area_m2": 0.015118914645400877,
+          "normal_b": [
+            -2.3432602026631527e-17,
+            -0.9238795325112865,
+            -0.38268343236509034
+          ],
+          "location_b": [
+            -0.575,
+            -0.0016267485762415101,
+            -0.19209517756015992
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope: side 13",
+          "area_m2": 0.015118914645400877,
+          "normal_b": [
+            -1.1248198369963932e-32,
+            -1.0,
+            -1.8369701987210297e-16
+          ],
+          "location_b": [
+            -0.575,
+            -0.009999999999999995,
+            -0.15000000000000002
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope: side 14",
+          "area_m2": 0.015118914645400877,
+          "normal_b": [
+            2.3432602026631505e-17,
+            -0.9238795325112866,
+            0.38268343236509
+          ],
+          "location_b": [
+            -0.575,
+            -0.001626748576241524,
+            -0.10790482243984009
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope: side 15",
+          "area_m2": 0.015118914645400877,
+          "normal_b": [
+            4.329780281177465e-17,
+            -0.7071067811865477,
+            0.7071067811865474
+          ],
+          "location_b": [
+            -0.575,
+            0.022218254069479762,
+            -0.07221825406947978
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope: side 16",
+          "area_m2": 0.015118914645400877,
+          "normal_b": [
+            5.6571305614385e-17,
+            -0.3826834323650904,
+            0.9238795325112865
+          ],
+          "location_b": [
+            -0.575,
+            0.05790482243984006,
+            -0.04837325142375848
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope aperture: +z",
+          "area_m2": 0.024328493509399352,
+          "normal_b": [
+            -1.0,
+            0.0,
+            6.123233995736766e-17
+          ],
+          "location_b": [
+            -0.76,
+            0.1,
+            -0.15
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope aperture: -z",
+          "area_m2": 0.024328493509399352,
+          "normal_b": [
+            1.0,
+            0.0,
+            -6.123233995736766e-17
+          ],
+          "location_b": [
+            -0.75,
+            0.1,
+            -0.15
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope aperture: side 1",
+          "area_m2": 0.0003455751918948772,
+          "normal_b": [
+            6.123233995736766e-17,
+            0.0,
+            1.0
+          ],
+          "location_b": [
+            -0.755,
+            0.1,
+            -0.062
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope aperture: side 2",
+          "area_m2": 0.0003455751918948772,
+          "normal_b": [
+            5.657130561438501e-17,
+            0.3826834323650898,
+            0.9238795325112867
+          ],
+          "location_b": [
+            -0.755,
+            0.1336761420481279,
+            -0.06869860113900676
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope aperture: side 3",
+          "area_m2": 0.0003455751918948772,
+          "normal_b": [
+            4.329780281177467e-17,
+            0.7071067811865475,
+            0.7071067811865476
+          ],
+          "location_b": [
+            -0.755,
+            0.16222539674441616,
+            -0.08777460325558381
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope aperture: side 4",
+          "area_m2": 0.0003455751918948772,
+          "normal_b": [
+            2.3432602026631496e-17,
+            0.9238795325112867,
+            0.38268343236508984
+          ],
+          "location_b": [
+            -0.755,
+            0.18130139886099322,
+            -0.11632385795187208
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope aperture: side 5",
+          "area_m2": 0.0003455751918948772,
+          "normal_b": [
+            3.749399456654644e-33,
+            1.0,
+            6.123233995736766e-17
+          ],
+          "location_b": [
+            -0.755,
+            0.188,
+            -0.15
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope aperture: side 6",
+          "area_m2": 0.0003455751918948772,
+          "normal_b": [
+            -2.3432602026631487e-17,
+            0.9238795325112867,
+            -0.3826834323650897
+          ],
+          "location_b": [
+            -0.755,
+            0.18130139886099322,
+            -0.18367614204812788
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope aperture: side 7",
+          "area_m2": 0.0003455751918948772,
+          "normal_b": [
+            -4.329780281177466e-17,
+            0.7071067811865476,
+            -0.7071067811865475
+          ],
+          "location_b": [
+            -0.755,
+            0.1622253967444162,
+            -0.21222539674441615
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope aperture: side 8",
+          "area_m2": 0.0003455751918948772,
+          "normal_b": [
+            -5.657130561438501e-17,
+            0.3826834323650899,
+            -0.9238795325112867
+          ],
+          "location_b": [
+            -0.755,
+            0.13367614204812792,
+            -0.2313013988609932
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope aperture: side 9",
+          "area_m2": 0.0003455751918948772,
+          "normal_b": [
+            -6.123233995736766e-17,
+            1.2246467991473532e-16,
+            -1.0
+          ],
+          "location_b": [
+            -0.755,
+            0.10000000000000002,
+            -0.238
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope aperture: side 10",
+          "area_m2": 0.0003455751918948772,
+          "normal_b": [
+            -5.657130561438503e-17,
+            -0.38268343236508967,
+            -0.9238795325112868
+          ],
+          "location_b": [
+            -0.755,
+            0.06632385795187212,
+            -0.2313013988609932
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope aperture: side 11",
+          "area_m2": 0.0003455751918948772,
+          "normal_b": [
+            -4.3297802811774677e-17,
+            -0.7071067811865475,
+            -0.7071067811865477
+          ],
+          "location_b": [
+            -0.755,
+            0.037774603255583836,
+            -0.21222539674441618
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope aperture: side 12",
+          "area_m2": 0.0003455751918948772,
+          "normal_b": [
+            -2.3432602026631527e-17,
+            -0.9238795325112865,
+            -0.38268343236509034
+          ],
+          "location_b": [
+            -0.755,
+            0.0186986011390068,
+            -0.18367614204812793
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope aperture: side 13",
+          "area_m2": 0.0003455751918948772,
+          "normal_b": [
+            -1.1248198369963932e-32,
+            -1.0,
+            -1.8369701987210297e-16
+          ],
+          "location_b": [
+            -0.755,
+            0.01200000000000001,
+            -0.15000000000000002
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope aperture: side 14",
+          "area_m2": 0.0003455751918948772,
+          "normal_b": [
+            2.3432602026631505e-17,
+            -0.9238795325112866,
+            0.38268343236509
+          ],
+          "location_b": [
+            -0.755,
+            0.018698601139006787,
+            -0.11632385795187208
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope aperture: side 15",
+          "area_m2": 0.0003455751918948772,
+          "normal_b": [
+            4.329780281177465e-17,
+            -0.7071067811865477,
+            0.7071067811865474
+          ],
+          "location_b": [
+            -0.755,
+            0.037774603255583815,
+            -0.08777460325558384
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "telescope aperture: side 16",
+          "area_m2": 0.0003455751918948772,
+          "normal_b": [
+            5.6571305614385e-17,
+            -0.3826834323650904,
+            0.9238795325112865
+          ],
+          "location_b": [
+            -0.755,
+            0.06632385795187205,
+            -0.06869860113900679
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "S-band patch: +x",
+          "area_m2": 0.003,
+          "normal_b": [
+            6.123233995736766e-17,
+            0.0,
+            1.0
+          ],
+          "location_b": [
+            -0.41,
+            -0.25,
+            0.375
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "S-band patch: -x",
+          "area_m2": 0.003,
+          "normal_b": [
+            -6.123233995736766e-17,
+            0.0,
+            -1.0
+          ],
+          "location_b": [
+            -0.41,
+            -0.25,
+            0.22499999999999998
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "S-band patch: +y",
+          "area_m2": 0.003,
+          "normal_b": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "location_b": [
+            -0.41,
+            -0.175,
+            0.3
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "S-band patch: -y",
+          "area_m2": 0.003,
+          "normal_b": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "location_b": [
+            -0.41,
+            -0.325,
+            0.3
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "S-band patch: +z",
+          "area_m2": 0.0225,
+          "normal_b": [
+            -1.0,
+            0.0,
+            6.123233995736766e-17
+          ],
+          "location_b": [
+            -0.42,
+            -0.25,
+            0.3
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "S-band patch: -z",
+          "area_m2": 0.0225,
+          "normal_b": [
+            1.0,
+            0.0,
+            -6.123233995736766e-17
+          ],
+          "location_b": [
+            -0.39999999999999997,
+            -0.25,
+            0.3
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "X-band antenna: +x",
+          "area_m2": 0.0024,
+          "normal_b": [
+            6.123233995736766e-17,
+            0.0,
+            1.0
+          ],
+          "location_b": [
+            -0.41,
+            -0.25,
+            -0.19
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "X-band antenna: -x",
+          "area_m2": 0.0024,
+          "normal_b": [
+            -6.123233995736766e-17,
+            0.0,
+            -1.0
+          ],
+          "location_b": [
+            -0.41,
+            -0.25,
+            -0.31
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "X-band antenna: +y",
+          "area_m2": 0.0024,
+          "normal_b": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "location_b": [
+            -0.41,
+            -0.19,
+            -0.25
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "X-band antenna: -y",
+          "area_m2": 0.0024,
+          "normal_b": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "location_b": [
+            -0.41,
+            -0.31,
+            -0.25
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "X-band antenna: +z",
+          "area_m2": 0.0144,
+          "normal_b": [
+            -1.0,
+            0.0,
+            6.123233995736766e-17
+          ],
+          "location_b": [
+            -0.42,
+            -0.25,
+            -0.25
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "X-band antenna: -z",
+          "area_m2": 0.0144,
+          "normal_b": [
+            1.0,
+            0.0,
+            -6.123233995736766e-17
+          ],
+          "location_b": [
+            -0.39999999999999997,
+            -0.25,
+            -0.25
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "star tracker: +x",
+          "area_m2": 0.010000000000000002,
+          "normal_b": [
+            6.123233995736766e-17,
+            0.0,
+            -1.0
+          ],
+          "location_b": [
+            0.45,
+            0.25,
+            -0.35
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "star tracker: -x",
+          "area_m2": 0.010000000000000002,
+          "normal_b": [
+            -6.123233995736766e-17,
+            0.0,
+            1.0
+          ],
+          "location_b": [
+            0.45,
+            0.25,
+            -0.25
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "star tracker: +y",
+          "area_m2": 0.010000000000000002,
+          "normal_b": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "location_b": [
+            0.45,
+            0.3,
+            -0.3
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "star tracker: -y",
+          "area_m2": 0.010000000000000002,
+          "normal_b": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "location_b": [
+            0.45,
+            0.2,
+            -0.3
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "star tracker: +z",
+          "area_m2": 0.010000000000000002,
+          "normal_b": [
+            1.0,
+            0.0,
+            6.123233995736766e-17
+          ],
+          "location_b": [
+            0.5,
+            0.25,
+            -0.3
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "star tracker: -z",
+          "area_m2": 0.010000000000000002,
+          "normal_b": [
+            -1.0,
+            0.0,
+            -6.123233995736766e-17
+          ],
+          "location_b": [
+            0.4,
+            0.25,
+            -0.3
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "star tracker baffle: -z",
+          "area_m2": 0.0038484510006474974,
+          "normal_b": [
+            0.7071067811865476,
+            0.0,
+            0.7071067811865475
+          ],
+          "location_b": [
+            0.5631370848711929,
+            0.25,
+            -0.18686291512880715
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "star tracker baffle: side 1",
+          "area_m2": 0.0008590292412159592,
+          "normal_b": [
+            -0.8768124086713189,
+            0.0,
+            0.48083261120685233
+          ],
+          "location_b": [
+            0.5183536553960448,
+            0.25,
+            -0.19864802814858293
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "star tracker baffle: side 2",
+          "area_m2": 0.0008590292412159592,
+          "normal_b": [
+            -0.825140121872894,
+            0.3673760950704862,
+            0.4291603244084274
+          ],
+          "location_b": [
+            0.5196095790335066,
+            0.2589292800885188,
+            -0.19990395178604464
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "star tracker baffle: side 3",
+          "area_m2": 0.0008590292412159592,
+          "normal_b": [
+            -0.6779898987322334,
+            0.6788225099390855,
+            0.2820101012677667
+          ],
+          "location_b": [
+            0.5231861469570643,
+            0.2664991582276861,
+            -0.20348051970960238
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "star tracker baffle: side 4",
+          "area_m2": 0.0008590292412159592,
+          "normal_b": [
+            -0.4577640268024079,
+            0.8869243512108352,
+            0.06178422933794133
+          ],
+          "location_b": [
+            0.5285388591220254,
+            0.27155718909193005,
+            -0.2088332318745634
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "star tracker baffle: side 5",
+          "area_m2": 0.0008590292412159592,
+          "normal_b": [
+            -0.19798989873223338,
+            0.96,
+            -0.19798989873223327
+          ],
+          "location_b": [
+            0.5348528136237309,
+            0.2733333333333333,
+            -0.21514718637626903
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "star tracker baffle: side 6",
+          "area_m2": 0.0008590292412159592,
+          "normal_b": [
+            0.06178422933794113,
+            0.8869243512108352,
+            -0.45776402680240785
+          ],
+          "location_b": [
+            0.5411667681254366,
+            0.27155718909193005,
+            -0.22146114087797467
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "star tracker baffle: side 7",
+          "area_m2": 0.0008590292412159592,
+          "normal_b": [
+            0.2820101012677666,
+            0.6788225099390857,
+            -0.6779898987322333
+          ],
+          "location_b": [
+            0.5465194802903977,
+            0.2664991582276861,
+            -0.22681385304293572
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "star tracker baffle: side 8",
+          "area_m2": 0.0008590292412159592,
+          "normal_b": [
+            0.4291603244084273,
+            0.3673760950704863,
+            -0.825140121872894
+          ],
+          "location_b": [
+            0.5500960482139554,
+            0.2589292800885188,
+            -0.23039042096649343
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "star tracker baffle: side 9",
+          "area_m2": 0.0008590292412159592,
+          "normal_b": [
+            0.4808326112068522,
+            1.175660927181459e-16,
+            -0.8768124086713189
+          ],
+          "location_b": [
+            0.551351971851417,
+            0.25,
+            -0.23164634460395514
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "star tracker baffle: side 10",
+          "area_m2": 0.0008590292412159592,
+          "normal_b": [
+            0.4291603244084274,
+            -0.3673760950704861,
+            -0.8251401218728941
+          ],
+          "location_b": [
+            0.5500960482139554,
+            0.24107071991148124,
+            -0.23039042096649343
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "star tracker baffle: side 11",
+          "area_m2": 0.0008590292412159592,
+          "normal_b": [
+            0.2820101012677667,
+            -0.6788225099390855,
+            -0.6779898987322335
+          ],
+          "location_b": [
+            0.5465194802903977,
+            0.2335008417723139,
+            -0.22681385304293572
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "star tracker baffle: side 12",
+          "area_m2": 0.0008590292412159592,
+          "normal_b": [
+            0.06178422933794152,
+            -0.886924351210835,
+            -0.45776402680240824
+          ],
+          "location_b": [
+            0.5411667681254366,
+            0.22844281090806998,
+            -0.2214611408779747
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "star tracker baffle: side 13",
+          "area_m2": 0.0008590292412159592,
+          "normal_b": [
+            -0.19798989873223322,
+            -0.96,
+            -0.19798989873223344
+          ],
+          "location_b": [
+            0.5348528136237309,
+            0.22666666666666666,
+            -0.21514718637626903
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "star tracker baffle: side 14",
+          "area_m2": 0.0008590292412159592,
+          "normal_b": [
+            -0.457764026802408,
+            -0.8869243512108351,
+            0.06178422933794144
+          ],
+          "location_b": [
+            0.5285388591220254,
+            0.22844281090806998,
+            -0.2088332318745634
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "star tracker baffle: side 15",
+          "area_m2": 0.0008590292412159592,
+          "normal_b": [
+            -0.6779898987322331,
+            -0.6788225099390858,
+            0.2820101012677666
+          ],
+          "location_b": [
+            0.5231861469570643,
+            0.2335008417723139,
+            -0.20348051970960238
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "star tracker baffle: side 16",
+          "area_m2": 0.0008590292412159592,
+          "normal_b": [
+            -0.8251401218728939,
+            -0.36737609507048674,
+            0.4291603244084273
+          ],
+          "location_b": [
+            0.5196095790335066,
+            0.2410707199114812,
+            -0.19990395178604464
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "thruster: -z",
+          "area_m2": 0.0028274333882308137,
+          "normal_b": [
+            0.0,
+            -1.0,
+            -6.123233995736766e-17
+          ],
+          "location_b": [
+            0.3,
+            -0.484,
+            0.42
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "thruster: side 1",
+          "area_m2": 0.0005254102390987871,
+          "normal_b": [
+            0.9417419115948374,
+            0.3363363969981562,
+            2.059466460102727e-17
+          ],
+          "location_b": [
+            0.32,
+            -0.456,
+            0.42
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "thruster: side 2",
+          "area_m2": 0.0005254102390987871,
+          "normal_b": [
+            0.870056077030524,
+            0.3363363969981562,
+            -0.3603890271311733
+          ],
+          "location_b": [
+            0.31847759065022574,
+            -0.456,
+            0.4123463313526982
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "thruster: side 3",
+          "area_m2": 0.0005254102390987871,
+          "normal_b": [
+            0.6659120918162917,
+            0.33633639699815626,
+            -0.6659120918162916
+          ],
+          "location_b": [
+            0.31414213562373094,
+            -0.456,
+            0.40585786437626903
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "thruster: side 4",
+          "area_m2": 0.0005254102390987871,
+          "normal_b": [
+            0.36038902713117343,
+            0.33633639699815626,
+            -0.870056077030524
+          ],
+          "location_b": [
+            0.30765366864730176,
+            -0.456,
+            0.40152240934977423
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "thruster: side 5",
+          "area_m2": 0.0005254102390987871,
+          "normal_b": [
+            5.766506088287637e-17,
+            0.33633639699815626,
+            -0.9417419115948374
+          ],
+          "location_b": [
+            0.3,
+            -0.456,
+            0.39999999999999997
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "thruster: side 6",
+          "area_m2": 0.0005254102390987871,
+          "normal_b": [
+            -0.36038902713117327,
+            0.33633639699815626,
+            -0.870056077030524
+          ],
+          "location_b": [
+            0.2923463313526982,
+            -0.456,
+            0.40152240934977423
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "thruster: side 7",
+          "area_m2": 0.0005254102390987871,
+          "normal_b": [
+            -0.6659120918162916,
+            0.33633639699815626,
+            -0.6659120918162917
+          ],
+          "location_b": [
+            0.28585786437626903,
+            -0.456,
+            0.40585786437626903
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "thruster: side 8",
+          "area_m2": 0.0005254102390987871,
+          "normal_b": [
+            -0.870056077030524,
+            0.3363363969981562,
+            -0.36038902713117343
+          ],
+          "location_b": [
+            0.28152240934977424,
+            -0.456,
+            0.41234633135269816
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "thruster: side 9",
+          "area_m2": 0.0005254102390987871,
+          "normal_b": [
+            -0.9417419115948374,
+            0.3363363969981562,
+            -9.473545716472547e-17
+          ],
+          "location_b": [
+            0.27999999999999997,
+            -0.456,
+            0.42
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "thruster: side 10",
+          "area_m2": 0.0005254102390987871,
+          "normal_b": [
+            -0.870056077030524,
+            0.3363363969981562,
+            0.36038902713117327
+          ],
+          "location_b": [
+            0.28152240934977424,
+            -0.456,
+            0.42765366864730175
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "thruster: side 11",
+          "area_m2": 0.0005254102390987871,
+          "normal_b": [
+            -0.6659120918162919,
+            0.33633639699815615,
+            0.6659120918162916
+          ],
+          "location_b": [
+            0.28585786437626903,
+            -0.456,
+            0.43414213562373094
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "thruster: side 12",
+          "area_m2": 0.0005254102390987871,
+          "normal_b": [
+            -0.3603890271311739,
+            0.33633639699815615,
+            0.8700560770305237
+          ],
+          "location_b": [
+            0.29234633135269816,
+            -0.456,
+            0.43847759065022573
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "thruster: side 13",
+          "area_m2": 0.0005254102390987871,
+          "normal_b": [
+            -1.729951826486291e-16,
+            0.33633639699815615,
+            0.9417419115948374
+          ],
+          "location_b": [
+            0.3,
+            -0.456,
+            0.44
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "thruster: side 14",
+          "area_m2": 0.0005254102390987871,
+          "normal_b": [
+            0.3603890271311736,
+            0.33633639699815615,
+            0.8700560770305239
+          ],
+          "location_b": [
+            0.3076536686473018,
+            -0.456,
+            0.43847759065022573
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "thruster: side 15",
+          "area_m2": 0.0005254102390987871,
+          "normal_b": [
+            0.6659120918162915,
+            0.33633639699815615,
+            0.6659120918162919
+          ],
+          "location_b": [
+            0.31414213562373094,
+            -0.456,
+            0.43414213562373094
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        },
+        {
+          "name": "thruster: side 16",
+          "area_m2": 0.0005254102390987871,
+          "normal_b": [
+            0.8700560770305237,
+            0.3363363969981562,
+            0.3603890271311739
+          ],
+          "location_b": [
+            0.31847759065022574,
+            -0.456,
+            0.4276536686473018
+          ],
+          "drag_coeff": 2.2,
+          "specular_coeff": 0.336,
+          "diffuse_coeff": 0.139
+        }
+      ],
+      "enable_gravity_gradient": false,
+      "sensors": [
+        {
+          "kind": "star_tracker",
+          "name": "st-1",
+          "params": {
+            "noise_arcsec": 5.0
+          }
+        },
+        {
+          "kind": "imu",
+          "name": "imu-1",
+          "params": {
+            "gyro_noise_rad_s": 1e-05
+          }
+        },
+        {
+          "kind": "coarse_sun_sensor",
+          "name": "css-1",
+          "params": {
+            "nHat_B": [
+              0.0,
+              0.0,
+              1.0
+            ]
+          }
+        }
+      ],
+      "actuators": [
+        {
+          "kind": "reaction_wheel",
+          "name": "rw-x",
+          "params": {
+            "gsHat_B": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "rw_type": "custom",
+            "maxMomentum": 6.0,
+            "Omega_max": 6000.0,
+            "u_max": 0.05
+          }
+        },
+        {
+          "kind": "reaction_wheel",
+          "name": "rw-y",
+          "params": {
+            "gsHat_B": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "rw_type": "custom",
+            "maxMomentum": 6.0,
+            "Omega_max": 6000.0,
+            "u_max": 0.05
+          }
+        },
+        {
+          "kind": "reaction_wheel",
+          "name": "rw-z",
+          "params": {
+            "gsHat_B": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "rw_type": "custom",
+            "maxMomentum": 6.0,
+            "Omega_max": 6000.0,
+            "u_max": 0.05
+          }
+        },
+        {
+          "kind": "magnetic_torque_rod",
+          "name": "mtb-x",
+          "params": {
+            "gtHat_B": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "max_dipole_a_m2": 15.0
+          }
+        },
+        {
+          "kind": "magnetic_torque_rod",
+          "name": "mtb-y",
+          "params": {
+            "gtHat_B": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "max_dipole_a_m2": 15.0
+          }
+        },
+        {
+          "kind": "magnetic_torque_rod",
+          "name": "mtb-z",
+          "params": {
+            "gtHat_B": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "max_dipole_a_m2": 15.0
+          }
+        }
+      ],
+      "fsw_mode": "hillPoint",
+      "fsw_params": {},
+      "control_params": {},
+      "power": {
+        "panel_area_m2": 1.0,
+        "panel_efficiency": 0.29,
+        "panel_normal_b": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "bus_idle_power_w": 60.0,
+        "battery_capacity_wh": 300.0,
+        "battery_initial_soc": 0.9
+      },
+      "rf_link": {
+        "tx_power_w": 2.0,
+        "frequency_hz": 2200000000.0,
+        "data_rate_bps": 5000000.0,
+        "tx_antenna_gain_dbi": 6.0,
+        "implementation_loss_db": 2.0,
+        "required_ebno_db": 10.0,
+        "antenna_beamwidth_deg": null,
+        "antenna_pattern": "cosine",
+        "antenna_gain_table": [],
+        "antenna_front_to_back_db": 15.0,
+        "antenna_boresight_b": [
+          -1.0,
+          0.0,
+          0.0
+        ]
+      },
+      "comms_pointing": null,
+      "data_handling": {
+        "storage_capacity_gbit": 3.0,
+        "instruments": [
+          {
+            "name": "camera",
+            "data_rate_bps": 80000.0,
+            "power_w": 15.0,
+            "initial_data_gbit": 0.0
+          },
+          {
+            "name": "housekeeping",
+            "data_rate_bps": 4000.0,
+            "power_w": 0.0,
+            "initial_data_gbit": 0.0
+          }
+        ],
+        "transmitter_power_w": 12.0
+      },
+      "solar_arrays": [],
+      "station_keeping": null,
+      "geo_station_keeping": null,
+      "phasing_keeping": null,
+      "roe_formation": null,
+      "optical_navigation": null,
+      "landmark_navigation": null,
+      "constant_thrust": null,
+      "momentum_dumping": null,
+      "magnetic_momentum_management": {
+        "wheel_speed_biases_rad_s": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "c_gain": 0.003
+      },
+      "navigation_error": null,
+      "fuel_tank": null,
+      "propellant_budget": null,
+      "model": {
+        "parts": [
+          {
+            "name": "bus",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.8,
+              "y": 0.8,
+              "z": 1.0
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.85,
+              0.7,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 64.12,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139
+          },
+          {
+            "name": "array yoke",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.03,
+              "height": 0.05
+            },
+            "sides": 8,
+            "segments": 8,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              -0.525
+            ],
+            "rotation_deg": [
+              0.0,
+              180.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          },
+          {
+            "name": "array panel 1",
+            "shape": "panel",
+            "dimensions_m": {
+              "width": 0.8,
+              "length": 0.615,
+              "thickness": 0.025
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              -0.8575
+            ],
+            "rotation_deg": [
+              90.0,
+              0.0,
+              90.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.15,
+              0.2,
+              0.45
+            ],
+            "visible": true,
+            "mass_kg": 1.5,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139
+          },
+          {
+            "name": "array panel 2",
+            "shape": "panel",
+            "dimensions_m": {
+              "width": 0.8,
+              "length": 0.615,
+              "thickness": 0.025
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              -1.4925
+            ],
+            "rotation_deg": [
+              90.0,
+              0.0,
+              90.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.15,
+              0.2,
+              0.45
+            ],
+            "visible": true,
+            "mass_kg": 1.5,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139
+          },
+          {
+            "name": "radiator +z",
+            "shape": "panel",
+            "dimensions_m": {
+              "width": 0.2832,
+              "length": 0.2832,
+              "thickness": 0.008
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              0.504
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.92,
+              0.92,
+              0.9
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139
+          },
+          {
+            "name": "radiator -y",
+            "shape": "panel",
+            "dimensions_m": {
+              "width": 0.4072,
+              "length": 0.509,
+              "thickness": 0.008
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              -0.404,
+              0.0
+            ],
+            "rotation_deg": [
+              90.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.92,
+              0.92,
+              0.9
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139
+          },
+          {
+            "name": "telescope",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.22,
+              "height": 0.35
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.575,
+              0.1,
+              -0.15
+            ],
+            "rotation_deg": [
+              0.0,
+              -90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": true,
+            "mass_kg": 6.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139
+          },
+          {
+            "name": "telescope aperture",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.176,
+              "height": 0.01
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.755,
+              0.1,
+              -0.15
+            ],
+            "rotation_deg": [
+              0.0,
+              -90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.08,
+              0.08,
+              0.1
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139
+          },
+          {
+            "name": "S-band patch",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.15,
+              "y": 0.15,
+              "z": 0.02
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.41,
+              -0.25,
+              0.3
+            ],
+            "rotation_deg": [
+              0.0,
+              -90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.92,
+              0.92,
+              0.9
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139
+          },
+          {
+            "name": "X-band antenna",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.12,
+              "y": 0.12,
+              "z": 0.02
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.41,
+              -0.25,
+              -0.25
+            ],
+            "rotation_deg": [
+              0.0,
+              -90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.92,
+              0.92,
+              0.9
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139
+          },
+          {
+            "name": "star tracker",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.1,
+              "y": 0.1,
+              "z": 0.1
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.45,
+              0.25,
+              -0.3
+            ],
+            "rotation_deg": [
+              0.0,
+              90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139
+          },
+          {
+            "name": "star tracker baffle",
+            "shape": "cone",
+            "dimensions_m": {
+              "base_diameter": 0.07,
+              "height": 0.12
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.520710678,
+              0.25,
+              -0.229289322
+            ],
+            "rotation_deg": [
+              0.0,
+              -135.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.08,
+              0.08,
+              0.1
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139
+          },
+          {
+            "name": "thruster",
+            "shape": "cone",
+            "dimensions_m": {
+              "base_diameter": 0.06,
+              "height": 0.084
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.3,
+              -0.442,
+              0.42
+            ],
+            "rotation_deg": [
+              -90.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": true,
+            "mass_kg": 0.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": true,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.336,
+            "diffuse_coeff": 0.139
+          },
+          {
+            "name": "primary mirror",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.18,
+              "height": 0.03
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.43,
+              0.1,
+              -0.15
+            ],
+            "rotation_deg": [
+              0.0,
+              -90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": false,
+            "mass_kg": 2.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "material": "zerodur",
+            "subsystem": "payload"
+          },
+          {
+            "name": "secondary mirror",
+            "shape": "cylinder",
+            "dimensions_m": {
+              "diameter": 0.06,
+              "height": 0.02
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.7,
+              0.1,
+              -0.15
+            ],
+            "rotation_deg": [
+              0.0,
+              -90.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": false,
+            "mass_kg": 0.2,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "material": "zerodur",
+            "subsystem": "payload"
+          },
+          {
+            "name": "PCDU",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.24,
+              "y": 0.2,
+              "z": 0.12
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.15,
+              0.15,
+              0.415
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": false,
+            "mass_kg": 6.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "material": "aluminium_6061_t6",
+            "subsystem": "electronics"
+          },
+          {
+            "name": "OBC",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.18,
+              "y": 0.16,
+              "z": 0.08
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.15,
+              0.15,
+              0.435
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": false,
+            "mass_kg": 2.5,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "material": "aluminium_6061_t6",
+            "subsystem": "electronics"
+          },
+          {
+            "name": "X-band transmitter",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.18,
+              "y": 0.14,
+              "z": 0.06
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.15,
+              -0.15,
+              0.445
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": false,
+            "mass_kg": 2.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "material": "aluminium_6061_t6",
+            "subsystem": "comms"
+          },
+          {
+            "name": "mass memory",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.16,
+              "y": 0.14,
+              "z": 0.08
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.15,
+              -0.15,
+              0.435
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": false,
+            "mass_kg": 2.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "material": "aluminium_6061_t6",
+            "subsystem": "electronics"
+          },
+          {
+            "name": "battery string 1",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.25,
+              "y": 0.12,
+              "z": 0.18
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.12,
+              0.315,
+              0.2
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": false,
+            "mass_kg": 4.5,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "battery"
+          },
+          {
+            "name": "battery string 2",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.25,
+              "y": 0.12,
+              "z": 0.18
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.12,
+              0.315,
+              -0.1
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": false,
+            "mass_kg": 4.5,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "battery"
+          },
+          {
+            "name": "magnetorquer x",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.3,
+              "y": 0.03,
+              "z": 0.03
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.2,
+              0.36,
+              0.3
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": false,
+            "mass_kg": 0.5,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "material": "aluminium_6061_t6",
+            "subsystem": "adcs"
+          },
+          {
+            "name": "payload electronics",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.25,
+              "y": 0.1,
+              "z": 0.2
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.15,
+              -0.325,
+              -0.2
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": false,
+            "mass_kg": 5.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "material": "aluminium_6061_t6",
+            "subsystem": "payload"
+          },
+          {
+            "name": "S-band transceiver",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.15,
+              "y": 0.06,
+              "z": 0.12
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.15,
+              -0.345,
+              -0.25
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": false,
+            "mass_kg": 1.5,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "material": "aluminium_6061_t6",
+            "subsystem": "comms"
+          },
+          {
+            "name": "GNSS receiver",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.12,
+              "y": 0.04,
+              "z": 0.1
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.15,
+              -0.355,
+              0.1
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": false,
+            "mass_kg": 0.8,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "material": "aluminium_6061_t6",
+            "subsystem": "adcs"
+          },
+          {
+            "name": "magnetorquer z",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.03,
+              "y": 0.03,
+              "z": 0.3
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.2,
+              -0.36,
+              0.15
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": false,
+            "mass_kg": 0.5,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "material": "aluminium_6061_t6",
+            "subsystem": "adcs"
+          },
+          {
+            "name": "IMU",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.1,
+              "y": 0.12,
+              "z": 0.12
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.325,
+              0.2,
+              -0.2
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": false,
+            "mass_kg": 1.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "material": "aluminium_6061_t6",
+            "subsystem": "adcs"
+          },
+          {
+            "name": "magnetorquer y",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.03,
+              "y": 0.3,
+              "z": 0.03
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.36,
+              -0.1,
+              0.25
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": false,
+            "mass_kg": 0.5,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "material": "aluminium_6061_t6",
+            "subsystem": "adcs"
+          },
+          {
+            "name": "focal plane",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.12,
+              "y": 0.12,
+              "z": 0.12
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.315,
+              0.1,
+              -0.15
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": false,
+            "mass_kg": 1.5,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "material": "aluminium_6061_t6",
+            "subsystem": "payload"
+          },
+          {
+            "name": "reaction wheel 1",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.12,
+              "y": 0.12,
+              "z": 0.08
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.13,
+              0.12,
+              0.15
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": false,
+            "mass_kg": 1.6,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "material": "aluminium_6061_t6",
+            "subsystem": "adcs"
+          },
+          {
+            "name": "reaction wheel 2",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.12,
+              "y": 0.12,
+              "z": 0.08
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.13,
+              0.12,
+              0.15
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": false,
+            "mass_kg": 1.6,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "material": "aluminium_6061_t6",
+            "subsystem": "adcs"
+          },
+          {
+            "name": "reaction wheel 3",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.12,
+              "y": 0.12,
+              "z": 0.08
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              -0.13,
+              -0.12,
+              0.15
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": false,
+            "mass_kg": 1.6,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "material": "aluminium_6061_t6",
+            "subsystem": "adcs"
+          },
+          {
+            "name": "reaction wheel 4",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.12,
+              "y": 0.12,
+              "z": 0.08
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.13,
+              -0.12,
+              0.15
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": false,
+            "mass_kg": 1.6,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "material": "aluminium_6061_t6",
+            "subsystem": "adcs"
+          },
+          {
+            "name": "propellant tank",
+            "shape": "sphere",
+            "dimensions_m": {
+              "diameter": 0.3
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.0,
+              0.0,
+              -0.25
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.78,
+              0.78,
+              0.8
+            ],
+            "visible": false,
+            "mass_kg": 8.0,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1,
+            "subsystem": "propulsion"
+          },
+          {
+            "name": "internal equipment",
+            "shape": "box",
+            "dimensions_m": {
+              "x": 0.4,
+              "y": 0.4,
+              "z": 0.5
+            },
+            "sides": 8,
+            "segments": 16,
+            "mesh_index": null,
+            "mesh_group": "",
+            "position_b_m": [
+              0.124363173,
+              -0.08018559,
+              0.050127365
+            ],
+            "rotation_deg": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color": [
+              0.22,
+              0.22,
+              0.25
+            ],
+            "visible": false,
+            "mass_kg": 27.48,
+            "distribution": "solid",
+            "counts_toward_mass": true,
+            "in_surface_model": false,
+            "excluded_faces": [],
+            "drag_coeff": 2.2,
+            "specular_coeff": 0.3,
+            "diffuse_coeff": 0.1
+          }
+        ],
+        "meshes": [],
+        "mass_properties_source": "computed",
+        "mass_properties": null,
+        "apply_mass_properties": true,
+        "apply_facets": true,
+        "face_properties": [
+          {
+            "part": "array panel 1",
+            "face": "+z",
+            "material": "",
+            "diffuse_coeff": 0.16,
+            "specular_coeff": 0.16
+          },
+          {
+            "part": "array panel 1",
+            "face": "-z",
+            "material": "",
+            "diffuse_coeff": 0.56,
+            "specular_coeff": 0.0
+          },
+          {
+            "part": "array panel 2",
+            "face": "+z",
+            "material": "",
+            "diffuse_coeff": 0.16,
+            "specular_coeff": 0.16
+          },
+          {
+            "part": "array panel 2",
+            "face": "-z",
+            "material": "",
+            "diffuse_coeff": 0.56,
+            "specular_coeff": 0.0
+          }
+        ]
+      },
+      "thermal": {
+        "version": 1,
+        "nodes": [
+          {
+            "name": "primary structure",
+            "parts": [
+              "bus",
+              "internal equipment"
+            ],
+            "mass_kg": 68.1,
+            "specific_heat_table": [
+              [
+                -150.0,
+                608.4
+              ],
+              [
+                -100.0,
+                780.3
+              ],
+              [
+                -50.0,
+                867.5
+              ],
+              [
+                0.0,
+                918.0
+              ],
+              [
+                25.0,
+                950.8
+              ]
+            ],
+            "operating_c": [
+              -40.0,
+              60.0
+            ]
+          },
+          {
+            "name": "panel +x",
+            "parts": [],
+            "mass_kg": 3.5,
+            "specific_heat_table": [
+              [
+                -150.0,
+                608.4
+              ],
+              [
+                -100.0,
+                780.3
+              ],
+              [
+                -50.0,
+                867.5
+              ],
+              [
+                0.0,
+                918.0
+              ],
+              [
+                25.0,
+                950.8
+              ]
+            ],
+            "operating_c": [
+              -50.0,
+              70.0
+            ]
+          },
+          {
+            "name": "panel -x",
+            "parts": [],
+            "mass_kg": 3.5,
+            "specific_heat_table": [
+              [
+                -150.0,
+                608.4
+              ],
+              [
+                -100.0,
+                780.3
+              ],
+              [
+                -50.0,
+                867.5
+              ],
+              [
+                0.0,
+                918.0
+              ],
+              [
+                25.0,
+                950.8
+              ]
+            ],
+            "operating_c": [
+              -50.0,
+              70.0
+            ]
+          },
+          {
+            "name": "panel +y",
+            "parts": [],
+            "mass_kg": 3.5,
+            "specific_heat_table": [
+              [
+                -150.0,
+                608.4
+              ],
+              [
+                -100.0,
+                780.3
+              ],
+              [
+                -50.0,
+                867.5
+              ],
+              [
+                0.0,
+                918.0
+              ],
+              [
+                25.0,
+                950.8
+              ]
+            ],
+            "operating_c": [
+              -50.0,
+              70.0
+            ]
+          },
+          {
+            "name": "panel -y",
+            "parts": [],
+            "mass_kg": 3.5,
+            "specific_heat_table": [
+              [
+                -150.0,
+                608.4
+              ],
+              [
+                -100.0,
+                780.3
+              ],
+              [
+                -50.0,
+                867.5
+              ],
+              [
+                0.0,
+                918.0
+              ],
+              [
+                25.0,
+                950.8
+              ]
+            ],
+            "operating_c": [
+              -50.0,
+              70.0
+            ]
+          },
+          {
+            "name": "panel +z",
+            "parts": [],
+            "mass_kg": 2.8,
+            "specific_heat_table": [
+              [
+                -150.0,
+                608.4
+              ],
+              [
+                -100.0,
+                780.3
+              ],
+              [
+                -50.0,
+                867.5
+              ],
+              [
+                0.0,
+                918.0
+              ],
+              [
+                25.0,
+                950.8
+              ]
+            ],
+            "operating_c": [
+              -50.0,
+              70.0
+            ]
+          },
+          {
+            "name": "panel -z",
+            "parts": [],
+            "mass_kg": 2.8,
+            "specific_heat_table": [
+              [
+                -150.0,
+                608.4
+              ],
+              [
+                -100.0,
+                780.3
+              ],
+              [
+                -50.0,
+                867.5
+              ],
+              [
+                0.0,
+                918.0
+              ],
+              [
+                25.0,
+                950.8
+              ]
+            ],
+            "operating_c": [
+              -50.0,
+              70.0
+            ]
+          },
+          {
+            "name": "radiator +z",
+            "parts": [
+              "radiator +z"
+            ],
+            "mass_kg": 0.8,
+            "specific_heat_table": [
+              [
+                -150.0,
+                608.4
+              ],
+              [
+                -100.0,
+                780.3
+              ],
+              [
+                -50.0,
+                867.5
+              ],
+              [
+                0.0,
+                918.0
+              ],
+              [
+                25.0,
+                950.8
+              ]
+            ]
+          },
+          {
+            "name": "radiator -y",
+            "parts": [
+              "radiator -y"
+            ],
+            "mass_kg": 0.8,
+            "specific_heat_table": [
+              [
+                -150.0,
+                608.4
+              ],
+              [
+                -100.0,
+                780.3
+              ],
+              [
+                -50.0,
+                867.5
+              ],
+              [
+                0.0,
+                918.0
+              ],
+              [
+                25.0,
+                950.8
+              ]
+            ]
+          },
+          {
+            "name": "array panel 1",
+            "parts": [
+              "array panel 1"
+            ],
+            "operating_c": [
+              -100.0,
+              110.0
+            ]
+          },
+          {
+            "name": "array panel 2",
+            "parts": [
+              "array panel 2"
+            ],
+            "operating_c": [
+              -100.0,
+              110.0
+            ]
+          },
+          {
+            "name": "telescope",
+            "parts": [
+              "telescope"
+            ],
+            "operating_c": [
+              -40.0,
+              50.0
+            ]
+          },
+          {
+            "name": "telescope aperture",
+            "parts": [
+              "telescope aperture"
+            ],
+            "mass_kg": 0.3,
+            "material": "aluminium_6061_t6"
+          },
+          {
+            "name": "primary mirror",
+            "parts": [
+              "primary mirror"
+            ],
+            "operating_c": [
+              10.0,
+              30.0
+            ],
+            "survival_c": [
+              -20.0,
+              50.0
+            ]
+          },
+          {
+            "name": "secondary mirror",
+            "parts": [
+              "secondary mirror"
+            ],
+            "operating_c": [
+              -10.0,
+              40.0
+            ]
+          },
+          {
+            "name": "star tracker",
+            "parts": [
+              "star tracker",
+              "star tracker baffle"
+            ],
+            "mass_kg": 1.2,
+            "material": "aluminium_6061_t6",
+            "operating_c": [
+              -30.0,
+              60.0
+            ],
+            "survival_c": [
+              -40.0,
+              70.0
+            ]
+          },
+          {
+            "name": "S-band patch",
+            "parts": [
+              "S-band patch"
+            ],
+            "mass_kg": 0.3,
+            "material": "aluminium_6061_t6",
+            "operating_c": [
+              -60.0,
+              90.0
+            ]
+          },
+          {
+            "name": "X-band antenna",
+            "parts": [
+              "X-band antenna"
+            ],
+            "mass_kg": 0.4,
+            "material": "aluminium_6061_t6",
+            "operating_c": [
+              -60.0,
+              90.0
+            ]
+          },
+          {
+            "name": "thruster",
+            "parts": [
+              "thruster"
+            ],
+            "mass_kg": 0.4,
+            "material": "titanium_6al_4v",
+            "operating_c": [
+              10.0,
+              60.0
+            ],
+            "survival_c": [
+              5.0,
+              80.0
+            ]
+          },
+          {
+            "name": "PCDU",
+            "parts": [
+              "PCDU"
+            ],
+            "operating_c": [
+              -20.0,
+              50.0
+            ],
+            "survival_c": [
+              -40.0,
+              70.0
+            ]
+          },
+          {
+            "name": "OBC",
+            "parts": [
+              "OBC"
+            ],
+            "operating_c": [
+              -20.0,
+              50.0
+            ],
+            "survival_c": [
+              -40.0,
+              70.0
+            ]
+          },
+          {
+            "name": "X-band transmitter",
+            "parts": [
+              "X-band transmitter"
+            ],
+            "operating_c": [
+              -20.0,
+              50.0
+            ],
+            "survival_c": [
+              -40.0,
+              70.0
+            ]
+          },
+          {
+            "name": "mass memory",
+            "parts": [
+              "mass memory"
+            ],
+            "operating_c": [
+              -20.0,
+              50.0
+            ],
+            "survival_c": [
+              -40.0,
+              70.0
+            ]
+          },
+          {
+            "name": "battery string 1",
+            "parts": [
+              "battery string 1"
+            ],
+            "specific_heat_j_kg_k": 1000.0,
+            "operating_c": [
+              0.0,
+              30.0
+            ],
+            "survival_c": [
+              -10.0,
+              45.0
+            ]
+          },
+          {
+            "name": "battery string 2",
+            "parts": [
+              "battery string 2"
+            ],
+            "specific_heat_j_kg_k": 1000.0,
+            "operating_c": [
+              0.0,
+              30.0
+            ],
+            "survival_c": [
+              -10.0,
+              45.0
+            ]
+          },
+          {
+            "name": "magnetorquer x",
+            "parts": [
+              "magnetorquer x"
+            ],
+            "operating_c": [
+              -40.0,
+              70.0
+            ],
+            "survival_c": [
+              -50.0,
+              80.0
+            ]
+          },
+          {
+            "name": "payload electronics",
+            "parts": [
+              "payload electronics"
+            ],
+            "operating_c": [
+              -20.0,
+              50.0
+            ],
+            "survival_c": [
+              -40.0,
+              70.0
+            ]
+          },
+          {
+            "name": "S-band transceiver",
+            "parts": [
+              "S-band transceiver"
+            ],
+            "operating_c": [
+              -20.0,
+              50.0
+            ],
+            "survival_c": [
+              -40.0,
+              70.0
+            ]
+          },
+          {
+            "name": "GNSS receiver",
+            "parts": [
+              "GNSS receiver"
+            ],
+            "operating_c": [
+              -20.0,
+              60.0
+            ],
+            "survival_c": [
+              -40.0,
+              70.0
+            ]
+          },
+          {
+            "name": "magnetorquer z",
+            "parts": [
+              "magnetorquer z"
+            ],
+            "operating_c": [
+              -40.0,
+              70.0
+            ],
+            "survival_c": [
+              -50.0,
+              80.0
+            ]
+          },
+          {
+            "name": "IMU",
+            "parts": [
+              "IMU"
+            ],
+            "operating_c": [
+              -20.0,
+              60.0
+            ],
+            "survival_c": [
+              -40.0,
+              70.0
+            ]
+          },
+          {
+            "name": "magnetorquer y",
+            "parts": [
+              "magnetorquer y"
+            ],
+            "operating_c": [
+              -40.0,
+              70.0
+            ],
+            "survival_c": [
+              -50.0,
+              80.0
+            ]
+          },
+          {
+            "name": "focal plane",
+            "parts": [
+              "focal plane"
+            ],
+            "operating_c": [
+              5.0,
+              35.0
+            ],
+            "survival_c": [
+              -30.0,
+              50.0
+            ]
+          },
+          {
+            "name": "reaction wheel 1",
+            "parts": [
+              "reaction wheel 1"
+            ],
+            "operating_c": [
+              -20.0,
+              60.0
+            ],
+            "survival_c": [
+              -30.0,
+              70.0
+            ]
+          },
+          {
+            "name": "reaction wheel 2",
+            "parts": [
+              "reaction wheel 2"
+            ],
+            "operating_c": [
+              -20.0,
+              60.0
+            ],
+            "survival_c": [
+              -30.0,
+              70.0
+            ]
+          },
+          {
+            "name": "reaction wheel 3",
+            "parts": [
+              "reaction wheel 3"
+            ],
+            "operating_c": [
+              -20.0,
+              60.0
+            ],
+            "survival_c": [
+              -30.0,
+              70.0
+            ]
+          },
+          {
+            "name": "reaction wheel 4",
+            "parts": [
+              "reaction wheel 4"
+            ],
+            "operating_c": [
+              -20.0,
+              60.0
+            ],
+            "survival_c": [
+              -30.0,
+              70.0
+            ]
+          },
+          {
+            "name": "propellant tank",
+            "parts": [
+              "propellant tank"
+            ],
+            "capacitance_j_k": 19532.6,
+            "operating_c": [
+              5.0,
+              40.0
+            ],
+            "survival_c": [
+              3.0,
+              50.0
+            ]
+          },
+          {
+            "name": "propellant lines",
+            "parts": [],
+            "capacitance_j_k": 125.0,
+            "operating_c": [
+              5.0,
+              50.0
+            ],
+            "survival_c": [
+              3.0,
+              60.0
+            ]
+          }
+        ],
+        "faces": [
+          {
+            "part": "bus",
+            "face": "+x",
+            "node": "panel +x",
+            "coating": "kapton_al_siox_1mil",
+            "mli_effective_emittance": 0.02,
+            "radiator": false
+          },
+          {
+            "part": "bus",
+            "face": "-x",
+            "node": "panel -x",
+            "coating": "kapton_al_siox_1mil",
+            "mli_effective_emittance": 0.02,
+            "radiator": false
+          },
+          {
+            "part": "bus",
+            "face": "+y",
+            "node": "panel +y",
+            "coating": "kapton_al_siox_1mil",
+            "mli_effective_emittance": 0.02,
+            "radiator": false
+          },
+          {
+            "part": "bus",
+            "face": "-y",
+            "node": "panel -y",
+            "coating": "kapton_al_siox_1mil",
+            "mli_effective_emittance": 0.02,
+            "radiator": false
+          },
+          {
+            "part": "bus",
+            "face": "+z",
+            "node": "panel +z",
+            "coating": "kapton_al_siox_1mil",
+            "mli_effective_emittance": 0.02,
+            "radiator": false
+          },
+          {
+            "part": "bus",
+            "face": "-z",
+            "node": "panel -z",
+            "coating": "kapton_al_siox_1mil",
+            "mli_effective_emittance": 0.02,
+            "radiator": false
+          },
+          {
+            "part": "radiator +z",
+            "coating": "white_paint_a276",
+            "radiator": true
+          },
+          {
+            "part": "radiator -y",
+            "coating": "white_paint_a276",
+            "radiator": true
+          },
+          {
+            "part": "array panel 1",
+            "face": "+z",
+            "coating": "solar_cell_triple_junction",
+            "radiator": false
+          },
+          {
+            "part": "array panel 1",
+            "face": "-z",
+            "coating": "black_paint_z306",
+            "radiator": false
+          },
+          {
+            "part": "array panel 2",
+            "face": "+z",
+            "coating": "solar_cell_triple_junction",
+            "radiator": false
+          },
+          {
+            "part": "array panel 2",
+            "face": "-z",
+            "coating": "black_paint_z306",
+            "radiator": false
+          },
+          {
+            "part": "telescope",
+            "coating": "kapton_al_siox_1mil",
+            "mli_effective_emittance": 0.02,
+            "radiator": false
+          },
+          {
+            "part": "telescope aperture",
+            "coating": "black_paint_z306",
+            "radiator": false
+          },
+          {
+            "part": "star tracker",
+            "coating": "white_paint_a276",
+            "radiator": false
+          },
+          {
+            "part": "star tracker baffle",
+            "coating": "black_anodise",
+            "radiator": false
+          },
+          {
+            "part": "S-band patch",
+            "coating": "white_paint_s13g",
+            "radiator": false
+          },
+          {
+            "part": "X-band antenna",
+            "coating": "white_paint_s13g",
+            "radiator": false
+          },
+          {
+            "part": "thruster",
+            "coating": "machined_stainless_steel",
+            "radiator": false
+          }
+        ],
+        "conductors": [
+          {
+            "name": "edge +x/+y",
+            "a": "panel +x",
+            "b": "panel +y",
+            "kind": "material",
+            "conductivity_w_m_k": 151.3,
+            "length_m": 0.05,
+            "section_m2": 0.0002
+          },
+          {
+            "name": "edge +x/-y",
+            "a": "panel +x",
+            "b": "panel -y",
+            "kind": "material",
+            "conductivity_w_m_k": 151.3,
+            "length_m": 0.05,
+            "section_m2": 0.0002
+          },
+          {
+            "name": "edge +x/+z",
+            "a": "panel +x",
+            "b": "panel +z",
+            "kind": "material",
+            "conductivity_w_m_k": 151.3,
+            "length_m": 0.05,
+            "section_m2": 0.00016
+          },
+          {
+            "name": "edge +x/-z",
+            "a": "panel +x",
+            "b": "panel -z",
+            "kind": "material",
+            "conductivity_w_m_k": 151.3,
+            "length_m": 0.05,
+            "section_m2": 0.00016
+          },
+          {
+            "name": "edge -x/+y",
+            "a": "panel -x",
+            "b": "panel +y",
+            "kind": "material",
+            "conductivity_w_m_k": 151.3,
+            "length_m": 0.05,
+            "section_m2": 0.0002
+          },
+          {
+            "name": "edge -x/-y",
+            "a": "panel -x",
+            "b": "panel -y",
+            "kind": "material",
+            "conductivity_w_m_k": 151.3,
+            "length_m": 0.05,
+            "section_m2": 0.0002
+          },
+          {
+            "name": "edge -x/+z",
+            "a": "panel -x",
+            "b": "panel +z",
+            "kind": "material",
+            "conductivity_w_m_k": 151.3,
+            "length_m": 0.05,
+            "section_m2": 0.00016
+          },
+          {
+            "name": "edge -x/-z",
+            "a": "panel -x",
+            "b": "panel -z",
+            "kind": "material",
+            "conductivity_w_m_k": 151.3,
+            "length_m": 0.05,
+            "section_m2": 0.00016
+          },
+          {
+            "name": "edge +y/+z",
+            "a": "panel +y",
+            "b": "panel +z",
+            "kind": "material",
+            "conductivity_w_m_k": 151.3,
+            "length_m": 0.05,
+            "section_m2": 0.00016
+          },
+          {
+            "name": "edge +y/-z",
+            "a": "panel +y",
+            "b": "panel -z",
+            "kind": "material",
+            "conductivity_w_m_k": 151.3,
+            "length_m": 0.05,
+            "section_m2": 0.00016
+          },
+          {
+            "name": "edge -y/+z",
+            "a": "panel -y",
+            "b": "panel +z",
+            "kind": "material",
+            "conductivity_w_m_k": 151.3,
+            "length_m": 0.05,
+            "section_m2": 0.00016
+          },
+          {
+            "name": "edge -y/-z",
+            "a": "panel -y",
+            "b": "panel -z",
+            "kind": "material",
+            "conductivity_w_m_k": 151.3,
+            "length_m": 0.05,
+            "section_m2": 0.00016
+          },
+          {
+            "name": "PCDU mount",
+            "a": "PCDU",
+            "b": "panel +z",
+            "kind": "contact",
+            "contact_area_m2": 0.048,
+            "contact_coefficient_w_m2_k": 2639.122
+          },
+          {
+            "name": "OBC mount",
+            "a": "OBC",
+            "b": "panel +z",
+            "kind": "contact",
+            "contact_area_m2": 0.0288,
+            "contact_coefficient_w_m2_k": 2639.122
+          },
+          {
+            "name": "X-band transmitter mount",
+            "a": "X-band transmitter",
+            "b": "panel +z",
+            "kind": "contact",
+            "contact_area_m2": 0.0252,
+            "contact_coefficient_w_m2_k": 2639.122
+          },
+          {
+            "name": "mass memory mount",
+            "a": "mass memory",
+            "b": "panel +z",
+            "kind": "contact",
+            "contact_area_m2": 0.0224,
+            "contact_coefficient_w_m2_k": 2639.122
+          },
+          {
+            "name": "battery string 1 isolators",
+            "a": "battery string 1",
+            "b": "panel +y",
+            "kind": "value",
+            "conductance_w_k": 0.2
+          },
+          {
+            "name": "battery string 2 isolators",
+            "a": "battery string 2",
+            "b": "panel +y",
+            "kind": "value",
+            "conductance_w_k": 0.2
+          },
+          {
+            "name": "magnetorquer x mount",
+            "a": "magnetorquer x",
+            "b": "panel +y",
+            "kind": "contact",
+            "contact_area_m2": 0.009,
+            "contact_coefficient_w_m2_k": 136.352
+          },
+          {
+            "name": "payload electronics mount",
+            "a": "payload electronics",
+            "b": "panel -y",
+            "kind": "contact",
+            "contact_area_m2": 0.05,
+            "contact_coefficient_w_m2_k": 2639.122
+          },
+          {
+            "name": "S-band transceiver mount",
+            "a": "S-band transceiver",
+            "b": "panel -y",
+            "kind": "contact",
+            "contact_area_m2": 0.018,
+            "contact_coefficient_w_m2_k": 2639.122
+          },
+          {
+            "name": "GNSS receiver mount",
+            "a": "GNSS receiver",
+            "b": "panel -y",
+            "kind": "contact",
+            "contact_area_m2": 0.012,
+            "contact_coefficient_w_m2_k": 2639.122
+          },
+          {
+            "name": "magnetorquer z mount",
+            "a": "magnetorquer z",
+            "b": "panel -y",
+            "kind": "contact",
+            "contact_area_m2": 0.009,
+            "contact_coefficient_w_m2_k": 136.352
+          },
+          {
+            "name": "IMU mount",
+            "a": "IMU",
+            "b": "panel +x",
+            "kind": "contact",
+            "contact_area_m2": 0.0144,
+            "contact_coefficient_w_m2_k": 2639.122
+          },
+          {
+            "name": "magnetorquer y mount",
+            "a": "magnetorquer y",
+            "b": "panel +x",
+            "kind": "contact",
+            "contact_area_m2": 0.009,
+            "contact_coefficient_w_m2_k": 136.352
+          },
+          {
+            "name": "focal plane flexures",
+            "a": "focal plane",
+            "b": "panel -x",
+            "kind": "value",
+            "conductance_w_k": 0.05
+          },
+          {
+            "name": "reaction wheel 1 mount",
+            "a": "reaction wheel 1",
+            "b": "primary structure",
+            "kind": "contact",
+            "contact_area_m2": 0.0096,
+            "contact_coefficient_w_m2_k": 136.352
+          },
+          {
+            "name": "reaction wheel 2 mount",
+            "a": "reaction wheel 2",
+            "b": "primary structure",
+            "kind": "contact",
+            "contact_area_m2": 0.0096,
+            "contact_coefficient_w_m2_k": 136.352
+          },
+          {
+            "name": "reaction wheel 3 mount",
+            "a": "reaction wheel 3",
+            "b": "primary structure",
+            "kind": "contact",
+            "contact_area_m2": 0.0096,
+            "contact_coefficient_w_m2_k": 136.352
+          },
+          {
+            "name": "reaction wheel 4 mount",
+            "a": "reaction wheel 4",
+            "b": "primary structure",
+            "kind": "contact",
+            "contact_area_m2": 0.0096,
+            "contact_coefficient_w_m2_k": 136.352
+          },
+          {
+            "name": "propellant tank tabs",
+            "a": "propellant tank",
+            "b": "primary structure",
+            "kind": "value",
+            "conductance_w_k": 0.15
+          },
+          {
+            "name": "radiator +z bond",
+            "a": "radiator +z",
+            "b": "panel +z",
+            "kind": "contact",
+            "contact_area_m2": 0.080202,
+            "contact_coefficient_w_m2_k": 2639.122
+          },
+          {
+            "name": "radiator -y bond",
+            "a": "radiator -y",
+            "b": "panel -y",
+            "kind": "contact",
+            "contact_area_m2": 0.207265,
+            "contact_coefficient_w_m2_k": 2639.122
+          },
+          {
+            "name": "panel +x frame",
+            "a": "panel +x",
+            "b": "primary structure",
+            "kind": "contact",
+            "contact_area_m2": 0.01,
+            "contact_coefficient_w_m2_k": 136.352
+          },
+          {
+            "name": "panel -x frame",
+            "a": "panel -x",
+            "b": "primary structure",
+            "kind": "contact",
+            "contact_area_m2": 0.01,
+            "contact_coefficient_w_m2_k": 136.352
+          },
+          {
+            "name": "panel +y frame",
+            "a": "panel +y",
+            "b": "primary structure",
+            "kind": "contact",
+            "contact_area_m2": 0.01,
+            "contact_coefficient_w_m2_k": 136.352
+          },
+          {
+            "name": "panel -y frame",
+            "a": "panel -y",
+            "b": "primary structure",
+            "kind": "contact",
+            "contact_area_m2": 0.01,
+            "contact_coefficient_w_m2_k": 136.352
+          },
+          {
+            "name": "panel +z frame",
+            "a": "panel +z",
+            "b": "primary structure",
+            "kind": "contact",
+            "contact_area_m2": 0.02,
+            "contact_coefficient_w_m2_k": 136.352
+          },
+          {
+            "name": "panel -z frame",
+            "a": "panel -z",
+            "b": "primary structure",
+            "kind": "contact",
+            "contact_area_m2": 0.02,
+            "contact_coefficient_w_m2_k": 136.352
+          },
+          {
+            "name": "focal plane strap",
+            "a": "focal plane",
+            "b": "radiator -y",
+            "kind": "material",
+            "conductivity_w_m_k": 390.0,
+            "length_m": 0.35,
+            "section_m2": 0.0018
+          },
+          {
+            "name": "telescope bipods",
+            "a": "telescope",
+            "b": "panel -x",
+            "kind": "value",
+            "conductance_w_k": 0.05
+          },
+          {
+            "name": "telescope aperture ring",
+            "a": "telescope aperture",
+            "b": "telescope",
+            "kind": "value",
+            "conductance_w_k": 0.1
+          },
+          {
+            "name": "primary mirror flexures",
+            "a": "primary mirror",
+            "b": "telescope",
+            "kind": "value",
+            "conductance_w_k": 0.08
+          },
+          {
+            "name": "secondary mirror spider",
+            "a": "secondary mirror",
+            "b": "telescope",
+            "kind": "value",
+            "conductance_w_k": 0.01
+          },
+          {
+            "name": "star tracker bracket",
+            "a": "star tracker",
+            "b": "panel +x",
+            "kind": "contact",
+            "contact_area_m2": 0.01,
+            "contact_coefficient_w_m2_k": 136.352
+          },
+          {
+            "name": "S-band patch mount",
+            "a": "S-band patch",
+            "b": "panel -x",
+            "kind": "contact",
+            "contact_area_m2": 0.0225,
+            "contact_coefficient_w_m2_k": 136.352
+          },
+          {
+            "name": "X-band antenna mount",
+            "a": "X-band antenna",
+            "b": "panel -x",
+            "kind": "contact",
+            "contact_area_m2": 0.0144,
+            "contact_coefficient_w_m2_k": 136.352
+          },
+          {
+            "name": "thruster standoffs",
+            "a": "thruster",
+            "b": "panel -y",
+            "kind": "value",
+            "conductance_w_k": 0.05
+          },
+          {
+            "name": "thruster to lines",
+            "a": "thruster",
+            "b": "propellant lines",
+            "kind": "value",
+            "conductance_w_k": 0.05
+          },
+          {
+            "name": "lines to tank",
+            "a": "propellant lines",
+            "b": "propellant tank",
+            "kind": "value",
+            "conductance_w_k": 0.05
+          },
+          {
+            "name": "lines clamps",
+            "a": "propellant lines",
+            "b": "panel -y",
+            "kind": "value",
+            "conductance_w_k": 0.1
+          },
+          {
+            "name": "array yoke",
+            "a": "array panel 1",
+            "b": "panel -z",
+            "kind": "value",
+            "conductance_w_k": 0.1
+          },
+          {
+            "name": "array hinge",
+            "a": "array panel 1",
+            "b": "array panel 2",
+            "kind": "value",
+            "conductance_w_k": 0.1
+          }
+        ],
+        "heat_pipes": [
+          {
+            "name": "X-band heat pipe",
+            "a": "X-band transmitter",
+            "b": "radiator +z",
+            "conductance_w_k": 6.0,
+            "operating_c": [
+              -40.0,
+              80.0
+            ],
+            "off_conductance_w_k": 0.01
+          },
+          {
+            "name": "payload heat pipe",
+            "a": "payload electronics",
+            "b": "radiator -y",
+            "conductance_w_k": 6.0,
+            "operating_c": [
+              -40.0,
+              80.0
+            ],
+            "off_conductance_w_k": 0.01
+          }
+        ],
+        "radiative_links": [
+          {
+            "name": "PCDU to panel +x",
+            "a": "PCDU",
+            "b": "panel +x",
+            "effective_area_m2": 0.0251
+          },
+          {
+            "name": "PCDU to panel -x",
+            "a": "PCDU",
+            "b": "panel -x",
+            "effective_area_m2": 0.0251
+          },
+          {
+            "name": "PCDU to panel +y",
+            "a": "PCDU",
+            "b": "panel +y",
+            "effective_area_m2": 0.0251
+          },
+          {
+            "name": "PCDU to panel -y",
+            "a": "PCDU",
+            "b": "panel -y",
+            "effective_area_m2": 0.0251
+          },
+          {
+            "name": "PCDU to panel -z",
+            "a": "PCDU",
+            "b": "panel -z",
+            "effective_area_m2": 0.0201
+          },
+          {
+            "name": "OBC to panel +x",
+            "a": "OBC",
+            "b": "panel +x",
+            "effective_area_m2": 0.0163
+          },
+          {
+            "name": "OBC to panel -x",
+            "a": "OBC",
+            "b": "panel -x",
+            "effective_area_m2": 0.0163
+          },
+          {
+            "name": "OBC to panel +y",
+            "a": "OBC",
+            "b": "panel +y",
+            "effective_area_m2": 0.0163
+          },
+          {
+            "name": "OBC to panel -y",
+            "a": "OBC",
+            "b": "panel -y",
+            "effective_area_m2": 0.0163
+          },
+          {
+            "name": "X-band transmitter to panel +x",
+            "a": "X-band transmitter",
+            "b": "panel +x",
+            "effective_area_m2": 0.05
+          },
+          {
+            "name": "mass memory to panel +x",
+            "a": "mass memory",
+            "b": "panel +x",
+            "effective_area_m2": 0.0553
+          },
+          {
+            "name": "battery string 1 to panel +x",
+            "a": "battery string 1",
+            "b": "panel +x",
+            "effective_area_m2": 0.0253
+          },
+          {
+            "name": "battery string 1 to panel -x",
+            "a": "battery string 1",
+            "b": "panel -x",
+            "effective_area_m2": 0.0253
+          },
+          {
+            "name": "battery string 1 to panel -y",
+            "a": "battery string 1",
+            "b": "panel -y",
+            "effective_area_m2": 0.0253
+          },
+          {
+            "name": "battery string 1 to panel +z",
+            "a": "battery string 1",
+            "b": "panel +z",
+            "effective_area_m2": 0.0203
+          },
+          {
+            "name": "battery string 1 to panel -z",
+            "a": "battery string 1",
+            "b": "panel -z",
+            "effective_area_m2": 0.0203
+          },
+          {
+            "name": "battery string 2 to panel +x",
+            "a": "battery string 2",
+            "b": "panel +x",
+            "effective_area_m2": 0.0253
+          },
+          {
+            "name": "battery string 2 to panel -x",
+            "a": "battery string 2",
+            "b": "panel -x",
+            "effective_area_m2": 0.0253
+          },
+          {
+            "name": "battery string 2 to panel -y",
+            "a": "battery string 2",
+            "b": "panel -y",
+            "effective_area_m2": 0.0253
+          },
+          {
+            "name": "battery string 2 to panel +z",
+            "a": "battery string 2",
+            "b": "panel +z",
+            "effective_area_m2": 0.0203
+          },
+          {
+            "name": "battery string 2 to panel -z",
+            "a": "battery string 2",
+            "b": "panel -z",
+            "effective_area_m2": 0.0203
+          },
+          {
+            "name": "magnetorquer x to panel +x",
+            "a": "magnetorquer x",
+            "b": "panel +x",
+            "effective_area_m2": 0.0226
+          },
+          {
+            "name": "payload electronics to panel +x",
+            "a": "payload electronics",
+            "b": "panel +x",
+            "effective_area_m2": 0.0239
+          },
+          {
+            "name": "payload electronics to panel -x",
+            "a": "payload electronics",
+            "b": "panel -x",
+            "effective_area_m2": 0.0239
+          },
+          {
+            "name": "payload electronics to panel +y",
+            "a": "payload electronics",
+            "b": "panel +y",
+            "effective_area_m2": 0.0239
+          },
+          {
+            "name": "payload electronics to panel +z",
+            "a": "payload electronics",
+            "b": "panel +z",
+            "effective_area_m2": 0.0191
+          },
+          {
+            "name": "payload electronics to panel -z",
+            "a": "payload electronics",
+            "b": "panel -z",
+            "effective_area_m2": 0.0191
+          },
+          {
+            "name": "S-band transceiver to panel +x",
+            "a": "S-band transceiver",
+            "b": "panel +x",
+            "effective_area_m2": 0.0396
+          },
+          {
+            "name": "GNSS receiver to panel +x",
+            "a": "GNSS receiver",
+            "b": "panel +x",
+            "effective_area_m2": 0.0233
+          },
+          {
+            "name": "magnetorquer z to panel +x",
+            "a": "magnetorquer z",
+            "b": "panel +x",
+            "effective_area_m2": 0.0226
+          },
+          {
+            "name": "IMU to panel -x",
+            "a": "IMU",
+            "b": "panel -x",
+            "effective_area_m2": 0.049
+          },
+          {
+            "name": "magnetorquer y to panel -x",
+            "a": "magnetorquer y",
+            "b": "panel -x",
+            "effective_area_m2": 0.0226
+          },
+          {
+            "name": "focal plane to panel +x",
+            "a": "focal plane",
+            "b": "panel +x",
+            "effective_area_m2": 0.0189
+          },
+          {
+            "name": "focal plane to panel +y",
+            "a": "focal plane",
+            "b": "panel +y",
+            "effective_area_m2": 0.0189
+          },
+          {
+            "name": "focal plane to panel -y",
+            "a": "focal plane",
+            "b": "panel -y",
+            "effective_area_m2": 0.0189
+          },
+          {
+            "name": "reaction wheel 1 to panel +x",
+            "a": "reaction wheel 1",
+            "b": "panel +x",
+            "effective_area_m2": 0.0453
+          },
+          {
+            "name": "reaction wheel 2 to panel +x",
+            "a": "reaction wheel 2",
+            "b": "panel +x",
+            "effective_area_m2": 0.0453
+          },
+          {
+            "name": "reaction wheel 3 to panel +x",
+            "a": "reaction wheel 3",
+            "b": "panel +x",
+            "effective_area_m2": 0.0453
+          },
+          {
+            "name": "reaction wheel 4 to panel +x",
+            "a": "reaction wheel 4",
+            "b": "panel +x",
+            "effective_area_m2": 0.0453
+          },
+          {
+            "name": "propellant tank to panel +x",
+            "a": "propellant tank",
+            "b": "panel +x",
+            "effective_area_m2": 0.0084
+          },
+          {
+            "name": "panel +x to panel -x",
+            "a": "panel +x",
+            "b": "panel -x",
+            "effective_area_m2": 0.1122
+          },
+          {
+            "name": "panel +x to panel +y",
+            "a": "panel +x",
+            "b": "panel +y",
+            "effective_area_m2": 0.1122
+          },
+          {
+            "name": "panel +x to panel -y",
+            "a": "panel +x",
+            "b": "panel -y",
+            "effective_area_m2": 0.1122
+          },
+          {
+            "name": "panel +x to panel +z",
+            "a": "panel +x",
+            "b": "panel +z",
+            "effective_area_m2": 0.0898
+          },
+          {
+            "name": "panel +x to panel -z",
+            "a": "panel +x",
+            "b": "panel -z",
+            "effective_area_m2": 0.0898
+          },
+          {
+            "name": "panel -x to panel +y",
+            "a": "panel -x",
+            "b": "panel +y",
+            "effective_area_m2": 0.1122
+          },
+          {
+            "name": "panel -x to panel -y",
+            "a": "panel -x",
+            "b": "panel -y",
+            "effective_area_m2": 0.1122
+          },
+          {
+            "name": "panel -x to panel +z",
+            "a": "panel -x",
+            "b": "panel +z",
+            "effective_area_m2": 0.0898
+          },
+          {
+            "name": "panel -x to panel -z",
+            "a": "panel -x",
+            "b": "panel -z",
+            "effective_area_m2": 0.0898
+          },
+          {
+            "name": "panel +y to panel -y",
+            "a": "panel +y",
+            "b": "panel -y",
+            "effective_area_m2": 0.1122
+          },
+          {
+            "name": "panel +y to panel +z",
+            "a": "panel +y",
+            "b": "panel +z",
+            "effective_area_m2": 0.0898
+          },
+          {
+            "name": "panel +y to panel -z",
+            "a": "panel +y",
+            "b": "panel -z",
+            "effective_area_m2": 0.0898
+          },
+          {
+            "name": "panel -y to panel +z",
+            "a": "panel -y",
+            "b": "panel +z",
+            "effective_area_m2": 0.0898
+          },
+          {
+            "name": "panel -y to panel -z",
+            "a": "panel -y",
+            "b": "panel -z",
+            "effective_area_m2": 0.0898
+          },
+          {
+            "name": "panel +z to panel -z",
+            "a": "panel +z",
+            "b": "panel -z",
+            "effective_area_m2": 0.0718
+          },
+          {
+            "name": "primary mirror to tube",
+            "a": "primary mirror",
+            "b": "telescope",
+            "effective_area_m2": 0.01
+          },
+          {
+            "name": "secondary mirror to tube",
+            "a": "secondary mirror",
+            "b": "telescope",
+            "effective_area_m2": 0.002
+          },
+          {
+            "name": "secondary mirror to aperture",
+            "a": "secondary mirror",
+            "b": "telescope aperture",
+            "effective_area_m2": 0.001
+          }
+        ],
+        "dissipations": [
+          {
+            "name": "PCDU",
+            "node": "PCDU",
+            "power_w": 12.0
+          },
+          {
+            "name": "OBC",
+            "node": "OBC",
+            "power_w": 8.0
+          },
+          {
+            "name": "X-band transmitter",
+            "node": "X-band transmitter",
+            "power_w": 0.0
+          },
+          {
+            "name": "mass memory",
+            "node": "mass memory",
+            "power_w": 6.0
+          },
+          {
+            "name": "battery string 1",
+            "node": "battery string 1",
+            "power_w": 1.5
+          },
+          {
+            "name": "battery string 2",
+            "node": "battery string 2",
+            "power_w": 1.5
+          },
+          {
+            "name": "magnetorquer x",
+            "node": "magnetorquer x",
+            "power_w": 0.5
+          },
+          {
+            "name": "payload electronics",
+            "node": "payload electronics",
+            "power_w": 10.0
+          },
+          {
+            "name": "S-band transceiver",
+            "node": "S-band transceiver",
+            "power_w": 6.0
+          },
+          {
+            "name": "GNSS receiver",
+            "node": "GNSS receiver",
+            "power_w": 2.5
+          },
+          {
+            "name": "magnetorquer z",
+            "node": "magnetorquer z",
+            "power_w": 0.5
+          },
+          {
+            "name": "IMU",
+            "node": "IMU",
+            "power_w": 4.0
+          },
+          {
+            "name": "magnetorquer y",
+            "node": "magnetorquer y",
+            "power_w": 0.5
+          },
+          {
+            "name": "focal plane",
+            "node": "focal plane",
+            "power_w": 2.0
+          },
+          {
+            "name": "reaction wheel 1",
+            "node": "reaction wheel 1",
+            "power_w": 3.0
+          },
+          {
+            "name": "reaction wheel 2",
+            "node": "reaction wheel 2",
+            "power_w": 3.0
+          },
+          {
+            "name": "reaction wheel 3",
+            "node": "reaction wheel 3",
+            "power_w": 3.0
+          },
+          {
+            "name": "reaction wheel 4",
+            "node": "reaction wheel 4",
+            "power_w": 3.0
+          },
+          {
+            "name": "primary mirror trim heater",
+            "node": "primary mirror",
+            "power_w": 1.2
+          },
+          {
+            "name": "focal plane control heater",
+            "node": "focal plane",
+            "power_w": 9.0
+          },
+          {
+            "name": "tank heater",
+            "node": "propellant tank",
+            "power_w": 2.0
+          },
+          {
+            "name": "lines heater",
+            "node": "propellant lines",
+            "power_w": 1.3
+          },
+          {
+            "name": "thruster valve heater",
+            "node": "thruster",
+            "power_w": 1.0
+          }
+        ],
+        "heaters": [
+          {
+            "name": "battery string 1 heater",
+            "node": "battery string 1",
+            "power_w": 5.0,
+            "on_c": 3.0,
+            "off_c": 6.0,
+            "enabled": true
+          },
+          {
+            "name": "battery string 2 heater",
+            "node": "battery string 2",
+            "power_w": 5.0,
+            "on_c": 3.0,
+            "off_c": 6.0,
+            "enabled": true
+          }
+        ],
+        "cases": [
+          {
+            "name": "nominal standby",
+            "preset": "nominal"
+          },
+          {
+            "name": "hot operational BOL",
+            "preset": "hot",
+            "overrides": {
+              "dissipations[PCDU].power_w": 15.0,
+              "dissipations[mass memory].power_w": 10.0,
+              "dissipations[X-band transmitter].power_w": 12.0,
+              "dissipations[payload electronics].power_w": 22.0,
+              "dissipations[focal plane control heater].power_w": 0.0,
+              "dissipations[focal plane].power_w": 6.0
+            }
+          },
+          {
+            "name": "hot operational EOL",
+            "preset": "hot",
+            "overrides": {
+              "dissipations[PCDU].power_w": 15.0,
+              "dissipations[mass memory].power_w": 10.0,
+              "dissipations[X-band transmitter].power_w": 12.0,
+              "dissipations[payload electronics].power_w": 22.0,
+              "dissipations[focal plane control heater].power_w": 0.0,
+              "dissipations[focal plane].power_w": 6.0,
+              "faces[radiator +z].coating": "white_paint_a276_uv_1036esh",
+              "faces[radiator -y].coating": "white_paint_a276_uv_1036esh",
+              "faces[bus:+x].coating": "kapton_al_siox_1mil_uv_2400esh",
+              "faces[bus:-x].coating": "kapton_al_siox_1mil_uv_2400esh",
+              "faces[bus:+y].coating": "kapton_al_siox_1mil_uv_2400esh",
+              "faces[bus:-y].coating": "kapton_al_siox_1mil_uv_2400esh",
+              "faces[bus:+z].coating": "kapton_al_siox_1mil_uv_2400esh",
+              "faces[bus:-z].coating": "kapton_al_siox_1mil_uv_2400esh",
+              "faces[telescope].coating": "kapton_al_siox_1mil_uv_2400esh"
+            }
+          },
+          {
+            "name": "cold standby",
+            "preset": "cold"
+          },
+          {
+            "name": "cold safe mode",
+            "preset": "cold",
+            "overrides": {
+              "dissipations[PCDU].power_w": 9.0,
+              "dissipations[mass memory].power_w": 2.0,
+              "dissipations[payload electronics].power_w": 0.0,
+              "dissipations[focal plane].power_w": 0.0,
+              "dissipations[focal plane control heater].power_w": 0.0,
+              "dissipations[reaction wheel 1].power_w": 1.5,
+              "dissipations[reaction wheel 2].power_w": 1.5,
+              "dissipations[reaction wheel 3].power_w": 1.5,
+              "dissipations[reaction wheel 4].power_w": 1.5
+            }
+          }
+        ],
+        "solver": {
+          "time_step_s": 10.0,
+          "tolerance_k": 0.02,
+          "max_orbits": 100
+        },
+        "monte_carlo": {
+          "runs": 20,
+          "seed": 48,
+          "case": "hot operational EOL",
+          "dispersions": [
+            {
+              "path": "faces[radiator +z].absorptance",
+              "sigma": 0.15,
+              "distribution": "normal",
+              "relative": true
+            },
+            {
+              "path": "faces[bus:+z].mli_effective_emittance",
+              "sigma": 0.3,
+              "distribution": "uniform",
+              "relative": true
+            },
+            {
+              "path": "heat_pipes[X-band heat pipe].conductance_w_k",
+              "sigma": 0.2,
+              "distribution": "uniform",
+              "relative": true
+            },
+            {
+              "path": "conductors[PCDU mount].contact_coefficient_w_m2_k",
+              "sigma": 0.3,
+              "distribution": "normal",
+              "relative": true
+            },
+            {
+              "path": "dissipations[payload electronics].power_w",
+              "sigma": 0.1,
+              "distribution": "normal",
+              "relative": true
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "ground_stations": [
+    {
+      "name": "berlin-gs",
+      "latitude_deg": 52.52,
+      "longitude_deg": 13.405,
+      "altitude_m": 34.0,
+      "min_elevation_deg": 10.0,
+      "rx_antenna_gain_dbi": 35.0,
+      "system_noise_temp_k": 150.0
+    }
+  ],
+  "space_weather": {
+    "source": "bundled",
+    "local_file_path": null,
+    "cache_dir": null,
+    "atmosphere_model": "nrlmsise00",
+    "forecast_percentile": 50.0,
+    "msfc_file_path": null
+  },
+  "sim_settings": {
+    "duration_days": 0.15,
+    "dynamics_task_rate_s": 1.0,
+    "integrator": "rkf78",
+    "record_interval_s": 30.0,
+    "seed": 0
+  },
+  "monte_carlo": {
+    "enabled": false,
+    "num_runs": 10,
+    "thread_count": 1,
+    "verbose": false,
+    "dispersions": []
+  },
+  "mission_sequence": [],
+  "fsw_exports": [],
+  "description": "A 150 kg Earth-observation microsatellite with a detailed thermal model: 39 nodes built from its 3D model. It has bolted-joint and strap conductors, two heat pipes, radiation inside the bus, battery heaters, and five cases from cold safe mode to hot end of life.\n\nWhat to look at:\n- Spacecraft > eo-thermal > Thermal model: every unit, panel, mirror and the tank is a node; conductors come from contact coefficients and NIST aluminium data.\n- Run > Thermal, Solve (about 4 min; untick Size the heaters for about 30 s): the bus at 4 to 6 degC in standby, 19 degC hot at begin of life and 27 degC at end of life.\n- Hot end of life: aged radiator paint and MLI lift every unit by about 8 K; the focal plane reaches 32 of its 35 degC.\n- Cold safe mode: the bus falls to -8 degC; the mirror, focal plane and tank leave their ranges, and the battery heaters run all the time (sized at about 6.2 W).\n- Run > Thermal, Studies: a Monte Carlo of hot end of life (20 runs) keeps every node in range; the focal plane reaches about 34 degC.\n\nTry changing:\n- The battery heaters' power (Heat loads): 5 W now, the sizing asks for about 6.2 W.\n- The tank heater's power (Heat loads) in cold safe mode: 2 W keeps the tank at 3.7 degC, under its 5 degC.\n- The radiators' size in the 3D model, then run again and Solve the hot end-of-life case.",
+  "schema_version": 10
+}

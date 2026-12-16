@@ -17,6 +17,18 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-16: template 48 added (decisions DT-1 to DT-7)
+
+No computed output of an existing template changes. Template 48 (an
+Earth-observation microsatellite with a 39-node thermal model) is new,
+with its own baseline: `tests/golden/48_eo_detailed_thermal.json` and its
+hashes in `tests/data/scenario_hashes.json`. The thermal solver is not
+changed.
+
+Checked: the golden test of template 48 passes against the new baseline,
+and `tests/test_scenario_hashes.py` and every other golden file are
+unchanged.
+
 ## 2026-12-16: templates 04, 26, 27, 28, 32, 35, 36, 38, 41 and 43 in more detail (decisions TD-W2-1 to TD-W2-4)
 
 **Numbers change in templates 04, 27, 28, 32, 35, 36, 38, 41 and 43.**
