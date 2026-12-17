@@ -18,8 +18,11 @@ modelling tool as an `.obj` file, or do both.
 
 - [Open the editor](#open-the-editor)
 - [Build from shapes](#build-from-shapes)
-- [Import an .obj file](#import-an-obj-file)
+- [Place a part](#place-a-part)
+- [Import a mesh file](#import-a-mesh-file)
 - [Mass, center of mass and inertia](#mass-center-of-mass-and-inertia)
+- [Mass report](#mass-report)
+- [Measure and check](#measure-and-check)
 - [Surfaces: drag and solar pressure](#surfaces-drag-and-solar-pressure)
 - [What the model changes](#what-the-model-changes)
 - [From the command line](#from-the-command-line)
@@ -37,6 +40,7 @@ modelling tool as an `.obj` file, or do both.
 
 | Part of the editor | What it shows |
 |---|---|
+| Top | The mass, the center of mass and the number of facets, what **OK** applies to the spacecraft, and the switches **Apply the mass properties** and **Apply the facets** |
 | Left | The list of parts |
 | Middle | The settings of the selected part |
 | Right | The model in 3D. Drag to turn it, scroll to zoom. The red, green and blue lines are the body axes x, y and z at point B. The black diamond is the center of mass |
@@ -81,6 +85,25 @@ first while an editor holds changes.
 | **Delete** | Removes the selected part |
 | **Shown** | Clear it to hide a part from the views. The part keeps its mass and facets |
 
+## Place a part
+
+The row **Place** in the settings of a part writes its position and
+rotation for you. Each button is one step that **Undo** takes back.
+
+| Button | What it does |
+|---|---|
+| **Place against...** | Choose the other part, its face, the face of this part and a gap. The part turns as little as it must to face the other part, then moves so that the two faces meet, the gap apart. **In the face's plane** keeps it centred on the face, or where it is now |
+| **−90°**, **+90°** | Turn the part a quarter turn about the body axis chosen beside them (Ctrl+[ and Ctrl+]) |
+| **Point an axis...** | Turn the part so that one of its own axes points along a body axis |
+| **Mirror copy** | Add a mirrored copy across the plane x = 0, y = 0 or z = 0. Its name has +y and −y swapped (for the y plane), and it keeps the face settings of the part |
+
+The faces are those of the box around each part, in its own axes.
+For example, to put a solar panel 0.1 m from the +y flat of a bus:
+
+1. Select the panel and click **Place against...**.
+2. Choose the bus and its face **+y**.
+3. Choose the face **−y** of the panel and a gap of 0.1 m.
+
 ## Look at the model
 
 The view at the right shows the model in the body frame, with the body
@@ -100,16 +123,27 @@ the list.
 The keys work after you click in the view. A hidden part that you select
 shows as a dashed box.
 
-## Import an .obj file
+## Import a mesh file
 
-1. Click **Import .obj...** and choose a Wavefront `.obj` file.
-   Each object or group in the file becomes a part, with the colours of
-   the file.
+The editor reads Wavefront `.obj`, STL (`.stl`, binary or text) and
+glTF 2.0 (`.gltf` or `.glb`) files.
+
+1. Click **Import mesh...** and choose the file.
+   Each part of the file becomes a part of the model:
+
+   | File | One part for each | Colour |
+   |---|---|---|
+   | `.obj` | object or group | from its `.mtl` file |
+   | `.stl` | `solid` (a binary file is one part) | grey |
+   | `.gltf`, `.glb` | node with a mesh, placed as in the file | from its material |
+
 2. Set the **Units**: metres, millimetres, centimetres or inches.
-   An `.obj` file does not store a unit.
+   An `.obj` or STL file does not store a unit.
+   A glTF file is always in metres.
 3. Set the **Up axis**: **Z up (as the body frame)**, or
    **Y up (most modelling tools)**.
-   An `.obj` file does not store which way is up.
+   An `.obj` or STL file does not store which way is up.
+   A glTF file is always Y up, and the editor turns it to Z up.
 4. To keep the scenario and its model together, tick
    **Copy the file into the scenario's folder (models/)**.
    This needs a saved scenario.
@@ -118,6 +152,14 @@ shows as a dashed box.
 
 You can move, turn, scale, hide or delete imported parts, and add shapes
 next to them. The triangles stay as imported.
+
+A detailed file, such as a CAD export with hundreds of thousands of
+triangles, takes a few seconds to read. The editor reads it in the
+background and shows **Reading** with the file's name above the tabs.
+You can keep working, or click **Cancel** to add nothing. While a
+detailed model is worked out or drawn after an edit, the same place
+shows **Updating the model…**. The values shown until then are the ones
+from before the edit. **OK** always uses the latest values.
 
 A mesh path relative to the scenario's folder goes with the scenario:
 **File › Save as...** into another folder copies the file there
@@ -172,6 +214,49 @@ The JSON form has the same keys. The ICD gives the full format
 **Result** shows the mass, the center of mass, the inertia and the
 principal moments with their axes.
 
+## Mass report
+
+The tab **Mass report** is for a mass properties review.
+
+| Part of the tab | What it shows |
+|---|---|
+| Total | The mass and center of mass of the parts and equipment that count, the volume of the counted parts and the area of all parts |
+| **Inertia about** | The inertia about the center of mass, about body point B, or about a point that you type (x, y, z from B) |
+| Table | One row for each part and each equipment item with a mass: mass, share of the total, center of mass, volume, area and material. Click a heading to sort. Select rows and press Ctrl+C to copy them. A part that does not count toward the mass is grey |
+| Warning | The parts that count toward the mass but have 0 kg |
+
+Volumes and areas of shapes are exact (a cylinder is not its drawn
+polygon). An imported mesh that is not closed has no volume.
+
+To give parts a mass:
+
+- **From density**, beside the mass of a part: the density of its
+  material times its volume. The part must be solid and have a
+  material with a density.
+- **Spread a mass by volume...**: type a total mass and tick the parts.
+  Each gets a share in proportion to its volume, for example the groups
+  of an imported CAD model. **Undo** takes it back.
+
+To hand the numbers on:
+
+- **Export report...** writes JSON (the total and every row, and the
+  inertia about the point you chose) or CSV (the total). Both open again
+  with **Mass properties › Import file...**.
+- **Export table...** writes the rows as a CSV table for a spreadsheet.
+
+## Measure and check
+
+The tab **Measure and check** has three parts:
+
+| Part of the tab | What it does |
+|---|---|
+| **Shortest distance** | Choose **From part** and **To part**. It shows the distance between their surfaces, the distance along x, y and z, and the closest point on each. The 3D view draws it as a dashed line. Very detailed parts are measured between their vertices, and the tab says "Approximate" |
+| **Bounding box** | The size, center and corners of the selected part, or of the whole model when no part is selected |
+| **Checks** | Parts that overlap (their surfaces cross, or one reaches into the other); a part inside another whose faces are still facets (untick **Its outer faces are facets** for an inner part such as a tank); an imported mesh wound inside out, whose facet normals point inward |
+
+The checks only warn. Some models overlap parts on purpose, for example
+a baffle that sits in its star tracker.
+
 ## Surfaces: drag and solar pressure
 
 The outer faces of each part become facets, with the drag and reflection
@@ -206,7 +291,9 @@ scenario:
 
 After a run, an edit to the model marks the results as out of date, as
 each edit does. While the model gives these fields, the app shows them
-locked. The tab **Use** switches each one off.
+locked. The switches at the top of the editor, **Apply the mass
+properties** and **Apply the facets**, switch each one off. The line
+beside them says what **OK** will apply.
 
 The center of mass matters. Facets, thrusters and sensors are placed
 from B, so a center of mass away from B gives drag, sunlight and thrust a
@@ -229,7 +316,9 @@ Elsewhere in the app:
   spacecraft with a model, and the offset of the center of mass. Click
   the badge to open the model editor.
 
-To save the model as a file, click **Export .obj...**.
+To save the model as a file, click **Export mesh...**. Choose
+Wavefront `.obj` (with its `.mtl`), glTF binary `.glb` or glTF `.gltf`.
+A glTF file is turned so that the body's +z is glTF's +y.
 
 ## From the command line
 
@@ -238,6 +327,7 @@ To save the model as a file, click **Export .obj...**.
 | `spacemissionstudio model scenario.json` | Reports each model |
 | `... --apply` | Writes its values into the file |
 | `... --export-obj FILE` | Saves it as `.obj` |
+| `... --export-gltf FILE` | Saves it as glTF (`.glb` or `.gltf`) |
 
 See [Use the command line](command-line.md#3d-models).
 
@@ -267,6 +357,7 @@ The analyses of a run are chosen in the group **Model analyses** on the
 
 | Tab | What it holds |
 |---|---|
+| **Mass properties**, **Mass report**, **Measure and check**, **Surfaces** | See [Mass, center of mass and inertia](#mass-center-of-mass-and-inertia), [Mass report](#mass-report), [Measure and check](#measure-and-check) and [Surfaces](#surfaces-drag-and-solar-pressure) |
 | **Equipment** | What is mounted on the model. **Add** puts an item of the model on it: a camera, a nozzle, solar cells, a radiator, a unit with a mass. Give it a part to move with, a position and a boresight in the frame of that part, a field of view, the Sun, Earth and Moon exclusion angles, a plume half-angle for a nozzle, a mass, a thrust, a maturity and a subsystem |
 | **Stowed** | The pose of the selected part folded for launch: tick **This part moves for launch (it has a stowed pose)**, then set its position and rotation. The tab also switches the view between the deployed and the stowed configuration. Equipment on a part moves with it |
 | **Materials** | The own materials of the model, with their values and their sources. When you rename one, the app renames it in the parts and faces that use it. You cannot delete a material in use |

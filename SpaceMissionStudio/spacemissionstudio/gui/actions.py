@@ -100,6 +100,7 @@ class ActionRegistry:
         # after Qt WebEngine has shut down (a segfault at exit).
         self._owner = weakref.ref(owner)
         self._commands: dict[str, Command] = {}
+        self._reserved: dict[str, tuple] = {}  # command id -> (text, handler, options) until adopt()
 
     def add(self, command_id: str, text: str, handler: Callable[..., object] | None = None, *,
             category: str, area: str, tip: str = "", shortcut: Keys | Sequence[Keys] | None = None,
@@ -139,6 +140,48 @@ class ActionRegistry:
         self._commands[command_id] = command
         self.refresh_tooltip(command_id)
         return action
+
+    def reserve(self, command_id: str, text: str, handler: Callable[..., object] | None = None,
+                **options) -> QAction:
+        """Register a command whose action a view makes later: its place
+        (in the registry's order and in the menus) and its text now, held by
+        a disabled stand-in action; :meth:`adopt` puts the view's action in
+        its place. The window shows Home before it builds the views (start-up
+        review 2026-12, START-1). ``options`` are those of :meth:`add`."""
+        stand_in = self.add(command_id, text, handler, **options)
+        stand_in.setEnabled(False)
+        self._reserved[command_id] = (text, handler, options)
+        return stand_in
+
+    def adopt(self, command_id: str, action: QAction, **changes) -> QAction:
+        """Put ``action`` in the place :meth:`reserve` kept for
+        ``command_id``: registered as :meth:`add` would have registered it,
+        in the same place of the registry and of every menu that holds the
+        stand-in, which goes. ``changes``: the text or options of
+        :meth:`add` that only the view's action knows (its own text, its
+        tooltip)."""
+        text, handler, options = self._reserved.pop(command_id)
+        text = changes.pop("text", text)
+        options = {**options, **changes}
+        position = list(self._commands).index(command_id)
+        stand_in = self._commands.pop(command_id).action
+        self.add(command_id, text, handler, action=action, **options)
+        items = list(self._commands.items())
+        items.insert(position, items.pop())  # back in the stand-in's place
+        self._commands = dict(items)
+        owner = self._owner()
+        for holder in stand_in.associatedObjects():
+            if isinstance(holder, QWidget) and holder is not owner:  # a menu: the action where the stand-in was
+                holder.insertAction(stand_in, action)
+                holder.removeAction(stand_in)
+        if owner is not None:
+            owner.removeAction(stand_in)
+        stand_in.deleteLater()
+        return action
+
+    def reserved(self) -> list[str]:
+        """The commands still waiting for their view's action (:meth:`adopt`)."""
+        return list(self._reserved)
 
     def refresh_tooltip(self, command_id: str, tip: str | None = None) -> None:
         """Write the tooltip again from the label, shortcut and ``tip`` (the

@@ -102,7 +102,7 @@ keys. **Exports › All exports** lists each export and where you make it.
 | Space weather | CelesTrak CSV or TXT | **Reference data** window, **Import file...**; **Scenario › Environment** |
 | Solar activity prediction | NASA MSFC table (`.txt`) | **Scenario › Environment** |
 | Earth orientation | NAIF Earth PCK (`.bpc`, `.cmt`) | **Reference data** window, **Import file...**; `earth-orientation --import` |
-| 3D shapes | Wavefront OBJ (`.obj`, with its `.mtl`) | 3D model editor, **Import .obj...** |
+| 3D shapes | Wavefront OBJ (`.obj`, with its `.mtl`), STL, glTF (`.gltf`, `.glb`) | 3D model editor, **Import mesh...** |
 | Mass properties | JSON or CSV | 3D model editor, **Mass properties**, **Import file...** |
 | IDM-CIC model | `.idm` (IDM-CIC is © CNES; read only) | 3D model editor, **Import IDM-CIC model...**; `idm-import`, `idm-info` |
 | Flight software | A program that follows the SIL contract | A run in **SIL** mode; `sil --binary` |
@@ -136,7 +136,7 @@ keys. **Exports › All exports** lists each export and where you make it.
 | Orbit messages | CCSDS OPM, OMM, OEM (KVN text) | **File › Export orbits as CCSDS...**; **Results › Plots › Export... › Export all › CCSDS ephemeris (OEM)...**; `ccsds-export`, `run --oem` |
 | Monte Carlo batch | `batch_results.npz` and `.json`, and Basilisk's archive | A run in **Monte Carlo** mode; `monte-carlo --archive-dir` |
 | Monte Carlo table and report | CSV; Markdown or JSON | **Results › Monte Carlo › Export table CSV...**, **Export report...** |
-| 3D model | Wavefront OBJ and `.mtl` | 3D model editor, **Export .obj...**; `model --export-obj` |
+| 3D model | Wavefront OBJ and `.mtl`, or glTF | 3D model editor, **Export mesh...**; `model --export-obj`, `model --export-gltf` |
 | Flight software | A C project with CMake, `ICD.md`, `TRACEABILITY.md`, `manifest.json` | **Software › Projects › Export...**; `export-fsw` |
 | SIL report | JSON and CSV | **Software › SIL runs › Save report...**; `sil --report` |
 | Logs | Text | `~/.spacemissionstudio/logs/` |

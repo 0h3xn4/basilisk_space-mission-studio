@@ -137,6 +137,9 @@ workflow `.github/workflows/spacemissionstudio-release.yml`
   in Inter.
 - On Windows it builds the bundled Python, then the setup program around
   it. It installs the setup program silently and runs it the same way.
+  `packaging/gui_smoke.py` opens the main window. When the window
+  passes its checks, the script stops that process from outside. The
+  exit code of the stopped process is not checked (decision F12-22).
 - It takes the software bill of materials of each installer
   (`SPACEMISSIONSTUDIO_SBOM.cdx.json`, written by `bundle_python.py`).
   The bill lists every package with the file installed and its SHA-256.
@@ -1246,6 +1249,17 @@ file stays at schema version 10. The golden files of 14 templates
 changed by the owner's decision to detail the templates
 (`docs/changes.md`). The space weather is not refreshed: no package
 carries it since #440.
+
+2.28.0 was published on 2026-12-17. Its release pull request #481 was
+merged at 02:41:56 UTC as `aa49263`. CI on `aa49263`
+([run 49961454150](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/49961454150)) passed at the first
+attempt, at 03:36. The tag workflow
+([run 49969580515](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/49969580515)) passed the release
+check and tagged `aa49263` at 03:41:27. The release workflow
+([run 49969704698](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/49969704698)) passed at the first
+attempt, attached the 11 files and published the release at 04:17:27.
+The record of the publication sets the front-page `README.md` to
+2.28.0.
 
 <!-- check-writing: on -->
 

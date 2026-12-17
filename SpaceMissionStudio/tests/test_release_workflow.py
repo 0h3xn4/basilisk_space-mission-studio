@@ -269,3 +269,41 @@ def test_the_runner_builds_no_pdf():
     text = WORKFLOW.read_text(encoding="utf-8")
     for tool in ("pandoc", "qpdf", "poppler", "playwright", "build_pdf_docs.py --all", "build_pdf_docs.py --doc"):
         assert tool not in text, tool
+
+
+# -- the Windows GUI smoke test stops its child from outside (decisions F12-21, F12-22) -----------------------------
+
+gui_smoke = _load("gui_smoke")
+INSTALLED_TOOL_STEP = "Run the installed tool"
+
+
+def test_the_windows_gui_smoke_step_runs_gui_smoke_py():
+    """The Windows job's GUI check is packaging/gui_smoke.py, run with the
+    runner's Python, given the installed Python and the version."""
+    script = _step("windows", INSTALLED_TOOL_STEP)["run"]
+    assert 'python -I (Join-Path $env:GITHUB_WORKSPACE "SpaceMissionStudio\\packaging\\gui_smoke.py") ' \
+           "$env:INSTALLED_PYTHON $version" in script
+    assert "smoke_gui.py" not in script  # the old script, written by the step itself
+
+
+def test_no_release_step_ends_its_own_process():
+    """No step calls TerminateProcess on its own process: on Windows that
+    call hung or crashed after the check had passed (runs 49775130863 and
+    49777652313). The smoke script stops its child from outside."""
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert "GetCurrentProcess" not in text
+    assert "kernel32" not in text
+    code = gui_smoke.child_code("<wait>")
+    assert "TerminateProcess" not in code
+    assert "os._exit" not in code
+    marker_line = f"print({gui_smoke.MARKER!r}, flush=True)"
+    assert code.index('assert app.font().family() == "Inter"') < code.index(marker_line), \
+        "the marker comes after the last check"
+    assert code.endswith("<wait>")
+
+
+def test_gui_smoke_names_its_arguments(capsys):
+    """Without the installed Python and the version, the script exits 2
+    with its usage."""
+    assert gui_smoke.main([]) == 2
+    assert "usage: gui_smoke.py INSTALLED_PYTHON VERSION" in capsys.readouterr().err

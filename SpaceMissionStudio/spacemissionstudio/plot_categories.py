@@ -521,6 +521,7 @@ def categorize(name: str, series: TimeSeries) -> SeriesDisplay | None:
 
 
 _SIL_RESIDUAL = ".sil_residual."
+_SIL_COMMAND = ".sil_command."  # the program's commands while a SIL run goes (sil.report.Comparator.live_result)
 
 
 def _sil_residual_display(name: str, series: TimeSeries) -> SeriesDisplay | None:
@@ -528,15 +529,19 @@ def _sil_residual_display(name: str, series: TimeSeries) -> SeriesDisplay | None
     ``sil.report.SilReport.to_result_set``): titled by the field it
     carries, each column by its readable name (``sil.names``, review
     FSW-UX-11). The unit is the fields' own when the table knows it; else
-    the axis points to the comparison table, which has each signal's."""
-    if _SIL_RESIDUAL not in name:
+    the axis points to the comparison table, which has each signal's.
+    The program's commands of the live panel
+    (``<spacecraft>.sil_command.<port>``, slice SW-15) are titled alike."""
+    marker = next((m for m in (_SIL_RESIDUAL, _SIL_COMMAND) if m in name), None)
+    if marker is None:
         return None
     from .sil.names import port_name, port_unit, signal_names
 
-    port = name.split(_SIL_RESIDUAL, 1)[1]
+    port = name.split(marker, 1)[1]
     readable = signal_names(f"{port}.{column}" for column in series.columns)
-    return SeriesDisplay(title=f"Residual of {port_name(port, series.columns)}",
-                         y_label="Residual (external - reference)",
+    residual = marker == _SIL_RESIDUAL
+    return SeriesDisplay(title=f"{'Residual of' if residual else 'Command:'} {port_name(port, series.columns)}",
+                         y_label="Residual (external - reference)" if residual else "Command of the program",
                          unit=series.units or port_unit(port, series.columns) or "see Signals",
                          columns={column: readable[f"{port}.{column}"] for column in series.columns})
 
@@ -556,7 +561,7 @@ def plot_group(name: str, series: TimeSeries) -> str:
     Results plot catalog."""
     if ".monte_carlo." in name:
         return "Monte Carlo"
-    if _SIL_RESIDUAL in name:
+    if _SIL_RESIDUAL in name or _SIL_COMMAND in name:
         return "Flight software"
     if name.endswith(_PROPELLANT_ENDINGS):
         return "Propellant"

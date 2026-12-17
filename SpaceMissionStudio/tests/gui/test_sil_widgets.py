@@ -313,7 +313,8 @@ def test_the_comparison_shows_readable_signal_names_with_the_raw_ones_at_hand(qt
 
 def test_the_residual_plots_are_in_the_flight_software_group_with_readable_titles():
     """Slice SW-05: the residual series are in the plot catalog's "Flight
-    software" group, titled by what they hold, each column named."""
+    software" group, titled by what they hold, each column named; so are
+    the live panel's commands (SW-15)."""
     import numpy as np
 
     from spacemissionstudio import plot_categories
@@ -327,6 +328,11 @@ def test_the_residual_plots_are_in_the_flight_software_group_with_readable_title
     assert display.columns == {"torqueRequestBody[0]": "Commanded torque, body x",
                                "torqueRequestBody[1]": "Commanded torque, body y",
                                "torqueRequestBody[2]": "Commanded torque, body z"}
+    # The program's commands on the live panel (SW-15): the same group, titled as commands.
+    command = name.replace(".sil_residual.", ".sil_command.")
+    assert plot_categories.plot_group(command, series) == "Flight software"
+    display = plot_categories.categorize(command, series)
+    assert display.title.startswith("Command: ") and display.y_label == "Command of the program"
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX executable bit")
@@ -404,3 +410,188 @@ def test_a_failed_run_shows_where_it_stopped_its_last_inputs_and_its_output_file
     assert not panel.views.isTabVisible(inputs) and panel.output_path_label.isHidden()
     assert "Stopped at step" not in " ".join(label.text() for tile in layout_item_widgets(panel.tiles_row)
                                              if tile is not None for label in tile.findChildren(type(panel.title_label)))
+
+
+def test_the_timing_tab_gives_percentiles_a_histogram_and_says_they_are_host_times(qtbot):
+    """Review FSW-UX-10 (slice SW-04): "jitter (std)" read 5.9 ms while
+    the p99 was 0.43 ms. The tile now says Jitter (p99 - p50), and the
+    Timing tab lists mean, p50, p99, max and jitter of the host round trip
+    and of the program's own step, says that these are times on this
+    computer, and draws the round trips' histogram on log axes when the
+    tab is shown."""
+    from spacemissionstudio.gui.sil_comparison_widget import SilComparisonWidget
+    from spacemissionstudio.sil.report import timing_histogram, timing_summary
+
+    panel = SilComparisonWidget()
+    qtbot.addWidget(panel)
+    panel.show()
+    report = _report()
+    round_trips = [100_000] * 98 + [400_000, 5_000_000]  # [ns]: a stall of 5 ms
+    report.round_trip = timing_summary(round_trips)
+    report.histograms = {"round_trip": timing_histogram(round_trips), "execution": timing_histogram([5_000])}
+    panel.show_report(report)
+    texts = [label.text() for tile in layout_item_widgets(panel.tiles_row) if tile is not None
+             for label in tile.findChildren(type(panel.title_label))]
+    assert "Jitter (p99 - p50)" in texts and "Jitter (std)" not in texts
+    p99_minus_p50 = (report.round_trip["p99_s"] - report.round_trip["p50_s"]) * 1e6  # [us]
+    assert f"{p99_minus_p50:.3g} \u00b5s" in texts
+    rows = panel.timing_table.rows
+    assert rows[0][0].startswith("Host round trip") and rows[1][0].startswith("Flight-software step")
+    assert rows[0][2] == "100" and rows[0][4] == "5000"
+    assert rows[0][5] == f"{p99_minus_p50:.3g}"
+    assert "not on the flight computer" in panel.timing_notes.text()
+    assert panel.timing_plot is None  # no web view until the tab is shown
+    panel.views.setCurrentWidget(panel._timing_page)
+    figure = panel.timing_plot.figure
+    assert figure["layout"]["xaxis"]["type"] == "log" and figure["layout"]["yaxis"]["type"] == "log"
+    assert sum(c for c in figure["data"][0]["y"][:-1] if c) == 100
+    panel.timing_plot.wait()
+    panel.show_report(None)
+    assert panel.timing_table.rows == [] and panel.timing_plot.figure is None
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX executable bit")
+def test_the_sil_form_remembers_the_last_run_per_scenario_and_spacecraft(qtbot, tmp_path):
+    """Review FSW-UX-14 (slice SW-09): the program, link, deadline,
+    timeout and wrapper of the last SIL run come back for the same
+    scenario and spacecraft, in the app's settings, and the Kind row says
+    which program it is. The tick does not come back. Another scenario
+    starts from the export's own build."""
+    from spacemissionstudio.gui.run_page import RunPage
+
+    export = tmp_path / "export"
+    (export / "build").mkdir(parents=True)
+    exported = _program(export / "build")
+    (tmp_path / "mine").mkdir()
+    own = _program(tmp_path / "mine", "flight_app")
+
+    def page_for(key):
+        page = RunPage()
+        qtbot.addWidget(page)
+        page.show_mode("sil")
+        page.set_sil_spacecraft(["sat-1"], lambda _name: export, scenario_key=key)
+        return page
+
+    page = page_for("scenario-a")
+    form = page.sil_form
+    assert form.path_edit.text() == str(exported)
+    assert form.kind_label.text().startswith("The export's own flight software (fsw_host)")
+    form.path_edit.setText(str(own))
+    assert form.kind_label.text() == "Your own program: not built from this export."
+    form.deadline_spin.setValue(3.5)  # [ms]
+    form.timeout_spin.setValue(42.0)  # [s]
+    form.transport_combo.setCurrentIndex(form.transport_combo.findData("tcp"))
+    form.consent_check.setChecked(True)
+    name, options = page.sil_choice()
+    assert name == "sat-1"
+    assert "Remembered" in form.kind_label.text()
+    again = page_for("scenario-a").sil_form
+    assert again.path_edit.text() == str(own.resolve()) and not again.consent_check.isChecked()
+    assert again.deadline_spin.value() == pytest.approx(3.5) and again.timeout_spin.value() == pytest.approx(42.0)
+    assert again.transport_combo.currentData() == "tcp"
+    assert again.kind_label.text() == ("Your own program: not built from this export. Remembered from your last "
+                                       "SIL run of this spacecraft.")
+    assert not (tmp_path / "scenario.json").exists()  # nothing in a scenario file: the settings only
+    other = page_for("scenario-b").sil_form
+    assert other.path_edit.text() == str(exported) and other.deadline_spin.value() == 0.0
+    own.unlink()  # the remembered program is gone: the export's build again
+    assert page_for("scenario-a").sil_form.path_edit.text() == str(exported)
+    page.set_sil_spacecraft(["sat-1"], lambda _name: export, scenario_key="scenario-b")  # another scenario opened
+    assert page.sil_form is not form and page.sil_form.path_edit.text() == str(exported)
+
+
+def test_the_sil_runs_page_follows_a_run_live_and_the_form_can_stop_it_early(qtbot, tmp_path):
+    """Review FSW-UX-15 (slice SW-15): while a SIL run goes, Software ›
+    SIL runs shows a live panel over the comparison: the step, the largest
+    |residual| so far with its readable signal name, unit and time, and
+    plots of the residuals and commands. When the run's report comes, the
+    panel hides and the comparison shows it. The SIL form's "Stop above"
+    gives the runner its limit; 0 means never."""
+    from spacemissionstudio.gui.software_workspace import SilRun, SilRunsPage
+    from spacemissionstudio.gui.sil_comparison_widget import SilComparisonWidget
+    from spacemissionstudio.gui.sil_dialog import SilRunDialog
+    from spacemissionstudio.sil.contract import PortSpec
+    from spacemissionstudio.sil.report import Comparator
+    from spacemissionstudio.sil.runner import LiveState
+
+    comparison = SilComparisonWidget()
+    page = SilRunsPage(comparison)
+    qtbot.addWidget(page)
+    page.show()
+    page.run_started("sat-1")
+    assert page.live_panel.isVisibleTo(page) and not comparison.isVisibleTo(page)
+    assert page.live_panel.title_label.text() == "sat-1 in the loop: live"
+    port = PortSpec("mrpFeedback_cmdTorqueOutMsg", "Demo", 16, "0" * 16)
+    live = Comparator([port], [], {"Demo": _LAYOUT}, expected_steps=10)
+    for t in (0.0, 1.0):
+        live.add(t, [struct.pack("<2d", 1.0 + t * 1e-3, 0.5)], [struct.pack("<2d", 1.0, 0.5)])
+    worst, name, at, unit = live.worst
+    page.live_panel.update_state(LiveState("sat-1", 2, 10, 1.0, worst, name, at, "Nm", 0, 1e-2,
+                                           live.live_result("sat-1")))
+    text = page.live_panel.status_label.text()
+    assert text.startswith("Step 2 of about 10, t = 1 s.") and "Largest |residual| so far: 0.001 Nm" in text
+    assert "at t = 1 s" in text and "Stops at the first residual over 0.01." in text
+    assert page.live_panel.plots is not None
+    assert set(page.live_panel.plots.result.series) == {"sat-1.sil_residual.mrpFeedback_cmdTorqueOutMsg",
+                                                        "sat-1.sil_command.mrpFeedback_cmdTorqueOutMsg"}
+    comparison.show_report(_report())
+    page.add_run(SilRun("sat-1", _report()))
+    assert not page.live_panel.isVisibleTo(page) and comparison.isVisibleTo(page)
+    page.run_started("sat-1")
+    page.run_ended()  # failed before a report: the comparison of the earlier run is back
+    assert not page.live_panel.isVisibleTo(page) and comparison.isVisibleTo(page)
+
+    export = tmp_path / "export"
+    (export / "build").mkdir(parents=True)
+    _program(export / "build")
+    form = SilRunDialog("sat-1", export)
+    qtbot.addWidget(form)
+    form.consent_check.setChecked(True)
+    assert form.to_options().stop_above is None and form.stop_spin.text() == "Never (run to the end)"
+    form.stop_spin.setValue(1e-6)
+    assert form.to_options().stop_above == pytest.approx(1e-6)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX shell script as the program")
+def test_a_recorded_run_replays_offline_from_the_comparison(qtbot, tmp_path):
+    """Review FSW-UX-11 (slice SW-08): a recorded run says where it is
+    kept, copies its replay command, and Replay Offline runs that command
+    without blocking: same answers, other answers, or a program that
+    changed after the run (refused: it is no longer the program trusted
+    for the run). A run that was not recorded shows no record."""
+    from PySide6.QtGui import QGuiApplication
+
+    from spacemissionstudio.gui.sil_comparison_widget import SilComparisonWidget
+    from spacemissionstudio.hashing import file_sha256
+
+    folder = tmp_path / "run"
+    folder.mkdir()
+    for name in ("inputs.trace", "outputs.trace"):
+        (folder / name).write_bytes(b"SMSFTRC1")
+    program = tmp_path / "fsw_host"
+    program.write_bytes(b'#!/bin/sh\necho "replayed 3 steps $1"\necho "all outputs match"\nexit 0\n')
+    program.chmod(0o755)
+    report = _report()
+    report.binary, report.binary_sha256, report.trace_dir = str(program), file_sha256(program), str(folder)
+    panel = SilComparisonWidget()
+    qtbot.addWidget(panel)
+    replay = panel.replay_panel
+    panel.show_report(_report())
+    assert replay.isHidden() and replay.command() == []
+    panel.show_report(report)
+    assert not replay.isHidden() and str(folder) in replay.record_label.text()
+    replay.copy_button.click()
+    assert QGuiApplication.clipboard().text().startswith(f"{program} replay {folder / 'inputs.trace'}")
+    replay.replay_button.click()
+    replay.wait_for_replay()
+    qtbot.waitUntil(lambda: replay.replay_button.isEnabled())
+    assert "same answers" in replay.status_label.text() and "replayed 3 steps replay" in replay.output_view.toPlainText()
+    program.write_bytes(b'#!/bin/sh\necho "MISMATCH"\nexit 1\n')
+    report.binary_sha256 = file_sha256(program)
+    replay.replay_button.click()
+    replay.wait_for_replay()
+    qtbot.waitUntil(lambda: replay.replay_button.isEnabled())
+    assert "differ" in replay.status_label.text() and "MISMATCH" in replay.output_view.toPlainText()
+    program.write_bytes(b"#!/bin/sh\nexit 0\n")
+    replay.replay_button.click()
+    assert "changed after the run" in replay.status_label.text() and replay.output_view.isHidden()

@@ -834,7 +834,7 @@ Retired on 2026-11-10 with SRS-I-08.
 
 | Item | Definition |
 |---|---|
-| Service | `export-fsw` (CLI) or the Flight Software page (**Reports › Flight Software**) writes one spacecraft's attitude flight software as a C project. `fsw-status` and the page check a recorded export against the scenario. |
+| Service | `export-fsw` (CLI) or the Flight Software page (**Software › Projects**) writes one spacecraft's attitude flight software as a C project. `fsw-status` and the page check a recorded export against the scenario. |
 | Record in the scenario | `Scenario.fsw_exports[]`: spacecraft, folder, `config_digest`, per-group hashes (`parts`), export time, Basilisk revision (RD1). |
 | Frequency | On the user's request. |
 
@@ -869,6 +869,31 @@ manifest.json
 Trace files: magic `SMSFTRC1`, little-endian. They hold one record per
 step: the time in ns, the written flags and the raw payloads
 (`generated/fsw_trace.h`).
+
+**Build record** (`build.json`, slices FIL-04, FIL-05 and SW-06). **Build**
+on the export's card builds `fsw_host` and `fsw_adapter_host`. It builds
+them in the app's data folder, never in the export. The folder
+`~/.spacemissionstudio/fil/exports/<16 hexadecimal digits>/builds/<first 16 digits of the build key>/`
+holds `src/` (the snapshot), `obj/`, `bin/` and `build.json`.
+
+`latest.json` beside `builds/` names the newest successful build
+(`build_key`, `export`). The newest 5 builds are kept. `build.json`
+(`fil.build`) is one JSON object:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `format` | integer | 1 |
+| `build_key` | string | 64 hexadecimal digits: a SHA-256 over the sources' hashes, the targets, the options, the interface and the compiler's identity. |
+| `succeeded`, `error` | boolean, string | Whether the build gave its programs; the reason when not. A failed build is recorded and never reused. |
+| `compiler` | object | `command`, `name`, `kind`, `version`, `target`, `version_text`, `stamp` (size in bytes and modification time in ns of the executable). |
+| `options`, `targets` | object, list | The C standard, the warning profile, the defines, include folders, extra flags and libraries; each program's sources, defines, include folders and probe arguments. |
+| `commands` | list | Each compiler and linker call, as an argument list, as run. |
+| `findings`, `finding_counts` | list, object | Each diagnostic: `severity` (`error`, `warning`, `note`), `text`, `file`, `line`, `column`, `flag`, `generated` (in a file the app wrote). The count per severity. |
+| `sources` | object | Each snapshot file's path to its SHA-256. |
+| `source_folder` | string | The folder the snapshot came from. |
+| `programs` | object | Each program's name to its `path` (relative to the build's folder) and `sha256`. Empty for a failed build. |
+| `interface` | object | `name` (`SIL contract`) and `version` (1). |
+| `built_utc`, `seconds`, `app_version` | string, number, string | ISO 8601 UTC time, the build's duration [s], the app's version. |
 
 #### 5.3.10 Software-in-the-loop link (ICD-10)
 
@@ -914,11 +939,30 @@ Errors: on any of these, `ERROR` carries the reason, and the run stops:
 - a closed link;
 - an exited program.
 
+**Run record** (slice SW-08, module `spacemissionstudio.sil.trace`). Each
+SIL run in the app is recorded, also when it fails. `sil --trace-dir DIR`
+records a run from the command line. The app writes into
+`~/.spacemissionstudio/sil-runs/<UTC time>_<spacecraft>/` and keeps the
+newest 10 runs. Only the user can open the folder.
+
+| File | Content |
+|---|---|
+| `inputs.trace` | Trace kind 1: the `RESET` inputs, then the `STEP` inputs of each step sent. |
+| `outputs.trace` | Trace kind 2: the program's `OUTPUT` of each step. A dropped step has no port written. |
+| `reference.trace` | Trace kind 2: what the modules of the simulation computed for each step. |
+| `report.json` | The run's report, as `sil --report` writes it. |
+| `fsw.log` | The program's whole output. It is not written with a wrapper, which gets the terminal. |
+
+The trace files use the export's trace format (ICD-09). The header
+holds the record count of the steps written, also of a run that stopped.
+`<program> replay inputs.trace replayed.trace --expect outputs.trace`
+runs the steps again without the simulation.
+
 #### 5.3.11 3D-model files (ICD-11)
 
 | Item | Definition |
 |---|---|
-| Service | The 3D model editor and `spacemissionstudio model` read mesh and mass-property files. `model --export-obj` and the editor's export write `.obj`. Module `spacemissionstudio.model3d`. |
+| Service | The 3D model editor and `spacemissionstudio model` read mesh files (`.obj`, `.stl`, `.gltf`, `.glb`, by extension) and mass-property files. `model --export-obj`, `model --export-gltf` and the editor's export write `.obj` or glTF. Module `spacemissionstudio.model3d`. |
 | Record in the scenario | `SpacecraftConfig.model` (parts, meshes with path, SHA-256, unit and up axis; mass-property source and values; the import's file name and SHA-256) and the applied `dry_mass_kg`, `center_of_mass_b_m`, `inertia_kg_m2`, `facets` (RD1). |
 | Frequency | On the user's request. |
 
@@ -982,6 +1026,41 @@ Iyz,0.2
 inertia_about,center_of_mass
 products_of_inertia,tensor
 ```
+
+##### 5.3.11.4 Reading STL
+
+- Binary when the size is 84 + 50 x the triangle count at byte 80,
+  whatever the header says. Otherwise ASCII, starting with `solid`.
+- Each ASCII `solid` is a group; a binary file is one group, named after
+  the file. A loop of more than three corners is split into a fan.
+- Corners at the same point become one vertex.
+- No unit, no up direction and no colour are in the file. The import
+  states the unit and whether the file is Z-up or Y-up, as for `.obj`.
+- Limits: 50 MB and 1,000,000 triangles.
+
+##### 5.3.11.5 Reading glTF 2.0
+
+- `.gltf` (JSON) or `.glb` (binary container, version 2).
+- Buffers: the `.glb` binary chunk, base64 `data:` URIs, or files in the
+  `.gltf`'s own folder. Files elsewhere are refused.
+- The default scene's node tree. Each node with a mesh is a group, named
+  after the node, else its mesh. Node transforms (`matrix`, or
+  `translation`, `rotation`, `scale`) apply from the root down. A
+  mirroring transform reverses the winding.
+- Triangle primitives (mode 4) only; others are left out with a warning.
+  Colour: the first primitive's `baseColorFactor`.
+- Refused: `extensionsRequired` naming mesh compression (Draco, meshopt)
+  or any other extension that changes geometry, and sparse accessors.
+- Metres and +Y up, as the specification fixes them. The model records
+  `units: m` and `up_axis: y`.
+- Limits: 50 MB and 1,000,000 triangles.
+
+##### 5.3.11.6 Writing glTF 2.0
+
+One node, mesh and material per part: float32 `POSITION` with `min` and
+`max`, uint32 indices, `baseColorFactor`. Metres, the body's +z as
+glTF's +Y. `.glb`: one JSON and one binary chunk. `.gltf`: the buffer as
+a base64 `data:` URI, so the file stands alone.
 
 #### 5.3.12 IDM-CIC model files (ICD-12)
 

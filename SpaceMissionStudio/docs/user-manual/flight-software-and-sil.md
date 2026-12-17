@@ -8,14 +8,19 @@ the loop, SIL).
 
 **Before you start:** the spacecraft needs an **FSW mode**
 ([Attitude and hardware](attitude-and-hardware.md)). To build the
-result, you need a C compiler and CMake.
+result, you need a C compiler. CMake is needed only to build in a
+terminal.
 
 1. Click **Software** on the navigation rail, then **Projects** in its
    list (or **Tools › Flight Software**).
    You should see one card for each spacecraft.
 2. On the card of the spacecraft, click **Export...**.
 3. Choose an empty folder.
-4. Build and test the project:
+4. Click **Build** on the card (`Ctrl+B`).
+   The app builds the programs with the compiler of **Settings ›
+   Firmware**. You should see the programs, the compiler and each
+   warning on the card.
+5. Or build and test the project in a terminal:
 
    ```sh
    cmake -S <folder> -B <folder>/build
@@ -53,7 +58,8 @@ The export does not include:
 ## Fly the flight software in the loop
 
 1. Export and build the project (above).
-   The program is `<folder>/build/fsw_host`. For flight software of your
+   The program is `fsw_host`: the form finds it after **Build**, or in
+   `<folder>/build` after CMake. For flight software of your
    own, build `fsw_adapter_host` from the folder `adapter/` of the
    export. Its `ADAPTER_GUIDE.md` tells how.
 2. Set the run mode beside **Run** in the top bar to
@@ -63,6 +69,7 @@ The export does not include:
    The form finds `fsw_host` by itself and shows its **SHA-256**. It
    also finds a build that you make while the app is open.
 5. To use another program, click **Browse...** beside **Program**.
+   **Kind** tells which program it is.
 6. Tick **I trust this program: it runs on this computer with my user's
    rights.**
 7. Click **Run**.
@@ -71,6 +78,17 @@ The export does not include:
 
 If the run does not start, the form and **Software › SIL runs** tell
 why: not built yet, not a program, or not ticked.
+
+The form keeps the program and the options of your last SIL run, for
+each scenario and spacecraft. You tick the trust box again each time.
+
+While the run goes, **Software › SIL runs** follows it. It shows the
+step and the largest residual so far, with its signal. Its plots show
+the residuals and the commands so far.
+
+To end a run at the first large residual, set **Stop above** on the
+form. The run then stops at the first residual over that value, and
+the reason names the signal and the step.
 
 **Software › SIL runs** lists each SIL run of this session, newest
 first. Click a row to see its comparison again.
@@ -83,6 +101,8 @@ The comparison holds each command that the program sent, against the
 value that the modules of the simulation computed:
 
 - the largest residual and the round-trip times;
+- the tab **Timing**: p50, p99, maximum and jitter (p99 - p50) of the
+  round trip, with a histogram. These are times on this computer;
 - a table of every signal with its residuals in the unit of the signal
   (column **Unit**). Known signals have a name in words, such as
   "Commanded torque, body x". Point at a name to see the message name;
@@ -131,6 +151,21 @@ debugger. Or start the program through a debugger or checker:
 spacemissionstudio sil scenario.json --spacecraft sat-1 --binary build/fsw_adapter_host \
     --wrapper "gdb --args"
 ```
+
+## Replay a run offline
+
+The app records each SIL run, also a failed one. It keeps the newest 10
+runs in `~/.spacemissionstudio/sil-runs`.
+
+1. In **Software › SIL runs**, click the run.
+2. Click the tab **Program output**.
+3. Click **Replay Offline**. The program runs the recorded steps again,
+   without the simulation. The panel tells you if its answers are the
+   same as in the run.
+
+To replay under a debugger, click **Copy Replay Command**. Paste the
+command in a terminal after `gdb --args`. From the command line, record
+a run with `--trace-dir DIR`.
 
 ## Limits
 

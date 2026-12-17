@@ -23,7 +23,8 @@ chosen, on one page instead of menus and dialogs.
   (remembered per user).
 - Monte Carlo: the archive folder, remembered per scenario.
 - SIL: the spacecraft whose flight software runs, and the run's options
-  (the SIL dialog's form, embedded).
+  (the SIL dialog's form, embedded), remembered per scenario and
+  spacecraft once a run starts (review FSW-UX-14, slice SW-09).
 
 The mode is chosen beside the top bar's Run, the one place to choose it
 (audit 2026-12 UX-12); the page names it. The main window owns the run;
@@ -91,6 +92,7 @@ class RunPage(QWidget):
         self._build_sil()
         self.sil_form = None
         self._sil_names: list[str] = []
+        self._sil_key = ""  # the scenario's identity: the form's remembered choices are this scenario's
         self._sil_folder: Callable[[str], Path | None] = lambda _name: None
         self.show_mode("single")
 
@@ -253,10 +255,15 @@ class RunPage(QWidget):
             self.archive_changed.emit(chosen)
 
     # -- SIL ----------------------------------------------------------------------------------------
-    def set_sil_spacecraft(self, names: list[str], folder_of: Callable[[str], Path | None]) -> None:
-        """The spacecraft that can run SIL; ``folder_of(name)`` their export folder."""
+    def set_sil_spacecraft(self, names: list[str], folder_of: Callable[[str], Path | None],
+                           scenario_key: str = "") -> None:
+        """The spacecraft that can run SIL; ``folder_of(name)`` their export
+        folder; ``scenario_key`` the scenario's identity, for the choices
+        remembered from its last SIL run (SW-09)."""
         self._sil_folder = folder_of
-        if names == self._sil_names and self.sil_form is not None:
+        same_scenario = scenario_key == self._sil_key
+        self._sil_key = scenario_key
+        if names == self._sil_names and self.sil_form is not None and same_scenario:
             # The form stays (its choices with it); a new export folder is looked at (review FSW-UX-03).
             self.sil_form.set_export_folder(folder_of(self.sil_combo.currentText()))
             return
@@ -281,7 +288,7 @@ class RunPage(QWidget):
             self.sil_form = None
         if not name:
             return
-        form = SilRunDialog(name, self._sil_folder(name), self)
+        form = SilRunDialog(name, self._sil_folder(name), self, scenario_key=self._sil_key)
         embed_dialog(form)
         form.layout().setContentsMargins(0, 0, 0, 0)
         self.sil_holder.addWidget(form)
@@ -305,4 +312,5 @@ class RunPage(QWidget):
         why = self.sil_form.refusal()
         if why or not self.sil_form.run_button.isEnabled():
             return None, why or "The program cannot be run yet: see the form under Spacecraft."
+        self.sil_form.remember()  # the next SIL run of this spacecraft starts from these choices (SW-09)
         return name, self.sil_form.to_options()
