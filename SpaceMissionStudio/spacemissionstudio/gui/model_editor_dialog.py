@@ -91,8 +91,8 @@ from .model_view_widget import ModelViewWidget
 from .theme import SPACE, icon, set_role
 from .theme.palettes import swatch_style
 from .value_sheet import NoteList, ValueSheet, ValueTable
-from .widgets import (ComboBox, PreciseDoubleSpinBox, SpinBox, TabWidget, finish_form, make_window, own_tooltip,
-                      precise_spin, set_off_reason, show_window)
+from .widgets import (ComboBox, PreciseDoubleSpinBox, SpinBox, TabWidget, connect_while_alive, finish_form,
+                      make_window, own_tooltip, precise_spin, set_off_reason, show_window)
 
 _RECOMPUTE_DELAY_MS = 150  # [ms] after the last edit
 
@@ -1134,7 +1134,7 @@ class ModelEditorDialog(QDialog):
         use_tab = self._build_use_tab()
         tabs.addTab(_scrolled(use_tab), "Use")
         self.bottom_tabs = tabs
-        tabs.currentChanged.connect(lambda _index: self._refresh_reading_tabs())
+        connect_while_alive(tabs.currentChanged, self._refresh_reading_tabs)  # a page deleted first (K-44)
         # Each finishes its own form (one label column each: review ME-03).
         self._tab_pages = [mass_tab, self.mass_report_tab, self.check_tab, surfaces, self.equipment_tab,
                            self.stowed_tab, self.materials_tab, self.budget_tab, use_tab]
