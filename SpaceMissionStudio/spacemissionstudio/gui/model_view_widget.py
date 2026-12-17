@@ -553,7 +553,9 @@ class ModelViewWidget(QWidget):
         self._redraw()
 
     def _redraw(self) -> None:
-        if self._map is not None:
+        if self._map is not None and self._map[0] == "preview":
+            self.show_mesh_preview(*self._map[1])
+        elif self._map is not None:
             self.show_temperature_map(self._map[0], **self._map[1])
         elif self._derived is not None:
             self.show_model(self._derived, self._selected, self._items, self._highlight, self._temperatures,
@@ -639,6 +641,17 @@ class ModelViewWidget(QWidget):
         self._map = (data, dict(options))
         figure = map_figure(data, camera=self._camera, orthographic=self._orthographic, revision=self._revision,
                             **options)
+        self._show_figure((figure, figure.to_json()), "")
+
+    def show_mesh_preview(self, mesh, owner: dict, caption: str, edges: bool = True) -> None:
+        """Draw the Generate dialog's mesh preview (TG-01): ``mesh``'s
+        elements in their node's colour (:func:`thermal_map.preview_figure`)."""
+        from .thermal_map import preview_figure
+
+        self._figure_worker.cancel()
+        self._map = ("preview", (mesh, owner, caption, edges))
+        figure = preview_figure(mesh, owner, caption, edges, camera=self._camera, orthographic=self._orthographic,
+                                revision=self._revision)
         self._show_figure((figure, figure.to_json()), "")
 
     @property
