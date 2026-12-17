@@ -1049,8 +1049,10 @@ class ModelEditorDialog(QDialog):
                 tag(widget, f"{where}.excluded_faces")
             elif key == "face_properties":
                 tag(widget, "model.face_properties")
-            elif key == "place":
+            elif key == "place":  # place against moves it; the quarter turns only turn it
                 tag(widget, f"{where}.position_b_m")
+                for button in (widget.turn_minus, widget.turn_plus):
+                    tag(button, f"{where}.rotation_deg")
             else:
                 tag(widget, f"{where}.{key}")
 
