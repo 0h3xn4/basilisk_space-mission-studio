@@ -943,7 +943,7 @@ Errors: on any of these, `ERROR` carries the reason, and the run stops:
 
 | Item | Definition |
 |---|---|
-| Service | The 3D model editor and `spacemissionstudio model` read mesh files (`.obj`, `.stl`, `.gltf`, `.glb`, by extension) and mass-property files. `model --export-obj`, `model --export-gltf` and the editor's export write `.obj` or glTF. Module `spacemissionstudio.model3d`. |
+| Service | The 3D model editor and `spacemissionstudio model` read mesh files (`.obj`, `.stl`, `.gltf`, `.glb`, and `.step`, `.stp` with the optional STEP reader, by extension) and mass-property files. `model --export-obj`, `model --export-gltf` and the editor's export write `.obj` or glTF. Module `spacemissionstudio.model3d`. |
 | Record in the scenario | `SpacecraftConfig.model` (parts, meshes with path, SHA-256, unit and up axis; mass-property source and values; the import's file name and SHA-256) and the applied `dry_mass_kg`, `center_of_mass_b_m`, `inertia_kg_m2`, `facets` (RD1). |
 | Frequency | On the user's request. |
 
@@ -1042,6 +1042,20 @@ One node, mesh and material per part: float32 `POSITION` with `min` and
 `max`, uint32 indices, `baseColorFactor`. Metres, the body's +z as
 glTF's +Y. `.glb`: one JSON and one binary chunk. `.gltf`: the buffer as
 a base64 `data:` URI, so the file stands alone.
+
+##### 5.3.11.7 Reading STEP
+
+- `.step` or `.stp` (ISO 10303-21), only with the optional package
+  `cascadio` (`pip install "spacemissionstudio[step]"`). Without it the
+  import stops with that command.
+- cascadio (Open CASCADE) meshes the solids into a `.glb` in memory,
+  which the glTF reader (5.3.11.5) reads. Facets on a curve are at most
+  0.15 rad apart, and at most 0.2 % of an edge's length from the face.
+- Each product of the assembly is a group, named after the product,
+  placed by the assembly and coloured by its colour.
+- Metres, whatever unit the file states; the STEP file's own axes. The
+  model records `units: m`; the import states the up axis.
+- Limits: 50 MB and 1,000,000 triangles.
 
 #### 5.3.12 IDM-CIC model files (ICD-12)
 

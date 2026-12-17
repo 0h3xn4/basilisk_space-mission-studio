@@ -153,6 +153,24 @@ def test_ci_installs_pinned_development_tools():
 
 
 
+def test_the_optional_step_reader_is_pinned_tested_in_ci_and_left_out_of_the_installers():
+    """Decision ST-1/ST-2: the "step" extra pins cascadio exactly, CI's
+    test job installs it with the same pin from constraints-dev.txt, and
+    no installer constraint file names it."""
+    import tomllib
+
+    root = Path(__file__).resolve().parents[1]
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    (requirement,) = project["optional-dependencies"]["step"]
+    assert re.fullmatch(r"cascadio==\d+\.\d+\.\d+", requirement), requirement
+    dev = (root / "packaging" / "constraints-dev.txt").read_text(encoding="utf-8")
+    assert re.search(rf"^{re.escape(requirement)}\b", dev, re.M), "constraints-dev.txt pins another cascadio"
+    workflow = (root.parent / ".github" / "workflows" / "spacemissionstudio.yml").read_text(encoding="utf-8")
+    assert '-e ".[dev,gui,step]"' in workflow
+    for name in ("constraints.txt", "constraints-hashes.txt"):
+        assert "cascadio" not in (root / "packaging" / name).read_text(encoding="utf-8"), name
+
+
 def test_each_accepted_advisory_names_the_pinned_version_it_applies_to():
     """Audit R10: CI's pip-audit accepts only the advisories
     packaging/audit-exceptions.txt lists (pillow 12.2.0, which the qualified

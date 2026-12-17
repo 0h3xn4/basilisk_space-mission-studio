@@ -157,7 +157,9 @@ shows as a dashed box.
 ## Import a mesh file
 
 The editor reads Wavefront `.obj`, STL (`.stl`, binary or text) and
-glTF 2.0 (`.gltf` or `.glb`) files.
+glTF 2.0 (`.gltf` or `.glb`) files. It also reads STEP files (`.step`
+or `.stp`) when the optional STEP reader is installed (see
+[STEP files](#step-files)).
 
 1. Click **Import mesh...** and choose the file.
    Each part of the file becomes a part of the model:
@@ -167,10 +169,11 @@ glTF 2.0 (`.gltf` or `.glb`) files.
    | `.obj` | object or group | from its `.mtl` file |
    | `.stl` | `solid` (a binary file is one part) | grey |
    | `.gltf`, `.glb` | node with a mesh, placed as in the file | from its material |
+   | `.step`, `.stp` | product of the assembly, placed as in the file | from the file |
 
 2. Set the **Units**: metres, millimetres, centimetres or inches.
    An `.obj` or STL file does not store a unit.
-   A glTF file is always in metres.
+   A glTF or STEP file is always read in metres.
 3. Set the **Up axis**: **Z up (as the body frame)**, or
    **Y up (most modelling tools)**.
    An `.obj` or STL file does not store which way is up.
@@ -198,6 +201,26 @@ A mesh path relative to the scenario's folder goes with the scenario:
 
 A **Solid** mass needs a closed surface. An open surface, such as a
 single sheet, works only as a **Shell**, and the editor tells you so.
+
+### STEP files
+
+A STEP file holds the exact shapes of a CAD model. The editor turns its
+solids into triangles with the optional STEP reader, cascadio. The
+installers do not include it, because it is large (about 30 MB). To
+install it into the Python that runs the app, type:
+
+```
+pip install "spacemissionstudio[step]"
+```
+
+Without it, the import of a STEP file stops and shows this command.
+You can also export the model from the CAD tool as glTF, STL or `.obj`.
+
+The STEP reader gives the model in metres, whatever unit the file uses.
+Choose the up axis as for an `.obj` file. Curved faces become small flat
+facets, at most about 9° apart, so a cylinder has 42 sides. Each time
+the scenario opens, the editor reads the STEP file again in the
+background.
 
 To build the model from a concurrent-engineering model of IDM-CIC, click
 **Import IDM-CIC model...** instead

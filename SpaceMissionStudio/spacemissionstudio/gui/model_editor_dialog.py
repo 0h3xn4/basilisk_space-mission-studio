@@ -101,8 +101,9 @@ from .widgets import (ComboBox, PreciseDoubleSpinBox, SpinBox, TabWidget, connec
 
 _RECOMPUTE_DELAY_MS = 150  # [ms] after the last edit
 # The mesh files the editor reads and writes (review slice S10). Qt's patterns are case-sensitive on Linux.
-_IMPORT_FILTER = ("3D models (*.obj *.OBJ *.stl *.STL *.gltf *.GLTF *.glb *.GLB);;Wavefront OBJ (*.obj *.OBJ);;"
-                  "STL (*.stl *.STL);;glTF (*.gltf *.GLTF *.glb *.GLB)")
+_IMPORT_FILTER = ("3D models (*.obj *.OBJ *.stl *.STL *.gltf *.GLTF *.glb *.GLB *.step *.STEP *.stp *.STP);;"
+                  "Wavefront OBJ (*.obj *.OBJ);;STL (*.stl *.STL);;glTF (*.gltf *.GLTF *.glb *.GLB);;"
+                  "STEP (*.step *.STEP *.stp *.STP)")
 _EXPORT_SUFFIXES = {"Wavefront OBJ (*.obj)": ".obj", "glTF binary (*.glb)": ".glb", "glTF (*.gltf)": ".gltf"}
 _EXPORT_FILTER = ";;".join(_EXPORT_SUFFIXES)
 # A model whose last derive took longer than this, or whose mesh files are larger, is derived in a worker
@@ -238,8 +239,9 @@ def unique_name(base: str, taken: list[str]) -> str:
 
 class _ImportOptionsDialog(QDialog):
     """Units, up axis and whether to copy a mesh file beside the scenario.
-    A glTF file fixes its units and up axis (metres, +Y up): they are shown,
-    not asked."""
+    A glTF file fixes its units and up axis (metres, +Y up), a STEP file
+    its units (metres, as the STEP reader gives them): they are shown, not
+    asked."""
 
     def __init__(self, path: Path, can_copy: bool, parent: QWidget | None = None):
         super().__init__(parent)
@@ -247,8 +249,13 @@ class _ImportOptionsDialog(QDialog):
         layout = QVBoxLayout(self)
         frame = mesh_files.fixed_frame(path)
         kind = {".stl": "STL files", ".obj": ".obj files"}.get(path.suffix.lower(), "These files")
-        note = QLabel("glTF files are in metres with +Y up, as the format says: the import turns them to +Z up."
-                      if frame else f"{kind} store neither a unit nor which way is up: say what this one uses.")
+        if frame is None:
+            text = f"{kind} store neither a unit nor which way is up: say what this one uses."
+        elif mesh_files.is_step(path):
+            text = "A STEP file says its unit, and the STEP reader gives the model in metres. Say which way is up."
+        else:
+            text = "glTF files are in metres with +Y up, as the format says: the import turns them to +Z up."
+        note = QLabel(text)
         note.setWordWrap(True)
         layout.addWidget(note)
         form = QFormLayout()
@@ -260,10 +267,10 @@ class _ImportOptionsDialog(QDialog):
         for axis, label in _UP_AXIS_LABELS.items():
             self.up_axis.addItem(label, axis)
         form.addRow("Up axis", self.up_axis)
-        if frame is not None:
-            for combo, value in ((self.units, frame[0]), (self.up_axis, frame[1])):
+        for combo, value in zip((self.units, self.up_axis), frame or (None, None)):
+            if value is not None:
                 combo.setCurrentIndex(combo.findData(value))
-                set_off_reason(combo, False, "The glTF format fixes it.")
+                set_off_reason(combo, False, "The file's format fixes it.")
         layout.addLayout(form)
         self.copy_check = QCheckBox("Copy the file into the scenario's folder (models/)")
         self.copy_check.setEnabled(can_copy)
@@ -789,7 +796,7 @@ class ModelEditorDialog(QDialog):
         meanwhile, Import waits, and Cancel (:meth:`cancel_import`) drops
         the import. A file that cannot be read is said in a message."""
         source = Path(path)
-        units, up_axis = mesh_files.fixed_frame(source) or (units, up_axis)
+        units, up_axis = mesh_files.frame_for(source, units, up_axis)
 
         def read():
             try:
@@ -824,12 +831,14 @@ class ModelEditorDialog(QDialog):
     def import_obj(self, path, units: str = "m", up_axis: str = "z", copy_to_scenario: bool = False,
                    obj: obj_io.ObjFile | None = None) -> list[str]:
         """Add every group of the mesh file at ``path`` (``.obj``, ``.stl``,
-        ``.gltf`` or ``.glb``: review slice S10) as a mesh part (mass 0 until
-        set); returns their names. Raises ObjError or OSError. ``obj`` is
-        the file already read (:meth:`start_import`). A glTF file's own
-        units and up axis (metres, +Y) replace ``units`` and ``up_axis``."""
+        ``.gltf`` or ``.glb``: review slice S10; ``.step`` or ``.stp`` with
+        the optional STEP reader: S11) as a mesh part (mass 0 until set);
+        returns their names. Raises ObjError or OSError. ``obj`` is the file
+        already read (:meth:`start_import`). What the file's format fixes
+        (glTF: metres, +Y up; STEP: metres) replaces ``units`` and
+        ``up_axis``."""
         source = Path(path)
-        units, up_axis = mesh_files.fixed_frame(source) or (units, up_axis)
+        units, up_axis = mesh_files.frame_for(source, units, up_axis)
         if obj is None:
             obj = mesh_files.read_mesh(source, units=units, up_axis=up_axis)  # check before anything is copied
         if copy_to_scenario and not self._write_problem():
@@ -1902,6 +1911,8 @@ class ModelEditorDialog(QDialog):
             return True
         size = 0
         for mesh in self._model.meshes:
+            if mesh_files.is_step(mesh.path):  # STEP: meshing its solids takes a while (S11)
+                return True
             try:
                 size += model3d.mesh_path(mesh, self._base_dir).stat().st_size
             except OSError:

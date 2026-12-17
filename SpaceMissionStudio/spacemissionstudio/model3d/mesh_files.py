@@ -45,6 +45,17 @@ the reason.
 ``.glb`` or in a ``.gltf`` with its buffer inside (one file either way),
 turned so that the body's +Z is glTF's +Y.
 
+**STEP** (``.step``, ``.stp``; review slice S11), only with the optional
+``cascadio`` package (``pip install "spacemissionstudio[step]"``): it
+reads the STEP file with Open CASCADE, meshes its solids and gives a
+``.glb``, which the glTF reader here reads. cascadio writes the file's
+unit as metres, whatever unit the STEP file uses, and keeps the STEP
+file's axes (it does not turn them to +Y up), so the import records
+``units: m`` and asks only for the up axis. Each part of the STEP
+assembly is a group, named after its product, placed by the assembly
+and coloured by its colour. The mesh follows the curved faces within
+:data:`STEP_ANGLE_RAD` and :data:`STEP_RELATIVE_DEFLECTION`.
+
 The limits of :mod:`.obj_io` apply: 50 MB per file and 1,000,000
 triangles.
 """
@@ -52,6 +63,7 @@ triangles.
 from __future__ import annotations
 
 import base64
+import importlib.util
 import json
 import math
 import re
@@ -65,9 +77,16 @@ from .geometry import Mesh
 from .obj_io import MAX_FILE_BYTES, MAX_TRIANGLES, ObjError, ObjFile, ObjGroup, _convert, read_obj, write_obj
 
 # The readers, by lower-case extension, and the file dialog's name of each kind.
-KINDS = {".obj": "Wavefront OBJ", ".stl": "STL", ".gltf": "glTF", ".glb": "glTF binary"}
-# Kinds whose unit and up direction the file format fixes: (units, up axis).
-FIXED_FRAME = {".gltf": ("m", "y"), ".glb": ("m", "y")}
+KINDS = {".obj": "Wavefront OBJ", ".stl": "STL", ".gltf": "glTF", ".glb": "glTF binary", ".step": "STEP",
+         ".stp": "STEP"}
+# Kinds whose unit or up direction the file format fixes: (units, up axis), None where the import asks.
+FIXED_FRAME = {".gltf": ("m", "y"), ".glb": ("m", "y"), ".step": ("m", None), ".stp": ("m", None)}
+# How closely a STEP file's curved faces are meshed: the largest angle between neighbouring facets on a
+# curve, and the largest gap between a facet and its face as a share of the face's edge length.
+STEP_ANGLE_RAD = 0.15  # [rad] about 8.6 deg: 42 sides on a cylinder, 0.4 % less volume
+STEP_RELATIVE_DEFLECTION = 0.002  # [-] of each edge's length
+# The command that installs the optional STEP reader.
+STEP_INSTALL = 'pip install "spacemissionstudio[step]"'
 
 
 def kind(path) -> str:
@@ -78,9 +97,27 @@ def kind(path) -> str:
     return suffix
 
 
-def fixed_frame(path) -> tuple[str, str] | None:
-    """``(units, up axis)`` when the file's format fixes them (glTF), else None."""
+def fixed_frame(path) -> tuple[str | None, str | None] | None:
+    """``(units, up axis)`` of a kind whose format fixes either (glTF both,
+    STEP the unit), with None for the one it does not; else None."""
     return FIXED_FRAME.get(Path(path).suffix.lower())
+
+
+def frame_for(path, units: str, up_axis: str) -> tuple[str, str]:
+    """The units and up axis to read ``path`` with: the ones its format
+    fixes, else ``units`` and ``up_axis``."""
+    fixed_units, fixed_up = fixed_frame(path) or (None, None)
+    return fixed_units or units, fixed_up or up_axis
+
+
+def is_step(path) -> bool:
+    """Whether ``path`` is a STEP file (``.step`` or ``.stp``, any case)."""
+    return Path(path).suffix.lower() in (".step", ".stp")
+
+
+def step_available() -> bool:
+    """Whether the optional STEP reader (``cascadio``) is installed."""
+    return importlib.util.find_spec("cascadio") is not None
 
 
 def read_mesh(path, units: str = "m", up_axis: str = "z") -> ObjFile:
@@ -90,6 +127,8 @@ def read_mesh(path, units: str = "m", up_axis: str = "z") -> ObjFile:
         return read_obj(path, units=units, up_axis=up_axis)
     if suffix == ".stl":
         return read_stl(path, units=units, up_axis=up_axis)
+    if is_step(path):
+        return read_step(path, up_axis=up_axis)
     return read_gltf(path, units=units, up_axis=up_axis)
 
 
@@ -385,19 +424,40 @@ def _primitive_triangles(path: Path, document: dict, buffers: list[bytes], primi
     return vertices, indices.reshape(-1, 3)
 
 
-def read_gltf(path, units: str = "m", up_axis: str = "y") -> ObjFile:
-    """Read a ``.gltf`` or ``.glb`` file (see the module docstring)."""
+def read_gltf(path, units: str = "m", up_axis: str = "y", data: bytes | None = None) -> ObjFile:
+    """Read a ``.gltf`` or ``.glb`` file (see the module docstring), or
+    ``data``, a ``.glb`` made from ``path``."""
     path = Path(path)
     try:
-        return _read_gltf(path, units, up_axis)
+        return _read_gltf(path, units, up_axis, data)
     except (KeyError, IndexError, TypeError, ValueError) as exc:
         if isinstance(exc, ObjError):
             raise
         raise ObjError(f"{path}: the glTF file is malformed ({type(exc).__name__}: {exc})") from exc
 
 
-def _read_gltf(path: Path, units: str, up_axis: str) -> ObjFile:
+def read_step(path, up_axis: str = "z") -> ObjFile:
+    """Read a STEP file through the optional ``cascadio`` package (see the
+    module docstring); its parts come in metres, with ``up_axis`` up."""
+    path = Path(path)
+    if not step_available():
+        raise ObjError(f"{path.name}: reading STEP files needs the optional STEP reader. Install it with "
+                       f"{STEP_INSTALL}, or export the model from the CAD tool as glTF, STL or .obj")
+    import cascadio
+
     data = _read_bytes(path)
+    try:
+        glb = cascadio.load(data, file_type="step", tol_linear=STEP_RELATIVE_DEFLECTION, tol_angular=STEP_ANGLE_RAD,
+                            tol_relative=True, merge_primitives=True, use_parallel=False)
+    except Exception as exc:  # noqa: BLE001 -- a third-party reader: any failure is the file's problem to report
+        raise ObjError(f"{path}: the STEP reader failed ({type(exc).__name__}: {exc})") from exc
+    if not glb:
+        raise ObjError(f"{path}: not a STEP file the reader understands (no solid could be read)")
+    return read_gltf(path, units="m", up_axis=up_axis, data=bytes(glb))
+
+
+def _read_gltf(path: Path, units: str, up_axis: str, data: bytes | None = None) -> ObjFile:
+    data = _read_bytes(path) if data is None else data
     document, binary = _glb(path, data) if data[:4] == b"glTF" else (_json(data, path), None)
     version = str(document.get("asset", {}).get("version", ""))
     if not version.startswith("2"):
