@@ -165,3 +165,25 @@ def test_a_store_that_cannot_be_written_keeps_the_run_in_memory(tmp_path):
     record = history.add({"name": "demo"}, _result(), "", finished=_WHEN)
     assert record.saved is None and record.result is not None
     assert "could not save run 1" in history.last_save_error
+
+
+def test_waiting_for_a_finished_listing_lists_the_runs_once(tmp_path, qapp):
+    """wait_loaded() after the worker has already sent its result: Qt
+    still delivers the queued result after the disconnect, and it must
+    neither list the earlier runs a second time nor say "loaded" again
+    (Windows CI on PR #487: a second loaded() passed a stand-in run to
+    set_runs)."""
+    import time
+
+    first = RunHistory(store_root=tmp_path)
+    first.add({"name": "demo"}, _result(), "", finished=_WHEN)
+    later = RunHistory(store_root=tmp_path, background=True)
+    loaded = []
+    later.loaded.connect(lambda: loaded.append(True))
+    deadline = time.monotonic() + 30.0  # [s]
+    while not later._loader.isFinished() and time.monotonic() < deadline:
+        time.sleep(0.01)  # the worker sends its result, still queued: no event loop turn yet
+    later.wait_loaded()
+    qapp.processEvents()  # the queued result arrives now
+    assert [r.number for r in later.runs] == [1]
+    assert loaded == [True]

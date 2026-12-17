@@ -232,8 +232,10 @@ class RunHistory(QObject):
 
     def _on_loaded(self, index: list) -> None:
         loader, self._loader = self._loader, None
-        if loader is not None:
-            loader.wait()
+        if loader is None:
+            # Listed already by wait_loaded(): Qt still delivers a result queued before its disconnect.
+            return
+        loader.wait()
         self._list(index)
         self.loaded.emit()
 
