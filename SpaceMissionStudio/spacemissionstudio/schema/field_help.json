@@ -656,6 +656,11 @@
   "qualification_k": "[K] acceptance range to qualification range, each side",
   "uncertainty_k": "[K] added to the hottest and taken from the coldest temperature"
  },
+ "ThermalMeshConfig": {
+  "conductivity_w_m_k": "[W/(m*K)] of the shell; None: the material's, else Al 6061-T6",
+  "element_size_m": "[m] about this along each edge of an element",
+  "thickness_m": "[m] of the conducting shell; None: mass over density and area"
+ },
  "ThermalMonteCarloConfig": {
   "confidence": "[-] optional: the node limits' bound confidence, in (0, 1) (MC-22)",
   "dispersions": "list[ThermalDispersionConfig]"
@@ -665,6 +670,7 @@
   "initial_c": "[degC] for start \"fixed\"",
   "mass_kg": "[kg]",
   "material": "a library or model material, for its specific heat",
+  "mesh": "cut into elements (TM-01); None: lumped",
   "operating_c": "[degC] [lowest, highest]",
   "parts": "names of the model's parts (\"solar array <name>\" for a flexible one)",
   "specific_heat_j_kg_k": "[J/(kg*K)]",

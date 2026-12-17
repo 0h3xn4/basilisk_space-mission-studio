@@ -119,9 +119,9 @@ class ThermalMeshConfig:
     its surface) conducting through ``conductivity_w_m_k`` (None: the
     node's or part's material's, else aluminium 6061-T6's)."""
 
-    element_size_m: float = 0.1  # [m]
-    thickness_m: float | None = None  # [m]
-    conductivity_w_m_k: float | None = None  # [W/(m*K)]
+    element_size_m: float = 0.1  # [m] about this along each edge of an element
+    thickness_m: float | None = None  # [m] of the conducting shell; None: mass over density and area
+    conductivity_w_m_k: float | None = None  # [W/(m*K)] of the shell; None: the material's, else Al 6061-T6
 
     def validate(self, where: str) -> None:
         where = f"{where}: mesh"
