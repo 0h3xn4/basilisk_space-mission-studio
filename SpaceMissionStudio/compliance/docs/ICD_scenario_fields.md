@@ -943,7 +943,7 @@ A spacecraft's thermal model (module docstring).
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `version` | int | `1` |  |
+| `version` | int | `2` |  |
 | `nodes` | list | `[]` | list[ThermalNodeConfig] |
 | `faces` | list | `[]` | list[ThermalFaceConfig] |
 | `conductors` | list | `[]` | list[ThermalConductorConfig] |
@@ -955,6 +955,7 @@ A spacecraft's thermal model (module docstring).
 | `solver` | ThermalSolverConfig | `ThermalSolverConfig(time_step_s=30.0, start='periodic', tole` |  |
 | `cases` | list | `[]` | list[ThermalCaseConfig] |
 | `monte_carlo` | ThermalMonteCarloConfig / None | `None` | Phase 2 (T-36) |
+| `margins` | ThermalMarginsConfig / None | `None` | the worst case's uncertainty, acceptance and qualification margins |
 
 ## ThermalDispersionConfig
 
@@ -1029,6 +1030,16 @@ A thermostatic heater: on below ``on_c``, off above ``off_c`` (hysteresis), ``po
 | `on_c` | float | `required` | [degC] |
 | `off_c` | float | `required` | [degC] |
 | `enabled` | bool | `True` |  |
+
+## ThermalMarginsConfig
+
+The margins a review applies to the predicted temperatures (thermal review R5, TH-05; ECSS-E-ST-31C): ``uncertainty_k`` widens every node's computed range on both sides before it is held against the operating and survival limits (0 keeps the computed range, the verdicts of version 1); ``acceptance_k`` widens the operating range to the acceptance range and ``qualification_k`` that to the qualification range, the test temperatures (each shown only when set).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `uncertainty_k` | float | `0.0` | [K] added to the hottest and taken from the coldest temperature |
+| `acceptance_k` | float / None | `None` | [K] operating range to acceptance range, each side |
+| `qualification_k` | float / None | `None` | [K] acceptance range to qualification range, each side |
 
 ## ThermalMonteCarloConfig
 

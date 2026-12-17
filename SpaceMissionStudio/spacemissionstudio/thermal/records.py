@@ -17,9 +17,13 @@
 #
 """The thermal analysis's outputs with their provenance, like every
 other analysis's (``engine.analysis_records``): a JSON record, its
-tables as CSV (summary, heaters, radiators, orbit-average heat flows),
-and the temperature and heat-flow series as CSV, each with a provenance
-sidecar."""
+tables as CSV (summary, heaters, radiators, orbit-average heat flows,
+the worst case per node with the margins), and the temperature and
+heat-flow series as CSV, each with a provenance sidecar.
+
+The worst case (``thermal.margins``, R5) is its own table,
+:func:`worst_case_table`, beside :func:`tables`: it is read from the
+summary, so the tables every earlier version wrote stay as they were."""
 
 from __future__ import annotations
 
@@ -68,6 +72,14 @@ def tables(analysis) -> dict[str, list[dict]]:
     return out
 
 
+def worst_case_table(analysis) -> list[dict]:
+    """The worst case per node over every case, with the margins
+    (``thermal.margins.rows``)."""
+    from . import margins
+
+    return margins.rows(analysis.worst_cases())
+
+
 def record(scenario, analysis, result=None) -> dict:
     """The JSON record of a thermal analysis."""
     prepared = analysis.prepared
@@ -89,7 +101,8 @@ def record(scenario, analysis, result=None) -> dict:
                        "energy_throughput_j": c.solution.energy_throughput_j,
                        "step_check_k": c.solution.step_check_k,
                        "events": [_plain(e) for e in c.events]} for c in analysis.cases],
-            "tables": tables(analysis)},
+            "tables": tables(analysis),
+            "worst_case": worst_case_table(analysis)},
         "findings": [f.to_dict() if hasattr(f, "to_dict") else {"message": str(f)} for f in analysis.findings()],
         "provenance": _provenance(scenario, {}),
     }
@@ -98,11 +111,33 @@ def record(scenario, analysis, result=None) -> dict:
     return record_
 
 
+def study_record(study: dict) -> dict:
+    """A sweep or sensitivity study for the record (thermal review TH-09):
+    its kind, case, parameter, columns and rows."""
+    return {key: study[key] for key in ("kind", "case", "parameter", "title", "columns", "rows", "earlier")}
+
+
+def write_study(study: dict, path, record_: dict) -> Path:
+    """A study's table as CSV at ``path``, with its provenance sidecar."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(study["columns"])
+        for row in study["rows"]:
+            writer.writerow([f"{v:.6g}" if isinstance(v, float) else v for v in row])
+    output_provenance.write_sidecar(path, dict(_plain(record_["provenance"]), kind=record_["kind"],
+                                               study=study["kind"], case=study["case"],
+                                               spacecraft=record_["spacecraft"]))
+    return path
+
+
 def write_tables(analysis, folder, record_: dict) -> list[Path]:
     """The tables (:func:`tables`) and every case's series as CSV in
     ``folder``, each with its provenance sidecar; returns the paths."""
     folder = Path(folder)
-    written = analysis_tables.write_tables(tables(analysis), folder, record_)
+    written = analysis_tables.write_tables(tables(analysis) | {"thermal_worst_case": worst_case_table(analysis)},
+                                           folder, record_)
     for case in analysis.cases:
         for series in case.series("thermal"):
             path = folder / (series.name.replace(".", "_").replace(" ", "_") + ".csv")

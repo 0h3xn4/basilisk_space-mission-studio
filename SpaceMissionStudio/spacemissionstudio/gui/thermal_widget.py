@@ -232,6 +232,66 @@ def summary_rows(analysis) -> tuple[list[str], list[Row]]:
     return [_two_lines(h) for h in headers], rows
 
 
+def worst_case_rows(analysis) -> tuple[list[str], list[Row], list[int], list[str]]:
+    """Run › Thermal › Summary, "Worst case per node" (thermal review R5,
+    TH-05): per node the coldest and the hottest temperature over every
+    case with the case that gives each, the predicted range (the
+    uncertainty margin added; shown only with one), the operating range,
+    the margins and the status of the predicted range, and the acceptance
+    and qualification ranges when the model sets them. Returns the
+    headings, the rows, the numeric columns and each column's key (for the
+    trace of a cell)."""
+    found = analysis.worst_cases()
+    margin = any(item.uncertainty_k for item in found)
+    acceptance = any(item.acceptance_c is not None for item in found)
+    qualification = any(item.qualification_c is not None for item in found)
+    columns = [("node", "Node"), ("min_c", "Coldest [°C]"), ("cold_case", "Cold case"), ("max_c", "Hottest [°C]"),
+               ("hot_case", "Hot case")]
+    if margin:
+        columns.append(("predicted", "Predicted [°C]"))
+    columns += [("operating", "Operating [°C]"), ("cold_margin_k", "Cold margin [K]"),
+                ("hot_margin_k", "Hot margin [K]")]
+    if acceptance:
+        columns.append(("acceptance", "Acceptance [°C]"))
+    if qualification:
+        columns.append(("qualification", "Qualification [°C]"))
+    columns.append(("status", "Status"))
+    keys = [key for key, _ in columns]
+    rows = []
+    for item in found:
+        words, mark, ink, text_ink = _STATUS[item.status]
+        values = {"node": item.name, "min_c": _text(item.min_c), "cold_case": item.cold_case,
+                  "max_c": _text(item.max_c), "hot_case": item.hot_case,
+                  "predicted": f"{item.predicted_c[0]:.4g} to {item.predicted_c[1]:.4g}",
+                  "operating": _range(item.operating_c), "cold_margin_k": _text(item.cold_margin_k),
+                  "hot_margin_k": _text(item.hot_margin_k), "acceptance": _range(item.acceptance_c),
+                  "qualification": _range(item.qualification_c), "status": words}
+        status = keys.index("status")
+        tip = (f"Operating {_range(item.operating_c)} °C; survival {_range(item.survival_c)} °C"
+               + (f"; predicted range: computed range ± {item.uncertainty_k:g} K uncertainty margin"
+                  if item.uncertainty_k else ""))
+        rows.append(Row(tuple(values[key] for key in keys), tooltips={status: tip},
+                        plain=frozenset({0, keys.index("cold_case"), keys.index("hot_case"), status}),
+                        marks={status: (mark, ink, text_ink)}))
+    numeric = [i for i, key in enumerate(keys) if key in ("min_c", "max_c", "cold_margin_k", "hot_margin_k")]
+    return [_two_lines(h) for _, h in columns], rows, numeric, keys
+
+
+def margins_text(analysis) -> str:
+    """The line above the worst-case table: which margins apply."""
+    margins = analysis.prepared.spacecraft.thermal.margins
+    if margins is None or margins.is_default():
+        return ("Over every case. No uncertainty margin: the margins and the status use the computed temperatures "
+                "(Spacecraft › Thermal model › Solver › Margins).")
+    parts = [f"uncertainty margin {margins.uncertainty_k:g} K"]
+    if margins.acceptance_k is not None:
+        parts.append(f"acceptance margin {margins.acceptance_k:g} K")
+    if margins.qualification_k is not None:
+        parts.append(f"qualification margin {margins.qualification_k:g} K")
+    return ("Over every case, with the " + ", ".join(parts) + ". The margins and the status use the predicted "
+            "range, the computed range widened by the uncertainty margin.")
+
+
 def _figures(value: float, figures: int = 3) -> str:
     """``value`` with ``figures`` significant figures, a trailing zero
     kept ("4.90e+03", not "4.9e+03"): one column, one number of figures."""
@@ -425,6 +485,7 @@ class ThermalWidget(QWidget):
         self._solved_sha = None  # output_provenance.scenario_sha256 of the scenario the analysis shown solved
         self._solving_edited = self._solved_edited = False  # that scenario's thermal models were edited after the run
         self.analysis = None
+        self.study: dict | None = None  # the last sweep or sensitivity, kept over solves (TH-09)
         self._worker: _ThermalWorker | None = None
         self._study_worker: _StudyWorker | None = None
         self._study_result = None  # what a study's result goes to (set by _study)
@@ -474,6 +535,11 @@ class ThermalWidget(QWidget):
         self.save_png_action.setToolTip("The temperature plot of the case and node shown, 900 x 420 at twice the "
                                         "pixels, with its provenance")
         self.save_png_action.triggered.connect(lambda: self._save_plot("png"))
+        self.save_study_action = self.save_menu.addAction("Study table as CSV...")
+        self.save_study_action.setToolTip("The last sweep or sensitivity table, with its provenance (thermal "
+                                          "review TH-09)")
+        self.save_study_action.triggered.connect(self._save_study_clicked)
+        self.save_study_action.setEnabled(False)
         self.save_button.setMenu(self.save_menu)
         top.addWidget(self.save_button)
         top.addStretch(1)
@@ -560,6 +626,8 @@ class ThermalWidget(QWidget):
         self._columns: dict[str, list] = {}  # a case table's column keys, as filled (case left out)
         trace_affordance.install(self.summary_table.view, self._summary_explanation, self.calculation_requested.emit,
                                  icon_shown=False)
+        trace_affordance.install(self.worst_table.view, self._worst_explanation, self.calculation_requested.emit,
+                                 icon_shown=False)
         for key in ("flows", "heaters", "radiators"):
             table = self.tables[key][1]
             trace_affordance.install(table.view, lambda key=key, table=table: self._case_explanation(key, table),
@@ -596,6 +664,24 @@ class ThermalWidget(QWidget):
         case, node = pairs[row]
         base = f"node/{node.name}/"
         return self.explanation(case, [base + self._SUMMARY_KEYS.get(column, "status"), base + "status"])
+
+    def _worst_explanation(self):
+        """A cell of the worst-case table: the trace of the driving case's
+        coldest or hottest temperature, margin or status (R5)."""
+        if self.analysis is None:
+            return None
+        row, column = self._cell(self.worst_table)
+        found = self.analysis.worst_cases()
+        if row is None or row >= len(found):
+            return None
+        item = found[row]
+        key = self._worst_keys[column] if column is not None and column < len(self._worst_keys) else "status"
+        cold = key in ("min_c", "cold_case", "cold_margin_k") or (key == "status" and item.status.startswith("below"))
+        case = self.analysis.case(item.cold_case if cold else item.hot_case)
+        field = {"min_c": "min_c", "cold_case": "min_c", "max_c": "max_c", "hot_case": "max_c",
+                 "cold_margin_k": "cold_margin_k", "hot_margin_k": "hot_margin_k"}.get(key, "status")
+        base = f"node/{item.name}/"
+        return self.explanation(case, [base + field, base + "status"])
 
     def _case_explanation(self, key: str, table: DataTable):
         """A cell of the heat-flow, heater or radiator table of the case shown."""
@@ -679,6 +765,13 @@ class ThermalWidget(QWidget):
 
     def _build_summary(self) -> None:
         page, layout = _page()
+        self.worst_table = DataTable("No case solved.")
+        self.worst_table.set_fit_width()
+        self.margins_label = set_role(QLabel(""), tone="secondary")
+        self.margins_label.setWordWrap(True)
+        self.worst_group = _section("Worst case per node", self.worst_table, self.margins_label)
+        layout.addWidget(self.worst_group, 1)
+        self._worst_keys: list[str] = []
         self.summary_table = DataTable("No case solved.")
         self.summary_table.set_fit_width()
         self.summary_group = _section("Summary per case", self.summary_table)
@@ -1149,6 +1242,27 @@ class ThermalWidget(QWidget):
         self._study(f"Sweeping {parameter_label(path)[0]}...", lambda: sweeps.sweep(prepared, case, path, values),
                     lambda points: self._show_sweep(path, case.name, points))
 
+    def _keep_study(self, analysis) -> None:
+        """After a solve: the last study stays, with its table, marked as
+        made on an earlier solve; a study of another spacecraft goes (thermal
+        review TH-09: a new solve lost it)."""
+        if self.study is not None and self.study["spacecraft"] != analysis.spacecraft:
+            self.study = None
+        self.save_study_action.setEnabled(self.study is not None)
+        if self.study is None:
+            self._show_study_table(False)
+            self.study_label.setText("")
+            return
+        self.study["earlier"] = True
+        self._show_study_table(True)
+        self.study_label.setText(self.study["title"] + " Made on an earlier solve: run it again to update it.")
+
+    def _set_study(self, kind: str, case: str, title: str, parameter: str, columns: list[str], rows: list) -> None:
+        """The study just shown, kept for Save and the record (TH-09)."""
+        self.study = {"kind": kind, "spacecraft": self.analysis.spacecraft, "case": case, "parameter": parameter,
+                      "title": title, "columns": columns, "rows": rows, "earlier": False}
+        self.save_study_action.setEnabled(True)
+
     def _show_study_table(self, shown: bool) -> None:
         self.study_table.setVisible(shown)
         self.study_empty.setVisible(not shown)
@@ -1169,7 +1283,16 @@ class ThermalWidget(QWidget):
         # Numbers to compare: every column whole; the table scrolls sideways only when its headings do not fit.
         self.study_table.set_table(headers, rows, numeric=range(len(headers)), stretch=-1)
         self._show_study_table(True)
-        self.study_label.setText(f"Sweep of {label} in the {case} case: each node's extremes at each value.")
+        title = f"Sweep of {label} in the {case} case: each node's extremes at each value."
+        self.study_label.setText(title)
+        columns = [f"value [{unit}]" if unit else "value"]
+        columns += [f"{node} {end} [degC]" for node in nodes for end in ("min", "max")]
+        values = []
+        for point in points:
+            by_node = {n.name: n for n in point.summary}
+            values.append([point.value, *(getattr(by_node[node], f"{end}_c") for node in nodes
+                                          for end in ("min", "max"))])
+        self._set_study("sweep", case, title, path, columns, values)
 
     def run_sensitivity(self) -> None:
         from ..thermal import sweeps
@@ -1190,8 +1313,15 @@ class ThermalWidget(QWidget):
         self._fill(self.study_table, table, tips={0: [row.path for row in rows]})
         self._show_study_table(bool(table))
         left_out = f" Left out: {'; '.join(notes)}." if notes else ""
-        self.study_label.setText(f"Sensitivity in the {case} case: each parameter 10 % up and down (optics kept "
-                                 f"within 0 to 1), the change between the two, largest first.{left_out}")
+        title = (f"Sensitivity in the {case} case: each parameter 10 % up and down (optics kept within 0 to 1), "
+                 f"the change between the two, largest first.{left_out}")
+        self.study_label.setText(title)
+        columns = ["path", "parameter", "value", "step", "largest change [K]", "node", "min change [K]",
+                   "max change [K]", "mean change [K]"]
+        values = [[row.path, entry["parameter"], entry["value"], entry["step"], entry["largest change_k"],
+                   entry["node"], entry["min change_k"], entry["max change_k"], entry["mean change_k"]]
+                  for row, entry in zip(rows, table, strict=True)]
+        self._set_study("sensitivity", case, title, "", columns, values)
 
     def _monte_carlo_clicked(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, "Save the thermal Monte Carlo to a folder")
@@ -1247,6 +1377,9 @@ class ThermalWidget(QWidget):
         self._solved_edited = self._solving_edited
         self.status_label.setText(self._solved_text())
         env = analysis.prepared.environment
+        headers, rows, numeric, self._worst_keys = worst_case_rows(analysis)
+        self.worst_table.set_table(headers, rows, numeric=numeric, stretch=len(headers) - 1)
+        self.margins_label.setText(margins_text(analysis))
         headers, rows = summary_rows(analysis)
         self.summary_table.set_table(headers, rows, numeric=range(2, 8), stretch=len(headers) - 1)
         findings = analysis.findings()
@@ -1263,8 +1396,7 @@ class ThermalWidget(QWidget):
         self.case_combo.blockSignals(False)
         self.choices.setVisible(bool(cases))
         self.stack.setCurrentWidget(self.tabs if cases else self.empty_state)
-        self._show_study_table(False)
-        self.study_label.setText("")
+        self._keep_study(analysis)
         from ..thermal import sweeps
 
         self._set_parameters(sweeps.default_parameters(analysis.prepared.spacecraft.thermal))
@@ -1424,7 +1556,31 @@ class ThermalWidget(QWidget):
     def _record(self) -> dict:
         from ..thermal import records
 
-        return records.record(self.analysis.prepared.scenario, self.analysis, self._result)
+        record = records.record(self.analysis.prepared.scenario, self.analysis, self._result)
+        if self.study is not None:
+            record["studies"] = [records.study_record(self.study)]
+        return record
+
+    def _save_study_clicked(self) -> None:
+        if self.study is None:
+            return
+        stem = f"thermal_{self.study['kind']}_{self.study['case']}".replace(" ", "_")
+        path, _ = QFileDialog.getSaveFileName(self, "Save the study table as CSV", f"{stem}.csv", "CSV (*.csv)")
+        if path:
+            try:
+                self.save_study(Path(path))
+            except OSError as exc:
+                report(self, f"Could not write {path}: {exc}")
+                return
+            report(self, f"Saved {Path(path).name}", kind="success")
+
+    def save_study(self, path: Path) -> Path:
+        """The last study's table as CSV, with its provenance (TH-09)."""
+        from ..thermal import records
+
+        records.write_study(self.study, path, self._record())
+        export_log.record("thermal", path)
+        return path
 
     def _save_clicked(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, "Save the thermal analysis to a folder")
@@ -1446,6 +1602,9 @@ class ThermalWidget(QWidget):
         written = [analysis_records.write(folder / "thermal.json", record)]
         written += records.write_tables(self.analysis, folder, record)
         written += records.write_plots(self.analysis, folder, record, png=write_png)
+        if self.study is not None:
+            stem = f"thermal_{self.study['kind']}_{self.study['case']}".replace(" ", "_").replace("/", "_")
+            written.append(records.write_study(self.study, folder / f"{stem}.csv", record))
         export_log.record("thermal", folder)
         return written
 

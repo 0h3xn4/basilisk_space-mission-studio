@@ -263,6 +263,13 @@ section carries its own `version` (1); a `thermal` migration table in
 `thermal/` takes later versions forward, registered beside the scenario
 migrations (T-02).
 
+Update (thermal review R5, decision TW-01): version 2 adds `margins`.
+`schema.thermal.from_dict` reads versions 1 and 2 as the current one,
+and `compact` writes the lowest version that holds what the section
+sets (`required_version`, `VERSION_FEATURES`): a section without
+margins is still written as version 1, so the templates save and hash
+as before and an older app refuses only a file that uses margins.
+
 ### 2.3 Optical properties
 
 Stored in the thermal section, referencing the model (the brief's

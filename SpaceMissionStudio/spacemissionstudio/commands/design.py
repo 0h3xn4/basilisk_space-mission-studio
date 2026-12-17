@@ -459,6 +459,14 @@ def cmd_thermal(args: argparse.Namespace) -> int:
             for radiator in case.radiators:
                 print(f"    radiator {radiator.node}: {radiator.area_m2:.3f} m^2 rejects {radiator.rejected_w:.1f} W "
                       "(orbit average)")
+        worst = done.worst_cases()
+        margin = worst[0].uncertainty_k if worst else 0.0
+        print("  worst case over the cases" + (f", uncertainty margin {margin:g} K:" if margin else ":"))
+        for item in worst:
+            low, high = item.predicted_c
+            print(f"    {item.name}: {item.min_c:.1f} degC ({item.cold_case}) to {item.max_c:.1f} degC "
+                  f"({item.hot_case})" + (f", predicted {low:.1f} to {high:.1f} degC" if margin else "")
+                  + f"; {item.status.replace('within', 'within limits').replace('none', 'no limits')}")
         for finding in done.findings():
             print(f"FINDING: {finding}")
         code = _thermal_studies(args, done, sc.name)

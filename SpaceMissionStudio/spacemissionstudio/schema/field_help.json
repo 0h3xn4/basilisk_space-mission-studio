@@ -613,6 +613,7 @@
   "faces": "list[ThermalFaceConfig]",
   "heat_pipes": "list[ThermalHeatPipeConfig]",
   "heaters": "list[ThermalHeaterConfig]",
+  "margins": "the worst case's uncertainty, acceptance and qualification margins",
   "monte_carlo": "Phase 2 (T-36)",
   "nodes": "list[ThermalNodeConfig]",
   "radiative_links": "list[ThermalRadiativeLinkConfig]"
@@ -643,6 +644,11 @@
   "off_c": "[degC]",
   "on_c": "[degC]",
   "power_w": "[W]"
+ },
+ "ThermalMarginsConfig": {
+  "acceptance_k": "[K] operating range to acceptance range, each side",
+  "qualification_k": "[K] acceptance range to qualification range, each side",
+  "uncertainty_k": "[K] added to the hottest and taken from the coldest temperature"
  },
  "ThermalMonteCarloConfig": {
   "confidence": "[-] optional: the node limits' bound confidence, in (0, 1) (MC-22)",

@@ -248,16 +248,36 @@ Per case:
   - by kind: sunlight, albedo, infrared, emitted, conduction, heat pipes,
     radiation, dissipation, heater;
   - by item;
-- the summary: minimum, maximum, mean, margins;
+- the summary: minimum, maximum, mean, margins (with the uncertainty
+  margin, when set);
 - heaters: duty, energy, orbit-average and sized power;
 - radiators;
 - limit violations, as **Timeline** events;
 - the step check, the energy balance and how the start converged.
 
+Over every case, the **worst case per node** (`thermal.margins`, thermal
+review R5):
+
+- the coldest and the hottest temperature, and the case that gives each
+  (over all cases, decision TW-02);
+- the predicted range: that range widened on each side by the
+  uncertainty margin `thermal.margins.uncertainty_k` (ECSS-E-ST-31C;
+  0 by default, which keeps the computed range);
+- the margins of the predicted range to the operating range, and its
+  status against the survival, then the operating limits;
+- the acceptance range (operating range ± `acceptance_k`) and the
+  qualification range (acceptance range ± `qualification_k`), when set.
+
+A node within its limits as computed, but not with the uncertainty
+margin, gets the finding `thermal.margin`. The margins change no
+temperature.
+
 Exports, each with a provenance sidecar (T-31):
 
 - a JSON record with provenance (`kind: thermal_analysis`);
-- the tables and every series, as CSV;
+- the tables and every series, as CSV (with `thermal_worst_case.csv`);
+- the last sweep or sensitivity table, from the GUI, in the record
+  (`studies`) and as CSV;
 - the plots, as SVG and PNG.
 
 You can colour the 3D model by temperature (**Run › Thermal**). Each part
@@ -273,9 +293,12 @@ trace (`CaseResult.traces`). Per node:
 - **Lowest and highest temperature:** the sample of the solve where the
   extreme is, with its time.
 - **Mean temperature:** the sum of the samples divided by their number.
-- **Cold and hot margins:** `T_min - T_op,min` and `T_op,max - T_max`.
+- **Cold and hot margins:** `T_min - T_op,min` and `T_op,max - T_max`;
+  with an uncertainty margin `U`, `T_min - U - T_op,min` and
+  `T_op,max - T_max - U`.
 - **Limits:** the first that holds of: below survival, above survival,
-  below operating, above operating; else within.
+  below operating, above operating; else within. With `U`, the range
+  `[T_min - U, T_max + U]` is checked.
 - **Orbit-average heat flows:** `Q = J / T_w`, the flow integrated over
   the last full orbit (trapezoid rule) divided by its length.
 

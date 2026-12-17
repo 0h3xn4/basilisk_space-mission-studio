@@ -35,7 +35,7 @@ import numpy as np
 
 from ..schema import thermal as thermal_schema
 from . import cases as cases_module
-from . import checks, environment, geometry, network, results, solver
+from . import checks, environment, geometry, margins, network, results, solver
 
 
 class ThermalAnalysisError(ValueError):
@@ -77,9 +77,15 @@ class ThermalAnalysis:
     def events(self) -> list:
         return [event for case in self.cases for event in case.events]
 
+    def worst_cases(self) -> list:
+        """The worst case per node over every case, with the section's
+        margins (``thermal.margins``, R5)."""
+        return margins.worst_cases(self.cases, self.prepared.spacecraft.thermal.margins)
+
     def findings(self) -> list:
         found = [self.prepared.shading] if self.prepared.shading is not None else []
-        return found + list(self.prepared.warnings) + [f for case in self.cases for f in case.findings]
+        return (found + list(self.prepared.warnings) + [f for case in self.cases for f in case.findings]
+                + margins.findings(self.worst_cases(), self.spacecraft))
 
 
 def prepare(scenario, result, sc_name: str, base_dir=None) -> Prepared:
@@ -124,7 +130,8 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
     notes = list(resolved.notes)
     if net.unassigned:
         notes.append(f"faces in no node, left out: {', '.join(net.unassigned[:8])}")
-    return results.summarise(case.name, notes, net, loads, solution, env.period_s, sc.name, sized)
+    return results.summarise(case.name, notes, net, loads, solution, env.period_s, sc.name, sized,
+                             uncertainty_k=resolved.thermal.uncertainty_k())
 
 
 def analyse(scenario, result, sc_name: str, base_dir=None, case_names: list[str] | None = None,

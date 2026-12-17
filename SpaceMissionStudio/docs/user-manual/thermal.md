@@ -167,7 +167,7 @@ The **Thermal** page shows the beta range of the run.
 |---|---|
 | **Temperatures** | Each node, or the node picked with its operating band (green) and survival band (amber), each named in the legend |
 | **Heat flows** | The heat flows of the node by kind (pick a node first), over the table **Orbit-average heat flows** of each node (positive into the node). A kind that is zero for each node of the case is hidden. The context menu of the table header shows it again |
-| **Summary** | The minimum, maximum and mean of each node in each case, its operating range, its margins to that range, and its **Status**: **Within limits**, **Below operating**, **Above operating**, **Below survival**, **Above survival** or **No limits**, each with an icon. The pointer on a status gives the operating and survival ranges |
+| **Summary** | **Worst case per node** first: the coldest and the hottest temperature of each node over every case, with the case that gives each, the margins to the operating range and the **Status** ([Margins for a review](#margins-for-a-review)). Then **Summary per case**: the minimum, maximum and mean of each node in each case, its operating range, its margins to that range, and its **Status**: **Within limits**, **Below operating**, **Above operating**, **Below survival**, **Above survival** or **No limits**, each with an icon. The pointer on a status gives the operating and survival ranges |
 | **Heaters and radiators** | The duty, energy, orbit-average and sized power of the heaters, and the heat that the radiators reject |
 | **3D model** | The parts in the colour of their temperatures ([Colour the 3D model by temperature](#colour-the-3d-model-by-temperature)) |
 | **Studies** | Sweeps, sensitivity and Monte Carlo ([Study the case](#study-the-case-sweeps-sensitivity-monte-carlo)) |
@@ -184,6 +184,33 @@ To show the **Thermal** page in a window of its own, press
 top row. To bring it back, press `Ctrl+Shift+D` there, click
 **Bring back** or close the window
 ([Open a view in its own window](../../USER_MANUAL.md#open-a-view-in-its-own-window)).
+
+### Margins for a review
+
+A computed temperature has an uncertainty. ECSS-E-ST-31C asks for an
+uncertainty margin on the computed range before you compare it with the
+limits (about 10 K before a thermal balance test). Set the margins on
+the tab **Solver** of the thermal model, under **Margins**:
+
+| Field | What it does |
+|---|---|
+| **Uncertainty [K]** | Added to the hottest and taken from the coldest temperature. The result is the **predicted** range. The margins and the **Status** use it. 0 (the default) uses the computed temperatures |
+| **Acceptance [K]** | Widens the operating range on each side to the acceptance range, the test temperatures of an acceptance test. Blank: not shown |
+| **Qualification [K]** | Widens the acceptance range on each side to the qualification range. It needs **Acceptance [K]**. Blank: not shown |
+
+With margins, **Worst case per node** also shows the **Predicted [°C]**
+range and the test ranges. A node that keeps its limits as computed, but
+not with the uncertainty margin, gets a finding in the **Problems**
+panel. The temperatures do not change. The JSON page has the same
+values as `thermal.margins`:
+
+```json
+"margins": {"uncertainty_k": 10.0, "acceptance_k": 5.0, "qualification_k": 5.0}
+```
+
+A thermal model with margins saves as version 2 of the section. Versions
+of SpaceMissionStudio before 2.29.0 do not open it. A model without
+margins stays version 1.
 
 ### When the checks find a problem
 
@@ -251,6 +278,11 @@ same run. Basilisk does not run again, so a study takes seconds.
    The table gives the minimum and the maximum of each node at each
    value.
 
+The last study stays on the tab after the next **Solve**. Its line says
+that it was made on an earlier solve; run it again to update it.
+**Save... › Study table as CSV...** writes it, and **Everything to a
+folder...** puts it in `thermal.json` and in a CSV file.
+
 ### Sensitivity
 
 1. Click **Sensitivity**.
@@ -312,6 +344,10 @@ Click **Save...** in the top row. Its menu has each export of the page:
 |---|---|
 | **Everything to a folder...** | `thermal.json` (the record: the inputs, the results of each case, the findings, the provenance), the tables and each series as CSV, and the plots as SVG and PNG. Each file has a `.provenance.json` beside it. **Exports › All exports** lists it |
 | **Temperature plot as SVG...**, **Temperature plot as PNG...** | The temperature plot of the case and node shown, at 900 x 420 on white |
+| **Study table as CSV...** | The last sweep or sensitivity table, with its provenance. It is off until you run a study |
+
+The tables include `thermal_worst_case.csv`, the worst case per node
+with the margins.
 
 On the command line:
 

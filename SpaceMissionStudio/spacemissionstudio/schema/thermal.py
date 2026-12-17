@@ -28,7 +28,11 @@ path such as ``nodes[battery].capacitance_j_k`` (T-13).
 
 The section has its own ``version`` so it can change without moving the
 scenario's schema version; it is optional and written only when set, so a
-scenario without it saves and hashes as before. Without numpy, Basilisk
+scenario without it saves and hashes as before. A section is written with
+the lowest version that holds what it sets (:func:`required_version`):
+version 2 adds ``margins`` (thermal review R5, decision TW-01), so a model
+without margins saves, and hashes, as version 1 did, and an older app
+refuses only a file that uses what it cannot read. Without numpy, Basilisk
 or the GUI, like the rest of the schema.
 """
 
@@ -38,7 +42,9 @@ import math
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-THERMAL_VERSION = 1
+THERMAL_VERSION = 2
+#: What each section version added (:func:`required_version`).
+VERSION_FEATURES = {2: "margins"}
 CONDUCTOR_KINDS = ("value", "material", "contact")
 START_MODES = ("periodic", "steady", "fixed")
 ALBEDO_MODELS = ("map", "average")
@@ -53,6 +59,7 @@ _ABSOLUTE_ZERO_C = -273.15  # [degC]
 _MAX_TEMPERATURE_C = 2000.0  # [degC] a plausibility ceiling for limits and setpoints
 _MAX_POWER_W = 1.0e5  # [W] well above any unit of this size class
 _MAX_CONDUCTANCE_W_K = 1.0e6  # [W/K]
+_MAX_MARGIN_K = 100.0  # [K] a plausibility ceiling for a margin
 
 
 def _fail(message: str) -> None:
@@ -429,6 +436,34 @@ class ThermalMonteCarloConfig:
 
 
 @dataclass
+class ThermalMarginsConfig:
+    """The margins a review applies to the predicted temperatures
+    (thermal review R5, TH-05; ECSS-E-ST-31C): ``uncertainty_k`` widens
+    every node's computed range on both sides before it is held against
+    the operating and survival limits (0 keeps the computed range, the
+    verdicts of version 1); ``acceptance_k`` widens the operating range to
+    the acceptance range and ``qualification_k`` that to the qualification
+    range, the test temperatures (each shown only when set)."""
+
+    uncertainty_k: float = 0.0  # [K] added to the hottest and taken from the coldest temperature
+    acceptance_k: float | None = None  # [K] operating range to acceptance range, each side
+    qualification_k: float | None = None  # [K] acceptance range to qualification range, each side
+
+    def validate(self, where: str) -> None:
+        where = f"{where}: margins"
+        _require(_number(self.uncertainty_k), f"{where}: uncertainty_k must be a number")
+        _optional_range(self.uncertainty_k, where, "uncertainty_k", 0.0, _MAX_MARGIN_K)
+        _optional_range(self.acceptance_k, where, "acceptance_k", 0.0, _MAX_MARGIN_K)
+        _optional_range(self.qualification_k, where, "qualification_k", 0.0, _MAX_MARGIN_K)
+        _require(self.qualification_k is None or self.acceptance_k is not None,
+                 f"{where}: qualification_k widens the acceptance range: give acceptance_k too")
+
+    def is_default(self) -> bool:
+        """True when the margins change nothing (no uncertainty, no bands)."""
+        return self.uncertainty_k == 0 and self.acceptance_k is None and self.qualification_k is None
+
+
+@dataclass
 class ThermalConfig:
     """A spacecraft's thermal model (module docstring)."""
 
@@ -444,6 +479,11 @@ class ThermalConfig:
     solver: ThermalSolverConfig = field(default_factory=ThermalSolverConfig)
     cases: list = field(default_factory=list)  # list[ThermalCaseConfig]
     monte_carlo: ThermalMonteCarloConfig | None = None  # Phase 2 (T-36)
+    margins: ThermalMarginsConfig | None = None  # the worst case's uncertainty, acceptance and qualification margins
+
+    def uncertainty_k(self) -> float:
+        """The uncertainty margin [K] (0 without margins)."""
+        return 0.0 if self.margins is None else float(self.margins.uncertainty_k)
 
     def node_names(self) -> list[str]:
         return [node.name for node in self.nodes]
@@ -452,8 +492,10 @@ class ThermalConfig:
         """Check the section against the spacecraft: every name it uses
         exists, every reference resolves (``context``)."""
         where = f"{where}: thermal"
-        _require(self.version == THERMAL_VERSION,
-                 f"{where}: version {self.version!r} is not one this version reads (it reads {THERMAL_VERSION})")
+        _require(isinstance(self.version, int) and not isinstance(self.version, bool)
+                 and 1 <= self.version <= THERMAL_VERSION,
+                 f"{where}: version {self.version!r} is not one this version reads (it reads 1 to "
+                 f"{THERMAL_VERSION}; a newer SpaceMissionStudio wrote it)")
         _require(bool(self.nodes), f"{where}: a thermal model needs at least one node")
         for group in ("nodes", "conductors", "heat_pipes", "radiative_links", "dissipations", "heaters", "cases"):
             items = getattr(self, group)
@@ -514,6 +556,9 @@ class ThermalConfig:
             _require(item.node in nodes, f"{where}: heater {item.name!r}: {item.node!r} is not a node")
         self.environment.validate(where)
         self.solver.validate(where)
+        if self.margins is not None:
+            _require(isinstance(self.margins, ThermalMarginsConfig), f"{where}: margins must be an object")
+            self.margins.validate(where)
 
 
 def _shown(names) -> str:
@@ -597,13 +642,32 @@ def from_dict(data, where: str, record, records, fields_of) -> ThermalConfig:
         section["dispersions"] = records(ThermalDispersionConfig, section.pop("dispersions", []),
                                          f"{where}.monte_carlo.dispersions")
         data["monte_carlo"] = record(ThermalMonteCarloConfig, section, f"{where}.monte_carlo")
+    if data.get("margins") is not None:
+        data["margins"] = record(ThermalMarginsConfig, data["margins"], f"{where}.margins")
+    version = data.get("version", 1)
+    if isinstance(version, int) and not isinstance(version, bool) and 1 <= version <= THERMAL_VERSION:
+        # Every version this app reads is read as the current one; the save writes the lowest that holds it.
+        # Any other value stays, for validate() to refuse with the spacecraft's name.
+        data["version"] = THERMAL_VERSION
     return record(ThermalConfig, data, where)
+
+
+def required_version(section: dict) -> int:
+    """The lowest section version that holds what ``section`` (the saved
+    form's fields, ``dataclasses.asdict``) sets: 1, or the version that
+    added the newest field it uses (:data:`VERSION_FEATURES`)."""
+    used = [version for version, name in VERSION_FEATURES.items() if section.get(name) not in (None, {}, [])]
+    return max(used, default=1)
 
 
 def compact(section: dict) -> dict:
     """The saved form of a section (``dataclasses.asdict``): None values
     and empty lists left out, so a section saves only what it sets."""
-    out: dict = {"version": section["version"]}
+    margins = section.get("margins")
+    if margins is not None and ThermalMarginsConfig(**margins).is_default():
+        margins = None  # margins that change nothing are not written (a version 1 section stays one)
+    section = dict(section, margins=margins)
+    out: dict = {"version": required_version(section)}
     for name, _cls in _LISTS:
         items = [{k: v for k, v in item.items() if v is not None and v != "" and v != {}}
                  for item in section.get(name, [])]
@@ -618,4 +682,6 @@ def compact(section: dict) -> dict:
         out["monte_carlo"] = dict(section["monte_carlo"])
         if out["monte_carlo"].get("confidence") is None:  # written only when set (schema 7, MC-22)
             out["monte_carlo"].pop("confidence", None)
+    if margins is not None:
+        out["margins"] = {k: v for k, v in margins.items() if v is not None}
     return out

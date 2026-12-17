@@ -291,6 +291,12 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
          "A unit outside its operating range may not work, and outside its survival range may be damaged.",
          "Change the coatings, radiator area, conductors or heaters, and solve the case again.",
          override=_RESULT),
+    Rule("thermal.margin", "Each node's predicted range, the computed range widened by the uncertainty margin, "
+         "stays within its operating and survival limits (ECSS-E-ST-31C).",
+         "The computed temperatures carry the model's uncertainty; a node that keeps its limits only without the "
+         "margin is not shown to keep them.",
+         "Change the design until the predicted range keeps the limits, or justify a smaller margin "
+         "(thermal.margins.uncertainty_k).", override=_RESULT, parameter="thermal.margins.uncertainty_k"),
     Rule("tle.unreadable", "A TLE orbit must propagate with SGP4.", "The spacecraft has no initial state.",
          "Correct the two TLE lines."),
     Rule("tle.age", "A TLE far from the scenario epoch is flagged.",
