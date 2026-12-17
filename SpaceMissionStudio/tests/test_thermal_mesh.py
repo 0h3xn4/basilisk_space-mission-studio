@@ -258,7 +258,10 @@ def test_the_generator_meshes_when_asked():
 
 def test_a_face_entry_moves_its_elements_to_another_node():
     """As in a lumped model, a face entry naming a node moves that face
-    (here the bus's +x face, all its elements) to the other node."""
+    (here the bus's +x face, all its elements) to the other node; the two
+    nodes are joined by the user's conductors only, not the shell; a
+    meshed node that owns only a face of a lumped node's part still gets
+    that face cut."""
     thermal = ThermalConfig(
         nodes=[ThermalNodeConfig("bus", ["bus"], mesh=ThermalMeshConfig(element_size_m=0.2)),
                ThermalNodeConfig("radiator", [], mass_kg=1.0, mesh=ThermalMeshConfig(element_size_m=0.2))],
@@ -268,5 +271,7 @@ def test_a_face_entry_moves_its_elements_to_another_node():
     net, groups = meshed.build_network(sc, thermal, geom)
     radiator = [geom.mesh.elements[groups.element_of[k]] for k in groups.members[1]]
     assert radiator and {e.face for e in radiator} == {"+x"} and len(radiator) == 4 * 3
-    assert any(link.name == "mesh bus" and groups.group_of[link.i] != groups.group_of[link.j]
-               for link in net.conductors)
+    assert not any(groups.group_of[link.i] != groups.group_of[link.j] for link in net.conductors)
+    thermal.nodes[0].mesh = None
+    net, groups = meshed.build_network(sc, thermal, meshed.build_geometry(sc, thermal))
+    assert len(groups.members[1]) == 4 * 3 and len(groups.members[0]) == 1

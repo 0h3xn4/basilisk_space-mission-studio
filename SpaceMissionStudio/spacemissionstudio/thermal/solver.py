@@ -460,10 +460,13 @@ def _periodic_start(network: Network, loads_: Loads, start_s: float, period_s: f
     residual = float("inf")
     # Nodes a thermostat holds cycle at their own pace, not the orbit's: they are bounded by the
     # thermostat and left out of the residual and the drift (T-34), unless every node has one.
-    judged = np.ones(len(network.names), bool)
+    # A meshed network is judged by its named nodes' capacity-weighted means (TM-03): an element beside a
+    # thermostat-held unit follows the unit's own pace, as the lumped node holding it never did.
+    named = _NamedMeans(network)
+    judged = np.ones(named.count, bool)
     for heater in network.heaters:
-        judged[heater.node] = False
-        judged[list(heater.targets)] = False
+        judged[named.of(heater.node)] = False
+        judged[named.of(list(heater.targets))] = False
     if not judged.any():
         judged[:] = True
     means = []  # each orbit's mean temperature, for the extrapolation (T-34)
@@ -471,8 +474,8 @@ def _periodic_start(network: Network, loads_: Loads, start_s: float, period_s: f
     for count in range(1, max_orbits + 1):
         run = integrate(network, loads_, orbit, t0, on, fixed_heaters, before)
         end = run.temperature_k[-1]
-        mean = _orbit_mean(run)[judged]
-        change = float(max(np.max(np.abs(end - t0)[judged]),
+        mean = named.mean(_orbit_mean(run))[judged]
+        change = float(max(np.max(np.abs(named.mean(end) - named.mean(t0))[judged]),
                            np.max(np.abs(mean - means[-1])) if means else float("inf")))
         means.append(mean)
         # What is left to go, not the last orbit's change: a slow mode contracting by rho per orbit
@@ -486,13 +489,46 @@ def _periodic_start(network: Network, loads_: Loads, start_s: float, period_s: f
         step = _extrapolated(means, jump) if warm is None else None
         if step is not None:
             t0, before = end.copy(), None
-            t0[judged] += step  # a jump: the next orbit restarts its BDF2 history
+            named.jump(t0, judged, step)  # a jump: the next orbit restarts its BDF2 history
             jump["last"] = step
             means.clear()
         else:  # a plain orbit, carrying the BDF2 history
             t0 = end
             before = (run.temperature_k[-2], float(orbit[-1] - orbit[-2]))
     return t0, on, before, Periodic(max_orbits, residual, False, period_s)
+
+
+class _NamedMeans:
+    """The temperatures the periodic start judges: each node's own, or for
+    a meshed network (``Network.group_of``) each named node's
+    capacity-weighted mean of its elements."""
+
+    def __init__(self, network: Network):
+        self.groups = network.group_of
+        if self.groups is None:
+            self.count = len(network.names)
+            return
+        self.count = int(self.groups.max()) + 1
+        self.weights = np.asarray(network.capacitance_j_k, dtype=float)
+        self.total = np.bincount(self.groups, self.weights, self.count)
+
+    def of(self, nodes):
+        """The judged entries of network node(s) ``nodes``."""
+        return nodes if self.groups is None else self.groups[nodes]
+
+    def mean(self, temperature_k: np.ndarray) -> np.ndarray:
+        if self.groups is None:
+            return temperature_k
+        return np.bincount(self.groups, self.weights * temperature_k, self.count) / self.total
+
+    def jump(self, t0: np.ndarray, judged: np.ndarray, step: np.ndarray) -> None:
+        """Move ``t0`` by ``step`` (per judged entry), in place."""
+        if self.groups is None:
+            t0[judged] += step
+            return
+        moved = np.zeros(self.count)
+        moved[judged] = step
+        t0 += moved[self.groups]
 
 
 def _orbit_mean(run: Integration) -> np.ndarray:

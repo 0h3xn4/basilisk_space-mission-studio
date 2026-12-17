@@ -30,9 +30,11 @@ a ``mesh``.
 
   - its heat capacity, shared by its parts' mass and, within a part, by
     element area (thin shells);
-  - conduction between neighbouring elements, ``k t L / d``, with the
-    thickness ``t`` given or the part's mass over its density and area,
-    and the conductivity ``k`` given or aluminium 6061-T6's (TM-02);
+  - conduction between neighbouring elements of the node, ``k t L / d``,
+    with the thickness ``t`` given or the part's mass over its density
+    and area, and the conductivity ``k`` given or aluminium 6061-T6's
+    (TM-02); between two nodes that share a part (the panels of one box,
+    by face entries) only the user's conductors, as in a lumped model;
   - a contact conductor on the element pairs that touch, by their shared
     area; any other conductor, heat pipe or radiative link on the
     elements of each end nearest the other end (within the larger element
@@ -64,12 +66,22 @@ def is_meshed(thermal) -> bool:
 
 
 def sizes_of(thermal) -> dict:
-    """``{part: element size [m]}`` of the meshed nodes' parts."""
+    """``{part: element size [m]}`` of the meshed nodes' parts, and of the
+    parts a face entry moves a face of to a meshed node (a panel node
+    that owns a box's face; the smallest size where several meet)."""
     sizes = {}
+
+    def cut(part, size):
+        sizes[part] = min(size, sizes.get(part, size))
+
+    meshed = {node.name: float(node.mesh.element_size_m) for node in thermal.nodes if node.mesh is not None}
     for node in thermal.nodes:
         if node.mesh is not None:
             for part in node.parts:
-                sizes[part] = float(node.mesh.element_size_m)
+                cut(part, meshed[node.name])
+    for entry in thermal.faces:
+        if entry.node in meshed and entry.part:
+            cut(entry.part, meshed[entry.node])
     return sizes
 
 
@@ -247,9 +259,9 @@ def build_network(spacecraft, thermal, geometry) -> tuple[Network, Groups]:
         if a is None or b is None or a == b:
             continue
         ga, gb = int(group_of[a]), int(group_of[b])
-        node = thermal.nodes[ga] if thermal.nodes[ga].mesh is not None else thermal.nodes[gb]
-        if node.mesh is None:
-            continue  # two lumped nodes splitting a part: as in a lumped model, joined by the user's conductors
+        node = thermal.nodes[ga]
+        if ga != gb or node.mesh is None:
+            continue  # two nodes sharing a part (panels of one box): as in a lumped model, the user's conductors
         part = parts[cut.elements[edge.a].part]
         thickness = _thickness(node, part, cut, materials)
         k = _conductivity(node, part, materials)
@@ -307,7 +319,7 @@ def build_network(spacecraft, thermal, geometry) -> tuple[Network, Groups]:
                         for g in group_of])
     net = Network(names, capacitance, how, facets, links, pipes, radiative, dissipation, dissipations, heaters,
                   operating, survival, initial, list(dict.fromkeys(unassigned)), tables, cp_tables, sparse=True,
-                  table_weights=table_weights)
+                  table_weights=table_weights, group_of=group_of)
     node_of_element = np.full(len(cut.elements), -1, dtype=np.int64)
     for k, n in index_of_element.items():
         node_of_element[k] = n

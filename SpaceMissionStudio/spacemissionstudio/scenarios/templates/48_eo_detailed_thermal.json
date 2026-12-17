@@ -3521,7 +3521,7 @@
         ]
       },
       "thermal": {
-        "version": 1,
+        "version": 5,
         "nodes": [
           {
             "name": "primary structure",
@@ -3586,7 +3586,12 @@
             "operating_c": [
               -50.0,
               70.0
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.2,
+              "thickness_m": 0.0008,
+              "conductivity_w_m_k": 151.3
+            }
           },
           {
             "name": "panel -x",
@@ -3617,7 +3622,12 @@
             "operating_c": [
               -50.0,
               70.0
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.2,
+              "thickness_m": 0.0008,
+              "conductivity_w_m_k": 151.3
+            }
           },
           {
             "name": "panel +y",
@@ -3648,7 +3658,12 @@
             "operating_c": [
               -50.0,
               70.0
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.2,
+              "thickness_m": 0.0008,
+              "conductivity_w_m_k": 151.3
+            }
           },
           {
             "name": "panel -y",
@@ -3679,7 +3694,12 @@
             "operating_c": [
               -50.0,
               70.0
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.2,
+              "thickness_m": 0.0008,
+              "conductivity_w_m_k": 151.3
+            }
           },
           {
             "name": "panel +z",
@@ -3710,7 +3730,12 @@
             "operating_c": [
               -50.0,
               70.0
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.2,
+              "thickness_m": 0.0008,
+              "conductivity_w_m_k": 151.3
+            }
           },
           {
             "name": "panel -z",
@@ -3741,7 +3766,12 @@
             "operating_c": [
               -50.0,
               70.0
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.2,
+              "thickness_m": 0.0008,
+              "conductivity_w_m_k": 151.3
+            }
           },
           {
             "name": "radiator +z",
@@ -3770,7 +3800,11 @@
                 25.0,
                 950.8
               ]
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.2,
+              "conductivity_w_m_k": 151.3
+            }
           },
           {
             "name": "radiator -y",
@@ -3799,7 +3833,11 @@
                 25.0,
                 950.8
               ]
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.2,
+              "conductivity_w_m_k": 151.3
+            }
           },
           {
             "name": "array panel 1",
@@ -3809,7 +3847,11 @@
             "operating_c": [
               -100.0,
               110.0
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.2,
+              "conductivity_w_m_k": 151.3
+            }
           },
           {
             "name": "array panel 2",
@@ -3819,7 +3861,11 @@
             "operating_c": [
               -100.0,
               110.0
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.2,
+              "conductivity_w_m_k": 151.3
+            }
           },
           {
             "name": "telescope",

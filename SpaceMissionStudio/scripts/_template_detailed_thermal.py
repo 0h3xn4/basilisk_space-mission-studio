@@ -59,6 +59,7 @@ from spacemissionstudio.schema.thermal import (
     ThermalConductorConfig,
     ThermalConfig,
     ThermalDispersionConfig,
+    ThermalMeshConfig,
     ThermalDissipationConfig,
     ThermalFaceConfig,
     ThermalHeaterConfig,
@@ -91,6 +92,8 @@ MLI_E_STAR = 0.02  # [-] blankets of about 15 layers with their seams and cut-ou
 STANDBY = "standby"
 
 # Panels: (node, face, honeycomb panel mass [kg] with inserts and facesheets).
+MESH_ELEMENT_M = 0.2  # [m] the meshed nodes' element size (TM-07)
+PANEL_FACE_SHEETS_M = 0.0008  # [m] two 0.4 mm aluminium face sheets: a honeycomb panel's in-plane conductor
 PANELS = (("panel +x", "+x", 3.5), ("panel -x", "-x", 3.5), ("panel +y", "+y", 3.5),
           ("panel -y", "-y", 3.5), ("panel +z", "+z", 2.8), ("panel -z", "-z", 2.8))
 
@@ -392,6 +395,14 @@ def thermal(spacecraft) -> ThermalConfig:
                                 specific_heat_table=AL6061_SPECIFIC_HEAT) for face, *_rest in RADIATORS]
     nodes += [ThermalNodeConfig(f"array panel {n}", [f"array panel {n}"], operating_c=[-100.0, 110.0])
               for n in (1, 2)]
+    # Meshed (decision TM-07, the owner's card of 2026-12-17): the six structure panels, the two radiators
+    # and the two array panels cut into elements of about 0.2 m, each its own temperature; the units stay
+    # one node each. A panel conducts through its two 0.4 mm aluminium face sheets (honeycomb).
+    for node in nodes:
+        if node.name.startswith(("panel ", "radiator ", "array panel ")):
+            node.mesh = ThermalMeshConfig(element_size_m=MESH_ELEMENT_M,
+                                          thickness_m=PANEL_FACE_SHEETS_M if node.name.startswith("panel ") else None,
+                                          conductivity_w_m_k=AL6061_CONDUCTIVITY_W_M_K)
     nodes += [
         ThermalNodeConfig("telescope", ["telescope"], operating_c=[-40.0, 50.0]),
         ThermalNodeConfig("telescope aperture", ["telescope aperture"], mass_kg=0.3, material="aluminium_6061_t6"),

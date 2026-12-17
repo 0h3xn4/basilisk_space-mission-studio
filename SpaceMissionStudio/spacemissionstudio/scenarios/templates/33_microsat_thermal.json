@@ -698,7 +698,7 @@
         "apply_facets": true
       },
       "thermal": {
-        "version": 1,
+        "version": 5,
         "nodes": [
           {
             "name": "bus",
@@ -712,7 +712,11 @@
             "survival_c": [
               -40.0,
               60.0
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.1,
+              "thickness_m": 0.001
+            }
           },
           {
             "name": "array +y",
@@ -722,7 +726,10 @@
             "operating_c": [
               -100.0,
               110.0
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.1
+            }
           },
           {
             "name": "array -y",
@@ -732,13 +739,19 @@
             "operating_c": [
               -100.0,
               110.0
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.1
+            }
           },
           {
             "name": "radiator",
             "parts": [
               "radiator"
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.1
+            }
           },
           {
             "name": "battery",

@@ -1943,6 +1943,23 @@ def _microsat_150_model():
     ])
 
 
+_MICROSAT_MESH_M = 0.1  # [m] the meshed nodes' element size (TM-07)
+_MICROSAT_WALL_M = 0.001  # [m] the bus walls' two 0.5 mm aluminium face sheets (honeycomb panels)
+
+
+def _mesh_microsat(thermal, names: tuple) -> None:
+    """Templates 33's and 34's meshed nodes (decision TM-07, the owner's
+    card of 2026-12-17): the bus walls, the arrays and the radiator cut
+    into 0.1 m elements, each its own temperature; the battery and the
+    avionics stay one node each."""
+    from spacemissionstudio.schema.thermal import ThermalMeshConfig
+
+    for node in thermal.nodes:
+        if node.name in names:
+            node.mesh = ThermalMeshConfig(element_size_m=_MICROSAT_MESH_M,
+                                          thickness_m=_MICROSAT_WALL_M if node.name == "bus" else None)
+
+
 def _microsat_150_thermal(spacecraft):
     """Template 33's thermal model: generated from the 3D model (a node
     per part, the contact conductors), then the optics, the radiator's
@@ -1981,6 +1998,7 @@ def _microsat_150_thermal(spacecraft):
     thermal.heaters = [ThermalHeaterConfig("battery heater A", "battery", 8.0, 12.0, 15.0),  # [W], [degC]
                        ThermalHeaterConfig("battery heater B", "battery", 8.0, 10.0, 12.0)]  # the backup, lower
     thermal.solver.time_step_s = 10.0  # [s] the arrays' eclipse exit at the run's start needs it (step check)
+    _mesh_microsat(thermal, ("bus", "array +y", "array -y", "radiator"))
     # The three presets, and the cold one in safe mode: the avionics down to 15 W.
     thermal.cases = [ThermalCaseConfig("nominal", "nominal"), ThermalCaseConfig("hot", "hot"),
                      ThermalCaseConfig("cold", "cold"),
@@ -2144,6 +2162,7 @@ def _microsat_flex_thermal(spacecraft):
     thermal.heaters = [ThermalHeaterConfig("battery heater A", "battery", 8.0, 12.0, 15.0),  # [W], [degC]
                        ThermalHeaterConfig("battery heater B", "battery", 8.0, 10.0, 12.0)]
     thermal.solver.time_step_s = 5.0  # [s] the light wings at eclipse exit need it (step check)
+    _mesh_microsat(thermal, ("bus", "radiator", "solar array wing-1", "solar array wing-2"))
     thermal.cases = [ThermalCaseConfig("nominal", "nominal"), ThermalCaseConfig("hot", "hot"),
                      ThermalCaseConfig("cold", "cold")]
     # 20 runs of the hot case: the radiator's absorptance (its ageing unknown) +-25 % (1 sigma), the heat
