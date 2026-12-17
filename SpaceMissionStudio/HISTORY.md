@@ -25576,3 +25576,31 @@ SRS, ICD (a change record row), CSD, SUM, `releasing.md` and
 
 The space weather is not refreshed: no package carries it since #440,
 and the app fetches it on its first start.
+
+## Release 2.28.0 published (2026-12-17)
+
+2.28.0 is published:
+<https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.28.0>.
+
+- The release pull request #481 was merged at 02:41:56 UTC as
+  `aa49263`, with a merge commit. On its head `b40f7b2`, the pull
+  request's runs of "SpaceMissionStudio" (run 49953973505) and "Canary
+  Build" (run 49953973513) passed.
+- CI on `aa49263` (run 49961454150) passed at its first attempt, at
+  03:36 UTC.
+- The tag workflow (run 49969580515) passed the release check and
+  tagged `spacemissionstudio-v2.28.0` on `aa49263` at 03:41:27 UTC. The
+  tag is annotated and not signed (tag object `2d6d863`).
+- The release workflow (run 49969704698) passed at the first attempt.
+  It attached the 11 files and published the release at 04:17:27 UTC.
+  It was never public without its files.
+
+The release was checked after the publication: all 11 files were
+downloaded into an empty folder, each size and SHA-256 equals GitHub's,
+and `sha256sum -c` passed for `SHA256SUMS-linux` (4 files),
+`SHA256SUMS-windows` (2) and `SHA256SUMS-sources` (2).
+
+The records: SRelD issue 80 ("How 2.28.0 was tagged and published", the
+change record), `compliance/human_actions.md` H05, the SDP,
+`releasing.md` and the front-page `README.md` (2.28.0). The same pull
+request captures the 12 screenshots of `docs/images` again.
