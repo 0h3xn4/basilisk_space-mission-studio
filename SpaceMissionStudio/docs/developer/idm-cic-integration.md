@@ -273,7 +273,7 @@ NAME [--configuration ID] [--stowed-configuration ID] [--body-element ID]
 [--apply-facets] [--out]`, following `ccsds-import`, plus
 `spacemissionstudio idm-info FILE.idm` to list elements, configurations
 and unsupported shapes without writing anything. **GUI:** an *Import
-IDM-CIC model...* entry beside *Import .obj...* in the 3D model editor,
+IDM-CIC model...* entry beside *Import mesh...* in the 3D model editor,
 with a preview of the summary before applying, run off the GUI thread.
 
 **Schema additions** (all optional, written only when set, so existing

@@ -1,28 +1,29 @@
 {
- "date": "2026-12-14",
+ "date": "2026-12-17",
  "size": {
-  "sloc_total": 125876,
+  "sloc_total": 134984,
   "sloc_by_package": {
-   "(top level)": 8475,
-   "analyses": 3241,
+   "(top level)": 7077,
+   "analyses": 3236,
+   "commands": 1631,
    "config": 1469,
-   "engine": 32654,
-   "fil": 590,
-   "fsw_export": 1989,
-   "gui": 58803,
+   "engine": 32818,
+   "fil": 710,
+   "fsw_export": 1996,
+   "gui": 64777,
    "idm": 1464,
-   "model3d": 2071,
+   "model3d": 3695,
    "operations": 3699,
-   "scenarios": 159,
-   "schema": 7346,
-   "sil": 1138,
-   "thermal": 2778
+   "scenarios": 161,
+   "schema": 7884,
+   "sil": 1571,
+   "thermal": 2796
   },
-  "test_sloc": 89262
+  "test_sloc": 96651
  },
  "complexity": {
   "tool": "ruff C901 (mccabe)",
-  "functions": 7292,
+  "functions": 7958,
   "median": 2,
   "max": 50,
   "limit": 15,
@@ -108,10 +109,6 @@
     22
    ],
    [
-    "spacemissionstudio/thermal/network.py::build",
-    22
-   ],
-   [
     "spacemissionstudio/gui/scenario_editor.py::ScenarioEditorWidget._update_problem_counts",
     21
    ],
@@ -136,10 +133,6 @@
     20
    ],
    [
-    "spacemissionstudio/model3d/model.py::derive",
-    20
-   ],
-   [
     "spacemissionstudio/schema/references.py::_rename_in_commands",
     20
    ],
@@ -153,10 +146,6 @@
    ],
    [
     "spacemissionstudio/engine/orbit_maintenance.py::StationKeepingController.UpdateState",
-    19
-   ],
-   [
-    "spacemissionstudio/sil/runner.py::run_sil",
     19
    ],
    [
@@ -196,15 +185,15 @@
     18
    ],
    [
+    "spacemissionstudio/sil/runner.py::run_sil",
+    18
+   ],
+   [
     "spacemissionstudio/thermal/checks.py::checks",
     18
    ],
    [
     "spacemissionstudio/commands/design.py::cmd_check_design",
-    17
-   ],
-   [
-    "spacemissionstudio/commands/design.py::cmd_model",
     17
    ],
    [
@@ -234,6 +223,10 @@
    [
     "spacemissionstudio/operations/scheduler.py::Scheduler._check",
     17
+   ],
+   [
+    "spacemissionstudio/commands/design.py::cmd_model",
+    16
    ],
    [
     "spacemissionstudio/commands/design.py::cmd_model_analyses",
@@ -266,24 +259,12 @@
   ]
  },
  "tests": {
-  "test_functions": 4663,
+  "test_functions": 5044,
   "requirement_tagged_tests": 139
  },
  "fault_density": {
-  "corrective_commits": 36,
-  "per_ksloc": 0.29,
+  "corrective_commits": 49,
+  "per_ksloc": 0.36,
   "note": "proxy: commit subjects starting with 'Fix' (no problem-report system yet, H05)"
- },
- "coverage": {
-  "statements": 84143,
-  "statement_percent": 94.8,
-  "branches": 22910,
-  "branch_percent": 86.6
- },
- "failures": {
-  "tests": 7951,
-  "failures": 1,
-  "errors": 0,
-  "skipped": 35
  }
 }

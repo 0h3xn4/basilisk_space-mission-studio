@@ -164,7 +164,7 @@ targets from a CSV or GeoJSON file.
 | Parts, meshes (.obj), materials, faces | 3D Model... › its tabs | [3D model](../user-manual/3d-model.md) | `tests/gui/test_model_editor_window.py` | OK |
 | Mounted equipment | 3D Model... › Equipment | [Model analyses](../user-manual/model-analyses.md) | `tests/gui/test_model_analyses_pages.py` | OK |
 | Apply the model's mass properties | **3D model** › Apply the model | [§15](../../USER_MANUAL.md#a-3d-model-of-the-spacecraft) | `tests/gui/test_model_editor.py` | OK |
-| Export the model as .obj | 3D Model... › Export .obj...; palette "Export › 3D model" | [3D model](../user-manual/3d-model.md) | `tests/gui/test_export_files.py` | OK |
+| Export the model as .obj or glTF | 3D Model... › Export mesh...; palette "Export › 3D model" | [3D model](../user-manual/3d-model.md) | `tests/gui/test_export_files.py` | OK |
 | IDM-CIC import | 3D Model... › Import IDM-CIC model... | [IDM-CIC](../user-manual/idm-cic.md) | `tests/gui/test_idm_import_dialog.py` | OK |
 | Design checks | Run › Design Checks (`analyses.design_checks`) | [§15](../../USER_MANUAL.md#analyses-built-on-the-3d-model) | `tests/gui/test_design_checks_page.py` | OK |
 | Model analyses (shading, exposure, brightness, ...) | **3D model** › Model analyses; **Results › Model Analyses** after a run | [Model analyses](../user-manual/model-analyses.md) | `tests/gui/test_model_analyses_pages.py` | OK |
@@ -363,7 +363,7 @@ result in another way. No command is CLI only (FA-15).
 | `reproduce` | `--out-dir` `--rtol` `--allow-scripts` | Exports › Reproduce a bundle... (File menu): the check, the run with progress and Cancel, the report, both runs in Results › Compare; script blocks run only after the dialog (`--allow-scripts`). The new run is kept in Run › History, not in a folder (`--out-dir`); the tolerance is the default 1e-6 (`--rtol` is for scripts) | `tests/gui/test_cli_features_gui.py::test_reproduce_a_bundle_prints_reproduces_lines_and_compares_the_runs` | OK |
 | `monte-carlo` | `--archive-dir` `--overwrite` `--allow-scripts` `--case` `--out-dir` `--runs` `--processes` `--add-cases` `--summarize` `--csv` `--report` | Run Mode › Monte Carlo (archive folder on **Run › Run**, runs and processes in **Scenario › Monte Carlo**); Run this case; Open Monte Carlo results...; Export table CSV..., Export report...; `--add-cases` is for the command line only (decision MC-49) | `tests/test_monte_carlo_report.py` | OK |
 | `lifetime` | `--spacecraft` `--deorbit-perigee-km` `--max-years` `--forecast-percentile` `--drag-coeff` `--out` `--explain` | **Run › End of Life**: its fields, Export JSON..., Show calculation | `tests/test_lifetime.py` | OK |
-| `model` | `--spacecraft` `--apply` `--export-obj` | Tools › 3D Model...; Apply the model; Export .obj... | `tests/test_model3d.py` | OK |
+| `model` | `--spacecraft` `--apply` `--export-obj` `--export-gltf` | Tools › 3D Model...; Apply the model; Export mesh... | `tests/test_model3d.py` | OK |
 | `check-design` | `--spacecraft` `--samples` `--explain` `--out` `--tables` | **Run › Design Checks**: Check, Save...; each finding's rule; the samples are the parameter in **Scenario › Assumptions** | `tests/test_design_checks.py` | OK |
 | `budgets` | `--spacecraft` `--csv` `--explain` `--pointing` `--run` `--store` | **Budgets › Power**, **Mass**, **Pointing**; Copy as CSV; the findings with their rules; **Measured from Run N** (the last run; `--run` reads a saved run, `--store` the run store) | `tests/test_budgets_import_and_cli.py` | OK |
 | `model-analyses` | `--spacecraft` `--out` `--tables` | **Results › Model Analyses** › Save... | `tests/test_run_analyses.py` | OK |
@@ -433,7 +433,7 @@ reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 | `value_marks[]` (7 fields) | Written by a form's compute buttons and Give a reason... | OK |
 | `presets[]` (4 fields) | Written by New from template... | OK |
 | `imports[]` (9 fields) | Written by an import from a CCSDS or IDM-CIC file | OK |
-| `meshes[]` of a 3D model (4 fields), a part's `mesh_index` and `mesh_group` | Set by Import .obj... and the units and axis it asks for; a mesh goes with its last part | OK |
+| `meshes[]` of a 3D model (4 fields), a part's `mesh_index` and `mesh_group` | Set by Import mesh... and the units and axis it asks for; a mesh goes with its last part | OK |
 | `source_id` of a part, an equipment item and a budget item | The item's ID in an imported IDM-CIC model | OK |
 | `source_file`, `source_sha256`, `source_path` of a model's mass properties | Set by Import mass properties... | OK |
 | `parts[].shape`, `mission_sequence[].kind` | Chosen in Add's menu, which offers each value; an item keeps it | OK |

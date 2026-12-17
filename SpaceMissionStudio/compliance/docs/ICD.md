@@ -943,7 +943,7 @@ Errors: on any of these, `ERROR` carries the reason, and the run stops:
 
 | Item | Definition |
 |---|---|
-| Service | The 3D model editor and `spacemissionstudio model` read mesh and mass-property files. `model --export-obj` and the editor's export write `.obj`. Module `spacemissionstudio.model3d`. |
+| Service | The 3D model editor and `spacemissionstudio model` read mesh files (`.obj`, `.stl`, `.gltf`, `.glb`, by extension) and mass-property files. `model --export-obj`, `model --export-gltf` and the editor's export write `.obj` or glTF. Module `spacemissionstudio.model3d`. |
 | Record in the scenario | `SpacecraftConfig.model` (parts, meshes with path, SHA-256, unit and up axis; mass-property source and values; the import's file name and SHA-256) and the applied `dry_mass_kg`, `center_of_mass_b_m`, `inertia_kg_m2`, `facets` (RD1). |
 | Frequency | On the user's request. |
 
@@ -1007,6 +1007,41 @@ Iyz,0.2
 inertia_about,center_of_mass
 products_of_inertia,tensor
 ```
+
+##### 5.3.11.4 Reading STL
+
+- Binary when the size is 84 + 50 x the triangle count at byte 80,
+  whatever the header says. Otherwise ASCII, starting with `solid`.
+- Each ASCII `solid` is a group; a binary file is one group, named after
+  the file. A loop of more than three corners is split into a fan.
+- Corners at the same point become one vertex.
+- No unit, no up direction and no colour are in the file. The import
+  states the unit and whether the file is Z-up or Y-up, as for `.obj`.
+- Limits: 50 MB and 1,000,000 triangles.
+
+##### 5.3.11.5 Reading glTF 2.0
+
+- `.gltf` (JSON) or `.glb` (binary container, version 2).
+- Buffers: the `.glb` binary chunk, base64 `data:` URIs, or files in the
+  `.gltf`'s own folder. Files elsewhere are refused.
+- The default scene's node tree. Each node with a mesh is a group, named
+  after the node, else its mesh. Node transforms (`matrix`, or
+  `translation`, `rotation`, `scale`) apply from the root down. A
+  mirroring transform reverses the winding.
+- Triangle primitives (mode 4) only; others are left out with a warning.
+  Colour: the first primitive's `baseColorFactor`.
+- Refused: `extensionsRequired` naming mesh compression (Draco, meshopt)
+  or any other extension that changes geometry, and sparse accessors.
+- Metres and +Y up, as the specification fixes them. The model records
+  `units: m` and `up_axis: y`.
+- Limits: 50 MB and 1,000,000 triangles.
+
+##### 5.3.11.6 Writing glTF 2.0
+
+One node, mesh and material per part: float32 `POSITION` with `min` and
+`max`, uint32 indices, `baseColorFactor`. Metres, the body's +z as
+glTF's +Y. `.glb`: one JSON and one binary chunk. `.gltf`: the buffer as
+a base64 `data:` URI, so the file stands alone.
 
 #### 5.3.12 IDM-CIC model files (ICD-12)
 

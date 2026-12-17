@@ -18,7 +18,8 @@ modelling tool as an `.obj` file, or do both.
 
 - [Open the editor](#open-the-editor)
 - [Build from shapes](#build-from-shapes)
-- [Import an .obj file](#import-an-obj-file)
+- [Place a part](#place-a-part)
+- [Import a mesh file](#import-a-mesh-file)
 - [Mass, center of mass and inertia](#mass-center-of-mass-and-inertia)
 - [Mass report](#mass-report)
 - [Measure and check](#measure-and-check)
@@ -84,6 +85,25 @@ first while an editor holds changes.
 | **Delete** | Removes the selected part |
 | **Shown** | Clear it to hide a part from the views. The part keeps its mass and facets |
 
+## Place a part
+
+The row **Place** in the settings of a part writes its position and
+rotation for you. Each button is one step that **Undo** takes back.
+
+| Button | What it does |
+|---|---|
+| **Place against...** | Choose the other part, its face, the face of this part and a gap. The part turns as little as it must to face the other part, then moves so that the two faces meet, the gap apart. **In the face's plane** keeps it centred on the face, or where it is now |
+| **−90°**, **+90°** | Turn the part a quarter turn about the body axis chosen beside them (Ctrl+[ and Ctrl+]) |
+| **Point an axis...** | Turn the part so that one of its own axes points along a body axis |
+| **Mirror copy** | Add a mirrored copy across the plane x = 0, y = 0 or z = 0. Its name has +y and −y swapped (for the y plane), and it keeps the face settings of the part |
+
+The faces are those of the box around each part, in its own axes.
+For example, to put a solar panel 0.1 m from the +y flat of a bus:
+
+1. Select the panel and click **Place against...**.
+2. Choose the bus and its face **+y**.
+3. Choose the face **−y** of the panel and a gap of 0.1 m.
+
 ## Look at the model
 
 The view at the right shows the model in the body frame, with the body
@@ -103,16 +123,27 @@ the list.
 The keys work after you click in the view. A hidden part that you select
 shows as a dashed box.
 
-## Import an .obj file
+## Import a mesh file
 
-1. Click **Import .obj...** and choose a Wavefront `.obj` file.
-   Each object or group in the file becomes a part, with the colours of
-   the file.
+The editor reads Wavefront `.obj`, STL (`.stl`, binary or text) and
+glTF 2.0 (`.gltf` or `.glb`) files.
+
+1. Click **Import mesh...** and choose the file.
+   Each part of the file becomes a part of the model:
+
+   | File | One part for each | Colour |
+   |---|---|---|
+   | `.obj` | object or group | from its `.mtl` file |
+   | `.stl` | `solid` (a binary file is one part) | grey |
+   | `.gltf`, `.glb` | node with a mesh, placed as in the file | from its material |
+
 2. Set the **Units**: metres, millimetres, centimetres or inches.
-   An `.obj` file does not store a unit.
+   An `.obj` or STL file does not store a unit.
+   A glTF file is always in metres.
 3. Set the **Up axis**: **Z up (as the body frame)**, or
    **Y up (most modelling tools)**.
-   An `.obj` file does not store which way is up.
+   An `.obj` or STL file does not store which way is up.
+   A glTF file is always Y up, and the editor turns it to Z up.
 4. To keep the scenario and its model together, tick
    **Copy the file into the scenario's folder (models/)**.
    This needs a saved scenario.
@@ -121,6 +152,14 @@ shows as a dashed box.
 
 You can move, turn, scale, hide or delete imported parts, and add shapes
 next to them. The triangles stay as imported.
+
+A detailed file, such as a CAD export with hundreds of thousands of
+triangles, takes a few seconds to read. The editor reads it in the
+background and shows **Reading** with the file's name above the tabs.
+You can keep working, or click **Cancel** to add nothing. While a
+detailed model is worked out or drawn after an edit, the same place
+shows **Updating the model…**. The values shown until then are the ones
+from before the edit. **OK** always uses the latest values.
 
 A mesh path relative to the scenario's folder goes with the scenario:
 **File › Save as...** into another folder copies the file there
@@ -277,7 +316,9 @@ Elsewhere in the app:
   spacecraft with a model, and the offset of the center of mass. Click
   the badge to open the model editor.
 
-To save the model as a file, click **Export .obj...**.
+To save the model as a file, click **Export mesh...**. Choose
+Wavefront `.obj` (with its `.mtl`), glTF binary `.glb` or glTF `.gltf`.
+A glTF file is turned so that the body's +z is glTF's +y.
 
 ## From the command line
 
@@ -286,6 +327,7 @@ To save the model as a file, click **Export .obj...**.
 | `spacemissionstudio model scenario.json` | Reports each model |
 | `... --apply` | Writes its values into the file |
 | `... --export-obj FILE` | Saves it as `.obj` |
+| `... --export-gltf FILE` | Saves it as glTF (`.glb` or `.gltf`) |
 
 See [Use the command line](command-line.md#3d-models).
 

@@ -38,6 +38,7 @@ few tens of milliseconds on a detailed model.
 
 from __future__ import annotations
 
+import copy
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
@@ -47,6 +48,7 @@ from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFileDialog, QFormLayo
 from ..model3d import mass_report, measure
 from .data_table import DataTable, Row
 from .feedback import report as say
+from .model_worker import BACKGROUND_TRIANGLES, SerialWorker, triangle_count
 from .theme import SPACE, set_role
 from .value_sheet import NoteList, ValueSheet, ValueTable
 from .widgets import ComboBox, finish_form, precise_spin, set_off_reason
@@ -309,6 +311,11 @@ class CheckTab(QWidget):
         self._selected: str | None = None
         self.measurement: measure.Distance | None = None
         self.warnings: list[str] = []
+        # A detailed model is checked and measured in workers (review ME-10): 0.6 s for 200 000 triangles.
+        self._checker = SerialWorker(self)
+        self._checker.finished.connect(self._show_checks)
+        self._measurer = SerialWorker(self)
+        self._measurer.finished.connect(self._show_measurement)
         layout = QHBoxLayout(self)
         layout.setSpacing(SPACE["xl"])
 
@@ -333,6 +340,9 @@ class CheckTab(QWidget):
         right = QVBoxLayout()
         title = set_role(QLabel("Checks"), role="heading")
         right.addWidget(title)
+        self.checking_label = set_role(QLabel("Checking the parts…"), role="caption")
+        self.checking_label.hide()
+        right.addWidget(self.checking_label)
         self.notes = NoteList("warning", empty="No overlapping parts, no inner part counted as facets, no mesh "
                                                "wound inside out.")
         right.addWidget(self.notes)
@@ -367,23 +377,52 @@ class CheckTab(QWidget):
                                      *((f"Centre {axis}", _number(center[k]), "m") for k, axis in enumerate("xyz")),
                                      *((f"From {axis}", _number(box.low[k]), "m") for k, axis in enumerate("xyz")),
                                      *((f"To {axis}", _number(box.high[k]), "m") for k, axis in enumerate("xyz"))])
-        self.warnings = measure.check(derived, parts)
-        self.notes.set_notes(self.warnings)
+        if triangle_count(derived) > BACKGROUND_TRIANGLES:
+            parts = copy.deepcopy(parts)
+            self._checker.request(lambda: measure.check(derived, parts))
+            self.checking_label.show()
+        else:
+            self._checker.cancel()
+            self._show_checks(measure.check(derived, parts), "")
         self._measure()
+
+    @property
+    def busy(self) -> bool:
+        """Checks or a measurement are being worked out in a worker."""
+        return self._checker.busy or self._measurer.busy
+
+    def _show_checks(self, warnings, error: str) -> None:
+        self.checking_label.hide()
+        self.warnings = list(warnings) if warnings is not None else [f"the checks could not be run: {error}"]
+        self.notes.set_notes(self.warnings)
 
     def _mesh(self, name: str):
         return next((p.mesh for p in self._derived.parts if p.name == name), None) if self._derived else None
 
     def _measure(self) -> None:
         first, second = self.part_a.currentData(), self.part_b.currentData()
-        self.measurement = None
+        self._measurer.cancel()
         if first and second and first != second:
             a, b = self._mesh(first), self._mesh(second)
             if a is not None and b is not None:
-                self.measurement = measure.distance(a, b)
-        m = self.measurement
+                if len(a.triangles) + len(b.triangles) > BACKGROUND_TRIANGLES:
+                    self.measurement = None
+                    self.distance_sheet.set_rows([])
+                    self.distance_sheet.note_label.setText("Measuring…")
+                    self.distance_sheet.note_label.setVisible(True)
+                    self._measurer.request(lambda: measure.distance(a, b))
+                    self.measurement_changed.emit(None)
+                    return
+                self._show_measurement(measure.distance(a, b), "")
+                return
+        self._show_measurement(None, "")
+
+    def _show_measurement(self, measurement, error: str) -> None:
+        first, second = self.part_a.currentData(), self.part_b.currentData()
+        self.measurement = m = measurement
         if m is None:
-            note = "Choose two different parts." if first and first == second else ""
+            note = ("Choose two different parts." if first and first == second else
+                    f"Could not measure: {error}" if error else "")
             self.distance_sheet.set_rows([])
             self.distance_sheet.note_label.setText(note)
             self.distance_sheet.note_label.setVisible(bool(note))

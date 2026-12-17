@@ -307,6 +307,7 @@ the facets that drag and solar pressure act on.
 | `model scenario.json` | Lists the parts of each model, the mass properties and facets that it gives, and whether the stored values of the spacecraft still agree |
 | `model scenario.json --apply` | Writes those values into the scenario file |
 | `model scenario.json --spacecraft sat-1 --export-obj sat.obj` | Writes the model as a Wavefront `.obj` (and `.mtl`): body frame, metres, +z up |
+| `model scenario.json --spacecraft sat-1 --export-gltf sat.glb` | Writes the model as glTF 2.0 (`.glb`, or `.gltf` with its buffer inside): metres, the body's +z as glTF's +y |
 | `idm-info model.idm` | Lists the elements, configurations and approximations of an IDM-CIC model, and the devices, system modes, solar array panels and properties that it finds. It writes nothing. Options: `--configuration`, `--body-element` |
 | `idm-import model.idm scenario.json --spacecraft sat-1` | Makes or updates the 3D model of the spacecraft from an IDM-CIC model. See [Import a spacecraft from IDM-CIC](idm-cic.md) for its options |
 

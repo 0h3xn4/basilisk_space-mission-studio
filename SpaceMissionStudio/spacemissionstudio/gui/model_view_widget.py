@@ -46,6 +46,7 @@ payload, a ``|`` and a counter.
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 
 import numpy as np
@@ -60,10 +61,13 @@ from PySide6.QtWidgets import QMenu, QToolButton, QVBoxLayout, QWidget
 
 from .background_threads import wait_for_pandas
 from .flow_layout import FlowLayout
+from .model_worker import BACKGROUND_TRIANGLES, SerialWorker, triangle_count
 from .results_widget import _plotlyjs_path
 from .theme import SPACE, TOKENS, on_change, set_role
 from .theme.palettes import AXIS_COLOURS
 from .theme.plotly_template import scene_axis
+
+logger = logging.getLogger(__name__)
 
 _DIV_ID = "model-view"
 # Body axes at B: x, y, z in the usual red, green, blue (identity, not state).
@@ -418,6 +422,8 @@ class ModelViewWidget(QWidget):
     clicked in the view."""
 
     part_picked = Signal(str)
+    # A figure built in the worker is shown (or could not be built): :attr:`drawing` is False again.
+    drawn = Signal()
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -439,6 +445,8 @@ class ModelViewWidget(QWidget):
         self._ready = False
         self._pending: str | None = None
         self.figure: go.Figure | None = None
+        self._figure_worker = SerialWorker(self)
+        self._figure_worker.finished.connect(self._show_figure)
         self._page_dir = temp_folders.temporary_directory(temp_folders.MODEL_VIEW_PAGE)
         page = Path(self._page_dir.name) / "model.html"
         page.write_text(self._page_html(), encoding="utf-8")
@@ -600,14 +608,38 @@ class ModelViewWidget(QWidget):
         bar sets; ``measurement`` adds a measured distance (S6)."""
         self._derived, self._selected, self._items, self._highlight = derived, selected, list(items), highlight
         self._temperatures, self._measurement = temperatures, measurement
-        self.figure = model_figure(derived, selected, self._items, highlight, temperatures, camera=self._camera,
-                                   orthographic=self._orthographic, wireframe=self._wireframe,
-                                   normals=self._normals, revision=self._revision, measurement=measurement)
-        script = f"window.smsShow({self.figure.to_json()});"
+        arguments = (derived, selected, self._items, highlight, temperatures)
+        options = {"camera": self._camera, "orthographic": self._orthographic, "wireframe": self._wireframe,
+                   "normals": self._normals, "revision": self._revision, "measurement": measurement}
+        if triangle_count(derived) <= BACKGROUND_TRIANGLES:
+            self._figure_worker.cancel()  # a detailed model's figure still being built is not wanted now
+            figure = model_figure(*arguments, **options)
+            self._show_figure((figure, figure.to_json()), "")
+            return
+
+        def build():
+            figure = model_figure(*arguments, **options)
+            return figure, figure.to_json()
+
+        self._figure_worker.request(build)  # review ME-10: about 0.2 s for 200 000 triangles
+
+    @property
+    def drawing(self) -> bool:
+        """A detailed model's figure is being built in the worker."""
+        return self._figure_worker.busy
+
+    def _show_figure(self, built, error: str) -> None:
+        if built is None:  # the figure could not be built: the last one stays
+            logger.warning("3D model view: %s", error)
+            self.drawn.emit()
+            return
+        self.figure, text = built
+        script = f"window.smsShow({text});"
         if self._ready:
             self.web_view.page().runJavaScript(script)
         else:
             self._pending = script
+        self.drawn.emit()
 
     def _on_theme_changed(self, _mode: str) -> None:
         """The page's background and the shown model in the new theme."""
