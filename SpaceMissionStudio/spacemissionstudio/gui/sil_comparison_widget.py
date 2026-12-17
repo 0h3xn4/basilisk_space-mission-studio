@@ -49,6 +49,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QFileDialog, QHBoxLayout, QHea
 from . import export_log
 from .app_shell import ElidedLabel
 from .scenario_explainer_widget import _stat_tile
+from .sil_replay import SilReplayPanel
 from .feedback import report
 from .theme import SPACE, set_role
 from .value_sheet import NoteList, ValueSheet, ValueTable
@@ -259,6 +260,9 @@ class SilComparisonWidget(QWidget):
         self.output_path_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         set_role(self.output_path_label, tone="secondary")
         output_layout.addWidget(self.output_path_label)
+        # Where the run was recorded, with Replay Offline (review FSW-UX-11, slice SW-08).
+        self.replay_panel = SilReplayPanel()
+        output_layout.addWidget(self.replay_panel)
         self.log_view = QPlainTextEdit()
         self.log_view.setTabChangesFocus(True)  # Tab leaves it (M9)
         self.log_view.setReadOnly(True)
@@ -288,6 +292,7 @@ class SilComparisonWidget(QWidget):
         has = report is not None
         self.views.setVisible(has)
         self.save_button.setEnabled(has)
+        self.replay_panel.set_report(report)
         self._set_tiles([])
         self.origin_label.setText(origin if has else "")
         self.origin_label.setVisible(has and bool(origin))

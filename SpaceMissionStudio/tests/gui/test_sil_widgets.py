@@ -544,3 +544,48 @@ def test_the_sil_runs_page_follows_a_run_live_and_the_form_can_stop_it_early(qtb
     assert form.to_options().stop_above is None and form.stop_spin.text() == "Never (run to the end)"
     form.stop_spin.setValue(1e-6)
     assert form.to_options().stop_above == pytest.approx(1e-6)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX shell script as the program")
+def test_a_recorded_run_replays_offline_from_the_comparison(qtbot, tmp_path):
+    """Review FSW-UX-11 (slice SW-08): a recorded run says where it is
+    kept, copies its replay command, and Replay Offline runs that command
+    without blocking: same answers, other answers, or a program that
+    changed after the run (refused: it is no longer the program trusted
+    for the run). A run that was not recorded shows no record."""
+    from PySide6.QtGui import QGuiApplication
+
+    from spacemissionstudio.gui.sil_comparison_widget import SilComparisonWidget
+    from spacemissionstudio.hashing import file_sha256
+
+    folder = tmp_path / "run"
+    folder.mkdir()
+    for name in ("inputs.trace", "outputs.trace"):
+        (folder / name).write_bytes(b"SMSFTRC1")
+    program = tmp_path / "fsw_host"
+    program.write_bytes(b'#!/bin/sh\necho "replayed 3 steps $1"\necho "all outputs match"\nexit 0\n')
+    program.chmod(0o755)
+    report = _report()
+    report.binary, report.binary_sha256, report.trace_dir = str(program), file_sha256(program), str(folder)
+    panel = SilComparisonWidget()
+    qtbot.addWidget(panel)
+    replay = panel.replay_panel
+    panel.show_report(_report())
+    assert replay.isHidden() and replay.command() == []
+    panel.show_report(report)
+    assert not replay.isHidden() and str(folder) in replay.record_label.text()
+    replay.copy_button.click()
+    assert QGuiApplication.clipboard().text().startswith(f"{program} replay {folder / 'inputs.trace'}")
+    replay.replay_button.click()
+    replay.wait_for_replay()
+    qtbot.waitUntil(lambda: replay.replay_button.isEnabled())
+    assert "same answers" in replay.status_label.text() and "replayed 3 steps replay" in replay.output_view.toPlainText()
+    program.write_bytes(b'#!/bin/sh\necho "MISMATCH"\nexit 1\n')
+    report.binary_sha256 = file_sha256(program)
+    replay.replay_button.click()
+    replay.wait_for_replay()
+    qtbot.waitUntil(lambda: replay.replay_button.isEnabled())
+    assert "differ" in replay.status_label.text() and "MISMATCH" in replay.output_view.toPlainText()
+    program.write_bytes(b"#!/bin/sh\nexit 0\n")
+    replay.replay_button.click()
+    assert "changed after the run" in replay.status_label.text() and replay.output_view.isHidden()

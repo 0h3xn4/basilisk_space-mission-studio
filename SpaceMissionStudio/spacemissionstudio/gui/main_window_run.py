@@ -395,8 +395,11 @@ class RunMixin:
             self._report_run_problem("A run is in progress: wait for it to finish, or cancel it (Esc).",
                                      level=logging.INFO)
             return
+        from ..sil.trace import for_gui_run
+
         self.set_run_mode("sil")
-        self._launch_run(sil=(spacecraft_name, options))
+        # Every GUI SIL run is recorded, the newest few kept, for Replay Offline (review FSW-UX-11, slice SW-08).
+        self._launch_run(sil=(spacecraft_name, for_gui_run(options, spacecraft_name)))
 
     def on_run_monte_carlo_case(self, case: int) -> None:
         """Run this case (Results › Monte Carlo › Runs; plan A3): case

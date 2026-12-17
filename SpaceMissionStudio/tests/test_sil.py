@@ -428,7 +428,8 @@ def test_stop_above_ends_the_run_at_the_first_residual_over_the_limit_and_the_li
     """Review FSW-UX-15 (slice SW-15): a program whose gain is 1 % off.
     With "stop above" the run ends at the first step whose |residual| is
     over the limit, as a failed run naming the signal and the step, with
-    that step's inputs. Without it, the run completes. Each progress chunk
+    that step's inputs, and its record (SW-08) holds the steps up to that
+    one. Without it, the run completes. Each progress chunk
     gives the live state: steps, the largest residual so far and its
     signal, and the residuals and commands sampled so far."""
     from spacemissionstudio.sil.runner import SilOptions, SilRunError, run_sil
@@ -446,9 +447,51 @@ def test_stop_above_ends_the_run_at_the_first_residual_over_the_limit_and_the_li
     names = set(last.result.series)
     assert any(".sil_residual." in n for n in names) and any(".sil_command." in n for n in names)
     limit = report.max_abs_error / 10.0
+    folder = tmp_path / "stopped"
     with pytest.raises(SilRunError, match=f"stopped at the first residual over {limit:g}") as stopped:
-        run_sil(scenario, "sat-1", SilOptions(program, stop_above=limit))
+        run_sil(scenario, "sat-1", SilOptions(program, stop_above=limit, trace_dir=str(folder)))
     failure = stopped.value.failure
     assert failure.phase == "step" and failure.step is not None and failure.step < report.steps
     assert failure.last_inputs and not stopped.value.report.completed
     assert stopped.value.report.max_abs_error > limit
+    # Recorded up to the step it stopped at (SW-08): the reset, then each step sent; the reason is in the report.
+    from spacemissionstudio.sil import trace
+    from spacemissionstudio.sil.report import SilReport
+
+    assert len(trace.read_trace(folder / "inputs.trace")[2]) == failure.step + 1
+    assert len(trace.read_trace(folder / "outputs.trace")[2]) == failure.step
+    saved = SilReport.from_json((folder / "report.json").read_text())
+    assert not saved.completed and saved.warnings[0].startswith("failed: stopped at the first residual")
+    assert failure.log_path == str(folder / "fsw.log")
+
+
+def test_a_recorded_run_replays_offline_with_the_same_answers(built_07, tmp_path, capsys):
+    """Review FSW-UX-11 (slice SW-08): ``sil --trace-dir`` records the run
+    in the export's trace format. The program replays inputs.trace offline
+    and gives the same answers as in the run (outputs.trace) and as the
+    modules (reference.trace). Without --trace-dir nothing is recorded."""
+    from spacemissionstudio import cli
+    from spacemissionstudio.sil import trace
+    from spacemissionstudio.sil.report import SilReport
+
+    scenario_path = tmp_path / "s.json"
+    _template("07", 1).save(scenario_path)
+    program = _program(built_07, "fsw_host")
+    folder = tmp_path / "run"
+    assert cli.main(["sil", str(scenario_path), "--spacecraft", "sat-1", "--binary", str(program),
+                     "--trace-dir", str(folder)]) == 0
+    assert f"recorded in: {folder}" in capsys.readouterr().out
+    assert sorted(p.name for p in folder.iterdir()) == sorted(trace.FILES)
+    report = SilReport.from_json((folder / "report.json").read_text())
+    assert report.completed and report.steps == 61
+    inputs = trace.read_trace(folder / "inputs.trace")
+    assert inputs[0] == trace.KIND_INPUTS and len(inputs[2]) == report.steps + 1
+    assert len(trace.read_trace(folder / "outputs.trace")[2]) == report.steps
+    for expect in ("outputs.trace", "reference.trace"):
+        command = trace.replay_command(str(program), folder)
+        command[-1] = str(folder / expect)
+        done = subprocess.run(command, capture_output=True, text=True, timeout=120)  # noqa: S603
+        assert done.returncode == 0, done.stdout + done.stderr
+        assert "replayed 61 steps" in done.stdout
+    assert cli.main(["sil", str(scenario_path), "--spacecraft", "sat-1", "--binary", str(program)]) == 0
+    assert "recorded in" not in capsys.readouterr().out

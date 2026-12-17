@@ -140,6 +140,9 @@ class SilReport:
     # {"round_trip": ..., "execution": ...} of :func:`timing_histogram`, for the Timing tab (review FSW-UX-10,
     # slice SW-04). In memory only, as ``failure``: the JSON is as before.
     histograms: dict = field(default_factory=dict)
+    # The folder the run was recorded in (sil.trace; review FSW-UX-11, slice SW-08); "" when it was not. In
+    # memory only: the JSON is as before.
+    trace_dir: str = ""
 
     @property
     def max_abs_error(self) -> float:
@@ -205,6 +208,7 @@ class SilReport:
         data = asdict(self)
         del data["failure"]
         del data["histograms"]
+        del data["trace_dir"]
         if self.failure is not None and self.failure.message:
             data["warnings"] = [f"failed: {self.failure.message}"] + data["warnings"]
         for stats in data["signals"]:  # a signal's unit is written only when it has one: a report is as before

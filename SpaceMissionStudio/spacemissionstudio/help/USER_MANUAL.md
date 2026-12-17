@@ -3893,6 +3893,26 @@ Enter before the run starts. `--wrapper "gdb --args"` (or `"lldb --"`,
 Debug mode cannot use `--deadline-ms`, and its timing is not
 representative.
 
+**Replay offline.** The app records each SIL run, also a failed one. It
+keeps the newest 10 runs in `~/.spacemissionstudio/sil-runs`. A run
+folder holds `inputs.trace`, `outputs.trace`, `reference.trace`,
+`report.json` and `fsw.log`. The trace files use the format of the
+export's own replay traces.
+
+The tab **Program output** of the comparison names the folder. Press
+**Replay Offline** to run the recorded steps again, without the
+simulation. The program then compares its answers with those of the
+run. The panel tells you if they are the same. **Copy Replay Command**
+copies the command, to run it in a terminal or under a debugger:
+
+```sh
+gdb --args <folder>/build/fsw_host replay inputs.trace replayed.trace --expect outputs.trace
+```
+
+Replay with `--expect reference.trace` to compare with the modules of
+the simulation. A program that changed after the run is not replayed.
+From the command line, `sil --trace-dir DIR` records a run in `DIR`.
+
 **Options.**
 
 | Option | What it does |

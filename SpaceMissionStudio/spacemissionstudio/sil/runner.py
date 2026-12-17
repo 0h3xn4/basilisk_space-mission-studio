@@ -62,6 +62,7 @@ from .. import output_provenance
 from .contract import CONTRACT_VERSION, SESSION_VARIABLE, UNKNOWN_DIGEST, PortSpec, SilError
 from .report import Comparator, SilFailure, SilReport, payload_values, timing_histogram, timing_summary
 from .session import Expected, SimulationSide, Timeouts
+from .trace import NoRecorder, recorder, with_trace_log
 from .transport import Listener
 
 _LOG_TAIL = 4000  # characters of the program's output kept in the report
@@ -85,6 +86,9 @@ class SilOptions:
     # Stop at the first step whose |residual| (in that signal's own unit) is over this (review FSW-UX-15, slice
     # SW-15): a long run that went wrong early ends there, as a failed run with that step's inputs. None: never.
     stop_above: float | None = None
+    # Record the run's traces, report and output into this folder (review FSW-UX-11, slice SW-08; sil.trace).
+    # None: not recorded.
+    trace_dir: str | None = None
 
     @property
     def debugging(self) -> bool:
@@ -263,10 +267,12 @@ def _make_classes():
             self.failure: BaseException | None = None
             self.session: SimulationSide | None = None
             self.stop_above: float | None = None
+            self.recorder = NoRecorder()
 
-        def configure(self, graph, session, comparator, reset_tap, report, stop_above=None):
+        def configure(self, graph, session, comparator, reset_tap, report, stop_above=None, recorder=None):
             self.session, self.comparator, self.reset_tap, self.report = session, comparator, reset_tap, report
             self.stop_above = stop_above
+            self.recorder = recorder or NoRecorder()
             self.inputs = [graph.input_source[p.name] for p in graph.inputs]
             keys = [p.producer for p in graph.outputs + graph.telemetry]
             self.reference = [graph.output_sizes[k] for k in keys]
@@ -298,17 +304,19 @@ def _make_classes():
             if not self.reset_sent:
                 self.last_sent = ("reset", 0, self.reset_tap.time_ns, list(self.reset_tap.payloads))
                 self.session.reset(self.reset_tap.time_ns, self.reset_tap.payloads)
+                self.recorder.reset(self.reset_tap.time_ns, self.reset_tap.payloads)
                 self.reset_sent = True
             inputs = [_bytes_at(a, s) for a, s in self.inputs]
             self.steps_sent += 1
             self.last_sent = ("step", self.steps_sent, time_ns, inputs)
             reply = self.session.step(time_ns, inputs)
+            reference = [_bytes_at(a, s) for a, s in self.reference]
+            self.recorder.step(time_ns, inputs, reply, reference)
             if reply is None:
                 self.report.dropped_steps += 1
                 if len(self.report.first_dropped_times_s) < 20:
                     self.report.first_dropped_times_s.append(time_ns * 1e-9)
             else:
-                reference = [_bytes_at(a, s) for a, s in self.reference]
                 self.comparator.add(time_ns * 1e-9, reply.outputs + reply.telemetry, reference)
                 _stop_if_over(self.stop_above, self.comparator.step_worst)
                 self.round_trips.append(reply.round_trip_ns)
@@ -464,6 +472,7 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
     program has started, in debug mode with the text of :func:`attach_hint`. ``on_live(LiveState)`` is called
     with each progress chunk (review FSW-UX-15, slice SW-15)."""
     binary = check_binary(options.binary)
+    options = with_trace_log(options)
     sha256 = file_sha256(binary)
     if options.expected_sha256 is not None and sha256 != options.expected_sha256:
         raise SilError(f"{binary} changed after you confirmed it (SHA-256 {sha256[:16]}..., confirmed "
@@ -509,6 +518,7 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
         raise SilError(f"{binary} changed after you confirmed it (while the simulation was being built); start the "
                        "run again")
     program = _start(binary, listener, token, options, on_started)
+    record = recorder(options, expected, report)
 
     def gone() -> str | None:
         reason = program.exit_reason()
@@ -531,7 +541,7 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
             report.warnings.append("not exported from SpaceMissionStudio (no configuration digest)")
         elif hello.config_digest != scenario_digest:
             report.warnings.append("stale export: built from another configuration than this scenario's")
-        bridge.configure(graph, session, comparator, reset_tap, report, options.stop_above)
+        bridge.configure(graph, session, comparator, reset_tap, report, options.stop_above, record)
         service.initialize()
         progress = _with_live(on_progress, on_live, spacecraft_name, comparator, report, expected_steps,
                               options.stop_above)
@@ -582,6 +592,7 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
         listener.close()
         if not failed:
             program.close(keep_log=False)
+        record.close(report)
 
 
 def _stop_if_over(limit: float | None, step_worst: tuple[float, str]) -> None:

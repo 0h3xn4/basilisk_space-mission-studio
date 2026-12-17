@@ -152,6 +152,21 @@ spacemissionstudio sil scenario.json --spacecraft sat-1 --binary build/fsw_adapt
     --wrapper "gdb --args"
 ```
 
+## Replay a run offline
+
+The app records each SIL run, also a failed one. It keeps the newest 10
+runs in `~/.spacemissionstudio/sil-runs`.
+
+1. In **Software › SIL runs**, click the run.
+2. Click the tab **Program output**.
+3. Click **Replay Offline**. The program runs the recorded steps again,
+   without the simulation. The panel tells you if its answers are the
+   same as in the run.
+
+To replay under a debugger, click **Copy Replay Command**. Paste the
+command in a terminal after `gdb --args`. From the command line, record
+a run with `--trace-dir DIR`.
+
 ## Limits
 
 - One rate group: the dynamics step.
