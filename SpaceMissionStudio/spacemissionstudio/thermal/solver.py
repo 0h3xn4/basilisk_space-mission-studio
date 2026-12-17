@@ -48,6 +48,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from . import sparse
 from .network import ZERO_C_K, Network
 
 SIGMA = 5.670374419e-8  # [W/(m^2*K^4)] Stefan-Boltzmann, CODATA 2018
@@ -85,6 +86,8 @@ def loads(network: Network, time_s: np.ndarray, solar: np.ndarray, albedo: np.nd
           infrared: np.ndarray) -> Loads:
     """The :class:`Loads` of ``network`` from incident fluxes per facet
     (n, f) [W/m^2] (``Environment.fluxes``)."""
+    if network.sparse:
+        return _sparse_loads(network, time_s, solar, albedo, infrared)
     m = len(network.names)
     w_vis = np.zeros((solar.shape[1], m))
     w_ir = np.zeros((solar.shape[1], m))
@@ -100,6 +103,39 @@ def loads(network: Network, time_s: np.ndarray, solar: np.ndarray, albedo: np.nd
     jump = np.abs(np.diff(total)) > 0.05 * max(float(np.abs(total).max()), 1.0e-12)
     breaks = np.unique(np.concatenate([np.asarray(time_s, float)[:-1][jump], np.asarray(time_s, float)[1:][jump]]))
     return Loads(np.asarray(time_s, float), absorbed, albedo @ w_vis, infrared @ w_ir, emission, breaks)
+
+
+def _per_node(network: Network, values: np.ndarray, coefficients: np.ndarray, facet: np.ndarray,
+              node: np.ndarray) -> np.ndarray:
+    """``(n, m)``: per node, the sum over its facets of ``values[:, facet]
+    * coefficient`` (one node per facet), without a dense facet-by-node
+    matrix (a meshed network, TM-03)."""
+    out = np.zeros((values.shape[0], len(network.names)))
+    if not len(facet):
+        return out
+    order = np.argsort(node, kind="stable")
+    contrib = values[:, facet[order]] * coefficients[order]
+    sorted_nodes = node[order]
+    starts = np.r_[0, np.nonzero(np.diff(sorted_nodes))[0] + 1]
+    out[:, sorted_nodes[starts]] = np.add.reduceat(contrib, starts, axis=1)
+    return out
+
+
+def _sparse_loads(network: Network, time_s: np.ndarray, solar: np.ndarray, albedo: np.ndarray,
+                  infrared: np.ndarray) -> Loads:
+    """:func:`loads` for a meshed network: the same sums, per facet."""
+    facet = np.array([f.facet for f in network.facets], dtype=np.int64)
+    node = np.array([f.node for f in network.facets], dtype=np.int64)
+    vis = np.array([f.absorptance * f.area_m2 for f in network.facets])
+    ir = np.array([f.emissivity * f.area_m2 for f in network.facets])
+    emission = np.bincount(node, np.array([SIGMA * f.emission_m2 for f in network.facets]),
+                           minlength=len(network.names)) if len(node) else np.zeros(len(network.names))
+    absorbed = _per_node(network, solar, vis, facet, node)
+    total = absorbed.sum(axis=1)
+    jump = np.abs(np.diff(total)) > 0.05 * max(float(np.abs(total).max()), 1.0e-12)
+    breaks = np.unique(np.concatenate([np.asarray(time_s, float)[:-1][jump], np.asarray(time_s, float)[1:][jump]]))
+    return Loads(np.asarray(time_s, float), absorbed, _per_node(network, albedo, vis, facet, node),
+                 _per_node(network, infrared, ir, facet, node), emission, breaks)
 
 
 @dataclass
@@ -154,6 +190,58 @@ def _pipe_matrix(network: Network, temperature: np.ndarray) -> tuple[np.ndarray,
     return k, on
 
 
+def _pipe_links(network: Network, temperature: np.ndarray) -> tuple[tuple, np.ndarray]:
+    """The heat pipes of a sparse network as links ``(i, j, g)`` and their
+    states, as :func:`_pipe_matrix` takes them."""
+    on = np.zeros(len(network.heat_pipes), dtype=bool)
+    g = np.zeros(len(network.heat_pipes))
+    for index, pipe in enumerate(network.heat_pipes):
+        hot = max(temperature[pipe.i], temperature[pipe.j])
+        on[index] = pipe.low_k <= hot <= pipe.high_k
+        g[index] = pipe.on_w_k if on[index] else pipe.off_w_k
+    i = np.array([p.i for p in network.heat_pipes], dtype=np.int64)
+    j = np.array([p.j for p in network.heat_pipes], dtype=np.int64)
+    return (i, j, g), on
+
+
+def _newton_sparse(network: Network, base: np.ndarray, guess: np.ndarray, source: np.ndarray, k_links: tuple,
+                   c_over_dt: np.ndarray, emission: np.ndarray, where: str, factor: float = 0.0,
+                   enthalpy_base: np.ndarray | None = None) -> np.ndarray:
+    """:func:`_newton` for a meshed network (``thermal.sparse``): the
+    conductors' conductances and the heat pipes' links ``k_links``
+    (``(g, (i, j, g))``), the radiative links by their secant
+    conductance."""
+    g_cond, (pi, pj, pg) = k_links
+    ci, cj, _value = network.link_arrays("conductors")
+    ri, rj, rea = network.link_arrays("links")
+    i = np.concatenate([ci, pi, ri])
+    j = np.concatenate([cj, pj, rj])
+    fixed_g = np.concatenate([g_cond, pg])
+    t = guess.copy()
+    for _ in range(_NEWTON_ITERATIONS):
+        t3 = t * t * t
+        if enthalpy_base is None:
+            storage, storage_jac = c_over_dt * (t - base), c_over_dt
+        else:
+            storage, storage_jac = factor * (network.enthalpy(t) - enthalpy_base), factor * network.heat_capacity(t)
+        rad_q, h = sparse.secant_radiation(ri, rj, rea, SIGMA, t)
+        g = np.concatenate([fixed_g, h])
+        residual = storage - (source - emission * t3 * t + sparse.flow_in(i[:len(fixed_g)], j[:len(fixed_g)],
+                                                                           fixed_g, t) + rad_q)
+        try:
+            delta = sparse.solve_spd(storage_jac + 4.0 * emission * t3, i, j, g, -residual)
+        except sparse.SparseSolveError as exc:
+            raise ThermalSolveError(f"{where}: {exc} (a node with no capacitance and no path?)") from exc
+        limit = float(np.abs(delta).max())
+        if limit > 50.0:
+            delta *= 50.0 / limit  # [K] damping far from the solution
+            limit = 50.0
+        t = np.maximum(t + delta, _FLOOR_K)
+        if limit < _NEWTON_TOLERANCE_K or np.all((t <= _FLOOR_K) | (np.abs(delta) < 1e-7)):
+            return t
+    raise ThermalSolveError(f"{where}: Newton did not converge in {_NEWTON_ITERATIONS} iterations")
+
+
 def _radiation(network: Network, t: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Net radiative-link heat into each node [W] and its Jacobian."""
     m = len(network.names)
@@ -176,9 +264,15 @@ def _heater_power(network: Network, on: np.ndarray, fixed: dict | None) -> np.nd
     power = np.zeros(len(network.names))
     for index, heater in enumerate(network.heaters):
         if fixed is not None and heater.name in fixed:
-            power[heater.node] += fixed[heater.name]
+            value = fixed[heater.name]
         elif on[index]:
-            power[heater.node] += heater.power_w
+            value = heater.power_w
+        else:
+            continue
+        if heater.targets:  # a meshed node: spread by area (TM-04)
+            power[list(heater.targets)] += value * np.asarray(heater.shares)
+        else:
+            power[heater.node] += value
     return power
 
 
@@ -235,18 +329,26 @@ def integrate(network: Network, loads_: Loads, times: np.ndarray, start_k: np.nd
     heater_history = np.zeros((len(times), len(network.heaters)), dtype=bool)
     pipe_history = np.zeros((len(times), len(network.heat_pipes)), dtype=bool)
     for index, heater in enumerate(network.heaters):
-        on[index] = on[index] if start_k[heater.node] >= heater.on_k else True
+        on[index] = on[index] if heater.sense(start_k) >= heater.on_k else True
     heater_history[0] = on
-    k_fixed = None if network.conductance_tables else network.conductance_matrix()
+    if network.sparse:
+        k_fixed = None if network.conductance_tables else network.conductances()
+    else:
+        k_fixed = None if network.conductance_tables else network.conductance_matrix()
     for step in range(1, len(times)):
         previous = temperature[step - 1]
         for index, heater in enumerate(network.heaters):
-            if previous[heater.node] < heater.on_k:
+            sensed = heater.sense(previous)
+            if sensed < heater.on_k:
                 on[index] = True
-            elif previous[heater.node] > heater.off_k:
+            elif sensed > heater.off_k:
                 on[index] = False
-        k_pipes, pipes_on = _pipe_matrix(network, previous)
-        k_cond = k_fixed if k_fixed is not None else network.conductance_matrix(previous)
+        if network.sparse:
+            k_pipes, pipes_on = _pipe_links(network, previous)
+            k_cond = k_fixed if k_fixed is not None else network.conductances(previous)
+        else:
+            k_pipes, pipes_on = _pipe_matrix(network, previous)
+            k_cond = k_fixed if k_fixed is not None else network.conductance_matrix(previous)
         dt = times[step] - times[step - 1]
         source = absorbed[step] + network.dissipation_w + _heater_power(network, on, fixed_heaters)
         if step == 1 and before is not None:  # BDF2 continued from an earlier integration
@@ -270,9 +372,11 @@ def integrate(network: Network, loads_: Loads, times: np.ndarray, start_k: np.nd
             else:
                 enthalpy_base = ((1.0 + w) * network.enthalpy(previous)
                                  - w * w / (1.0 + w) * network.enthalpy(temperature[step - 2])) / a0
-        temperature[step] = _newton(network, base, guess, source, k_cond + k_pipes,
-                                    a0 * network.capacitance_j_k / dt, loads_.emission_w_k4,
-                                    f"step to t = {times[step]:.0f} s", a0 / dt, enthalpy_base)
+        newton = _newton_sparse if network.sparse else _newton
+        k_total = (k_cond, k_pipes) if network.sparse else k_cond + k_pipes
+        temperature[step] = newton(network, base, guess, source, k_total,
+                                   a0 * network.capacitance_j_k / dt, loads_.emission_w_k4,
+                                   f"step to t = {times[step]:.0f} s", a0 / dt, enthalpy_base)
         heater_history[step] = on
         pipe_history[step] = pipes_on
     return Integration(times, temperature, heater_history, pipe_history)
@@ -288,6 +392,17 @@ def steady_state(network: Network, mean_loads_w: np.ndarray, emission: np.ndarra
     if radiating.any():  # each radiating node alone in radiative balance with all the heat: a good start
         alone = (max(float(source.sum()), 1.0e-6) / emission[radiating].sum()) ** 0.25
         t[:] = max(alone, _FLOOR_K)
+    if network.sparse:
+        k_cond = network.conductances(t)
+        for _ in range(20):
+            k_pipes, _on = _pipe_links(network, t)
+            new = _newton_sparse(network, t, t, source, (k_cond, k_pipes), np.zeros(len(t)), emission,
+                                 "steady state")
+            k_cond = network.conductances(new)
+            if np.max(np.abs(new - t)) < 1.0e-6:
+                return new
+            t = new
+        return t
     k_cond = network.conductance_matrix(t)
     for _ in range(20):
         k_pipes, _on = _pipe_matrix(network, t)
@@ -348,6 +463,7 @@ def _periodic_start(network: Network, loads_: Loads, start_s: float, period_s: f
     judged = np.ones(len(network.names), bool)
     for heater in network.heaters:
         judged[heater.node] = False
+        judged[list(heater.targets)] = False
     if not judged.any():
         judged[:] = True
     means = []  # each orbit's mean temperature, for the extrapolation (T-34)
@@ -509,7 +625,7 @@ def size_heater(network: Network, loads_: Loads, solver, period_s: float, heater
         run = sol.integration
         state["warm"] = (run.temperature_k[-1], run.heater_on[-1], (run.temperature_k[-2],
                                                                      float(run.time_s[-1] - run.time_s[-2])))
-        return float(run.temperature_k[:, heater.node].min()) - heater.on_k
+        return float(np.min(heater.sense(run.temperature_k))) - heater.on_k
 
     low, f_low = 0.0, margin(0.0)
     if f_low >= 0.0:

@@ -93,3 +93,21 @@ def default_specific_heat() -> Sourced:
     if value is None:  # the library holds it; a guard against an edit that drops it
         raise LookupError(f"the library has no specific heat for {DEFAULT_SPECIFIC_HEAT_MATERIAL}")
     return Sourced(value.value, f"{library.MATERIALS[DEFAULT_SPECIFIC_HEAT_MATERIAL].description}: {value.source}")
+
+
+#: The conductivity a meshed element falls back on (decision TM-02) [W/(m*K)].
+DEFAULT_CONDUCTIVITY = Sourced(167.0, "Aluminium 6061-T6: ASM Aerospace Specification Metals, Aluminum 6061-T6 data "
+                                      "sheet (MatWeb), thermal conductivity 167 W/(m*K)")
+
+
+def density(name: str, scenario_materials=()) -> Sourced | None:
+    """Density [kg/m^3] of material ``name``."""
+    return _field(name, "density_kg_m3", scenario_materials)
+
+
+def default_density() -> Sourced:
+    """The density a meshed element's thickness falls back on (TM-02)."""
+    value = density(DEFAULT_SPECIFIC_HEAT_MATERIAL)
+    if value is None:  # the library holds it; a guard against an edit that drops it
+        raise LookupError(f"the library has no density for {DEFAULT_SPECIFIC_HEAT_MATERIAL}")
+    return Sourced(value.value, f"{library.MATERIALS[DEFAULT_SPECIFIC_HEAT_MATERIAL].description}: {value.source}")

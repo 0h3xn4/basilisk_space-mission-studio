@@ -1,0 +1,616 @@
+#
+#  SpaceMissionStudio
+#
+#  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+#
+#  Licensed under the EUPL
+#
+#  SPDX-License-Identifier: EUPL-1.2
+#
+#  The European Union Public Licence v. 1.2 is in the files LICENSE
+#  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+#  of every package. Third-party components, each under its own licence,
+#  are listed in THIRD_PARTY_NOTICES.
+#
+#
+#
+#
+"""The elements of a meshed thermal model (decision TM-01): every part of
+the 3D model cut into flat elements in the body frame, each a node of its
+own when its node is meshed (``ThermalNodeConfig.mesh``).
+
+How each shape is cut, with ``n = ceil(length / element size)`` pieces
+along an edge:
+
+- box: each face a grid of rectangles;
+- panel: one grid in its plane, each element with both sides ("+z" and
+  "-z" skins): a thin plate has one temperature through its thickness;
+- prism and cylinder: each drawn side (``side k``) cut along the height;
+  the end caps cut into rings and the sides' sectors;
+- cone: each side cut along the slant height, the base as a cap;
+- sphere: one element per face of the shape (``face k``), drawn by the
+  triangles of the sphere's mesh nearest it;
+- an imported mesh: one element per face the model gives it (``plane k``),
+  not cut further;
+- a flexible solar array: a grid like a panel, with its ``cells`` and
+  ``back`` skins.
+
+A lumped part (in no meshed node) is cut once per face, so contacts,
+drawing and coverage work the same for every part. Each element has one
+or two :class:`Skin` s, the flat faces it shows; a skin carries the face
+name of the shape (``+x``, ``side 3``, ``cells``...), so face entries,
+coatings and materials apply as they do to the whole face. A skin of a
+face in the surface model (not excluded) sees the environment.
+
+Neighbours are elements of one part that share an edge, also across the
+edge of two faces; their conduction is ``k t L / d`` (:func:`edges`).
+Contacts are the overlaps of opposed, coplanar skins of two parts
+(:func:`contacts`), the same test ``thermal.geometry.contacts`` makes on
+whole faces.
+
+Numpy only.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from ..model3d import shapes
+from ..model3d.geometry import rotation_matrix
+from . import geometry as geometry_module
+
+_KEY_DECIMALS = 9  # [m] local corners rounded to a nanometre to find shared edges
+_COPLANAR_M = geometry_module._COPLANAR_M
+_OPPOSED_COS = geometry_module._OPPOSED_COS
+#: Most elements one part may be cut into; a finer request is refused, saying why.
+MAX_ELEMENTS_PER_PART = 20000
+
+
+class MeshError(ValueError):
+    """A part that cannot be meshed as asked, saying why."""
+
+
+@dataclass
+class Skin:
+    """One flat side of an element: the shape's ``face`` name and
+    ``group``, outward unit ``normal_b``, ``corners_b`` (k, 3) wound
+    counter-clockwise seen from outside (empty for a skin drawn by
+    triangles only), ``triangles_b`` (t, 3, 3) to draw it, and its area
+    [m^2] (the face's true share for a curved face)."""
+
+    face: str
+    group: str
+    normal_b: np.ndarray
+    corners_b: np.ndarray
+    triangles_b: np.ndarray
+    area_m2: float
+
+    @property
+    def centroid_b(self) -> np.ndarray:
+        tri = self.triangles_b
+        areas = 0.5 * np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)
+        if areas.sum() <= 0.0:
+            return tri.reshape(-1, 3).mean(axis=0)
+        return (areas[:, None] * tri.mean(axis=1)).sum(axis=0) / areas.sum()
+
+
+@dataclass
+class Element:
+    """One element: its ``part``, its index in :attr:`MeshModel.elements`,
+    its skins, its area [m^2] (one side: what shares the part's heat
+    capacity), its centroid and the local keys of its outline's edges
+    (``(key a, key b, length [m])``, for :func:`edges`)."""
+
+    part: str
+    index: int
+    skins: list[Skin]
+    area_m2: float
+    centroid_b: np.ndarray
+    outline: list = field(default_factory=list, repr=False)
+    array: str = ""  # the flexible solar array it belongs to, or ""
+
+    @property
+    def face(self) -> str:
+        """The face of its first skin (a panel's ``+z``)."""
+        return self.skins[0].face
+
+
+@dataclass
+class MeshModel:
+    """Every element of a model, by part."""
+
+    elements: list[Element]
+    by_part: dict  # part name -> [element index]
+    element_size_m: dict  # part name -> element size [m], None when cut once per face
+    notes: list[str] = field(default_factory=list)
+
+    def of_part(self, part: str) -> list[Element]:
+        return [self.elements[k] for k in self.by_part.get(part, [])]
+
+
+# --- cutting one shape, in its own frame -------------------------------------------------------------------
+
+
+def _count(length: float, size: float | None) -> int:
+    if size is None or size <= 0.0:
+        return 1
+    return max(1, int(math.ceil(length / size - 1.0e-9)))
+
+
+def _fan(corners: np.ndarray) -> np.ndarray:
+    """Triangles (k-2, 3, 3) of a convex polygon (k, 3)."""
+    return np.stack([np.stack([corners[0], corners[i], corners[i + 1]]) for i in range(1, len(corners) - 1)])
+
+
+def _polygon_area(corners: np.ndarray) -> float:
+    tri = _fan(corners)
+    return float(0.5 * np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1).sum())
+
+
+# A local piece: (skins as [(face, group, normal, corners, area)], one-side area, outline corners)
+
+
+def _grid(origin, u, v, nu: int, nv: int):
+    """Corner points of an nu x nv grid on the rectangle origin + s u + t v."""
+    s = np.linspace(0.0, 1.0, nu + 1)
+    t = np.linspace(0.0, 1.0, nv + 1)
+    return origin[None, None, :] + s[:, None, None] * u[None, None, :] + t[None, :, None] * v[None, None, :]
+
+
+def _box_pieces(x: float, y: float, z: float, size):
+    half = np.array([x, y, z]) / 2.0
+    pieces = []
+    for axis, sign, name in ((0, 1, "+x"), (0, -1, "-x"), (1, 1, "+y"), (1, -1, "-y"), (2, 1, "+z"), (2, -1, "-z")):
+        a, b = [k for k in range(3) if k != axis]
+        if sign < 0:
+            a, b = b, a  # keep the winding outward
+        normal = np.zeros(3)
+        normal[axis] = sign
+        origin = np.zeros(3)
+        origin[axis] = sign * half[axis]
+        origin[a] -= half[a]
+        origin[b] -= half[b]
+        u = np.zeros(3)
+        u[a] = 2.0 * half[a]
+        v = np.zeros(3)
+        v[b] = 2.0 * half[b]
+        nu, nv = _count(u[a], size), _count(v[b], size)
+        points = _grid(origin, u, v, nu, nv)
+        for i in range(nu):
+            for j in range(nv):
+                corners = np.array([points[i, j], points[i + 1, j], points[i + 1, j + 1], points[i, j + 1]])
+                area = _polygon_area(corners)
+                pieces.append(([(name, name, normal, corners, area)], area, corners))
+    return pieces
+
+
+def _panel_pieces(width: float, length: float, thickness: float, size, faces=("+z", "-z")):
+    nu, nv = _count(width, size), _count(length, size)
+    origin = np.array([-width / 2.0, -length / 2.0, 0.0])
+    points = _grid(origin, np.array([width, 0.0, 0.0]), np.array([0.0, length, 0.0]), nu, nv)
+    half = np.array([0.0, 0.0, thickness / 2.0])
+    pieces = []
+    for i in range(nu):
+        for j in range(nv):
+            mid = np.array([points[i, j], points[i + 1, j], points[i + 1, j + 1], points[i, j + 1]])
+            area = _polygon_area(mid)
+            top = (faces[0], faces[0], np.array([0.0, 0.0, 1.0]), mid + half, area)
+            bottom = (faces[1], faces[1], np.array([0.0, 0.0, -1.0]), (mid - half)[::-1], area)
+            pieces.append(([top, bottom], area, mid))
+    return pieces
+
+
+def _ring_point(radius: float, angle: float, z: float) -> np.ndarray:
+    return np.array([radius * math.cos(angle), radius * math.sin(angle), z])
+
+
+def _cap_pieces(name: str, z: float, up: bool, corner_radius: float, count: int, cap_area: float, size):
+    """A cap at height ``z`` facing +z (``up``) or -z: ``count`` sectors
+    centred on the sides' normals, in rings; one polygon when ``size`` is
+    None (a lumped part)."""
+    normal = np.array([0.0, 0.0, 1.0 if up else -1.0])
+    half = math.pi / count
+    angles = [2.0 * math.pi * k / count for k in range(count)]
+    if size is None:
+        corners = np.array([_ring_point(corner_radius, a - half, z) for a in angles])
+        corners = corners if up else corners[::-1]
+        return [([(name, name, normal, corners, cap_area)], cap_area, corners)]
+    rings = _count(corner_radius, size)
+    radii = np.linspace(0.0, corner_radius, rings + 1)
+    pieces = []
+    for r in range(rings):
+        share = (radii[r + 1] ** 2 - radii[r] ** 2) / corner_radius ** 2 / count
+        for angle in angles:
+            outer = [_ring_point(radii[r + 1], angle - half, z), _ring_point(radii[r + 1], angle + half, z)]
+            if r == 0:
+                corners = np.array([[0.0, 0.0, z], *outer])
+            else:
+                corners = np.array([_ring_point(radii[r], angle - half, z), outer[0], outer[1],
+                                    _ring_point(radii[r], angle + half, z)])
+            corners = corners if up else corners[::-1]
+            area = cap_area * share
+            pieces.append(([(name, name, normal, corners, area)], area, corners))
+    return pieces
+
+
+def _prism_pieces(corner_radius: float, height: float, count: int, side_area: float, cap_area: float, size):
+    half = math.pi / count
+    nh = _count(height, size)
+    zs = np.linspace(-height / 2.0, height / 2.0, nh + 1)
+    pieces = []
+    for k in range(count):
+        angle = 2.0 * math.pi * k / count
+        normal = np.array([math.cos(angle), math.sin(angle), 0.0])
+        for j in range(nh):
+            corners = np.array([_ring_point(corner_radius, angle - half, zs[j]),
+                                _ring_point(corner_radius, angle + half, zs[j]),
+                                _ring_point(corner_radius, angle + half, zs[j + 1]),
+                                _ring_point(corner_radius, angle - half, zs[j + 1])])
+            area = side_area / nh
+            pieces.append(([(f"side {k + 1}", "sides", normal, corners, area)], area, corners))
+    pieces += _cap_pieces("+z", height / 2.0, True, corner_radius, count, cap_area, size)
+    pieces += _cap_pieces("-z", -height / 2.0, False, corner_radius, count, cap_area, size)
+    return pieces
+
+
+def _cone_pieces(radius: float, height: float, count: int, size):
+    half = math.pi / count
+    slant = math.hypot(radius, height)
+    ns = _count(slant, size)
+    side_area = math.pi * radius * slant / count
+    fractions = np.linspace(0.0, 1.0, ns + 1)  # from the base to the apex
+    pieces = []
+    for k in range(count):
+        angle = 2.0 * math.pi * k / count
+        normal = np.array([height * math.cos(angle), height * math.sin(angle), radius]) / slant
+
+        def point(fraction: float, offset: float) -> np.ndarray:
+            return _ring_point(radius * (1.0 - fraction), angle + offset, -height / 2.0 + fraction * height)
+
+        for j in range(ns):
+            low, high = fractions[j], fractions[j + 1]
+            if j == ns - 1:
+                corners = np.array([point(low, -half), point(low, half), [0.0, 0.0, height / 2.0]])
+            else:
+                corners = np.array([point(low, -half), point(low, half), point(high, half), point(high, -half)])
+            area = side_area * ((1.0 - low) ** 2 - (1.0 - high) ** 2)
+            pieces.append(([(f"side {k + 1}", "sides", normal, corners, area)], area, corners))
+    pieces += _cap_pieces("-z", -height / 2.0, False, radius, count, math.pi * radius * radius, size)
+    return pieces
+
+
+def _by_nearest_face(triangles: np.ndarray, local_faces) -> list:
+    """Pieces from a closed triangle mesh (t, 3, 3): each triangle goes to
+    the face whose normal (and plane) is nearest its own."""
+    a, b, c = triangles[:, 0], triangles[:, 1], triangles[:, 2]
+    cross = np.cross(b - a, c - a)
+    norm = np.linalg.norm(cross, axis=1)
+    keep = norm > 1.0e-14
+    triangles, cross, norm = triangles[keep], cross[keep], norm[keep]
+    normals = cross / norm[:, None]
+    centres = triangles.mean(axis=1)
+    face_normals = np.array([f.normal for f in local_faces], dtype=float)
+    face_points = np.array([f.centroid_m for f in local_faces], dtype=float)
+    score = normals @ face_normals.T - 10.0 * np.abs(
+        np.einsum("tj,fj->tf", centres, face_normals) - np.einsum("fj,fj->f", face_points, face_normals)[None, :])
+    owner = np.argmax(score, axis=1)
+    pieces = []
+    for k, face in enumerate(local_faces):
+        mine = triangles[owner == k]
+        if not len(mine):
+            continue
+        skin = (face.name, face.group, np.asarray(face.normal, float), mine, float(face.area_m2))
+        pieces.append(([skin], float(face.area_m2), mine))
+    return pieces
+
+
+def _local_pieces(part, size, local_faces=None, local_mesh=None) -> list:
+    dims = {k: float(v) for k, v in part.dimensions_m.items()}
+    if part.shape == "box":
+        return _box_pieces(dims["x"], dims["y"], dims["z"], size)
+    if part.shape == "panel":
+        return _panel_pieces(dims["width"], dims["length"], dims["thickness"], size)
+    if part.shape in ("prism", "cylinder"):
+        faces = shapes.faces(part.shape, dims, sides=part.sides, segments=part.segments)
+        count = len(faces) - 2
+        cap_area = faces[0].area_m2
+        side_area = faces[2].area_m2
+        if part.shape == "prism":
+            apothem = 0.5 * dims["width_across_flats"]
+            corner_radius = apothem / math.cos(math.pi / count)
+        else:
+            corner_radius = 0.5 * dims["diameter"]
+        return _prism_pieces(corner_radius, dims["height"], count, side_area, cap_area, size)
+    if part.shape == "cone":
+        return _cone_pieces(0.5 * dims["base_diameter"], dims["height"], part.segments, size)
+    if part.shape == "sphere":
+        mesh = shapes.mesh("sphere", dims, segments=part.segments)
+        a, b, c = mesh.corners()
+        return _by_nearest_face(np.stack([a, b, c], axis=1),
+                                shapes.faces("sphere", dims, segments=part.segments))
+    if part.shape == "mesh" and local_mesh is not None and local_faces:
+        a, b, c = local_mesh.corners()
+        return _by_nearest_face(np.stack([a, b, c], axis=1), local_faces)
+    raise MeshError(f"part {part.name!r}: a {part.shape} part cannot be meshed here")
+
+
+# --- the whole model -----------------------------------------------------------------------------------------
+
+
+def _key(point: np.ndarray) -> tuple:
+    return tuple(np.round(point, _KEY_DECIMALS) + 0.0)
+
+
+def _outline(corners_local: np.ndarray) -> list:
+    """Edges ``(key a, key b, length)`` of a piece's outline: a polygon's
+    sides, or the boundary edges of a triangle set."""
+    if corners_local.ndim == 2:
+        loop = list(corners_local)
+        return [(_key(loop[i]), _key(loop[(i + 1) % len(loop)]), float(np.linalg.norm(loop[(i + 1) % len(loop)]
+                                                                                       - loop[i])))
+                for i in range(len(loop))]
+    count: dict = {}
+    for tri in corners_local:
+        for i in range(3):
+            a, b = _key(tri[i]), _key(tri[(i + 1) % 3])
+            edge = (min(a, b), max(a, b))
+            count[edge] = count.get(edge, (0, float(np.linalg.norm(tri[i] - tri[(i + 1) % 3]))))
+            count[edge] = (count[edge][0] + 1, count[edge][1])
+    return [(a, b, length) for (a, b), (n, length) in count.items() if n == 1]
+
+
+def _place(points: np.ndarray, rotation: np.ndarray, position: np.ndarray) -> np.ndarray:
+    return points @ rotation.T + position
+
+
+def _element_from_piece(part: str, index: int, piece, rotation, position, array: str = "") -> Element:
+    skins_local, area, outline_local = piece
+    skins = []
+    for face, group, normal, corners, skin_area in skins_local:
+        corners = np.asarray(corners, dtype=float)
+        if corners.ndim == 3:  # triangles only
+            triangles = _place(corners.reshape(-1, 3), rotation, position).reshape(-1, 3, 3)
+            placed_corners = np.zeros((0, 3))
+        else:
+            placed_corners = _place(corners, rotation, position)
+            triangles = _fan(placed_corners)
+        skins.append(Skin(face, group, rotation @ np.asarray(normal, float), placed_corners, triangles,
+                          float(skin_area)))
+    outline_local = np.asarray(outline_local, dtype=float)
+    if outline_local.ndim == 3:
+        centroid_local = outline_local.reshape(-1, 3).mean(axis=0)
+    else:
+        centroid_local = outline_local.mean(axis=0)
+    element = Element(part, index, skins, float(area), _place(centroid_local[None], rotation, position)[0],
+                      _outline(outline_local), array)
+    return element
+
+
+def _array_pieces(array, size):
+    """A flexible array's grid, in the array's own frame: x across its
+    width, y along its span from the hinge, z its cell normal."""
+    pieces = _panel_pieces(float(array.width_m), float(array.span_m), 0.0, size, faces=("cells", "back"))
+    return [([(f, g, n, c + np.array([0.0, float(array.span_m) / 2.0, 0.0]), a) for f, g, n, c, a in skins], area,
+             outline + np.array([0.0, float(array.span_m) / 2.0, 0.0])) for skins, area, outline in pieces]
+
+
+def _array_frame(array) -> tuple[np.ndarray, np.ndarray]:
+    """``(rotation, hinge)`` placing :func:`_array_pieces` at the array's
+    initial deflection."""
+    e, n = geometry_module.array_axes(array)
+    theta = math.radians(float(array.initial_deflection_deg))
+    tip = math.cos(theta) * e + math.sin(theta) * n
+    normal = math.cos(theta) * n - math.sin(theta) * e
+    across = np.cross(tip, normal)
+    return np.column_stack([across, tip, normal]), np.asarray(array.hinge_position_b, dtype=float)
+
+
+def build(model, sizes: dict, arrays=(), derived=None, base_dir=None) -> MeshModel:
+    """The :class:`MeshModel` of ``model`` as deployed: each part in
+    ``sizes`` (part name -> element size [m]) cut to that size, every other
+    part once per face; ``arrays`` the flexible solar arrays (their
+    pseudo-part name in ``sizes`` meshes them). Raises :class:`MeshError`
+    for a part that cannot be cut as asked."""
+    from ..model3d import model as model3d
+
+    if derived is None:
+        derived = model3d.derive(model, base_dir=base_dir)
+    derived_parts = {p.name: p for p in derived.parts}
+    surface_faces: dict[str, list] = {}
+    names = [p.name for p in model.parts]
+    for face in derived.faces:
+        part, face_name = geometry_module._split(face.name, names)
+        surface_faces.setdefault(part, []).append(face)
+    elements: list[Element] = []
+    by_part: dict[str, list[int]] = {}
+    notes: list[str] = []
+    for part in model.parts:
+        size = sizes.get(part.name)
+        placed = derived_parts.get(part.name)
+        if placed is None or placed.mesh is None:
+            continue
+        rotation = rotation_matrix(part.rotation_deg)
+        position = np.asarray(part.position_b_m, dtype=float)
+        local_faces = local_mesh = None
+        if part.shape == "mesh":
+            # The imported mesh is placed already: cut it in the body frame by its surface faces.
+            local_faces = surface_faces.get(part.name)
+            local_mesh = placed.mesh
+            rotation, position = np.eye(3), np.zeros(3)
+            if not local_faces:
+                tri = np.stack(placed.mesh.corners(), axis=1)
+                piece = ([("mesh", "mesh", np.zeros(3), tri, float(_triangle_area(tri)))], float(_triangle_area(tri)),
+                         tri)
+                pieces = [piece]
+            else:
+                pieces = _local_pieces(part, size, local_faces, local_mesh)
+            if size is not None:
+                notes.append(f"{part.name}: an imported mesh is cut once per face ({len(pieces)} elements)")
+        else:
+            pieces = _local_pieces(part, size)
+        if len(pieces) > MAX_ELEMENTS_PER_PART:
+            raise MeshError(f"part {part.name!r}: an element size of {size:g} m cuts it into {len(pieces)} elements, "
+                            f"more than {MAX_ELEMENTS_PER_PART}: use a larger element size")
+        start = len(elements)
+        for piece in pieces:
+            elements.append(_element_from_piece(part.name, len(elements), piece, rotation, position))
+        by_part[part.name] = list(range(start, len(elements)))
+    for array in arrays or ():
+        name = geometry_module.array_part(array.name)
+        rotation, hinge = _array_frame(array)
+        start = len(elements)
+        for piece in _array_pieces(array, sizes.get(name)):
+            elements.append(_element_from_piece(name, len(elements), piece, rotation, hinge, array=array.name))
+        by_part[name] = list(range(start, len(elements)))
+    return MeshModel(elements, by_part, {p: sizes.get(p) for p in by_part}, notes)
+
+
+def _triangle_area(tri: np.ndarray) -> float:
+    return float(0.5 * np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1).sum())
+
+
+# --- neighbours and contacts -----------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Edge:
+    """Two elements of one part sharing an edge of ``length_m``, their
+    centroids ``distance_m`` apart along the surface (through the edge's
+    midpoint)."""
+
+    a: int
+    b: int
+    length_m: float
+    distance_m: float
+
+
+def edges(mesh: MeshModel) -> list[Edge]:
+    """Every pair of elements of the same part that share an edge."""
+    found = []
+    for indices in mesh.by_part.values():
+        owners: dict = {}
+        for k in indices:
+            element = mesh.elements[k]
+            for a, b, length in element.outline:
+                key = (min(a, b), max(a, b))
+                owners.setdefault(key, []).append((k, length))
+        for (a, b), shared in owners.items():
+            if len(shared) < 2:
+                continue
+            for x in range(len(shared)):
+                for y in range(x + 1, len(shared)):
+                    i, length = shared[x]
+                    j, _ = shared[y]
+                    if i == j:
+                        continue
+                    found.append(_edge(mesh, i, j, length))
+    return found
+
+
+def _edge(mesh: MeshModel, i: int, j: int, length: float) -> Edge:
+    """An :class:`Edge`: the path between the centroids runs over the
+    surface, two equal legs meeting at the shared edge with the fold
+    between the elements' normals (the straight distance on a flat face,
+    sqrt(2) times it across a right-angled edge)."""
+    ci, cj = mesh.elements[i].centroid_b, mesh.elements[j].centroid_b
+    straight = float(np.linalg.norm(cj - ci))
+    ni, nj = mesh.elements[i].skins[0].normal_b, mesh.elements[j].skins[0].normal_b
+    cos_fold = float(np.clip(ni @ nj, -1.0, 1.0))
+    # Two legs meeting at the fold angle: straight = 2 l sin(phi/2) with phi = pi - fold -> path 2 l.
+    phi = math.pi - math.acos(cos_fold)
+    distance = straight / math.sin(phi / 2.0) if phi > 1.0e-6 and math.sin(phi / 2.0) > 1.0e-6 else straight
+    return Edge(i, j, float(length), max(distance, 1.0e-6))
+
+
+@dataclass(frozen=True)
+class Touch:
+    """Element ``a`` of one part touches element ``b`` of another over
+    ``area_m2``, through skins ``skin_a`` and ``skin_b``."""
+
+    a: int
+    b: int
+    skin_a: int
+    skin_b: int
+    area_m2: float
+
+
+def _plane_axes(normal: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    u = np.cross(normal, [1.0, 0.0, 0.0])
+    if np.linalg.norm(u) < 0.1:
+        u = np.cross(normal, [0.0, 1.0, 0.0])
+    u /= np.linalg.norm(u)
+    return u, np.cross(normal, u)
+
+
+def _ccw(points: np.ndarray) -> np.ndarray:
+    x, y = points[:, 0], points[:, 1]
+    signed = float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))
+    return points if signed >= 0.0 else points[::-1]
+
+
+def overlap(corners_a: np.ndarray, corners_b: np.ndarray, normal: np.ndarray) -> float:
+    """The area [m^2] two convex coplanar polygons share."""
+    u, v = _plane_axes(normal)
+    pa = _ccw(np.column_stack([corners_a @ u, corners_a @ v]))
+    pb = _ccw(np.column_stack([corners_b @ u, corners_b @ v]))
+    polygon = pa
+    for i in range(len(pb)):
+        polygon = geometry_module._clip(polygon, pb[i], pb[(i + 1) % len(pb)])
+        if not len(polygon):
+            return 0.0
+    return geometry_module._area(polygon)
+
+
+def contacts(mesh: MeshModel) -> list[Touch]:
+    """Every pair of skins of two parts that touch face to face (opposite
+    normals within about 1.8 deg, within 2 mm of one plane), with the area
+    they share."""
+    skins = [(e.index, s, skin) for e in mesh.elements for s, skin in enumerate(e.skins) if len(skin.corners_b) >= 3]
+    if not skins:
+        return []
+    part_of = np.array([mesh.elements[k].part for k, _s, _skin in skins], dtype=object)
+    normals = np.array([skin.normal_b for _k, _s, skin in skins])
+    offsets = np.array([float(skin.normal_b @ skin.corners_b[0]) for _k, _s, skin in skins])
+    low = np.array([skin.corners_b.min(axis=0) for _k, _s, skin in skins]) - _COPLANAR_M
+    high = np.array([skin.corners_b.max(axis=0) for _k, _s, skin in skins]) + _COPLANAR_M
+    found = []
+    for x in range(len(skins)):
+        candidates = np.nonzero((normals[x + 1:] @ normals[x] < _OPPOSED_COS)
+                                & (np.abs(offsets[x + 1:] + offsets[x]) < _COPLANAR_M)
+                                & (part_of[x + 1:] != part_of[x])
+                                & np.all(high[x + 1:] >= low[x], axis=1) & np.all(low[x + 1:] <= high[x], axis=1))[0]
+        for offset in candidates:
+            y = x + 1 + int(offset)
+            ka, sa, skin_a = skins[x]
+            kb, sb, skin_b = skins[y]
+            area = overlap(skin_a.corners_b, skin_b.corners_b, skin_a.normal_b)
+            if area > 1.0e-9:
+                found.append(Touch(ka, kb, sa, sb, area))
+    return found
+
+
+def thickness_m(part, area_m2: float, density_kg_m3: float) -> float:
+    """A shell's thickness [m] that holds the part's mass at ``density``
+    over ``area_m2`` (one side for a panel)."""
+    if part.mass_kg <= 0.0 or area_m2 <= 0.0 or density_kg_m3 <= 0.0:
+        return 0.0
+    return float(part.mass_kg) / (density_kg_m3 * area_m2)
+
+
+def suggested_element_size_m(model, target: int = 1500) -> float:
+    """An element size [m] that cuts ``model``'s parts into about
+    ``target`` elements in all, rounded to 1, 2 or 5 times a power of ten."""
+    from ..model3d import model as model3d
+
+    derived = model3d.derive(model)
+    area = sum(float(f.area_m2) for f in derived.faces) or 1.0
+    raw = math.sqrt(area / max(target, 1))
+    exponent = math.floor(math.log10(raw))
+    for step in (1.0, 2.0, 5.0, 10.0):
+        value = step * 10.0 ** exponent
+        if value >= raw:
+            return float(f"{value:.3g}")
+    return float(f"{raw:.3g}")

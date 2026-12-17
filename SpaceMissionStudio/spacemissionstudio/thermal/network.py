@@ -95,6 +95,19 @@ class Heater:
     power_w: float  # [W]
     on_k: float  # [K]
     off_k: float  # [K]
+    #: On a meshed node (TM-04): the elements that take the power and their shares (empty: all on ``node``) ...
+    targets: tuple = ()
+    shares: tuple = ()
+    #: ... and the elements whose capacity-weighted mean the thermostat reads (empty: ``node``).
+    sensed: tuple = ()
+    sensed_weights: tuple = ()
+
+    def sense(self, temperatures: np.ndarray) -> np.ndarray | float:
+        """The thermostat's temperature [K] from node temperatures (m,)
+        or a history (k, m)."""
+        if not self.sensed:
+            return temperatures[..., self.node]
+        return temperatures[..., list(self.sensed)] @ np.asarray(self.sensed_weights)
 
 
 @dataclass
@@ -117,6 +130,34 @@ class Network:
     unassigned: list[str] = field(default_factory=list)  # "part:face" of facets in no node
     conductance_tables: dict = field(default_factory=dict)  # conductor index -> (ThermalConductorConfig, materials)
     capacitance_tables: dict = field(default_factory=dict)  # node index -> (mass [kg], (k, 2) [[K, J/(kg*K)]])
+    #: A meshed network (TM-03): links kept as lists, solved by ``thermal.sparse``; ``conductance_matrix`` is
+    #: not used. ``table_weights`` scales a temperature-dependent conductor spread over element pairs.
+    sparse: bool = False
+    table_weights: dict = field(default_factory=dict)
+    _arrays: dict = field(default_factory=dict, repr=False, compare=False)
+
+    def link_arrays(self, which: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """``(i, j, value)`` of the conductors (``"conductors"``, fixed
+        values) or the radiative links (``"links"``), as arrays."""
+        if which not in self._arrays:
+            items = getattr(self, which)
+            self._arrays[which] = (np.array([x.i for x in items], dtype=np.int64),
+                                   np.array([x.j for x in items], dtype=np.int64),
+                                   np.array([x.value for x in items], dtype=float))
+        return self._arrays[which]
+
+    def conductances(self, temperatures_k: np.ndarray | None = None) -> np.ndarray:
+        """The conductors' conductances [W/K] (sparse networks), the
+        temperature-dependent ones at the mean of their nodes."""
+        i, j, g = self.link_arrays("conductors")
+        if not self.conductance_tables or temperatures_k is None:
+            return g
+        g = g.copy()
+        for index, (config, materials) in self.conductance_tables.items():
+            link = self.conductors[index]
+            mean_c = 0.5 * (temperatures_k[link.i] + temperatures_k[link.j]) - ZERO_C_K
+            g[index] = conductors.conductance(config, materials, mean_c).value_w_k * self.table_weights.get(index, 1.0)
+        return g
 
     def index(self, name: str) -> int:
         return self.names.index(name)

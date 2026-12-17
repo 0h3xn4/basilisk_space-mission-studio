@@ -1,0 +1,446 @@
+#
+#  SpaceMissionStudio
+#
+#  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+#
+#  Licensed under the EUPL
+#
+#  SPDX-License-Identifier: EUPL-1.2
+#
+#  The European Union Public Licence v. 1.2 is in the files LICENSE
+#  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+#  of every package. Third-party components, each under its own licence,
+#  are listed in THIRD_PARTY_NOTICES.
+#
+#
+#
+#
+"""A meshed thermal model (decisions TM-01 to TM-05): the geometry and the
+network of a spacecraft whose thermal section has at least one node with
+a ``mesh``.
+
+- :func:`build_geometry`: every part cut by ``thermal.mesh`` (a meshed
+  node's parts to its element size, every other part once per face); the
+  thermal facets are the element skins that see the environment, each with
+  the area other parts cover (element by element), so the environment,
+  shading and exchange work per element as they do per face.
+- :func:`build_network`: a meshed node becomes one network node per
+  element (named ``"<node> #k"``), a lumped node stays one node. The
+  named node keeps what the user gave it (TM-04):
+
+  - its heat capacity, shared by its parts' mass and, within a part, by
+    element area (thin shells);
+  - conduction between neighbouring elements, ``k t L / d``, with the
+    thickness ``t`` given or the part's mass over its density and area,
+    and the conductivity ``k`` given or aluminium 6061-T6's (TM-02);
+  - a contact conductor on the element pairs that touch, by their shared
+    area; any other conductor, heat pipe or radiative link on the
+    elements of each end nearest the other end (within the larger element
+    size), by area;
+  - dissipations and heaters spread by area; a heater's thermostat reads
+    the node's capacity-weighted mean temperature.
+
+- :class:`Groups` maps each named node to its network nodes, for the
+  results (``thermal.results.summarise_meshed``).
+
+A lumped model never comes here: ``thermal.network.build`` solves it as
+before, with the same numbers.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from . import conductors, library, mesh as mesh_module, network as network_module
+from . import geometry as geometry_module
+from .network import ZERO_C_K, FacetOptics, HeatPipe, Heater, Link, Network, ThermalModelError
+
+
+def is_meshed(thermal) -> bool:
+    """Whether a thermal section has a meshed node."""
+    return thermal is not None and any(getattr(node, "mesh", None) is not None for node in thermal.nodes)
+
+
+def sizes_of(thermal) -> dict:
+    """``{part: element size [m]}`` of the meshed nodes' parts."""
+    sizes = {}
+    for node in thermal.nodes:
+        if node.mesh is not None:
+            for part in node.parts:
+                sizes[part] = float(node.mesh.element_size_m)
+    return sizes
+
+
+def build_geometry(spacecraft, thermal, base_dir=None, derived=None) -> geometry_module.Geometry:
+    """The :class:`~thermal.geometry.Geometry` of a meshed model (module
+    docstring): its facets are element skins, ``geometry.mesh`` the
+    elements."""
+    from ..model3d import model as model3d
+
+    model = spacecraft.model
+    arrays = list(getattr(spacecraft, "solar_arrays", None) or [])
+    derived = derived if derived is not None else model3d.derive(model, base_dir=base_dir)
+    lumped = geometry_module.build(model, base_dir, derived=derived, arrays=arrays)
+    sizes = sizes_of(thermal)
+    try:
+        cut = mesh_module.build(model, sizes, arrays=arrays, derived=derived)
+    except mesh_module.MeshError as exc:
+        raise ThermalModelError(f"{spacecraft.name}: {exc}") from exc
+    exposed = {(f.part, f.face) for f in lumped.facets}
+    facets, of_skin = [], {}
+    for element in cut.elements:
+        for s, skin in enumerate(element.skins):
+            if (element.part, skin.face) not in exposed or skin.area_m2 <= 0.0:
+                continue
+            of_skin[(element.index, s)] = len(facets)
+            facets.append(geometry_module.ThermalFacet(element.part, skin.face, skin.group, float(skin.area_m2),
+                                                       np.asarray(skin.normal_b, float),
+                                                       np.asarray(skin.centroid_b, float), element.array,
+                                                       element.index))
+    geom = geometry_module.Geometry(derived, facets, {f.part for f in facets}, {a.name: a for a in arrays},
+                                    mesh=cut, mesh_sizes=sizes)
+    touches = mesh_module.contacts(cut)
+    for touch in touches:
+        for element, skin in ((touch.a, touch.skin_a), (touch.b, touch.skin_b)):
+            index = of_skin.get((element, skin))
+            if index is not None:
+                geom._covered[index] = geom._covered.get(index, 0.0) + touch.area_m2
+    geom._contacts = geometry_module.contacts(lumped)  # the part pairs that touch, for the generator's notes
+    cut.touches = touches
+    cut.lumped = lumped  # the whole faces, for the shading screen and the generator
+    return geom
+
+
+@dataclass
+class Groups:
+    """Each named node's network nodes and their weights (capacity shares)."""
+
+    names: list[str]  # the named nodes, in the section's order
+    members: list[np.ndarray]  # per named node: its network node indices
+    weights: list[np.ndarray]  # per named node: capacity shares (sum 1)
+    element_of: np.ndarray  # per network node: its element index in the mesh (-1 for a lumped node)
+    group_of: np.ndarray  # per network node: its named node's index
+    meshed: list[bool] = field(default_factory=list)
+    node_of_element: np.ndarray | None = None  # per mesh element: its network node (-1: in no node)
+
+
+def _material_density(part, node, materials) -> library.Sourced:
+    for name in (part.material if hasattr(part, "material") else "", node.material):
+        if name:
+            found = library.density(name, materials)
+            if found is not None:
+                return found
+    return library.default_density()
+
+
+def _conductivity(node, part, materials) -> float:
+    if node.mesh.conductivity_w_m_k is not None:
+        return float(node.mesh.conductivity_w_m_k)
+    for name in (getattr(part, "material", ""), node.material):
+        if name:
+            found = library.conductivity(name, materials)
+            if found is not None:
+                return found.value
+    return library.DEFAULT_CONDUCTIVITY.value
+
+
+def build_network(spacecraft, thermal, geometry) -> tuple[Network, Groups]:
+    """The element network of a meshed model and its :class:`Groups`
+    (module docstring). Raises :class:`ThermalModelError` as
+    ``thermal.network.build`` does."""
+    cut = geometry.mesh
+    model = spacecraft.model
+    materials = list(model.materials) if model is not None else []
+    parts = {p.name: p for p in model.parts} if model is not None else {}
+    parts.update({p.name: p for p in geometry_module.array_parts(spacecraft)})
+    named = [n.name for n in thermal.nodes]
+    owner = {part: node.name for node in thermal.nodes for part in node.parts}
+    entries = {e.name: e for e in thermal.faces}
+
+    # Each element's named node: a face entry naming a node moves it, else its part's node.
+    element_node: dict[int, str] = {}
+    for element in cut.elements:
+        skin = element.skins[0]
+        entry = network_module._face_entry(entries, element.part, skin.face, skin.group)
+        node = entry.node if entry is not None and entry.node else owner.get(element.part)
+        if node is not None:
+            element_node[element.index] = node
+
+    # Network nodes: one per element of a meshed node, one per lumped node.
+    names, element_of, group_of = [], [], []
+    index_of_element: dict[int, int] = {}
+    members: list[list[int]] = [[] for _ in named]
+    for g, node in enumerate(thermal.nodes):
+        mine = [k for k in sorted(element_node) if element_node[k] == node.name]
+        if node.mesh is None:
+            for k in mine:
+                index_of_element[k] = len(names)
+            members[g].append(len(names))
+            names.append(node.name)
+            element_of.append(-1)
+            group_of.append(g)
+            continue
+        if not mine:
+            raise ThermalModelError(f"{spacecraft.name}: meshed node {node.name!r} has no part with a shape to cut")
+        for count, k in enumerate(mine, start=1):
+            index_of_element[k] = len(names)
+            members[g].append(len(names))
+            names.append(f"{node.name} #{count}")
+            element_of.append(k)
+            group_of.append(g)
+    m = len(names)
+    element_of = np.array(element_of, dtype=np.int64)
+    group_of = np.array(group_of, dtype=np.int64)
+
+    # Facets (element skins that see the environment).
+    facets, unassigned, missing = [], [], []
+    for index, facet in enumerate(geometry.facets):
+        node = index_of_element.get(facet.element)
+        if node is None:
+            unassigned.append(facet.key)
+            continue
+        entry = network_module._face_entry(entries, facet.part, facet.face, facet.group)
+        alpha, eps, source = network_module.facet_optics(entry, facet, parts, model, materials)
+        if alpha is None or eps is None:
+            missing.append(facet.key)
+            continue
+        area = facet.area_m2 - geometry.covered_m2(index)
+        if area <= 1.0e-12:
+            continue
+        facets.append(FacetOptics(index, node, area, float(alpha), float(eps),
+                                  bool(entry.radiator) if entry is not None else False, source))
+    if missing:
+        unique = list(dict.fromkeys(missing))
+        shown = ", ".join(unique[:8]) + (", ..." if len(unique) > 8 else "")
+        raise ThermalModelError(f"{spacecraft.name}: faces without absorptance and emissivity: {shown} -- give them "
+                                "a coating or values in the thermal model's faces, or a material in the 3D model")
+
+    # Capacity: the named node's, shared by part mass, then by element area within a part.
+    capacitance = np.zeros(m)
+    how = [""] * m
+    cp_tables = {}
+    weights: list[np.ndarray] = []
+    for g, node in enumerate(thermal.nodes):
+        total, where, table = network_module.node_capacitance(node, parts, materials, spacecraft.name)
+        idx = members[g]
+        if node.mesh is None:
+            capacitance[idx[0]] = total
+            how[idx[0]] = where
+            if table is not None:
+                cp_tables[idx[0]] = table
+            weights.append(np.ones(1))
+            continue
+        share = _shares(node, idx, element_of, cut, parts)
+        capacitance[idx] = total * share
+        for k, s in zip(idx, share, strict=True):
+            how[k] = f"{s:.4g} of node {node.name!r}: {where}"
+            if table is not None:
+                cp_tables[k] = (table[0] * float(s), table[1])
+        weights.append(share)
+
+    # Conduction through the shells (mesh) and the typed conductors.
+    links: list[Link] = []
+    for edge in mesh_module.edges(cut):
+        a, b = index_of_element.get(edge.a), index_of_element.get(edge.b)
+        if a is None or b is None or a == b:
+            continue
+        ga, gb = int(group_of[a]), int(group_of[b])
+        node = thermal.nodes[ga] if thermal.nodes[ga].mesh is not None else thermal.nodes[gb]
+        if node.mesh is None:
+            continue  # two lumped nodes splitting a part: as in a lumped model, joined by the user's conductors
+        part = parts[cut.elements[edge.a].part]
+        thickness = _thickness(node, part, cut, materials)
+        k = _conductivity(node, part, materials)
+        links.append(Link(f"mesh {part.name}", a, b, k * thickness * edge.length_m / edge.distance_m,
+                          f"{k:.4g} W/(m*K) x {thickness * 1e3:.3g} mm x {edge.length_m:.4g} m / "
+                          f"{edge.distance_m:.4g} m"))
+    attach = _Attach(cut, names, members, element_of, thermal, index_of_element, getattr(cut, "touches", []),
+                     parts)
+    tables, table_weights = {}, {}
+    for item in thermal.conductors:
+        value = conductors.conductance(item, materials)
+        pairs = attach.pairs(named.index(item.a), named.index(item.b), contact=item.kind == "contact")
+        for i, j, w in pairs:
+            links.append(Link(item.name, i, j, value.value_w_k * w, value.how))
+            if item.kind == "material" and item.conductivity_table:
+                tables[len(links) - 1] = (item, materials)
+                table_weights[len(links) - 1] = w
+    pipes = []
+    for p in thermal.heat_pipes:
+        for i, j, w in attach.pairs(named.index(p.a), named.index(p.b)):
+            pipes.append(HeatPipe(p.name, i, j, float(p.conductance_w_k) * w, float(p.off_conductance_w_k) * w,
+                                  p.operating_c[0] + ZERO_C_K, p.operating_c[1] + ZERO_C_K))
+    radiative = []
+    for r in thermal.radiative_links:
+        for i, j, w in attach.spread(named.index(r.a), named.index(r.b)):
+            radiative.append(Link(r.name, i, j, float(r.effective_area_m2) * w))
+
+    dissipation = np.zeros(m)
+    dissipations = []
+    for item in thermal.dissipations:
+        power = float(item.power_w) if item.power_w is not None else network_module._load_power(spacecraft, item.source)
+        g = named.index(item.node)
+        area = attach.area_shares(g)
+        dissipation[members[g]] += power * area
+        dissipations.append((item.name, members[g][0], power, item.source or "given"))
+    heaters = []
+    for h in thermal.heaters:
+        if not h.enabled:
+            continue
+        g = named.index(h.node)
+        idx = members[g]
+        if len(idx) == 1:
+            heaters.append(Heater(h.name, idx[0], float(h.power_w), h.on_c + ZERO_C_K, h.off_c + ZERO_C_K))
+        else:
+            heaters.append(Heater(h.name, idx[0], float(h.power_w), h.on_c + ZERO_C_K, h.off_c + ZERO_C_K,
+                                  tuple(idx), tuple(float(x) for x in attach.area_shares(g)), tuple(idx),
+                                  tuple(float(x) for x in weights[g])))
+
+    def limits(value):
+        return None if value is None else (value[0] + ZERO_C_K, value[1] + ZERO_C_K)
+
+    operating = [limits(thermal.nodes[g].operating_c) for g in group_of]
+    survival = [limits(thermal.nodes[g].survival_c) for g in group_of]
+    initial = np.array([np.nan if thermal.nodes[g].initial_c is None else thermal.nodes[g].initial_c + ZERO_C_K
+                        for g in group_of])
+    net = Network(names, capacitance, how, facets, links, pipes, radiative, dissipation, dissipations, heaters,
+                  operating, survival, initial, list(dict.fromkeys(unassigned)), tables, cp_tables, sparse=True,
+                  table_weights=table_weights)
+    node_of_element = np.full(len(cut.elements), -1, dtype=np.int64)
+    for k, n in index_of_element.items():
+        node_of_element[k] = n
+    groups = Groups(named, [np.array(x, dtype=np.int64) for x in members], weights, element_of, group_of,
+                    [n.mesh is not None for n in thermal.nodes], node_of_element)
+    return net, groups
+
+
+def _shares(node, idx: list, element_of: np.ndarray, cut, parts) -> np.ndarray:
+    """Capacity shares of a meshed node's elements: by part mass (by area
+    when its parts carry no mass), then by element area."""
+    elements = [cut.elements[element_of[k]] for k in idx]
+    part_area: dict[str, float] = {}
+    for e in elements:
+        part_area[e.part] = part_area.get(e.part, 0.0) + e.area_m2
+    masses = {p: float(parts[p].mass_kg) if p in parts else 0.0 for p in part_area}
+    total_mass = sum(masses.values())
+    total_area = sum(part_area.values())
+    share = []
+    for e in elements:
+        if total_mass > 0.0:
+            part_share = masses[e.part] / total_mass
+        else:
+            part_share = part_area[e.part] / total_area
+        share.append(part_share * e.area_m2 / part_area[e.part] if part_area[e.part] > 0 else 0.0)
+    share = np.array(share, dtype=float)
+    return share / share.sum() if share.sum() > 0 else np.full(len(idx), 1.0 / len(idx))
+
+
+def _thickness(node, part, cut, materials) -> float:
+    """A meshed part's shell thickness [m] (TM-02)."""
+    if node.mesh.thickness_m is not None:
+        return float(node.mesh.thickness_m)
+    area = sum(e.area_m2 for e in cut.of_part(part.name))
+    density = _material_density(part, node, materials).value
+    value = mesh_module.thickness_m(part, area, density)
+    return value if value > 0.0 else 1.0e-3  # [m] a massless part conducts as a 1 mm aluminium sheet
+
+
+class _Attach:
+    """Where a link between two named nodes lands on their network nodes
+    (module docstring)."""
+
+    def __init__(self, cut, names, members, element_of, thermal, index_of_element, touches, parts):
+        self.cut = cut
+        self.members = members
+        self.element_of = element_of
+        self.thermal = thermal
+        self.index_of_element = index_of_element
+        self.touches = touches
+        centroids, areas = [], []
+        for k in range(len(names)):
+            e = element_of[k]
+            if e >= 0:
+                centroids.append(cut.elements[e].centroid_b)
+                areas.append(cut.elements[e].area_m2)
+            else:
+                mine = [x for x, n in index_of_element.items() if n == k]
+                if mine:
+                    a = np.array([cut.elements[x].area_m2 for x in mine])
+                    c = np.array([cut.elements[x].centroid_b for x in mine])
+                    centroids.append((a[:, None] * c).sum(axis=0) / max(a.sum(), 1.0e-12))
+                    areas.append(float(a.sum()))
+                else:
+                    centroids.append(np.zeros(3))
+                    areas.append(0.0)
+        self.centroids = np.array(centroids).reshape(-1, 3)
+        self.areas = np.array(areas)
+
+    def size(self, g: int) -> float:
+        mesh = self.thermal.nodes[g].mesh
+        return 0.0 if mesh is None else float(mesh.element_size_m)
+
+    def area_shares(self, g: int) -> np.ndarray:
+        idx = self.members[g]
+        a = self.areas[idx]
+        return a / a.sum() if a.sum() > 0 else np.full(len(idx), 1.0 / len(idx))
+
+    def pairs(self, ga: int, gb: int, contact: bool = False) -> list:
+        """``[(i, j, weight)]``: the touching element pairs (a contact
+        conductor), else the nearest elements of each end."""
+        a_idx, b_idx = self.members[ga], self.members[gb]
+        if len(a_idx) == 1 and len(b_idx) == 1:
+            return [(int(a_idx[0]), int(b_idx[0]), 1.0)]
+        if contact:
+            found: dict = {}
+            a_set, b_set = set(a_idx), set(b_idx)
+            for touch in self.touches:
+                i, j = self.index_of_element.get(touch.a), self.index_of_element.get(touch.b)
+                if i in a_set and j in b_set:
+                    found[(i, j)] = found.get((i, j), 0.0) + touch.area_m2
+                elif j in a_set and i in b_set:
+                    found[(j, i)] = found.get((j, i), 0.0) + touch.area_m2
+            total = sum(found.values())
+            if total > 0.0:
+                return [(i, j, w / total) for (i, j), w in found.items()]
+        return self._nearest(ga, gb)
+
+    def _nearest(self, ga: int, gb: int) -> list:
+        a_idx, b_idx = np.asarray(self.members[ga]), np.asarray(self.members[gb])
+        flip = len(a_idx) == 1
+        if flip:
+            a_idx, b_idx = b_idx, a_idx
+        d = np.linalg.norm(self.centroids[a_idx][:, None, :] - self.centroids[b_idx][None, :, :], axis=2)
+        nearest = d.min(axis=1)
+        tolerance = max(self.size(ga), self.size(gb), 1.0e-3)
+        chosen = np.nonzero(nearest <= nearest.min() + tolerance)[0]
+        areas = self.areas[a_idx[chosen]]
+        weights = areas / areas.sum() if areas.sum() > 0 else np.full(len(chosen), 1.0 / len(chosen))
+        out = []
+        for row, w in zip(chosen, weights, strict=True):
+            i, j = int(a_idx[row]), int(b_idx[int(np.argmin(d[row]))])
+            out.append((j, i, float(w)) if flip else (i, j, float(w)))
+        return _merged(out)
+
+    def spread(self, ga: int, gb: int) -> list:
+        """A radiative link: every element of the meshed end (by area) to
+        the nearest element of the other end."""
+        a_idx, b_idx = np.asarray(self.members[ga]), np.asarray(self.members[gb])
+        flip = len(a_idx) == 1 and len(b_idx) > 1
+        if flip:
+            a_idx, b_idx, ga, gb = b_idx, a_idx, gb, ga
+        d = np.linalg.norm(self.centroids[a_idx][:, None, :] - self.centroids[b_idx][None, :, :], axis=2)
+        weights = self.area_shares(ga)
+        out = []
+        for row, w in enumerate(weights):
+            i, j = int(a_idx[row]), int(b_idx[int(np.argmin(d[row]))])
+            out.append((j, i, float(w)) if flip else (i, j, float(w)))
+        return _merged(out)
+
+
+def _merged(pairs: list) -> list:
+    found: dict = {}
+    for i, j, w in pairs:
+        found[(i, j)] = found.get((i, j), 0.0) + w
+    return [(i, j, w) for (i, j), w in found.items()]
