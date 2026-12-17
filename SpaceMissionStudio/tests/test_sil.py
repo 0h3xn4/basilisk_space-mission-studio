@@ -411,3 +411,44 @@ def test_the_gui_worker_names_the_debug_process_on_the_progress_strip(built_07, 
     worker.run()  # on this thread: the signals are delivered at once
     debug = [p for p in phases if p.startswith("Debug mode: sat-1's flight software is process ")]
     assert debug and "attach with " in debug[0] and phases[-1].startswith(debug[0])
+
+
+def _gain_off(export: Path):
+    """The exported MRP feedback's K is 1 % higher than the simulation's."""
+    import re
+
+    config = export / "generated" / "fsw_config.c"
+    text = config.read_text()
+    match = re.search(r"config->K = ([0-9.eE+-]+);", text)
+    assert match is not None
+    config.write_text(text.replace(match.group(0), f"config->K = {float(match.group(1)) * 1.01!r};"))
+
+
+def test_stop_above_ends_the_run_at_the_first_residual_over_the_limit_and_the_live_state_follows(tmp_path):
+    """Review FSW-UX-15 (slice SW-15): a program whose gain is 1 % off.
+    With "stop above" the run ends at the first step whose |residual| is
+    over the limit, as a failed run naming the signal and the step, with
+    that step's inputs. Without it, the run completes. Each progress chunk
+    gives the live state: steps, the largest residual so far and its
+    signal, and the residuals and commands sampled so far."""
+    from spacemissionstudio.sil.runner import SilOptions, SilRunError, run_sil
+
+    scenario = _template("07", 2)
+    build = _export_and_build(scenario, "sat-1", tmp_path, edit=_gain_off)
+    program = str(_program(build, "fsw_host"))
+    states = []
+    _, report = run_sil(scenario, "sat-1", SilOptions(program), on_live=states.append)
+    assert report.completed and report.max_abs_error > 0.0
+    assert states and states[-1].steps == report.steps - report.dropped_steps
+    last = states[-1]
+    assert last.worst == pytest.approx(report.max_abs_error) and last.worst_signal == report.worst_signal.name
+    assert last.stop_above is None and last.expected_steps == report.steps
+    names = set(last.result.series)
+    assert any(".sil_residual." in n for n in names) and any(".sil_command." in n for n in names)
+    limit = report.max_abs_error / 10.0
+    with pytest.raises(SilRunError, match=f"stopped at the first residual over {limit:g}") as stopped:
+        run_sil(scenario, "sat-1", SilOptions(program, stop_above=limit))
+    failure = stopped.value.failure
+    assert failure.phase == "step" and failure.step is not None and failure.step < report.steps
+    assert failure.last_inputs and not stopped.value.report.completed
+    assert stopped.value.report.max_abs_error > limit

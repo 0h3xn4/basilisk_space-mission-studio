@@ -82,6 +82,14 @@ why: not built yet, not a program, or not ticked.
 The form keeps the program and the options of your last SIL run, for
 each scenario and spacecraft. You tick the trust box again each time.
 
+While the run goes, **Software › SIL runs** follows it. It shows the
+step and the largest residual so far, with its signal. Its plots show
+the residuals and the commands so far.
+
+To end a run at the first large residual, set **Stop above** on the
+form. The run then stops at the first residual over that value, and
+the reason names the signal and the step.
+
 **Software › SIL runs** lists each SIL run of this session, newest
 first. Click a row to see its comparison again.
 

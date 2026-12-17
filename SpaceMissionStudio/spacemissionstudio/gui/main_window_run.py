@@ -519,6 +519,9 @@ class RunMixin:
             self.flight_software_widget.set_sil_running(sil[0])
             self._run_worker.sil_report.connect(self._on_sil_report_arrived)
             self._run_worker.sil_report.connect(self.flight_software_widget.show_sil_report)
+            # Software › SIL runs follows the run live (review FSW-UX-15, slice SW-15).
+            self.software_workspace.sil_runs_page.run_started(sil[0])
+            self._run_worker.sil_live.connect(self.software_workspace.sil_runs_page.live_panel.update_state)
         self._run_worker.progress.connect(self._on_run_progress)
         self._run_worker.phase.connect(self.run_progress.set_phase)
         self._run_worker.fraction.connect(self.run_progress.set_fraction)
@@ -713,6 +716,7 @@ class RunMixin:
             if refused:  # stopped before a report: the comparison panel says why, not "No SIL run yet" (FSW-UX-09)
                 self.flight_software_widget.show_sil_refusal(refused, message.removeprefix("SIL run failed: "))
             self.flight_software_widget.set_sil_running(None)
+            self.software_workspace.sil_runs_page.run_ended()
             self.show_view(self.software_workspace.sil_runs_page)
         else:
             self._show_log_errors()

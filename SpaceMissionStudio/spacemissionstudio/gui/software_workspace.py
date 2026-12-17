@@ -115,14 +115,31 @@ class SilRunsPage(QWidget):
         self.table.row_chosen.connect(self._on_chosen)
         self.table.setMaximumHeight(ROW_HEIGHT * (_LISTED_ROWS + 2))
         layout.addWidget(self.table)
+        # While a SIL run goes: its steps, largest residual and plots (review FSW-UX-15, slice SW-15).
+        from .sil_live import SilLivePanel
+
+        self.live_panel = SilLivePanel()
+        layout.addWidget(self.live_panel, 1)
         layout.addWidget(comparison, 1)
         # Until the first SIL run the table's empty state says it all: the
         # comparison's own "No SIL run yet" said it twice (visual sweep VS-08).
         comparison.setVisible(False)
         self.table.set_table(_HEADERS, [], numeric=_NUMERIC)
 
+    def run_started(self, spacecraft: str) -> None:
+        """A SIL run starts: the live panel shows it over the comparison."""
+        self.live_panel.start(spacecraft)
+        self.comparison.setVisible(False)
+
+    def run_ended(self) -> None:
+        """The SIL run ended without a report (it did not start): the comparison is back."""
+        if self.live_panel.isVisibleTo(self):
+            self.live_panel.stop()
+            self.comparison.setVisible(bool(self.runs))
+
     def add_run(self, run: SilRun) -> None:
         """A SIL run that ended or was refused (the comparison shows it already)."""
+        self.live_panel.stop()
         self.runs.insert(0, run)
         self.comparison.setVisible(True)
         self._listing = True

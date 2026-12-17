@@ -265,3 +265,27 @@ def test_the_timing_histogram_spans_the_stalls_and_stays_out_of_the_json():
     data = json.loads(report.to_json())
     assert "histograms" not in data and data["round_trip"]["jitter_s"] == pytest.approx(np.std(np.asarray(times) * 1e-9))
     assert SilReport.from_json(report.to_json()).histograms == {}
+
+
+def test_the_comparator_gives_the_worst_residual_and_the_live_series_so_far():
+    """Review FSW-UX-15 (slice SW-15): after each step the comparator
+    knows that step's largest |residual| and the largest so far, with its
+    signal, time and unit; its live result has the sampled residuals and
+    the program's commands of the output ports, with only the signals used
+    so far."""
+    comparator = Comparator([OUT], [TLM], {"Demo": LAYOUT}, expected_steps=3,
+                            units={"Demo": {"torque": "Nm"}})
+    zero = _payload(0.0, 0.0, 0.0, 0)
+    comparator.add(0.0, [_payload(1.0, 0.0, 0.0, 0), zero], [_payload(1.0, 0.0, 0.0, 0), zero])
+    assert comparator.step_worst == (0.0, "") and comparator.worst[0] == 0.0
+    comparator.add(1.0, [_payload(1.5, 0.0, 0.0, 0), zero], [_payload(1.0, 0.0, 0.0, 0), zero])
+    assert comparator.step_worst == (0.5, "rw_torqueOutMsg.torque[0]")
+    assert comparator.worst == (0.5, "rw_torqueOutMsg.torque[0]", 1.0, "Nm")
+    comparator.add(2.0, [None, zero], [_payload(1.0, 0.0, 0.0, 0), zero])
+    assert comparator.worst[0] == 0.5 and comparator.last_time_s == 2.0
+    live = comparator.live_result("sat-1")
+    assert set(live.series) == {"sat-1.sil_residual.rw_torqueOutMsg", "sat-1.sil_command.rw_torqueOutMsg"}
+    commands = live.series["sat-1.sil_command.rw_torqueOutMsg"]
+    assert commands.columns == ["torque[0]"] and list(commands.data[:2, 0]) == [1.0, 1.5]
+    assert np.isnan(commands.data[2, 0])  # not written at that step
+    assert Comparator([OUT], [], {"Demo": LAYOUT}, expected_steps=3).live_result("sat-1").series == {}

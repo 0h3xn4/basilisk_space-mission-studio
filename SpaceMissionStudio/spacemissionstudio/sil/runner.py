@@ -82,10 +82,34 @@ class SilOptions:
     # Where the program's whole output is written and kept; None: a temporary file, kept only when the run
     # fails (its path is in SilFailure.log_path).
     log_path: str | None = None
+    # Stop at the first step whose |residual| (in that signal's own unit) is over this (review FSW-UX-15, slice
+    # SW-15): a long run that went wrong early ends there, as a failed run with that step's inputs. None: never.
+    stop_above: float | None = None
 
     @property
     def debugging(self) -> bool:
         return self.debug or bool(self.wrapper)
+
+
+@dataclass(frozen=True)
+class LiveState:
+    """What a SIL run has shown so far, for the live panel (review
+    FSW-UX-15, slice SW-15): the steps answered, the simulation time, the
+    largest |residual| so far with its signal, time and unit, the limit of
+    "stop above", and the sampled residuals and commands
+    (:meth:`.report.Comparator.live_result`)."""
+
+    spacecraft: str
+    steps: int
+    expected_steps: int
+    time_s: float  # [s]
+    worst: float
+    worst_signal: str
+    worst_time_s: float  # [s]
+    worst_unit: str
+    dropped_steps: int
+    stop_above: float | None
+    result: object  # engine.results.ResultSet
 
 
 class SilCancelled(Exception):
@@ -238,9 +262,11 @@ def _make_classes():
             self.pending = True  # not yet in the task
             self.failure: BaseException | None = None
             self.session: SimulationSide | None = None
+            self.stop_above: float | None = None
 
-        def configure(self, graph, session, comparator, reset_tap, report):
+        def configure(self, graph, session, comparator, reset_tap, report, stop_above=None):
             self.session, self.comparator, self.reset_tap, self.report = session, comparator, reset_tap, report
+            self.stop_above = stop_above
             self.inputs = [graph.input_source[p.name] for p in graph.inputs]
             keys = [p.producer for p in graph.outputs + graph.telemetry]
             self.reference = [graph.output_sizes[k] for k in keys]
@@ -284,6 +310,7 @@ def _make_classes():
             else:
                 reference = [_bytes_at(a, s) for a, s in self.reference]
                 self.comparator.add(time_ns * 1e-9, reply.outputs + reply.telemetry, reference)
+                _stop_if_over(self.stop_above, self.comparator.step_worst)
                 self.round_trips.append(reply.round_trip_ns)
                 self.executions.append(reply.execution_ns)
                 for i, payload in enumerate(reply.outputs):
@@ -429,12 +456,13 @@ class _Program:
 
 def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir: str | None = None,
             on_progress: Callable | None = None, should_cancel: Callable[[], bool] | None = None,
-            on_started: Callable[[int, str], None] | None = None):
+            on_started: Callable[[int, str], None] | None = None, on_live: Callable[[LiveState], None] | None = None):
     """Runs ``scenario`` with ``spacecraft_name``'s flight software in
     ``options.binary`` (``model_base_dir`` as for ``SimulationService``). Returns ``(ResultSet, SilReport)``; raises
     :class:`SilRunError` (with the report so far and a :class:`SilFailure`) when the run fails, and
     :class:`SilCancelled` when ``should_cancel`` stops it. ``on_started(pid, text)`` is called once the
-    program has started, in debug mode with the text of :func:`attach_hint`."""
+    program has started, in debug mode with the text of :func:`attach_hint`. ``on_live(LiveState)`` is called
+    with each progress chunk (review FSW-UX-15, slice SW-15)."""
     binary = check_binary(options.binary)
     sha256 = file_sha256(binary)
     if options.expected_sha256 is not None and sha256 != options.expected_sha256:
@@ -463,8 +491,8 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
                        provenance=output_provenance.scenario_record(scenario))
     layouts = {name: mtype.layout for name, mtype in graph.message_types.items()}
     duration_s = run.sim_settings.duration_days * 86400.0  # [s]
-    comparator = Comparator(expected.outputs, expected.telemetry, layouts,
-                            int(duration_s * 1e9 // graph.rate_ns) + 1)
+    expected_steps = int(duration_s * 1e9 // graph.rate_ns) + 1
+    comparator = Comparator(expected.outputs, expected.telemetry, layouts, expected_steps)
     reset_tap = ResetTap(graph)
     service.scSim.AddModelToTask(service.dyn_task_name, reset_tap, -10**6)
 
@@ -503,10 +531,12 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
             report.warnings.append("not exported from SpaceMissionStudio (no configuration digest)")
         elif hello.config_digest != scenario_digest:
             report.warnings.append("stale export: built from another configuration than this scenario's")
-        bridge.configure(graph, session, comparator, reset_tap, report)
+        bridge.configure(graph, session, comparator, reset_tap, report, options.stop_above)
         service.initialize()
+        progress = _with_live(on_progress, on_live, spacecraft_name, comparator, report, expected_steps,
+                              options.stop_above)
         try:
-            result = service.run_live(on_progress or (lambda partial, fraction: None), should_cancel=should_cancel)
+            result = service.run_live(progress, should_cancel=should_cancel)
         except SimulationCancelled as exc:
             _finish(report, bridge, comparator)
             report.warnings.append("cancelled before the end")
@@ -552,6 +582,28 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
         listener.close()
         if not failed:
             program.close(keep_log=False)
+
+
+def _stop_if_over(limit: float | None, step_worst: tuple[float, str]) -> None:
+    """Raises :class:`SilError` when the step's largest |residual| is over
+    the "stop above" ``limit`` (review FSW-UX-15, slice SW-15)."""
+    value, name = step_worst
+    if limit is not None and value > limit:
+        raise SilError(f"stopped at the first residual over {limit:g}: {name} differs by {value:.6g}")
+
+
+def _with_live(on_progress, on_live, spacecraft: str, comparator: Comparator, report: SilReport,
+               expected_steps: int, stop_above: float | None):
+    """``on_progress`` for ``run_live``, telling ``on_live`` the state first."""
+    def progress(partial, fraction):
+        if on_live is not None:
+            worst, name, at, unit = comparator.worst
+            on_live(LiveState(spacecraft, comparator.steps, expected_steps, comparator.last_time_s, worst, name,
+                              at, unit, report.dropped_steps, stop_above, comparator.live_result(spacecraft)))
+        if on_progress is not None:
+            on_progress(partial, fraction)
+
+    return progress
 
 
 def _start(binary: Path, listener: Listener, token: str, options: SilOptions,

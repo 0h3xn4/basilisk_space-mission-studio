@@ -492,3 +492,55 @@ def test_the_sil_form_remembers_the_last_run_per_scenario_and_spacecraft(qtbot, 
     assert page_for("scenario-a").sil_form.path_edit.text() == str(exported)
     page.set_sil_spacecraft(["sat-1"], lambda _name: export, scenario_key="scenario-b")  # another scenario opened
     assert page.sil_form is not form and page.sil_form.path_edit.text() == str(exported)
+
+
+def test_the_sil_runs_page_follows_a_run_live_and_the_form_can_stop_it_early(qtbot, tmp_path):
+    """Review FSW-UX-15 (slice SW-15): while a SIL run goes, Software ›
+    SIL runs shows a live panel over the comparison: the step, the largest
+    |residual| so far with its readable signal name, unit and time, and
+    plots of the residuals and commands. When the run's report comes, the
+    panel hides and the comparison shows it. The SIL form's "Stop above"
+    gives the runner its limit; 0 means never."""
+    from spacemissionstudio.gui.software_workspace import SilRun, SilRunsPage
+    from spacemissionstudio.gui.sil_comparison_widget import SilComparisonWidget
+    from spacemissionstudio.gui.sil_dialog import SilRunDialog
+    from spacemissionstudio.sil.contract import PortSpec
+    from spacemissionstudio.sil.report import Comparator
+    from spacemissionstudio.sil.runner import LiveState
+
+    comparison = SilComparisonWidget()
+    page = SilRunsPage(comparison)
+    qtbot.addWidget(page)
+    page.show()
+    page.run_started("sat-1")
+    assert page.live_panel.isVisibleTo(page) and not comparison.isVisibleTo(page)
+    assert page.live_panel.title_label.text() == "sat-1 in the loop: live"
+    port = PortSpec("mrpFeedback_cmdTorqueOutMsg", "Demo", 16, "0" * 16)
+    live = Comparator([port], [], {"Demo": _LAYOUT}, expected_steps=10)
+    for t in (0.0, 1.0):
+        live.add(t, [struct.pack("<2d", 1.0 + t * 1e-3, 0.5)], [struct.pack("<2d", 1.0, 0.5)])
+    worst, name, at, unit = live.worst
+    page.live_panel.update_state(LiveState("sat-1", 2, 10, 1.0, worst, name, at, "Nm", 0, 1e-2,
+                                           live.live_result("sat-1")))
+    text = page.live_panel.status_label.text()
+    assert text.startswith("Step 2 of about 10, t = 1 s.") and "Largest |residual| so far: 0.001 Nm" in text
+    assert "at t = 1 s" in text and "Stops at the first residual over 0.01." in text
+    assert page.live_panel.plots is not None
+    assert set(page.live_panel.plots.result.series) == {"sat-1.sil_residual.mrpFeedback_cmdTorqueOutMsg",
+                                                        "sat-1.sil_command.mrpFeedback_cmdTorqueOutMsg"}
+    comparison.show_report(_report())
+    page.add_run(SilRun("sat-1", _report()))
+    assert not page.live_panel.isVisibleTo(page) and comparison.isVisibleTo(page)
+    page.run_started("sat-1")
+    page.run_ended()  # failed before a report: the comparison of the earlier run is back
+    assert not page.live_panel.isVisibleTo(page) and comparison.isVisibleTo(page)
+
+    export = tmp_path / "export"
+    (export / "build").mkdir(parents=True)
+    _program(export / "build")
+    form = SilRunDialog("sat-1", export)
+    qtbot.addWidget(form)
+    form.consent_check.setChecked(True)
+    assert form.to_options().stop_above is None and form.stop_spin.text() == "Never (run to the end)"
+    form.stop_spin.setValue(1e-6)
+    assert form.to_options().stop_above == pytest.approx(1e-6)
