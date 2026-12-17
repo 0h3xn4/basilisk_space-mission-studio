@@ -1,29 +1,29 @@
 {
  "date": "2026-12-17",
  "size": {
-  "sloc_total": 134984,
+  "sloc_total": 137885,
   "sloc_by_package": {
-   "(top level)": 7077,
+   "(top level)": 7090,
    "analyses": 3236,
-   "commands": 1631,
+   "commands": 1650,
    "config": 1469,
    "engine": 32818,
-   "fil": 710,
+   "fil": 1444,
    "fsw_export": 1996,
-   "gui": 64777,
+   "gui": 65641,
    "idm": 1464,
    "model3d": 3695,
    "operations": 3699,
    "scenarios": 161,
-   "schema": 7884,
-   "sil": 1571,
-   "thermal": 2796
+   "schema": 8030,
+   "sil": 1869,
+   "thermal": 3623
   },
-  "test_sloc": 96651
+  "test_sloc": 98176
  },
  "complexity": {
   "tool": "ruff C901 (mccabe)",
-  "functions": 7958,
+  "functions": 8130,
   "median": 2,
   "max": 50,
   "limit": 15,
@@ -81,10 +81,6 @@
     26
    ],
    [
-    "spacemissionstudio/commands/design.py::cmd_thermal",
-    25
-   ],
-   [
     "spacemissionstudio/engine/monte_carlo.py::_build_dispersion",
     23
    ],
@@ -107,6 +103,10 @@
    [
     "spacemissionstudio/idm_import.py::apply_budgets",
     22
+   ],
+   [
+    "spacemissionstudio/commands/design.py::cmd_thermal",
+    21
    ],
    [
     "spacemissionstudio/gui/scenario_editor.py::ScenarioEditorWidget._update_problem_counts",
@@ -259,7 +259,7 @@
   ]
  },
  "tests": {
-  "test_functions": 5044,
+  "test_functions": 5110,
   "requirement_tagged_tests": 139
  },
  "fault_density": {

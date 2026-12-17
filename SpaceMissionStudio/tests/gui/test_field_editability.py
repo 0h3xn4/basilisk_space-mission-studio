@@ -391,6 +391,21 @@ def _radiative_link(scenario) -> None:
                                                               0.05))
 
 
+def _thermal_wave2(scenario) -> None:
+    """A radiative link (:func:`_radiative_link`), and values in the cells template 33 leaves blank: the
+    cases' flight fields (thermal review R6), the margins (R5) and the ray-traced radiation (R8)."""
+    from spacemissionstudio.schema.thermal import ThermalMarginsConfig, ThermalRadiationConfig
+
+    _radiative_link(scenario)
+    thermal = scenario.spacecraft[0].thermal
+    thermal.cases[0].epoch_utc = "2030-03-01T00:00:00"
+    thermal.cases[0].attitude = "hillPoint"
+    thermal.cases[1].beta_extreme = "highest"
+    thermal.cases[2].beta_target_deg = 10.0
+    thermal.margins = ThermalMarginsConfig(2.0, 5.0, 3.0)
+    thermal.radiation = ThermalRadiationConfig(True, True, 32, 1000)
+
+
 def _thermal_tables(scenario) -> None:
     """A confidence for the thermal Monte Carlo, a specific heat table and a conductor of a material with
     its conductivity table: blank cells in the template."""
@@ -537,7 +552,7 @@ PAGES: dict[str, tuple] = {
          ("ModelAnalysesConfig.antenna_obstruction", "ModelAnalysesConfig.array_shading",
           "ModelAnalysesConfig.surface_exposure", "ModelAnalysesConfig.brightness",
           "ModelAnalysesConfig.observers", "ObserverSiteConfig")),
-    "spacecraft_33": ("editor", "33", ("spacecraft 0",), _radiative_link,
+    "spacecraft_33": ("editor", "33", ("spacecraft 0",), _thermal_wave2,
          ("SpacecraftConfig.thermal", "ThermalNodeConfig.name", "ThermalNodeConfig.capacitance_j_k",
           "ThermalNodeConfig.mass_kg", "ThermalNodeConfig.specific_heat_j_kg_k", "ThermalNodeConfig.material",
           "ThermalNodeConfig.operating_c", "ThermalNodeConfig.survival_c", "ThermalNodeConfig.initial_c",
@@ -550,7 +565,7 @@ PAGES: dict[str, tuple] = {
           "ThermalHeaterConfig", "ThermalEnvironmentConfig", "ThermalSolverConfig", "ThermalCaseConfig",
           "ThermalConfig.nodes", "ThermalConfig.faces", "ThermalConfig.conductors", "ThermalConfig.heat_pipes",
           "ThermalConfig.radiative_links", "ThermalConfig.dissipations", "ThermalConfig.heaters",
-          "ThermalConfig.cases", "ThermalConfig.monte_carlo")),
+          "ThermalConfig.cases", "ThermalConfig.monte_carlo", "ThermalMarginsConfig", "ThermalRadiationConfig")),
     "spacecraft_34": ("editor", "34", ("spacecraft 0",), _thermal_tables,
          ("ThermalNodeConfig.specific_heat_table", "ThermalConductorConfig.conductivity_table",
           "ThermalMonteCarloConfig", "ThermalDispersionConfig")),
@@ -631,6 +646,12 @@ NOT_IN_A_FORM: dict[tuple, str] = {
                     "test_a_spacecraft_dialog_hands_on_the_orbit_import_record)"
        for record, f in [("Scenario", "imports")] + [("ImportRecord", f) for f in (
            "spacecraft", "target", "format", "source", "sha256", "values", "time_utc", "author", "details")]},
+    **{("ThermalConfig", f): ("written by Spacecraft › Thermal model › Solver when a value differs from the "
+                              "defaults, left out when not (the section keeps its version): its fields are "
+                              f"on that page ({test})")
+       for f, test in (("margins", "tests/gui/test_thermal_margins_page.py::test_the_editor_edits_the_margins"),
+                       ("radiation", "tests/gui/test_thermal_radiation_page.py::"
+                                     "test_the_editor_turns_on_ray_traced_radiation"))},
     **{(record, "version"): "the section's format version: there is one" for record in (
         "ThermalConfig", "BudgetsConfig", "OperationsConfig")},
     **{(record, f): "Import .obj... sets it from the file and its options dialog (tests/gui/test_model_editor.py::"

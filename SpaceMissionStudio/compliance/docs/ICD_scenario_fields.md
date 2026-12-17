@@ -910,13 +910,17 @@ Automated altitude/semi-major-axis station-keeping for one spacecraft, with delt
 
 ## ThermalCaseConfig
 
-A named case: a preset (``nominal``, ``hot``, ``cold``; section 4 of the design) and parameter overrides ``{path: value}`` on top of it, paths into the thermal section (T-13).
+A named case: a preset (``nominal``, ``hot``, ``cold``; section 4 of the design) and parameter overrides ``{path: value}`` on top of it, paths into the thermal section (T-13). Version 3 (thermal review R6, TH-04): a case can be flown at its own epoch, ``epoch_utc``, or at the epoch of the year's ``highest`` or ``lowest`` |beta| (``beta_extreme``) or of a ``beta_target_deg``, and in its own ``attitude`` mode; the analysis then runs a short orbit and attitude pass for it (one Earth orbit or two, ``thermal.case_runs``). At most one of the three epoch fields.
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
 | `name` | str | `required` |  |
 | `preset` | str | `''` |  |
 | `overrides` | dict | `{}` |  |
+| `epoch_utc` | str | `''` | ISO 8601 UTC: fly the case at this epoch ("" the run's) |
+| `beta_extreme` | str | `''` | "highest" or "lowest": the epoch of the year's highest or lowest /beta/ |
+| `beta_target_deg` | float / None | `None` | [deg] the epoch of the year whose beta is nearest this |
+| `attitude` | str | `''` | an FSW mode without a target ("" the run's) |
 
 ## ThermalConductorConfig
 
@@ -943,7 +947,7 @@ A spacecraft's thermal model (module docstring).
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `version` | int | `1` |  |
+| `version` | int | `4` |  |
 | `nodes` | list | `[]` | list[ThermalNodeConfig] |
 | `faces` | list | `[]` | list[ThermalFaceConfig] |
 | `conductors` | list | `[]` | list[ThermalConductorConfig] |
@@ -955,6 +959,8 @@ A spacecraft's thermal model (module docstring).
 | `solver` | ThermalSolverConfig | `ThermalSolverConfig(time_step_s=30.0, start='periodic', tole` |  |
 | `cases` | list | `[]` | list[ThermalCaseConfig] |
 | `monte_carlo` | ThermalMonteCarloConfig / None | `None` | Phase 2 (T-36) |
+| `margins` | ThermalMarginsConfig / None | `None` | the worst case's uncertainty, acceptance and qualification margins |
+| `radiation` | ThermalRadiationConfig / None | `None` | opt-in ray-traced shading and face exchange (R8) |
 
 ## ThermalDispersionConfig
 
@@ -1030,6 +1036,16 @@ A thermostatic heater: on below ``on_c``, off above ``off_c`` (hysteresis), ``po
 | `off_c` | float | `required` | [degC] |
 | `enabled` | bool | `True` |  |
 
+## ThermalMarginsConfig
+
+The margins a review applies to the predicted temperatures (thermal review R5, TH-05; ECSS-E-ST-31C): ``uncertainty_k`` widens every node's computed range on both sides before it is held against the operating and survival limits (0 keeps the computed range, the verdicts of version 1); ``acceptance_k`` widens the operating range to the acceptance range and ``qualification_k`` that to the qualification range, the test temperatures (each shown only when set).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `uncertainty_k` | float | `0.0` | [K] added to the hottest and taken from the coldest temperature |
+| `acceptance_k` | float / None | `None` | [K] operating range to acceptance range, each side |
+| `qualification_k` | float / None | `None` | [K] acceptance range to qualification range, each side |
+
 ## ThermalMonteCarloConfig
 
 A thermal Monte Carlo on one run (Phase 2, T-36): ``runs`` draws of the ``dispersions``, from ``seed``, each solved in ``case``. With ``confidence`` (scenario schema 7, Monte Carlo plan B4, decision MC-22), the runs that leave a node's operating or survival range get an exact upper bound on that probability at this confidence; without it, the counts and the estimate only. It has no default (as a requirement's, MC-13).
@@ -1058,6 +1074,17 @@ A node: one temperature with a heat capacity. It owns the external faces of ``pa
 | `operating_c` | list / None | `None` | [degC] [lowest, highest] |
 | `survival_c` | list / None | `None` | [degC] [lowest, highest] |
 | `initial_c` | float / None | `None` | [degC] for start "fixed" |
+
+## ThermalRadiationConfig
+
+Ray-traced radiation (thermal review R8, decision TW-10), each off by default so a model keeps the results of version 3: ``shading`` lowers each face's direct sunlight by the part of it other parts block (rays from ``shading_samples`` points per face toward the Sun); ``exchange`` finds the view factors between the outer faces by Monte Carlo ray tracing (``view_factor_rays`` per face) and solves the grey exchange between them, so a face radiates to space only through what it sees of space and the faces that see one another exchange heat. Solar arrays that flex are not in the ray-traced scene: they neither shade nor are shaded and radiate to space as before.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `shading` | bool | `False` |  |
+| `exchange` | bool | `False` |  |
+| `shading_samples` | int | `64` | [-] rays per face toward the Sun |
+| `view_factor_rays` | int | `4000` | [-] rays per face for its view factors |
 
 ## ThermalRadiativeLinkConfig
 

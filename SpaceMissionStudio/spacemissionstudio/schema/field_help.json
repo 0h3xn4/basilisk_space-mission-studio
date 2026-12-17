@@ -596,7 +596,12 @@
   "valid_utc": "[start, end]",
   "vertices_deg": "[[deg, deg], ...] polygon, (latitude, longitude)"
  },
- "ThermalCaseConfig": {},
+ "ThermalCaseConfig": {
+  "attitude": "an FSW mode without a target (\"\" the run's)",
+  "beta_extreme": "\"highest\" or \"lowest\": the epoch of the year's highest or lowest |beta|",
+  "beta_target_deg": "[deg] the epoch of the year whose beta is nearest this",
+  "epoch_utc": "ISO 8601 UTC: fly the case at this epoch (\"\" the run's)"
+ },
  "ThermalConductorConfig": {
   "conductance_w_k": "[W/K]",
   "conductivity_table": "[[degC, W/(m*K)], ...] Phase 2, for kind \"material\"",
@@ -613,8 +618,10 @@
   "faces": "list[ThermalFaceConfig]",
   "heat_pipes": "list[ThermalHeatPipeConfig]",
   "heaters": "list[ThermalHeaterConfig]",
+  "margins": "the worst case's uncertainty, acceptance and qualification margins",
   "monte_carlo": "Phase 2 (T-36)",
   "nodes": "list[ThermalNodeConfig]",
+  "radiation": "opt-in ray-traced shading and face exchange (R8)",
   "radiative_links": "list[ThermalRadiativeLinkConfig]"
  },
  "ThermalDispersionConfig": {},
@@ -644,6 +651,11 @@
   "on_c": "[degC]",
   "power_w": "[W]"
  },
+ "ThermalMarginsConfig": {
+  "acceptance_k": "[K] operating range to acceptance range, each side",
+  "qualification_k": "[K] acceptance range to qualification range, each side",
+  "uncertainty_k": "[K] added to the hottest and taken from the coldest temperature"
+ },
  "ThermalMonteCarloConfig": {
   "confidence": "[-] optional: the node limits' bound confidence, in (0, 1) (MC-22)",
   "dispersions": "list[ThermalDispersionConfig]"
@@ -658,6 +670,10 @@
   "specific_heat_j_kg_k": "[J/(kg*K)]",
   "specific_heat_table": "[[degC, J/(kg*K)], ...] temperature-dependent (Phase 2)",
   "survival_c": "[degC] [lowest, highest]"
+ },
+ "ThermalRadiationConfig": {
+  "shading_samples": "[-] rays per face toward the Sun",
+  "view_factor_rays": "[-] rays per face for its view factors"
  },
  "ThermalRadiativeLinkConfig": {
   "effective_area_m2": "[m^2] emittance times area, view factor included"

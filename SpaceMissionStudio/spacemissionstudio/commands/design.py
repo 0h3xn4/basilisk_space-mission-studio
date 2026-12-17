@@ -386,6 +386,47 @@ def cmd_model_analyses(args: argparse.Namespace) -> int:
     return 0
 
 
+def _print_thermal(name: str, done) -> None:
+    """Print one spacecraft's thermal analysis: the environment, each case
+    and the worst case per node over the cases."""
+    env = done.prepared.environment
+    print(f"{name}: thermal analysis, {env.central_body}, inclination {env.inclination_deg:.1f} deg "
+          f"({env.band}), beta {env.beta_deg.min():.1f} to {env.beta_deg.max():.1f} deg, "
+          f"period {env.period_s / 60:.1f} min")
+    if done.prepared.beta_year is not None:
+        print(f"  beta over the year after the epoch: {done.prepared.beta_year[0]:.1f} to "
+              f"{done.prepared.beta_year[1]:.1f} deg")
+    for case in done.cases:
+        sol = case.solution
+        start = (f"periodic after {sol.periodic.orbits} orbits ({sol.periodic.residual_k:.2g} K)"
+                 if sol.periodic is not None else sol.start)
+        print(f"  case {case.name}: {start}; energy balance {sol.energy_residual_j:.3g} J of "
+              f"{sol.energy_throughput_j:.3g} J; step check {sol.step_check_k or 0.0:.3g} K")
+        if case.flight.get("own_pass"):
+            print(f"    flown on its own pass at {case.flight['epoch_utc']}, attitude "
+                  f"{case.flight['attitude'] or 'as run'}, beta {case.flight['beta_min_deg']:.1f} to "
+                  f"{case.flight['beta_max_deg']:.1f} deg")
+        for node in case.summary:
+            limits = "" if node.operating_c is None else \
+                f"  operating {node.operating_c[0]:g} to {node.operating_c[1]:g} degC"
+            print(f"    {node.name}: {node.min_c:.1f} to {node.max_c:.1f} degC{limits}")
+        for heater in case.heaters:
+            sized = "" if heater.sized_w is None else f", sized {heater.sized_w:.1f} W"
+            print(f"    heater {heater.name}: duty {heater.duty:.0%}, {heater.energy_wh:.1f} W*h, "
+                  f"orbit average {heater.orbit_average_w:.1f} W{sized}")
+        for radiator in case.radiators:
+            print(f"    radiator {radiator.node}: {radiator.area_m2:.3f} m^2 rejects {radiator.rejected_w:.1f} W "
+                  "(orbit average)")
+    worst = done.worst_cases()
+    margin = worst[0].uncertainty_k if worst else 0.0
+    print("  worst case over the cases" + (f", uncertainty margin {margin:g} K:" if margin else ":"))
+    for item in worst:
+        low, high = item.predicted_c
+        print(f"    {item.name}: {item.min_c:.1f} degC ({item.cold_case}) to {item.max_c:.1f} degC "
+              f"({item.hot_case})" + (f", predicted {low:.1f} to {high:.1f} degC" if margin else "")
+              + f"; {item.status.replace('within', 'within limits').replace('none', 'no limits')}")
+
+
 def cmd_thermal(args: argparse.Namespace) -> int:
     """The thermal analysis (thermal.analysis): with ``--generate``, write
     the scenario with a starting thermal model built from each chosen
@@ -454,27 +495,7 @@ def cmd_thermal(args: argparse.Namespace) -> int:
         except thermal_analysis.ThermalAnalysisError as exc:
             print(f"ERROR: {exc}", file=sys.stderr)
             return 1
-        env = done.prepared.environment
-        print(f"{sc.name}: thermal analysis, {env.central_body}, inclination {env.inclination_deg:.1f} deg "
-              f"({env.band}), beta {env.beta_deg.min():.1f} to {env.beta_deg.max():.1f} deg, "
-              f"period {env.period_s / 60:.1f} min")
-        for case in done.cases:
-            sol = case.solution
-            start = (f"periodic after {sol.periodic.orbits} orbits ({sol.periodic.residual_k:.2g} K)"
-                     if sol.periodic is not None else sol.start)
-            print(f"  case {case.name}: {start}; energy balance {sol.energy_residual_j:.3g} J of "
-                  f"{sol.energy_throughput_j:.3g} J; step check {sol.step_check_k or 0.0:.3g} K")
-            for node in case.summary:
-                limits = "" if node.operating_c is None else \
-                    f"  operating {node.operating_c[0]:g} to {node.operating_c[1]:g} degC"
-                print(f"    {node.name}: {node.min_c:.1f} to {node.max_c:.1f} degC{limits}")
-            for heater in case.heaters:
-                sized = "" if heater.sized_w is None else f", sized {heater.sized_w:.1f} W"
-                print(f"    heater {heater.name}: duty {heater.duty:.0%}, {heater.energy_wh:.1f} W*h, "
-                      f"orbit average {heater.orbit_average_w:.1f} W{sized}")
-            for radiator in case.radiators:
-                print(f"    radiator {radiator.node}: {radiator.area_m2:.3f} m^2 rejects {radiator.rejected_w:.1f} W "
-                      "(orbit average)")
+        _print_thermal(sc.name, done)
         for finding in done.findings():
             print(f"FINDING: {finding}")
         code = _thermal_studies(args, done, sc.name)
