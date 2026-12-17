@@ -60,7 +60,7 @@ from collections.abc import Callable
 from ..hashing import file_sha256  # sil.runner.file_sha256, as callers import it
 from .. import output_provenance
 from .contract import CONTRACT_VERSION, SESSION_VARIABLE, UNKNOWN_DIGEST, PortSpec, SilError
-from .report import Comparator, SilFailure, SilReport, payload_values, timing_summary
+from .report import Comparator, SilFailure, SilReport, payload_values, timing_histogram, timing_summary
 from .session import Expected, SimulationSide, Timeouts
 from .transport import Listener
 
@@ -649,3 +649,5 @@ def _finish(report: SilReport, bridge, comparator: Comparator) -> None:
     report.late_replies = bridge.session.late_replies if bridge.session is not None else 0
     report.round_trip = timing_summary(getattr(bridge, "round_trips", []))
     report.execution = timing_summary(getattr(bridge, "executions", []))
+    report.histograms = {"round_trip": timing_histogram(getattr(bridge, "round_trips", [])),
+                         "execution": timing_histogram(getattr(bridge, "executions", []))}

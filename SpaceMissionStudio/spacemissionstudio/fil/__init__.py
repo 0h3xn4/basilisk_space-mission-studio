@@ -23,4 +23,10 @@ decisions FIL-1 to FIL-12).
 
 * :mod:`.compilers` -- find, identify and probe the C compilers of this
   computer, and keep the user's choice (decision FIL-1, slice FIL-02).
+* :mod:`.flags` -- the flag profiles and the refused flags (slice FIL-04).
+* :mod:`.build` -- snapshot, parallel compile, link, probe, build key,
+  reuse and ``build.json`` (slices FIL-04, FIL-05).
+* :mod:`.diagnostics` -- compiler output as findings (slice FIL-05).
+* :mod:`.export_build` -- build an exported flight software in the app
+  (FSW review slice SW-06).
 """

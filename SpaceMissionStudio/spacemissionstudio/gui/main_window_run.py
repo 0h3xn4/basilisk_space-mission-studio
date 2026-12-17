@@ -267,7 +267,9 @@ class RunMixin:
         except ScenarioValidationError:
             return
         names = [sc.name for sc in scenario.spacecraft if exportable_reason(scenario, sc) is None]
-        self.run_page.set_sil_spacecraft(names, self.flight_software_widget._folder_of)
+        # The scenario's identity keys the choices remembered from its last SIL run (review FSW-UX-14, SW-09).
+        key = getattr(scenario, "scenario_id", "") or (str(self._current_path.resolve()) if self._current_path else "")
+        self.run_page.set_sil_spacecraft(names, self.flight_software_widget._folder_of, scenario_key=key)
 
     def _confirm_not_flyable(self) -> bool:
         """Ask "Run anyway?" when an initial state cannot be flown: below

@@ -27,6 +27,13 @@ panel names where the run's program came from (FSW-UX-17, SW-02), and a
 run refused before it started shows here with its reason (FSW-UX-09,
 SW-01). A run that failed shows the step it stopped at, the inputs of
 that step and where the program's whole output is (FSW-UX-08, SW-03).
+
+The **Timing** tab (review FSW-UX-10, slice SW-04) gives the host round
+trip and the program's own step time as p50, p99 and maximum, with a
+histogram, and says they are times on this computer. Jitter is p99 - p50
+there, as on the tile: a standard deviation is driven by a few host
+stalls. The report's JSON keeps ``jitter_s`` (the standard deviation) as
+it was.
 """
 
 from __future__ import annotations
@@ -44,8 +51,8 @@ from .app_shell import ElidedLabel
 from .scenario_explainer_widget import _stat_tile
 from .feedback import report
 from .theme import SPACE, set_role
-from .value_sheet import ValueSheet
-from .widgets import TabWidget, set_table_look
+from .value_sheet import NoteList, ValueSheet, ValueTable
+from .widgets import TabWidget, connect_while_alive, set_table_look
 
 # "Unit": the signal's, as Basilisk's payload header writes it (SignalStats.unit); the residual, RMS and
 # reference columns are in it. Kept last so the columns before stay where they were.
@@ -67,6 +74,57 @@ class _NumberItem(QTableWidgetItem):
 
 def _duration(seconds: float) -> str:
     return f"{seconds * 1e6:.3g} \u00b5s" if seconds < 1e-3 else f"{seconds * 1e3:.3g} ms"
+
+
+def jitter_s(timing: dict[str, float]) -> float:
+    """Jitter as the page shows it: p99 - p50 [s] (review FSW-UX-10). The
+    report's ``jitter_s`` is the standard deviation, which a few long host
+    stalls make ten times the p99."""
+    return max(0.0, timing.get("p99_s", 0.0) - timing.get("p50_s", 0.0))
+
+
+_TIMING_HEADERS = ["Time", "Mean [\u00b5s]", "p50 [\u00b5s]", "p99 [\u00b5s]", "Max [\u00b5s]",
+                   "Jitter p99 - p50 [\u00b5s]"]
+_TIMING_ROWS = (("round_trip", "Host round trip: step sent to answer received"),
+                ("execution", "Flight-software step, by the program's own clock"))
+_TIMING_NOTES = (
+    "These are times on this computer, not on the flight computer.",
+    "A maximum far above the p99 is mostly the host pausing (other programs, the app drawing), not the flight "
+    "software.",
+    "Jitter is p99 - p50 here. The saved report keeps jitter_s as the standard deviation.",
+)
+
+
+def _microseconds(seconds: float) -> str:
+    """Three significant figures, never in exponent form (5000, not 5e+03)."""
+    value = seconds * 1e6
+    return f"{value:.0f}" if abs(value) >= 1000 else f"{value:.3g}"
+
+
+def timing_rows(report) -> list[list[str]]:
+    """The Timing tab's table: one row per time, values in microseconds."""
+    rows = []
+    for key, name in _TIMING_ROWS:
+        timing = getattr(report, key) or {}
+        rows.append([name] + [_microseconds(timing.get(k, 0.0)) for k in ("mean_s", "p50_s", "p99_s", "max_s")]
+                    + [_microseconds(jitter_s(timing))])
+    return rows
+
+
+def timing_figure(histogram: dict, title: str, subtitle: str) -> dict:
+    """The round trips' histogram as a step line on log axes (a few
+    stalls lie decades above the median); empty bins are gaps."""
+    from .monte_carlo_insight import _layout
+    from .theme import SERIES_COLORS
+
+    edges = [e * 1e6 for e in histogram.get("edges_s", [])]  # [us]
+    counts = [c if c > 0 else None for c in histogram.get("counts", [])]
+    trace = {"type": "scatter", "x": edges, "y": counts + counts[-1:], "mode": "lines", "name": "Steps",
+             "line": {"shape": "hv", "width": 2, "color": SERIES_COLORS[0]}, "connectgaps": False,
+             "hovertemplate": "from %{x:.3g} \u00b5s: %{y} steps<extra></extra>"}
+    layout = _layout(title, subtitle, "Host round trip [\u00b5s]", "Steps [-]", type="log")
+    layout["xaxis"]["type"] = "log"
+    return {"data": [trace], "layout": layout}
 
 
 def _worst_text(report) -> str:
@@ -179,6 +237,19 @@ class SilComparisonWidget(QWidget):
         inputs_scroll.setWidget(self.inputs_sheet)
         self._inputs_page = inputs_scroll
         self.views.addTab(inputs_scroll, "Last inputs")
+        # Timing (review FSW-UX-10, slice SW-04): p50, p99, max and a histogram, said to be host times.
+        timing_page = QWidget()
+        timing_layout = QVBoxLayout(timing_page)
+        timing_layout.setContentsMargins(0, SPACE["xs"], 0, 0)
+        self.timing_table = ValueTable("Timing on this computer", _TIMING_HEADERS, numeric=range(1, 6))
+        timing_layout.addWidget(self.timing_table)
+        self.timing_notes = NoteList("note", _TIMING_NOTES)
+        timing_layout.addWidget(self.timing_notes)
+        self.timing_plot = None  # an InsightPlot (a web view), made the first time the tab is shown
+        self._timing_layout = timing_layout
+        self._timing_page = timing_page
+        self.views.addTab(timing_page, "Timing")
+        connect_while_alive(self.views.currentChanged, self._on_view_changed)  # sent when a page is deleted (K-44)
         output_page = QWidget()
         output_layout = QVBoxLayout(output_page)
         output_layout.setContentsMargins(0, SPACE["xs"], 0, 0)
@@ -230,6 +301,9 @@ class SilComparisonWidget(QWidget):
             self._raw_names = []
             if self.plots is not None:
                 self.plots.set_result(None)
+            self.timing_table.set_rows([])
+            if self.timing_plot is not None:
+                self.timing_plot.clear()
             self.log_view.setPlainText("")
             return
         self.title_label.setText(f"{report.spacecraft} in the loop with {Path(report.binary).name}")
@@ -256,13 +330,38 @@ class SilComparisonWidget(QWidget):
             ("Dropped steps", f"{report.dropped_steps}"),
             _worst_tile(report, readable),
             ("Round trip p99", _duration(report.round_trip.get("p99_s", 0.0))),
-            ("Jitter (std)", _duration(report.round_trip.get("jitter_s", 0.0))),
+            ("Jitter (p99 - p50)", _duration(jitter_s(report.round_trip))),
             ("Flight-software step", _duration(report.execution.get("mean_s", 0.0))),
         ])
         self._fill_table(report, readable)
         result = report.to_result_set()
         self._ensure_plots().set_result(result if result.series else None)
+        self.timing_table.set_rows(timing_rows(report))
+        self._show_timing_plot()
         self.log_view.setPlainText(report.log_tail or "(the program wrote nothing)")
+
+    def _on_view_changed(self, _index: int) -> None:
+        self._show_timing_plot()
+
+    def _show_timing_plot(self) -> None:
+        """The round-trip histogram, drawn when the Timing tab is shown (a
+        web view costs a Chromium renderer: made only then)."""
+        if self.views.currentWidget() is not self._timing_page:
+            return
+        histogram = (self.report.histograms.get("round_trip") if self.report is not None else None) or {}
+        if self.timing_plot is None:
+            if not histogram.get("counts"):
+                return
+            from .monte_carlo_insight import InsightPlot
+
+            self.timing_plot = InsightPlot("No step was answered, so there is no timing to show.")
+            self._timing_layout.addWidget(self.timing_plot, 1)
+        if not histogram.get("counts"):
+            self.timing_plot.clear()
+            return
+        steps = sum(histogram["counts"])
+        self.timing_plot.show_figure(lambda: timing_figure(histogram, "Host round trip",
+                                                           f"{steps} answered steps, log scales"))
 
     def _show_failure(self, failure) -> None:
         """The Last inputs tab and the whole output's path of a failed run

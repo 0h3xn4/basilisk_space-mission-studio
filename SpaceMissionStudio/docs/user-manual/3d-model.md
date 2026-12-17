@@ -20,6 +20,8 @@ modelling tool as an `.obj` file, or do both.
 - [Build from shapes](#build-from-shapes)
 - [Import an .obj file](#import-an-obj-file)
 - [Mass, center of mass and inertia](#mass-center-of-mass-and-inertia)
+- [Mass report](#mass-report)
+- [Measure and check](#measure-and-check)
 - [Surfaces: drag and solar pressure](#surfaces-drag-and-solar-pressure)
 - [What the model changes](#what-the-model-changes)
 - [From the command line](#from-the-command-line)
@@ -37,6 +39,7 @@ modelling tool as an `.obj` file, or do both.
 
 | Part of the editor | What it shows |
 |---|---|
+| Top | The mass, the center of mass and the number of facets, what **OK** applies to the spacecraft, and the switches **Apply the mass properties** and **Apply the facets** |
 | Left | The list of parts |
 | Middle | The settings of the selected part |
 | Right | The model in 3D. Drag to turn it, scroll to zoom. The red, green and blue lines are the body axes x, y and z at point B. The black diamond is the center of mass |
@@ -172,6 +175,49 @@ The JSON form has the same keys. The ICD gives the full format
 **Result** shows the mass, the center of mass, the inertia and the
 principal moments with their axes.
 
+## Mass report
+
+The tab **Mass report** is for a mass properties review.
+
+| Part of the tab | What it shows |
+|---|---|
+| Total | The mass and center of mass of the parts and equipment that count, the volume of the counted parts and the area of all parts |
+| **Inertia about** | The inertia about the center of mass, about body point B, or about a point that you type (x, y, z from B) |
+| Table | One row for each part and each equipment item with a mass: mass, share of the total, center of mass, volume, area and material. Click a heading to sort. Select rows and press Ctrl+C to copy them. A part that does not count toward the mass is grey |
+| Warning | The parts that count toward the mass but have 0 kg |
+
+Volumes and areas of shapes are exact (a cylinder is not its drawn
+polygon). An imported mesh that is not closed has no volume.
+
+To give parts a mass:
+
+- **From density**, beside the mass of a part: the density of its
+  material times its volume. The part must be solid and have a
+  material with a density.
+- **Spread a mass by volume...**: type a total mass and tick the parts.
+  Each gets a share in proportion to its volume, for example the groups
+  of an imported CAD model. **Undo** takes it back.
+
+To hand the numbers on:
+
+- **Export report...** writes JSON (the total and every row, and the
+  inertia about the point you chose) or CSV (the total). Both open again
+  with **Mass properties › Import file...**.
+- **Export table...** writes the rows as a CSV table for a spreadsheet.
+
+## Measure and check
+
+The tab **Measure and check** has three parts:
+
+| Part of the tab | What it does |
+|---|---|
+| **Shortest distance** | Choose **From part** and **To part**. It shows the distance between their surfaces, the distance along x, y and z, and the closest point on each. The 3D view draws it as a dashed line. Very detailed parts are measured between their vertices, and the tab says "Approximate" |
+| **Bounding box** | The size, center and corners of the selected part, or of the whole model when no part is selected |
+| **Checks** | Parts that overlap (their surfaces cross, or one reaches into the other); a part inside another whose faces are still facets (untick **Its outer faces are facets** for an inner part such as a tank); an imported mesh wound inside out, whose facet normals point inward |
+
+The checks only warn. Some models overlap parts on purpose, for example
+a baffle that sits in its star tracker.
+
 ## Surfaces: drag and solar pressure
 
 The outer faces of each part become facets, with the drag and reflection
@@ -206,7 +252,9 @@ scenario:
 
 After a run, an edit to the model marks the results as out of date, as
 each edit does. While the model gives these fields, the app shows them
-locked. The tab **Use** switches each one off.
+locked. The switches at the top of the editor, **Apply the mass
+properties** and **Apply the facets**, switch each one off. The line
+beside them says what **OK** will apply.
 
 The center of mass matters. Facets, thrusters and sensors are placed
 from B, so a center of mass away from B gives drag, sunlight and thrust a
@@ -267,6 +315,7 @@ The analyses of a run are chosen in the group **Model analyses** on the
 
 | Tab | What it holds |
 |---|---|
+| **Mass properties**, **Mass report**, **Measure and check**, **Surfaces** | See [Mass, center of mass and inertia](#mass-center-of-mass-and-inertia), [Mass report](#mass-report), [Measure and check](#measure-and-check) and [Surfaces](#surfaces-drag-and-solar-pressure) |
 | **Equipment** | What is mounted on the model. **Add** puts an item of the model on it: a camera, a nozzle, solar cells, a radiator, a unit with a mass. Give it a part to move with, a position and a boresight in the frame of that part, a field of view, the Sun, Earth and Moon exclusion angles, a plume half-angle for a nozzle, a mass, a thrust, a maturity and a subsystem |
 | **Stowed** | The pose of the selected part folded for launch: tick **This part moves for launch (it has a stowed pose)**, then set its position and rotation. The tab also switches the view between the deployed and the stowed configuration. Equipment on a part moves with it |
 | **Materials** | The own materials of the model, with their values and their sources. When you rename one, the app renames it in the parts and faces that use it. You cannot delete a material in use |

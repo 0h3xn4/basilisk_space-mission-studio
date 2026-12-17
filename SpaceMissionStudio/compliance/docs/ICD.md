@@ -834,7 +834,7 @@ Retired on 2026-11-10 with SRS-I-08.
 
 | Item | Definition |
 |---|---|
-| Service | `export-fsw` (CLI) or the Flight Software page (**Reports › Flight Software**) writes one spacecraft's attitude flight software as a C project. `fsw-status` and the page check a recorded export against the scenario. |
+| Service | `export-fsw` (CLI) or the Flight Software page (**Software › Projects**) writes one spacecraft's attitude flight software as a C project. `fsw-status` and the page check a recorded export against the scenario. |
 | Record in the scenario | `Scenario.fsw_exports[]`: spacecraft, folder, `config_digest`, per-group hashes (`parts`), export time, Basilisk revision (RD1). |
 | Frequency | On the user's request. |
 
@@ -869,6 +869,31 @@ manifest.json
 Trace files: magic `SMSFTRC1`, little-endian. They hold one record per
 step: the time in ns, the written flags and the raw payloads
 (`generated/fsw_trace.h`).
+
+**Build record** (`build.json`, slices FIL-04, FIL-05 and SW-06). **Build**
+on the export's card builds `fsw_host` and `fsw_adapter_host`. It builds
+them in the app's data folder, never in the export. The folder
+`~/.spacemissionstudio/fil/exports/<16 hexadecimal digits>/builds/<first 16 digits of the build key>/`
+holds `src/` (the snapshot), `obj/`, `bin/` and `build.json`.
+
+`latest.json` beside `builds/` names the newest successful build
+(`build_key`, `export`). The newest 5 builds are kept. `build.json`
+(`fil.build`) is one JSON object:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `format` | integer | 1 |
+| `build_key` | string | 64 hexadecimal digits: a SHA-256 over the sources' hashes, the targets, the options, the interface and the compiler's identity. |
+| `succeeded`, `error` | boolean, string | Whether the build gave its programs; the reason when not. A failed build is recorded and never reused. |
+| `compiler` | object | `command`, `name`, `kind`, `version`, `target`, `version_text`, `stamp` (size in bytes and modification time in ns of the executable). |
+| `options`, `targets` | object, list | The C standard, the warning profile, the defines, include folders, extra flags and libraries; each program's sources, defines, include folders and probe arguments. |
+| `commands` | list | Each compiler and linker call, as an argument list, as run. |
+| `findings`, `finding_counts` | list, object | Each diagnostic: `severity` (`error`, `warning`, `note`), `text`, `file`, `line`, `column`, `flag`, `generated` (in a file the app wrote). The count per severity. |
+| `sources` | object | Each snapshot file's path to its SHA-256. |
+| `source_folder` | string | The folder the snapshot came from. |
+| `programs` | object | Each program's name to its `path` (relative to the build's folder) and `sha256`. Empty for a failed build. |
+| `interface` | object | `name` (`SIL contract`) and `version` (1). |
+| `built_utc`, `seconds`, `app_version` | string, number, string | ISO 8601 UTC time, the build's duration [s], the app's version. |
 
 #### 5.3.10 Software-in-the-loop link (ICD-10)
 
