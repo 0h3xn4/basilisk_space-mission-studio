@@ -12,6 +12,115 @@ fixes bugs.
 
 The entries of the next release are files in [`changes/changelog/`](changes/changelog/), one per change ([`changes/README.md`](changes/README.md)). The release puts them here.
 
+## 2.28.0 (2026-12-17)
+
+SpaceMissionStudio 2.28.0 makes the templates closer to real missions
+and the app quicker to get back into. Home now leads with Continue, your
+last scenario, and opens recent scenarios with one click. The templates
+for small satellites, Earth observation and constellations carry
+datasheet sensors, four reaction wheels, degree-80 gravity and, for four
+of them, a thermal model. A new template 48 shows an Earth-observation
+microsatellite with a 39-node thermal model. The whole app uses one
+spacing grid and names its commands in sentence case.
+
+The detailed templates fly other hardware, so the results of 14
+templates change; `docs/changes.md` lists every number before and
+after. The scenario file stays at schema version 10.
+
+### Added
+
+- **`examples/build_a_scenario.py --hardware`** builds the 150 kg microsatellite preset with all its hardware in full attitude (TD-10).
+- **Templates 23, 26, 35 and 36 have a thermal model** (template detail review, wave 3; decisions TD-W3-1 to TD-W3-3). Run › Thermal solves six nodes on 23 and seven on the imagers. They are the MLI-covered structure, a radiator, the arrays, the battery with two heaters, the avionics on a heat pipe and the camera. Every unit stays within its limits in the nominal, hot and cold cases. Their run results do not change.
+- **Template 48: an Earth-observation microsatellite with a detailed thermal model.** 39 nodes built from its 3D model: six bus panels and the primary structure, two radiators, the array panels, the telescope with its mirrors and focal plane, and every unit (power, computer, memory, transmitters, wheels, magnetorquers, battery strings, tank, lines and thruster) as a node of its own. Its conductors come from bolted-joint contact coefficients and NIST aluminium data, with a copper strap and two heat pipes; an estimate of the radiation inside the bus links the units to the panels. Five cases run from cold safe mode to hot end of life (UV-aged radiator paint and MLI), with a Monte Carlo of the hot end-of-life case. Run › Thermal solves it in about 4 minutes, or about 30 s without sizing the heaters. The thermal solver and the file format do not change, and no other template's results change.
+- **Pin a recent scenario** (the pin at the right of an entry, or the right-click menu): pinned entries stay at the top and never drop off the list; **Clear** keeps them.
+- **A filter for the recent scenarios** once more than three are listed (`Ctrl+F` on Home).
+- **Learn on Home**: a folded section with the user manual, how the app computes, the keyboard shortcuts and the command palette, with **Hide**. **Settings › Layout › Home** shows it again.
+- **Settings › Layout › At start**: **Show Home** (the default) or **Open the last scenario again**, to skip Home.
+- Four Lucide icons from the bundled `lucide-static` 1.52.0 archive: pin, pin-off, history and book-open.
+
+### Changed
+
+- **Templates 07, 22, 23 and 26 and the four spacecraft presets are more detailed** (template detail review, wave 1; decisions TD-W1-1 to TD-W1-5). The presets of **New from template...** and the spacecraft of 07, 23 and 26 now carry flight hardware with the datasheet values of the device catalog: an ASTRO APS star tracker, an ARIETIS-NS gyro, an SS200 sun sensor on each of the six faces, an MM200 magnetometer and four reaction wheels in a pyramid. The flight software now sees the attitude, the rate and the Sun through the errors of those sensors. Sun-safe pointing therefore holds the Sun within about 1.2 deg. Templates 07, 22, 23 and 26 use degree-80 gravity, as Explain asked next to solar pressure (ECSS-E-ST-10-04C 4.2.1b). Templates 07, 23 and 26 add Earth's albedo on the sun sensors. Their results change; `docs/changes.md` lists the numbers.
+- **Templates 07 and 19 have a real bus load** (TD-05): 35 W and a 150 Wh battery. Before, 07 had 12 W and 80 Wh, and 19 had 8 W and 40 Wh.
+- **Template 23's equipment list has 16 items**: four reaction wheels (12 kg), six sun sensors, a magnetometer and a GNSS receiver; the payload allocation is 49.5 kg, so the list still adds up to 150 kg.
+- **Templates 04, 26, 27, 28, 32, 35, 36, 38, 41 and 43 are more detailed** (template detail review, wave 2; decisions TD-W2-1 to TD-W2-4). The low-orbit showcases with solar pressure use degree-80 gravity, as Explain asks (ECSS-E-ST-10-04C 4.2.1b). Templates 27, 35, 36 and 41 fly the datasheet sensors and the four-wheel pyramid of the presets. Templates 35, 36 and 41 also take the navigation errors those sensors give. Their results change; `docs/changes.md` lists the numbers.
+- **Template 04 has two ground stations**, Berlin and Santiago de Chile. Each sees the constellation about 33 times a day.
+- **Template 26 has an equipment list**: 23's platform with the camera and a mass memory, in safe, imaging and downlink modes.
+- **Home gets you back into your work at once** (home screen review 2026-12, Burki approved 2026-12-16). The Start column now leads with **Continue**: the scenario you opened or saved last, its folder, its last save and what it is, with the one accent button (`Enter` on Home, `Ctrl+Shift+O` anywhere, **File › Continue Last Scenario**). On the first start, **Start here** takes its place: the starter template 22 and one instruction ("Open it, then press Run"). **New blank scenario** and **Open a scenario file...** follow as secondary buttons; **Open template** is secondary too. The Start column is wider (360 px), so names are no longer cut.
+- **Recent scenarios open with one click** and show three lines: the name, the folder and last save, and what the scenario is (read one file at a time, so Home never waits). `Alt+1` to `Alt+9` open the entries shown.
+- **After a crash, the recovered work is a card on Home** (**Restore**, **Discard**), not a box that must be answered before the window can be used.
+- **The window opens faster**: 2.5 s instead of 3.0 s to Home on a 4-CPU Linux machine. Each area's content is now put into its page once, not moved four times while the window is built.
+- **The reference-data question shows only when a file needs attention** (missing or out of date). When every file is in order, Home starts without the card.
+- **Commands are named in sentence case** (UX/UI review 2026-12, decision UXP-8). Menus, the command palette, the area headers, the keyboard shortcut list and the buttons that run a command now read like the rest of the app: **New scenario**, **Save as...**, **Cancel run**, **Clear time cursor**, **Add spacecraft**, **Open in own window**, **Bring back**. Names of places keep their capitals (**Design Checks**, **3D View**, **Reference Data...**, **User Manual**), and so do proper names (Monte Carlo, Walker, CCSDS, ROE). An action has one name everywhere: Results › Thermal's empty page says **Edit thermal model**, as the Thermal area does. Shortcuts and command IDs do not change. The manual, the guides and the reference pages use the new names.
+- **Results › Plots has one Export... button** (UX/UI review 2026-12, decision UXP-5). Export CSV..., Save PNG..., Save SVG... and Export all (with the reproduction bundle and the CCSDS ephemeris) are in its menu, with their old names. The toolbar has one row fewer in a narrow window. The Exports page, the manual and the guides name the new path.
+- **Temperatures on a 3D model use a sequential colour scale** (UXP-6). Run › Thermal's 3D model and Results › 3D View colour the parts from dark blue (cold) through magenta and orange to yellow (hot): the perceptually uniform plasma scale. It was a blue-white-red scale whose white middle looked like a meaningful temperature. The values do not change.
+- **One spacing grid everywhere** (UX/UI review 2026-12, decision UXP-1). Every gap and margin in the window, the toasts, the forms, the dashboards, the Monte Carlo and SIL result pages, the scenario explainer and the template wizard comes from the theme's 4 px spacing scale. Gaps of 2, 6, 10, 14 and 26 px are gone. All forms use the same label gap (12 px) and row gap (8 px), so a field sits at the same place on every page. The top bar is 4 px lower, which gives the page that space.
+- **Results › Overview cards read in rows** (UXP-2). The labels of the cards in a row start on one line, and each unit stands on the baseline of its value, not below it.
+- **One icon size in lists** (UXP-3). The Mission Sequence list draws its step icons at the interface size of 16 px, as every other list does.
+
+### Fixed
+
+- **A single spacecraft's result cards no longer carry its name when it has a thermal model** (decision TD-W3-4). The Sun's and the Earth's recorded positions were counted as a second spacecraft. Templates 32, 33, 34 and 48 showed "microsat-1: Eclipses" where "Eclipses" was meant.
+- **For developers: the release guard works with Issues turned off.**
+  This repository has Issues off. So from the 2.27.0 merge on, the
+  guard failed on GitHub's refusal (HTTP 410), not on the release. Now
+  it opens its issue only where Issues are on, and a failed write never
+  decides the run. Otherwise the run summary holds the report: a
+  warning on the release's day, then a failed run that names it. A
+  clean `develop` stays green.
+- **A theme switch no longer risks a crash when a widget goes during
+  the restyle.** Qt restyles every widget from a list it makes before it
+  starts; a widget deleted meanwhile (by Python's garbage collector, or
+  as the last reference to a window went) was read later and the
+  program stopped with an access violation (Windows) or a segmentation
+  fault (Linux). Widgets now stay alive until Qt has finished.
+- **The Results area no longer scrolls sideways after a run** (visual sweep VS-01). The 3D View's control bar needed 1054 px, so every page of the **Results** area, Compare too, scrolled sideways with the Inspector open. The bar now puts its view choices on a second row when the page is narrow.
+- **The facet table shows 0.64, not 0.6400000000000001** (VS-02). A cell shows at most 12 significant digits, numbers are on the right, and the normal's columns say `[-]`. An unedited cell still saves every digit.
+- **The initial body rate shows its whole value** (VS-03). The three fields go under their label, each as wide as a single number, so a rate converted from rad/s is no longer cut.
+- **Long tooltips wrap** (VS-04). A long plain tooltip was one line up to the screen's width; it now wraps at the width of the other long tooltips.
+- **The thermal pages' Spacecraft choice says why it is empty** (VS-05). Before a run it reads "No run yet", on a run without a thermal model "No thermal model", and it is off in both cases.
+- **The 3D View's camera choice reads "Camera" until a run is shown** (VS-06), instead of a blank field.
+- **Smaller layout fixes** (VS-07 to VS-12). No dark mark in the corner between two scroll bars. Software › SIL runs and Settings › Firmware each show one empty state and one button. The device editor keeps the device choice under its heading, and Budgets table columns have room between their texts. The Mass source column, shown after an item is added, is no longer a few pixels wide. The Timeline's colour swatches stand apart from their check boxes.
+- **More layout fixes** (VS-13 to VS-17). The Run mode menu shows no icon beside one mode. The Simulation mode choice shows its whole entry. Export Project's path fields show the start of the path, with the full path as tooltip. The ROE formation dialog's note sits right under its fields. The 3D page has no scroll bars before its style arrives.
+
+### Who should update
+
+- **Everyone who starts from a template:** 14 templates carry more
+  detailed hardware, power or gravity. Their results differ from 2.27.0
+  as `docs/changes.md` lists (04, 07, 19, 22, 23, 26, 27, 28, 32, 35,
+  36, 38, 41 and 43). Templates 23, 26, 35 and 36 also solve a thermal
+  model, and template 48 is new.
+- **Everyone who uses the app daily:** Home opens your last scenario
+  with one key, and pinned recent scenarios stay at the top.
+- **Everyone who switches themes:** a theme switch could crash the app
+  when a widget went during the restyle. 2.28.0 fixes it.
+- **Compatibility:** the scenario file stays at schema version 10, and
+  no field is added. Scenarios saved with 2.27.0 open unchanged. Menu
+  commands have new names in sentence case, but their shortcuts and
+  command IDs do not change.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.28.0_amd64.deb` replaces 2.27.0; on Windows, run
+  the 2.28.0 setup over 2.27.0. Check each file against `SHA256SUMS-linux`
+  or `SHA256SUMS-windows`, or its signed provenance with `gh attestation
+  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`.
+
+### Known limits
+
+- **Firmware in the loop is not finished.** Settings › Firmware finds
+  and tests a C compiler, but nothing builds or runs your firmware on
+  hardware yet. Software in the loop (SIL) works.
+- **Template 48's full thermal solve takes about 4 minutes** with heater
+  sizing, or about 30 s without it.
+- **Two audit findings are fixed in part.** Some import cycles are left
+  (CQ-04) and some GUI tests still call handlers directly (CQ-10). These
+  do not change what the app does.
+- **The coarse sun sensors and the thermal sensor read the eclipse of
+  the step before.** Their output differs only in the one step at a
+  shadow entry or exit (decision SIM6-1).
+- **Not yet done from the audit's decisions:** a signature (HMAC) on
+  Monte Carlo batches (BLD-01) and an element frame on the central
+  body's equator (SIM-07).
+
 ## 2.27.0 (2026-12-16)
 
 SpaceMissionStudio 2.27.0 makes thermal analysis, flight software and the

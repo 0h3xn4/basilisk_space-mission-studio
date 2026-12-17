@@ -25538,3 +25538,41 @@ and `sha256sum -c` passed for `SHA256SUMS-linux` (4 files),
 The records: SRelD issue 78 ("How 2.27.0 was tagged and published", the
 change record), `compliance/human_actions.md` H05, the SDP,
 `releasing.md` and the front-page `README.md` (2.27.0).
+
+## Release 2.28.0 prepared (2026-12-17)
+
+A minor release: it adds features. The scenario file stays at schema
+version 10, and no field is added.
+
+Contents since 2.27.0 (`git log 7fb5fe2..develop`), the pull requests
+#467 to #480:
+- the record of the 2.27.0 publication (#467), the fix of the two
+  Windows test races found at that release (#468) and the release guard
+  without Issues (#469);
+- the template detail review in three waves (#471, #478, #480):
+  datasheet sensors, four wheels, navigation errors, degree-80 gravity,
+  real power loads and equipment lists, and thermal models on templates
+  23, 26, 35 and 36;
+- template 48, an Earth-observation microsatellite with a 39-node
+  thermal model (#474);
+- the new Home with Continue, pins and the recovered-work card (#472);
+- the visual sweep fixes VS-01 to VS-17 (#470) and the UX/UI review:
+  one spacing grid, one Export menu, the plasma scale and commands in
+  sentence case (#475, #476, #477);
+- the style-sheet swap test (#473) and the theme-switch crash (#479).
+
+These have no entries of their own here. Their story is in
+`docs/DECISIONS.md`, in `docs/changes.md` (every changed result) and in
+the descriptions of the pull requests.
+
+Prepared by `docs/developer/releasing.md` sections 1 to 4. The version
+is 2.28.0 in `pyproject.toml`, `__init__.py` and the Inno Setup script.
+`packaging/records.py release 2.28.0` moved the waiting entries under
+2.28.0, appended the decisions and test changes, and regenerated the
+SUITP, SVS and SDD listings. The section has an introduction, Who should
+update and Known limits. SRelD issue 79 records the release. The SDP,
+SRS, ICD (a change record row), CSD, SUM, `releasing.md` and
+`SpaceMissionStudio/README.md` name 2.28.0. The PDF editions are rebuilt.
+
+The space weather is not refreshed: no package carries it since #440,
+and the app fetches it on its first start.
