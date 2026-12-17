@@ -44,7 +44,14 @@ _TEMPLATE_33 = _TEMPLATES / "33_microsat_thermal.json"
 
 
 def _raw() -> dict:
-    return json.loads(_TEMPLATE_33.read_text(encoding="utf-8"))
+    """Template 33 as it was before its bus, arrays and radiator were
+    meshed (TM-07): a version 1, lumped section."""
+    raw = json.loads(_TEMPLATE_33.read_text(encoding="utf-8"))
+    section = next(sc for sc in raw["spacecraft"] if sc.get("thermal"))["thermal"]
+    section["version"] = 1
+    for node in section["nodes"]:
+        node.pop("mesh", None)
+    return raw
 
 
 def _thermal_of(raw: dict) -> dict:
@@ -195,6 +202,8 @@ def run_33():
 
     scenario = api.load(_TEMPLATE_33)
     scenario.sim_settings.duration_days = 0.07
+    for node in scenario.spacecraft[0].thermal.nodes:
+        node.mesh = None  # the lumped model these tests were written on (TM-07 meshes the template)
     return scenario, api.run(scenario)
 
 

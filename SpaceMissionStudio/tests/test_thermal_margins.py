@@ -45,7 +45,14 @@ _TEMPLATE_33 = _TEMPLATES / "33_microsat_thermal.json"
 
 
 def _raw() -> dict:
-    return json.loads(_TEMPLATE_33.read_text(encoding="utf-8"))
+    """Template 33 as it was before its bus, arrays and radiator were
+    meshed (TM-07): a version 1, lumped section."""
+    raw = json.loads(_TEMPLATE_33.read_text(encoding="utf-8"))
+    section = next(sc for sc in raw["spacecraft"] if sc.get("thermal"))["thermal"]
+    section["version"] = 1
+    for node in section["nodes"]:
+        node.pop("mesh", None)
+    return raw
 
 
 def _thermal_of(raw: dict) -> dict:
@@ -121,14 +128,19 @@ def test_a_newer_section_version_is_refused(tmp_path):
         load_scenario(path)
 
 
+_MESHED = {"33_microsat_thermal", "34_microsat_flexible_thermal", "48_eo_detailed_thermal"}  # decision TM-07
+
+
 def test_every_template_still_saves_its_thermal_section_as_version_1():
     """No template sets margins (decision TW-04): each thermal section keeps
-    version 1, so the golden files and hashes stay."""
+    version 1, so the golden files and hashes stay; the three meshed
+    templates (TM-07) save as version 5, the mesh's."""
     for path in sorted(_TEMPLATES.glob("*.json")):
         saved = json.loads(scenario_text(load_scenario(path)))
         for sc in saved["spacecraft"]:
             if sc.get("thermal"):
-                assert sc["thermal"]["version"] == 1, path.name
+                assert sc["thermal"]["version"] == (5 if path.stem in _MESHED else 1), path.name
+                assert "margins" not in sc["thermal"], path.name
 
 
 # -- the worst case (TW-02, TW-03) ---------------------------------------------------------------------------
@@ -210,6 +222,8 @@ def run_33():
 
     scenario = api.load(_TEMPLATE_33)
     scenario.sim_settings.duration_days = 0.07
+    for node in scenario.spacecraft[0].thermal.nodes:
+        node.mesh = None  # the lumped model these tests were written on (TM-07 meshes the template)
     return scenario, api.run(scenario)
 
 

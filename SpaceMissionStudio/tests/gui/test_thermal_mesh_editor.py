@@ -49,6 +49,8 @@ def _group(qtbot, sc, thermal) -> ThermalGroup:
 
 def test_the_nodes_table_holds_each_nodes_mesh(qtbot, spacecraft):
     thermal = copy.deepcopy(spacecraft.thermal)
+    for node in thermal.nodes:
+        node.mesh = None
     thermal.nodes[0].mesh = ThermalMeshConfig(element_size_m=0.05, thickness_m=0.002)
     group = _group(qtbot, spacecraft, thermal)
     nodes = group.tables["nodes"]
