@@ -305,15 +305,16 @@ def thermal(scenario, result, spacecraft: str | None = None, cases: list[str] | 
                             size_heaters=size_heaters)
 
 
-def thermal_model(scenario, spacecraft: str | None = None, base_dir=None):
+def thermal_model(scenario, spacecraft: str | None = None, base_dir=None, element_size_m: float | str | None = None):
     """A starting thermal model built from a spacecraft's 3D model (one
     node per part, contact conductors): ``thermal.generate.Generated``
     with ``thermal`` (a ``ThermalConfig`` to set as ``spacecraft.thermal``)
-    and ``notes``."""
+    and ``notes``. ``element_size_m`` [m] (or ``"auto"``) meshes every
+    node into elements (decision TM-06); None keeps it lumped."""
     from .thermal import generate
 
     sc = next(s for s in scenario.spacecraft if s.name == _spacecraft(scenario, spacecraft))
-    return generate.generate(sc, base_dir)
+    return generate.generate(sc, base_dir, element_size_m=element_size_m)
 
 
 def _thermal_case(scenario, result, spacecraft, case, base_dir):

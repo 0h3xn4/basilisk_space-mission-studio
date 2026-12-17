@@ -30,6 +30,14 @@ joins it to the bus: its hinge's conductance is the user's to give. A
 part drawn for an array (``counts_toward_mass`` off) is left out, so the
 array is not counted twice.
 
+With an element size (``element_size_m``, or ``"auto"`` for
+``thermal.mesh.suggested_element_size_m``), every node is meshed (decision
+TM-06): its parts are cut into elements of about that size, each with its
+own temperature, joined by conduction through the part's shell, as a
+Thermal Desktop model is. The Generate button and ``thermal --generate``
+mesh by default; ``element_size_m`` None (this function's default) makes
+the lumped model, one temperature per part.
+
 The user then merges, splits and renames nodes in the editor.
 """
 
@@ -38,8 +46,9 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from ..schema.thermal import ThermalConfig, ThermalFaceConfig, ThermalNodeConfig
+from ..schema.thermal import ThermalConfig, ThermalFaceConfig, ThermalMeshConfig, ThermalNodeConfig
 from . import conductors, geometry
+from . import mesh as mesh_module
 
 _BAD = re.compile(r"[.\]]")
 #: The coatings a flexible array's faces start with (``config/materials.py``).
@@ -60,9 +69,11 @@ class Generated:
     notes: list[str] = field(default_factory=list)
 
 
-def generate(spacecraft, base_dir=None, geom: geometry.Geometry | None = None) -> Generated:
-    """The starting thermal model of ``spacecraft`` (module docstring).
-    Raises ValueError when it has no 3D model."""
+def generate(spacecraft, base_dir=None, geom: geometry.Geometry | None = None,
+             element_size_m: float | str | None = None) -> Generated:
+    """The starting thermal model of ``spacecraft`` (module docstring),
+    lumped, or meshed at ``element_size_m`` [m] (``"auto"``: suggested from
+    the model's size). Raises ValueError when it has no 3D model."""
     model = spacecraft.model
     if model is None or not model.parts:
         raise ValueError(f"{spacecraft.name} has no 3D model to build a thermal model from")
@@ -117,4 +128,18 @@ def generate(spacecraft, base_dir=None, geom: geometry.Geometry | None = None) -
         if link.name not in names:
             names.add(link.name)
             unique.append(link)
+    if element_size_m is not None:
+        size = (mesh_module.suggested_element_size_m(model) if element_size_m == "auto"
+                else float(element_size_m))
+        for node in nodes:
+            node.mesh = ThermalMeshConfig(element_size_m=size)
+        sizes = {part: size for node in nodes for part in node.parts}
+        try:
+            cut = mesh_module.build(model, sizes, arrays=arrays, derived=geom.derived)
+        except mesh_module.MeshError as exc:
+            raise ValueError(str(exc)) from exc
+        counted = sum(len(cut.by_part.get(part, [])) for part in sizes)
+        notes.insert(0, f"meshed: every node cut into elements of about {size:g} m, {counted} elements in all "
+                        "(each its own temperature; Element [m] blank on a node makes it lumped)")
+        notes.extend(cut.notes)
     return Generated(ThermalConfig(nodes=nodes, faces=faces, conductors=unique), notes)

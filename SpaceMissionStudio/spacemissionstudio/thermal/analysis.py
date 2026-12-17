@@ -232,11 +232,14 @@ def _ray_traced(prepared: Prepared, net, env, options, progress):
         shading = _shading(prepared, env, options, progress)
         lit = shading.lit
         facets = prepared.geometry.facets
-        worst = sorted(shading.worst.items(), key=lambda kv: -kv[1])
+        by_face: dict = {}
+        for k, v in shading.worst.items():  # a meshed model's elements: the face's most shaded one (TM-07)
+            by_face[facets[k].key] = max(by_face.get(facets[k].key, 0.0), v)
+        worst = sorted(by_face.items(), key=lambda kv: -kv[1])
         record["shading"] = {"directions": shading.directions, "samples": shading.samples,
-                             "faces": {facets[k].key: round(v, 4) for k, v in worst}}
+                             "faces": {key: round(v, 4) for key, v in worst}}
         if worst:
-            shown = ", ".join(f"{facets[k].key} up to {v:.0%}" for k, v in worst[:4])
+            shown = ", ".join(f"{key} up to {v:.0%}" for key, v in worst[:4])
             notes.append(f"ray-traced shading: {len(worst)} faces lose sunlight to other parts ({shown}"
                          f"{', ...' if len(worst) > 4 else ''})")
         else:

@@ -432,7 +432,12 @@ def cmd_thermal(args: argparse.Namespace) -> int:
                 print(f"{sc.name}: " + ("has no 3D model" if sc.model is None else
                                          "has a thermal model already (--replace to overwrite)"))
                 continue
-            built = generate.generate(sc, base_dir)
+            size = None if args.lumped else (args.element_size if args.element_size is not None else "auto")
+            try:
+                built = generate.generate(sc, base_dir, element_size_m=size)
+            except ValueError as exc:
+                print(f"ERROR: {sc.name}: {exc}", file=sys.stderr)
+                return 2
             sc.thermal = built.thermal
             made += 1
             print(f"{sc.name}: {len(built.thermal.nodes)} nodes, {len(built.thermal.conductors)} conductors")

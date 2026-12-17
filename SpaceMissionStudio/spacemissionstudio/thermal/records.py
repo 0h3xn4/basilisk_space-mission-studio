@@ -102,6 +102,7 @@ def record(scenario, analysis, result=None) -> dict:
                        "energy_residual_j": c.solution.energy_residual_j,
                        "energy_throughput_j": c.solution.energy_throughput_j,
                        "step_check_k": c.solution.step_check_k,
+                       **({"elements": len(c.elements.names)} if c.elements is not None else {}),
                        "flight": dict(c.flight),
                        **({"radiation": dict(c.radiation)} if c.radiation else {}),
                        "events": [_plain(e) for e in c.events]} for c in analysis.cases],
@@ -153,7 +154,58 @@ def write_tables(analysis, folder, record_: dict) -> list[Path]:
             output_provenance.write_sidecar(path, dict(_plain(record_["provenance"]), kind=record_["kind"],
                                                        series=series.name, spacecraft=record_["spacecraft"]))
             written.append(path)
+        if case.elements is not None:
+            written += write_elements(case, folder, record_)
     return written
+
+
+def element_rows(case) -> list[dict]:
+    """A meshed case's elements (TM-05): network node, named node, part,
+    face, centroid, area and lowest, mean and highest temperature over the
+    solve."""
+    field = case.elements
+    history = field.element_temperature_c()
+    rows = []
+    for k, element in enumerate(field.mesh.elements):
+        node = int(field.node_of_element[k])
+        if node < 0:
+            continue
+        values = history[:, k]
+        rows.append({"element": k + 1, "network_node": field.names[node],
+                     "node": case.network.names[int(field.group_of[node])], "part": element.part,
+                     "face": element.face, "x_m": float(element.centroid_b[0]), "y_m": float(element.centroid_b[1]),
+                     "z_m": float(element.centroid_b[2]), "area_m2": element.area_m2,
+                     "min_c": float(values.min()), "mean_c": float(values.mean()), "max_c": float(values.max())})
+    return rows
+
+
+def write_elements(case, folder, record_: dict) -> list[Path]:
+    """A meshed case's ``thermal_<case>_elements.csv`` (:func:`element_rows`)
+    and ``thermal_<case>_element_temperature.csv`` (time, then a column
+    per network node), each with its provenance sidecar."""
+    folder = Path(folder)
+    stem = f"thermal_{case.name}".replace(" ", "_").replace("/", "_")
+    rows = element_rows(case)
+    paths = []
+    table = folder / f"{stem}_elements.csv"
+    with table.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]) if rows else ["element"])
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({k: f"{v:.6g}" if isinstance(v, float) else v for k, v in row.items()})
+    paths.append(table)
+    history = folder / f"{stem}_element_temperature.csv"
+    field = case.elements
+    with history.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["time_s", *[f"{name} [degC]" for name in field.names]])
+        for t, row in zip(field.time_s, field.temperature_c, strict=True):
+            writer.writerow([f"{t:.3f}", *[f"{v:.6g}" for v in row]])
+    paths.append(history)
+    for path in paths:
+        output_provenance.write_sidecar(path, dict(_plain(record_["provenance"]), kind=record_["kind"],
+                                                   table=path.stem, spacecraft=record_["spacecraft"]))
+    return paths
 
 
 def write_plots(analysis, folder, record_: dict, png=None) -> list[Path]:
