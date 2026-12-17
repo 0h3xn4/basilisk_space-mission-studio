@@ -438,6 +438,14 @@ def _model_extras(scenario) -> None:
     model.mass_properties = ModelMassPropertiesConfig(50.0, [0.0, 0.0, 0.1], [2.0, 0, 0, 0, 2.0, 0, 0, 0, 2.0])
 
 
+def _model_groups(scenario) -> None:
+    """Two groups of the model, so the Groups tab's form (one group in the other) has a choice."""
+    from spacemissionstudio.schema.scenario import ModelGroupConfig
+
+    model = scenario.spacecraft[0].model
+    model.groups += [ModelGroupConfig("probe wing", [0.0, 1.0, 0.0]), ModelGroupConfig("probe frame", [0.0, 0.0, 0.5])]
+
+
 def _locks_and_what_ifs(scenario) -> None:
     """A locked activity, a what-if event and a detector, which the template does not hold."""
     from spacemissionstudio.schema.operations import DetectorConfig, LockedActivityConfig, WhatIfConfig
@@ -578,7 +586,7 @@ PAGES: dict[str, tuple] = {
          ("NavigationErrorConfig.attitude_step_deg", "NavigationErrorConfig.rate_step_deg_s",
           "NavigationErrorConfig.sun_step_deg", "NavigationErrorConfig.position_step_m",
           "NavigationErrorConfig.velocity_step_m_s")),
-    "model_28": ("model", "28", 0, None,
+    "model_28": ("model", "28", 0, _model_groups,
          ("SensorConfig.mount", "MountConfig", "ActuatorConfig.mount", "SpacecraftModelConfig.parts",
           "SpacecraftModelConfig.mass_properties_source", "SpacecraftModelConfig.mass_properties",
           "SpacecraftModelConfig.apply_mass_properties", "SpacecraftModelConfig.apply_facets",
@@ -593,7 +601,8 @@ PAGES: dict[str, tuple] = {
           "MountedEquipmentConfig", "PartPoseConfig", "MaterialConfig", "MassBudgetConfig.limit_source",
           "LauncherConfig.shape", "LauncherConfig.diameter_m", "LauncherConfig.height_m",
           "LauncherConfig.origin_b_m", "LauncherConfig.axis_b", "LauncherConfig.mass_limit_kg",
-          "LauncherConfig.com_height_limit_m", "LauncherConfig.com_lateral_limit_m", "LauncherConfig.source")),
+          "LauncherConfig.com_height_limit_m", "LauncherConfig.com_lateral_limit_m", "LauncherConfig.source",
+          "SpacecraftModelConfig.groups", "ModelPartConfig.group", "ModelGroupConfig")),
     "model_32": ("model", "32", 0, _model_extras,
          ("SpacecraftModelConfig.face_properties", "FacePropertyConfig",
           "MassBudgetConfig.system_margin_percent", "MassBudgetConfig.mass_limit_kg", "LauncherConfig.width_m",

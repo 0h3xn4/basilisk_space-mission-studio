@@ -1,7 +1,7 @@
 {
  "date": "2026-12-17",
  "size": {
-  "sloc_total": 140179,
+  "sloc_total": 140848,
   "sloc_by_package": {
    "(top level)": 7096,
    "analyses": 3236,
@@ -10,20 +10,20 @@
    "engine": 32818,
    "fil": 1444,
    "fsw_export": 1996,
-   "gui": 66285,
+   "gui": 66650,
    "idm": 1464,
-   "model3d": 3695,
+   "model3d": 3938,
    "operations": 3699,
    "scenarios": 161,
-   "schema": 8060,
+   "schema": 8120,
    "sil": 1869,
-   "thermal": 5226
+   "thermal": 5227
   },
-  "test_sloc": 98838
+  "test_sloc": 99321
  },
  "complexity": {
   "tool": "ruff C901 (mccabe)",
-  "functions": 8268,
+  "functions": 8316,
   "median": 2,
   "max": 50,
   "limit": 15,
@@ -86,10 +86,6 @@
    ],
    [
     "spacemissionstudio/schema/scenario.py::Scenario.from_dict",
-    23
-   ],
-   [
-    "spacemissionstudio/schema/scenario.py::_drop_unset_model_analyses",
     23
    ],
    [
@@ -259,12 +255,12 @@
   ]
  },
  "tests": {
-  "test_functions": 5136,
-  "requirement_tagged_tests": 139
+  "test_functions": 5165,
+  "requirement_tagged_tests": 140
  },
  "fault_density": {
-  "corrective_commits": 31,
-  "per_ksloc": 0.22,
+  "corrective_commits": 32,
+  "per_ksloc": 0.23,
   "note": "proxy: commit subjects starting with 'Fix' (no problem-report system yet, H05)"
  }
 }

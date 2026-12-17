@@ -228,6 +228,10 @@ COUPLED: dict[str, tuple] = {
     r"^model\.parts\[\d+\]\.name$": (r"^(model\.(face_properties|stowed)\[\d+\]\.part|"
                                      r".*\.mount\.part)$",
                                      "a renamed part is renamed where a face, a pose or a mount names it"),
+    r"^model\.groups\[\d+\]\.name$": (r"^model\.(parts\[\d+\]\.group|groups\[\d+\]\.parent)$",
+                                      "a renamed group is renamed where a part or a group names it"),
+    r"^model\.parts\[\d+\]\.group$": (r"^model\.stowed\[\d+\]\.(position_b_m|rotation_deg)(\[\d\])?$",
+                                      "a part put in a group keeps its stowed pose where it is, in the group's frame"),
 }
 
 

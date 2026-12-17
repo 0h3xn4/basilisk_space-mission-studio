@@ -91,7 +91,9 @@ class ModelPartConfig:
     The part's local frame is turned by ``rotation_deg = [roll, pitch,
     yaw]`` (yaw about z, then pitch about the new y, then roll about the
     new x) and moved by ``position_b_m``. ``scale`` applies to mesh parts
-    only, in the mesh's own axes, before the rotation.
+    only, in the mesh's own axes, before the rotation. A part in a
+    ``group`` is placed in the group's frame, not the body frame (review
+    slice S12): moving the group moves its parts.
     """
 
     name: str
@@ -124,6 +126,8 @@ class ModelPartConfig:
     # object's identifier, e.g. an IDM-CIC shape occurrence's fullId, which
     # a re-import matches on (the user manual, chapter 15, "A 3D model of the spacecraft").
     source_id: str = ""
+    # The group (ModelGroupConfig.name) the part belongs to, or "" (written only when set; slice S12).
+    group: str = ""
 
     def validate(self, where: str, mesh_count: int) -> None:
         _require(name_error("part", self.name) is None, _prefixed(where, name_error("part", self.name)))
@@ -161,8 +165,32 @@ class ModelPartConfig:
         _require(0.0 <= self.specular_coeff <= 1.0 and 0.0 <= self.diffuse_coeff <= 1.0
                  and self.specular_coeff + self.diffuse_coeff <= 1.0,
                  f"{where}: specular_coeff and diffuse_coeff must each be in [0, 1] and sum to at most 1")
-        for name in ("material", "maturity", "subsystem", "source_id"):
+        for name in ("material", "maturity", "subsystem", "source_id", "group"):
             _require(isinstance(getattr(self, name), str), f"{where}: {name} must be text")
+
+
+@dataclass
+class ModelGroupConfig:
+    """A group of parts (an assembly: a wing, a payload), placed as one
+    (review slice S12, finding ME-11). Its frame is turned by
+    ``rotation_deg`` and moved by ``position_b_m`` within its ``parent``
+    group's frame, or the body frame when it has no parent. Its parts and
+    subgroups are placed in its frame. A group of only zeros changes
+    nothing."""
+
+    name: str
+    position_b_m: list = field(default_factory=lambda: [0.0, 0.0, 0.0])  # [m] in the parent's frame
+    rotation_deg: list = field(default_factory=lambda: [0.0, 0.0, 0.0])  # [deg] roll, pitch, yaw (3-2-1)
+    parent: str = ""  # the group it sits in, or "" for the body frame
+
+    def validate(self, where: str, group_names) -> None:
+        _require(name_error("group", self.name) is None, _prefixed(where, name_error("group", self.name) or ""))
+        where = f"{where}: group {self.name!r}"
+        _require(_finite_vector(self.position_b_m), f"{where}: position_b_m must be a finite [x, y, z] in m")
+        _require(_finite_vector(self.rotation_deg), f"{where}: rotation_deg must be a finite [roll, pitch, yaw]")
+        _require(isinstance(self.parent, str) and (self.parent == "" or self.parent in group_names),
+                 f"{where}: parent {self.parent!r} is not a group of the model")
+        _require(self.parent != self.name, f"{where}: a group cannot be its own parent")
 
 
 @dataclass
@@ -509,6 +537,7 @@ class SpacecraftModelConfig:
     materials: list = field(default_factory=list)  # list[MaterialConfig]: the model's own
     mass_budget: MassBudgetConfig | None = None
     launcher: LauncherConfig | None = None
+    groups: list = field(default_factory=list)  # list[ModelGroupConfig]: assemblies (slice S12); written only when set
 
     def material_names(self) -> set:
         """The materials a part or face may name: the library's and the
@@ -526,6 +555,7 @@ class SpacecraftModelConfig:
             mesh.validate(f"{where}: meshes[{k}]")
         for part in self.parts:
             part.validate(where, len(self.meshes))
+        self._validate_groups(where)
         self._validate_analyses(where, names)
         _require(self.mass_properties_source in MASS_PROPERTIES_SOURCES,
                  f"{where}: mass_properties_source {self.mass_properties_source!r} must be one of "
@@ -535,6 +565,32 @@ class SpacecraftModelConfig:
                      f"{where}: mass_properties_source {self.mass_properties_source!r} needs mass_properties")
         if self.mass_properties is not None:
             self.mass_properties.validate(f"{where}: mass_properties")
+
+    def group_chain(self, name: str) -> list:
+        """The group ``name`` and its parents, innermost first (empty for "")."""
+        groups = {group.name: group for group in self.groups}
+        chain = []
+        while name:
+            group = groups.get(name)
+            if group is None or group in chain:  # validate() reports both
+                break
+            chain.append(group)
+            name = group.parent
+        return chain
+
+    def _validate_groups(self, where: str) -> None:
+        names = [group.name for group in self.groups]
+        _require(len(names) == len(set(names)), f"{where}: group names must be unique, got {names}")
+        for group in self.groups:
+            group.validate(where, names)
+            seen, parent = {group.name}, group.parent
+            while parent:
+                _require(parent not in seen, f"{where}: group {group.name!r} is inside itself (through {parent!r})")
+                seen.add(parent)
+                parent = next(g.parent for g in self.groups if g.name == parent)
+        for part in self.parts:
+            _require(part.group == "" or part.group in names,
+                     f"{where}: part {part.name!r}: group {part.group!r} is not a group of the model")
 
     def _validate_analyses(self, where: str, names: list) -> None:
         from ..config import envelopes as envelope_library

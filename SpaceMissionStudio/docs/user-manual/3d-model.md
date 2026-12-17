@@ -19,6 +19,7 @@ modelling tool as an `.obj` file, or do both.
 - [Open the editor](#open-the-editor)
 - [Build from shapes](#build-from-shapes)
 - [Place a part](#place-a-part)
+- [Groups of parts](#groups-of-parts)
 - [Import a mesh file](#import-a-mesh-file)
 - [Mass, center of mass and inertia](#mass-center-of-mass-and-inertia)
 - [Mass report](#mass-report)
@@ -104,6 +105,36 @@ For example, to put a solar panel 0.1 m from the +y flat of a bus:
 2. Choose the bus and its face **+y**.
 3. Choose the face **−y** of the panel and a gap of 0.1 m.
 
+## Groups of parts
+
+A group holds parts that move as one, for example a solar wing and its
+hinge. A group has a position and a rotation of its own. The parts in it
+are placed in the frame of the group. When you move or turn the group,
+all its parts move with it. A group can be in another group.
+
+1. In the list of parts, select the parts. Ctrl+click adds one part,
+   Shift+click adds a range.
+2. Open the **Groups** tab and click **New group**.
+   The parts stay where they are, and the list shows "in" and the name
+   of the group.
+3. Select the group in the tab. Set its name, the group it is in, its
+   position and its rotation.
+
+| Control | What it does |
+|---|---|
+| **Group** (settings of a part) | Puts the part in a group, or in none. The part stays where it is. Its position and rotation then show the values in the frame of the group |
+| **Remove group** (Groups tab) | Takes the group apart. Its parts and groups stay where they are |
+| **Mirror copy** (Groups tab) | Adds a mirrored copy of the group, with all its parts, across the plane x = 0, y = 0 or z = 0. The names have +y and −y swapped (for the y plane) |
+| **Filter parts** (above the list) | Shows only the parts whose name, shape or group holds the text |
+| Selected parts button (beside the filter) | Changes all the selected parts in one step: put them in a group, show or hide them, count their mass or not, make their faces facets or not, or set their material |
+
+The buttons of the row **Place** work in the body axes for a part in a
+group too. A mirror copy of a part in a group stays in that group.
+A stowed pose of a part in a group is in the frame of the group.
+
+A model without groups is saved as before, so older versions of the app
+can still open it.
+
 ## Look at the model
 
 The view at the right shows the model in the body frame, with the body
@@ -126,7 +157,9 @@ shows as a dashed box.
 ## Import a mesh file
 
 The editor reads Wavefront `.obj`, STL (`.stl`, binary or text) and
-glTF 2.0 (`.gltf` or `.glb`) files.
+glTF 2.0 (`.gltf` or `.glb`) files. It also reads STEP files (`.step`
+or `.stp`) when the optional STEP reader is installed (see
+[STEP files](#step-files)).
 
 1. Click **Import mesh...** and choose the file.
    Each part of the file becomes a part of the model:
@@ -136,10 +169,11 @@ glTF 2.0 (`.gltf` or `.glb`) files.
    | `.obj` | object or group | from its `.mtl` file |
    | `.stl` | `solid` (a binary file is one part) | grey |
    | `.gltf`, `.glb` | node with a mesh, placed as in the file | from its material |
+   | `.step`, `.stp` | product of the assembly, placed as in the file | from the file |
 
 2. Set the **Units**: metres, millimetres, centimetres or inches.
    An `.obj` or STL file does not store a unit.
-   A glTF file is always in metres.
+   A glTF or STEP file is always read in metres.
 3. Set the **Up axis**: **Z up (as the body frame)**, or
    **Y up (most modelling tools)**.
    An `.obj` or STL file does not store which way is up.
@@ -167,6 +201,26 @@ A mesh path relative to the scenario's folder goes with the scenario:
 
 A **Solid** mass needs a closed surface. An open surface, such as a
 single sheet, works only as a **Shell**, and the editor tells you so.
+
+### STEP files
+
+A STEP file holds the exact shapes of a CAD model. The editor turns its
+solids into triangles with the optional STEP reader, cascadio. The
+installers do not include it, because it is large (about 30 MB). To
+install it into the Python that runs the app, type:
+
+```
+pip install "spacemissionstudio[step]"
+```
+
+Without it, the import of a STEP file stops and shows this command.
+You can also export the model from the CAD tool as glTF, STL or `.obj`.
+
+The STEP reader gives the model in metres, whatever unit the file uses.
+Choose the up axis as for an `.obj` file. Curved faces become small flat
+facets, at most about 9° apart, so a cylinder has 42 sides. Each time
+the scenario opens, the editor reads the STEP file again in the
+background.
 
 To build the model from a concurrent-engineering model of IDM-CIC, click
 **Import IDM-CIC model...** instead
@@ -360,6 +414,7 @@ The analyses of a run are chosen in the group **Model analyses** on the
 | **Mass properties**, **Mass report**, **Measure and check**, **Surfaces** | See [Mass, center of mass and inertia](#mass-center-of-mass-and-inertia), [Mass report](#mass-report), [Measure and check](#measure-and-check) and [Surfaces](#surfaces-drag-and-solar-pressure) |
 | **Equipment** | What is mounted on the model. **Add** puts an item of the model on it: a camera, a nozzle, solar cells, a radiator, a unit with a mass. Give it a part to move with, a position and a boresight in the frame of that part, a field of view, the Sun, Earth and Moon exclusion angles, a plume half-angle for a nozzle, a mass, a thrust, a maturity and a subsystem |
 | **Stowed** | The pose of the selected part folded for launch: tick **This part moves for launch (it has a stowed pose)**, then set its position and rotation. The tab also switches the view between the deployed and the stowed configuration. Equipment on a part moves with it |
+| **Groups** | The groups of parts, each with its parts, and the name, group, position and rotation of the selected group. See [Groups of parts](#groups-of-parts) |
 | **Materials** | The own materials of the model, with their values and their sources. When you rename one, the app renames it in the parts and faces that use it. You cannot delete a material in use |
 | **Budget and launcher** | The mass budget (the margin policy, a system margin in place of the margin of the policy, the mass limit and its source), and the launcher envelope that the stowed configuration must fit: a cylinder, a box or a profile of heights and radii, its separation plane and axis, and its mass and centre-of-mass limits with their source |
 

@@ -10,6 +10,7 @@
 # run the full suite and ruff with the new versions, then replace the list.
 boolean-py==5.0
 cachecontrol==0.14.4
+cascadio==0.1.1  # the optional STEP reader (extra "step"): CI tests it, the installers leave it out
 cfgv==3.5.0
 coverage==7.17.0
 cyclonedx-python-lib==11.12.0
