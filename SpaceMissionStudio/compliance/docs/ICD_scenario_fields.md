@@ -367,6 +367,17 @@ Which analyses of a run use the 3D model and the mounted equipment (each off by 
 | `observers` | list | `[]` | list[ObserverSiteConfig] |
 | `samples` | int | `256` | [-] ray samples per face or cone |
 
+## ModelGroupConfig
+
+A group of parts (an assembly: a wing, a payload), placed as one (review slice S12, finding ME-11). Its frame is turned by ``rotation_deg`` and moved by ``position_b_m`` within its ``parent`` group's frame, or the body frame when it has no parent. Its parts and subgroups are placed in its frame. A group of only zeros changes nothing.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `position_b_m` | list | `[0.0, 0.0, 0.0]` | [m] in the parent's frame |
+| `rotation_deg` | list | `[0.0, 0.0, 0.0]` | [deg] roll, pitch, yaw (3-2-1) |
+| `parent` | str | `''` | the group it sits in, or "" for the body frame |
+
 ## ModelMassPropertiesConfig
 
 Mass properties typed in, or imported from a file, instead of computed from the parts: about the center of mass, in body axes.
@@ -421,6 +432,7 @@ One part of a 3D model: a simple shape, or a group of an imported mesh, placed i
 | `maturity` | str | `''` |  |
 | `subsystem` | str | `''` |  |
 | `source_id` | str | `''` |  |
+| `group` | str | `''` |  |
 
 ## MomentumDumpingConfig
 
@@ -892,6 +904,7 @@ A spacecraft's 3D model (see ``spacemissionstudio.model3d``): parts built from s
 | `materials` | list | `[]` | list[MaterialConfig]: the model's own |
 | `mass_budget` | MassBudgetConfig / None | `None` |  |
 | `launcher` | LauncherConfig / None | `None` |  |
+| `groups` | list | `[]` | list[ModelGroupConfig]: assemblies (slice S12); written only when set |
 
 ## StationKeepingConfig
 

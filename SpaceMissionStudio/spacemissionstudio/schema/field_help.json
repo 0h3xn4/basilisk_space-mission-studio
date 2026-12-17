@@ -216,6 +216,11 @@
   "sensor_blinding": "Sun, Earth and Moon in the sensors' exclusion cones",
   "surface_exposure": "atomic oxygen fluence and sun hours per face"
  },
+ "ModelGroupConfig": {
+  "parent": "the group it sits in, or \"\" for the body frame",
+  "position_b_m": "[m] in the parent's frame",
+  "rotation_deg": "[deg] roll, pitch, yaw (3-2-1)"
+ },
  "ModelMassPropertiesConfig": {
   "center_of_mass_b_m": "[m] from body point B",
   "inertia_kg_m2": "about it",
@@ -237,6 +242,7 @@
   "distribution": "\"solid\": through the volume; \"shell\": over the surface",
   "drag_coeff": "[-]",
   "excluded_faces": "names from MODEL_SHAPE_FACES left out of the facets",
+  "group": "The group (ModelGroupConfig.name) the part belongs to, or \"\" (written only when set; slice S12).",
   "in_surface_model": "its outer faces become drag/SRP facets",
   "mass_kg": "[kg]",
   "material": "The analyses built on the model (written only when set): the part's material (config.materials, or one of the model's own), its mass maturity category and its subsystem, for the mass budget.",
@@ -545,6 +551,7 @@
  "SpacecraftModelConfig": {
   "equipment": "list[MountedEquipmentConfig]",
   "face_properties": "list[FacePropertyConfig]",
+  "groups": "list[ModelGroupConfig]: assemblies (slice S12); written only when set",
   "mass_properties": "for \"typed\" and \"imported\"",
   "mass_properties_source": "one of MASS_PROPERTIES_SOURCES",
   "materials": "list[MaterialConfig]: the model's own",

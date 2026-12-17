@@ -45,7 +45,6 @@ import numpy as np
 from ..config import envelopes as library
 from ..model3d import model as model3d
 from ..model3d import shapes
-from ..model3d.geometry import rotation_matrix
 from . import common
 
 CHECK_SEGMENTS = 128  # [-] sides of curved parts for the envelope check
@@ -112,13 +111,14 @@ def _envelope(config):
         config.depth_m, config.profile, None
 
 
-def _part_vertices(part, position, rotation_deg, derived_mesh):
-    """A part's vertices in the body frame, curved shapes finely drawn."""
+def _part_vertices(part, position, rotation, derived_mesh):
+    """A part's vertices in the body frame, curved shapes finely drawn
+    (``rotation`` a matrix, ``position`` [m])."""
     if part.shape == "mesh":
         return derived_mesh.vertices
     dims = {k: float(v) for k, v in part.dimensions_m.items()}
     local = shapes.mesh(part.shape, dims, sides=part.sides, segments=CHECK_SEGMENTS)
-    return local.vertices @ rotation_matrix(rotation_deg).T + np.asarray(position, dtype=float)
+    return local.vertices @ rotation.T + position
 
 
 def _outside(h, u, v, rho, shape, dims, profile):
@@ -166,7 +166,7 @@ def launcher_check(sc, base_dir=None) -> LauncherCheck | None:
         result.notes.append("the model has no stowed configuration: the deployed one is checked")
     derived, _scene = common.derived_and_scene(sc, configuration, base_dir)
     meshes = {p.name: p.mesh for p in derived.parts if p.mesh is not None}
-    poses = model3d.poses(sc.model, configuration)
+    placed = model3d.placements(sc.model, configuration)
     axis = np.asarray(config.axis_b, dtype=float)
     axis /= np.linalg.norm(axis)
     width_axis = np.asarray(config.width_axis_b, dtype=float)
@@ -180,8 +180,8 @@ def launcher_check(sc, base_dir=None) -> LauncherCheck | None:
     for part in sc.model.parts:
         if part.name not in meshes:
             continue
-        position, rotation_deg = poses.get(part.name, (part.position_b_m, part.rotation_deg))
-        vertices = _part_vertices(part, position, rotation_deg, meshes[part.name])
+        rotation, position = placed[part.name]
+        vertices = _part_vertices(part, position, rotation, meshes[part.name])
         rel = vertices - origin
         h, u, v = rel @ axis, rel @ width_axis, rel @ depth_axis
         rho = np.hypot(u, v)

@@ -53,7 +53,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from . import shapes
-from .geometry import Mesh, rotation_matrix
+from .geometry import Mesh
 
 # A ray's own start is not a hit: distances below this (relative to the
 # model's size) are ignored, so a ray leaving a surface does not hit it.
@@ -489,20 +489,18 @@ def scene_from_model(model, derived=None, configuration: str = "deployed", base_
 
     if derived is None:
         derived = model_module.derive(model, base_dir=base_dir, configuration=configuration)
-    poses = model_module.poses(model, configuration)
+    placed = model_module.placements(model, configuration)
     built = {p.name: p for p in derived.parts if p.mesh is not None}
     parts = []
     for part in model.parts:
         if part.name not in built:
             continue
-        position, rotation_deg = poses.get(part.name, (part.position_b_m, part.rotation_deg))
-        rotation = rotation_matrix(rotation_deg)
+        rotation, position = placed[part.name]
         dims = {k: float(v) for k, v in part.dimensions_m.items()}
         if part.shape == "mesh":
-            parts.append(ScenePart(part.name, "mesh", dims, rotation, np.asarray(position, dtype=float),
-                                   mesh=built[part.name].mesh))
+            parts.append(ScenePart(part.name, "mesh", dims, rotation, position, mesh=built[part.name].mesh))
         else:
-            parts.append(ScenePart(part.name, part.shape, dims, rotation, np.asarray(position, dtype=float),
+            parts.append(ScenePart(part.name, part.shape, dims, rotation, position,
                                    sides=part.sides, segments=part.segments))
     return Scene(parts)
 

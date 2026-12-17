@@ -213,6 +213,33 @@ def poses(model, configuration: str = "deployed") -> dict:
     return {pose.part: (pose.position_b_m, pose.rotation_deg) for pose in getattr(model, "stowed", [])}
 
 
+def placements(model, configuration: str = "deployed") -> dict:
+    """``{part name: (R, p)}``: each part's rotation and position in the
+    body frame (``x_B = R x_local + p``) in ``configuration``. A part in a
+    group (slice S12) is placed in the group's frame, and the group in its
+    parent's; a part in no group is placed as it says, exactly as before
+    groups."""
+    moved = poses(model, configuration)
+    result = {}
+    for part in model.parts:
+        position, rotation_deg = moved.get(part.name, (part.position_b_m, part.rotation_deg))
+        rotation, at = rotation_matrix(rotation_deg), np.asarray(position, dtype=float)
+        for group in model.group_chain(getattr(part, "group", "")) if getattr(part, "group", "") else ():
+            frame = rotation_matrix(group.rotation_deg)
+            rotation, at = frame @ rotation, frame @ at + np.asarray(group.position_b_m, dtype=float)
+        result[part.name] = (rotation, at)
+    return result
+
+
+def group_frame(model, name: str) -> tuple[np.ndarray, np.ndarray]:
+    """``(R, p)`` of group ``name``'s frame in the body frame (identity for "")."""
+    rotation, at = np.eye(3), np.zeros(3)
+    for group in model.group_chain(name):
+        frame = rotation_matrix(group.rotation_deg)
+        rotation, at = frame @ rotation, frame @ at + np.asarray(group.position_b_m, dtype=float)
+    return rotation, at
+
+
 def derive(model, base_dir=None, cache: MeshCache | None = None, configuration: str = "deployed") -> DerivedModel:
     """See the module docstring. ``base_dir`` resolves relative mesh paths.
     ``configuration`` places the parts as deployed (their own placement)
@@ -240,17 +267,15 @@ def _placed_part(part, local_mesh, local_faces, rotation, position) -> tuple[Mes
     return local_mesh.transformed(rotation, position), faces
 
 
-def _built_part(part, moved: dict, files: dict, cache: MeshCache) -> tuple:
+def _built_part(part, placed: tuple, files: dict, cache: MeshCache) -> tuple:
     """``(body mesh, faces, rotation, position, local mass properties or
-    None, mass error or None)`` of one part, placed as deployed or as in
-    ``moved``. Raises ValueError, KeyError or MassPropertiesError when the
-    part cannot be built."""
-    placed_position, placed_rotation = moved.get(part.name, (part.position_b_m, part.rotation_deg))
-    rotation = rotation_matrix(placed_rotation)
-    position = np.asarray(placed_position, dtype=float)
+    None, mass error or None)`` of one part, placed at ``placed`` (``(R,
+    p)``, :func:`placements`). Raises ValueError, KeyError or
+    MassPropertiesError when the part cannot be built."""
+    rotation, position = placed
     shell = part.distribution == "shell"
     # Everything the placed mesh and faces depend on (review ME-10: one edit re-places one part).
-    where = (part.name, tuple(float(v) for v in placed_position), tuple(float(v) for v in placed_rotation),
+    where = (part.name, tuple(position.tolist()), tuple(rotation.ravel().tolist()),
              bool(part.in_surface_model), tuple(sorted(set(part.excluded_faces))))
     if part.shape == "mesh":
         if part.mesh_index not in files:
@@ -281,7 +306,7 @@ def _built_part(part, moved: dict, files: dict, cache: MeshCache) -> tuple:
 
 
 def _derive(model, base_dir, cache: MeshCache, configuration: str) -> DerivedModel:
-    moved = poses(model, configuration)
+    placed = placements(model, configuration)
     result = DerivedModel()
     files: dict[int, tuple[tuple, obj_io.ObjFile]] = {}
     for index, mesh_config in enumerate(model.meshes):
@@ -299,7 +324,8 @@ def _derive(model, base_dir, cache: MeshCache, configuration: str) -> DerivedMod
     for part in model.parts:
         color = tuple(float(c) for c in part.color)
         try:
-            body_mesh, faces, rotation, position, local_mass, mass_error = _built_part(part, moved, files, cache)
+            body_mesh, faces, rotation, position, local_mass, mass_error = _built_part(part, placed[part.name], files,
+                                                                                       cache)
         except (ValueError, KeyError, mp.MassPropertiesError) as exc:
             result.parts.append(DerivedPart(part.name, None, color, part.visible, str(exc)))
             result.errors.append(f"part {part.name!r}: {exc}")

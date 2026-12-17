@@ -85,9 +85,9 @@ from .thermal import ThermalConfig
 from .model import (EQUIPMENT_KINDS, FacePropertyConfig, LAUNCHER_SHAPES, LauncherConfig,  # noqa: F401
                     MASS_PROPERTIES_SOURCES, MassBudgetConfig, MATERIAL_FIELDS, MaterialConfig, MESH_UNITS,
                     MESH_UP_AXES, MODEL_DISTRIBUTIONS, MODEL_RUN_ANALYSES, MODEL_SHAPE_DIMENSIONS, MODEL_SHAPE_FACES,
-                    MODEL_SHAPES, ModelAnalysesConfig, ModelMassPropertiesConfig, ModelMeshConfig, ModelPartConfig,
-                    MountConfig, MountedEquipmentConfig, ObserverSiteConfig, _optional_angle, PartPoseConfig,
-                    SpacecraftModelConfig)
+                    MODEL_SHAPES, ModelAnalysesConfig, ModelGroupConfig, ModelMassPropertiesConfig, ModelMeshConfig,
+                    ModelPartConfig, MountConfig, MountedEquipmentConfig, ObserverSiteConfig, _optional_angle,
+                    PartPoseConfig, SpacecraftModelConfig)
 from .records import (device_import_values, device_values, equipment_values, file_state, IMPORT_FORMATS,  # noqa: F401
                       import_records, IMPORT_SOURCE_STATES, import_status, IMPORT_TARGET_FORMATS,
                       IMPORT_TARGETS, IMPORTED_EQUIPMENT_KINDS, imported_values, ImportRecord, live_value_marks,
@@ -3180,6 +3180,7 @@ class Scenario:
                 for name, cls in (("stowed", PartPoseConfig), ("face_properties", FacePropertyConfig),
                                   ("materials", MaterialConfig)):
                     model_data[name] = _records(cls, model_data.pop(name, []), f"{where}.model.{name}")
+                model_data["groups"] = _records(ModelGroupConfig, model_data.pop("groups", []), f"{where}.model.groups")
                 for name, cls in (("mass_budget", MassBudgetConfig), ("launcher", LauncherConfig)):
                     if model_data.get(name) is not None:
                         model_data[name] = _record(cls, model_data[name], f"{where}.model.{name}")
@@ -3301,22 +3302,25 @@ def _drop_unset_model_analyses(sc: dict) -> None:
     else:
         sc["budgets"] = budgets_schema.compact(sc["budgets"])
     model = sc.get("model")
-    if model is None:
-        return
+    if model is not None:
+        _drop_unset_model_fields(model)
+
+
+def _drop_unset_model_fields(model: dict) -> None:
+    """The model's own part of :func:`_drop_unset_model_analyses`: empty
+    texts, lists and records left out (groups too: slice S12, GR-1)."""
     for part in model.get("parts", []):
-        for name in ("material", "maturity", "subsystem", "source_id"):
+        for name in ("material", "maturity", "subsystem", "source_id", "group"):
             if part.get(name) == "":
                 part.pop(name, None)
-    for name in ("equipment", "stowed", "face_properties", "materials"):
+    for name in ("equipment", "stowed", "face_properties", "materials", "groups"):
         if not model.get(name):
             model.pop(name, None)
+    for group in model.get("groups", []):
+        if group.get("parent") == "":
+            group.pop("parent")
     for item in model.get("equipment", []):
-        item["mount"] = _compact(item["mount"])
-        for name in ("maturity", "subsystem", "source_id"):
-            if item.get(name) == "":
-                item.pop(name)
-        if item.get("thrust_n") is None:
-            item.pop("thrust_n")
+        _drop_unset_equipment_fields(item)
     for name in ("face_properties", "materials"):
         if name in model:
             model[name] = [_compact(entry) for entry in model[name]]
@@ -3325,6 +3329,16 @@ def _drop_unset_model_analyses(sc: dict) -> None:
             model.pop(name, None)
         else:
             model[name] = _compact(model[name])
+
+
+def _drop_unset_equipment_fields(item: dict) -> None:
+    """An equipment item of the model, saved without its unset fields."""
+    item["mount"] = _compact(item["mount"])
+    for name in ("maturity", "subsystem", "source_id"):
+        if item.get(name) == "":
+            item.pop(name)
+    if item.get("thrust_n") is None:
+        item.pop("thrust_n")
 
 
 def _record(cls, data, where: str):

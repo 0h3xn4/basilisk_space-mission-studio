@@ -31,7 +31,9 @@ The positions moved (:func:`move_origin`):
 - the 3D model: each part's ``position_b_m``, each mounted equipment's
   ``mount.position_m`` (when it is not given in a part's frame), each
   stowed pose's ``position_b_m``, the launcher's ``origin_b_m`` and typed
-  mass properties' ``center_of_mass_b_m``;
+  mass properties' ``center_of_mass_b_m``. A part in a group, and its
+  stowed pose, are in the group's frame: the outermost groups move
+  instead (slice S12);
 - the spacecraft: ``center_of_mass_b_m``, each sensor's and actuator's
   ``mount.position_m`` (when not in a part's frame) and its ``r_B``
   (thruster) or ``rWB_B`` (wheel), the RF antenna's mount (when not in a
@@ -76,10 +78,17 @@ def move_model_origin(model, d) -> list[str]:
     moved = []
     if model is None:
         return moved
+    grouped = {part.name for part in model.parts if getattr(part, "group", "")}
     for part in model.parts:
-        part.position_b_m = _moved(part.position_b_m, d)
-    if model.parts:
-        moved.append(f"{len(model.parts)} part(s)")
+        if part.name not in grouped:
+            part.position_b_m = _moved(part.position_b_m, d)
+    if len(model.parts) > len(grouped):
+        moved.append(f"{len(model.parts) - len(grouped)} part(s)")
+    outer = [group for group in getattr(model, "groups", []) if not group.parent]
+    for group in outer:
+        group.position_b_m = _moved(group.position_b_m, d)
+    if outer:
+        moved.append(f"{len(outer)} group(s)")
     count = 0
     for item in model.equipment:
         if item.mount is not None and item.mount.position_m is not None and not item.mount.part:
@@ -87,10 +96,11 @@ def move_model_origin(model, d) -> list[str]:
             count += 1
     if count:
         moved.append(f"{count} mounted equipment")
-    for pose in model.stowed:
+    poses = [pose for pose in model.stowed if pose.part not in grouped]
+    for pose in poses:
         pose.position_b_m = _moved(pose.position_b_m, d)
-    if model.stowed:
-        moved.append(f"{len(model.stowed)} stowed pose(s)")
+    if poses:
+        moved.append(f"{len(poses)} stowed pose(s)")
     if model.launcher is not None:
         model.launcher.origin_b_m = _moved(model.launcher.origin_b_m, d)
         moved.append("the launcher's separation plane")

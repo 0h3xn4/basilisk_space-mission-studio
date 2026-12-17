@@ -102,7 +102,7 @@ keys. **Exports › All exports** lists each export and where you make it.
 | Space weather | CelesTrak CSV or TXT | **Reference data** window, **Import file...**; **Scenario › Environment** |
 | Solar activity prediction | NASA MSFC table (`.txt`) | **Scenario › Environment** |
 | Earth orientation | NAIF Earth PCK (`.bpc`, `.cmt`) | **Reference data** window, **Import file...**; `earth-orientation --import` |
-| 3D shapes | Wavefront OBJ (`.obj`, with its `.mtl`), STL, glTF (`.gltf`, `.glb`) | 3D model editor, **Import mesh...** |
+| 3D shapes | Wavefront OBJ (`.obj`, with its `.mtl`), STL, glTF (`.gltf`, `.glb`), STEP (`.step`, `.stp`, with the optional STEP reader) | 3D model editor, **Import mesh...** |
 | Mass properties | JSON or CSV | 3D model editor, **Mass properties**, **Import file...** |
 | IDM-CIC model | `.idm` (IDM-CIC is © CNES; read only) | 3D model editor, **Import IDM-CIC model...**; `idm-import`, `idm-info` |
 | Flight software | A program that follows the SIL contract | A run in **SIL** mode; `sil --binary` |

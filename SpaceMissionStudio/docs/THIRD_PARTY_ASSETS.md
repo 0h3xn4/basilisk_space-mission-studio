@@ -140,6 +140,17 @@ files above; the SIL Open Font License 1.1 allows fonts embedded in
 documents. The PDFs committed in `docs/pdf/` (decision PDF-21) hold
 only this project's text and images and these fonts.
 
+## Optional, installed by the user (not in the installers)
+
+| Package | Version (`step` extra) | Licence | Used for |
+|---|---|---|---|
+| cascadio | `==0.1.1` (pinned) | MIT; its wheels contain Open CASCADE Technology (LGPL-2.1 with the OCCT exception), linked into `cascadio/_core` | The 3D model editor's STEP import (review slice S11): STEP to glTF in memory |
+
+`pip install "spacemissionstudio[step]"` installs it. The installers,
+the `.deb` and the setup program do not contain it (decision ST-1), so
+they bundle no Open CASCADE code. CI installs it for the tests only
+(`packaging/constraints-dev.txt`), and pip-audit checks it there.
+
 ## In the installers (the bundled Python)
 
 The `.deb` and the Windows setup program carry a whole Python
