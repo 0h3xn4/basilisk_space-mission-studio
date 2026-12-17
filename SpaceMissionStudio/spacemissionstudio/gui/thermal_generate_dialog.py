@@ -40,7 +40,7 @@ from ..thermal import mesh as mesh_module
 from .model_worker import SerialWorker
 from .theme import set_role
 from .theme.dialogs import prepare
-from .thermal_map import prepare_drawing
+from .thermal_map import prepare_drawing, preview_figure
 from .widgets import ComboBox, NumberField
 
 #: The table's columns: (heading, tooltip).
@@ -63,6 +63,7 @@ CONTACT_PRESETS = (("Bare bolted joint", library.BARE_JOINT_W_M2_K),
                    ("Joint with a filler", library.FILLED_JOINT_W_M2_K),
                    ("Typed", None))
 PREVIEW_DELAY_MS = 300  # a change waits this long for the next before the preview is made again
+CAPTION = "Each node in its own colour; grey: left out"
 
 
 class GenerateThermalDialog(QDialog):
@@ -80,10 +81,13 @@ class GenerateThermalDialog(QDialog):
         self._materials = [""] + [m for m in materials if m]
         self._geom = None
         self.generated: generate.Generated | None = None
+        self._figure: tuple | None = None  # (edges, (figure, JSON text)) of the preview shown
         self._shown_options = None
         self._suggested = mesh_module.suggested_element_size_m(spacecraft.model)
         self._worker = SerialWorker(self)
         self._worker.finished.connect(self._on_generated)
+        self._drawer = SerialWorker(self)  # the preview's figure again, for the edges switch
+        self._drawer.finished.connect(self._on_drawn)
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.setInterval(PREVIEW_DELAY_MS)
@@ -298,7 +302,7 @@ class GenerateThermalDialog(QDialog):
 
     def busy(self) -> bool:
         """A preview is waiting or being made."""
-        return self._timer.isActive() or self._worker.busy
+        return self._timer.isActive() or self._worker.busy or self._drawer.busy
 
     def _refresh(self) -> None:
         try:
@@ -307,14 +311,16 @@ class GenerateThermalDialog(QDialog):
             self.summary_label.setText(str(exc))
             return
         spacecraft, base_dir, geom = self._spacecraft, self._base_dir, self._geom
+        edges, revision = self.edges_check.isChecked(), self.preview.revision
 
         def job():
             built = geom if geom is not None else geometry.build(
                 spacecraft.model, base_dir, arrays=list(getattr(spacecraft, "solar_arrays", None) or []))
             made = generate.generate(spacecraft, base_dir, geom=built, options=options)
-            if made.mesh is not None:
-                prepare_drawing(made.mesh)  # the triangles and outlines, here and not on the GUI thread
-            return options, built, made
+            figure = None
+            if made.mesh is not None:  # the drawing and its JSON (about 50 ms) here, not on the GUI thread
+                figure = _built(made, edges, revision)
+            return options, built, made, figure
 
         self._worker.request(job)
 
@@ -323,7 +329,7 @@ class GenerateThermalDialog(QDialog):
             self.generated = None
             self.summary_label.setText(f"Could not generate: {error}")
             return
-        self._shown_options, self._geom, self.generated = result
+        self._shown_options, self._geom, self.generated, self._figure = result
         made = self.generated
         elements = len(made.mesh.elements) if made.mesh is not None else 0
         self.summary_label.setText(f"{len(made.thermal.nodes)} nodes, {elements} elements, "
@@ -332,8 +338,27 @@ class GenerateThermalDialog(QDialog):
         self._show_preview()
 
     def _show_preview(self, *_args) -> None:
+        """Show the worker's figure; with the edges switched since, have it
+        drawn again in the worker."""
         made = self.generated
-        if made is None or made.mesh is None:
+        if made is None or made.mesh is None or self._figure is None:
             return
-        caption = "Each node in its own colour; grey: left out"
-        self.preview.show_mesh_preview(made.mesh, made.owner, caption, self.edges_check.isChecked())
+        edges = self.edges_check.isChecked()
+        if self._figure[0] != edges:
+            revision = self.preview.revision
+            self._drawer.request(lambda: (made, _built(made, edges, revision)))
+            return
+        self.preview.show_built_preview(made.mesh, made.owner, CAPTION, edges, self._figure[1])
+
+    def _on_drawn(self, result, _error: str) -> None:
+        if result is None or result[0] is not self.generated:
+            return
+        self._figure = result[1]
+        self._show_preview()
+
+
+def _built(made, edges: bool, revision: int) -> tuple:
+    """``(edges, (figure, JSON text))`` of ``made``'s preview (in a worker)."""
+    prepare_drawing(made.mesh)
+    figure = preview_figure(made.mesh, made.owner, CAPTION, edges, revision=revision)
+    return edges, (figure, figure.to_json())

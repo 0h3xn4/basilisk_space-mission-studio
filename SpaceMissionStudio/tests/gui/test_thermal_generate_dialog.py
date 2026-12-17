@@ -17,7 +17,7 @@
 """The Generate dialog of the thermal model editor (decision TG-01): its
 preview follows the choices in a worker, Generate is enabled only for a
 current preview, a bad number names its cell, and the preview figure
-colours each element by its node within the GUI thread's 50 ms."""
+shows each element in its node's colour within the GUI thread's 50 ms."""
 
 import sys
 from pathlib import Path
@@ -111,16 +111,13 @@ def test_typed_contact_coefficient(qtbot, dialog):
     assert {c.contact_coefficient_w_m2_k for c in dialog.generated.thermal.conductors} == {500.0}
 
 
-def test_the_preview_figure_is_made_within_the_gui_threads_budget(dialog):
-    """Drawing the preview of the default model (about 2500 elements) in
-    the GUI thread takes under 50 ms; its triangles and outlines were made
-    in the worker."""
-    from spacemissionstudio.gui import thermal_map
-
+def test_the_preview_is_shown_within_the_gui_threads_budget(qtbot, dialog):
+    """The preview of the default model (about 2500 elements) is drawn and
+    turned into JSON in the worker; showing it takes the GUI thread under
+    50 ms. Switching the edges off draws it again, without them."""
     made = dialog.generated
     assert len(made.mesh.elements) > 1000 and made.mesh.drawing is not None
-
-    def draw():
-        thermal_map.preview_figure(made.mesh, made.owner, "preview").to_json()
-
-    assert best_of(draw) * 1000.0 < _GUI_THREAD_MS
+    assert best_of(dialog._show_preview) * 1000.0 < _GUI_THREAD_MS
+    dialog.edges_check.setChecked(False)
+    _settled(qtbot, dialog)
+    assert [t.name for t in dialog.preview.figure.data] == ["elements"]

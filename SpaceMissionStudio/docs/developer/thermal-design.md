@@ -467,7 +467,7 @@ untouched); a node with `mesh` takes the new path.
 | `thermal/results.py` | `summarise_meshed` (named-node means, extremes, exact flows) and `ElementField` |
 | `thermal/records.py` | `thermal_<case>_elements.csv` and `thermal_<case>_element_temperature.csv` |
 | `gui/thermal_map.py` | The banded map: `temperature_map` (meshed and lumped), `map_figure` (Plotly, one flat colour per element, a discrete colour bar, out-of-range bands, edges, caption); `preview_figure`, the Generate dialog's mesh in node colours |
-| `gui/thermal_generate_dialog.py` | The Generate dialog (TG-01): `GenerateThermalDialog`, its choices as `thermal.generate.GenerateOptions` and `PartChoice`, the model and the drawing made in a `SerialWorker` |
+| `gui/thermal_generate_dialog.py` | The Generate dialog (TG-01): `GenerateThermalDialog`, its choices as `thermal.generate.GenerateOptions` and `PartChoice`, the model, the drawing and the figure's JSON made in a `SerialWorker` |
 
 Design choices, each a decision of the PR's fragment:
 

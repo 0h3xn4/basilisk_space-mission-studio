@@ -11,8 +11,9 @@
   shell thickness and conductivity, the node's material and a coating
   for all its faces. A node of several parts takes their smallest
   element size and the first thickness and conductivity given. The
-  model and the preview's triangles are made in a `SerialWorker`, about
-  0.3 s after the last change; Generate is enabled only for a current
+  model and the preview's figure with its JSON (about 50 ms for 2500
+  elements) are made in a `SerialWorker`, about 0.3 s after the last
+  change; Generate is enabled only for a current
   preview. The choices go into the section's usual records, so the file
   format does not change. Rationale: the owner's choice; a saved recipe
   would change the format and can come later. `thermal --generate`

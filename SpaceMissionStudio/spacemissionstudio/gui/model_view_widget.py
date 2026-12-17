@@ -654,6 +654,19 @@ class ModelViewWidget(QWidget):
                                 revision=self._revision)
         self._show_figure((figure, figure.to_json()), "")
 
+    def show_built_preview(self, mesh, owner: dict, caption: str, edges: bool, built: tuple) -> None:
+        """Show a mesh preview whose figure and JSON text (``built``) a
+        worker made (:func:`thermal_map.preview_figure`): the GUI thread
+        only hands the text to the page. A theme change draws it again."""
+        self._figure_worker.cancel()
+        self._map = ("preview", (mesh, owner, caption, edges))
+        self._show_figure(built, "")
+
+    @property
+    def revision(self) -> int:
+        """The view's revision: a figure made with it keeps the user's camera."""
+        return self._revision
+
     @property
     def drawing(self) -> bool:
         """A detailed model's figure is being built in the worker."""
