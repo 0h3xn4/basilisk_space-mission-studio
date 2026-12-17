@@ -71,6 +71,8 @@ class DerivedPart:
     color: tuple[float, float, float]
     visible: bool
     error: str | None = None
+    # Body frame; None when the part has no mass that counts (its share of ``DerivedModel.computed``).
+    mass_properties: mp.MassProperties | None = None
 
 
 @dataclass
@@ -231,12 +233,14 @@ def derive(model, base_dir=None, cache: MeshCache | None = None, configuration: 
             result.parts.append(DerivedPart(part.name, None, color, part.visible, str(exc)))
             result.errors.append(f"part {part.name!r}: {exc}")
             continue
-        result.parts.append(DerivedPart(part.name, local_mesh.transformed(rotation, position), color, part.visible))
+        derived_part = DerivedPart(part.name, local_mesh.transformed(rotation, position), color, part.visible)
+        result.parts.append(derived_part)
         if part.counts_toward_mass and part.mass_kg > 0.0:
             if mass_error is not None:
                 result.errors.append(f"part {part.name!r}: {mass_error}")
             else:
-                bodies.append(mp.placed(local_mass, rotation, position))
+                derived_part.mass_properties = mp.placed(local_mass, rotation, position)
+                bodies.append(derived_part.mass_properties)
         if part.in_surface_model:
             excluded = set(part.excluded_faces)
             for face in surfaces.placed_faces(local_faces, rotation, position):

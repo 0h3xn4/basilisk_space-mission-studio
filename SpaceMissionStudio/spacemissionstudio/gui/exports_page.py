@@ -126,6 +126,9 @@ EXPORTS = (
            "lineage, as in trace.json"),
     Export("model_obj", "3D model", "OBJ and MTL", "Tools › 3D Model... › Export .obj...", "<spacecraft>.obj",
            "None"),
+    Export("model_mass_report", "Mass properties report", "JSON or CSV; parts table CSV",
+           "Tools › 3D Model... › Mass report › Export report...", "<spacecraft>-mass.json",
+           "In the JSON: the spacecraft's name"),
 )
 _HEADERS = ("Export", "Last written\n[UTC]", "Format", "Made in", "Default destination", "Provenance")
 _LAST = 1  # the column of the time last written

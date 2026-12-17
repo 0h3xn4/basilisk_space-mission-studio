@@ -96,7 +96,7 @@ class ExportsMixin:
 
     def _on_export_open_requested(self, key: str) -> None:
         """Exports › All exports: the view that makes export ``key``."""
-        if key == "model_obj":
+        if key in ("model_obj", "model_mass_report"):
             self.on_open_3d_model()
             return
         if key == "ccsds_orbits":
