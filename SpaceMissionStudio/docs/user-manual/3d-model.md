@@ -123,7 +123,7 @@ all its parts move with it. A group can be in another group.
 | Control | What it does |
 |---|---|
 | **Group** (settings of a part) | Puts the part in a group, or in none. The part stays where it is. Its position and rotation then show the values in the frame of the group |
-| **Ungroup** (Groups tab) | Takes the group apart. Its parts and groups stay where they are |
+| **Remove group** (Groups tab) | Takes the group apart. Its parts and groups stay where they are |
 | **Mirror copy** (Groups tab) | Adds a mirrored copy of the group, with all its parts, across the plane x = 0, y = 0 or z = 0. The names have +y and −y swapped (for the y plane) |
 | **Filter parts** (above the list) | Shows only the parts whose name, shape or group holds the text |
 | Selected parts button (beside the filter) | Changes all the selected parts in one step: put them in a group, show or hide them, count their mass or not, make their faces facets or not, or set their material |

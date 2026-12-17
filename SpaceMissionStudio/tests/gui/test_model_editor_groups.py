@@ -157,7 +157,7 @@ def test_placement_helpers_work_in_the_body_frame_for_a_grouped_part(qtbot):
 
 
 def test_ungroup_and_mirror_copy_from_the_tab(qtbot):
-    """Mirror copy adds the mirrored group with its parts; Ungroup takes a
+    """Mirror copy adds the mirrored group with its parts; Remove group takes a
     group apart with its parts where they were."""
     dialog = _editor(qtbot)
     _select(dialog, "panel +y", "hinge +y")

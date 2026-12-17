@@ -75,7 +75,7 @@ class GroupsTab(QWidget):
         own_tooltip(self.new_button, "Puts the parts selected in the parts list in a new group. They stay where "
                                      "they are.")
         self.new_button.clicked.connect(lambda: self.group_selected())  # not clicked's bool as the name
-        self.ungroup_button = QPushButton("Ungroup")
+        self.ungroup_button = QPushButton("Remove group")
         own_tooltip(self.ungroup_button, "Takes the selected group apart. Its parts and groups stay where they are.")
         self.ungroup_button.clicked.connect(lambda: self.ungroup_current())
         self.mirror_button = QToolButton()
@@ -145,6 +145,8 @@ class GroupsTab(QWidget):
                 child.setData(0, _GROUP_ROLE + 1, part.name)
                 items[part.group].addChild(child)
         self.tree.expandAll()
+        if keep not in items and self._model.groups:  # a model with groups opens with its first one shown
+            keep = self._model.groups[0].name
         if keep in items:
             self.tree.setCurrentItem(items[keep])
         self._loading = False
@@ -210,7 +212,7 @@ class GroupsTab(QWidget):
             return False
         groups.ungroup(self._model, group.name)
         self.refresh()
-        self.changed.emit(f"Ungroup {group.name}")
+        self.changed.emit(f"Remove group {group.name}")
         return True
 
     def mirror_current(self, plane: str):
