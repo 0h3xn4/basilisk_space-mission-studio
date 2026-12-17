@@ -3705,13 +3705,30 @@ Basilisk.
    actuators).
 2. On **Software › Projects**, press **Export...** on its card.
 3. Choose an empty folder.
-4. Build and test the project:
+4. Press **Build** on its card (`Ctrl+B`).
+   The app builds `fsw_host` and `fsw_adapter_host` with the compiler of
+   **Settings › Firmware**. The card then names the programs, the
+   compiler and the time. It lists each warning or error with its file
+   and line. **Run** in SIL mode then finds `fsw_host` by
+   itself. Or build and test the project in a terminal:
 
    ```sh
    cmake -S <folder> -B <folder>/build
    cmake --build <folder>/build
    ctest --test-dir <folder>/build
    ```
+
+**Build in the app.** The build reads a copy of the folder, so a file
+that you save during the build does not change it. It compiles each
+`.c` file of `basilisk/`, `generated/` and `adapter/`, and puts the
+programs in the data folder of the app, not in the export. A second
+**Build** with the same files and compiler uses the same programs again.
+**Cancel Build** stops the build.
+
+Each build writes a record, `build.json`, with the compiler, each
+command line, the warnings and a SHA-256 of each file and program. The
+**Run** page takes the program from that record. A file that you add to
+`adapter/` is built too. For a library of your own, use CMake.
 
 The export records a short run of the scenario (200 flight-software
 steps) and writes these files:

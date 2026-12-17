@@ -204,3 +204,43 @@ def test_the_sil_panel_names_where_its_program_came_from(qtbot, tmp_path):
     report.binary = str(tmp_path / "elsewhere" / "fsw_host")
     widget.show_sil_report(report)
     assert widget.comparison.origin_label.text().startswith("Not built from")
+
+
+@pytest.mark.requires_basilisk
+@pytest.mark.requires_c_toolchain
+def test_build_on_the_card_builds_the_export_and_shows_its_findings(qtbot, tmp_path):
+    """Review FSW-UX-02 (slice SW-06): Build on an exported card builds
+    fsw_host and fsw_adapter_host in a worker with the FIL pipeline; the
+    card says "Building..." meanwhile, then what was built, with which
+    compiler and how many warnings. A second Build reuses the build. A
+    card without an export has Build off with the reason; Ctrl+B builds
+    the only exported card."""
+    from spacemissionstudio.fil.export_build import latest_programs
+    from spacemissionstudio.fsw_export.records import export_flight_software
+    from spacemissionstudio.gui.fsw_workbench_widget import FlightSoftwareWidget
+
+    scenario = _scenario()
+    _, record = export_flight_software(scenario, "sat-1", tmp_path / "export", steps=10)
+    scenario.fsw_exports = [record]
+    widget = FlightSoftwareWidget()
+    qtbot.addWidget(widget)
+    widget.set_scenario(scenario)
+    widget._refresh()
+    card = widget.card("sat-1")
+    assert card.build_button.isEnabled() and not widget.card("probe").build_button.isEnabled()
+    assert "no export yet" in widget.card("probe").build_button.toolTip()
+    card.build_button.click()
+    assert card.badge.text() == "Building..." and card.build_button.text() == "Cancel Build"
+    qtbot.waitUntil(lambda: widget.build_result("sat-1") is not None, timeout=180000)
+    widget.wait_for_build()
+    result = widget.build_result("sat-1")
+    assert result.succeeded, result.error
+    assert card.build_line.text().startswith("Built fsw_adapter_host and fsw_host with ")
+    assert card.badge.text() == "Up to date" and card.build_button.text() == "Build"
+    assert set(latest_programs(tmp_path / "export")) == {"fsw_host", "fsw_adapter_host"}
+    widget.show()
+    qtbot.waitExposed(widget)
+    widget.build_action.trigger()  # Ctrl+B: the only exported card
+    qtbot.waitUntil(lambda: widget.build_result("sat-1") is not result, timeout=180000)
+    widget.wait_for_build()
+    assert widget.build_result("sat-1").reused and card.build_line.text().startswith("Up to date:")

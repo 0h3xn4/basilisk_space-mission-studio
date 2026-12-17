@@ -65,14 +65,37 @@ _TRANSPORTS = (("Automatic (Unix socket, TCP on Windows)", "auto"), ("Unix-domai
 
 
 def default_program(export_folder: Path | None) -> Path | None:
-    """The export's built ``fsw_host`` when there is one."""
+    """The export's built ``fsw_host``: the newest of the app's own build
+    (Build on the export card, SW-06; taken from its build record, its
+    SHA-256 checked) and a CMake build in ``<export>/build``."""
     if export_folder is None:
         return None
+    from ..fil.export_build import latest_programs
+
+    found = []
     for relative in ("build/fsw_host", "build/Release/fsw_host.exe", "build/Debug/fsw_host.exe", "build/fsw_host.exe"):
         candidate = export_folder / relative
         if candidate.is_file():
-            return candidate
-    return None
+            found.append(candidate)
+            break
+    built = latest_programs(export_folder).get("fsw_host")
+    if built is not None:
+        found.append(built)
+    if not found:
+        return None
+    return max(found, key=lambda p: p.stat().st_mtime)
+
+
+def app_built(path: Path | None, export_folder: Path | None) -> bool:
+    """``path`` is a program of the app's own build of the export (SW-06)."""
+    if path is None or export_folder is None:
+        return False
+    from ..fil.export_build import builds_folder
+
+    try:
+        return path.resolve().is_relative_to(builds_folder(export_folder).resolve())
+    except OSError:
+        return False
 
 
 def _settings() -> QSettings:
@@ -93,6 +116,9 @@ def program_kind(path: Path | None, export_folder: Path | None) -> str:
     if path is None:
         return ""
     stem = path.name.removesuffix(".exe")
+    if app_built(path, export_folder):
+        return ("The export's own flight software (fsw_host), built in the app: it matches the simulation by design."
+                if stem == "fsw_host" else "Your adapter build (fsw_adapter_host) of this export, built in the app.")
     inside = False
     if export_folder is not None:
         try:
@@ -129,6 +155,7 @@ class SilRunDialog(QDialog):
         super().__init__(parent)
         self._scenario_key = scenario_key
         self._remembered_program = ""  # the program path taken from the settings, while it is the one shown
+        self._default_shown = ""  # the export's build as the form set it (followed when a newer build appears)
         self.setWindowTitle(f"Run {spacecraft_name}'s flight software in the loop")
         self._spacecraft_name = spacecraft_name
         self._export_folder = export_folder
@@ -220,6 +247,7 @@ class SilRunDialog(QDialog):
         layout.addWidget(self.buttons)
 
         program = default_program(export_folder)
+        self._default_shown = str(program) if program is not None else ""  # the export's build, set by the form
         recalled = self._recall()
         if recalled is not None:
             program = recalled
@@ -376,15 +404,20 @@ class SilRunDialog(QDialog):
         text = self.path_edit.text().strip()
         if not text or (old_default is not None and Path(text) == old_default):
             program = default_program(export_folder)
+            self._default_shown = str(program) if program is not None else ""
             self.path_edit.setText(str(program) if program is not None else "")
         self._watch()
 
     def refresh_program(self) -> None:
         """Look again: the export's build when no program is chosen yet; a
         rebuild of the chosen one (:meth:`recheck`)."""
-        if not self.path_edit.text().strip():
-            program = default_program(self._export_folder)
+        text = self.path_edit.text().strip()
+        program = default_program(self._export_folder)
+        if not text or (self._default_shown and text == self._default_shown and program is not None
+                        and str(program) != text):
+            # Nothing chosen, or the form shows the export's build and a newer one exists (Build on the card).
             if program is not None:
+                self._default_shown = str(program)
                 self.path_edit.setText(str(program))
             return
         self.recheck()
@@ -437,8 +470,9 @@ class SilRunDialog(QDialog):
             if self._export_folder is None:
                 return (f"No program chosen: export {self._spacecraft_name}'s flight software on Software › "
                         "Projects and build it, or choose a program with Browse... beside Program.")
-            return (f"Not built yet: build the export in {self._export_folder / 'build'} ({_MANUAL_SECTION}), or "
-                    "choose a program with Browse... beside Program. The page finds the build by itself.")
+            return (f"Not built yet: press Build on {self._spacecraft_name}'s card in Software › Projects, or build "
+                    f"the export in {self._export_folder / 'build'} ({_MANUAL_SECTION}), or choose a program with "
+                    "Browse... beside Program. The page finds the build by itself.")
         changed = self.recheck()
         if changed and self._rebuilt:
             self.consent_check.setFocus()

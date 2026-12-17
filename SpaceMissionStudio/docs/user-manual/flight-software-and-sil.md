@@ -8,14 +8,19 @@ the loop, SIL).
 
 **Before you start:** the spacecraft needs an **FSW mode**
 ([Attitude and hardware](attitude-and-hardware.md)). To build the
-result, you need a C compiler and CMake.
+result, you need a C compiler. CMake is needed only to build in a
+terminal.
 
 1. Click **Software** on the navigation rail, then **Projects** in its
    list (or **Tools › Flight Software**).
    You should see one card for each spacecraft.
 2. On the card of the spacecraft, click **Export...**.
 3. Choose an empty folder.
-4. Build and test the project:
+4. Click **Build** on the card (`Ctrl+B`).
+   The app builds the programs with the compiler of **Settings ›
+   Firmware**. You should see the programs, the compiler and each
+   warning on the card.
+5. Or build and test the project in a terminal:
 
    ```sh
    cmake -S <folder> -B <folder>/build
@@ -53,7 +58,8 @@ The export does not include:
 ## Fly the flight software in the loop
 
 1. Export and build the project (above).
-   The program is `<folder>/build/fsw_host`. For flight software of your
+   The program is `fsw_host`: the form finds it after **Build**, or in
+   `<folder>/build` after CMake. For flight software of your
    own, build `fsw_adapter_host` from the folder `adapter/` of the
    export. Its `ADAPTER_GUIDE.md` tells how.
 2. Set the run mode beside **Run** in the top bar to

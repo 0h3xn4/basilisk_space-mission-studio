@@ -1,0 +1,479 @@
+#
+#  SpaceMissionStudio
+#
+#  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+#
+#  Licensed under the EUPL
+#
+#  SPDX-License-Identifier: EUPL-1.2
+#
+#  The European Union Public Licence v. 1.2 is in the files LICENSE
+#  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+#  of every package. Third-party components, each under its own licence,
+#  are listed in THIRD_PARTY_NOTICES.
+#
+#
+#
+#
+
+"""The build pipeline of firmware in the loop (slices FIL-04 and FIL-05;
+design ``docs/developer/firmware-in-the-loop-design.md`` section 11).
+
+:func:`build` runs these steps, in the caller's worker thread, with
+progress and cancel:
+
+1. **Snapshot.** The source folder's files are copied into a new folder
+   and hashed (SHA-256). The build reads only the snapshot, so a file
+   that changes during the build cannot give a program that matches no
+   record. Limits: :data:`MAX_FILES` files, :data:`MAX_BYTES` bytes;
+   hidden folders and files and ``build*`` folders are left out; a
+   symbolic link that leaves the folder is refused.
+2. **Key.** The build key is a SHA-256 over the snapshot's hashes, the
+   targets, the flags, the interface version and the compiler's identity
+   (path, version text, modification time). A successful build with that
+   key is reused: its program is checked against its record and taken.
+3. **Compile.** One compiler call per source file, at most one per CPU
+   core and at most :data:`MAX_PARALLEL`, each limited to
+   :data:`COMPILE_TIMEOUT_S`. No shell: each call is a list of arguments.
+4. **Link** each target into ``bin/<program>`` (``.exe`` on Windows).
+5. **Probe** each program that names a probe (``fsw_host info``): a
+   program that does not start fails the build.
+6. **Record** ``build.json`` (:data:`RECORD_NAME`) in the build's folder
+   (design section 11.4): the key, the compiler, every command line, the
+   findings (:mod:`.diagnostics`), the SHA-256 of each snapshot file and
+   each program, the interface, the time and the app's version. A failed
+   build is recorded too, and never reused.
+
+The newest :data:`KEEP_BUILDS` builds of each builds folder are kept.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import secrets
+import shutil
+import stat
+import subprocess  # noqa: S404 -- the compilers are programs; each call is a fixed argument list
+import sys
+import time
+from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+
+from ..hashing import file_sha256
+from . import compilers as _compilers
+from . import diagnostics
+from .compilers import Cancelled, Compiler
+from .flags import FlagOptions, check, compile_flags, link_flags
+
+MAX_FILES = 2000
+MAX_BYTES = 50 * 1024 * 1024  # [B]
+COMPILE_TIMEOUT_S = 60.0  # [s] one compile (design section 11.1)
+LINK_TIMEOUT_S = 120.0  # [s] one link
+PROBE_TIMEOUT_S = 20.0  # [s] the program's own "info"
+ZIG_TIMEOUT_S = 300.0  # [s] zig builds its C runtime at the first use (FIL-02's probe limit)
+MAX_PARALLEL = 8
+KEEP_BUILDS = 5
+RECORD_NAME = "build.json"
+RECORD_FORMAT = 1
+
+
+class BuildError(Exception):
+    """The build cannot start: a refused flag, a path that leaves the
+    folder, a snapshot over its limits, no compiler."""
+
+
+@dataclass(frozen=True)
+class Target:
+    """One program: its sources (paths relative to the source folder), its
+    own defines and include folders, and the arguments of its probe
+    (``("info",)``; empty: no probe)."""
+
+    program: str
+    sources: tuple[str, ...]
+    defines: tuple[str, ...] = ()
+    include_dirs: tuple[str, ...] = ()
+    probe: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class BuildSpec:
+    """What to build. ``generated``: path prefixes of the files the app
+    wrote (a finding there is the app's bug). ``interface``: the contract
+    the programs follow, for the record and the key."""
+
+    source_folder: Path
+    targets: tuple[Target, ...]
+    options: FlagOptions = field(default_factory=FlagOptions)
+    generated: tuple[str, ...] = ()
+    interface: dict = field(default_factory=dict)
+
+
+@dataclass
+class BuildResult:
+    """The outcome: the build's folder and key, the programs (target name
+    to path), the findings, the record, whether a build was reused, and
+    the reason when it failed."""
+
+    key: str
+    folder: Path
+    programs: dict[str, Path]
+    findings: list[diagnostics.Finding]
+    record: dict
+    reused: bool = False
+    error: str = ""
+    seconds: float = 0.0
+
+    @property
+    def succeeded(self) -> bool:
+        return not self.error
+
+
+# ---- the snapshot -------------------------------------------------------------------------------------------
+
+def _left_out(relative: Path) -> bool:
+    return any(part.startswith(".") for part in relative.parts) or \
+        any(part.lower().startswith("build") for part in relative.parts[:-1])
+
+
+def snapshot(source_folder: Path, destination: Path, cancelled: Callable[[], bool] | None = None) -> dict[str, str]:
+    """Copy ``source_folder``'s files into ``destination`` (see the module
+    docstring); ``{relative path: SHA-256}``, the paths with ``/``."""
+    root = source_folder.resolve()
+    if not root.is_dir():
+        raise BuildError(f"the source folder {source_folder} is not a folder")
+    files: list[tuple[Path, Path]] = []
+    total = 0
+    for path in sorted(root.rglob("*")):
+        relative = path.relative_to(root)
+        if _left_out(relative):
+            continue
+        if path.is_symlink():
+            target = path.resolve()
+            if not target.is_relative_to(root):
+                raise BuildError(f"{relative.as_posix()} is a link to {target}, outside the source folder")
+        if not path.is_file():
+            continue
+        files.append((path, relative))
+        total += path.stat().st_size
+        if len(files) > MAX_FILES:
+            raise BuildError(f"the source folder holds more than {MAX_FILES} files (hidden and build* folders "
+                             "left out): choose the folder of the code only")
+        if total > MAX_BYTES:
+            raise BuildError(f"the source folder holds more than {MAX_BYTES // (1024 * 1024)} MB: choose the folder of "
+                             "the code only")
+    hashes: dict[str, str] = {}
+    for path, relative in files:
+        if cancelled is not None and cancelled():
+            raise Cancelled
+        target = destination / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, target)
+        hashes[relative.as_posix()] = file_sha256(target)
+    return hashes
+
+
+# ---- the key ------------------------------------------------------------------------------------------------
+
+def compiler_identity(compiler: Compiler) -> dict:
+    """The compiler as the key and the record name it: its command, family,
+    version text, target and the executable's size and modification time."""
+    try:
+        info = Path(compiler.path).stat()
+        stamp = [info.st_size, info.st_mtime_ns]
+    except OSError:
+        stamp = None
+    return {"command": list(compiler.command), "name": compiler.name, "kind": compiler.kind, "version": compiler.version,
+            "target": compiler.target, "version_text": compiler.version_text, "stamp": stamp}
+
+
+def build_key(hashes: dict[str, str], spec: BuildSpec, compiler: Compiler) -> str:
+    data = {"sources": hashes, "targets": [asdict(t) for t in spec.targets], "options": asdict(spec.options),
+            "interface": spec.interface, "compiler": compiler_identity(compiler), "format": RECORD_FORMAT}
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+# ---- the steps ----------------------------------------------------------------------------------------------
+
+def _program_name(name: str) -> str:
+    return name + ".exe" if sys.platform == "win32" else name
+
+
+def _object_name(source: str, defines: Sequence[str], msvc: bool) -> str:
+    tag = hashlib.sha256("\0".join(defines).encode()).hexdigest()[:8] if defines else "plain"
+    return source.replace("/", "__").removesuffix(".c") + f".{tag}" + (".obj" if msvc else ".o")
+
+
+def _environment(compiler: Compiler) -> dict | None:
+    if compiler.kind == "zig":
+        return _compilers._zig_environment(compiler.environment)
+    return dict(compiler.environment) if compiler.environment is not None else None
+
+
+def _timeout(compiler: Compiler, limit: float) -> float:
+    return max(limit, ZIG_TIMEOUT_S) if compiler.kind == "zig" else limit
+
+
+def compile_command(compiler: Compiler, options: FlagOptions, source: str, obj: Path, include_roots: Sequence[Path],
+                    defines: Sequence[str] = ()) -> list[str]:
+    """One compile of ``source`` (relative to the snapshot) into ``obj``."""
+    target = _compilers.zig_target() if compiler.kind == "zig" else None
+    merged = FlagOptions(**{**asdict(options), "defines": tuple(options.defines) + tuple(defines)})
+    flags = compile_flags(compiler.msvc_style, merged, include_roots, target)
+    if compiler.msvc_style:
+        return [*compiler.command, *flags, "/c", source, f"/Fo{obj}"]
+    return [*compiler.command, *flags, "-c", source, "-o", str(obj)]
+
+
+def link_command(compiler: Compiler, options: FlagOptions, objects: Sequence[Path], program: Path) -> list[str]:
+    target = _compilers.zig_target() if compiler.kind == "zig" else None
+    if compiler.msvc_style:
+        return [*compiler.command, "/nologo", *[str(o) for o in objects], f"/Fe{program}",
+                *link_flags(True, options)]
+    return [*compiler.command, *[str(o) for o in objects], "-o", str(program), *link_flags(False, options, target)]
+
+
+def _prune(builds_root: Path, keep: int, current: Path) -> None:
+    """Keep the newest ``keep`` builds (by their record's time) and ``current``."""
+    folders = [p for p in builds_root.iterdir() if p.is_dir() and (p / RECORD_NAME).is_file() and p != current]
+    folders.sort(key=lambda p: (p / RECORD_NAME).stat().st_mtime, reverse=True)
+    for old in folders[max(0, keep - 1):]:
+        shutil.rmtree(old, ignore_errors=True)
+    for stray in builds_root.glob("incoming-*"):
+        if stray.is_dir() and time.time() - stray.stat().st_mtime > 3600.0:  # [s] a build that died an hour ago
+            shutil.rmtree(stray, ignore_errors=True)
+
+
+def read_record(folder: Path) -> dict | None:
+    """The ``build.json`` of a build folder; None when it has none or it
+    cannot be read."""
+    try:
+        data = json.loads((folder / RECORD_NAME).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _reusable(folder: Path) -> dict | None:
+    """The record of a successful build in ``folder`` whose programs still
+    have the recorded SHA-256; else None."""
+    data = read_record(folder)
+    if data is None or not data.get("succeeded"):
+        return None
+    for entry in data.get("programs", {}).values():
+        path = folder / entry.get("path", "")
+        if not path.is_file() or file_sha256(path) != entry.get("sha256"):
+            return None
+    return data
+
+
+def _app_version() -> str:
+    from .. import __version__
+
+    return __version__
+
+
+def build(spec: BuildSpec, compiler: Compiler, builds_root: Path, *,
+          progress: Callable[[str, float], None] | None = None, cancelled: Callable[[], bool] | None = None,
+          keep: int = KEEP_BUILDS, reuse: bool = True) -> BuildResult:
+    """Build ``spec`` with ``compiler`` into ``builds_root/<key>/`` (see the
+    module docstring). :class:`BuildError` when it cannot start,
+    :class:`.compilers.Cancelled` on cancel; a compile or link that fails
+    gives a result with ``error`` and the findings."""
+    start = time.perf_counter()
+    say = progress or (lambda text, fraction: None)
+    root = spec.source_folder.resolve()
+    check(spec.options, root)
+    for target in spec.targets:
+        for folder in target.include_dirs:
+            check(FlagOptions(include_dirs=(folder,)), root)
+        for define in target.defines:
+            check(FlagOptions(defines=(define,)), root)
+    if not compiler.usable:
+        raise BuildError(f"{compiler.name or compiler.path} did not pass the probe: choose another compiler in "
+                         "Settings › Firmware")
+    builds_root.mkdir(parents=True, exist_ok=True)
+    if sys.platform != "win32":
+        os.chmod(builds_root, stat.S_IRWXU)  # 0700 (design section 11.2)
+    incoming = builds_root / f"incoming-{secrets.token_hex(6)}"
+    try:
+        say("Copying the sources into a snapshot", 0.0)
+        hashes = snapshot(root, incoming / "src", cancelled)
+        for target in spec.targets:
+            for source in target.sources:
+                if source not in hashes:
+                    raise BuildError(f"{source} is not in the source folder (or is left out: hidden or in a build* "
+                                     "folder)")
+        key = build_key(hashes, spec, compiler)
+        folder = builds_root / key
+        if reuse and (record := _reusable(folder)) is not None:
+            shutil.rmtree(incoming, ignore_errors=True)
+            os.utime(folder / RECORD_NAME)  # the newest, for pruning
+            say("Reused the build of the same sources and flags", 1.0)
+            programs = {name: folder / entry["path"] for name, entry in record["programs"].items()}
+            findings = [diagnostics.Finding(**f) for f in record.get("findings", [])]
+            return BuildResult(key, folder, programs, findings, record, reused=True,
+                               seconds=time.perf_counter() - start)
+        if folder.exists():
+            shutil.rmtree(folder)
+        incoming.rename(folder)
+    except BaseException:
+        shutil.rmtree(incoming, ignore_errors=True)
+        raise
+    result = _compile_and_link(spec, compiler, folder, hashes, say, cancelled)
+    result.seconds = time.perf_counter() - start
+    result.record["seconds"] = round(result.seconds, 3)
+    (folder / RECORD_NAME).write_text(json.dumps(result.record, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    _prune(builds_root, keep, folder)
+    return result
+
+
+def _plan(spec: BuildSpec, compiler: Compiler, folder: Path):
+    """The compile jobs (``{(source, defines and folders): command}``,
+    shared between targets) and each target's objects."""
+    src, obj_dir = folder / "src", folder / "obj"
+    jobs: dict[tuple[str, tuple[str, ...]], list[str]] = {}
+    target_objects: dict[str, list[Path]] = {}
+    for target in spec.targets:
+        include_roots = [src / d for d in target.include_dirs] + [src / d for d in spec.options.include_dirs]
+        objects = []
+        for source in target.sources:
+            variant = target.defines + target.include_dirs
+            obj = obj_dir / _object_name(source, variant, compiler.msvc_style)
+            objects.append(obj)
+            jobs.setdefault((source, variant),
+                            compile_command(compiler, spec.options, source, obj, include_roots, target.defines))
+        target_objects[target.program] = objects
+    return jobs, target_objects
+
+
+def _compile_error(ran, generated: Sequence[str]) -> str:
+    first = next((f for f in diagnostics.parse(ran.output, generated) if f.severity == "error"), None)
+    if first is not None:
+        return f"a compile failed: {diagnostics.note_text(first)}"
+    lines = ran.output.strip().splitlines()
+    return f"a compile failed: {lines[-1] if lines else 'no message'}"
+
+
+def _compile_all(spec: BuildSpec, compiler: Compiler, folder: Path, jobs: dict, say: Callable[[str, float], None],
+                 cancelled: Callable[[], bool] | None) -> tuple[list[diagnostics.Finding], str]:
+    """Run the compiles in parallel: their findings and the first error ("" when all passed)."""
+    env = _environment(compiler)
+    findings: list[diagnostics.Finding] = []
+    error = ""
+
+    def compile_one(line: list[str]):
+        return _compilers._run(line, timeout=_timeout(compiler, COMPILE_TIMEOUT_S), env=env, cwd=folder / "src",
+                               cancelled=cancelled)
+
+    workers = max(1, min(os.cpu_count() or 1, MAX_PARALLEL))
+    say(f"Compiling {len(jobs)} files with {compiler.name}", 0.05)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = [(key[0], pool.submit(compile_one, line)) for key, line in jobs.items()]
+        try:
+            for done, (source, future) in enumerate(futures, start=1):
+                try:
+                    ran = future.result()
+                except subprocess.TimeoutExpired:
+                    error = error or f"{source}: no answer in {COMPILE_TIMEOUT_S:.0f} s"
+                    continue
+                except OSError as exc:
+                    error = error or f"the compiler cannot start: {exc.strerror or exc}"
+                    continue
+                say(f"Compiled {done} of {len(jobs)} files", 0.05 + 0.75 * done / len(jobs))
+                findings += diagnostics.parse(ran.output, spec.generated)
+                if ran.returncode != 0 and not error:
+                    error = _compile_error(ran, spec.generated)
+        except Cancelled:
+            for _, future in futures:
+                future.cancel()
+            raise
+    return findings, error
+
+
+def _link_all(spec: BuildSpec, compiler: Compiler, folder: Path, target_objects: dict, commands: list,
+              say: Callable[[str, float], None], cancelled: Callable[[], bool] | None):
+    """Link each target into ``bin/``: the programs, the findings and the error ("" when all linked)."""
+    env = _environment(compiler)
+    programs: dict[str, Path] = {}
+    findings: list[diagnostics.Finding] = []
+    for index, target in enumerate(spec.targets):
+        if cancelled is not None and cancelled():
+            raise Cancelled
+        program = folder / "bin" / _program_name(target.program)
+        line = link_command(compiler, spec.options, target_objects[target.program], program)
+        commands.append(line)
+        say(f"Linking {target.program}", 0.8 + 0.15 * index / len(spec.targets))
+        try:
+            ran = _compilers._run(line, timeout=_timeout(compiler, LINK_TIMEOUT_S), env=env, cwd=folder / "src",
+                                  cancelled=cancelled)
+        except subprocess.TimeoutExpired:
+            return programs, findings, f"linking {target.program}: no answer in {LINK_TIMEOUT_S:.0f} s"
+        except OSError as exc:
+            return programs, findings, f"the compiler cannot start: {exc.strerror or exc}"
+        findings += diagnostics.parse(ran.output, spec.generated)
+        if ran.returncode != 0 or not program.is_file():
+            lines = ran.output.strip().splitlines()
+            return programs, findings, f"linking {target.program} failed: {lines[-1] if lines else 'no message'}"
+        programs[target.program] = program
+    for target in spec.targets:
+        if target.probe:
+            say(f"Starting {target.program} {' '.join(target.probe)}", 0.97)
+            why = _probe(programs[target.program], target.probe, cancelled)
+            if why:
+                return programs, findings, f"{target.program} was built but does not start: {why}"
+    return programs, findings, ""
+
+
+def _compile_and_link(spec: BuildSpec, compiler: Compiler, folder: Path, hashes: dict[str, str],
+                      say: Callable[[str, float], None], cancelled: Callable[[], bool] | None) -> BuildResult:
+    (folder / "obj").mkdir(exist_ok=True)
+    (folder / "bin").mkdir(exist_ok=True)
+    jobs, target_objects = _plan(spec, compiler, folder)
+    commands: list[list[str]] = list(jobs.values())
+    findings, error = _compile_all(spec, compiler, folder, jobs, say, cancelled)
+    programs: dict[str, Path] = {}
+    if not error:
+        programs, more, error = _link_all(spec, compiler, folder, target_objects, commands, say, cancelled)
+        findings += more
+    if error:
+        programs = {}
+    record = {
+        "format": RECORD_FORMAT,
+        "build_key": folder.name,
+        "succeeded": not error,
+        "error": error,
+        "compiler": compiler_identity(compiler),
+        "options": asdict(spec.options),
+        "targets": [asdict(t) for t in spec.targets],
+        "commands": commands,
+        "findings": diagnostics.record(findings),
+        "finding_counts": diagnostics.counts(findings),
+        "sources": hashes,
+        "source_folder": str(spec.source_folder.resolve()),
+        "programs": {name: {"path": path.relative_to(folder).as_posix(), "sha256": file_sha256(path)}
+                     for name, path in programs.items()},
+        "interface": spec.interface,
+        "built_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "app_version": _app_version(),
+    }
+    return BuildResult(folder.name, folder, programs, findings, record, error=error)
+
+
+def _probe(program: Path, arguments: Sequence[str], cancelled: Callable[[], bool] | None) -> str:
+    """Start ``program`` with ``arguments``; "" when it exits with 0, else why."""
+    try:
+        ran = _compilers._run([str(program), *arguments], timeout=PROBE_TIMEOUT_S, cwd=program.parent,
+                              cancelled=cancelled)
+    except subprocess.TimeoutExpired:
+        return f"no answer in {PROBE_TIMEOUT_S:.0f} s"
+    except OSError as exc:
+        return exc.strerror or str(exc)
+    if ran.returncode != 0:
+        last = ran.output.strip().splitlines()[-1] if ran.output.strip() else ""
+        return f"it exited with status {ran.returncode}" + (f" ({last})" if last else "")
+    return ""
