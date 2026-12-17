@@ -939,6 +939,25 @@ Errors: on any of these, `ERROR` carries the reason, and the run stops:
 - a closed link;
 - an exited program.
 
+**Run record** (slice SW-08, module `spacemissionstudio.sil.trace`). Each
+SIL run in the app is recorded, also when it fails. `sil --trace-dir DIR`
+records a run from the command line. The app writes into
+`~/.spacemissionstudio/sil-runs/<UTC time>_<spacecraft>/` and keeps the
+newest 10 runs. Only the user can open the folder.
+
+| File | Content |
+|---|---|
+| `inputs.trace` | Trace kind 1: the `RESET` inputs, then the `STEP` inputs of each step sent. |
+| `outputs.trace` | Trace kind 2: the program's `OUTPUT` of each step. A dropped step has no port written. |
+| `reference.trace` | Trace kind 2: what the modules of the simulation computed for each step. |
+| `report.json` | The run's report, as `sil --report` writes it. |
+| `fsw.log` | The program's whole output. It is not written with a wrapper, which gets the terminal. |
+
+The trace files use the export's trace format (ICD-09). The header
+holds the record count of the steps written, also of a run that stopped.
+`<program> replay inputs.trace replayed.trace --expect outputs.trace`
+runs the steps again without the simulation.
+
 #### 5.3.11 3D-model files (ICD-11)
 
 | Item | Definition |

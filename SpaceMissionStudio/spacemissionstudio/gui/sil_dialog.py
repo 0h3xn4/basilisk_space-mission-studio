@@ -32,9 +32,12 @@ changes (a ``QFileSystemWatcher``) and when its page is shown
 **Debug mode** (review FSW-UX-16, slice SW-07) lifts the time limits, and
 can start the program through a debugger or checker ("Start through").
 
+**Stop above** (review FSW-UX-15, slice SW-15) ends the run at the first
+step whose |residual| is over the limit.
+
 **Remembered** (review FSW-UX-14, slice SW-09): the program, the link,
-the step deadline, the step timeout and "Start through" of the last SIL
-run, per scenario and spacecraft, in the app's settings (never in the
+the step deadline, the step timeout, "Stop above" and "Start through" of
+the last SIL run, per scenario and spacecraft, in the app's settings (never in the
 scenario file). The tick is never remembered: each program is trusted
 again in each form. The **Kind** row says which program it is: the
 export's own ``fsw_host``, the user's adapter build or another program.
@@ -216,6 +219,14 @@ class SilRunDialog(QDialog):
         self.timeout_spin.setSuffix(" s")
         self.timeout_spin.setToolTip("With no answer at all for this long, the run stops with an error.")
         form.addRow("Step timeout", self.timeout_spin)
+        # Stop early (review FSW-UX-15, slice SW-15): a long run that goes wrong in its first seconds ends there.
+        self.stop_spin = PreciseDoubleSpinBox()
+        self.stop_spin.setRange(0.0, 1e12)
+        self.stop_spin.setDecimals(0)
+        self.stop_spin.setSpecialValueText("Never (run to the end)")
+        self.stop_spin.setToolTip("Stop at the first step where a |residual| is over this, in that signal's own "
+                                  "unit. The run then ends as a failed run, with that step's inputs. 0: never.")
+        form.addRow("Stop above", self.stop_spin)
         # Debug mode (review FSW-UX-16, slice SW-07): no time limits, so the program can sit at a breakpoint;
         # the progress strip gives its process ID and the command to attach a debugger.
         self.debug_check = QCheckBox("No time limits, to stop the program at a breakpoint")
@@ -269,7 +280,8 @@ class SilRunDialog(QDialog):
             index = self.transport_combo.findData(transport)
             if index >= 0:
                 self.transport_combo.setCurrentIndex(index)
-            for key, spin in (("deadline_ms", self.deadline_spin), ("step_timeout_s", self.timeout_spin)):
+            for key, spin in (("deadline_ms", self.deadline_spin), ("step_timeout_s", self.timeout_spin),
+                              ("stop_above", self.stop_spin)):
                 try:
                     value = float(settings.value(key, spin.value()))
                 except (TypeError, ValueError):
@@ -297,6 +309,7 @@ class SilRunDialog(QDialog):
         settings.setValue("transport", self.transport_combo.currentData())
         settings.setValue("deadline_ms", self.deadline_spin.value())
         settings.setValue("step_timeout_s", self.timeout_spin.value())
+        settings.setValue("stop_above", self.stop_spin.value())
         settings.setValue("wrapper", self.wrapper_edit.text().strip())
         settings.endGroup()
         settings.sync()
@@ -506,6 +519,8 @@ class SilRunDialog(QDialog):
             wrapper = self.wrapper()
         except ValueError:
             wrapper = []  # refusal() has said why; Run does not start
+        stop_above = self.stop_spin.value()
         return SilOptions(str(Path(self.path_edit.text().strip()).expanduser().resolve()), timeouts,
                           self.transport_combo.currentData(), expected_sha256=self._sha256,
-                          debug=self.debug_check.isChecked(), wrapper=wrapper)
+                          debug=self.debug_check.isChecked(), wrapper=wrapper,
+                          stop_above=stop_above if stop_above > 0.0 else None)

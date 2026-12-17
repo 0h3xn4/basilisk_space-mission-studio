@@ -82,6 +82,14 @@ why: not built yet, not a program, or not ticked.
 The form keeps the program and the options of your last SIL run, for
 each scenario and spacecraft. You tick the trust box again each time.
 
+While the run goes, **Software › SIL runs** follows it. It shows the
+step and the largest residual so far, with its signal. Its plots show
+the residuals and the commands so far.
+
+To end a run at the first large residual, set **Stop above** on the
+form. The run then stops at the first residual over that value, and
+the reason names the signal and the step.
+
 **Software › SIL runs** lists each SIL run of this session, newest
 first. Click a row to see its comparison again.
 
@@ -143,6 +151,21 @@ debugger. Or start the program through a debugger or checker:
 spacemissionstudio sil scenario.json --spacecraft sat-1 --binary build/fsw_adapter_host \
     --wrapper "gdb --args"
 ```
+
+## Replay a run offline
+
+The app records each SIL run, also a failed one. It keeps the newest 10
+runs in `~/.spacemissionstudio/sil-runs`.
+
+1. In **Software › SIL runs**, click the run.
+2. Click the tab **Program output**.
+3. Click **Replay Offline**. The program runs the recorded steps again,
+   without the simulation. The panel tells you if its answers are the
+   same as in the run.
+
+To replay under a debugger, click **Copy Replay Command**. Paste the
+command in a terminal after `gdb --args`. From the command line, record
+a run with `--trace-dir DIR`.
 
 ## Limits
 

@@ -3823,10 +3823,22 @@ To run in the loop, do these steps:
    export of the spacecraft.
 
 **Remembered choices.** When a SIL run starts, the app keeps its
-program, link, step deadline, step timeout and **Start through**. It
+program, link, step deadline, step timeout, **Stop above** and
+**Start through**. It
 keeps them for that scenario and spacecraft, in the settings of the app,
 not in the scenario file. The next time, the form starts from them. You
 tick the trust box again each time.
+
+**Follow a run.** While a SIL run goes, **Software › SIL runs**
+follows it. It shows the step, the simulated time and the largest
+residual so far, with its signal and the time. Its plots show the
+residuals and the commands so far, at the sample times of the report.
+
+**Stop above** on the form ends the run at the first residual larger
+than that value. Keep **Never (run to the end)** to run every step. A
+stopped run fails like a crash: the reason names the signal, the step
+and its inputs. The comparison and **Save report...** keep the steps run
+before the stop. The app keeps **Stop above** with the other choices.
 
 **SIL runs** lists each SIL run of this session: when it ended, the
 spacecraft, the outcome and the steps. Pick a row to see the
@@ -3881,12 +3893,33 @@ Enter before the run starts. `--wrapper "gdb --args"` (or `"lldb --"`,
 Debug mode cannot use `--deadline-ms`, and its timing is not
 representative.
 
+**Replay offline.** The app records each SIL run, also a failed one. It
+keeps the newest 10 runs in `~/.spacemissionstudio/sil-runs`. A run
+folder holds `inputs.trace`, `outputs.trace`, `reference.trace`,
+`report.json` and `fsw.log`. The trace files use the format of the
+export's own replay traces.
+
+The tab **Program output** of the comparison names the folder. Press
+**Replay Offline** to run the recorded steps again, without the
+simulation. The program then compares its answers with those of the
+run. The panel tells you if they are the same. **Copy Replay Command**
+copies the command, to run it in a terminal or under a debugger:
+
+```sh
+gdb --args <folder>/build/fsw_host replay inputs.trace replayed.trace --expect outputs.trace
+```
+
+Replay with `--expect reference.trace` to compare with the modules of
+the simulation. A program that changed after the run is not replayed.
+From the command line, `sil --trace-dir DIR` records a run in `DIR`.
+
 **Options.**
 
 | Option | What it does |
 |---|---|
 | **Step deadline** (off by default) | A late answer counts as a dropped step, and the previous commands stay |
 | **Step timeout** (10 s) | The run stops when the program does not answer |
+| **Stop above** (never) | The run stops at the first residual larger than this value; the comparison keeps the steps before it |
 | **Debug mode** (off) | No time limits, so the program can stop at a breakpoint. The progress strip gives its process ID and the command to attach a debugger |
 | **Start through** (debug mode only) | A command to start the program with, such as `xterm -e gdb --args` (a debugger in its own window) or `valgrind` |
 
