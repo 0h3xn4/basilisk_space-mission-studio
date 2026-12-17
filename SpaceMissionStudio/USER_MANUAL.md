@@ -3705,13 +3705,30 @@ Basilisk.
    actuators).
 2. On **Software › Projects**, press **Export...** on its card.
 3. Choose an empty folder.
-4. Build and test the project:
+4. Press **Build** on its card (`Ctrl+B`).
+   The app builds `fsw_host` and `fsw_adapter_host` with the compiler of
+   **Settings › Firmware**. The card then names the programs, the
+   compiler and the time. It lists each warning or error with its file
+   and line. **Run** in SIL mode then finds `fsw_host` by
+   itself. Or build and test the project in a terminal:
 
    ```sh
    cmake -S <folder> -B <folder>/build
    cmake --build <folder>/build
    ctest --test-dir <folder>/build
    ```
+
+**Build in the app.** The build reads a copy of the folder, so a file
+that you save during the build does not change it. It compiles each
+`.c` file of `basilisk/`, `generated/` and `adapter/`, and puts the
+programs in the data folder of the app, not in the export. A second
+**Build** with the same files and compiler uses the same programs again.
+**Cancel Build** stops the build.
+
+Each build writes a record, `build.json`, with the compiler, each
+command line, the warnings and a SHA-256 of each file and program. The
+**Run** page takes the program from that record. A file that you add to
+`adapter/` is built too. For a library of your own, use CMake.
 
 The export records a short run of the scenario (200 flight-software
 steps) and writes these files:
@@ -3791,6 +3808,8 @@ To run in the loop, do these steps:
    another program.
    The page shows the SHA-256 of the program. It finds a new build
    when the `build` folder changes, and each time you open the page.
+   **Kind** tells which program it is: the export's own `fsw_host`, your
+   adapter build, or a program of your own.
 5. Tick that you trust the program. It runs with the rights of your
    user.
 6. Press **Run**.
@@ -3802,6 +3821,12 @@ To run in the loop, do these steps:
    the live plots, **Cancel**. At the end, **Software › SIL runs**
    shows the comparison. A line tells if the program came from the
    export of the spacecraft.
+
+**Remembered choices.** When a SIL run starts, the app keeps its
+program, link, step deadline, step timeout and **Start through**. It
+keeps them for that scenario and spacecraft, in the settings of the app,
+not in the scenario file. The next time, the form starts from them. You
+tick the trust box again each time.
 
 **SIL runs** lists each SIL run of this session: when it ended, the
 spacecraft, the outcome and the steps. Pick a row to see the
@@ -3817,10 +3842,11 @@ the new build, then press **Run**.
 |---|---|
 | Steps, Dropped steps | Steps run; steps whose answer missed the deadline |
 | Max \|residual\| | The largest difference between the program's and the modules' values (external - reference), over every signal and step, with that signal's unit; the signal's name is on the line under it: the signals' units differ |
-| Round trip p99, Jitter | The time from sending a step to its answer, 99th percentile and standard deviation |
+| Round trip p99, Jitter (p99 - p50) | The time from sending a step to its answer on this computer: 99th percentile, and p99 minus the median |
 | Flight-software step | The program's own time per step, as it reports it |
 | Signals | Every output and telemetry value: largest and RMS residual, when, the reference's size, steps not written, and its **Unit**, as Basilisk's message header writes it ("-" where it gives none). A signal that the app knows has a name in words ("Commanded torque, body x"); its message name (`mrpFeedback_cmdTorqueOutMsg.torqueRequestBody[0]`) is in its tooltip. **Ctrl+C** copies the selected rows with both names |
 | Residuals | The residuals over time, one plot per message, in the plot group **Flight software** |
+| Timing | The host round trip and the program's own step time: mean, p50, p99, maximum and jitter (p99 - p50), in microseconds, with a histogram of the round trips. These are times on this computer, not on the flight computer. A maximum far above the p99 is mostly the host that paused. The saved report keeps `jitter_s` as the standard deviation |
 | Program output | What the program printed |
 
 **Save report...** writes the full report (JSON) and the sampled

@@ -404,3 +404,91 @@ def test_a_failed_run_shows_where_it_stopped_its_last_inputs_and_its_output_file
     assert not panel.views.isTabVisible(inputs) and panel.output_path_label.isHidden()
     assert "Stopped at step" not in " ".join(label.text() for tile in layout_item_widgets(panel.tiles_row)
                                              if tile is not None for label in tile.findChildren(type(panel.title_label)))
+
+
+def test_the_timing_tab_gives_percentiles_a_histogram_and_says_they_are_host_times(qtbot):
+    """Review FSW-UX-10 (slice SW-04): "jitter (std)" read 5.9 ms while
+    the p99 was 0.43 ms. The tile now says Jitter (p99 - p50), and the
+    Timing tab lists mean, p50, p99, max and jitter of the host round trip
+    and of the program's own step, says that these are times on this
+    computer, and draws the round trips' histogram on log axes when the
+    tab is shown."""
+    from spacemissionstudio.gui.sil_comparison_widget import SilComparisonWidget
+    from spacemissionstudio.sil.report import timing_histogram, timing_summary
+
+    panel = SilComparisonWidget()
+    qtbot.addWidget(panel)
+    panel.show()
+    report = _report()
+    round_trips = [100_000] * 98 + [400_000, 5_000_000]  # [ns]: a stall of 5 ms
+    report.round_trip = timing_summary(round_trips)
+    report.histograms = {"round_trip": timing_histogram(round_trips), "execution": timing_histogram([5_000])}
+    panel.show_report(report)
+    texts = [label.text() for tile in layout_item_widgets(panel.tiles_row) if tile is not None
+             for label in tile.findChildren(type(panel.title_label))]
+    assert "Jitter (p99 - p50)" in texts and "Jitter (std)" not in texts
+    p99_minus_p50 = (report.round_trip["p99_s"] - report.round_trip["p50_s"]) * 1e6  # [us]
+    assert f"{p99_minus_p50:.3g} \u00b5s" in texts
+    rows = panel.timing_table.rows
+    assert rows[0][0].startswith("Host round trip") and rows[1][0].startswith("Flight-software step")
+    assert rows[0][2] == "100" and rows[0][4] == "5000"
+    assert rows[0][5] == f"{p99_minus_p50:.3g}"
+    assert "not on the flight computer" in panel.timing_notes.text()
+    assert panel.timing_plot is None  # no web view until the tab is shown
+    panel.views.setCurrentWidget(panel._timing_page)
+    figure = panel.timing_plot.figure
+    assert figure["layout"]["xaxis"]["type"] == "log" and figure["layout"]["yaxis"]["type"] == "log"
+    assert sum(c for c in figure["data"][0]["y"][:-1] if c) == 100
+    panel.timing_plot.wait()
+    panel.show_report(None)
+    assert panel.timing_table.rows == [] and panel.timing_plot.figure is None
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX executable bit")
+def test_the_sil_form_remembers_the_last_run_per_scenario_and_spacecraft(qtbot, tmp_path):
+    """Review FSW-UX-14 (slice SW-09): the program, link, deadline,
+    timeout and wrapper of the last SIL run come back for the same
+    scenario and spacecraft, in the app's settings, and the Kind row says
+    which program it is. The tick does not come back. Another scenario
+    starts from the export's own build."""
+    from spacemissionstudio.gui.run_page import RunPage
+
+    export = tmp_path / "export"
+    (export / "build").mkdir(parents=True)
+    exported = _program(export / "build")
+    (tmp_path / "mine").mkdir()
+    own = _program(tmp_path / "mine", "flight_app")
+
+    def page_for(key):
+        page = RunPage()
+        qtbot.addWidget(page)
+        page.show_mode("sil")
+        page.set_sil_spacecraft(["sat-1"], lambda _name: export, scenario_key=key)
+        return page
+
+    page = page_for("scenario-a")
+    form = page.sil_form
+    assert form.path_edit.text() == str(exported)
+    assert form.kind_label.text().startswith("The export's own flight software (fsw_host)")
+    form.path_edit.setText(str(own))
+    assert form.kind_label.text() == "Your own program: not built from this export."
+    form.deadline_spin.setValue(3.5)  # [ms]
+    form.timeout_spin.setValue(42.0)  # [s]
+    form.transport_combo.setCurrentIndex(form.transport_combo.findData("tcp"))
+    form.consent_check.setChecked(True)
+    name, options = page.sil_choice()
+    assert name == "sat-1"
+    assert "Remembered" in form.kind_label.text()
+    again = page_for("scenario-a").sil_form
+    assert again.path_edit.text() == str(own.resolve()) and not again.consent_check.isChecked()
+    assert again.deadline_spin.value() == pytest.approx(3.5) and again.timeout_spin.value() == pytest.approx(42.0)
+    assert again.transport_combo.currentData() == "tcp"
+    assert again.kind_label.text() == ("Your own program: not built from this export. Remembered from your last "
+                                       "SIL run of this spacecraft.")
+    assert not (tmp_path / "scenario.json").exists()  # nothing in a scenario file: the settings only
+    other = page_for("scenario-b").sil_form
+    assert other.path_edit.text() == str(exported) and other.deadline_spin.value() == 0.0
+    own.unlink()  # the remembered program is gone: the export's build again
+    assert page_for("scenario-a").sil_form.path_edit.text() == str(exported)
+    page.set_sil_spacecraft(["sat-1"], lambda _name: export, scenario_key="scenario-b")  # another scenario opened
+    assert page.sil_form is not form and page.sil_form.path_edit.text() == str(exported)

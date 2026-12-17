@@ -61,6 +61,26 @@ def timing_summary(values: Sequence[int]) -> dict[str, float]:
             "p99_s": float(np.percentile(data, 99)), "max_s": float(data.max()), "jitter_s": float(data.std())}
 
 
+HISTOGRAM_BINS = 40
+
+
+def timing_histogram(values: Sequence[int], bins: int = HISTOGRAM_BINS) -> dict[str, list]:
+    """The distribution of ``values`` [ns] for the comparison page's
+    Timing tab (review FSW-UX-10): ``{"edges_s": bins + 1 edges [s],
+    "counts": bins counts}``, the bins spaced evenly in log(time), as a
+    few host stalls lie decades above the median. Empty without values."""
+    data = np.asarray(values, dtype=float) * 1e-9  # [s]
+    data = data[data > 0.0]
+    if not data.size:
+        return {"edges_s": [], "counts": []}
+    low, high = float(data.min()), float(data.max())
+    if high <= low:
+        high = low * 1.01
+    edges = np.geomspace(low, high, bins + 1)
+    counts, _ = np.histogram(data, bins=edges)
+    return {"edges_s": [float(e) for e in edges], "counts": [int(c) for c in counts]}
+
+
 @dataclass
 class SilFailure:
     """Where and how a run failed (FSW-UX-08): the step, the program's
@@ -117,6 +137,9 @@ class SilReport:
     # Where and how a failed run stopped (sil.runner fills it), for the CLI and the comparison page. Not a
     # key of the JSON (no format change, decision SW03-1): to_json writes it as the first warning.
     failure: SilFailure | None = None
+    # {"round_trip": ..., "execution": ...} of :func:`timing_histogram`, for the Timing tab (review FSW-UX-10,
+    # slice SW-04). In memory only, as ``failure``: the JSON is as before.
+    histograms: dict = field(default_factory=dict)
 
     @property
     def max_abs_error(self) -> float:
@@ -181,6 +204,7 @@ class SilReport:
         "inf"/"-inf"; :meth:`from_json` reads them back."""
         data = asdict(self)
         del data["failure"]
+        del data["histograms"]
         if self.failure is not None and self.failure.message:
             data["warnings"] = [f"failed: {self.failure.message}"] + data["warnings"]
         for stats in data["signals"]:  # a signal's unit is written only when it has one: a report is as before

@@ -31,17 +31,25 @@ changes (a ``QFileSystemWatcher``) and when its page is shown
 
 **Debug mode** (review FSW-UX-16, slice SW-07) lifts the time limits, and
 can start the program through a debugger or checker ("Start through").
+
+**Remembered** (review FSW-UX-14, slice SW-09): the program, the link,
+the step deadline, the step timeout and "Start through" of the last SIL
+run, per scenario and spacecraft, in the app's settings (never in the
+scenario file). The tick is never remembered: each program is trusted
+again in each form. The **Kind** row says which program it is: the
+export's own ``fsw_host``, the user's adapter build or another program.
 """
 
 from __future__ import annotations
 
+import hashlib
 import shlex
 import shutil
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-from PySide6.QtCore import QFileSystemWatcher, QTimer
+from PySide6.QtCore import QFileSystemWatcher, QSettings, QTimer
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
                                QLineEdit, QPushButton, QVBoxLayout, QWidget)
 
@@ -57,14 +65,73 @@ _TRANSPORTS = (("Automatic (Unix socket, TCP on Windows)", "auto"), ("Unix-domai
 
 
 def default_program(export_folder: Path | None) -> Path | None:
-    """The export's built ``fsw_host`` when there is one."""
+    """The export's built ``fsw_host``: the newest of the app's own build
+    (Build on the export card, SW-06; taken from its build record, its
+    SHA-256 checked) and a CMake build in ``<export>/build``."""
     if export_folder is None:
         return None
+    from ..fil.export_build import latest_programs
+
+    found = []
     for relative in ("build/fsw_host", "build/Release/fsw_host.exe", "build/Debug/fsw_host.exe", "build/fsw_host.exe"):
         candidate = export_folder / relative
         if candidate.is_file():
-            return candidate
-    return None
+            found.append(candidate)
+            break
+    built = latest_programs(export_folder).get("fsw_host")
+    if built is not None:
+        found.append(built)
+    if not found:
+        return None
+    return max(found, key=lambda p: p.stat().st_mtime)
+
+
+def app_built(path: Path | None, export_folder: Path | None) -> bool:
+    """``path`` is a program of the app's own build of the export (SW-06)."""
+    if path is None or export_folder is None:
+        return False
+    from ..fil.export_build import builds_folder
+
+    try:
+        return path.resolve().is_relative_to(builds_folder(export_folder).resolve())
+    except OSError:
+        return False
+
+
+def _settings() -> QSettings:
+    return QSettings(str(Path.home() / ".spacemissionstudio" / "settings.ini"), QSettings.Format.IniFormat)
+
+
+def remembered_group(scenario_key: str, spacecraft_name: str) -> str:
+    """The settings group of a scenario's spacecraft's SIL choices: a hash,
+    so a path or name never has to fit the settings file's key rules."""
+    digest = hashlib.sha256(f"{scenario_key}\0{spacecraft_name}".encode()).hexdigest()
+    return f"sil_run/{digest[:32]}"
+
+
+def program_kind(path: Path | None, export_folder: Path | None) -> str:
+    """Which program ``path`` is (review FSW-UX-14: an engineer ran the
+    export's ``fsw_host`` and took its zero residuals for their own
+    program's)."""
+    if path is None:
+        return ""
+    stem = path.name.removesuffix(".exe")
+    if app_built(path, export_folder):
+        return ("The export's own flight software (fsw_host), built in the app: it matches the simulation by design."
+                if stem == "fsw_host" else "Your adapter build (fsw_adapter_host) of this export, built in the app.")
+    inside = False
+    if export_folder is not None:
+        try:
+            inside = path.resolve().is_relative_to(export_folder.resolve())
+        except OSError:
+            inside = False
+    if stem == "fsw_host":
+        return ("The export's own flight software (fsw_host): it matches the simulation by design." if inside else
+                "An fsw_host from another export folder than this spacecraft's.")
+    if stem == "fsw_adapter_host":
+        return ("Your adapter build (fsw_adapter_host) of this export." if inside else
+                "An adapter build (fsw_adapter_host) from another export folder than this spacecraft's.")
+    return "Your own program: not built from this export."
 
 
 def _sentence_end(text: str) -> str:
@@ -81,8 +148,14 @@ def _file_time(path: Path) -> str:
 
 
 class SilRunDialog(QDialog):
-    def __init__(self, spacecraft_name: str, export_folder: Path | None = None, parent: QWidget | None = None):
+    def __init__(self, spacecraft_name: str, export_folder: Path | None = None, parent: QWidget | None = None,
+                 scenario_key: str = ""):
+        """``scenario_key``: the scenario's identity for the remembered
+        choices (SW-09); "" remembers nothing."""
         super().__init__(parent)
+        self._scenario_key = scenario_key
+        self._remembered_program = ""  # the program path taken from the settings, while it is the one shown
+        self._default_shown = ""  # the export's build as the form set it (followed when a newer build appears)
         self.setWindowTitle(f"Run {spacecraft_name}'s flight software in the loop")
         self._spacecraft_name = spacecraft_name
         self._export_folder = export_folder
@@ -120,6 +193,10 @@ class SilRunDialog(QDialog):
         self.hash_label.setWordWrap(True)
         set_role(self.hash_label, role="mono", tone="secondary")
         form.addRow("SHA-256", self.hash_label)
+        self.kind_label = QLabel("")
+        self.kind_label.setWordWrap(True)
+        set_role(self.kind_label, tone="secondary")
+        form.addRow("Kind", self.kind_label)
         self._form = form
         self.transport_combo = ComboBox()
         for text, value in _TRANSPORTS:
@@ -170,10 +247,70 @@ class SilRunDialog(QDialog):
         layout.addWidget(self.buttons)
 
         program = default_program(export_folder)
+        self._default_shown = str(program) if program is not None else ""  # the export's build, set by the form
+        recalled = self._recall()
+        if recalled is not None:
+            program = recalled
         if program is not None:
             self.path_edit.setText(str(program))
         self._on_path_changed()
         self._on_debug(False)
+
+    # -- remembered choices (review FSW-UX-14, slice SW-09) ---------------------------------------
+    def _recall(self) -> Path | None:
+        """Set the remembered link, deadline, timeout and wrapper; the
+        remembered program when it is still a file, else None."""
+        if not self._scenario_key:
+            return None
+        settings = _settings()
+        settings.beginGroup(remembered_group(self._scenario_key, self._spacecraft_name))
+        try:
+            transport = settings.value("transport", "")
+            index = self.transport_combo.findData(transport)
+            if index >= 0:
+                self.transport_combo.setCurrentIndex(index)
+            for key, spin in (("deadline_ms", self.deadline_spin), ("step_timeout_s", self.timeout_spin)):
+                try:
+                    value = float(settings.value(key, spin.value()))
+                except (TypeError, ValueError):
+                    continue
+                spin.setValue(value)
+            self.wrapper_edit.setText(str(settings.value("wrapper", "") or ""))
+            program = str(settings.value("program", "") or "")
+        finally:
+            settings.endGroup()
+        if program and Path(program).is_file():
+            self._remembered_program = program
+            return Path(program)
+        return None
+
+    def remember(self) -> None:
+        """Keep this form's program and options for the next SIL run of
+        this scenario's spacecraft (Run calls it once the form is
+        accepted). Debug mode and the tick are not kept."""
+        if not self._scenario_key or self._sha256 is None:
+            return
+        program = str(Path(self.path_edit.text().strip()).expanduser().resolve())
+        settings = _settings()
+        settings.beginGroup(remembered_group(self._scenario_key, self._spacecraft_name))
+        settings.setValue("program", program)
+        settings.setValue("transport", self.transport_combo.currentData())
+        settings.setValue("deadline_ms", self.deadline_spin.value())
+        settings.setValue("step_timeout_s", self.timeout_spin.value())
+        settings.setValue("wrapper", self.wrapper_edit.text().strip())
+        settings.endGroup()
+        settings.sync()
+        self._remembered_program = program
+        self._show_kind()
+
+    def _show_kind(self) -> None:
+        text = self.path_edit.text().strip()
+        path = Path(text).expanduser() if text and self._sha256 is not None else None
+        kind = program_kind(path, self._export_folder)
+        if kind and self._remembered_program and text == self._remembered_program:
+            kind += " Remembered from your last SIL run of this spacecraft."
+        self.kind_label.setText(kind)
+        self._form.setRowVisible(self.kind_label, bool(kind))
 
     def _on_debug(self, checked: bool) -> None:
         """Debug mode: the time limits do not apply (greyed); the wrapper
@@ -222,6 +359,7 @@ class SilRunDialog(QDialog):
                 self.problem_label.setText("")
         self._form.setRowVisible(self.hash_label, bool(self.hash_label.text()))  # no empty SHA-256 row
         self.problem_label.setVisible(bool(self.problem_label.text()))
+        self._show_kind()
         self._watch()
         self._update_ok()
 
@@ -266,15 +404,20 @@ class SilRunDialog(QDialog):
         text = self.path_edit.text().strip()
         if not text or (old_default is not None and Path(text) == old_default):
             program = default_program(export_folder)
+            self._default_shown = str(program) if program is not None else ""
             self.path_edit.setText(str(program) if program is not None else "")
         self._watch()
 
     def refresh_program(self) -> None:
         """Look again: the export's build when no program is chosen yet; a
         rebuild of the chosen one (:meth:`recheck`)."""
-        if not self.path_edit.text().strip():
-            program = default_program(self._export_folder)
+        text = self.path_edit.text().strip()
+        program = default_program(self._export_folder)
+        if not text or (self._default_shown and text == self._default_shown and program is not None
+                        and str(program) != text):
+            # Nothing chosen, or the form shows the export's build and a newer one exists (Build on the card).
             if program is not None:
+                self._default_shown = str(program)
                 self.path_edit.setText(str(program))
             return
         self.recheck()
@@ -327,8 +470,9 @@ class SilRunDialog(QDialog):
             if self._export_folder is None:
                 return (f"No program chosen: export {self._spacecraft_name}'s flight software on Software › "
                         "Projects and build it, or choose a program with Browse... beside Program.")
-            return (f"Not built yet: build the export in {self._export_folder / 'build'} ({_MANUAL_SECTION}), or "
-                    "choose a program with Browse... beside Program. The page finds the build by itself.")
+            return (f"Not built yet: press Build on {self._spacecraft_name}'s card in Software › Projects, or build "
+                    f"the export in {self._export_folder / 'build'} ({_MANUAL_SECTION}), or choose a program with "
+                    "Browse... beside Program. The page finds the build by itself.")
         changed = self.recheck()
         if changed and self._rebuilt:
             self.consent_check.setFocus()
