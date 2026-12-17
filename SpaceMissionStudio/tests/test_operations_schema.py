@@ -120,6 +120,7 @@ def test_planned_spacecraft_settings_are_checked_against_the_spacecraft():
     data = fixtures.scenario_dict()
     data["spacecraft"][0]["power"] = None
     data["spacecraft"][0]["data_handling"] = None  # it draws power
+    data["spacecraft"][0]["thermal"] = None  # it takes the bus load's heat (template detail wave 3)
     with pytest.raises(ScenarioValidationError, match="min_soc needs a power budget"):
         Scenario.from_dict(data).validate()
     _invalid("give safe_mode_soc and recover_soc together",

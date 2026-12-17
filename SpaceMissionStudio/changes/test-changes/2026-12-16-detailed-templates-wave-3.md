@@ -31,3 +31,7 @@
   thermal model off with its 3D model, whose parts it names. The
   spacecraft_26 page takes 26's thermal model off, so that removing the
   camera is not refused as a broken reference.
+- `tests/test_operations_schema.py::test_planned_spacecraft_settings_are_checked_against_the_spacecraft`
+  takes the planned spacecraft's thermal model off with its power budget.
+  The model takes the bus load's heat, and that reference was refused
+  first.
