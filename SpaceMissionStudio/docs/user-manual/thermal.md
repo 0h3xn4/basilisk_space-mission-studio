@@ -139,11 +139,45 @@ A path names each record by its name: `faces[bus:+x].absorptance`,
 `nodes[battery].capacitance_j_k`, `heaters[battery heater A].on_c`,
 `environment.albedo`.
 
-**Choose the worst-case beta angle with the run.** The orbit and the
-epoch of the run set the angle of the Sun to the orbit plane. For the hot
-case, run at the epoch of the highest beta of the mission (the longest
-sunlight). For the cold case, run at its lowest (the longest eclipse).
-The **Thermal** page shows the beta range of the run.
+### Fly a case at its own epoch, beta angle or attitude
+
+The orbit and the epoch of the run set the beta angle, the angle of the
+Sun to the orbit plane. The run also sets the attitude. A case can fly
+its own instead. Set one of these on the tab **Cases**:
+
+| Column | What the case flies |
+|---|---|
+| **Epoch (UTC)** | The orbit at this epoch, for example `2030-06-21T12:00:00` |
+| **Beta** | `highest`: the epoch of the highest \|beta\| in the year after the run's epoch (the longest sunlight, often the hot case). `lowest`: the epoch of the lowest \|beta\| (the longest eclipse, often the cold case) |
+| **Beta target [°]** | The epoch in that year whose beta angle is nearest this value |
+| **Attitude** | This attitude mode: `inertial3D`, `hillPoint` (nadir), `velocityPoint` or `sunSafePoint`. Blank: the run's |
+
+Give at most one of the three epoch columns. The attitude goes with any
+of them, or alone.
+
+For such a case, **Solve** first flies the spacecraft alone with
+Basilisk, at that epoch and in that attitude. The pass is one and a half
+to two orbits long. Solve then solves the case on that pass.
+
+The node of the orbit moves by its J2 drift from the run's epoch, so a Sun-synchronous orbit keeps its local time.
+The pass leaves out the other spacecraft, the Mission Sequence and the
+operations plan. Each pass takes a few seconds; two cases with the same
+epoch and attitude share one. Only Earth orbits can fly a case.
+
+On the tab **Notes**, **Where each case flies** gives each case's epoch,
+**The run** or **Own pass**, the attitude and the beta range.
+**Over the run** also gives the beta angle over the year after the
+run's epoch. A hot or cold case that flies the run gets a note when the
+year's highest (or lowest) |beta| is more than 10° away.
+
+On the JSON page:
+
+```json
+{"name": "hot, highest beta", "preset": "hot", "beta_extreme": "highest"}
+```
+
+A thermal model with such a case saves as version 3 of the section.
+Versions of SpaceMissionStudio before 2.29.0 do not open it.
 
 ## Solve and read the results
 
@@ -167,7 +201,7 @@ The **Thermal** page shows the beta range of the run.
 |---|---|
 | **Temperatures** | Each node, or the node picked with its operating band (green) and survival band (amber), each named in the legend |
 | **Heat flows** | The heat flows of the node by kind (pick a node first), over the table **Orbit-average heat flows** of each node (positive into the node). A kind that is zero for each node of the case is hidden. The context menu of the table header shows it again |
-| **Summary** | The minimum, maximum and mean of each node in each case, its operating range, its margins to that range, and its **Status**: **Within limits**, **Below operating**, **Above operating**, **Below survival**, **Above survival** or **No limits**, each with an icon. The pointer on a status gives the operating and survival ranges |
+| **Summary** | **Worst case per node** first: the coldest and the hottest temperature of each node over every case, with the case that gives each, the margins to the operating range and the **Status** ([Margins for a review](#margins-for-a-review)). Then **Summary per case**: the minimum, maximum and mean of each node in each case, its operating range, its margins to that range, and its **Status**: **Within limits**, **Below operating**, **Above operating**, **Below survival**, **Above survival** or **No limits**, each with an icon. The pointer on a status gives the operating and survival ranges |
 | **Heaters and radiators** | The duty, energy, orbit-average and sized power of the heaters, and the heat that the radiators reject |
 | **3D model** | The parts in the colour of their temperatures ([Colour the 3D model by temperature](#colour-the-3d-model-by-temperature)) |
 | **Studies** | Sweeps, sensitivity and Monte Carlo ([Study the case](#study-the-case-sweeps-sensitivity-monte-carlo)) |
@@ -185,6 +219,33 @@ top row. To bring it back, press `Ctrl+Shift+D` there, click
 **Bring back** or close the window
 ([Open a view in its own window](../../USER_MANUAL.md#open-a-view-in-its-own-window)).
 
+### Margins for a review
+
+A computed temperature has an uncertainty. ECSS-E-ST-31C asks for an
+uncertainty margin on the computed range before you compare it with the
+limits (about 10 K before a thermal balance test). Set the margins on
+the tab **Solver** of the thermal model, under **Margins**:
+
+| Field | What it does |
+|---|---|
+| **Uncertainty [K]** | Added to the hottest and taken from the coldest temperature. The result is the **predicted** range. The margins and the **Status** use it. 0 (the default) uses the computed temperatures |
+| **Acceptance [K]** | Widens the operating range on each side to the acceptance range, the test temperatures of an acceptance test. Blank: not shown |
+| **Qualification [K]** | Widens the acceptance range on each side to the qualification range. It needs **Acceptance [K]**. Blank: not shown |
+
+With margins, **Worst case per node** also shows the **Predicted [°C]**
+range and the test ranges. A node that keeps its limits as computed, but
+not with the uncertainty margin, gets a finding in the **Problems**
+panel. The temperatures do not change. The JSON page has the same
+values as `thermal.margins`:
+
+```json
+"margins": {"uncertainty_k": 10.0, "acceptance_k": 5.0, "qualification_k": 5.0}
+```
+
+A thermal model with margins saves as version 2 of the section. Versions
+of SpaceMissionStudio before 2.29.0 do not open it. A model without
+margins stays version 1.
+
 ### When the checks find a problem
 
 | Finding | What to do |
@@ -194,11 +255,48 @@ top row. To bring it back, press `Ctrl+Shift+D` there, click
 
 ### Shading
 
-The model does not shade one part with another. A face that a deployed
-array or an antenna can shade gets its full sunlight, so it is warmer
-than it is in reality. The warning of the analysis names those faces and
-the parts. For a face that matters, check its worst case by hand, or
-override its absorptance in a case.
+By default the model does not shade one part with another. A face that a
+deployed array or an antenna can shade gets its full sunlight, so it is
+warmer than it is in reality. The warning of the analysis names those
+faces and the parts. To account for it, turn on ray-traced shading
+([Ray-traced radiation](#ray-traced-radiation)). You can also override
+the absorptance of a face in a case.
+
+### Ray-traced radiation
+
+Two options on the tab **Solver**, under **Ray-traced radiation**, trace
+rays on the 3D model. Both are off by default, because they change the
+results and the solve takes longer.
+
+| Option | What it does |
+|---|---|
+| **Shading** | Each face gets only the sunlight that no other part blocks. Rays leave **Shading rays** points on the face toward the Sun, for each Sun direction of the pass (directions within 1° share one cast). The shading warning goes away |
+| **Exchange** | Finds the view factors between the outer faces, with **View-factor rays** rays from each face, and solves the grey exchange between them. A face radiates to space only through what it sees of space. Nodes whose faces see one another get a radiative link `view a-b` |
+
+On the tab **Notes**, each case says which faces lose sunlight (and how
+much at most), and how many links the exchange added. The record
+`thermal.json` gives, per case, the shaded faces and each node's share
+of its emission that reaches space.
+
+- Only the outer faces of the 3D model are traced. Keep the typed
+  radiative links for what lies inside the bus. A case note names the
+  nodes that have both a typed link and a traced one. Check that the
+  typed link does not count the outer faces twice.
+- Flexible solar arrays are not traced. They do not shade, are not
+  shaded and radiate to space as before.
+- Albedo and planetary infrared are not shaded.
+- The view factors use a fixed random seed, so a model solves the same
+  each time. More rays give less noise and a slower solve: template 33
+  takes about 2 s more with the defaults.
+
+On the JSON page:
+
+```json
+"radiation": {"shading": true, "exchange": true}
+```
+
+A thermal model with radiation turned on saves as version 4 of the
+section. Versions of SpaceMissionStudio before 2.29.0 do not open it.
 
 ## Colour the 3D model by temperature
 
@@ -250,6 +348,12 @@ same run. Basilisk does not run again, so a study takes seconds.
 4. Click **Sweep**.
    The table gives the minimum and the maximum of each node at each
    value.
+
+The last study stays on the tab after the next **Solve**. Its line says
+that it was made on an earlier solve; run it again to update it.
+**Export table as CSV...**, beside the study buttons, writes it (with
+its provenance; it is off until you run a study). **Save... ›
+Everything to a folder...** puts it in `thermal.json` and in a CSV file.
 
 ### Sensitivity
 
@@ -313,6 +417,9 @@ Click **Save...** in the top row. Its menu has each export of the page:
 | **Everything to a folder...** | `thermal.json` (the record: the inputs, the results of each case, the findings, the provenance), the tables and each series as CSV, and the plots as SVG and PNG. Each file has a `.provenance.json` beside it. **Exports › All exports** lists it |
 | **Temperature plot as SVG...**, **Temperature plot as PNG...** | The temperature plot of the case and node shown, at 900 x 420 on white |
 
+The tables include `thermal_worst_case.csv`, the worst case per node
+with the margins.
+
 On the command line:
 
 ```
@@ -326,7 +433,8 @@ From Python: `api.thermal(scenario, result)` returns the analysis, and
 ## Limits of the model
 
 - One node for each part (no meshing).
-- No shading between parts, the flexible arrays included.
+- No shading between parts unless ray-traced shading is on; the
+  flexible arrays are never traced.
 - Diffuse grey optics.
 - No fluid loops, phase-change materials or coolers.
 - The heater power does not come from the battery.

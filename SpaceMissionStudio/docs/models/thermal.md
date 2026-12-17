@@ -131,14 +131,56 @@ from the position, attitude and eclipse of the run:
     warning.
 - Earth and Mars only. The app refuses any other central body (T-17).
 
-**Shading between parts is not modelled.** A face that another part can
-shade gets its full sunlight.
+**Shading between parts is not modelled by default.** A face that
+another part can shade gets its full sunlight.
 
 - A ray-cast screen finds those faces.
 - The analysis gives a warning that names each face and the parts that
   can shade it.
 - The warning is in the **Problems** panel, on the **Run › Thermal** tab
   and in every record.
+
+### Ray-traced radiation (opt-in)
+
+`thermal.radiation` (section version 4, thermal review R8, decisions
+TW-10 to TW-13) turns on two ray-traced terms. Both are off by default,
+so a model without them gives the results of version 3.
+
+- **Shading** (`shading`): the direct sunlight on face `k` at time `t`
+  is multiplied by its lit fraction `L_k(t)`:
+  `L_k(t) = sum_p w_p max(0, n_p . s) v_p / sum_p w_p max(0, n_p . s)`.
+  The sum is over `shading_samples` points `p` on the face, with area
+  weight `w_p` and normal `n_p`. `v_p = 1` when a ray from the point
+  toward the Sun `s` meets no part. Sun directions in the body frame
+  within 1° share one cast; in eclipse nothing is cast. The shading warning is not given
+  when shading is on.
+- **Exchange** (`exchange`): the view factor `F_kl` from face `k` to face
+  `l` is the share of the rays from `k` that first meet `l`.
+  - Face `k` casts `view_factor_rays` cosine-distributed rays, with a
+    fixed seed, so a model solves the same every time. A ray's end goes
+    to the face of the nearest sample point of the part it meets. The
+    rest, `F_k,space`, goes to space.
+  - With `rho = 1 - eps`, the Gebhart factors (Gebhart, *Heat Transfer*,
+    1971) are `B = (I - F diag(rho))^-1 [F diag(eps), F_space]`. Each row
+    sums to 1.
+  - Face `k` radiates `eps_k A_k B_k,space sigma T^4` to space. Two nodes
+    get a radiative link `eA_ij = (G_ij + G_ji) / 2`, with
+    `G_ij = sum eps_k A_k B_kl` over faces `k` of node `i` and `l` of
+    node `j`.
+
+`tests/test_thermal_radiation.py` checks two cases by hand. The first is
+the view factor of two opposed 1 m squares 1 m apart. The catalogue
+gives 0.19982 (Howell, *A Catalog of Radiation Heat Transfer
+Configuration Factors*, C-11). The second is the Gebhart shares of two
+grey faces.
+
+These are not traced:
+
+- the flexible arrays, which are not in the ray-cast scene;
+- albedo and planetary infrared, which are not shaded;
+- inner faces: the typed radiative links stay for them;
+- a face in no node: a ray that meets it is lost to space, as that
+  face's own heat is.
 
 ## Cases
 
@@ -169,15 +211,38 @@ Overrides set any parameter by its path in the thermal section, for
 example `faces[bus:+x].absorptance`, `nodes[battery].capacitance_j_k`,
 `dissipations[avionics].power_w` or `environment.albedo` (T-13).
 
-**You choose the worst-case beta angle.** The orbit and the epoch of the
-run set the angle of the Sun to the orbit plane. The result gives the
-beta range of the run.
+**The worst-case beta angle** (thermal review R6, decisions TW-06 to
+TW-09). The orbit and the epoch of the run set the angle of the Sun to
+the orbit plane; the result gives the beta range of the run and, for an
+Earth orbit, over the year after its epoch. A case can fly its own:
 
-- For a hot case, run at the epoch of the highest beta of the mission.
-  That is the longest sunlight: no eclipse above about 70 degrees in LEO,
-  as a function of the altitude.
-- For a cold case, run at the lowest beta (the longest eclipse).
-- A second run at another epoch gives the other extreme.
+- `epoch_utc`: the orbit at that epoch;
+- `beta_extreme` `highest` or `lowest`: the epoch of the year's highest
+  or lowest |beta| (the longest sunlight, or the longest eclipse);
+- `beta_target_deg`: the epoch whose beta is nearest the target;
+- `attitude`: an FSW mode without a target (`inertial3D`, `hillPoint`,
+  `velocityPoint`, `sunSafePoint`).
+
+Such a case is solved on a pass of its own (`thermal.case_runs`).
+Basilisk flies the spacecraft alone, as in the run, for 1.5 to 2 orbits
+(not longer than the run).
+
+The orbit starts from the spacecraft's
+initial elements: its classical elements, or those of the run's first
+state. The node and the argument of periapsis move by their J2 secular
+rates (Vallado, eq. 9-41) from the run's epoch to the case's. The
+anomaly is kept.
+
+The beta search samples the year every 6 hours, with
+the node's drift and the low-precision Sun of the Astronomical Almanac
+(about 0.01 degrees). It then refines every 10 minutes around the best
+sample. It agrees with the pass's own beta to about 0.5 degrees. The pass leaves out the
+other spacecraft, the Mission Sequence, the operations plan, the Monte
+Carlo and the formation controllers. Earth only.
+
+A hot or cold preset case that flies the run can get a note. The note
+comes when the year's highest (or lowest) |beta| is more than 10
+degrees from the run's.
 
 ## Solver
 
@@ -248,16 +313,36 @@ Per case:
   - by kind: sunlight, albedo, infrared, emitted, conduction, heat pipes,
     radiation, dissipation, heater;
   - by item;
-- the summary: minimum, maximum, mean, margins;
+- the summary: minimum, maximum, mean, margins (with the uncertainty
+  margin, when set);
 - heaters: duty, energy, orbit-average and sized power;
 - radiators;
 - limit violations, as **Timeline** events;
 - the step check, the energy balance and how the start converged.
 
+Over every case, the **worst case per node** (`thermal.margins`, thermal
+review R5):
+
+- the coldest and the hottest temperature, and the case that gives each
+  (over all cases, decision TW-02);
+- the predicted range: that range widened on each side by the
+  uncertainty margin `thermal.margins.uncertainty_k` (ECSS-E-ST-31C;
+  0 by default, which keeps the computed range);
+- the margins of the predicted range to the operating range, and its
+  status against the survival, then the operating limits;
+- the acceptance range (operating range ± `acceptance_k`) and the
+  qualification range (acceptance range ± `qualification_k`), when set.
+
+A node within its limits as computed, but not with the uncertainty
+margin, gets the finding `thermal.margin`. The margins change no
+temperature.
+
 Exports, each with a provenance sidecar (T-31):
 
 - a JSON record with provenance (`kind: thermal_analysis`);
-- the tables and every series, as CSV;
+- the tables and every series, as CSV (with `thermal_worst_case.csv`);
+- the last sweep or sensitivity table, from the GUI, in the record
+  (`studies`) and as CSV;
 - the plots, as SVG and PNG.
 
 You can colour the 3D model by temperature (**Run › Thermal**). Each part
@@ -273,9 +358,12 @@ trace (`CaseResult.traces`). Per node:
 - **Lowest and highest temperature:** the sample of the solve where the
   extreme is, with its time.
 - **Mean temperature:** the sum of the samples divided by their number.
-- **Cold and hot margins:** `T_min - T_op,min` and `T_op,max - T_max`.
+- **Cold and hot margins:** `T_min - T_op,min` and `T_op,max - T_max`;
+  with an uncertainty margin `U`, `T_min - U - T_op,min` and
+  `T_op,max - T_max - U`.
 - **Limits:** the first that holds of: below survival, above survival,
-  below operating, above operating; else within.
+  below operating, above operating; else within. With `U`, the range
+  `[T_min - U, T_max + U]` is checked.
 - **Orbit-average heat flows:** `Q = J / T_w`, the flow integrated over
   the last full orbit (trapezoid rule) divided by its length.
 
@@ -288,7 +376,9 @@ trace.
 
 ## Not modelled
 
-- ray-traced radiation between parts, and self-shadowing;
+- ray-traced radiation between parts and shading, unless
+  `thermal.radiation` turns them on; shading of albedo and planetary
+  infrared;
 - specular and spectral radiation;
 - fluid loops;
 - meshing (a part is one node);

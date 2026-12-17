@@ -60,6 +60,12 @@ class FacetOptics:
     emissivity: float  # [-] effective (MLI included)
     radiator: bool
     source: str  # where the optics come from
+    space_view: float = 1.0  # [-] share of the facet's emission that reaches space (< 1 with ray-traced exchange)
+
+    @property
+    def emission_m2(self) -> float:
+        """``eps A B_space`` [m^2]: times sigma T^4, the heat it radiates to space."""
+        return self.emissivity * self.area_m2 * self.space_view
 
 
 @dataclass(frozen=True)

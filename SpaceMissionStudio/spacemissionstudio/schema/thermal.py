@@ -28,7 +28,15 @@ path such as ``nodes[battery].capacitance_j_k`` (T-13).
 
 The section has its own ``version`` so it can change without moving the
 scenario's schema version; it is optional and written only when set, so a
-scenario without it saves and hashes as before. Without numpy, Basilisk
+scenario without it saves and hashes as before. A section is written with
+the lowest version that holds what it sets (:func:`required_version`):
+version 2 adds ``margins`` (thermal review R5, decision TW-01) and
+version 3 a case's ``epoch_utc``, ``beta_extreme``, ``beta_target_deg``
+and ``attitude`` (R6, decision TW-06) and version 4 ``radiation``, the
+opt-in ray-traced shading and exchange between faces (R8, decision
+TW-10), so a model without them saves, and
+hashes, as version 1 did, and an older app refuses only a file that uses
+what it cannot read. Without numpy, Basilisk
 or the GUI, like the rest of the schema.
 """
 
@@ -38,7 +46,16 @@ import math
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-THERMAL_VERSION = 1
+THERMAL_VERSION = 4
+#: What each section version added (:func:`required_version`).
+VERSION_FEATURES = {2: "margins", 3: "a case's epoch_utc, beta_extreme, beta_target_deg or attitude",
+                    4: "radiation (ray-traced shading and exchange)"}
+#: A case's fields of version 3 (R6): where and how its orbit and attitude are flown.
+CASE_FLIGHT_FIELDS = ("epoch_utc", "beta_extreme", "beta_target_deg", "attitude")
+#: A case's beta angle: the epoch of the year's highest or lowest |beta| (R6).
+BETA_EXTREMES = ("", "highest", "lowest")
+#: The attitude modes a case can fly ("" keeps the run's): the FSW modes that need no target.
+CASE_ATTITUDES = ("", "inertial3D", "hillPoint", "velocityPoint", "sunSafePoint")
 CONDUCTOR_KINDS = ("value", "material", "contact")
 START_MODES = ("periodic", "steady", "fixed")
 ALBEDO_MODELS = ("map", "average")
@@ -53,6 +70,7 @@ _ABSOLUTE_ZERO_C = -273.15  # [degC]
 _MAX_TEMPERATURE_C = 2000.0  # [degC] a plausibility ceiling for limits and setpoints
 _MAX_POWER_W = 1.0e5  # [W] well above any unit of this size class
 _MAX_CONDUCTANCE_W_K = 1.0e6  # [W/K]
+_MAX_MARGIN_K = 100.0  # [K] a plausibility ceiling for a margin
 
 
 def _fail(message: str) -> None:
@@ -359,11 +377,25 @@ class ThermalSolverConfig:
 class ThermalCaseConfig:
     """A named case: a preset (``nominal``, ``hot``, ``cold``; section 4
     of the design) and parameter overrides ``{path: value}`` on top of it,
-    paths into the thermal section (T-13)."""
+    paths into the thermal section (T-13). Version 3 (thermal review R6,
+    TH-04): a case can be flown at its own epoch, ``epoch_utc``, or at the
+    epoch of the year's ``highest`` or ``lowest`` |beta| (``beta_extreme``)
+    or of a ``beta_target_deg``, and in its own ``attitude`` mode; the
+    analysis then runs a short orbit and attitude pass for it (one Earth
+    orbit or two, ``thermal.case_runs``). At most one of the three epoch
+    fields."""
 
     name: str
     preset: str = ""
     overrides: dict = field(default_factory=dict)
+    epoch_utc: str = ""  # ISO 8601 UTC: fly the case at this epoch ("" the run's)
+    beta_extreme: str = ""  # "highest" or "lowest": the epoch of the year's highest or lowest |beta|
+    beta_target_deg: float | None = None  # [deg] the epoch of the year whose beta is nearest this
+    attitude: str = ""  # an FSW mode without a target ("" the run's)
+
+    def flown(self) -> bool:
+        """True when the case is flown on its own orbit or attitude pass."""
+        return bool(self.epoch_utc or self.beta_extreme or self.beta_target_deg is not None or self.attitude)
 
     def validate(self, where: str) -> None:
         _name(self.name, where, "case")
@@ -371,6 +403,21 @@ class ThermalCaseConfig:
         _require(self.preset in CASE_PRESETS, f"{where}: preset must be one of {list(CASE_PRESETS)}")
         _require(isinstance(self.overrides, dict) and all(isinstance(k, str) and k for k in self.overrides),
                  f"{where}: overrides must map parameter paths to values")
+        _require(isinstance(self.epoch_utc, str), f"{where}: epoch_utc must be ISO 8601 text or \"\"")
+        if self.epoch_utc:
+            from .epochs import parse_epoch_utc
+
+            try:
+                parse_epoch_utc(self.epoch_utc)
+            except ValueError:
+                _fail(f"{where}: epoch_utc {self.epoch_utc!r} is not an ISO 8601 date and time (UTC)")
+        _require(self.beta_extreme in BETA_EXTREMES, f"{where}: beta_extreme must be one of {list(BETA_EXTREMES)}")
+        _optional_range(self.beta_target_deg, where, "beta_target_deg", -90.0, 90.0)
+        given = [name for name, value in (("epoch_utc", self.epoch_utc), ("beta_extreme", self.beta_extreme),
+                                          ("beta_target_deg", self.beta_target_deg)) if value not in ("", None)]
+        _require(len(given) <= 1, f"{where}: give one of epoch_utc, beta_extreme and beta_target_deg, not "
+                                  f"{' and '.join(given)}")
+        _require(self.attitude in CASE_ATTITUDES, f"{where}: attitude must be one of {list(CASE_ATTITUDES)}")
 
 
 DISTRIBUTIONS = ("normal", "uniform")
@@ -429,6 +476,72 @@ class ThermalMonteCarloConfig:
 
 
 @dataclass
+class ThermalMarginsConfig:
+    """The margins a review applies to the predicted temperatures
+    (thermal review R5, TH-05; ECSS-E-ST-31C): ``uncertainty_k`` widens
+    every node's computed range on both sides before it is held against
+    the operating and survival limits (0 keeps the computed range, the
+    verdicts of version 1); ``acceptance_k`` widens the operating range to
+    the acceptance range and ``qualification_k`` that to the qualification
+    range, the test temperatures (each shown only when set)."""
+
+    uncertainty_k: float = 0.0  # [K] added to the hottest and taken from the coldest temperature
+    acceptance_k: float | None = None  # [K] operating range to acceptance range, each side
+    qualification_k: float | None = None  # [K] acceptance range to qualification range, each side
+
+    def validate(self, where: str) -> None:
+        where = f"{where}: margins"
+        _require(_number(self.uncertainty_k), f"{where}: uncertainty_k must be a number")
+        _optional_range(self.uncertainty_k, where, "uncertainty_k", 0.0, _MAX_MARGIN_K)
+        _optional_range(self.acceptance_k, where, "acceptance_k", 0.0, _MAX_MARGIN_K)
+        _optional_range(self.qualification_k, where, "qualification_k", 0.0, _MAX_MARGIN_K)
+        _require(self.qualification_k is None or self.acceptance_k is not None,
+                 f"{where}: qualification_k widens the acceptance range: give acceptance_k too")
+
+    def is_default(self) -> bool:
+        """True when the margins change nothing (no uncertainty, no bands)."""
+        return self.uncertainty_k == 0 and self.acceptance_k is None and self.qualification_k is None
+
+
+#: Ray counts the radiation options accept (each face's samples, each face's view-factor rays).
+SHADING_SAMPLES_RANGE = (16, 4096)
+VIEW_FACTOR_RAYS_RANGE = (100, 200000)
+
+
+@dataclass
+class ThermalRadiationConfig:
+    """Ray-traced radiation (thermal review R8, decision TW-10), each off
+    by default so a model keeps the results of version 3: ``shading``
+    lowers each face's direct sunlight by the part of it other parts
+    block (rays from ``shading_samples`` points per face toward the Sun);
+    ``exchange`` finds the view factors between the outer faces by Monte
+    Carlo ray tracing (``view_factor_rays`` per face) and solves the grey
+    exchange between them, so a face radiates to space only through what
+    it sees of space and the faces that see one another exchange heat.
+    Solar arrays that flex are not in the ray-traced scene: they neither
+    shade nor are shaded and radiate to space as before."""
+
+    shading: bool = False
+    exchange: bool = False
+    shading_samples: int = 64  # [-] rays per face toward the Sun
+    view_factor_rays: int = 4000  # [-] rays per face for its view factors
+
+    def validate(self, where: str) -> None:
+        where = f"{where}: radiation"
+        for name in ("shading", "exchange"):
+            _require(isinstance(getattr(self, name), bool), f"{where}: {name} must be true or false")
+        for name, (low, high) in (("shading_samples", SHADING_SAMPLES_RANGE),
+                                  ("view_factor_rays", VIEW_FACTOR_RAYS_RANGE)):
+            value = getattr(self, name)
+            _require(isinstance(value, int) and not isinstance(value, bool) and low <= value <= high,
+                     f"{where}: {name} must be a whole number from {low} to {high}")
+
+    def is_default(self) -> bool:
+        """True when the options change nothing (neither shading nor exchange)."""
+        return not self.shading and not self.exchange
+
+
+@dataclass
 class ThermalConfig:
     """A spacecraft's thermal model (module docstring)."""
 
@@ -444,6 +557,16 @@ class ThermalConfig:
     solver: ThermalSolverConfig = field(default_factory=ThermalSolverConfig)
     cases: list = field(default_factory=list)  # list[ThermalCaseConfig]
     monte_carlo: ThermalMonteCarloConfig | None = None  # Phase 2 (T-36)
+    margins: ThermalMarginsConfig | None = None  # the worst case's uncertainty, acceptance and qualification margins
+    radiation: ThermalRadiationConfig | None = None  # opt-in ray-traced shading and face exchange (R8)
+
+    def ray_traced(self) -> ThermalRadiationConfig:
+        """The radiation options (all off without them)."""
+        return self.radiation if self.radiation is not None else ThermalRadiationConfig()
+
+    def uncertainty_k(self) -> float:
+        """The uncertainty margin [K] (0 without margins)."""
+        return 0.0 if self.margins is None else float(self.margins.uncertainty_k)
 
     def node_names(self) -> list[str]:
         return [node.name for node in self.nodes]
@@ -452,8 +575,10 @@ class ThermalConfig:
         """Check the section against the spacecraft: every name it uses
         exists, every reference resolves (``context``)."""
         where = f"{where}: thermal"
-        _require(self.version == THERMAL_VERSION,
-                 f"{where}: version {self.version!r} is not one this version reads (it reads {THERMAL_VERSION})")
+        _require(isinstance(self.version, int) and not isinstance(self.version, bool)
+                 and 1 <= self.version <= THERMAL_VERSION,
+                 f"{where}: version {self.version!r} is not one this version reads (it reads 1 to "
+                 f"{THERMAL_VERSION}; a newer SpaceMissionStudio wrote it)")
         _require(bool(self.nodes), f"{where}: a thermal model needs at least one node")
         for group in ("nodes", "conductors", "heat_pipes", "radiative_links", "dissipations", "heaters", "cases"):
             items = getattr(self, group)
@@ -514,6 +639,12 @@ class ThermalConfig:
             _require(item.node in nodes, f"{where}: heater {item.name!r}: {item.node!r} is not a node")
         self.environment.validate(where)
         self.solver.validate(where)
+        if self.margins is not None:
+            _require(isinstance(self.margins, ThermalMarginsConfig), f"{where}: margins must be an object")
+            self.margins.validate(where)
+        if self.radiation is not None:
+            _require(isinstance(self.radiation, ThermalRadiationConfig), f"{where}: radiation must be an object")
+            self.radiation.validate(where)
 
 
 def _shown(names) -> str:
@@ -597,13 +728,46 @@ def from_dict(data, where: str, record, records, fields_of) -> ThermalConfig:
         section["dispersions"] = records(ThermalDispersionConfig, section.pop("dispersions", []),
                                          f"{where}.monte_carlo.dispersions")
         data["monte_carlo"] = record(ThermalMonteCarloConfig, section, f"{where}.monte_carlo")
+    if data.get("margins") is not None:
+        data["margins"] = record(ThermalMarginsConfig, data["margins"], f"{where}.margins")
+    if data.get("radiation") is not None:
+        data["radiation"] = record(ThermalRadiationConfig, data["radiation"], f"{where}.radiation")
+    version = data.get("version", 1)
+    if isinstance(version, int) and not isinstance(version, bool) and 1 <= version <= THERMAL_VERSION:
+        # Every version this app reads is read as the current one; the save writes the lowest that holds it.
+        # Any other value stays, for validate() to refuse with the spacecraft's name.
+        data["version"] = THERMAL_VERSION
     return record(ThermalConfig, data, where)
+
+
+def _flies_cases(section: dict) -> bool:
+    return any(case.get(name) not in (None, "") for case in section.get("cases") or []
+               for name in CASE_FLIGHT_FIELDS)
+
+
+#: Whether a section (its saved form) uses what each version added.
+_USES = {2: lambda section: section.get("margins") not in (None, {}), 3: _flies_cases,
+         4: lambda section: section.get("radiation") not in (None, {})}
+
+
+def required_version(section: dict) -> int:
+    """The lowest section version that holds what ``section`` (the saved
+    form's fields, ``dataclasses.asdict``) sets: 1, or the version that
+    added the newest field it uses (:data:`VERSION_FEATURES`)."""
+    return max((version for version, uses in _USES.items() if uses(section)), default=1)
 
 
 def compact(section: dict) -> dict:
     """The saved form of a section (``dataclasses.asdict``): None values
     and empty lists left out, so a section saves only what it sets."""
-    out: dict = {"version": section["version"]}
+    margins = section.get("margins")
+    if margins is not None and ThermalMarginsConfig(**margins).is_default():
+        margins = None  # margins that change nothing are not written (a version 1 section stays one)
+    radiation = section.get("radiation")
+    if radiation is not None and ThermalRadiationConfig(**radiation).is_default():
+        radiation = None  # options that change nothing are not written (the section keeps its version)
+    section = dict(section, margins=margins, radiation=radiation)
+    out: dict = {"version": required_version(section)}
     for name, _cls in _LISTS:
         items = [{k: v for k, v in item.items() if v is not None and v != "" and v != {}}
                  for item in section.get(name, [])]
@@ -618,4 +782,9 @@ def compact(section: dict) -> dict:
         out["monte_carlo"] = dict(section["monte_carlo"])
         if out["monte_carlo"].get("confidence") is None:  # written only when set (schema 7, MC-22)
             out["monte_carlo"].pop("confidence", None)
+    if margins is not None:
+        out["margins"] = {k: v for k, v in margins.items() if v is not None}
+    if radiation is not None:
+        defaults = ThermalRadiationConfig().__dict__
+        out["radiation"] = {k: v for k, v in radiation.items() if k in ("shading", "exchange") or v != defaults[k]}
     return out

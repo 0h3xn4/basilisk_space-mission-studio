@@ -164,15 +164,18 @@ def main(argv: list | None = None, scenario: Path | None = None) -> int:
     apply_theme(app)
     icon = app_icon()
     app.setWindowIcon(icon)
-    window = MainWindow()
+    # Home first and the other areas once it is painted (start-up review 2026-12, START-1); with a file to
+    # open, the whole window at once, as the file opens in its areas.
+    window = MainWindow() if scenario is not None else MainWindow(defer_areas=True)
     window.setWindowIcon(icon)
     window.show()
     if scenario is not None:
         window.open_path(Path(scenario))
+        QTimer.singleShot(0, freeze_start_up_objects)  # once the window is up
     else:
         # Settings › Layout › At start (home screen review 2026-12): after the recovery check, queued first.
-        QTimer.singleShot(0, window.start_up)
-    QTimer.singleShot(0, freeze_start_up_objects)  # once the window is up
+        window.when_built(window.start_up)
+        window.when_built(freeze_start_up_objects)  # once the whole window is up
     return app.exec()
 
 

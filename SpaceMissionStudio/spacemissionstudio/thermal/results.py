@@ -50,15 +50,19 @@ _REFERENCE = "SpaceMissionStudio's thermal model (docs/models/thermal.md)"
 
 
 def limit_status(node) -> str:
-    """The worst of a :class:`NodeSummary`'s range against the survival,
-    then the operating limits: "below survival", "above survival", "below
-    operating", "above operating", "within" or "none" (no limits)."""
+    """The worst of a :class:`NodeSummary`'s predicted range (its computed
+    range widened by its uncertainty margin, 0 by default) against the
+    survival, then the operating limits: "below survival", "above
+    survival", "below operating", "above operating", "within" or "none"
+    (no limits)."""
+    margin = float(getattr(node, "uncertainty_k", 0.0) or 0.0)
+    low, high = node.min_c - margin, node.max_c + margin
     for limits, kind in ((node.survival_c, "survival"), (node.operating_c, "operating")):
         if limits is None:
             continue
-        if node.min_c < limits[0]:
+        if low < limits[0]:
             return f"below {kind}"
-        if node.max_c > limits[1]:
+        if high > limits[1]:
             return f"above {kind}"
     return "none" if node.operating_c is None and node.survival_c is None else "within"
 
@@ -71,16 +75,19 @@ class NodeSummary:
     mean_c: float  # [degC]
     operating_c: tuple | None
     survival_c: tuple | None
+    uncertainty_k: float = 0.0  # [K] the section's uncertainty margin (thermal.margins, R5)
 
     @property
     def cold_margin_k(self) -> float | None:
-        """Lowest temperature less the operating minimum [K] (negative: below)."""
-        return None if self.operating_c is None else self.min_c - self.operating_c[0]
+        """Lowest temperature, less the uncertainty margin, less the
+        operating minimum [K] (negative: below)."""
+        return None if self.operating_c is None else self.min_c - self.uncertainty_k - self.operating_c[0]
 
     @property
     def hot_margin_k(self) -> float | None:
-        """Operating maximum less the highest temperature [K] (negative: above)."""
-        return None if self.operating_c is None else self.operating_c[1] - self.max_c
+        """Operating maximum less the highest temperature and the
+        uncertainty margin [K] (negative: above)."""
+        return None if self.operating_c is None else self.operating_c[1] - self.max_c - self.uncertainty_k
 
 
 @dataclass
@@ -124,6 +131,12 @@ class CaseResult:
     #: orbit_average_w|sized_w>`` and ``radiator/<node>/<emitted_w|absorbed_w|rejected_w>``; each trace's id is
     #: ``thermal/<spacecraft>/<case>/<key>``.
     traces: dict = field(default_factory=dict, compare=False, repr=False)
+    #: Where and how the case was flown (R6): ``epoch_utc``, ``own_pass`` (a pass of its own, not the run),
+    #: ``attitude`` (the FSW mode), ``beta_min_deg`` and ``beta_max_deg``.
+    flight: dict = field(default_factory=dict, compare=False, repr=False)
+    #: What the ray-traced radiation did (R8), empty when it is off: ``shading`` (directions cast, the most
+    #: blocked faces) and ``exchange`` (each node's share of its emission to space, the links it added).
+    radiation: dict = field(default_factory=dict, compare=False, repr=False)
 
     @property
     def time_s(self) -> np.ndarray:
@@ -217,8 +230,11 @@ def _average(series: np.ndarray, time_s: np.ndarray, window: slice) -> float:
 
 
 def summarise(name: str, notes: list[str], network: Network, loads_: Loads, solution: Solution,
-              period_s: float, spacecraft: str, sized: dict | None = None) -> CaseResult:
-    """The :class:`CaseResult` of a solve (module docstring)."""
+              period_s: float, spacecraft: str, sized: dict | None = None,
+              uncertainty_k: float = 0.0) -> CaseResult:
+    """The :class:`CaseResult` of a solve (module docstring);
+    ``uncertainty_k`` [K] widens each node's range for its margins and
+    status (``thermal.margins``; 0 keeps the computed range)."""
     node_flows = flows(network, loads_, solution)
     window = orbit_window(solution.time_s, period_s)
     averages = {node: {kind: _average(values, solution.time_s, window) for kind, values in f.items()}
@@ -231,7 +247,8 @@ def summarise(name: str, notes: list[str], network: Network, loads_: Loads, solu
         summary.append(NodeSummary(node, float(temp_c[:, i].min()), float(temp_c[:, i].max()),
                                    float(temp_c[:, i].mean()),
                                    None if op is None else (op[0] - ZERO_C_K, op[1] - ZERO_C_K),
-                                   None if sv is None else (sv[0] - ZERO_C_K, sv[1] - ZERO_C_K)))
+                                   None if sv is None else (sv[0] - ZERO_C_K, sv[1] - ZERO_C_K),
+                                   float(uncertainty_k)))
     run = solution.integration
     dt = np.diff(run.time_s)
     heaters = []
@@ -249,7 +266,7 @@ def summarise(name: str, notes: list[str], network: Network, loads_: Loads, solu
         if not faces:
             continue
         area = sum(f.area_m2 for f in faces)
-        e_rad = sum(f.emissivity * SIGMA * f.area_m2 for f in faces)
+        e_rad = sum(SIGMA * f.emission_m2 for f in faces)
         emitted = _average(e_rad * run.temperature_k[:, node_index] ** 4, run.time_s, window)
         share = e_rad / loads_.emission_w_k4[node_index] if loads_.emission_w_k4[node_index] > 0 else 0.0
         visible_share = sum(f.absorptance * f.area_m2 for f in faces) / max(
@@ -321,26 +338,43 @@ def _node_traces(prefix: str, case: CaseResult, i: int, node: NodeSummary) -> li
                            f"scenario: {where}.operating_c"),
                   Quantity("operating maximum", "T_op,max", node.operating_c[1], "[degC]",
                            f"scenario: {where}.operating_c")]
+        if node.uncertainty_k:
+            margin = (Quantity("uncertainty margin", "U", node.uncertainty_k, "[K]",
+                               "scenario: thermal.margins.uncertainty_k"),)
+            cold, hot = "dT_cold = T_min - U - T_op,min", "dT_hot = T_op,max - T_max - U"
+        else:
+            margin, cold, hot = (), "dT_cold = T_min - T_op,min", "dT_hot = T_op,max - T_max"
         found.append(_thermal_trace(
             prefix, base + "cold_margin_k", f"Cold margin of {node.name} in {case.name}", "dT_cold", node.cold_margin_k,
-            "[K]", "dT_cold = T_min - T_op,min",
-            (Quantity("lowest temperature", "T_min", node.min_c, "[degC]", f"trace: {prefix}{base}min_c"), limits[0]),
+            "[K]", cold,
+            (Quantity("lowest temperature", "T_min", node.min_c, "[degC]", f"trace: {prefix}{base}min_c"), *margin,
+             limits[0]),
             equation_id="thermal.cold_margin"))
         found.append(_thermal_trace(
             prefix, base + "hot_margin_k", f"Hot margin of {node.name} in {case.name}", "dT_hot", node.hot_margin_k,
-            "[K]", "dT_hot = T_op,max - T_max",
-            (limits[1], Quantity("highest temperature", "T_max", node.max_c, "[degC]", f"trace: {prefix}{base}max_c")),
+            "[K]", hot,
+            (limits[1], Quantity("highest temperature", "T_max", node.max_c, "[degC]", f"trace: {prefix}{base}max_c"),
+             *margin),
             equation_id="thermal.hot_margin"))
     if node.survival_c is not None:
         limits += [Quantity("survival minimum", "T_sv,min", node.survival_c[0], "[degC]",
                             f"scenario: {where}.survival_c"),
                    Quantity("survival maximum", "T_sv,max", node.survival_c[1], "[degC]",
                             f"scenario: {where}.survival_c")]
+    if node.uncertainty_k:
+        rule = ("the first that holds: T_min - U < T_sv,min, T_max + U > T_sv,max, T_min - U < T_op,min, "
+                "T_max + U > T_op,max; else within")
+        margin = (Quantity("uncertainty margin", "U", node.uncertainty_k, "[K]",
+                           "scenario: thermal.margins.uncertainty_k"),)
+    else:
+        rule = ("the first that holds: T_min < T_sv,min, T_max > T_sv,max, T_min < T_op,min, T_max > T_op,max; "
+                "else within")
+        margin = ()
     found.append(_thermal_trace(
-        prefix, base + "status", f"Limits of {node.name} in {case.name}", "status", limit_status(node), "[-]",
-        "the first that holds: T_min < T_sv,min, T_max > T_sv,max, T_min < T_op,min, T_max > T_op,max; else within",
+        prefix, base + "status", f"Limits of {node.name} in {case.name}", "status", limit_status(node), "[-]", rule,
         (Quantity("lowest temperature", "T_min", node.min_c, "[degC]", f"trace: {prefix}{base}min_c"),
-         Quantity("highest temperature", "T_max", node.max_c, "[degC]", f"trace: {prefix}{base}max_c"), *limits),
+         Quantity("highest temperature", "T_max", node.max_c, "[degC]", f"trace: {prefix}{base}max_c"), *margin,
+         *limits),
         equation_id="thermal.limit_status",
         notes=() if limits else ("the node has no operating or survival limits",)))
     return found
@@ -398,7 +432,7 @@ def _radiator_traces(prefix: str, case: CaseResult, report: RadiatorReport, wind
     network = case.network
     node_index = network.index(report.node)
     faces = [f for f in network.facets if f.radiator and f.node == node_index]
-    e_rad = sum(f.emissivity * SIGMA * f.area_m2 for f in faces)
+    e_rad = sum(SIGMA * f.emission_m2 for f in faces)
     integral, length = _integral(e_rad * case.solution.integration.temperature_k[:, node_index] ** 4, case.time_s,
                                  window)
     base = f"radiator/{report.node}/"

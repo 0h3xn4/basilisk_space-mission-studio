@@ -313,7 +313,8 @@ def test_the_comparison_shows_readable_signal_names_with_the_raw_ones_at_hand(qt
 
 def test_the_residual_plots_are_in_the_flight_software_group_with_readable_titles():
     """Slice SW-05: the residual series are in the plot catalog's "Flight
-    software" group, titled by what they hold, each column named."""
+    software" group, titled by what they hold, each column named; so are
+    the live panel's commands (SW-15)."""
     import numpy as np
 
     from spacemissionstudio import plot_categories
@@ -327,6 +328,11 @@ def test_the_residual_plots_are_in_the_flight_software_group_with_readable_title
     assert display.columns == {"torqueRequestBody[0]": "Commanded torque, body x",
                                "torqueRequestBody[1]": "Commanded torque, body y",
                                "torqueRequestBody[2]": "Commanded torque, body z"}
+    # The program's commands on the live panel (SW-15): the same group, titled as commands.
+    command = name.replace(".sil_residual.", ".sil_command.")
+    assert plot_categories.plot_group(command, series) == "Flight software"
+    display = plot_categories.categorize(command, series)
+    assert display.title.startswith("Command: ") and display.y_label == "Command of the program"
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX executable bit")
@@ -492,3 +498,100 @@ def test_the_sil_form_remembers_the_last_run_per_scenario_and_spacecraft(qtbot, 
     assert page_for("scenario-a").sil_form.path_edit.text() == str(exported)
     page.set_sil_spacecraft(["sat-1"], lambda _name: export, scenario_key="scenario-b")  # another scenario opened
     assert page.sil_form is not form and page.sil_form.path_edit.text() == str(exported)
+
+
+def test_the_sil_runs_page_follows_a_run_live_and_the_form_can_stop_it_early(qtbot, tmp_path):
+    """Review FSW-UX-15 (slice SW-15): while a SIL run goes, Software ›
+    SIL runs shows a live panel over the comparison: the step, the largest
+    |residual| so far with its readable signal name, unit and time, and
+    plots of the residuals and commands. When the run's report comes, the
+    panel hides and the comparison shows it. The SIL form's "Stop above"
+    gives the runner its limit; 0 means never."""
+    from spacemissionstudio.gui.software_workspace import SilRun, SilRunsPage
+    from spacemissionstudio.gui.sil_comparison_widget import SilComparisonWidget
+    from spacemissionstudio.gui.sil_dialog import SilRunDialog
+    from spacemissionstudio.sil.contract import PortSpec
+    from spacemissionstudio.sil.report import Comparator
+    from spacemissionstudio.sil.runner import LiveState
+
+    comparison = SilComparisonWidget()
+    page = SilRunsPage(comparison)
+    qtbot.addWidget(page)
+    page.show()
+    page.run_started("sat-1")
+    assert page.live_panel.isVisibleTo(page) and not comparison.isVisibleTo(page)
+    assert page.live_panel.title_label.text() == "sat-1 in the loop: live"
+    port = PortSpec("mrpFeedback_cmdTorqueOutMsg", "Demo", 16, "0" * 16)
+    live = Comparator([port], [], {"Demo": _LAYOUT}, expected_steps=10)
+    for t in (0.0, 1.0):
+        live.add(t, [struct.pack("<2d", 1.0 + t * 1e-3, 0.5)], [struct.pack("<2d", 1.0, 0.5)])
+    worst, name, at, unit = live.worst
+    page.live_panel.update_state(LiveState("sat-1", 2, 10, 1.0, worst, name, at, "Nm", 0, 1e-2,
+                                           live.live_result("sat-1")))
+    text = page.live_panel.status_label.text()
+    assert text.startswith("Step 2 of about 10, t = 1 s.") and "Largest |residual| so far: 0.001 Nm" in text
+    assert "at t = 1 s" in text and "Stops at the first residual over 0.01." in text
+    assert page.live_panel.plots is not None
+    assert set(page.live_panel.plots.result.series) == {"sat-1.sil_residual.mrpFeedback_cmdTorqueOutMsg",
+                                                        "sat-1.sil_command.mrpFeedback_cmdTorqueOutMsg"}
+    comparison.show_report(_report())
+    page.add_run(SilRun("sat-1", _report()))
+    assert not page.live_panel.isVisibleTo(page) and comparison.isVisibleTo(page)
+    page.run_started("sat-1")
+    page.run_ended()  # failed before a report: the comparison of the earlier run is back
+    assert not page.live_panel.isVisibleTo(page) and comparison.isVisibleTo(page)
+
+    export = tmp_path / "export"
+    (export / "build").mkdir(parents=True)
+    _program(export / "build")
+    form = SilRunDialog("sat-1", export)
+    qtbot.addWidget(form)
+    form.consent_check.setChecked(True)
+    assert form.to_options().stop_above is None and form.stop_spin.text() == "Never (run to the end)"
+    form.stop_spin.setValue(1e-6)
+    assert form.to_options().stop_above == pytest.approx(1e-6)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX shell script as the program")
+def test_a_recorded_run_replays_offline_from_the_comparison(qtbot, tmp_path):
+    """Review FSW-UX-11 (slice SW-08): a recorded run says where it is
+    kept, copies its replay command, and Replay Offline runs that command
+    without blocking: same answers, other answers, or a program that
+    changed after the run (refused: it is no longer the program trusted
+    for the run). A run that was not recorded shows no record."""
+    from PySide6.QtGui import QGuiApplication
+
+    from spacemissionstudio.gui.sil_comparison_widget import SilComparisonWidget
+    from spacemissionstudio.hashing import file_sha256
+
+    folder = tmp_path / "run"
+    folder.mkdir()
+    for name in ("inputs.trace", "outputs.trace"):
+        (folder / name).write_bytes(b"SMSFTRC1")
+    program = tmp_path / "fsw_host"
+    program.write_bytes(b'#!/bin/sh\necho "replayed 3 steps $1"\necho "all outputs match"\nexit 0\n')
+    program.chmod(0o755)
+    report = _report()
+    report.binary, report.binary_sha256, report.trace_dir = str(program), file_sha256(program), str(folder)
+    panel = SilComparisonWidget()
+    qtbot.addWidget(panel)
+    replay = panel.replay_panel
+    panel.show_report(_report())
+    assert replay.isHidden() and replay.command() == []
+    panel.show_report(report)
+    assert not replay.isHidden() and str(folder) in replay.record_label.text()
+    replay.copy_button.click()
+    assert QGuiApplication.clipboard().text().startswith(f"{program} replay {folder / 'inputs.trace'}")
+    replay.replay_button.click()
+    replay.wait_for_replay()
+    qtbot.waitUntil(lambda: replay.replay_button.isEnabled())
+    assert "same answers" in replay.status_label.text() and "replayed 3 steps replay" in replay.output_view.toPlainText()
+    program.write_bytes(b'#!/bin/sh\necho "MISMATCH"\nexit 1\n')
+    report.binary_sha256 = file_sha256(program)
+    replay.replay_button.click()
+    replay.wait_for_replay()
+    qtbot.waitUntil(lambda: replay.replay_button.isEnabled())
+    assert "differ" in replay.status_label.text() and "MISMATCH" in replay.output_view.toPlainText()
+    program.write_bytes(b"#!/bin/sh\nexit 0\n")
+    replay.replay_button.click()
+    assert "changed after the run" in replay.status_label.text() and replay.output_view.isHidden()

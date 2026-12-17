@@ -92,7 +92,7 @@ def loads(network: Network, time_s: np.ndarray, solar: np.ndarray, albedo: np.nd
     for facet in network.facets:
         w_vis[facet.facet, facet.node] += facet.absorptance * facet.area_m2
         w_ir[facet.facet, facet.node] += facet.emissivity * facet.area_m2
-        emission[facet.node] += facet.emissivity * SIGMA * facet.area_m2
+        emission[facet.node] += SIGMA * facet.emission_m2
     absorbed = solar @ w_vis
     total = absorbed.sum(axis=1)
     # Times around a jump of the loads (eclipse entry and exit between two recorded samples): the solver

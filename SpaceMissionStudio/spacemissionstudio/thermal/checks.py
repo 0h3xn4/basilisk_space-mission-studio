@@ -125,7 +125,7 @@ def checks(sc, base_dir=None, geom=None) -> list[Finding]:
         if not seen & radiating:
             found.append(Finding(f"{where}: node {node!r} has no path to space (no conductor, heat pipe or link to "
                                  "a node with radiating faces)", "thermal.no_path_to_space"))
-    warning = shading_warning(sc, geom)
+    warning = None if thermal.ray_traced().shading else shading_warning(sc, geom)
     if warning is not None:
         found.append(warning)
     return found
