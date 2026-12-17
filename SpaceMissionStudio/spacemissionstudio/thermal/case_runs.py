@@ -269,11 +269,19 @@ def flight_scenario(scenario, sc_name: str, case_flight: CaseFlight, period_s: f
     return flown
 
 
+def _run(scenario):
+    """Run a case's pass: the spacecraft alone, no Mission Sequence
+    (:func:`flight_scenario`), so the simulation service alone, as
+    ``api.run`` runs such a scenario."""
+    from ..engine.service import SimulationService
+
+    return SimulationService(scenario).run()
+
+
 def fly(prepared, case, progress=None):
     """The environment of ``case`` flown on its own pass, from the cache of
     ``prepared`` when an earlier case flew the same epoch and attitude:
     ``(Environment, CaseFlight)``."""
-    from .. import api
     from . import environment
 
     sc = prepared.spacecraft
@@ -289,7 +297,7 @@ def fly(prepared, case, progress=None):
         progress(f"flying the {case.name} case at {case_flight.epoch.isoformat(timespec='minutes')}Z")
     try:
         scenario.validate()
-        result = api.run(scenario)
+        result = _run(scenario)
         env = environment.build(result, sc.name, scenario.gravity.central_body, prepared.geometry.facets,
                                 arrays=prepared.geometry.arrays)
     except Exception as exc:  # noqa: BLE001 -- any failure of the pass, said with the case's name

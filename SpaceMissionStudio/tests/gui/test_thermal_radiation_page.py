@@ -27,6 +27,7 @@ pytestmark = pytest.mark.requires_gui
 
 
 def test_the_editor_turns_on_ray_traced_radiation(qtbot):
+    """The editor turns on ray traced radiation."""
     from spacemissionstudio import api
     from spacemissionstudio.gui.thermal_editor import TAB_OF, ThermalGroup
     from spacemissionstudio.schema.thermal import ThermalRadiationConfig

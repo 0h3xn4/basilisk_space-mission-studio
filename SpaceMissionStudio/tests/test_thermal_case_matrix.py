@@ -54,6 +54,7 @@ def _thermal_of(raw: dict) -> dict:
 # -- the format (TW-06) -------------------------------------------------------------------------------------
 
 def test_a_flown_case_saves_as_version_3_and_reads_back():
+    """A flown case'saves as version 3 and reads back."""
     raw = _raw()
     _thermal_of(raw)["cases"].append({"name": "hot, highest beta", "preset": "hot", "beta_extreme": "highest",
                                       "attitude": "hillPoint"})
@@ -83,6 +84,7 @@ def test_a_flown_case_saves_as_version_3_and_reads_back():
     ({"beta_extreme": "lowest", "beta_target_deg": 10.0}, "not beta_extreme and beta_target_deg"),
 ])
 def test_wrong_case_fields_are_refused_with_the_case(tmp_path, fields, message):
+    """Wrong case fields are refused with the case."""
     raw = _raw()
     _thermal_of(raw)["cases"].append({"name": "odd", **fields})
     path = tmp_path / "s.json"
@@ -93,6 +95,7 @@ def test_wrong_case_fields_are_refused_with_the_case(tmp_path, fields, message):
 
 
 def test_flown_tells_a_case_of_version_3():
+    """Flown tells a case of version 3."""
     assert not ThermalCaseConfig("hot", "hot").flown()
     assert ThermalCaseConfig("a", attitude="sunSafePoint").flown()
     assert ThermalCaseConfig("a", beta_target_deg=0.0).flown()
@@ -106,6 +109,7 @@ def _sso() -> case_runs.Elements:
 
 
 def test_a_sun_synchronous_node_drifts_with_the_mean_sun():
+    """A sun synchronous node drifts with the mean sun."""
     raan_rate, _ = _sso().drift_rad_s()
     assert math.degrees(raan_rate) * 86400.0 == pytest.approx(360.0 / 365.2422, rel=0.01)  # [deg/day]
     moved = _sso().at(86400.0 * 10.0)
@@ -114,6 +118,7 @@ def test_a_sun_synchronous_node_drifts_with_the_mean_sun():
 
 
 def test_elements_from_a_state_give_the_orbit_back():
+    """Elements from a state give the orbit back."""
     mu = 398600.436e9  # [m^3/s^2]
     a, e, i, raan, argp, nu = 7000.0e3, 0.01, math.radians(51.6), math.radians(40.0), math.radians(30.0), 1.0
     p = a * (1.0 - e * e)
@@ -132,6 +137,7 @@ def test_elements_from_a_state_give_the_orbit_back():
 
 
 def test_the_beta_search_finds_the_year_s_extremes_and_targets():
+    """The beta search finds the year's extremes and targets."""
     epoch = datetime(2030, 1, 1, 8, 30)
     elements = _sso()
     seconds, beta = case_runs.beta_over_year(elements, epoch)
@@ -153,6 +159,7 @@ def _scenario():
 
 
 def test_the_pass_flies_the_spacecraft_alone_at_the_case_s_epoch():
+    """The pass flies the spacecraft alone at the case's epoch."""
     scenario = _scenario()
     name = scenario.spacecraft[0].name
     flight = case_runs.CaseFlight(datetime(2030, 1, 11, 8, 30), "hillPoint", -20.0, "")
@@ -172,6 +179,7 @@ def test_the_pass_flies_the_spacecraft_alone_at_the_case_s_epoch():
 
 
 def test_only_earth_flies_a_case():
+    """Only earth flies a case."""
     scenario = _scenario()
     scenario.gravity.central_body = "mars barycenter"
     with pytest.raises(case_runs.CaseRunError, match="needs Earth as the central body"):
@@ -192,6 +200,7 @@ def run_33():
 
 @pytest.mark.requires_basilisk
 def test_a_case_flies_at_the_year_s_highest_beta_on_its_own_pass(run_33, monkeypatch):
+    """A case flies at the year's highest beta on its own pass."""
     from spacemissionstudio import api
     from spacemissionstudio.thermal import records
 
@@ -205,8 +214,8 @@ def test_a_case_flies_at_the_year_s_highest_beta_on_its_own_pass(run_33, monkeyp
         ThermalCaseConfig("hot, nadir", "hot", attitude="hillPoint")]
     flown.validate()
     runs = []
-    real_run = api.run
-    monkeypatch.setattr(api, "run", lambda s, *a, **k: runs.append(s.epoch_utc) or real_run(s, *a, **k))
+    real_run = case_runs._run
+    monkeypatch.setattr(case_runs, "_run", lambda s: runs.append(s.epoch_utc) or real_run(s))
     done = api.thermal(flown, result, base_dir=_TEMPLATE_33.parent, size_heaters=False)
     assert len(runs) == 2  # the two highest-beta cases share one pass, the nadir case has its own
     year_low, year_high = done.prepared.beta_year
@@ -230,6 +239,7 @@ def test_a_case_flies_at_the_year_s_highest_beta_on_its_own_pass(run_33, monkeyp
 
 @pytest.mark.requires_basilisk
 def test_a_pass_that_cannot_fly_says_which_case(run_33, monkeypatch):
+    """A pass that cannot fly says which case."""
     from spacemissionstudio import api
     from spacemissionstudio.thermal import analysis
 
@@ -240,6 +250,6 @@ def test_a_pass_that_cannot_fly_says_which_case(run_33, monkeypatch):
     def refuse(*_args, **_kwargs):
         raise RuntimeError("no kernels")
 
-    monkeypatch.setattr(api, "run", refuse)
+    monkeypatch.setattr(case_runs, "_run", refuse)
     with pytest.raises(analysis.ThermalAnalysisError, match="case 'moved': its own orbit and attitude pass failed"):
         api.thermal(flown, result, base_dir=_TEMPLATE_33.parent, size_heaters=False)

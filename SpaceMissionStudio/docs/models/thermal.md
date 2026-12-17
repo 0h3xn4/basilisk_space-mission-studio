@@ -147,32 +147,40 @@ TW-10 to TW-13) turns on two ray-traced terms. Both are off by default,
 so a model without them gives the results of version 3.
 
 - **Shading** (`shading`): the direct sunlight on face `k` at time `t`
-  is multiplied by its lit fraction
-  `L_k(t) = sum_p w_p max(0, n_p . s) v_p / sum_p w_p max(0, n_p . s)`,
-  over `shading_samples` points `p` on the face (area weight `w_p`,
-  normal `n_p`), with `v_p = 1` when a ray from the point toward the Sun
-  `s` meets no part. Sun directions in the body frame within 1° share
-  one cast; in eclipse nothing is cast. The shading warning is not given
+  is multiplied by its lit fraction `L_k(t)`:
+  `L_k(t) = sum_p w_p max(0, n_p . s) v_p / sum_p w_p max(0, n_p . s)`.
+  The sum is over `shading_samples` points `p` on the face, with area
+  weight `w_p` and normal `n_p`. `v_p = 1` when a ray from the point
+  toward the Sun `s` meets no part. Sun directions in the body frame
+  within 1° share one cast; in eclipse nothing is cast. The shading warning is not given
   when shading is on.
 - **Exchange** (`exchange`): the view factor `F_kl` from face `k` to face
-  `l` is the share of `view_factor_rays` cosine-distributed rays from
-  `k` that first meet `l` (a ray's end is put on the face of the nearest
-  sample point of the part it meets); the rest, `F_k,space`, goes to
-  space. The seed is fixed, so a model solves the same every time. With
-  `rho = 1 - eps`, the Gebhart factors (Gebhart, *Heat Transfer*, 1971)
-  are `B = (I - F diag(rho))^-1 [F diag(eps), F_space]`, and each row sums
-  to 1. Face `k` radiates `eps_k A_k B_k,space sigma T^4` to space, and
-  two nodes get a radiative link `eA_ij = (G_ij + G_ji) / 2` with
-  `G_ij = sum eps_k A_k B_kl` over faces `k` of node `i` and `l` of node
-  `j`. `tests/test_thermal_radiation.py` checks the view factor of two
-  opposed 1 m squares 1 m apart against the catalogue value 0.19982
-  (Howell, *A Catalog of Radiation Heat Transfer Configuration Factors*,
-  C-11) and the Gebhart shares of two grey faces by hand.
+  `l` is the share of the rays from `k` that first meet `l`.
+  - Face `k` casts `view_factor_rays` cosine-distributed rays, with a
+    fixed seed, so a model solves the same every time. A ray's end goes
+    to the face of the nearest sample point of the part it meets. The
+    rest, `F_k,space`, goes to space.
+  - With `rho = 1 - eps`, the Gebhart factors (Gebhart, *Heat Transfer*,
+    1971) are `B = (I - F diag(rho))^-1 [F diag(eps), F_space]`. Each row
+    sums to 1.
+  - Face `k` radiates `eps_k A_k B_k,space sigma T^4` to space. Two nodes
+    get a radiative link `eA_ij = (G_ij + G_ji) / 2`, with
+    `G_ij = sum eps_k A_k B_kl` over faces `k` of node `i` and `l` of
+    node `j`.
 
-Not traced: the flexible arrays (they are not in the ray-cast scene),
-albedo and planetary infrared (not shaded), inner faces (the typed
-radiative links stay), and a face in no node (a ray that meets it is
-taken as lost to space, as that face's own heat is).
+`tests/test_thermal_radiation.py` checks two cases by hand. The first is
+the view factor of two opposed 1 m squares 1 m apart. The catalogue
+gives 0.19982 (Howell, *A Catalog of Radiation Heat Transfer
+Configuration Factors*, C-11). The second is the Gebhart shares of two
+grey faces.
+
+These are not traced:
+
+- the flexible arrays, which are not in the ray-cast scene;
+- albedo and planetary infrared, which are not shaded;
+- inner faces: the typed radiative links stay for them;
+- a face in no node: a ray that meets it is lost to space, as that
+  face's own heat is.
 
 ## Cases
 
@@ -215,21 +223,26 @@ Earth orbit, over the year after its epoch. A case can fly its own:
 - `attitude`: an FSW mode without a target (`inertial3D`, `hillPoint`,
   `velocityPoint`, `sunSafePoint`).
 
-Such a case is solved on a pass of its own (`thermal.case_runs`): the
-spacecraft alone, flown by Basilisk as the run is, for 1.5 to 2 orbits
-(not longer than the run). The orbit is the spacecraft's initial
-elements (its classical elements, or those of the run's first state),
-with the node and the argument of periapsis moved by their J2 secular
-rates (Vallado, eq. 9-41) from the run's epoch to the case's; the
-anomaly is kept. The beta search samples the year every 6 hours with the
-node's drift and the Astronomical Almanac's low-precision Sun (about
-0.01 degrees), then every 10 minutes around the best sample; it agrees
-with the pass's own beta to about 0.5 degrees. The pass leaves out the
+Such a case is solved on a pass of its own (`thermal.case_runs`).
+Basilisk flies the spacecraft alone, as in the run, for 1.5 to 2 orbits
+(not longer than the run).
+
+The orbit starts from the spacecraft's
+initial elements: its classical elements, or those of the run's first
+state. The node and the argument of periapsis move by their J2 secular
+rates (Vallado, eq. 9-41) from the run's epoch to the case's. The
+anomaly is kept.
+
+The beta search samples the year every 6 hours, with
+the node's drift and the low-precision Sun of the Astronomical Almanac
+(about 0.01 degrees). It then refines every 10 minutes around the best
+sample. It agrees with the pass's own beta to about 0.5 degrees. The pass leaves out the
 other spacecraft, the Mission Sequence, the operations plan, the Monte
 Carlo and the formation controllers. Earth only.
 
-A hot or cold preset case that flies the run gets a note when the
-year's highest (or lowest) |beta| is more than 10 degrees from the run's.
+A hot or cold preset case that flies the run can get a note. The note
+comes when the year's highest (or lowest) |beta| is more than 10
+degrees from the run's.
 
 ## Solver
 

@@ -587,8 +587,8 @@ items:
 
 * **Ray tracing and self-shadowing, by default.** Without
   `thermal.radiation`, radiation between the surfaces of the spacecraft
-  is only what radiative links give, and one part does not shade
-  another: a face that can be shaded gets its full sunlight. The
+  is only what radiative links give. One part does not shade another: a
+  face that can be shaded gets its full sunlight. The
   analysis gives a warning that names those faces and the parts that
   can shade them. The opt-in ray-traced shading and exchange (section
   version 4) trace only the outer faces of the 3D model and only the

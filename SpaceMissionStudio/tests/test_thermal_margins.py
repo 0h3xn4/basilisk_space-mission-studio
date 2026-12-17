@@ -67,6 +67,7 @@ def test_a_version_1_section_reads_and_saves_as_version_1():
 
 
 def test_margins_save_as_version_2_and_read_back():
+    """Margins save as version 2 and read back."""
     raw = _raw()
     _thermal_of(raw)["margins"] = {"uncertainty_k": 10.0, "acceptance_k": 5.0}
     scenario = Scenario.from_dict(copy.deepcopy(raw))
@@ -99,6 +100,7 @@ def test_margins_that_change_nothing_are_not_written():
     ({"uncertainty_k": True}, "uncertainty_k: expected a number"),
 ])
 def test_wrong_margins_are_refused_with_the_field(tmp_path, margins, message):
+    """Wrong margins are refused with the field."""
     raw = _raw()
     _thermal_of(raw)["margins"] = margins
     path = tmp_path / "s.json"
@@ -110,6 +112,7 @@ def test_wrong_margins_are_refused_with_the_field(tmp_path, margins, message):
 
 
 def test_a_newer_section_version_is_refused(tmp_path):
+    """A newer section version is refused."""
     raw = _raw()
     _thermal_of(raw)["version"] = THERMAL_VERSION + 1
     path = tmp_path / "s.json"
@@ -146,6 +149,7 @@ def _cases():
 
 
 def test_the_worst_case_takes_the_extremes_over_every_case_with_the_driving_case():
+    """The worst case takes the extremes over every case with the driving case."""
     found = margins.worst_cases(_cases())
     battery, radiator = found
     assert (battery.min_c, battery.cold_case, battery.max_c, battery.hot_case) == (-4.0, "cold", 35.0, "hot")
@@ -165,6 +169,7 @@ def test_without_margins_the_verdicts_are_version_1_s():
 
 
 def test_the_uncertainty_margin_widens_the_range_before_the_limits():
+    """The uncertainty margin widens the range before the limits."""
     found = margins.worst_cases(_cases(), ThermalMarginsConfig(uncertainty_k=10.0, acceptance_k=5.0,
                                                                qualification_k=5.0))
     battery = found[0]
@@ -177,6 +182,7 @@ def test_the_uncertainty_margin_widens_the_range_before_the_limits():
 
 
 def test_a_node_within_its_limits_only_without_the_margin_gets_a_finding():
+    """A node within its limits only without the margin gets a finding."""
     found = margins.worst_cases(_cases(), ThermalMarginsConfig(uncertainty_k=10.0))
     findings = margins.findings(found, "sat")
     assert len(findings) == 1 and findings[0].rule_id == "thermal.margin"
@@ -186,6 +192,7 @@ def test_a_node_within_its_limits_only_without_the_margin_gets_a_finding():
 
 
 def test_the_worst_case_rows_carry_every_value():
+    """The worst case rows carry every value."""
     rows = margins.rows(margins.worst_cases(_cases(), ThermalMarginsConfig(2.0, 5.0)))
     assert rows[0] == {"node": "battery", "min_c": -4.0, "cold_case": "cold", "max_c": 35.0, "hot_case": "hot",
                        "uncertainty_k": 2.0, "predicted_low_c": -6.0, "predicted_high_c": 37.0,
@@ -208,6 +215,7 @@ def run_33():
 
 @pytest.mark.requires_basilisk
 def test_margins_change_the_verdicts_not_the_temperatures(run_33, tmp_path):
+    """Margins change the verdicts not the temperatures."""
     from spacemissionstudio import api
     from spacemissionstudio.thermal import records
 
@@ -244,6 +252,7 @@ def test_margins_change_the_verdicts_not_the_temperatures(run_33, tmp_path):
 
 @pytest.mark.requires_basilisk
 def test_a_study_table_saves_as_csv_with_its_provenance(run_33, tmp_path):
+    """A study table saves as csv with its provenance."""
     from spacemissionstudio import api
     from spacemissionstudio.thermal import records
 

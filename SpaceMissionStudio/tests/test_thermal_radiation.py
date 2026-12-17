@@ -60,6 +60,7 @@ def _facet(geom, key) -> int:
 # -- the format ---------------------------------------------------------------------------------------------
 
 def test_radiation_saves_as_version_4_and_only_when_it_does_something():
+    """Radiation saves as version 4 and only when it does something."""
     raw = _raw()
     _thermal_of(raw)["radiation"] = {"shading": True}
     scenario = Scenario.from_dict(copy.deepcopy(raw))
@@ -80,6 +81,7 @@ def test_radiation_saves_as_version_4_and_only_when_it_does_something():
     ({"shading": True, "shading_samples": 1.5}, "shading_samples must be a whole number from 16 to 4096"),
 ])
 def test_wrong_radiation_options_are_refused_with_the_spacecraft(fields, message):
+    """Wrong radiation options are refused with the spacecraft."""
     raw = _raw()
     _thermal_of(raw)["radiation"] = fields
     with pytest.raises(ScenarioValidationError, match=message):
@@ -160,6 +162,7 @@ def test_gebhart_exchange_between_two_black_and_two_grey_faces():
 
 
 def test_untraced_faces_keep_radiating_to_space():
+    """Untraced faces keep radiating to space."""
     factors = radiation.ViewFactors(np.array([[0.0, 0.3], [0.3, 0.0]]), np.array([False, True]), 1000, 0.0)
     net, _ = radiation.apply_exchange(_two_plate_network(1.0, 1.0), factors)
     assert net.facets[0].space_view == 1.0

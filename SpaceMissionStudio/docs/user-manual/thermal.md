@@ -141,8 +141,8 @@ A path names each record by its name: `faces[bus:+x].absorptance`,
 
 ### Fly a case at its own epoch, beta angle or attitude
 
-The orbit and the epoch of the run set the beta angle (the angle of the
-Sun to the orbit plane), and the run sets the attitude. A case can fly
+The orbit and the epoch of the run set the beta angle, the angle of the
+Sun to the orbit plane. The run also sets the attitude. A case can fly
 its own instead. Set one of these on the tab **Cases**:
 
 | Column | What the case flies |
@@ -155,10 +155,11 @@ its own instead. Set one of these on the tab **Cases**:
 Give at most one of the three epoch columns. The attitude goes with any
 of them, or alone.
 
-For such a case, **Solve** first flies the spacecraft alone for one and a
-half to two orbits at that epoch and in that attitude, with Basilisk, and
-solves the case on that pass. The node of the orbit moves by its J2 drift
-from the run's epoch, so a Sun-synchronous orbit keeps its local time.
+For such a case, **Solve** first flies the spacecraft alone with
+Basilisk, at that epoch and in that attitude. The pass is one and a half
+to two orbits long. Solve then solves the case on that pass.
+
+The node of the orbit moves by its J2 drift from the run's epoch, so a Sun-synchronous orbit keeps its local time.
 The pass leaves out the other spacecraft, the Mission Sequence and the
 operations plan. Each pass takes a few seconds; two cases with the same
 epoch and attitude share one. Only Earth orbits can fly a case.
@@ -166,9 +167,8 @@ epoch and attitude share one. Only Earth orbits can fly a case.
 On the tab **Notes**, **Where each case flies** gives each case's epoch,
 **The run** or **Own pass**, the attitude and the beta range.
 **Over the run** also gives the beta angle over the year after the
-run's epoch. A hot or cold case that flies the run, when the year's
-highest (or lowest) |beta| is more than 10° away, gets a note that says
-so.
+run's epoch. A hot or cold case that flies the run gets a note when the
+year's highest (or lowest) |beta| is more than 10° away.
 
 On the JSON page:
 
@@ -258,9 +258,9 @@ margins stays version 1.
 By default the model does not shade one part with another. A face that a
 deployed array or an antenna can shade gets its full sunlight, so it is
 warmer than it is in reality. The warning of the analysis names those
-faces and the parts. Turn on ray-traced shading to account for it
-([Ray-traced radiation](#ray-traced-radiation)), or override the
-absorptance of a face that matters in a case.
+faces and the parts. To account for it, turn on ray-traced shading
+([Ray-traced radiation](#ray-traced-radiation)). You can also override
+the absorptance of a face in a case.
 
 ### Ray-traced radiation
 
@@ -279,8 +279,8 @@ much at most), and how many links the exchange added. The record
 of its emission that reaches space.
 
 - Only the outer faces of the 3D model are traced. Keep the typed
-  radiative links for what lies inside the bus. A case note names two
-  nodes that have both a typed link and a traced one: make sure the
+  radiative links for what lies inside the bus. A case note names the
+  nodes that have both a typed link and a traced one. Check that the
   typed link does not count the outer faces twice.
 - Flexible solar arrays are not traced. They do not shade, are not
   shaded and radiate to space as before.

@@ -28,6 +28,7 @@ pytestmark = pytest.mark.requires_gui
 
 
 def test_the_cases_table_sets_epoch_beta_and_attitude(qtbot):
+    """The cases table sets epoch beta and attitude."""
     from spacemissionstudio import api
     from spacemissionstudio.gui.thermal_editor import ThermalGroup
     from spacemissionstudio.schema import thermal as thermal_schema
@@ -53,6 +54,7 @@ def test_the_cases_table_sets_epoch_beta_and_attitude(qtbot):
 
 
 def test_notes_show_where_each_case_flew(qtbot):
+    """Notes show where each case flew."""
     pytest.importorskip("Basilisk")
     from spacemissionstudio import api
     from spacemissionstudio.gui.thermal_widget import ThermalWidget, flight_rows

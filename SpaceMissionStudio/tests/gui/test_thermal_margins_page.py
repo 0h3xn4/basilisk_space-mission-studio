@@ -88,6 +88,7 @@ def test_the_summary_shows_the_worst_case_per_node(qtbot, run_33):
 
 
 def test_margins_add_the_predicted_and_test_ranges(qtbot, run_33):
+    """Margins add the predicted and test ranges."""
     from spacemissionstudio.schema.thermal import ThermalMarginsConfig
 
     widget = _page(qtbot, _solved(run_33, ThermalMarginsConfig(10.0, 5.0, 5.0)))

@@ -1,28 +1,29 @@
 {
- "date": "2026-12-14",
+ "date": "2026-12-17",
  "size": {
-  "sloc_total": 125876,
+  "sloc_total": 134026,
   "sloc_by_package": {
-   "(top level)": 8475,
-   "analyses": 3241,
+   "(top level)": 7075,
+   "analyses": 3236,
+   "commands": 1637,
    "config": 1469,
-   "engine": 32654,
-   "fil": 590,
-   "fsw_export": 1989,
-   "gui": 58803,
+   "engine": 32818,
+   "fil": 710,
+   "fsw_export": 1996,
+   "gui": 64051,
    "idm": 1464,
-   "model3d": 2071,
+   "model3d": 2488,
    "operations": 3699,
-   "scenarios": 159,
-   "schema": 7346,
-   "sil": 1138,
-   "thermal": 2778
+   "scenarios": 161,
+   "schema": 8028,
+   "sil": 1571,
+   "thermal": 3623
   },
-  "test_sloc": 89262
+  "test_sloc": 96216
  },
  "complexity": {
   "tool": "ruff C901 (mccabe)",
-  "functions": 7292,
+  "functions": 7870,
   "median": 2,
   "max": 50,
   "limit": 15,
@@ -80,10 +81,6 @@
     26
    ],
    [
-    "spacemissionstudio/commands/design.py::cmd_thermal",
-    25
-   ],
-   [
     "spacemissionstudio/engine/monte_carlo.py::_build_dispersion",
     23
    ],
@@ -108,8 +105,8 @@
     22
    ],
    [
-    "spacemissionstudio/thermal/network.py::build",
-    22
+    "spacemissionstudio/commands/design.py::cmd_thermal",
+    21
    ],
    [
     "spacemissionstudio/gui/scenario_editor.py::ScenarioEditorWidget._update_problem_counts",
@@ -156,10 +153,6 @@
     19
    ],
    [
-    "spacemissionstudio/sil/runner.py::run_sil",
-    19
-   ],
-   [
     "spacemissionstudio/analyses/run_analyses.py::_add_spacecraft",
     18
    ],
@@ -193,6 +186,10 @@
    ],
    [
     "spacemissionstudio/plot_categories.py::_vector_display",
+    18
+   ],
+   [
+    "spacemissionstudio/sil/runner.py::run_sil",
     18
    ],
    [
@@ -266,24 +263,12 @@
   ]
  },
  "tests": {
-  "test_functions": 4663,
+  "test_functions": 4992,
   "requirement_tagged_tests": 139
  },
  "fault_density": {
-  "corrective_commits": 36,
-  "per_ksloc": 0.29,
+  "corrective_commits": 48,
+  "per_ksloc": 0.36,
   "note": "proxy: commit subjects starting with 'Fix' (no problem-report system yet, H05)"
- },
- "coverage": {
-  "statements": 84143,
-  "statement_percent": 94.8,
-  "branches": 22910,
-  "branch_percent": 86.6
- },
- "failures": {
-  "tests": 7951,
-  "failures": 1,
-  "errors": 0,
-  "skipped": 35
  }
 }
