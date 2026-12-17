@@ -549,11 +549,6 @@ class ThermalWidget(QWidget):
         self.save_png_action.setToolTip("The temperature plot of the case and node shown, 900 x 420 at twice the "
                                         "pixels, with its provenance")
         self.save_png_action.triggered.connect(lambda: self._save_plot("png"))
-        self.save_study_action = self.save_menu.addAction("Study table as CSV...")
-        self.save_study_action.setToolTip("The last sweep or sensitivity table, with its provenance (thermal "
-                                          "review TH-09)")
-        self.save_study_action.triggered.connect(self._save_study_clicked)
-        self.save_study_action.setEnabled(False)
         self.save_button.setMenu(self.save_menu)
         top.addWidget(self.save_button)
         top.addStretch(1)
@@ -904,6 +899,13 @@ class ThermalWidget(QWidget):
         self.monte_carlo_button.clicked.connect(self._monte_carlo_clicked)
         row.addWidget(self.monte_carlo_button)
         row.addStretch(1)
+        # Beside the study, not in Save...'s menu (UI-44 keeps that one to the page's own files).
+        self.export_study_button = QPushButton("Export table as CSV...")
+        self.export_study_button.setToolTip("The sweep or sensitivity table shown, with its provenance (thermal "
+                                            "review TH-09); Save... › Everything to a folder writes it too")
+        self.export_study_button.clicked.connect(self._save_study_clicked)
+        self._enable_study_export(False)
+        row.addWidget(self.export_study_button)
         studies.addLayout(row)
         self.study_label = set_role(QLabel(""), tone="secondary")
         self.study_label.setWordWrap(True)
@@ -1272,7 +1274,7 @@ class ThermalWidget(QWidget):
         review TH-09: a new solve lost it)."""
         if self.study is not None and self.study["spacecraft"] != analysis.spacecraft:
             self.study = None
-        self.save_study_action.setEnabled(self.study is not None)
+        self._enable_study_export(self.study is not None)
         if self.study is None:
             self._show_study_table(False)
             self.study_label.setText("")
@@ -1285,7 +1287,10 @@ class ThermalWidget(QWidget):
         """The study just shown, kept for Save and the record (TH-09)."""
         self.study = {"kind": kind, "spacecraft": self.analysis.spacecraft, "case": case, "parameter": parameter,
                       "title": title, "columns": columns, "rows": rows, "earlier": False}
-        self.save_study_action.setEnabled(True)
+        self._enable_study_export(True)
+
+    def _enable_study_export(self, enabled: bool) -> None:
+        set_off_reason(self.export_study_button, enabled, "Off: no study yet. Run a sweep or a sensitivity first.")
 
     def _show_study_table(self, shown: bool) -> None:
         self.study_table.setVisible(shown)

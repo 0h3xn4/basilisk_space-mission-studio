@@ -103,6 +103,7 @@ def record(scenario, analysis, result=None) -> dict:
                        "energy_throughput_j": c.solution.energy_throughput_j,
                        "step_check_k": c.solution.step_check_k,
                        "flight": dict(c.flight),
+                       **({"radiation": dict(c.radiation)} if c.radiation else {}),
                        "events": [_plain(e) for e in c.events]} for c in analysis.cases],
             "tables": tables(analysis),
             "worst_case": worst_case_table(analysis)},

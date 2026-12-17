@@ -32,7 +32,9 @@ scenario without it saves and hashes as before. A section is written with
 the lowest version that holds what it sets (:func:`required_version`):
 version 2 adds ``margins`` (thermal review R5, decision TW-01) and
 version 3 a case's ``epoch_utc``, ``beta_extreme``, ``beta_target_deg``
-and ``attitude`` (R6, decision TW-06), so a model without them saves, and
+and ``attitude`` (R6, decision TW-06) and version 4 ``radiation``, the
+opt-in ray-traced shading and exchange between faces (R8, decision
+TW-10), so a model without them saves, and
 hashes, as version 1 did, and an older app refuses only a file that uses
 what it cannot read. Without numpy, Basilisk
 or the GUI, like the rest of the schema.
@@ -44,9 +46,10 @@ import math
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-THERMAL_VERSION = 3
+THERMAL_VERSION = 4
 #: What each section version added (:func:`required_version`).
-VERSION_FEATURES = {2: "margins", 3: "a case's epoch_utc, beta_extreme, beta_target_deg or attitude"}
+VERSION_FEATURES = {2: "margins", 3: "a case's epoch_utc, beta_extreme, beta_target_deg or attitude",
+                    4: "radiation (ray-traced shading and exchange)"}
 #: A case's fields of version 3 (R6): where and how its orbit and attitude are flown.
 CASE_FLIGHT_FIELDS = ("epoch_utc", "beta_extreme", "beta_target_deg", "attitude")
 #: A case's beta angle: the epoch of the year's highest or lowest |beta| (R6).
@@ -500,6 +503,44 @@ class ThermalMarginsConfig:
         return self.uncertainty_k == 0 and self.acceptance_k is None and self.qualification_k is None
 
 
+#: Ray counts the radiation options accept (each face's samples, each face's view-factor rays).
+SHADING_SAMPLES_RANGE = (16, 4096)
+VIEW_FACTOR_RAYS_RANGE = (100, 200000)
+
+
+@dataclass
+class ThermalRadiationConfig:
+    """Ray-traced radiation (thermal review R8, decision TW-10), each off
+    by default so a model keeps the results of version 3: ``shading``
+    lowers each face's direct sunlight by the part of it other parts
+    block (rays from ``shading_samples`` points per face toward the Sun);
+    ``exchange`` finds the view factors between the outer faces by Monte
+    Carlo ray tracing (``view_factor_rays`` per face) and solves the grey
+    exchange between them, so a face radiates to space only through what
+    it sees of space and the faces that see one another exchange heat.
+    Solar arrays that flex are not in the ray-traced scene: they neither
+    shade nor are shaded and radiate to space as before."""
+
+    shading: bool = False
+    exchange: bool = False
+    shading_samples: int = 64  # [-] rays per face toward the Sun
+    view_factor_rays: int = 4000  # [-] rays per face for its view factors
+
+    def validate(self, where: str) -> None:
+        where = f"{where}: radiation"
+        for name in ("shading", "exchange"):
+            _require(isinstance(getattr(self, name), bool), f"{where}: {name} must be true or false")
+        for name, (low, high) in (("shading_samples", SHADING_SAMPLES_RANGE),
+                                  ("view_factor_rays", VIEW_FACTOR_RAYS_RANGE)):
+            value = getattr(self, name)
+            _require(isinstance(value, int) and not isinstance(value, bool) and low <= value <= high,
+                     f"{where}: {name} must be a whole number from {low} to {high}")
+
+    def is_default(self) -> bool:
+        """True when the options change nothing (neither shading nor exchange)."""
+        return not self.shading and not self.exchange
+
+
 @dataclass
 class ThermalConfig:
     """A spacecraft's thermal model (module docstring)."""
@@ -517,6 +558,11 @@ class ThermalConfig:
     cases: list = field(default_factory=list)  # list[ThermalCaseConfig]
     monte_carlo: ThermalMonteCarloConfig | None = None  # Phase 2 (T-36)
     margins: ThermalMarginsConfig | None = None  # the worst case's uncertainty, acceptance and qualification margins
+    radiation: ThermalRadiationConfig | None = None  # opt-in ray-traced shading and face exchange (R8)
+
+    def ray_traced(self) -> ThermalRadiationConfig:
+        """The radiation options (all off without them)."""
+        return self.radiation if self.radiation is not None else ThermalRadiationConfig()
 
     def uncertainty_k(self) -> float:
         """The uncertainty margin [K] (0 without margins)."""
@@ -596,6 +642,9 @@ class ThermalConfig:
         if self.margins is not None:
             _require(isinstance(self.margins, ThermalMarginsConfig), f"{where}: margins must be an object")
             self.margins.validate(where)
+        if self.radiation is not None:
+            _require(isinstance(self.radiation, ThermalRadiationConfig), f"{where}: radiation must be an object")
+            self.radiation.validate(where)
 
 
 def _shown(names) -> str:
@@ -681,6 +730,8 @@ def from_dict(data, where: str, record, records, fields_of) -> ThermalConfig:
         data["monte_carlo"] = record(ThermalMonteCarloConfig, section, f"{where}.monte_carlo")
     if data.get("margins") is not None:
         data["margins"] = record(ThermalMarginsConfig, data["margins"], f"{where}.margins")
+    if data.get("radiation") is not None:
+        data["radiation"] = record(ThermalRadiationConfig, data["radiation"], f"{where}.radiation")
     version = data.get("version", 1)
     if isinstance(version, int) and not isinstance(version, bool) and 1 <= version <= THERMAL_VERSION:
         # Every version this app reads is read as the current one; the save writes the lowest that holds it.
@@ -695,7 +746,8 @@ def _flies_cases(section: dict) -> bool:
 
 
 #: Whether a section (its saved form) uses what each version added.
-_USES = {2: lambda section: section.get("margins") not in (None, {}), 3: _flies_cases}
+_USES = {2: lambda section: section.get("margins") not in (None, {}), 3: _flies_cases,
+         4: lambda section: section.get("radiation") not in (None, {})}
 
 
 def required_version(section: dict) -> int:
@@ -711,7 +763,10 @@ def compact(section: dict) -> dict:
     margins = section.get("margins")
     if margins is not None and ThermalMarginsConfig(**margins).is_default():
         margins = None  # margins that change nothing are not written (a version 1 section stays one)
-    section = dict(section, margins=margins)
+    radiation = section.get("radiation")
+    if radiation is not None and ThermalRadiationConfig(**radiation).is_default():
+        radiation = None  # options that change nothing are not written (the section keeps its version)
+    section = dict(section, margins=margins, radiation=radiation)
     out: dict = {"version": required_version(section)}
     for name, _cls in _LISTS:
         items = [{k: v for k, v in item.items() if v is not None and v != "" and v != {}}
@@ -729,4 +784,7 @@ def compact(section: dict) -> dict:
             out["monte_carlo"].pop("confidence", None)
     if margins is not None:
         out["margins"] = {k: v for k, v in margins.items() if v is not None}
+    if radiation is not None:
+        defaults = ThermalRadiationConfig().__dict__
+        out["radiation"] = {k: v for k, v in radiation.items() if k in ("shading", "exchange") or v != defaults[k]}
     return out

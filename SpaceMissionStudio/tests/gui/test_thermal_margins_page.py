@@ -110,7 +110,7 @@ def test_a_study_stays_after_a_solve_and_saves_as_csv(qtbot, run_33, tmp_path):
     """TH-09: the next Solve lost the sweep. Now it stays, marked as made
     on an earlier solve, goes into thermal.json and saves as CSV."""
     widget = _page(qtbot, _solved(run_33))
-    assert not widget.save_study_action.isEnabled()
+    assert not widget.export_study_button.isEnabled()
     from spacemissionstudio.thermal import sweeps
 
     parameter = sweeps.default_parameters(widget.analysis.prepared.spacecraft.thermal)[0]
@@ -119,7 +119,7 @@ def test_a_study_stays_after_a_solve_and_saves_as_csv(qtbot, run_33, tmp_path):
     widget.sweep_values.setText("0.5, 0.9")
     widget.run_sweep()
     qtbot.waitUntil(lambda: widget._study_worker is None and not widget.study_table.isHidden(), timeout=120000)
-    assert widget.save_study_action.isEnabled() and widget.study["kind"] == "sweep"
+    assert widget.export_study_button.isEnabled() and widget.study["kind"] == "sweep"
     widget.show_analysis(widget.analysis)  # a new solve
     assert not widget.study_table.isHidden() and widget.study_table.row_count() == 2
     assert "Made on an earlier solve" in widget.study_label.text()

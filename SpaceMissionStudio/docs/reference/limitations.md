@@ -585,11 +585,15 @@ The thermal model ([docs/models/thermal.md](../models/thermal.md)) is a
 lumped-parameter network for preliminary design. It does not do these
 items:
 
-* **Ray tracing and self-shadowing.** Radiation between the surfaces of
-  the spacecraft is only what radiative links give. One part does not
-  shade another: a face that can be shaded gets its full sunlight. The
+* **Ray tracing and self-shadowing, by default.** Without
+  `thermal.radiation`, radiation between the surfaces of the spacecraft
+  is only what radiative links give, and one part does not shade
+  another: a face that can be shaded gets its full sunlight. The
   analysis gives a warning that names those faces and the parts that
-  can shade them.
+  can shade them. The opt-in ray-traced shading and exchange (section
+  version 4) trace only the outer faces of the 3D model and only the
+  direct sunlight; albedo and planetary infrared are not shaded, and the
+  view factors carry Monte Carlo noise (a fixed seed).
 * **Specular and spectral radiation.** Surfaces are diffuse and grey
   (one solar absorptance, one infrared emissivity).
 * **Fluid loops**, **meshing** (a part is one isothermal node; to

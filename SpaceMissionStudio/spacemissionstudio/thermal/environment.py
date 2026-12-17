@@ -30,7 +30,8 @@ Fluxes are incident, before the facet's optics. They are stored as
 factors, so a case's solar constant and OLR scale them without a new
 computation; only a new albedo coefficient runs Basilisk's module again
 (cached). A self-shadowing factor per facet and time would multiply the
-solar term in :meth:`Environment.fluxes` (decision T-06).
+solar term in :meth:`Environment.fluxes` (decision T-06); the opt-in
+ray-traced shading (``thermal.radiation``, R8) gives it.
 """
 
 from __future__ import annotations
@@ -119,6 +120,8 @@ class Environment:
     albedo_inputs: dict  # what Basilisk's module needs again for another coefficient
     _albedo: dict = field(default_factory=dict)  # key -> (n, k) W/m^2 at 1361 W/m^2 at 1 AU
     warnings: list = field(default_factory=list)
+    sun_b: np.ndarray | None = None  # (n, 3) [-] unit direction to the Sun in the body frame
+    _shading: dict = field(default_factory=dict)  # samples -> radiation.Shading (ray-traced, R8)
 
     @property
     def band(self) -> str:
@@ -295,4 +298,5 @@ def build(result, sc_name: str, central_body: str, facets, map_path=None, arrays
     inputs = dict(planet=central_body, times_s=t, position_n=geometry.position_n, sigma_bn=sigma,
                   sun_n=geometry.sun_n, planet_n=geometry.central_n, dcm_pn=dcm_pn, map_path=map_path)
     return Environment(sc_name, central_body, t, solar_factor, view, geometry.sunlight, sun_distance, beta,
-                       inclination, period, normals, inverse.ravel(), distinct, inputs, warnings=warnings)
+                       inclination, period, normals, inverse.ravel(), distinct, inputs, warnings=warnings,
+                       sun_b=sun_b)

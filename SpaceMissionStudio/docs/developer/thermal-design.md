@@ -269,6 +269,10 @@ and `compact` writes the lowest version that holds what the section
 sets (`required_version`, `VERSION_FEATURES`): a section without
 margins is still written as version 1, so the templates save and hash
 as before and an older app refuses only a file that uses margins.
+Version 3 adds a case's `epoch_utc`, `beta_extreme`, `beta_target_deg`
+and `attitude` (R6, TW-06), version 4 `radiation` (R8, TW-10:
+`thermal/radiation.py`, ray-traced shading and Gebhart exchange between
+the outer faces). `from_dict` reads 1 to 4 the same way.
 
 ### 2.3 Optical properties
 

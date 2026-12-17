@@ -15,9 +15,9 @@
   `spacemissionstudio thermal` prints it.
 - **Studies are kept and saved** (thermal review TH-09). The last sweep
   or sensitivity table stays on Run › Thermal › Studies after the next
-  Solve, marked as made on an earlier solve. **Save... › Study table as
-  CSV...** writes it with its provenance, and **Everything to a
-  folder...** puts it in `thermal.json` (`studies`) and a CSV file.
+  Solve, marked as made on an earlier solve. **Export table as CSV...**
+  beside the study buttons writes it with its provenance, and **Save... ›
+  Everything to a folder...** puts it in `thermal.json` (`studies`) and a CSV file.
 
 ### Changed
 

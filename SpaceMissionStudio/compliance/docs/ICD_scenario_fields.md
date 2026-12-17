@@ -947,7 +947,7 @@ A spacecraft's thermal model (module docstring).
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `version` | int | `3` |  |
+| `version` | int | `4` |  |
 | `nodes` | list | `[]` | list[ThermalNodeConfig] |
 | `faces` | list | `[]` | list[ThermalFaceConfig] |
 | `conductors` | list | `[]` | list[ThermalConductorConfig] |
@@ -960,6 +960,7 @@ A spacecraft's thermal model (module docstring).
 | `cases` | list | `[]` | list[ThermalCaseConfig] |
 | `monte_carlo` | ThermalMonteCarloConfig / None | `None` | Phase 2 (T-36) |
 | `margins` | ThermalMarginsConfig / None | `None` | the worst case's uncertainty, acceptance and qualification margins |
+| `radiation` | ThermalRadiationConfig / None | `None` | opt-in ray-traced shading and face exchange (R8) |
 
 ## ThermalDispersionConfig
 
@@ -1073,6 +1074,17 @@ A node: one temperature with a heat capacity. It owns the external faces of ``pa
 | `operating_c` | list / None | `None` | [degC] [lowest, highest] |
 | `survival_c` | list / None | `None` | [degC] [lowest, highest] |
 | `initial_c` | float / None | `None` | [degC] for start "fixed" |
+
+## ThermalRadiationConfig
+
+Ray-traced radiation (thermal review R8, decision TW-10), each off by default so a model keeps the results of version 3: ``shading`` lowers each face's direct sunlight by the part of it other parts block (rays from ``shading_samples`` points per face toward the Sun); ``exchange`` finds the view factors between the outer faces by Monte Carlo ray tracing (``view_factor_rays`` per face) and solves the grey exchange between them, so a face radiates to space only through what it sees of space and the faces that see one another exchange heat. Solar arrays that flex are not in the ray-traced scene: they neither shade nor are shaded and radiate to space as before.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `shading` | bool | `False` |  |
+| `exchange` | bool | `False` |  |
+| `shading_samples` | int | `64` | [-] rays per face toward the Sun |
+| `view_factor_rays` | int | `4000` | [-] rays per face for its view factors |
 
 ## ThermalRadiativeLinkConfig
 

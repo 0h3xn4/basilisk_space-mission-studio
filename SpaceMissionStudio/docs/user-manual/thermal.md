@@ -255,11 +255,48 @@ margins stays version 1.
 
 ### Shading
 
-The model does not shade one part with another. A face that a deployed
-array or an antenna can shade gets its full sunlight, so it is warmer
-than it is in reality. The warning of the analysis names those faces and
-the parts. For a face that matters, check its worst case by hand, or
-override its absorptance in a case.
+By default the model does not shade one part with another. A face that a
+deployed array or an antenna can shade gets its full sunlight, so it is
+warmer than it is in reality. The warning of the analysis names those
+faces and the parts. Turn on ray-traced shading to account for it
+([Ray-traced radiation](#ray-traced-radiation)), or override the
+absorptance of a face that matters in a case.
+
+### Ray-traced radiation
+
+Two options on the tab **Solver**, under **Ray-traced radiation**, trace
+rays on the 3D model. Both are off by default, because they change the
+results and the solve takes longer.
+
+| Option | What it does |
+|---|---|
+| **Shading** | Each face gets only the sunlight that no other part blocks. Rays leave **Shading rays** points on the face toward the Sun, for each Sun direction of the pass (directions within 1° share one cast). The shading warning goes away |
+| **Exchange** | Finds the view factors between the outer faces, with **View-factor rays** rays from each face, and solves the grey exchange between them. A face radiates to space only through what it sees of space. Nodes whose faces see one another get a radiative link `view a-b` |
+
+On the tab **Notes**, each case says which faces lose sunlight (and how
+much at most), and how many links the exchange added. The record
+`thermal.json` gives, per case, the shaded faces and each node's share
+of its emission that reaches space.
+
+- Only the outer faces of the 3D model are traced. Keep the typed
+  radiative links for what lies inside the bus. A case note names two
+  nodes that have both a typed link and a traced one: make sure the
+  typed link does not count the outer faces twice.
+- Flexible solar arrays are not traced. They do not shade, are not
+  shaded and radiate to space as before.
+- Albedo and planetary infrared are not shaded.
+- The view factors use a fixed random seed, so a model solves the same
+  each time. More rays give less noise and a slower solve: template 33
+  takes about 2 s more with the defaults.
+
+On the JSON page:
+
+```json
+"radiation": {"shading": true, "exchange": true}
+```
+
+A thermal model with radiation turned on saves as version 4 of the
+section. Versions of SpaceMissionStudio before 2.29.0 do not open it.
 
 ## Colour the 3D model by temperature
 
@@ -314,8 +351,9 @@ same run. Basilisk does not run again, so a study takes seconds.
 
 The last study stays on the tab after the next **Solve**. Its line says
 that it was made on an earlier solve; run it again to update it.
-**Save... › Study table as CSV...** writes it, and **Everything to a
-folder...** puts it in `thermal.json` and in a CSV file.
+**Export table as CSV...**, beside the study buttons, writes it (with
+its provenance; it is off until you run a study). **Save... ›
+Everything to a folder...** puts it in `thermal.json` and in a CSV file.
 
 ### Sensitivity
 
@@ -378,7 +416,6 @@ Click **Save...** in the top row. Its menu has each export of the page:
 |---|---|
 | **Everything to a folder...** | `thermal.json` (the record: the inputs, the results of each case, the findings, the provenance), the tables and each series as CSV, and the plots as SVG and PNG. Each file has a `.provenance.json` beside it. **Exports › All exports** lists it |
 | **Temperature plot as SVG...**, **Temperature plot as PNG...** | The temperature plot of the case and node shown, at 900 x 420 on white |
-| **Study table as CSV...** | The last sweep or sensitivity table, with its provenance. It is off until you run a study |
 
 The tables include `thermal_worst_case.csv`, the worst case per node
 with the margins.
@@ -396,7 +433,8 @@ From Python: `api.thermal(scenario, result)` returns the analysis, and
 ## Limits of the model
 
 - One node for each part (no meshing).
-- No shading between parts, the flexible arrays included.
+- No shading between parts unless ray-traced shading is on; the
+  flexible arrays are never traced.
 - Diffuse grey optics.
 - No fluid loops, phase-change materials or coolers.
 - The heater power does not come from the battery.

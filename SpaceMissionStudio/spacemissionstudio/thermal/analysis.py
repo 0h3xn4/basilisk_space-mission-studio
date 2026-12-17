@@ -37,7 +37,7 @@ import numpy as np
 
 from ..schema import thermal as thermal_schema
 from . import cases as cases_module
-from . import checks, environment, geometry, margins, network, results, solver
+from . import checks, environment, geometry, margins, network, radiation, results, solver
 
 
 class ThermalAnalysisError(ValueError):
@@ -60,6 +60,7 @@ class Prepared:
     flights: dict = field(default_factory=dict)  # (epoch, attitude) -> the Environment of a case's own pass
     beta_year: tuple | None = None  # [deg] (lowest, highest) beta over the year after the run's epoch (Earth)
     beta_year_abs: tuple | None = None  # ((|beta| lowest, its epoch), (|beta| highest, its epoch)) [deg]
+    view_factors: dict = field(default_factory=dict)  # rays -> radiation.ViewFactors (ray-traced exchange, R8)
 
     @property
     def mean_beta_deg(self) -> float:
@@ -110,8 +111,8 @@ def prepare(scenario, result, sc_name: str, base_dir=None) -> Prepared:
     except environment.ThermalEnvironmentError as exc:
         raise ThermalAnalysisError(str(exc)) from exc
     warnings = [f"{sc_name}: thermal: {w}" for w in env.warnings]
-    prepared = Prepared(scenario, sc, geom, env, thermal_schema.context_for(sc), checks.shading_warning(sc, geom),
-                        warnings, result)
+    shading = None if sc.thermal.ray_traced().shading else checks.shading_warning(sc, geom)
+    prepared = Prepared(scenario, sc, geom, env, thermal_schema.context_for(sc), shading, warnings, result)
     _beta_year(prepared)
     return prepared
 
@@ -171,6 +172,64 @@ def _beta_note(prepared: Prepared, case, env) -> str | None:
     return None
 
 
+def _shading(prepared: Prepared, env, options, progress) -> radiation.Shading:
+    """The ray-traced lit fractions of ``env`` (R8), cast once per
+    environment and ray count."""
+    if options.shading_samples not in env._shading:
+        if env.sun_b is None:
+            raise radiation.RadiationError("the run's Sun direction in the body frame is not available")
+        if progress is not None:
+            progress("ray tracing the shadows on the faces")
+        env._shading[options.shading_samples] = radiation.lit_fractions(
+            prepared.spacecraft.model, prepared.geometry, env.sun_b, env.illumination, options.shading_samples)
+    return env._shading[options.shading_samples]
+
+
+def _view_factors(prepared: Prepared, options, progress) -> radiation.ViewFactors:
+    """The ray-traced view factors between the faces (R8), once per
+    prepared model and ray count."""
+    if options.view_factor_rays not in prepared.view_factors:
+        if progress is not None:
+            progress("ray tracing the view factors between the faces")
+        prepared.view_factors[options.view_factor_rays] = radiation.view_factors(
+            prepared.spacecraft.model, prepared.geometry, options.view_factor_rays)
+    return prepared.view_factors[options.view_factor_rays]
+
+
+def _ray_traced(prepared: Prepared, net, env, options, progress):
+    """``(network, lit fractions or None, record, notes)`` with the
+    section's ray-traced radiation applied (R8)."""
+    record, notes, lit = {}, [], None
+    if options.shading:
+        shading = _shading(prepared, env, options, progress)
+        lit = shading.lit
+        facets = prepared.geometry.facets
+        worst = sorted(shading.worst.items(), key=lambda kv: -kv[1])
+        record["shading"] = {"directions": shading.directions, "samples": shading.samples,
+                             "faces": {facets[k].key: round(v, 4) for k, v in worst}}
+        if worst:
+            shown = ", ".join(f"{facets[k].key} up to {v:.0%}" for k, v in worst[:4])
+            notes.append(f"ray-traced shading: {len(worst)} faces lose sunlight to other parts ({shown}"
+                         f"{', ...' if len(worst) > 4 else ''})")
+        else:
+            notes.append("ray-traced shading: no face is shaded by another part on this pass")
+    if options.exchange:
+        factors = _view_factors(prepared, options, progress)
+        net, exchange = radiation.apply_exchange(net, factors)
+        record["exchange"] = {"rays": factors.rays, "standard_error": round(factors.standard_error, 5),
+                              "space_share": {k: round(v, 4) for k, v in exchange.space_share.items()},
+                              "links": [{"a": a, "b": b, "ea_m2": v} for a, b, v in exchange.links]}
+        typed = {frozenset((r.i, r.j)) for r in net.links if r.how != "ray-traced view factors"}
+        both = sorted({f"{a}-{b}" for a, b, _ in exchange.links
+                       if frozenset((net.index(a), net.index(b))) in typed})
+        notes.append(f"ray-traced exchange: {len(exchange.links)} links between nodes whose faces see one another; "
+                     f"emission to space cut where faces see other parts")
+        if both:
+            notes.append(f"nodes with a typed radiative link and ray-traced exchange: {', '.join(both)} -- check the "
+                         "typed link does not count the outer faces twice")
+    return net, lit, record, notes
+
+
 def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_heaters: bool = True,
                step_check: bool = True, thermal=None, progress: Callable[[str], None] | None = None
                ) -> results.CaseResult:
@@ -187,9 +246,14 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
     resolved = cases_module.resolve(thermal if thermal is not None else sc.thermal, case, env.central_body, env.band,
                                     mean_beta, prepared.context, f"{sc.name}: case {case.name!r}")
     net = network.build(sc, resolved.thermal, prepared.geometry)
+    options = resolved.thermal.ray_traced()
+    lit, ray_record, ray_notes = None, {}, []
+    if not options.is_default():
+        net, lit, ray_record, ray_notes = _ray_traced(prepared, net, env, options, progress)
     environment_config = resolved.thermal.environment
     solar, albedo, infrared = env.fluxes(environment_config.solar_flux_w_m2, environment_config.albedo,
-                                         environment_config.planet_ir_w_m2, environment_config.albedo_model)
+                                         environment_config.planet_ir_w_m2, environment_config.albedo_model,
+                                         shading=lit)
     loads = solver.loads(net, env.time_s, solar, albedo, infrared)
     config = resolved.thermal.solver
     solution = solver.solve(net, loads, config, env.period_s, step_check=step_check)
@@ -204,6 +268,7 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
     beta_note = _beta_note(prepared, case, env)
     if beta_note is not None:
         notes.append(beta_note)
+    notes.extend(ray_notes)
     if net.unassigned:
         notes.append(f"faces in no node, left out: {', '.join(net.unassigned[:8])}")
     solved = results.summarise(case.name, notes, net, loads, solution, env.period_s, sc.name, sized,
@@ -212,6 +277,7 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
                      "own_pass": flown is not None,
                      "attitude": (flown.attitude if flown is not None and flown.attitude else sc.fsw_mode) or "",
                      "beta_min_deg": float(np.min(env.beta_deg)), "beta_max_deg": float(np.max(env.beta_deg))}
+    solved.radiation = ray_record
     return solved
 
 
@@ -234,6 +300,7 @@ def analyse(scenario, result, sc_name: str, base_dir=None, case_names: list[str]
             progress(f"solving the {case.name} case")
         try:
             solved.append(solve_case(prepared, case, size_heaters, step_check, progress=progress))
-        except (network.ThermalModelError, cases_module.CaseError, solver.ThermalSolveError, ValueError) as exc:
+        except (network.ThermalModelError, cases_module.CaseError, solver.ThermalSolveError, radiation.RadiationError,
+                ValueError) as exc:
             raise ThermalAnalysisError(f"{sc_name}: case {case.name!r}: {exc}") from exc
     return ThermalAnalysis(prepared, solved)

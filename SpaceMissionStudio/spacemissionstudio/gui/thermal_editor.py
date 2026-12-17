@@ -121,6 +121,8 @@ _DISPERSION = (("path", "Parameter path", "s"), ("sigma", "σ or half-width", "f
                ("distribution", "Distribution", "s"), ("relative", "Relative", "b"))
 _MARGINS = (("uncertainty_k", "Uncertainty [K]", "f"), ("acceptance_k", "Acceptance [K]", "f?"),
             ("qualification_k", "Qualification [K]", "f?"))
+_RADIATION = (("shading", "Shading", "b"), ("exchange", "Exchange", "b"), ("shading_samples", "Shading rays", "i"),
+              ("view_factor_rays", "View-factor rays", "i"))
 _SOLVER = (("time_step_s", "Time step [s]", "f"), ("start", "Start", "s"), ("tolerance_k", "Tolerance [K]", "f"),
            ("max_orbits", "Max orbits", "i"), ("initial_c", "Initial [°C]", "f?"))
 # A heading's full name, on hover (UI audit B9); a heading not listed is its own.
@@ -131,6 +133,11 @@ _HEADING_TIPS = {
              "(blank: the run's beta)"),
     "Beta target [°]": "Beta target [°]: fly this case at the epoch of the year whose beta angle is nearest this",
     "Attitude": "Attitude: fly this case in this attitude mode (blank: the run's)",
+    "Shading": "Shading: lower each face's direct sunlight by the part other parts block, by ray tracing",
+    "Exchange": ("Exchange: radiation between the outer faces from ray-traced view factors; a face radiates to "
+                 "space only through what it sees of space"),
+    "Shading rays": "Shading rays: points per face cast toward the Sun (more: smoother, slower)",
+    "View-factor rays": "View-factor rays: rays per face for its view factors (more: less noise, slower)",
     "Uncertainty [K]": ("Uncertainty [K]: the uncertainty margin, added to the hottest and taken from the coldest "
                         "computed temperature before they are held against the limits (0: the computed range)"),
     "Acceptance [K]": ("Acceptance [K]: the acceptance margin, which widens the operating range to the acceptance "
@@ -204,7 +211,8 @@ TABLES = (("nodes", "Nodes", thermal_schema.ThermalNodeConfig, _NODE),
 # The tabs (UI audit UI-13): six that fit the page at 1280 x 720, not one per kind of record (ten, cut).
 TAB_OF = {"nodes": "Nodes", "faces": "Faces", "conductors": "Couplings", "heat_pipes": "Couplings",
           "radiative_links": "Couplings", "dissipations": "Heat loads", "heaters": "Heat loads", "cases": "Cases",
-          "monte_carlo": "Cases", "environment": "Solver", "solver": "Solver", "margins": "Solver"}
+          "monte_carlo": "Cases", "environment": "Solver", "solver": "Solver", "margins": "Solver",
+          "radiation": "Solver"}
 TAB_TITLES = ("Nodes", "Faces", "Couplings", "Heat loads", "Cases", "Solver")
 _NUMERIC_KINDS = ("f", "f?", "i")
 _TIPS = {
@@ -1090,6 +1098,15 @@ class ThermalGroup(QGroupBox):
                                          [c.margins or thermal_schema.ThermalMarginsConfig()], fixed_rows=True)
         tag(self.margins_table, "margins")
         solver.addWidget(self.margins_table)
+        solver.addWidget(_section("Ray-traced radiation"))
+        solver.addWidget(_note("Off by default. Shading lowers each face's sunlight by what other parts block; "
+                               "exchange finds the view factors between the outer faces by ray tracing, so faces "
+                               "that see one another exchange heat and see less of space. Both change the results "
+                               "and take longer to solve; flexing solar arrays are left out."))
+        self.radiation_table = RecordTable(thermal_schema.ThermalRadiationConfig, _RADIATION,
+                                           [c.ray_traced()], fixed_rows=True)
+        tag(self.radiation_table, "radiation")
+        solver.addWidget(self.radiation_table)
         for page in self.pages.values():
             page.layout().addStretch(1)
         layout.addWidget(self.tabs)
@@ -1378,7 +1395,7 @@ class ThermalGroup(QGroupBox):
         """The table holding the field ``name`` ("nodes"), shown, or None."""
         key = name.split("[")[0].split(".")[0]
         table = self.tables.get(key) or {"environment": self.environment_table, "solver": self.solver_table,
-                                         "margins": self.margins_table,
+                                         "margins": self.margins_table, "radiation": self.radiation_table,
                                          "monte_carlo": self.dispersion_table}.get(key)
         if table is None:
             return None
@@ -1399,6 +1416,7 @@ class ThermalGroup(QGroupBox):
         self.environment_table.set_records([config.environment])
         self.solver_table.set_records([config.solver])
         self.margins_table.set_records([config.margins or thermal_schema.ThermalMarginsConfig()])
+        self.radiation_table.set_records([config.ray_traced()])
         mc = config.monte_carlo or thermal_schema.ThermalMonteCarloConfig()
         self.monte_carlo_table.set_records([mc])
         self.dispersion_table.set_records(mc.dispersions)
@@ -1412,6 +1430,7 @@ class ThermalGroup(QGroupBox):
         environment = self.environment_table.records("environment")
         solver = self.solver_table.records("solver")
         margins = self.margins_table.records("margins")
+        radiation = self.radiation_table.records("radiation")
         dispersions = self.dispersion_table.records("monte_carlo.dispersions")
         monte_carlo = None
         if dispersions:
@@ -1421,7 +1440,8 @@ class ThermalGroup(QGroupBox):
             version=self._version, **values,
             environment=environment[0] if environment else thermal_schema.ThermalEnvironmentConfig(),
             solver=solver[0] if solver else thermal_schema.ThermalSolverConfig(), monte_carlo=monte_carlo,
-            margins=margins[0] if margins and not margins[0].is_default() else None)
+            margins=margins[0] if margins and not margins[0].is_default() else None,
+            radiation=radiation[0] if radiation and not radiation[0].is_default() else None)
 
     def _on_generate(self) -> None:
         from ..thermal import generate
@@ -1446,7 +1466,8 @@ class ThermalGroup(QGroupBox):
         if kept is not None:
             model = dataclasses.replace(model, heat_pipes=kept.heat_pipes, radiative_links=kept.radiative_links,
                                         dissipations=kept.dissipations, heaters=kept.heaters, cases=kept.cases,
-                                        environment=kept.environment, solver=kept.solver, margins=kept.margins)
+                                        environment=kept.environment, solver=kept.solver, margins=kept.margins,
+                                        radiation=kept.radiation)
         self.set_config(model)
         self.status_label.setText(f"Generated {len(model.nodes)} nodes, {len(model.faces)} face entries and "
                                   f"{len(model.conductors)} conductors. " + " ".join(generated.notes))

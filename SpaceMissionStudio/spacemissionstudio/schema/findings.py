@@ -264,8 +264,9 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
     Rule("thermal.shading", "The thermal model assumes no part shades another; faces another part can shade "
          "are listed.", "A deployed array or antenna that shades the bus changes its sunlight; the thermal "
          "model counts the full sunlight on every face, so those faces run warmer than they would.",
-         "Read their temperatures as upper bounds in sunlight, or check them with a tool that ray-traces.",
-         override="It cannot be silenced: self-shadowing is out of the model's scope (decision T-06)."),
+         "Turn on ray-traced shading (Thermal model › Solver › Ray-traced radiation, thermal.radiation.shading), "
+         "or read their temperatures as upper bounds in sunlight.",
+         override="Turning on ray-traced shading replaces it (decision TW-10); it cannot be silenced otherwise."),
     Rule("thermal.unassigned_face", "Every outer face of the 3D model belongs to a thermal node.",
          "A face in no node neither absorbs nor radiates: the spacecraft would lose a radiator or gain a "
          "blanket that is not there.", "Add its part to a node, or name a node for the face in the thermal "
@@ -296,7 +297,7 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
          "The computed temperatures carry the model's uncertainty; a node that keeps its limits only without the "
          "margin is not shown to keep them.",
          "Change the design until the predicted range keeps the limits, or justify a smaller margin "
-         "(thermal.margins.uncertainty_k).", override=_RESULT, parameter="thermal.margins.uncertainty_k"),
+         "(thermal.margins.uncertainty_k).", override=_RESULT),
     Rule("tle.unreadable", "A TLE orbit must propagate with SGP4.", "The spacecraft has no initial state.",
          "Correct the two TLE lines."),
     Rule("tle.age", "A TLE far from the scenario epoch is flagged.",

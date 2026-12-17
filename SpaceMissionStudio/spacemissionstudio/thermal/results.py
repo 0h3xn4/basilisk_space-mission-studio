@@ -134,6 +134,9 @@ class CaseResult:
     #: Where and how the case was flown (R6): ``epoch_utc``, ``own_pass`` (a pass of its own, not the run),
     #: ``attitude`` (the FSW mode), ``beta_min_deg`` and ``beta_max_deg``.
     flight: dict = field(default_factory=dict, compare=False, repr=False)
+    #: What the ray-traced radiation did (R8), empty when it is off: ``shading`` (directions cast, the most
+    #: blocked faces) and ``exchange`` (each node's share of its emission to space, the links it added).
+    radiation: dict = field(default_factory=dict, compare=False, repr=False)
 
     @property
     def time_s(self) -> np.ndarray:
@@ -263,7 +266,7 @@ def summarise(name: str, notes: list[str], network: Network, loads_: Loads, solu
         if not faces:
             continue
         area = sum(f.area_m2 for f in faces)
-        e_rad = sum(f.emissivity * SIGMA * f.area_m2 for f in faces)
+        e_rad = sum(SIGMA * f.emission_m2 for f in faces)
         emitted = _average(e_rad * run.temperature_k[:, node_index] ** 4, run.time_s, window)
         share = e_rad / loads_.emission_w_k4[node_index] if loads_.emission_w_k4[node_index] > 0 else 0.0
         visible_share = sum(f.absorptance * f.area_m2 for f in faces) / max(
@@ -429,7 +432,7 @@ def _radiator_traces(prefix: str, case: CaseResult, report: RadiatorReport, wind
     network = case.network
     node_index = network.index(report.node)
     faces = [f for f in network.facets if f.radiator and f.node == node_index]
-    e_rad = sum(f.emissivity * SIGMA * f.area_m2 for f in faces)
+    e_rad = sum(SIGMA * f.emission_m2 for f in faces)
     integral, length = _integral(e_rad * case.solution.integration.temperature_k[:, node_index] ** 4, case.time_s,
                                  window)
     base = f"radiator/{report.node}/"

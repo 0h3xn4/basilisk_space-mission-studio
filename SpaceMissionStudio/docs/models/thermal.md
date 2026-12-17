@@ -131,14 +131,48 @@ from the position, attitude and eclipse of the run:
     warning.
 - Earth and Mars only. The app refuses any other central body (T-17).
 
-**Shading between parts is not modelled.** A face that another part can
-shade gets its full sunlight.
+**Shading between parts is not modelled by default.** A face that
+another part can shade gets its full sunlight.
 
 - A ray-cast screen finds those faces.
 - The analysis gives a warning that names each face and the parts that
   can shade it.
 - The warning is in the **Problems** panel, on the **Run › Thermal** tab
   and in every record.
+
+### Ray-traced radiation (opt-in)
+
+`thermal.radiation` (section version 4, thermal review R8, decisions
+TW-10 to TW-13) turns on two ray-traced terms. Both are off by default,
+so a model without them gives the results of version 3.
+
+- **Shading** (`shading`): the direct sunlight on face `k` at time `t`
+  is multiplied by its lit fraction
+  `L_k(t) = sum_p w_p max(0, n_p . s) v_p / sum_p w_p max(0, n_p . s)`,
+  over `shading_samples` points `p` on the face (area weight `w_p`,
+  normal `n_p`), with `v_p = 1` when a ray from the point toward the Sun
+  `s` meets no part. Sun directions in the body frame within 1° share
+  one cast; in eclipse nothing is cast. The shading warning is not given
+  when shading is on.
+- **Exchange** (`exchange`): the view factor `F_kl` from face `k` to face
+  `l` is the share of `view_factor_rays` cosine-distributed rays from
+  `k` that first meet `l` (a ray's end is put on the face of the nearest
+  sample point of the part it meets); the rest, `F_k,space`, goes to
+  space. The seed is fixed, so a model solves the same every time. With
+  `rho = 1 - eps`, the Gebhart factors (Gebhart, *Heat Transfer*, 1971)
+  are `B = (I - F diag(rho))^-1 [F diag(eps), F_space]`, and each row sums
+  to 1. Face `k` radiates `eps_k A_k B_k,space sigma T^4` to space, and
+  two nodes get a radiative link `eA_ij = (G_ij + G_ji) / 2` with
+  `G_ij = sum eps_k A_k B_kl` over faces `k` of node `i` and `l` of node
+  `j`. `tests/test_thermal_radiation.py` checks the view factor of two
+  opposed 1 m squares 1 m apart against the catalogue value 0.19982
+  (Howell, *A Catalog of Radiation Heat Transfer Configuration Factors*,
+  C-11) and the Gebhart shares of two grey faces by hand.
+
+Not traced: the flexible arrays (they are not in the ray-cast scene),
+albedo and planetary infrared (not shaded), inner faces (the typed
+radiative links stay), and a face in no node (a ray that meets it is
+taken as lost to space, as that face's own heat is).
 
 ## Cases
 
@@ -329,7 +363,9 @@ trace.
 
 ## Not modelled
 
-- ray-traced radiation between parts, and self-shadowing;
+- ray-traced radiation between parts and shading, unless
+  `thermal.radiation` turns them on; shading of albedo and planetary
+  infrared;
 - specular and spectral radiation;
 - fluid loops;
 - meshing (a part is one node);
