@@ -27,3 +27,7 @@
   takes template 26's thermal section off before renaming its camera.
   Its thermal model names the camera, and that reference was refused
   first.
+- `tests/gui/test_field_editability.py`: the spacecraft_23 page takes 23's
+  thermal model off with its 3D model, whose parts it names. The
+  spacecraft_26 page takes 26's thermal model off, so that removing the
+  camera is not refused as a broken reference.
