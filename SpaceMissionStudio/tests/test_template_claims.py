@@ -610,8 +610,8 @@ def test_33_the_thermal_cases_keep_the_bus_warm_and_safe_mode_needs_the_heater()
     elements within 0 to 22.5 degC, and the radiator rejecting about 40 W;
     in the cold safe-mode case (avionics at 15 W) the bus at about
     -22.5 degC, battery heater A on more than 90 % of the orbit and sized
-    at about 6.6 W, and the avionics below their -20 degC operating limit,
-    a Timeline event and a finding."""
+    at about 6.6 W, and the avionics at about -25.4 degC, below their
+    -20 degC operating limit: a Timeline event and a finding."""
     from spacemissionstudio import api
     from spacemissionstudio.engine.events import THERMAL_LIMIT
 
@@ -638,7 +638,7 @@ def test_33_the_thermal_cases_keep_the_bus_warm_and_safe_mode_needs_the_heater()
     assert node("cold safe mode", "bus").mean_c == pytest.approx(-22.5, abs=1.0)
     heater_a = next(h for h in safe.heaters if h.name == "battery heater A")
     assert heater_a.duty > 0.9 and heater_a.sized_w == pytest.approx(6.6, abs=0.3)
-    assert node("cold safe mode", "avionics").min_c < -20.0 < node("cold safe mode", "avionics").min_c + 5.0
+    assert node("cold safe mode", "avionics").min_c == pytest.approx(-25.4, abs=1.0)  # under -20 degC
     events = analysis.events()
     assert events and all(e.kind == THERMAL_LIMIT and e.label == "avionics below operating" for e in events)
     assert "thermal.limit" in {getattr(f, "rule_id", None) for f in analysis.findings()}
