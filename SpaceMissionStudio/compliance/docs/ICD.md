@@ -873,7 +873,7 @@ step: the time in ns, the written flags and the raw payloads
 **Build record** (`build.json`, slices FIL-04, FIL-05 and SW-06). **Build**
 on the export's card builds `fsw_host` and `fsw_adapter_host`. It builds
 them in the app's data folder, never in the export. The folder
-`~/.spacemissionstudio/fil/exports/<24 hexadecimal digits>/builds/<build key>/`
+`~/.spacemissionstudio/fil/exports/<16 hexadecimal digits>/builds/<first 16 digits of the build key>/`
 holds `src/` (the snapshot), `obj/`, `bin/` and `build.json`.
 
 `latest.json` beside `builds/` names the newest successful build

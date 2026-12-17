@@ -24,7 +24,9 @@ SW-06: ``fsw_host`` and ``fsw_adapter_host``, found by the SIL form)."""
 
 import json
 import os
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -35,6 +37,20 @@ from spacemissionstudio.fil.compilers import Cancelled, find_compilers
 from spacemissionstudio.fil.flags import FlagError, FlagOptions, check, compile_flags, refusal
 
 _TEMPLATES = Path(__file__).resolve().parent.parent / "spacemissionstudio" / "scenarios" / "templates"
+
+
+@pytest.fixture
+def short_home(tmp_path, monkeypatch):
+    """The app's home folder: ``tmp_path``, but a short folder on Windows.
+    MSVC's ``cl.exe`` cannot open a path over 260 characters (decision
+    FB-11), and pytest's folders there are about 110 characters long."""
+    if sys.platform != "win32":
+        yield tmp_path
+        return
+    folder = Path(tempfile.mkdtemp(prefix="sms"))
+    monkeypatch.setattr(Path, "home", lambda: folder)
+    yield folder
+    shutil.rmtree(folder, ignore_errors=True)
 
 
 @pytest.fixture(scope="module")
@@ -77,7 +93,7 @@ def test_a_build_with_the_system_compiler_is_recorded_and_reused(compiler, tmp_p
     program = result.programs["demo"]
     assert program.is_file()
     record = json.loads((result.folder / "build.json").read_text())
-    assert record["succeeded"] and record["build_key"] == result.key == result.folder.name
+    assert record["succeeded"] and record["build_key"] == result.key and result.folder.name == result.key[:16]
     assert set(record["sources"]) == {"add.c", "main.c", "include/add.h"}
     assert record["sources"]["add.c"] == file_sha256(source / "add.c")
     assert record["programs"]["demo"]["sha256"] == file_sha256(program)
@@ -168,7 +184,7 @@ def test_old_builds_are_pruned_to_the_newest_few(compiler, tmp_path):
 
 @pytest.mark.requires_basilisk
 @pytest.mark.requires_gui
-def test_the_export_builds_in_the_app_and_the_sil_form_takes_its_program(compiler, tmp_path, qtbot):
+def test_the_export_builds_in_the_app_and_the_sil_form_takes_its_program(compiler, tmp_path, short_home, qtbot):
     """Slice SW-06 (review FSW-UX-02): the export's fsw_host and
     fsw_adapter_host build with the FIL pipeline, answer "info", replay the
     recorded run, and the latest build is what the SIL form chooses, its

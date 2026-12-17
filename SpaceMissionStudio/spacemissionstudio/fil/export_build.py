@@ -49,7 +49,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from ..hashing import file_sha256
-from .build import BuildError, BuildResult, BuildSpec, Target, build, read_record
+from .build import BuildError, BuildResult, BuildSpec, Target, build, folder_name, read_record
 from .compilers import Compiler, data_dir
 from .flags import FlagOptions
 
@@ -64,7 +64,7 @@ GENERATED = ("generated/", "basilisk/", "host/")  # written by the export: a fin
 def builds_folder(export_folder: Path) -> Path:
     """Where the app's builds of ``export_folder`` go:
     ``~/.spacemissionstudio/fil/exports/<hash of its path>/``."""
-    digest = hashlib.sha256(str(export_folder.resolve()).encode("utf-8")).hexdigest()[:24]
+    digest = hashlib.sha256(str(export_folder.resolve()).encode("utf-8")).hexdigest()[:16]
     return data_dir() / "exports" / digest
 
 
@@ -122,9 +122,9 @@ def latest_record(export_folder: Path | None) -> tuple[Path, dict] | None:
         key = json.loads((root / LATEST_NAME).read_text(encoding="utf-8"))["build_key"]
     except (OSError, ValueError, KeyError, TypeError):
         return None
-    folder = root / "builds" / str(key)
+    folder = root / "builds" / folder_name(str(key))
     record = read_record(folder)
-    if record is None or not record.get("succeeded"):
+    if record is None or not record.get("succeeded") or record.get("build_key") != key:
         return None
     return folder, record
 

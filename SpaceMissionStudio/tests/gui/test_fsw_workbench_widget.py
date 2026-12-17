@@ -21,6 +21,9 @@ and an export recorded back into the scenario."""
 import copy
 import hashlib
 import json
+import shutil
+import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -28,6 +31,20 @@ import pytest
 pytestmark = pytest.mark.requires_gui
 
 _TEMPLATES = Path(__file__).resolve().parents[2] / "spacemissionstudio" / "scenarios" / "templates"
+
+
+@pytest.fixture
+def short_home(tmp_path, monkeypatch):
+    """The app's home folder: ``tmp_path``, but a short folder on Windows.
+    MSVC's ``cl.exe`` cannot open a path over 260 characters (decision
+    FB-11), and pytest's folders there are about 110 characters long."""
+    if sys.platform != "win32":
+        yield tmp_path
+        return
+    folder = Path(tempfile.mkdtemp(prefix="sms"))
+    monkeypatch.setattr(Path, "home", lambda: folder)
+    yield folder
+    shutil.rmtree(folder, ignore_errors=True)
 
 
 def _scenario():
@@ -208,7 +225,7 @@ def test_the_sil_panel_names_where_its_program_came_from(qtbot, tmp_path):
 
 @pytest.mark.requires_basilisk
 @pytest.mark.requires_c_toolchain
-def test_build_on_the_card_builds_the_export_and_shows_its_findings(qtbot, tmp_path):
+def test_build_on_the_card_builds_the_export_and_shows_its_findings(qtbot, tmp_path, short_home):
     """Review FSW-UX-02 (slice SW-06): Build on an exported card builds
     fsw_host and fsw_adapter_host in a worker with the FIL pipeline; the
     card says "Building..." meanwhile, then what was built, with which

@@ -78,6 +78,7 @@ PROBE_TIMEOUT_S = 20.0  # [s] the program's own "info"
 ZIG_TIMEOUT_S = 300.0  # [s] zig builds its C runtime at the first use (FIL-02's probe limit)
 MAX_PARALLEL = 8
 KEEP_BUILDS = 5
+KEY_FOLDER_DIGITS = 16  # a build folder is named by its key's first 16 hexadecimal digits (decision FB-11)
 RECORD_NAME = "build.json"
 RECORD_FORMAT = 1
 
@@ -204,8 +205,18 @@ def _program_name(name: str) -> str:
 
 
 def _object_name(source: str, defines: Sequence[str], msvc: bool) -> str:
-    tag = hashlib.sha256("\0".join(defines).encode()).hexdigest()[:8] if defines else "plain"
-    return source.replace("/", "__").removesuffix(".c") + f".{tag}" + (".obj" if msvc else ".o")
+    """``<file name>.<10 hexadecimal digits>.o``: short, as MSVC's tools
+    stop at 260 characters of path (decision FB-11); the digits tell apart
+    files of one name in two folders and builds with other defines."""
+    tag = hashlib.sha256("\0".join([source, *defines]).encode()).hexdigest()[:10]
+    return f"{Path(source).stem[:40]}.{tag}" + (".obj" if msvc else ".o")
+
+
+def folder_name(key: str) -> str:
+    """A build's folder name: the first :data:`KEY_FOLDER_DIGITS` digits of
+    its key (decision FB-11: MSVC's 260-character path limit). The record
+    has the whole key, and reuse checks it."""
+    return key[:KEY_FOLDER_DIGITS]
 
 
 def _environment(compiler: Compiler) -> dict | None:
@@ -258,11 +269,11 @@ def read_record(folder: Path) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
-def _reusable(folder: Path) -> dict | None:
-    """The record of a successful build in ``folder`` whose programs still
-    have the recorded SHA-256; else None."""
+def _reusable(folder: Path, key: str) -> dict | None:
+    """The record of a successful build of ``key`` in ``folder`` whose
+    programs still have the recorded SHA-256; else None."""
     data = read_record(folder)
-    if data is None or not data.get("succeeded"):
+    if data is None or not data.get("succeeded") or data.get("build_key") != key:
         return None
     for entry in data.get("programs", {}).values():
         path = folder / entry.get("path", "")
@@ -309,8 +320,8 @@ def build(spec: BuildSpec, compiler: Compiler, builds_root: Path, *,
                     raise BuildError(f"{source} is not in the source folder (or is left out: hidden or in a build* "
                                      "folder)")
         key = build_key(hashes, spec, compiler)
-        folder = builds_root / key
-        if reuse and (record := _reusable(folder)) is not None:
+        folder = builds_root / folder_name(key)
+        if reuse and (record := _reusable(folder, key)) is not None:
             shutil.rmtree(incoming, ignore_errors=True)
             os.utime(folder / RECORD_NAME)  # the newest, for pruning
             say("Reused the build of the same sources and flags", 1.0)
@@ -324,7 +335,7 @@ def build(spec: BuildSpec, compiler: Compiler, builds_root: Path, *,
     except BaseException:
         shutil.rmtree(incoming, ignore_errors=True)
         raise
-    result = _compile_and_link(spec, compiler, folder, hashes, say, cancelled)
+    result = _compile_and_link(spec, compiler, folder, key, hashes, say, cancelled)
     result.seconds = time.perf_counter() - start
     result.record["seconds"] = round(result.seconds, 3)
     (folder / RECORD_NAME).write_text(json.dumps(result.record, indent=1, sort_keys=True) + "\n", encoding="utf-8")
@@ -429,7 +440,7 @@ def _link_all(spec: BuildSpec, compiler: Compiler, folder: Path, target_objects:
     return programs, findings, ""
 
 
-def _compile_and_link(spec: BuildSpec, compiler: Compiler, folder: Path, hashes: dict[str, str],
+def _compile_and_link(spec: BuildSpec, compiler: Compiler, folder: Path, key: str, hashes: dict[str, str],
                       say: Callable[[str, float], None], cancelled: Callable[[], bool] | None) -> BuildResult:
     (folder / "obj").mkdir(exist_ok=True)
     (folder / "bin").mkdir(exist_ok=True)
@@ -444,7 +455,7 @@ def _compile_and_link(spec: BuildSpec, compiler: Compiler, folder: Path, hashes:
         programs = {}
     record = {
         "format": RECORD_FORMAT,
-        "build_key": folder.name,
+        "build_key": key,
         "succeeded": not error,
         "error": error,
         "compiler": compiler_identity(compiler),
@@ -461,7 +472,7 @@ def _compile_and_link(spec: BuildSpec, compiler: Compiler, folder: Path, hashes:
         "built_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "app_version": _app_version(),
     }
-    return BuildResult(folder.name, folder, programs, findings, record, error=error)
+    return BuildResult(key, folder, programs, findings, record, error=error)
 
 
 def _probe(program: Path, arguments: Sequence[str], cancelled: Callable[[], bool] | None) -> str:
