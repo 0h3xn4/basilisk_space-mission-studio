@@ -124,12 +124,16 @@ class AreaPage(QWidget):
     audit UI-16): each tab of a tabbed area, the area itself when it has no
     tabs, or the pages a screen names with ``inset_pages()`` (the Scenario
     tree's pages and the JSON page). The tab rows and the Scenario tree
-    stay flush with the page's edges."""
+    stay flush with the page's edges.
 
-    def __init__(self, area_id: str, title: str, content: QWidget, parent: QWidget | None = None) -> None:
+    ``content`` None: the screen comes later (:meth:`set_content`). The
+    window then shows Home before it builds the other areas' screens
+    (start-up review 2026-12, START-1)."""
+
+    def __init__(self, area_id: str, title: str, content: QWidget | None, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.area_id = area_id
-        self.content = content
+        self.content: QWidget | None = None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
@@ -161,16 +165,27 @@ class AreaPage(QWidget):
         self.scroll = PageScroll()
         layout.addWidget(self.scroll, 1)
         holder = QWidget()
-        holder_layout = QVBoxLayout(holder)
-        holder_layout.setContentsMargins(0, 0, 0, 0)
+        self._holder_layout = QVBoxLayout(holder)
+        self._holder_layout.setContentsMargins(0, 0, 0, 0)
         self.scroll.setWidget(holder)
-        # The content last, into a parent already in place: a reparent walks the whole content (its fonts,
-        # palettes and style), so content that moved holder > scroll > page > stack was walked four times
-        # at start-up, about 1 s of the window's 2.5 s (home screen review 2026-12, HOME-9).
-        holder_layout.addWidget(content)
-        self._inset_content()
         self.empty_state: QWidget | None = None
         self.showing_empty = False
+        if content is not None:
+            self.set_content(content)
+
+    def set_content(self, content: QWidget) -> None:
+        """Put the screen the page hosts in it, once.
+
+        The content last, into a parent already in place: a reparent walks the whole content (its fonts,
+        palettes and style), so content that moved holder > scroll > page > stack was walked four times
+        at start-up, about 1 s of the window's 2.5 s (home screen review 2026-12, HOME-9)."""
+        if self.content is not None:
+            raise ValueError(f"the {self.area_id!r} page has its content already")
+        if self.showing_empty:
+            content.setVisible(False)  # as show_empty() would have hidden it
+        self.content = content
+        self._holder_layout.addWidget(content)
+        self._inset_content()
 
     def hasHeightForWidth(self) -> bool:  # noqa: N802 -- Qt API name
         """False: the page fills the area stack, so its height never
@@ -251,7 +266,8 @@ class AreaPage(QWidget):
         commands and content; the title stays."""
         self.showing_empty = empty and self.empty_state is not None
         self.header.setVisible(self._has_commands and not self.showing_empty)
-        self.content.setVisible(not self.showing_empty)
+        if self.content is not None:  # None: the screen comes later (set_content)
+            self.content.setVisible(not self.showing_empty)
         self.scroll.setVisible(not self.showing_empty)
         if self.empty_state is not None:
             self.empty_state.setVisible(self.showing_empty)
@@ -524,14 +540,18 @@ class Shell(QWidget):
         connect_while_alive(self.stack.currentChanged, self._on_current_changed)  # sent when a page is deleted (K-44)
 
     def register(self, area_id: str, icon_name: str, label: str, content: QWidget | None, order: int,
-                 bottom: bool = False, action: QAction | None = None, keys: str = "") -> Area:
+                 bottom: bool = False, action: QAction | None = None, keys: str = "",
+                 content_later: bool = False) -> Area:
         """Add an area: ``content`` is the screen it hosts (None for a
         button that triggers ``action``); ``order`` places it on the rail;
-        ``keys`` is the shortcut shown in its tooltip."""
+        ``keys`` is the shortcut shown in its tooltip. ``content_later``:
+        the area has a page, and its screen comes later
+        (:meth:`AreaPage.set_content`)."""
         if area_id in self.areas:
             raise ValueError(f"area {area_id!r} is registered twice")
         # The page made in the stack, before its content is put in it (HOME-9: one reparent of the content).
-        page = AreaPage(area_id, label, content, parent=self.stack) if content is not None else None
+        page = (AreaPage(area_id, label, content, parent=self.stack) if content is not None or content_later
+                else None)
         area = Area(area_id, label, icon_name, order, page, bottom, action)
         self.areas[area_id] = area
         if page is not None:

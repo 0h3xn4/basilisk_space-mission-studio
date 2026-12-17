@@ -42,8 +42,9 @@ class LayoutMixin:
     """The window layout: docks' and splitters' saved state, the theme, own windows of views."""
 
     def _breakout_text(self, view_id: str) -> str:
-        title = self.breakouts.title(view_id)
-        return f"Bring back {title}" if self.breakouts.is_detached(view_id) else f"Open {title} in own window"
+        title = dict(self._BREAKOUT_VIEWS)[view_id]  # before the views are registered too (START-1)
+        detached = view_id in self.breakouts.ids() and self.breakouts.is_detached(view_id)
+        return f"Bring back {title}" if detached else f"Open {title} in own window"
 
     def _breakout_actions(self, view_id: str) -> list:
         """The commands a view's window carries, so their shortcuts work there
@@ -154,18 +155,22 @@ class LayoutMixin:
             settings.setValue("path", str(self._current_path))  # for whoever reads the file
         settings.endGroup()
 
-    def _read_layout(self, settings, group: str) -> bool:
-        """Apply the layout kept under ``group``; False when there is none."""
+    def _read_layout(self, settings, group: str, panels: bool = True, splitters: bool = True) -> bool:
+        """Apply the layout kept under ``group``; False when there is none.
+        ``panels``: the panels, the rail, the menu bar and the status bar;
+        ``splitters``: the views' splitters (once the views are built,
+        START-1)."""
         settings.beginGroup(group)
         try:
             state = settings.value("state")
             if state is None:
                 return False
-            self.restoreState(state, _LAYOUT_VERSION)
-            self.rail_collapse_action.setChecked(settings.value("rail_collapsed", False, type=bool))
-            self.menu_bar_action.setChecked(settings.value("menu_bar", True, type=bool))
-            self.status_details_action.setChecked(settings.value("status_details", False, type=bool))
-            for name, splitter in self._layout_splitters().items():
+            if panels:
+                self.restoreState(state, _LAYOUT_VERSION)
+                self.rail_collapse_action.setChecked(settings.value("rail_collapsed", False, type=bool))
+                self.menu_bar_action.setChecked(settings.value("menu_bar", True, type=bool))
+                self.status_details_action.setChecked(settings.value("status_details", False, type=bool))
+            for name, splitter in (self._layout_splitters() if splitters else {}).items():
                 saved = settings.value(f"splitter_{name}")
                 if saved is not None:
                     splitter.restoreState(saved)
@@ -173,14 +178,25 @@ class LayoutMixin:
         finally:
             settings.endGroup()
 
-    def _restore_layout(self) -> None:
+    def _restore_layout(self, splitters: bool = True) -> None:
+        """The saved window layout. ``splitters`` False: all but the views'
+        splitters and own windows, which :meth:`_restore_splitters` restores
+        once the views are built (START-1)."""
         settings = self._layout_settings()
         geometry = settings.value("window/geometry")
         if geometry is not None:
             self.restoreGeometry(geometry)
-        if self._read_layout(settings, "window"):
+        if self._read_layout(settings, "window", splitters=splitters):
             self._inspector_width = -1  # the saved layout's Inspector width
-        self.breakouts.read_geometry(settings)  # the views' own windows, used when one opens
+        if splitters:
+            self.breakouts.read_geometry(settings)  # the views' own windows, used when one opens
+
+    def _restore_splitters(self) -> None:
+        """The saved layout's view splitters and the views' own windows,
+        once the views are built (START-1)."""
+        settings = self._layout_settings()
+        self._read_layout(settings, "window", panels=False)
+        self.breakouts.read_geometry(settings)
 
     def _save_layout(self) -> None:
         """The window's layout, and the open project's (M2b)."""
