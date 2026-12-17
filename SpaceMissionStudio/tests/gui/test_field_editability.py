@@ -734,7 +734,11 @@ def test_an_optional_groups_tick_is_applied(qtbot):
 
     editor = ScenarioEditorWidget()
     qtbot.addWidget(editor)
-    editor.from_scenario(_scenario(_template("23"), None))
+    scenario = _scenario(_template("23"), None)
+    # 23's thermal model takes the avionics' heat from the power budget's bus load (template detail wave 3),
+    # so without the budget it is refused; this test is about the tick, not that reference.
+    scenario.spacecraft[0].thermal = None
+    editor.from_scenario(scenario)
     editor.show_spacecraft(0)
     form = editor._spacecraft_nodes[0].form
     form.build_sections()

@@ -12,3 +12,18 @@
   default tolerance.
 - `tests/golden_capture.py`: `STEERED_THERMAL_FLOOR` (0.05) and the rule
   that uses it (decision TD-W3-3).
+- `tests/gui/test_typing_errors.py`: template 23 now opens with one
+  warning (its thermal model's shaded faces). The problem count is read
+  as "an error among the counts", not as text ending in "error". The
+  cleared-name test tells the editor the user is still typing, as the
+  pause test does. On the offscreen platform the window loses its
+  activation about a second after opening, and 23's thermal checks now
+  take that long.
+- `tests/gui/test_field_editability.py::test_an_optional_groups_tick_is_applied`
+  takes template 23's thermal section off first. That model takes the
+  avionics' heat from the power budget's bus load. Without the budget it
+  is refused, which is not what the test is about.
+- `tests/test_schema_findings.py::test_the_other_limits_name_their_rules`
+  takes template 26's thermal section off before renaming its camera.
+  Its thermal model names the camera, and that reference was refused
+  first.
