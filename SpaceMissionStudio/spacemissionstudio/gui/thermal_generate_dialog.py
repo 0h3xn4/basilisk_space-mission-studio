@@ -96,11 +96,12 @@ class GenerateThermalDialog(QDialog):
                           "cases are kept." if replaces else ""))
         intro.setWordWrap(True)
         layout.addWidget(intro)
-        splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.splitter = splitter = QSplitter(Qt.Orientation.Horizontal)
+        self._halved = False
         splitter.addWidget(self._build_choices())
         splitter.addWidget(self._build_preview())
-        splitter.setStretchFactor(0, 3)
-        splitter.setStretchFactor(1, 2)
+        splitter.setStretchFactor(0, 1)
+        splitter.setStretchFactor(1, 1)
         layout.addWidget(splitter, 1)
         self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         self.generate_button = self.buttons.button(QDialogButtonBox.StandardButton.Ok)
@@ -113,6 +114,14 @@ class GenerateThermalDialog(QDialog):
         prepare(self)
         self._fill_parts()
         self._changed()
+
+    def showEvent(self, event) -> None:  # noqa: N802 - Qt's name
+        """On the first show, the choices and the preview share the width."""
+        super().showEvent(event)
+        if not self._halved:
+            self._halved = True
+            total = sum(self.splitter.sizes())
+            self.splitter.setSizes([total // 2, total - total // 2])
 
     # -- the choices ---------------------------------------------------------------------------------------------
     def _build_choices(self) -> QWidget:
@@ -138,7 +147,7 @@ class GenerateThermalDialog(QDialog):
         self.contact_combo.setAccessibleName("Contact coefficient preset")
         self.contact_combo.setToolTip("The joint conductance per area of the contact conductors (NASA GSFC "
                                       "measurements, decision T-26), or Typed for your own value.")
-        self.contact_field = NumberField("W/(m²·K)", 0.0, 1.0e6, 1, 10.0, library.BARE_JOINT_W_M2_K)
+        self.contact_field = NumberField("W/(m²·K)", 0.0, 1.0e6, 1, 10.0, round(library.BARE_JOINT_W_M2_K, 1))
         self.contact_field.setAccessibleName("Contact coefficient")
         self.contact_field.setToolTip("The contact conductors' coefficient [W/(m²·K)]: conductance = it x the "
                                       "touching area.")
@@ -250,8 +259,9 @@ class GenerateThermalDialog(QDialog):
                 parts[name] = choice
             elif choice.node and choice.node != generate.node_name(name):
                 parts[name] = choice
-        return generate.GenerateOptions(element_size_m=size,
-                                        contact_coefficient_w_m2_k=float(self.contact_field.value()),
+        preset = self.contact_combo.currentData()
+        coefficient = float(preset) if preset is not None else float(self.contact_field.value())
+        return generate.GenerateOptions(element_size_m=size, contact_coefficient_w_m2_k=coefficient,
                                         contacts=self.contacts_check.isChecked(),
                                         mounts=self.mounts_check.isChecked(), parts=parts)
 
@@ -277,7 +287,7 @@ class GenerateThermalDialog(QDialog):
         self.contact_field.setEnabled(value is None)
         if value is not None:
             self.contact_field.blockSignals(True)
-            self.contact_field.setValue(float(value))
+            self.contact_field.setValue(round(float(value), 1))  # shown; the preset's exact value is used
             self.contact_field.blockSignals(False)
         self._changed()
 
@@ -325,6 +335,5 @@ class GenerateThermalDialog(QDialog):
         made = self.generated
         if made is None or made.mesh is None:
             return
-        caption = (f"Preview: {len(made.thermal.nodes)} nodes, {len(made.mesh.elements)} elements, "
-                   "each node in its own colour")
+        caption = "Each node in its own colour; grey: left out"
         self.preview.show_mesh_preview(made.mesh, made.owner, caption, self.edges_check.isChecked())
