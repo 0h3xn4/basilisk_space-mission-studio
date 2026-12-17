@@ -879,8 +879,8 @@ What to look at:
 - Spacecraft > eo-thermal > Thermal model: every unit, panel, mirror and the tank is a node; conductors \
 come from contact coefficients and NIST aluminium data.
 - Run > Thermal, Solve (about 7 min; untick Size the heaters for about 3 min): the bus at 5 to 6 degC \
-in standby, 20 degC hot at begin of life and 28 degC at end of life. Panels, radiators and arrays are cut \
-into 20 cm elements.
+in standby, 20 degC hot at begin of life and 28 degC at end of life.
+- Panels, radiators and arrays are meshed at 20 cm.
 - Hot end of life: aged radiator paint and MLI lift every unit by about 8 K; the focal plane reaches 32.5 of \
 its 35 degC.
 - Cold safe mode: the bus falls to -7 degC; the mirror, focal plane and tank leave their ranges, and the \
