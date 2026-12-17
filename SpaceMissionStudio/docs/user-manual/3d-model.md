@@ -18,6 +18,7 @@ modelling tool as an `.obj` file, or do both.
 
 - [Open the editor](#open-the-editor)
 - [Build from shapes](#build-from-shapes)
+- [Place a part](#place-a-part)
 - [Import an .obj file](#import-an-obj-file)
 - [Mass, center of mass and inertia](#mass-center-of-mass-and-inertia)
 - [Mass report](#mass-report)
@@ -83,6 +84,25 @@ first while an editor holds changes.
 | **Duplicate** | Copies the selected part, for example a second panel. Then change its position |
 | **Delete** | Removes the selected part |
 | **Shown** | Clear it to hide a part from the views. The part keeps its mass and facets |
+
+## Place a part
+
+The row **Place** in the settings of a part writes its position and
+rotation for you. Each button is one step that **Undo** takes back.
+
+| Button | What it does |
+|---|---|
+| **Place against...** | Choose the other part, its face, the face of this part and a gap. The part turns as little as it must to face the other part, then moves so that the two faces meet, the gap apart. **In the face's plane** keeps it centred on the face, or where it is now |
+| **−90°**, **+90°** | Turn the part a quarter turn about the body axis chosen beside them (Ctrl+[ and Ctrl+]) |
+| **Point an axis...** | Turn the part so that one of its own axes points along a body axis |
+| **Mirror copy** | Add a mirrored copy across the plane x = 0, y = 0 or z = 0. Its name has +y and −y swapped (for the y plane), and it keeps the face settings of the part |
+
+The faces are those of the box around each part, in its own axes.
+For example, to put a solar panel 0.1 m from the +y flat of a bus:
+
+1. Select the panel and click **Place against...**.
+2. Choose the bus and its face **+y**.
+3. Choose the face **−y** of the panel and a gap of 0.1 m.
 
 ## Look at the model
 

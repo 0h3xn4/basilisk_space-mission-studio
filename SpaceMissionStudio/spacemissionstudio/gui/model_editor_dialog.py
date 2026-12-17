@@ -74,7 +74,7 @@ from shiboken6 import isValid
 
 from . import export_log
 from ..model3d import equipment as equipment_module
-from ..model3d import mass_import, mass_report, obj_io
+from ..model3d import mass_import, mass_report, obj_io, placement
 from ..model3d import model as model3d
 from ..schema import references
 from ..schema.scenario import (MESH_UNITS, MODEL_SHAPE_DIMENSIONS, MODEL_SHAPE_FACES, ModelMassPropertiesConfig,
@@ -85,6 +85,7 @@ from .field_paths import tag
 from .load_scenario_widget import TEMPLATES_DIR
 from .model_check_tabs import CheckTab, MassReportTab
 from .model_equipment_tabs import EquipmentTab, StowedTab
+from .model_placement import PlacementRow, place_against_dialog, point_axis_dialog
 from .model_property_tabs import BudgetLauncherTab, FacePropertiesTable, MaterialsTab, fill_material_combo
 from .model_undo import SnapshotHistory
 from .model_view_widget import ModelViewWidget
@@ -851,6 +852,16 @@ class ModelEditorDialog(QDialog):
         w["rotation_deg"][0].parentWidget().setToolTip(
             "Roll, pitch, yaw: the part's axes turned from the body axes by yaw about z, then pitch about the new "
             "y, then roll about the new x.")
+        w["place"] = PlacementRow()
+        w["place"].turn_minus.clicked.connect(lambda: self.turn_part(-90.0))
+        w["place"].turn_plus.clicked.connect(lambda: self.turn_part(90.0))
+        w["place"].place_button.clicked.connect(self._on_place_against)
+        set_off_reason(w["place"].place_button, len(self._model.parts) > 1,
+                       "Add another part first: there is nothing to place this one against.")
+        w["place"].point_button.clicked.connect(self._on_point_axis)
+        for plane in placement.PLANES:
+            w["place"].mirror_menu.addAction(f"Across the {plane} = 0 plane", lambda p=plane: self.mirror_part(p))
+        form.addRow("Place", w["place"])
         if part.shape == "mesh":
             self._vector_row(form, "Scale [-]", "scale", part.scale, -1000.0, 1000.0, decimals=4)
         w["color"] = QPushButton()
@@ -973,6 +984,8 @@ class ModelEditorDialog(QDialog):
                 tag(widget, f"{where}.excluded_faces")
             elif key == "face_properties":
                 tag(widget, "model.face_properties")
+            elif key == "place":
+                tag(widget, f"{where}.position_b_m")
             else:
                 tag(widget, f"{where}.{key}")
 
@@ -1058,6 +1071,102 @@ class ModelEditorDialog(QDialog):
         self.equipment_tab.refresh()
         self.stowed_tab.show_part(part)
         self._edited(f"Rename {old} to {name}")
+
+    # -- placement (review slice S5, ME-06) -------------------------------------------------------------------
+
+    def _built(self, name: str):
+        """The derived part ``name`` as last built, or None."""
+        return next((p for p in self.derived.parts if p.name == name and p.mesh is not None), None)
+
+    def _set_placement(self, part: ModelPartConfig, position, rotation, label: str) -> None:
+        part.position_b_m = [float(v) for v in position]
+        part.rotation_deg = [float(v) for v in rotation]
+        self._show_part_form(part)
+        self._edited(label)
+        self.recompute_now()  # the next placement starts from where this one put it
+
+    def turn_part(self, angle_deg: float, axis: str | None = None) -> bool:
+        """Turn the selected part by ``angle_deg`` about a body axis (the
+        Place row's choice when ``axis`` is None); returns whether there is
+        a part."""
+        part = self.selected_part()
+        if part is None:
+            return False
+        axis = axis or self.part_widgets["place"].turn_axis.currentData()
+        rotation = placement.turned(part.rotation_deg, axis, angle_deg)
+        self._set_placement(part, part.position_b_m, rotation, f"Turn {part.name} {angle_deg:+g}° about {axis}")
+        if "place" in self.part_widgets:
+            combo = self.part_widgets["place"].turn_axis
+            combo.setCurrentIndex(combo.findData(axis))
+        return True
+
+    def place_against(self, target: str, target_face: str, own_face: str, offset_m: float = 0.0,
+                      alignment: str = "centre") -> bool:
+        """Put the selected part's ``own_face`` on ``target``'s
+        ``target_face`` (see :func:`model3d.placement.placed_against`);
+        returns whether it could (both parts built)."""
+        part = self.selected_part()
+        other = next((p for p in self._model.parts if p.name == target), None)
+        if part is None or other is None or other is part:
+            return False
+        mine, theirs = self._built(part.name), self._built(target)
+        if mine is None or theirs is None:
+            self.messages.set_notes([f"{part.name if mine is None else target} cannot be built, so it cannot be "
+                                     "placed: see the problems below the parts."])
+            return False
+        position, rotation = placement.placed_against(mine.mesh, part.position_b_m, part.rotation_deg, own_face,
+                                                      theirs.mesh, other.position_b_m, other.rotation_deg,
+                                                      target_face, offset_m, alignment)
+        self._set_placement(part, position, rotation, f"Place {part.name} against {target}")
+        return True
+
+    def _on_place_against(self) -> None:
+        part = self.selected_part()
+        if part is None:
+            return
+        others = [p.name for p in self._model.parts if p is not part]
+        dialog, fields = place_against_dialog(part.name, others, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.place_against(fields.target.currentData(), fields.target_face.currentData(),
+                               fields.own_face.currentData(), fields.offset.value(), fields.alignment.currentData())
+
+    def point_axis(self, local_axis: str, direction: str) -> bool:
+        """Turn the selected part so its ``local_axis`` points along body
+        ``direction`` (smallest turn)."""
+        part = self.selected_part()
+        if part is None:
+            return False
+        rotation = placement.pointed(part.rotation_deg, local_axis, direction)
+        self._set_placement(part, part.position_b_m, rotation, f"Point {local_axis} of {part.name} along {direction}")
+        return True
+
+    def _on_point_axis(self) -> None:
+        part = self.selected_part()
+        if part is None:
+            return
+        dialog, fields = point_axis_dialog(part.name, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.point_axis(fields.local_axis.currentData(), fields.direction.currentData())
+
+    def mirror_part(self, plane: str) -> ModelPartConfig | None:
+        """Add a mirrored copy of the selected part across the body plane
+        ``plane`` = 0, after it, and select it; its face properties come
+        along (a box's +y and -y swapped)."""
+        part = self.selected_part()
+        if part is None:
+            return None
+        twin = placement.mirrored(part, plane, [p.name for p in self._model.parts])
+        row = self.parts_list.currentRow() + 1
+        self._model.parts.insert(row, twin)
+        for face in [f for f in self._model.face_properties if f.part == part.name]:
+            copied = copy.deepcopy(face)
+            copied.part, copied.face = twin.name, placement.mirrored_face(part.shape, face.face)
+            self._model.face_properties.append(copied)
+        self._refresh_parts_list()
+        self.parts_list.setCurrentRow(row)
+        self._edited(f"Mirror {part.name} across {plane} = 0")
+        self.recompute_now()
+        return twin
 
     def _on_masses_set(self, masses: dict, label: str) -> None:
         """Masses from the Mass report tab (spread by volume): one undo step."""
@@ -1466,6 +1575,8 @@ class ModelEditorDialog(QDialog):
         bind(_shortcut_keys(QKeySequence.StandardKey.Delete), self._delete_from_keys, self.parts_list,
              Qt.ShortcutContext.WidgetWithChildrenShortcut)
         bind([QKeySequence("Ctrl+D")], self._duplicate_from_keys)
+        bind([QKeySequence("Ctrl+[")], lambda: self.turn_part(-90.0))
+        bind([QKeySequence("Ctrl+]")], lambda: self.turn_part(90.0))
         bind([QKeySequence("Ctrl+N")], self.add_button.showMenu)
 
     def _delete_from_keys(self) -> None:
