@@ -128,6 +128,7 @@ report a spacecraft's 3D model: mass properties and facets
 | `--spacecraft` | spacecraft name (default: every one with a model) |
 | `--apply` | write the model's mass properties and facets into the scenario file |
 | `--export-obj` | write the model as a Wavefront .obj (and .mtl) in the body frame |
+| `--export-gltf` | write the model as glTF 2.0 (.glb, or .gltf with its buffer inside), +y up |
 
 ## `check-design`
 
@@ -402,6 +403,7 @@ run a spacecraft's flight software as an external program in the loop and compar
 | `--max-error` | exit with status 5 if any residual is larger, or an output was never written |
 | `--debug` | debug mode: no handshake or step time limit and no deadline; prints the program's process id and a command to attach a debugger, and waits for Enter before the run |
 | `--wrapper` | start the program through this command, such as "gdb --args", "lldb --" or "valgrind"; implies --debug; the command gets this terminal |
+| `--trace-dir` | record the run in DIR, also when it fails: inputs.trace, outputs.trace and reference.trace (the export's trace format), report.json and fsw.log; replay it with <binary> replay DIR/inputs.trace DIR/replayed.trace --expect DIR/outputs.trace |
 
 ## `spaceweather-resolve`
 

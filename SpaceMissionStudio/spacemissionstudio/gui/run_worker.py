@@ -102,6 +102,7 @@ class RunWorker(QThread):
     progress = Signal(object, float)  # engine.results.ResultSet (partial), fraction_complete in [0, 1]
     cancelled = Signal(object, object)  # engine.results.ResultSet (partial), Optional[engine.results.CommandSummary]
     sil_report = Signal(object, str)  # sil.report.SilReport, and the failure message ("" when it ran to the end)
+    sil_live = Signal(object)  # sil.runner.LiveState, with each chunk of a SIL run (review FSW-UX-15, slice SW-15)
     # A Monte Carlo case not run again (engine.monte_carlo.MonteCarloCaseRefused: the scenario changed since
     # the batch, or the batch has no such case): why, and what to do. Not a failure of the run.
     refused = Signal(str)
@@ -273,7 +274,7 @@ class RunWorker(QThread):
         try:
             result, report = run_sil(self.scenario, name, options, model_base_dir=self.model_base_dir,
                                      on_progress=on_progress, should_cancel=self._should_cancel,
-                                     on_started=on_started)
+                                     on_started=on_started, on_live=self.sil_live.emit)
         except SilCancelled as exc:
             self.sil_report.emit(exc.report, "")
             self.cancelled.emit(exc.partial_result, None)

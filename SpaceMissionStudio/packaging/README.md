@@ -36,6 +36,7 @@ fails when they are different.
 | `audit-exceptions.txt` | The advisories that `pip-audit` accepts, each with its ID, version and reason (pillow 12.2.0, which the qualified Basilisk caps; SRelD K-25) |
 | `release_notes.py`, `release_check.py` | The release notes from the CHANGELOG, and the checks before a release ([Releasing](../docs/developer/releasing.md)) |
 | `release_guard.py`, `withdrawn_releases.txt` | The release guard: the prepared releases that are not tagged or not published, and the ones withdrawn on purpose ([Releasing](../docs/developer/releasing.md), section 6) |
+| `gui_smoke.py` | The Windows job of the release workflow runs it after the silent install. The installed Python opens the main window, checks the version and the Inter font, and prints a marker. Then the script stops it from outside (decision F12-22) |
 | `legal/` | The licence texts and notices that the packages contain |
 
 CI's `test` job checks `constraints.txt` and `constraints-dev.txt`

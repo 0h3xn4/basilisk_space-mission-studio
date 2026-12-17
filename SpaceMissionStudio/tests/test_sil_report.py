@@ -241,3 +241,51 @@ def test_the_inputs_of_a_failed_step_are_named_values_with_long_runs_folded():
                                   ("nav_attOutMsg", None, "")]
     two = [("a[0]", 0.0, ""), ("a[1]", 0.0, ""), ("b[0]", 0.0, "")]
     assert fold_repeats(two) == two  # two equal values stay two rows
+
+
+def test_the_timing_histogram_spans_the_stalls_and_stays_out_of_the_json():
+    """Review FSW-UX-10 (slice SW-04): the Timing tab's histogram has
+    log-spaced bins from the shortest to the longest time, so a few host
+    stalls decades above the median still show; every time is counted.
+    It is kept in memory only: the report's JSON is as before."""
+    from spacemissionstudio.sil.report import timing_histogram
+
+    times = [100_000] * 990 + [120_000] * 9 + [2_800_000]  # [ns]
+    histogram = timing_histogram(times)
+    assert sum(histogram["counts"]) == 1000 and len(histogram["counts"]) == len(histogram["edges_s"]) - 1
+    assert histogram["edges_s"][0] == pytest.approx(1e-4) and histogram["edges_s"][-1] == pytest.approx(2.8e-3)
+    ratios = np.diff(np.log(histogram["edges_s"]))
+    assert np.allclose(ratios, ratios[0])  # even in log(time)
+    assert histogram["counts"][-1] == 1  # the one stall, alone in the last bin
+    assert timing_histogram([]) == {"edges_s": [], "counts": []}
+    assert sum(timing_histogram([5_000, 5_000])["counts"]) == 2  # all equal: one narrow range, nothing lost
+    report = SilReport(spacecraft="sat-1", binary="b", binary_sha256="0" * 64, fsw_name="", fsw_config_digest="",
+                       scenario_config_digest="", contract_version=1, rate_ns=1, address_kind="unix",
+                       round_trip=timing_summary(times), histograms={"round_trip": histogram})
+    data = json.loads(report.to_json())
+    assert "histograms" not in data and data["round_trip"]["jitter_s"] == pytest.approx(np.std(np.asarray(times) * 1e-9))
+    assert SilReport.from_json(report.to_json()).histograms == {}
+
+
+def test_the_comparator_gives_the_worst_residual_and_the_live_series_so_far():
+    """Review FSW-UX-15 (slice SW-15): after each step the comparator
+    knows that step's largest |residual| and the largest so far, with its
+    signal, time and unit; its live result has the sampled residuals and
+    the program's commands of the output ports, with only the signals used
+    so far."""
+    comparator = Comparator([OUT], [TLM], {"Demo": LAYOUT}, expected_steps=3,
+                            units={"Demo": {"torque": "Nm"}})
+    zero = _payload(0.0, 0.0, 0.0, 0)
+    comparator.add(0.0, [_payload(1.0, 0.0, 0.0, 0), zero], [_payload(1.0, 0.0, 0.0, 0), zero])
+    assert comparator.step_worst == (0.0, "") and comparator.worst[0] == 0.0
+    comparator.add(1.0, [_payload(1.5, 0.0, 0.0, 0), zero], [_payload(1.0, 0.0, 0.0, 0), zero])
+    assert comparator.step_worst == (0.5, "rw_torqueOutMsg.torque[0]")
+    assert comparator.worst == (0.5, "rw_torqueOutMsg.torque[0]", 1.0, "Nm")
+    comparator.add(2.0, [None, zero], [_payload(1.0, 0.0, 0.0, 0), zero])
+    assert comparator.worst[0] == 0.5 and comparator.last_time_s == 2.0
+    live = comparator.live_result("sat-1")
+    assert set(live.series) == {"sat-1.sil_residual.rw_torqueOutMsg", "sat-1.sil_command.rw_torqueOutMsg"}
+    commands = live.series["sat-1.sil_command.rw_torqueOutMsg"]
+    assert commands.columns == ["torque[0]"] and list(commands.data[:2, 0]) == [1.0, 1.5]
+    assert np.isnan(commands.data[2, 0])  # not written at that step
+    assert Comparator([OUT], [], {"Demo": LAYOUT}, expected_steps=3).live_result("sat-1").series == {}

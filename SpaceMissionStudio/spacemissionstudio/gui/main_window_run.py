@@ -263,7 +263,9 @@ class RunMixin:
         except ScenarioValidationError:
             return
         names = [sc.name for sc in scenario.spacecraft if exportable_reason(scenario, sc) is None]
-        self.run_page.set_sil_spacecraft(names, self.flight_software_widget._folder_of)
+        # The scenario's identity keys the choices remembered from its last SIL run (review FSW-UX-14, SW-09).
+        key = getattr(scenario, "scenario_id", "") or (str(self._current_path.resolve()) if self._current_path else "")
+        self.run_page.set_sil_spacecraft(names, self.flight_software_widget._folder_of, scenario_key=key)
 
     def _confirm_not_flyable(self) -> bool:
         """Ask "Run anyway?" when an initial state cannot be flown: below
@@ -393,8 +395,11 @@ class RunMixin:
             self._report_run_problem("A run is in progress: wait for it to finish, or cancel it (Esc).",
                                      level=logging.INFO)
             return
+        from ..sil.trace import for_gui_run
+
         self.set_run_mode("sil")
-        self._launch_run(sil=(spacecraft_name, options))
+        # Every GUI SIL run is recorded, the newest few kept, for Replay Offline (review FSW-UX-11, slice SW-08).
+        self._launch_run(sil=(spacecraft_name, for_gui_run(options, spacecraft_name)))
 
     def on_run_monte_carlo_case(self, case: int) -> None:
         """Run this case (Results › Monte Carlo › Runs; plan A3): case
@@ -517,6 +522,9 @@ class RunMixin:
             self.flight_software_widget.set_sil_running(sil[0])
             self._run_worker.sil_report.connect(self._on_sil_report_arrived)
             self._run_worker.sil_report.connect(self.flight_software_widget.show_sil_report)
+            # Software › SIL runs follows the run live (review FSW-UX-15, slice SW-15).
+            self.software_workspace.sil_runs_page.run_started(sil[0])
+            self._run_worker.sil_live.connect(self.software_workspace.sil_runs_page.live_panel.update_state)
         self._run_worker.progress.connect(self._on_run_progress)
         self._run_worker.phase.connect(self.run_progress.set_phase)
         self._run_worker.fraction.connect(self.run_progress.set_fraction)
@@ -711,6 +719,7 @@ class RunMixin:
             if refused:  # stopped before a report: the comparison panel says why, not "No SIL run yet" (FSW-UX-09)
                 self.flight_software_widget.show_sil_refusal(refused, message.removeprefix("SIL run failed: "))
             self.flight_software_widget.set_sil_running(None)
+            self.software_workspace.sil_runs_page.run_ended()
             self.show_view(self.software_workspace.sil_runs_page)
         else:
             self._show_log_errors()

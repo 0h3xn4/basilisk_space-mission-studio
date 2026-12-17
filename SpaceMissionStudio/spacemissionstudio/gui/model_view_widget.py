@@ -46,6 +46,7 @@ payload, a ``|`` and a counter.
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 
 import numpy as np
@@ -60,10 +61,13 @@ from PySide6.QtWidgets import QMenu, QToolButton, QVBoxLayout, QWidget
 
 from .background_threads import wait_for_pandas
 from .flow_layout import FlowLayout
+from .model_worker import BACKGROUND_TRIANGLES, SerialWorker, triangle_count
 from .results_widget import _plotlyjs_path
 from .theme import SPACE, TOKENS, on_change, set_role
 from .theme.palettes import AXIS_COLOURS
 from .theme.plotly_template import scene_axis
+
+logger = logging.getLogger(__name__)
 
 _DIV_ID = "model-view"
 # Body axes at B: x, y, z in the usual red, green, blue (identity, not state).
@@ -282,7 +286,8 @@ def temperature_color(value_c: float, low_c: float, high_c: float) -> str:
 
 def model_figure(derived, selected: str | None = None, items=(), highlight: str | None = None,
                  temperatures: dict | None = None, *, camera: dict | None = None, orthographic: bool = False,
-                 wireframe: bool = False, normals: bool = False, revision: int = 0) -> go.Figure:
+                 wireframe: bool = False, normals: bool = False, revision: int = 0,
+                 measurement=None) -> go.Figure:
     """The figure for a :class:`~spacemissionstudio.model3d.model.DerivedModel`:
     one ``Mesh3d`` per visible part (named after it), the body axes at B and
     the center of mass. With a part ``selected``, the others are faded.
@@ -299,7 +304,11 @@ def model_figure(derived, selected: str | None = None, items=(), highlight: str 
     Plotly's ``uirevision``: the same one keeps the camera the user
     turned to, a new one shows ``camera``. Each part's mesh carries
     ``meta = {"part": name}``, which a click reports. A hidden part that
-    is ``selected`` is outlined by its bounding box."""
+    is ``selected`` is outlined by its bounding box.
+
+    ``measurement`` (a :class:`~spacemissionstudio.model3d.measure.Distance`,
+    review slice S6) draws the shortest distance as a dashed line between
+    its two closest points, labelled with the distance."""
     wait_for_pandas()  # plotly reads pandas; a batch's worker may be importing it (SRelD K-44)
     traces = []
     low = min(temperatures.values()) if temperatures else 0.0
@@ -355,6 +364,15 @@ def model_figure(derived, selected: str | None = None, items=(), highlight: str 
     if normals:
         traces += _normal_traces(derived.faces, _NORMAL_LENGTH * max(size, 0.1))
     traces += _item_traces(items, highlight, _CONE_LENGTH * max(size, 0.1))
+    if measurement is not None:
+        a, b = measurement.point_a, measurement.point_b
+        label = f"{measurement.distance_m:.4g} m"
+        traces.append(go.Scatter3d(x=[a[0], b[0]], y=[a[1], b[1]], z=[a[2], b[2]], mode="lines+markers+text",
+                                   name="measurement", text=["", label], textposition="top center",
+                                   line={"color": TOKENS["text.primary"], "width": 4, "dash": "dash"},
+                                   marker={"size": 4, "color": TOKENS["text.primary"]},
+                                   textfont={"color": TOKENS["text.primary"]},
+                                   hovertemplate=f"distance {label}<extra></extra>"))
     if derived.mass_properties is not None:
         com = derived.mass_properties.center_of_mass_m
         traces.append(go.Scatter3d(x=[com[0]], y=[com[1]], z=[com[2]], mode="markers", name="center of mass",
@@ -404,6 +422,8 @@ class ModelViewWidget(QWidget):
     clicked in the view."""
 
     part_picked = Signal(str)
+    # A figure built in the worker is shown (or could not be built): :attr:`drawing` is False again.
+    drawn = Signal()
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -425,6 +445,8 @@ class ModelViewWidget(QWidget):
         self._ready = False
         self._pending: str | None = None
         self.figure: go.Figure | None = None
+        self._figure_worker = SerialWorker(self)
+        self._figure_worker.finished.connect(self._show_figure)
         self._page_dir = temp_folders.temporary_directory(temp_folders.MODEL_VIEW_PAGE)
         page = Path(self._page_dir.name) / "model.html"
         page.write_text(self._page_html(), encoding="utf-8")
@@ -436,6 +458,7 @@ class ModelViewWidget(QWidget):
         self._items: list = []
         self._highlight: str | None = None
         self._temperatures: dict | None = None
+        self._measurement = None  # a model3d.measure.Distance drawn in the view (S6)
         on_change(self._on_theme_changed)
 
     # -- the view bar ----------------------------------------------------------------------------------------
@@ -530,7 +553,8 @@ class ModelViewWidget(QWidget):
 
     def _redraw(self) -> None:
         if self._derived is not None:
-            self.show_model(self._derived, self._selected, self._items, self._highlight, self._temperatures)
+            self.show_model(self._derived, self._selected, self._items, self._highlight, self._temperatures,
+                            self._measurement)
 
     # -- the page --------------------------------------------------------------------------------------------
 
@@ -577,21 +601,45 @@ class ModelViewWidget(QWidget):
             self._camera = {key: payload[key] for key in ("eye", "up", "center") if isinstance(payload.get(key), dict)}
 
     def show_model(self, derived, selected: str | None = None, items=(), highlight: str | None = None,
-                   temperatures: dict | None = None) -> None:
+                   temperatures: dict | None = None, measurement=None) -> None:
         """Draw ``derived`` (a DerivedModel), fading all but ``selected``,
         with the mounted ``items`` (``highlight`` the selected one), or
         coloured by ``temperatures`` (``{part: degC}``), in the view the
-        bar sets."""
+        bar sets; ``measurement`` adds a measured distance (S6)."""
         self._derived, self._selected, self._items, self._highlight = derived, selected, list(items), highlight
-        self._temperatures = temperatures
-        self.figure = model_figure(derived, selected, self._items, highlight, temperatures, camera=self._camera,
-                                   orthographic=self._orthographic, wireframe=self._wireframe,
-                                   normals=self._normals, revision=self._revision)
-        script = f"window.smsShow({self.figure.to_json()});"
+        self._temperatures, self._measurement = temperatures, measurement
+        arguments = (derived, selected, self._items, highlight, temperatures)
+        options = {"camera": self._camera, "orthographic": self._orthographic, "wireframe": self._wireframe,
+                   "normals": self._normals, "revision": self._revision, "measurement": measurement}
+        if triangle_count(derived) <= BACKGROUND_TRIANGLES:
+            self._figure_worker.cancel()  # a detailed model's figure still being built is not wanted now
+            figure = model_figure(*arguments, **options)
+            self._show_figure((figure, figure.to_json()), "")
+            return
+
+        def build():
+            figure = model_figure(*arguments, **options)
+            return figure, figure.to_json()
+
+        self._figure_worker.request(build)  # review ME-10: about 0.2 s for 200 000 triangles
+
+    @property
+    def drawing(self) -> bool:
+        """A detailed model's figure is being built in the worker."""
+        return self._figure_worker.busy
+
+    def _show_figure(self, built, error: str) -> None:
+        if built is None:  # the figure could not be built: the last one stays
+            logger.warning("3D model view: %s", error)
+            self.drawn.emit()
+            return
+        self.figure, text = built
+        script = f"window.smsShow({text});"
         if self._ready:
             self.web_view.page().runJavaScript(script)
         else:
             self._pending = script
+        self.drawn.emit()
 
     def _on_theme_changed(self, _mode: str) -> None:
         """The page's background and the shown model in the new theme."""
@@ -600,4 +648,5 @@ class ModelViewWidget(QWidget):
                 f"document.body.style.background = '{TOKENS['bg.surface']}';"
                 f"document.getElementById('{_DIV_ID}').style.background = '{TOKENS['bg.surface']}';")
         if self._derived is not None:
-            self.show_model(self._derived, self._selected, self._items, self._highlight, self._temperatures)
+            self.show_model(self._derived, self._selected, self._items, self._highlight, self._temperatures,
+                            self._measurement)

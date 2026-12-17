@@ -1062,7 +1062,8 @@ def cmd_sil(args: argparse.Namespace) -> int:
         return 2  # a usage error (ICD-02), as argparse's own
     timeouts = Timeouts(handshake_s=args.handshake_timeout, step_s=args.step_timeout,
                         deadline_s=args.deadline_ms * 1e-3 if args.deadline_ms else None)
-    options = SilOptions(str(args.binary), timeouts, args.transport, debug=debug, wrapper=wrapper)
+    options = SilOptions(str(args.binary), timeouts, args.transport, debug=debug, wrapper=wrapper,
+                         trace_dir=str(args.trace_dir) if args.trace_dir else None)
 
     def started(pid: int, text: str) -> None:
         if not text:
@@ -1124,7 +1125,8 @@ def _print_sil_failure(failure) -> None:
 
 def _write_sil_outputs(args: argparse.Namespace, report, partial: bool) -> None:
     """The report and the residual CSV where the options ask for them, also
-    of a run that failed (then marked as partial)."""
+    of a run that failed (then marked as partial), and the folder the run
+    was recorded in (``--trace-dir``)."""
     note = " (partial: the run did not complete)" if partial else ""
     if args.report:
         args.report.write_text(report.to_json() + "\n")
@@ -1132,6 +1134,8 @@ def _write_sil_outputs(args: argparse.Namespace, report, partial: bool) -> None:
     if args.residuals_csv:
         report.write_residuals_csv(args.residuals_csv)
         print(f"  residuals: {args.residuals_csv}{note}")
+    if report.trace_dir:
+        print(f"  recorded in: {report.trace_dir}{note}")
 
 
 def cmd_spaceweather_resolve(args: argparse.Namespace) -> int:
@@ -1384,6 +1388,8 @@ def _add_design_commands(subparsers) -> None:
                          help="write the model's mass properties and facets into the scenario file")
     p_model.add_argument("--export-obj", type=Path, metavar="PATH",
                          help="write the model as a Wavefront .obj (and .mtl) in the body frame")
+    p_model.add_argument("--export-gltf", type=Path, metavar="PATH",
+                         help="write the model as glTF 2.0 (.glb, or .gltf with its buffer inside), +y up")
     p_model.set_defaults(func=cmd_model)
 
     p_design = subparsers.add_parser("check-design", help="design checks of a spacecraft's 3D model: fields of view, "
@@ -1741,6 +1747,10 @@ def _add_exchange_commands(subparsers) -> None:
     p_sil.add_argument("--wrapper", metavar="COMMAND",
                        help="start the program through this command, such as \"gdb --args\", \"lldb --\" or "
                             "\"valgrind\"; implies --debug; the command gets this terminal")
+    p_sil.add_argument("--trace-dir", type=Path, default=None, metavar="DIR",
+                       help="record the run in DIR, also when it fails: inputs.trace, outputs.trace and "
+                            "reference.trace (the export's trace format), report.json and fsw.log; replay it with "
+                            "<binary> replay DIR/inputs.trace DIR/replayed.trace --expect DIR/outputs.trace")
     p_sil.set_defaults(func=cmd_sil)
 
 

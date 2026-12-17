@@ -22,15 +22,20 @@ imported ``.obj`` groups, and see the mass properties and facets it gives.
 Left, the parts; in the middle, the selected part's form; right, the 3D
 view (:mod:`.model_view_widget`). The part form also gives the part its
 material, maturity and subsystem, and each face a material and
-reflection coefficients of its own. Below, seven tabs: **Mass
+reflection coefficients of its own. Above, a header strip (review slice
+S9, ME-12): the totals, what OK applies to the spacecraft, and the two
+switches that decide it. Below, nine tabs: **Mass
 properties** (computed from the parts, typed in, or imported from a
-file), **Surfaces** (the facets drag and solar pressure will act on),
+file), **Mass report** (per part, inertia about a chosen point, exports:
+:class:`~.model_check_tabs.MassReportTab`), **Measure and check**
+(distances, bounding box, overlaps: :class:`~.model_check_tabs.CheckTab`),
+**Surfaces** (the facets drag and solar pressure will act on),
 **Equipment** (what is mounted on the model, drawn in the view with its
 field of view or plume cone), **Stowed** (each part's pose folded for
 launch, and the view of either configuration), **Materials** (the
 model's own, beside the library's), **Budget and launcher** (the mass
 budget's policy and limit, the launcher envelope) and **Use** (what the
-model is applied to, and an ``.obj`` export). Every change recomputes the model
+next run takes from the model, and an ``.obj`` export). Every change recomputes the model
 (``model3d.model.derive``) a moment later.
 
 The dialog edits a copy of the model, and of the spacecraft's devices when
@@ -56,20 +61,21 @@ import copy
 import dataclasses
 import os
 import shutil
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer
 from PySide6.QtGui import QColor, QKeyEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QAbstractSpinBox, QApplication, QButtonGroup, QCheckBox, QColorDialog, QDialog,
-                               QDialogButtonBox, QFileDialog, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout,
+                               QDialogButtonBox, QFileDialog, QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout,
                                QLabel, QLineEdit, QListWidget, QMenu, QMessageBox, QPushButton, QRadioButton,
                                QScrollArea, QSplitter, QToolButton, QVBoxLayout, QWidget)
 from shiboken6 import isValid
 
 from . import export_log
 from ..model3d import equipment as equipment_module
-from ..model3d import mass_import, obj_io
+from ..model3d import mass_import, mass_report, mesh_files, obj_io, placement
 from ..model3d import model as model3d
 from ..schema import references
 from ..schema.scenario import (MESH_UNITS, MODEL_SHAPE_DIMENSIONS, MODEL_SHAPE_FACES, ModelMassPropertiesConfig,
@@ -78,17 +84,29 @@ from ..schema.scenario import (MESH_UNITS, MODEL_SHAPE_DIMENSIONS, MODEL_SHAPE_F
 from .feedback import report, show_dialog_error, show_toast
 from .field_paths import tag
 from .load_scenario_widget import TEMPLATES_DIR
+from .model_check_tabs import CheckTab, MassReportTab
 from .model_equipment_tabs import EquipmentTab, StowedTab
+from .model_placement import PlacementRow, place_against_dialog, point_axis_dialog
 from .model_property_tabs import BudgetLauncherTab, FacePropertiesTable, MaterialsTab, fill_material_combo
 from .model_undo import SnapshotHistory
 from .model_view_widget import ModelViewWidget
+from .model_worker import SerialWorker
 from .theme import SPACE, icon, set_role
 from .theme.palettes import swatch_style
 from .value_sheet import NoteList, ValueSheet, ValueTable
-from .widgets import (ComboBox, PreciseDoubleSpinBox, SpinBox, TabWidget, finish_form, make_window, own_tooltip,
-                      precise_spin, set_off_reason, show_window)
+from .widgets import (ComboBox, PreciseDoubleSpinBox, SpinBox, TabWidget, connect_while_alive, finish_form,
+                      make_window, own_tooltip, precise_spin, set_off_reason, show_window)
 
 _RECOMPUTE_DELAY_MS = 150  # [ms] after the last edit
+# The mesh files the editor reads and writes (review slice S10). Qt's patterns are case-sensitive on Linux.
+_IMPORT_FILTER = ("3D models (*.obj *.OBJ *.stl *.STL *.gltf *.GLTF *.glb *.GLB);;Wavefront OBJ (*.obj *.OBJ);;"
+                  "STL (*.stl *.STL);;glTF (*.gltf *.GLTF *.glb *.GLB)")
+_EXPORT_SUFFIXES = {"Wavefront OBJ (*.obj)": ".obj", "glTF binary (*.glb)": ".glb", "glTF (*.gltf)": ".gltf"}
+_EXPORT_FILTER = ";;".join(_EXPORT_SUFFIXES)
+# A model whose last derive took longer than this, or whose mesh files are larger, is derived in a worker
+# (review ME-10): a 389 000-triangle export froze the window 3.3 s on its first derive.
+_BACKGROUND_DERIVE_S = 0.05  # [s] design rule 6
+_BACKGROUND_FILE_BYTES = 2_000_000  # [B] about 40 000 triangles of .obj text
 
 # What "Add" puts in: a sensible size and mass to start from.
 _NEW_PARTS = {
@@ -217,13 +235,18 @@ def unique_name(base: str, taken: list[str]) -> str:
 
 
 class _ImportOptionsDialog(QDialog):
-    """Units, up axis and whether to copy an ``.obj`` beside the scenario."""
+    """Units, up axis and whether to copy a mesh file beside the scenario.
+    A glTF file fixes its units and up axis (metres, +Y up): they are shown,
+    not asked."""
 
     def __init__(self, path: Path, can_copy: bool, parent: QWidget | None = None):
         super().__init__(parent)
         self.setWindowTitle(f"Import {path.name}")
         layout = QVBoxLayout(self)
-        note = QLabel(".obj files store neither a unit nor which way is up: say what this one uses.")
+        frame = mesh_files.fixed_frame(path)
+        kind = {".stl": "STL files", ".obj": ".obj files"}.get(path.suffix.lower(), "These files")
+        note = QLabel("glTF files are in metres with +Y up, as the format says: the import turns them to +Z up."
+                      if frame else f"{kind} store neither a unit nor which way is up: say what this one uses.")
         note.setWordWrap(True)
         layout.addWidget(note)
         form = QFormLayout()
@@ -235,6 +258,10 @@ class _ImportOptionsDialog(QDialog):
         for axis, label in _UP_AXIS_LABELS.items():
             self.up_axis.addItem(label, axis)
         form.addRow("Up axis", self.up_axis)
+        if frame is not None:
+            for combo, value in ((self.units, frame[0]), (self.up_axis, frame[1])):
+                combo.setCurrentIndex(combo.findData(value))
+                set_off_reason(combo, False, "The glTF format fixes it.")
         layout.addLayout(form)
         self.copy_check = QCheckBox("Copy the file into the scenario's folder (models/)")
         self.copy_check.setEnabled(can_copy)
@@ -334,9 +361,17 @@ class ModelEditorDialog(QDialog):
         self._recompute_timer = QTimer(self)
         self._recompute_timer.setSingleShot(True)
         self._recompute_timer.setInterval(_RECOMPUTE_DELAY_MS)
-        self._recompute_timer.timeout.connect(self.recompute_now)
+        self._recompute_timer.timeout.connect(self._recompute_soon)
+        # Detailed models are read, derived and drawn in workers (review ME-10).
+        self._deriver = SerialWorker(self)
+        self._deriver.finished.connect(self._on_derived)
+        self._reader = SerialWorker(self)
+        self._reader.finished.connect(self._on_read)
+        self._import_request: tuple = ()  # (path, units, up axis, copy to the scenario) of the import being read
+        self._last_derive_s = 0.0  # [s] how long the last derive took
 
         outer = QVBoxLayout(self)
+        outer.addWidget(self._build_header())
         splitter = QSplitter(Qt.Orientation.Horizontal)
         splitter.addWidget(self._build_parts_panel())
         self._form_area = QScrollArea()
@@ -372,7 +407,10 @@ class ModelEditorDialog(QDialog):
             self.parts_list.setCurrentRow(0)
         else:
             self._show_part_form(None)
-        self.recompute_now()
+        if self._heavy():  # a detailed CAD export: the window opens at once and fills in (ME-10)
+            self._recompute_soon()
+        else:
+            self.recompute_now()
         self._tag_fields()
         # Units in the fields, optional groups collapse (M4a); one label column per area, not one for the
         # whole window: the part form lined up with the Equipment tab's wide labels (review ME-03).
@@ -500,7 +538,8 @@ class ModelEditorDialog(QDialog):
             menu.addAction(label, lambda s=shape: self.add_part(s))
         self.add_button.setMenu(menu)
         self.add_button.setToolTip("Adds a simple shape to the model (Ctrl+N).")
-        self.import_button = QPushButton("Import .obj...")
+        self.import_button = QPushButton("Import mesh...")
+        own_tooltip(self.import_button, "Adds the parts of a mesh file: Wavefront .obj, STL, or glTF (.gltf, .glb).")
         self.import_button.clicked.connect(self._on_import_obj)
         self.import_idm_button = QPushButton("Import IDM-CIC model...")
         self.import_idm_button.setToolTip("Build or update the model from an IDM-CIC model (.idm; IDM-CIC is © CNES)")
@@ -552,6 +591,9 @@ class ModelEditorDialog(QDialog):
         picked = getattr(self.view, "part_picked", None)
         if picked is not None:
             picked.connect(self.select_part)
+        drawn = getattr(self.view, "drawn", None)  # a detailed model's figure, built in a worker (ME-10)
+        if drawn is not None:
+            drawn.connect(self._show_busy)
 
     def selected_part(self) -> ModelPartConfig | None:
         row = self.parts_list.currentRow()
@@ -632,31 +674,74 @@ class ModelEditorDialog(QDialog):
 
     def _on_import_obj(self) -> None:
         start = str(self._base_dir) if self._base_dir else str(Path.home())
-        name, _ = QFileDialog.getOpenFileName(self, "Import a 3D model", start, "Wavefront OBJ (*.obj *.OBJ)")
+        name, _ = QFileDialog.getOpenFileName(self, "Import a 3D model", start, _IMPORT_FILTER)
         if not name:
             return
         options = _ImportOptionsDialog(Path(name), not self._write_problem(), self)
         if options.exec() != QDialog.DialogCode.Accepted:
             return
-        try:
-            self.import_obj(name, units=options.units.currentData(), up_axis=options.up_axis.currentData(),
-                            copy_to_scenario=options.copy_check.isChecked())
-        except (OSError, obj_io.ObjError) as exc:
-            report(self, f"Could not import {name}: {exc}")
+        self.start_import(name, options.units.currentData(), options.up_axis.currentData(),
+                          options.copy_check.isChecked())
 
-    def import_obj(self, path, units: str = "m", up_axis: str = "z", copy_to_scenario: bool = False) -> list[str]:
-        """Add every group of the ``.obj`` at ``path`` as a mesh part (mass
-        0 until set); returns their names. Raises ObjError or OSError."""
+    def start_import(self, path, units: str = "m", up_axis: str = "z", copy_to_scenario: bool = False) -> None:
+        """:meth:`import_obj`, with the file read in the worker (review
+        ME-10: a 14 MB export took 1.5 s to read): the window answers
+        meanwhile, Import waits, and Cancel (:meth:`cancel_import`) drops
+        the import. A file that cannot be read is said in a message."""
         source = Path(path)
-        obj = obj_io.read_obj(source, units=units, up_axis=up_axis)  # check before anything is copied
+        units, up_axis = mesh_files.fixed_frame(source) or (units, up_axis)
+
+        def read():
+            try:
+                return mesh_files.read_mesh(source, units=units, up_axis=up_axis)
+            except (OSError, obj_io.ObjError) as exc:
+                return exc
+
+        self._import_request = (path, units, up_axis, copy_to_scenario)
+        self._reader.request(read)
+        self._show_busy()
+
+    def cancel_import(self) -> None:
+        """Drop the import being read: nothing is added."""
+        if self._reader.busy:
+            self._reader.cancel()
+            self._show_busy()
+            show_toast(self, f"Import of {Path(self._import_request[0]).name} cancelled.", kind="info",
+                       duration_ms=_DONE_TOAST_MS)
+
+    def _on_read(self, obj, error: str) -> None:
+        path, units, up_axis, copy_to_scenario = self._import_request
+        self._show_busy()
+        problem = error if obj is None else str(obj) if isinstance(obj, Exception) else ""
+        if not problem:
+            try:
+                self.import_obj(path, units, up_axis, copy_to_scenario, obj=obj)
+            except OSError as exc:  # copying it beside the scenario
+                problem = str(exc)
+        if problem:
+            report(self, f"Could not import {path}: {problem}")
+
+    def import_obj(self, path, units: str = "m", up_axis: str = "z", copy_to_scenario: bool = False,
+                   obj: obj_io.ObjFile | None = None) -> list[str]:
+        """Add every group of the mesh file at ``path`` (``.obj``, ``.stl``,
+        ``.gltf`` or ``.glb``: review slice S10) as a mesh part (mass 0 until
+        set); returns their names. Raises ObjError or OSError. ``obj`` is
+        the file already read (:meth:`start_import`). A glTF file's own
+        units and up axis (metres, +Y) replace ``units`` and ``up_axis``."""
+        source = Path(path)
+        units, up_axis = mesh_files.fixed_frame(source) or (units, up_axis)
+        if obj is None:
+            obj = mesh_files.read_mesh(source, units=units, up_axis=up_axis)  # check before anything is copied
         if copy_to_scenario and not self._write_problem():
             target_dir = self._base_dir / "models"
             target_dir.mkdir(parents=True, exist_ok=True)
             target = target_dir / source.name
             if target.resolve() != source.resolve():
                 shutil.copy2(source, target)
-                for mtl in self._mtl_files(source):
-                    shutil.copy2(mtl, target_dir / mtl.name)
+                for companion in mesh_files.companion_files(source):  # .mtl, glTF buffers and images
+                    copied = target_dir / companion.relative_to(source.parent)
+                    copied.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(companion, copied)
             source = target
         stored = self._stored_path(source)
         self._model.meshes.append(ModelMeshConfig(path=stored, sha256=model3d.file_sha256(source), units=units,
@@ -769,18 +854,6 @@ class ModelEditorDialog(QDialog):
         or None."""
         return self._power_import
 
-    @staticmethod
-    def _mtl_files(obj_path: Path) -> list[Path]:
-        files = []
-        for line in obj_path.read_text(encoding="utf-8", errors="replace").splitlines():
-            parts = line.split("#", 1)[0].split()
-            if parts[:1] == ["mtllib"]:
-                name = " ".join(parts[1:])
-                candidate = obj_path.parent / name
-                if Path(name).name == name and candidate.is_file():
-                    files.append(candidate)
-        return files
-
     def _stored_path(self, path: Path) -> str:
         """Relative to the scenario's folder when inside it, else absolute."""
         path = path.resolve()
@@ -844,6 +917,16 @@ class ModelEditorDialog(QDialog):
         w["rotation_deg"][0].parentWidget().setToolTip(
             "Roll, pitch, yaw: the part's axes turned from the body axes by yaw about z, then pitch about the new "
             "y, then roll about the new x.")
+        w["place"] = PlacementRow()
+        w["place"].turn_minus.clicked.connect(lambda: self.turn_part(-90.0))
+        w["place"].turn_plus.clicked.connect(lambda: self.turn_part(90.0))
+        w["place"].place_button.clicked.connect(self._on_place_against)
+        set_off_reason(w["place"].place_button, len(self._model.parts) > 1,
+                       "Add another part first: there is nothing to place this one against.")
+        w["place"].point_button.clicked.connect(self._on_point_axis)
+        for plane in placement.PLANES:
+            w["place"].mirror_menu.addAction(f"Across the {plane} = 0 plane", lambda p=plane: self.mirror_part(p))
+        form.addRow("Place", w["place"])
         if part.shape == "mesh":
             self._vector_row(form, "Scale [-]", "scale", part.scale, -1000.0, 1000.0, decimals=4)
         w["color"] = QPushButton()
@@ -859,7 +942,16 @@ class ModelEditorDialog(QDialog):
         mass_form = QFormLayout(mass_group)
         w["mass_kg"] = _spin(0.0, 1.0e6, float(part.mass_kg), step=1.0, suffix=" kg")
         w["mass_kg"].valueChanged.connect(lambda v: self._set("mass_kg", float(v)))
-        mass_form.addRow("Mass", w["mass_kg"])
+        w["mass_from_density"] = QPushButton("From density")
+        own_tooltip(w["mass_from_density"], "Material density times the part's volume (a solid part with a material "
+                                            "that has a density).")
+        w["mass_from_density"].clicked.connect(self.mass_from_density)
+        mass_form.addRow("Mass", _row(w["mass_kg"], w["mass_from_density"]))
+        if part.counts_toward_mass and part.mass_kg <= 0.0:
+            zero = set_role(QLabel("0 kg: this part adds no mass. Give it one, or untick \"Counts\" below when its "
+                                   "mass is in another part."), role="caption")
+            zero.setWordWrap(True)
+            mass_form.addRow(zero)
         w["distribution"] = ComboBox()
         w["distribution"].addItem("Solid (through the volume)", "solid")
         w["distribution"].addItem("Shell (over the surface)", "shell")
@@ -957,6 +1049,10 @@ class ModelEditorDialog(QDialog):
                 tag(widget, f"{where}.excluded_faces")
             elif key == "face_properties":
                 tag(widget, "model.face_properties")
+            elif key == "place":  # place against moves it; the quarter turns only turn it
+                tag(widget, f"{where}.position_b_m")
+                for button in (widget.turn_minus, widget.turn_plus):
+                    tag(button, f"{where}.rotation_deg")
             else:
                 tag(widget, f"{where}.{key}")
 
@@ -1043,6 +1139,125 @@ class ModelEditorDialog(QDialog):
         self.stowed_tab.show_part(part)
         self._edited(f"Rename {old} to {name}")
 
+    # -- placement (review slice S5, ME-06) -------------------------------------------------------------------
+
+    def _built(self, name: str):
+        """The derived part ``name`` as last built, or None."""
+        return next((p for p in self.derived.parts if p.name == name and p.mesh is not None), None)
+
+    def _set_placement(self, part: ModelPartConfig, position, rotation, label: str) -> None:
+        part.position_b_m = [float(v) for v in position]
+        part.rotation_deg = [float(v) for v in rotation]
+        self._show_part_form(part)
+        self._edited(label)
+        self.recompute_now()  # the next placement starts from where this one put it
+
+    def turn_part(self, angle_deg: float, axis: str | None = None) -> bool:
+        """Turn the selected part by ``angle_deg`` about a body axis (the
+        Place row's choice when ``axis`` is None); returns whether there is
+        a part."""
+        part = self.selected_part()
+        if part is None:
+            return False
+        axis = axis or self.part_widgets["place"].turn_axis.currentData()
+        rotation = placement.turned(part.rotation_deg, axis, angle_deg)
+        self._set_placement(part, part.position_b_m, rotation, f"Turn {part.name} {angle_deg:+g}° about {axis}")
+        if "place" in self.part_widgets:
+            combo = self.part_widgets["place"].turn_axis
+            combo.setCurrentIndex(combo.findData(axis))
+        return True
+
+    def place_against(self, target: str, target_face: str, own_face: str, offset_m: float = 0.0,
+                      alignment: str = "centre") -> bool:
+        """Put the selected part's ``own_face`` on ``target``'s
+        ``target_face`` (see :func:`model3d.placement.placed_against`);
+        returns whether it could (both parts built)."""
+        part = self.selected_part()
+        other = next((p for p in self._model.parts if p.name == target), None)
+        if part is None or other is None or other is part:
+            return False
+        mine, theirs = self._built(part.name), self._built(target)
+        if mine is None or theirs is None:
+            self.messages.set_notes([f"{part.name if mine is None else target} cannot be built, so it cannot be "
+                                     "placed: see the problems below the parts."])
+            return False
+        position, rotation = placement.placed_against(mine.mesh, part.position_b_m, part.rotation_deg, own_face,
+                                                      theirs.mesh, other.position_b_m, other.rotation_deg,
+                                                      target_face, offset_m, alignment)
+        self._set_placement(part, position, rotation, f"Place {part.name} against {target}")
+        return True
+
+    def _on_place_against(self) -> None:
+        part = self.selected_part()
+        if part is None:
+            return
+        others = [p.name for p in self._model.parts if p is not part]
+        dialog, fields = place_against_dialog(part.name, others, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.place_against(fields.target.currentData(), fields.target_face.currentData(),
+                               fields.own_face.currentData(), fields.offset.value(), fields.alignment.currentData())
+
+    def point_axis(self, local_axis: str, direction: str) -> bool:
+        """Turn the selected part so its ``local_axis`` points along body
+        ``direction`` (smallest turn)."""
+        part = self.selected_part()
+        if part is None:
+            return False
+        rotation = placement.pointed(part.rotation_deg, local_axis, direction)
+        self._set_placement(part, part.position_b_m, rotation, f"Point {local_axis} of {part.name} along {direction}")
+        return True
+
+    def _on_point_axis(self) -> None:
+        part = self.selected_part()
+        if part is None:
+            return
+        dialog, fields = point_axis_dialog(part.name, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.point_axis(fields.local_axis.currentData(), fields.direction.currentData())
+
+    def mirror_part(self, plane: str) -> ModelPartConfig | None:
+        """Add a mirrored copy of the selected part across the body plane
+        ``plane`` = 0, after it, and select it; its face properties come
+        along (a box's +y and -y swapped)."""
+        part = self.selected_part()
+        if part is None:
+            return None
+        twin = placement.mirrored(part, plane, [p.name for p in self._model.parts])
+        row = self.parts_list.currentRow() + 1
+        self._model.parts.insert(row, twin)
+        for face in [f for f in self._model.face_properties if f.part == part.name]:
+            copied = copy.deepcopy(face)
+            copied.part, copied.face = twin.name, placement.mirrored_face(part.shape, face.face)
+            self._model.face_properties.append(copied)
+        self._refresh_parts_list()
+        self.parts_list.setCurrentRow(row)
+        self._edited(f"Mirror {part.name} across {plane} = 0")
+        self.recompute_now()
+        return twin
+
+    def _on_masses_set(self, masses: dict, label: str) -> None:
+        """Masses from the Mass report tab (spread by volume): one undo step."""
+        for part in self._model.parts:
+            if part.name in masses:
+                part.mass_kg = float(f"{masses[part.name]:.10g}")
+        self._show_part_form(self.selected_part())
+        self._edited(label)
+        self.recompute_now()
+
+    def mass_from_density(self) -> bool:
+        """Set the selected part's mass from its material's density and its
+        volume (review ME-09); returns whether it could."""
+        part = self.selected_part()
+        if part is None:
+            return False
+        built = next((p for p in self.derived.parts if p.name == part.name), None)
+        mass, problem = mass_report.mass_from_density(self._model, part, built)
+        if mass is None:
+            self.messages.set_notes([f"No mass from the density for {part.name}: {problem}."])
+            return False
+        self.part_widgets["mass_kg"].setValue(float(f"{mass:.10g}"))  # the field's change records the edit
+        return True
+
     def _on_pick_color(self) -> None:
         part = self.selected_part()
         if part is None:
@@ -1065,6 +1280,12 @@ class ModelEditorDialog(QDialog):
         tabs = TabWidget()
         mass_tab = self._build_mass_tab()
         tabs.addTab(_scrolled(mass_tab), "Mass properties")
+        self.mass_report_tab = MassReportTab()
+        self.mass_report_tab.masses_set.connect(self._on_masses_set)
+        tabs.addTab(_scrolled(self.mass_report_tab), "Mass report")
+        self.check_tab = CheckTab()
+        self.check_tab.measurement_changed.connect(lambda _m: self._redraw())
+        tabs.addTab(_scrolled(self.check_tab), "Measure and check")
         surfaces = QWidget()
         surfaces_layout = QVBoxLayout(surfaces)
         self.surfaces_label = SurfaceSummary()
@@ -1089,9 +1310,10 @@ class ModelEditorDialog(QDialog):
         use_tab = self._build_use_tab()
         tabs.addTab(_scrolled(use_tab), "Use")
         self.bottom_tabs = tabs
+        connect_while_alive(tabs.currentChanged, self._refresh_reading_tabs)  # a page deleted first (K-44)
         # Each finishes its own form (one label column each: review ME-03).
-        self._tab_pages = [mass_tab, surfaces, self.equipment_tab, self.stowed_tab, self.materials_tab,
-                           self.budget_tab, use_tab]
+        self._tab_pages = [mass_tab, self.mass_report_tab, self.check_tab, surfaces, self.equipment_tab,
+                           self.stowed_tab, self.materials_tab, self.budget_tab, use_tab]
         return tabs
 
     def _build_mass_tab(self) -> QWidget:
@@ -1250,13 +1472,13 @@ class ModelEditorDialog(QDialog):
         self.use_note.setWordWrap(True)
         self.use_note.setVisible(bool(self.use_note.text()))
         layout.addWidget(self.use_note)
-        self.apply_mass_check = QCheckBox("Apply the mass properties to the spacecraft (mass, center of mass, inertia)")
-        self.apply_facets_check = QCheckBox("Apply the facets (drag and solar pressure; full-attitude runs only)")
-        for box, field in ((self.apply_mass_check, "apply_mass_properties"), (self.apply_facets_check, "apply_facets")):
-            box.toggled.connect(lambda v, f=field: self._set_model_flag(f, v))
-            layout.addWidget(box)
-        self.export_button = QPushButton("Export .obj...")
-        self.export_button.setToolTip("Writes the visible parts as a Wavefront .obj and .mtl: body frame, metres, +z up.")
+        where = QLabel("The switches that decide what OK applies to the spacecraft are in the strip at the top.")
+        set_role(where, tone="secondary")
+        where.setWordWrap(True)
+        layout.addWidget(where)
+        self.export_button = QPushButton("Export mesh...")
+        self.export_button.setToolTip("Writes the visible parts as a Wavefront .obj and .mtl (body frame, metres, +z "
+                                      "up) or as glTF (.glb or .gltf: metres, turned to glTF's +y up).")
         self.export_button.clicked.connect(self._on_export)
         layout.addWidget(self.export_button, 0, Qt.AlignmentFlag.AlignLeft)
         layout.addStretch(1)
@@ -1272,6 +1494,94 @@ class ModelEditorDialog(QDialog):
         if not self._loading_form:
             setattr(self._model, field, bool(value))
             self._record_edit("Apply the mass properties" if field == "apply_mass_properties" else "Apply the facets")
+            self._show_header()
+
+    # -- header strip (review slice S9, ME-12) ---------------------------------------------------------------
+
+    def _build_header(self) -> QWidget:
+        """The totals, what OK applies, and the two apply switches: before,
+        the switches sat in the last tab and nothing said that OK changes
+        the next run (ME-12)."""
+        strip = QFrame()
+        set_role(strip, role="recessed")
+        column = QVBoxLayout(strip)
+        column.setContentsMargins(SPACE["md"], SPACE["xs"], SPACE["md"], SPACE["xs"])
+        column.setSpacing(0)
+        row = QHBoxLayout()
+        row.setSpacing(SPACE["sm"])
+        self.header_values = {}
+        for key, caption in (("mass", "Mass"), ("com", "Centre of mass"), ("facets", "Facets")):
+            row.addWidget(set_role(QLabel(caption), role="caption"))
+            value = QLabel()
+            value.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            set_role(value, role="strong")
+            self.header_values[key] = value
+            row.addWidget(value)
+            row.addSpacing(SPACE["md"])
+        row.addStretch(1)
+        self.apply_mass_check = QCheckBox("Apply the mass properties")
+        own_tooltip(self.apply_mass_check, "OK writes the model's mass, centre of mass and inertia into the "
+                                           "spacecraft, which the next run uses.")
+        self.apply_facets_check = QCheckBox("Apply the facets")
+        own_tooltip(self.apply_facets_check, "OK writes the model's facets into the spacecraft: drag and solar "
+                                             "pressure act on them in full-attitude runs.")
+        for box, field in ((self.apply_mass_check, "apply_mass_properties"), (self.apply_facets_check, "apply_facets")):
+            box.toggled.connect(lambda v, f=field: self._set_model_flag(f, v))
+            row.addWidget(box)
+        column.addLayout(row)
+        second = QHBoxLayout()
+        second.setSpacing(SPACE["sm"])
+        self.applies_label = set_role(QLabel(), role="caption")
+        self.applies_label.setWordWrap(True)
+        second.addWidget(self.applies_label, 1)
+        # What runs in the worker (review ME-10): the window still answers meanwhile.
+        self.busy_label = set_role(QLabel(), role="caption")
+        self.busy_label.hide()
+        second.addWidget(self.busy_label)
+        self.cancel_import_button = QPushButton("Cancel")
+        set_role(self.cancel_import_button, variant="secondary")
+        own_tooltip(self.cancel_import_button, "Stop the import: nothing is added.")
+        self.cancel_import_button.clicked.connect(self.cancel_import)
+        self.cancel_import_button.hide()
+        second.addWidget(self.cancel_import_button)
+        column.addLayout(second)
+        return strip
+
+    def _show_busy(self) -> None:
+        """Say what the worker is doing, if anything."""
+        reading = self._reader.busy
+        text = (f"Reading {Path(self._import_request[0]).name}…" if reading
+                else "Updating the model…" if self._deriver.busy or getattr(self.view, "drawing", False) else "")
+        self.busy_label.setText(text)
+        self.busy_label.setVisible(bool(text))
+        self.cancel_import_button.setVisible(reading)
+        self.import_button.setEnabled(not reading)
+
+    def _show_header(self) -> None:
+        """The strip's totals and its "OK applies" line, from the model as derived."""
+        props = self.derived.mass_properties
+        if props is None:
+            self.header_values["mass"].setText("no mass")
+            self.header_values["com"].setText("–")
+        else:
+            tidy = model3d.tidy(props)
+            com = tidy.center_of_mass_m
+            self.header_values["mass"].setText(f"{tidy.mass_kg:.6g} kg")
+            self.header_values["com"].setText(f"{com[0]:.4g}, {com[1]:.4g}, {com[2]:.4g} m")
+            self.header_values["com"].setToolTip("x, y, z from body point B")
+        facets = self.derived.facets
+        too_many = facets is None and len(self.derived.faces) > 0
+        self.header_values["facets"].setText(f"{len(self.derived.faces)} (too many)" if too_many
+                                             else str(len(facets or [])))
+        applied = []
+        if self._model.apply_mass_properties and props is not None:
+            applied.append("mass, centre of mass, inertia")
+        if self._model.apply_facets and facets:
+            orbit_only = self._simulation_mode == "orbit_only"
+            applied.append(f"{len(facets)} facets" + (" (not used: this scenario runs orbit only)" if orbit_only
+                                                     else ""))
+        self.applies_label.setText(f"OK applies to {self._spacecraft_name}: " + "; ".join(applied) if applied else
+                                   f"OK applies nothing to {self._spacecraft_name}'s run: the model is drawing only.")
 
     def _on_export(self) -> None:
         groups = model3d.obj_groups(self.derived)
@@ -1279,11 +1589,13 @@ class ModelEditorDialog(QDialog):
             report(self, "Nothing to export: the model has no part that can be drawn", kind="info")
             return
         start = str((self._base_dir or Path.home()) / f"{self._spacecraft_name}.obj")
-        name, _ = QFileDialog.getSaveFileName(self, "Export the 3D model", start, "Wavefront OBJ (*.obj)")
+        name, chosen = QFileDialog.getSaveFileName(self, "Export the 3D model", start, _EXPORT_FILTER)
         if name:
+            if Path(name).suffix.lower() not in (".obj", ".glb", ".gltf"):  # no extension typed: the filter's
+                name = str(Path(name).with_suffix(_EXPORT_SUFFIXES.get(chosen, ".obj")))
             try:
-                obj_io.write_obj(name, groups)
-            except OSError as exc:
+                mesh_files.write_mesh(name, groups)
+            except (OSError, obj_io.ObjError) as exc:
                 report(self, f"Could not export the model to {name}: {exc}")
                 return
             export_log.record("model_obj", name)
@@ -1356,6 +1668,8 @@ class ModelEditorDialog(QDialog):
         bind(_shortcut_keys(QKeySequence.StandardKey.Delete), self._delete_from_keys, self.parts_list,
              Qt.ShortcutContext.WidgetWithChildrenShortcut)
         bind([QKeySequence("Ctrl+D")], self._duplicate_from_keys)
+        bind([QKeySequence("Ctrl+[")], lambda: self.turn_part(-90.0))
+        bind([QKeySequence("Ctrl+]")], lambda: self.turn_part(90.0))
         bind([QKeySequence("Ctrl+N")], self.add_button.showMenu)
 
     def _delete_from_keys(self) -> None:
@@ -1424,10 +1738,61 @@ class ModelEditorDialog(QDialog):
         self.recompute_now()
         show_toast(self, message, kind="info", duration_ms=_DONE_TOAST_MS)
 
+    def _heavy(self) -> bool:
+        """Whether the model takes long to derive: the last derive took
+        longer than design rule 6 allows, or a mesh file is large (the
+        first derive of a detailed CAD export takes seconds)."""
+        if self._last_derive_s > _BACKGROUND_DERIVE_S:
+            return True
+        size = 0
+        for mesh in self._model.meshes:
+            try:
+                size += model3d.mesh_path(mesh, self._base_dir).stat().st_size
+            except OSError:
+                continue
+        return size > _BACKGROUND_FILE_BYTES
+
+    def _recompute_soon(self) -> None:
+        """The edits have settled: derive now, or in the worker for a
+        detailed model, whose result :meth:`_on_derived` shows."""
+        if not self._heavy():
+            self.recompute_now()
+            return
+        model, base_dir, cache = copy.deepcopy(self._model), self._base_dir, self._cache
+        configuration = self.stowed_tab.configuration()
+
+        def derive():
+            start = time.perf_counter()
+            derived = model3d.derive(model, base_dir, cache=cache)
+            shown = derived if configuration == "deployed" else model3d.derive(
+                model, base_dir, cache=cache, configuration=configuration)
+            return derived, shown, time.perf_counter() - start
+
+        self._deriver.request(derive)
+        self._show_busy()
+
+    def _on_derived(self, result, error: str) -> None:
+        if result is None:  # never expected: derive reports problems itself
+            self._show_busy()
+            self.messages.set_notes([f"the model could not be worked out: {error}"])
+            return
+        self.derived, self.shown, self._last_derive_s = result
+        self._show_derived()
+
     def recompute_now(self) -> None:
         """Derive the model now and update the view, the tabs and messages."""
         self._recompute_timer.stop()
+        self._deriver.cancel()  # a result from the worker would be older than this one
+        start = time.perf_counter()
         self.derived = model3d.derive(self._model, self._base_dir, cache=self._cache)
+        configuration = self.stowed_tab.configuration()
+        self.shown = self.derived if configuration == "deployed" else model3d.derive(
+            self._model, self._base_dir, cache=self._cache, configuration=configuration)
+        self._last_derive_s = time.perf_counter() - start
+        self._show_derived()
+
+    def _show_derived(self) -> None:
+        """The view, the tabs and the messages, from :attr:`derived` and :attr:`shown`."""
         props = self.derived.mass_properties
         computed = self.derived.computed
         parts_note = (f"The parts alone give {computed.mass_kg:.6g} kg."
@@ -1436,20 +1801,37 @@ class ModelEditorDialog(QDialog):
         self.surfaces_label.show_faces(self.derived)
         problems = self.derived.errors + self.derived.warnings
         configuration = self.stowed_tab.configuration()
-        self.shown = self.derived if configuration == "deployed" else model3d.derive(
-            self._model, self._base_dir, cache=self._cache, configuration=configuration)
         try:
             self.items = equipment_module.mounted_items(self._holder(), configuration)
         except (ValueError, TypeError, KeyError, IndexError) as exc:  # a device half-edited: draw the model alone
             self.items = []
             problems = [*problems, f"equipment not drawn: {exc}"]
         self.messages.set_notes(problems)
+        self._show_header()
+        self._refresh_reading_tabs()
         self._redraw()
+        self._show_busy()
+
+    def _refresh_reading_tabs(self) -> None:
+        """The mass report and the checks, only while one of them is shown:
+        the checks take tens of milliseconds on a detailed model."""
+        current = self.bottom_tabs.currentWidget()
+        page = current.widget() if isinstance(current, QScrollArea) else current
+        part = self.selected_part()
+        if page is self.mass_report_tab:
+            self.mass_report_tab.show_model(self._model, self.derived, self._spacecraft_name, self._base_dir)
+        elif page is self.check_tab:
+            self.check_tab.show_model(self.derived, part.name if part is not None else None, self._model.parts)
+        elif self.check_tab.measurement is not None:
+            self.check_tab.measurement = None  # the line goes with the tab: it would go stale unseen
+            self._redraw()
 
     def _redraw(self) -> None:
         part = self.selected_part()
+        # The measured line belongs to the deployed model the check measures.
+        measurement = self.check_tab.measurement if self.shown is self.derived else None
         self.view.show_model(self.shown, part.name if part is not None else None, self.items,
-                             self.equipment_tab.selected_name())
+                             self.equipment_tab.selected_name(), measurement=measurement)
 
     # -- result ------------------------------------------------------------------------------------------------
 

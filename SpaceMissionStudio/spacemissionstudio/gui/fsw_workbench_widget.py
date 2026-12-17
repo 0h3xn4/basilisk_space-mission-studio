@@ -34,6 +34,14 @@ flight software in the loop"), with a line that says where its program
 came from (review FSW-UX-17). After an export the card says "Not saved"
 until the scenario is saved (:meth:`FlightSoftwareWidget.mark_saved`,
 review FSW-UX-05): the record lives in the scenario file.
+
+**Build** (review FSW-UX-02, slice SW-06; Ctrl+B builds the card that
+has the focus, or the only exported one): the app builds the export's
+``fsw_host`` and ``fsw_adapter_host`` with the compiler of
+Settings › Firmware and the firmware-in-the-loop pipeline
+(:mod:`..fil.export_build`), in a worker with Cancel. The compiler's
+warnings and errors show on the card as findings; the build record
+(``build.json``) names the programs, and the SIL form takes them from it.
 """
 
 from __future__ import annotations
@@ -41,8 +49,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from PySide6.QtCore import QThread, QTimer, QUrl, Signal
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import QThread, QTimer, QUrl, Qt, Signal
+from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
 from PySide6.QtWidgets import (QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton,
                                QSizePolicy, QVBoxLayout, QWidget)
 
@@ -52,6 +60,7 @@ from .field_text import mode_label
 from .run_worker import failure_text
 from .sil_comparison_widget import SilComparisonWidget
 from .theme import SPACE, set_role
+from .value_sheet import NoteList
 from .widgets import set_off_reason
 from .background_threads import start_detached
 
@@ -100,6 +109,61 @@ class _ExportWorker(QThread):
             self.finished_ok.emit(result, record)
 
 
+class _BuildWorker(QThread):
+    """Finds the compiler (Settings › Firmware's choice, else the first
+    that passes the probe) and builds the export (SW-06)."""
+
+    progress = Signal(str)
+    finished_ok = Signal(object)  # fil.build.BuildResult (also of a build that failed: its error and findings)
+    failed = Signal(str)  # the build could not start: no compiler, not an export, a path that leaves the folder
+    cancelled = Signal()
+
+    def __init__(self, folder: Path, parent=None):
+        super().__init__(parent)
+        self.folder = folder
+        self._cancel = False
+
+    def cancel(self) -> None:
+        self._cancel = True
+
+    def run(self) -> None:
+        from ..fil.build import BuildError
+        from ..fil.compilers import Cancelled, find_compilers
+        from ..fil.export_build import build_export
+
+        try:
+            finding = find_compilers(progress=self.progress.emit, cancelled=lambda: self._cancel)
+            if finding.selected is None:
+                self.failed.emit(f"{finding.summary} See Settings › Firmware.")
+                return
+            result = build_export(self.folder, finding.selected, progress=lambda text, _f: self.progress.emit(text),
+                                  cancelled=lambda: self._cancel)
+        except Cancelled:
+            self.cancelled.emit()
+        except BuildError as exc:
+            self.failed.emit(str(exc))
+        except (Exception, SystemExit) as exc:  # noqa: BLE001 -- every failure is shown, named
+            self.failed.emit(failure_text(exc))
+        else:
+            self.finished_ok.emit(result)
+
+
+def build_summary(result) -> str:
+    """One line on a build: what, with which compiler, how long, how many
+    findings; or why it failed."""
+    from ..fil.diagnostics import counts
+
+    found = counts(result.findings)
+    issues = ", ".join(f"{n} {kind}{'s' if n != 1 else ''}" for kind, n in found.items() if n and kind != "note")
+    if not result.succeeded:
+        return f"Build failed: {result.error}"
+    name = result.record.get("compiler", {}).get("name") or "the compiler"
+    programs = " and ".join(sorted(result.programs))
+    if result.reused:
+        return f"Up to date: {programs} were built from these same files and flags with {name}."
+    return f"Built {programs} with {name} in {result.seconds:.1f} s: {issues or 'no warnings'}."
+
+
 class _SpacecraftCard(QFrame):
     def __init__(self, name: str, parent=None):
         super().__init__(parent)
@@ -121,16 +185,28 @@ class _SpacecraftCard(QFrame):
         self.unsaved.setVisible(False)
         self.export_button = QPushButton("Export...")
         self.open_button = QPushButton("Open folder")
+        # Build in the app (review FSW-UX-02, slice SW-06): the export's programs, with the FIL pipeline.
+        self.build_button = QPushButton("Build")
+        self.build_button.setToolTip("Build fsw_host and fsw_adapter_host of this export with the compiler of "
+                                     "Settings › Firmware (Ctrl+B). The SIL form then finds them.")
+        self.build_line = set_role(QLabel(), tone="secondary")
+        self.build_line.setWordWrap(True)
+        self.build_line.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.build_line.setVisible(False)
+        self.build_findings = NoteList("finding")
         buttons = QHBoxLayout()
         buttons.addStretch(1)
         buttons.addWidget(self.open_button)
+        buttons.addWidget(self.build_button)
         buttons.addWidget(self.export_button)
         layout.addWidget(self.title, 0, 0)
         layout.addWidget(self.badge, 0, 1)
         layout.addWidget(self.folder, 1, 0, 1, 2)
         layout.addWidget(self.detail, 2, 0, 1, 2)
         layout.addWidget(self.unsaved, 3, 0, 1, 2)
-        layout.addLayout(buttons, 4, 0, 1, 2)
+        layout.addWidget(self.build_line, 4, 0, 1, 2)
+        layout.addWidget(self.build_findings, 5, 0, 1, 2)
+        layout.addLayout(buttons, 6, 0, 1, 2)
         layout.setColumnStretch(0, 1)
 
     def set_folder(self, path: str | None) -> None:
@@ -160,6 +236,14 @@ class FlightSoftwareWidget(QWidget):
         self._export_scenario = None  # the scenario an export in progress started from
         self._sil_running: str | None = None
         self._unsaved: set[str] = set()  # spacecraft whose new export record is not in the file yet
+        self._builder: _BuildWorker | None = None
+        self._building: str | None = None  # the spacecraft whose export is being built
+        self._build_results: dict[str, object] = {}  # spacecraft -> its last fil.build.BuildResult (this session)
+        self.build_action = QAction("Build", self)
+        self.build_action.setShortcut(QKeySequence("Ctrl+B"))
+        self.build_action.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        self.build_action.triggered.connect(self._on_build_shortcut)
+        self.addAction(self.build_action)
         outer = QVBoxLayout(self)
         intro = QLabel("Export each spacecraft's attitude flight software as a standalone C project "
                        "(User Manual, \"Exporting the flight software\").")
@@ -218,6 +302,7 @@ class FlightSoftwareWidget(QWidget):
                 card = _SpacecraftCard(spacecraft.name)
                 card.export_button.clicked.connect(lambda _=False, n=spacecraft.name: self._on_export(n))
                 card.open_button.clicked.connect(lambda _=False, n=spacecraft.name: self._on_open(n))
+                card.build_button.clicked.connect(lambda _=False, n=spacecraft.name: self._on_build(n))
                 self._cards[spacecraft.name] = card
                 self._list.insertWidget(index, card)
             reason = exportable_reason(scenario, spacecraft)
@@ -226,10 +311,23 @@ class FlightSoftwareWidget(QWidget):
             set_off_reason(card.export_button, reason is None and self._busy is None,
                            f"Off: {reason}." if reason is not None else "Off: an export is running.")
             set_off_reason(card.open_button, record is not None, "Off: no export yet. Press Export... first.")
+            if self._building == spacecraft.name:
+                card.build_button.setText("Cancel Build")
+                card.build_button.setEnabled(True)
+                card.build_button.setToolTip("Stop the build")
+            else:
+                card.build_button.setText("Build")
+                card.build_button.setToolTip("Build fsw_host and fsw_adapter_host of this export with the compiler "
+                                             "of Settings › Firmware (Ctrl+B). The SIL form then finds them.")
+                set_off_reason(card.build_button, record is not None and self._building is None and self._busy is None,
+                               "Off: no export yet. Press Export... first." if record is None else
+                               "Off: an export or a build is running.")
             card.set_folder(record.path if record is not None else None)
             card.unsaved.setVisible(record is not None and spacecraft.name in self._unsaved)
             card.detail.setToolTip("")
-            if self._busy == spacecraft.name:
+            if self._building == spacecraft.name:
+                card.set_badge("Building...", ACCENT)
+            elif self._busy == spacecraft.name:
                 card.set_badge("Exporting...", ACCENT)
                 card.detail.setText("Recording a short run and writing the C project...")
             elif self._sil_running == spacecraft.name:
@@ -290,8 +388,13 @@ class FlightSoftwareWidget(QWidget):
         folder = self._folder_of(name)
         record = next((r for r in self._scenario.fsw_exports if r.spacecraft == name), None) \
             if self._scenario is not None else None
+        from ..fil.export_build import builds_folder
+
         try:
-            inside = folder is not None and Path(report.binary).resolve().is_relative_to(folder.resolve())
+            binary = Path(report.binary).resolve()
+            # In the export, or one of the app's builds of it (SW-06: built with Build on the card).
+            inside = folder is not None and (binary.is_relative_to(folder.resolve())
+                                             or binary.is_relative_to(builds_folder(folder).resolve()))
         except (OSError, ValueError):
             inside = False
         if record is None or not inside:
@@ -326,6 +429,84 @@ class FlightSoftwareWidget(QWidget):
         from .software_workspace import SilRun
 
         self.sil_result.emit(SilRun(name, refusal=reason))
+
+    # ------------------------------------------------------------------ build (SW-06)
+
+    def _on_build_shortcut(self) -> None:
+        """Ctrl+B: the card with the focus, else the only exported one."""
+        focus = self.focusWidget()
+        for name, card in self._cards.items():
+            if focus is not None and card.isAncestorOf(focus) and card.build_button.isEnabled():
+                self._on_build(name)
+                return
+        ready = [name for name, card in self._cards.items() if card.build_button.isEnabled()]
+        if len(ready) == 1:
+            self._on_build(ready[0])
+
+    def _on_build(self, name: str) -> None:
+        if self._building == name and self._builder is not None:
+            self._builder.cancel()
+            return
+        folder = self._folder_of(name)
+        if folder is None or self._building is not None or self._busy is not None:
+            return
+        self._building = name
+        card = self._cards.get(name)
+        if card is not None:
+            card.build_line.setVisible(True)
+            card.build_line.setText("Looking for the compiler...")
+            card.build_findings.set_notes([])
+        self._refresh()
+        self._builder = _BuildWorker(folder)  # no parent (K-44)
+        self._builder.progress.connect(self._on_build_progress)
+        self._builder.finished_ok.connect(self._on_build_done)
+        self._builder.failed.connect(self._on_build_failed)
+        self._builder.cancelled.connect(self._on_build_cancelled)
+        start_detached(self._builder)
+
+    def wait_for_build(self) -> None:
+        if self._builder is not None:
+            self._builder.wait()
+
+    def build_result(self, name: str):
+        """The last build of ``name``'s export in this session (a fil.build.BuildResult), or None."""
+        return self._build_results.get(name)
+
+    def _on_build_progress(self, text: str) -> None:
+        card = self._cards.get(self._building) if self._building else None
+        if card is not None:
+            card.build_line.setText(text + "...")
+
+    def _end_build(self) -> _SpacecraftCard | None:
+        name, self._building = self._building, None
+        self._refresh()
+        return self._cards.get(name) if name else None
+
+    def _on_build_done(self, result) -> None:
+        from ..fil.diagnostics import note_text
+
+        name = self._building
+        if name:
+            self._build_results[name] = result
+        card = self._end_build()
+        if card is None:
+            return
+        card.build_line.setText(build_summary(result))
+        set_role(card.build_line, tone="secondary" if result.succeeded else "critical")
+        card.build_line.setToolTip(str(result.folder / "build.json"))
+        card.build_findings.set_notes([note_text(f) for f in result.findings if f.severity != "note"])
+
+    def _on_build_failed(self, message: str) -> None:
+        card = self._end_build()
+        if card is not None:
+            card.build_line.setText(f"Build not started: {message}")
+            set_role(card.build_line, tone="critical")
+
+    def _on_build_cancelled(self) -> None:
+        card = self._end_build()
+        if card is not None:
+            card.build_line.setText("Build cancelled.")
+            set_role(card.build_line, tone="secondary")
 
     def _on_open(self, name: str) -> None:
         folder = self._folder_of(name)
