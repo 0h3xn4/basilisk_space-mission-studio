@@ -63,6 +63,7 @@ The export does not include:
    The form finds `fsw_host` by itself and shows its **SHA-256**. It
    also finds a build that you make while the app is open.
 5. To use another program, click **Browse...** beside **Program**.
+   **Kind** tells which program it is.
 6. Tick **I trust this program: it runs on this computer with my user's
    rights.**
 7. Click **Run**.
@@ -71,6 +72,9 @@ The export does not include:
 
 If the run does not start, the form and **Software › SIL runs** tell
 why: not built yet, not a program, or not ticked.
+
+The form keeps the program and the options of your last SIL run, for
+each scenario and spacecraft. You tick the trust box again each time.
 
 **Software › SIL runs** lists each SIL run of this session, newest
 first. Click a row to see its comparison again.
@@ -83,6 +87,8 @@ The comparison holds each command that the program sent, against the
 value that the modules of the simulation computed:
 
 - the largest residual and the round-trip times;
+- the tab **Timing**: p50, p99, maximum and jitter (p99 - p50) of the
+  round trip, with a histogram. These are times on this computer;
 - a table of every signal with its residuals in the unit of the signal
   (column **Unit**). Known signals have a name in words, such as
   "Commanded torque, body x". Point at a name to see the message name;
