@@ -184,7 +184,7 @@ class ModelGroupConfig:
     parent: str = ""  # the group it sits in, or "" for the body frame
 
     def validate(self, where: str, group_names) -> None:
-        _require(name_error("group", self.name) is None, _prefixed(where, name_error("group", self.name)))
+        _require(name_error("group", self.name) is None, _prefixed(where, name_error("group", self.name) or ""))
         where = f"{where}: group {self.name!r}"
         _require(_finite_vector(self.position_b_m), f"{where}: position_b_m must be a finite [x, y, z] in m")
         _require(_finite_vector(self.rotation_deg), f"{where}: rotation_deg must be a finite [roll, pitch, yaw]")

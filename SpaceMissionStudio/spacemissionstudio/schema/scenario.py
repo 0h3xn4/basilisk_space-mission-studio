@@ -3178,8 +3178,9 @@ class Scenario:
                     equipment.append(_record(MountedEquipmentConfig, item, f"{where}.model.equipment[{k}]"))
                 model_data["equipment"] = equipment
                 for name, cls in (("stowed", PartPoseConfig), ("face_properties", FacePropertyConfig),
-                                  ("materials", MaterialConfig), ("groups", ModelGroupConfig)):
+                                  ("materials", MaterialConfig)):
                     model_data[name] = _records(cls, model_data.pop(name, []), f"{where}.model.{name}")
+                model_data["groups"] = _records(ModelGroupConfig, model_data.pop("groups", []), f"{where}.model.groups")
                 for name, cls in (("mass_budget", MassBudgetConfig), ("launcher", LauncherConfig)):
                     if model_data.get(name) is not None:
                         model_data[name] = _record(cls, model_data[name], f"{where}.model.{name}")
