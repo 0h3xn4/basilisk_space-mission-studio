@@ -134,9 +134,9 @@ def test_every_page_of_an_operations_template_saves_it_byte_for_byte(window, qtb
 
 def test_a_scenario_without_the_section_has_no_node_and_run_plan_adds_one(window, qtbot):
     """Template 22 has no operations section: no Operations node. Run ›
-    Plan's empty state offers Add Operations Section; it adds a section (a
+    Plan's empty state offers Add operations section; it adds a section (a
     day from the epoch, the spacecraft planned) and opens its page;
-    Remove Operations Section takes it away and Undo brings it back."""
+    Remove operations section takes it away and Undo brings it back."""
     editor = _open(window, qtbot, _T22)
     assert not [p for p, _item in editor.page_tree.paths() if p.startswith("Operations")]
     plan = window.plan_widget
@@ -423,16 +423,16 @@ def test_a_new_activity_type_name_follows_into_what_names_it(window, qtbot):
 # -- the commands --------------------------------------------------------------------------------------------------
 
 def test_the_operations_commands_run_from_the_palette(window, qtbot):
-    """Add Operations Section is off while the scenario has one; Add
-    Activity Type, Add Target, Add Request and Add What-if Event open
+    """Add operations section is off while the scenario has one; Add
+    Activity Type, Add target, Add request and Add what-if event open
     their page and add an item. Without a section they are off with the
-    reason, and Add Operations Section is on."""
+    reason, and Add operations section is on."""
     _open(window, qtbot, _T35)
     entries = {entry.label: entry for entry in window.palette_entries()}
-    assert not entries["Scenario > Add Operations Section"].enabled
-    assert entries["Scenario > Add Operations Section"].reason
-    for label, group in (("Add Activity Type", "activity_types"), ("Add Target", "targets"),
-                         ("Add Request", "requests"), ("Add What-if Event", "what_if")):
+    assert not entries["Scenario > Add operations section"].enabled
+    assert entries["Scenario > Add operations section"].reason
+    for label, group in (("Add activity type", "activity_types"), ("Add target", "targets"),
+                         ("Add request", "requests"), ("Add what-if event", "what_if")):
         before = len(getattr(_draft(window), group))
         entries[f"Scenario > {label}"].run()
         grid._settle(qtbot)
@@ -440,9 +440,9 @@ def test_the_operations_commands_run_from_the_palette(window, qtbot):
         assert window.scenario_editor.page_tree.current_page() is _list_page(window, group).widget
     _open(window, qtbot, _T22)
     entries = {entry.label: entry for entry in window.palette_entries()}
-    assert entries["Scenario > Add Operations Section"].enabled
-    assert not entries["Scenario > Add Target"].enabled and "Add Operations Section" in \
-        entries["Scenario > Add Target"].reason
+    assert entries["Scenario > Add operations section"].enabled
+    assert not entries["Scenario > Add target"].enabled and "Add operations section" in \
+        entries["Scenario > Add target"].reason
 
 
 # -- the plan ------------------------------------------------------------------------------------------------------

@@ -578,10 +578,10 @@ class EquipmentPage(QWidget):
         self.section: BudgetsConfig | None = None  # the page's copy of the section shown
         self._categories: tuple = ()
         self._scenario = None
-        # Two commands of the window's registry (Budgets › Add/Remove Equipment Item; their shortcuts are
+        # Two commands of the window's registry (Budgets › Add/Remove equipment item; their shortcuts are
         # the window's). Remove acts only while the page is shown: from elsewhere the window shows it.
-        self.add_item_action = self._action("Add Equipment Item", "file-plus", self.add_item, "Ctrl+Shift+N")
-        self.remove_item_action = self._action("Remove Equipment Item", "circle-minus", self.remove_item, "Ctrl+Del")
+        self.add_item_action = self._action("Add equipment item", "file-plus", self.add_item, "Ctrl+Shift+N")
+        self.remove_item_action = self._action("Remove equipment item", "circle-minus", self.remove_item, "Ctrl+Del")
         self.add_mode_action = self._action("Add Power Mode", "file-plus", self.add_power_mode)
         self.remove_mode_action = self._action("Remove Power Mode", "circle-minus", self.remove_power_mode)
         self.add_system_mode_action = self._action("Add System Mode", "file-plus", self.add_system_mode)
@@ -632,7 +632,7 @@ class EquipmentPage(QWidget):
         # A mass source every item shares, once above the list instead of in every row (VC-13).
         self.source_note = set_role(QLabel(), tone="secondary")
         self.source_note.setWordWrap(True)
-        self.edit_sources_button = set_role(QPushButton("Edit Sources"), variant="ghost")
+        self.edit_sources_button = set_role(QPushButton("Edit sources"), variant="ghost")
         self.edit_sources_button.setToolTip("Show the Mass source column, to give an item a source of its own")
         self.edit_sources_button.clicked.connect(self._show_source_column)
         self.source_row = QWidget()
@@ -642,7 +642,7 @@ class EquipmentPage(QWidget):
         source_row.addWidget(self.source_note, 1)
         source_row.addWidget(self.edit_sources_button)
         self.source_row.setVisible(False)
-        self._sources_shown = False  # Edit Sources: the column stays until another spacecraft is shown
+        self._sources_shown = False  # Edit sources: the column stays until another spacecraft is shown
         self.items_table.layout().insertWidget(1, self.source_row)
         self.splitter = QSplitter(Qt.Orientation.Vertical)
         self.splitter.setChildrenCollapsible(False)
@@ -1626,7 +1626,7 @@ class PointingPage(QWidget):
         self._items: tuple = ()  # the equipment items' names (the Equipment column's choices)
         self._modes: tuple = ()  # the system modes' names
         self.copy_action: QAction | None = None
-        self.add_pointing_action = self._action("Add Pointing Budget", "file-plus", self.add_pointing)
+        self.add_pointing_action = self._action("Add pointing budget", "file-plus", self.add_pointing)
         self.add_requirement_action = self._action("Add Requirement", "file-plus", self.add_requirement)
         self.remove_requirement_action = self._action("Remove Requirement", "circle-minus", self.remove_requirement)
         self.add_contributor_action = self._action("Add Contributor", "file-plus", self.add_contributor)
@@ -1810,7 +1810,7 @@ class PointingPage(QWidget):
         elif self.pointing is None:
             self.empty_state.set_text(
                 "No pointing budget", f"{self.spacecraft_name} has no pointing budget: no pointing requirement or "
-                "error contributor. Every number it holds has a source or is TBD.", "Add Pointing Budget")
+                "error contributor. Every number it holds has a source or is TBD.", "Add pointing budget")
             self.stack.setCurrentWidget(self.empty_state)
         else:
             self.stack.setCurrentIndex(1)
@@ -2166,7 +2166,7 @@ class PointingPage(QWidget):
         self._commit()
 
     def add_pointing(self) -> None:
-        """Add Pointing Budget: an empty pointing budget on the spacecraft
+        """Add pointing budget: an empty pointing budget on the spacecraft
         shown (and a budgets section, without any other number, when it has
         none)."""
         from ..schema.budgets import PointingConfig
@@ -2326,7 +2326,7 @@ class BudgetsViews(TabWidget):
                     tag(table.empty.button, own_tag(table))
         tag(self.pointing_page.results_table.empty_button, "pointing.requirements")  # its Add Requirement
         tag(self.pointing_page.terms_table.empty_button, "pointing.contributors")  # its Add Contributor
-        tag(self.pointing_page.empty_state.button, "pointing")  # Add Pointing Budget
+        tag(self.pointing_page.empty_state.button, "pointing")  # Add pointing budget
         # Copy as CSV: the table of the page shown (the window's Budgets › Copy Budget as CSV).
         self.copy_action = QAction(icon("file-output", "text.secondary"), "Copy as CSV", self)
         self.copy_action.setShortcut(QKeySequence("Ctrl+Shift+C"))  # the window's (Budgets › Copy as CSV)
@@ -2335,7 +2335,7 @@ class BudgetsViews(TabWidget):
             page.set_copy_action(self.copy_action)
         self.propellant_widget = None  # BudgetWidget, given by add_propellant
         connect_while_alive(self.currentChanged, self._apply_pending)  # sent when a page is deleted (K-44)
-        # The tab bar's right corner: the window's Open in Own Window button (gui.breakout) and, while the
+        # The tab bar's right corner: the window's Open in own window button (gui.breakout) and, while the
         # area is in a window of its own, the spacecraft picker (the area's header stays in the main window).
         self.corner = QWidget()
         self.corner_layout = QHBoxLayout(self.corner)

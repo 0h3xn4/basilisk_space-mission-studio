@@ -24,7 +24,7 @@ from spacemissionstudio.gui.command_palette import CommandPalette, PaletteEntry,
 
 
 def _entries(calls):
-    return [PaletteEntry("File > Save As...", lambda: calls.append("save as"), "Ctrl+Shift+S"),
+    return [PaletteEntry("File > Save as...", lambda: calls.append("save as"), "Ctrl+Shift+S"),
             PaletteEntry("File > Save", lambda: calls.append("save"), "Ctrl+S"),
             PaletteEntry("Run > Run Simulation", lambda: calls.append("run"), "Ctrl+R"),
             PaletteEntry("Run > Abort Simulation", lambda: calls.append("abort"), enabled=False),
@@ -35,8 +35,8 @@ def test_every_word_must_match_and_name_prefixes_come_first():
     """Every typed word must match; matches at the start of a name come first,
     menu names count, and an empty search lists everything."""
     entries = _entries([])
-    assert [e.label for e in matches("save as", entries)] == ["File > Save As..."]
-    assert [e.label for e in matches("s", entries)][:2] == ["File > Save As...", "File > Save"]
+    assert [e.label for e in matches("save as", entries)] == ["File > Save as..."]
+    assert [e.label for e in matches("s", entries)][:2] == ["File > Save as...", "File > Save"]
     # the menu name counts too: "run" also finds Run > Abort, ranked after the name match
     assert [e.label for e in matches("RUN SIM", entries)] == ["Run > Run Simulation", "Run > Abort Simulation"]
     assert matches("", entries) == entries
@@ -90,7 +90,7 @@ def test_the_main_window_lists_its_commands_and_areas_on_ctrl_k(qtbot):
     assert window.palette_action.shortcut().toString() == "Ctrl+K"
     labels = [e.label for e in window.palette_entries()]
     assert "Run > Run" in labels and "Go to > Timeline" in labels
-    assert not any(label.endswith("Command Palette...") for label in labels)
+    assert not any(label.endswith("Command palette...") for label in labels)
     go_events = next(e for e in matches("events", window.palette_entries()) if e.label == "Go to > Timeline")
     go_events.run()
     assert window.current_view() is window.event_timeline_widget

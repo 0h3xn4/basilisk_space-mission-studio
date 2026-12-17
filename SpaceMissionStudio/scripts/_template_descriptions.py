@@ -787,7 +787,7 @@ What to look at:
 (1 kg m^2 1-sigma, turned by 2 deg), the SRP coefficient and the density scale.
 - Sensitivity: the density scale alone moves the orbit (rank correlation -1 with the lowest altitude).
 - The attitude, rate and inertia do not reach the orbit: with 12 runs, chance gives correlations up to 0.6.
-- Run This Case on any run: the wheels turn +z to the Sun within 5 minutes, from up to 132 deg away.
+- Run this case on any run: the wheels turn +z to the Sun within 5 minutes, from up to 132 deg away.
 
 Try changing:
 - The density scale's bounds (0.7 to 1.3), or a normal draw.

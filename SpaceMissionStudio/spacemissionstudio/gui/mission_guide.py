@@ -138,7 +138,7 @@ class StartFromScratchCard(QFrame):
         layout.addWidget(_label("It starts in Orbit only, the simplest mode; Full attitude adds attitude, sensors, "
                                 "actuators and power.", tone="secondary"))
         layout.addSpacing(SPACE["xs"])
-        self.button.setToolTip("New Scenario (Ctrl+N)")
+        self.button.setToolTip("New scenario (Ctrl+N)")
         layout.addWidget(self.button, 0, Qt.AlignmentFlag.AlignLeft)
 
 

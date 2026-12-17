@@ -280,7 +280,7 @@ class MissionDashboardWidget(QWidget):
         self.calculation_button.clicked.connect(self.show_calculation)
         self.what_if_button = QPushButton("What if...")
         self.what_if_button.setToolTip("The link budget at another range, elevation or pointing error, starting "
-                                       "from the time cursor's (Tools › Link Budget at a Geometry...)")
+                                       "from the time cursor's (Tools › Link budget at a geometry...)")
         self.what_if_button.setEnabled(False)
         self.what_if_button.clicked.connect(self._on_what_if)
         rf_buttons = QWidget()

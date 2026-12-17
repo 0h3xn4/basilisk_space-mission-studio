@@ -193,8 +193,8 @@ Then start the GUI: from the application menu, or with
 
 | Check | Expected result |
 |---|---|
-| The status bar | No item about Basilisk. The status bar shows **Basilisk not installed**, or **(not qualified)** after the version, only when there is a problem. **View › Status Bar: All Details** always shows the version. |
-| **Tools › Check Reference Data**, or **Check Reference Data** in the **Run** area | The **Reference data** window opens. Each file shows **Present**. |
+| The status bar | No item about Basilisk. The status bar shows **Basilisk not installed**, or **(not qualified)** after the version, only when there is a problem. **View › Status bar: all details** always shows the version. |
+| **Tools › Check reference data**, or **Check reference data** in the **Run** area | The **Reference data** window opens. Each file shows **Present**. |
 | **Help › About SpaceMissionStudio** | The versions of the app and of Basilisk. In a terminal: `spacemissionstudio --version`. |
 
 **(not qualified)** means that a Basilisk version other than 2.12.0 is
@@ -216,7 +216,7 @@ The run is one day, with a ground station in Berlin.
 7. Look at the **Results** area. It opens when the run ends.
 8. Click the **Plots** tab. In the plot list, click **Inertial Position (EME2000)**.
 9. Open the **Timeline** (`Ctrl+6`). It shows four Berlin passes and fifteen eclipses of about 35 minutes.
-10. Click **File › Save As...** (`Ctrl+Shift+S`). Save your own copy before you change it.
+10. Click **File › Save as...** (`Ctrl+Shift+S`). Save your own copy before you change it.
 
 **On the command line:**
 

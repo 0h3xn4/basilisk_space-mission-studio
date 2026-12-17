@@ -537,7 +537,7 @@ def test_the_lower_tables_are_tabs_and_a_shared_source_is_said_once(unopened):
     template 23 repeated "Synthetic example value; ..." in every Mass source
     cell. The power modes, system modes and power settings are tabs below
     the list; a source every item shares is said once above it, its column
-    hidden until Edit Sources shows it."""
+    hidden until Edit sources shows it."""
     from PySide6.QtWidgets import QApplication, QTabWidget
 
     from spacemissionstudio.gui.load_scenario_widget import TEMPLATES_DIR

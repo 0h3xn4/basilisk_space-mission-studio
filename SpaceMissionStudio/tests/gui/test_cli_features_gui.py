@@ -21,13 +21,13 @@ feature hidden; ``docs/reference/feature-access.md``), followed end to end
 in the app, each with the command line's own numbers (decisions FA-11 to
 FA-14):
 
-- Results › Compare › Export JSON... and File › Export Run Comparison...
+- Results › Compare › Export JSON... and File › Export run comparison...
   write the bytes ``compare --out`` writes;
 - Scenario › Environment shows the space-weather file ``spaceweather-resolve``
-  names (Tools › Space-Weather File of the Run);
-- Tools › Link Budget at a Geometry... gives ``link-budget``'s figures and,
+  names (Tools › Space-weather file of the run);
+- Tools › Link budget at a geometry... gives ``link-budget``'s figures and,
   with Show calculation, its ``--explain`` traces;
-- Exports › Reproduce a Bundle... prints ``reproduce``'s lines, asks before
+- Exports › Reproduce a bundle... prints ``reproduce``'s lines, asks before
   a bundle's script blocks run, cancels, and compares the two runs.
 """
 
@@ -137,7 +137,7 @@ def test_compare_export_writes_what_compare_out_writes(qtbot, tmp_path, monkeypa
 
 
 def test_the_file_command_shows_compare_and_exports(window, qapp, monkeypatch, tmp_path):
-    """File › Export Run Comparison... shows Results › Compare and does its
+    """File › Export run comparison... shows Results › Compare and does its
     Export JSON...; the Exports row opens Compare too."""
     from spacemissionstudio.gui.exports_page import EXPORTS
 
@@ -159,7 +159,7 @@ def test_the_file_command_shows_compare_and_exports(window, qapp, monkeypatch, t
 # -- the space-weather file of the run (spaceweather-resolve, FA-12) -----------------------------------------------
 
 def test_the_environment_page_names_the_file_spaceweather_resolve_names(window, qapp, tmp_path):
-    """Tools › Space-Weather File of the Run shows Scenario › Environment;
+    """Tools › Space-weather file of the run shows Scenario › Environment;
     beside the source it names the file ``spaceweather-resolve`` names,
     with its days, the data file and the resolver's notes, found in a
     worker; a change of the source finds it again, and an atmosphere
@@ -205,7 +205,7 @@ def _explain_blocks(out: str) -> list[str]:
 
 @pytest.mark.parametrize("from_orbit", [False, True], ids=["range given", "range from the orbit"])
 def test_the_link_budget_window_gives_link_budgets_numbers(window, qapp, qtbot, tmp_path, from_orbit):
-    """Tools › Link Budget at a Geometry...: the figures and the verdict of
+    """Tools › Link budget at a geometry...: the figures and the verdict of
     ``link-budget`` at the same range (or the orbit's slant range at the
     elevation), elevation and pointing error; Show calculation opens the
     Calculation panel with the margin first and every trace ``--explain``
@@ -289,7 +289,7 @@ def test_the_window_says_why_there_is_no_budget(window, qapp):
     assert "No scenario that validates" in lb.problems.text()
 
 
-# -- Reproduce a Bundle... (reproduce, FA-14) ----------------------------------------------------------------------
+# -- Reproduce a bundle... (reproduce, FA-14) ----------------------------------------------------------------------
 
 def _bundle(tmp_path: Path, script: bool = False, days: float = 0.01) -> Path:
     from spacemissionstudio.schema import GravityConfig, OrbitIC, Scenario, SimSettings, SpacecraftConfig
@@ -319,7 +319,7 @@ def _wait_reproduced(window, qtbot):
 @pytest.mark.requires_basilisk
 def test_reproduce_a_bundle_prints_reproduces_lines_and_compares_the_runs(window, qapp, qtbot, tmp_path, monkeypatch,
                                                                          reported):
-    """Exports › Reproduce a Bundle... (its header button, the File menu,
+    """Exports › Reproduce a bundle... (its header button, the File menu,
     the palette): the folder chosen, the bundle checked and run again in
     workers with the progress strip; the report has the lines
     ``reproduce`` prints; the new run is kept (Run › History) and Results ›
@@ -378,7 +378,7 @@ def test_a_bundle_that_does_not_check_out_is_refused_before_it_runs(window, qapp
 
 @pytest.mark.requires_basilisk
 def test_cancel_stops_the_reproduction_and_keeps_nothing(window, qapp, qtbot, tmp_path):
-    """Run › Cancel Run (Esc) during the run: it stops at the next
+    """Run › Cancel run (Esc) during the run: it stops at the next
     checkpoint; no run is kept and no report shown."""
     _open(window, qapp, _TEMPLATE_23)
     bundle = _bundle(tmp_path, days=0.1)  # long enough that Cancel lands before the end

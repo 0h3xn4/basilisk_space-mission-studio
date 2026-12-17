@@ -206,7 +206,7 @@ def test_plan_page_gives_a_job_s_result_to_its_done(qtbot):
 
 
 def test_a_project_job_is_not_the_window_s_child(qtbot, tmp_path, monkeypatch):
-    """File › Export Project...'s worker has no parent and is held by
+    """File › Export project...'s worker has no parent and is held by
     ``start_detached``; it ends the window's busy state as before."""
     from PySide6.QtWidgets import QMessageBox
 

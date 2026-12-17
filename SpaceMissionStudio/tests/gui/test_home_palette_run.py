@@ -331,10 +331,10 @@ def test_the_palette_shows_each_shortcut_right_aligned_in_the_monospace_font(qtb
     from spacemissionstudio.gui.theme import mono_font
 
     palette = _palette(qtbot, [PaletteEntry("File > Save", lambda: None, "Ctrl+S"),
-                               PaletteEntry("File > Save As...", lambda: None, "Ctrl+Shift+S"),
+                               PaletteEntry("File > Save as...", lambda: None, "Ctrl+Shift+S"),
                                PaletteEntry("Go to > Timeline", lambda: None)])
     rights = set()
-    for shown, keys in (("File › Save", "Ctrl+S"), ("File › Save As...", "Ctrl+Shift+S")):
+    for shown, keys in (("File › Save", "Ctrl+S"), ("File › Save as...", "Ctrl+Shift+S")):
         row = _row(palette, shown)
         item = palette.list.item(row)
         assert item.data(SHORTCUT_ROLE) == keys and keys not in item.text()
@@ -357,9 +357,9 @@ def test_a_disabled_palette_row_says_why_under_its_name_and_on_hover(qtbot):
     from spacemissionstudio.gui.command_palette import REASON_ROLE, PaletteEntry
 
     palette = _palette(qtbot, [PaletteEntry("Run > Run", lambda: None, "Ctrl+R"),
-                               PaletteEntry("Run > Cancel Run", lambda: None, "Esc", enabled=False,
+                               PaletteEntry("Run > Cancel run", lambda: None, "Esc", enabled=False,
                                             reason="No run is going.")])
-    on, off = (palette.list.item(_row(palette, shown)) for shown in ("Run › Run", "Run › Cancel Run"))
+    on, off = (palette.list.item(_row(palette, shown)) for shown in ("Run › Run", "Run › Cancel run"))
     assert not off.flags() & Qt.ItemFlag.ItemIsEnabled
     assert off.toolTip() == off.data(REASON_ROLE) == "No run is going."
     assert not on.data(REASON_ROLE)

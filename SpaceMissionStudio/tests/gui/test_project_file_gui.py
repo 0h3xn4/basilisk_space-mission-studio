@@ -16,7 +16,7 @@
 #
 #
 """The project file in the app (backlog PROJ-04; decisions PROJ-14 to
-PROJ-17): File › Export Project... and File › Import Project... are in the
+PROJ-17): File › Export project... and File › Import project... are in the
 File menu and the command palette, run in a worker, write what
 ``project export`` and ``project import`` write, and show the import's
 report as a NoteList."""
@@ -84,8 +84,8 @@ def test_the_project_commands_are_in_the_file_menu_and_the_palette(window):
     labels = {entry.label for entry in window.palette_entries()}
     file_menu = next(menu for title, menu in window.menus.items() if title.replace("&", "") == "File")
     in_menu = [action.objectName() for action in file_menu.actions()]
-    for command_id, label in (("file.export_project", "Export Project..."),
-                              ("file.import_project", "Import Project...")):
+    for command_id, label in (("file.export_project", "Export project..."),
+                              ("file.import_project", "Import project...")):
         command = window.commands[command_id]
         assert f"File > {label}" in labels, command_id
         assert command_id in in_menu, command_id
@@ -121,7 +121,7 @@ def test_the_export_dialog_offers_the_folder_its_file_and_results_off(qtbot, tmp
 
 
 def test_export_project_writes_the_file_project_export_writes(window, qtbot, tmp_path, reported):
-    """Export Project... runs in a worker, writes the scenarios of the
+    """Export project... runs in a worker, writes the scenarios of the
     folder (no results unless asked) and says what it left out."""
     folder = _folder(tmp_path)
     out = tmp_path / "out" / "mission.smsproj"
@@ -167,7 +167,7 @@ def test_a_cancelled_export_writes_no_file_and_a_failed_one_says_why(window, qtb
 
 
 def test_import_project_reads_the_file_and_shows_its_report_as_a_note_list(window, qtbot, tmp_path, reported):
-    """Import Project... reads the file into the folder in a worker, then
+    """Import project... reads the file into the folder in a worker, then
     shows the report: what it wrote as a value sheet, what needs a look
     as a NoteList (here a reference missing at the export, and reference
     data that differs). Open Scenario... starts in that folder."""

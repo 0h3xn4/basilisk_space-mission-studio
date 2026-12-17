@@ -27,7 +27,7 @@ decision TR-21).
 - a show function: what opens the Trace panel with it (a page's
   ``calculation_requested.emit``).
 
-The window's command **View › How Was This Computed?** (``Ctrl+Shift+I``)
+The window's command **View › How was this computed?** (``Ctrl+Shift+I``)
 asks the focused widget, or the nearest of its parents that has a
 provider (:func:`explanation_for`).
 

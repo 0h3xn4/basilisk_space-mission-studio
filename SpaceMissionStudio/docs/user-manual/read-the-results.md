@@ -88,7 +88,7 @@ run as dashed lines, and **Input differences...** lists what differs.
 To save the comparison of two runs as a file:
 
 1. Tick exactly two runs in **Results › Compare**.
-2. Click **Export JSON...** (or **File › Export Run Comparison...**).
+2. Click **Export JSON...** (or **File › Export run comparison...**).
 3. Choose the file.
 
 The file is the one that `spacemissionstudio compare A B --out` writes:
@@ -100,13 +100,13 @@ provenance of the two runs.
 A reproduction bundle is a folder that runs a result again. To run one
 again on this computer and compare it with its results:
 
-1. Click **Exports › Reproduce a Bundle...** (or **File › Reproduce a
+1. Click **Exports › Reproduce a bundle...** (or **File › Reproduce a
    Bundle...**).
 2. Choose the folder of the bundle.
    The app checks `bundle.json` and the SHA-256 of each file.
 3. If the scenario has script blocks, read their code in the dialog.
    Click **Yes** only if you trust it.
-4. Wait for the run. **Cancel Run** (`Esc`) stops it.
+4. Wait for the run. **Cancel run** (`Esc`) stops it.
 
 You should see **Results › Compare** with the run of the bundle and the
 new run. Above the tables is the report of `spacemissionstudio reproduce`:
@@ -154,7 +154,7 @@ The arrow keys move the time cursor from event to event.
    | `Alt+Home`, `Alt+End` | To the start or the end of the run |
 
 3. To remove the cursor, press `Alt+Backspace`, or click
-   **Clear Time Cursor** at the top of the **Results** area or the
+   **Clear time cursor** at the top of the **Results** area or the
    **Timeline**.
 
 ## Units
@@ -189,12 +189,12 @@ one line always has a legend, so colour is never the only sign.
 | **Results › Plots** | **Export... › Export CSV...** | Every series, in SI units, one `.csv` for each series |
 | **Results › Plots** | **Export... › Save PNG...**, **Save SVG...** | The selected plot (click a plot to select it) |
 | **Results › Plots** | **Export... › Export all** | Every shown plot as PNG or SVG, with its data as CSV and `provenance.json` |
-| **Results › Plots** | **Export... › Export all › Reproduction bundle...** (or **File › Export Reproduction Bundle...**) | The shown run as a folder that `spacemissionstudio reproduce` runs again and compares: each series, the provenance, the scenario as run and copies of the files that it refers to |
-| **Results › Plots** | **Export... › Export all › CCSDS ephemeris (OEM)...** (or **File › Export Ephemeris as CCSDS OEM...**) | The trajectory of each spacecraft as a CCSDS OEM, for GMAT, STK or another tool ([Exchange orbits with other tools](orbit-files.md#in-the-app)) |
+| **Results › Plots** | **Export... › Export all › Reproduction bundle...** (or **File › Export reproduction bundle...**) | The shown run as a folder that `spacemissionstudio reproduce` runs again and compares: each series, the provenance, the scenario as run and copies of the files that it refers to |
+| **Results › Plots** | **Export... › Export all › CCSDS ephemeris (OEM)...** (or **File › Export ephemeris as CCSDS OEM...**) | The trajectory of each spacecraft as a CCSDS OEM, for GMAT, STK or another tool ([Exchange orbits with other tools](orbit-files.md#in-the-app)) |
 | **Timeline** | **Export CSV...** | The events shown, in seconds and UTC, one column for each measured value |
 | **Timeline** | `Ctrl+C` | The selected rows, as tab-separated text |
 | **Results › Output** | **Export CSV...** | Every report, in SI units |
-| **Results › Compare** | **Export JSON...** (or **File › Export Run Comparison...**) | The comparison of two ticked runs, as `compare --out` writes it |
+| **Results › Compare** | **Export JSON...** (or **File › Export run comparison...**) | The comparison of two ticked runs, as `compare --out` writes it |
 
 **Exports › All exports** lists every export with the view that makes it,
 and when the app last wrote it.

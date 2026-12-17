@@ -33,7 +33,7 @@ apart the results go.
    The app saves each run in the folder. The progress in the status bar
    counts the cases done.
 
-To stop the batch, click **Cancel Run** or press `Esc`. The finished
+To stop the batch, click **Cancel run** or press `Esc`. The finished
 runs stay in the folder, and **Results › Monte Carlo** opens on them.
 
 | Quantity | What varies | Kinds |
@@ -88,7 +88,7 @@ spacecraft. The run draws new errors for each burn that it executes.
 - A new one starts at no error. Make it wider.
 - The **Runs** table shows each burn's drawn error, numbered in the order
   of the run, for example "sat-1 burn 2 direction error [deg]".
-- The batch seed draws the same errors again, and **Run This Case**
+- The batch seed draws the same errors again, and **Run this case**
   flies the case with its errors.
 
 **The thruster errors** are the force and the direction errors of each
@@ -231,7 +231,7 @@ the mean plus and minus 3 standard deviations of the runs. Its label
 says "not a probability bound".
 
 To open a batch that you ran before, click
-**Run › Open Monte Carlo Results...**. If the open scenario is not the
+**Run › Open Monte Carlo results...**. If the open scenario is not the
 scenario of the batch, a warning under the title tells so, with both
 scenario hashes.
 
@@ -248,7 +248,7 @@ altitude:
 1. Open the scenario of the batch, not changed.
 2. Open its batch in **Results › Monte Carlo**.
 3. On the tab **Runs**, sort the column that you need and pick the run.
-4. Click **Run This Case** (under the table, in the right-click menu,
+4. Click **Run this case** (under the table, in the right-click menu,
    or `Ctrl+Shift+R`).
    The case runs again with the same drawn values and random seeds, so
    it gives the outcomes of the batch. It opens in **Results** as a
@@ -325,7 +325,7 @@ minutes in our clean-install tests.
 | **09** | Varies the mass of a drag-free orbit, and shows that this changes nothing | |
 | **25** | Varies the orbit and the drag coefficient. The runs spread about 150 km a day along track | |
 | **37** | The satellite of 25 for half a day: 30 runs with a batch seed and two requirements. One requirement is met (its 90 % bound is under the allowed probability). The other shows its estimate and bound. The **Sensitivity** tab finds that the drag coefficient drives the decay | About a minute in one process |
-| **44** | Draws the other five quantities for a microsatellite on wheels in Sun pointing: the start attitude, the body rate, the inertia, the SRP coefficient and the density scale. In 12 runs, the density scale alone sets the orbit. **Run This Case** shows that each case turns onto the Sun within 5 minutes | About half a minute |
+| **44** | Draws the other five quantities for a microsatellite on wheels in Sun pointing: the start attitude, the body rate, the inertia, the SRP coefficient and the density scale. In 12 runs, the density scale alone sets the orbit. **Run this case** shows that each case turns onto the Sun within 5 minutes | About half a minute |
 
 **More detail:** User Manual chapter 11,
 [Monte Carlo](../../USER_MANUAL.md#11-monte-carlo-running-many-variations-at-once).

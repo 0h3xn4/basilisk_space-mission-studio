@@ -137,7 +137,7 @@ def test_a_sil_run_lands_in_software_sil_runs_with_the_earlier_ones(qtbot, monke
 
 
 def test_prepare_a_sil_run_opens_run_in_sil_mode(qtbot, monkeypatch):
-    """SIL runs' Prepare a SIL Run chooses SIL beside Run and opens Run ›
+    """SIL runs' Prepare a SIL run chooses SIL beside Run and opens Run ›
     Run, where its program is picked (one Run, ux-audit U-18)."""
     window = _window(qtbot, monkeypatch)
     window.show_view(window.software_workspace.sil_runs_page)
@@ -149,7 +149,7 @@ def test_prepare_a_sil_run_opens_run_in_sil_mode(qtbot, monkeypatch):
 
 def test_thermal_lists_each_spacecrafts_model_and_edits_it_in_the_scenario(qtbot, monkeypatch):
     """Thermal › Thermal model: a row per spacecraft with its model's size;
-    Edit Thermal Model opens Scenario › Spacecraft › <name> › Thermal model."""
+    Edit thermal model opens Scenario › Spacecraft › <name> › Thermal model."""
     window = _window(qtbot, monkeypatch)
     workspace = window.thermal_workspace
     assert _titles(workspace) == ["Thermal model", "Analysis"]

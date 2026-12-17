@@ -64,7 +64,7 @@ field-of-view cone of a device still gives its axis
 template does not work: its folder is not yours to write to. The import
 writes the shapes that are not primitives of the model as meshes to
 `models/<spacecraft>_idm.obj` beside the scenario file. If you started
-from a template, click **File › Save As...** in the main window (the
+from a template, click **File › Save as...** in the main window (the
 editor can stay open), and import again.
 
 1. Open the 3D model editor: click **Tools › 3D Model...**, or

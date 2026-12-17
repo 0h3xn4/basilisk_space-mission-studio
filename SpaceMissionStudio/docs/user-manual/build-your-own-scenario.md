@@ -10,14 +10,14 @@ from an empty scenario.
      only;
    - **23 - Starter: complete small-satellite mission**: sensors, wheels,
      power and a radio link.
-2. Click **File › Save As...** (`Ctrl+Shift+S`) and give it a name of
+2. Click **File › Save as...** (`Ctrl+Shift+S`) and give it a name of
    your own.
 3. Change what you need in the **Scenario** area.
    The template's description tells what to change first.
 
 ## Start from an empty scenario
 
-1. Click **File › New Scenario** (`Ctrl+N`).
+1. Click **File › New scenario** (`Ctrl+N`).
    You should see the **General** page.
 2. Type a **Name** and set the **Epoch (UTC)**.
    The epoch sets the positions of the Sun and the Moon. It also sets the
@@ -64,7 +64,7 @@ from an empty scenario.
     field.
 13. Click **Overview** in the scenario tree.
     You should see the orbit type and the predicted ground passes.
-14. Click **File › Save As...** and save the scenario.
+14. Click **File › Save as...** and save the scenario.
 15. Click **Run** (`Ctrl+R`).
 
 ## Add to it, one step at a time

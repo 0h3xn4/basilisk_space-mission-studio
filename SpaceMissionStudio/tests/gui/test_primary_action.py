@@ -20,7 +20,7 @@
 The audit found two or three accent buttons in one view (UI-03), area
 headers without a title and tab rows at a different height in each area
 (UI-17), a Save button that showed the save state and top-bar buttons
-that moved with the run mode (UI-36), Clear Time Cursor enabled with no
+that moved with the run mode (UI-36), Clear time cursor enabled with no
 cursor (UI-41) and Run enabled and accent when no run could start
 (UI-55). These tests check each defect.
 """
@@ -128,7 +128,7 @@ def test_every_view_shows_at_most_one_accent_button(window, qtbot):
 def test_the_top_bar_run_is_the_one_accent_and_page_buttons_are_secondary(window, qtbot):
     """With a scenario open, the accent is the top bar's Run in every view;
     the Run area's own Run, the empty states' Run, Check, Estimate, the
-    Budgets empty states and Bring Back are secondary."""
+    Budgets empty states and Bring back are secondary."""
     from PySide6.QtWidgets import QPushButton
 
     assert window.open_path(_T01)
@@ -148,7 +148,7 @@ def test_the_top_bar_run_is_the_one_accent_and_page_buttons_are_secondary(window
 
 
 def test_bring_back_is_secondary_while_run_is_the_accent(window, qtbot):
-    """A view in its own window leaves a placeholder; its Bring Back is
+    """A view in its own window leaves a placeholder; its Bring back is
     secondary, as Run is the accent."""
     assert window.open_path(_T01)
     window.show()
@@ -240,7 +240,7 @@ def test_a_crowded_header_keeps_its_height(qtbot, restored_theme):
     apply_theme(restored_theme, "light")
     page = AreaPage("run", "Run", QLabel("content"))
     qtbot.addWidget(page)
-    actions = [QAction(icon("file-check"), f"Check Reference Data {n}", page) for n in range(6)]
+    actions = [QAction(icon("file-check"), f"Check reference data {n}", page) for n in range(6)]
     buttons = [page.add_command(action) for action in actions]
     page.resize(1600, 400)
     page.show()
@@ -251,7 +251,7 @@ def test_a_crowded_header_keeps_its_height(qtbot, restored_theme):
     qtbot.waitUntil(lambda: page.squeezed, timeout=2000)
     assert page.title_bar.height() == AREA_HEADER_HEIGHT and page.title_label.isVisible()
     assert all(b.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonIconOnly for b in buttons)
-    assert buttons[0].accessibleName() == "Check Reference Data 0" and "Check Reference Data 0" in buttons[0].toolTip()
+    assert buttons[0].accessibleName() == "Check reference data 0" and "Check reference data 0" in buttons[0].toolTip()
     page.resize(1600, 400)
     qtbot.waitUntil(lambda: not page.squeezed, timeout=2000)
     assert buttons[0].toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonTextBesideIcon
@@ -344,25 +344,25 @@ def test_the_subtitle_shows_the_save_state_whole_at_1280_with_the_inspector(wind
     assert label.toolTip() == label.text()
 
 
-# -- UI-41: Clear Time Cursor --------------------------------------------------------------------------------------
+# -- UI-41: Clear time cursor --------------------------------------------------------------------------------------
 
 def _palette_entry(window, label):
     return next(entry for entry in window.palette_entries() if entry.label == label)
 
 
 def test_clear_time_cursor_is_enabled_only_while_a_cursor_is_set(window, qtbot):
-    """No cursor, or no scenario: Clear Time Cursor is disabled in the menu,
+    """No cursor, or no scenario: Clear time cursor is disabled in the menu,
     the palette and the header, and says why. A cursor set enables it."""
     action = window.clear_cursor_action
     assert not action.isEnabled()
     assert window.open_path(_T22)
     assert not action.isEnabled() and "No time cursor" in action.toolTip()
-    assert not _palette_entry(window, "Run > Clear Time Cursor").enabled
-    assert "No time cursor" in _palette_entry(window, "Run > Clear Time Cursor").reason
+    assert not _palette_entry(window, "Run > Clear time cursor").enabled
+    assert "No time cursor" in _palette_entry(window, "Run > Clear time cursor").reason
     button = window.shell.page("results").buttons[action]
     assert not button.isEnabled()
     window.time_cursor.set_time(120.0)
-    assert action.isEnabled() and button.isEnabled() and _palette_entry(window, "Run > Clear Time Cursor").enabled
+    assert action.isEnabled() and button.isEnabled() and _palette_entry(window, "Run > Clear time cursor").enabled
     assert "No time cursor" not in action.toolTip()
     action.trigger()
     assert window.time_cursor.time_s is None and not action.isEnabled()

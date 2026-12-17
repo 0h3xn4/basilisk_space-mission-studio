@@ -17,19 +17,19 @@ Use the file list to move data to and from other tools.
 |---|---|
 | `Ctrl+K` | The command palette (the **Search...** box of the top bar). Type a few letters to find a command, an area, a page, a spacecraft, a setting, a template or a result series. |
 | `Ctrl+R` | **Run**, in the mode beside it (**Single run**, **Monte Carlo**, **SIL (flight software in the loop)**) |
-| `Esc` | **Cancel Run** |
-| `Ctrl+Shift+R` | **Run This Case**: run the case picked in **Results › Monte Carlo › Runs** again, as a single run |
+| `Esc` | **Cancel run** |
+| `Ctrl+Shift+R` | **Run this case**: run the case picked in **Results › Monte Carlo › Runs** again, as a single run |
 | `F1` | The User Manual |
 | `Ctrl+Z`, `Ctrl+Shift+Z` (`Ctrl+Y` on Windows) | **Undo**, **Redo** a scenario edit. The menu names the edit. |
 | `Ctrl+J`, `Ctrl+I` | Show or hide the **Problems** panel, the **Inspector** |
 | `Ctrl+1` to `Ctrl+7` | Go to **Home**, **Scenario**, **Run**, **Results**, **Budgets**, **Timeline**, **Exports** |
-| `Ctrl+N`, `Ctrl+O`, `Ctrl+S`, `Ctrl+Shift+S` | **New Scenario**, **Open...**, **Save**, **Save As...** |
-| `Alt+Backspace` (also `Esc` in the **Timeline**) | **Clear Time Cursor** |
+| `Ctrl+N`, `Ctrl+O`, `Ctrl+S`, `Ctrl+Shift+S` | **New scenario**, **Open...**, **Save**, **Save as...** |
+| `Alt+Backspace` (also `Esc` in the **Timeline**) | **Clear time cursor** |
 | `Alt+Right`, `Alt+Left` (with `Shift`: ten samples) | Move the time cursor one sample |
 | `Alt+PgDown`, `Alt+PgUp`, `Alt+Home`, `Alt+End` | Move the time cursor to the next event, the previous event, the start or the end of the run |
-| `Ctrl+Shift+N`, `Ctrl+Del` | **Add Equipment Item**, **Remove Equipment Item** (**Budgets › Equipment**) |
+| `Ctrl+Shift+N`, `Ctrl+Del` | **Add equipment item**, **Remove equipment item** (**Budgets › Equipment**) |
 | `Ctrl+Shift+C` | **Copy as CSV**: the **Budgets** page that shows |
-| `Ctrl+Shift+D` | **Open in Own Window**: the view that shows |
+| `Ctrl+Shift+D` | **Open in own window**: the view that shows |
 
 On the JSON page (**Scenario**, **JSON**), when the text has the focus:
 
@@ -43,7 +43,7 @@ On the JSON page (**Scenario**, **JSON**), when the text has the focus:
 | `Ctrl+.` | Show the quick fixes for the key or value at the cursor |
 | `Shift+Alt+F` | Format the text |
 
-**Help › Keyboard Shortcuts** (`Ctrl+/`) shows each shortcut in
+**Help › Keyboard shortcuts** (`Ctrl+/`) shows each shortcut in
 **Settings › Keyboard**. The right-click menu of the JSON page shows its
 keys. **Exports › All exports** lists each export and where you make it.
 
@@ -98,7 +98,7 @@ keys. **Exports › All exports** lists each export and where you make it.
 | Scenario | JSON (`.json`) | **File › Open...** (`Ctrl+O`); every command |
 | TLE | Two lines of text, pasted | The spacecraft dialog, **Orbit / mass** |
 | Orbit messages | CCSDS OPM, OMM (KVN text) | The spacecraft dialog, **Orbit / mass › Import CCSDS OPM/OMM...**; `ccsds-import` |
-| Orbit messages to check | CCSDS OPM, OMM, OEM (KVN text) | **Tools › Check a CCSDS File...**; `ccsds-validate` |
+| Orbit messages to check | CCSDS OPM, OMM, OEM (KVN text) | **Tools › Check a CCSDS file...**; `ccsds-validate` |
 | Space weather | CelesTrak CSV or TXT | **Reference data** window, **Import file...**; **Scenario › Environment** |
 | Solar activity prediction | NASA MSFC table (`.txt`) | **Scenario › Environment** |
 | Earth orientation | NAIF Earth PCK (`.bpc`, `.cmt`) | **Reference data** window, **Import file...**; `earth-orientation --import` |
@@ -116,7 +116,7 @@ keys. **Exports › All exports** lists each export and where you make it.
 
 | File | Format | Where in the app, and the command |
 |---|---|---|
-| Scenario | JSON | **File › Save** (`Ctrl+S`), **File › Save As...** (`Ctrl+Shift+S`) |
+| Scenario | JSON | **File › Save** (`Ctrl+S`), **File › Save as...** (`Ctrl+Shift+S`) |
 | Results | CSV, one file for each series, SI units, time in seconds | **Results › Plots › Export... › Export CSV...**; `run --out-dir` |
 | Events | CSV (seconds and UTC) | **Timeline › Export CSV...**; `run` (`events.csv`) |
 | Mission output | CSV | **Results › Output › Export CSV...** |
@@ -133,7 +133,7 @@ keys. **Exports › All exports** lists each export and where you make it.
 | Re-entry estimate | JSON with the provenance | **Run › End of Life › Re-entry casualty › Save...**; `reentry --out` |
 | Operations plan and products | JSON; CSV, iCalendar, CCSDS OEM and AEM, Markdown | **Run › Plan › Save plan...**, **Run › Plan › Export...** |
 | Change history | `mission.history.jsonl` beside `mission.json` | Each save; **File › Change History...** |
-| Orbit messages | CCSDS OPM, OMM, OEM (KVN text) | **File › Export Orbits as CCSDS...**; **Results › Plots › Export... › Export all › CCSDS ephemeris (OEM)...**; `ccsds-export`, `run --oem` |
+| Orbit messages | CCSDS OPM, OMM, OEM (KVN text) | **File › Export orbits as CCSDS...**; **Results › Plots › Export... › Export all › CCSDS ephemeris (OEM)...**; `ccsds-export`, `run --oem` |
 | Monte Carlo batch | `batch_results.npz` and `.json`, and Basilisk's archive | A run in **Monte Carlo** mode; `monte-carlo --archive-dir` |
 | Monte Carlo table and report | CSV; Markdown or JSON | **Results › Monte Carlo › Export table CSV...**, **Export report...** |
 | 3D model | Wavefront OBJ and `.mtl` | 3D model editor, **Export .obj...**; `model --export-obj` |

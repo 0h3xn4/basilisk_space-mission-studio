@@ -167,7 +167,7 @@ def test_the_top_bar_spans_the_window_above_the_panels(window, qtbot):
 
 
 def test_the_menu_bar_still_hides_and_shows(window, qtbot):
-    """View > Menu Bar still hides the menu bar, which now sits above the
+    """View > Menu bar still hides the menu bar, which now sits above the
     top bar in the window's header; the top bar stays."""
     action = window.menu_bar_action
     try:
@@ -194,7 +194,7 @@ class _Screen:
 
 
 def test_a_window_narrower_than_1440_px_starts_without_the_inspector(window, qtbot, monkeypatch):
-    """On a wide screen, a new layout (Reset Layout) shows the Inspector in
+    """On a wide screen, a new layout (Reset layout) shows the Inspector in
     a window of 1440 px or more, and not in a narrower one: beside a
     1280 px window's content it took a quarter of the width."""
     from spacemissionstudio.gui import main_window
@@ -295,7 +295,7 @@ def test_a_reported_path_is_not_clipped_in_the_status_bar(window, qtbot, tmp_pat
 
 
 def test_a_reported_path_is_not_clipped_with_every_status_entry_shown(window, qtbot, tmp_path):
-    """With View > Status Bar: All Details, every entry shows, with a thin
+    """With View > Status bar: all details, every entry shows, with a thin
     rule between two. A rule is 9 px wide but asks for 3 px, so a report
     elided to the room the entries ask for ran under the first entry."""
     from PySide6.QtWidgets import QWidget

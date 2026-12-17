@@ -42,7 +42,7 @@ class ExportsMixin:
     """Exports and imports: CCSDS orbits, the run comparison, the link budget window, space weather, reproduction bundles and project folders."""
 
     def on_export_ccsds_orbits(self) -> None:
-        """Export Orbits as CCSDS... (Tools; ``ccsds-export``): each
+        """Export orbits as CCSDS... (Tools; ``ccsds-export``): each
         spacecraft's starting orbit as an OPM, or an OMM for a TLE, in a
         folder the user chooses."""
         try:
@@ -79,7 +79,7 @@ class ExportsMixin:
         return written
 
     def on_check_ccsds_file(self) -> None:
-        """Check a CCSDS File... (Tools; ``ccsds-validate``)."""
+        """Check a CCSDS file... (Tools; ``ccsds-validate``)."""
         from .ccsds_dialogs import FILE_FILTER
 
         path, _ = QFileDialog.getOpenFileName(self, "Check a CCSDS file (OPM, OMM or OEM)", "", FILE_FILTER)
@@ -108,7 +108,7 @@ class ExportsMixin:
         if key in ("monte_carlo_csv", "monte_carlo_report") and \
                 self.results_views.indexOf(self.monte_carlo_results_widget) < 0:
             self.show_view(self.results_views)
-            show_toast(self, "No Monte Carlo batch is shown: run one, or Open Monte Carlo Results...", kind="info")
+            show_toast(self, "No Monte Carlo batch is shown: run one, or Open Monte Carlo results...", kind="info")
             return
         views = {"events_csv": self.event_timeline_widget, "output_csv": self.mission_output_widget,
                  "monte_carlo_csv": self.monte_carlo_results_widget,
@@ -122,7 +122,7 @@ class ExportsMixin:
 
     # -- the command line's features in the app (FA-11 to FA-14) ------------------------------
     def on_export_comparison(self) -> None:
-        """File › Export Run Comparison... (``compare --out``): Results ›
+        """File › Export run comparison... (``compare --out``): Results ›
         Compare in view, then its Export JSON..., or why not (FA-11)."""
         self.show_view(self.compare_widget)
         self._refresh_compare_if_shown()
@@ -138,7 +138,7 @@ class ExportsMixin:
         self.commands.set_available("file.export_comparison", tip)
 
     def on_link_budget(self) -> LinkBudgetWindow:
-        """Tools › Link Budget at a Geometry... (``link-budget``, FA-13): its
+        """Tools › Link budget at a geometry... (``link-budget``, FA-13): its
         window, with the scenario open."""
         window = self._link_budget_window
         if window is None:
@@ -164,7 +164,7 @@ class ExportsMixin:
         window.set_scenario(scenario)
 
     def on_space_weather_file(self) -> None:
-        """Tools › Space-Weather File of the Run (``spaceweather-resolve``,
+        """Tools › Space-weather file of the run (``spaceweather-resolve``,
         FA-12): Scenario › Environment, at the file the run reads."""
         editor = self.scenario_editor
         self.show_view(editor)
@@ -175,7 +175,7 @@ class ExportsMixin:
             QTimer.singleShot(0, self, lambda: bring_into_view(form.space_weather_file))
 
     def on_reproduce_bundle(self) -> None:
-        """Exports › Reproduce a Bundle... (``reproduce``, FA-14): choose the
+        """Exports › Reproduce a bundle... (``reproduce``, FA-14): choose the
         bundle's folder, then :meth:`reproduce_bundle`."""
         blocker = _RUN_GOING if getattr(self, "_running", False) else ""
         if blocker:
@@ -260,7 +260,7 @@ class ExportsMixin:
         return Path(self._current_path).parent if self._current_path is not None else Path.home()
 
     def on_export_project(self) -> None:
-        """File › Export Project... (``project export``): the folder, the
+        """File › Export project... (``project export``): the folder, the
         file and the results check box, then :meth:`export_project`."""
         from .project_file_dialogs import ProjectExportDialog
 
@@ -274,7 +274,7 @@ class ExportsMixin:
         dialog.deleteLater()
 
     def on_import_project(self) -> None:
-        """File › Import Project... (``project import``): the file, then the
+        """File › Import project... (``project import``): the file, then the
         folder it goes into, then :meth:`import_project`."""
         from .. import project_file
 

@@ -847,7 +847,7 @@ def run_quantities(batch: MonteCarloBatch, values, name: str, unit: str) -> tupl
     * one ``engine.trace.Quantity`` per successful run with a finite value
       in ``values`` (``batch.runs`` order), named "<name>, run N", with a
       ``run_input`` ref to ``run<N>.json`` (index N), so the app opens the
-      run's drawn values and offers Run This Case;
+      run's drawn values and offers Run this case;
     * a note that names, by number, the successful runs without a value and
       the runs that failed; both are left out.
 

@@ -1273,7 +1273,7 @@ def test_runs_and_processes_change_this_batch_only_and_are_recorded(tmp_path, ca
     the scenario's monte_carlo.num_runs and thread_count for this batch
     only. The batch runs that many cases; archive.provenance.json records
     both values of each; the scenario file is byte for byte as before, and
-    its hash is the batch's (so Run This Case still matches it). --report
+    its hash is the batch's (so Run this case still matches it). --report
     and --csv write the report and the Runs table after the batch."""
     import json
 

@@ -29,7 +29,7 @@ data and its workers. A move takes about 5 ms (measured with the thermal
 page's 268 widgets), well under the 50 ms of "Never freeze".
 
 While the view is in its own window (:mod:`gui.breakout`), its
-placeholder moves in its place, so **Bring Back** returns the view to the
+placeholder moves in its place, so **Bring back** returns the view to the
 area shown last.
 
 Kept apart from the main window so that the view can move to another

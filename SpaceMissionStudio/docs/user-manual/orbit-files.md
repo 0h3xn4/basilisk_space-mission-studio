@@ -38,9 +38,9 @@ The app and the command line write and read the same files.
 | To | Do this |
 |---|---|
 | Set the orbit of a spacecraft from an OPM or OMM | On its **Orbit / mass** page, click **Import CCSDS OPM/OMM...** |
-| Write the start orbit of each spacecraft | Click **File › Export Orbits as CCSDS...**: one OPM for each spacecraft, an OMM for a TLE spacecraft |
-| Write the trajectory of a run | Click **File › Export Ephemeris as CCSDS OEM...**, or **Results › Plots › Export... › Export all › CCSDS ephemeris (OEM)...** |
-| Check an OPM, OMM or OEM | Click **Tools › Check a CCSDS File...** |
+| Write the start orbit of each spacecraft | Click **File › Export orbits as CCSDS...**: one OPM for each spacecraft, an OMM for a TLE spacecraft |
+| Write the trajectory of a run | Click **File › Export ephemeris as CCSDS OEM...**, or **Results › Plots › Export... › Export all › CCSDS ephemeris (OEM)...** |
+| Check an OPM, OMM or OEM | Click **Tools › Check a CCSDS file...** |
 
 **Import.** An OPM becomes a Cartesian state. An OMM with TLE mean
 elements becomes a TLE orbit.

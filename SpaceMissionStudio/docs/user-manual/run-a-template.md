@@ -27,9 +27,9 @@ Run a ready-made mission (a template) and look at its results.
 8. Press `Ctrl+6` to open the **Timeline**.
    You should see the ground-station passes and the eclipses.
 
-To stop a run, click **Cancel Run** or press `Esc`.
+To stop a run, click **Cancel run** or press `Esc`.
 
-To keep a copy that you can change, click **File › Save As...**
+To keep a copy that you can change, click **File › Save as...**
 (`Ctrl+Shift+S`). The app never changes the template file.
 
 ## From the command line

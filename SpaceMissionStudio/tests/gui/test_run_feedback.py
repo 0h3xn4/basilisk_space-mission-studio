@@ -161,7 +161,7 @@ def test_no_time_left_is_guessed_too_early(qtbot):
 
 
 def test_escape_cancels_a_run(window, monkeypatch):
-    """Esc is Cancel Run's shortcut while a run can be cancelled; the strip
+    """Esc is Cancel run's shortcut while a run can be cancelled; the strip
     then says it is cancelling."""
     from PySide6.QtGui import QKeySequence
 

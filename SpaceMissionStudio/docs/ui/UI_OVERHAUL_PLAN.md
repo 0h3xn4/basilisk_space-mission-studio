@@ -294,7 +294,7 @@ what each finding is evidence of.
 
 - **Cluttered.**
   - Two toolbar rows hold 13 text buttons. Vizard Configuration, Launch Vizard
-    and Check Reference Data take a whole second row for rare actions.
+    and Check reference data take a whole second row for rare actions.
   - The window spends about 205 px (23 % of a 900 px window) on menus,
     toolbars, title row and tab bars before any content.
   - Status appears in three places: the run chip at the top right ("No run
@@ -383,8 +383,8 @@ what each finding is evidence of.
   - "Single run ▾" is a text button with a small caret.
 - **Convoluted.**
   - Run options are spread over the Run menu: Live plot, Vizard
-    Configuration…, Launch Vizard, Check Reference Data, Open Monte Carlo
-    Results… and Clear Time Cursor.
+    Configuration…, Launch Vizard, Check reference data, Open Monte Carlo
+    Results… and Clear time cursor.
   - SIL runs are started from Flight Software › SIL dialog, not from Run.
   - Every Monte Carlo run opens a modal folder picker for its archive
     directory, then a second modal question when that folder already holds a
@@ -602,20 +602,20 @@ what each finding is evidence of.
 | **Edit** › Undo, Redo | Top bar (icons); palette; Ctrl+Z, Ctrl+Shift+Z |
 | **Run** › Run (Ctrl+R) | Top bar primary **Run** button, available from every area; Run area |
 | Run › Run mode (Single, Monte Carlo, SIL) | Run area: segmented control **Single · Monte Carlo · SIL** beside Run |
-| Run › Cancel Run (Esc) | Status-bar job ▸ Cancel; Run area; Esc |
+| Run › Cancel run (Esc) | Status-bar job ▸ Cancel; Run area; Esc |
 | Run › Live plot | Run area option (toggle) |
-| Run › Check Reference Data | Settings › Reference data; status-bar indicator |
+| Run › Check reference data | Settings › Reference data; status-bar indicator |
 | Run › Vizard Configuration… | Run area › Visualisation options (inline) |
 | Run › Launch Vizard | Run area › Visualisation; Results inspector for a run |
 | Run › Open Monte Carlo Results… | Run area › History (a batch row) → Results › Monte Carlo |
 | Monte Carlo archive-folder picker (modal, every batch) | Run area › Monte Carlo options: archive folder field with Browse…, remembered per scenario; the overwrite question stays modal |
-| Run › Clear Time Cursor | Results/Timeline toolbar; Alt+Backspace |
+| Run › Clear time cursor | Results/Timeline toolbar; Alt+Backspace |
 | **Analyses** › End of Life, Budget | Run area › Analyses (each runs as a job) → results in Results › End of Life, Budget |
 | **Tools** › 3D Model… | Scenario › *spacecraft* › 3D model (inline page) |
 | Tools › Flight Software | Reports › Flight software (export); SIL comparison in Results |
 | Tools › Reference Data… | Settings › Reference data |
 | **View** › Side Panel, Inspector, Explain, Problems | Inspector toggle (Ctrl+I), Problems toggle (Ctrl+J); Explain becomes Scenario › Overview |
-| View › Reset Layout | Settings › Layout › Reset; palette |
+| View › Reset layout | Settings › Layout › Reset; palette |
 | View › Time Cursor ▸ | Results/Timeline toolbar; palette |
 | View › Theme ▸ | Settings › Appearance (live); palette "Toggle theme" |
 | **Help** › User manual | Help (rail bottom) › Manual, a non-modal viewer; F1 |
@@ -623,7 +623,7 @@ what each finding is evidence of.
 | Help › Command palette | Ctrl+K; top-bar search field |
 | Help › About | Settings › About |
 | **Toolbar row 1**: New, Open, Save, Run, Single run ▾, Cancel, Live plot, 3D Model | See the rows above; the toolbar is removed |
-| **Toolbar row 2**: Vizard Configuration, Launch Vizard, Check Reference Data | See the rows above; the toolbar is removed |
+| **Toolbar row 2**: Vizard Configuration, Launch Vizard, Check reference data | See the rows above; the toolbar is removed |
 | Title bar (name, save state, from template, run state chip) | Top bar (name, save state, revision, breadcrumbs); run state moves to the status bar |
 | Run progress strip | Status-bar job with determinate progress and cancel; detail in the Run area |
 | Stale-results banner | A thin bar at the top of Results/Timeline with **Re-run** |

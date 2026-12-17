@@ -7,7 +7,7 @@ numbers, bookmarks and links.
 **The installers carry them** (decision PDF-29). The .deb puts them in
 `/usr/share/doc/spacemissionstudio/pdf/`. The Windows setup puts them in
 the `docs` folder of the installation, with a Start Menu shortcut
-"SpaceMissionStudio Documents (PDF)". In the app, Help › PDF Documents
+"SpaceMissionStudio Documents (PDF)". In the app, Help › PDF documents
 opens that folder. A release has no separate PDF files.
 
 **These PDFs match the last release.** The cover of each PDF shows the

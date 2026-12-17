@@ -449,7 +449,7 @@ def _locks_and_what_ifs(scenario) -> None:
 
 
 def _no_pointing_budget(scenario) -> None:
-    """The budgets section without its pointing budget, so Add Pointing Budget makes one."""
+    """The budgets section without its pointing budget, so Add pointing budget makes one."""
     scenario.spacecraft[0].budgets.pointing = None
 
 

@@ -165,13 +165,13 @@ def test_every_view_opens_docked_with_its_button_and_no_window_opens_by_itself(u
         (button,) = [b for b in view.findChildren(BreakoutButton) if b.view_id == view_id]  # the map's is inside
         assert button.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonIconOnly
         assert not button.icon().isNull()
-        assert button.toolTip().startswith("Open in Own Window (Ctrl+Shift+D)")
-        assert button.accessibleName() == f"Open in Own Window: {window.breakouts.title(view_id)}"
+        assert button.toolTip().startswith("Open in own window (Ctrl+Shift+D)")
+        assert button.accessibleName() == f"Open in own window: {window.breakouts.title(view_id)}"
     assert window.shell.page("budgets").content is window.budgets_views
 
 
 def test_the_commands_are_in_the_view_menu_the_palette_and_the_shortcut_list(window):
-    """View > Own Windows: Open in Own Window (Ctrl+Shift+D, for the view
+    """View > Own Windows: Open in own window (Ctrl+Shift+D, for the view
     shown) and one command per view; all in the palette; the shortcut is
     the only Ctrl+Shift+D and is listed in Settings > Keyboard."""
     menu = window.menus["Own Windows"]
@@ -183,12 +183,12 @@ def test_the_commands_are_in_the_view_menu_the_palette_and_the_shortcut_list(win
     command = window.commands["view.breakout"]
     assert command.keys == "Ctrl+Shift+D" and "(Ctrl+Shift+D)" in command.action.toolTip()
     assert [c.id for c in window.commands if c.keys == "Ctrl+Shift+D"] == ["view.breakout"]
-    assert ("Own Windows", "Open in Own Window", "Ctrl+Shift+D") in window.commands.shortcut_rows()
+    assert ("Own Windows", "Open in own window", "Ctrl+Shift+D") in window.commands.shortcut_rows()
     labels = {entry.label: entry for entry in window.palette_entries()}
     for title in ("3D View", "Thermal", "Budgets"):
-        assert f"Own Windows > Open {title} in Own Window" in labels
-    assert labels["Own Windows > Open in Own Window"].shortcut == "Ctrl+Shift+D"
-    assert "separate window" in labels["Own Windows > Open in Own Window"].keywords
+        assert f"Own Windows > Open {title} in own window" in labels
+    assert labels["Own Windows > Open in own window"].shortcut == "Ctrl+Shift+D"
+    assert "separate window" in labels["Own Windows > Open in own window"].keywords
 
 
 def test_the_commands_need_an_open_scenario(unopened):
@@ -220,7 +220,7 @@ def test_detach_and_attach_keep_the_same_3d_view_its_page_and_its_state(window, 
     assert tabs.widget(index) is placeholder and tabs.tabText(index) == "3D View" and tabs.count() == count
     assert tabs.currentIndex() == index and placeholder.isVisible()
     assert placeholder.title_label.text() == "3D View is in its own window"
-    assert placeholder.button.text() == "Bring Back" and placeholder.button.property("variant") != "primary"
+    assert placeholder.button.text() == "Bring back" and placeholder.button.property("variant") != "primary"
     assert view.web_view is web_view and view.scene is scene and view.slider.value() == 42
     view.slider.setValue(100)  # the page keeps drawing in the window
     qtbot.waitUntil(lambda: _js(qtbot, view, "MV.frame") == 100, timeout=10000)
@@ -361,16 +361,16 @@ def test_ctrl_shift_d_moves_the_view_shown_from_either_window(window, qtbot):
     assert not action.isEnabled()
     window.show_view(window.thermal_widget)
     _activate(window)
-    assert action.isEnabled() and action.text() == "Open in Own Window"
+    assert action.isEnabled() and action.text() == "Open in own window"
     _press_ctrl_shift_d(qtbot, window)
     view = window.thermal_widget
     assert window.breakouts.is_detached("thermal") and view.isWindow()
     _activate(view)
-    assert action.text() == "Bring Back" and "(Ctrl+Shift+D)" in action.toolTip()
-    assert window.commands.action("view.window.thermal").text() == "Bring Back Thermal"
+    assert action.text() == "Bring back" and "(Ctrl+Shift+D)" in action.toolTip()
+    assert window.commands.action("view.window.thermal").text() == "Bring back Thermal"
     _press_ctrl_shift_d(qtbot, view.solve_button)
     assert not window.breakouts.is_detached("thermal")
-    assert window.commands.action("view.window.thermal").text() == "Open Thermal in Own Window"
+    assert window.commands.action("view.window.thermal").text() == "Open Thermal in own window"
 
 
 def test_the_keyboard_works_in_the_window(window, qtbot, monkeypatch):
@@ -405,7 +405,7 @@ def test_the_view_s_own_button_and_the_menu_command_move_it(window):
     (button,) = window.budgets_views.findChildren(BreakoutButton)
     button.click()
     assert window.breakouts.is_detached("budgets")
-    assert button.toolTip().startswith("Bring Back (Ctrl+Shift+D)") and button.text() == "Bring Back"
+    assert button.toolTip().startswith("Bring back (Ctrl+Shift+D)") and button.text() == "Bring back"
     window.commands.action("view.window.budgets").trigger()
     assert not window.breakouts.is_detached("budgets")
     window.commands.action("view.window.3d_view").trigger()

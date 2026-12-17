@@ -214,7 +214,7 @@ def window(qtbot, monkeypatch, tmp_path):
 
 
 def test_ctrl_shift_i_explains_the_focused_card_and_go_to_opens_a_parameter(window, qtbot):
-    """View › How Was This Computed? (Ctrl+Shift+I) on a focused Overview
+    """View › How was this computed? (Ctrl+Shift+I) on a focused Overview
     card shows its trace in the Calculation panel; without a focused number
     it shows the panel and says what to do. Go to on a parameter opens its
     row on Scenario › Assumptions."""

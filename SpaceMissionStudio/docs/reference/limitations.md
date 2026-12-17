@@ -136,8 +136,8 @@ item was checked against Basilisk's own source.
     elements instead.
   * The Monte Carlo view keeps only the position and velocity of each run
     (not the attitude, wheel speeds or other series). To see each series
-    of one case, run it again (**Run This Case**, `monte-carlo --case N`).
-  * **Run This Case** needs the batch's own scenario, without changes.
+    of one case, run it again (**Run this case**, `monte-carlo --case N`).
+  * **Run this case** needs the batch's own scenario, without changes.
     It also needs the reference data files that the case used in the
     batch. It refuses, for example, a newer space-weather download. It does not
     work with the live 3D View.

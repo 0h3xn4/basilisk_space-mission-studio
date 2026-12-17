@@ -43,7 +43,7 @@ COMPARE_PAGE = "sms-compare-"
 MODEL_VIEW_PAGE = "spacemissionstudio_model_view_"
 MISSION_VIEW_PAGE = "spacemissionstudio_mission_view_"  # no longer made (the 3D View loads its page from the package); kept so leftovers are removed
 ICONS = "spacemissionstudio-icons-"
-REPRODUCTION = "sms-reproduction-"  # the new run of Exports › Reproduce a Bundle... (gui.reproduce_bundle)
+REPRODUCTION = "sms-reproduction-"  # the new run of Exports › Reproduce a bundle... (gui.reproduce_bundle)
 FIL_PROBE = "sms-fil-probe-"  # the compiler probe of firmware in the loop (fil.compilers)
 KINDS = (PLOT_PAGE, COMPARE_PAGE, MODEL_VIEW_PAGE, MISSION_VIEW_PAGE, ICONS, REPRODUCTION, FIL_PROBE)
 

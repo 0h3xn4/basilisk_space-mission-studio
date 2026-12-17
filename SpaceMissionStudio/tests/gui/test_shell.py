@@ -194,7 +194,7 @@ def test_the_rail_follows_the_area_shown_and_keys_switch_areas(window):
 
 def test_the_rail_collapses_to_icons_and_back(window):
     """The rail's last button and the View command show icons only; the
-    two stay in step, and Reset Layout shows the names again."""
+    two stay in step, and Reset layout shows the names again."""
     from PySide6.QtCore import Qt
 
     rail = window.shell.rail
@@ -283,7 +283,7 @@ def test_the_window_title_bar_name_elides_rather_than_widening_the_window(window
 
 def test_settings_holds_the_theme_layout_and_about_commands(window):
     """Settings shows the commands as buttons: a theme button is its theme
-    command, Reset Layout its own; the palette lists each section."""
+    command, Reset layout its own; the palette lists each section."""
     page = window.settings_page
     assert page.buttons["view.theme.dark"].defaultAction() is window.theme_actions["dark"]
     assert page.buttons["view.reset_layout"].defaultAction() is window.reset_layout_action

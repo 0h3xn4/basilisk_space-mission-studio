@@ -88,7 +88,7 @@ The link closes when the station sees the spacecraft and the margin is
 
 To size the link before a run:
 
-1. Click **Tools › Link Budget at a Geometry...**.
+1. Click **Tools › Link budget at a geometry...**.
 2. Choose the spacecraft and the ground station.
 3. Type the **Range**, or tick **Slant range of the orbit at the
    elevation**.

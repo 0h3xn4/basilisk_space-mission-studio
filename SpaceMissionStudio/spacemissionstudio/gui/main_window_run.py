@@ -114,7 +114,7 @@ class RunMixin:
         self.show_view(self.scenario_editor.mission_sequence_page)
 
     def _refresh_run_case_command(self) -> None:
-        """Run This Case: enabled when a case of an orbit batch is picked and
+        """Run this case: enabled when a case of an orbit batch is picked and
         a run can start, else disabled with the reason (UI audit UI-55)."""
         if not hasattr(self, "commands") or "run.monte_carlo_case" not in self.commands:
             return  # still being built
@@ -293,7 +293,7 @@ class RunMixin:
         unrestricted Python from the scenario file. Shows all of each
         block's code (a scrollable view), with its length and SHA-256;
         the default answer is No. ``bundle``: the scenario of a
-        reproduction bundle (Reproduce a Bundle..., the command line's
+        reproduction bundle (Reproduce a bundle..., the command line's
         ``reproduce --allow-scripts``)."""
         def entry(path, command) -> str:
             code = str(command.params.get("code", ""))
@@ -397,7 +397,7 @@ class RunMixin:
         self._launch_run(sil=(spacecraft_name, options))
 
     def on_run_monte_carlo_case(self, case: int) -> None:
-        """Run This Case (Results › Monte Carlo › Runs; plan A3): case
+        """Run this case (Results › Monte Carlo › Runs; plan A3): case
         ``case`` of the batch shown, run again in the run worker as a plain
         run with its draws and seeds, and shown like any run. The worker
         refuses it when the open scenario is not the batch's
@@ -547,12 +547,12 @@ class RunMixin:
             self.run_progress.cancelling()
             self.statusBar().showMessage("Cancelling... the run stops at its next checkpoint.")
         elif self._reproduction is not None:
-            self._reproduction.request_cancel()  # Reproduce a Bundle... (FA-14): at its next checkpoint
+            self._reproduction.request_cancel()  # Reproduce a bundle... (FA-14): at its next checkpoint
             self.commands.set_available("run.cancel", _RUN_CANCELLING)
             self.run_progress.cancelling()
             self.statusBar().showMessage("Cancelling... the reproduction stops at its next checkpoint.")
         elif self._project_job is not None and self._project_job.cancellable:
-            self._project_job.request_cancel()  # Export Project...: before its next scenario, and no file is left
+            self._project_job.request_cancel()  # Export project...: before its next scenario, and no file is left
             self.commands.set_available("run.cancel", _RUN_CANCELLING)
             self.run_progress.cancelling()
             self.statusBar().showMessage("Cancelling... the export stops before its next scenario.")

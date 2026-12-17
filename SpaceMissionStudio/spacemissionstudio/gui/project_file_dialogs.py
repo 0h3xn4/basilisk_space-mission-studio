@@ -15,7 +15,7 @@
 #
 #
 #
-"""File › **Export Project...** and File › **Import Project...** in the
+"""File › **Export project...** and File › **Import project...** in the
 app (backlog PROJ-04; decisions PROJ-14 to PROJ-17): the project file
 (``.smsproj``, :mod:`spacemissionstudio.project_file`) without the
 command line.
@@ -137,7 +137,7 @@ def _path_row(edit: QLineEdit, browse) -> QHBoxLayout:
 
 
 class ProjectExportDialog(QDialog):
-    """The choices of File › Export Project...: the folder, the project
+    """The choices of File › Export project...: the folder, the project
     file (by default ``<folder>/<folder name>.smsproj``) and the results
     check box. :meth:`choices` gives them after Export."""
 

@@ -541,7 +541,7 @@ class StatusBarItems:
         # Calm by default (the owner, 2026-11-12): an entry that is only
         # "all is well" (Basilisk qualified, reference data OK, Earth
         # orientation installed) is shown only with all details (View >
-        # Status Bar: All Details); one that needs attention always is, and
+        # Status bar: all details); one that needs attention always is, and
         # so are the frames (audit 2026-12 HF-17). Each tooltip says the rest.
         self.details = False
         self._needs_attention: set = set()
@@ -712,7 +712,7 @@ class NoScenarioState(EmptyState):
 
     def __init__(self, area_label: str, parent: QWidget | None = None) -> None:
         super().__init__("No scenario is open", f"{area_label} works on an open scenario. Start one on Home: a new "
-                         "scenario, a saved file or a template.", "New Scenario", primary=True, parent=parent)
+                         "scenario, a saved file or a template.", "New scenario", primary=True, parent=parent)
         self.setObjectName("noScenarioState")
         self.new_button = self.button
         self.new_button.setIcon(icon("file-plus", "text.on_accent"))

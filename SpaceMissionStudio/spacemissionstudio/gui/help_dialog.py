@@ -1023,7 +1023,7 @@ class ManualDialog(QDialog):
                            f"Read {target.place()}.")
         elif folder is not None:
             self._set_note(f"This page is not part of the help in the app. Read {target.place()}; "
-                           f"Help › PDF Documents opens the folder of the PDFs: {folder}")
+                           f"Help › PDF documents opens the folder of the PDFs: {folder}")
         else:
             self._set_note(f"This page is not part of the help in the app. Read {target.place()}. This "
                            f"installation has no PDF documents: the .deb and the Windows setup install them.")

@@ -19,7 +19,7 @@
 """The app shell's workspace (docs/ux-audit.md U-02, U-05, U-23): the main
 tabs Scenario / Results / Events / Compare / Log, the side panel with the
 Inspector, Explain and Problems, the reference data dialog, and the layout
-kept between sessions with View > Reset Layout."""
+kept between sessions with View > Reset layout."""
 
 import logging
 from pathlib import Path
@@ -252,8 +252,8 @@ def test_the_view_analyses_and_tools_commands(window):
     Analyses and Tools commands open their pages; Tools > Reference Data
     opens the dialog."""
     view = [command.label for command in window.commands if command.category == "View"]
-    assert view == ["Inspector", "Explain", "Trace", "How Was This Computed?", "Problems", "Menu Bar",
-                    "Status Bar: All Details", "Reset Layout", "Navigation: Icons Only", "Theme: System", "Theme: Light", "Theme: Dark",
+    assert view == ["Inspector", "Explain", "Trace", "How was this computed?", "Problems", "Menu bar",
+                    "Status bar: all details", "Reset layout", "Navigation: icons only", "Theme: System", "Theme: Light", "Theme: Dark",
                     "Theme: Dim"]
 
     def trigger(category, label):

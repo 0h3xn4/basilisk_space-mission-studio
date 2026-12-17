@@ -447,7 +447,7 @@ Statistics tab, or on a 1-sigma tile, opens it in the Trace panel.
   that recorded the outcome, in the order of the runs. Each row names
   its run and links to the run's `run<N>.json`: the values it drew and
   the seeds that Basilisk gave it. **Go to** on the row opens those
-  values and offers **Run This Case**.
+  values and offers **Run this case**.
 - **The runs left out** are named by number in the notes: a successful
   run without the outcome, and each failed run.
 - **N** (`monte_carlo.count`): the number of runs with a value.

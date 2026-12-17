@@ -67,7 +67,7 @@ the runs left out. A percentile shows its p and the method.
 
 **Go to**
 on a run opens the **Runs** tab with that run picked. Its row shows
-what it drew. **Run This Case** runs it again with its seeds. Its
+what it drew. **Run this case** runs it again with its seeds. Its
 `run<N>.json` in the batch's folder holds the drawn values and the
 seeds. A large batch lists its first 100 runs; **Copy JSON** holds all.
 

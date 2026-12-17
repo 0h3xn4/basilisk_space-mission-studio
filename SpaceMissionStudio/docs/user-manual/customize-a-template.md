@@ -15,7 +15,7 @@ short dialog, without the full **Scenario** area.
 6. Click **Open in editor**.
    You should see the changed mission in the **Scenario** area. It is a
    new scenario, not saved yet.
-7. Click **File › Save As...** (`Ctrl+Shift+S`) and give it a name of
+7. Click **File › Save as...** (`Ctrl+Shift+S`) and give it a name of
    your own.
    The app copies the template's own files, for example a 3D model's
    mesh, into the new folder. The status bar tells how many.

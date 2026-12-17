@@ -69,9 +69,9 @@ does not support the OCM and the XML form.
 | Task | In the app | Command |
 |---|---|---|
 | Set the orbit of a spacecraft from an OPM or a TLE-based OMM | **Import CCSDS OPM/OMM...** on its **Orbit / mass** page | `ccsds-import` |
-| Write the starting orbits as OPMs (OMMs for TLE spacecraft) | **Export Orbits as CCSDS...** | `ccsds-export` |
+| Write the starting orbits as OPMs (OMMs for TLE spacecraft) | **Export orbits as CCSDS...** | `ccsds-export` |
 | Write the trajectory of a run, one OEM for each spacecraft | **Results › Plots › Export... › Export all › CCSDS ephemeris (OEM)...** | `run --oem` |
-| Check an OPM, OMM or OEM against the standard, each issue with its line and clause | **Check a CCSDS File...** | `ccsds-validate` |
+| Check an OPM, OMM or OEM against the standard, each issue with its line and clause | **Check a CCSDS file...** | `ccsds-validate` |
 
 See [Exchange orbits with other tools](../user-manual/orbit-files.md).
 
@@ -622,13 +622,13 @@ The playback uses the shared time cursor. The view can show:
 
 ### Safe cancellation
 
-**Cancel Run** (`Esc`) stops a run, a Mission Sequence or a SIL run
+**Cancel run** (`Esc`) stops a run, a Mission Sequence or a SIL run
 between simulation chunks or commands. The run keeps the partial
 results that it already has. It is never a forced kill that could leave
 the C++ state of Basilisk in the middle of a change.
 
 To stop a Monte Carlo batch, the app ends the processes that run it
-(**Cancel Run** or `Esc`). The runs that are already finished stay in
+(**Cancel run** or `Esc`). The runs that are already finished stay in
 the archive folder, and the Monte Carlo view opens on them.
 
 ### Long runs and end of life

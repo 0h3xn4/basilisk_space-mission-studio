@@ -36,7 +36,7 @@ JSON, in a worker thread. A batch whose
 scenario is not the one open says so in a note under the title (B6,
 :meth:`MonteCarloResultsWidget.compare_with_scenario`).
 Filled after a run in Monte Carlo mode, or from a folder an earlier batch
-saved (**Open results...**). **Run This Case** (the Runs table's button and
+saved (**Open results...**). **Run this case** (the Runs table's button and
 right-click menu) asks for the case picked to run again as a plain run
 (Monte Carlo plan A3); the main window runs it.
 
@@ -126,7 +126,7 @@ REPORT_TIP = ("Write the batch report, Markdown (.md) or JSON (.json): the setti
               "their verdicts, outcome statistics, sensitivity, crashed runs and provenance, the numbers this view "
               "shows.")
 
-# Run This Case (plan A3): its keys, what it does, and why it cannot run now.
+# Run this case (plan A3): its keys, what it does, and why it cannot run now.
 RUN_CASE_KEYS = "Ctrl+Shift+R"
 RUN_CASE_TIP = ("Run the case picked in the Runs table again, as a plain run with the same draws and seeds: every "
                 "series, the events and the Overview. The open scenario must be the batch's, unchanged.")
@@ -139,9 +139,9 @@ _PICK_ONE_CASE = "Pick one run in Results › Monte Carlo › Runs."
 class MonteCarloResultsWidget(QWidget):
     #: The Requirements tab's empty state asks for the scenario's Monte Carlo settings.
     edit_requirements_requested = Signal()
-    #: Run This Case: the case (Basilisk's number) to run again.
+    #: Run this case: the case (Basilisk's number) to run again.
     case_requested = Signal(int)
-    #: Whether Run This Case can act changed (case_unavailable()).
+    #: Whether Run this case can act changed (case_unavailable()).
     case_changed = Signal()
     #: problem_rows() changed: a case was refused, or that is no longer current.
     problems_changed = Signal()
@@ -153,10 +153,10 @@ class MonteCarloResultsWidget(QWidget):
         self.batch: mcr.MonteCarloBatch | None = None
         self.folder: Path | None = None
         self.case_problem = ""  # why the last case asked for was not run (main window: case_refused)
-        # The window's command (Run › Run This Case, gui.actions); its shortcut is the window's.
-        self.run_case_action = QAction(icon("play"), "Run This Case", self)
+        # The window's command (Run › Run this case, gui.actions); its shortcut is the window's.
+        self.run_case_action = QAction(icon("play"), "Run this case", self)
         self.run_case_action.setShortcut(QKeySequence(RUN_CASE_KEYS))
-        self.run_case_action.setToolTip(f"Run This Case ({RUN_CASE_KEYS})\n{RUN_CASE_TIP}")
+        self.run_case_action.setToolTip(f"Run this case ({RUN_CASE_KEYS})\n{RUN_CASE_TIP}")
         self.run_case_action.triggered.connect(self._on_run_case)
 
         layout = QVBoxLayout(self)
@@ -205,7 +205,7 @@ class MonteCarloResultsWidget(QWidget):
         runs_layout = QVBoxLayout(runs_page)
         runs_layout.setContentsMargins(0, SPACE["xs"], 0, 0)
         runs_hint = QLabel("What each run drew, and where it ended against the batch mean. Click a column to sort; "
-                           "pick a run and Run This Case to open it as a plain run.")
+                           "pick a run and Run this case to open it as a plain run.")
         runs_hint.setWordWrap(True)
         set_role(runs_hint, tone="secondary")
         runs_layout.addWidget(runs_hint)
@@ -218,7 +218,7 @@ class MonteCarloResultsWidget(QWidget):
         self.run_case_button = QToolButton()  # secondary: the top bar's Run is the one accent (UI-03)
         self.run_case_button.setDefaultAction(self.run_case_action)
         self.run_case_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        self.run_case_button.setAccessibleName("Run This Case")
+        self.run_case_button.setAccessibleName("Run this case")
         export_row.addWidget(self.run_case_button)
         export_row.addStretch(1)
         self.export_button = QPushButton("Export table CSV...")
@@ -533,7 +533,7 @@ class MonteCarloResultsWidget(QWidget):
 
     def show_run(self, run: int) -> bool:
         """A trace's ``run_input`` (Go to on a run): the Runs tab with run
-        ``run``'s row picked and in view (what it drew; Run This Case acts on
+        ``run``'s row picked and in view (what it drew; Run this case acts on
         it). False when the batch shown has no such run."""
         if self.batch is None or not self.batch.runs:
             return False
@@ -747,7 +747,7 @@ class MonteCarloResultsWidget(QWidget):
         nothing is said). The batch's scenario is its folder's
         ``archive.provenance.json`` ``scenario_sha256``
         (``engine.monte_carlo_case.batch_scenario_hash``), the same check
-        as Run This Case's; a batch whose folder does not record it (a
+        as Run this case's; a batch whose folder does not record it (a
         thermal or operations batch) is not compared."""
         from .. import output_provenance
         from ..engine.monte_carlo_case import batch_scenario_hash
@@ -762,7 +762,7 @@ class MonteCarloResultsWidget(QWidget):
                     named = f" ({batch_file})" if batch_file else ""
                     notes.append(f"This batch was run with another scenario than the one open: scenario SHA-256 "
                                  f"{batch_digest} at the batch, {digest} now. Its draws, outcomes and statistics "
-                                 "are the batch's, not the open scenario's; Run This Case refuses its cases until "
+                                 "are the batch's, not the open scenario's; Run this case refuses its cases until "
                                  f"the batch's own scenario{named} is open, unchanged.")
         self.scenario_notes.set_notes(notes)
 
@@ -778,7 +778,7 @@ class MonteCarloResultsWidget(QWidget):
         return int(float(self.table.model.text(row, 0)))
 
     def case_unavailable(self) -> str:
-        """Why Run This Case cannot act now, or "" when it can."""
+        """Why Run this case cannot act now, or "" when it can."""
         if self.batch is None or not self.batch.runs:
             return _NO_BATCH
         if self.batch.kind != "orbit":
@@ -799,7 +799,7 @@ class MonteCarloResultsWidget(QWidget):
             self.case_requested.emit(case)
 
     def _on_runs_menu(self, at) -> None:
-        """The Runs table's right-click menu: Run This Case, Copy."""
+        """The Runs table's right-click menu: Run this case, Copy."""
         menu = QMenu(self)
         menu.addAction(self.run_case_action)
         menu.addAction("Copy", self.table.copy)

@@ -592,7 +592,7 @@ class MissionViewWidget(QWidget):
         self.addAction(self.reset_action)
         self.show_button.setMenu(self.show_menu)
         controls.addWidget(self.show_button)
-        self._controls = controls  # add_tool_button: the window's Open in Own Window button goes last
+        self._controls = controls  # add_tool_button: the window's Open in own window button goes last
         layout.addWidget(self.controls_bar)
         # One muted line, where it helps (UI audit UI-51): the scale in the
         # whole-orbit views, the axis colours when following; the scene's
@@ -645,7 +645,7 @@ class MissionViewWidget(QWidget):
 
     def add_tool_button(self, button: QWidget) -> None:
         """A button of the window's at the end of the view's controls (Open
-        in Own Window: it moves with the view, gui.breakout)."""
+        in own window: it moves with the view, gui.breakout)."""
         self._controls.addWidget(button)
 
     # -- globe, map or both ------------------------------------------------------

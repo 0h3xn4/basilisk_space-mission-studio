@@ -18,7 +18,7 @@
 """The Results time cursor from the keyboard (docs/ux-standard.md,
 keyboard-only use; iteration 7b): a sample at a time, ten at a time, to
 the run's ends and to the next or previous event, listed under View >
-Time Cursor and in Help > Keyboard Shortcuts; Alt+Backspace clears it."""
+Time Cursor and in Help > Keyboard shortcuts; Alt+Backspace clears it."""
 
 import warnings
 
@@ -57,7 +57,7 @@ def results(qtbot):
 
 
 def test_the_cursor_steps_through_the_samples(results):
-    """From no cursor, Next Sample puts it on the first sample and Previous
+    """From no cursor, Next sample puts it on the first sample and Previous
     Sample on the last; then one or ten samples at a time, held at the
     ends."""
     widget, cursor = results
@@ -76,8 +76,8 @@ def test_the_cursor_steps_through_the_samples(results):
 
 
 def test_the_cursor_goes_from_event_to_event(results):
-    """Next and Previous Event go to the start of the next or previous
-    eclipse; at the last, Next Event stays."""
+    """Next and Previous event go to the start of the next or previous
+    eclipse; at the last, Next event stays."""
     widget, cursor = results
     widget.cursor_to_event(1)
     assert cursor.time_s == pytest.approx(600.0, abs=60.0)  # [s] the first eclipse
@@ -119,7 +119,7 @@ def test_the_keys_work_where_results_has_the_focus(results, qtbot):
 
 def test_the_cursor_commands_are_in_the_registry_and_the_shortcut_list(qtbot):
     """The Time Cursor commands are the eight moves with their keys, Run >
-    Clear Time Cursor is Alt+Backspace, and Keyboard Shortcuts (Settings >
+    Clear time cursor is Alt+Backspace, and Keyboard shortcuts (Settings >
     Keyboard) lists them."""
     from spacemissionstudio.gui.main_window import MainWindow
 
@@ -127,19 +127,19 @@ def test_the_cursor_commands_are_in_the_registry_and_the_shortcut_list(qtbot):
     qtbot.addWidget(window)
     cursor = [command for command in window.commands if command.category == "Time Cursor"]
     assert [(c.label, c.action.shortcut().toString()) for c in cursor][:2] == [
-        ("Next Sample", "Alt+Right"), ("Previous Sample", "Alt+Left")]
+        ("Next sample", "Alt+Right"), ("Previous sample", "Alt+Left")]
     assert len(cursor) == 8
     window.on_keyboard_shortcuts()
     assert window.shell.current_area() == "settings"
     table = window.settings_page.shortcuts_table
     rows = {table.cell(r, 1): table.cell(r, 2) for r in range(table.row_count())}
-    assert rows["Next Event"] == "Alt+PgDown" and rows["Clear Time Cursor"] == "Alt+Backspace"
+    assert rows["Next event"] == "Alt+PgDown" and rows["Clear time cursor"] == "Alt+Backspace"
 
 
 def test_no_two_commands_share_a_key(qtbot):
     """Every shortcut belongs to one command: Qt fires neither of two
     actions bound to the same key. Undo's standard keys include
-    Alt+Backspace on some platforms; it is Clear Time Cursor's."""
+    Alt+Backspace on some platforms; it is Clear time cursor's."""
     from collections import defaultdict
 
     from spacemissionstudio.gui.main_window import MainWindow

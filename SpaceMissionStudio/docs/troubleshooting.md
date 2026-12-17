@@ -184,10 +184,10 @@ problems. **✓ valid** means that you can run.
 
 ### A run takes too long, or you started the wrong one
 
-Click **Cancel Run** (`Esc`). The run stops safely at the next
+Click **Cancel run** (`Esc`). The run stops safely at the next
 checkpoint, and keeps its results. The stop is not immediate.
 
-**Cancel Run** also stops a Monte Carlo batch. Its processes stop. The
+**Cancel run** also stops a Monte Carlo batch. Its processes stop. The
 finished runs stay in the archive folder, and **Results › Monte Carlo**
 opens on them. If you close the window during a batch, the app asks:
 **Cancel and close** or **Keep running**.
@@ -241,7 +241,7 @@ ERROR: the OPM state is at 2030-01-01T08:30:00 UTC, the scenario epoch is 2030-0
 the model beside the scenario file. The app does not change the
 templates.
 
-1. Click **File › Save As...** (`Ctrl+Shift+S`), and save the scenario under your own name.
+1. Click **File › Save as...** (`Ctrl+Shift+S`), and save the scenario under your own name.
 2. Import the model again.
 
 The app refuses an import in the same way for a scenario that you did

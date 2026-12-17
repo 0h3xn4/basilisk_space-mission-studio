@@ -342,7 +342,7 @@ def render(version: str, files: Path, run_url: str, changelog: str, root: Path =
     add(f"- **Documents:** the {len(pdfs)} PDF editions, from the User Manual to the ECSS documents; the "
         "release has no separate PDF files. Linux: `/usr/share/doc/spacemissionstudio/pdf/`. Windows: the "
         "`docs` folder of the installation, Start Menu › **SpaceMissionStudio Documents (PDF)**. In the app: "
-        "Help › **PDF Documents**.")
+        "Help › **PDF documents**.")
     add("- **Still downloaded on request:** the asteroid Eros files (Reference data, **Small bodies**) and newer "
         "space weather. The app asks before any download.")
     add("")

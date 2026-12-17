@@ -50,7 +50,7 @@ editor. When you open it again, the app brings it to the front.
 | **OK** | Stores the model and applies it to the spacecraft as it is then. A rename or another edit made in the main window in the meantime stays. **Edit › Undo** cancels it |
 | **Cancel**, or close the window | Asks first when you changed something |
 
-**File › New Scenario**, **File › Open...** and **File › Quit** also ask
+**File › New scenario**, **File › Open...** and **File › Quit** also ask
 first while an editor holds changes.
 
 ## Build from shapes
@@ -120,7 +120,7 @@ You can move, turn, scale, hide or delete imported parts, and add shapes
 next to them. The triangles stay as imported.
 
 A mesh path relative to the scenario's folder goes with the scenario:
-**File › Save As...** into another folder copies the file there
+**File › Save as...** into another folder copies the file there
 ([Save into another folder](../../USER_MANUAL.md#save-into-another-folder)).
 
 A **Solid** mass needs a closed surface. An open surface, such as a
