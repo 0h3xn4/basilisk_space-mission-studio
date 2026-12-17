@@ -85,12 +85,17 @@ def test_no_trace_folder_records_nothing_and_a_bad_layout_hash_is_refused(tmp_pa
 
 def test_the_app_keeps_the_newest_runs_and_names_them_by_time_and_spacecraft(tmp_path):
     """Each GUI run gets a new folder named by its UTC time and the
-    spacecraft (unsafe characters replaced); beyond the newest few, the
-    oldest are deleted. Other folders and files there are left alone."""
+    spacecraft (unsafe characters replaced), made only when the recorder
+    starts; beyond the newest few, the oldest are deleted. Other folders
+    and files there are left alone."""
     start = datetime(2026, 12, 17, 5, 0, 0, tzinfo=timezone.utc)
     (tmp_path / "notes").mkdir()
-    folders = [trace.new_run_folder("sat 1/../x", start + timedelta(seconds=i), root=tmp_path, keep=3)
-               for i in range(5)]
+    folders = []
+    for i in range(5):
+        folder = trace.new_run_folder("sat 1/../x", start + timedelta(seconds=i), root=tmp_path, keep=3)
+        assert not folder.exists()  # the recorder makes it, once the program has started
+        folder.mkdir()
+        folders.append(folder)
     assert folders[0].name == "20261217T050000_000000Z_sat_1_.._x"
     assert trace.recorded_runs(tmp_path) == folders[:1:-1]
     assert not folders[0].exists() and not folders[1].exists() and (tmp_path / "notes").is_dir()

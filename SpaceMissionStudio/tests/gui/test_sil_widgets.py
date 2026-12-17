@@ -313,7 +313,8 @@ def test_the_comparison_shows_readable_signal_names_with_the_raw_ones_at_hand(qt
 
 def test_the_residual_plots_are_in_the_flight_software_group_with_readable_titles():
     """Slice SW-05: the residual series are in the plot catalog's "Flight
-    software" group, titled by what they hold, each column named."""
+    software" group, titled by what they hold, each column named; so are
+    the live panel's commands (SW-15)."""
     import numpy as np
 
     from spacemissionstudio import plot_categories
@@ -327,6 +328,11 @@ def test_the_residual_plots_are_in_the_flight_software_group_with_readable_title
     assert display.columns == {"torqueRequestBody[0]": "Commanded torque, body x",
                                "torqueRequestBody[1]": "Commanded torque, body y",
                                "torqueRequestBody[2]": "Commanded torque, body z"}
+    # The program's commands on the live panel (SW-15): the same group, titled as commands.
+    command = name.replace(".sil_residual.", ".sil_command.")
+    assert plot_categories.plot_group(command, series) == "Flight software"
+    display = plot_categories.categorize(command, series)
+    assert display.title.startswith("Command: ") and display.y_label == "Command of the program"
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX executable bit")

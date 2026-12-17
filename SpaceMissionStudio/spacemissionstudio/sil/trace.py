@@ -172,26 +172,25 @@ def with_trace_log(options):
 
 def new_run_folder(spacecraft: str, now: datetime | None = None, root: Path | None = None,
                    keep: int = KEEP_RUNS) -> Path:
-    """A new, empty folder for a GUI run of ``spacecraft``:
-    ``<root>/<UTC time>_<spacecraft>``. Older runs beyond the newest ``keep``
-    (this one included) are deleted."""
+    """The folder for a new GUI run of ``spacecraft``:
+    ``<root>/<UTC time>_<spacecraft>``. The recorder makes it once the
+    program has started, so a run refused before that leaves no empty
+    folder. Older runs beyond the newest ``keep`` (this one included) are
+    deleted."""
     root = runs_folder() if root is None else Path(root)
     root.mkdir(parents=True, exist_ok=True)
     _private(root)
     stamp = (now or datetime.now(timezone.utc)).strftime("%Y%m%dT%H%M%S_%fZ")
     safe = re.sub(r"[^A-Za-z0-9._-]+", "_", spacecraft).strip("._") or "spacecraft"
-    folder = root / f"{stamp}_{safe}"
-    folder.mkdir()
-    _private(folder)
-    for old in recorded_runs(root)[keep:]:
+    for old in recorded_runs(root)[max(0, keep - 1):]:
         shutil.rmtree(old, ignore_errors=True)
-    return folder
+    return root / f"{stamp}_{safe}"
 
 
 def for_gui_run(options, spacecraft: str):
     """``options`` recorded in a new folder of :func:`runs_folder` (decision
     SW08-1: every GUI run is recorded); unchanged, with a warning in the
-    log, when that folder cannot be made."""
+    log, when the runs folder cannot be made."""
     try:
         folder = new_run_folder(spacecraft)
     except OSError as exc:

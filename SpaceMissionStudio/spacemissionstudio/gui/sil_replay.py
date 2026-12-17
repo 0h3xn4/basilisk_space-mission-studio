@@ -38,7 +38,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, 
 
 from ..hashing import file_sha256
 from ..sil import trace
-from .theme import SPACE, set_role
+from .theme import SPACE, mono_font, set_role
 
 
 def command_text(command: list[str]) -> str:
@@ -101,6 +101,7 @@ class SilReplayPanel(QWidget):
         self.output_view = QPlainTextEdit()
         self.output_view.setReadOnly(True)
         self.output_view.setTabChangesFocus(True)
+        self.output_view.setFont(mono_font())  # the replay's table of ports lines up
         self.output_view.setMaximumHeight(160)
         self.output_view.setVisible(False)
         layout.addWidget(self.output_view)
