@@ -102,7 +102,10 @@ class RunMixin:
         self._refresh_run_case_command()
 
     def _empty_run_buttons(self) -> tuple:
-        """The Run buttons of the run views' empty states: they follow Run."""
+        """The Run buttons of the run views' empty states: they follow Run
+        (none while only the first screen is built, START-1)."""
+        if self._building_first_screen():
+            return ()
         return (self.history_view.empty_run_button, self.results_overview.empty_run_button,
                 self.results_widget.empty_run_button, self.mission_view_widget.empty_run_button,
                 self.mission_view_widget.ground_map.empty_run_button, self.event_timeline_widget.empty_run_button,
@@ -116,7 +119,8 @@ class RunMixin:
     def _refresh_run_case_command(self) -> None:
         """Run this case: enabled when a case of an orbit batch is picked and
         a run can start, else disabled with the reason (UI audit UI-55)."""
-        if not hasattr(self, "commands") or "run.monte_carlo_case" not in self.commands:
+        if not hasattr(self, "commands") or "run.monte_carlo_case" not in self.commands or \
+                self._building_first_screen():
             return  # still being built
         reason = self.monte_carlo_results_widget.case_unavailable() or self._run_blocker()
         self.commands.set_available("run.monte_carlo_case", reason)

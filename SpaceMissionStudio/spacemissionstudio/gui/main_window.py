@@ -39,6 +39,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QElapsedTimer, QEvent, Qt, QTimer
 from PySide6.QtGui import QActionGroup, QCloseEvent, QKeySequence
+from PySide6.QtQuickWidgets import QQuickWidget
 from PySide6.QtWidgets import (
     QApplication,
     QToolButton,
@@ -117,6 +118,10 @@ from .main_window_run import RunMixin
 from .main_window_support import (_in_budgets, _is_template, _HISTORY_SETTLE_MS,
                                  _AUTOSAVE_INTERVAL_MS, _NO_SCENARIO_OPEN, _NO_RUN_GOING, _NO_RUN_SHOWN, _LAYOUT_VERSION,
                                  _join_finished_worker)
+# [ms] the rest of the window is built this long after the first screen at the latest, if it is not painted
+# before (a window started minimised; start-up review 2026-12, START-1).
+_FINISH_BUILD_AFTER_MS = 1000
+
 # Names that scripts and tests read as main_window.X; each is used where its mixin imports it.
 from PySide6.QtWidgets import QMessageBox  # noqa: E402, F401
 from .main_window_support import (  # noqa: E402, F401
@@ -124,8 +129,31 @@ from .main_window_support import (  # noqa: E402, F401
 
 
 class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMixin, QMainWindow):
-    def __init__(self, prompt_startup_fetch: bool = True, check_autosave_recovery: bool = True):
+    def __init__(self, prompt_startup_fetch: bool = True, check_autosave_recovery: bool = True, *,
+                 defer_areas: bool = False):
+        """``defer_areas``: show Home first and build the other areas once
+        the window is painted (the app does; start-up review 2026-12,
+        START-1). False builds the whole window here."""
         super().__init__()
+        # The window is built in two steps (start-up review 2026-12, START-1). The first screen: the
+        # window, the rail, Home, the top bar, the menus, the panels and the status bar, all a user sees
+        # at start, with no scenario open. The rest: the other areas' screens, which wait behind their
+        # "no scenario open" state. With defer_areas, the rest is built once the first screen is painted,
+        # or at once when something asks for a part of it first (__getattr__): the window shows in about
+        # half the time, and everything works as when it was built in one step.
+        self._build_step = "first screen"  # then "waiting", "building" and "built"
+        self._when_built: list = []  # what waits for the rest of the window (when_built)
+        self._start_up_checks = (prompt_startup_fetch, check_autosave_recovery)
+        self._build_first_screen()
+        self._build_step = "waiting"
+        if defer_areas:
+            self._finish_after_first_paint()
+        else:
+            self.finish_building()
+
+    def _build_first_screen(self) -> None:
+        """What the window shows at start (START-1): Home, the rail, the top
+        bar, the menus, the panels and the status bar."""
         # Wider default than before: the scenario form's own natural
         # content width (~576px, e.g. the "Full attitude (sensors,
         # actuators, FSW, power)" mode combo) needs a genuinely wide left
@@ -169,15 +197,229 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self._mc_archive_dir: Path | None = None  # where the running or last batch saves (on_run_monte_carlo)
         self._progress_error_shown = False  # see _on_run_progress's own comment
         self._last_run_epoch_utc: str | None = None  # set in on_run(); see its own comment
+        self._compare_stale = False  # Compare is refreshed when next shown (M5a)
+        self._last_run_scenario: Scenario | None = None  # set in on_run(); fed to mission_dashboard_widget
+        self._last_run_file: dict | None = None  # the unchanged file run (output_provenance.scenario_file_record)
+
+        # Undo and redo (gui.undo_history): one snapshot per settled edit; the first once the editor is built.
+        self._history = ScenarioHistory()
+        self._restoring_history = False
+        self.load_scenario_widget = LoadScenarioWidget()
+        self.load_scenario_widget.path_chosen.connect(self._on_load_scenario_path_chosen)
+        self.load_scenario_widget.scenario_customized.connect(self._on_load_scenario_customized)
+        self.load_scenario_widget.blank_requested.connect(self.on_new)
+        # After a crash, Home's Recovered work card (home screen review 2026-12, rule 5): no box at start-up.
+        self._recovery_info = None  # an autosave.RecoveryInfo while the card waits for Restore or Discard
+        self._recovery_on_disk = False
+        self.load_scenario_widget.recovered_card.restore_requested.connect(self._restore_recovery)
+        self.load_scenario_widget.recovered_card.discard_requested.connect(self._discard_recovery)
+
+        # One time cursor for every view of a run (UX/UI guidelines).
+        self.time_cursor = TimeCursor(self)
+
+        # Above every run view: says when the results shown are from an
+        # earlier version of the scenario (docs/ux-audit.md U-20).
+        self.stale_results_banner = StaleResultsBanner()
+        self.stale_results_banner.rerun_requested.connect(self.on_run)
+        # Under it: says when the run shown has a finding that makes its results invalid or partial (HF-01).
+        self.run_problems_banner = RunProblemsBanner()
+        self.run_problems_banner.problems_requested.connect(self._show_problems_panel)
+        self._shown_run_sha256: str | None = None  # the scenario hash of the run the views show
+
+        # The inspector on the right (UI overhaul plan §5.1, M2b): the
+        # focused field. Explain (what the scenario does) is the Scenario
+        # tree's first node, Overview (M4b).
+        self.inspector_widget = InspectorWidget()
+        window = weakref.ref(self)  # not the window itself: a closed window must not stay alive through its panel
+        self.inspector_widget.source_provider = lambda: (window()._inspector_sources() if window() is not None
+                                                         else (None, []))
+        self.side_dock = self._make_dock("Inspector", "inspectorDock", self.inspector_widget)
+        # How a computed number was reached (transparency plan, Phase 4b): a
+        # tab beside the Inspector, hidden until a page's Show calculation.
+        self.calculation_panel = CalculationPanel()
+        self._trace_panel_used = False  # the first "How was this computed?" shows the Inspector too
+        # The Trace panel (decision TR-22, slice TR-R1a-26): the Calculation panel's new name; its object name stays,
+        # so a saved layout still places it.
+        self.calculation_dock = self._make_dock("Trace", "calculationDock", self.calculation_panel)
+        self.tabifyDockWidget(self.side_dock, self.calculation_dock)
+        self.calculation_panel.source_requested.connect(self.open_source)
+        self.calculation_panel.model_page_requested.connect(self.open_model_page)
+        # The Problems panel, at the bottom (M2b): what does not validate or
+        # looks implausible, as a table; Enter or a double-click goes to the field.
+        self._error_count: int | None = None  # the errors last counted: None until the first count
+        self.problems_widget = ProblemsWidget()
+        self.problems_widget.activated.connect(self._on_problem_activated)
+        self.problems_widget.counts_changed.connect(self._on_problem_counts)
+        self.problems_dock = self._make_dock("Problems", "problemsDock", self.problems_widget,
+                                             area=Qt.DockWidgetArea.BottomDockWidgetArea)
+
+        self._manual_dialog = None  # Help > User Manual's window, once opened
+        self._model_dialog = None  # the Calculation panel's Open model page: Help's window of a model page
+        self._licences_dialog = None  # Help > Third-Party Licences' window, once opened
+        self._about_dialog = None  # Help > About's window, once opened
+        self._history_window = None  # File > Change History's window, once opened
+        self._link_budget_window = None  # Tools > Link Budget at a Geometry's window, once opened (FA-13)
+        self._reproduction = None  # Exports > Reproduce a bundle...: the one going (gui.reproduce_bundle, FA-14)
+        self._project_job = None  # File > Export project... or Import project...: the one going (PROJ-04)
+        self._project_report = None  # the last import's report window
+
+        # The top bar: the scenario's name, its state, the last run and the
+        # problem count, always visible (gui.app_shell; docs/ux-audit.md U-04).
+        self.top_bar = TopBar()
+        # The job in the status bar (U-19, M2b): phase, bar, elapsed time,
+        # time left, Cancel. Its bar and time label are the busy indicator
+        # every run updates; the chip beside it says the run's state.
+        self.run_progress = RunProgressStrip()
+        self.run_progress.cancel_requested.connect(self.on_abort_run)
+        self._busy_label = self.run_progress.time_label
+        self._busy_progress = self.run_progress.bar
+        self.run_chip = StatusChip()
+        # The rail and the areas (gui.shell). Above the run views, the
+        # stale-results banner (U-20) sits over the area shown.
+        self.shell = Shell()
+        self.areas = self.shell.stack
+        self.shell.work_layout.insertWidget(0, self.stale_results_banner)
+        self.shell.work_layout.insertWidget(1, self.run_problems_banner)
+        self.setCentralWidget(self.shell)
+        # The menu bar and the top bar span the window above the panels
+        # (UI audit UI-06): the window's menu widget holds both, so the
+        # Inspector starts under the top bar, not beside it.
+        # Made in the window, so the menu bar watches this window for Alt from the start.
+        self.window_header = QWidget(self)
+        self.window_header.setObjectName("windowHeader")
+        self._menu_bar = QMenuBar(self.window_header)
+        header_layout = QVBoxLayout(self.window_header)
+        header_layout.setContentsMargins(0, 0, 0, 0)
+        header_layout.setSpacing(0)
+        header_layout.addWidget(self._menu_bar)
+        header_layout.addWidget(self.top_bar)
+        self.setMenuWidget(self.window_header)
+        self._run_started_s: float | None = None  # time.monotonic() when the current run started
+
+        self._build_actions()
+        for dock, command in ((self.side_dock, "view.inspector"), (self.problems_dock, "view.problems")):
+            dock.titleBarWidget().set_keys(self.commands[command].keys)  # Close's tooltip names its shortcut
+        self._build_areas()
+        self._show_nothing_open()  # the landing page: Home, with nothing open (_set_scenario_open once built)
+        self.resizeDocks([self.side_dock], [INSPECTOR_WIDTH], Qt.Orientation.Horizontal)  # [px] UI-56
+        self._inspector_width: int | None = None  # [px] the width _fit_inspector gave it; -1: the user's own
+        self.side_dock.visibilityChanged.connect(self._fit_inspector)
+        self.resizeDocks([self.problems_dock], [140], Qt.Orientation.Vertical)  # [px] about four rows
+        self._hide_default_panels()
+        self._default_layout = self.saveState(_LAYOUT_VERSION)
+        self._restore_layout(splitters=False)  # the splitters once their screens are built (_restore_splitters)
+        self._docks_away_for_home: list = []  # the panels Home put aside, shown again when it is left
+        self._quiet_home()
+
+        # Run-in-progress feedback: the progress strip (self.run_progress)
+        # and the status chip, both in the status bar. A run reports its phase
+        # and fraction (RunWorker.phase/fraction: chunks of the propagation,
+        # or the Mission Sequence's steps); a Monte Carlo batch is counted
+        # by its finished cases' files (_poll_monte_carlo), since Basilisk's
+        # Controller has no progress hook.
+        self._busy_elapsed = QElapsedTimer()
+        self._busy_timer = QTimer(self)
+        self._busy_timer.setInterval(200)
+        self._busy_timer.timeout.connect(self._update_busy_elapsed)
+        self.run_problems: list[str] = []  # what _report_run_problem said, newest last
+        self.last_run_seconds = None  # the last run's length [s]
+        self._mc_poll = QTimer(self)
+        self._mc_poll.setInterval(1000)  # [ms] a Monte Carlo case takes seconds at least
+        self._mc_poll.timeout.connect(self._poll_monte_carlo)
+        # Always shown (gui.app_shell; docs/ux-audit.md U-06): the Basilisk
+        # version, checked at start-up (ECSS-Q-ST-80C 6.2.7, decision D5), the
+        # reference data (a click opens the Reference data window), Earth orientation and
+        # the frames. Local files only.
+        self.status_items = StatusBarItems(self)
+        self.basilisk_version_label = self.status_items.basilisk_label
+        for widget in (self.run_progress, self.run_chip, *self.status_items.widgets):
+            self.statusBar().addPermanentWidget(widget)
+        self.status_items.set_details(self.status_details_action.isChecked())
+        self._refresh_status_chips()
+        # A bound method, not a lambda: a lambda holding self on a child's
+        # signal keeps the window alive until the interpreter exits, and its
+        # web views are then torn down too late (exit segfault, as in #48).
+        self.status_items.data_clicked.connect(self._show_data_panel)
+        # A fetch from Home's card: the status bar shows the job, then the files read again (audit 2026-12 UX-07).
+        self.load_scenario_widget.reference_card.fetch_started.connect(self.status_items.show_fetching)
+        self.status_items.problems_clicked.connect(self.show_problems)
+        self.top_bar.problems_button.clicked.connect(self.show_problems)
+        self.time_cursor_label = QLabel()
+        self.time_cursor_label.setToolTip("The shared time cursor. Click a plot or the Timeline to move it; "
+                                          "Clear time cursor (Alt+Backspace) clears it.")
+        self.time_cursor_label.setVisible(False)
+        self.statusBar().addPermanentWidget(self.time_cursor_label)
+        self.time_cursor.changed.connect(self._on_time_cursor_changed)
+
+        # A file's message names the file; its path is the bar's tooltip
+        # while the message shows (UI audit UI-09, _show_file_message).
+        self.statusBar().showMessage("Ready.")
+
+    def finish_building(self) -> None:
+        """Build the rest of the window now, if it is still waiting (START-1):
+        the areas' screens, their commands and the start-up checks."""
+        if self._build_step != "waiting":
+            return
+        self._build_step = "building"
+        prompt_startup_fetch, check_autosave_recovery = self._start_up_checks
+        self._build_rest(prompt_startup_fetch, check_autosave_recovery)
+        self._build_step = "built"
+        stand_in = self.__dict__.pop("_web_surface_stand_in", None)
+        if stand_in is not None:
+            stand_in.deleteLater()  # the web views hold the window's kind now
+        callbacks, self._when_built = self._when_built, []
+        for callback in callbacks:
+            QTimer.singleShot(0, self, callback)  # queued after the start-up checks, as before START-1
+
+    def when_built(self, callback) -> None:
+        """Call ``callback`` once the whole window is built, from the event
+        loop (as ``QTimer.singleShot(0, ...)`` did before START-1)."""
+        if self._build_step == "built":
+            QTimer.singleShot(0, self, callback)
+        else:
+            self._when_built.append(callback)
+
+    @property
+    def fully_built(self) -> bool:
+        """Whether the whole window is built (START-1)."""
+        return self._build_step == "built"
+
+    def _finish_after_first_paint(self) -> None:
+        """Build the rest once the first screen is painted: the window's
+        first paint request is handled, then the rest is built from the
+        event loop. A window that is never painted (minimised) builds it
+        after a second anyway."""
+        # The rest holds web views (Results, Compare), whose QQuickWidget needs an OpenGL (or Direct3D,
+        # Metal) window. A window made for plain widgets is made again when the first one arrives: the
+        # window flickers and loses the keyboard focus. A hidden stand-in of the same kind makes the window
+        # right the first time, as when the views were there before it was shown (START-7).
+        self._web_surface_stand_in = QQuickWidget(self)
+        self._web_surface_stand_in.hide()
+        self.installEventFilter(self)
+        QTimer.singleShot(_FINISH_BUILD_AFTER_MS, self, self.finish_building)
+
+    def __getattr__(self, name: str):
+        """Only reached for a name the window does not have (yet): while the
+        rest of the window waits (START-1), a part of it asked for builds it
+        first, so every command, signal and test finds the window whole."""
+        if name.startswith("__") or self.__dict__.get("_build_step") != "waiting":
+            raise AttributeError(f"{type(self).__name__!r} object has no attribute {name!r}")
+        self.finish_building()
+        return object.__getattribute__(self, name)
+
+    def _building_first_screen(self) -> bool:
+        """Whether the window builds its first screen now (START-1): the
+        views of the other areas do not exist yet, and nothing builds them."""
+        return self.__dict__.get("_build_step") == "first screen"
+
+    def _build_rest(self, prompt_startup_fetch: bool, check_autosave_recovery: bool) -> None:
+        """The areas' screens, their commands and the start-up checks (START-1)."""
         # the runs kept for comparison, saved in ~/.spacemissionstudio/runs (U-33, decision 5)
         # Read and saved in a worker thread (M5a): the end of a run does not wait for the disk.
         self.run_history = RunHistory(store_root=run_store.default_root(), background=True, parent=self)
         self.run_history.loaded.connect(self._on_runs_loaded)
         self.run_history.saved.connect(self._on_run_saved)
         self.run_history.pruned.connect(self._on_runs_pruned)
-        self._compare_stale = False  # Compare is refreshed when next shown (M5a)
-        self._last_run_scenario: Scenario | None = None  # set in on_run(); fed to mission_dashboard_widget
-        self._last_run_file: dict | None = None  # the unchanged file run (output_provenance.scenario_file_record)
 
         self.scenario_editor = ScenarioEditorWidget()
         # Through a weak reference: a lambda holding the window would make a
@@ -189,25 +431,13 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.scenario_editor.reset_to_default()
         self.scenario_editor.changed.connect(self._mark_dirty)
         self.scenario_editor.changed.connect(self._refresh_scenario_explainer)
-        # Undo and redo (gui.undo_history): one snapshot per settled edit.
-        self._history = ScenarioHistory()
-        self._restoring_history = False
+        # Undo and redo (gui.undo_history): one snapshot per settled edit (the history: _build_first_screen).
         self._history_timer = QTimer(self)
         self._history_timer.setSingleShot(True)
         self._history_timer.setInterval(_HISTORY_SETTLE_MS)
         self._history_timer.timeout.connect(self._record_history)
         self.scenario_editor.changed.connect(self._schedule_history)
         self._history.reset(self._editor_state())
-
-        self.load_scenario_widget = LoadScenarioWidget()
-        self.load_scenario_widget.path_chosen.connect(self._on_load_scenario_path_chosen)
-        self.load_scenario_widget.scenario_customized.connect(self._on_load_scenario_customized)
-        self.load_scenario_widget.blank_requested.connect(self.on_new)
-        # After a crash, Home's Recovered work card (home screen review 2026-12, rule 5): no box at start-up.
-        self._recovery_info = None  # an autosave.RecoveryInfo while the card waits for Restore or Discard
-        self._recovery_on_disk = False
-        self.load_scenario_widget.recovered_card.restore_requested.connect(self._restore_recovery)
-        self.load_scenario_widget.recovered_card.discard_requested.connect(self._discard_recovery)
 
         self.results_widget = ResultsWidget()
         self.mission_dashboard_widget = MissionDashboardWidget()
@@ -216,8 +446,6 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.results_widget.command_summary_of = self.mission_output_widget.summary_of
         self.data_panel_widget = DataPanelWidget(load=False)  # read in a worker below (M9)
         self.event_timeline_widget = EventTimelineWidget()
-        # One time cursor for every view of a run (UX/UI guidelines).
-        self.time_cursor = TimeCursor(self)
         self.event_timeline_widget.set_time_cursor(self.time_cursor)
         self.results_widget.set_time_cursor(self.time_cursor)
         self.mission_dashboard_widget.set_time_cursor(self.time_cursor)
@@ -241,15 +469,6 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.reports_views = TabWidget()
         self.reports_views.setObjectName("reportsViews")
         self.reports_views.addTab(self.exports_page, "All exports")
-
-        # Above every run view: says when the results shown are from an
-        # earlier version of the scenario (docs/ux-audit.md U-20).
-        self.stale_results_banner = StaleResultsBanner()
-        self.stale_results_banner.rerun_requested.connect(self.on_run)
-        # Under it: says when the run shown has a finding that makes its results invalid or partial (HF-01).
-        self.run_problems_banner = RunProblemsBanner()
-        self.run_problems_banner.problems_requested.connect(self._show_problems_panel)
-        self._shown_run_sha256: str | None = None  # the scenario hash of the run the views show
 
         # The workspace (UI overhaul plan §5.1): a navigation rail of areas
         # (gui.shell), the top bar above them, the inspector on the right, Problems below,
@@ -426,29 +645,11 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.results_widget.set_runs(self._listed_runs(), None)
         self._refresh_compare_tab()
 
-        # The inspector on the right (UI overhaul plan §5.1, M2b): the
-        # focused field. Explain (what the scenario does) is the Scenario
-        # tree's first node, Overview (M4b).
-        self.inspector_widget = InspectorWidget()
-        window = weakref.ref(self)  # not the window itself: a closed window must not stay alive through its panel
-        self.inspector_widget.source_provider = lambda: (window()._inspector_sources() if window() is not None
-                                                         else (None, []))
-        self.side_dock = self._make_dock("Inspector", "inspectorDock", self.inspector_widget)
-        # How a computed number was reached (transparency plan, Phase 4b): a
-        # tab beside the Inspector, hidden until a page's Show calculation.
-        self.calculation_panel = CalculationPanel()
-        self._trace_panel_used = False  # the first "How was this computed?" shows the Inspector too
-        # The Trace panel (decision TR-22, slice TR-R1a-26): the Calculation panel's new name; its object name stays,
-        # so a saved layout still places it.
-        self.calculation_dock = self._make_dock("Trace", "calculationDock", self.calculation_panel)
-        self.tabifyDockWidget(self.side_dock, self.calculation_dock)
         for page in (self.budget_widget, self.lifetime_widget, self.mission_dashboard_widget, self.results_overview,
                      self.event_timeline_widget, self.results_widget, self.budgets_views, self.thermal_widget):
             page.calculation_requested.connect(self.show_calculation)
         self.monte_carlo_results_widget.calculation_requested.connect(self.show_calculation)
         self.scenario_explainer_widget.calculation_requested.connect(self.show_calculation)
-        self.calculation_panel.source_requested.connect(self.open_source)
-        self.calculation_panel.model_page_requested.connect(self.open_model_page)
         self.scenario_explainer_widget.setMaximumWidth(CONTENT_MAX_WIDTH_PX)
         # The analysis pages of R1b (TR-R1b-07 to TR-R1b-10): their figures open their traces too.
         for page in (self.design_checks_widget, self.model_analyses_widget, self.lifetime_widget.reentry_section,
@@ -457,14 +658,6 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.overview_item = self.scenario_editor.page_tree.add_page("Overview", self.scenario_explainer_widget,
                                                                      index=0)
         self.scenario_explainer_widget.explained.connect(self._on_explained)
-        # The Problems panel, at the bottom (M2b): what does not validate or
-        # looks implausible, as a table; Enter or a double-click goes to the field.
-        self._error_count: int | None = None  # the errors last counted: None until the first count
-        self.problems_widget = ProblemsWidget()
-        self.problems_widget.activated.connect(self._on_problem_activated)
-        self.problems_widget.counts_changed.connect(self._on_problem_counts)
-        self.problems_dock = self._make_dock("Problems", "problemsDock", self.problems_widget,
-                                             area=Qt.DockWidgetArea.BottomDockWidgetArea)
         self.scenario_editor.problems_changed.connect(self._on_problems_changed)
         app = QApplication.instance()
         if app is not None:
@@ -474,15 +667,6 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # The reference data files, with their downloads, imports and
         # rollbacks: a window of its own the status bar's entry opens.
         self.data_dialog = make_window(QDialog(self))
-        self._manual_dialog = None  # Help > User Manual's window, once opened
-        self._model_dialog = None  # the Calculation panel's Open model page: Help's window of a model page
-        self._licences_dialog = None  # Help > Third-Party Licences' window, once opened
-        self._about_dialog = None  # Help > About's window, once opened
-        self._history_window = None  # File > Change History's window, once opened
-        self._link_budget_window = None  # Tools > Link Budget at a Geometry's window, once opened (FA-13)
-        self._reproduction = None  # Exports > Reproduce a bundle...: the one going (gui.reproduce_bundle, FA-14)
-        self._project_job = None  # File > Export project... or Import project...: the one going (PROJ-04)
-        self._project_report = None  # the last import's report window
         self.mission_dashboard_widget.what_if_requested.connect(self.on_link_budget_what_if)
         self.compare_widget.export_changed.connect(self._refresh_comparison_command)
         self.data_dialog.setWindowTitle("Reference data")
@@ -491,100 +675,17 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         data_layout.addWidget(self.data_panel_widget)
         self._refresh_scenario_explainer()  # initial paint for the default scenario reset_to_default() just set up
 
-        # The top bar: the scenario's name, its state, the last run and the
-        # problem count, always visible (gui.app_shell; docs/ux-audit.md U-04).
-        self.top_bar = TopBar()
-        # The job in the status bar (U-19, M2b): phase, bar, elapsed time,
-        # time left, Cancel. Its bar and time label are the busy indicator
-        # every run updates; the chip beside it says the run's state.
-        self.run_progress = RunProgressStrip()
-        self.run_progress.cancel_requested.connect(self.on_abort_run)
-        self._busy_label = self.run_progress.time_label
-        self._busy_progress = self.run_progress.bar
-        self.run_chip = StatusChip()
-        # The rail and the areas (gui.shell). Above the run views, the
-        # stale-results banner (U-20) sits over the area shown.
-        self.shell = Shell()
-        self.areas = self.shell.stack
-        self.shell.work_layout.insertWidget(0, self.stale_results_banner)
-        self.shell.work_layout.insertWidget(1, self.run_problems_banner)
-        self.setCentralWidget(self.shell)
-        # The menu bar and the top bar span the window above the panels
-        # (UI audit UI-06): the window's menu widget holds both, so the
-        # Inspector starts under the top bar, not beside it.
-        # Made in the window, so the menu bar watches this window for Alt from the start.
-        self.window_header = QWidget(self)
-        self.window_header.setObjectName("windowHeader")
-        self._menu_bar = QMenuBar(self.window_header)
-        header_layout = QVBoxLayout(self.window_header)
-        header_layout.setContentsMargins(0, 0, 0, 0)
-        header_layout.setSpacing(0)
-        header_layout.addWidget(self._menu_bar)
-        header_layout.addWidget(self.top_bar)
-        self.setMenuWidget(self.window_header)
-        self._run_started_s: float | None = None  # time.monotonic() when the current run started
-
-        self._build_actions()
-        for dock, command in ((self.side_dock, "view.inspector"), (self.problems_dock, "view.problems")):
-            dock.titleBarWidget().set_keys(self.commands[command].keys)  # Close's tooltip names its shortcut
-        self._build_areas()
+        self._fill_commands()  # the commands of the views just built
+        self._fill_areas()  # their screens in the areas
         self._set_scenario_open(False)  # the landing page: Home, with nothing open
-        self.resizeDocks([self.side_dock], [INSPECTOR_WIDTH], Qt.Orientation.Horizontal)  # [px] UI-56
-        self._inspector_width: int | None = None  # [px] the width _fit_inspector gave it; -1: the user's own
-        self.side_dock.visibilityChanged.connect(self._fit_inspector)
-        self.resizeDocks([self.problems_dock], [140], Qt.Orientation.Vertical)  # [px] about four rows
-        self._hide_default_panels()
-        self._default_layout = self.saveState(_LAYOUT_VERSION)
-        self._restore_layout()
-        self._docks_away_for_home: list = []  # the panels Home put aside, shown again when it is left
-        self._quiet_home()
-
-        # Run-in-progress feedback: the progress strip (self.run_progress)
-        # and the status chip, both in the status bar. A run reports its phase
-        # and fraction (RunWorker.phase/fraction: chunks of the propagation,
-        # or the Mission Sequence's steps); a Monte Carlo batch is counted
-        # by its finished cases' files (_poll_monte_carlo), since Basilisk's
-        # Controller has no progress hook.
-        self._busy_elapsed = QElapsedTimer()
-        self._busy_timer = QTimer(self)
-        self._busy_timer.setInterval(200)
-        self._busy_timer.timeout.connect(self._update_busy_elapsed)
-        self.run_problems: list[str] = []  # what _report_run_problem said, newest last
-        self.last_run_seconds = None  # the last run's length [s]
-        self._mc_poll = QTimer(self)
-        self._mc_poll.setInterval(1000)  # [ms] a Monte Carlo case takes seconds at least
-        self._mc_poll.timeout.connect(self._poll_monte_carlo)
-        # Always shown (gui.app_shell; docs/ux-audit.md U-06): the Basilisk
-        # version, checked at start-up (ECSS-Q-ST-80C 6.2.7, decision D5), the
-        # reference data (a click opens the Reference data window), Earth orientation and
-        # the frames. Local files only.
-        self.status_items = StatusBarItems(self)
-        self.basilisk_version_label = self.status_items.basilisk_label
-        for widget in (self.run_progress, self.run_chip, *self.status_items.widgets):
-            self.statusBar().addPermanentWidget(widget)
-        self.status_items.set_details(self.status_details_action.isChecked())
-        self._refresh_status_chips()
-        # A bound method, not a lambda: a lambda holding self on a child's
-        # signal keeps the window alive until the interpreter exits, and its
-        # web views are then torn down too late (exit segfault, as in #48).
-        self.status_items.data_clicked.connect(self._show_data_panel)
+        self._restore_splitters()
         self.data_panel_widget.refreshed.connect(self._on_reference_data_read)
         self.data_panel_widget.read_failed.connect(self.status_items.show_data_read_failure)
-        # A fetch from Home's card: the status bar shows the job, then the files read again (audit 2026-12 UX-07).
-        self.load_scenario_widget.reference_card.fetch_started.connect(self.status_items.show_fetching)
         self.load_scenario_widget.reference_card.fetched.connect(self.data_panel_widget.refresh_in_background)
         # The files are read in a worker once the window is up (M9: 1.5 s
         # of start-up); the status bar fills in when they are.
         QTimer.singleShot(0, self.data_panel_widget, self.data_panel_widget.read_at_start_up)  # not once closed
-        self.status_items.problems_clicked.connect(self.show_problems)
-        self.top_bar.problems_button.clicked.connect(self.show_problems)
         self._on_problems_changed(self.scenario_editor.problem_rows())
-        self.time_cursor_label = QLabel()
-        self.time_cursor_label.setToolTip("The shared time cursor. Click a plot or the Timeline to move it; "
-                                          "Clear time cursor (Alt+Backspace) clears it.")
-        self.time_cursor_label.setVisible(False)
-        self.statusBar().addPermanentWidget(self.time_cursor_label)
-        self.time_cursor.changed.connect(self._on_time_cursor_changed)
 
         # Design-philosophy roadmap item M4 (docs/ux_roadmap.md):
         # autosave/crash-recovery for scenario edits -- see
@@ -600,9 +701,6 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self._autosave_timer.timeout.connect(self._on_autosave_tick)
         self._autosave_timer.start()
 
-        # A file's message names the file; its path is the bar's tooltip
-        # while the message shows (UI audit UI-09, _show_file_message).
-        self.statusBar().showMessage("Ready.")
         self._update_window_title()
 
         if check_autosave_recovery:
@@ -644,6 +742,72 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             self.load_scenario_widget.reference_card.setVisible(False)
 
     # -- commands: the action registry (gui.actions) ----------------------------
+    # The Pointing page's commands (decision FA-2): id, label, the page's action (an attribute of
+    # BudgetsViews.pointing_page), keys, tip.
+    _POINTING_COMMANDS = (
+        ("budgets.pointing.add_budget", "Add pointing budget", "add_pointing_action", None,
+         "Give the spacecraft shown an empty pointing error budget (Budgets › Pointing)."),
+        ("budgets.pointing.add_requirement", "Add pointing requirement", "add_requirement_action",
+         "Ctrl+Shift+E", "Add a requirement to the pointing budget: its index, axis, limit and probability."),
+        ("budgets.pointing.remove_requirement", "Remove pointing requirement",
+         "remove_requirement_action", None,
+         "Remove the requirement picked in Budgets › Pointing (Undo brings it back)."),
+        ("budgets.pointing.add_contributor", "Add pointing contributor", "add_contributor_action",
+         "Ctrl+Shift+T", "Add a source of pointing error to the budget, with its behaviour and spread."),
+        ("budgets.pointing.remove_contributor", "Remove pointing contributor",
+         "remove_contributor_action", None,
+         "Remove the contributor picked in Budgets › Pointing (Undo brings it back)."),
+        ("budgets.pointing.add_sensors", "Add scenario sensors to pointing budget", "add_sensors_action",
+         None, "Add the spacecraft's star trackers, gyroscopes and sun sensors as knowledge contributors, "
+               "with their noise and its source."))
+    # The Spacecraft and Ground stations pages' buttons as commands (decision FA-3): id, label, the button
+    # (its path from ScenarioEditorWidget), tip.
+    _SCENARIO_BUTTON_COMMANDS = (
+        ("scenario.add_spacecraft", "Add spacecraft", "spacecraft_list.add_button",
+         "Add a spacecraft built from scratch (Scenario › Spacecraft › Add)."),
+        ("scenario.spacecraft_from_template", "New spacecraft from template...",
+         "spacecraft_list.new_from_template_button",
+         "Add a spacecraft from a ready-made one: a CubeSat, a smallsat, an Earth observation satellite, ..."),
+        ("scenario.generate_constellation", "Generate Walker constellation...",
+         "spacecraft_list.generate_constellation_button",
+         "Add a Walker delta or star constellation of copies of a spacecraft."),
+        ("scenario.generate_phasing_formation", "Generate phasing formation...",
+         "spacecraft_list.generate_phasing_formation_button",
+         "Add a follower that flies at a set along-track distance behind a chosen spacecraft."),
+        ("scenario.generate_roe_formation", "Generate ROE formation...",
+         "spacecraft_list.generate_roe_formation_button",
+         "Add a follower set by relative orbital elements, for example a passively safe helix."),
+        ("scenario.add_ground_station", "Add ground station", "ground_station_list.add_button",
+         "Add a ground station and open its page (Scenario › Ground stations › Add)."))
+    # The analyses and tools that show a page: id, category, label, the page (a window attribute), area, tip.
+    _PAGE_COMMANDS = (
+        ("analyses.end_of_life", "Analyses", "&End of Life", "lifetime_widget", "run",
+         "Re-entry and deorbit estimates."),
+        ("analyses.budget", "Analyses", "&Budget", "budget_widget", "budgets",
+         "Delta-V and propellant budgets: Budgets › Propellant."),
+        ("analyses.design_checks", "Analyses", "&Design Checks", "design_checks_widget", "run",
+         "The 3D model's fields of view, thrusters, mass budget and launcher envelope."),
+        ("analyses.thermal", "Analyses", "&Thermal", "thermal_widget", "run",
+         "Solve the spacecraft's thermal model on the last run: temperatures, heat flows, heaters."),
+        ("analyses.plan", "Analyses", "&Plan", "plan_widget", "run",
+         "Plan the scenario's operations: activities, passes, resources; fly, verify and export the plan."),
+        ("tools.flight_software", "Tools", "&Flight Software", "flight_software_widget", "software",
+         "Export the flight software, run SIL: Software › Projects."),
+        ("tools.reference_data", "Tools", "&Reference Data...", "data_panel_widget", "settings",
+         "The data files, downloads and imports."))
+    # The Budgets area's commands that are its views' own actions: id, the text until the view is built, tip.
+    _BUDGETS_COMMANDS = (
+        ("budgets.add_item", "Add equipment item",
+         "Add an item to the equipment list of the spacecraft shown (Budgets › Equipment)."),
+        ("budgets.remove_item", "Remove equipment item",
+         "Remove the item picked from the equipment list (Undo brings it back)."),
+        ("budgets.copy_csv", "Copy as CSV",
+         "Copy the table of the Budgets page shown as CSV, with the scenario's provenance."))
+    # The views that can open in a window of their own (gui.breakout): id and title, in their menu's order.
+    _BREAKOUT_VIEWS = (("3d_view", "3D View"), ("thermal", "Thermal"), ("budgets", "Budgets"), ("map", "Map"))
+    # Results › Plots › Export... › Export all's run exports in File (decision FA-4): id, the view's action.
+    _VIEW_ACTION_COMMANDS = (("file.export_bundle", "export_bundle_action"), ("file.export_oem", "export_oem_action"))
+
     def _build_actions(self) -> None:
         """Every command of the window, in one registry: the command
         palette, the area headers, the top bar, the shortcut list and the
@@ -769,9 +933,9 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             category="Run", area="run", qicon=toolbar_icon("open-monte-carlo"),
             tip="Show the batch an earlier Monte Carlo run saved in a folder.")
         # The Monte Carlo view's own action (its button and right-click menu); its shortcut is the window's.
-        self.run_case_action = add(
-            "run.monte_carlo_case", "Run this case", None, category="Run", area="results",
-            action=self.monte_carlo_results_widget.run_case_action, tip=RUN_CASE_TIP,
+        # Its place now, the view's action once the view is built (START-1, _fill_commands).
+        registry.reserve(
+            "run.monte_carlo_case", "Run this case", None, category="Run", area="results", tip=RUN_CASE_TIP,
             keywords=("Monte Carlo case", "replay", "reproduce a case", "rerun"))
         self.clear_cursor_action = add(
             "run.clear_cursor", "Clear &time cursor", self.time_cursor.clear, category="Run", area="results",
@@ -793,81 +957,28 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             "tools.ccsds_check", "Check a CCSDS &file...", self.on_check_ccsds_file, category="Tools",
             area="reports", keywords=("OPM", "OMM", "OEM", "validate"),
             tip="Check an OPM, OMM or OEM against CCSDS 502.0-B-3: each issue with its line and clause.")
-        for command_id, category, label, widget, area, tip in (
-                ("analyses.end_of_life", "Analyses", "&End of Life", self.lifetime_widget, "run",
-                 "Re-entry and deorbit estimates."),
-                ("analyses.budget", "Analyses", "&Budget", self.budget_widget, "budgets",
-                 "Delta-V and propellant budgets: Budgets › Propellant."),
-                ("analyses.design_checks", "Analyses", "&Design Checks", self.design_checks_widget, "run",
-                 "The 3D model's fields of view, thrusters, mass budget and launcher envelope."),
-                ("analyses.thermal", "Analyses", "&Thermal", self.thermal_widget, "run",
-                 "Solve the spacecraft's thermal model on the last run: temperatures, heat flows, heaters."),
-                ("analyses.plan", "Analyses", "&Plan", self.plan_widget, "run",
-                 "Plan the scenario's operations: activities, passes, resources; fly, verify and export the plan."),
-                ("tools.flight_software", "Tools", "&Flight Software", self.flight_software_widget, "software",
-                 "Export the flight software, run SIL: Software › Projects."),
-                ("tools.reference_data", "Tools", "&Reference Data...", self.data_panel_widget, "settings",
-                 "The data files, downloads and imports.")):
-            # A bound method, not a lambda holding the window (see the status bar's).
-            add(command_id, label, self._on_page_action, category=category, area=area, tip=tip).setData(widget)
+        for command_id, category, label, _widget, area, tip in self._PAGE_COMMANDS:
+            # A bound method, not a lambda holding the window (see the status bar's). The page as its data once
+            # it is built (START-1, _fill_commands).
+            add(command_id, label, self._on_page_action, category=category, area=area, tip=tip)
         # The Budgets area's commands: the Equipment page's and the area's own actions. Their
         # shortcuts are the window's; Remove and Copy act on the page shown, else show it.
-        equipment = self.budgets_views.equipment_page
-        for command_id, action, tip in (
-                ("budgets.add_item", equipment.add_item_action,
-                 "Add an item to the equipment list of the spacecraft shown (Budgets › Equipment)."),
-                ("budgets.remove_item", equipment.remove_item_action,
-                 "Remove the item picked from the equipment list (Undo brings it back)."),
-                ("budgets.copy_csv", self.budgets_views.copy_action,
-                 "Copy the table of the Budgets page shown as CSV, with the scenario's provenance.")):
-            add(command_id, action.text(), self._on_budgets_command, category="Budgets", area="budgets",
-                action=action, tip=tip, keywords=("equipment list", "power budget", "mass budget"))
+        # Their places now, the views' actions once the Budgets area is built (START-1, _fill_commands).
+        for command_id, text, tip in self._BUDGETS_COMMANDS:
+            registry.reserve(command_id, text, self._on_budgets_command, category="Budgets", area="budgets", tip=tip,
+                             keywords=("equipment list", "power budget", "mass budget"))
         # The Pointing page's commands (decision FA-2): window actions that show the page first (it is filled
         # from the scenario when shown), then do the page's own action. The page's buttons show the keys too.
-        pointing = self.budgets_views.pointing_page
-        for command_id, label, page_action, keys, tip in (
-                ("budgets.pointing.add_budget", "Add pointing budget", pointing.add_pointing_action, None,
-                 "Give the spacecraft shown an empty pointing error budget (Budgets › Pointing)."),
-                ("budgets.pointing.add_requirement", "Add pointing requirement", pointing.add_requirement_action,
-                 "Ctrl+Shift+E", "Add a requirement to the pointing budget: its index, axis, limit and probability."),
-                ("budgets.pointing.remove_requirement", "Remove pointing requirement",
-                 pointing.remove_requirement_action, None,
-                 "Remove the requirement picked in Budgets › Pointing (Undo brings it back)."),
-                ("budgets.pointing.add_contributor", "Add pointing contributor", pointing.add_contributor_action,
-                 "Ctrl+Shift+T", "Add a source of pointing error to the budget, with its behaviour and spread."),
-                ("budgets.pointing.remove_contributor", "Remove pointing contributor",
-                 pointing.remove_contributor_action, None,
-                 "Remove the contributor picked in Budgets › Pointing (Undo brings it back)."),
-                ("budgets.pointing.add_sensors", "Add scenario sensors to pointing budget", pointing.add_sensors_action,
-                 None, "Add the spacecraft's star trackers, gyroscopes and sun sensors as knowledge contributors, "
-                       "with their noise and its source.")):
+        for command_id, label, _page_action, keys, tip in self._POINTING_COMMANDS:
+            # The page's action (its icon and data) once the Budgets area is built (START-1, _fill_commands).
             add(command_id, label, self._on_pointing_command, category="Budgets", area="budgets", shortcut=keys,
-                qicon=page_action.icon(), tip=tip,
-                keywords=("pointing error budget", "pointing budget")).setData(page_action)
-            if keys:
-                page_action.setToolTip(f"{page_action.text()} ({keys})")
+                tip=tip, keywords=("pointing error budget", "pointing budget"))
         # The Spacecraft and Ground stations pages' buttons as commands (decision FA-3): the page shows,
         # then its button is clicked, so the command does what the button does, with its rules.
-        spacecraft = self.scenario_editor.spacecraft_list
-        for command_id, label, button, tip in (
-                ("scenario.add_spacecraft", "Add spacecraft", spacecraft.add_button,
-                 "Add a spacecraft built from scratch (Scenario › Spacecraft › Add)."),
-                ("scenario.spacecraft_from_template", "New spacecraft from template...",
-                 spacecraft.new_from_template_button, "Add a spacecraft from a ready-made one: a CubeSat, a smallsat, "
-                                                      "an Earth observation satellite, ..."),
-                ("scenario.generate_constellation", "Generate Walker constellation...",
-                 spacecraft.generate_constellation_button,
-                 "Add a Walker delta or star constellation of copies of a spacecraft."),
-                ("scenario.generate_phasing_formation", "Generate phasing formation...",
-                 spacecraft.generate_phasing_formation_button,
-                 "Add a follower that flies at a set along-track distance behind a chosen spacecraft."),
-                ("scenario.generate_roe_formation", "Generate ROE formation...",
-                 spacecraft.generate_roe_formation_button,
-                 "Add a follower set by relative orbital elements, for example a passively safe helix."),
-                ("scenario.add_ground_station", "Add ground station", self.scenario_editor.ground_station_list.add_button,
-                 "Add a ground station and open its page (Scenario › Ground stations › Add).")):
+        for command_id, label, _button, tip in self._SCENARIO_BUTTON_COMMANDS:
+            # The button as its data once the Scenario area is built (START-1, _fill_commands).
             add(command_id, label, self._on_scenario_button_command, category="Scenario", area="scenario", tip=tip,
-                keywords=("spacecraft", "constellation", "formation", "ground station")).setData(button)
+                keywords=("spacecraft", "constellation", "formation", "ground station"))
         # Scenario › Operations (decision FA-21): the section, and a record of its lists, each shown on its page.
         for command_id, label, page, tip in (
                 ("scenario.add_operations", "Add operations section", "",
@@ -882,20 +993,19 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                  "Add a what-if event (a lost pass, an outage, ...) that Replan applies, and open its form.")):
             add(command_id, label, self._on_operations_command, category="Scenario", area="scenario", tip=tip,
                 keywords=("operations", "plan", "activity", "target", "request", "what-if")).setData(page)
-        self.scenario_editor.operations_presence_changed.connect(self._refresh_operations_commands)
         # Results › Plots › Export... › Export all's run exports, also in File (decision FA-4): window actions that do the
         # view's own actions, on whenever the view's Export all is.
-        for command_id, label, view_action, tip in (
-                ("file.export_bundle", "Export reproduction bundle...", self.results_widget.export_bundle_action,
+        for command_id, label, tip in (
+                ("file.export_bundle", "Export reproduction bundle...",
                  "The run shown as a folder that 'spacemissionstudio reproduce' runs again and compares: every "
                  "series as CSV, the provenance, the scenario as run and copies of the files it refers to."),
-                ("file.export_oem", "Export ephemeris as CCSDS OEM...", self.results_widget.export_oem_action,
+                ("file.export_oem", "Export ephemeris as CCSDS OEM...",
                  "Each spacecraft's recorded states in the run shown as a CCSDS OEM, for another flight-dynamics "
                  "tool.")):
+            # The view's action as its data once Results is built (START-1, _fill_commands).
             add(command_id, label, self._on_view_action_command, category="File", area="results", tip=tip,
-                keywords=("export", "run --bundle", "run --oem")).setData(view_action)
+                keywords=("export", "run --bundle", "run --oem"))
             self.commands.set_available(command_id, _NO_RUN_SHOWN)
-        self.results_widget.run_exports_changed.connect(self._refresh_run_export_commands)
         # The command line's compare --out, reproduce, link-budget and spaceweather-resolve in the app (FA-11 to
         # FA-14). None is frequent enough for keys of its own.
         add("file.export_comparison", "Export run comparison...", self.on_export_comparison, category="File",
@@ -924,7 +1034,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             tip="Show or hide the inspector: the focused field.").triggered.connect(
                 self._on_dock_toggled)
         add("view.explain", "E&xplain", self._on_page_action, category="View", area="global",
-            tip="What the scenario does: Scenario › Overview.").setData(self.scenario_explainer_widget)
+            tip="What the scenario does: Scenario › Overview.")  # its page as data: _fill_commands
         add("view.calculation", "&Trace", None, category="View", area="global",
             action=self.calculation_dock.toggleViewAction(),
             keywords=("how computed", "calculation", "why", "equation", "source", "provenance"),
@@ -944,8 +1054,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             "view.breakout", OPEN_TEXT, self._on_breakout_command, category="Own Windows", area="global",
             shortcut=BREAKOUT_SHORTCUT, qicon=icon("external-link"), keywords=("separate window", "detach", "dock"),
             tip=self._BREAKOUT_TIP)
-        for view_id in self.breakouts.ids():
-            title = self.breakouts.title(view_id)
+        for view_id, title in self._BREAKOUT_VIEWS:
             add(f"view.window.{view_id}", self._breakout_text(view_id), self._on_window_command, category="Own Windows",
                 area="global", keywords=("separate window", "detach", "dock", title),
                 tip=f"{title} in a window of its own, beside the main window, or back in the main window. "
@@ -990,9 +1099,10 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             self.theme_actions[value] = action
         # The Results time cursor from the keyboard: the views' own actions,
         # whose shortcuts work while Results has the focus.
-        for action in self.results_widget.cursor_actions:
-            add(f"cursor.{action.text().lower().replace(' ', '_')}", action.text(), None, category="Time Cursor",
-                area="results", action=action, on_window=False, tip=action.toolTip())
+        # Their places now, the view's actions once Results is built (START-1, _fill_commands).
+        for text, _keys, _method, _amount in ResultsWidget._CURSOR_KEYS:
+            registry.reserve(self._cursor_command(text), text, None, category="Time Cursor", area="results",
+                             on_window=False)
 
         self.manual_action = add(
             "help.manual", "&User Manual", self.on_user_manual, category="Help", area="help",
@@ -1055,14 +1165,14 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
     def _build_areas(self) -> None:
         """The rail's areas, each hosting its screens unchanged (decision of
         M2a), with the area's commands in its header; Ctrl+1 to Ctrl+9
-        open the nine of the top (Budgets is Ctrl+5: decision B-11)."""
-        contents = {"home": self.load_scenario_widget, "scenario": self.scenario_editor, "run": self.run_views,
-                    "results": self.results_views, "budgets": self.budgets_views,
-                    "timeline": self.event_timeline_widget, "reports": self.reports_views,
-                    "thermal": self.thermal_workspace, "software": self.software_workspace}
+        open the nine of the top (Budgets is Ctrl+5: decision B-11). Home's
+        screen now, the others' once they are built (START-1, _fill_areas)."""
         for order, (area_id, icon_name, label) in enumerate(self._AREAS):
             keys = f"Ctrl+{order + 1}"
-            self.shell.register(area_id, icon_name, label, contents[area_id], order, keys=keys)
+            if area_id == "home":
+                self.shell.register(area_id, icon_name, label, self.load_scenario_widget, order, keys=keys)
+            else:
+                self.shell.register(area_id, icon_name, label, None, order, keys=keys, content_later=True)
             action = self.commands.add(f"go.{area_id}", f"Go to {label}", None, category="Go", area=area_id,
                                        shortcut=keys, tip=f"Show the {label} area.",
                                        keywords=self._AREA_KEYWORDS.get(area_id, ()))
@@ -1077,10 +1187,31 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             state.home_requested.connect(self._go_home)
             self.shell.page(area_id).set_empty_state(state)
             self.no_scenario_states[area_id] = state
-        self.settings_page = SettingsPage(self.commands)
-        self.shell.register("settings", "settings", "Settings", self.settings_page, len(self._AREAS), bottom=True)
+        self.shell.register("settings", "settings", "Settings", None, len(self._AREAS), bottom=True,
+                            content_later=True)
         self.shell.register("help", "circle-help", "Help", None, len(self._AREAS) + 1, bottom=True,
                             action=self.manual_action, keys="F1")
+        self.shell.rail.collapsed_changed.connect(self.rail_collapse_action.setChecked)
+        # The menu bar: the same commands, by menu (gui.menu_bar).
+        self.menus = build_menu_bar(self.menuBar(), self.commands, self._on_recent_menu)
+        # Home's Learn (home screen review 2026-12, rule 3): the help commands, folded at the Start column's foot.
+        self.load_scenario_widget.set_learn_actions(
+            [self.commands.action(command_id) for command_id in ("help.manual", "help.how_computes",
+                                                                  "help.shortcuts", "help.palette")])
+        self.shell.show_area("home")  # a new user's first move is picking a template or a file
+        self._refresh_breadcrumbs()
+
+    def _fill_areas(self) -> None:
+        """The areas' screens, their header commands and their signals,
+        once the screens are built (START-1)."""
+        contents = {"scenario": self.scenario_editor, "run": self.run_views,
+                    "results": self.results_views, "budgets": self.budgets_views,
+                    "timeline": self.event_timeline_widget, "reports": self.reports_views,
+                    "thermal": self.thermal_workspace, "software": self.software_workspace}
+        for area_id, content in contents.items():
+            self.shell.page(area_id).set_content(content)
+        self.settings_page = SettingsPage(self.commands)
+        self.shell.page("settings").set_content(self.settings_page)
 
         # Home's own page has New blank scenario and Browse for a file.
         # The Scenario area's Form · JSON toggle (M4b), then its 3D model and change-history commands.
@@ -1115,7 +1246,6 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # Compare, refreshed when shown (M5a): its tab, or the Results area, chosen.
         self.shell.area_changed.connect(self._refresh_compare_if_shown)
         connect_while_alive(self.results_views.currentChanged, self._refresh_compare_if_shown)
-        self.shell.rail.collapsed_changed.connect(self.rail_collapse_action.setChecked)
         self.scenario_editor.page_tree.tree.currentItemChanged.connect(self._refresh_breadcrumbs)
         self.scenario_editor.mode_changed.connect(self._refresh_breadcrumbs)
         for tabs in (self.results_views, self.run_views, self.budgets_views, self.reports_views):
@@ -1124,17 +1254,71 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             workspace.tree.currentItemChanged.connect(self._refresh_breadcrumbs)
         # The thermal page's own tab bar: hidden on Thermal › Analysis (the list names its tabs), shown elsewhere.
         self.breakouts.changed.connect(self.thermal_workspace.refresh_tab_bars)
-        # The menu bar: the same commands, by menu (gui.menu_bar).
-        self.menus = build_menu_bar(self.menuBar(), self.commands, self._on_recent_menu)
-        # Home's Learn (home screen review 2026-12, rule 3): the help commands, folded at the Start column's foot.
-        self.load_scenario_widget.set_learn_actions(
-            [self.commands.action(command_id) for command_id in ("help.manual", "help.how_computes",
-                                                                  "help.shortcuts", "help.palette")])
         self.load_scenario_widget.learn_hidden.connect(self.settings_page.refresh_home_choices)
         self.settings_page.learn_shown_changed.connect(self.load_scenario_widget.show_learn)
-        self.shell.show_area("home")  # a new user's first move is picking a template or a file
         self._refresh_breadcrumbs()
         self._on_run_mode_changed()  # the Run area's mode button has its text too
+
+    def _fill_commands(self) -> None:
+        """The commands that are views' own actions, or that act on a view,
+        once the views are built (START-1): each in the place
+        :meth:`_build_actions` kept for it."""
+        registry = self.commands
+        # The Monte Carlo view's own action (its button and right-click menu); its shortcut is the window's.
+        self.run_case_action = registry.adopt("run.monte_carlo_case", self.monte_carlo_results_widget.run_case_action)
+        for command_id, _category, _label, widget, _area, _tip in self._PAGE_COMMANDS:
+            registry.action(command_id).setData(getattr(self, widget))
+        # The Budgets area's commands: the Equipment page's and the area's own actions. Their
+        # shortcuts are the window's; Remove and Copy act on the page shown, else show it.
+        equipment = self.budgets_views.equipment_page
+        for (command_id, _text, _tip), action in zip(self._BUDGETS_COMMANDS, (
+                equipment.add_item_action, equipment.remove_item_action, self.budgets_views.copy_action)):
+            registry.adopt(command_id, action, text=action.text())
+        # The Pointing page's commands (decision FA-2): window actions that show the page first (it is filled
+        # from the scenario when shown), then do the page's own action. The page's buttons show the keys too.
+        pointing = self.budgets_views.pointing_page
+        for command_id, _label, name, keys, _tip in self._POINTING_COMMANDS:
+            page_action = getattr(pointing, name)
+            action = registry.action(command_id)
+            action.setIcon(page_action.icon())
+            action.setData(page_action)
+            if keys:
+                page_action.setToolTip(f"{page_action.text()} ({keys})")
+        # The Spacecraft and Ground stations pages' buttons (decision FA-3): the command clicks the button.
+        for command_id, _label, path, _tip in self._SCENARIO_BUTTON_COMMANDS:
+            button = self.scenario_editor
+            for name in path.split("."):
+                button = getattr(button, name)
+            registry.action(command_id).setData(button)
+        self.scenario_editor.operations_presence_changed.connect(self._refresh_operations_commands)
+        # Results › Plots › Export... › Export all's run exports, also in File (decision FA-4): window actions
+        # that do the view's own actions, on whenever the view's Export all is.
+        for command_id, name in self._VIEW_ACTION_COMMANDS:
+            registry.action(command_id).setData(getattr(self.results_widget, name))
+        self.results_widget.run_exports_changed.connect(self._refresh_run_export_commands)
+        registry.action("view.explain").setData(self.scenario_explainer_widget)
+        # The Results time cursor from the keyboard: the views' own actions,
+        # whose shortcuts work while Results has the focus.
+        for action in self.results_widget.cursor_actions:
+            registry.adopt(self._cursor_command(action.text()), action, text=action.text(), tip=action.toolTip())
+
+    @staticmethod
+    def _cursor_command(text: str) -> str:
+        """The id of a time cursor command, from its text ("Next sample")."""
+        return f"cursor.{text.lower().replace(' ', '_')}"
+
+    def _show_nothing_open(self) -> None:
+        """The first screen's "nothing open" state (START-1): what
+        :meth:`_set_scenario_open` shows, for the parts already built. The
+        whole switch runs once the rest of the window is built."""
+        for area_id in self._SCENARIO_AREAS:
+            self.shell.page(area_id).show_empty(True)
+        for command_id in (*self._SCENARIO_COMMANDS, *self._OPERATIONS_COMMANDS, "edit.undo", "edit.redo"):
+            self.commands.set_available(command_id, _NO_SCENARIO_OPEN)
+        self._refresh_clear_cursor()
+        self.run_mode_button.setEnabled(False)  # as _set_running leaves it with nothing open
+        self.load_scenario_widget.set_primary(True)
+        self._update_window_title()
 
     # The areas that work on an open scenario: an empty state while none is.
     _SCENARIO_AREAS = ("scenario", "run", "results", "budgets", "timeline", "reports", "thermal", "software")
@@ -1645,6 +1829,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         tree.tree.setCurrentItem(item)
 
     def _on_page_action(self) -> None:
+        self.finish_building()  # the page is the action's data once built (START-1)
         self._show_page(self.sender().data())
 
     def on_open_3d_model(self) -> None:
@@ -1769,6 +1954,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
     def _on_scenario_button_command(self) -> None:
         """A Tools › Scenario command: its page in view, then its button
         clicked (off: the button's reason as a note)."""
+        self.finish_building()  # the button is the action's data once built (START-1)
         button = self.sender().data()
         page = (self.scenario_editor.ground_station_page if button is self.scenario_editor.ground_station_list.add_button
                 else self.scenario_editor.spacecraft_page)
@@ -1820,6 +2006,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
 
     def _on_view_action_command(self) -> None:
         """A File export of the run shown: the view's own action."""
+        self.finish_building()  # the view's action is the data once built (START-1)
         self.sender().data().trigger()
 
     def _refresh_run_export_commands(self, available: bool) -> None:
@@ -1927,11 +2114,30 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self._fit_inspector()
 
     def eventFilter(self, watched, event):  # noqa: N802 -- Qt API name
-        # getattr: a window that Python's garbage collector frees has its attributes cleared before Qt deletes
-        # its children, and their last events still come here (the style-sheet test, Linux CI).
-        if watched is getattr(self, "compare_widget", None) and event.type() == QEvent.Type.Show and self._compare_stale:
+        # From the instance's own attributes, never __getattr__ (it would build the rest of the window in the
+        # middle of an event, START-1); a window that Python's garbage collector frees has its attributes
+        # cleared before Qt deletes its children, and their last events still come here (the style-sheet
+        # test, Linux CI).
+        attributes = self.__dict__
+        if attributes.get("_build_step") == "waiting":
+            self._watch_first_paint(watched, event)
+        if (watched is attributes.get("compare_widget") and event.type() == QEvent.Type.Show
+                and attributes.get("_compare_stale")):
             QTimer.singleShot(0, self, self._refresh_compare_if_shown)
         return super().eventFilter(watched, event)
+
+    def _watch_first_paint(self, watched, event) -> None:
+        """While the rest waits (START-1): once the window is shown, its
+        platform window is watched; its first expose paints the first screen,
+        and the rest is built from the event loop after it."""
+        if watched is self and event.type() == QEvent.Type.Show:
+            handle = self.windowHandle()
+            if handle is not None:
+                handle.installEventFilter(self)
+        elif watched is self.windowHandle() and event.type() == QEvent.Type.Expose and watched.isExposed():
+            watched.removeEventFilter(self)
+            self.removeEventFilter(self)
+            QTimer.singleShot(0, self, self.finish_building)
 
     def _on_delete_run(self, record) -> None:
         """Compare's Delete: forget the run and remove it from disk."""
