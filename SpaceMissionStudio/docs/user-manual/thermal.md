@@ -30,8 +30,25 @@ each part its material.
    In **Orbit only** mode, the page says that thermal needs the
    attitude. Click **Switch to Full attitude** (Undo goes back).
 2. Tick the group **Thermal model**.
-3. Click **Generate from the 3D model**. The model it makes is always
-   meshed.
+3. Click **Generate from the 3D model**. The dialog
+   **Generate the thermal model from the 3D model** opens. Its preview
+   on the right shows the mesh, each node in its own colour.
+4. Change what you need. The preview follows about a third of a second
+   after each change:
+
+   | Choice | What it does |
+   |---|---|
+   | **Element size** | **Auto**: a size for about 4000 elements in all (5 cm on a 150 kg microsatellite). Clear **Auto** to type a size in m |
+   | **Contact coefficient** | **Bare bolted joint** (136 W/(m²·K)), **Joint with a filler** (2640 W/(m²·K)), or **Typed** |
+   | **Contact conductor where two parts touch**, **Mount each enclosed part on its holder** | Clear them to add these conductors yourself |
+   | **Include** | Clear it to leave a part out. The preview draws it grey |
+   | **Node** | Give two parts the same name to put them in one node |
+   | **Element [m]**, **Shell t [m]**, **Shell k [W/(m·K)]** | The part's own mesh. Blank: the model's size, the thickness from the part's mass, the material's conductivity |
+   | **Material**, **Coating** | The node's material (its specific heat) and a coating for all faces of the part |
+
+5. Click **Generate** when the summary under the preview gives the
+   count of nodes and elements. The model is always meshed. The
+   choices are not saved: they go into the tables.
    You should see the tables filled in:
 
    | Item | What the app makes |
@@ -41,12 +58,12 @@ each part its material.
    | A contact conductor | Where two parts touch, over the exact touching area, at the coefficient of a bare bolted joint (136 W/(m^2 K)). A part inside another one (out of the surface model) is mounted over its largest face |
    | A node for each flexible solar array | Named `solar array <name>`, with solar cells on its `cells` face and black paint on its `back` |
 
-4. Connect each array node to the bus yourself: add a conductor of kind
+6. Connect each array node to the bus yourself: add a conductor of kind
    `value` with the conductance of the hinge.
    The app leaves out a model part drawn for an array, with
    **Counts toward the spacecraft's mass** off. So the array does not
    count twice.
-5. On the tab **Faces**, give the faces their optics:
+7. On the tab **Faces**, give the faces their optics:
    - a row with a part and no face covers all the faces of the part;
    - a row with a face (`+z`, `side 1`) overrides it for that face;
    - pick a **Coating** from the library, or type an absorptance and an
@@ -57,7 +74,7 @@ each part its material.
    - mark the radiator faces in the column **Radiator**.
 
    A thin panel has a face on each side, each with its own optics.
-6. Where a property changes with temperature, give a table:
+8. Where a property changes with temperature, give a table:
    - a node's specific heat: double-click its **cp(T)** cell;
    - a `material` conductor's conductivity: select the conductor and
      click **Add a k(T) table...** (or **Edit k(T)...**) under the
@@ -71,7 +88,7 @@ each part its material.
    and holds the end values beyond the ends. On the JSON page the tables
    are `specific_heat_table` (`[[degC, J/(kg K)], ...]`) and
    `conductivity_table` (`[[degC, W/(m K)], ...]`).
-7. On the tab **Couplings**, under **Conductors**, replace the contacts
+9. On the tab **Couplings**, under **Conductors**, replace the contacts
    that are not bolted joints. Choose the **Kind** in the table. Then
    select the row: the form under it shows the inputs of that kind.
 
@@ -80,7 +97,7 @@ each part its material.
    | `value` | A conductance in W/K (standoffs, isolating washers) |
    | `material` | A material or a conductivity, a length and a section: the app computes `k A / L` |
    | `contact` | An area and a coefficient |
-8. Add what the model cannot know:
+10. Add what the model cannot know:
 
    | Tab | Table | What to give |
    |---|---|---|
@@ -90,7 +107,7 @@ each part its material.
    | **Couplings** | **Radiative links** | An effective area between two nodes, when two inner surfaces see each other |
    | **Nodes** | Each node | Its **Operating [°C]** and **Survival [°C]** ranges: double-click the cell and give the lowest and the highest temperature; clear the box for no range |
 
-9. Check the values the solver will use, before you solve. They are in
+11. Check the values the solver will use, before you solve. They are in
    the read-only columns of the tables, in grey:
 
    | Tab | Column | What it is |
@@ -102,7 +119,7 @@ each part its material.
    Hold the pointer over a value to see where it comes from. A cell with
    "—" has no value; hold the pointer over it to see why (a part not in
    the 3D model, an input missing, a cell that does not read yet).
-10. Read the **Problems** panel.
+12. Read the **Problems** panel.
    It lists the faces in no node or without optics. It lists the nodes
    without capacity or without a path to space. It also lists the faces
    that another part can shade ([Shading](#shading)).

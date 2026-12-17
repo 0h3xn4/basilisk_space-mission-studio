@@ -40,6 +40,7 @@ from ..thermal import mesh as mesh_module
 from .model_worker import SerialWorker
 from .theme import set_role
 from .theme.dialogs import prepare
+from .thermal_map import prepare_drawing
 from .widgets import ComboBox, NumberField
 
 #: The table's columns: (heading, tooltip).
@@ -69,7 +70,8 @@ class GenerateThermalDialog(QDialog):
     docstring). ``materials`` are the names the Material and Coating cells
     offer (the library's and the model's)."""
 
-    def __init__(self, spacecraft, base_dir=None, materials: list[str] | tuple = (), parent: QWidget | None = None):
+    def __init__(self, spacecraft, base_dir=None, materials: list[str] | tuple = (), replaces: bool = False,
+                 parent: QWidget | None = None):
         super().__init__(parent)
         self.setWindowTitle("Generate the thermal model from the 3D model")
         self.setModal(True)
@@ -89,7 +91,9 @@ class GenerateThermalDialog(QDialog):
 
         layout = QVBoxLayout(self)
         intro = QLabel("A node per part, always meshed into elements, every face with its material's optics, and "
-                       "contact conductors between parts that touch. Change what you need; the preview follows.")
+                       "contact conductors between parts that touch. Change what you need; the preview follows."
+                       + (" Generate replaces the nodes, faces and conductors; heat pipes, heaters, dissipation and "
+                          "cases are kept." if replaces else ""))
         intro.setWordWrap(True)
         layout.addWidget(intro)
         splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -297,7 +301,10 @@ class GenerateThermalDialog(QDialog):
         def job():
             built = geom if geom is not None else geometry.build(
                 spacecraft.model, base_dir, arrays=list(getattr(spacecraft, "solar_arrays", None) or []))
-            return options, built, generate.generate(spacecraft, base_dir, geom=built, options=options)
+            made = generate.generate(spacecraft, base_dir, geom=built, options=options)
+            if made.mesh is not None:
+                prepare_drawing(made.mesh)  # the triangles and outlines, here and not on the GUI thread
+            return options, built, made
 
         self._worker.request(job)
 

@@ -61,7 +61,6 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QLineEdit,
-    QMessageBox,
     QPushButton,
     QStackedWidget,
     QStyledItemDelegate,
@@ -1036,11 +1035,12 @@ class ThermalGroup(QGroupBox):
         layout = QVBoxLayout(self)
         buttons = QHBoxLayout()
         self.generate_button = QPushButton("Generate from the 3D model")
-        self.generate_button.setToolTip("A node per part with its mass, always meshed into elements of the size "
-                                        "suggested from the model (change it in Element [m]), every face "
+        self.generate_button.setToolTip("Opens the Generate dialog: a node per part with its mass, always meshed "
+                                        "into elements, every face "
                                         "with its material's optics, and a contact conductor between parts that "
                                         "touch (thermal.generate).")
         self.generate_button.clicked.connect(self._on_generate)
+        self.generate_dialog = None  # the Generate dialog last opened (TG-01)
         buttons.addWidget(self.generate_button)
         buttons.addStretch(1)
         layout.addLayout(buttons)
@@ -1489,24 +1489,26 @@ class ThermalGroup(QGroupBox):
             radiation=radiation[0] if radiation and not radiation[0].is_default() else None)
 
     def _on_generate(self) -> None:
-        from ..thermal import generate
+        """Open the Generate dialog (TG-01) on the 3D model; its model
+        replaces the nodes, faces and conductors when it is accepted."""
+        from .thermal_generate_dialog import GenerateThermalDialog
 
         spacecraft = self._spacecraft_provider() if self._spacecraft_provider else None
-        if spacecraft is None or getattr(spacecraft, "model", None) is None:
+        if spacecraft is None or getattr(spacecraft, "model", None) is None or not spacecraft.model.parts:
             self.status_label.setText("Generate needs a 3D model: build or open one first.")
             return
         has_records = any(table.row_count() for table in self.tables.values())
-        if has_records and QMessageBox.question(
-                self, "Replace the thermal model?",
-                "Generating replaces the nodes, faces and conductors with ones from the 3D model; heat pipes, "
-                "heaters, dissipation and cases are kept.") != QMessageBox.StandardButton.Yes:
-            return
-        try:
-            # Always meshed (decision TM-09): the parts cut into elements of the suggested size.
-            generated = generate.generate(spacecraft, self._base_dir_provider() if self._base_dir_provider else None,
-                                          element_size_m="auto")
-        except (ValueError, OSError) as exc:
-            self.status_label.setText(f"Could not generate: {exc}")
+        dialog = GenerateThermalDialog(spacecraft, self._base_dir_provider() if self._base_dir_provider else None,
+                                       self._material_names(), replaces=has_records, parent=self)
+        dialog.accepted.connect(lambda: self._apply_generated(dialog.generated, has_records))
+        dialog.finished.connect(dialog.deleteLater)
+        self.generate_dialog = dialog
+        dialog.open()
+
+    def _apply_generated(self, generated, has_records: bool) -> None:
+        """Set the dialog's model; heat pipes, heaters, dissipation, cases
+        and the solver's settings already there are kept."""
+        if generated is None:
             return
         kept = self.to_config() if has_records else None
         model = generated.thermal

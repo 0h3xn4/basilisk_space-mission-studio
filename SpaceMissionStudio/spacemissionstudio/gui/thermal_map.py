@@ -128,6 +128,12 @@ def _geometry_of(mesh) -> dict:
     return drawing
 
 
+def prepare_drawing(mesh) -> dict:
+    """The drawing of ``mesh``, made now and kept on it: for a worker, so
+    that :func:`preview_figure` on the GUI thread only colours it."""
+    return _geometry_of(mesh)
+
+
 def temperature_map(case, prepared, mode: str = MODES[0], index: int = 0) -> TemperatureMap:
     """The :class:`TemperatureMap` of ``case`` (a ``CaseResult``) of the
     analysis ``prepared`` (``thermal.analysis.Prepared``) by ``mode`` (one
