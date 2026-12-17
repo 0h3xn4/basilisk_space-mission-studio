@@ -66,6 +66,7 @@ def test_the_header_says_what_ok_applies(qtbot):
 
 
 def test_the_header_says_facets_are_unused_in_an_orbit_only_scenario(qtbot):
+    """In an orbit-only scenario the top row says the facets are not used."""
     dialog = _editor(qtbot, simulation_mode="orbit_only")
     assert "not used: this scenario runs orbit only" in dialog.applies_label.text()
 
@@ -85,6 +86,8 @@ def test_the_mass_report_lists_every_part_and_the_zero_mass_ones(qtbot):
 
 
 def test_spreading_a_mass_by_volume_is_one_undo_step(qtbot):
+    """ME-09: spreading 10.1 kg over two parts by volume sets both masses in
+    one undo step."""
     dialog = _editor(qtbot)
     _show_tab(dialog, "Mass report")
     masses = dialog.mass_report_tab.spread(10.1, ["bus", "mast"])  # volumes 1 and 0.01 m^3
@@ -96,6 +99,8 @@ def test_spreading_a_mass_by_volume_is_one_undo_step(qtbot):
 
 
 def test_mass_from_the_materials_density(qtbot):
+    """From density gives a part its material's density times its volume; a
+    part with no material is told why not."""
     dialog = _editor(qtbot)
     dialog.select_part("mast")
     assert dialog.mass_from_density()
@@ -106,6 +111,8 @@ def test_mass_from_the_materials_density(qtbot):
 
 
 def test_the_report_exports_a_file_the_import_reads(qtbot, tmp_path):
+    """ME-13: the Mass report's JSON export is read back by the editor's own
+    mass import."""
     dialog = _editor(qtbot)
     _show_tab(dialog, "Mass report")
     path = tmp_path / "sat-1-mass.json"
@@ -117,6 +124,8 @@ def test_the_report_exports_a_file_the_import_reads(qtbot, tmp_path):
 
 
 def test_measuring_between_two_parts_draws_the_distance(qtbot):
+    """S6: measuring between two parts gives their distance and draws it in
+    the view until the tab is left."""
     dialog = _editor(qtbot)
     _show_tab(dialog, "Measure and check")
     tab = dialog.check_tab
@@ -129,6 +138,8 @@ def test_measuring_between_two_parts_draws_the_distance(qtbot):
 
 
 def test_the_check_tab_reports_an_overlap(qtbot):
+    """S6: a mast reaching into the bus is reported as an overlap, and the
+    box is the selected part's."""
     model = _model()
     model.parts[1].position_b_m = [0.0, 0.0, 0.6]  # the mast reaches into the bus
     dialog = _editor(qtbot, model)
