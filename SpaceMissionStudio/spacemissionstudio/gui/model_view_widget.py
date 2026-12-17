@@ -436,6 +436,7 @@ class ModelViewWidget(QWidget):
         self._items: list = []
         self._highlight: str | None = None
         self._temperatures: dict | None = None
+        self._map: tuple | None = None  # (TemperatureMap, options) while a banded temperature map is shown
         on_change(self._on_theme_changed)
 
     # -- the view bar ----------------------------------------------------------------------------------------
@@ -529,7 +530,9 @@ class ModelViewWidget(QWidget):
         self._redraw()
 
     def _redraw(self) -> None:
-        if self._derived is not None:
+        if self._map is not None:
+            self.show_temperature_map(self._map[0], **self._map[1])
+        elif self._derived is not None:
             self.show_model(self._derived, self._selected, self._items, self._highlight, self._temperatures)
 
     # -- the page --------------------------------------------------------------------------------------------
@@ -584,10 +587,26 @@ class ModelViewWidget(QWidget):
         bar sets."""
         self._derived, self._selected, self._items, self._highlight = derived, selected, list(items), highlight
         self._temperatures = temperatures
+        self._map = None
         self.figure = model_figure(derived, selected, self._items, highlight, temperatures, camera=self._camera,
                                    orthographic=self._orthographic, wireframe=self._wireframe,
                                    normals=self._normals, revision=self._revision)
-        script = f"window.smsShow({self.figure.to_json()});"
+        self._send(self.figure)
+
+    def show_temperature_map(self, data, **options) -> None:
+        """Draw the banded temperature map ``data`` (a
+        ``thermal_map.TemperatureMap``) in the view the bar sets;
+        ``options`` are :func:`thermal_map.map_figure`'s ``bands``,
+        ``fixed_range``, ``palette`` and ``edges``."""
+        from .thermal_map import map_figure
+
+        self._map = (data, dict(options))
+        self.figure = map_figure(data, camera=self._camera, orthographic=self._orthographic,
+                                 revision=self._revision, **options)
+        self._send(self.figure)
+
+    def _send(self, figure: go.Figure) -> None:
+        script = f"window.smsShow({figure.to_json()});"
         if self._ready:
             self.web_view.page().runJavaScript(script)
         else:
@@ -599,5 +618,7 @@ class ModelViewWidget(QWidget):
             self.web_view.page().runJavaScript(
                 f"document.body.style.background = '{TOKENS['bg.surface']}';"
                 f"document.getElementById('{_DIV_ID}').style.background = '{TOKENS['bg.surface']}';")
-        if self._derived is not None:
+        if self._map is not None:
+            self._redraw()
+        elif self._derived is not None:
             self.show_model(self._derived, self._selected, self._items, self._highlight, self._temperatures)
