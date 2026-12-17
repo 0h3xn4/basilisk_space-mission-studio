@@ -275,3 +275,17 @@ def test_a_face_entry_moves_its_elements_to_another_node():
     thermal.nodes[0].mesh = None
     net, groups = meshed.build_network(sc, thermal, meshed.build_geometry(sc, thermal))
     assert len(groups.members[1]) == 4 * 3 and len(groups.members[0]) == 1
+
+
+def test_ray_traced_exchange_refuses_a_meshed_model():
+    """Exchange needs view factors per whole face (TW-12): on a meshed
+    model it is refused with what to do. Each facet of a meshed geometry
+    is an element's, which is what shading samples per element."""
+    from spacemissionstudio.thermal import radiation
+
+    thermal = ThermalConfig(nodes=[ThermalNodeConfig("bus", ["bus"], mesh=ThermalMeshConfig(element_size_m=0.2))])
+    sc = _spacecraft(thermal, _box(material="white_paint_z93"))
+    geom = meshed.build_geometry(sc, thermal)
+    with pytest.raises(radiation.RadiationError, match="not available for a meshed model"):
+        radiation.view_factors(sc.model, geom, rays=100)
+    assert all(facet.element >= 0 for facet in geom.facets)

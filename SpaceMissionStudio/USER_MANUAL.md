@@ -3355,7 +3355,9 @@ mode the page says that thermal needs the attitude, with **Switch to Full
 attitude**. It holds:
 
 - one node for each part, made from the model with its masses,
-  materials and contacts (**Generate from the 3D model**);
+  materials and contacts (**Generate from the 3D model**), meshed into
+  elements with a temperature each, or lumped (a node's **Element [m]**:
+  blank is lumped);
 - the optics of each face, MLI and radiators;
 - conductors and heat pipes;
 - the heat that each unit dissipates, and thermostatic heaters;
@@ -3383,6 +3385,7 @@ The headings are short, with the unit:
 | **A** | The cross-section |
 | **Ac**, **hc** | The contact area and coefficient |
 | **cp(T)**, **k(T)** | The tables by temperature |
+| **Element [m]**, **Shell t**, **Shell k** | A meshed node's element size, wall thickness and wall conductivity |
 
 Hold the pointer on a heading to see its full name. A table that is too
 wide for the window scrolls sideways. Examples are the conductors or the
@@ -3409,6 +3412,11 @@ It shows each of these on its own tab:
 - the summary;
 - the duty and sized power of the heaters (tick **Size the heaters**),
   and the heat that the radiators reject.
+
+The tab **3D model** shows the temperatures as a banded contour: each
+element of a meshed node in its own band's colour, with a legend, the
+element edges and a caption, a fixed range with `<` and `>` bands, two
+palettes and **Export picture…**.
 
 **Show on 3D View** colours the spacecraft in **Results › 3D View** by
 the temperatures of a case.

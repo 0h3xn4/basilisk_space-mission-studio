@@ -5,8 +5,9 @@ run. Then study it, read its temperatures and export them.
 
 | Template | What it shows |
 |---|---|
-| 33 | The basics, on a 150 kg microsatellite |
-| 34 | Flexible solar arrays and a thermal Monte Carlo |
+| 33 | The basics, on a 150 kg microsatellite with a meshed bus, arrays and radiator |
+| 34 | Flexible solar arrays (meshed) and a thermal Monte Carlo |
+| 48 | A detailed 39-node model of an imaging satellite, its panels, radiators and arrays meshed |
 
 The method and its sources are in
 [docs/models/thermal.md](../models/thermal.md).
@@ -29,12 +30,13 @@ each part its material.
    In **Orbit only** mode, the page says that thermal needs the
    attitude. Click **Switch to Full attitude** (Undo goes back).
 2. Tick the group **Thermal model**.
-3. Click **Generate from the 3D model**.
+3. Beside **Generate from the 3D model**, choose **Meshed** (the
+   default) or **Lumped**, then click **Generate from the 3D model**.
    You should see the tables filled in:
 
    | Item | What the app makes |
    |---|---|
-   | A node for each part | With the mass of the part and the specific heat of its material (that of aluminium 6061-T6 when it names none) |
+   | A node for each part | With the mass of the part and the specific heat of its material (that of aluminium 6061-T6 when it names none). **Meshed**: the node's **Element [m]** holds a size suggested for about 1500 elements in all, so each part is cut into elements with a temperature of their own ([Mesh a node](#mesh-a-node)). **Lumped**: one temperature for the whole part |
    | A face entry for each part | With the optics of its material, where the library has them |
    | A contact conductor | Where two parts touch, over the exact touching area, at the coefficient of a bare bolted joint (136 W/(m^2 K)). A part inside another one (out of the surface model) is mounted over its largest face |
    | A node for each flexible solar array | Named `solar array <name>`, with solar cells on its `cells` face and black paint on its `back` |
@@ -109,6 +111,47 @@ The scenario file holds the same section as the spacecraft's `thermal`.
 The JSON page edits it, with completion and help. On the command line,
 `spacemissionstudio thermal scenario.json --generate out.json` writes the
 scenario with a generated model.
+
+## Mesh a node
+
+A lumped node has one temperature for all its parts. A meshed node is
+cut into elements of about the size you give, each with its own
+temperature, so the 3D view shows how the temperature spreads over a
+panel, as a finite-element thermal tool shows it.
+
+1. On the tab **Nodes**, type a size in the node's **Element [m]**
+   (0.05 to 0.2 m is usual for a 1 m spacecraft). Leave it blank to keep
+   the node lumped.
+2. Give the wall's **Shell t [m]** if you know it: the conducting
+   thickness (for a honeycomb panel, its two face sheets together).
+   Blank: the parts' mass over their material's density and their area.
+3. Give **Shell k [W/(m·K)]** if the wall is not the part's material.
+   Blank: the material's, or aluminium 6061-T6's (167 W/(m·K)).
+
+What the app does with a meshed node:
+
+| Item | How it lands on the elements |
+|---|---|
+| Heat capacity | Shared by the parts' mass, then by element area |
+| Conduction inside the node | Between neighbouring elements, `k t L / d` (edge length `L`, centre distance `d`, folded across a box's edges) |
+| Two nodes sharing a part (the panels of one box) | Only the conductors you typed, as in a lumped model |
+| Contact conductor | On the element pairs that touch, by their shared area |
+| Other conductors, heat pipes, radiative links | On the elements of each end nearest the other end, by area |
+| Dissipation and heaters | Spread by area; a thermostat reads the node's mean temperature |
+| Limits | Checked against the coldest and the hottest element |
+
+The results still list one row per node: its mean, its coldest and its
+hottest element. **Save** also writes, for each case,
+`thermal_<case>_elements.csv` (each element's node, part, face, area and
+centre) and `thermal_<case>_element_temperature.csv` (each element's
+temperature over time).
+
+A meshed solve takes longer: template 33's four cases take about 30 s
+instead of 4 s. Ray-traced exchange is not available on a meshed model
+yet; ray-traced shading is, element by element.
+
+A thermal model with a mesh saves as version 5 of the section. Versions
+of SpaceMissionStudio before 2.29.0 do not open it.
 
 ## Choose the cases
 
@@ -301,13 +344,27 @@ section. Versions of SpaceMissionStudio before 2.29.0 do not open it.
 ## Colour the 3D model by temperature
 
 1. Open the tab **3D model** of the **Thermal** page.
-   Each part takes the colour of its node: dark blue is cold, yellow is warm.
+   Each element of a meshed node takes the colour of its own
+   temperature; each face of a lumped node, its node's. The legend on
+   the left gives the bands in °C, and the caption under the view names
+   the case and the time.
 2. Choose **Colour by**: **Hottest over the run**,
    **Coldest over the run**, **Mean over the run**, or **At a time**.
 3. With **At a time**, move the slider.
+4. Set the contour:
 
-Parts without a node are grey. The 3D model does not draw the flexible
-arrays, so they do not show there.
+   | Control | What it does |
+   |---|---|
+   | **Bands** | How many equal bands the legend has (6 to 20) |
+   | **Auto range** | On: the bands span the coldest to the hottest temperature shown. Off: type the lowest and the highest limit; colder elements get a `<` band and hotter ones a `>` band |
+   | **Palette** | **Plasma** (reads in grey and for colour-blind eyes) or **Rainbow** |
+   | **Element edges** | Draw each element's outline |
+
+5. Click **Export picture…** to save the view as a PNG, with its
+   provenance file.
+
+Faces in no node are grey. Hold the pointer over an element to read its
+node, part, face and temperature.
 
 ## See the temperatures as the run plays back
 
@@ -432,7 +489,9 @@ From Python: `api.thermal(scenario, result)` returns the analysis, and
 
 ## Limits of the model
 
-- One node for each part (no meshing).
+- A meshed node's elements are thin shells: no temperature difference
+  through a wall's thickness. A lumped node has one temperature.
+- Ray-traced exchange is for lumped models only.
 - No shading between parts unless ray-traced shading is on; the
   flexible arrays are never traced.
 - Diffuse grey optics.
