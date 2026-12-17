@@ -1307,6 +1307,234 @@
           }
         ]
       },
+      "thermal": {
+        "version": 1,
+        "nodes": [
+          {
+            "name": "structure",
+            "parts": [
+              "bus"
+            ],
+            "mass_kg": 50.0,
+            "material": "aluminium_6061_t6",
+            "operating_c": [
+              -30.0,
+              50.0
+            ],
+            "survival_c": [
+              -40.0,
+              60.0
+            ]
+          },
+          {
+            "name": "radiator",
+            "parts": [],
+            "mass_kg": 2.5,
+            "material": "aluminium_6061_t6"
+          },
+          {
+            "name": "array",
+            "parts": [
+              "array"
+            ],
+            "mass_kg": 10.0,
+            "specific_heat_j_kg_k": 900.0,
+            "operating_c": [
+              -100.0,
+              110.0
+            ]
+          },
+          {
+            "name": "battery",
+            "parts": [],
+            "mass_kg": 8.0,
+            "specific_heat_j_kg_k": 1000.0,
+            "operating_c": [
+              10.0,
+              30.0
+            ],
+            "survival_c": [
+              -5.0,
+              40.0
+            ]
+          },
+          {
+            "name": "avionics",
+            "parts": [],
+            "mass_kg": 10.0,
+            "material": "aluminium_6061_t6",
+            "operating_c": [
+              -20.0,
+              50.0
+            ],
+            "survival_c": [
+              -40.0,
+              70.0
+            ]
+          },
+          {
+            "name": "camera",
+            "parts": [
+              "camera"
+            ],
+            "mass_kg": 6.0,
+            "material": "aluminium_6061_t6",
+            "operating_c": [
+              0.0,
+              30.0
+            ],
+            "survival_c": [
+              -20.0,
+              50.0
+            ]
+          }
+        ],
+        "faces": [
+          {
+            "part": "bus",
+            "coating": "mli_kapton_aluminised_1mil",
+            "mli_effective_emittance": 0.03,
+            "radiator": false
+          },
+          {
+            "part": "bus",
+            "face": "+y",
+            "node": "radiator",
+            "absorptance": 0.039,
+            "emissivity": 0.31,
+            "radiator": true
+          },
+          {
+            "part": "bus",
+            "face": "-y",
+            "node": "radiator",
+            "absorptance": 0.039,
+            "emissivity": 0.31,
+            "radiator": true
+          },
+          {
+            "part": "array",
+            "face": "+z",
+            "coating": "solar_cell_triple_junction",
+            "radiator": false
+          },
+          {
+            "part": "array",
+            "face": "-z",
+            "coating": "black_paint_z306",
+            "radiator": false
+          }
+        ],
+        "conductors": [
+          {
+            "name": "radiator mounts",
+            "a": "structure",
+            "b": "radiator",
+            "kind": "value",
+            "conductance_w_k": 1.0
+          },
+          {
+            "name": "battery isolators",
+            "a": "structure",
+            "b": "battery",
+            "kind": "value",
+            "conductance_w_k": 0.15
+          },
+          {
+            "name": "avionics mounts",
+            "a": "structure",
+            "b": "avionics",
+            "kind": "value",
+            "conductance_w_k": 2.0
+          },
+          {
+            "name": "array hinge",
+            "a": "structure",
+            "b": "array",
+            "kind": "value",
+            "conductance_w_k": 0.1
+          },
+          {
+            "name": "camera mounts",
+            "a": "structure",
+            "b": "camera",
+            "kind": "value",
+            "conductance_w_k": 2.0
+          }
+        ],
+        "heat_pipes": [
+          {
+            "name": "avionics heat pipe",
+            "a": "avionics",
+            "b": "radiator",
+            "conductance_w_k": 8.0,
+            "operating_c": [
+              -40.0,
+              80.0
+            ],
+            "off_conductance_w_k": 0.01
+          }
+        ],
+        "dissipations": [
+          {
+            "name": "avionics",
+            "node": "avionics",
+            "source": "bus"
+          },
+          {
+            "name": "battery",
+            "node": "battery",
+            "power_w": 3.0
+          },
+          {
+            "name": "camera",
+            "node": "camera",
+            "source": "instrument:camera"
+          },
+          {
+            "name": "transmitter",
+            "node": "avionics",
+            "source": "transmitter"
+          }
+        ],
+        "heaters": [
+          {
+            "name": "battery heater A",
+            "node": "battery",
+            "power_w": 8.0,
+            "on_c": 12.0,
+            "off_c": 15.0,
+            "enabled": true
+          },
+          {
+            "name": "battery heater B",
+            "node": "battery",
+            "power_w": 8.0,
+            "on_c": 10.0,
+            "off_c": 12.0,
+            "enabled": true
+          }
+        ],
+        "cases": [
+          {
+            "name": "nominal",
+            "preset": "nominal"
+          },
+          {
+            "name": "hot",
+            "preset": "hot"
+          },
+          {
+            "name": "cold",
+            "preset": "cold"
+          }
+        ],
+        "solver": {
+          "time_step_s": 10.0,
+          "tolerance_k": 0.02,
+          "max_orbits": 100
+        }
+      },
       "budgets": {
         "version": 3,
         "buses": [
@@ -1850,6 +2078,6 @@
   },
   "mission_sequence": [],
   "fsw_exports": [],
-  "description": "An Earth-observation microsatellite and its data: a camera (80 kbit/s, orbit average) and housekeeping write into a 3 Gbit onboard memory, and an S-band patch antenna on the nadir face sends it to Berlin at 5 Mbit/s whenever the link closes. Two days, pointing at nadir.\n\nBerlin sees the satellite in two groups of passes a day, 9 to 11 h apart. Between them the camera fills the memory, and what no longer fits is lost.\n\nWhat to look at:\n- eo-sat.data_handling.stored: filling between passes, emptying in them, full in the long gaps.\n- eo-sat.data_handling.data_lost: 0.9 Gbit of the 14.5 Gbit generated; the memory is first full 12 h in.\n- berlin-gs.access_to_eo-sat.link_margin_db: 16 dB at the best pass, 3.7 dB at the 10 deg edge, where Berlin is 65 deg off the patch's boresight (.antenna_off_boresight).\n- The Timeline: each downlink and how much it sent.\n- Budgets: 23's equipment list with the camera and the mass memory, in safe, imaging and downlink modes.\n\nTry changing:\n- Memory capacity 8 Gbit (Data handling, Power/propulsion tab): nothing is lost.\n- Add a ground station on Svalbard (78.23 N, 15.39 E): everything generated is downlinked.\n- Data rate 10 Mbit/s: the edge margin falls to 0.6 dB.\n- Antenna pattern: a gain table from your patch's datasheet. The cos^n model is broader than most real patches.",
+  "description": "An Earth-observation microsatellite and its data: a camera (80 kbit/s, orbit average) and housekeeping write into a 3 Gbit onboard memory, and an S-band patch antenna on the nadir face sends it to Berlin at 5 Mbit/s whenever the link closes. Two days, pointing at nadir.\n\nBerlin sees the satellite in two groups of passes a day, 9 to 11 h apart. Between them the camera fills the memory, and what no longer fits is lost.\n\nWhat to look at:\n- eo-sat.data_handling.stored: filling between passes, emptying in them, full in the long gaps.\n- eo-sat.data_handling.data_lost: 0.9 Gbit of the 14.5 Gbit generated; the memory is first full 12 h in.\n- berlin-gs.access_to_eo-sat.link_margin_db: 16 dB at the best pass, 3.7 dB at the 10 deg edge, where Berlin is 65 deg off the patch's boresight (.antenna_off_boresight).\n- Budgets: 23's list plus the camera and mass memory, in safe, imaging and downlink modes.\n- Run > Thermal, Solve: the camera at 5 to 9 degC, the avionics at -4 to 2 degC (heat pipe to the side radiators), the battery at 18 to 21 degC.\n\nTry changing:\n- Memory capacity 8 Gbit (Data handling, Power/propulsion tab): nothing is lost.\n- Add a ground station on Svalbard (78.23 N, 15.39 E): everything generated is downlinked.\n- Data rate 10 Mbit/s: the edge margin falls to 0.6 dB.\n- Antenna pattern: a gain table from your patch's datasheet (cos^n is broader than most real patches).",
   "schema_version": 10
 }

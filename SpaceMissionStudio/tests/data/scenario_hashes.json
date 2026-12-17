@@ -88,8 +88,8 @@
   "scenario_sha256": "18f9c8e95f815d0d33c5b39f0a2a45674875e628d5e5cfec02a20de0da751d09"
  },
  "23_starter_complete_small_satellite": {
-  "saved_text_sha256": "027b80d2c1c3c264fd77cda41bd82bded2956e950e059f51e8b5403862fa8c70",
-  "scenario_sha256": "7887fe47d73ca52af824a1f66ede79bf09ee9ec88fde931a693a9f9911c292b4"
+  "saved_text_sha256": "743ca5cc7bad408fb861e9c314c7a5cb7a569fbf9301e3c95904eaf987833cf4",
+  "scenario_sha256": "d1823bd8d64d323a28fe19908aa2d41aecd19516dbef19b3af69d712f9007b71"
  },
  "24_formation_mean_element_control": {
   "saved_text_sha256": "868d942b5b4a0c2281b21f7f741bb7fd16dc73a676cb4ba80697c893236217e7",
@@ -100,8 +100,8 @@
   "scenario_sha256": "b34040dbd8bafb0433ec44120ed48dc63194cfe49656577d8d946c444c1ff64f"
  },
  "26_earth_observation_data_downlink": {
-  "saved_text_sha256": "8691eacb7cabe06d415a815b1d4c4a701f0dfe3aa7078a8fa045e31bea673bd6",
-  "scenario_sha256": "33c95ef4884e502d3924426b1ec9eac66d01ea8bca9d1e3d8b676a926b5eef75"
+  "saved_text_sha256": "0f00996277af95775ea9960527b647ed75772b08e12088250c2a7275d07f6c5c",
+  "scenario_sha256": "ae4708688bc55e2229555ff659b2077ef665afc8c8e1eceff814c0a2c8f6e59a"
  },
  "27_flexible_solar_arrays": {
   "saved_text_sha256": "e1f244ba32c6786be0dd3bf4b2e2a624becd9d36983d75273c81aae5779d697b",
@@ -136,12 +136,12 @@
   "scenario_sha256": "31828734541e3b3962c94ae6aa6124c5e91d00e198ec6a4dfd0d0f2a233f61b1"
  },
  "35_eo_operations_week": {
-  "saved_text_sha256": "873390d30ef30b193eed9d07c36ac21e9898a0759d3d7bb189e57affc8a37e2e",
-  "scenario_sha256": "4876bafa1535ce78419ade0fd09d03f5d616c8d494e6427d16d417b494a10452"
+  "saved_text_sha256": "5664a3a643c12ed09bcb6e3dc33a98a3750945954f5cedeb5e9dd2b159eef92f",
+  "scenario_sha256": "8f34495e5522f9f757f815fd7a1f8c8fd9b6039bbda2f496ac57f8678badb145"
  },
  "36_constellation_operations": {
-  "saved_text_sha256": "8c9b0478efcdb38b01f65b520c81514015e99324b34b38499ce3ad39c534d17b",
-  "scenario_sha256": "5797ca88ba8162829b776c60f947713d53bf158d1e3a9acab74424e78fa90d30"
+  "saved_text_sha256": "9390a964b62a0b6fedc3cecefcfd9ea3d5fd0af0112ef2dd2d235ed23c082b10",
+  "scenario_sha256": "5eb8cb7de5fcc65d49a926830f776632254f074f1850db15f06c3d7948786dd5"
  },
  "37_monte_carlo_requirements_and_sensitivity": {
   "saved_text_sha256": "125372818d19c1ced0f5b0bfb8f632e4032deaff9fba039d559659364b3fe3c2",

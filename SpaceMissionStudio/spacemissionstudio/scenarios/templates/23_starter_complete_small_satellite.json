@@ -1318,6 +1318,224 @@
           }
         ]
       },
+      "thermal": {
+        "version": 1,
+        "nodes": [
+          {
+            "name": "structure",
+            "parts": [
+              "bus"
+            ],
+            "mass_kg": 50.0,
+            "material": "aluminium_6061_t6",
+            "operating_c": [
+              -30.0,
+              50.0
+            ],
+            "survival_c": [
+              -40.0,
+              60.0
+            ]
+          },
+          {
+            "name": "radiator",
+            "parts": [],
+            "mass_kg": 2.5,
+            "material": "aluminium_6061_t6"
+          },
+          {
+            "name": "wing +y",
+            "parts": [
+              "wing +y"
+            ],
+            "mass_kg": 5.0,
+            "specific_heat_j_kg_k": 900.0,
+            "operating_c": [
+              -100.0,
+              110.0
+            ]
+          },
+          {
+            "name": "wing -y",
+            "parts": [
+              "wing -y"
+            ],
+            "mass_kg": 5.0,
+            "specific_heat_j_kg_k": 900.0,
+            "operating_c": [
+              -100.0,
+              110.0
+            ]
+          },
+          {
+            "name": "battery",
+            "parts": [],
+            "mass_kg": 8.0,
+            "specific_heat_j_kg_k": 1000.0,
+            "operating_c": [
+              10.0,
+              30.0
+            ],
+            "survival_c": [
+              -5.0,
+              40.0
+            ]
+          },
+          {
+            "name": "avionics",
+            "parts": [],
+            "mass_kg": 10.0,
+            "material": "aluminium_6061_t6",
+            "operating_c": [
+              -20.0,
+              50.0
+            ],
+            "survival_c": [
+              -40.0,
+              70.0
+            ]
+          }
+        ],
+        "faces": [
+          {
+            "part": "bus",
+            "coating": "mli_kapton_aluminised_1mil",
+            "mli_effective_emittance": 0.03,
+            "radiator": false
+          },
+          {
+            "part": "bus",
+            "face": "-x",
+            "node": "radiator",
+            "absorptance": 0.039,
+            "emissivity": 0.31,
+            "radiator": true
+          },
+          {
+            "part": "wing +y",
+            "face": "+z",
+            "coating": "solar_cell_triple_junction",
+            "radiator": false
+          },
+          {
+            "part": "wing +y",
+            "face": "-z",
+            "coating": "black_paint_z306",
+            "radiator": false
+          },
+          {
+            "part": "wing -y",
+            "face": "+z",
+            "coating": "solar_cell_triple_junction",
+            "radiator": false
+          },
+          {
+            "part": "wing -y",
+            "face": "-z",
+            "coating": "black_paint_z306",
+            "radiator": false
+          }
+        ],
+        "conductors": [
+          {
+            "name": "radiator mounts",
+            "a": "structure",
+            "b": "radiator",
+            "kind": "value",
+            "conductance_w_k": 1.0
+          },
+          {
+            "name": "battery isolators",
+            "a": "structure",
+            "b": "battery",
+            "kind": "value",
+            "conductance_w_k": 0.15
+          },
+          {
+            "name": "avionics mounts",
+            "a": "structure",
+            "b": "avionics",
+            "kind": "value",
+            "conductance_w_k": 2.0
+          },
+          {
+            "name": "wing +y hinge",
+            "a": "structure",
+            "b": "wing +y",
+            "kind": "value",
+            "conductance_w_k": 0.1
+          },
+          {
+            "name": "wing -y hinge",
+            "a": "structure",
+            "b": "wing -y",
+            "kind": "value",
+            "conductance_w_k": 0.1
+          }
+        ],
+        "heat_pipes": [
+          {
+            "name": "avionics heat pipe",
+            "a": "avionics",
+            "b": "radiator",
+            "conductance_w_k": 8.0,
+            "operating_c": [
+              -40.0,
+              80.0
+            ],
+            "off_conductance_w_k": 0.01
+          }
+        ],
+        "dissipations": [
+          {
+            "name": "avionics",
+            "node": "avionics",
+            "source": "bus"
+          },
+          {
+            "name": "battery",
+            "node": "battery",
+            "power_w": 3.0
+          }
+        ],
+        "heaters": [
+          {
+            "name": "battery heater A",
+            "node": "battery",
+            "power_w": 8.0,
+            "on_c": 12.0,
+            "off_c": 15.0,
+            "enabled": true
+          },
+          {
+            "name": "battery heater B",
+            "node": "battery",
+            "power_w": 8.0,
+            "on_c": 10.0,
+            "off_c": 12.0,
+            "enabled": true
+          }
+        ],
+        "cases": [
+          {
+            "name": "nominal",
+            "preset": "nominal"
+          },
+          {
+            "name": "hot",
+            "preset": "hot"
+          },
+          {
+            "name": "cold",
+            "preset": "cold"
+          }
+        ],
+        "solver": {
+          "time_step_s": 10.0,
+          "tolerance_k": 0.02,
+          "max_orbits": 100
+        }
+      },
       "budgets": {
         "version": 3,
         "buses": [
@@ -1853,6 +2071,6 @@
     }
   ],
   "fsw_exports": [],
-  "description": "A complete small-satellite mission to copy and edit: the 150 kg microsatellite preset in Sun-safe pointing, with a radio link to Berlin. Its datasheet hardware has six sun sensors, four wheels in a pyramid and sensor errors the flight software sees. Its budgets list 16 items in three system modes.\n\nA Mission Sequence stops at the start and end of the first pass (about 10 and 18 min in), reports both, then coasts on for an hour.\n\nWhat to look at:\n- Results > Output: the two reports.\n- berlin-gs.access_to_smallsat-1.link_margin_db: 11 dB at the 10 deg edge of the pass, 21 dB at its peak.\n- smallsat-1.rw_speeds: up to ~250 RPM while turning to the Sun, then the torque rods bring them back near zero.\n- smallsat-1.sun_heading_body: within about 1.2 deg of the Sun, the sun sensors' error.\n- smallsat-1.sensor.css-4.albedo: Earth's reflected light, up to a quarter of a full reading.\n- smallsat-1.battery_charge: full in sunlight, about 35 Wh used in the 35 min eclipse.\n- Budgets: mass and power of the equipment list (example values, each with its source; see 38).\n\nTry changing:\n- Pointing mode locationPointing at berlin-gs, to aim at the station.\n- The transmitter power or data rate (Power/propulsion tab).\n- Add a station-keeping thruster (template 18 shows how).",
+  "description": "A complete small-satellite mission to copy and edit: the 150 kg microsatellite preset in Sun-safe pointing, with a radio link to Berlin. Its datasheet hardware has six sun sensors, four wheels in a pyramid and sensor errors the flight software sees. Its budgets list 16 items in three system modes.\n\nA Mission Sequence stops at the start and end of the first pass (about 10 and 18 min in), reports both, then coasts on for an hour.\n\nWhat to look at:\n- Results > Output: the two reports.\n- berlin-gs.access_to_smallsat-1.link_margin_db: 11 dB at the 10 deg edge of the pass, 21 dB at its peak.\n- smallsat-1.rw_speeds: up to ~250 RPM while turning to the Sun, then the torque rods bring them back near zero.\n- smallsat-1.sun_heading_body: within about 1.2 deg of the Sun, the sun sensors' error.\n- smallsat-1.sensor.css-4.albedo: Earth's reflected light, up to a quarter of a full reading.\n- smallsat-1.battery_charge: full in sunlight, about 35 Wh used in the 35 min eclipse.\n- Budgets: mass and power of the equipment list (example values, each with its source; see 38).\n- Run > Thermal, Solve: the battery at 16 to 20 degC, the avionics at -1 to 5 degC (heat pipe to the -x radiator).\n\nTry changing:\n- Pointing mode locationPointing at berlin-gs, to aim at the station.\n- The transmitter power or data rate (Power/propulsion tab).\n- Add a station-keeping thruster (template 18 shows how).",
   "schema_version": 10
 }

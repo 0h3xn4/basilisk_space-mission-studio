@@ -146,7 +146,8 @@
    "santiago-gs: 25 passes, first at 7 h 19 min for 4 min (peak 14 deg)"
   ],
   "plausibility": [
-   "Earth orientation: no IERS files installed -- the Earth-fixed frame is IAU_EARTH (about 160 m/day of error at 400 km); Settings > Reference data downloads them"
+   "Earth orientation: no IERS files installed -- the Earth-fixed frame is IAU_EARTH (about 160 m/day of error at 400 km); Settings > Reference data downloads them",
+   "eo-micro: thermal: 8 faces can be shaded by other parts, which the thermal model does not account for -- their sunlight is overestimated: array:+z (up to 100% by bus), array:-z (up to 68% by bus), bus:+y (up to 52% by css-5, radiator +y), bus:+z (up to 44% by array, array yoke, css-1), bus:-y (up to 40% by css-6, radiator -y), bus:-x (up to 24% by S-band patch, camera, css-4) and 2 more"
   ],
   "warnings": []
  },
@@ -6522,7 +6523,7 @@
    {
     "decimals": 3,
     "key": "eo-micro.mean_sma_change",
-    "label": "eo-micro: Mean semi-major axis change",
+    "label": "Mean semi-major axis change",
     "note": "",
     "unit": "km",
     "value": 0.0031663071773946286
@@ -6530,7 +6531,7 @@
    {
     "decimals": 2,
     "key": "eo-micro.lowest_link_margin",
-    "label": "eo-micro: Lowest link margin",
+    "label": "Lowest link margin",
     "note": "",
     "unit": "dB",
     "value": 1.6626543488363925
@@ -6538,7 +6539,7 @@
    {
     "decimals": 2,
     "key": "eo-micro.lowest_battery_charge",
-    "label": "eo-micro: Lowest battery charge",
+    "label": "Lowest battery charge",
     "note": "",
     "unit": "W*h",
     "value": 227.3142187366646
@@ -6546,7 +6547,7 @@
    {
     "decimals": 0,
     "key": "eo-micro.passes",
-    "label": "eo-micro: Passes",
+    "label": "Passes",
     "note": "",
     "unit": "-",
     "value": 6.0
@@ -6554,7 +6555,7 @@
    {
     "decimals": 1,
     "key": "eo-micro.contact_time",
-    "label": "eo-micro: Contact time",
+    "label": "Contact time",
     "note": "each pass edge \u00b15 s",
     "unit": "min",
     "value": 46.33333333333335
@@ -6562,7 +6563,7 @@
    {
     "decimals": 0,
     "key": "eo-micro.eclipses",
-    "label": "eo-micro: Eclipses",
+    "label": "Eclipses",
     "note": "",
     "unit": "-",
     "value": 5.0
@@ -6570,7 +6571,7 @@
    {
     "decimals": 1,
     "key": "eo-micro.eclipse_time",
-    "label": "eo-micro: Eclipse time",
+    "label": "Eclipse time",
     "note": "each eclipse edge \u00b15 s",
     "unit": "min",
     "value": 119.9833333333333
@@ -6578,7 +6579,7 @@
    {
     "decimals": 3,
     "key": "eo-micro.data_downlinked",
-    "label": "eo-micro: Data downlinked",
+    "label": "Data downlinked",
     "note": "",
     "unit": "Gbit",
     "value": 12.805
@@ -6592,5 +6593,533 @@
   ]
  },
  "span_days": 0.25,
- "template": "35_eo_operations_week.json"
+ "template": "35_eo_operations_week.json",
+ "thermal": {
+  "eo-micro": {
+   "thermal_heat_flows": [
+    {
+     "albedo_w": 1.9380089404875804,
+     "case": "nominal",
+     "conduction_w": 11.215404588156112,
+     "dissipation_w": 0.0,
+     "emitted_w": -26.57546980113171,
+     "heat pipes_w": 0.0,
+     "heater_w": 0.0,
+     "infrared_w": 5.883415945910898,
+     "node": "structure",
+     "radiation_w": 0.0,
+     "solar_w": 7.358471712439332
+    },
+    {
+     "albedo_w": 1.996113891746228,
+     "case": "nominal",
+     "conduction_w": 12.054750466121005,
+     "dissipation_w": 0.0,
+     "emitted_w": -136.74673144111696,
+     "heat pipes_w": 76.9466545005053,
+     "heater_w": 0.0,
+     "infrared_w": 27.672745611679865,
+     "node": "radiator",
+     "radiation_w": 0.0,
+     "solar_w": 18.08083159216363
+    },
+    {
+     "albedo_w": 100.93799771271603,
+     "case": "nominal",
+     "conduction_w": -0.11341213671994013,
+     "dissipation_w": 0.0,
+     "emitted_w": -670.7112962719787,
+     "heat pipes_w": 0.0,
+     "heater_w": 0.0,
+     "infrared_w": 164.5076830581906,
+     "node": "array",
+     "radiation_w": 0.0,
+     "solar_w": 404.6853285287375
+    },
+    {
+     "albedo_w": 0.0,
+     "case": "nominal",
+     "conduction_w": -3.0270745296493367,
+     "dissipation_w": 3.0,
+     "emitted_w": 0.0,
+     "heat pipes_w": 0.0,
+     "heater_w": 0.0,
+     "infrared_w": 0.0,
+     "node": "battery",
+     "radiation_w": 0.0,
+     "solar_w": 0.0
+    },
+    {
+     "albedo_w": 0.0,
+     "case": "nominal",
+     "conduction_w": 4.872837307115688,
+     "dissipation_w": 72.0,
+     "emitted_w": 0.0,
+     "heat pipes_w": -76.9466545005053,
+     "heater_w": 0.0,
+     "infrared_w": 0.0,
+     "node": "avionics",
+     "radiation_w": 0.0,
+     "solar_w": 0.0
+    },
+    {
+     "albedo_w": 0.0,
+     "case": "nominal",
+     "conduction_w": -25.002505695023526,
+     "dissipation_w": 25.0,
+     "emitted_w": 0.0,
+     "heat pipes_w": 0.0,
+     "heater_w": 0.0,
+     "infrared_w": 0.0,
+     "node": "camera",
+     "radiation_w": 0.0,
+     "solar_w": 0.0
+    },
+    {
+     "albedo_w": 2.001508871216857,
+     "case": "hot",
+     "conduction_w": 11.152445917424066,
+     "dissipation_w": 0.0,
+     "emitted_w": -27.560256902879235,
+     "heat pipes_w": 0.0,
+     "heater_w": 0.0,
+     "infrared_w": 6.803571046456205,
+     "node": "structure",
+     "radiation_w": 0.0,
+     "solar_w": 7.611469642567093
+    },
+    {
+     "albedo_w": 2.0678048466847727,
+     "case": "hot",
+     "conduction_w": 12.130499839592511,
+     "dissipation_w": 0.0,
+     "emitted_w": -141.88789941347093,
+     "heat pipes_w": 77.00701300397732,
+     "heater_w": 0.0,
+     "infrared_w": 32.00071056516535,
+     "node": "radiator",
+     "radiation_w": 0.0,
+     "solar_w": 18.702484177995146
+    },
+    {
+     "albedo_w": 104.83816072512438,
+     "case": "hot",
+     "conduction_w": -0.260012824130167,
+     "dissipation_w": 0.0,
+     "emitted_w": -713.0279192953594,
+     "heat pipes_w": 0.0,
+     "heater_w": 0.0,
+     "infrared_w": 190.23637282558533,
+     "node": "array",
+     "radiation_w": 0.0,
+     "solar_w": 418.5991620626445
+    },
+    {
+     "albedo_w": 0.0,
+     "case": "hot",
+     "conduction_w": -3.032001169058254,
+     "dissipation_w": 3.0,
+     "emitted_w": 0.0,
+     "heat pipes_w": 0.0,
+     "heater_w": 0.0,
+     "infrared_w": 0.0,
+     "node": "battery",
+     "radiation_w": 0.0,
+     "solar_w": 0.0
+    },
+    {
+     "albedo_w": 0.0,
+     "case": "hot",
+     "conduction_w": 5.009246428190692,
+     "dissipation_w": 72.0,
+     "emitted_w": 0.0,
+     "heat pipes_w": -77.00701300397732,
+     "heater_w": 0.0,
+     "infrared_w": 0.0,
+     "node": "avionics",
+     "radiation_w": 0.0,
+     "solar_w": 0.0
+    },
+    {
+     "albedo_w": 0.0,
+     "case": "hot",
+     "conduction_w": -25.00017819201885,
+     "dissipation_w": 25.0,
+     "emitted_w": 0.0,
+     "heat pipes_w": 0.0,
+     "heater_w": 0.0,
+     "infrared_w": 0.0,
+     "node": "camera",
+     "radiation_w": 0.0,
+     "solar_w": 0.0
+    },
+    {
+     "albedo_w": 1.4356670449094062,
+     "case": "cold",
+     "conduction_w": 11.666061078096705,
+     "dissipation_w": 0.0,
+     "emitted_w": -26.290429144803287,
+     "heat pipes_w": 0.0,
+     "heater_w": 0.0,
+     "infrared_w": 6.0786003611780846,
+     "node": "structure",
+     "radiation_w": 0.0,
+     "solar_w": 7.116239651678711
+    },
+    {
+     "albedo_w": 1.4832206423768726,
+     "case": "cold",
+     "conduction_w": 11.781840666068524,
+     "dissipation_w": 0.0,
+     "emitted_w": -135.7719986328625,
+     "heat pipes_w": 76.44969127874703,
+     "heater_w": 0.0,
+     "infrared_w": 28.59079878363133,
+     "node": "radiator",
+     "radiation_w": 0.0,
+     "solar_w": 17.48563230785685
+    },
+    {
+     "albedo_w": 75.19961293524996,
+     "case": "cold",
+     "conduction_w": 0.12874920453778443,
+     "dissipation_w": 0.0,
+     "emitted_w": -636.2967050349893,
+     "heat pipes_w": 0.0,
+     "heater_w": 0.0,
+     "infrared_w": 169.96528391794098,
+     "node": "array",
+     "radiation_w": 0.0,
+     "solar_w": 391.36357301755015
+    },
+    {
+     "albedo_w": 0.0,
+     "case": "cold",
+     "conduction_w": -3.0275311507248985,
+     "dissipation_w": 3.0,
+     "emitted_w": 0.0,
+     "heat pipes_w": 0.0,
+     "heater_w": 0.0,
+     "infrared_w": 0.0,
+     "node": "battery",
+     "radiation_w": 0.0,
+     "solar_w": 0.0
+    },
+    {
+     "albedo_w": 0.0,
+     "case": "cold",
+     "conduction_w": 4.451258512450294,
+     "dissipation_w": 72.0,
+     "emitted_w": 0.0,
+     "heat pipes_w": -76.44969127874703,
+     "heater_w": 0.0,
+     "infrared_w": 0.0,
+     "node": "avionics",
+     "radiation_w": 0.0,
+     "solar_w": 0.0
+    },
+    {
+     "albedo_w": 0.0,
+     "case": "cold",
+     "conduction_w": -25.00037831042841,
+     "dissipation_w": 25.0,
+     "emitted_w": 0.0,
+     "heat pipes_w": 0.0,
+     "heater_w": 0.0,
+     "infrared_w": 0.0,
+     "node": "camera",
+     "radiation_w": 0.0,
+     "solar_w": 0.0
+    }
+   ],
+   "thermal_heaters": [
+    {
+     "case": "nominal",
+     "duty": 0.0,
+     "energy_wh": 0.0,
+     "heater": "battery heater A",
+     "node": "battery",
+     "orbit_average_w": 0.0,
+     "power_w": 8.0,
+     "sized_w": 0.0
+    },
+    {
+     "case": "nominal",
+     "duty": 0.0,
+     "energy_wh": 0.0,
+     "heater": "battery heater B",
+     "node": "battery",
+     "orbit_average_w": 0.0,
+     "power_w": 8.0,
+     "sized_w": 0.0
+    },
+    {
+     "case": "hot",
+     "duty": 0.0,
+     "energy_wh": 0.0,
+     "heater": "battery heater A",
+     "node": "battery",
+     "orbit_average_w": 0.0,
+     "power_w": 8.0,
+     "sized_w": 0.0
+    },
+    {
+     "case": "hot",
+     "duty": 0.0,
+     "energy_wh": 0.0,
+     "heater": "battery heater B",
+     "node": "battery",
+     "orbit_average_w": 0.0,
+     "power_w": 8.0,
+     "sized_w": 0.0
+    },
+    {
+     "case": "cold",
+     "duty": 0.0,
+     "energy_wh": 0.0,
+     "heater": "battery heater A",
+     "node": "battery",
+     "orbit_average_w": 0.0,
+     "power_w": 8.0,
+     "sized_w": 0.0
+    },
+    {
+     "case": "cold",
+     "duty": 0.0,
+     "energy_wh": 0.0,
+     "heater": "battery heater B",
+     "node": "battery",
+     "orbit_average_w": 0.0,
+     "power_w": 8.0,
+     "sized_w": 0.0
+    }
+   ],
+   "thermal_radiators": [
+    {
+     "absorbed_w": 47.749691095589725,
+     "area_m2": 1.5968,
+     "case": "nominal",
+     "emitted_w": 136.74673144111696,
+     "node": "radiator",
+     "rejected_w": 88.99704034552724
+    },
+    {
+     "absorbed_w": 52.77099958984527,
+     "area_m2": 1.5968,
+     "case": "hot",
+     "emitted_w": 141.88789941347093,
+     "node": "radiator",
+     "rejected_w": 89.11689982362566
+    },
+    {
+     "absorbed_w": 47.55965173386505,
+     "area_m2": 1.5968,
+     "case": "cold",
+     "emitted_w": 135.7719986328625,
+     "node": "radiator",
+     "rejected_w": 88.21234689899745
+    }
+   ],
+   "thermal_summary": [
+    {
+     "case": "nominal",
+     "cold_margin_k": 32.643302033699,
+     "hot_margin_k": 46.5633598794671,
+     "max_c": 3.4366401205329,
+     "mean_c": 3.063474342646287,
+     "min_c": 2.643302033699001,
+     "node": "structure",
+     "operating_high_c": 50.0,
+     "operating_low_c": -30.0
+    },
+    {
+     "case": "nominal",
+     "cold_margin_k": null,
+     "hot_margin_k": null,
+     "max_c": -6.478238492153139,
+     "mean_c": -8.898856994053633,
+     "min_c": -11.60181200746382,
+     "node": "radiator",
+     "operating_high_c": null,
+     "operating_low_c": null
+    },
+    {
+     "case": "nominal",
+     "cold_margin_k": 56.178546445746264,
+     "hot_margin_k": 43.27622737163938,
+     "max_c": 66.72377262836062,
+     "mean_c": 5.787434090525095,
+     "min_c": -43.821453554253736,
+     "node": "array",
+     "operating_high_c": 110.0,
+     "operating_low_c": -100.0
+    },
+    {
+     "case": "nominal",
+     "cold_margin_k": 13.256256919951,
+     "hot_margin_k": 6.645830226249814,
+     "max_c": 23.354169773750186,
+     "mean_c": 23.298034541464556,
+     "min_c": 23.256256919951,
+     "node": "battery",
+     "operating_high_c": 30.0,
+     "operating_low_c": 10.0
+    },
+    {
+     "case": "nominal",
+     "cold_margin_k": 19.29818641514464,
+     "hot_margin_k": 48.10587151237297,
+     "max_c": 1.8941284876270288,
+     "mean_c": 0.6222750750665078,
+     "min_c": -0.7018135848553584,
+     "node": "avionics",
+     "operating_high_c": 50.0,
+     "operating_low_c": -20.0
+    },
+    {
+     "case": "nominal",
+     "cold_margin_k": 15.433301856918433,
+     "hot_margin_k": 14.299306318173194,
+     "max_c": 15.700693681826806,
+     "mean_c": 15.564768375085327,
+     "min_c": 15.433301856918433,
+     "node": "camera",
+     "operating_high_c": 30.0,
+     "operating_low_c": 0.0
+    },
+    {
+     "case": "hot",
+     "cold_margin_k": 35.19233058617107,
+     "hot_margin_k": 44.03138669596831,
+     "max_c": 5.968613304031692,
+     "mean_c": 5.599189804020264,
+     "min_c": 5.192330586171067,
+     "node": "structure",
+     "operating_high_c": 50.0,
+     "operating_low_c": -30.0
+    },
+    {
+     "case": "hot",
+     "cold_margin_k": null,
+     "hot_margin_k": null,
+     "max_c": -3.9687060073610496,
+     "mean_c": -6.457139129967388,
+     "min_c": -9.196612951721818,
+     "node": "radiator",
+     "operating_high_c": null,
+     "operating_low_c": null
+    },
+    {
+     "case": "hot",
+     "cold_margin_k": 60.225788793650565,
+     "hot_margin_k": 38.49977536505634,
+     "max_c": 71.50022463494366,
+     "mean_c": 9.347289649890294,
+     "min_c": -39.774211206349435,
+     "node": "array",
+     "operating_high_c": 110.0,
+     "operating_low_c": -100.0
+    },
+    {
+     "case": "hot",
+     "cold_margin_k": 15.81185495454406,
+     "hot_margin_k": 4.079830875084781,
+     "max_c": 25.92016912491522,
+     "mean_c": 25.859616254786765,
+     "min_c": 25.81185495454406,
+     "node": "battery",
+     "operating_high_c": 30.0,
+     "operating_low_c": 10.0
+    },
+    {
+     "case": "hot",
+     "cold_margin_k": 21.753126839318384,
+     "hot_margin_k": 45.61707881255603,
+     "max_c": 4.382921187443969,
+     "mean_c": 3.0804277701582627,
+     "min_c": 1.7531268393183836,
+     "node": "avionics",
+     "operating_high_c": 50.0,
+     "operating_low_c": -20.0
+    },
+    {
+     "case": "hot",
+     "cold_margin_k": 17.979033812352384,
+     "hot_margin_k": 11.771729495232591,
+     "max_c": 18.22827050476741,
+     "mean_c": 18.10367636751599,
+     "min_c": 17.979033812352384,
+     "node": "camera",
+     "operating_high_c": 30.0,
+     "operating_low_c": 0.0
+    },
+    {
+     "case": "cold",
+     "cold_margin_k": 31.972052335902106,
+     "hot_margin_k": 47.33555027181973,
+     "max_c": 2.664449728180273,
+     "mean_c": 2.33262380748683,
+     "min_c": 1.9720523359021058,
+     "node": "structure",
+     "operating_high_c": 50.0,
+     "operating_low_c": -30.0
+    },
+    {
+     "case": "cold",
+     "cold_margin_k": null,
+     "hot_margin_k": null,
+     "max_c": -7.031173129178001,
+     "mean_c": -9.382191906381628,
+     "min_c": -11.896232659802934,
+     "node": "radiator",
+     "operating_high_c": null,
+     "operating_low_c": null
+    },
+    {
+     "case": "cold",
+     "cold_margin_k": 56.395804394902285,
+     "hot_margin_k": 50.55648527549408,
+     "max_c": 59.44351472450592,
+     "mean_c": 2.029140250224513,
+     "min_c": -43.604195605097715,
+     "node": "array",
+     "operating_high_c": 110.0,
+     "operating_low_c": -100.0
+    },
+    {
+     "case": "cold",
+     "cold_margin_k": 12.515673802728145,
+     "hot_margin_k": 7.390900247716274,
+     "max_c": 22.609099752283726,
+     "mean_c": 22.556914582373494,
+     "min_c": 22.515673802728145,
+     "node": "battery",
+     "operating_high_c": 30.0,
+     "operating_low_c": 10.0
+    },
+    {
+     "case": "cold",
+     "cold_margin_k": 18.880658423857483,
+     "hot_margin_k": 48.711577812090695,
+     "max_c": 1.2884221879093047,
+     "mean_c": 0.09350375738859305,
+     "min_c": -1.1193415761425172,
+     "node": "avionics",
+     "operating_high_c": 50.0,
+     "operating_low_c": -20.0
+    },
+    {
+     "case": "cold",
+     "cold_margin_k": 14.727198766291451,
+     "hot_margin_k": 15.051744832688655,
+     "max_c": 14.948255167311345,
+     "mean_c": 14.837137052254251,
+     "min_c": 14.727198766291451,
+     "node": "camera",
+     "operating_high_c": 30.0,
+     "operating_low_c": 0.0
+    }
+   ]
+  }
+ }
 }

@@ -397,6 +397,8 @@ near zero.
 - smallsat-1.sensor.css-4.albedo: Earth's reflected light, up to a quarter of a full reading.
 - smallsat-1.battery_charge: full in sunlight, about 35 Wh used in the 35 min eclipse.
 - Budgets: mass and power of the equipment list (example values, each with its source; see 38).
+- Run > Thermal, Solve: the battery at 16 to 20 degC, the avionics at -1 to 5 degC (heat pipe to the \
+-x radiator).
 
 Try changing:
 - Pointing mode locationPointing at berlin-gs, to aim at the station.
@@ -450,15 +452,16 @@ What to look at:
 - eo-sat.data_handling.data_lost: 0.9 Gbit of the 14.5 Gbit generated; the memory is first full 12 h in.
 - berlin-gs.access_to_eo-sat.link_margin_db: 16 dB at the best pass, 3.7 dB at the 10 deg edge, where \
 Berlin is 65 deg off the patch's boresight (.antenna_off_boresight).
-- The Timeline: each downlink and how much it sent.
-- Budgets: 23's equipment list with the camera and the mass memory, in safe, imaging and downlink modes.
+- Budgets: 23's list plus the camera and mass memory, in safe, imaging and downlink modes.
+- Run > Thermal, Solve: the camera at 5 to 9 degC, the avionics at -4 to 2 degC (heat pipe to the side \
+radiators), the battery at 18 to 21 degC.
 
 Try changing:
 - Memory capacity 8 Gbit (Data handling, Power/propulsion tab): nothing is lost.
 - Add a ground station on Svalbard (78.23 N, 15.39 E): everything generated is downlinked.
 - Data rate 10 Mbit/s: the edge margin falls to 0.6 dB.
-- Antenna pattern: a gain table from your patch's datasheet. The cos^n model is broader than most real \
-patches.""",
+- Antenna pattern: a gain table from your patch's datasheet (cos^n is broader than most real \
+patches).""",
     "27": """\
 A 300 kg satellite whose cells sit on two deployed wings, 2.4 x 1.0 m and 8 kg each, one on each side. Each \
 wing is a panel on a spring-damper hinge, so it flexes and its motion acts back on the attitude. The \
@@ -620,6 +623,7 @@ What to look at:
 - Requests not placed: Rotterdam's second image loses to the passes over Europe; Kilimanjaro \
 and the Danube delta have no lit window within 30 deg off nadir.
 - Fly and verify flies the plan in the simulation and compares it with the plan.
+- Run > Thermal: 26's thermal model, with the 25 W camera at 15 to 18 degC.
 
 Try changing:
 - The daily contact time (operations, spacecraft, max_contact_s_per_day) to 3600 s.
@@ -634,6 +638,7 @@ What to look at:
 - The station rows of the chart: whose contact each pass holds.
 - Requests not placed: passes lost to a busy station, and the European targets that conflict \
 with contacts.
+- Run > Thermal: each spacecraft has 26's thermal model; its 25 W camera stays at 15 to 19 degC.
 
 Try changing:
 - One spacecraft's contact priority to 1 and the others' to 2: it takes the contested passes.

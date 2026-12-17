@@ -336,8 +336,11 @@ def failures(name: str, results: list) -> list:
 
 def _without_the_model(scenario) -> None:
     """Template 23's spacecraft without its stock 3D model (decision MDL-1),
-    so that the mass, inertia and facets are typed in on the form."""
+    so that the mass, inertia and facets are typed in on the form. Its
+    thermal model (template detail wave 3) names the model's parts, so it
+    goes too."""
     scenario.spacecraft[0].model = None
+    scenario.spacecraft[0].thermal = None
 
 
 def _third_spacecraft(scenario) -> None:
@@ -448,6 +451,13 @@ def _locks_and_what_ifs(scenario) -> None:
     ops.activity_types.append(other)
 
 
+def _no_thermal(scenario) -> None:
+    """Template 26's spacecraft without its thermal model (template detail
+    wave 3), which takes its camera's heat: removing the camera would be
+    refused as a broken reference."""
+    scenario.spacecraft[0].thermal = None
+
+
 def _no_pointing_budget(scenario) -> None:
     """The budgets section without its pointing budget, so Add pointing budget makes one."""
     scenario.spacecraft[0].budgets.pointing = None
@@ -519,7 +529,7 @@ PAGES: dict[str, tuple] = {
     "spacecraft_19": ("editor", "19", ("spacecraft 0",), _second_station_and_a_gain_table,
          ("RFLinkConfig.antenna_pattern", "RFLinkConfig.antenna_gain_table", "SpacecraftConfig.comms_pointing",
           "CommsPointingConfig")),
-    "spacecraft_26": ("editor", "26", ("spacecraft 0",), None,
+    "spacecraft_26": ("editor", "26", ("spacecraft 0",), _no_thermal,
          ("DataHandlingConfig.instruments",)),
     "spacecraft_27": ("editor", "27", ("spacecraft 0",), None,
          ("SpacecraftConfig.solar_arrays", "SolarArrayConfig")),
@@ -734,7 +744,11 @@ def test_an_optional_groups_tick_is_applied(qtbot):
 
     editor = ScenarioEditorWidget()
     qtbot.addWidget(editor)
-    editor.from_scenario(_scenario(_template("23"), None))
+    scenario = _scenario(_template("23"), None)
+    # 23's thermal model takes the avionics' heat from the power budget's bus load (template detail wave 3),
+    # so without the budget it is refused; this test is about the tick, not that reference.
+    scenario.spacecraft[0].thermal = None
+    editor.from_scenario(scenario)
     editor.show_spacecraft(0)
     form = editor._spacecraft_nodes[0].form
     form.build_sections()

@@ -114,6 +114,8 @@ def test_the_other_limits_name_their_rules():
     assert (problem_text(raised.value).rule_id, problem_text(raised.value).actual) == (
         "schema.roe_chief_eccentricity", "0.02")
     data = _template("26")
+    for sc in data.spacecraft:  # 26's thermal model names the camera too (template detail wave 3)
+        sc.thermal = None
     instrument = next(sc.data_handling for sc in data.spacecraft if sc.data_handling is not None).instruments[0]
     instrument.name = "i" * 128
     with pytest.raises(ScenarioValidationError, match="needs a name of 1 to 127 characters") as raised:

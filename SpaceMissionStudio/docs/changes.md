@@ -17,6 +17,47 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-16: thermal models on templates 23, 26, 35 and 36, and single-spacecraft card labels (decisions TD-W3-1 to TD-W3-4)
+
+**No simulated output changes.** Wave 3 of Burki's "Enrich in place, in
+waves" adds a thermal section to 23, 26, 35 and 36 (TD-W3-1, TD-W3-2).
+Their thermal analysis is new, so their baselines gain a `thermal` part.
+Their runs now record the Sun's and the Earth's positions (three
+`ephemeris.*` series, three recorder seeds), as every thermal template's
+do. Explain adds one note: which faces other parts can shade.
+
+Thermal results (golden spans; nominal, hot and cold together):
+
+| Template, node | Range [degC] |
+|---|---|
+| 23 battery, avionics | 16.4 to 19.7; -1.0 to 4.9 |
+| 26 camera, avionics, battery | 4.8 to 8.5; -4.2 to 1.6; 17.6 to 21.1 |
+| 35 camera, avionics, battery | 14.7 to 18.2; -1.1 to 4.4; 22.5 to 25.9 |
+| 36 cameras of eo-a, eo-b, eo-c | 14.7 to 18.2; 15.2 to 18.7; 15.2 to 18.4 |
+
+No case leaves a limit and no heater switches on. 23's run is shorter
+than an orbit, so its cases start from the steady state and say so.
+
+**Card labels change in templates 32, 33, 34 and 48** (TD-W3-4, a
+defect). The run summary counted the recorded Sun and Earth as a second
+spacecraft, so a single spacecraft's figures carried its name:
+"microsat-1: Eclipses" becomes "Eclipses" (33), and likewise for
+smallsat-1 (32), microsat-2 (34) and eo-thermal (48). The values are
+unchanged.
+
+| File | Before | After |
+|---|---|---|
+| `tests/data/scenario_hashes.json`, 23 | 027b80d2c1c3..., 7887fe47d73c... | 743ca5cc7bad..., d1823bd8d64d... |
+| `tests/data/scenario_hashes.json`, 26 | 8691eacb7cab..., 33c95ef4884e... | 0f00996277af..., ae4708688bc5... |
+| `tests/data/scenario_hashes.json`, 35 | 873390d30ef3..., 4876bafa1535... | 5664a3a643c1..., 8f34495e5522... |
+| `tests/data/scenario_hashes.json`, 36 | 8c9b0478efcd..., 5797ca88ba81... | 9390a964b62a..., 5eb8cb7de5fc... |
+
+Checked: every run series, event, warning and figure value of 23, 26, 32,
+33, 34, 35, 36 and 48 compares equal to the develop baseline (only the
+new ephemeris series, seeds, Explain note, thermal part and labels
+differ). `build_26(detailed=False)` is unchanged, and template 48's
+thermal results are identical.
+
 ## 2026-12-16: template 48 added (decisions DT-1 to DT-7)
 
 No computed output of an existing template changes. Template 48 (an
