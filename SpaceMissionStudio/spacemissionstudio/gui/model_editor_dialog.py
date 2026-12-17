@@ -67,14 +67,15 @@ from types import SimpleNamespace
 
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer
 from PySide6.QtGui import QColor, QKeyEvent, QKeySequence, QShortcut
-from PySide6.QtWidgets import (QAbstractSpinBox, QApplication, QButtonGroup, QCheckBox, QColorDialog, QDialog,
-                               QDialogButtonBox, QFileDialog, QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout,
+from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication, QButtonGroup, QCheckBox,
+                               QColorDialog, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout,
                                QLabel, QLineEdit, QListWidget, QMenu, QMessageBox, QPushButton, QRadioButton,
                                QScrollArea, QSplitter, QToolButton, QVBoxLayout, QWidget)
 from shiboken6 import isValid
 
 from . import export_log
 from ..model3d import equipment as equipment_module
+from ..model3d import groups as groups_module
 from ..model3d import mass_import, mass_report, mesh_files, obj_io, placement
 from ..model3d import model as model3d
 from ..schema import references
@@ -86,6 +87,7 @@ from .field_paths import tag
 from .load_scenario_widget import TEMPLATES_DIR
 from .model_check_tabs import CheckTab, MassReportTab
 from .model_equipment_tabs import EquipmentTab, StowedTab
+from .model_groups_tab import GroupsTab
 from .model_placement import PlacementRow, place_against_dialog, point_axis_dialog
 from .model_property_tabs import BudgetLauncherTab, FacePropertiesTable, MaterialsTab, fill_material_combo
 from .model_undo import SnapshotHistory
@@ -276,8 +278,9 @@ class _ImportOptionsDialog(QDialog):
 
 
 def _part_label(part) -> str:
-    """A part's row in the parts list: its name and shape, and "hidden" when it is not shown."""
-    return f"{part.name}  ({part.shape})" + ("" if part.visible else "  hidden")
+    """A part's row in the parts list: its name and shape, its group, and "hidden" when it is not shown."""
+    return (f"{part.name}  ({part.shape})" + (f"  in {part.group}" if part.group else "")
+            + ("" if part.visible else "  hidden"))
 
 
 def apply_device_mounts(target, devices) -> bool:
@@ -358,6 +361,7 @@ class ModelEditorDialog(QDialog):
         self._history: SnapshotHistory | None = None  # the undo steps (ME-02), from the end of __init__
         self._pending_edit: tuple[str, object] = ("", None)  # (label, key) of the edit _schedule records
         self._restoring = False  # an undo or redo is being shown: its loads record nothing
+        self._groups_editing = False  # the Groups tab's own edit: it keeps its tree (and the field typed in)
         self._recompute_timer = QTimer(self)
         self._recompute_timer.setSingleShot(True)
         self._recompute_timer.setInterval(_RECOMPUTE_DELAY_MS)
@@ -514,7 +518,24 @@ class ModelEditorDialog(QDialog):
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(0, 0, 0, 0)
         header = QHBoxLayout()
-        header.addWidget(QLabel("Parts"), 1)
+        # The filter names the list ("Filter parts"), so the panel needs no title row of its own (S12).
+        self.parts_filter = QLineEdit()
+        self.parts_filter.setPlaceholderText("Filter parts")
+        self.parts_filter.setAccessibleName("Filter parts")
+        self.parts_filter.setToolTip("Shows only the parts whose name, shape or group holds this text.")
+        self.parts_filter.setClearButtonEnabled(True)
+        self.parts_filter.textChanged.connect(self._filter_parts)
+        header.addWidget(self.parts_filter, 1)
+        self.bulk_button = QToolButton()
+        self.bulk_button.setIcon(icon("sliders-horizontal"))
+        self.bulk_button.setText("Selected parts")
+        self.bulk_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.bulk_button.setToolTip("Selected parts: changes every selected part at once (Ctrl or Shift click "
+                                    "to select more), as one undo step.")
+        self.bulk_menu = QMenu(self.bulk_button)
+        self.bulk_menu.aboutToShow.connect(self._fill_bulk_menu)
+        self.bulk_button.setMenu(self.bulk_menu)
+        header.addWidget(self.bulk_button)
         self.undo_button = QToolButton()
         self.undo_button.setIcon(icon("undo-2"))
         self.undo_button.setText("Undo")
@@ -523,12 +544,15 @@ class ModelEditorDialog(QDialog):
         self.redo_button.setIcon(icon("redo-2"))
         self.redo_button.setText("Redo")
         self.redo_button.clicked.connect(self.redo)
-        for button in (self.undo_button, self.redo_button):
+        for button in (self.bulk_button, self.undo_button, self.redo_button):
             button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
             header.addWidget(button)
         layout.addLayout(header)
         self.parts_list = QListWidget()
+        # Ctrl or Shift click selects more parts, for the Selected menu and New group (review ME-11).
+        self.parts_list.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.parts_list.currentRowChanged.connect(self._on_part_selected)
+        self.parts_list.itemSelectionChanged.connect(self._update_part_actions)
         layout.addWidget(self.parts_list)
         self.add_button = QToolButton()
         self.add_button.setText("Add")
@@ -559,15 +583,90 @@ class ModelEditorDialog(QDialog):
         layout.addLayout(grid)
         return panel
 
+    def _filter_parts(self, text: str = "") -> None:
+        """Hide the rows whose name, shape and group do not hold ``text`` (case ignored); rows keep
+        their places, so a row is still its part's index."""
+        text = (text or self.parts_filter.text()).strip().lower()
+        for row, part in enumerate(self._model.parts):
+            words = f"{part.name} {part.shape} {part.group}".lower()
+            self.parts_list.setRowHidden(row, bool(text) and text not in words)
+
+    def selected_parts(self) -> list[ModelPartConfig]:
+        """The parts selected in the parts list, in model order (the current part when none is)."""
+        rows = sorted({index.row() for index in self.parts_list.selectedIndexes()})
+        chosen = [self._model.parts[row] for row in rows if 0 <= row < len(self._model.parts)]
+        part = self.selected_part()
+        return chosen or ([part] if part is not None else [])
+
+    def _fill_bulk_menu(self) -> None:
+        menu = self.bulk_menu
+        menu.clear()
+        count = len(self.selected_parts())
+        menu.addSection(f"{count} part(s) selected")
+        into = menu.addMenu("Put in group")
+        into.addAction("(no group)", lambda: self.put_in_group(""))
+        for group in self._model.groups:
+            into.addAction(group.name, lambda g=group.name: self.put_in_group(g))
+        into.addAction("New group", lambda: self.groups_tab.group_selected())
+        for label, field, value in (("Show", "visible", True), ("Hide", "visible", False),
+                                    ("Count toward the mass", "counts_toward_mass", True),
+                                    ("Do not count toward the mass", "counts_toward_mass", False),
+                                    ("Outer faces are facets", "in_surface_model", True),
+                                    ("Outer faces are not facets", "in_surface_model", False)):
+            menu.addAction(label, lambda f=field, v=value, t=label: self.bulk_set(f, v, t))
+        materials = menu.addMenu("Set material")
+        for name in self._material_names():
+            materials.addAction(name or "(none)", lambda n=name: self.bulk_set("material", n, f"Material {n}"))
+        for action in menu.actions():
+            action.setEnabled(count > 0)
+
+    def _material_names(self) -> list[str]:
+        combo = ComboBox()
+        fill_material_combo(combo, self._model, "")
+        return [combo.itemData(index) for index in range(combo.count())]
+
+    def bulk_set(self, field: str, value, label: str = "") -> int:
+        """Set ``field`` to ``value`` on every selected part, as one undo
+        step; returns how many parts changed."""
+        parts = [part for part in self.selected_parts() if getattr(part, field) != value]
+        for part in parts:
+            setattr(part, field, value)
+        if parts:
+            self._after_bulk(f"{label or field}: {', '.join(p.name for p in parts)}")
+        return len(parts)
+
+    def put_in_group(self, group: str, names: list[str] | None = None) -> list[str]:
+        """Put the selected parts (or ``names``) in ``group`` ("" for none),
+        where they are in the body frame, as one undo step."""
+        names = names if names is not None else [part.name for part in self.selected_parts()]
+        moved = groups_module.move_into(self._model, names, group)
+        if moved:
+            self._after_bulk(f"Put {', '.join(moved)} in {group or 'no group'}")
+        return moved
+
+    def _after_bulk(self, label: str) -> None:
+        selected = {index.row() for index in self.parts_list.selectedIndexes()}
+        self._refresh_parts_list()
+        for row in selected:
+            item = self.parts_list.item(row)
+            if item is not None:
+                item.setSelected(True)
+        self._show_part_form(self.selected_part())
+        self.stowed_tab.show_part(self.selected_part())
+        self._edited(label)
+
     def _refresh_parts_list(self) -> None:
         row = self.parts_list.currentRow()
         blocked = self.parts_list.blockSignals(True)
         self.parts_list.clear()
         for part in self._model.parts:
             self.parts_list.addItem(_part_label(part))
+        self._filter_parts()
         self.parts_list.blockSignals(blocked)  # still blocked when an undo shows its state (_restore)
         if self._model.parts:
             self.parts_list.setCurrentRow(min(max(row, 0), len(self._model.parts) - 1))
+        if not self._groups_editing:  # the Groups tab keeps its own tree while it edits a group
+            self.groups_tab.refresh()
         self._update_part_actions()
 
     def _update_part_actions(self) -> None:
@@ -575,6 +674,7 @@ class ModelEditorDialog(QDialog):
         has_part = self.selected_part() is not None
         set_off_reason(self.duplicate_button, has_part, "Add a part or import one first: there is nothing to copy.")
         set_off_reason(self.delete_button, has_part, "Add a part or import one first: there is nothing to delete.")
+        set_off_reason(self.bulk_button, has_part, "Add a part or import one first: there is nothing to change.")
 
     def select_part(self, name: str) -> bool:
         """Select the part called ``name``; returns whether there is one.
@@ -917,16 +1017,7 @@ class ModelEditorDialog(QDialog):
         w["rotation_deg"][0].parentWidget().setToolTip(
             "Roll, pitch, yaw: the part's axes turned from the body axes by yaw about z, then pitch about the new "
             "y, then roll about the new x.")
-        w["place"] = PlacementRow()
-        w["place"].turn_minus.clicked.connect(lambda: self.turn_part(-90.0))
-        w["place"].turn_plus.clicked.connect(lambda: self.turn_part(90.0))
-        w["place"].place_button.clicked.connect(self._on_place_against)
-        set_off_reason(w["place"].place_button, len(self._model.parts) > 1,
-                       "Add another part first: there is nothing to place this one against.")
-        w["place"].point_button.clicked.connect(self._on_point_axis)
-        for plane in placement.PLANES:
-            w["place"].mirror_menu.addAction(f"Across the {plane} = 0 plane", lambda p=plane: self.mirror_part(p))
-        form.addRow("Place", w["place"])
+        self._add_group_and_place_rows(form, part)
         if part.shape == "mesh":
             self._vector_row(form, "Scale [-]", "scale", part.scale, -1000.0, 1000.0, decimals=4)
         w["color"] = QPushButton()
@@ -1032,6 +1123,34 @@ class ModelEditorDialog(QDialog):
         finish_form(form_widget)
         self._form_area.setWidget(form_widget)
         self._loading_form = False
+
+    def _add_group_and_place_rows(self, form: QFormLayout, part: ModelPartConfig) -> None:
+        """The part form's Group choice (slice S12) and Place row (S5)."""
+        w = self.part_widgets
+        if part.group:
+            for field in ("position_b_m", "rotation_deg"):
+                w[field][0].parentWidget().setToolTip(f"In the frame of group {part.group}: "
+                                                      + w[field][0].parentWidget().toolTip())
+        w["group"] = ComboBox()
+        w["group"].addItem("(none)", "")
+        for group in self._model.groups:
+            w["group"].addItem(group.name, group.name)
+        w["group"].setCurrentIndex(max(w["group"].findData(part.group), 0))
+        w["group"].setToolTip("The group the part is placed in: its position and rotation are in the group's "
+                              "frame. A part put in a group stays where it is. The Groups tab makes groups.")
+        # After the combo's own signal: the edit builds the form, this combo too, again (see _on_visible_toggled).
+        w["group"].currentIndexChanged.connect(lambda _i: self._on_group_chosen(part.name, w["group"].currentData()))
+        form.addRow("Group", w["group"])
+        w["place"] = PlacementRow()
+        w["place"].turn_minus.clicked.connect(lambda: self.turn_part(-90.0))
+        w["place"].turn_plus.clicked.connect(lambda: self.turn_part(90.0))
+        w["place"].place_button.clicked.connect(self._on_place_against)
+        set_off_reason(w["place"].place_button, len(self._model.parts) > 1,
+                       "Add another part first: there is nothing to place this one against.")
+        w["place"].point_button.clicked.connect(self._on_point_axis)
+        for plane in placement.PLANES:
+            w["place"].mirror_menu.addAction(f"Across the {plane} = 0 plane", lambda p=plane: self.mirror_part(p))
+        form.addRow("Place", w["place"])
 
     def _tag_part_form(self, part: ModelPartConfig) -> None:
         """Each part widget's field of the spacecraft (gui.field_paths,
@@ -1145,7 +1264,19 @@ class ModelEditorDialog(QDialog):
         """The derived part ``name`` as last built, or None."""
         return next((p for p in self.derived.parts if p.name == name and p.mesh is not None), None)
 
+    def _on_group_chosen(self, name: str, group: str) -> None:
+        if not self._loading_form:
+            QTimer.singleShot(0, self, lambda: self.put_in_group(group, [name]))
+
+    def _body_pose(self, part: ModelPartConfig) -> tuple[list, list]:
+        """The part's position and rotation in the body frame, as the
+        placement helpers work: its own for a part in no group (S12)."""
+        return groups_module.body_pose(self._model, part)
+
     def _set_placement(self, part: ModelPartConfig, position, rotation, label: str) -> None:
+        """Place ``part`` at a body-frame ``position`` and ``rotation``
+        (stored in its group's frame when it is in one)."""
+        position, rotation = groups_module.local_pose(self._model, part, position, rotation)
         part.position_b_m = [float(v) for v in position]
         part.rotation_deg = [float(v) for v in rotation]
         self._show_part_form(part)
@@ -1160,8 +1291,9 @@ class ModelEditorDialog(QDialog):
         if part is None:
             return False
         axis = axis or self.part_widgets["place"].turn_axis.currentData()
-        rotation = placement.turned(part.rotation_deg, axis, angle_deg)
-        self._set_placement(part, part.position_b_m, rotation, f"Turn {part.name} {angle_deg:+g}° about {axis}")
+        position, rotation = self._body_pose(part)
+        rotation = placement.turned(rotation, axis, angle_deg)
+        self._set_placement(part, position, rotation, f"Turn {part.name} {angle_deg:+g}° about {axis}")
         if "place" in self.part_widgets:
             combo = self.part_widgets["place"].turn_axis
             combo.setCurrentIndex(combo.findData(axis))
@@ -1181,8 +1313,9 @@ class ModelEditorDialog(QDialog):
             self.messages.set_notes([f"{part.name if mine is None else target} cannot be built, so it cannot be "
                                      "placed: see the problems below the parts."])
             return False
-        position, rotation = placement.placed_against(mine.mesh, part.position_b_m, part.rotation_deg, own_face,
-                                                      theirs.mesh, other.position_b_m, other.rotation_deg,
+        (own_position, own_rotation), (other_position, other_rotation) = self._body_pose(part), self._body_pose(other)
+        position, rotation = placement.placed_against(mine.mesh, own_position, own_rotation, own_face,
+                                                      theirs.mesh, other_position, other_rotation,
                                                       target_face, offset_m, alignment)
         self._set_placement(part, position, rotation, f"Place {part.name} against {target}")
         return True
@@ -1203,8 +1336,9 @@ class ModelEditorDialog(QDialog):
         part = self.selected_part()
         if part is None:
             return False
-        rotation = placement.pointed(part.rotation_deg, local_axis, direction)
-        self._set_placement(part, part.position_b_m, rotation, f"Point {local_axis} of {part.name} along {direction}")
+        position, rotation = self._body_pose(part)
+        rotation = placement.pointed(rotation, local_axis, direction)
+        self._set_placement(part, position, rotation, f"Point {local_axis} of {part.name} along {direction}")
         return True
 
     def _on_point_axis(self) -> None:
@@ -1222,7 +1356,11 @@ class ModelEditorDialog(QDialog):
         part = self.selected_part()
         if part is None:
             return None
-        twin = placement.mirrored(part, plane, [p.name for p in self._model.parts])
+        source = copy.copy(part)  # mirrored in the body frame, then put back in the part's group (S12)
+        source.position_b_m, source.rotation_deg = self._body_pose(part)
+        twin = placement.mirrored(source, plane, [p.name for p in self._model.parts])
+        twin.position_b_m, twin.rotation_deg = groups_module.local_pose(self._model, part, twin.position_b_m,
+                                                                        twin.rotation_deg)
         row = self.parts_list.currentRow() + 1
         self._model.parts.insert(row, twin)
         for face in [f for f in self._model.face_properties if f.part == part.name]:
@@ -1300,6 +1438,10 @@ class ModelEditorDialog(QDialog):
         self.stowed_tab.changed.connect(lambda: self._edited("Edit a stowed pose", ("stowed",)))
         self.stowed_tab.configuration_changed.connect(lambda _c: self.recompute_now())
         tabs.addTab(_scrolled(self.stowed_tab), "Stowed")
+        self.groups_tab = GroupsTab(self._model, lambda: [part.name for part in self.selected_parts()])
+        self.groups_tab.changed.connect(self._on_groups_changed)
+        self.groups_tab.part_clicked.connect(self.select_part)
+        tabs.addTab(_scrolled(self.groups_tab), "Groups")
         self.materials_tab = MaterialsTab(self._model)
         self.materials_tab.changed.connect(self._on_materials_changed)
         tabs.addTab(_scrolled(self.materials_tab), "Materials")
@@ -1313,8 +1455,22 @@ class ModelEditorDialog(QDialog):
         connect_while_alive(tabs.currentChanged, self._refresh_reading_tabs)  # a page deleted first (K-44)
         # Each finishes its own form (one label column each: review ME-03).
         self._tab_pages = [mass_tab, self.mass_report_tab, self.check_tab, surfaces, self.equipment_tab,
-                           self.stowed_tab, self.materials_tab, self.budget_tab, use_tab]
+                           self.stowed_tab, self.groups_tab, self.materials_tab, self.budget_tab, use_tab]
         return tabs
+
+    def _on_groups_changed(self, label: str) -> None:
+        """A group made, taken apart, renamed, moved or placed in the Groups
+        tab: the parts' rows and form follow, one undo step (a group's
+        place typed in one field joins one step)."""
+        group = self.groups_tab.current_group()
+        self._groups_editing = True
+        try:
+            self._refresh_parts_list()
+            self._show_part_form(self.selected_part())
+            self.stowed_tab.show_part(self.selected_part())
+        finally:
+            self._groups_editing = False
+        self._edited(label, ("group", group.name) if label.startswith("Place group") and group else None)
 
     def _build_mass_tab(self) -> QWidget:
         tab = QWidget()

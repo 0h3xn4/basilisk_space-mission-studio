@@ -1,0 +1,4 @@
+### Added
+
+- **Groups of parts in the 3D model editor** (model editor review 2026-12, slice S12, finding ME-11). A group has its own position and rotation. Its parts and inner groups are placed in its frame, so they move with it. The new **Groups** tab makes, places, nests and takes apart groups, and adds a mirrored copy of a group with its parts. A part put in a group with its **Group** choice, or taken out, stays where it is. The scenario format gains the optional fields `groups` and `group`, written only when used.
+- **Several parts at once in the 3D model editor** (slice S12). Ctrl or Shift click selects several parts, and a filter shows only the matching parts. The **Selected parts** menu changes them all in one undo step: group, show or hide, mass, facets, material. The **Place** row works in the body axes for a part in a group.

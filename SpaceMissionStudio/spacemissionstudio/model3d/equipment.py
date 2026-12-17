@@ -51,7 +51,6 @@ from dataclasses import dataclass
 import numpy as np
 
 from . import mass_properties as mp
-from .geometry import rotation_matrix
 
 
 @dataclass
@@ -91,13 +90,12 @@ def _unit(vector) -> np.ndarray | None:
 def part_pose(model, part_name: str, configuration: str):
     """``(R, p)`` of a part in ``configuration`` (``x_B = R x_local + p``),
     or None when the model has no such part."""
-    from .model import poses
+    from .model import placements
 
     part = next((p for p in model.parts if p.name == part_name), None) if model is not None else None
     if part is None:
         return None
-    position, rotation_deg = poses(model, configuration).get(part.name, (part.position_b_m, part.rotation_deg))
-    return rotation_matrix(rotation_deg), np.asarray(position, dtype=float)
+    return placements(model, configuration)[part.name]
 
 
 def _place(model, mount, position_default, boresight_default, configuration: str):
