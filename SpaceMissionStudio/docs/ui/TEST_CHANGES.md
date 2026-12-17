@@ -3935,3 +3935,199 @@ Burki approved VC-06 (an error being typed shows at the field only; the Problems
 | Test | Before | After | Why |
 |---|---|---|---|
 | `gui/test_sensor_actuator_editor.py::test_normalize_goes_under_the_boxes_when_the_line_has_no_room` | sized the dialog as shown | `theme.dialogs.room` patched to None, and the dialog 1500 px tall | after a test that applied the theme, `keep_on_screen` held the dialog to the 800 px offscreen screen (row 440 px, not 557 px), and a scroll bar took 10 px from the form; the row's own behaviour is checked as before |
+
+## Detailed templates, wave 1 (2026-12-16)
+
+- `tests/test_spacecraft_templates.py::test_sun_safe_presets_put_array_sensor_and_sun_axis_on_the_same_face`
+  builds the presets with `detailed=False`: it checks the bus that
+  templates 27 and 33 to 36 still fly (three wheels, three rods). The new
+  `test_detailed_presets_carry_the_flight_detail` checks the presets as
+  offered (decision TD-W1-1).
+- `tests/test_template_claims.py`: template 07's claim test checks the
+  new 35 W eclipse draw (about 20 Wh) instead of the 12 W one; template
+  23's checks its new wheel speeds ("up to ~250 RPM").
+- `tests/test_scenario_templates.py::test_the_complete_starter_has_budgets`
+  expects 16 equipment items in template 23 (was 14): the six sun
+  sensors and four wheels are now listed as such, and a magnetometer and
+  a GNSS receiver were added. The mass sum check is unchanged.
+- `tests/test_preset_records.py::test_the_numbers_of_a_record_by_field_names`
+  expects the ESPA preset's star tracker noise of 8 arcsec (was 5): the
+  presets now take the ASTRO APS datasheet value from the device catalog.
+- `tests/test_navigation_error.py`: its `_template` helper clears the
+  navigation errors template 07 now flies before it adds a test's own.
+  The tests keep comparing the true attitude with their errors.
+- `tests/test_monte_carlo.py`: the wheel friction and bias tests expect
+  four wheels in template 07, so eight drawn values instead of six.
+- `tests/gui/test_spacecraft_editor.py::test_every_spacecraft_preset_is_valid_in_an_orbit_only_scenario`
+  is unchanged. It failed because the editor kept a preset's navigation
+  errors in an orbit-only scenario; the editor now clears them there, as
+  it clears comms pointing.
+- `tests/gui/test_template_wizard.py::test_reaction_wheel_max_momentum_applies_to_every_wheel_uniformly`
+  expects template 07's four wheels to take the typed momentum.
+- `tests/test_effective_config.py::test_a_run_records_the_defaults_it_applied_and_its_wheels_values`
+  removes the typed field of view from one of 07's sun sensors first.
+  The SS200 now types its datasheet 110 deg, and the test still checks
+  that an untyped field records the 90 deg default.
+- `tests/gui/test_spacecraft_editor.py::test_list_widget_new_from_template`
+  expects the 150 kg preset's four wheels and checks that its navigation
+  errors survive the editor's OK.
+- `tests/test_operations_attitude_resources.py::test_the_slew_model_of_the_template_spacecraft`
+  expects the pyramid's torque and momentum about the weakest body axis:
+  4/sqrt(3) of one wheel, so 0.115 N*m and 13.9 N*m*s.
+- `tests/test_long_run.py::test_wheels_attitude_and_battery_carry_on_across_segments`
+  clears the preset's navigation errors. They restart at each segment, as
+  the run warns, and this test checks the state the run carries on.
+- `tests/test_operations_schema.py::test_planned_spacecraft_settings_are_checked_against_the_spacecraft`
+  also clears the preset's navigation errors when it takes the attitude
+  control away, so the check it tests is the one that fails.
+- `tests/golden_capture.py`: templates 07, 23 and 26 compare their
+  attitude-driven outputs by count only on another standard library
+  (`NAVIGATION_STEERED`, decision TD-W1-6). Template 23's wheel speeds
+  are held to 1e-5 (`AMPLIFIED_SERIES`). The new
+  `test_a_template_steered_by_large_navigation_errors_compares_its_attitude_by_shape_on_another_library`
+  checks the rule. It still catches an orbit change, and a template not
+  listed is still held to its tolerance.
+- The same templates' run-summary figures are held to 1 % on another
+  library: Windows moved 26's lowest link margin by 7.8e-5 of itself.
+  The same test checks this, and that Linux still holds them to 1e-6.
+
+## Detailed templates, wave 2 (2026-12-16)
+
+- `tests/test_template_claims.py::test_04_two_stations_see_the_constellation_about_33_times_a_day`
+  is new. It checks 04's new stations: about 33 passes a day at each, a
+  satellite in view about a fifth of the day, the longest wait about 3 h.
+- `tests/test_template_claims.py::test_41_velocity_pointing_stays_within_what_the_navigation_errors_imply`
+  expects 41's six sun sensors among its sensor kinds. It no longer
+  requires a zero Sun-heading error: the error is there, and velocity
+  pointing does not use it. Its bounds are unchanged and still derived
+  from the template's own errors.
+- `tests/test_build_journal.py::test_each_random_model_records_its_seed_and_where_it_comes_from`
+  expects a seed for 41's sun sensors too, now that it carries six.
+- `tests/test_budgets_schema.py`: template 26 joins the templates made
+  to show a budgets section.
+- `tests/golden_capture.py`: templates 35 and 36 join `NAVIGATION_STEERED`
+  (decision TD-W1-6). They fly 26's spacecraft with its navigation
+  errors, so their attitude-driven outputs are compared by count only on
+  another standard library.
+
+## Detailed templates, wave 3 (2026-12-16)
+
+- `tests/test_template_claims.py::test_23_and_26_thermal_models_keep_every_unit_within_its_limits`
+  is new (slow). It solves 23's and 26's thermal models and checks the
+  ranges their descriptions give, with no case outside a limit and the
+  heaters off.
+- `tests/test_run_summary.py::test_a_bodys_ephemeris_is_not_a_spacecraft`
+  is new. It fails before decision TD-W3-4: the recorded Sun and Earth
+  made a single spacecraft's figures carry its name.
+- `tests/test_golden_outputs.py::test_a_steered_template_holds_its_thermal_numbers_to_one_percent_or_a_floor_on_another_library`
+  is new. It checks decision TD-W3-3, and that template 33 keeps the
+  default tolerance.
+- `tests/golden_capture.py`: `STEERED_THERMAL_FLOOR` (0.05) and the rule
+  that uses it (decision TD-W3-3).
+- `tests/gui/test_typing_errors.py`: template 23 now opens with one
+  warning (its thermal model's shaded faces). The problem count is read
+  as "an error among the counts", not as text ending in "error". The
+  cleared-name test tells the editor the user is still typing, as the
+  pause test does. On the offscreen platform the window loses its
+  activation about a second after opening, and 23's thermal checks now
+  take that long.
+- `tests/gui/test_field_editability.py::test_an_optional_groups_tick_is_applied`
+  takes template 23's thermal section off first. That model takes the
+  avionics' heat from the power budget's bus load. Without the budget it
+  is refused, which is not what the test is about.
+- `tests/test_schema_findings.py::test_the_other_limits_name_their_rules`
+  takes template 26's thermal section off before renaming its camera.
+  Its thermal model names the camera, and that reference was refused
+  first.
+- `tests/gui/test_field_editability.py`: the spacecraft_23 page takes 23's
+  thermal model off with its 3D model, whose parts it names. The
+  spacecraft_26 page takes 26's thermal model off, so that removing the
+  camera is not refused as a broken reference.
+- `tests/test_operations_schema.py::test_planned_spacecraft_settings_are_checked_against_the_spacecraft`
+  takes the planned spacecraft's thermal model off with its power budget.
+  The model takes the bus load's heat, and that reference was refused
+  first.
+
+## Template 48 added: the template counts (2026-12-16)
+
+Template 48 (a detailed thermal model) is the 48th template. The tests
+that count the templates or filter the Home cards count it. No test
+checks less than before.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `test_monte_carlo_statistics.py::test_no_template_has_a_false_finding` | 47 templates | 48 | the new template |
+| `gui/test_home.py::test_every_template_has_a_card_with_its_type_orbit_and_first_sentence` | 47 cards | 48 | the new template |
+| `gui/test_home.py::test_the_filter_narrows_the_cards_and_says_how_many` | "monte carlo" shows 09, 25, 34, 37, 44 ("5 of 47"); cleared, 47 | adds 48 ("6 of 48"); cleared, 48 | template 48's description names its Monte Carlo |
+| `test_schema_fields.py::test_used_by_gives_a_field_s_module_attributes_and_those_of_the_objects_above_it` | the hub's mass set in 46 templates | 47 | the new template (31 stays left out of the field usage) |
+| `test_golden_outputs.py` | `_SLOW` without 48 | with 48 | its thermal analysis sizes the heaters (about 4 min) |
+
+New: `test_template_claims.py::test_48_the_detailed_thermal_model_ages_warm_and_safe_mode_runs_cold`
+(slow), `tests/golden/48_eo_detailed_thermal.json`, and template 48's
+hashes in `tests/data/scenario_hashes.json`.
+
+## Home screen review (2026-12-16)
+
+Burki approved the review's changes on 2026-12-16 (decisions HOME-1 to HOME-8). These tests check the same thing as before; only how they reach the widget, or what they expect, follows the approved change. New tests are in `gui/test_home_start.py`.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `gui/test_main_window.py::test_check_autosave_recovery_user_accepts_restores_and_marks_dirty` | answered the modal box with Open | clicks the Recovered work card's **Restore** | HOME-5: the offer is a card on Home |
+| `gui/test_main_window.py::test_check_autosave_recovery_user_declines_clears_file_and_leaves_editor_untouched` | answered the modal box with Discard | clicks the card's **Discard** | HOME-5 |
+| `gui/test_landing_page.py::test_a_template_and_a_restored_autosave_open_a_scenario` | answered the modal box with Open | clicks the card's **Restore** | HOME-5 |
+| `gui/test_mission_guide.py::test_the_templates_page_offers_a_blank_scenario_first` | Start from scratch was the Start column's first item | the start card (Continue or Start here) comes before New blank scenario | HOME-1 |
+| `gui/test_primary_action.py::test_home_has_its_own_primary_only_while_nothing_is_open` | Home's accent was Open template | Home's accent is the start card's button | HOME-2 |
+| `gui/test_settings_page.py::test_the_settings_forms_share_one_label_column` | two visible choice boxes | three (Layout › At start), each checked the same way and reset after | HOME-6 |
+| `gui/test_home.py::test_the_start_up_question_is_a_card_on_home_not_a_dialog` | the card showed at every start; waited 5 s | `reference_data.needs_attention` patched to True (a file is missing); waits up to 60 s for the files' read | HOME-4: the card asks only when a file needs it, after the read in its worker. `gui/test_home_start.py` checks that it stays hidden when nothing needs it |
+
+## The style-sheet swap child is stopped by the test (2026-12-16)
+
+On Windows CI on 2026-12-16 `develop` (`e47e549`, run 49775130863) and
+PR #470 (run 49777652313) failed in the same test after its child had
+printed its result: one child hung in its own exit until the 300 s
+limit, the other stopped with an access violation at its own
+`TerminateProcess` call (the F12-13 exit). The check itself had passed
+both times. The test checks the same thing as before.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `gui/test_style_sheet_swap.py::test_a_sheet_put_back_after_a_theme_switch_does_not_crash` | the child ended itself with `TerminateProcess` (`os._exit` elsewhere) after `restyled`; the test needed `restyled` and exit code 0 | the child prints `restyled` and waits; the test reads its output and stops it on `restyled` (`tests/marker_child.py`). A child that ends or crashes before `restyled`, or hangs before it for 300 s, fails as before, with its exit code and standard error | how the child exits after its check is not what the test checks, and on Windows that exit hung or crashed. With `app.setStyleSheet(before)` in place of the helper, the test still fails (exit code -11, Linux, 2026-12-16) |
+| `test_marker_child.py` (new, 6 tests) | - | the helper with plain Python children: a child that hangs after its marker passes at once (the old way reaches its time limit on it); a crash after the marker is not checked; an exit before the marker, or no marker, fails with the reason | runs the Windows failure modes on every platform |
+
+## The release guard's steps run against a stand-in gh (2026-12-16)
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `test_release_guard.py::test_the_workflow_only_reads_the_repository_and_writes_issues` | the issue step ran on every event but pull requests | it also needs `steps.issues.outputs.on == 'true'` and has `continue-on-error` | GUARD-6: the issue is written only where Issues are on, and never decides the run |
+| `test_release_guard.py`, four new tests (`test_with_issues_off_...`, `test_with_issues_on_...`, `test_when_github_cannot_say_...`) | none | the workflow's steps after the check run in bash `-eo pipefail` as GitHub runs them, with `if` and `continue-on-error`, against a stand-in `gh` that answers HTTP 410 under `/issues` when Issues are off | the failure of 2026-12-16 happened in the workflow's shell, which no test ran; they skip on Windows and without `bash` and `jq` |
+
+## UXP-8 sentence-case command names
+
+The tests that compare a command's label, a menu entry, a palette entry, a button text or a manual line with an expected text expect the new sentence-case name (decision UXP-8); what they check is unchanged. Files: `tests/gui/test_breakout.py`, `test_budgets_area.py`, `test_budgets_pointing.py`, `test_ccsds_gui.py`, `test_cli_features_gui.py`, `test_command_palette.py`, `test_detached_workers.py`, `test_feature_access_gui.py`, `test_field_editability.py` (a docstring), `test_ground_map.py`, `test_help.py`, `test_home_palette_run.py`, `test_home_start.py`, `test_keyboard_cursor.py`, `test_landing_page.py`, `test_menu_bar.py`, `test_monte_carlo_results_widget.py`, `test_operations_form.py`, `test_own_windows.py`, `test_panels.py`, `test_primary_action.py`, `test_project_file_gui.py`, `test_run_feedback.py`, `test_settings_page.py`, `test_shell.py`, `test_shell_chrome.py`, `test_shell_reachability.py`, `test_thermal_findable.py`, `test_thermal_solve_current_model.py` ("Edit thermal model"), `test_trace_affordance.py`, `test_workspace.py`, `test_workspaces.py`; `tests/test_cli.py`, `test_monte_carlo.py`, `test_release_notes.py` (docstrings and the "Help › **PDF documents**" line).
+
+## UX/UI review decisions (2026-12): Plots Export menu, plasma scale
+
+- `tests/gui/test_plots_exports_epoch.py`: `save_png_button` and `save_svg_button` are menu actions now (UXP-5), so the tests call `.trigger()` instead of `.click()` (6 places).
+- `tests/gui/test_stale_results_and_window_size.py`: checks that the new `export_menu_button` shows, where it checked the `export_button` it replaced.
+- `tests/gui/test_ccsds_gui.py`, `test_results_widget.py`, `test_feature_access_gui.py`: the menu path in an expected Exports page entry and in docstrings reads "Results › Plots › Export... › Export all › ...".
+- `tests/test_thermal_plot_style.py`: `test_the_temperature_scale_is_plotly_s_rdbu_reversed` is `test_the_temperature_scale_is_plotly_s_plasma` and compares with Plotly's "Plasma" (UXP-6).
+- `tests/gui/test_plot_workspace.py::test_the_toolbar_is_one_row_when_the_pane_is_wide`: the narrow pane is 480 px, not 700 px. With one Export... button the toolbar fits one row at 700 px, which is the point of UXP-5; the test still checks that it flows onto a second row when the pane is narrow.
+
+## UX/UI polish (2026-12): spacing tokens
+
+- `tests/gui/test_design_rules.py`: new `test_layout_gaps_come_from_the_spacing_tokens` (no bare pixel number in `setSpacing`, `setHorizontalSpacing`, `setVerticalSpacing`, `setContentsMargins` or `addSpacing` outside `gui/theme/`; 0 is allowed) and `test_every_spacing_token_is_on_the_grid` (every `SPACE` and `FORM_SPACING` value is a multiple of 4 px). No existing test changed.
+
+## Visual sweep (audit 2026-12 VS-01 to VS-17, 2026-12-16)
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `gui/test_facet_editor.py::test_table_keeps_every_digit` | the area cell's text `1.1929350596345136` | `1.19293505963`; the facet still reads back exactly | a cell shows 12 significant digits and saves the exact value (VS-02, DECISIONS VS-2) |
+
+## Two Windows test races found at the 2.27.0 release (2026-12-16)
+
+CI on the 2.27.0 merge (`7fb5fe2`) needed two re-runs. Each failed attempt stopped on one Windows test that had passed on the same tree in the pull request. Neither test checks less than before.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `gui/test_own_windows.py::test_the_input_differences_are_a_window_of_their_own` | set a stand-in run (`SimpleNamespace(number=1)`) at once | waits for the window's list of earlier runs (`run_history.wait_loaded()`) first | the list is read in a worker; its result came after the stand-in and passed it to `set_runs`, which reads a real run's `name` (AttributeError). Reproduced by emitting `run_history.loaded` after the stand-in |
+| `test_build_journal.py` coverage child (`_in_child`), used by `test_a_read_that_runs_on_is_left_out_like_a_crash` and the coverage tests | a child that stopped before its first read failed the test | a child that crashes before its first read starts again once; a second crash, or an exit that is not a crash, fails as before, now with its exit code | the child stopped while it compiled a module in its imports, which blames no path. New test `test_a_crash_before_the_first_read_starts_the_child_again_once` fails without the change |

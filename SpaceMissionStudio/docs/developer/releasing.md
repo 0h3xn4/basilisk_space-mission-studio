@@ -1237,6 +1237,16 @@ attempt, attached the 11 files and published the release at 08:33:50.
 The record of the publication sets the front-page `README.md` to
 2.27.0.
 
+2.28.0 was prepared on 2026-12-17 by this checklist, on the release
+pull request's branch from `develop` at `69bdf97`: the work since the
+2.27.0 tag, #467 to #480 (the detailed templates and template 48, the
+new Home, the visual sweep fixes, the UX/UI polish and the theme-switch
+crash). It is a minor release because it adds features. The scenario
+file stays at schema version 10. The golden files of 14 templates
+changed by the owner's decision to detail the templates
+(`docs/changes.md`). The space weather is not refreshed: no package
+carries it since #440.
+
 <!-- check-writing: on -->
 
 ---

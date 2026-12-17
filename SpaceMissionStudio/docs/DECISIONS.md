@@ -13166,3 +13166,412 @@ names its cause itself.
   the notes after the summary. **Why:** before, such a Visual Studio was
   left out of the list without a word. No Visual Studio, or one without
   the C++ tools, is a normal machine and gets no note.
+
+## Detailed templates, wave 1 (2026-12-16)
+
+Burki (2026-12-16): "it would be great if all templates and examples would
+be detailed, where it makes sense of course." The review
+(`/mnt/project-files/reviews/templates-detail-2026-12.md` in the project
+files, findings TD-01 to TD-10) sorts the templates into starters,
+showcases and lessons. Burki chose on its decision card "Enrich in place,
+in waves": the starters and showcases get the detail, the lessons that
+teach one effect stay as they are, and the touched templates' results
+change. Wave 1 is 07, 19, 22, 23, 26, the presets and the examples.
+
+- **Decision TD-W1-1: the flight detail is one set, from the device
+  catalog.** `engine.spacecraft_templates.add_flight_detail` gives a
+  spacecraft the ASTRO APS star tracker (8 arcsec), the ARIETIS-NS gyro
+  (1.5e-6 rad/s), an SS200 sun sensor on each face (110 deg, noise
+  0.004), the MM200 magnetometer, four wheels in a pyramid (each axis
+  35.26 deg above the XY plane, so each wheel reaches every body axis
+  alike and any three still control all three axes) and navigation errors
+  derived from those sensors: attitude step 8 arcsec bounded at 3 sigma,
+  rate step 1.5e-6 rad/s bounded at 3 sigma, Sun heading bounded at
+  0.9 deg (3 x the SS200's 0.3 deg), position and velocity those of
+  template 41 (a GNSS receiver's 10 m and 0.1 m/s). Only datasheet
+  values: the wheels get no friction, because the VRW-D-6 datasheet gives
+  none. The presets apply it by default; `build(detailed=False)` gives the
+  bus as before, which templates 27, 33, 34, 35 and 36 keep until their
+  wave (their files and results do not change).
+- **Decision TD-W1-2: degree-80 gravity where solar pressure is on.**
+  Explain flagged 20 templates: "gravity degree 10 leaves out ~3e-05
+  m/s^2, more than SRP ... degree 76 matches it". Wave 1 sets 80 in 07,
+  22, 23 and 26. Measured cost on 4 CPUs: template 22 (one day, orbit
+  only) 3.2 s as before; 23 5.4 s against 4.3 s; 26 +45 %. 19 has no SRP
+  and keeps degree 10.
+- **Decision TD-W1-3: 26 keeps Berlin as its only station.** A Svalbard
+  station would downlink all the data, and the memory that overflows
+  between Berlin's pass groups is the template's lesson. Svalbard stays
+  in its "Try changing".
+- **Decision TD-W1-4: albedo on where the sun sensors are detailed** (07,
+  23, 26). The SS200 on -X reads up to a quarter of a full reading from
+  Earth's reflected light alone (23). The sensors do not drive the
+  control (the flight software reads the navigation message), so albedo
+  changes the sensor outputs only.
+- **Decision TD-W1-5: the bus loads follow template 23's equipment list.**
+  07 and 19 (body-mounted cells, no payload) carry 35 W, the list's
+  platform load without payload and radio, and a 150 Wh battery: 07 uses
+  about 20 Wh in each 35 min eclipse, a 14 % depth of discharge. 20 keeps
+  its 0 W bus: its subject is its temperatures, and its wave is with the
+  thermal templates.
+
+Basilisk's `mtbMomentumManagement` prints "no convergence in 30 svdcmp
+iterations" once in a run of 23 now, as template 33 already did four
+times before this change: its SVD of the field-rod matrix gets an
+ill-conditioned field at one step. The dipole commands stay finite.
+
+**Decision TD-W1-6: the regression baseline of 07, 23 and 26 checks
+their attitude value by value only on Linux.** The baseline is recorded
+on Linux. Windows draws other navigation errors from the same seed
+(`std::normal_distribution` is left to the standard library). With the
+datasheet errors, a Sun heading within 0.9 deg, those draws moved the
+attitude, wheels and power of 07, 23 and 26 by up to 0.30, 1.64 and
+3.5e-3 of scale on Windows CI. No tolerance up to the 1 % cap covers
+that. On another library these templates' attitude-driven outputs now
+follow the sensor rule: only their counts are compared. Their orbit and
+pass geometry is still compared value by value, and Linux CI still
+checks every value at 1e-6. A second, Windows baseline was not recorded:
+the baseline is one file per template, and the Windows numbers would be
+another random draw, not a reference. Template 23's wheel speeds also
+moved by 2.6e-6 of scale between Linux CI and a development machine.
+Its rods' momentum management solves an ill-conditioned system, as 33's
+does, so it gets 33's 1e-5 for its wheel speeds.
+
+## Detailed templates, wave 2 (2026-12-16)
+
+Wave 2 of Burki's "Enrich in place, in waves" (template detail review,
+`/mnt/project-files/reviews/templates-detail-2026-12.md`). It covers the
+showcases 04, 26, 27, 28, 32, 35, 36, 38, 41 and 43. Every low-orbit
+showcase with solar pressure now uses degree-80 gravity (TD-W1-2). 03 at
+GEO keeps degree 10, where the field beyond it is negligible.
+
+- **Decision TD-W2-1: 41 flies the presets' flight detail.** Its
+  illustrative errors (0.02 deg, 0.001 deg/s) become those of the
+  datasheet sensors: 8 arcsec and 1.5e-6 rad/s, bounded at 3 sigma. Six
+  sun sensors give a Sun vector, and four wheels sit in a pyramid. The
+  pointing stays within what the errors imply: about 0.015 deg against
+  0.07 deg before. 41 has no solar pressure and keeps degree 10.
+- **Decision TD-W2-2: 27 flies the true attitude.** It takes the presets'
+  sensors and four wheels but no navigation errors. The sun sensors'
+  errors move the pointing by about a degree, which would bury the
+  wings' 0.001 deg ringing, the template's lesson.
+- **Decision TD-W2-3: 26's equipment list is 23's platform with the
+  camera and a mass memory.** Its items are marked `mass_in_model`: the
+  3D model's parts already hold the 150 kg, so the list adds no second
+  mass. Of 23's 49.5 kg payload allocation, 6 kg is the camera, 0.5 kg
+  the memory, and 43 kg stays an allocation.
+- **Decision TD-W2-4: 35 and 36 fly 26's detailed spacecraft.** They get
+  its sensors, wheels and navigation errors, but not its equipment list:
+  their camera draws 25 W, not 26's 15 W. Their plans keep every number
+  their descriptions give.
+
+Not in this wave: 03's propellant budget and equipment list, and the
+sensor mounts of 28, 32 and 43. Mounts change no result (only the design
+checks read them), and 03 needs the generator to reproduce it first.
+
+## Detailed templates, wave 3 (2026-12-16)
+
+Wave 3 of Burki's "Enrich in place, in waves" (template detail review,
+`/mnt/project-files/reviews/templates-detail-2026-12.md`, finding
+TD-06). It gives the starter 23 and the imagers 26, 35 and 36 a thermal
+model, after template 48 showed the detailed one.
+
+- **Decision TD-W3-1: one platform thermal model for 23 and 26.** It is
+  made by `_platform_thermal` in `scripts/_generate_templates.py`, so the
+  two cannot drift apart. The bus is under MLI. A radiator node takes
+  whole bus faces (-x on 23, +y and -y on 26): the radiator panel is not
+  in the surface model. Each such face gets the panel's area share of
+  OSR optics and MLI for the rest. The avionics (the bus load) reach the
+  radiator through an 8 W/K heat pipe.
+
+  The battery dissipates 3 W and sits on 0.15 W/K isolators, so it stays
+  warm by itself. Its two heaters (12/15 and 10/12 degC) are only a
+  backup and stay off in every case.
+- **Decision TD-W3-2: 35 and 36 inherit 26's model.** They fly
+  `build_26()`. Their camera draws 25 W, not 15, and runs about 10 K
+  warmer (15 to 19 degC against 5 to 9 degC).
+  `build_26(detailed=False)`, which template 48 flies, has no thermal
+  section and does not change.
+- **Decision TD-W3-3: a steered template's thermal numbers get 1 % or
+  0.05 K on another standard library.** Those
+  templates (TD-W1-6) fly attitudes that move with the library's draws.
+  The temperatures follow them, and 1 % of a temperature near 0 degC
+  would be millikelvin. Texts still match exactly.
+- **Decision TD-W3-4: a body's ephemeris is not a spacecraft.** A thermal
+  model records the Sun's and the Earth's positions. The run summary
+  counted those as a second spacecraft and put the spacecraft's name in
+  every card label of templates 32, 33, 34 and 48. It now leaves out
+  every series named `ephemeris.*`.
+
+## A detailed thermal example, template 48 (2026-12-16)
+
+Burki asked on 2026-12-16 for a thermal example with more nodes, better
+fidelity and accuracy, and chose "Richer model, today's solver" on the
+decision card: a new template of about 40 nodes, with no change to the
+thermal solver or the file format, and no change to the results of the
+other templates. The model is built by `scripts/_template_detailed_thermal.py`,
+called by `scripts/_generate_templates.py` (`build_48_eo_detailed_thermal`).
+
+- **DT-1. Template 48 is template 26's Earth-observation microsatellite
+  (550 km, Sun-synchronous, nadir pointing) with its own 3D model and a
+  39-node thermal model.** Each unit inside the bus is a part of the
+  model (not visible, not in the surface model) and a node of its own;
+  the six bus panels are nodes without parts, so their faces carry the
+  sunlight. **Why:** a detailed thermal model is built on the 3D model
+  the run flies, as template 33's is, so the run's orientation and
+  eclipses drive it.
+- **DT-2. The conductors come from sourced coefficients:** a filled
+  (`library.FILLED_JOINT_W_M2_K`) or bare (`BARE_JOINT_W_M2_K`) bolted
+  joint over each unit's mounting area, the panels' edges and the
+  focal plane's copper strap as material conductors, the battery on
+  isolators (0.2 W/K) and the mirrors and tank on flexures and tabs.
+  Aluminium 6061-T6 uses NIST's fits (trc.nist.gov/cryogenics): its
+  specific heat as a table, its conductivity as a constant (151.3 W/m/K
+  at 0 degC). **Why:** a table of conductivity per conductor made each
+  step rebuild the conductance matrix and the Solve took over 10 minutes;
+  from 0 to 30 degC the fit rises by under 3 % (151.3 to 155.7 W/m/K).
+- **DT-3. The radiation inside the bus is a grey-body estimate:** each
+  unit exchanges with the panels it does not sit on in proportion to
+  their areas (effective emissivity of the unit's and the panels'
+  0.88), and the panels with each other by area; exchanges under
+  0.012 m^2 are dropped and the rest scaled to keep the total. **Why:**
+  the thermal model computes no view factors inside the bus; the
+  builder's docstring calls it an estimate, and a ray-traced exchange is
+  the thermal review's slice R8.
+- **DT-4. Two thermostatic heaters only (the battery strings, on at
+  3 degC, off at 6 degC); the mirror, focal plane, tank, lines and
+  thruster valve heaters are constant dissipations ("control heaters").**
+  **Why:** with nine thermostats next to tightly coupled nodes, the heaters
+  cycled, the orbit-periodic start did not converge in 100 orbits, the
+  half-step check was about 3 K and the heater sizing took over 15
+  minutes. Real heaters of this kind are proportional controllers that
+  hold a near-constant mean power, which a constant dissipation stands
+  for.
+- **DT-5. The radiators are flush panels on their faces (`_flush_panel`),
+  not the stock radiator that stands 2 mm off.** **Why:** standing off,
+  the radiator's inner face was exposed to space, which doubled its
+  radiating area.
+- **DT-6. End of life is a case of its own, made with case overrides:**
+  the radiators' white paint becomes its UV-aged entry
+  (`white_paint_a276_uv_1036esh`), the MLI's outer layer
+  `kapton_al_siox_1mil_uv_2400esh`. **Why:** the begin- and end-of-life
+  hot cases side by side show what ageing does (about 8 K on every unit).
+- **DT-7. Template 48 flies template 26's spacecraft without the flight
+  detail of templates wave 1 (`build_26_earth_observation_data_downlink(detailed=False)`,
+  as 35 and 36 do): degree-10 gravity, no albedo, three wheels and no
+  navigation errors.** **Why:** built on the detailed 26, template 48's
+  attitude, wheel speeds and torque-rod dipoles on Windows were about
+  1e-4 of their scale off the Linux baseline (largest 0.216, 1736 numbers
+  beyond 1e-6; the same on a re-run), while template 26 itself matched bit
+  for bit. On Linux the same run is not sensitive: a change of 1e-10 in
+  the inertia or 1e-12 in the orbit moves its outputs by the same order,
+  and the same CI shard passes. The cause was not found. Without the
+  flight detail, 48 matched on Windows bit for bit (CI on f6d3036 and
+  a37b7bd). The thermal results are the same with and without it (to
+  0.1 K, checked on Linux), and the attitude is only the thermal model's
+  input here. A later wave that details 48 must find the cause first.
+
+## Home screen review (2026-12-16)
+
+Burki asked for a review of Home against seven UX rules (primary tasks first, quick start, new and expert users, calm layout, system status, empty condition, errors to prevent), with the table approved before any change ("Approve all of it", 2026-12-16). The review is in the project files (`reviews/home-screen-2026-12.md`).
+
+| ID | Decision | Rationale |
+|---|---|---|
+| HOME-1 | Home's Start column leads with one card: **Continue** (the file opened or saved last, `recent_files.last()`) or, with no listed file, **Start here** (template 22, the README's first step, and one instruction). New blank scenario and Open follow as secondary buttons. | The most frequent start is the last work; a new user needs one first step, not an empty list. |
+| HOME-2 | The start card's button is Home's one accent while no scenario is open (Restore while recovered work waits); Open template is always secondary. | One primary action (rule 4); UI-03 keeps Run as the accent once a scenario is open. |
+| HOME-3 | A recent entry opens with one click (the double-click's second release within 0.6 s is ignored); a click on its pin pins it. Pinned files come first, never drop off, and survive Clear; Delete removes them too. The pins, the last file and the Home choices are kept in `settings.ini`, like the list. | Rule 2 (one click), rule 1 (pin); no scenario or project file format changes. |
+| HOME-4 | The start-up reference-data card asks only when a file needs attention (`reference_data.needs_attention`) or the files could not be read, once they are read in their worker. | Rule 5: show only what can stop the work. This replaces the earlier "ask at every start" requirement; Burki approved the change with the table. |
+| HOME-5 | After a crash, the recovery offer is a card on Home, not a modal box. The recovered scenario is read at start and kept in memory; this session's own autosave may write the recovery file meanwhile, and Discard then deletes the file only while it is still the crash's. | Rule 7 (no box to close before work); keeping the copy in memory means new work is still autosaved while the card waits. |
+| HOME-6 | Settings › Layout gains **At start** (Show Home, the default, or Open the last scenario again) and **Home › Learn**. Learn holds the manual, How SpaceMissionStudio computes, the shortcuts and the palette, folded. | Rule 3: skip Home, hide the help area. |
+| HOME-7 | Keys: Continue `Ctrl+Shift+O` (free in the registry) and `Enter` on Home (the start button has the focus when Home shows); `Alt+1` to `Alt+9` and `Ctrl+F` on Home only (shortcuts of the Home page). | Rule 3: a shortcut for every primary action. |
+| HOME-8 | What a recent scenario is ("Orbit only · 2 spacecraft · Earth · 550 km circular ...", the template cards' own words) is read with `load_scenario`, one file per turn of the event loop, cached by file and modification time. | Design rule 6: no read of up to ten files at once on the GUI thread. |
+| HOME-9 | An area's page is made inside the area stack, and its content goes in last (`shell.AreaPage`, `Shell.register`), so the content is reparented once instead of four times. The window shows in 2.5 s instead of 3.0 s (develop e47e549, offscreen Linux, 4 CPUs; `MainWindow()` 2.0 s instead of 2.5 s). The review's target, Home shown in under 1.5 s by building the other areas after the first paint, is **not met**: it needs every area's content made lazily, a larger change left for a later slice. | Rule 2: show Home quickly. The measured value is written down because the target is not met. |
+
+## Test children end from outside (2026-12-16)
+
+The CI watch found `develop` red on Windows at `e47e549` (run
+49775130863), and the same test failed on PR #470 (run 49777652313):
+`test_style_sheet_swap` printed its result, then its child hung in its
+own `TerminateProcess` call or crashed at it. F12-13 had added that
+call to skip Qt WebEngine's crashing exit teardown.
+
+- **F12-21. A test child that built a `MainWindow` is stopped by the
+  test, not by itself.** It prints a marker when its check has passed
+  and waits on its standard input. The test reads its output
+  (`tests/marker_child.run_until_marker`) and stops it on the marker
+  (`Popen.kill`, which is `TerminateProcess` from another process on
+  Windows). The child's exit code after the marker is not checked; an
+  exit or a hang before the marker fails the test with the exit code
+  and standard error. If the test's process is gone, the child's
+  standard input closes and it leaves with `os._exit`. **Why:** the
+  exit is not what such a test checks, and on Windows even
+  `TerminateProcess` on the own process hung or crashed after the
+  check had passed. This replaces F12-13 for test children. The
+  release workflow's installed-GUI smoke step keeps its own
+  `TerminateProcess`; it is not a pytest test.
+
+## Release guard without Issues (2026-12-16)
+
+The release guard (GUARD-1 to GUARD-5) failed on `develop` on
+2026-12-16, in runs 49728498107 and 49747178121, after 2.27.0 was
+merged. The repository is a fork with Issues turned off, and GitHub
+answers HTTP 410 to every write under `/issues`. The run went red on
+that, not on the release, and the owner had no issue either. The owner
+chose to change the guard rather than turn Issues on.
+
+- **GUARD-6. The guard reports in its run; the issue is an extra where
+  Issues are on.** A step reads `has_issues` from the repository. The
+  issue step runs only when it is `true`, with `continue-on-error`. If
+  a write fails anyway, the result step warns, and the result is still
+  the guard's. Where Issues are off, the summary says there is no issue.
+- **GUARD-7. The red run is the loud part, and it comes from the
+  release.** As in GUARD-2, the run has a warning annotation on the
+  heading's date. From the next day it fails with an error that names
+  the release, and GitHub mails the failed run. **Why:** a
+  repository setting must not turn a clean `develop` red, or hide a
+  missing tag. Failing while a release is still on its day would turn
+  each release merge red for the minutes before its tag.
+
+## UXP-8 Command names in sentence case (2026-12)
+
+The owner took the UX/UI review's recommendation: one case style for
+every action, and one name for each action.
+
+- **What changes:** the label of every command that does something
+  (59 of 103), the buttons with the same action ("Edit sources", "Find
+  compilers", "Prepare a SIL run", "Remove operations section", "Edit
+  thermal model"), the own-window texts ("Open <view> in own window",
+  "Bring back", "Show window") and every place the manual, the guides,
+  the reference pages, `docs/DESIGN.md` and `docs/ui/UI_OVERHAUL_PLAN.md`
+  name them. Mnemonics keep their letter; IDs, shortcuts, order and
+  categories do not change.
+- **What keeps its capitals:** names of places and documents, because
+  they are the titles on the screen the command opens (Design Checks,
+  End of Life, 3D Model..., Reference Data..., Change History..., User
+  Manual, How SpaceMissionStudio Computes), menu and submenu names (Own
+  Windows, Time Cursor), and proper names (Monte Carlo, Walker, CCSDS,
+  OEM, ROE, SIL, PDF).
+- **Not changed:** the records of past releases (CHANGELOG, HISTORY,
+  DECISIONS, the audits) say what the names were then; a template's
+  description text (template 44 names "Open Monte Carlo Results...")
+  stays, as template files are kept byte-identical; it reads the same
+  apart from case.
+- **One name for one action:** Results › Thermal's empty page said "Open
+  the thermal model" for what the Thermal area calls "Edit thermal
+  model"; both say "Edit thermal model" now.
+
+## No widget is deleted while Qt restyles the application (SRelD K-44, 2026-12-16)
+
+The CI watch found a crashed Windows test worker on PR #474 (job
+153691360173): an access violation in `apply_theme`, at the new sheet of
+`set_app_style_sheet`. The dump's native stack is `QPalette::operator=`
+on a null palette under `QStyleSheetStyle::polish` (by its place among
+the unexported frames) under `QApplication::setStyle`. `setStyle`
+restyles from a copy of the list of all widgets made before it starts;
+a widget deleted during the walk stays in the copy and is read later.
+A Linux script that deletes a widget at that point crashes the same way
+(`QWidget::style()`, SIGSEGV). Python code runs during the walk (the
+app's style polishes each widget; event filters see style and palette
+changes), and Python can delete a widget there. A probe on the whole
+Linux GUI suite saw no widget destroyed during a restyle, so what
+deleted the widget on Windows is not known.
+
+- **K44-13. `theme.widgets_kept_alive(app)` wraps every app-wide
+  change of a theme switch** (`setStyle`, `setFont`, `setPalette` and
+  both `setStyleSheet` calls of `set_app_style_sheet`). It deletes the
+  widgets waiting in `deleteLater` first, but only when no event loop
+  runs on the thread (start-up, scripts, tests; Qt WebEngine does the
+  same for its own widgets); it holds the automatic garbage collection
+  until the end and gives it back as it was; and each change holds a
+  Python reference to every widget there is when it starts, so a
+  widget that Python owns and drops meanwhile is deleted after that
+  change. **Why:** these are the ways Python can delete a widget while
+  Qt walks its copy; a running event loop is left alone, because a
+  delete there could reach an object whose code is still on the stack.
+  It costs nothing measurable (a switch of the main window, about 4200
+  widgets: 530 to 800 ms before and after, offscreen, Linux). The
+  application already collects garbage on its GUI thread only
+  (`background_threads`), so the collector path was open mainly for
+  scripts and tests; the dropped-window path was open everywhere.
+- **The stress test runs in a child process** with the main window and
+  the automatic collection on (`tests/gui/test_theme_switch_stress.py`):
+  on each style change a widget's content is replaced and the old
+  content dropped (a reference cycle and a window whose last reference
+  goes), for 12 switches. Before K44-13 the child crashed (SIGSEGV,
+  every run, Linux); with it no widget is destroyed during Qt's
+  restyle.
+
+## UX/UI review: the owner's decisions (2026-12)
+
+The owner took the five recommendations of the UX/UI review (2026-12-16,
+"yes as per your recommendations").
+
+- **UXP-4 Six type sizes stay.** The brief asks for two or three; each of
+  the six sizes (11 caption, 12 small and table, 13 body, 15 section, 18
+  page, 22 display) has one role, and tests pin them.
+- **UXP-5 One Export... menu on Results › Plots.** Export CSV..., Save
+  PNG..., Save SVG... and the Export all submenu (PNG or SVG with CSV,
+  Reproduction bundle..., CCSDS ephemeris (OEM)...) are the entries of
+  one button's menu, as Run › Thermal's Save... (UI-44). The entries keep
+  their names, so the manual's words still find them; the paths now read
+  "Results › Plots › Export... › ...". The attributes `export_button`,
+  `save_png_button` and `save_svg_button` are the menu's actions, and
+  `export_all_button` is the submenu's action, which turns the submenu on
+  and off as a whole.
+- **UXP-6 A sequential colour scale for temperatures.** Plasma (Plotly's
+  "Plasma", matplotlib's plasma) replaces the reversed RdBu: absolute
+  temperatures have no natural middle, and a diverging scale's white
+  centre read as one. Plasma is perceptually uniform, rises in lightness
+  with temperature and holds no grey, so the grey of a part in no node
+  stays distinct. Display only: no result or exported file changes.
+- **UXP-7 The Inspector stays as it is** when it shows no field: the
+  user opens it on purpose.
+- **UXP-8 Command names in sentence case** come in a separate pull
+  request (menus, the shortcut table and the manual change together).
+
+## UX/UI review and polish (2026-12)
+
+The owner asked for a review of the whole interface against a list of
+principles (order and restraint, one grid, one accent, WCAG AA, one icon
+style, units beside values, short motion, visible state, consistent
+names), with the fixes in order of visible impact and no change of
+function. 138 screenshots of the light theme at 1440 x 900 (the screen
+harness) were the base.
+
+- **UXP-1 Spacing only from the tokens.** 47 layout calls in 12 modules
+  set a bare pixel gap, 18 of them off the 4 px grid (2, 6, 10, 14 and
+  26 px). Each now takes `theme.SPACE` or the new
+  `theme.FORM_SPACING` (`label` 12 px, `row` 8 px, the values Settings
+  and the link budget window already used). Off-grid values go to the
+  nearest step that keeps the old look: 6 to 8 between rows and inside
+  banners, 10 to 12 between sections and 8 inside a list, 14 to 12, 2 to
+  4. The top bar's vertical margin goes from 6 to 4 px, so the bar stays
+  compact. The vector row of a parameter form is indented by its check
+  box's indicator and gap (style metrics), not by 26 px. Rationale: one
+  change in `typography.py` now moves every page, and
+  `tests/gui/test_design_rules.py` keeps it so.
+- **UXP-2 Result cards align their content to the top.** A card is as
+  tall as its row; its content was centred, so a one-line label started
+  lower than a two-line one beside it. The value and its unit share a
+  baseline (they were bottom-aligned, so the smaller unit dropped like a
+  subscript).
+- **UXP-3 16 px icons in the Mission Sequence list** (it drew 18 px),
+  from `ICON_SIZE["ui"]`.
+- **Not changed, for the owner to decide:** the six type sizes of the
+  design rules (the brief asks for two or three); Title Case command names
+  beside sentence-case buttons; the four export buttons on Results ›
+  Plots; the Inspector shown empty on pages without fields; the diverging
+  RdBu scale for absolute temperatures. The pull request lists each with a
+  recommendation.
+
+## Visual sweep of the whole GUI (audit 2026-12 VS-01 to VS-17, 2026-12-16)
+
+Burki asked on 2026-12-15 for screenshots of every window, dialog, popup, menu and tooltip. Then for a search for glitches and fixes for all of them (Linux only). The report is `docs/audit/visual-sweep-2026-12.md` (17 findings). Every fix keeps the values, the files and the results as they were.
+
+- **VS-1. The 3D View's control bar wraps (VS-01).** `mission_view_widget._TwoGroupBar` holds the playback group and the view group; when the bar is narrower than both on one row, the view group goes under the playback group. Its least width is the wider group's (601 px, was 1054 px). **Why:** a `QTabWidget` is as wide as its widest page's minimum. So one wide bar made every page of the **Results** area scroll sideways with the Inspector open, at 1280 x 720 and 1440 x 900.
+- **VS-2. A number cell shows 12 significant digits and keeps the exact value (VS-02).** The facet table's cells show `format(value, ".12g")` and keep the exact text as item data; an unedited cell saves that. **Why:** the full repr showed floating-point noise; rounding the saved value would have changed what an open-and-OK writes (the earlier 6-digit loss).
+- **VS-3. A row of rates converted from rad/s goes under its label (VS-03).** The initial attitude group wraps all its rows; the three rate fields may be as wide as a single number. **Why:** a field keeps every digit of the converted value, about 150 px of text.
+- **VS-4. Long plain tooltips wrap (VS-04).** `theme.style.AppStyle.polish` hands Qt's tooltip label to `theme.tooltips.prepare`. It shows a plain text over 80 characters as escaped rich text, which Qt wraps like any rich-text tooltip. Only that label is watched; **why:** Qt wraps only rich text; 105 of 930 tooltips were one line 900-1440 px wide. An application-wide Python event filter was tried first and crashed the test run (events of objects being destroyed).
+- **VS-5. An empty choice says why and is off (VS-05, VS-06).** The thermal pages' Spacecraft choice: "No run yet" or "No thermal model"; the 3D View's camera choice: "Camera". With a placeholder Qt selects no entry by itself, so the code selects the first.
+- **VS-6. A stack of pages as tall as the page shown (VS-16).** `widgets.CurrentPageStack` shows one page and hides the others, so the layout leaves them out. **Why:** a `QStackedWidget` asks every page for its height for a width (a form with wrapping rows), whatever its size policy. So the ROE dialog kept room for six rows under the four safe-formation rows.
+- **VS-7. Smaller layout fixes (VS-07 to VS-15, VS-17).** The scroll area corner is transparent; the SIL runs comparison is hidden until the first run; the compilers table's empty state has no button of its own; a stretch under the device card; content-sized Budgets columns get `SPACE["md"]`, and hidden ones are measured too; swatch padding `SPACE["sm"]`; the run mode actions hide their icons in the menu (`setIconVisibleInMenu(False)`, the palette keeps them); the simulation mode choice is as wide as its longest entry; path fields at least `FIELD_WIDTH["choice"] * 3 / 2` (480 px) wide and showing their start; the 3D page hides its own scroll bars. VS-17 was not confirmed (no WebGL offscreen); the rule is harmless.
