@@ -605,11 +605,12 @@ def test_32_the_run_records_the_disturbances_and_the_arrays_shading():
 def test_33_the_thermal_cases_keep_the_bus_warm_and_safe_mode_needs_the_heater():
     """Template 33's thermal model on its run: every case orbit-periodic,
     its energy balance closed to 1e-3 and changing by less than 0.5 K with
-    half the step; the MLI-covered bus at 11 to 14.6 degC in the nominal,
-    hot and cold cases (hot warmest, cold coldest) and the radiator
-    rejecting about 37 W; in the cold safe-mode case (avionics at 15 W)
-    the bus at about -22.5 degC, battery heater A on all the time and sized
-    at about 7.6 W, and the avionics below their -20 degC operating limit,
+    half the step; the meshed, MLI-covered bus averaging 6 to 10.5 degC in
+    the nominal, hot and cold cases (hot warmest, cold coldest), its
+    elements within 0 to 22.5 degC, and the radiator rejecting about 40 W;
+    in the cold safe-mode case (avionics at 15 W) the bus at about
+    -22.5 degC, battery heater A on more than 90 % of the orbit and sized
+    at about 6.6 W, and the avionics below their -20 degC operating limit,
     a Timeline event and a finding."""
     from spacemissionstudio import api
     from spacemissionstudio.engine.events import THERMAL_LIMIT
@@ -628,28 +629,31 @@ def test_33_the_thermal_cases_keep_the_bus_warm_and_safe_mode_needs_the_heater()
         return next(n for n in by[case].summary if n.name == name)
 
     for case in ("nominal", "hot", "cold"):
-        assert 11.0 < node(case, "bus").min_c and node(case, "bus").max_c < 14.6
-        assert by[case].radiators[0].rejected_w == pytest.approx(37.0, abs=1.0)
+        assert 6.0 < node(case, "bus").mean_c < 10.5
+        assert 0.0 < node(case, "bus").min_c and node(case, "bus").max_c < 22.5
+        assert by[case].radiators[0].rejected_w == pytest.approx(40.0, abs=1.0)
         assert all(h.duty == 0.0 for h in by[case].heaters)
     assert node("hot", "bus").mean_c > node("nominal", "bus").mean_c > node("cold", "bus").mean_c
     safe = by["cold safe mode"]
     assert node("cold safe mode", "bus").mean_c == pytest.approx(-22.5, abs=1.0)
     heater_a = next(h for h in safe.heaters if h.name == "battery heater A")
-    assert heater_a.duty == 1.0 and heater_a.sized_w == pytest.approx(7.6, abs=0.3)
+    assert heater_a.duty > 0.9 and heater_a.sized_w == pytest.approx(6.6, abs=0.3)
     assert node("cold safe mode", "avionics").min_c < -20.0 < node("cold safe mode", "avionics").min_c + 5.0
     events = analysis.events()
     assert events and all(e.kind == THERMAL_LIMIT and e.label == "avionics below operating" for e in events)
     assert "thermal.limit" in {getattr(f, "rule_id", None) for f in analysis.findings()}
 
 
-def test_34_the_wings_turn_with_the_run_and_the_monte_carlo_finds_a_warm_battery():
+@pytest.mark.slow
+def test_34_the_wings_turn_with_the_run_and_the_monte_carlo_keeps_the_battery_in_range():
     """Template 34's flexible wings as thermal nodes: the run records each
     hinge angle (0.012 deg at most, in the Sun-safe turn), the cases are
     orbit-periodic with their energy balance closed and a step check under
-    0.5 K, each wing swings between about -46 and 88 degC, the bus stays at
-    13.5 to 18.5 degC and the battery at 24 to 28.5 degC; the hot case's
-    Monte Carlo (20 runs, seed 34) puts the battery above its 30 degC limit
-    in 4 runs, the same 4 again from the same seed."""
+    0.5 K, each wing swings between about -48 and 89 degC, the meshed bus
+    averages 11 to 16 degC with its elements within 6 to 24.5 degC, and the
+    battery stays at 22 to 26.5 degC; the hot case's Monte Carlo (20 runs,
+    seed 34) keeps the battery under its 30 degC limit in every run, and
+    the same seed gives the same temperatures."""
     import numpy as np
 
     from spacemissionstudio import api
@@ -665,16 +669,17 @@ def test_34_the_wings_turn_with_the_run_and_the_monte_carlo_finds_a_warm_battery
     for case in analysis.cases:
         assert case.solution.periodic.converged and case.solution.step_check_k < 0.5
         assert abs(case.solution.energy_residual_j) < 1.0e-3 * case.solution.energy_throughput_j
-        assert 13.5 < by[case.name]["bus"].min_c and by[case.name]["bus"].max_c < 18.5
-        assert 24.0 < by[case.name]["battery"].min_c and by[case.name]["battery"].max_c < 28.5
+        assert 11.0 < by[case.name]["bus"].mean_c < 16.0
+        assert 6.0 < by[case.name]["bus"].min_c and by[case.name]["bus"].max_c < 24.5
+        assert 22.0 < by[case.name]["battery"].min_c and by[case.name]["battery"].max_c < 26.5
     wing = by["hot"]["solar array wing-1"]
-    assert wing.min_c == pytest.approx(-42.6, abs=1.0) and wing.max_c == pytest.approx(87.5, abs=1.0)
-    assert by["nominal"]["solar array wing-1"].min_c == pytest.approx(-45.7, abs=1.0)
+    assert wing.min_c == pytest.approx(-44.7, abs=1.0) and wing.max_c == pytest.approx(88.7, abs=1.0)
+    assert by["nominal"]["solar array wing-1"].min_c == pytest.approx(-47.9, abs=1.0)
     batch = api.thermal_monte_carlo(scenario, result)
     warm = batch.temperatures_c["battery"].max(axis=1) > 30.0
-    assert len(batch.runs) == 20 and not batch.failed and int(warm.sum()) == 4
+    assert len(batch.runs) == 20 and not batch.failed and int(warm.sum()) == 0
     battery = next(row for row in batch.node_limits if (row["node"], row["range"]) == ("battery", "operating"))
-    assert (battery["outside"], battery["evaluated"], battery["high_c"]) == (4, 20, 30.0)  # B4 counts them
+    assert (battery["outside"], battery["evaluated"], battery["high_c"]) == (0, 20, 30.0)  # B4 counts them
     assert np.array_equal(api.thermal_monte_carlo(scenario, result).temperatures_c["battery"],
                           batch.temperatures_c["battery"])
 
@@ -1341,14 +1346,14 @@ def test_48_the_detailed_thermal_model_ages_warm_and_safe_mode_runs_cold():
     """Template 48's detailed thermal model (39 nodes) on its run, its
     heaters not sized (the golden file holds the sizing): every case
     orbit-periodic, its energy balance closed to 1e-3 and a step check
-    under 0.5 K; the bus at 4 to 6 degC in standby, 19 degC hot at begin
-    of life and 27 degC at end of life, where the aged coatings lift every
-    unit by about 8 K and the focal plane reaches about 32 of its 35 degC;
-    in cold safe mode the bus at about -7.5 degC, both battery heaters on
+    under 0.5 K; the bus at 5 to 6 degC in standby, 20 degC hot at begin
+    of life and 28 degC at end of life, where the aged coatings lift every
+    unit by about 8 K and the focal plane reaches about 32.5 of its 35 degC;
+    in cold safe mode the bus at about -7 degC, both battery heaters on
     all the time, and only the mirror, focal plane and tank below their
-    operating ranges (the tank at about 3.7 degC). The hot end-of-life
+    operating ranges (the tank at about 4.1 degC). The hot end-of-life
     Monte Carlo (20 runs, seed 48) keeps every node in range, the focal
-    plane at about 34 degC at most."""
+    plane at about 34.4 degC at most."""
     from spacemissionstudio import api
 
     scenario = _template("48")
@@ -1369,24 +1374,24 @@ def test_48_the_detailed_thermal_model_ages_warm_and_safe_mode_runs_cold():
         return next(n for n in by[case].summary if n.name == name)
 
     structure = {case: node(case, "primary structure").mean_c for case in by}
-    assert structure["nominal standby"] == pytest.approx(5.8, abs=0.5)
-    assert structure["cold standby"] == pytest.approx(4.3, abs=0.5)
-    assert structure["hot operational BOL"] == pytest.approx(19.0, abs=0.5)
-    assert structure["hot operational EOL"] == pytest.approx(26.9, abs=0.5)
+    assert structure["nominal standby"] == pytest.approx(6.3, abs=0.5)
+    assert structure["cold standby"] == pytest.approx(4.8, abs=0.5)
+    assert structure["hot operational BOL"] == pytest.approx(19.6, abs=0.5)
+    assert structure["hot operational EOL"] == pytest.approx(27.6, abs=0.5)
     units = ("PCDU", "battery string 1", "payload electronics", "focal plane", "propellant tank")
     for unit in units:
         aged = node("hot operational EOL", unit).mean_c - node("hot operational BOL", unit).mean_c  # [K]
         assert 7.0 < aged < 9.5, unit
-    assert node("hot operational EOL", "focal plane").max_c == pytest.approx(31.9, abs=0.5)
+    assert node("hot operational EOL", "focal plane").max_c == pytest.approx(32.5, abs=0.5)
     for case in ("nominal standby", "hot operational BOL", "hot operational EOL", "cold standby"):
         assert all(h.duty == 0.0 for h in by[case].heaters)
     safe = by["cold safe mode"]
-    assert structure["cold safe mode"] == pytest.approx(-7.5, abs=0.5)
+    assert structure["cold safe mode"] == pytest.approx(-7.1, abs=0.5)
     assert [h.duty for h in safe.heaters] == [1.0, 1.0]
-    assert node("cold safe mode", "propellant tank").min_c == pytest.approx(3.6, abs=0.3)
+    assert node("cold safe mode", "propellant tank").min_c == pytest.approx(4.1, abs=0.3)
     assert sorted(e.label for e in analysis.events()) == [
         "focal plane below operating", "primary mirror below operating", "propellant tank below operating"]
     batch = api.thermal_monte_carlo(scenario, result)
     assert len(batch.runs) == 20 and not batch.failed
     assert all(row["outside"] == 0 for row in batch.node_limits)
-    assert batch.temperatures_c["focal plane"].max() == pytest.approx(33.7, abs=0.5)
+    assert batch.temperatures_c["focal plane"].max() == pytest.approx(34.4, abs=0.5)

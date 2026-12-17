@@ -12,9 +12,11 @@
   the flat colour of its band, a legend in °C, a fixed range with `<` and
   `>` bands, element edges, a caption naming the case and time, Plasma or
   Rainbow, and **Export picture…**.
-- **Generate from the 3D model meshes by default** (editor: Meshed or
-  Lumped; command line: `thermal --generate` with `--element-size` or
-  `--lumped`).
+- **Generate from the 3D model always meshes**, at an element size
+  suggested for about 4000 elements (5 cm on a 150 kg microsatellite);
+  command line: `thermal --generate` with `--element-size`;
+  `api.thermal_model` meshes too. A single node can still be made lumped
+  in the editor by clearing its **Element [m]**.
 
 ### Changed
 

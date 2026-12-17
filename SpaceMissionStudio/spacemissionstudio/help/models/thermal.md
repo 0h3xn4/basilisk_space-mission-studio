@@ -97,25 +97,27 @@ C_i dT_i/dt = sum over its faces [ alpha_f (q_s + q_a) + eps_f q_ir ] A_f
 
 ### Meshed nodes (TM-01 to TM-07)
 
-A node with a `mesh` (`element_size_m`, and optionally `thickness_m` and
-`conductivity_w_m_k`) is cut into elements, and each element is a node
-of the network, named `<node> #k`. A node without one stays lumped.
+A node with a `mesh` is cut into elements: `element_size_m`, and
+optionally `thickness_m` and `conductivity_w_m_k`. Each element is a
+node of the network, named `<node> #k`. A node without one stays lumped.
 
 - **Elements**: each face of the node's parts is cut into pieces about
-  `element_size_m` along each edge (a box's face into a grid, a
-  cylinder's side into rings and sectors, a sphere or an imported mesh by
-  its nearest face). A thin panel's element has both sides. A face that
+  `element_size_m` along each edge. A box's face becomes a grid, a
+  cylinder's side rings and sectors; a sphere or an imported mesh is cut
+  by its nearest face. A thin panel's element has both sides. A face that
   a face entry gives to a meshed node is cut too. The elements are not
   stored in the file: they are cut again from the 3D model each solve.
 - **Capacity**: the node's, shared by its parts' mass, then by element
   area within a part (thin shells).
 - **Conduction inside the node**: between two elements that share an
-  edge, `G = k t L / d`, with `L` the shared edge, `d` the path between
-  the centres (across a box's edge, the straight distance over
-  `sin(phi/2)` of the fold angle), `t` the given thickness or the parts'
-  mass over density and area, and `k` the given conductivity, the
-  material's, or aluminium 6061-T6's, 167 W/(m K) (ASM Handbook; T-05's
-  source has no conductivity). Two nodes that share a part (the panels of
+  edge, `G = k t L / d`.
+  - `L` is the shared edge and `d` the path between the centres. Across
+    a box's edge, `d` is the straight distance over `sin(phi/2)` of the
+    fold angle.
+  - `t` is the given thickness, or the parts' mass over density and
+    area.
+  - `k` is the given conductivity, the material's, or aluminium
+    6061-T6's, 167 W/(m K) (ASM Handbook; T-05's source has none). Two nodes that share a part (the panels of
   one box) conduct only through the conductors given, as in a lumped
   model.
 - **Couplings onto elements**: a contact conductor on the touching
@@ -124,8 +126,8 @@ of the network, named `<node> #k`. A node without one stays lumped.
   (within the larger element size), by area. Dissipations and heaters are
   spread by area; a thermostat reads the capacity-weighted mean.
 - **Results**: each named node's mean temperature, its coldest and
-  hottest element, and the exact heat flows between named nodes (the
-  shell's own links between two nodes show as `conductor mesh <part>`).
+  hottest element, and the exact heat flows between named nodes. The
+  shell's own links between two nodes show as `conductor mesh <part>`.
   Limits are checked against the coldest and the hottest element. The
   element temperatures (`ElementField`) are kept for the 3D contour and
   the element CSV files.
@@ -282,10 +284,10 @@ degrees from the run's.
 ## Solver
 
 BDF2 with Newton's method on the whole network (T-07). A meshed network
-(TM-03) keeps its links as lists and solves each Newton step by
-conjugate gradients with a Jacobi preconditioner, the radiative links
-by their secant conductance `sigma eA (Ti^2 + Tj^2)(Ti + Tj)`, so that
-the system stays symmetric (relative residual 1e-11). A lumped network
+(TM-03) keeps its links as lists. It solves each Newton step by
+preconditioned conjugate gradients, to a relative residual of 1e-11.
+The radiative links enter by their secant conductance
+`sigma eA (Ti^2 + Tj^2)(Ti + Tj)`, so that the system stays symmetric. A lumped network
 is solved as before, densely, with the same numbers.
 
 - BDF2 is second-order backward differences, with a variable step. Its
@@ -317,9 +319,8 @@ The solver checks its result:
   - Nodes that a thermostat holds cycle at their own pace. Their
     neighbours judge them (T-34).
   - A meshed model is judged by its named nodes' capacity-weighted mean
-    temperatures, not element by element: an element beside a
-    thermostat-held unit follows the unit's pace, as the lumped node
-    holding it does not (TM-03).
+    temperatures, not element by element. An element beside a
+    thermostat-held unit follows the unit's pace (TM-03).
   - The result does not depend on a start temperature.
 - `steady`: the steady state on the orbit-averaged loads.
 - `fixed`: every node from its `initial_c` (or one value).

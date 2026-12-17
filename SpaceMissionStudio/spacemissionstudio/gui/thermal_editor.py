@@ -210,7 +210,6 @@ _ADD_TIPS = {
 }
 
 #: How Generate from the 3D model makes the nodes: meshed (the default, TM-06) or one per part.
-GENERATE_MESH_CHOICES = ("Meshed", "Lumped")
 
 TABLES = (("nodes", "Nodes", thermal_schema.ThermalNodeConfig, _NODE),
           ("faces", "Faces", thermal_schema.ThermalFaceConfig, _FACE),
@@ -1037,19 +1036,12 @@ class ThermalGroup(QGroupBox):
         layout = QVBoxLayout(self)
         buttons = QHBoxLayout()
         self.generate_button = QPushButton("Generate from the 3D model")
-        self.generate_button.setToolTip("A node per part with its mass, meshed into elements or lumped, every face "
+        self.generate_button.setToolTip("A node per part with its mass, always meshed into elements of the size "
+                                        "suggested from the model (change it in Element [m]), every face "
                                         "with its material's optics, and a contact conductor between parts that "
                                         "touch (thermal.generate).")
         self.generate_button.clicked.connect(self._on_generate)
         buttons.addWidget(self.generate_button)
-        # Meshed by default (decision TM-06): the parts cut into elements of the suggested size.
-        self.generate_mesh_combo = ComboBox()
-        self.generate_mesh_combo.addItems(GENERATE_MESH_CHOICES)
-        self.generate_mesh_combo.setAccessibleName("Generate as")
-        self.generate_mesh_combo.setToolTip("Meshed: each part cut into elements, each its own temperature (the "
-                                            "element size suggested from the model; change it in Element [m]). "
-                                            "Lumped: one temperature per part.")
-        buttons.addWidget(self.generate_mesh_combo)
         buttons.addStretch(1)
         layout.addLayout(buttons)
         self.tabs = TabWidget()
@@ -1510,9 +1502,9 @@ class ThermalGroup(QGroupBox):
                 "heaters, dissipation and cases are kept.") != QMessageBox.StandardButton.Yes:
             return
         try:
-            size = "auto" if self.generate_mesh_combo.currentText() == GENERATE_MESH_CHOICES[0] else None
+            # Always meshed (decision TM-09): the parts cut into elements of the suggested size.
             generated = generate.generate(spacecraft, self._base_dir_provider() if self._base_dir_provider else None,
-                                          element_size_m=size)
+                                          element_size_m="auto")
         except (ValueError, OSError) as exc:
             self.status_label.setText(f"Could not generate: {exc}")
             return

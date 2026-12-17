@@ -17,8 +17,8 @@
 #
 """The thermal model editor's mesh (decisions TM-01, TM-06): the Nodes
 table's Element [m], Shell t [m] and Shell k columns hold a node's mesh
-(blank Element: lumped), and Generate from the 3D model meshes by
-default, or makes one node per part when Lumped is chosen."""
+(blank Element: lumped), and Generate from the 3D model always meshes
+(TM-09)."""
 
 import copy
 from pathlib import Path
@@ -26,7 +26,7 @@ from pathlib import Path
 import pytest
 from PySide6.QtWidgets import QMessageBox
 
-from spacemissionstudio.gui.thermal_editor import GENERATE_MESH_CHOICES, ThermalGroup
+from spacemissionstudio.gui.thermal_editor import ThermalGroup
 from spacemissionstudio.schema import load_scenario
 from spacemissionstudio.schema.thermal import ThermalMeshConfig
 
@@ -48,6 +48,8 @@ def _group(qtbot, sc, thermal) -> ThermalGroup:
 
 
 def test_the_nodes_table_holds_each_nodes_mesh(qtbot, spacecraft):
+    """The Nodes table shows and edits each node's element size, shell
+    thickness and conductivity, and a blank element size means lumped."""
     thermal = copy.deepcopy(spacecraft.thermal)
     for node in thermal.nodes:
         node.mesh = None
@@ -65,15 +67,14 @@ def test_the_nodes_table_holds_each_nodes_mesh(qtbot, spacecraft):
         nodes.record(0, "nodes")
 
 
-@pytest.mark.parametrize("choice, meshed", [(GENERATE_MESH_CHOICES[0], True), (GENERATE_MESH_CHOICES[1], False)])
-def test_generate_meshes_by_default(qtbot, spacecraft, monkeypatch, choice, meshed):
+def test_generate_always_meshes(qtbot, spacecraft, monkeypatch):
+    """Generate makes a meshed model, every node at the one suggested
+    element size, and offers no lumped choice (TM-09)."""
     monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.StandardButton.Yes))
     group = _group(qtbot, spacecraft, spacecraft.thermal)
-    assert group.generate_mesh_combo.currentText() == GENERATE_MESH_CHOICES[0]
-    group.generate_mesh_combo.setCurrentText(choice)
+    assert not hasattr(group, "generate_mesh_combo")
     group.generate_button.click()
     nodes = group.to_config().nodes
-    assert nodes and all((node.mesh is not None) == meshed for node in nodes)
-    if meshed:
-        assert len({node.mesh.element_size_m for node in nodes}) == 1
-        assert "meshed: every node cut into elements" in group.status_label.text()
+    assert nodes and all(node.mesh is not None for node in nodes)
+    assert len({node.mesh.element_size_m for node in nodes}) == 1
+    assert "meshed: every node cut into elements" in group.status_label.text()

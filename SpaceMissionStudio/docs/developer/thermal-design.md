@@ -451,10 +451,10 @@ is at the top of the Thermal page and in every result.
   attitude. Their facet normals rotate with the array angle series (as
   built: T-37, albedo at the initial normal).
 
-### 2.12 Meshed models (TM-01 to TM-08, 2026-12-17)
+### 2.12 Meshed models (TM-01 to TM-09, 2026-12-17)
 
-The owner asked for results that look like a finite-element thermal
-tool's: each part cut into elements with a temperature each, a banded
+The owner asked for results like a finite-element thermal tool's. Each
+part is cut into elements with a temperature each, shown as a banded
 contour on the 3D model. A lumped model keeps every number (its path is
 untouched); a node with `mesh` takes the new path.
 

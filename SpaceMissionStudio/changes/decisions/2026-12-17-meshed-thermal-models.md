@@ -1,4 +1,4 @@
-## Meshed thermal models and the banded temperature map (TM-01 to TM-08, 2026-12-17)
+## Meshed thermal models and the banded temperature map (TM-01 to TM-09, 2026-12-17)
 
 The owner asked why the thermal results do not look like a
 finite-element thermal tool's (a meshed spacecraft, one colour per
@@ -43,11 +43,8 @@ keeps its numbers byte for byte.
   to the 3D map and to `thermal_<case>_elements.csv` and
   `thermal_<case>_element_temperature.csv`. Rationale: every table,
   finding, margin and record keeps its shape.
-- **TM-06 Generate meshes by default.** The editor's Generate offers
-  Meshed (the default, an element size suggested for about 1500 elements)
-  or Lumped; `thermal --generate` meshes unless `--lumped`, with
-  `--element-size`. `api.thermal_model` stays lumped unless asked.
-  Rationale: the owner's words; the API keeps its behaviour for scripts.
+- **TM-06 Generate meshes.** First built as a default with a Lumped
+  choice; replaced by TM-09 the same day.
 - **TM-07 Templates 33, 34 and 48 are meshed.** 33 and 34: bus (two
   0.5 mm face sheets), arrays and radiator at 0.1 m; 48: the six panels
   (two 0.4 mm face sheets), two radiators and two array panels at 0.2 m;
@@ -60,3 +57,14 @@ keeps its numbers byte for byte.
   edges, a caption with the case and time, Plasma (default, UXP-6) or
   Rainbow, Export picture…. Rationale: the picture the owner showed;
   Plasma stays the app's colour-blind-safe default.
+- **TM-09 Generate always meshes, finely.** The owner, 2026-12-17
+  12:02Z: the generator "shall also create very detailed models and
+  never just" lumped ones. The editor's Lumped choice and
+  `thermal --generate --lumped` are removed; `api.thermal_model` meshes
+  by default and refuses `element_size_m=None`. The suggested element
+  size aims at about 4000 elements (was 1500): 5 cm on template 33's
+  microsatellite, about 2300 network nodes, a case in about 27 s (10 cm:
+  578 nodes, 8 s; the bus's hottest element 26.4 degC at 5 cm against
+  21.9 degC at 10 cm). A node can still be made lumped by clearing its
+  Element [m] in the editor; the template builders keep the engine's
+  lumped call, so no template changes. Rationale: the owner's words.

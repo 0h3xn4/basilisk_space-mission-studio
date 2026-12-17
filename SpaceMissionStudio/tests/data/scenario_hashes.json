@@ -128,12 +128,12 @@
   "scenario_sha256": "508125b9dd5b8a477bb172d1064b609e60d78b2ee601b803295733ca54dbc871"
  },
  "33_microsat_thermal": {
-  "saved_text_sha256": "90967f973051d5c1eb85cd77868d48931be1bc0c60fecc2320c32a5d3e616447",
-  "scenario_sha256": "409f4546383956e5165d8f79b66e1c06bdd33d81c04dbf42cf9698dfbfe22fe2"
+  "saved_text_sha256": "f22949d17213b11c53b44621ca9caf3927a0ee24ac815344bd4bc08d52fbda62",
+  "scenario_sha256": "253f345527e45bc2f5d251365dbb7e2a6da4afb4acf06e50c939425d591e4f3d"
  },
  "34_microsat_flexible_thermal": {
-  "saved_text_sha256": "ea3a60c5bc0d9cafebdf4e80ce203cb2df67a03ea50f74d0ccaca370535d97d2",
-  "scenario_sha256": "6cbf406cd04f89335a7e860fc92cee7abf31b8333416ab784bd8dda278444527"
+  "saved_text_sha256": "a7d1502e940532ac7167aeea4daae7a17631c086db1f822dc02b9335049765b9",
+  "scenario_sha256": "b03061498fddb9448ec822cdd1efb9da7f970477e4589532d0c479f4b500240f"
  },
  "35_eo_operations_week": {
   "saved_text_sha256": "5664a3a643c12ed09bcb6e3dc33a98a3750945954f5cedeb5e9dd2b159eef92f",
@@ -188,7 +188,7 @@
   "scenario_sha256": "aea115813311ca0e678ea068f53d8cdb1c8c5e897596779bb8983d4fc5d87f87"
  },
  "48_eo_detailed_thermal": {
-  "saved_text_sha256": "0bc4aa75eff3daeb75d10d6f29bdfcd11f4e7b5faa4279d387247f66193b50f9",
-  "scenario_sha256": "2763627b32922c7e7470f92e6094c387e9832e1cc8d0562912464f627ddd604f"
+  "saved_text_sha256": "ccb847a54b573a106a705f0d1b49e2578ff8e308ad2d79d5232e7768759d9984",
+  "scenario_sha256": "86c01a922ab46e26a03b01cbef2dfa1afa3272fa5e7d28634f5ca425da11ffa4"
  }
 }

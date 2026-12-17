@@ -168,10 +168,55 @@ def build_network(spacecraft, thermal, geometry) -> tuple[Network, Groups]:
     parts = {p.name: p for p in model.parts} if model is not None else {}
     parts.update({p.name: p for p in geometry_module.array_parts(spacecraft)})
     named = [n.name for n in thermal.nodes]
-    owner = {part: node.name for node in thermal.nodes for part in node.parts}
     entries = {e.name: e for e in thermal.faces}
 
-    # Each element's named node: a face entry naming a node moves it, else its part's node.
+    element_node = _element_nodes(cut, thermal, entries)
+    names, element_of, group_of, index_of_element, members = _network_nodes(spacecraft, thermal, element_node)
+    m = len(names)
+    facets, unassigned = _facets(spacecraft, geometry, entries, parts, materials, index_of_element)
+    capacitance, how, cp_tables, weights = _capacity(spacecraft, thermal, cut, parts, materials, members, element_of)
+
+    links = _shell_links(thermal, cut, parts, materials, index_of_element, group_of)
+    attach = _Attach(cut, names, members, element_of, thermal, index_of_element, getattr(cut, "touches", []),
+                     parts)
+    tables, table_weights = _typed_links(thermal, materials, named, attach, links)
+    pipes = []
+    for p in thermal.heat_pipes:
+        for i, j, w in attach.pairs(named.index(p.a), named.index(p.b)):
+            pipes.append(HeatPipe(p.name, i, j, float(p.conductance_w_k) * w, float(p.off_conductance_w_k) * w,
+                                  p.operating_c[0] + ZERO_C_K, p.operating_c[1] + ZERO_C_K))
+    radiative = []
+    for r in thermal.radiative_links:
+        for i, j, w in attach.spread(named.index(r.a), named.index(r.b)):
+            radiative.append(Link(r.name, i, j, float(r.effective_area_m2) * w))
+
+    dissipation, dissipations = _dissipations(spacecraft, thermal, named, members, attach, m)
+    heaters = _heaters(thermal, named, members, attach, weights)
+
+    operating = [_limits_k(thermal.nodes[g].operating_c) for g in group_of]
+    survival = [_limits_k(thermal.nodes[g].survival_c) for g in group_of]
+    initial = np.array([np.nan if thermal.nodes[g].initial_c is None else thermal.nodes[g].initial_c + ZERO_C_K
+                        for g in group_of])
+    net = Network(names, capacitance, how, facets, links, pipes, radiative, dissipation, dissipations, heaters,
+                  operating, survival, initial, list(dict.fromkeys(unassigned)), tables, cp_tables, sparse=True,
+                  table_weights=table_weights, group_of=group_of)
+    node_of_element = np.full(len(cut.elements), -1, dtype=np.int64)
+    for k, n in index_of_element.items():
+        node_of_element[k] = n
+    groups = Groups(named, [np.array(x, dtype=np.int64) for x in members], weights, element_of, group_of,
+                    [n.mesh is not None for n in thermal.nodes], node_of_element)
+    return net, groups
+
+
+def _limits_k(value):
+    """A node's limits [degC] in K, or None."""
+    return None if value is None else (value[0] + ZERO_C_K, value[1] + ZERO_C_K)
+
+
+def _element_nodes(cut, thermal, entries) -> dict[int, str]:
+    """Each element's named node: a face entry naming a node moves it,
+    else its part's node."""
+    owner = {part: node.name for node in thermal.nodes for part in node.parts}
     element_node: dict[int, str] = {}
     for element in cut.elements:
         skin = element.skins[0]
@@ -179,11 +224,15 @@ def build_network(spacecraft, thermal, geometry) -> tuple[Network, Groups]:
         node = entry.node if entry is not None and entry.node else owner.get(element.part)
         if node is not None:
             element_node[element.index] = node
+    return element_node
 
-    # Network nodes: one per element of a meshed node, one per lumped node.
+
+def _network_nodes(spacecraft, thermal, element_node):
+    """Network nodes: one per element of a meshed node, one per lumped
+    node. Returns names, element_of, group_of, index_of_element, members."""
     names, element_of, group_of = [], [], []
     index_of_element: dict[int, int] = {}
-    members: list[list[int]] = [[] for _ in named]
+    members: list[list[int]] = [[] for _ in thermal.nodes]
     for g, node in enumerate(thermal.nodes):
         mine = [k for k in sorted(element_node) if element_node[k] == node.name]
         if node.mesh is None:
@@ -202,11 +251,14 @@ def build_network(spacecraft, thermal, geometry) -> tuple[Network, Groups]:
             names.append(f"{node.name} #{count}")
             element_of.append(k)
             group_of.append(g)
-    m = len(names)
-    element_of = np.array(element_of, dtype=np.int64)
-    group_of = np.array(group_of, dtype=np.int64)
+    return (names, np.array(element_of, dtype=np.int64), np.array(group_of, dtype=np.int64), index_of_element,
+            members)
 
-    # Facets (element skins that see the environment).
+
+def _facets(spacecraft, geometry, entries, parts, materials, index_of_element):
+    """The element skins that see the environment, and the keys of the
+    facets on no node. Raises when a facet has no optical values."""
+    model = spacecraft.model
     facets, unassigned, missing = [], [], []
     for index, facet in enumerate(geometry.facets):
         node = index_of_element.get(facet.element)
@@ -228,10 +280,14 @@ def build_network(spacecraft, thermal, geometry) -> tuple[Network, Groups]:
         shown = ", ".join(unique[:8]) + (", ..." if len(unique) > 8 else "")
         raise ThermalModelError(f"{spacecraft.name}: faces without absorptance and emissivity: {shown} -- give them "
                                 "a coating or values in the thermal model's faces, or a material in the 3D model")
+    return facets, unassigned
 
-    # Capacity: the named node's, shared by part mass, then by element area within a part.
-    capacitance = np.zeros(m)
-    how = [""] * m
+
+def _capacity(spacecraft, thermal, cut, parts, materials, members, element_of):
+    """Capacity: the named node's, shared by part mass, then by element
+    area within a part. Returns capacitance, how, cp tables, weights."""
+    capacitance = np.zeros(sum(len(x) for x in members))
+    how = [""] * len(capacitance)
     cp_tables = {}
     weights: list[np.ndarray] = []
     for g, node in enumerate(thermal.nodes):
@@ -251,8 +307,11 @@ def build_network(spacecraft, thermal, geometry) -> tuple[Network, Groups]:
             if table is not None:
                 cp_tables[k] = (table[0] * float(s), table[1])
         weights.append(share)
+    return capacitance, how, cp_tables, weights
 
-    # Conduction through the shells (mesh) and the typed conductors.
+
+def _shell_links(thermal, cut, parts, materials, index_of_element, group_of) -> list[Link]:
+    """Conduction through the shells: between elements of one meshed node."""
     links: list[Link] = []
     for edge in mesh_module.edges(cut):
         a, b = index_of_element.get(edge.a), index_of_element.get(edge.b)
@@ -268,8 +327,12 @@ def build_network(spacecraft, thermal, geometry) -> tuple[Network, Groups]:
         links.append(Link(f"mesh {part.name}", a, b, k * thickness * edge.length_m / edge.distance_m,
                           f"{k:.4g} W/(m*K) x {thickness * 1e3:.3g} mm x {edge.length_m:.4g} m / "
                           f"{edge.distance_m:.4g} m"))
-    attach = _Attach(cut, names, members, element_of, thermal, index_of_element, getattr(cut, "touches", []),
-                     parts)
+    return links
+
+
+def _typed_links(thermal, materials, named, attach, links: list[Link]):
+    """Append the typed conductors to ``links``; returns the conductivity
+    tables and their weights by link index."""
     tables, table_weights = {}, {}
     for item in thermal.conductors:
         value = conductors.conductance(item, materials)
@@ -279,16 +342,11 @@ def build_network(spacecraft, thermal, geometry) -> tuple[Network, Groups]:
             if item.kind == "material" and item.conductivity_table:
                 tables[len(links) - 1] = (item, materials)
                 table_weights[len(links) - 1] = w
-    pipes = []
-    for p in thermal.heat_pipes:
-        for i, j, w in attach.pairs(named.index(p.a), named.index(p.b)):
-            pipes.append(HeatPipe(p.name, i, j, float(p.conductance_w_k) * w, float(p.off_conductance_w_k) * w,
-                                  p.operating_c[0] + ZERO_C_K, p.operating_c[1] + ZERO_C_K))
-    radiative = []
-    for r in thermal.radiative_links:
-        for i, j, w in attach.spread(named.index(r.a), named.index(r.b)):
-            radiative.append(Link(r.name, i, j, float(r.effective_area_m2) * w))
+    return tables, table_weights
 
+
+def _dissipations(spacecraft, thermal, named, members, attach, m: int):
+    """Each dissipation spread over its node's elements by area."""
     dissipation = np.zeros(m)
     dissipations = []
     for item in thermal.dissipations:
@@ -297,6 +355,12 @@ def build_network(spacecraft, thermal, geometry) -> tuple[Network, Groups]:
         area = attach.area_shares(g)
         dissipation[members[g]] += power * area
         dissipations.append((item.name, members[g][0], power, item.source or "given"))
+    return dissipation, dissipations
+
+
+def _heaters(thermal, named, members, attach, weights) -> list[Heater]:
+    """The enabled heaters; on a meshed node, spread by area and judged by
+    the node's capacity-weighted mean."""
     heaters = []
     for h in thermal.heaters:
         if not h.enabled:
@@ -309,23 +373,7 @@ def build_network(spacecraft, thermal, geometry) -> tuple[Network, Groups]:
             heaters.append(Heater(h.name, idx[0], float(h.power_w), h.on_c + ZERO_C_K, h.off_c + ZERO_C_K,
                                   tuple(idx), tuple(float(x) for x in attach.area_shares(g)), tuple(idx),
                                   tuple(float(x) for x in weights[g])))
-
-    def limits(value):
-        return None if value is None else (value[0] + ZERO_C_K, value[1] + ZERO_C_K)
-
-    operating = [limits(thermal.nodes[g].operating_c) for g in group_of]
-    survival = [limits(thermal.nodes[g].survival_c) for g in group_of]
-    initial = np.array([np.nan if thermal.nodes[g].initial_c is None else thermal.nodes[g].initial_c + ZERO_C_K
-                        for g in group_of])
-    net = Network(names, capacitance, how, facets, links, pipes, radiative, dissipation, dissipations, heaters,
-                  operating, survival, initial, list(dict.fromkeys(unassigned)), tables, cp_tables, sparse=True,
-                  table_weights=table_weights, group_of=group_of)
-    node_of_element = np.full(len(cut.elements), -1, dtype=np.int64)
-    for k, n in index_of_element.items():
-        node_of_element[k] = n
-    groups = Groups(named, [np.array(x, dtype=np.int64) for x in members], weights, element_of, group_of,
-                    [n.mesh is not None for n in thermal.nodes], node_of_element)
-    return net, groups
+    return heaters
 
 
 def _shares(node, idx: list, element_of: np.ndarray, cut, parts) -> np.ndarray:

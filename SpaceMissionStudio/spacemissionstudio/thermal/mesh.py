@@ -600,9 +600,10 @@ def thickness_m(part, area_m2: float, density_kg_m3: float) -> float:
     return float(part.mass_kg) / (density_kg_m3 * area_m2)
 
 
-def suggested_element_size_m(model, target: int = 1500) -> float:
+def suggested_element_size_m(model, target: int = 4000) -> float:
     """An element size [m] that cuts ``model``'s parts into about
-    ``target`` elements in all, rounded to 1, 2 or 5 times a power of ten."""
+    ``target`` elements in all, rounded to 1, 2 or 5 times a power of ten
+    (a 150 kg microsatellite: 5 cm, about 2500 elements; decision TM-09)."""
     from ..model3d import model as model3d
 
     derived = model3d.derive(model)

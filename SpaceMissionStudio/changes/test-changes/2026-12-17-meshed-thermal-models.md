@@ -1,4 +1,4 @@
-## Meshed thermal models (TM-01 to TM-08, 2026-12-17)
+## Meshed thermal models (TM-01 to TM-09, 2026-12-17)
 
 New: `tests/test_thermal_mesh.py` (elements, edges, contacts, a meshed
 bar against `Q dx / (k t W)`, sparse against dense, a very conductive
@@ -6,7 +6,7 @@ shell against the lumped node, couplings on elements, version 5, the
 generator, face entries, exchange refused), `tests/gui/test_thermal_map.py`
 (bands, legend, colours, the 3D tab, its 50 ms budget, a lumped case
 face by face) and `tests/gui/test_thermal_mesh_editor.py` (the Nodes
-table's mesh columns, Generate meshed or lumped).
+table's mesh columns, Generate always meshed, TM-09).
 
 Changed, because templates 33, 34 and 48 are meshed now (TM-07) and the
 section has a version 5:
@@ -32,3 +32,7 @@ section has a version 5:
   (about 2 min each now that they are meshed); 48's note gives its new
   time. Their fingerprints are checked as before wherever slow tests run
   (CI).
+- `tests/test_thermal_analysis.py`: `_scenario()` builds its lumped
+  model with `thermal.generate.generate(sc)` instead of
+  `api.thermal_model(scenario)`, which always meshes now (TM-09). The
+  model and every check are unchanged.

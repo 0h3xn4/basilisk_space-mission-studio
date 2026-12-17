@@ -52,6 +52,8 @@ def _square_map(values):
 
 
 def test_bands_cover_the_range_and_out_of_range_values_get_their_own():
+    """Equal bands span the range, and values below or above it fall in the
+    '<' and '>' bands with labels of their own."""
     from spacemissionstudio.gui.thermal_map import band_edges, band_of, legend_labels
 
     edges = band_edges(0.0, 10.0, 5)

@@ -110,6 +110,15 @@ def generate(spacecraft, base_dir=None, geom: geometry.Geometry | None = None,
             faces.append(ThermalFaceConfig(part=part, face=face, coating=coating))
         notes.append(f"flexible array {array.name}: node {name!r}, {array.mass_kg:g} kg, cells on its cell side "
                      "and black paint on its back; join it to the bus with its hinge's conductance (Conductors)")
+    unique = _contact_links(model, geom, owner, notes)
+    if element_size_m is not None:
+        _mesh(model, nodes, element_size_m, arrays, geom, notes)
+    return Generated(ThermalConfig(nodes=nodes, faces=faces, conductors=unique), notes)
+
+
+def _contact_links(model, geom, owner: dict, notes: list[str]) -> list:
+    """Contact conductors between touching parts and from each enclosed
+    part to its holder, once per pair."""
     links = []
     for contact in geometry.contacts(geom):
         if contact.a in owner and contact.b in owner:
@@ -128,18 +137,22 @@ def generate(spacecraft, base_dir=None, geom: geometry.Geometry | None = None,
         if link.name not in names:
             names.add(link.name)
             unique.append(link)
-    if element_size_m is not None:
-        size = (mesh_module.suggested_element_size_m(model) if element_size_m == "auto"
-                else float(element_size_m))
-        for node in nodes:
-            node.mesh = ThermalMeshConfig(element_size_m=size)
-        sizes = {part: size for node in nodes for part in node.parts}
-        try:
-            cut = mesh_module.build(model, sizes, arrays=arrays, derived=geom.derived)
-        except mesh_module.MeshError as exc:
-            raise ValueError(str(exc)) from exc
-        counted = sum(len(cut.by_part.get(part, [])) for part in sizes)
-        notes.insert(0, f"meshed: every node cut into elements of about {size:g} m, {counted} elements in all "
-                        "(each its own temperature; Element [m] blank on a node makes it lumped)")
-        notes.extend(cut.notes)
-    return Generated(ThermalConfig(nodes=nodes, faces=faces, conductors=unique), notes)
+    return unique
+
+
+def _mesh(model, nodes, element_size_m, arrays, geom, notes: list[str]) -> None:
+    """Give every node a mesh of ``element_size_m`` [m] (``"auto"``:
+    suggested), check that the model cuts, and note the element count."""
+    size = (mesh_module.suggested_element_size_m(model) if element_size_m == "auto"
+            else float(element_size_m))
+    for node in nodes:
+        node.mesh = ThermalMeshConfig(element_size_m=size)
+    sizes = {part: size for node in nodes for part in node.parts}
+    try:
+        cut = mesh_module.build(model, sizes, arrays=arrays, derived=geom.derived)
+    except mesh_module.MeshError as exc:
+        raise ValueError(str(exc)) from exc
+    counted = sum(len(cut.by_part.get(part, [])) for part in sizes)
+    notes.insert(0, f"meshed: every node cut into elements of about {size:g} m, {counted} elements in all "
+                    "(each its own temperature; Element [m] blank on a node makes it lumped)")
+    notes.extend(cut.notes)

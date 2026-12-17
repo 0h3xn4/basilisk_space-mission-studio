@@ -34,7 +34,7 @@ from spacemissionstudio.engine.events import THERMAL_LIMIT
 from spacemissionstudio.schema.scenario import scenario_text
 from spacemissionstudio.schema.thermal import (ThermalDissipationConfig, ThermalFaceConfig, ThermalHeaterConfig,
                                                ThermalHeatPipeConfig)
-from spacemissionstudio.thermal import records
+from spacemissionstudio.thermal import generate, records
 
 pytestmark = pytest.mark.requires_basilisk
 
@@ -46,7 +46,7 @@ def _scenario():
     scenario.sim_settings.duration_days = 0.15
     sc = scenario.spacecraft[0]
     sc.model_analyses = None
-    thermal = api.thermal_model(scenario).thermal
+    thermal = generate.generate(sc).thermal  # lumped: api.thermal_model always meshes (TM-09)
     thermal.faces = [ThermalFaceConfig(p.name, coating="white_paint_z93") for p in sc.model.parts
                      if p.name not in _ARRAYS]
     for array in _ARRAYS:

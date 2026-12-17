@@ -46,6 +46,8 @@ def _box(name="bus", x=1.0, y=0.8, z=0.6, mass=50.0, **kw):  # [m], [kg]
 
 
 def test_the_elements_of_each_shape_cover_its_faces():
+    """The elements of a box, cylinder, prism, cone and panel add up to
+    the area of their faces."""
     parts = [_box(),
              ModelPartConfig(name="tube", shape="cylinder", mass_kg=5.0, dimensions_m={"diameter": 0.3, "height": 0.5},
                              position_b_m=[0.0, 0.0, 0.55]),
@@ -233,6 +235,8 @@ def test_links_and_heaters_land_on_elements():
 
 
 def test_version_5_holds_the_mesh_and_lumped_sections_keep_their_version():
+    """A section with a meshed node saves as version 5 and reads back the
+    same; a lumped section keeps its earlier version."""
     meshed_section = ThermalConfig(nodes=[ThermalNodeConfig("bus", ["bus"], mesh=ThermalMeshConfig(0.05))])
     lumped_section = ThermalConfig(nodes=[ThermalNodeConfig("bus", ["bus"])])
     import dataclasses
@@ -246,6 +250,8 @@ def test_version_5_holds_the_mesh_and_lumped_sections_keep_their_version():
 
 
 def test_the_generator_meshes_when_asked():
+    """The generator gives lumped nodes by default and meshed nodes when
+    given an element size."""
     sc = _spacecraft(None, _box(material="white_paint_z93"))
     lumped = generate.generate(sc)
     assert all(node.mesh is None for node in lumped.thermal.nodes)
@@ -310,3 +316,16 @@ def test_the_kept_inverse_gives_the_same_solution_as_the_diagonal():
     stale = sparse.solve_spd(diagonal * 1.3, i, j, g, rhs, kept)  # the inverse of the first matrix
     assert np.allclose(first, plain, rtol=0.0, atol=1e-9)
     assert np.allclose(stale, sparse.solve_spd(diagonal * 1.3, i, j, g, rhs), rtol=0.0, atol=1e-9)
+
+
+def test_the_api_always_meshes_a_generated_model():
+    """``api.thermal_model`` meshes every node at the suggested size and
+    refuses to make a lumped model (TM-09)."""
+    from spacemissionstudio import api
+
+    scenario = api.load(api.template("32_smallsat_design_checks"))
+    made = api.thermal_model(scenario).thermal
+    size = mesh.suggested_element_size_m(scenario.spacecraft[0].model)
+    assert made.nodes and all(node.mesh is not None and node.mesh.element_size_m == size for node in made.nodes)
+    with pytest.raises(ValueError, match="always meshed"):
+        api.thermal_model(scenario, element_size_m=None)

@@ -30,13 +30,13 @@ each part its material.
    In **Orbit only** mode, the page says that thermal needs the
    attitude. Click **Switch to Full attitude** (Undo goes back).
 2. Tick the group **Thermal model**.
-3. Beside **Generate from the 3D model**, choose **Meshed** (the
-   default) or **Lumped**, then click **Generate from the 3D model**.
+3. Click **Generate from the 3D model**. The model it makes is always
+   meshed.
    You should see the tables filled in:
 
    | Item | What the app makes |
    |---|---|
-   | A node for each part | With the mass of the part and the specific heat of its material (that of aluminium 6061-T6 when it names none). **Meshed**: the node's **Element [m]** holds a size suggested for about 1500 elements in all, so each part is cut into elements with a temperature of their own ([Mesh a node](#mesh-a-node)). **Lumped**: one temperature for the whole part |
+   | A node for each part | With the mass of the part and the specific heat of its material (that of aluminium 6061-T6 when it names none). The node's **Element [m]** holds a size suggested for about 4000 elements in all (5 cm on a 150 kg microsatellite), so each part is cut into elements with a temperature of their own ([Mesh a node](#mesh-a-node)) |
    | A face entry for each part | With the optics of its material, where the library has them |
    | A contact conductor | Where two parts touch, over the exact touching area, at the coefficient of a bare bolted joint (136 W/(m^2 K)). A part inside another one (out of the surface model) is mounted over its largest face |
    | A node for each flexible solar array | Named `solar array <name>`, with solar cells on its `cells` face and black paint on its `back` |
@@ -115,16 +115,16 @@ scenario with a generated model.
 ## Mesh a node
 
 A lumped node has one temperature for all its parts. A meshed node is
-cut into elements of about the size you give, each with its own
+cut into elements of about the size you give. Each element has its own
 temperature, so the 3D view shows how the temperature spreads over a
-panel, as a finite-element thermal tool shows it.
+panel.
 
-1. On the tab **Nodes**, type a size in the node's **Element [m]**
-   (0.05 to 0.2 m is usual for a 1 m spacecraft). Leave it blank to keep
+1. On the tab **Nodes**, type a size in the node's **Element [m]**.
+   For a 1 m spacecraft, 0.05 to 0.2 m is usual. Leave it blank to keep
    the node lumped.
-2. Give the wall's **Shell t [m]** if you know it: the conducting
-   thickness (for a honeycomb panel, its two face sheets together).
-   Blank: the parts' mass over their material's density and their area.
+2. Give the wall's conducting thickness in **Shell t [m]**, if you know
+   it. For a honeycomb panel, add its two face sheets. Blank: the parts'
+   mass over their material's density and their area.
 3. Give **Shell k [W/(m·K)]** if the wall is not the part's material.
    Blank: the material's, or aluminium 6061-T6's (167 W/(m·K)).
 
@@ -141,10 +141,12 @@ What the app does with a meshed node:
 | Limits | Checked against the coldest and the hottest element |
 
 The results still list one row per node: its mean, its coldest and its
-hottest element. **Save** also writes, for each case,
-`thermal_<case>_elements.csv` (each element's node, part, face, area and
-centre) and `thermal_<case>_element_temperature.csv` (each element's
-temperature over time).
+hottest element. For each case, **Save** also writes two files:
+
+- `thermal_<case>_elements.csv`: each element's node, part, face, area
+  and centre;
+- `thermal_<case>_element_temperature.csv`: each element's temperature
+  over time.
 
 A meshed solve takes longer: template 33's four cases take about 30 s
 instead of 4 s. Ray-traced exchange is not available on a meshed model
@@ -345,9 +347,9 @@ section. Versions of SpaceMissionStudio before 2.29.0 do not open it.
 
 1. Open the tab **3D model** of the **Thermal** page.
    Each element of a meshed node takes the colour of its own
-   temperature; each face of a lumped node, its node's. The legend on
-   the left gives the bands in °C, and the caption under the view names
-   the case and the time.
+   temperature; each face of a lumped node, its node's.
+   The legend gives the bands in °C.
+   The caption names the case and the time.
 2. Choose **Colour by**: **Hottest over the run**,
    **Coldest over the run**, **Mean over the run**, or **At a time**.
 3. With **At a time**, move the slider.

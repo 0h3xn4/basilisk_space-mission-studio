@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
 
 from ..schema import ScenarioValidationError, load_scenario
 from .monte_carlo import _print_node_limits
@@ -427,6 +428,44 @@ def _print_thermal(name: str, done) -> None:
               + f"; {item.status.replace('within', 'within limits').replace('none', 'no limits')}")
 
 
+def _generate_thermal(args: argparse.Namespace, scenario, base_dir: Path) -> int:
+    """``thermal --generate``: give each chosen spacecraft a thermal model
+    built from its 3D model (always meshed, TM-09) and write the
+    scenario."""
+    from ..schema.scenario import scenario_text
+    from ..thermal import generate
+
+    chosen = [sc for sc in scenario.spacecraft if args.spacecraft is None or sc.name == args.spacecraft]
+    made = 0
+    for sc in chosen:
+        if sc.model is None or (sc.thermal is not None and not args.replace):
+            print(f"{sc.name}: " + ("has no 3D model" if sc.model is None else
+                                     "has a thermal model already (--replace to overwrite)"))
+            continue
+        size = args.element_size if args.element_size is not None else "auto"
+        try:
+            built = generate.generate(sc, base_dir, element_size_m=size)
+        except ValueError as exc:
+            print(f"ERROR: {sc.name}: {exc}", file=sys.stderr)
+            return 2
+        sc.thermal = built.thermal
+        made += 1
+        print(f"{sc.name}: {len(built.thermal.nodes)} nodes, {len(built.thermal.conductors)} conductors")
+        for note in built.notes:
+            print(f"    {note}")
+    if not made:
+        print("ERROR: no thermal model was generated", file=sys.stderr)
+        return 1
+    try:
+        scenario.validate()
+        args.generate.write_text(scenario_text(scenario), encoding="utf-8")
+    except (OSError, ValueError) as exc:
+        print(f"ERROR: could not write {args.generate}: {exc}", file=sys.stderr)
+        return 3
+    print(f"wrote {args.generate}")
+    return 0
+
+
 def cmd_thermal(args: argparse.Namespace) -> int:
     """The thermal analysis (thermal.analysis): with ``--generate``, write
     the scenario with a starting thermal model built from each chosen
@@ -438,38 +477,7 @@ def cmd_thermal(args: argparse.Namespace) -> int:
     scenario, file_record = loaded
     base_dir = args.scenario.resolve().parent
     if args.generate is not None:
-        from ..schema.scenario import scenario_text
-        from ..thermal import generate
-
-        chosen = [sc for sc in scenario.spacecraft if args.spacecraft is None or sc.name == args.spacecraft]
-        made = 0
-        for sc in chosen:
-            if sc.model is None or (sc.thermal is not None and not args.replace):
-                print(f"{sc.name}: " + ("has no 3D model" if sc.model is None else
-                                         "has a thermal model already (--replace to overwrite)"))
-                continue
-            size = None if args.lumped else (args.element_size if args.element_size is not None else "auto")
-            try:
-                built = generate.generate(sc, base_dir, element_size_m=size)
-            except ValueError as exc:
-                print(f"ERROR: {sc.name}: {exc}", file=sys.stderr)
-                return 2
-            sc.thermal = built.thermal
-            made += 1
-            print(f"{sc.name}: {len(built.thermal.nodes)} nodes, {len(built.thermal.conductors)} conductors")
-            for note in built.notes:
-                print(f"    {note}")
-        if not made:
-            print("ERROR: no thermal model was generated", file=sys.stderr)
-            return 1
-        try:
-            scenario.validate()
-            args.generate.write_text(scenario_text(scenario), encoding="utf-8")
-        except (OSError, ValueError) as exc:
-            print(f"ERROR: could not write {args.generate}: {exc}", file=sys.stderr)
-            return 3
-        print(f"wrote {args.generate}")
-        return 0
+        return _generate_thermal(args, scenario, base_dir)
     chosen = [sc for sc in scenario.spacecraft if sc.thermal is not None
               and (args.spacecraft is None or sc.name == args.spacecraft)]
     if not chosen:

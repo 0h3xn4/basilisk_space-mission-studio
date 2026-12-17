@@ -1445,8 +1445,6 @@ def _add_design_commands(subparsers) -> None:
     p_thermal.add_argument("--element-size", type=float, metavar="M",
                            help="with --generate: cut each part into elements of about M metres (default: suggested "
                                 "from the model's size)")
-    p_thermal.add_argument("--lumped", action="store_true",
-                           help="with --generate: one node per part, not cut into elements")
     p_thermal.add_argument("--sweep", action="append", metavar="PATH=V1,V2,...",
                            help="solve the first --case (default nominal) at each value of a parameter "
                            "(e.g. faces[radiator].absorptance=0.1,0.2,0.3); repeatable")
