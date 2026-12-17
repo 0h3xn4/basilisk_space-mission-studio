@@ -45,6 +45,7 @@ still has its mass and faces.
 from __future__ import annotations
 
 import math
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -123,15 +124,21 @@ class MeshCache:
     def __init__(self) -> None:
         self._files: dict[tuple, obj_io.ObjFile] = {}
         self._parts: dict[tuple, tuple] = {}
+        # Each part as placed by the last derive (review ME-10): (body mesh, its faces in the surface model).
+        self._placed: dict[tuple, tuple] = {}
+        self._placed_used: set[tuple] = set()
+        # The editor derives in a worker as well as on the GUI thread: one derive at a time per cache.
+        self.lock = threading.RLock()
 
     def read(self, path: Path, units: str, up_axis: str) -> obj_io.ObjFile:
         stat = path.stat()
         resolved = str(path.resolve())
         key = (resolved, stat.st_size, stat.st_mtime_ns, units, up_axis)
-        if key not in self._files:
-            self._forget_older(resolved, key[1:3])
-            self._files[key] = obj_io.read_obj(path, units=units, up_axis=up_axis)
-        return self._files[key]
+        with self.lock:
+            if key not in self._files:
+                self._forget_older(resolved, key[1:3])
+                self._files[key] = obj_io.read_obj(path, units=units, up_axis=up_axis)
+            return self._files[key]
 
     def _forget_older(self, resolved: str, version: tuple) -> None:
         """Drop the versions of the file ``resolved`` other than ``version``
@@ -143,10 +150,33 @@ class MeshCache:
             del self._files[key]
         self._parts = {key: value for key, value in self._parts.items()
                        if str(Path(key[0][0]).resolve()) != resolved}
+        self._placed.clear()  # rebuilt as needed: a placed mesh part does not say which file it came from
+
+    def placed(self, key: tuple, build):
+        """``build()`` -- a part placed in the body frame, ``(mesh, faces)``
+        -- once per ``key`` (everything the result depends on). Only the
+        keys one derive used are kept for the next (:meth:`start_derive`,
+        :meth:`end_derive`), so moving a part does not pile up its old
+        placements. The faces are shared between derives: nothing changes
+        a face after :func:`derive` made it."""
+        self._placed_used.add(key)
+        if key not in self._placed:
+            self._placed[key] = build()
+        return self._placed[key]
+
+    def start_derive(self) -> None:
+        self._placed_used = set()
+
+    def end_derive(self) -> None:
+        self._placed = {key: value for key, value in self._placed.items() if key in self._placed_used}
 
     def mesh_part(self, file_key: tuple, group: obj_io.ObjGroup, scale: tuple, shell: bool):
         """``(scaled_mesh, unit-mass properties or MassPropertiesError, local faces)``."""
         key = (file_key, group.name, scale, shell)
+        with self.lock:
+            return self._mesh_part(key, group, scale, shell)
+
+    def _mesh_part(self, key: tuple, group: obj_io.ObjGroup, scale: tuple, shell: bool):
         if key not in self._parts:
             scaled = group.mesh.transformed(np.eye(3), [0.0, 0.0, 0.0], scale=scale).welded()
             try:
@@ -189,6 +219,67 @@ def derive(model, base_dir=None, cache: MeshCache | None = None, configuration: 
     mass properties all follow it. Mounted equipment with a mass
     (``model.equipment``) adds a point mass at its mount."""
     cache = cache or MeshCache()
+    with cache.lock:
+        cache.start_derive()
+        try:
+            return _derive(model, base_dir, cache, configuration)
+        finally:
+            cache.end_derive()
+
+
+def _placed_part(part, local_mesh, local_faces, rotation, position) -> tuple[Mesh, list]:
+    """A part's body-frame mesh and its faces in the surface model, named after it."""
+    faces = []
+    if part.in_surface_model:
+        excluded = set(part.excluded_faces)
+        for face in surfaces.placed_faces(local_faces, rotation, position):
+            if face.group not in excluded and face.area_m2 > 0.0:
+                face.name = f"{part.name}: {face.name}"
+                faces.append(face)
+    return local_mesh.transformed(rotation, position), faces
+
+
+def _built_part(part, moved: dict, files: dict, cache: MeshCache) -> tuple:
+    """``(body mesh, faces, rotation, position, local mass properties or
+    None, mass error or None)`` of one part, placed as deployed or as in
+    ``moved``. Raises ValueError, KeyError or MassPropertiesError when the
+    part cannot be built."""
+    placed_position, placed_rotation = moved.get(part.name, (part.position_b_m, part.rotation_deg))
+    rotation = rotation_matrix(placed_rotation)
+    position = np.asarray(placed_position, dtype=float)
+    shell = part.distribution == "shell"
+    # Everything the placed mesh and faces depend on (review ME-10: one edit re-places one part).
+    where = (part.name, tuple(float(v) for v in placed_position), tuple(float(v) for v in placed_rotation),
+             bool(part.in_surface_model), tuple(sorted(set(part.excluded_faces))))
+    if part.shape == "mesh":
+        if part.mesh_index not in files:
+            raise ValueError("its mesh file could not be read")
+        file_key, obj = files[part.mesh_index]
+        try:
+            group = obj.group(part.mesh_group)
+        except KeyError:
+            raise ValueError(f"the mesh file has no group {part.mesh_group!r}") from None
+        scale = tuple(float(s) for s in part.scale)
+        scaled, unit, local_faces = cache.mesh_part(file_key, group, scale, shell)
+        body_mesh, faces = cache.placed(("mesh", file_key, group.name, scale, shell, *where),
+                                        lambda: _placed_part(part, scaled, local_faces, rotation, position))
+        if isinstance(unit, Exception):
+            return body_mesh, faces, rotation, position, None, str(unit)
+        return body_mesh, faces, rotation, position, _scaled(unit, float(part.mass_kg)), None
+    dims = {k: float(v) for k, v in part.dimensions_m.items()}
+
+    def build():
+        local_mesh = shapes.mesh(part.shape, dims, sides=part.sides, segments=part.segments)
+        local_faces = shapes.faces(part.shape, dims, sides=part.sides, segments=part.segments)
+        return _placed_part(part, local_mesh, local_faces, rotation, position)
+
+    body_mesh, faces = cache.placed(("shape", part.shape, tuple(sorted(dims.items())), part.sides, part.segments,
+                                     *where), build)
+    local_mass = shapes.mass_properties(part.shape, dims, float(part.mass_kg), shell, sides=part.sides)
+    return body_mesh, faces, rotation, position, local_mass, None
+
+
+def _derive(model, base_dir, cache: MeshCache, configuration: str) -> DerivedModel:
     moved = poses(model, configuration)
     result = DerivedModel()
     files: dict[int, tuple[tuple, obj_io.ObjFile]] = {}
@@ -207,33 +298,12 @@ def derive(model, base_dir=None, cache: MeshCache | None = None, configuration: 
     for part in model.parts:
         color = tuple(float(c) for c in part.color)
         try:
-            placed_position, placed_rotation = moved.get(part.name, (part.position_b_m, part.rotation_deg))
-            rotation = rotation_matrix(placed_rotation)
-            position = np.asarray(placed_position, dtype=float)
-            shell = part.distribution == "shell"
-            if part.shape == "mesh":
-                if part.mesh_index not in files:
-                    raise ValueError("its mesh file could not be read")
-                file_key, obj = files[part.mesh_index]
-                try:
-                    group = obj.group(part.mesh_group)
-                except KeyError:
-                    raise ValueError(f"the mesh file has no group {part.mesh_group!r}") from None
-                scaled, unit, local_faces = cache.mesh_part(file_key, group, tuple(float(s) for s in part.scale), shell)
-                local_mesh = scaled
-                local_mass = None if isinstance(unit, Exception) else _scaled(unit, float(part.mass_kg))
-                mass_error = str(unit) if isinstance(unit, Exception) else None
-            else:
-                dims = {k: float(v) for k, v in part.dimensions_m.items()}
-                local_mesh = shapes.mesh(part.shape, dims, sides=part.sides, segments=part.segments)
-                local_faces = shapes.faces(part.shape, dims, sides=part.sides, segments=part.segments)
-                local_mass = shapes.mass_properties(part.shape, dims, float(part.mass_kg), shell, sides=part.sides)
-                mass_error = None
+            body_mesh, faces, rotation, position, local_mass, mass_error = _built_part(part, moved, files, cache)
         except (ValueError, KeyError, mp.MassPropertiesError) as exc:
             result.parts.append(DerivedPart(part.name, None, color, part.visible, str(exc)))
             result.errors.append(f"part {part.name!r}: {exc}")
             continue
-        derived_part = DerivedPart(part.name, local_mesh.transformed(rotation, position), color, part.visible)
+        derived_part = DerivedPart(part.name, body_mesh, color, part.visible)
         result.parts.append(derived_part)
         if part.counts_toward_mass and part.mass_kg > 0.0:
             if mass_error is not None:
@@ -241,12 +311,7 @@ def derive(model, base_dir=None, cache: MeshCache | None = None, configuration: 
             else:
                 derived_part.mass_properties = mp.placed(local_mass, rotation, position)
                 bodies.append(derived_part.mass_properties)
-        if part.in_surface_model:
-            excluded = set(part.excluded_faces)
-            for face in surfaces.placed_faces(local_faces, rotation, position):
-                if face.group not in excluded and face.area_m2 > 0.0:
-                    face.name = f"{part.name}: {face.name}"
-                    result.faces.append(face)
+        result.faces.extend(faces)
 
     from .equipment import equipment_point_masses
 

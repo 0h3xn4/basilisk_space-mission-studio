@@ -142,6 +142,14 @@ shows as a dashed box.
 You can move, turn, scale, hide or delete imported parts, and add shapes
 next to them. The triangles stay as imported.
 
+A detailed file, such as a CAD export with hundreds of thousands of
+triangles, takes a few seconds to read. The editor reads it in the
+background and shows **Reading** with the file's name above the tabs.
+You can keep working, or click **Cancel** to add nothing. While a
+detailed model is worked out or drawn after an edit, the same place
+shows **Updating the model…**. The values shown until then are the ones
+from before the edit. **OK** always uses the latest values.
+
 A mesh path relative to the scenario's folder goes with the scenario:
 **File › Save as...** into another folder copies the file there
 ([Save into another folder](../../USER_MANUAL.md#save-into-another-folder)).

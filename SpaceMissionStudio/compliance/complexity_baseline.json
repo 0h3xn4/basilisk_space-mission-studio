@@ -45,7 +45,6 @@
   "spacemissionstudio/idm_import.py::_merge": 50,
   "spacemissionstudio/idm_import.py::apply_budgets": 22,
   "spacemissionstudio/idm_import.py::plan": 16,
-  "spacemissionstudio/model3d/model.py::derive": 20,
   "spacemissionstudio/model3d/obj_io.py::read_obj": 18,
   "spacemissionstudio/operations/scheduler.py::Scheduler._check": 17,
   "spacemissionstudio/plot_categories.py::_vector_display": 18,

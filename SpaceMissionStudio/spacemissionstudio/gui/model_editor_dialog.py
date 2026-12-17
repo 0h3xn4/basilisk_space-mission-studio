@@ -61,6 +61,7 @@ import copy
 import dataclasses
 import os
 import shutil
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -89,6 +90,7 @@ from .model_placement import PlacementRow, place_against_dialog, point_axis_dial
 from .model_property_tabs import BudgetLauncherTab, FacePropertiesTable, MaterialsTab, fill_material_combo
 from .model_undo import SnapshotHistory
 from .model_view_widget import ModelViewWidget
+from .model_worker import SerialWorker
 from .theme import SPACE, icon, set_role
 from .theme.palettes import swatch_style
 from .value_sheet import NoteList, ValueSheet, ValueTable
@@ -96,6 +98,10 @@ from .widgets import (ComboBox, PreciseDoubleSpinBox, SpinBox, TabWidget, connec
                       make_window, own_tooltip, precise_spin, set_off_reason, show_window)
 
 _RECOMPUTE_DELAY_MS = 150  # [ms] after the last edit
+# A model whose last derive took longer than this, or whose mesh files are larger, is derived in a worker
+# (review ME-10): a 389 000-triangle export froze the window 3.3 s on its first derive.
+_BACKGROUND_DERIVE_S = 0.05  # [s] design rule 6
+_BACKGROUND_FILE_BYTES = 2_000_000  # [B] about 40 000 triangles of .obj text
 
 # What "Add" puts in: a sensible size and mass to start from.
 _NEW_PARTS = {
@@ -341,7 +347,14 @@ class ModelEditorDialog(QDialog):
         self._recompute_timer = QTimer(self)
         self._recompute_timer.setSingleShot(True)
         self._recompute_timer.setInterval(_RECOMPUTE_DELAY_MS)
-        self._recompute_timer.timeout.connect(self.recompute_now)
+        self._recompute_timer.timeout.connect(self._recompute_soon)
+        # Detailed models are read, derived and drawn in workers (review ME-10).
+        self._deriver = SerialWorker(self)
+        self._deriver.finished.connect(self._on_derived)
+        self._reader = SerialWorker(self)
+        self._reader.finished.connect(self._on_read)
+        self._import_request: tuple = ()  # (path, units, up axis, copy to the scenario) of the import being read
+        self._last_derive_s = 0.0  # [s] how long the last derive took
 
         outer = QVBoxLayout(self)
         outer.addWidget(self._build_header())
@@ -380,7 +393,10 @@ class ModelEditorDialog(QDialog):
             self.parts_list.setCurrentRow(0)
         else:
             self._show_part_form(None)
-        self.recompute_now()
+        if self._heavy():  # a detailed CAD export: the window opens at once and fills in (ME-10)
+            self._recompute_soon()
+        else:
+            self.recompute_now()
         self._tag_fields()
         # Units in the fields, optional groups collapse (M4a); one label column per area, not one for the
         # whole window: the part form lined up with the Equipment tab's wide labels (review ME-03).
@@ -560,6 +576,9 @@ class ModelEditorDialog(QDialog):
         picked = getattr(self.view, "part_picked", None)
         if picked is not None:
             picked.connect(self.select_part)
+        drawn = getattr(self.view, "drawn", None)  # a detailed model's figure, built in a worker (ME-10)
+        if drawn is not None:
+            drawn.connect(self._show_busy)
 
     def selected_part(self) -> ModelPartConfig | None:
         row = self.parts_list.currentRow()
@@ -646,17 +665,54 @@ class ModelEditorDialog(QDialog):
         options = _ImportOptionsDialog(Path(name), not self._write_problem(), self)
         if options.exec() != QDialog.DialogCode.Accepted:
             return
-        try:
-            self.import_obj(name, units=options.units.currentData(), up_axis=options.up_axis.currentData(),
-                            copy_to_scenario=options.copy_check.isChecked())
-        except (OSError, obj_io.ObjError) as exc:
-            report(self, f"Could not import {name}: {exc}")
+        self.start_import(name, options.units.currentData(), options.up_axis.currentData(),
+                          options.copy_check.isChecked())
 
-    def import_obj(self, path, units: str = "m", up_axis: str = "z", copy_to_scenario: bool = False) -> list[str]:
-        """Add every group of the ``.obj`` at ``path`` as a mesh part (mass
-        0 until set); returns their names. Raises ObjError or OSError."""
+    def start_import(self, path, units: str = "m", up_axis: str = "z", copy_to_scenario: bool = False) -> None:
+        """:meth:`import_obj`, with the file read in the worker (review
+        ME-10: a 14 MB export took 1.5 s to read): the window answers
+        meanwhile, Import waits, and Cancel (:meth:`cancel_import`) drops
+        the import. A file that cannot be read is said in a message."""
         source = Path(path)
-        obj = obj_io.read_obj(source, units=units, up_axis=up_axis)  # check before anything is copied
+
+        def read():
+            try:
+                return obj_io.read_obj(source, units=units, up_axis=up_axis)
+            except (OSError, obj_io.ObjError) as exc:
+                return exc
+
+        self._import_request = (path, units, up_axis, copy_to_scenario)
+        self._reader.request(read)
+        self._show_busy()
+
+    def cancel_import(self) -> None:
+        """Drop the import being read: nothing is added."""
+        if self._reader.busy:
+            self._reader.cancel()
+            self._show_busy()
+            show_toast(self, f"Import of {Path(self._import_request[0]).name} cancelled.", kind="info",
+                       duration_ms=_DONE_TOAST_MS)
+
+    def _on_read(self, obj, error: str) -> None:
+        path, units, up_axis, copy_to_scenario = self._import_request
+        self._show_busy()
+        problem = error if obj is None else str(obj) if isinstance(obj, Exception) else ""
+        if not problem:
+            try:
+                self.import_obj(path, units, up_axis, copy_to_scenario, obj=obj)
+            except OSError as exc:  # copying it beside the scenario
+                problem = str(exc)
+        if problem:
+            report(self, f"Could not import {path}: {problem}")
+
+    def import_obj(self, path, units: str = "m", up_axis: str = "z", copy_to_scenario: bool = False,
+                   obj: obj_io.ObjFile | None = None) -> list[str]:
+        """Add every group of the ``.obj`` at ``path`` as a mesh part (mass
+        0 until set); returns their names. Raises ObjError or OSError.
+        ``obj`` is the file already read (:meth:`start_import`)."""
+        source = Path(path)
+        if obj is None:
+            obj = obj_io.read_obj(source, units=units, up_axis=up_axis)  # check before anything is copied
         if copy_to_scenario and not self._write_problem():
             target_dir = self._base_dir / "models"
             target_dir.mkdir(parents=True, exist_ok=True)
@@ -1461,10 +1517,33 @@ class ModelEditorDialog(QDialog):
             box.toggled.connect(lambda v, f=field: self._set_model_flag(f, v))
             row.addWidget(box)
         column.addLayout(row)
+        second = QHBoxLayout()
+        second.setSpacing(SPACE["sm"])
         self.applies_label = set_role(QLabel(), role="caption")
         self.applies_label.setWordWrap(True)
-        column.addWidget(self.applies_label)
+        second.addWidget(self.applies_label, 1)
+        # What runs in the worker (review ME-10): the window still answers meanwhile.
+        self.busy_label = set_role(QLabel(), role="caption")
+        self.busy_label.hide()
+        second.addWidget(self.busy_label)
+        self.cancel_import_button = QPushButton("Cancel")
+        set_role(self.cancel_import_button, variant="secondary")
+        own_tooltip(self.cancel_import_button, "Stop the import: nothing is added.")
+        self.cancel_import_button.clicked.connect(self.cancel_import)
+        self.cancel_import_button.hide()
+        second.addWidget(self.cancel_import_button)
+        column.addLayout(second)
         return strip
+
+    def _show_busy(self) -> None:
+        """Say what the worker is doing, if anything."""
+        reading = self._reader.busy
+        text = (f"Reading {Path(self._import_request[0]).name}…" if reading
+                else "Updating the model…" if self._deriver.busy or getattr(self.view, "drawing", False) else "")
+        self.busy_label.setText(text)
+        self.busy_label.setVisible(bool(text))
+        self.cancel_import_button.setVisible(reading)
+        self.import_button.setEnabled(not reading)
 
     def _show_header(self) -> None:
         """The strip's totals and its "OK applies" line, from the model as derived."""
@@ -1645,10 +1724,61 @@ class ModelEditorDialog(QDialog):
         self.recompute_now()
         show_toast(self, message, kind="info", duration_ms=_DONE_TOAST_MS)
 
+    def _heavy(self) -> bool:
+        """Whether the model takes long to derive: the last derive took
+        longer than design rule 6 allows, or a mesh file is large (the
+        first derive of a detailed CAD export takes seconds)."""
+        if self._last_derive_s > _BACKGROUND_DERIVE_S:
+            return True
+        size = 0
+        for mesh in self._model.meshes:
+            try:
+                size += model3d.mesh_path(mesh, self._base_dir).stat().st_size
+            except OSError:
+                continue
+        return size > _BACKGROUND_FILE_BYTES
+
+    def _recompute_soon(self) -> None:
+        """The edits have settled: derive now, or in the worker for a
+        detailed model, whose result :meth:`_on_derived` shows."""
+        if not self._heavy():
+            self.recompute_now()
+            return
+        model, base_dir, cache = copy.deepcopy(self._model), self._base_dir, self._cache
+        configuration = self.stowed_tab.configuration()
+
+        def derive():
+            start = time.perf_counter()
+            derived = model3d.derive(model, base_dir, cache=cache)
+            shown = derived if configuration == "deployed" else model3d.derive(
+                model, base_dir, cache=cache, configuration=configuration)
+            return derived, shown, time.perf_counter() - start
+
+        self._deriver.request(derive)
+        self._show_busy()
+
+    def _on_derived(self, result, error: str) -> None:
+        if result is None:  # never expected: derive reports problems itself
+            self._show_busy()
+            self.messages.set_notes([f"the model could not be worked out: {error}"])
+            return
+        self.derived, self.shown, self._last_derive_s = result
+        self._show_derived()
+
     def recompute_now(self) -> None:
         """Derive the model now and update the view, the tabs and messages."""
         self._recompute_timer.stop()
+        self._deriver.cancel()  # a result from the worker would be older than this one
+        start = time.perf_counter()
         self.derived = model3d.derive(self._model, self._base_dir, cache=self._cache)
+        configuration = self.stowed_tab.configuration()
+        self.shown = self.derived if configuration == "deployed" else model3d.derive(
+            self._model, self._base_dir, cache=self._cache, configuration=configuration)
+        self._last_derive_s = time.perf_counter() - start
+        self._show_derived()
+
+    def _show_derived(self) -> None:
+        """The view, the tabs and the messages, from :attr:`derived` and :attr:`shown`."""
         props = self.derived.mass_properties
         computed = self.derived.computed
         parts_note = (f"The parts alone give {computed.mass_kg:.6g} kg."
@@ -1657,8 +1787,6 @@ class ModelEditorDialog(QDialog):
         self.surfaces_label.show_faces(self.derived)
         problems = self.derived.errors + self.derived.warnings
         configuration = self.stowed_tab.configuration()
-        self.shown = self.derived if configuration == "deployed" else model3d.derive(
-            self._model, self._base_dir, cache=self._cache, configuration=configuration)
         try:
             self.items = equipment_module.mounted_items(self._holder(), configuration)
         except (ValueError, TypeError, KeyError, IndexError) as exc:  # a device half-edited: draw the model alone
@@ -1668,6 +1796,7 @@ class ModelEditorDialog(QDialog):
         self._show_header()
         self._refresh_reading_tabs()
         self._redraw()
+        self._show_busy()
 
     def _refresh_reading_tabs(self) -> None:
         """The mass report and the checks, only while one of them is shown:

@@ -49,6 +49,8 @@ from .geometry import Mesh
 MAX_PAIR_WORK = 20_000_000
 # Pairs tested per numpy step: bounds the memory of one step (~0.5 GB at worst).
 _CHUNK = 400_000
+# Vertices of each mesh whose nearest pair bounds a distance from above, before the exact measurement.
+_BOUND_SAMPLES = 1000
 # Parts closer than this touch, they do not overlap (a panel against the bus face).
 TOUCH_TOLERANCE_M = 1.0e-6  # [m]
 
@@ -183,6 +185,7 @@ def distance(mesh_a: Mesh, mesh_b: Mesh) -> Distance:
     between their surfaces, not 0 (:func:`check` reports it)."""
     if len(mesh_a.triangles) == 0 or len(mesh_b.triangles) == 0:
         raise ValueError("a part with no surface has no distance")
+    mesh_a, mesh_b = _near_parts(mesh_a, mesh_b)
     va, vb = mesh_a.vertices, mesh_b.vertices
     ea, eb = _edges(mesh_a), _edges(mesh_b)
     work = len(va) * len(mesh_b.triangles) + len(vb) * len(mesh_a.triangles) + len(ea) * len(eb)
@@ -202,6 +205,39 @@ def distance(mesh_a: Mesh, mesh_b: Mesh) -> Distance:
         on_a, on_b = _closest_between_segments(va[ea[i, 0]], va[ea[i, 1]], vb[eb[j, 0]], vb[eb[j, 1]])
         best = _best(best, on_a, on_b)
     return Distance(float(np.sqrt(best[0])), tuple(map(float, best[1])), tuple(map(float, best[2])))
+
+
+def _near_parts(mesh_a: Mesh, mesh_b: Mesh) -> tuple[Mesh, Mesh]:
+    """Each mesh cut down to the triangles that can hold its closest point
+    to the other (review ME-10: a 192 720-triangle hull against a 12-triangle
+    cap took 4 s). Two vertices, one of each, bound the distance from
+    above by ``bound``; a closest point, or a crossing, lies in a triangle
+    whose box comes within ``bound`` of the other mesh's box, so the rest
+    can go and the measurement stays exact. A mesh that keeps every
+    triangle is returned as it is."""
+    corners_a, corners_b = mesh_a.triangles.reshape(-1), mesh_b.triangles.reshape(-1)  # on the surfaces
+    sample_a = mesh_a.vertices[corners_a[::max(1, len(corners_a) // _BOUND_SAMPLES)]]
+    sample_b = mesh_b.vertices[corners_b[::max(1, len(corners_b) // _BOUND_SAMPLES)]]
+    best = None
+    for i, j in _pairs(len(sample_a), len(sample_b)):
+        best = _best(best, sample_a[i], sample_b[j])
+    bound = float(np.sqrt(best[0])) * (1.0 + 1.0e-9) + TOUCH_TOLERANCE_M  # [m]
+    box_a, box_b = bounding_box([mesh_a]), bounding_box([mesh_b])
+    return _within(mesh_a, box_b, bound), _within(mesh_b, box_a, bound)
+
+
+def _within(mesh: Mesh, box: Box, margin_m: float) -> Mesh:
+    """``mesh``'s triangles whose boxes come within ``margin_m`` of ``box``,
+    with only the vertices they use."""
+    a, b, c = mesh.corners()
+    low = np.minimum(np.minimum(a, b), c)
+    high = np.maximum(np.maximum(a, b), c)
+    keep = np.all((low <= np.asarray(box.high) + margin_m) & (high >= np.asarray(box.low) - margin_m), axis=1)
+    if keep.all():
+        return mesh
+    triangles = mesh.triangles[keep]
+    used, inverse = np.unique(triangles, return_inverse=True)
+    return Mesh(mesh.vertices[used], inverse.reshape(-1, 3))
 
 
 def _segment_hits(p: np.ndarray, q: np.ndarray, mesh: Mesh):
