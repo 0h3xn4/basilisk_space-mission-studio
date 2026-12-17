@@ -140,6 +140,9 @@ class SilReport:
     # {"round_trip": ..., "execution": ...} of :func:`timing_histogram`, for the Timing tab (review FSW-UX-10,
     # slice SW-04). In memory only, as ``failure``: the JSON is as before.
     histograms: dict = field(default_factory=dict)
+    # The folder the run was recorded in (sil.trace; review FSW-UX-11, slice SW-08); "" when it was not. In
+    # memory only: the JSON is as before.
+    trace_dir: str = ""
 
     @property
     def max_abs_error(self) -> float:
@@ -205,6 +208,7 @@ class SilReport:
         data = asdict(self)
         del data["failure"]
         del data["histograms"]
+        del data["trace_dir"]
         if self.failure is not None and self.failure.message:
             data["warnings"] = [f"failed: {self.failure.message}"] + data["warnings"]
         for stats in data["signals"]:  # a signal's unit is written only when it has one: a report is as before
@@ -363,7 +367,15 @@ class Comparator:
         self.sample_every = max(1, math.ceil(expected_steps / MAX_SAMPLES))
         self.sample_times: list[float] = []
         self._samples: list[list[np.ndarray]] = [[] for _ in self.readers]
+        # The program's commands (output ports only) at the sample times, for the live panel (review FSW-UX-15,
+        # slice SW-15); NaN where it did not write the port. Not in the report.
+        self._commands: list[list[np.ndarray]] = [[] for r, kind in self.readers if kind == "output"]
         self.steps = 0
+        # The largest |residual| of the last step added: (value, signal name); (0.0, "") without one.
+        self.step_worst: tuple[float, str] = (0.0, "")
+        self.last_time_s = 0.0  # [s] the time of the last step added
+        # The largest |residual| so far: (value, signal name, time [s], unit).
+        self.worst: tuple[float, str, float, str] = (0.0, "", 0.0, "")
 
     def add(self, time_s: float, external: Sequence[bytes | None], reference: Sequence[bytes]) -> None:
         """One step: ``external`` (None where the flight software did not
@@ -371,7 +383,8 @@ class Comparator:
         sample = self.steps % self.sample_every == 0 and len(self.sample_times) < MAX_SAMPLES
         if sample:
             self.sample_times.append(time_s)
-        for i, ((reader, _), ext, ref) in enumerate(zip(self.readers, external, reference)):
+        step_worst = (0.0, "")
+        for i, ((reader, kind), ext, ref) in enumerate(zip(self.readers, external, reference)):
             ref_values = reader.values(ref)
             np.maximum(self._max_ref[i], np.abs(ref_values), out=self._max_ref[i])
             if ext is None:
@@ -379,14 +392,24 @@ class Comparator:
                     s.steps_missing += 1
                 if sample:
                     self._samples[i].append(np.full(len(reader.names), np.nan))
+                    if kind == "output":
+                        self._commands[i].append(np.full(len(reader.names), np.nan))
                 continue
             ext_values = reader.values(ext)
+            if sample and kind == "output":
+                self._commands[i].append(ext_values)
             with np.errstate(invalid="ignore"):  # inf - inf
                 residual = ext_values - ref_values
             residual[ext_values == ref_values] = 0.0  # equal infinities are no error either
             magnitude = np.abs(residual)
             magnitude[np.isnan(magnitude)] = np.inf  # a NaN on one side only is the worst error there is
             magnitude[np.isnan(ref_values) & np.isnan(ext_values)] = 0.0
+            if magnitude.size:
+                j = int(np.argmax(magnitude))
+                if magnitude[j] > step_worst[0]:
+                    step_worst = (float(magnitude[j]), reader.names[j])
+                if magnitude[j] > self.worst[0]:
+                    self.worst = (float(magnitude[j]), reader.names[j], time_s, reader.units[j])
             worse = magnitude > self._max[i]
             self._max[i][worse] = magnitude[worse]
             self._time_of_max[i][worse] = time_s
@@ -394,7 +417,37 @@ class Comparator:
             self._count[i] += 1
             if sample:
                 self._samples[i].append(residual)
+        self.step_worst = step_worst
+        self.last_time_s = time_s
         self.steps += 1
+
+    def live_result(self, spacecraft: str):
+        """The residuals and the program's commands sampled so far, as
+        plottable series (review FSW-UX-15, slice SW-15):
+        ``<spacecraft>.sil_residual.<port>`` as :meth:`SilReport.to_result_set`
+        names them, and ``<spacecraft>.sil_command.<port>`` for each output
+        port. Only signals that were not zero on both sides so far."""
+        from ..engine.results import ResultSet, TimeSeries
+
+        result = ResultSet(scenario_name=f"{spacecraft} SIL, live")
+        count = len(self.sample_times)
+        if not count:
+            return result
+        times = np.asarray(self.sample_times, dtype=float)
+        for i, (reader, kind) in enumerate(self.readers):
+            rows = self._samples[i][:count]
+            if len(rows) != count:
+                continue
+            used = [j for j in range(len(reader.names)) if self._max_ref[i][j] > 0.0 or self._max[i][j] > 0.0]
+            if not used:
+                continue
+            columns = [reader.names[j][len(reader.port.name) + 1:] for j in used]
+            data = np.vstack(rows)[:, used]
+            result.add(TimeSeries(f"{spacecraft}.sil_residual.{reader.port.name}", times, columns, data))
+            if kind == "output" and len(self._commands[i]) >= count:
+                commands = np.vstack(self._commands[i][:count])[:, used]
+                result.add(TimeSeries(f"{spacecraft}.sil_command.{reader.port.name}", times, columns, commands))
+        return result
 
     def finish(self, report: SilReport) -> None:
         report.signals = []

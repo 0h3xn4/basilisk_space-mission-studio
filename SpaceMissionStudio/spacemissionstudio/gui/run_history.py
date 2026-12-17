@@ -233,7 +233,10 @@ class RunHistory(QObject):
     def _on_loaded(self, index: list) -> None:
         loader, self._loader = self._loader, None
         if loader is None:
-            # Listed already by wait_loaded(): Qt still delivers a result queued before its disconnect.
+            # Listed already, by wait_loaded. Its disconnect does not take
+            # back a done() the worker sent before it: Qt still delivers that
+            # queued call, which listed every run twice and sent loaded again
+            # (Windows CI, 2026-12-16 and 2026-12-17).
             return
         loader.wait()
         self._list(index)
@@ -250,7 +253,7 @@ class RunHistory(QObject):
         loader = self._loader
         if loader is None:
             return
-        loader.done.disconnect(self._on_loaded)  # its queued done() would list them twice
+        loader.done.disconnect(self._on_loaded)  # a done() still to come goes nowhere (one sent already: _on_loaded)
         loader.wait()
         self._on_loaded(loader.index)
 

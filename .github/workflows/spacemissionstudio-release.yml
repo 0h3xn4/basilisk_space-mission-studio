@@ -324,33 +324,18 @@ jobs:
           if (-not (Select-String -Path (Join-Path $run "*provenance.json") -SimpleMatch 'site-packages\\supportData' -Quiet)) { throw "the run did not use the bundled support data" }
           & $env:INSTALLED_PYTHON -I -c "from spacemissionstudio.engine import earth_orientation as e; assert e.installed(), 'no Earth orientation files'"
           if ($LASTEXITCODE -ne 0) { throw "the setup's Earth orientation files are not found" }
-          @'
-          import os, sys
-          from PySide6.QtWidgets import QApplication
-          app = QApplication(sys.argv[:1])
-          from spacemissionstudio.gui.theme import apply_theme
-          apply_theme(app)  # as gui/app.py does: registers the bundled fonts
-          import spacemissionstudio
-          from spacemissionstudio.gui.main_window import MainWindow
-          assert spacemissionstudio.__version__ == sys.argv[1], spacemissionstudio.__version__
-          window = MainWindow()
-          window.show()
-          print("GUI started:", spacemissionstudio.__file__, "font", app.font().family(), flush=True)
-          assert app.font().family() == "Inter", app.font().family()
-          # os._exit still runs every DLL's detach code on Windows: Qt's statics
-          # and the Direct3D vsync thread then crash at times ("QDxgiVSyncService
-          # not destroyed in time", an access violation, exit 0xC0000409).
-          # TerminateProcess skips that teardown, as os._exit does on Linux.
-          import ctypes
-          kernel32 = ctypes.windll.kernel32
-          kernel32.TerminateProcess(kernel32.GetCurrentProcess(), 0)
-          '@ | Set-Content -Path smoke_gui.py -Encoding utf8
+          # The installed Python opens the main window and checks it in a
+          # child process; packaging/gui_smoke.py stops that child from
+          # outside once it has printed its marker (decisions F12-21,
+          # F12-22). Its exit is not checked: Qt WebEngine's exit teardown,
+          # and TerminateProcess on the own process, crashed or hung on
+          # Windows at times after the check had passed.
           # Qt writes its messages (a qFatal's among them) to the debugger,
           # not to a piped stderr, unless told to; faulthandler shows a
           # Python fault. Both only add to the log.
           $env:QT_FORCE_STDERR_LOGGING = "1"
-          & $env:INSTALLED_PYTHON -I -X faulthandler smoke_gui.py $version
-          if ($LASTEXITCODE -ne 0) { throw ("GUI smoke test failed, exit code {0} (0x{0:X8})" -f $LASTEXITCODE) }
+          python -I (Join-Path $env:GITHUB_WORKSPACE "SpaceMissionStudio\packaging\gui_smoke.py") $env:INSTALLED_PYTHON $version
+          if ($LASTEXITCODE -ne 0) { throw "GUI smoke test failed (exit code $LASTEXITCODE): see the child's output above" }
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         with:
           name: packages-windows

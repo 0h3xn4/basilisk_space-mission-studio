@@ -32,6 +32,26 @@ from .monte_carlo import _print_node_limits
 from .support import _load_hashed, _save, _saved_runs, _write_record
 
 
+def _export_model(derived, obj_path, gltf_path) -> bool:
+    """``model --export-obj`` and ``--export-gltf``: write the drawn parts;
+    False (and the reason on stderr) when there are none."""
+    from ..model3d import model as model3d
+    from ..model3d.mesh_files import write_gltf
+    from ..model3d.obj_io import write_obj
+
+    groups = model3d.obj_groups(derived)
+    if not groups:
+        print("ERROR: the model has no part that can be drawn", file=sys.stderr)
+        return False
+    if obj_path:
+        path = write_obj(obj_path, groups)
+        print(f"  wrote {path} and {path.with_suffix('.mtl').name} (body frame, metres, +z up)")
+    if gltf_path:
+        path = write_gltf(gltf_path, groups)
+        print(f"  wrote {path} (glTF 2.0, metres, the body's +z as glTF's +y up)")
+    return True
+
+
 def cmd_model(args: argparse.Namespace) -> int:
     """Report a spacecraft's 3D model: its parts, the mass properties and
     facets it gives, and whether the spacecraft's stored values match;
@@ -42,7 +62,6 @@ def cmd_model(args: argparse.Namespace) -> int:
         print(f"INVALID: {exc}", file=sys.stderr)
         return 1
     from ..model3d import model as model3d
-    from ..model3d.obj_io import write_obj
 
     with_model = [sc for sc in scenario.spacecraft if sc.model is not None]
     if args.spacecraft:
@@ -53,8 +72,10 @@ def cmd_model(args: argparse.Namespace) -> int:
     if not with_model:
         print("No spacecraft in this scenario has a 3D model.")
         return 0
-    if args.export_obj and len(with_model) > 1:
-        print("ERROR: --export-obj writes one model; name it with --spacecraft", file=sys.stderr)
+    export_gltf = getattr(args, "export_gltf", None)
+    if (args.export_obj or export_gltf) and len(with_model) > 1:
+        option = "--export-obj" if args.export_obj else "--export-gltf"
+        print(f"ERROR: {option} writes one model; name it with --spacecraft", file=sys.stderr)
         return 1
     base_dir = args.scenario.resolve().parent
     orbit_only = scenario.simulation_mode == "orbit_only"
@@ -85,13 +106,8 @@ def cmd_model(args: argparse.Namespace) -> int:
         else:
             stale = model3d.stale_fields(sc, derived, orbit_only=orbit_only)
             print(f"  stored values: {'differ in ' + ', '.join(stale) if stale else 'match the model'}")
-        if args.export_obj:
-            groups = model3d.obj_groups(derived)
-            if not groups:
-                print("ERROR: the model has no part that can be drawn", file=sys.stderr)
-                return 1
-            path = write_obj(args.export_obj, groups)
-            print(f"  wrote {path} and {path.with_suffix('.mtl').name} (body frame, metres, +z up)")
+        if (args.export_obj or export_gltf) and not _export_model(derived, args.export_obj, export_gltf):
+            return 1
     if args.apply:
         try:
             scenario.validate()

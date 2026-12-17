@@ -382,7 +382,7 @@ Mass properties typed in, or imported from a file, instead of computed from the 
 
 ## ModelMeshConfig
 
-An imported ``.obj`` file that a model's ``mesh`` parts come from. ``.obj`` files carry no unit or up direction, so both are recorded.
+An imported mesh file that a model's ``mesh`` parts come from: ``.obj``, ``.stl``, ``.gltf`` or ``.glb``, read by its extension (review slice S10). ``.obj`` and STL files carry no unit or up direction, so both are recorded; a glTF file's are metres and "y" (its format's).
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|

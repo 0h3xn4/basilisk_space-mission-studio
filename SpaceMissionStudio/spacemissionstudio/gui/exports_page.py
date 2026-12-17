@@ -124,7 +124,7 @@ EXPORTS = (
            "Exports › All exports › Calculation report...", "Folder chosen", "In the report",
            "In the report: the run's versions, start time and scenario SHA-256; each figure's trace and the series' "
            "lineage, as in trace.json"),
-    Export("model_obj", "3D model", "OBJ and MTL", "Tools › 3D Model... › Export .obj...", "<spacecraft>.obj",
+    Export("model_obj", "3D model", "OBJ and MTL, or glTF", "Tools › 3D Model... › Export mesh...", "<spacecraft>.obj",
            "None"),
 )
 _HEADERS = ("Export", "Last written\n[UTC]", "Format", "Made in", "Default destination", "Provenance")
