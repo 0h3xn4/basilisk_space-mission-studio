@@ -39,6 +39,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QElapsedTimer, QEvent, Qt, QTimer
 from PySide6.QtGui import QActionGroup, QCloseEvent, QKeySequence
+from PySide6.QtQuickWidgets import QQuickWidget
 from PySide6.QtWidgets import (
     QApplication,
     QToolButton,
@@ -363,6 +364,9 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         prompt_startup_fetch, check_autosave_recovery = self._start_up_checks
         self._build_rest(prompt_startup_fetch, check_autosave_recovery)
         self._build_step = "built"
+        stand_in = self.__dict__.pop("_web_surface_stand_in", None)
+        if stand_in is not None:
+            stand_in.deleteLater()  # the web views hold the window's kind now
         callbacks, self._when_built = self._when_built, []
         for callback in callbacks:
             QTimer.singleShot(0, self, callback)  # queued after the start-up checks, as before START-1
@@ -385,6 +389,12 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         first paint request is handled, then the rest is built from the
         event loop. A window that is never painted (minimised) builds it
         after a second anyway."""
+        # The rest holds web views (Results, Compare), whose QQuickWidget needs an OpenGL (or Direct3D,
+        # Metal) window. A window made for plain widgets is made again when the first one arrives: the
+        # window flickers and loses the keyboard focus. A hidden stand-in of the same kind makes the window
+        # right the first time, as when the views were there before it was shown (START-7).
+        self._web_surface_stand_in = QQuickWidget(self)
+        self._web_surface_stand_in.hide()
         self.installEventFilter(self)
         QTimer.singleShot(_FINISH_BUILD_AFTER_MS, self, self.finish_building)
 
@@ -1306,6 +1316,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         for command_id in (*self._SCENARIO_COMMANDS, *self._OPERATIONS_COMMANDS, "edit.undo", "edit.redo"):
             self.commands.set_available(command_id, _NO_SCENARIO_OPEN)
         self._refresh_clear_cursor()
+        self.run_mode_button.setEnabled(False)  # as _set_running leaves it with nothing open
         self.load_scenario_widget.set_primary(True)
         self._update_window_title()
 

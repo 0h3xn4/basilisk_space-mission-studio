@@ -100,6 +100,7 @@ def test_the_first_screen_shows_home_before_the_other_areas_are_built(qtbot, mon
             ("File", "Edit", "View", "Go", "Run", "Tools", "Help")] == \
         ["File", "Edit", "View", "Go", "Run", "Tools", "Help"]
     assert not window.run_action.isEnabled() and not window.save_action.isEnabled()
+    assert not window.run_mode_button.isEnabled()  # as _set_scenario_open(False) leaves it
     assert window.windowTitle() == "SpaceMissionStudio – no scenario open"
     window.show()
     qtbot.waitUntil(lambda: window.fully_built, timeout=30_000)
@@ -130,6 +131,22 @@ def test_a_window_built_in_two_steps_ends_as_one_built_at_once(qtbot, monkeypatc
     in_two_steps.finish_building()
     assert _state(in_two_steps) == _state(at_once)
     assert not in_two_steps.commands.reserved()
+
+
+def test_the_first_screen_s_window_is_made_for_the_web_views_to_come(qtbot, monkeypatch):
+    """START-7: the rest holds web views (a QQuickWidget each), which need
+    an OpenGL, Direct3D or Metal window. The first screen holds a hidden
+    stand-in of that kind, so the window is made right when it is shown and
+    not made again when the views arrive (a flicker and a lost keyboard
+    focus on X11 and Windows). Once the views are in, the stand-in goes."""
+    from PySide6.QtQuickWidgets import QQuickWidget
+
+    window = _window(qtbot, monkeypatch, defer=True)
+    stand_ins = window.findChildren(QQuickWidget)
+    assert len(stand_ins) == 1 and stand_ins[0].isHidden()
+    window.finish_building()
+    assert "_web_surface_stand_in" not in vars(window)
+    qtbot.waitUntil(lambda: stand_ins[0] not in window.findChildren(QQuickWidget), timeout=5_000)
 
 
 def test_what_waits_for_the_whole_window_runs_after_it_is_built(qtbot, monkeypatch):
