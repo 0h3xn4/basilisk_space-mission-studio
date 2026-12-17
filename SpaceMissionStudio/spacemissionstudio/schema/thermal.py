@@ -48,10 +48,10 @@ import math
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-THERMAL_VERSION = 4
+THERMAL_VERSION = 5
 #: What each section version added (:func:`required_version`).
 VERSION_FEATURES = {2: "margins", 3: "a case's epoch_utc, beta_extreme, beta_target_deg or attitude",
-                    4: "radiation (ray-traced shading and exchange)"}
+                    4: "radiation (ray-traced shading and exchange)", 5: "a node's mesh (meshed thermal model)"}
 #: A case's fields of version 3 (R6): where and how its orbit and attitude are flown.
 CASE_FLIGHT_FIELDS = ("epoch_utc", "beta_extreme", "beta_target_deg", "attitude")
 #: A case's beta angle: the epoch of the year's highest or lowest |beta| (R6).
