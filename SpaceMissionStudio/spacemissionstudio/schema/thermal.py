@@ -30,9 +30,11 @@ The section has its own ``version`` so it can change without moving the
 scenario's schema version; it is optional and written only when set, so a
 scenario without it saves and hashes as before. A section is written with
 the lowest version that holds what it sets (:func:`required_version`):
-version 2 adds ``margins`` (thermal review R5, decision TW-01), so a model
-without margins saves, and hashes, as version 1 did, and an older app
-refuses only a file that uses what it cannot read. Without numpy, Basilisk
+version 2 adds ``margins`` (thermal review R5, decision TW-01) and
+version 3 a case's ``epoch_utc``, ``beta_extreme``, ``beta_target_deg``
+and ``attitude`` (R6, decision TW-06), so a model without them saves, and
+hashes, as version 1 did, and an older app refuses only a file that uses
+what it cannot read. Without numpy, Basilisk
 or the GUI, like the rest of the schema.
 """
 
@@ -42,9 +44,15 @@ import math
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-THERMAL_VERSION = 2
+THERMAL_VERSION = 3
 #: What each section version added (:func:`required_version`).
-VERSION_FEATURES = {2: "margins"}
+VERSION_FEATURES = {2: "margins", 3: "a case's epoch_utc, beta_extreme, beta_target_deg or attitude"}
+#: A case's fields of version 3 (R6): where and how its orbit and attitude are flown.
+CASE_FLIGHT_FIELDS = ("epoch_utc", "beta_extreme", "beta_target_deg", "attitude")
+#: A case's beta angle: the epoch of the year's highest or lowest |beta| (R6).
+BETA_EXTREMES = ("", "highest", "lowest")
+#: The attitude modes a case can fly ("" keeps the run's): the FSW modes that need no target.
+CASE_ATTITUDES = ("", "inertial3D", "hillPoint", "velocityPoint", "sunSafePoint")
 CONDUCTOR_KINDS = ("value", "material", "contact")
 START_MODES = ("periodic", "steady", "fixed")
 ALBEDO_MODELS = ("map", "average")
@@ -366,11 +374,25 @@ class ThermalSolverConfig:
 class ThermalCaseConfig:
     """A named case: a preset (``nominal``, ``hot``, ``cold``; section 4
     of the design) and parameter overrides ``{path: value}`` on top of it,
-    paths into the thermal section (T-13)."""
+    paths into the thermal section (T-13). Version 3 (thermal review R6,
+    TH-04): a case can be flown at its own epoch, ``epoch_utc``, or at the
+    epoch of the year's ``highest`` or ``lowest`` |beta| (``beta_extreme``)
+    or of a ``beta_target_deg``, and in its own ``attitude`` mode; the
+    analysis then runs a short orbit and attitude pass for it (one Earth
+    orbit or two, ``thermal.case_runs``). At most one of the three epoch
+    fields."""
 
     name: str
     preset: str = ""
     overrides: dict = field(default_factory=dict)
+    epoch_utc: str = ""  # ISO 8601 UTC: fly the case at this epoch ("" the run's)
+    beta_extreme: str = ""  # "highest" or "lowest": the epoch of the year's highest or lowest |beta|
+    beta_target_deg: float | None = None  # [deg] the epoch of the year whose beta is nearest this
+    attitude: str = ""  # an FSW mode without a target ("" the run's)
+
+    def flown(self) -> bool:
+        """True when the case is flown on its own orbit or attitude pass."""
+        return bool(self.epoch_utc or self.beta_extreme or self.beta_target_deg is not None or self.attitude)
 
     def validate(self, where: str) -> None:
         _name(self.name, where, "case")
@@ -378,6 +400,21 @@ class ThermalCaseConfig:
         _require(self.preset in CASE_PRESETS, f"{where}: preset must be one of {list(CASE_PRESETS)}")
         _require(isinstance(self.overrides, dict) and all(isinstance(k, str) and k for k in self.overrides),
                  f"{where}: overrides must map parameter paths to values")
+        _require(isinstance(self.epoch_utc, str), f"{where}: epoch_utc must be ISO 8601 text or \"\"")
+        if self.epoch_utc:
+            from .epochs import parse_epoch_utc
+
+            try:
+                parse_epoch_utc(self.epoch_utc)
+            except ValueError:
+                _fail(f"{where}: epoch_utc {self.epoch_utc!r} is not an ISO 8601 date and time (UTC)")
+        _require(self.beta_extreme in BETA_EXTREMES, f"{where}: beta_extreme must be one of {list(BETA_EXTREMES)}")
+        _optional_range(self.beta_target_deg, where, "beta_target_deg", -90.0, 90.0)
+        given = [name for name, value in (("epoch_utc", self.epoch_utc), ("beta_extreme", self.beta_extreme),
+                                          ("beta_target_deg", self.beta_target_deg)) if value not in ("", None)]
+        _require(len(given) <= 1, f"{where}: give one of epoch_utc, beta_extreme and beta_target_deg, not "
+                                  f"{' and '.join(given)}")
+        _require(self.attitude in CASE_ATTITUDES, f"{where}: attitude must be one of {list(CASE_ATTITUDES)}")
 
 
 DISTRIBUTIONS = ("normal", "uniform")
@@ -652,12 +689,20 @@ def from_dict(data, where: str, record, records, fields_of) -> ThermalConfig:
     return record(ThermalConfig, data, where)
 
 
+def _flies_cases(section: dict) -> bool:
+    return any(case.get(name) not in (None, "") for case in section.get("cases") or []
+               for name in CASE_FLIGHT_FIELDS)
+
+
+#: Whether a section (its saved form) uses what each version added.
+_USES = {2: lambda section: section.get("margins") not in (None, {}), 3: _flies_cases}
+
+
 def required_version(section: dict) -> int:
     """The lowest section version that holds what ``section`` (the saved
     form's fields, ``dataclasses.asdict``) sets: 1, or the version that
     added the newest field it uses (:data:`VERSION_FEATURES`)."""
-    used = [version for version, name in VERSION_FEATURES.items() if section.get(name) not in (None, {}, [])]
-    return max(used, default=1)
+    return max((version for version, uses in _USES.items() if uses(section)), default=1)
 
 
 def compact(section: dict) -> dict:

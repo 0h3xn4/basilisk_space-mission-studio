@@ -61,7 +61,7 @@ def test_a_version_1_section_reads_and_saves_as_version_1():
     assert _thermal_of(raw)["version"] == 1
     scenario = Scenario.from_dict(copy.deepcopy(raw))
     sc = next(s for s in scenario.spacecraft if s.thermal is not None)
-    assert sc.thermal.version == THERMAL_VERSION == 2 and sc.thermal.margins is None
+    assert sc.thermal.version == THERMAL_VERSION and sc.thermal.margins is None
     saved = json.loads(scenario_text(scenario))
     assert _thermal_of(saved)["version"] == 1 and "margins" not in _thermal_of(saved)
 

@@ -596,7 +596,12 @@
   "valid_utc": "[start, end]",
   "vertices_deg": "[[deg, deg], ...] polygon, (latitude, longitude)"
  },
- "ThermalCaseConfig": {},
+ "ThermalCaseConfig": {
+  "attitude": "an FSW mode without a target (\"\" the run's)",
+  "beta_extreme": "\"highest\" or \"lowest\": the epoch of the year's highest or lowest |beta|",
+  "beta_target_deg": "[deg] the epoch of the year whose beta is nearest this",
+  "epoch_utc": "ISO 8601 UTC: fly the case at this epoch (\"\" the run's)"
+ },
  "ThermalConductorConfig": {
   "conductance_w_k": "[W/K]",
   "conductivity_table": "[[degC, W/(m*K)], ...] Phase 2, for kind \"material\"",

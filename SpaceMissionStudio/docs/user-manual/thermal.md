@@ -139,11 +139,45 @@ A path names each record by its name: `faces[bus:+x].absorptance`,
 `nodes[battery].capacitance_j_k`, `heaters[battery heater A].on_c`,
 `environment.albedo`.
 
-**Choose the worst-case beta angle with the run.** The orbit and the
-epoch of the run set the angle of the Sun to the orbit plane. For the hot
-case, run at the epoch of the highest beta of the mission (the longest
-sunlight). For the cold case, run at its lowest (the longest eclipse).
-The **Thermal** page shows the beta range of the run.
+### Fly a case at its own epoch, beta angle or attitude
+
+The orbit and the epoch of the run set the beta angle (the angle of the
+Sun to the orbit plane), and the run sets the attitude. A case can fly
+its own instead. Set one of these on the tab **Cases**:
+
+| Column | What the case flies |
+|---|---|
+| **Epoch (UTC)** | The orbit at this epoch, for example `2030-06-21T12:00:00` |
+| **Beta** | `highest`: the epoch of the highest \|beta\| in the year after the run's epoch (the longest sunlight, often the hot case). `lowest`: the epoch of the lowest \|beta\| (the longest eclipse, often the cold case) |
+| **Beta target [°]** | The epoch in that year whose beta angle is nearest this value |
+| **Attitude** | This attitude mode: `inertial3D`, `hillPoint` (nadir), `velocityPoint` or `sunSafePoint`. Blank: the run's |
+
+Give at most one of the three epoch columns. The attitude goes with any
+of them, or alone.
+
+For such a case, **Solve** first flies the spacecraft alone for one and a
+half to two orbits at that epoch and in that attitude, with Basilisk, and
+solves the case on that pass. The node of the orbit moves by its J2 drift
+from the run's epoch, so a Sun-synchronous orbit keeps its local time.
+The pass leaves out the other spacecraft, the Mission Sequence and the
+operations plan. Each pass takes a few seconds; two cases with the same
+epoch and attitude share one. Only Earth orbits can fly a case.
+
+On the tab **Notes**, **Where each case flies** gives each case's epoch,
+**The run** or **Own pass**, the attitude and the beta range.
+**Over the run** also gives the beta angle over the year after the
+run's epoch. A hot or cold case that flies the run, when the year's
+highest (or lowest) |beta| is more than 10° away, gets a note that says
+so.
+
+On the JSON page:
+
+```json
+{"name": "hot, highest beta", "preset": "hot", "beta_extreme": "highest"}
+```
+
+A thermal model with such a case saves as version 3 of the section.
+Versions of SpaceMissionStudio before 2.29.0 do not open it.
 
 ## Solve and read the results
 

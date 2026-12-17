@@ -169,15 +169,33 @@ Overrides set any parameter by its path in the thermal section, for
 example `faces[bus:+x].absorptance`, `nodes[battery].capacitance_j_k`,
 `dissipations[avionics].power_w` or `environment.albedo` (T-13).
 
-**You choose the worst-case beta angle.** The orbit and the epoch of the
-run set the angle of the Sun to the orbit plane. The result gives the
-beta range of the run.
+**The worst-case beta angle** (thermal review R6, decisions TW-06 to
+TW-09). The orbit and the epoch of the run set the angle of the Sun to
+the orbit plane; the result gives the beta range of the run and, for an
+Earth orbit, over the year after its epoch. A case can fly its own:
 
-- For a hot case, run at the epoch of the highest beta of the mission.
-  That is the longest sunlight: no eclipse above about 70 degrees in LEO,
-  as a function of the altitude.
-- For a cold case, run at the lowest beta (the longest eclipse).
-- A second run at another epoch gives the other extreme.
+- `epoch_utc`: the orbit at that epoch;
+- `beta_extreme` `highest` or `lowest`: the epoch of the year's highest
+  or lowest |beta| (the longest sunlight, or the longest eclipse);
+- `beta_target_deg`: the epoch whose beta is nearest the target;
+- `attitude`: an FSW mode without a target (`inertial3D`, `hillPoint`,
+  `velocityPoint`, `sunSafePoint`).
+
+Such a case is solved on a pass of its own (`thermal.case_runs`): the
+spacecraft alone, flown by Basilisk as the run is, for 1.5 to 2 orbits
+(not longer than the run). The orbit is the spacecraft's initial
+elements (its classical elements, or those of the run's first state),
+with the node and the argument of periapsis moved by their J2 secular
+rates (Vallado, eq. 9-41) from the run's epoch to the case's; the
+anomaly is kept. The beta search samples the year every 6 hours with the
+node's drift and the Astronomical Almanac's low-precision Sun (about
+0.01 degrees), then every 10 minutes around the best sample; it agrees
+with the pass's own beta to about 0.5 degrees. The pass leaves out the
+other spacecraft, the Mission Sequence, the operations plan, the Monte
+Carlo and the formation controllers. Earth only.
+
+A hot or cold preset case that flies the run gets a note when the
+year's highest (or lowest) |beta| is more than 10 degrees from the run's.
 
 ## Solver
 

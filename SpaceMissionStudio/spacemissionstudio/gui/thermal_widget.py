@@ -292,6 +292,20 @@ def margins_text(analysis) -> str:
             "range, the computed range widened by the uncertainty margin.")
 
 
+def flight_rows(analysis) -> list[list[str]]:
+    """Run › Thermal › Notes, "Where each case flies" (R6): per case its
+    epoch, whether it flew the run or a pass of its own, its attitude and
+    its beta range."""
+    rows = []
+    for case in analysis.cases:
+        flight = getattr(case, "flight", None) or {}
+        if not flight:
+            continue
+        rows.append([case.name, flight["epoch_utc"], "Own pass" if flight["own_pass"] else "The run",
+                     flight["attitude"] or "–", f"{flight['beta_min_deg']:.1f}", f"{flight['beta_max_deg']:.1f}"])
+    return rows
+
+
 def _figures(value: float, figures: int = 3) -> str:
     """``value`` with ``figures`` significant figures, a trailing zero
     kept ("4.90e+03", not "4.9e+03"): one column, one number of figures."""
@@ -969,6 +983,15 @@ class ThermalWidget(QWidget):
         values_box.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Maximum)
         self.notes_values = values_box
         layout.addWidget(values_box)
+        # Where and how each case flies (thermal review R6, TH-04): the run's orbit, or a pass of its own.
+        self.flight_table = ValueTable("Where each case flies", ["Case", "Epoch (UTC)", "Orbit", "Attitude",
+                                                                  "Beta lowest [°]", "Beta highest [°]"],
+                                       numeric=(4, 5))
+        self.flight_table.setToolTip("The run's orbit, epoch and attitude, or the case's own orbit and attitude "
+                                     "pass at its epoch, beta angle or attitude (Spacecraft › Thermal model › "
+                                     "Cases).")
+        self.flight_table.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Maximum)
+        layout.addWidget(self.flight_table)
         self.notes_title = set_role(QLabel("Notes"), role="heading")
         layout.addWidget(self.notes_title)
         self.notes_list = NoteList("note", empty="No notes.", fold_after=3)
@@ -1148,6 +1171,7 @@ class ThermalWidget(QWidget):
         self.notes_list.set_notes([])
         self.solution_table.set_rows([])
         self.environment_sheet.set_rows([])
+        self.flight_table.set_rows([])
         set_off_reason(self.save_button, False, "Off: nothing is solved yet. Press Solve first.")
         self._enable_solve()
         self._enable_studies()
@@ -1387,8 +1411,14 @@ class ThermalWidget(QWidget):
         self.findings_label.setVisible(bool(findings))
         self.problems_button.setVisible(bool(findings))
         self.solution_table.set_rows(solution_rows(analysis))
-        self.environment_sheet.set_rows([("Beta angle, lowest", f"{float(env.beta_deg.min()):.1f}", "°"),
-                                         ("Beta angle, highest", f"{float(env.beta_deg.max()):.1f}", "°")])
+        beta_rows = [("Beta angle, lowest", f"{float(env.beta_deg.min()):.1f}", "°"),
+                     ("Beta angle, highest", f"{float(env.beta_deg.max()):.1f}", "°")]
+        year = getattr(analysis.prepared, "beta_year", None)
+        if year is not None:  # the year after the run's epoch (R6, TH-04)
+            beta_rows += [("Beta over the year, lowest", f"{year[0]:.1f}", "°"),
+                          ("Beta over the year, highest", f"{year[1]:.1f}", "°")]
+        self.environment_sheet.set_rows(beta_rows)
+        self.flight_table.set_rows(flight_rows(analysis))
         self.notes_list.set_notes(case_notes(cases))
         self.case_combo.blockSignals(True)
         self.case_combo.clear()

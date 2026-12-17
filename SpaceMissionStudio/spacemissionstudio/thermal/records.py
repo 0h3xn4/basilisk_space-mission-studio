@@ -91,6 +91,8 @@ def record(scenario, analysis, result=None) -> dict:
         "model": {"method": _METHOD, "central_body": env.central_body, "inclination_deg": env.inclination_deg,
                   "inclination_band": env.band, "period_s": env.period_s,
                   "beta_deg": {"min": float(env.beta_deg.min()), "max": float(env.beta_deg.max())},
+                  "beta_year_deg": None if prepared.beta_year is None else
+                  {"min": prepared.beta_year[0], "max": prepared.beta_year[1]},
                   "facets": len(prepared.geometry.facets)},
         "results": {
             "cases": [{"name": c.name, "notes": c.notes,
@@ -100,6 +102,7 @@ def record(scenario, analysis, result=None) -> dict:
                        "energy_residual_j": c.solution.energy_residual_j,
                        "energy_throughput_j": c.solution.energy_throughput_j,
                        "step_check_k": c.solution.step_check_k,
+                       "flight": dict(c.flight),
                        "events": [_plain(e) for e in c.events]} for c in analysis.cases],
             "tables": tables(analysis),
             "worst_case": worst_case_table(analysis)},

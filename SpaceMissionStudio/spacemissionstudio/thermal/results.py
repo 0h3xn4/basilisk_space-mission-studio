@@ -131,6 +131,9 @@ class CaseResult:
     #: orbit_average_w|sized_w>`` and ``radiator/<node>/<emitted_w|absorbed_w|rejected_w>``; each trace's id is
     #: ``thermal/<spacecraft>/<case>/<key>``.
     traces: dict = field(default_factory=dict, compare=False, repr=False)
+    #: Where and how the case was flown (R6): ``epoch_utc``, ``own_pass`` (a pass of its own, not the run),
+    #: ``attitude`` (the FSW mode), ``beta_min_deg`` and ``beta_max_deg``.
+    flight: dict = field(default_factory=dict, compare=False, repr=False)
 
     @property
     def time_s(self) -> np.ndarray:

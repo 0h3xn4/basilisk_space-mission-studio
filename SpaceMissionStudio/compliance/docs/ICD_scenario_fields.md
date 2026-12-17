@@ -910,13 +910,17 @@ Automated altitude/semi-major-axis station-keeping for one spacecraft, with delt
 
 ## ThermalCaseConfig
 
-A named case: a preset (``nominal``, ``hot``, ``cold``; section 4 of the design) and parameter overrides ``{path: value}`` on top of it, paths into the thermal section (T-13).
+A named case: a preset (``nominal``, ``hot``, ``cold``; section 4 of the design) and parameter overrides ``{path: value}`` on top of it, paths into the thermal section (T-13). Version 3 (thermal review R6, TH-04): a case can be flown at its own epoch, ``epoch_utc``, or at the epoch of the year's ``highest`` or ``lowest`` |beta| (``beta_extreme``) or of a ``beta_target_deg``, and in its own ``attitude`` mode; the analysis then runs a short orbit and attitude pass for it (one Earth orbit or two, ``thermal.case_runs``). At most one of the three epoch fields.
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
 | `name` | str | `required` |  |
 | `preset` | str | `''` |  |
 | `overrides` | dict | `{}` |  |
+| `epoch_utc` | str | `''` | ISO 8601 UTC: fly the case at this epoch ("" the run's) |
+| `beta_extreme` | str | `''` | "highest" or "lowest": the epoch of the year's highest or lowest /beta/ |
+| `beta_target_deg` | float / None | `None` | [deg] the epoch of the year whose beta is nearest this |
+| `attitude` | str | `''` | an FSW mode without a target ("" the run's) |
 
 ## ThermalConductorConfig
 
@@ -943,7 +947,7 @@ A spacecraft's thermal model (module docstring).
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `version` | int | `2` |  |
+| `version` | int | `3` |  |
 | `nodes` | list | `[]` | list[ThermalNodeConfig] |
 | `faces` | list | `[]` | list[ThermalFaceConfig] |
 | `conductors` | list | `[]` | list[ThermalConductorConfig] |

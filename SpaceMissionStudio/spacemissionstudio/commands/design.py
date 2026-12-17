@@ -442,12 +442,19 @@ def cmd_thermal(args: argparse.Namespace) -> int:
         print(f"{sc.name}: thermal analysis, {env.central_body}, inclination {env.inclination_deg:.1f} deg "
               f"({env.band}), beta {env.beta_deg.min():.1f} to {env.beta_deg.max():.1f} deg, "
               f"period {env.period_s / 60:.1f} min")
+        if done.prepared.beta_year is not None:
+            print(f"  beta over the year after the epoch: {done.prepared.beta_year[0]:.1f} to "
+                  f"{done.prepared.beta_year[1]:.1f} deg")
         for case in done.cases:
             sol = case.solution
             start = (f"periodic after {sol.periodic.orbits} orbits ({sol.periodic.residual_k:.2g} K)"
                      if sol.periodic is not None else sol.start)
             print(f"  case {case.name}: {start}; energy balance {sol.energy_residual_j:.3g} J of "
                   f"{sol.energy_throughput_j:.3g} J; step check {sol.step_check_k or 0.0:.3g} K")
+            if case.flight.get("own_pass"):
+                print(f"    flown on its own pass at {case.flight['epoch_utc']}, attitude "
+                      f"{case.flight['attitude'] or 'as run'}, beta {case.flight['beta_min_deg']:.1f} to "
+                      f"{case.flight['beta_max_deg']:.1f} deg")
             for node in case.summary:
                 limits = "" if node.operating_c is None else \
                     f"  operating {node.operating_c[0]:g} to {node.operating_c[1]:g} degC"

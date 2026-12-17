@@ -23,7 +23,9 @@ the same engine behind Run › Thermal, ``spacemissionstudio thermal`` and
 geometry from the 3D model and the incident fluxes on every facet from
 the run (``thermal.environment``). :func:`solve_case` then builds a case's
 network, its absorbed loads and solves it; repeated solves (cases,
-sweeps, Monte Carlo) reuse the prepared fluxes and never rerun Basilisk.
+sweeps, Monte Carlo) reuse the prepared fluxes and never rerun Basilisk,
+except a case flown at its own epoch, beta angle or attitude
+(``thermal.case_runs``, R6): its short pass runs once and is cached.
 """
 
 from __future__ import annotations
@@ -54,6 +56,10 @@ class Prepared:
     context: thermal_schema.ThermalContext
     shading: object | None  # the shading warning (a Finding) or None
     warnings: list = field(default_factory=list)
+    result: object | None = None  # the run, for a case's own pass (R6)
+    flights: dict = field(default_factory=dict)  # (epoch, attitude) -> the Environment of a case's own pass
+    beta_year: tuple | None = None  # [deg] (lowest, highest) beta over the year after the run's epoch (Earth)
+    beta_year_abs: tuple | None = None  # ((|beta| lowest, its epoch), (|beta| highest, its epoch)) [deg]
 
     @property
     def mean_beta_deg(self) -> float:
@@ -104,18 +110,82 @@ def prepare(scenario, result, sc_name: str, base_dir=None) -> Prepared:
     except environment.ThermalEnvironmentError as exc:
         raise ThermalAnalysisError(str(exc)) from exc
     warnings = [f"{sc_name}: thermal: {w}" for w in env.warnings]
-    return Prepared(scenario, sc, geom, env, thermal_schema.context_for(sc), checks.shading_warning(sc, geom),
-                    warnings)
+    prepared = Prepared(scenario, sc, geom, env, thermal_schema.context_for(sc), checks.shading_warning(sc, geom),
+                        warnings, result)
+    _beta_year(prepared)
+    return prepared
+
+
+def _beta_year(prepared: Prepared) -> None:
+    """The beta angle over the year after the run's epoch (R6, TH-04): its
+    range and the epochs of the lowest and highest |beta| (Earth only)."""
+    scenario = prepared.scenario
+    if getattr(getattr(scenario, "gravity", None), "central_body", None) != "earth":
+        return
+    from datetime import timedelta
+
+    from ..schema.epochs import parse_epoch_utc
+    from . import case_runs
+
+    try:
+        epoch = parse_epoch_utc(scenario.epoch_utc)
+        elements = case_runs.initial_elements(prepared.spacecraft, prepared.result)
+    except (case_runs.CaseRunError, ValueError, AttributeError, TypeError):
+        return
+    seconds, beta = case_runs.beta_over_year(elements, epoch)
+    prepared.beta_year = (float(beta.min()), float(beta.max()))
+    low, high = int(np.argmin(np.abs(beta))), int(np.argmax(np.abs(beta)))
+    prepared.beta_year_abs = ((float(abs(beta[low])), epoch + timedelta(seconds=float(seconds[low]))),
+                              (float(abs(beta[high])), epoch + timedelta(seconds=float(seconds[high]))))
+
+
+def _iso(epoch) -> str:
+    """An epoch (a datetime or ISO 8601 text) as ``YYYY-MM-DDThh:mm:ssZ``."""
+    from datetime import datetime
+
+    from ..schema.epochs import parse_epoch_utc
+
+    try:
+        moment = epoch if isinstance(epoch, datetime) else parse_epoch_utc(str(epoch))
+    except ValueError:
+        return str(epoch)
+    return moment.isoformat(timespec="seconds") + "Z"
+
+
+_BETA_NOTE_K = 10.0  # [deg] a hot or cold case's |beta| this far from the year's extreme gets a note
+
+
+def _beta_note(prepared: Prepared, case, env) -> str | None:
+    """A note for a hot or cold preset flown at the run's beta when the
+    year's extreme |beta| is far from it (TH-04)."""
+    if prepared.beta_year_abs is None or case.flown() or case.preset not in ("hot", "cold"):
+        return None
+    run = np.abs(env.beta_deg)
+    (low, low_epoch), (high, high_epoch) = prepared.beta_year_abs
+    if case.preset == "hot" and high - float(run.max()) > _BETA_NOTE_K:
+        return (f"the run's |beta| reaches {float(run.max()):.0f} deg; the year's highest is {high:.0f} deg about "
+                f"{high_epoch:%Y-%m-%d}: set the case's Beta to 'highest' to fly it there")
+    if case.preset == "cold" and float(run.min()) - low > _BETA_NOTE_K:
+        return (f"the run's |beta| is at least {float(run.min()):.0f} deg; the year's lowest is {low:.0f} deg about "
+                f"{low_epoch:%Y-%m-%d}: set the case's Beta to 'lowest' to fly it there")
+    return None
 
 
 def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_heaters: bool = True,
-               step_check: bool = True, thermal=None) -> results.CaseResult:
+               step_check: bool = True, thermal=None, progress: Callable[[str], None] | None = None
+               ) -> results.CaseResult:
     """Solve ``case`` on ``prepared`` (``thermal``: the section to start
-    from, the spacecraft's by default)."""
+    from, the spacecraft's by default). A case flown at its own epoch,
+    beta angle or attitude is solved on its own pass (R6)."""
     sc = prepared.spacecraft
-    env = prepared.environment
+    env, flown = prepared.environment, None
+    if case.flown():
+        from . import case_runs
+
+        env, flown = case_runs.fly(prepared, case, progress)
+    mean_beta = float(np.mean(np.abs(env.beta_deg)))
     resolved = cases_module.resolve(thermal if thermal is not None else sc.thermal, case, env.central_body, env.band,
-                                    prepared.mean_beta_deg, prepared.context, f"{sc.name}: case {case.name!r}")
+                                    mean_beta, prepared.context, f"{sc.name}: case {case.name!r}")
     net = network.build(sc, resolved.thermal, prepared.geometry)
     environment_config = resolved.thermal.environment
     solar, albedo, infrared = env.fluxes(environment_config.solar_flux_w_m2, environment_config.albedo,
@@ -128,10 +198,21 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
         for heater in net.heaters:
             sized[heater.name] = solver.size_heater(net, loads, config, env.period_s, heater.name)
     notes = list(resolved.notes)
+    if flown is not None:
+        notes.insert(0, f"flown on its own orbit and attitude pass: {flown.how}; beta {float(np.mean(env.beta_deg)):.1f} "
+                        "deg on the pass")
+    beta_note = _beta_note(prepared, case, env)
+    if beta_note is not None:
+        notes.append(beta_note)
     if net.unassigned:
         notes.append(f"faces in no node, left out: {', '.join(net.unassigned[:8])}")
-    return results.summarise(case.name, notes, net, loads, solution, env.period_s, sc.name, sized,
-                             uncertainty_k=resolved.thermal.uncertainty_k())
+    solved = results.summarise(case.name, notes, net, loads, solution, env.period_s, sc.name, sized,
+                               uncertainty_k=resolved.thermal.uncertainty_k())
+    solved.flight = {"epoch_utc": _iso(flown.epoch if flown is not None else prepared.scenario.epoch_utc),
+                     "own_pass": flown is not None,
+                     "attitude": (flown.attitude if flown is not None and flown.attitude else sc.fsw_mode) or "",
+                     "beta_min_deg": float(np.min(env.beta_deg)), "beta_max_deg": float(np.max(env.beta_deg))}
+    return solved
 
 
 def analyse(scenario, result, sc_name: str, base_dir=None, case_names: list[str] | None = None,
@@ -152,7 +233,7 @@ def analyse(scenario, result, sc_name: str, base_dir=None, case_names: list[str]
         if progress is not None:
             progress(f"solving the {case.name} case")
         try:
-            solved.append(solve_case(prepared, case, size_heaters, step_check))
+            solved.append(solve_case(prepared, case, size_heaters, step_check, progress=progress))
         except (network.ThermalModelError, cases_module.CaseError, solver.ThermalSolveError, ValueError) as exc:
             raise ThermalAnalysisError(f"{sc_name}: case {case.name!r}: {exc}") from exc
     return ThermalAnalysis(prepared, solved)

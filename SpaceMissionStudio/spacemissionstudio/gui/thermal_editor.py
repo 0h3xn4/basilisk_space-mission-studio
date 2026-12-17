@@ -110,7 +110,9 @@ _DISSIPATION = (("name", "Name", "s"), ("node", "Node", "s"), ("power_w", "Power
                 ("source", "Power-budget load", "s"))
 _HEATER = (("name", "Name", "s"), ("node", "Node", "s"), ("power_w", "Power [W]", "f"), ("on_c", "On below [°C]", "f"),
            ("off_c", "Off above [°C]", "f"), ("enabled", "Enabled", "b"))
-_CASE = (("name", "Name", "s"), ("preset", "Preset", "s"), ("overrides", "Overrides", "J"))
+_CASE = (("name", "Name", "s"), ("preset", "Preset", "s"), ("epoch_utc", "Epoch (UTC)", "s"),
+         ("beta_extreme", "Beta", "s"), ("beta_target_deg", "Beta target [°]", "f?"), ("attitude", "Attitude", "s"),
+         ("overrides", "Overrides", "J"))
 _ENVIRONMENT = (("solar_flux_w_m2", "Solar flux at 1 AU [W/m²]", "f?"), ("albedo", "Albedo", "f?"),
                 ("planet_ir_w_m2", "Planet IR [W/m²]", "f?"), ("albedo_model", "Albedo model", "s"))
 _MONTE_CARLO = (("runs", "Runs", "i"), ("seed", "Seed", "i"), ("case", "Case", "s"),
@@ -123,6 +125,12 @@ _SOLVER = (("time_step_s", "Time step [s]", "f"), ("start", "Start", "s"), ("tol
            ("max_orbits", "Max orbits", "i"), ("initial_c", "Initial [°C]", "f?"))
 # A heading's full name, on hover (UI audit B9); a heading not listed is its own.
 _HEADING_TIPS = {
+    "Epoch (UTC)": ("Epoch (UTC): fly this case on its own orbit and attitude pass at this epoch, ISO 8601 "
+                    "(blank: the run's orbit and epoch)"),
+    "Beta": ("Beta: fly this case at the epoch of the year's highest or lowest |beta| after the run's epoch "
+             "(blank: the run's beta)"),
+    "Beta target [°]": "Beta target [°]: fly this case at the epoch of the year whose beta angle is nearest this",
+    "Attitude": "Attitude: fly this case in this attitude mode (blank: the run's)",
     "Uncertainty [K]": ("Uncertainty [K]: the uncertainty margin, added to the hottest and taken from the coldest "
                         "computed temperature before they are held against the limits (0: the computed range)"),
     "Acceptance [K]": ("Acceptance [K]: the acceptance margin, which widens the operating range to the acceptance "
@@ -1211,6 +1219,8 @@ class ThermalGroup(QGroupBox):
         tables["cases"].set_choices("preset", lambda _row: list(thermal_schema.CASE_PRESETS))
         self.environment_table.set_choices("albedo_model", lambda _row: list(thermal_schema.ALBEDO_MODELS))
         self.solver_table.set_choices("start", lambda _row: list(thermal_schema.START_MODES))
+        self.tables["cases"].set_choices("beta_extreme", lambda _row: list(thermal_schema.BETA_EXTREMES))
+        self.tables["cases"].set_choices("attitude", lambda _row: list(thermal_schema.CASE_ATTITUDES))
         self.dispersion_table.set_choices("distribution", lambda _row: list(thermal_schema.DISTRIBUTIONS))
         self.monte_carlo_table.set_choices("case", lambda _row: (
             [name for name in tables["cases"].column_texts("name") if name]
