@@ -965,8 +965,12 @@ def test_a_view_deleted_while_its_workers_run_gets_no_late_result(qtbot, tmp_pat
 def test_a_page_the_web_view_still_holds_is_deleted_a_little_later(qtbot, monkeypatch):
     """On Windows a page the web view is still reading cannot be deleted
     (CI, platforms (windows-latest), PR #325: the page shown before stayed).
-    Here the first try to delete it fails as it does there; it is tried
-    again until it is gone, and only the newest page is left."""
+    Here the first try to delete it fails as it does there; the retry timer
+    is started, its next try deletes it, and only the newest page is left.
+
+    The test says when the retry runs: the timer's own 250 ms had already
+    passed on a slow runner before the first check, so the page was gone
+    and ``_stale`` empty (nightly Windows stress run 50010521031)."""
     from pathlib import Path
 
     from spacemissionstudio.engine import monte_carlo_statistics as mcs
@@ -985,6 +989,7 @@ def test_a_page_the_web_view_still_holds_is_deleted_a_little_later(qtbot, monkey
     values = mcs.Column("b [km]", np.arange(10.0))
     plot = mi.InsightPlot("empty")
     qtbot.addWidget(plot)
+    plot._retry_timer.setInterval(3_600_000)  # does not fire before the checks below; the test makes it due
     plot.show_figure(lambda: mi.ecdf_figure(values, "b", ""))
     plot.wait()
     qtbot.waitUntil(lambda: plot._shown_page.endswith(f"_{plot._request}.html"))
@@ -994,9 +999,12 @@ def test_a_page_the_web_view_still_holds_is_deleted_a_little_later(qtbot, monkey
     plot.wait()
     qtbot.waitUntil(lambda: plot._shown_page.endswith(f"_{plot._request}.html"))
     assert plot._stale == [first] and Path(first).exists()  # the first try failed
+    assert plot._retry_timer.isActive()  # and a retry is due
+    plot._retry_timer.setInterval(0)  # the retry is due now: the timer itself runs it
+    plot._retry_timer.start()
     page = Path(plot._shown_page)
     qtbot.waitUntil(lambda: sorted(page.parent.glob("monte_carlo_insight_*.html")) == [page], timeout=5000)
-    assert plot._stale == []
+    assert plot._stale == [] and not plot._retry_timer.isActive()  # nothing left to retry
 
 
 def test_a_thermal_batch_offers_the_runs_percentile_envelope(qtbot, tmp_path):
