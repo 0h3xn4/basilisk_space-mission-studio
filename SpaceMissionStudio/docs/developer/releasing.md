@@ -137,6 +137,9 @@ workflow `.github/workflows/spacemissionstudio-release.yml`
   in Inter.
 - On Windows it builds the bundled Python, then the setup program around
   it. It installs the setup program silently and runs it the same way.
+  `packaging/gui_smoke.py` opens the main window. When the window
+  passes its checks, the script stops that process from outside. The
+  exit code of the stopped process is not checked (decision F12-22).
 - It takes the software bill of materials of each installer
   (`SPACEMISSIONSTUDIO_SBOM.cdx.json`, written by `bundle_python.py`).
   The bill lists every package with the file installed and its SHA-256.
