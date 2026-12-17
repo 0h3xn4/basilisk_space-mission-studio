@@ -19,7 +19,7 @@ modelling tool as an `.obj` file, or do both.
 - [Open the editor](#open-the-editor)
 - [Build from shapes](#build-from-shapes)
 - [Place a part](#place-a-part)
-- [Import an .obj file](#import-an-obj-file)
+- [Import a mesh file](#import-a-mesh-file)
 - [Mass, center of mass and inertia](#mass-center-of-mass-and-inertia)
 - [Mass report](#mass-report)
 - [Measure and check](#measure-and-check)
@@ -123,16 +123,27 @@ the list.
 The keys work after you click in the view. A hidden part that you select
 shows as a dashed box.
 
-## Import an .obj file
+## Import a mesh file
 
-1. Click **Import .obj...** and choose a Wavefront `.obj` file.
-   Each object or group in the file becomes a part, with the colours of
-   the file.
+The editor reads Wavefront `.obj`, STL (`.stl`, binary or text) and
+glTF 2.0 (`.gltf` or `.glb`) files.
+
+1. Click **Import mesh...** and choose the file.
+   Each part of the file becomes a part of the model:
+
+   | File | One part for each | Colour |
+   |---|---|---|
+   | `.obj` | object or group | from its `.mtl` file |
+   | `.stl` | `solid` (a binary file is one part) | grey |
+   | `.gltf`, `.glb` | node with a mesh, placed as in the file | from its material |
+
 2. Set the **Units**: metres, millimetres, centimetres or inches.
-   An `.obj` file does not store a unit.
+   An `.obj` or STL file does not store a unit.
+   A glTF file is always in metres.
 3. Set the **Up axis**: **Z up (as the body frame)**, or
    **Y up (most modelling tools)**.
-   An `.obj` file does not store which way is up.
+   An `.obj` or STL file does not store which way is up.
+   A glTF file is always Y up, and the editor turns it to Z up.
 4. To keep the scenario and its model together, tick
    **Copy the file into the scenario's folder (models/)**.
    This needs a saved scenario.
@@ -305,7 +316,9 @@ Elsewhere in the app:
   spacecraft with a model, and the offset of the center of mass. Click
   the badge to open the model editor.
 
-To save the model as a file, click **Export .obj...**.
+To save the model as a file, click **Export mesh...**. Choose
+Wavefront `.obj` (with its `.mtl`), glTF binary `.glb` or glTF `.gltf`.
+A glTF file is turned so that the body's +z is glTF's +y.
 
 ## From the command line
 
@@ -314,6 +327,7 @@ To save the model as a file, click **Export .obj...**.
 | `spacemissionstudio model scenario.json` | Reports each model |
 | `... --apply` | Writes its values into the file |
 | `... --export-obj FILE` | Saves it as `.obj` |
+| `... --export-gltf FILE` | Saves it as glTF (`.glb` or `.gltf`) |
 
 See [Use the command line](command-line.md#3d-models).
 

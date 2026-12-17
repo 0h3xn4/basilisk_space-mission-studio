@@ -75,7 +75,7 @@ from shiboken6 import isValid
 
 from . import export_log
 from ..model3d import equipment as equipment_module
-from ..model3d import mass_import, mass_report, obj_io, placement
+from ..model3d import mass_import, mass_report, mesh_files, obj_io, placement
 from ..model3d import model as model3d
 from ..schema import references
 from ..schema.scenario import (MESH_UNITS, MODEL_SHAPE_DIMENSIONS, MODEL_SHAPE_FACES, ModelMassPropertiesConfig,
@@ -98,6 +98,11 @@ from .widgets import (ComboBox, PreciseDoubleSpinBox, SpinBox, TabWidget, connec
                       make_window, own_tooltip, precise_spin, set_off_reason, show_window)
 
 _RECOMPUTE_DELAY_MS = 150  # [ms] after the last edit
+# The mesh files the editor reads and writes (review slice S10). Qt's patterns are case-sensitive on Linux.
+_IMPORT_FILTER = ("3D models (*.obj *.OBJ *.stl *.STL *.gltf *.GLTF *.glb *.GLB);;Wavefront OBJ (*.obj *.OBJ);;"
+                  "STL (*.stl *.STL);;glTF (*.gltf *.GLTF *.glb *.GLB)")
+_EXPORT_SUFFIXES = {"Wavefront OBJ (*.obj)": ".obj", "glTF binary (*.glb)": ".glb", "glTF (*.gltf)": ".gltf"}
+_EXPORT_FILTER = ";;".join(_EXPORT_SUFFIXES)
 # A model whose last derive took longer than this, or whose mesh files are larger, is derived in a worker
 # (review ME-10): a 389 000-triangle export froze the window 3.3 s on its first derive.
 _BACKGROUND_DERIVE_S = 0.05  # [s] design rule 6
@@ -230,13 +235,18 @@ def unique_name(base: str, taken: list[str]) -> str:
 
 
 class _ImportOptionsDialog(QDialog):
-    """Units, up axis and whether to copy an ``.obj`` beside the scenario."""
+    """Units, up axis and whether to copy a mesh file beside the scenario.
+    A glTF file fixes its units and up axis (metres, +Y up): they are shown,
+    not asked."""
 
     def __init__(self, path: Path, can_copy: bool, parent: QWidget | None = None):
         super().__init__(parent)
         self.setWindowTitle(f"Import {path.name}")
         layout = QVBoxLayout(self)
-        note = QLabel(".obj files store neither a unit nor which way is up: say what this one uses.")
+        frame = mesh_files.fixed_frame(path)
+        kind = {".stl": "STL files", ".obj": ".obj files"}.get(path.suffix.lower(), "These files")
+        note = QLabel("glTF files are in metres with +Y up, as the format says: the import turns them to +Z up."
+                      if frame else f"{kind} store neither a unit nor which way is up: say what this one uses.")
         note.setWordWrap(True)
         layout.addWidget(note)
         form = QFormLayout()
@@ -248,6 +258,10 @@ class _ImportOptionsDialog(QDialog):
         for axis, label in _UP_AXIS_LABELS.items():
             self.up_axis.addItem(label, axis)
         form.addRow("Up axis", self.up_axis)
+        if frame is not None:
+            for combo, value in ((self.units, frame[0]), (self.up_axis, frame[1])):
+                combo.setCurrentIndex(combo.findData(value))
+                set_off_reason(combo, False, "The glTF format fixes it.")
         layout.addLayout(form)
         self.copy_check = QCheckBox("Copy the file into the scenario's folder (models/)")
         self.copy_check.setEnabled(can_copy)
@@ -524,7 +538,8 @@ class ModelEditorDialog(QDialog):
             menu.addAction(label, lambda s=shape: self.add_part(s))
         self.add_button.setMenu(menu)
         self.add_button.setToolTip("Adds a simple shape to the model (Ctrl+N).")
-        self.import_button = QPushButton("Import .obj...")
+        self.import_button = QPushButton("Import mesh...")
+        own_tooltip(self.import_button, "Adds the parts of a mesh file: Wavefront .obj, STL, or glTF (.gltf, .glb).")
         self.import_button.clicked.connect(self._on_import_obj)
         self.import_idm_button = QPushButton("Import IDM-CIC model...")
         self.import_idm_button.setToolTip("Build or update the model from an IDM-CIC model (.idm; IDM-CIC is © CNES)")
@@ -659,7 +674,7 @@ class ModelEditorDialog(QDialog):
 
     def _on_import_obj(self) -> None:
         start = str(self._base_dir) if self._base_dir else str(Path.home())
-        name, _ = QFileDialog.getOpenFileName(self, "Import a 3D model", start, "Wavefront OBJ (*.obj *.OBJ)")
+        name, _ = QFileDialog.getOpenFileName(self, "Import a 3D model", start, _IMPORT_FILTER)
         if not name:
             return
         options = _ImportOptionsDialog(Path(name), not self._write_problem(), self)
@@ -674,10 +689,11 @@ class ModelEditorDialog(QDialog):
         meanwhile, Import waits, and Cancel (:meth:`cancel_import`) drops
         the import. A file that cannot be read is said in a message."""
         source = Path(path)
+        units, up_axis = mesh_files.fixed_frame(source) or (units, up_axis)
 
         def read():
             try:
-                return obj_io.read_obj(source, units=units, up_axis=up_axis)
+                return mesh_files.read_mesh(source, units=units, up_axis=up_axis)
             except (OSError, obj_io.ObjError) as exc:
                 return exc
 
@@ -707,20 +723,25 @@ class ModelEditorDialog(QDialog):
 
     def import_obj(self, path, units: str = "m", up_axis: str = "z", copy_to_scenario: bool = False,
                    obj: obj_io.ObjFile | None = None) -> list[str]:
-        """Add every group of the ``.obj`` at ``path`` as a mesh part (mass
-        0 until set); returns their names. Raises ObjError or OSError.
-        ``obj`` is the file already read (:meth:`start_import`)."""
+        """Add every group of the mesh file at ``path`` (``.obj``, ``.stl``,
+        ``.gltf`` or ``.glb``: review slice S10) as a mesh part (mass 0 until
+        set); returns their names. Raises ObjError or OSError. ``obj`` is
+        the file already read (:meth:`start_import`). A glTF file's own
+        units and up axis (metres, +Y) replace ``units`` and ``up_axis``."""
         source = Path(path)
+        units, up_axis = mesh_files.fixed_frame(source) or (units, up_axis)
         if obj is None:
-            obj = obj_io.read_obj(source, units=units, up_axis=up_axis)  # check before anything is copied
+            obj = mesh_files.read_mesh(source, units=units, up_axis=up_axis)  # check before anything is copied
         if copy_to_scenario and not self._write_problem():
             target_dir = self._base_dir / "models"
             target_dir.mkdir(parents=True, exist_ok=True)
             target = target_dir / source.name
             if target.resolve() != source.resolve():
                 shutil.copy2(source, target)
-                for mtl in self._mtl_files(source):
-                    shutil.copy2(mtl, target_dir / mtl.name)
+                for companion in mesh_files.companion_files(source):  # .mtl, glTF buffers and images
+                    copied = target_dir / companion.relative_to(source.parent)
+                    copied.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(companion, copied)
             source = target
         stored = self._stored_path(source)
         self._model.meshes.append(ModelMeshConfig(path=stored, sha256=model3d.file_sha256(source), units=units,
@@ -832,18 +853,6 @@ class ModelEditorDialog(QDialog):
         power budget values chosen (``idm_import.apply_power`` takes them),
         or None."""
         return self._power_import
-
-    @staticmethod
-    def _mtl_files(obj_path: Path) -> list[Path]:
-        files = []
-        for line in obj_path.read_text(encoding="utf-8", errors="replace").splitlines():
-            parts = line.split("#", 1)[0].split()
-            if parts[:1] == ["mtllib"]:
-                name = " ".join(parts[1:])
-                candidate = obj_path.parent / name
-                if Path(name).name == name and candidate.is_file():
-                    files.append(candidate)
-        return files
 
     def _stored_path(self, path: Path) -> str:
         """Relative to the scenario's folder when inside it, else absolute."""
@@ -1465,8 +1474,9 @@ class ModelEditorDialog(QDialog):
         set_role(where, tone="secondary")
         where.setWordWrap(True)
         layout.addWidget(where)
-        self.export_button = QPushButton("Export .obj...")
-        self.export_button.setToolTip("Writes the visible parts as a Wavefront .obj and .mtl: body frame, metres, +z up.")
+        self.export_button = QPushButton("Export mesh...")
+        self.export_button.setToolTip("Writes the visible parts as a Wavefront .obj and .mtl (body frame, metres, +z "
+                                      "up) or as glTF (.glb or .gltf: metres, turned to glTF's +y up).")
         self.export_button.clicked.connect(self._on_export)
         layout.addWidget(self.export_button, 0, Qt.AlignmentFlag.AlignLeft)
         layout.addStretch(1)
@@ -1577,11 +1587,13 @@ class ModelEditorDialog(QDialog):
             report(self, "Nothing to export: the model has no part that can be drawn", kind="info")
             return
         start = str((self._base_dir or Path.home()) / f"{self._spacecraft_name}.obj")
-        name, _ = QFileDialog.getSaveFileName(self, "Export the 3D model", start, "Wavefront OBJ (*.obj)")
+        name, chosen = QFileDialog.getSaveFileName(self, "Export the 3D model", start, _EXPORT_FILTER)
         if name:
+            if Path(name).suffix.lower() not in (".obj", ".glb", ".gltf"):  # no extension typed: the filter's
+                name = str(Path(name).with_suffix(_EXPORT_SUFFIXES.get(chosen, ".obj")))
             try:
-                obj_io.write_obj(name, groups)
-            except OSError as exc:
+                mesh_files.write_mesh(name, groups)
+            except (OSError, obj_io.ObjError) as exc:
                 report(self, f"Could not export the model to {name}: {exc}")
                 return
             export_log.record("model_obj", name)

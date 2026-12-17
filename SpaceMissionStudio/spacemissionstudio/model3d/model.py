@@ -54,7 +54,7 @@ import numpy as np
 from ..hashing import file_sha256  # model3d.model.file_sha256, as callers import it
 from ..schema.scenario import FacetConfig
 from . import mass_properties as mp
-from . import obj_io, shapes, surfaces
+from . import mesh_files, obj_io, shapes, surfaces
 from .geometry import Mesh, rotation_matrix
 
 # Applied values that differ from the model's by less than this are the
@@ -110,8 +110,9 @@ def mesh_path(mesh_config, base_dir) -> Path:
 
 
 class MeshCache:
-    """Read ``.obj`` files once per (path, size, modification time, units,
-    up axis), and each mesh part's unit-mass properties and faces once per
+    """Read mesh files (``.obj``, ``.stl``, ``.gltf``, ``.glb``) once per
+    (path, size, modification time, units, up axis), and each mesh part's
+    unit-mass properties and faces once per
     (file, group, scale, distribution). An editor keeps one for its
     lifetime; :func:`derive` makes a fresh one when given none.
 
@@ -137,7 +138,7 @@ class MeshCache:
         with self.lock:
             if key not in self._files:
                 self._forget_older(resolved, key[1:3])
-                self._files[key] = obj_io.read_obj(path, units=units, up_axis=up_axis)
+                self._files[key] = mesh_files.read_mesh(path, units=units, up_axis=up_axis)
             return self._files[key]
 
     def _forget_older(self, resolved: str, version: tuple) -> None:
