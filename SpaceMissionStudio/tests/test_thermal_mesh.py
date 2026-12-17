@@ -289,3 +289,24 @@ def test_ray_traced_exchange_refuses_a_meshed_model():
     with pytest.raises(radiation.RadiationError, match="not available for a meshed model"):
         radiation.view_factors(sc.model, geom, rays=100)
     assert all(facet.element >= 0 for facet in geom.facets)
+
+
+def test_the_kept_inverse_gives_the_same_solution_as_the_diagonal():
+    """The preconditioner changes how fast the conjugate gradients
+    converge, not where: the same step solved with the diagonal and with a
+    kept (even stale) inverse agrees to the tolerance."""
+    from spacemissionstudio.thermal import sparse
+
+    rng = np.random.default_rng(3)
+    m = 60
+    i = np.arange(m - 1)
+    j = i + 1
+    g = rng.uniform(0.1, 2.0, m - 1)
+    diagonal = rng.uniform(0.5, 5.0, m)
+    rhs = rng.normal(size=m)
+    plain = sparse.solve_spd(diagonal, i, j, g, rhs)
+    kept = sparse.Preconditioner()
+    first = sparse.solve_spd(diagonal, i, j, g, rhs, kept)
+    stale = sparse.solve_spd(diagonal * 1.3, i, j, g, rhs, kept)  # the inverse of the first matrix
+    assert np.allclose(first, plain, rtol=0.0, atol=1e-9)
+    assert np.allclose(stale, sparse.solve_spd(diagonal * 1.3, i, j, g, rhs), rtol=0.0, atol=1e-9)

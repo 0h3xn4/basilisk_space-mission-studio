@@ -28,3 +28,7 @@ section has a version 5:
 - `tests/gui/test_field_editability.py`: template 33's page claims the
   new `ThermalNodeConfig.mesh` and `ThermalMeshConfig`; the probe changes
   each through the Nodes table's cells.
+- `tests/test_golden_outputs.py`: templates 33 and 34 join `_SLOW`
+  (about 2 min each now that they are meshed); 48's note gives its new
+  time. Their fingerprints are checked as before wherever slow tests run
+  (CI).

@@ -54,32 +54,47 @@ def flow_in(i: np.ndarray, j: np.ndarray, g: np.ndarray, x: np.ndarray) -> np.nd
     return np.bincount(i, flow, minlength=m) - np.bincount(j, flow, minlength=m)
 
 
-def solve_spd(diagonal: np.ndarray, i: np.ndarray, j: np.ndarray, g: np.ndarray, rhs: np.ndarray) -> np.ndarray:
+def solve_spd(diagonal: np.ndarray, i: np.ndarray, j: np.ndarray, g: np.ndarray, rhs: np.ndarray,
+              preconditioner: "Preconditioner | None" = None) -> np.ndarray:
     """``x`` with ``(diag(diagonal) + L) x = rhs``, ``L`` the Laplacian of
-    links ``g`` >= 0 between ``i`` and ``j`` (module docstring). Raises
+    links ``g`` >= 0 between ``i`` and ``j`` (module docstring), by
+    conjugate gradients preconditioned with ``preconditioner`` (a kept
+    inverse of a recent matrix) or the diagonal. Raises
     :class:`SparseSolveError` when it does not converge (a part of the
     network with no capacity and no path to space)."""
     m = len(rhs)
     degree = np.bincount(i, g, minlength=m) + np.bincount(j, g, minlength=m)
-    precondition = diagonal + degree
-    if np.any(precondition <= 0.0):
+    jacobi = diagonal + degree
+    if np.any(jacobi <= 0.0):
         raise SparseSolveError("a node has no capacity, no emission and no link")
-    inverse = 1.0 / precondition
+    norm_b = float(np.linalg.norm(rhs))
+    if norm_b == 0.0:
+        return np.zeros(m)
+    if preconditioner is not None and preconditioner.usable(m):
+        inverse = preconditioner.inverse_for(diagonal, i, j, g)
+
+        def precondition(r: np.ndarray) -> np.ndarray:
+            return inverse @ r
+    else:
+        preconditioner = None
+        scale = 1.0 / jacobi
+
+        def precondition(r: np.ndarray) -> np.ndarray:
+            return r * scale
 
     def apply(x: np.ndarray) -> np.ndarray:
         return diagonal * x - flow_in(i, j, g, x)
 
-    x = rhs * inverse
+    x = precondition(rhs)
     r = rhs - apply(x)
-    z = r * inverse
+    z = precondition(r)
     p = z.copy()
     rz = float(r @ z)
-    norm_b = float(np.linalg.norm(rhs))
-    if norm_b == 0.0:
-        return np.zeros(m)
     limit = max(2000, int(MAX_ITERATIONS_FACTOR * np.sqrt(m)))
-    for _ in range(limit):
+    for count in range(limit):
         if float(np.linalg.norm(r)) <= TOLERANCE * norm_b:
+            if preconditioner is not None:
+                preconditioner.used(count)
             return x
         q = apply(p)
         pq = float(p @ q)
@@ -88,13 +103,53 @@ def solve_spd(diagonal: np.ndarray, i: np.ndarray, j: np.ndarray, g: np.ndarray,
         alpha = rz / pq
         x += alpha * p
         r -= alpha * q
-        z = r * inverse
+        z = precondition(r)
         rz_new = float(r @ z)
         p = z + (rz_new / rz) * p
         rz = rz_new
     if float(np.linalg.norm(r)) <= 1.0e3 * TOLERANCE * norm_b:
         return x
     raise SparseSolveError(f"the conjugate gradients did not converge in {limit} iterations")
+
+
+class Preconditioner:
+    """The inverse of a recent ``D + L``, kept from solve to solve: the
+    matrix of a time step differs little from the last one's (the heat
+    capacity over the step is the same, the ``T^3`` terms move slowly), so
+    with it the conjugate gradients take a few iterations instead of tens.
+    It is made again when they need more than :data:`REFRESH_ITERATIONS`.
+    Only for networks up to :data:`DENSE_LIMIT` nodes: its inverse is
+    dense, and above about 300 nodes its product costs more than the
+    diagonal's extra iterations (template 33's 578 nodes: 12 s against
+    5.8 s a case; template 48's 186: 10.5 s against 21 s). Any symmetric positive definite
+    preconditioner gives the same solution to the tolerance."""
+
+    DENSE_LIMIT = 300
+    REFRESH_ITERATIONS = 6
+
+    def __init__(self):
+        self.inverse: np.ndarray | None = None
+        self.stale = True
+
+    def usable(self, m: int) -> bool:
+        return m <= self.DENSE_LIMIT
+
+    def inverse_for(self, diagonal, i, j, g) -> np.ndarray:
+        m = len(diagonal)
+        if self.stale or self.inverse is None or self.inverse.shape[0] != m:
+            matrix = np.diag(np.asarray(diagonal, dtype=float))
+            np.add.at(matrix, (i, i), g)
+            np.add.at(matrix, (j, j), g)
+            np.add.at(matrix, (i, j), -g)
+            np.add.at(matrix, (j, i), -g)
+            self.inverse = np.linalg.inv(matrix)
+            self.inverse = 0.5 * (self.inverse + self.inverse.T)  # symmetric to rounding
+            self.stale = False
+        return self.inverse
+
+    def used(self, iterations: int) -> None:
+        if iterations > self.REFRESH_ITERATIONS:
+            self.stale = True
 
 
 def secant_radiation(i: np.ndarray, j: np.ndarray, ea: np.ndarray, sigma: float,

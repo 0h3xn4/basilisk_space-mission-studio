@@ -229,7 +229,8 @@ def _newton_sparse(network: Network, base: np.ndarray, guess: np.ndarray, source
         residual = storage - (source - emission * t3 * t + sparse.flow_in(i[:len(fixed_g)], j[:len(fixed_g)],
                                                                            fixed_g, t) + rad_q)
         try:
-            delta = sparse.solve_spd(storage_jac + 4.0 * emission * t3, i, j, g, -residual)
+            delta = sparse.solve_spd(storage_jac + 4.0 * emission * t3, i, j, g, -residual,
+                                     network._arrays.setdefault("preconditioner", sparse.Preconditioner()))
         except sparse.SparseSolveError as exc:
             raise ThermalSolveError(f"{where}: {exc} (a node with no capacitance and no path?)") from exc
         limit = float(np.abs(delta).max())
