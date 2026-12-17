@@ -90,7 +90,10 @@ _NODE = (("name", "Name", "s"), ("parts", "Parts", "L"), ("capacitance_j_k", "C 
          ("mass_kg", "Mass [kg]", "f?"), ("specific_heat_j_kg_k", "cp [J/(kg·K)]", "f?"),
          ("material", "Material", "s"), ("specific_heat_table", "cp(T)", "J"),
          ("=capacitance", "C used [J/K]", "c"), ("operating_c", "Operating [°C]", "R?"),
-         ("survival_c", "Survival [°C]", "R?"), ("initial_c", "Initial [°C]", "f?"))
+         ("survival_c", "Survival [°C]", "R?"), ("initial_c", "Initial [°C]", "f?"),
+         # The node's mesh (decision TM-01): blank Element [m] keeps the node lumped.
+         ("mesh.element_size_m", "Element [m]", "f?"), ("mesh.thickness_m", "Shell t [m]", "f?"),
+         ("mesh.conductivity_w_m_k", "Shell k [W/(m·K)]", "f?"))
 _FACE = (("part", "Part", "s"), ("face", "Face", "s"), ("node", "Node", "s"), ("coating", "Coating", "s"),
          ("absorptance", "Absorptance", "f?"), ("emissivity", "Emissivity", "f?"),
          ("mli_effective_emittance", "MLI e*", "f?"), ("=absorptance", "α used", "c"),
@@ -163,6 +166,12 @@ _HEADING_TIPS = {
     "ε·A·F [m²]": "ε·A·F [m²]: the effective area (emittance, area and view factor)",
     "σ or half-width": "σ or half-width: the sigma of a normal distribution, or the half-width of a uniform one",
     "Tolerance [K]": "Tolerance [K]: the periodic tolerance (the change over an orbit that ends the solve)",
+    "Element [m]": ("Element [m]: cut the node's parts into elements about this size, each its own temperature "
+                    "(blank: one temperature for the whole node, lumped)"),
+    "Shell t [m]": ("Shell t [m]: the conducting thickness of the meshed parts' walls (blank: the part's mass over "
+                    "its material's density and its area)"),
+    "Shell k [W/(m·K)]": ("Shell k [W/(m·K)]: the conductivity of the meshed parts' walls (blank: the material's, "
+                          "else aluminium 6061-T6)"),
     "C used [J/K]": ("C used [J/K]: the capacitance the solver uses, computed from the inputs (read-only; its source "
                      "on hover)"),
     "G used [W/K]": ("G used [W/K]: the conductance the solver uses, computed from the inputs of the conductor's kind "
@@ -200,6 +209,9 @@ _ADD_TIPS = {
     "monte_carlo": "Add a dispersion of 10 % (normal) of a parameter not yet drawn.",
 }
 
+#: How Generate from the 3D model makes the nodes: meshed (the default, TM-06) or one per part.
+GENERATE_MESH_CHOICES = ("Meshed", "Lumped")
+
 TABLES = (("nodes", "Nodes", thermal_schema.ThermalNodeConfig, _NODE),
           ("faces", "Faces", thermal_schema.ThermalFaceConfig, _FACE),
           ("conductors", "Conductors", thermal_schema.ThermalConductorConfig, _CONDUCTOR),
@@ -229,6 +241,38 @@ _TIPS = {
     "cases": "Cases with a preset (nominal, hot, cold) and overrides: select a case to edit its overrides below. "
              "None: nominal, hot and cold.",
 }
+
+
+def _field(record, name: str):
+    """``record``'s field ``name``; a dotted name reads a nested record
+    ("mesh.element_size_m": None without a mesh)."""
+    for part in name.split("."):
+        record = getattr(record, part, None) if record is not None else None
+    return record
+
+
+# The nested records a dotted column fills, and the field without which there is none.
+_NESTED = {"mesh": (thermal_schema.ThermalMeshConfig, "element_size_m")}
+
+
+def _nested(values: dict, where: str) -> dict:
+    """``values`` with its dotted names ("mesh.thickness_m") made into
+    their nested record: none when its key field (Element [m]) is blank,
+    refused when another of its fields is given without it."""
+    out = {name: value for name, value in values.items() if "." not in name}
+    for prefix, (cls, key) in _NESTED.items():
+        fields = {name.split(".", 1)[1]: value for name, value in values.items() if name.startswith(prefix + ".")}
+        if not fields:
+            continue
+        if fields.get(key) is None:
+            given = [name for name, value in fields.items() if value is not None]
+            if given:
+                raise ValueError(f"thermal.{where}.{prefix}.{given[0]}: give the element size too, or leave the "
+                                 "cell blank (the node is lumped)")
+            out[prefix] = None
+        else:
+            out[prefix] = cls(**fields)
+    return out
 
 
 def _text(value, kind: str) -> str:
@@ -584,7 +628,7 @@ class RecordTable(QTableView):
         self.model_.append(self._texts(record))
 
     def _texts(self, record) -> list[str]:
-        return [_text(getattr(record, name) if record is not None and kind != "c" else None, kind)
+        return [_text(_field(record, name) if record is not None and kind != "c" else None, kind)
                 for name, _label, kind in self.columns]
 
     def records(self, where: str) -> list:
@@ -601,7 +645,7 @@ class RecordTable(QTableView):
             if value is not None or kind.endswith("?"):  # blank JSON: the field's default
                 values[name] = value
         try:
-            return self.cls(**values)
+            return self.cls(**_nested(values, f"{where}[{row}]"))
         except TypeError as exc:
             raise ValueError(f"thermal.{where}[{row}]: {exc}") from exc
 
@@ -984,7 +1028,7 @@ class ThermalGroup(QGroupBox):
         super().__init__("Thermal model", parent)
         self.setCheckable(True)
         self.setChecked(config is not None)
-        self.setToolTip("A lumped-parameter thermal model on the 3D model's parts, solved after a run in "
+        self.setToolTip("A thermal model on the 3D model's parts, lumped or meshed, solved after a run in "
                         "Run › Thermal (user manual, chapter 15, \"Thermal analysis\").")
         self._spacecraft_provider = spacecraft_provider
         self._base_dir_provider = base_dir_provider
@@ -993,10 +1037,19 @@ class ThermalGroup(QGroupBox):
         layout = QVBoxLayout(self)
         buttons = QHBoxLayout()
         self.generate_button = QPushButton("Generate from the 3D model")
-        self.generate_button.setToolTip("A node per part with its mass, every face with its material's optics, and "
-                                        "a contact conductor between parts that touch (thermal.generate).")
+        self.generate_button.setToolTip("A node per part with its mass, meshed into elements or lumped, every face "
+                                        "with its material's optics, and a contact conductor between parts that "
+                                        "touch (thermal.generate).")
         self.generate_button.clicked.connect(self._on_generate)
         buttons.addWidget(self.generate_button)
+        # Meshed by default (decision TM-06): the parts cut into elements of the suggested size.
+        self.generate_mesh_combo = ComboBox()
+        self.generate_mesh_combo.addItems(GENERATE_MESH_CHOICES)
+        self.generate_mesh_combo.setAccessibleName("Generate as")
+        self.generate_mesh_combo.setToolTip("Meshed: each part cut into elements, each its own temperature (the "
+                                            "element size suggested from the model; change it in Element [m]). "
+                                            "Lumped: one temperature per part.")
+        buttons.addWidget(self.generate_mesh_combo)
         buttons.addStretch(1)
         layout.addLayout(buttons)
         self.tabs = TabWidget()
@@ -1457,7 +1510,9 @@ class ThermalGroup(QGroupBox):
                 "heaters, dissipation and cases are kept.") != QMessageBox.StandardButton.Yes:
             return
         try:
-            generated = generate.generate(spacecraft, self._base_dir_provider() if self._base_dir_provider else None)
+            size = "auto" if self.generate_mesh_combo.currentText() == GENERATE_MESH_CHOICES[0] else None
+            generated = generate.generate(spacecraft, self._base_dir_provider() if self._base_dir_provider else None,
+                                          element_size_m=size)
         except (ValueError, OSError) as exc:
             self.status_label.setText(f"Could not generate: {exc}")
             return
