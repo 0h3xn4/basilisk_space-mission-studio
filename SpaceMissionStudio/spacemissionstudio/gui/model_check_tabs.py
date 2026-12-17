@@ -45,7 +45,6 @@ from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFileDialog, QFormLayo
                                QListWidgetItem, QPushButton, QVBoxLayout, QWidget)
 
 from ..model3d import mass_report, measure
-from . import export_log
 from .data_table import DataTable, Row
 from .feedback import report as say
 from .theme import SPACE, set_role
@@ -262,7 +261,6 @@ class MassReportTab(QWidget):
         except (OSError, ValueError) as exc:
             say(self, f"Could not export the mass properties report to {path}: {exc}")
             return
-        export_log.record("model_mass_report", path)
         say(self, f"Exported the mass properties report to {path}", kind="success")
 
     def _on_export_table(self) -> None:
@@ -274,7 +272,6 @@ class MassReportTab(QWidget):
             except OSError as exc:
                 say(self, f"Could not export the mass table to {name}: {exc}")
                 return
-            export_log.record("model_mass_report", name)
             say(self, f"Exported the mass table to {name}", kind="success")
 
     def _on_spread(self) -> None:
