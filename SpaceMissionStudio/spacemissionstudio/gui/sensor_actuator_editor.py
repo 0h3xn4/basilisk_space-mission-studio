@@ -216,6 +216,12 @@ _KIND_PARAM_SPECS: dict[str, list[_ParamSpec]] = {
         _ParamSpec("Js", False, 0.028, "wheel inertia about the spin axis [kg*m^2] – rw_type='custom' can "
                     "derive this from maxMomentum [N*m*s] instead, but NOT both: rwFactory.create() hard"
                     "-exits the whole process if Js and maxMomentum are both set"),
+        # Template recreatability (TR-01): 19 templates set maxMomentum and template 12 sets the
+        # starting speed Omega; both were reachable only as JSON in the Advanced box.
+        _ParamSpec("maxMomentum", False, 6.0, "momentum capacity [N*m*s] – a named rw_type needs one of its "
+                    "listed values (Honeywell_HR12: 12, 25 or 50); rw_type='custom' derives Js from it as "
+                    "maxMomentum / Omega_max, so set it OR Js, never both"),
+        _ParamSpec("Omega", False, 0.0, "wheel speed at the start [RPM] – 0 (default) starts the wheel at rest"),
         # Device-interface realism: real simIncludeRW.rwFactory() kwargs,
         # already passed straight through by this app's own
         # engine.fsw._coerce_rw_kwargs() -- these were already wired, just
@@ -236,10 +242,9 @@ _KIND_PARAM_SPECS: dict[str, list[_ParamSpec]] = {
         # schema.scenario.SpacecraftConfig.validate()'s own
         # motor_thermal_* check): set NONE of these four for no thermal
         # model on this wheel (the default, and the common case), or ALL
-        # four together to add one. motor_thermal_ambient_temp_c (not
-        # listed as its own row -- it has a real 0 C Basilisk-side default
-        # and is independently optional even within this group) can still
-        # be added by hand in the params box below if needed.
+        # four together to add one. motor_thermal_ambient_temp_c has a real
+        # 0 C Basilisk-side default and is independently optional even
+        # within this group (its own row since TR-01: template 20 sets it).
         _ParamSpec("motor_thermal_initial_temp_c", False, 20.0, "starting motor temperature [C] – set this "
                     "(together with the other three motor_thermal_* fields below) to enable a motor-thermal "
                     "model for this wheel; leave all four unset for none"),
@@ -250,6 +255,8 @@ _KIND_PARAM_SPECS: dict[str, list[_ParamSpec]] = {
                     "surrounding environment [C/W] – lower means heat dissipates faster"),
         _ParamSpec("motor_thermal_heat_capacity_j_c", False, 50.0, "motor heat capacity [J/C] – "
                     "mass * specific heat, e.g. a steel motor's specific heat is about 466 J/kg/C"),
+        _ParamSpec("motor_thermal_ambient_temp_c", False, 20.0, "temperature around the motor [C] – 0 C "
+                    "(Basilisk's default) when unset; only used with the four motor_thermal_* fields above"),
     ],
     "thruster": [
         _ParamSpec("r_B", True, [1.0, 0.0, 0.0], "thruster location, body frame [m]", normalizable=False),
@@ -343,6 +350,9 @@ _PARAM_LABELS: dict[tuple[str, str], str] = {
     ("reaction_wheel", "Omega_max"): "Max wheel speed",
     ("reaction_wheel", "u_max"): "Max motor torque",
     ("reaction_wheel", "Js"): "Rotor inertia (spin axis)",
+    ("reaction_wheel", "maxMomentum"): "Momentum capacity",
+    ("reaction_wheel", "Omega"): "Start wheel speed",
+    ("reaction_wheel", "motor_thermal_ambient_temp_c"): "Motor surroundings temperature",
     ("reaction_wheel", "useRWfriction"): "Friction model",
     ("reaction_wheel", "fCoulomb"): "Coulomb friction",
     ("reaction_wheel", "fStatic"): "Static friction",
