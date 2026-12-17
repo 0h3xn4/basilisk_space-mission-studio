@@ -22,15 +22,20 @@ imported ``.obj`` groups, and see the mass properties and facets it gives.
 Left, the parts; in the middle, the selected part's form; right, the 3D
 view (:mod:`.model_view_widget`). The part form also gives the part its
 material, maturity and subsystem, and each face a material and
-reflection coefficients of its own. Below, seven tabs: **Mass
+reflection coefficients of its own. Above, a header strip (review slice
+S9, ME-12): the totals, what OK applies to the spacecraft, and the two
+switches that decide it. Below, nine tabs: **Mass
 properties** (computed from the parts, typed in, or imported from a
-file), **Surfaces** (the facets drag and solar pressure will act on),
+file), **Mass report** (per part, inertia about a chosen point, exports:
+:class:`~.model_check_tabs.MassReportTab`), **Measure and check**
+(distances, bounding box, overlaps: :class:`~.model_check_tabs.CheckTab`),
+**Surfaces** (the facets drag and solar pressure will act on),
 **Equipment** (what is mounted on the model, drawn in the view with its
 field of view or plume cone), **Stowed** (each part's pose folded for
 launch, and the view of either configuration), **Materials** (the
 model's own, beside the library's), **Budget and launcher** (the mass
 budget's policy and limit, the launcher envelope) and **Use** (what the
-model is applied to, and an ``.obj`` export). Every change recomputes the model
+next run takes from the model, and an ``.obj`` export). Every change recomputes the model
 (``model3d.model.derive``) a moment later.
 
 The dialog edits a copy of the model, and of the spacecraft's devices when
@@ -62,14 +67,14 @@ from types import SimpleNamespace
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer
 from PySide6.QtGui import QColor, QKeyEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QAbstractSpinBox, QApplication, QButtonGroup, QCheckBox, QColorDialog, QDialog,
-                               QDialogButtonBox, QFileDialog, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout,
+                               QDialogButtonBox, QFileDialog, QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout,
                                QLabel, QLineEdit, QListWidget, QMenu, QMessageBox, QPushButton, QRadioButton,
                                QScrollArea, QSplitter, QToolButton, QVBoxLayout, QWidget)
 from shiboken6 import isValid
 
 from . import export_log
 from ..model3d import equipment as equipment_module
-from ..model3d import mass_import, obj_io
+from ..model3d import mass_import, mass_report, obj_io
 from ..model3d import model as model3d
 from ..schema import references
 from ..schema.scenario import (MESH_UNITS, MODEL_SHAPE_DIMENSIONS, MODEL_SHAPE_FACES, ModelMassPropertiesConfig,
@@ -78,6 +83,7 @@ from ..schema.scenario import (MESH_UNITS, MODEL_SHAPE_DIMENSIONS, MODEL_SHAPE_F
 from .feedback import report, show_dialog_error, show_toast
 from .field_paths import tag
 from .load_scenario_widget import TEMPLATES_DIR
+from .model_check_tabs import CheckTab, MassReportTab
 from .model_equipment_tabs import EquipmentTab, StowedTab
 from .model_property_tabs import BudgetLauncherTab, FacePropertiesTable, MaterialsTab, fill_material_combo
 from .model_undo import SnapshotHistory
@@ -85,8 +91,8 @@ from .model_view_widget import ModelViewWidget
 from .theme import SPACE, icon, set_role
 from .theme.palettes import swatch_style
 from .value_sheet import NoteList, ValueSheet, ValueTable
-from .widgets import (ComboBox, PreciseDoubleSpinBox, SpinBox, TabWidget, finish_form, make_window, own_tooltip,
-                      precise_spin, set_off_reason, show_window)
+from .widgets import (ComboBox, PreciseDoubleSpinBox, SpinBox, TabWidget, connect_while_alive, finish_form,
+                      make_window, own_tooltip, precise_spin, set_off_reason, show_window)
 
 _RECOMPUTE_DELAY_MS = 150  # [ms] after the last edit
 
@@ -337,6 +343,7 @@ class ModelEditorDialog(QDialog):
         self._recompute_timer.timeout.connect(self.recompute_now)
 
         outer = QVBoxLayout(self)
+        outer.addWidget(self._build_header())
         splitter = QSplitter(Qt.Orientation.Horizontal)
         splitter.addWidget(self._build_parts_panel())
         self._form_area = QScrollArea()
@@ -859,7 +866,16 @@ class ModelEditorDialog(QDialog):
         mass_form = QFormLayout(mass_group)
         w["mass_kg"] = _spin(0.0, 1.0e6, float(part.mass_kg), step=1.0, suffix=" kg")
         w["mass_kg"].valueChanged.connect(lambda v: self._set("mass_kg", float(v)))
-        mass_form.addRow("Mass", w["mass_kg"])
+        w["mass_from_density"] = QPushButton("From density")
+        own_tooltip(w["mass_from_density"], "Material density times the part's volume (a solid part with a material "
+                                            "that has a density).")
+        w["mass_from_density"].clicked.connect(self.mass_from_density)
+        mass_form.addRow("Mass", _row(w["mass_kg"], w["mass_from_density"]))
+        if part.counts_toward_mass and part.mass_kg <= 0.0:
+            zero = set_role(QLabel("0 kg: this part adds no mass. Give it one, or untick \"Counts\" below when its "
+                                   "mass is in another part."), role="caption")
+            zero.setWordWrap(True)
+            mass_form.addRow(zero)
         w["distribution"] = ComboBox()
         w["distribution"].addItem("Solid (through the volume)", "solid")
         w["distribution"].addItem("Shell (over the surface)", "shell")
@@ -1043,6 +1059,29 @@ class ModelEditorDialog(QDialog):
         self.stowed_tab.show_part(part)
         self._edited(f"Rename {old} to {name}")
 
+    def _on_masses_set(self, masses: dict, label: str) -> None:
+        """Masses from the Mass report tab (spread by volume): one undo step."""
+        for part in self._model.parts:
+            if part.name in masses:
+                part.mass_kg = float(f"{masses[part.name]:.10g}")
+        self._show_part_form(self.selected_part())
+        self._edited(label)
+        self.recompute_now()
+
+    def mass_from_density(self) -> bool:
+        """Set the selected part's mass from its material's density and its
+        volume (review ME-09); returns whether it could."""
+        part = self.selected_part()
+        if part is None:
+            return False
+        built = next((p for p in self.derived.parts if p.name == part.name), None)
+        mass, problem = mass_report.mass_from_density(self._model, part, built)
+        if mass is None:
+            self.messages.set_notes([f"No mass from the density for {part.name}: {problem}."])
+            return False
+        self.part_widgets["mass_kg"].setValue(float(f"{mass:.10g}"))  # the field's change records the edit
+        return True
+
     def _on_pick_color(self) -> None:
         part = self.selected_part()
         if part is None:
@@ -1065,6 +1104,12 @@ class ModelEditorDialog(QDialog):
         tabs = TabWidget()
         mass_tab = self._build_mass_tab()
         tabs.addTab(_scrolled(mass_tab), "Mass properties")
+        self.mass_report_tab = MassReportTab()
+        self.mass_report_tab.masses_set.connect(self._on_masses_set)
+        tabs.addTab(_scrolled(self.mass_report_tab), "Mass report")
+        self.check_tab = CheckTab()
+        self.check_tab.measurement_changed.connect(lambda _m: self._redraw())
+        tabs.addTab(_scrolled(self.check_tab), "Measure and check")
         surfaces = QWidget()
         surfaces_layout = QVBoxLayout(surfaces)
         self.surfaces_label = SurfaceSummary()
@@ -1089,9 +1134,10 @@ class ModelEditorDialog(QDialog):
         use_tab = self._build_use_tab()
         tabs.addTab(_scrolled(use_tab), "Use")
         self.bottom_tabs = tabs
+        connect_while_alive(tabs.currentChanged, self._refresh_reading_tabs)  # a page deleted first (K-44)
         # Each finishes its own form (one label column each: review ME-03).
-        self._tab_pages = [mass_tab, surfaces, self.equipment_tab, self.stowed_tab, self.materials_tab,
-                           self.budget_tab, use_tab]
+        self._tab_pages = [mass_tab, self.mass_report_tab, self.check_tab, surfaces, self.equipment_tab,
+                           self.stowed_tab, self.materials_tab, self.budget_tab, use_tab]
         return tabs
 
     def _build_mass_tab(self) -> QWidget:
@@ -1250,11 +1296,10 @@ class ModelEditorDialog(QDialog):
         self.use_note.setWordWrap(True)
         self.use_note.setVisible(bool(self.use_note.text()))
         layout.addWidget(self.use_note)
-        self.apply_mass_check = QCheckBox("Apply the mass properties to the spacecraft (mass, center of mass, inertia)")
-        self.apply_facets_check = QCheckBox("Apply the facets (drag and solar pressure; full-attitude runs only)")
-        for box, field in ((self.apply_mass_check, "apply_mass_properties"), (self.apply_facets_check, "apply_facets")):
-            box.toggled.connect(lambda v, f=field: self._set_model_flag(f, v))
-            layout.addWidget(box)
+        where = QLabel("The switches that decide what OK applies to the spacecraft are in the strip at the top.")
+        set_role(where, tone="secondary")
+        where.setWordWrap(True)
+        layout.addWidget(where)
         self.export_button = QPushButton("Export .obj...")
         self.export_button.setToolTip("Writes the visible parts as a Wavefront .obj and .mtl: body frame, metres, +z up.")
         self.export_button.clicked.connect(self._on_export)
@@ -1272,6 +1317,71 @@ class ModelEditorDialog(QDialog):
         if not self._loading_form:
             setattr(self._model, field, bool(value))
             self._record_edit("Apply the mass properties" if field == "apply_mass_properties" else "Apply the facets")
+            self._show_header()
+
+    # -- header strip (review slice S9, ME-12) ---------------------------------------------------------------
+
+    def _build_header(self) -> QWidget:
+        """The totals, what OK applies, and the two apply switches: before,
+        the switches sat in the last tab and nothing said that OK changes
+        the next run (ME-12)."""
+        strip = QFrame()
+        set_role(strip, role="recessed")
+        column = QVBoxLayout(strip)
+        column.setContentsMargins(SPACE["md"], SPACE["xs"], SPACE["md"], SPACE["xs"])
+        column.setSpacing(0)
+        row = QHBoxLayout()
+        row.setSpacing(SPACE["sm"])
+        self.header_values = {}
+        for key, caption in (("mass", "Mass"), ("com", "Centre of mass"), ("facets", "Facets")):
+            row.addWidget(set_role(QLabel(caption), role="caption"))
+            value = QLabel()
+            value.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            set_role(value, role="strong")
+            self.header_values[key] = value
+            row.addWidget(value)
+            row.addSpacing(SPACE["md"])
+        row.addStretch(1)
+        self.apply_mass_check = QCheckBox("Apply the mass properties")
+        own_tooltip(self.apply_mass_check, "OK writes the model's mass, centre of mass and inertia into the "
+                                           "spacecraft, which the next run uses.")
+        self.apply_facets_check = QCheckBox("Apply the facets")
+        own_tooltip(self.apply_facets_check, "OK writes the model's facets into the spacecraft: drag and solar "
+                                             "pressure act on them in full-attitude runs.")
+        for box, field in ((self.apply_mass_check, "apply_mass_properties"), (self.apply_facets_check, "apply_facets")):
+            box.toggled.connect(lambda v, f=field: self._set_model_flag(f, v))
+            row.addWidget(box)
+        column.addLayout(row)
+        self.applies_label = set_role(QLabel(), role="caption")
+        self.applies_label.setWordWrap(True)
+        column.addWidget(self.applies_label)
+        return strip
+
+    def _show_header(self) -> None:
+        """The strip's totals and its "OK applies" line, from the model as derived."""
+        props = self.derived.mass_properties
+        if props is None:
+            self.header_values["mass"].setText("no mass")
+            self.header_values["com"].setText("–")
+        else:
+            tidy = model3d.tidy(props)
+            com = tidy.center_of_mass_m
+            self.header_values["mass"].setText(f"{tidy.mass_kg:.6g} kg")
+            self.header_values["com"].setText(f"{com[0]:.4g}, {com[1]:.4g}, {com[2]:.4g} m")
+            self.header_values["com"].setToolTip("x, y, z from body point B")
+        facets = self.derived.facets
+        too_many = facets is None and len(self.derived.faces) > 0
+        self.header_values["facets"].setText(f"{len(self.derived.faces)} (too many)" if too_many
+                                             else str(len(facets or [])))
+        applied = []
+        if self._model.apply_mass_properties and props is not None:
+            applied.append("mass, centre of mass, inertia")
+        if self._model.apply_facets and facets:
+            orbit_only = self._simulation_mode == "orbit_only"
+            applied.append(f"{len(facets)} facets" + (" (not used: this scenario runs orbit only)" if orbit_only
+                                                     else ""))
+        self.applies_label.setText(f"OK applies to {self._spacecraft_name}: " + "; ".join(applied) if applied else
+                                   f"OK applies nothing to {self._spacecraft_name}'s run: the model is drawing only.")
 
     def _on_export(self) -> None:
         groups = model3d.obj_groups(self.derived)
@@ -1444,12 +1554,30 @@ class ModelEditorDialog(QDialog):
             self.items = []
             problems = [*problems, f"equipment not drawn: {exc}"]
         self.messages.set_notes(problems)
+        self._show_header()
+        self._refresh_reading_tabs()
         self._redraw()
+
+    def _refresh_reading_tabs(self) -> None:
+        """The mass report and the checks, only while one of them is shown:
+        the checks take tens of milliseconds on a detailed model."""
+        current = self.bottom_tabs.currentWidget()
+        page = current.widget() if isinstance(current, QScrollArea) else current
+        part = self.selected_part()
+        if page is self.mass_report_tab:
+            self.mass_report_tab.show_model(self._model, self.derived, self._spacecraft_name, self._base_dir)
+        elif page is self.check_tab:
+            self.check_tab.show_model(self.derived, part.name if part is not None else None, self._model.parts)
+        elif self.check_tab.measurement is not None:
+            self.check_tab.measurement = None  # the line goes with the tab: it would go stale unseen
+            self._redraw()
 
     def _redraw(self) -> None:
         part = self.selected_part()
+        # The measured line belongs to the deployed model the check measures.
+        measurement = self.check_tab.measurement if self.shown is self.derived else None
         self.view.show_model(self.shown, part.name if part is not None else None, self.items,
-                             self.equipment_tab.selected_name())
+                             self.equipment_tab.selected_name(), measurement=measurement)
 
     # -- result ------------------------------------------------------------------------------------------------
 

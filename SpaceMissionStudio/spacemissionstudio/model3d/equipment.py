@@ -199,9 +199,9 @@ def mounted_items(sc, configuration: str = "deployed") -> list[MountedItem]:
     return items
 
 
-def equipment_point_masses(model, configuration: str = "deployed") -> list[mp.MassProperties]:
-    """The model's equipment with a mass, as point masses at their mounts
-    (they count in the computed mass properties and the mass budget)."""
+def named_point_masses(model, configuration: str = "deployed") -> list[tuple[str, mp.MassProperties]]:
+    """``(name, point mass)`` of each of the model's equipment items with a
+    mass, at its mount (an item whose mount cannot be placed is left out)."""
     masses = []
     for equipment in getattr(model, "equipment", []):
         if equipment.mass_kg <= 0.0:
@@ -209,5 +209,12 @@ def equipment_point_masses(model, configuration: str = "deployed") -> list[mp.Ma
         position, _ = _place(model, equipment.mount, None, None, configuration)
         if position is None:
             continue
-        masses.append(mp.MassProperties(float(equipment.mass_kg), np.asarray(position, dtype=float), np.zeros((3, 3))))
+        masses.append((equipment.name, mp.MassProperties(float(equipment.mass_kg), np.asarray(position, dtype=float),
+                                                         np.zeros((3, 3)))))
     return masses
+
+
+def equipment_point_masses(model, configuration: str = "deployed") -> list[mp.MassProperties]:
+    """The model's equipment with a mass, as point masses at their mounts
+    (they count in the computed mass properties and the mass budget)."""
+    return [mass for _name, mass in named_point_masses(model, configuration)]
