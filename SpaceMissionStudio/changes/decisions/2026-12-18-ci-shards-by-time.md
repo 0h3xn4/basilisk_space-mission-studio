@@ -20,6 +20,15 @@
   long tests together: in December 2026 one Windows shard took 41 to 73
   minutes while another took 17, and Linux 50 to 69 against 25 to 29.
   The job set-up is 2 to 3 minutes, so caching would gain little.
+- **One BLAS thread per test process in CI.** The `test` and
+  `platforms` jobs set `OPENBLAS_NUM_THREADS=1` and `OMP_NUM_THREADS=1`.
+  **Why:** the xdist workers already keep every processor busy. With the
+  long tests started first, the meshed thermal goldens (33, 34, 48) ran
+  side by side and took about twice as long on Linux (template 34's
+  golden 349 s alone, 658 s together): numpy's OpenBLAS starts a thread
+  per processor in each worker, and the threads wait on one another
+  (TM-10 found the same in the solver). The users' runs keep numpy's
+  default.
 - **Template 34's claim test is two tests, and repeats 2 Monte Carlo
   runs, not all 20.**
   `test_34_the_wings_turn_with_the_run_and_the_monte_carlo_keeps_the_battery_in_range`

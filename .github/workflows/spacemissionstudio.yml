@@ -179,6 +179,12 @@ jobs:
         working-directory: SpaceMissionStudio
     env:
       QT_QPA_PLATFORM: offscreen
+      # One BLAS thread per process: the xdist workers already keep every
+      # processor busy, and numpy's OpenBLAS pool of a thread per processor
+      # in each worker made the thermal tests that run side by side twice
+      # as slow (decision CI-5; TM-10 found the same in the solver).
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
         with:
@@ -476,6 +482,9 @@ jobs:
         working-directory: SpaceMissionStudio
     env:
       QT_QPA_PLATFORM: offscreen
+      # One BLAS thread per process, as on Linux (decision CI-5).
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
       # The Windows runner has no GPU and, offscreen, no WebGL context:
       # Chromium's software WebGL (ANGLE on SwiftShader) for the 3D View's
       # tests, with the app's own no-background-network flags
