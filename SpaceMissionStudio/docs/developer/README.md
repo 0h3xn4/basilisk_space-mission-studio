@@ -254,9 +254,26 @@ another branch starts no run (decision CI-1). The jobs:
 | `changes` | Ubuntu | Decides which of the next jobs run: `docs` when a push or pull request changes only Markdown files, `test` and `platforms` otherwise |
 | `pre-commit` | Ubuntu, each run with a base commit | The hooks of `.pre-commit-config.yaml` on the changed files (decision CI-2) |
 | `docs` | Ubuntu, when only Markdown files changed | The compliance-document checks, `tests/gui/test_help.py` |
-| `test (1/2)`, `test (2/2)` | Ubuntu, Python 3.14 | Reference data download and half of the suite each, with coverage (`pytest --shard K/2`, decision CI-3); in shard 1 also the offline tests and the network audit (`scripts/network_audit.py`) |
-| `quality` | Ubuntu, after both `test` shards | Lint; the desktop entry and the AppStream metadata; compliance-document checks; the shards' coverage combined and their reports merged; metrics (statement coverage at least 90 %, branch at least 80 %); `pip-audit` of the pinned packages (`packaging/constraints.txt`, `constraints-dev.txt`); traceability, ICS and compliance matrix |
-| `platforms (windows-latest, K/3)` | `windows-latest`, Python 3.14 | Reference data download and a third of the suite each (`--shard K/3`); in shard 1 also the 3D View tests and the network audit |
+| `test (1/4)` to `test (4/4)` | Ubuntu, Python 3.14 | Reference data download and a quarter of the suite each, with coverage (`pytest --shard K/4`, decisions CI-3 and CI-5); in shard 1 also the offline tests and the network audit (`scripts/network_audit.py`) |
+| `quality` | Ubuntu, after the four `test` shards | Lint; the desktop entry and the AppStream metadata; compliance-document checks; the shards' coverage combined and their reports merged; metrics (statement coverage at least 90 %, branch at least 80 %); `pip-audit` of the pinned packages (`packaging/constraints.txt`, `constraints-dev.txt`); traceability, ICS and compliance matrix |
+| `platforms (windows-latest, K/5)` | `windows-latest`, Python 3.14 | Reference data download and a fifth of the suite each (`--shard K/5`); in shard 1 also the 3D View tests and the network audit |
+
+**How the shards are made** (decision CI-5). `--shard K/N` shares the
+tests out by their measured time, kept per platform in
+[`tests/shard_durations.json`](../../tests/shard_durations.json) for each
+test of a second or more (any other test counts as 0.3 s). Longest
+first, each test goes to the shard with the least time so far, so the
+shards end near the same time. A shard starts its tests of 30 s or more
+first, and `pytest-xdist --dist worksteal` lets an idle worker take
+queued tests from a busy one. Each test job prints its slowest tests
+and a `DURATION <seconds> <node ID>` line for each test of a second or
+more ("Test times" step), and warns about a test of a minute or more
+that the file does not know. To refresh the file, save the logs of the
+`test` and `platforms` jobs of a green run and run
+`python scripts/test_durations.py update --platform linux <Linux logs>`
+and `--platform windows <Windows logs>`. A new test that the file does
+not know yet still runs in exactly one shard; it only makes the shards
+less even until the next refresh.
 
 **Reference data downloads.** The `test` and `platforms` jobs download
 four sets of data, each in its own step. They are the support data

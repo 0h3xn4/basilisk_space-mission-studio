@@ -164,15 +164,16 @@ pull request. The hard rules above still apply.
 - Test (from `SpaceMissionStudio/`):
   `QT_QPA_PLATFORM=offscreen /opt/sms-venv/bin/python -m pytest tests -q -n auto -p no:cacheprovider`
   (about 35 minutes; run the affected test files first, then the suite;
-  `--shard K/N` runs one of N parts, as CI does).
+  `--shard K/N` runs one of N parts, as CI does; the parts are shared
+  out by `tests/shard_durations.json`, decision CI-5).
 - Build (from `SpaceMissionStudio/`): `packaging/build_wheel.sh dist`
   (the wheel and the sdist, with the pinned build tools of
   `packaging/constraints-build-hashes.txt`; it works with the uv
   environment above, which has no pip); the release workflow builds the
   rest. `packaging/build_deb.sh dist` builds the `.deb` (about 10 minutes).
 - The checks on a pull request: "SpaceMissionStudio" (`changes`,
-  `pre-commit`, `test (1/2)`, `test (2/2)`, `quality`,
-  `platforms (windows-latest, 1/3)` to `3/3`, `docs`),
+  `pre-commit`, `test (1/4)` to `test (4/4)`, `quality`,
+  `platforms (windows-latest, 1/5)` to `5/5`, `docs`),
   "SpaceMissionStudio sign-off" and "Canary Build" (`Linux Latest
   Dependencies (3.15)`). Some others run only when their paths change
   (licences, Windows installer, release). Basilisk's "Pull Request"
