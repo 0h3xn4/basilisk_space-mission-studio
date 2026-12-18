@@ -188,7 +188,7 @@ def _speeds(sc) -> list:
     wheels = [a for a in sc.actuators if a.kind == "reaction_wheel"]
     management = getattr(sc, "magnetic_momentum_management", None)
     biases = list(management.wheel_speed_biases_rad_s) if management is not None else []
-    found = []
+    found: list[tuple[float | None, str]] = []
     for index, wheel in enumerate(wheels):
         bias = _number(biases[index]) if index < len(biases) else None
         start = _number(wheel.params.get("Omega"))
@@ -339,7 +339,7 @@ def report_lines(sc) -> list[str]:
         return lines
     header = ("Wheel", "Speed [rpm]", "Frequency [Hz]", "U_s [kg*m]", "U_d [kg*m^2]", "Torque [N*m]", "x [arcsec]",
               "y [arcsec]", "z [arcsec]")
-    rows = [header]
+    rows: list[tuple[str, ...]] = [header]
     for jitter in jitters:
         imbalance = jitter.imbalance
         rows.append((jitter.wheel, _text(imbalance.speed_rpm), _text(jitter.frequency_hz),

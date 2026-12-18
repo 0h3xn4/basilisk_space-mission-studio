@@ -90,7 +90,7 @@ class JitterRun:
 
     def spectrum_rows(self) -> list[tuple]:
         """The spectrum as CSV rows, angles in arcsec."""
-        rows = [("Frequency [Hz]", "x [arcsec]", "y [arcsec]", "z [arcsec]")]
+        rows: list[tuple[str, ...]] = [("Frequency [Hz]", "x [arcsec]", "y [arcsec]", "z [arcsec]")]
         rows += [(f"{f:.6g}",) + tuple(f"{v * wheel_jitter.ARCSEC_PER_RAD:.6g}" for v in amplitude)
                  for f, amplitude in zip(self.spectrum_hz, self.spectrum_rad)]
         return rows
