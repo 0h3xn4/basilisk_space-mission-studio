@@ -248,6 +248,9 @@ def reaction_wheel_param_errors(where: str, params: dict) -> list:
     errors += _factory_param_errors(where, params, _RW_NUMBER_KWARGS, _RW_POSITIVE_KWARGS, _RW_BOOL_KWARGS)
     if "RWModel" in params and not (isinstance(params["RWModel"], int) and not isinstance(params["RWModel"], bool)):
         errors.append(f"{where}: params['RWModel'] must be an integer")
+    for key, unit in (("U_s", "kg*m"), ("U_d", "kg*m^2")):  # the imbalance, set after create() (WJ-1)
+        if key in params and not (_is_finite_number(params[key]) and params[key] >= 0):
+            errors.append(f"{where}: params[{key!r}] must be a finite number >= 0 [{unit}], got {params[key]!r}")
     if _is_finite_number(params.get("betaStatic")) and params["betaStatic"] == 0:
         errors.append(f"{where}: params['betaStatic'] must not be 0 (positive turns Stribeck friction on, "
                       "negative off)")

@@ -759,7 +759,10 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
          "Remove the contributor picked in Budgets › Pointing (Undo brings it back)."),
         ("budgets.pointing.add_sensors", "Add scenario sensors to pointing budget", "add_sensors_action",
          None, "Add the spacecraft's star trackers, gyroscopes and sun sensors as knowledge contributors, "
-               "with their noise and its source."))
+               "with their noise and its source."),
+        ("budgets.pointing.add_wheel_jitter", "Add wheel jitter to pointing budget", "add_wheel_jitter_action",
+         None, "Add the jitter of each reaction wheel's imbalance as a periodic performance contributor, with its "
+               "amplitude per axis and its period."))
     # The Spacecraft and Ground stations pages' buttons as commands (decision FA-3): id, label, the button
     # (its path from ScenarioEditorWidget), tip.
     _SCENARIO_BUTTON_COMMANDS = (

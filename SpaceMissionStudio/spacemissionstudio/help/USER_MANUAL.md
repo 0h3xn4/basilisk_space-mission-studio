@@ -3520,6 +3520,19 @@ number has a source or reads **TBD**. The app guesses no number.
   **Time between attitude fixes [s]**: the rate noise times
   sqrt(time × 1 s). The source of the contributor shows the rule. While
   the time is empty or TBD, the angle of a gyroscope reads **TBD**.
+- **Add Wheel Jitter** adds a contributor for each reaction wheel with
+  an imbalance, for example "rw-1 imbalance jitter". It is a periodic,
+  sinusoidal performance contributor. Its spread about each axis is the
+  swing that the imbalance gives the hub, above the attitude loop.
+- Its period is 60 / the wheel speed in rpm. The speed is the bias speed
+  of the magnetic momentum management, or else the start speed. Without
+  a speed, the period reads **TBD**.
+- The imbalance is the **Static imbalance** [kg·m] and the **Dynamic
+  imbalance** [kg·m²] of the wheel, in its actuator form. Without them,
+  the app uses the values of the Basilisk wheel model. The method is in
+  [Wheel imbalance jitter](docs/models/wheel-jitter.md).
+  `spacemissionstudio wheel-jitter` prints the same numbers. With
+  `--run`, it also measures them in a short Basilisk run.
 - **Time between attitude fixes [s]** and its **Source** are under the
   title. Empty is TBD. **Add Scenario Sensors** reads the time when it
   adds a gyroscope. A contributor in the list keeps its value.

@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 213 |
+| OK | 215 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 232 |
+| All | 234 |
 
 The audit fixed these items:
 
@@ -185,6 +185,7 @@ targets from a CSV or GeoJSON file.
 | Add a pointing contributor | Tools › Pointing Budget › Add pointing contributor (`budgets.pointing.add_contributor`, `Ctrl+Shift+T`) | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_feature_access_gui.py::test_the_pointing_commands_show_the_page_and_act` | Fixed (FA-2) |
 | Remove a pointing contributor | Tools › Pointing Budget › Remove pointing contributor (`budgets.pointing.remove_contributor`) | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_feature_access_gui.py::test_every_command_is_in_the_palette_and_runs_from_it` | Fixed (FA-2) |
 | The scenario's sensors as contributors | Tools › Pointing Budget › Add scenario sensors to pointing budget (`budgets.pointing.add_sensors`) | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_budgets_pointing.py` | Fixed (FA-2) |
+| Wheel imbalance jitter as contributors | Tools › Pointing Budget › Add wheel jitter to pointing budget (`budgets.pointing.add_wheel_jitter`) | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_budgets_pointing.py` | OK |
 | Delta-V and propellant budget | Run › Budget (`analyses.budget`); **Budgets › Propellant** | [Lifetime and budget](../user-manual/lifetime-and-budget.md) | `tests/gui/test_budget_widget.py` | OK |
 | Launch delays and altitude trade | **Budgets › Propellant** › Launch delays, Altitude trade | [Lifetime and budget](../user-manual/lifetime-and-budget.md) | `tests/gui/test_budget_widget.py` | OK |
 | Budgets in a window of its own | View › Own Windows › Open Budgets in own window (`view.window.budgets`) | [§4](../../USER_MANUAL.md#open-a-view-in-its-own-window) | `tests/gui/test_own_windows.py` | OK |
@@ -368,6 +369,7 @@ result in another way. No command is CLI only (FA-15).
 | `model` | `--spacecraft` `--apply` `--export-obj` `--export-gltf` | Tools › 3D Model...; Apply the model; Export mesh... | `tests/test_model3d.py` | OK |
 | `check-design` | `--spacecraft` `--samples` `--explain` `--out` `--tables` | **Run › Design Checks**: Check, Save...; each finding's rule; the samples are the parameter in **Scenario › Assumptions** | `tests/test_design_checks.py` | OK |
 | `budgets` | `--spacecraft` `--csv` `--explain` `--pointing` `--run` `--store` | **Budgets › Power**, **Mass**, **Pointing**; Copy as CSV; the findings with their rules; **Measured from Run N** (the last run; `--run` reads a saved run, `--store` the run store) | `tests/test_budgets_import_and_cli.py` | OK |
+| `wheel-jitter` | `--spacecraft` `--run` `--speed` `--spectrum` | **Budgets › Pointing › Add Wheel Jitter** (the estimate per wheel; the check run is for the command line, its result is the same within a few per cent) | `tests/test_wheel_jitter.py` | OK |
 | `model-analyses` | `--spacecraft` `--out` `--tables` | **Results › Model Analyses** › Save... | `tests/test_run_analyses.py` | OK |
 | `thermal` | `--spacecraft` `--case` `--no-sizing` `--out` `--tables` `--generate` `--replace` `--element-size` `--sweep` `--sensitivity` `--relative` `--monte-carlo` | **Run › Thermal**: the case, Size the heaters, Save..., Studies; Thermal model › Generate from the 3D model | `tests/test_thermal_studies.py` | OK |
 | `plan opportunities` | `--geometry` `--from-run` `--csv` | **Run › Plan** › Plan (Geometry from the last run); the windows on the Timeline and in Export... | `tests/test_operations_opportunities.py` | OK |

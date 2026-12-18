@@ -1,0 +1,290 @@
+#
+#  SpaceMissionStudio
+#
+#  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+#
+#  Licensed under the EUPL
+#
+#  SPDX-License-Identifier: EUPL-1.2
+#
+#  The European Union Public Licence v. 1.2 is in the files LICENSE
+#  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+#  of every package. Third-party components, each under its own licence,
+#  are listed in THIRD_PARTY_NOTICES.
+#
+#
+#
+#
+"""The pointing jitter of the reaction wheels' imbalance (engine.wheel_jitter,
+engine.wheel_jitter_run; review idea I42-06, decisions WJ-1 to WJ-8): the
+imbalance and speed each wheel takes, the rigid-hub swing against hand
+results and against a Basilisk ``JitterSimple`` run, the pointing budget's
+contributors, the engine's wheels and the ``wheel-jitter`` command."""
+
+import copy
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from spacemissionstudio import cli
+from spacemissionstudio.engine import pointing_budget, wheel_jitter
+from spacemissionstudio.schema import ScenarioValidationError, load_scenario
+from spacemissionstudio.schema.budgets import BudgetsConfig, PointingConfig, PointingRequirementConfig, SourcedValue
+from spacemissionstudio.schema.scenario import Scenario
+
+TEMPLATES = Path(__file__).resolve().parent.parent / "spacemissionstudio" / "scenarios" / "templates"
+TEMPLATE_12 = TEMPLATES / "12_reaction_wheel_momentum_dumping.json"  # four HR12 wheels, three of them turning
+TEMPLATE_22 = TEMPLATES / "22_starter_first_leo_satellite.json"
+
+
+def _spacecraft(path: Path = TEMPLATE_12, change=None):
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if change is not None:
+        change(data["spacecraft"][0])
+    return Scenario.from_dict(data).spacecraft[0]
+
+
+def _one_wheel(params: dict, inertia=(2.0, 0.0, 0.0, 0.0, 3.0, 0.0, 0.0, 0.0, 4.0), com=(0.0, 0.0, 0.0)):
+    """Template 22's spacecraft with one custom wheel of ``params``."""
+    def change(sc):
+        sc["actuators"] = [{"name": "rw-a", "kind": "reaction_wheel",
+                            "params": {"gsHat_B": [0.0, 0.0, 1.0], "rw_type": "custom", "Js": 0.01, "u_max": 0.01,
+                                       **params}}]
+        sc["inertia_kg_m2"] = list(inertia)
+        sc["center_of_mass_b_m"] = list(com)
+        sc.pop("magnetic_momentum_management", None)
+    return _spacecraft(TEMPLATE_22, change)
+
+
+# -- the imbalance and the speed ---------------------------------------------------------------------------------
+
+def test_the_factory_table_is_what_basilisk_s_rw_factory_gives():
+    """Each entry of FACTORY_IMBALANCE equals the U_s and U_d that
+    simIncludeRW.rwFactory sets for that type and momentum."""
+    from Basilisk.utilities import simIncludeRW
+
+    for (rw_type, momentum), (static, dynamic) in wheel_jitter.FACTORY_IMBALANCE.items():
+        factory = simIncludeRW.rwFactory()
+        kwargs = {"maxMomentum": momentum} if momentum is not None else {}
+        wheel = factory.create(rw_type, [0.0, 0.0, 1.0], **kwargs)
+        assert (wheel.U_s, wheel.U_d) == (static, dynamic), rw_type
+
+
+def test_params_win_over_the_wheel_model_and_a_custom_wheel_has_none():
+    sc = _spacecraft(change=lambda s: s["actuators"][0]["params"].update({"U_s": 2e-5}))
+    first, second = wheel_jitter.wheel_imbalance(sc)[:2]
+    assert (first.static_kg_m, first.dynamic_kg_m2) == (2e-5, 2.2e-7)
+    assert first.source == ("scenario: sat-1.actuators[rw-1].params.U_s; Basilisk rwFactory: the Honeywell_HR12 "
+                            "value")
+    assert (second.static_kg_m, second.dynamic_kg_m2) == (1.5e-6, 2.2e-7)
+    custom = wheel_jitter.wheel_imbalance(_one_wheel({}))[0]
+    assert not custom.has_imbalance and wheel_jitter.wheel_jitter(_one_wheel({})) == []
+
+
+def test_the_speed_is_the_bias_speed_else_the_start_speed_else_tbd():
+    sc = _spacecraft()
+    assert [w.speed_rpm for w in wheel_jitter.wheel_imbalance(sc)] == [4000.0, 2000.0, 3500.0, None]
+
+    def biased(s):
+        s["magnetic_momentum_management"] = {"wheel_speed_biases_rad_s": [0.0, -100.0, 0.0, 50.0]}
+    speeds = [w.speed_rpm for w in wheel_jitter.wheel_imbalance(_spacecraft(change=biased))]
+    assert speeds == pytest.approx([4000.0, 100.0 * 30.0 / math.pi, 3500.0, 50.0 * 30.0 / math.pi], rel=1e-15)
+
+
+# -- the rigid-hub swing --------------------------------------------------------------------------------------------
+
+def test_a_dynamic_imbalance_swings_the_hub_by_u_d_over_the_inertia_across_the_spin_axis():
+    """U_d 1e-6 kg*m^2 about z, inertia diag(2, 3, 4): 0.5e-6 rad about x,
+    1e-6 / 3 about y, none about z, whatever the speed."""
+    for rpm in (600.0, 6000.0):
+        jitter = wheel_jitter.wheel_jitter(_one_wheel({"U_d": 1e-6, "Omega": rpm}))[0]
+        assert jitter.amplitude_rad == pytest.approx((0.5e-6, 1e-6 / 3.0, 0.0), abs=1e-20)
+        assert jitter.period_s == pytest.approx(60.0 / rpm, rel=1e-15)
+        assert jitter.torque_nm == pytest.approx(1e-6 * (rpm * math.pi / 30.0) ** 2, rel=1e-12)
+
+
+def test_a_static_imbalance_swings_the_hub_by_its_moment_about_the_centre_of_mass():
+    """U_s 1e-5 kg*m on a z wheel, inertia diag(2, 3, 4). Out along x by
+    0.4 m from the centre of mass: the force across z gives a torque of
+    4e-6 N*m per (rad/s)^2 about z only, 1e-6 rad. Out along z by 0.4 m: the
+    turning force gives that torque about x and y, 2e-6 and 4e-6 / 3 rad."""
+    params = {"U_s": 1e-5, "rWB_B": [0.5, 0.0, 0.0], "Omega": 3000.0}
+    jitter = wheel_jitter.wheel_jitter(_one_wheel(params, com=(0.1, 0.0, 0.0)))[0]
+    assert jitter.amplitude_rad == pytest.approx((0.0, 0.0, 1e-6), abs=1e-18)
+    params["rWB_B"] = [0.0, 0.0, 0.5]
+    jitter = wheel_jitter.wheel_jitter(_one_wheel(params, com=(0.0, 0.0, 0.1)))[0]
+    assert jitter.amplitude_rad == pytest.approx((2e-6, 4e-6 / 3.0, 0.0), abs=1e-18)
+
+
+def test_a_wheel_slower_than_ten_times_the_loop_gets_a_note():
+    """Template 12 (fsw_mode set): 10 rpm is well within ten times the
+    loop's natural frequency; 4000 rpm is not."""
+    slow = _spacecraft(change=lambda s: s["actuators"][0]["params"].update({"Omega": 0.01}))
+    notes = wheel_jitter.wheel_jitter(slow)[0].notes
+    assert len(notes) == 1 and "natural frequency" in notes[0] and "safe side" in notes[0]
+    assert wheel_jitter.wheel_jitter(_spacecraft())[0].notes == ()
+    assert "period is TBD" in wheel_jitter.wheel_jitter(_spacecraft())[3].notes[0]
+
+
+def test_a_basilisk_jitter_simple_run_measures_the_estimate():
+    """Template 12's wheels as JitterSimple in a short run of the hub alone
+    (rw-4 at 1500 rpm): each tone's measured amplitude about each axis is
+    within 2 % of the estimate (and of the wheel's own estimate when it is
+    alone at its frequency)."""
+    from spacemissionstudio.engine import wheel_jitter_run
+
+    sc = _spacecraft()
+    result = wheel_jitter_run.run(sc, {"rw-4": 1500.0})
+    assert [t.frequency_hz for t in result.tones] == pytest.approx([25.0, 100.0 / 3.0, 350.0 / 6.0, 200.0 / 3.0])
+    single = {j.wheel: j.amplitude_rad for j in wheel_jitter.wheel_jitter(sc)}
+    for tone in result.tones:
+        assert len(tone.wheels) == 1
+        assert tone.estimated_rad == pytest.approx(single[tone.wheels[0]], rel=1e-9)
+        assert tone.measured_rad == pytest.approx(tone.estimated_rad, rel=0.02)
+    assert result.step_s == pytest.approx(1.0 / (200.0 / 3.0 * 64), rel=1e-5)
+    assert result.duration_s == pytest.approx(60.0 / 25.0)
+    rows = result.spectrum_rows()
+    assert rows[0] == ("Frequency [Hz]", "x [arcsec]", "y [arcsec]", "z [arcsec]") and len(rows) > 100
+    peak = int(np.argmax(np.abs(result.spectrum_hz - 25.0) < 0.3))
+    assert result.spectrum_rad[peak].max() > 0.0
+
+
+def test_the_fit_finds_a_known_tone_under_a_drift():
+    from spacemissionstudio.engine import wheel_jitter_run
+
+    t = np.linspace(0.0, 2.0, 4001)
+    signal = np.column_stack([1e-6 + 3e-7 * t + 2e-6 * np.sin(2 * np.pi * 30.0 * t + 0.3),
+                              5e-7 * np.cos(2 * np.pi * 30.0 * t), np.zeros_like(t)])
+    amplitudes, rest = wheel_jitter_run.fit_tones(t, signal, [30.0])
+    assert amplitudes[0] == pytest.approx([2e-6, 5e-7, 0.0], abs=1e-15)
+    hz, spectrum = wheel_jitter_run.spectrum(t, rest)
+    assert hz[int(np.argmax(spectrum[:, 0]))] == pytest.approx(30.0, abs=0.5)
+
+
+def test_the_run_needs_a_wheel_with_an_imbalance_and_a_speed():
+    from spacemissionstudio.engine import wheel_jitter_run
+
+    with pytest.raises(wheel_jitter_run.JitterRunError, match="no reaction wheel has both"):
+        wheel_jitter_run.run(_one_wheel({"U_d": 1e-6}))
+
+
+# -- the pointing budget --------------------------------------------------------------------------------------------
+
+def test_each_wheel_becomes_a_periodic_sinusoidal_contributor_once():
+    sc = _spacecraft()
+    pointing = PointingConfig()
+    added = wheel_jitter.jitter_contributors(sc, pointing)
+    assert [c.name for c in added] == [f"rw-{k} imbalance jitter" for k in (1, 2, 3, 4)]
+    first = added[0]
+    assert (first.kind, first.behaviour, first.distribution) == ("performance", "periodic", "sinusoidal")
+    assert first.mean_arcsec == {}
+    expected = wheel_jitter.wheel_jitter(sc)[0].amplitude_arcsec
+    assert [first.spread_arcsec[a].value for a in "xyz"] == pytest.approx(expected, rel=1e-5)
+    assert "Honeywell_HR12" in first.spread_arcsec["x"].source and "inertia_kg_m2" in first.spread_arcsec["x"].source
+    assert first.period_s.value == pytest.approx(60.0 / 4000.0) and "params.Omega" in first.period_s.source
+    assert added[3].period_s.placeholder
+    pointing.contributors.extend(added)
+    pointing.validate("sat-1.budgets", set(), set())
+    assert wheel_jitter.jitter_contributors(sc, pointing) == []
+
+
+def test_the_budget_takes_the_jitter_as_a_sinusoid():
+    """One wheel's contributor in an absolute requirement about y at
+    0.9973: the deviation is the amplitude over sqrt(2), the value k times
+    it; the wheel without a speed makes a relative index TBD."""
+    sc = _spacecraft()
+    pointing = PointingConfig(requirements=[
+        PointingRequirementConfig("APE y", index="absolute", kind="performance", axis="y",
+                                  limit_arcsec=SourcedValue(1.0, "spec"), probability=SourcedValue(0.9973, "spec")),
+        PointingRequirementConfig("RPE y", index="relative", kind="performance", axis="y",
+                                  limit_arcsec=SourcedValue(1.0, "spec"), probability=SourcedValue(0.9973, "spec"),
+                                  window_s=SourcedValue(1.0, "spec"))])
+    pointing.contributors = wheel_jitter.jitter_contributors(sc, pointing)[:1]
+    sc.budgets = BudgetsConfig(pointing=pointing)
+    budget = pointing_budget.pointing_budget(sc)
+    amplitude = pointing.contributors[0].spread_arcsec["y"].value
+    result = budget.result("APE y")
+    assert pointing_budget.rad_to_arcsec(result.std_rad) == pytest.approx(amplitude / math.sqrt(2.0), rel=1e-12)
+    assert result.status == "met"
+    pointing.contributors = wheel_jitter.jitter_contributors(sc, PointingConfig())[3:]
+    assert pointing_budget.pointing_budget(sc).result("RPE y").status == "TBD"
+
+
+# -- the scenario, the engine and the command -----------------------------------------------------------------------
+
+def test_the_scenario_refuses_a_negative_or_non_numeric_imbalance():
+    for value in (-1e-6, "a lot", float("nan")):
+        data = json.loads(TEMPLATE_12.read_text(encoding="utf-8"))
+        data["spacecraft"][0]["actuators"][0]["params"]["U_d"] = value
+        with pytest.raises(ScenarioValidationError, match=r"params\['U_d'\] must be a finite number >= 0"):
+            Scenario.from_dict(data).validate()
+
+
+def test_the_engine_sets_the_imbalance_on_the_wheel_and_journals_it():
+    """build_reaction_wheels: U_s and U_d of params replace the type's; the
+    build journal names them as scenario fields."""
+    from Basilisk.utilities import SimulationBaseClass, macros
+
+    from spacemissionstudio.engine import build_journal, fsw
+
+    sc = _spacecraft(change=lambda s: s["actuators"][1]["params"].update({"U_s": 3e-6, "U_d": 4e-7}))
+    sim = SimulationBaseClass.SimBaseClass()
+    sim.CreateNewProcess("p").addTask(sim.CreateNewTask("t", macros.sec2nano(1.0)))
+    from Basilisk.simulation import spacecraft
+
+    body = spacecraft.Spacecraft()
+    wheels = [a for a in sc.actuators if a.kind == "reaction_wheel"]
+    with build_journal.recording(build_journal.BuildJournal()) as journal:
+        factory, _effector, _msg = fsw.build_reaction_wheels(sim, "t", "sat", body, wheels, indices=[0, 1, 2, 3])
+    payloads = list(factory.rwList.values())
+    assert (payloads[0].U_s, payloads[0].U_d) == (1.5e-6, 2.2e-7)
+    assert (payloads[1].U_s, payloads[1].U_d) == (3e-6, 4e-7)
+    entries = [e for e in journal.entries if e.attribute.endswith("U_s")]
+    assert any(e.source == build_journal.FIELD and "params.U_s" in e.detail and e.value == 3e-6 for e in entries)
+
+
+def test_the_wheel_jitter_command_prints_the_estimate_and_refuses_options_it_cannot_use(tmp_path, capsys):
+    assert cli.main(["wheel-jitter", str(TEMPLATE_12)]) == 0
+    out = capsys.readouterr().out
+    assert "sat-1: wheel imbalance jitter, 4 of 4 wheel(s) with an imbalance" in out
+    assert "x [arcsec]" in out and "rw-4" in out and "period is TBD" in out
+    assert cli.main(["wheel-jitter", str(TEMPLATE_12), "--speed", "rw-4=1500"]) == 1
+    assert "need --run" in capsys.readouterr().err
+    assert cli.main(["wheel-jitter", str(TEMPLATE_12), "--run", "--speed", "rw-9=1500"]) == 1
+    assert "must be WHEEL=RPM" in capsys.readouterr().err
+    path = tmp_path / "no_wheels.json"
+    data = json.loads(TEMPLATE_22.read_text(encoding="utf-8"))
+    data["spacecraft"][0]["actuators"] = []
+    data["spacecraft"][0].pop("magnetic_momentum_management", None)
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert cli.main(["wheel-jitter", str(path)]) == 1
+    assert "has no reaction wheel" in capsys.readouterr().err
+
+
+def test_the_wheel_jitter_command_runs_and_writes_the_spectrum(tmp_path, capsys):
+    spectrum = tmp_path / "spectrum.csv"
+    assert cli.main(["wheel-jitter", str(TEMPLATE_12), "--run", "--speed", "rw-4=1500", "--spectrum",
+                     str(spectrum)]) == 0
+    out = capsys.readouterr().out
+    assert "measured in a Basilisk run" in out and "Estimate x/y/z [arcsec]" in out
+    assert spectrum.read_text(encoding="utf-8").startswith("Frequency [Hz],x [arcsec],y [arcsec],z [arcsec]\n")
+
+
+def test_the_templates_do_not_set_an_imbalance():
+    """WJ-7: no template sets U_s, U_d or RWModel, so their runs stay as
+    they were."""
+    for path in sorted(TEMPLATES.glob("*.json")):
+        scenario = load_scenario(path)
+        for sc in scenario.spacecraft:
+            for actuator in sc.actuators:
+                assert not {"U_s", "U_d", "RWModel"} & set(actuator.params), (path.name, actuator.name)
+
+
+def test_report_lines_say_where_each_value_comes_from():
+    lines = wheel_jitter.report_lines(_spacecraft())
+    assert any("rw-1: imbalance from Basilisk rwFactory: the Honeywell_HR12 value" in line for line in lines)
+    sc = copy.deepcopy(_one_wheel({}))
+    assert wheel_jitter.report_lines(sc) == [f"{sc.name}: wheel imbalance jitter, 0 of 1 wheel(s) with an imbalance"]

@@ -219,6 +219,12 @@ _RW_FLOAT_KWARGS = (
     "fCoulomb", "fStatic", "cViscous", "u_min", "u_max", "Js",
 )
 
+# Reaction wheel params that rwFactory.create() does not take: set on the
+# wheel it returns, over the value its type gives (decision WJ-1). The
+# static [kg*m] and dynamic [kg*m^2] imbalance act only with RWModel
+# JitterSimple or JitterFullyCoupled; engine.wheel_jitter uses them too.
+_RW_SET_AFTER_CREATE = ("U_s", "U_d")
+
 # thrusterFactory.create() kwargs that must be Python float, same
 # isinstance(..., float)-then-exit(1) hazard as _RW_FLOAT_KWARGS above
 # (see simIncludeThruster.py's own checks) -- coerced defensively for the
@@ -921,7 +927,7 @@ def build_idealized_actuation(scSim, task_name: str, tag: str, sc_object, mrp_fe
 
 
 def _coerce_rw_kwargs(params: dict) -> dict:
-    kwargs = {k: v for k, v in params.items() if k not in ("gsHat_B", "rw_type")}
+    kwargs = {k: v for k, v in params.items() if k not in ("gsHat_B", "rw_type") + _RW_SET_AFTER_CREATE}
     for key in _RW_FLOAT_KWARGS:
         if key in kwargs:
             kwargs[key] = float(kwargs[key])
@@ -955,10 +961,13 @@ def build_reaction_wheels(scSim, task_name: str, tag: str, sc_object, actuator_c
         rw_type = params.get("rw_type", "custom")
         kwargs = _coerce_rw_kwargs(params)
         try:
-            rw_factory.create(rw_type, gsHat_B, **kwargs)
+            wheel = rw_factory.create(rw_type, gsHat_B, **kwargs)
         except SystemExit:  # rwFactory.create() calls exit(1) on settings it refuses (printing why)
             raise FswError(f"{tag}: Basilisk's rwFactory refused reaction wheel {actuator.name!r} "
                            f"(rw_type {rw_type!r}); its reason is printed above or in the log") from None
+        for key in _RW_SET_AFTER_CREATE:  # the imbalance: rwFactory.create() takes no argument for it (WJ-1)
+            if key in params:
+                setattr(wheel, key, float(params[key]))
 
     rw_state_effector = reactionWheelStateEffector.ReactionWheelStateEffector()
     rw_state_effector.ModelTag = f"{tag}_reactionWheels"
@@ -2206,8 +2215,8 @@ _RW_JOURNAL = (
     ("betaStatic", ("betaStatic",), "", ""),
     ("cViscous", ("cViscous",), "N*m*s", ""),
     ("mass", (), "kg", ""),
-    ("U_s", (), "kg*m", ""),
-    ("U_d", (), "kg*m^2", ""),
+    ("U_s", ("U_s",), "kg*m", ""),
+    ("U_d", ("U_d",), "kg*m^2", ""),
     ("w2Hat0_B", ("gsHat_B",), "", "rwFactory: a unit vector normal to gsHat_B"),
     ("w3Hat0_B", ("gsHat_B",), "", "rwFactory: gsHat_B times w2Hat0_B"),
 )
