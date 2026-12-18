@@ -986,6 +986,20 @@ class ScenarioEditorWidget(QWidget):
             self._show_node(self._spacecraft_nodes, rows.index(name))
         return True
 
+    def thermal_form(self, name: str):
+        """Spacecraft ``name``'s live form, built through its Thermal model
+        section, or None for no such spacecraft. The Thermal area's Model
+        page shows that section's page (thermal coherence review S2,
+        TC-07): one editor, which moves; a form built again (an edit made
+        outside it, Undo) is a new one, and its ``destroyed`` says so."""
+        node = next((n for n in self._spacecraft_nodes if n.config.name == name), None)
+        if node is None:
+            return None
+        if node.form is None:
+            self._build_form(node)
+        node.form.build_sections(THERMAL_TAB)
+        return node.form
+
     def _on_attitude_mode_requested(self) -> None:
         """A spacecraft's Thermal model section in orbit-only mode asked for
         Full attitude (thermal review TH-03). After the click: the new mode

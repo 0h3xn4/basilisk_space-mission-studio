@@ -551,7 +551,7 @@ class MissionViewWidget(QWidget):
         self.colour_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         self.colour_combo.addItem(MODEL_COLOURS)
         self.colour_combo.setToolTip("Colour the spacecraft by its 3D model's colours, or by the temperatures of a "
-                                     "thermal case solved on this run (Run › Thermal), as the run plays back")
+                                     "thermal case solved on this run (Thermal › Solve), as the run plays back")
         self.colour_combo.setAccessibleName("Colours")
         self.colour_combo.currentIndexChanged.connect(lambda _index: self._on_colour_mode())
         controls.addWidget(self.colour_combo)

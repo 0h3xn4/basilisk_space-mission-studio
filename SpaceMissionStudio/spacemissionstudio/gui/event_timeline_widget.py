@@ -520,7 +520,7 @@ class EventTimelineWidget(QWidget):
         # A thermal analysis's limit violations (Run › Thermal), shown once one is solved.
         box = QCheckBox("Thermal limits")
         box.setChecked(True)
-        box.setToolTip("Spans a thermal node is outside its operating or survival range (Run › Thermal)")
+        box.setToolTip("Spans a thermal node is outside its operating or survival range (Thermal › Results)")
         box.toggled.connect(self._apply_filter)
         box.setVisible(False)
         controls.addWidget(box)

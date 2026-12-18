@@ -783,7 +783,7 @@ file without a layout keeps the layout on the screen.
 ### Open a view in its own window
 
 Three large views can open in a window of their own: **Results › 3D
-View**, **Run › Thermal** and the **Budgets** area. Put the window beside
+View**, the thermal page (**Thermal › Results**) and the **Budgets** area. Put the window beside
 the main window or on a second screen. The 2D map of the 3D View can also open alone
 ([The 2D map](#the-2d-map)).
 
@@ -1225,7 +1225,7 @@ the same list, and `run --out-dir` writes it as `pipeline.json`
 
 If you change the scenario after a run, a yellow banner shows above
 every view of the run. These are **Results** (with **Overview** and the
-**3D View**), the **Timeline**, **Exports** and **Run › Thermal**. The
+**3D View**), the **Timeline**, **Exports** and the thermal page. The
 banner says that the results are from an earlier version of the
 scenario. The top bar adds "older than the scenario" to the run.
 
@@ -1236,7 +1236,7 @@ does not show: the views fill from the run that goes, and **Run**
 starts nothing until it ends.
 
 A view of the run in its own window has the banner at its top too. These
-are the **3D View**, the 2D map and **Run › Thermal**
+are the **3D View**, the 2D map and the thermal page
 ([Open a view in its own window](#open-a-view-in-its-own-window)). The
 banner shows there whatever the main window shows. The banner of the
 next section does the same.
@@ -3339,20 +3339,34 @@ On the command line: `check-design`, `model-analyses` and `reentry`.
 
 ### Thermal analysis
 
-The **Thermal** area on the navigation rail (`Ctrl+8`) holds the
-thermal work of the scenario. Its list at the left has two pages:
+The **Thermal** area on the navigation rail (`Ctrl+8`) holds all of the
+thermal work of the scenario. Its list at the left is in the order of
+the work:
 
 | Page | What it holds |
 |---|---|
-| **Thermal model** | A row for each spacecraft: the state of its thermal model, its nodes, conductors, radiative links, heaters and cases. **Edit thermal model** opens the model of the spacecraft that you pick |
-| **Analysis** | The thermal analysis of the last run. The list shows its tabs, from **Temperatures** to **Notes** |
+| **Overview** | A row for each spacecraft: the state of its thermal model, its nodes, conductors, radiative links, heaters and cases. **Edit thermal model** opens the model of the spacecraft that you pick, under **Model** |
+| **Model** | The thermal model editor: **Nodes**, **Faces**, **Couplings** and **Heat loads**. **Spacecraft** at the top picks the spacecraft |
+| **Cases** | The same editor: **Cases and Monte Carlo**, and **Margins and solver** |
+| **Solve** | The thermal page with **Solve**, on the last run |
+| **Results** | The results of the solve, from **Temperatures** to **Notes** |
+| **Studies** | The sweep, the sensitivity and the thermal Monte Carlo |
 
-A spacecraft with a 3D model can have a thermal model. It is on the
-**Thermal model** page of the spacecraft (**Scenario › Spacecraft ›** the
-name **› Thermal model**; in the command palette, **Thermal › Edit
-Thermal Model of** the name), group **Thermal model**. In **Orbit only**
-mode the page says that thermal needs the attitude, with **Switch to Full
-attitude**. It holds:
+A strip above the pages tells you where the work is: **Model**, **Run**,
+**Solve** and **Results**, each with a status icon and words, for
+example "Run: Run 3" or "Solve: 4 cases, the model changed since". Click
+a step to open its page. The button at the right of the strip does the
+next step: **Run and solve** (it runs the scenario, then solves on that
+run), **Solve**, **Solve again (model changed)** or **Show results**.
+
+A spacecraft with a 3D model can have a thermal model. **Model** and
+**Cases** show the thermal model editor of the spacecraft. It is the
+same editor as the **Thermal model** page of the spacecraft in the
+Scenario area (**Scenario › Spacecraft ›** the name **› Thermal model**),
+so an edit in one shows in the other, and **Undo** undoes it. In the
+command palette, **Thermal › Edit Thermal Model of** the name opens it
+under **Model**. In **Orbit only** mode the page says that thermal needs
+the attitude, with **Switch to Full attitude**. It holds:
 
 - one node for each part, made from the model with its masses,
   materials and contacts (**Generate from the 3D model**). Its dialog
@@ -3399,12 +3413,20 @@ example, a node has 1000 J/K and a heater has 0 W. Change the values
 that you need. If the row needs a node that is not there, the status line
 tells you what to add first.
 
-After a run, **Run › Thermal** solves the model in a nominal, a hot and
+After a run, **Thermal › Solve** solves the model in a nominal, a hot and
 a cold case (NASA/TM-2001-211221), or in the cases that you define. It
 uses the orbit, the attitude and the eclipses of the run. It applies
 sunlight, the albedo of the planet (Basilisk's `albedo` module) and its
 infrared on each face.
-**Results › Thermal** and **Thermal › Analysis** show the same page.
+**Run › Thermal** and **Results › Thermal** show the same page as
+**Thermal › Solve**, **Results** and **Studies**.
+
+A new run does not discard a solve. The app keeps the solve of each run
+and spacecraft until you close it or open another scenario. **Kept
+solves** at the right of the strip lists them, for example "Run 3 ·
+microsat-1 · 4 cases · solved 18:40:12Z". Pick one to show it again
+with its run, without a new solve. The app does not save kept solves to
+a file: use **Save...** for that.
 
 It shows each of these on its own tab:
 

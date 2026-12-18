@@ -129,7 +129,7 @@ keys. **Exports › All exports** lists each export and where you make it.
 | Power and mass budgets, equipment list | CSV on the clipboard | **Budgets › Power**, **Mass** or **Equipment**, **Copy as CSV** (`Ctrl+Shift+C`) |
 | Design checks | JSON, and a CSV file for each table | **Run › Design Checks › Save...**; `check-design --out --tables` |
 | Model analyses | JSON, and a CSV file for each table | **Results › Model Analyses › Save...**; `model-analyses --out --tables` |
-| Thermal analysis | JSON, CSV tables and series, SVG and PNG plots | **Run › Thermal › Save...** |
+| Thermal analysis | JSON, CSV tables and series, SVG and PNG plots | **Thermal › Results › Save...** |
 | Re-entry estimate | JSON with the provenance | **Run › End of Life › Re-entry casualty › Save...**; `reentry --out` |
 | Operations plan and products | JSON; CSV, iCalendar, CCSDS OEM and AEM, Markdown | **Run › Plan › Save plan...**, **Run › Plan › Export...** |
 | Change history | `mission.history.jsonl` beside `mission.json` | Each save; **File › Change History...** |
