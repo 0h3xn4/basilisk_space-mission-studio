@@ -274,3 +274,63 @@ def _print_launch_delays(pb, scenario, name, result):
     for note in sweep.notes:
         print(f"NOTE: {note}")
     return 0, sweep
+
+
+def cmd_control_margins(args: argparse.Namespace) -> int:
+    """The attitude loop of a spacecraft: what its gains give (natural
+    frequency, damping, settling time) and, unless ``--gains-only``, its
+    gain and delay margins found by running the scenario again with a gain
+    and a delay in the loop (analyses.control_margins)."""
+    loaded = _load_hashed(args.scenario)
+    if isinstance(loaded, int):
+        return loaded
+    scenario, file_record = loaded
+    from ..analyses import control_margins
+    from ..engine import control_gains
+
+    names = control_margins.controlled_spacecraft(scenario)
+    name = args.spacecraft or (names[0] if names else None)
+    if name is None:
+        print("ERROR: no spacecraft has an attitude controller (fsw_mode or comms_pointing)", file=sys.stderr)
+        return 1
+    try:
+        prepared = control_margins.prepare(scenario, name)
+    except control_margins.ControlMarginsError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    print(f"{name}: attitude loop, K {prepared.gain_k:.4g} N*m, P {prepared.gain_p:.4g} N*m*s, flight software step "
+          f"{prepared.step_s:g} s")
+    print("  small-angle response per body axis: natural frequency [Hz], damping ratio, settling time to "
+          f"{100.0 * control_gains.SETTLING_BAND:g} % [s], overshoot [%]")
+    for axis, frequency, damping, settling, overshoot in control_gains.response_rows(prepared.responses):
+        print(f"    {axis}: {frequency}, {damping}, {settling}, {overshoot}")
+    for prediction in prepared.predictions:
+        print(f"    {prediction.axis}: crossover {prediction.crossover_rad_s:.4g} rad/s, phase margin "
+              f"{prediction.phase_margin_deg:.3g} deg, delay margin {prediction.delay_margin_s:.4g} s")
+    if args.gains_only:
+        for note in prepared.notes:
+            print(f"NOTE: {note}")
+        return 0
+    try:
+        result = control_margins.control_margins(
+            scenario, name, max_gain=args.max_gain, min_gain=args.min_gain,
+            progress=lambda text, done: print(f"  run {done}: {text}", flush=True))
+    except control_margins.ControlMarginsError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 3
+    except ImportError as exc:  # pragma: no cover - depends on the install
+        print(f"ERROR: Basilisk is not installed/built ({exc}) -- see SpaceMissionStudio/README.md", file=sys.stderr)
+        return 2
+    print("  margins:")
+    for label, value, unit in result.summary_rows():
+        print(f"    {label}: {value} {unit}".rstrip())
+    for note in result.notes:
+        print(f"NOTE: {note}")
+    if args.out is not None:
+        from ..engine.analysis_records import _provenance
+
+        record = {"kind": "control_margins", "spacecraft": name,
+                  "model": {"page": "docs/models/flight-software-and-navigation.md"},
+                  "results": result.to_record(), "provenance": _provenance(scenario, {})}
+        return _write_record(args, record, file_record)
+    return 0

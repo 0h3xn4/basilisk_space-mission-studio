@@ -361,6 +361,7 @@ def cmd_model_analyses(args: argparse.Namespace) -> int:
             print(f"    momentum: {budget.momentum_max_n_m_s:.4g} N*m*s largest over the run, per body axis "
                   f"{', '.join(f'{v:.4g}' for v in per_orbit)} N*m*s "
                   + ("per orbit" if budget.momentum_per_orbit_n_m_s is not None else "over the run"))
+            _print_sizing(budget.sizing(args.wheel_margin / 100.0))
         for title, rows in (("blinding", report.blinding), ("antenna obstruction", report.obstruction),
                             ("array shading", report.shading), ("surface exposure", report.exposure),
                             ("brightness", report.brightness)):
@@ -385,6 +386,25 @@ def cmd_model_analyses(args: argparse.Namespace) -> int:
                 if code:
                     return code
     return 0
+
+
+def _print_sizing(sizing) -> None:
+    """Print the actuator sizing (42 review I42-04), per body axis x, y, z."""
+    def axes(values) -> str:
+        return ", ".join(f"{float(v):.4g}" for v in values)
+
+    span = "over the whole orbits" if sizing.whole_orbits else "over the run"
+    print(f"    sizing {span}, per body axis: secular torque {axes(sizing.secular_torque_n_m)} N*m, cyclic momentum "
+          f"{axes(sizing.cyclic_amplitude_n_m_s)} N*m*s, wheels need {axes(sizing.wheel_needed_n_m_s)} N*m*s "
+          f"(margin {100.0 * sizing.margin:g} %)")
+    dumps = sizing.time_between_dumps_s()
+    if dumps is not None:
+        print(f"    the wheels hold {axes(sizing.wheel_capacity_n_m_s)} N*m*s: time between dumps "
+              + ", ".join("no secular torque" if v == float("inf") else f"{v / 3600.0:.4g} h" for v in dumps))
+    needed = sizing.dipole_needed_a_m2()
+    if needed is not None:
+        print(f"    torque rods: {needed:.4g} A*m^2 cancel the secular torque at the weakest field, "
+              f"{sizing.field_min_t:.4g} T")
 
 
 def _print_thermal(name: str, done) -> None:

@@ -119,7 +119,7 @@ from .sensor_actuator_editor import SensorActuatorListWidget
 from .theme import PAGE_INSET, set_role
 from . import units
 from .display_units import RAD_TO_DEG, file_value, set_file_value
-from .value_sheet import NoteList, ValueSheet
+from .value_sheet import NoteList, ValueSheet, ValueTable
 from .widgets import (ComboBox, EmptyStack, EmptyState, precise_spin, SpinBox, TabWidget, connect_while_alive,
                       NUMBER_FIELD_MAX_WIDTH_PX, finish_form, flow_row, set_off_reason)
 
@@ -570,6 +570,9 @@ class SpacecraftEditorDialog(QDialog):
         # one editor per spacecraft; a dialog, or a form without one, opens its own (_model_editor).
         self.model_editor_opener = None
         self._model_editor = None
+        # The flight software step [s] (the scenario's integration time step), for the gains read-out; set by
+        # gui.scenario_editor, None in a dialog that has no scenario.
+        self.fsw_step_provider = None
         if embedded:  # a page's form (page_tree.embed_dialog): a widget before it has children, not after
             self.setWindowFlags(Qt.WindowType.Widget)
         self.setWindowTitle("Spacecraft" if config is None else f"Spacecraft: {config.name}")
@@ -988,6 +991,17 @@ class SpacecraftEditorDialog(QDialog):
         self.control_param_form = ParamForm(path="control_params")
         self.control_param_form.set_specs(_CONTROL_PARAM_SPECS, dict(config.control_params) if config else {})
         control_layout.addWidget(self.control_param_form)
+        # What the applied gains give about each body axis (42 review I42-02): the small-angle loop's natural
+        # frequency, damping and settling, never K and P alone.
+        self.gain_response_table = ValueTable(
+            "What the gains give", ["Axis", "Natural frequency [Hz]", "Damping ratio", "Settling time [s]",
+                                    "Overshoot [%]"], numeric=(1, 2, 3, 4),
+            note="The small-angle loop about each body axis (w_n = sqrt(K / 4I), zeta = P / sqrt(I K)); settling "
+                 "to 2 % of the initial error. No actuator limits, no sampling.")
+        control_layout.addWidget(self.gain_response_table)
+        self.gain_response_notes = NoteList("warning")
+        control_layout.addWidget(self.gain_response_notes)
+        self.control_param_form.changed.connect(self._show_gain_response)
         for box in (self.ixx, self.iyy, self.izz):
             box.valueChanged.connect(self._show_default_gains)
         self._show_default_gains()
@@ -2432,6 +2446,23 @@ class SpacecraftEditorDialog(QDialog):
             box = self.control_param_form.include_box(key)
             if box is not None and not box.isChecked():
                 self.control_param_form.set_value(key, float(f"{value:.4g}"), include=False)
+        self._show_gain_response()
+
+    def _show_gain_response(self) -> None:
+        """The natural frequency, damping, settling time and overshoot that
+        the applied K and P give about each body axis (42 review I42-02),
+        and a warning when the loop is too fast for the flight software
+        step (``fsw_step_provider``, the scenario's integration time step)
+        or barely damped."""
+        try:
+            params = self.control_param_form.params()
+        except ValueError:  # extras that do not parse yet: keep the last read-out
+            return
+        responses = control_gains.gain_response(params, self._inertia_from_form())
+        self.gain_response_table.set_rows(control_gains.response_rows(responses))
+        self.gain_response_table.setVisible(bool(responses))
+        step = self.fsw_step_provider() if self.fsw_step_provider is not None else None
+        self.gain_response_notes.set_notes(control_gains.gain_warnings(responses, step))
 
     def _inertia_from_form(self) -> list:
         """The moments from the form; the products of inertia as loaded or

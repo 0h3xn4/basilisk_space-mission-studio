@@ -927,6 +927,9 @@ class _SpacecraftHandle:
     # decision MC-46), and the torque bias between the command and the wheels when requested.
     rw_state_effector: object | None = None
     wheel_torque_bias: object | None = None
+    # The gain and delay between the attitude controller and the actuators (engine.loop_margin), when the
+    # control margins analysis asked for them.
+    loop_margin: object | None = None
     num_rw: int = 0
     thruster_on_time_recorder: object | None = None
     num_thrusters: int = 0
@@ -1057,8 +1060,12 @@ class SimulationService:
 
     def __init__(self, scenario: Scenario, simulation_class: type | None = None,
                  model_base_dir: str | None = None, record_orientation: bool = False, plan=None,
-                 density_scale: bool = False, wheel_torque_bias: tuple = (), journal: bool = False):
+                 density_scale: bool = False, wheel_torque_bias: tuple = (), journal: bool = False,
+                 loop_margin: dict | None = None):
         self.scenario = scenario
+        # {spacecraft name: (gain, delay in steps)}: a gain and a delay between that spacecraft's attitude
+        # controller and its actuators (engine.loop_margin), for the control margins analysis (I42-03).
+        self.loop_margin_requested = dict(loop_margin or {})
         # The build journal (engine.build_journal, decision TR-88): each attribute that build() sets, with its
         # value and source. Only with journal=True; else build_journal.OFF, which keeps nothing.
         self.journal = build_journal.BuildJournal() if journal else build_journal.OFF
@@ -2535,8 +2542,9 @@ class SimulationService:
                 rw_config_msg=rw_config_msg, rw_speed_out_msg=rw_state_effector.rwSpeedOutMsg,
                 inertia_kg_m2=fsw_inertia, sc_index=sc_index, links=fsw_links,
             )
+            command = self._command_of(dyn_task_name, mrp, guid_msg, sc_config.name, handle)
             rw_motor_torque_mod = fsw.build_rw_motor_torque(
-                self.scSim, dyn_task_name, sc_config.name, mrp, rw_config_msg, rw_state_effector
+                self.scSim, dyn_task_name, sc_config.name, command, rw_config_msg, rw_state_effector
             )
             handle.rw_speed_recorder = self._record(rw_state_effector.rwSpeedOutMsg)
             handle.rw_speed_out_msg = rw_state_effector.rwSpeedOutMsg
@@ -2642,8 +2650,9 @@ class SimulationService:
                     effective_config.THRUSTER_ATTRIBUTES))
                 handle.num_thrusters = len(thruster_actuators)
                 handle.thruster_effector = thruster_effector
+                command = self._command_of(dyn_task_name, mrp, guid_msg, sc_config.name, handle)
                 _, firing_logic = fsw.build_thruster_force_mapping(
-                    self.scSim, dyn_task_name, sc_config.name, mrp, thr_config_msg, veh_config_msg,
+                    self.scSim, dyn_task_name, sc_config.name, command, thr_config_msg, veh_config_msg,
                     thruster_effector, scenario=scenario,
                 )
                 handle.thruster_on_time_recorder = self._record(firing_logic.onTimeOutMsg)
@@ -2661,8 +2670,24 @@ class SimulationService:
                     self.scSim, dyn_task_name, sc_config.name, guid_msg, veh_config_msg,
                     sc_config.control_params, inertia_kg_m2=fsw_inertia, sc_index=sc_index, links=fsw_links,
                 )
-                fsw.build_idealized_actuation(self.scSim, dyn_task_name, sc_config.name, sc_object, mrp)
+                command = self._command_of(dyn_task_name, mrp, guid_msg, sc_config.name, handle)
+                fsw.build_idealized_actuation(self.scSim, dyn_task_name, sc_config.name, sc_object, command)
         return mrp
+
+    def _command_of(self, task_name: str, mrp, guid_msg, name: str, handle: _SpacecraftHandle):
+        """What the actuators read the torque command from: the controller
+        ``mrp``, or, for a spacecraft that the control margins analysis
+        names (``loop_margin``), an ``engine.loop_margin.LoopMargin`` with its
+        gain and delay put after it (added to the task here, so between the
+        controller and the actuators)."""
+        request = self.loop_margin_requested.get(name)
+        if request is None:
+            return mrp
+        from . import loop_margin
+
+        gain, delay_steps = request
+        handle.loop_margin = loop_margin.attach(self.scSim, task_name, name, mrp, guid_msg, gain, delay_steps)
+        return handle.loop_margin
 
     def _build_comms_pointing_chains(self, ctx: _BuildContext, craft: _SpacecraftBuild) -> None:
         """Build the two guidance chains and the power sink of comms pointing (no fsw_mode)."""
@@ -2941,7 +2966,8 @@ class SimulationService:
                 sc_config.control_params, inertia_kg_m2=solar_arrays.fsw_inertia_kg_m2(sc_config),
                 sc_index=sc_index, links=fsw_links,
             )
-            fsw.build_idealized_actuation(self.scSim, dyn_task_name, sc_config.name, handle.sc_object, mrp)
+            command = self._command_of(dyn_task_name, mrp, arbitrator.attGuidOutMsg, sc_config.name, handle)
+            fsw.build_idealized_actuation(self.scSim, dyn_task_name, sc_config.name, handle.sc_object, command)
             handle.control_torque_recorder = self._record(mrp.cmdTorqueOutMsg)
             self.scSim.AddModelToTask(dyn_task_name, handle.control_torque_recorder)
 

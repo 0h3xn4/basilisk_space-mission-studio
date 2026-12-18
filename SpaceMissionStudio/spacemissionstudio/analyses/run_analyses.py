@@ -442,6 +442,51 @@ def _momentum_traces(prefix: str, budget, sc) -> dict:
         inputs=tuple(Quantity(f"momentum at t_k = {t[k]:g} s, {axis}", f"H_{axis}", float(momentum[k, i]),
                               "[N*m*s]", source) for i, axis in enumerate(_AXES)) if len(norms) else (),
         equation_id="analyses.largest_magnitude", id=prefix + "momentum/max")
+    traces.update(_sizing_traces(prefix, budget, sc, source))
+    return traces
+
+
+def _sizing_traces(prefix: str, budget, sc, source: str) -> dict:
+    """The traces of the actuator sizing (42 review I42-04): the secular
+    torque and the cyclic momentum per axis, and the torque rods' dipole."""
+    traces = {}
+    sizing = budget.sizing()
+    inside = budget.sizing_window()
+    t, momentum = budget.time_s[inside], budget.momentum_n_m_s[inside]
+    if len(t) < 2:
+        return traces
+    span = "the whole orbits" if sizing.whole_orbits else "the run"
+    cyclic = momentum - momentum[0] - np.outer(t - t[0], sizing.secular_torque_n_m)
+    for i, axis in enumerate(_AXES):
+        traces[f"sizing/secular/{axis}"] = Trace(
+            f"Secular torque about body {axis}", "T_sec", float(sizing.secular_torque_n_m[i]), "[N*m]",
+            "T_sec = (H(t_1) - H(t_0)) / (t_1 - t_0)", _OWN,
+            inputs=(Quantity(f"momentum about {axis} at t_0 = {t[0]:g} s", "H_0", float(momentum[0, i]), "[N*m*s]",
+                             source),
+                    Quantity(f"momentum about {axis} at t_1 = {t[-1]:g} s, the end of {span}", "H_1",
+                             float(momentum[-1, i]), "[N*m*s]", source)),
+            equation_id="analyses.secular_torque", id=f"{prefix}sizing/secular/{axis}")
+        high, low = int(np.argmax(cyclic[:, i])), int(np.argmin(cyclic[:, i]))
+        traces[f"sizing/cyclic/{axis}"] = Trace(
+            f"Cyclic momentum about body {axis}", "H_cyc", float(sizing.cyclic_amplitude_n_m_s[i]), "[N*m*s]",
+            "H_cyc = (max - min) / 2 of H(t) - H(t_0) - T_sec (t - t_0)", _OWN,
+            inputs=(Quantity(f"cyclic momentum at its largest, t = {t[high]:g} s", "H_hi", float(cyclic[high, i]),
+                             "[N*m*s]", f"computed: {source}, less the secular part"),
+                    Quantity(f"cyclic momentum at its smallest, t = {t[low]:g} s", "H_lo", float(cyclic[low, i]),
+                             "[N*m*s]", f"computed: {source}, less the secular part"),
+                    Quantity(f"secular torque about {axis}", "T_sec", float(sizing.secular_torque_n_m[i]), "[N*m]",
+                             "computed: sizing/secular")),
+            equation_id="analyses.cyclic_momentum", id=f"{prefix}sizing/cyclic/{axis}")
+    needed = sizing.dipole_needed_a_m2()
+    if needed is not None:
+        traces["sizing/dipole"] = Trace(
+            "Torque-rod dipole to cancel the secular torque", "m_sec", needed, "[A*m^2]", "m_sec = |T_sec| / B_min",
+            _OWN, inputs=(Quantity("secular torque, magnitude", "|T_sec|", sizing.secular_magnitude_n_m, "[N*m]",
+                                   "computed: sizing/secular"),
+                          Quantity("weakest field of the run", "B_min", sizing.field_min_t, "[T]",
+                                   f"last run: {sc.name}.disturbance.magnetic_field_body")),
+            notes=("a lower bound: the field taken perpendicular to the dipole",),
+            equation_id="analyses.secular_dipole", id=f"{prefix}sizing/dipole")
     return traces
 
 

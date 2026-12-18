@@ -160,7 +160,8 @@ def run_record(scenario, report, result) -> dict:
             "momentum_end_n_m_s": budget.momentum_end_n_m_s, "momentum_max_n_m_s": budget.momentum_max_n_m_s,
             "momentum_per_orbit_n_m_s": budget.momentum_per_orbit_n_m_s,
             "wheel_capacity_n_m_s": budget.wheel_capacity_n_m_s, "wheel_ratio": budget.wheel_ratio(),
-            "dipole_available_a_m2": budget.dipole_available_a_m2, "dipole_needed_a_m2": budget.dipole_needed_a_m2}
+            "dipole_available_a_m2": budget.dipole_available_a_m2, "dipole_needed_a_m2": budget.dipole_needed_a_m2,
+            "sizing": budget.sizing().to_record()}
     record = {
         "kind": RUN_KIND,
         "spacecraft": report.spacecraft,
