@@ -29,3 +29,9 @@
   template 50.
 - `tests/gui/test_orbit_switch.py::test_the_type_is_a_segmented_control`
   expects the TLE button's short label "TLE" (decision LP-12).
+- `tests/gui/test_json_editor.py::test_f12_goes_to_the_definition_and_ctrl_period_fixes`:
+  Ctrl+. on a misspelt orbit type offers the four types, closest first
+  ("libration_point" is second for "clasical").
+- `tests/gui/test_field_editability.py::PAGES` gains `spacecraft_50`: the
+  six `orbit.libration_*` fields, changed through their widgets on
+  template 50's spacecraft page.
