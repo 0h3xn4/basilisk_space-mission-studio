@@ -54,9 +54,32 @@ The warnings are normal for a mission after the end of the observed
 record. With newer space-weather data, the date can change by a day.
 Add `--explain` to see how each value was computed.
 
-To compare altitudes, run
-[`examples/altitude_lifetime_sweep.py`](../../examples/altitude_lifetime_sweep.py).
-It prints a table (400 km: 2.67 years, 550 km: 17.27 years).
+### Lifetime against altitude
+
+To compare altitudes, use the group **Lifetime against altitude** on the
+same page:
+
+1. Type the **Altitudes [km]**, separated by commas, for example
+   `400, 450, 500, 550`. Leave the field empty for five altitudes around
+   the altitude of the spacecraft, 50 km apart.
+2. **Keep Sun-synchronous** sets the inclination again at each
+   altitude, so that the orbit stays Sun-synchronous. It is on when the
+   orbit is Sun-synchronous now.
+3. Click **Sweep altitudes**. Each altitude takes a few seconds. Click
+   the button again (it shows **Cancel**) to stop.
+   You should see a table and a plot of the lifetime against the
+   altitude. The table gives the inclination, the re-entry date, the
+   lifetime and the two rules at each altitude. For template 22: 400 km, 2.68 years;
+   550 km, 17.29 years.
+
+The sweep uses the **Solar activity**, the **Drag coefficient** and the
+**Look ahead** of the page. Each altitude starts from the start of the
+scenario, without a deorbit burn. The altitude is the semi-major axis
+less the equatorial radius of the Earth (6378.137 km). Pick a row and
+press `Ctrl+Shift+I` to see how its lifetime was computed.
+
+[`examples/altitude_lifetime_sweep.py`](../../examples/altitude_lifetime_sweep.py)
+does the same sweep from Python, with the same numbers.
 
 ## Propellant budget
 

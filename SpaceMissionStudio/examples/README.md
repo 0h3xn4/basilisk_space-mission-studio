@@ -26,7 +26,7 @@ python3 examples/monte_carlo_spread.py --runs 20 --archive mc_out
 | [`build_a_scenario.py`](build_a_scenario.py) | A scenario made from the schema's dataclasses: an orbit, a spacecraft, a ground station. The script validates it, saves it as JSON and prints the summary of **Scenario › Overview**. With `--hardware`, the spacecraft is the 150 kg microsatellite preset with its sensors, wheels, torque rods and power, in full attitude. | No | 1 s |
 | [`run_a_template.py`](run_a_template.py) | A run of a template (or of your own file), and its results: time series, events (passes, eclipses), CSV export | Yes | 5 to 10 s |
 | [`hohmann_transfer.py`](hohmann_transfer.py) | A Mission Sequence in code: burn, coast to apoapsis, burn again. The script compares the result with the textbook Hohmann transfer. | Yes | 5 s |
-| [`altitude_lifetime_sweep.py`](altitude_lifetime_sweep.py) | A parameter sweep: the orbital lifetime at several altitudes, with real solar activity, against the 5-year disposal rule | Yes | About a minute |
+| [`altitude_lifetime_sweep.py`](altitude_lifetime_sweep.py) | A parameter sweep: the orbital lifetime at several altitudes, with real solar activity, against the 5-year disposal rule (in the app: **End of Life › Lifetime against altitude**) | Yes | About a minute |
 | [`monte_carlo_spread.py`](monte_carlo_spread.py) | The Monte Carlo batch of template 25, and its summary: the spread along, across and out of the orbit, day by day (as in **Results › Monte Carlo**) | Yes | 2 to 3 minutes |
 
 The times are from a 4-core Linux computer. A slower computer needs more
@@ -81,10 +81,10 @@ Final orbit: altitude 699.69 to 700.31 km (target 700 km)
 
 ```text
  altitude      lifetime  within 5 years?
-   400 km       2.67 yr  yes
-   450 km       4.37 yr  yes
-   500 km       6.84 yr  no
-   550 km      17.27 yr  no
+   400 km       2.68 yr  yes
+   450 km       4.38 yr  yes
+   500 km       6.85 yr  no
+   550 km      17.29 yr  no
 ```
 
 **`monte_carlo_spread.py --runs 20 --archive mc_out`**. The values are
