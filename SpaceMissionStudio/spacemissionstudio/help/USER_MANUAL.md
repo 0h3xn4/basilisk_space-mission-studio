@@ -3691,6 +3691,35 @@ approximately 2 %. It uses the atmosphere of the scenario and real space
 weather: the observed record, then the prediction of NASA MSFC. After
 2041, the last solar cycle of the prediction repeats.
 
+### Lifetime against altitude
+
+The group **Lifetime against altitude** on the **End of Life** page
+gives the lifetime at several altitudes in one step:
+
+1. Type the **Altitudes [km]**, separated by commas (for example
+   `400, 450, 500, 550`). An empty field gives five altitudes around
+   that of the spacecraft, 50 km apart.
+2. Keep **Keep Sun-synchronous** ticked to set the inclination again at
+   each altitude, so that the orbit stays Sun-synchronous. It is ticked
+   when the orbit is Sun-synchronous now.
+3. Press **Sweep altitudes**.
+   Each altitude takes a few seconds. The button shows **Cancel** while
+   the sweep runs.
+
+The table gives the inclination, the re-entry date, the lifetime and the
+two rules at each altitude. The plot shows the lifetime against the
+altitude, with the 5-year rule as a dashed line. An altitude that does
+not come down within the look ahead is an open point. The sweep uses the
+**Solar activity**, **Drag coefficient** and **Look ahead** of the page.
+Each altitude starts from the start of the scenario, without a deorbit
+burn.
+
+The altitude is the semi-major axis less the equatorial
+radius of the Earth. Pick a row and press `Ctrl+Shift+I` to see how its
+lifetime was computed. When you change the scenario, the sweep shows as
+not current, as the estimate does. `examples/altitude_lifetime_sweep.py`
+does the same sweep in Python.
+
 ## 16. Flight software and software in the loop
 
 ### Exporting the flight software
