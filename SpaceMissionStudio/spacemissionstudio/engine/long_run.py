@@ -192,7 +192,7 @@ def _carry_state(segment: Scenario, service, result: ResultSet) -> dict[str, flo
             if _is_cumulative(name) and len(ts.data)}
 
 
-_CUMULATIVE_SUFFIXES = (".delta_v", ".data_generated", ".data_downlinked", ".data_lost")
+_CUMULATIVE_SUFFIXES = (".delta_v", ".data_generated", ".data_downlinked", ".data_lost", ".data_volume")
 
 
 def _is_cumulative(name: str) -> bool:

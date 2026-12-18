@@ -176,6 +176,10 @@ def find_spacecraft_references(scenario: Scenario, name: str) -> list[Reference]
 
     refs.extend(Reference(path=path, resource_kind="spacecraft", name=name)
                 for path in operations.references(getattr(scenario, "operations", None), "spacecraft", name))
+    from . import links  # a link's ends (schema 11)
+
+    refs.extend(Reference(path=path, resource_kind="spacecraft", name=name)
+                for path in links.references(getattr(scenario, "links", None), name))
     return refs
 
 
@@ -201,6 +205,10 @@ def find_ground_station_references(scenario: Scenario, name: str) -> list[Refere
 
     refs.extend(Reference(path=path, resource_kind="ground_station", name=name)
                 for path in operations.references(getattr(scenario, "operations", None), "ground_station", name))
+    from . import links  # a link's ends (schema 11)
+
+    refs.extend(Reference(path=path, resource_kind="ground_station", name=name)
+                for path in links.references(getattr(scenario, "links", None), name))
     return refs
 
 
@@ -248,6 +256,9 @@ def rename_spacecraft(scenario: Scenario, old_name: str, new_name: str) -> int:
     from . import operations
 
     updated += operations.rename(getattr(scenario, "operations", None), "spacecraft", old_name, new_name)
+    from . import links
+
+    updated += links.rename(getattr(scenario, "links", None), old_name, new_name)
 
     target.name = new_name
     return updated
@@ -276,6 +287,9 @@ def rename_ground_station(scenario: Scenario, old_name: str, new_name: str) -> i
     from . import operations
 
     updated += operations.rename(getattr(scenario, "operations", None), "ground_station", old_name, new_name)
+    from . import links
+
+    updated += links.rename(getattr(scenario, "links", None), old_name, new_name)
 
     target.name = new_name
     return updated

@@ -88,7 +88,7 @@ from ..config import models as model_registry, registry
 from ..schema.scenario import (ALBEDO_MAPS, PLANETARY_EPHEMERIS_SPAN, SMALL_BODY_EPHEMERIS_SPAN, Scenario,
                                import_records, preset_records)
 from . import (atmosphere_tables, build_journal, data_handling, disturbance_recorder, earth_orientation, effective_config, environment_models, formation_control, frames, fsw,
-               gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, kernels, landmark_navigation, lineage, link_budget, long_run,
+               gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, kernels, landmark_navigation, lineage, link_budget, links, long_run,
                optical_navigation, orbit_maintenance, pipeline, pipeline_export, planet_rotation, polyhedron, roe_formation, seeds,
                shadows, small_bodies, solar_arrays, solar_degradation, time_system, tle)
 from .findings import Finding
@@ -1641,6 +1641,16 @@ class SimulationService:
                     sources[f"{site.name}.station"] = self._observer_locations[site.name].currentGroundStateOutMsg
         if analyses or self._records_orientation:
             for key, msg in sources.items():
+                self._analysis_recorders[key] = self._record(msg)
+                self.scSim.AddModelToTask(dyn_task_name, self._analysis_recorders[key])
+        # The links after the run (engine.links, schema 11): the inertial positions of their ground ends
+        # and the ephemerides of the bodies that block them, recorded only when a link needs one.
+        link_sources = {f"{gs}.station": self._ground_locations[gs].currentGroundStateOutMsg
+                        for gs in links.needed_stations(scenario)}
+        link_sources.update({f"ephemeris.{body}": self._planet_state_out_msgs[body]
+                             for body in links.needed_bodies(scenario)})
+        for key, msg in link_sources.items():
+            if key not in self._analysis_recorders:
                 self._analysis_recorders[key] = self._record(msg)
                 self.scSim.AddModelToTask(dyn_task_name, self._analysis_recorders[key])
 
@@ -3494,6 +3504,8 @@ class SimulationService:
                 dcm = np.asarray(recorder.J20002Pfix, dtype=float).reshape(len(times), 9)  # [-] row-major [PN]
                 result.add(TimeSeries(f"{key}.dcm_PN", times, tuple(f"c{i}{j}" for i in range(3) for j in range(3)),
                                       dcm, units="-"))
+        if self.scenario.links:  # radio links between two terminals (engine.links, schema 11)
+            links.add_to(result, self.scenario, self.central_radius_m)
         if any(_runs_model_analyses(sc) for sc in self.scenario.spacecraft):
             from ..analyses import run_analyses
 

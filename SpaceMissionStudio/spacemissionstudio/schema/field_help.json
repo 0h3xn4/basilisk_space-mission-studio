@@ -185,6 +185,21 @@
   "width_axis_b": "[-] box only",
   "width_m": "[m]"
  },
+ "LinkConfig": {
+  "data_rate_bps": "[bit/s] data rate while the link closes",
+  "frequency_hz": "[Hz] carrier frequency, as transmitted",
+  "grazing_altitude_km": "[km] the central body blocks a line of sight that passes lower than this above its equatorial radius (an allowance for the atmosphere).",
+  "implementation_loss_db": "[dB] combined polarization, cable and implementation loss",
+  "light_time": "Correct the geometry for the one-way light time: the receiver at the sample's time, the transmitter where it was when the signal left it.",
+  "occulting_bodies": "Third bodies that also block the line of sight, as spheres of their equatorial radius: each must be one of gravity.third_body_perturbers (the run records only their ephemerides), e.g. [\"moon\"].",
+  "receiver": "the spacecraft or ground station that receives",
+  "required_ebno_db": "[dB] required Eb/N0 for the modulation and coding",
+  "rx_antenna_gain_dbi": "[dBi] receive antenna gain toward the transmitter",
+  "system_noise_temp_k": "[K] receiver system noise temperature",
+  "transmitter": "the spacecraft or ground station that sends",
+  "tx_antenna_gain_dbi": "[dBi] transmit antenna gain toward the receiver",
+  "tx_power_w": "[W] transmitter RF output power"
+ },
  "LockedActivityConfig": {},
  "MagneticMomentumManagementConfig": {
   "c_gain": "[-] control gain mapping wheel speed error to desired magnetic torque",
@@ -482,6 +497,7 @@
   "fsw_exports": "list[FswExportRecord], at most one per spacecraft",
   "ground_stations": "list[GroundStationConfig]",
   "imports": "list[ImportRecord]",
+  "links": "list[LinkConfig]",
   "mission_sequence": "list[Command]",
   "operations": "The operations planner's inputs (schema.operations.OperationsConfig; the user manual, chapter 14, \"Operations planning\"); None, as every scenario before it, and then not written.",
   "presets": "list[PresetRecord]",

@@ -45,7 +45,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from spacemissionstudio.schema import budgets, command, formations, model, operations, scenario, thermal  # noqa: E402
+from spacemissionstudio.schema import budgets, command, formations, links, model, operations, scenario, thermal  # noqa: E402
 from spacemissionstudio.schema import records as records_schema  # noqa: E402
 
 OUTPUT = ROOT / "spacemissionstudio" / "schema" / "field_help.json"
@@ -103,7 +103,7 @@ def _docstring_args(cls) -> dict[str, str]:
 
 def build() -> dict:
     """``{record class name: {field: comment}}``, sorted."""
-    records = {name: cls for module in (scenario, model, formations, records_schema, thermal, budgets, operations)
+    records = {name: cls for module in (scenario, model, formations, links, records_schema, thermal, budgets, operations)
                for name, cls in vars(module).items()
                if inspect.isclass(cls) and dataclasses.is_dataclass(cls) and cls.__module__ == module.__name__}
     found = {name: dict(sorted(_help(cls).items())) for name, cls in sorted(records.items())}

@@ -171,7 +171,21 @@ def expected_series_names(scenario: Scenario) -> list[str]:
         names += [f"{name}.impulsive_burn.{leaf}" for leaf in ("delta_v_N", "position_at_burn_N",
                                                                "velocity_before_burn_N")]
     names += _model_analyses_series(scenario)
+    names += _link_series(scenario)
     return sorted(dict.fromkeys(names))
+
+
+def _link_series(scenario: Scenario) -> list[str]:
+    """What engine.links adds for the scenario's links (schema 11), and the
+    station positions and ephemerides it records for them."""
+    from ..schema import links as links_schema
+    from . import links
+
+    found = getattr(scenario, "links", None) or []
+    names = [name for link in found for name in links_schema.series_names(link)]
+    names += [f"{name}.station.position_N" for name in links.needed_stations(scenario)]
+    names += [f"ephemeris.{body}.position_N" for body in links.needed_bodies(scenario)]
+    return names
 
 
 def _burning_spacecraft(commands, propagated: bool = False) -> list[str]:
