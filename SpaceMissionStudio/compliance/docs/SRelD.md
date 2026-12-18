@@ -92,7 +92,7 @@ be wrong, and how to use it.
 | Item | Value |
 |---|---|
 | Configuration item | SpaceMissionStudio (`SpaceMissionStudio/` in the repository) |
-| Baseline | `develop` after the 2.29.0 release pull request: the changes since the 2.28.0 tag, #482 to #498 (the record of the 2.28.0 publication and the screenshots, the release Windows smoke test stopped from outside, the flight software built in the app with the timing tab and the remembered SIL choices, thermal wave 2, the 3D model editor slices S5 to S12, Home in about 1 s, two test races, the live SIL panel with SIL run records and replay, meshed thermal models and the Generate dialog, the template recreatability fixes, the lifetime against altitude and the meshed solver off the BLAS thread pool), and the release's records. To be tagged `spacemissionstudio-v2.29.0` with the tag workflow. |
+| Baseline | `develop` after the 2.29.0 release pull request: the changes since the 2.28.0 tag, #482 to #499 (the record of the 2.28.0 publication and the screenshots, the release Windows smoke test stopped from outside, the flight software built in the app with the timing tab and the remembered SIL choices, thermal wave 2, the 3D model editor slices S5 to S12, Home in about 1 s, two test races, the live SIL panel with SIL run records and replay, meshed thermal models and the Generate dialog, the template recreatability fixes, the lifetime against altitude the meshed solver off the BLAS thread pool and the Generate dialog's preview stopped on close), and the release's records. To be tagged `spacemissionstudio-v2.29.0` with the tag workflow. |
 |  | 2.28.0's baseline was `develop` after its release pull request #481: the changes since the 2.27.0 tag, #467 to #480 (the record of the 2.27.0 publication, two Windows test races, the release guard without Issues, the visual sweep fixes, the new Home, the style-sheet swap test, the detailed templates in three waves, template 48, the spacing grid, the Export menu and the plasma scale, commands in sentence case and the theme-switch crash), and the release's records. Tagged `spacemissionstudio-v2.28.0` on `aa49263` (`aa4926302d8534aac6b24de6f3f19c6eaa1f0cf3`) with the tag workflow. |
 |  | 2.27.0's baseline was `develop` after its release pull request #466: the changes since the 2.26.0 tag, #449 to #465 (the release guard, the records of the 2.26.0 publication, the documentation for 2.26.0, records as files, the SIL fixes, the thermal fixes and the Thermal and Software areas, the 3D model editor's undo, forms, typed units and picking, a 3D model for every template, the visual comfort fixes and the Visual Studio lookup), and the release's records. Tagged `spacemissionstudio-v2.27.0` on `7fb5fe2` (`7fb5fe25dcf706190743782826f283c40f54a144`) with the tag workflow. |
 |  | 2.26.0's baseline was `develop` after its release pull request #448: the fixes of the December 2026 audit (#427 to #447, without #430; the record is `docs/audit/2026-12/AUDIT.md`), firmware in the loop slice FIL-02 (#424, the compiler setting only), the density timestamp of SIM-06 and the release's records, on top of the work prepared for 2.25.0 (#430). Tagged `spacemissionstudio-v2.26.0` on `29b6ae2` (`29b6ae2db8e92229830783d4e37796f77bf4c100`) with the tag workflow. |
@@ -600,7 +600,7 @@ The record of each release, newest first: what it holds, and how it was tagged a
 Prepared 2026-12-18, not yet published. It is to be tagged with the tag
 workflow after its release pull request is merged. 2.29.0 is a minor
 release: it adds features. It holds the work merged into `develop`
-since the 2.28.0 tag, the pull requests #482 to #498, and the release
+since the 2.28.0 tag, the pull requests #482 to #499, and the release
 pull request:
 - **Meshed thermal models** (#492, #494): a node can be cut into
   elements, each with its own temperature. A banded temperature map
@@ -625,9 +625,10 @@ pull request:
   #495): every value a template sets has a form row. Help › Template
   files opens the templates and their sample files. The End of Life
   page sweeps the lifetime against altitude (#496).
-- **Fixes and records** (#482, #483, #488, #493, #498): the record of
-  the 2.28.0 publication. The meshed thermal solver no longer waits on
-  the BLAS thread pool. The release Windows smoke test is stopped from
+- **Fixes and records** (#482, #483, #488, #493, #498, #499): the
+  record of the 2.28.0 publication. The meshed thermal solver no longer
+  waits on the BLAS thread pool. The Generate dialog starts no preview
+  after it closes. The release Windows smoke test is stopped from
   outside. The earlier runs are listed once. The Monte Carlo page retry
   test no longer depends on timing.
 

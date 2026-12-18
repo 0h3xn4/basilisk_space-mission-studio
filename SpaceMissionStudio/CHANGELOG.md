@@ -225,6 +225,11 @@ unchanged. The scenario file stays at schema version 10.
   2.5 ms, and a case took 57 s instead of 12 s with four solves side by
   side. The solver now stays off that thread pool. Results are the same
   to 2e-11 K.
+- **Closing the Generate dialog starts no new preview.** A change made
+  just before Generate or Cancel left the preview's timer running. Its
+  preview then started in the closed dialog, and the window waited for
+  it. Now the dialog stops the timer and drops the results it no longer
+  needs when it closes.
 
 ### Who should update
 
