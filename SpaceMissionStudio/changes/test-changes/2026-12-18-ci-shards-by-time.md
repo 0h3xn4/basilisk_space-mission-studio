@@ -11,4 +11,5 @@ New: `test_shards.py::test_the_shards_end_near_the_same_total`,
 `test_a_group_split_on_its_own_reaches_every_shard`,
 `test_the_durations_file_lists_both_platforms_from_a_second_up`,
 `test_a_run_records_each_tests_seconds`;
-`test_crash_evidence.py::test_a_failed_test_is_reported_with_the_tests_its_process_ran_before_it`.
+`test_crash_evidence.py::test_a_failed_test_is_reported_with_the_tests_its_process_ran_before_it`;
+`gui/test_dialogs_fit_the_screen.py::test_a_dialog_fits_after_an_earlier_test_left_a_sheet_over_plain_fusion`.

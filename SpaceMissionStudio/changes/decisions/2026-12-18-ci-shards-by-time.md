@@ -53,3 +53,12 @@
   before each failure", at most 40). **Why:** with new shards and work
   stealing, a test can share a process with other tests than before; a
   failure that depends on an earlier test is found from that list.
+- **The theme puts its own style back under a style sheet.**
+  `apply_theme` now checks that the app style it set is still in place
+  even while a style sheet is set (Qt then reports the sheet's style,
+  not ours). If something else replaced the style, for example a test
+  teardown that calls `setStyle("Fusion")` with the sheet still on, the
+  theme sets its style again. **Why:** without it, the dialog fit
+  filter in that style stopped running, and later dialog tests in the
+  same process found dialogs taller than the screen. The new shards
+  put tests in a different order, which showed it on Windows (#502).
