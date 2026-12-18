@@ -3352,21 +3352,25 @@ the work:
 | **Results** | The results of the solve, from **Temperatures** to **Notes** |
 | **Studies** | The sweep, the sensitivity and the thermal Monte Carlo |
 
-A strip above the pages tells you where the work is: **Model**, **Run**,
-**Solve** and **Results**, each with a status icon and words, for
-example "Run: Run 3" or "Solve: 4 cases, the model changed since". Click
-a step to open its page. The button at the right of the strip does the
-next step: **Run and solve** (it runs the scenario, then solves on that
-run), **Solve**, **Solve again (model changed)** or **Show results**.
+A strip above the pages tells you where the work is. It shows
+**Model**, **Run**, **Solve** and **Results**, each with a status icon
+and words. An example is "Solve: 4 cases, the model changed since".
+Click a step to open its page.
+
+The button at the right of the strip does the next step. It can be
+**Run and solve**, **Solve**, **Solve again (model changed)** or **Show
+results**. **Run and solve** runs the scenario, then solves on that run.
 
 A spacecraft with a 3D model can have a thermal model. **Model** and
-**Cases** show the thermal model editor of the spacecraft. It is the
-same editor as the **Thermal model** page of the spacecraft in the
-Scenario area (**Scenario › Spacecraft ›** the name **› Thermal model**),
-so an edit in one shows in the other, and **Undo** undoes it. In the
-command palette, **Thermal › Edit Thermal Model of** the name opens it
-under **Model**. In **Orbit only** mode the page says that thermal needs
-the attitude, with **Switch to Full attitude**. It holds:
+**Cases** show the thermal model editor of the spacecraft. The
+Scenario area shows the same editor, on the **Thermal model** page of
+the spacecraft (**Scenario › Spacecraft ›** the name **› Thermal
+model**). An edit in one shows in the other, and **Undo** undoes it.
+
+In the command palette, **Thermal › Edit Thermal Model of** the name
+opens it under **Model**. In **Orbit only** mode the page says that
+thermal needs the attitude, with **Switch to Full attitude**. The editor
+holds:
 
 - one node for each part, made from the model with its masses,
   materials and contacts (**Generate from the 3D model**). Its dialog
