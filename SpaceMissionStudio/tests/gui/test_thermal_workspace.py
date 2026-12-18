@@ -111,6 +111,8 @@ def test_solve_results_and_studies_are_the_one_thermal_page(window, qtbot):
     workspace.tree.setCurrentItem(workspace.solve_item)
     assert workspace.analysis_holder.isAncestorOf(page)
     assert window.top_bar.breadcrumb_label.text() == "Thermal › Solve"
+    # Never solved: Solve keeps the page's own empty state (its Solve button), not an empty monitor.
+    assert page.stack.currentWidget() is not page.monitor
     workspace.tree.setCurrentItem(workspace.studies_item)
     assert page.tabs.tabText(page.tabs.currentIndex()) == "Studies"
     assert window.top_bar.breadcrumb_label.text() == "Thermal › Studies"

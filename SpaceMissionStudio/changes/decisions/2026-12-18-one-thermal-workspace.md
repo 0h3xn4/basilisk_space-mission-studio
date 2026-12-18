@@ -45,4 +45,6 @@ includes slice S2 (`reviews/thermal-coherence-2026-12.md`, section 5).
   Run.
 - **TCW-7: the Solve node asks the page for its Solve monitor** (slice S1,
   `show_monitor`) and the Results and Studies nodes for its results
-  (`show_results`), when the page has them.
+  (`show_results`), when the page has them. Before the first solve the
+  monitor is empty, so the Solve node then leaves the page as it is: its
+  empty state with the Solve button, or its results.

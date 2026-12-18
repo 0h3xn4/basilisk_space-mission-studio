@@ -177,9 +177,11 @@ class ThermalMixin:
 
     def _show_thermal_solve_part(self) -> None:
         """Thermal › Solve: the page shows its solve (the Solve monitor, when
-        the page has one)."""
-        show = getattr(self.thermal_widget, "show_monitor", None)
-        if show is not None:
+        the page has one). Before any solve the monitor is empty, so the page
+        keeps what it shows: its Solve button or the results."""
+        page = self.thermal_widget
+        show, monitor = getattr(page, "show_monitor", None), getattr(page, "monitor", None)
+        if show is not None and monitor is not None and (monitor.running or monitor.started_utc is not None):
             show()
 
     def _show_thermal_results_part(self) -> None:
