@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 211 |
+| OK | 212 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 230 |
+| All | 231 |
 
 The audit fixed these items:
 
@@ -234,6 +234,7 @@ targets from a CSV or GeoJSON file.
 | The pipeline before a run, with Cancel | **Run › Pipeline** before a run | [See the pipeline](../user-manual/see-the-pipeline.md#open-the-pipeline-page) | `tests/gui/test_pipeline_view.py::test_the_page_fills_before_a_run` | OK |
 | The build summary of a run | **Run › Log** | [The pipeline](../models/dynamics-run-control.md#the-pipeline) | `tests/test_cli.py::test_a_run_writes_pipeline_json_and_logs_the_build_summary` | OK |
 | End of life: lifetime and deorbit | Run › End of Life (`analyses.end_of_life`) | [Lifetime and budget](../user-manual/lifetime-and-budget.md) | `tests/gui/test_lifetime_widget.py` | OK |
+| Lifetime against altitude (a sweep) | **Run › End of Life › Lifetime against altitude**: Altitudes, Keep Sun-synchronous, Sweep altitudes | [Lifetime and budget](../user-manual/lifetime-and-budget.md#lifetime-against-altitude) | `tests/gui/test_lifetime_sweep_section.py` | OK |
 | Re-entry casualty estimate | **Run › End of Life › Re-entry casualty (preliminary)** | [§15](../../USER_MANUAL.md#analyses-built-on-the-3d-model) | `tests/gui/test_lifetime_widget.py` | OK |
 | Every run, failed ones too | **Run › History** | [§6](../../USER_MANUAL.md#the-run-history) | `tests/gui/test_run_record.py` | OK |
 | The session's log | **Run › Log** | [§6](../../USER_MANUAL.md#the-log) | `tests/gui/test_run_messages.py` | OK |

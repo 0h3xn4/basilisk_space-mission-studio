@@ -348,6 +348,13 @@ class LifetimeWidget(QWidget):
         self.results.setVisible(False)
         layout.addWidget(self.results, 1)
         layout.addWidget(self.inputs)
+        # The lifetime at several altitudes in one action (template recreatability TR-04).
+        from .lifetime_sweep_section import AltitudeSweepSection
+
+        self.sweep_section = AltitudeSweepSection(self.spacecraft_combo.currentText, self.sweep_options)
+        self.sweep_section.calculation_requested.connect(self.calculation_requested)
+        self.spacecraft_combo.currentIndexChanged.connect(lambda _index: self.sweep_section.spacecraft_changed())
+        layout.addWidget(self.sweep_section)
         # The preliminary re-entry casualty estimate from the 3D model (model analyses, Phase D).
         from .reentry_section import ReentrySection
 
@@ -397,6 +404,14 @@ class LifetimeWidget(QWidget):
                 self.spacecraft_combo.setCurrentText(current)
         self._update_from_choices()
         self._apply_staleness()
+        self.sweep_section.set_scenario(scenario)
+
+    def sweep_options(self) -> dict:
+        """The page's choices that the altitude sweep takes: the look ahead
+        [year], the solar activity percentile and the drag coefficient."""
+        return {"max_years": self.horizon_spin.value(),
+                "forecast_percentile": self._activity_items[self.activity_combo.currentIndex()][1],
+                "drag_coeff": self._drag_items[self.drag_combo.currentIndex()][1]}
 
     def set_last_run(self, scenario, result) -> None:
         """The scenario and results of the run that just finished."""
@@ -547,10 +562,14 @@ class LifetimeWidget(QWidget):
         self._update_from_choices()
 
     def wait_for_worker(self, timeout_ms: int = 120000) -> None:
-        """Blocks until a running estimate finishes (tests, shutdown)."""
+        """Blocks until a running estimate finishes (tests, shutdown). A
+        running altitude sweep (minutes) is cancelled first; it ends after
+        the step under way."""
         if self._worker is not None:
             self._worker.wait(timeout_ms)
         self.reentry_section.wait_for_worker(timeout_ms)
+        self.sweep_section.cancel()
+        self.sweep_section.wait_for_worker(timeout_ms)
 
     def _show_error(self, message: str) -> None:
         self.status_label.setText(message)

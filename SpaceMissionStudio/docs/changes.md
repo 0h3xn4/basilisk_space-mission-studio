@@ -17,6 +17,29 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-18: the altitude sweep example uses the app's sweep (decision LS-7)
+
+**Only `examples/altitude_lifetime_sweep.py` changes; no number the app
+computes changes** (the golden files are byte for byte the same). The
+owner asked that every example be recreatable in the app (2026-12-17).
+The app now has the sweep (**End of Life › Lifetime against altitude**,
+`engine.lifetime_sweep`), and the example calls it, so the two give the
+same numbers. The example measured the altitude from 6378 km; the sweep
+measures it from the equatorial radius that the app uses everywhere
+(6378.1366 km), so each altitude is 0.14 km higher and lives a little
+longer.
+
+| Output | Quantity | Before | After |
+|---|---|---|---|
+| `examples/altitude_lifetime_sweep.py`, 400 km | lifetime | 2.67 years | 2.68 years |
+| the same, 450 km | lifetime | 4.37 years | 4.38 years |
+| the same, 500 km | lifetime | 6.84 years | 6.85 years |
+| the same, 550 km | lifetime | 17.27 years | 17.29 years |
+
+Checked by running the example before and after the change, and by
+`tests/gui/test_lifetime_sweep_section.py::test_the_app_recreates_the_altitude_sweep_example`,
+which compares the page's sweep with the example's.
+
 ## 2026-12-17: templates 33, 34 and 48 meshed (decisions TM-01 to TM-08, PR #492)
 
 **Thermal results of templates 33, 34 and 48 change; every other
