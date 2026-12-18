@@ -12,6 +12,279 @@ fixes bugs.
 
 The entries of the next release are files in [`changes/changelog/`](changes/changelog/), one per change ([`changes/README.md`](changes/README.md)). The release puts them here.
 
+## 2.29.0 (2026-12-18)
+
+SpaceMissionStudio 2.29.0 brings meshed thermal models, a much richer
+3D model editor and a flight software workflow that stays in the app. A
+thermal node can now be cut into elements, each with its own
+temperature, and Run › Thermal shows them as a banded temperature map
+on the 3D model. Generate from the 3D model always meshes, through a
+dialog with a live preview. The 3D model editor places parts against
+each other, groups them, measures them, reports the mass properties and
+reads STL, glTF and STEP files. The exported flight software builds in
+the app, and each SIL run can be followed live, stopped early and
+replayed offline. Home shows in about 1 s.
+
+The meshed templates 33, 34 and 48 resolve the temperature over each
+panel, so their thermal results change; `docs/changes.md` lists every
+number before and after. The results of every other template are
+unchanged. The scenario file stays at schema version 10.
+
+### Added
+
+- **Build the exported flight software in the app** (FSW review SW-06,
+  FSW-UX-02; firmware-in-the-loop slices FIL-04 and FIL-05). **Build**
+  on an export's card in **Software › Projects** (`Ctrl+B`) builds
+  `fsw_host` and `fsw_adapter_host` with the compiler of
+  **Settings › Firmware**, in a worker with **Cancel Build**. No CMake
+  or terminal is needed. The card names the programs, the compiler and
+  the time, and lists each compiler warning or error with its file,
+  line and flag. The build reads a snapshot of the folder, compiles in
+  parallel with a time limit per file, and reuses a build of the same
+  files, flags and compiler. Each build writes a record, `build.json`
+  (ICD-09): the compiler, each command line, the findings and a SHA-256
+  of every source and program. The SIL form takes the newest app build
+  from that record when its SHA-256 still matches, and its **Kind** row
+  says "built in the app".
+- **Meshed thermal models.** A thermal node can be cut into elements of
+  a size you give (Spacecraft › Thermal model › Nodes, **Element [m]**),
+  each element with its own temperature; **Shell t** and **Shell k** give
+  the wall's conducting thickness and conductivity. Conductors, heat
+  pipes, links, heaters and dissipation land on the elements; the results
+  still list each node, with its coldest and hottest element. **Save**
+  writes each case's elements and their temperatures as CSV. A model with
+  a mesh saves as thermal section version 5.
+- **Banded temperature map** on Run › Thermal › 3D model: each element in
+  the flat colour of its band, a legend in °C, a fixed range with `<` and
+  `>` bands, element edges, a caption naming the case and time, Plasma or
+  Rainbow, and **Export picture…**.
+- **Generate from the 3D model always meshes**, at an element size
+  suggested for about 4000 elements (5 cm on a 150 kg microsatellite);
+  command line: `thermal --generate` with `--element-size`;
+  `api.thermal_model` meshes too. A single node can still be made lumped
+  in the editor by clearing its **Element [m]**.
+- **Groups of parts in the 3D model editor** (model editor review 2026-12, slice S12, finding ME-11). A group has its own position and rotation. Its parts and inner groups are placed in its frame, so they move with it. The new **Groups** tab makes, places, nests and takes apart groups, and adds a mirrored copy of a group with its parts. A part put in a group with its **Group** choice, or taken out, stays where it is. The scenario format gains the optional fields `groups` and `group`, written only when used.
+- **Several parts at once in the 3D model editor** (slice S12). Ctrl or Shift click selects several parts, and a filter shows only the matching parts. The **Selected parts** menu changes them all in one undo step: group, show or hide, mass, facets, material. The **Place** row works in the body axes for a part in a group.
+- **Measure and check your 3D model** (model editor review 2026-12, slice S6). The 3D model editor has a new tab, **Measure and check**. Choose two parts to see the shortest distance between their surfaces, how far apart they are along x, y and z, and the two closest points; the 3D view draws the distance as a dashed line. The tab also shows the bounding box of the selected part or of the whole model, and checks the model: parts that overlap (their surfaces cross, or one reaches into the other), a part inside another whose faces still count as facets, and an imported mesh wound inside out (its facet normals point inward). The checks only warn; they change no value.
+- **A mass properties report** (slice S7, findings ME-09 and ME-13). The new tab **Mass report** lists every part and equipment item with its mass, share of the total, centre of mass, volume, area and material (sortable, copyable), shows the inertia about the centre of mass, body point B or a point you type, and names the parts that count toward the mass but have 0 kg. **Export report...** writes JSON (the total and every row) or CSV (the total); both open again with **Mass properties › Import file**. **Export table...** writes the rows as a CSV table. **Spread a mass by volume...** shares a total mass over the parts you tick, for example the groups of an imported CAD model.
+- **Mass from density** (ME-09). **From density** beside a part's mass sets it to the material's density times the part's exact volume (solid parts). A part that counts toward the mass with 0 kg says so in its form.
+- **Place parts like an engineer** (model editor review 2026-12, slice S5, finding ME-06). The part form of the 3D model editor has a **Place** row. **Place against...** puts a face of the part on a face of another part, facing it, with a gap and either centred on that face or kept where it is in its plane: the panel of template 28 lands at y = 1.7 m without working out the bus's apothem and the panel's half-length by hand. **−90°** and **+90°** turn the part a quarter turn about the body x, y or z axis (Ctrl+[ and Ctrl+]). **Point an axis...** turns the part so one of its own axes points along a body axis. **Mirror copy** adds a mirrored copy across the x, y or z = 0 plane, named with +y and −y swapped, with its face settings. Each is one undo step and only writes the position and rotation you could have typed.
+- **STEP files in the 3D model editor** (model editor review 2026-12, slice S11). **Import mesh...** also reads STEP files (`.step`, `.stp`) when the optional STEP reader is installed: `pip install "spacemissionstudio[step]"` (cascadio, which meshes the solids with Open CASCADE). Each product of the assembly becomes a part, placed and coloured as in the file, in metres. The installers do not include it, and without it the import says how to install it. Nothing changes in the scenario format: the file's extension says how it is read.
+- **STL and glTF in the 3D model editor** (model editor review 2026-12, slice S10). **Import mesh...** (was **Import .obj...**) also reads STL files, binary or text, and glTF 2.0 files (`.gltf` with its buffers, or `.glb`). Each STL `solid` becomes a part; each glTF node with a mesh becomes a part, placed by the file's node tree and coloured by its material. A glTF file is read in metres with +Y up, as its format says, and turned to the body's +Z up. Copying the file beside the scenario also copies a `.gltf`'s buffer and image files. **Export mesh...** (was **Export .obj...**) writes `.obj`, `.glb` or `.gltf`, and `spacemissionstudio model --export-gltf FILE` writes glTF from the command line. Nothing changes in the scenario format: the file's extension says how it is read.
+- **Follow a SIL run live, and stop it early** (FSW review SW-15,
+  FSW-UX-15). While a SIL run goes, **Software › SIL runs** shows the
+  step, the simulated time and the largest residual so far with its
+  signal, and plots the residuals and the program's commands so far.
+  A new **Stop above** option on the SIL form ends the run at the first
+  residual larger than a value, as a failed run that names the signal,
+  the step and its inputs. The comparison keeps the steps run before
+  the stop. It is off by default, and it is remembered with the other
+  SIL choices.
+- **Each SIL run is recorded and can be replayed offline** (FSW review
+  SW-08, FSW-UX-11). The app records every SIL run, also a failed one,
+  in `~/.spacemissionstudio/sil-runs` and keeps the newest 10. A run
+  folder holds the inputs that the program received, its answers and
+  the reference answers of the simulation, in the export's trace format,
+  with the report and the program's output. **Replay Offline** on the
+  comparison's **Program output** tab runs the recorded steps again
+  without the simulation and says if the answers are the same. **Copy
+  Replay Command** gives the command to run it under a debugger. On the
+  command line, `sil --trace-dir DIR` records a run.
+- **The SIL form remembers your last run** (FSW review SW-09,
+  FSW-UX-14). The program, link, step deadline, step timeout and
+  "Start through" of the last SIL run come back for the same scenario
+  and spacecraft. They are kept in the app's settings, not in the
+  scenario file. The trust tick is not kept. A new **Kind** row says
+  which program is chosen: the export's own `fsw_host`, your adapter
+  build, or your own program.
+- **Fly a thermal case at its own epoch, beta angle or attitude** (thermal
+  review R6, TH-04). A case can set an epoch, the year's highest or
+  lowest |beta|, a beta target or an attitude mode (Spacecraft › Thermal
+  model › Cases). Solve then flies the spacecraft alone for one and a half
+  to two orbits at that epoch and attitude, with the orbit's node moved by
+  its J2 drift, and solves the case on that pass; cases with the same
+  epoch and attitude share one pass. Run › Thermal › Notes shows where
+  each case flew and the beta angle over the year after the run's epoch;
+  a hot or cold case far from the year's extreme gets a note. The record
+  holds each case's `flight` and `model.beta_year_deg`; the CLI prints
+  them. Earth orbits only. A model with such a case saves as thermal
+  section version 3; cases without the new fields solve as before.
+- **Generate dialog for the thermal model.** Generate from the 3D model
+  opens a dialog with a live preview of the mesh, each node in its own
+  colour. Choose the element size, the contact coefficient and contacts,
+  and per part whether it is included, its node (give parts one name to
+  merge them), its element size, shell thickness and conductivity, its
+  material and a coating. The choices go into the thermal model's
+  tables; the file format does not change (TG-01).
+- **Worst case per node, with review margins** (thermal review R5,
+  TH-05). Run › Thermal › Summary first shows each node's coldest and
+  hottest temperature over every case, with the case that gives each,
+  its margins to the operating range and its status. A new `margins`
+  section of the thermal model (Spacecraft › Thermal model › Solver ›
+  Margins) sets an uncertainty margin, which widens the computed range
+  before it is held against the limits (ECSS-E-ST-31C), and acceptance
+  and qualification margins, which give the test ranges. With no margin
+  (the default) the verdicts are as before; the temperatures never
+  change. A node that keeps its limits only without the margin gets the
+  finding `thermal.margin`. The record holds the table
+  (`results.worst_case`), the exports add `thermal_worst_case.csv`, and
+  `spacemissionstudio thermal` prints it.
+- **Studies are kept and saved** (thermal review TH-09). The last sweep
+  or sensitivity table stays on Run › Thermal › Studies after the next
+  Solve, marked as made on an earlier solve. **Export table as CSV...**
+  beside the study buttons writes it with its provenance, and **Save... ›
+  Everything to a folder...** puts it in `thermal.json` (`studies`) and a CSV file.
+- **Ray-traced shading and radiation exchange in the thermal model, opt-in**
+  (thermal review R8). Spacecraft › Thermal model › Solver › Ray-traced
+  radiation has two options, both off by default. Shading lowers each
+  face's direct sunlight by the part that other parts of the 3D model
+  block, cast toward each Sun direction of the pass; the shading warning
+  then goes away. Exchange finds the view factors between the outer faces
+  by Monte Carlo ray tracing (fixed seed) and solves the grey exchange
+  between them (Gebhart factors): a face radiates to space only through
+  what it sees of space, and nodes whose faces see one another get a
+  radiative link. Run › Thermal › Notes and the record `thermal.json`
+  say which faces were shaded and each node's share of its emission that
+  reaches space. Flexible arrays, albedo and planetary infrared are not
+  traced. A model with an option on saves as thermal section version 4;
+  without it, results are unchanged.
+- **Help › Template files** (template recreatability audit TR-03)
+  opens the folder of the built-in templates and the sample files they
+  use, such as the camera mesh of template 43. A user who builds that
+  template from a blank scenario can now find the file for
+  **Import .obj...** in the 3D model editor.
+- **Lifetime against altitude on the End of Life page.** Type the
+  altitudes (for example `400, 450, 500, 550`) and press **Sweep
+  altitudes**. The page estimates the lifetime at each altitude and
+  shows a table (inclination, re-entry date, lifetime, the 5-year rule
+  and the 25-year guideline) and a plot of the lifetime against the
+  altitude. **Keep Sun-synchronous** sets the inclination again at each
+  altitude. The sweep runs in the background and can be cancelled. A
+  row opens its calculation (`Ctrl+Shift+I`). Before, the user had to
+  change the orbit and estimate once per altitude, so the altitude
+  sweep example could not be done in one step in the app (template
+  recreatability audit TR-04).
+
+### Changed
+
+- **Templates 33, 34 and 48 are meshed** (their structure, arrays and
+  radiators): their thermal results now resolve the temperature over each
+  panel and differ from before (docs/changes.md). The other templates'
+  results are unchanged.
+- **The 3D model editor says what OK applies** (slice S9, ME-12). A strip at the top shows the mass, the centre of mass and the number of facets, a line such as "OK applies to sat-1: mass, centre of mass, inertia; 36 facets", and the two switches **Apply the mass properties** and **Apply the facets**. Before, the switches were in the last tab, **Use**, and nothing in view said that OK changes the next run.
+- **The 3D model editor keeps answering with detailed models** (model editor review 2026-12, slice S8, finding ME-10). A detailed CAD export is read in the background, with **Reading** and the file's name above the tabs and a **Cancel** button; the window no longer freezes for the seconds a 14 MB `.obj` takes to read. A model that takes long to work out is derived, drawn, checked and measured in the background too, and the top row says **Updating the model…** meanwhile. Each edit now re-places only the part it changed: a later edit of a 192 720-triangle model takes 0.01 s to work out instead of 0.2 s, and the values are exactly the same as before. Measuring between a detailed part and a small one leaves out the triangles that cannot be nearest: 0.17 s instead of 4 s for that model, with the same exact distance.
+- **Honest SIL timing** (FSW review SW-04, FSW-UX-10). The comparison's
+  tile now says **Jitter (p99 - p50)**, not a standard deviation that a
+  few host stalls made ten times the p99. A new **Timing** tab lists
+  the mean, p50, p99, maximum and jitter of the host round trip and of
+  the program's own step time, with a histogram of the round trips on
+  log axes, and says that these are times on this computer. The report's
+  JSON is unchanged (`jitter_s` stays the standard deviation).
+- **The window shows Home in about 1 s instead of 2.6 s** (start-up review 2026-12). This meets the home screen review's target of under 1.5 s. The app first builds and shows Home, the navigation rail, the top bar, the menus and the status bar. It builds the other areas right after Home is painted.
+- **Everything works as before while the other areas are built.** A command or a shortcut used in that moment waits for the area it needs. The whole window is ready after about 2.6 s, as before. When the app opens a scenario file given to it (`spacemissionstudio gui my.json`, **Open with**), it builds the whole window at once, as before. Measured offscreen on a 4-CPU Linux machine with `scripts/measure_start_up.py` (new).
+- **The thermal section goes up to version 5** (decisions TW-01 and
+  TM-01). Each version adds one feature: 2 the `margins`, 3 a case's
+  epoch, beta angle and attitude, 4 the ray-traced radiation and 5 a
+  node's `mesh`. A model is saved at the lowest version that holds what
+  it uses, so a model that uses none of them is still saved as
+  version 1. Files of every earlier version open as before. 2.28.0 and
+  older do not open a model saved at version 2 or higher, which includes
+  the meshed templates 33, 34 and 48.
+- **The thermal shading finding** now says how to turn on ray-traced
+  shading, and the findings `thermal.shading` and `thermal.margin` no
+  longer name a tuning parameter (they name scenario fields in their
+  text).
+- **`examples/altitude_lifetime_sweep.py` uses the app's sweep.** It
+  calls `engine.lifetime_sweep`, so the example and the app give the
+  same numbers. The altitude is now measured from the equatorial radius
+  that the app uses (6378.1366 km) and not from 6378 km, so each
+  lifetime is about 0.01 to 0.02 years longer (400 km: 2.68 years, was
+  2.67; 550 km: 17.29 years, was 17.27). See `docs/changes.md`.
+
+### Fixed
+
+- **The runs of earlier sessions are listed once.** The window reads
+  them in a worker. When a run ended, or the window closed, before the
+  worker's result was handled, the window read them itself. The
+  worker's result came after that and listed every earlier run a
+  second time. Now the late result changes nothing.
+- **Every key a template sets has its own form row** (template
+  recreatability audit TR-01). A reaction wheel's **Momentum capacity**
+  (`maxMomentum`, set by 19 templates), **Start wheel speed** (`Omega`,
+  template 12) and **Motor surroundings temperature**
+  (`motor_thermal_ambient_temp_c`, template 20) were shown only in the
+  **Advanced: other parameters (JSON)** box, so a user who built such a
+  template from a blank scenario had to know to type them as JSON. They
+  are now optional rows of the wheel's form, with their units. The file
+  format and the results do not change.
+- **Meshed thermal analyses no longer slow down several times when the
+  computer is busy.** The meshed solver made and applied its
+  preconditioner with numpy's BLAS/LAPACK, whose thread pool stalls when
+  other programs or a parallel test run keep the processors busy: one
+  inverse of template 48's 186-node network took 0.7 s instead of
+  2.5 ms, and a case took 57 s instead of 12 s with four solves side by
+  side. The solver now stays off that thread pool. Results are the same
+  to 2e-11 K.
+- **Closing the Generate dialog starts no new preview.** A change made
+  just before Generate or Cancel left the preview's timer running. Its
+  preview then started in the closed dialog, and the window waited for
+  it. Now the dialog stops the timer and drops the results it no longer
+  needs when it closes.
+
+### Who should update
+
+- **Everyone who works on thermal design:** a node can be meshed, and
+  Run › Thermal shows the banded temperature map on the 3D model. The
+  worst case per node with review margins, cases flown at their own
+  epoch, beta angle or attitude, and opt-in ray-traced radiation are
+  new. Templates 33, 34 and 48 are meshed, so their thermal results
+  differ from 2.28.0 as `docs/changes.md` lists.
+- **Everyone who builds 3D models:** the editor places parts against
+  each other, groups them, selects several at once, measures, reports
+  the mass properties and reads STL, glTF and (with the optional reader)
+  STEP files. Detailed CAD exports load without freezing the window.
+- **Everyone who plans an orbit's lifetime:** the End of Life page
+  sweeps a list of altitudes and shows the lifetime against altitude in
+  a table and a plot.
+- **Everyone who tests flight software:** the exported flight software
+  builds in the app, a SIL run can be followed live and stopped early,
+  each run is recorded and can be replayed offline, and the timing tab
+  shows honest jitter.
+- **Compatibility:** the scenario file stays at schema version 10. The
+  thermal section goes up to version 5. A model that uses margins, case
+  flight fields, ray tracing or a mesh is saved at version 2 to 5, which
+  2.28.0 and older cannot open. Scenarios saved with 2.28.0 open
+  unchanged, and the results of every template but 33, 34 and 48 are
+  unchanged.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.29.0_amd64.deb` replaces 2.28.0; on Windows, run
+  the 2.29.0 setup over 2.28.0. Check each file against `SHA256SUMS-linux`
+  or `SHA256SUMS-windows`, or its signed provenance with `gh attestation
+  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`.
+
+### Known limits
+
+- **Firmware in the loop is not finished.** The app builds the exported
+  flight software for this computer, but nothing builds or runs your
+  firmware on hardware yet. Software in the loop (SIL) works.
+- **Meshed thermal solves take longer.** Template 33 with heater sizing
+  takes about 2 minutes (lumped: 17 s), and template 48 about 7 minutes
+  (lumped: about 4.5 minutes).
+- **Ray-traced radiation does not trace everything.** Flexible arrays,
+  albedo and planetary infrared are not traced, and the radiation
+  exchange refuses a meshed model.
+- **STEP import needs the optional reader:** `pip install
+  "spacemissionstudio[step]"`. The installers do not carry it.
+- **Two audit findings are fixed in part.** Some import cycles are left
+  (CQ-04) and some GUI tests still call handlers directly (CQ-10). These
+  do not change what the app does.
+- **The coarse sun sensors and the thermal sensor read the eclipse of
+  the step before.** Their output differs only in the one step at a
+  shadow entry or exit (decision SIM6-1).
+- **Not yet done from the audit's decisions:** a signature (HMAC) on
+  Monte Carlo batches (BLD-01) and an element frame on the central
+  body's equator (SIM-07).
+
 ## 2.28.0 (2026-12-17)
 
 SpaceMissionStudio 2.28.0 makes the templates closer to real missions
