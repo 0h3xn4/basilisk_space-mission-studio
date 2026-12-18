@@ -23,10 +23,12 @@
 from __future__ import annotations
 
 
-from PySide6.QtWidgets import QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QStyledItemDelegate, QWidget
 
 from ..schema.scenario import DEFAULT_DRIVE_MAX_RATE_DEG_S, SolarArrayConfig
 from .data_handling_editor import _TableEditor
+from .widgets import ComboBox
 
 # How a drive (SolarArrayConfig.drive, schema 11) reads in the table: words, not the file's identifiers.
 _DRIVE_TEXT = {"fixed": "fixed", "sun_tracking": "Sun tracking"}  # a test checks it covers SOLAR_ARRAY_DRIVES
@@ -51,12 +53,32 @@ _COLUMNS = (
 )
 
 
+class _DriveDelegate(QStyledItemDelegate):
+    """The Drive cell's editor: a list of the drives, in words (FA-25: a
+    choice field offers its values)."""
+
+    def createEditor(self, parent, option, index):  # noqa: N802 -- Qt API name
+        combo = ComboBox(parent)
+        for drive, words in _DRIVE_TEXT.items():
+            combo.addItem(words, drive)  # the words shown, the file's identifier as the item's data
+        return combo
+
+    def setEditorData(self, editor, index) -> None:  # noqa: N802 -- Qt API name
+        found = editor.findText(str(index.data(Qt.ItemDataRole.EditRole) or ""), Qt.MatchFlag.MatchFixedString)
+        editor.setCurrentIndex(max(found, 0))
+
+    def setModelData(self, editor, model, index) -> None:  # noqa: N802 -- Qt API name
+        model.setData(index, editor.currentText())
+
+
 class SolarArrayTableWidget(_TableEditor):
     """Flexible solar arrays, one per row. Vectors are body-frame
     ``x, y, z``; "Generates power" is yes or no."""
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__([header for header, _, _ in _COLUMNS], parent)
+        self._drive_delegate = _DriveDelegate(self.table)
+        self.table.setItemDelegateForColumn([kind for _, _, kind in _COLUMNS].index("drive"), self._drive_delegate)
         self.table.setToolTip(
             "Each array is a flat panel on a spring-damper hinge at its root. First mode: its first bending "
             "frequency with the spacecraft held fixed, from the array's structural analysis. Mass is part of "
