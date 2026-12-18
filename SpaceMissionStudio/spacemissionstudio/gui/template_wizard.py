@@ -2570,10 +2570,10 @@ _SPECS: dict[str, TemplateWizardSpec] = {
                         suffix=" km", hint="Larger: a slightly shorter period",
                     ),
                     WizardField(
-                        "Phase", "Where on the orbit it starts: 0 deg is where it crosses the Sun-Earth line beyond L2.",
+                        "Phase", "Where on the orbit it starts: 0° is where it crosses the Sun-Earth line beyond L2.",
                         lambda s: s.spacecraft[0].orbit.libration_phase_deg,
                         lambda s, v: setattr(s.spacecraft[0].orbit, "libration_phase_deg", v),
-                        0.0, 360.0, decimals=1, step=10.0, suffix=" deg", hint="180 deg: the crossing on the Earth side",
+                        0.0, 360.0, decimals=1, step=10.0, suffix=" deg", hint="180°: the crossing on the Earth side",
                     ),
                 ],
             ),
