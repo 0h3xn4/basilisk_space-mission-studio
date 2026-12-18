@@ -329,6 +329,9 @@ def _journal_hub(sc_object, index: int, sc_config, mass_kg: float, inertia, r_N,
     elif orbit.type == "tle":
         r_detail = v_detail = (f"{at}.orbit.tle_line1, {at}.orbit.tle_line2, epoch_utc "
                                "(SGP4 to the epoch, TEME to EME2000)")
+    elif orbit.type == "libration_point":
+        r_detail = v_detail = (f"{at}.orbit.libration_*, epoch_utc (engine.libration: periodic three-body orbit, "
+                               "rotating frame to EME2000 on the DE430 Sun and Moon)")
     else:
         r_detail = v_detail = f"{at}.orbit, gravity.central_body (classical elements to r and v, with the body's mu)"
     build_journal.record(sc_object, "hub.r_CN_NInit", r_N, field_kind, r_detail, unit="m")

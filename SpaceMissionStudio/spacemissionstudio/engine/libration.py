@@ -551,6 +551,7 @@ def _periodic_orbit(system, point, family, amplitude_km, branch):
         return math.dist(state[:3], (1 - mu, 0.0, 0.0))
     start = s0 if distance(s0) >= distance(sh) else sh
     start = np.array(start[:6])
+    start[1] = start[3] = start[5] = 0.0  # on the x-z plane, crossing it at right angles (to the tolerance)
     if not planar:
         # Northern: the largest |z| is above the plane (z > 0).
         largest_z = s0[2] if abs(s0[2]) >= abs(sh[2]) else sh[2]

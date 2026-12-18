@@ -16,9 +16,9 @@
 #
 #
 
-"""OrbitIcWidget: one orbit initial-condition editor covering all three
+"""OrbitIcWidget: one orbit initial-condition editor covering all four
 forms :class:`schema.scenario.OrbitIC` supports (classical elements,
-Cartesian, TLE), switched via a combo box + stacked widget. Every field
+Cartesian, TLE, libration point), switched via a combo box + stacked widget. Every field
 maps 1:1 onto an ``OrbitIC`` field -- no separate GUI-only representation.
 """
 
@@ -45,7 +45,8 @@ from PySide6.QtWidgets import (
 
 from ..engine import orbit_conversion, tle
 from ..engine.orbit_design import DEFAULT_LTAN_HOUR, raan_for_ltan_deg, sun_synchronous_inclination_deg
-from ..schema.scenario import ANOMALY_TYPES, ORBIT_IC_TYPES, OrbitIC
+from ..schema.scenario import (ANOMALY_TYPES, LIBRATION_BRANCHES, LIBRATION_FAMILIES, LIBRATION_MAX_AMPLITUDE_KM,
+                               LIBRATION_POINTS, LIBRATION_SYSTEMS, ORBIT_IC_TYPES, OrbitIC)
 from .feedback import report
 from .field_text import body_label
 from .field_paths import tag, tag_fields
@@ -64,7 +65,13 @@ _TYPE_LABELS = {
     "classical_elements": "Classical elements",
     "cartesian": "Cartesian state",
     "tle": "Two-Line Element (TLE)",
+    "libration_point": "Libration point",
 }
+_LIBRATION_SYSTEM_LABELS = {"sun_earth": "Sun-Earth", "earth_moon": "Earth-Moon"}
+_LIBRATION_FAMILY_LABELS = {"halo": "Halo", "lyapunov": "Planar Lyapunov"}
+_LIBRATION_BRANCH_LABELS = {"north": "Northern", "south": "Southern"}
+# A typical amplitude [km] for each system, set when the amplitude typed is too large for the system picked.
+LIBRATION_DEFAULT_AMPLITUDE_KM = {"sun_earth": 300_000.0, "earth_moon": 15_000.0}
 ORBIT_TYPE_LABELS = _TYPE_LABELS  # the names messages use for the types and anomalies (gui/field_text.py)
 ANOMALY_LABELS = {f"{key}_anomaly_deg": label for key, label in _ANOMALY_TYPE_LABELS.items()}
 
@@ -113,6 +120,12 @@ _FIELD_PATHS = {
     "vel_x_km_s": "velocity_km_s[0]",
     "vel_y_km_s": "velocity_km_s[1]",
     "vel_z_km_s": "velocity_km_s[2]",
+    "libration_system": "libration_system",
+    "libration_point": "libration_point",
+    "libration_family": "libration_family",
+    "libration_branch": "libration_branch",
+    "libration_amplitude_km": "libration_amplitude_km",
+    "libration_phase_deg": "libration_phase_deg",
 }
 
 
@@ -156,7 +169,9 @@ class OrbitIcWidget(QWidget):
             "Cartesian state: a raw position + velocity vector at the epoch – use this if "
             "you already have an exact state from another tool.\n"
             "Two-Line Element (TLE): paste a real satellite's TLE (e.g. from CelesTrak) to "
-            "start from its actual, currently-published orbit."
+            "start from its actual, currently-published orbit.\n"
+            "Libration point: a halo or planar Lyapunov orbit near L1 or L2 of the Sun-Earth or "
+            "Earth-Moon system, computed from its size."
         )
         layout.addWidget(self.type_combo)
         # The user picks the type on a segmented control (docs/ux-audit.md
@@ -201,6 +216,7 @@ class OrbitIcWidget(QWidget):
         self._build_classical_elements_page()
         self._build_cartesian_page()
         self._build_tle_page()
+        self._build_libration_page()
 
         self.type_combo.currentIndexChanged.connect(self.stack.setCurrentIndex)
         self.type_combo.currentIndexChanged.connect(self._sync_type_buttons)
@@ -550,6 +566,86 @@ class OrbitIcWidget(QWidget):
             line.textChanged.connect(self._refresh_tle_status)
         self.stack.addWidget(page)
 
+    def _build_libration_page(self) -> None:
+        page = QWidget()
+        form = QFormLayout(page)
+        self.libration_system = ComboBox()
+        for system in LIBRATION_SYSTEMS:
+            self.libration_system.addItem(_LIBRATION_SYSTEM_LABELS[system], userData=system)
+        self.libration_system.setToolTip(
+            "The three-body system: Sun-Earth (its L1 and L2 are about 1.5 million km from the Earth, toward "
+            "and away from the Sun) or Earth-Moon (about 58,000 km and 64,000 km from the Moon). The Sun-Earth "
+            "system takes the Earth-Moon barycentre as its smaller body.")
+        self.libration_point = ComboBox()
+        for point in LIBRATION_POINTS:
+            self.libration_point.addItem(point, userData=point)
+        self.libration_point.setToolTip(
+            "L1 lies between the two bodies, L2 beyond the smaller one, on the line through both.")
+        self.libration_family = ComboBox()
+        for family in LIBRATION_FAMILIES:
+            self.libration_family.addItem(_LIBRATION_FAMILY_LABELS[family], userData=family)
+        self.libration_family.setToolTip(
+            "Halo: a three-dimensional periodic orbit around the point (as SOHO, JWST and Gaia fly).\n"
+            "Planar Lyapunov: a periodic orbit in the plane of the two bodies' orbit.")
+        self.libration_branch = ComboBox()
+        for branch in LIBRATION_BRANCHES:
+            self.libration_branch.addItem(_LIBRATION_BRANCH_LABELS[branch], userData=branch)
+        self.libration_branch.setToolTip(
+            "Halo only: northern puts the orbit's largest out-of-plane distance above the plane of the two "
+            "bodies' orbit (toward their orbit's angular momentum), southern below it.")
+        self.libration_amplitude_km = _spin(1.0, max(LIBRATION_MAX_AMPLITUDE_KM.values()), decimals=1,
+                                            step=1000.0, value=LIBRATION_DEFAULT_AMPLITUDE_KM["sun_earth"])
+        self.libration_amplitude_km.setToolTip(
+            "The orbit's size: for a halo its largest distance from the point out of the plane of the two "
+            "bodies' orbit, for a planar Lyapunov orbit its largest distance from the point along the line "
+            "through both bodies. At the bodies' mean distance; the run scales it with their real distance at "
+            "the epoch.")
+        self.libration_phase_deg = _spin(0.0, 360.0, decimals=2, step=10.0)
+        self.libration_phase_deg.setToolTip(
+            "Where on the orbit the spacecraft starts, as a fraction of one period in degrees: 0° is where the "
+            "orbit crosses the plane through the two bodies, perpendicular to their orbit, on the side away from "
+            "the smaller body; 180° is half a period later.")
+        form.addRow("System", self.libration_system)
+        form.addRow("Point", self.libration_point)
+        form.addRow("Orbit family", self.libration_family)
+        form.addRow("Halo branch", self.libration_branch)
+        form.addRow("Amplitude [km]", self.libration_amplitude_km)
+        form.addRow("Start phase [deg]", self.libration_phase_deg)
+        note = QLabel(
+            "SpaceMissionStudio finds the periodic orbit in the circular restricted three-body problem "
+            "(Richardson's third-order guess, then Howell's differential correction) and starts it on the real "
+            "Sun's and Moon's positions at the scenario epoch. The run needs the Earth as central body and the "
+            "Sun (Sun-Earth) or the Moon (Earth-Moon) as third body. These orbits are unstable: without station "
+            "keeping the spacecraft leaves the orbit, typically within one revolution.")
+        note.setWordWrap(True)
+        set_role(note, tone="secondary")
+        form.addRow(note)
+        frame_note = QLabel("Rotating frame of the two bodies -> EME2000, Earth-centred, at the scenario epoch")
+        frame_note.setToolTip("The orbit is computed in the frame that turns with the two bodies; the start state "
+                              "is put into EME2000 (SPICE J2000) with the Sun's and Moon's states from DE430.")
+        form.addRow("Frame", frame_note)
+        for combo in (self.libration_system, self.libration_point, self.libration_family, self.libration_branch):
+            combo.currentIndexChanged.connect(self.changed)
+        self.libration_system.currentIndexChanged.connect(self._on_libration_system_changed)
+        self.libration_point.currentIndexChanged.connect(self._on_libration_system_changed)
+        self.libration_family.currentIndexChanged.connect(self._sync_libration_branch)
+        for box in (self.libration_amplitude_km, self.libration_phase_deg):
+            box.valueChanged.connect(self.changed)
+        self._sync_libration_branch()
+        self.stack.addWidget(page)
+
+    def _sync_libration_branch(self, *_args) -> None:
+        self.libration_branch.setEnabled(self.libration_family.currentData() == "halo")
+
+    def _on_libration_system_changed(self, *_args) -> None:
+        """An amplitude too large for the system and point picked becomes that system's typical one."""
+        system = self.libration_system.currentData()
+        point = self.libration_point.currentData()
+        if system is None or point is None:
+            return
+        if self.libration_amplitude_km.value() > LIBRATION_MAX_AMPLITUDE_KM[(system, point)]:
+            self.libration_amplitude_km.setValue(LIBRATION_DEFAULT_AMPLITUDE_KM[system])
+
     def _refresh_tle_status(self) -> None:
         """TLE epoch and its distance from the scenario epoch, or the format
         problem (checksum, length, line numbers)."""
@@ -625,6 +721,16 @@ class OrbitIcWidget(QWidget):
                 position_km=[self.pos_x_km.value(), self.pos_y_km.value(), self.pos_z_km.value()],
                 velocity_km_s=[self.vel_x_km_s.value(), self.vel_y_km_s.value(), self.vel_z_km_s.value()],
             )
+        if orbit_type == "libration_point":
+            return OrbitIC(
+                type=orbit_type,
+                libration_system=self.libration_system.currentData(),
+                libration_point=self.libration_point.currentData(),
+                libration_family=self.libration_family.currentData(),
+                libration_branch=self.libration_branch.currentData(),
+                libration_amplitude_km=self.libration_amplitude_km.value(),
+                libration_phase_deg=self.libration_phase_deg.value(),
+            )
         return OrbitIC(type=orbit_type, tle_line1=self.tle_line1.text(), tle_line2=self.tle_line2.text())
 
     def from_dataclass(self, orbit: OrbitIC) -> None:
@@ -657,6 +763,15 @@ class OrbitIcWidget(QWidget):
         elif orbit.type == "tle":
             self.tle_line1.setText(orbit.tle_line1 or "")
             self.tle_line2.setText(orbit.tle_line2 or "")
+        elif orbit.type == "libration_point":
+            for combo, value in ((self.libration_system, orbit.libration_system),
+                                 (self.libration_point, orbit.libration_point),
+                                 (self.libration_family, orbit.libration_family),
+                                 (self.libration_branch, orbit.libration_branch or "north")):
+                found = combo.findData(value)
+                combo.setCurrentIndex(found if found >= 0 else 0)
+            self.libration_amplitude_km.setValue(orbit.libration_amplitude_km or 0.0)
+            self.libration_phase_deg.setValue(orbit.libration_phase_deg or 0.0)
 
 
 def describe_orbit(orbit: OrbitIC | None) -> str:
@@ -668,6 +783,11 @@ def describe_orbit(orbit: OrbitIC | None) -> str:
                    else f"true anomaly {orbit.true_anomaly_deg:.4f}°")
         return (f"a {orbit.semi_major_axis_km:.3f} km, e {orbit.eccentricity:.6f}, i {orbit.inclination_deg:.4f}°, "
                 f"RAAN {orbit.raan_deg:.4f}°, arg. of periapsis {orbit.arg_periapsis_deg:.4f}°, {anomaly}")
+    if orbit.type == "libration_point":
+        from ..engine.libration_series import describe
+
+        return f"{describe(orbit)}, amplitude {orbit.libration_amplitude_km:,.1f} km, start phase " \
+               f"{orbit.libration_phase_deg:.2f}°"
     if orbit.type == "cartesian":
         r = ", ".join(f"{v:.3f}" for v in orbit.position_km)
         v = ", ".join(f"{v:.6f}" for v in orbit.velocity_km_s)
@@ -690,6 +810,15 @@ def orbit_rows(orbit: OrbitIC | None) -> list[tuple[str, str, str]]:
                 ("Argument of periapsis ω", f"{orbit.arg_periapsis_deg:.4f}", "°"),
                 ("Mean anomaly M" if mean else "True anomaly ν",
                  f"{(orbit.mean_anomaly_deg if mean else orbit.true_anomaly_deg):.4f}", "°")]
+    if orbit.type == "libration_point":
+        rows = [("System", _LIBRATION_SYSTEM_LABELS.get(orbit.libration_system, str(orbit.libration_system)), ""),
+                ("Point", str(orbit.libration_point), ""),
+                ("Orbit family", _LIBRATION_FAMILY_LABELS.get(orbit.libration_family, str(orbit.libration_family)), "")]
+        if orbit.libration_family == "halo":
+            rows.append(("Halo branch", _LIBRATION_BRANCH_LABELS.get(orbit.libration_branch, ""), ""))
+        rows += [("Amplitude", f"{orbit.libration_amplitude_km or 0.0:,.1f}", "km"),
+                 ("Start phase", f"{orbit.libration_phase_deg or 0.0:.2f}", "°")]
+        return rows
     if orbit.type == "cartesian":
         rows = [(f"Position {axis}", f"{value:.3f}", "km") for axis, value in zip("xyz", orbit.position_km)]
         rows += [(f"Velocity v{axis}", f"{value:.6f}", "km/s") for axis, value in zip("xyz", orbit.velocity_km_s)]
@@ -697,7 +826,8 @@ def orbit_rows(orbit: OrbitIC | None) -> list[tuple[str, str, str]]:
     return [(f"Line {number}", line, "") for number, line in ((1, orbit.tle_line1), (2, orbit.tle_line2)) if line]
 
 
-_SHEET_NOTE = {"cartesian": "EME2000, at the scenario's epoch", "classical_elements": "Osculating, at the epoch"}
+_SHEET_NOTE = {"cartesian": "EME2000, at the scenario's epoch", "classical_elements": "Osculating, at the epoch",
+               "libration_point": "Three-body orbit, started at the epoch"}
 
 
 def _sheet(title: str, orbit: OrbitIC | None, empty: str) -> ValueSheet:
