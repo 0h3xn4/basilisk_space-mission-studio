@@ -54,6 +54,14 @@ each, the exit code and what it means, the last lines of the worker's
 order file and its faulthandler file. So the CI log holds the evidence
 even when the uploaded files cannot be read.
 
+**The tests before a failure.** A test that fails only after some other
+test ran in the same process (state one test leaves behind) is found by
+the order of that process. For each failed test the controller prints,
+at the end of the session, the tests that process ran before it
+(section "tests before each failure", at most ``BEFORE_FAILURE``
+of them), from the order files; xdist and ``--dist worksteal`` put the
+tests in different processes on each run (decision CI-5).
+
 **A native dump on Windows.** Windows Error Reporting keeps no dump on
 the hosted runner (decision K44-3: not even of a deliberate fail-fast).
 When ``SMS_PROCDUMP`` also names Sysinternals ProcDump, each process
@@ -82,6 +90,7 @@ ATTACH_TIMEOUT_S = 30.0  # [s] for ProcDump to attach
 PLUGIN_NAME = "sms-crash-evidence"
 FATAL_MARK = "Qt fatal error:"
 ORDER_LINES = 12  # the order file's last lines in the report
+BEFORE_FAILURE = 40  # at most this many tests before a failed test in the report
 FAULT_LINES = 400  # at most this many lines of a faulthandler file in the report
 
 # Exit codes of a crashed process and what they usually mean (Windows
@@ -235,6 +244,7 @@ class CrashEvidence:
         if attached:
             self.order.write(f"{_now()} {attached}\n")
         self.crashed: list[tuple[str, int | None, object]] = []  # the controller's: (worker, exit code, error)
+        self.failed: list[tuple[str, str]] = []  # the controller's: (worker, node ID) of each failed test
         self._previous_qt = None
         self._qt_installed = False
 
@@ -328,6 +338,32 @@ class CrashEvidence:
         self.crashed.append((worker, code, error))
         self.order.write(f"{_now()} worker {worker} down: {error}; exit code {describe_exit_code(code)}\n")
 
+    def pytest_runtest_logreport(self, report) -> None:
+        if report.failed and self.worker == "main":
+            node = getattr(report, "node", None)  # xdist's worker that ran it; none without xdist
+            worker = getattr(getattr(node, "gateway", None), "id", None) or "main"
+            if (worker, report.nodeid) not in self.failed:
+                self.failed.append((worker, report.nodeid))
+
+    def tests_before(self, worker: str, nodeid: str) -> list[str]:
+        """The tests that ``worker``'s process started before ``nodeid``,
+        oldest first, at most ``BEFORE_FAILURE`` (from its order file)."""
+        for order in sorted(self.folder.glob(f"{worker}-*.order.log")):
+            started = [line.split(" start ", 1)[1] for line in _tail(order, 1 << 30) if " start " in line]
+            if nodeid in started:
+                index = len(started) - 1 - started[::-1].index(nodeid)
+                return started[max(0, index - BEFORE_FAILURE):index]
+        return []
+
+    def failure_lines(self) -> list[str]:
+        """The controller's report of the tests before each failed test."""
+        lines: list[str] = []
+        for worker, nodeid in self.failed:
+            before = self.tests_before(worker, nodeid)
+            lines.append(f"{nodeid} failed in worker {worker} after {len(before)} test(s) listed here, oldest first:")
+            lines.extend(f"  {test}" for test in before)
+        return lines
+
     def report_lines(self) -> list[str]:
         """The controller's report of the workers that went down."""
         lines: list[str] = []
@@ -349,12 +385,12 @@ class CrashEvidence:
         return lines
 
     def pytest_terminal_summary(self, terminalreporter) -> None:
-        lines = self.report_lines()
-        if not lines:
-            return
-        terminalreporter.section("crash evidence (SRelD K-44)", sep="=")
-        for line in lines:
-            terminalreporter.write_line(line)
+        for title, lines in (("tests before each failure", self.failure_lines()),
+                             ("crash evidence (SRelD K-44)", self.report_lines())):
+            if lines:
+                terminalreporter.section(title, sep="=")
+                for line in lines:
+                    terminalreporter.write_line(line)
         sys.stdout.flush()
 
 

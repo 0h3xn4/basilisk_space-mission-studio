@@ -259,21 +259,25 @@ another branch starts no run (decision CI-1). The jobs:
 | `platforms (windows-latest, K/5)` | `windows-latest`, Python 3.14 | Reference data download and a fifth of the suite each (`--shard K/5`); in shard 1 also the 3D View tests and the network audit |
 
 **How the shards are made** (decision CI-5). `--shard K/N` shares the
-tests out by their measured time, kept per platform in
-[`tests/shard_durations.json`](../../tests/shard_durations.json) for each
-test of a second or more (any other test counts as 0.3 s). Longest
-first, each test goes to the shard with the least time so far, so the
-shards end near the same time. A shard starts its tests of 30 s or more
-first, and `pytest-xdist --dist worksteal` lets an idle worker take
-queued tests from a busy one. Each test job prints its slowest tests
-and a `DURATION <seconds> <node ID>` line for each test of a second or
-more ("Test times" step), and warns about a test of a minute or more
-that the file does not know. To refresh the file, save the logs of the
-`test` and `platforms` jobs of a green run and run
+tests out by their measured time. The times are in
+[`tests/shard_durations.json`](../../tests/shard_durations.json), per
+platform, for each test of a second or more. Any other test counts as
+0.3 s. Longest first, each test goes to the shard with the least time so
+far, so the shards end near the same time.
+
+A shard starts its tests of 30 s or more first. With
+`pytest-xdist --dist worksteal`, an idle worker takes queued tests from a
+busy one. The "Test times" step of each test job prints the slowest
+tests. It also prints one `DURATION <seconds> <node ID>` line for each
+test of a second or more. It warns about a test of a minute or more that
+the file does not know.
+
+To refresh the file, save the logs of the `test` and `platforms` jobs of
+a green run. Then run
 `python scripts/test_durations.py update --platform linux <Linux logs>`
-and `--platform windows <Windows logs>`. A new test that the file does
-not know yet still runs in exactly one shard; it only makes the shards
-less even until the next refresh.
+and the same with `--platform windows <Windows logs>`. A new test that
+the file does not know still runs in exactly one shard. It only makes
+the shards less even until the next refresh.
 
 **Reference data downloads.** The `test` and `platforms` jobs download
 four sets of data, each in its own step. They are the support data

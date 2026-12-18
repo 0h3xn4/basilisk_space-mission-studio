@@ -61,12 +61,16 @@ def test_the_shards_end_near_the_same_total():
 
 
 def test_the_long_tests_start_first_and_the_rest_keep_their_order():
+    """A shard's tests of FIRST_FROM_S or more move to the front, longest
+    first; the other tests keep their collected order."""
     items = ["t1", "t2", "t3", "t4", "t5"]
     durations = {"t4": 40.0, "t2": 600.0, "t3": 5.0}  # [s]
     assert shards.long_first(items, durations) == ["t2", "t4", "t1", "t3", "t5"]
 
 
 def test_the_durations_file_lists_both_platforms_from_a_second_up():
+    """tests/shard_durations.json holds measured times for Linux and for
+    Windows, each a second or more, and each platform reads its own."""
     for platform in ("linux", "windows"):
         durations = shards.load_durations(platform)
         assert durations and min(durations.values()) >= shards.LISTED_FROM_S

@@ -645,15 +645,15 @@ def test_33_the_thermal_cases_keep_the_bus_warm_and_safe_mode_needs_the_heater()
 
 
 @pytest.mark.slow
-def test_34_the_wings_turn_with_the_run_and_the_monte_carlo_keeps_the_battery_in_range():
+def test_34_the_wings_turn_with_the_run_and_every_case_keeps_the_battery_in_range():
     """Template 34's flexible wings as thermal nodes: the run records each
     hinge angle (0.012 deg at most, in the Sun-safe turn), the cases are
     orbit-periodic with their energy balance closed and a step check under
     0.5 K, each wing swings between about -48 and 89 degC, the meshed bus
     averages 11 to 16 degC with its elements within 6 to 24.5 degC, and the
-    battery stays at 22 to 26.5 degC; the hot case's Monte Carlo (20 runs,
-    seed 34) keeps the battery under its 30 degC limit in every run, and
-    the same seed gives the same temperatures."""
+    battery stays at 22 to 26.5 degC. The hot case's Monte Carlo is the
+    next test's (one test of both held a CI runner for 43 minutes, decision
+    CI-5)."""
     import numpy as np
 
     from spacemissionstudio import api
@@ -675,13 +675,36 @@ def test_34_the_wings_turn_with_the_run_and_the_monte_carlo_keeps_the_battery_in
     wing = by["hot"]["solar array wing-1"]
     assert wing.min_c == pytest.approx(-44.7, abs=1.0) and wing.max_c == pytest.approx(88.7, abs=1.0)
     assert by["nominal"]["solar array wing-1"].min_c == pytest.approx(-47.9, abs=1.0)
+
+
+@pytest.mark.slow
+def test_34_the_hot_case_monte_carlo_keeps_the_battery_under_its_limit_and_repeats_by_seed():
+    """Template 34's hot-case thermal Monte Carlo (20 runs, seed 34) on
+    its run keeps the battery under its 30 degC operating limit in every
+    run, counted as 0 of 20 outside, and the same seed gives the same
+    temperatures: a second Monte Carlo of its first two runs (the draws
+    are made in run order from the seed, so they are the same draws)
+    solves them to the same temperatures. Two runs, not all 20 again: the
+    full reproducibility check is test_thermal_studies.py's (decision
+    CI-5)."""
+    import copy
+
+    import numpy as np
+
+    from spacemissionstudio import api
+    from spacemissionstudio.thermal import analysis, sweeps
+
+    scenario = _template("34")
+    result = _run(scenario)
     batch = api.thermal_monte_carlo(scenario, result)
     warm = batch.temperatures_c["battery"].max(axis=1) > 30.0
     assert len(batch.runs) == 20 and not batch.failed and int(warm.sum()) == 0
     battery = next(row for row in batch.node_limits if (row["node"], row["range"]) == ("battery", "operating"))
     assert (battery["outside"], battery["evaluated"], battery["high_c"]) == (0, 20, 30.0)  # B4 counts them
-    assert np.array_equal(api.thermal_monte_carlo(scenario, result).temperatures_c["battery"],
-                          batch.temperatures_c["battery"])
+    prepared = analysis.prepare(scenario, result, "microsat-2")
+    again = sweeps.monte_carlo(prepared, copy.replace(prepared.spacecraft.thermal.monte_carlo, runs=2))
+    assert again.runs == [0, 1] and not again.failed
+    assert np.array_equal(again.temperatures_c["battery"], batch.temperatures_c["battery"][:2])
 
 
 def test_35_a_week_of_operations_fills_the_memory_faster_than_the_contacts_empty_it():
