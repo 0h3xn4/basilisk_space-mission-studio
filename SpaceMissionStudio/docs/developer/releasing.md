@@ -1262,8 +1262,8 @@ The record of the publication sets the front-page `README.md` to
 2.28.0.
 
 2.29.0 was prepared on 2026-12-18 by this checklist, on the release
-pull request's branch from `develop` at `92399d3`: the work since the
-2.28.0 tag, #482 to #496 (meshed thermal models and the Generate dialog,
+pull request's branch from `develop` at `0437f52`: the work since the
+2.28.0 tag, #482 to #498 (meshed thermal models and the Generate dialog,
 thermal wave 2, the 3D model editor slices S5 to S12, the flight
 software and SIL slices, Home in about 1 s, the template
 recreatability fixes and the lifetime against altitude). It is a minor release
