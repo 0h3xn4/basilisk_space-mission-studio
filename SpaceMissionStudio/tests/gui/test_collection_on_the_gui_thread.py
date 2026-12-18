@@ -36,6 +36,8 @@ _TEMPLATES = Path(__file__).resolve().parents[2] / "spacemissionstudio" / "scena
 
 
 def test_a_test_without_the_mark_collects_on_the_gui_thread_only():
+    """This file has no ``requires_gui`` mark: the automatic collection is
+    off all the same, and the collector runs on the GUI thread."""
     assert background_threads.is_installed() and not gc.isenabled()
 
 
