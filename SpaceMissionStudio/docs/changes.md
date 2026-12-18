@@ -17,6 +17,20 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-18: Sun-tracking solar arrays (42 review I42-05, decisions SAD-1 to SAD-7)
+
+**No number changes for a scenario without a drive** (the golden files
+are byte for byte the same: an array without a drive is built as
+before). Schema version 11 adds a solar array's optional `drive`,
+`drive_max_rate_deg_s` and `drive_initial_angle_deg`, each written only
+when set; the 48 templates change only on their `schema_version` line.
+As at every schema step, that line changes each template's saved text
+and `scenario_sha256` (`tests/data/scenario_hashes.json` is recorded
+again, 96 values). A scenario with a drive records the new series
+`<sc>.solar_array.<array>.drive_angle` and, when it tracks the Sun,
+`.sun_angle`. Checked with `tests/test_array_drive.py` and the full
+suite.
+
 ## 2026-12-18: the altitude sweep example uses the app's sweep (decision LS-7)
 
 **Only `examples/altitude_lifetime_sweep.py` changes; no number the app
