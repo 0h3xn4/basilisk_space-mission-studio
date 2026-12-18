@@ -25,6 +25,8 @@ widgets are in :mod:`gui.thermal_workspace`, the kept solves in
 
 from __future__ import annotations
 
+import weakref
+
 from PySide6.QtCore import QEvent, QObject, QTimer
 
 from .feedback import show_toast
@@ -42,17 +44,20 @@ def _run_number(name: str) -> int | None:
 
 
 class _StateWatch(QObject):
-    """Calls ``callback`` when ``widget`` is turned on or off or its tooltip
+    """Calls ``callback`` (a bound method, held weakly: the window must be
+    freed once closed) when ``widget`` is turned on or off or its tooltip
     changes (the thermal page's Solve, which says why it is off)."""
 
     def __init__(self, widget, callback) -> None:
         super().__init__(widget)
-        self._callback = callback
+        self._callback = weakref.WeakMethod(callback)
         widget.installEventFilter(self)
 
     def eventFilter(self, _watched, event) -> bool:  # noqa: N802 -- Qt API name
         if event.type() in (QEvent.Type.EnabledChange, QEvent.Type.ToolTipChange):
-            self._callback()
+            callback = self._callback()
+            if callback is not None:
+                callback()
         return False
 
 
@@ -70,6 +75,12 @@ class ThermalMixin:
         self._thermal_strip_timer.setSingleShot(True)
         self._thermal_strip_timer.setInterval(0)  # [ms] once per turn of the event loop, however many changes
         self._thermal_strip_timer.timeout.connect(self._refresh_thermal_strip)
+        # A page cleared shows its kept solve a turn later. A timer of the window's own, not
+        # QTimer.singleShot with a bound method: a shot not yet fired held the window alive.
+        self._thermal_kept_timer = QTimer(self)
+        self._thermal_kept_timer.setSingleShot(True)
+        self._thermal_kept_timer.setInterval(0)  # [ms]
+        self._thermal_kept_timer.timeout.connect(self._show_kept_thermal_solve)
         workspace.set_form_provider(self.scenario_editor.thermal_form)
         workspace.solve_shown.connect(self._show_thermal_solve_part)
         workspace.results_shown.connect(self._show_thermal_results_part)
@@ -199,7 +210,7 @@ class ThermalMixin:
             if snapshot is not None:
                 self.thermal_solves.keep(snapshot, self._open_serial)
         else:
-            QTimer.singleShot(0, self, self._show_kept_thermal_solve)
+            self._thermal_kept_timer.start()
         self._thermal_strip_later()
 
     def _show_kept_thermal_solve(self) -> None:
