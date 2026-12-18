@@ -139,18 +139,21 @@ def test_the_readouts_show_the_snapshot_and_keep_the_selection_while_time_moves(
     assert panel.sheet.value("Hottest at") == "panel"
     model = panel.table.model
     assert list(model.headers) == list(HEADERS)
-    assert model.rows[0].cells == ["battery", "8.0", "5.0", "35.0", "-2.0", "below operating", "on (4.0 W)", "pinned"]
-    assert model.rows[0].marks[5][0] == "triangle-alert" and model.rows[0].marks[4][1] == "status.caution"
-    assert model.rows[1].cells[5] == "no limits"
+    assert model.rows[0].cells == ["battery", "8.0", "5.0 to 35.0", "-2.0", "below operating", "on (4.0 W)"]
+    assert model.rows[0].marks[4][0] == "triangle-alert" and model.rows[0].marks[3][1] == "status.caution"
+    assert model.rows[0].marks[0][0] == "pin" and model.rows[1].cells[4] == "no limits"
     panel.table.view.selectRow(1)
-    panel.show_snapshot(snapshot(case, 6, prepared))
-    assert model.rows[0].cells[1] == "23.0" and model.rows[0].cells[7] == ""
+    panel.show_snapshot(snapshot(case, 6, prepared), pinned=["battery"])
+    assert model.rows[0].cells[1] == "23.0" and model.rows[0].marks[0][0] == "pin"
     assert [i.row() for i in panel.table.view.selectionModel().selectedRows()] == [1]
+    panel.show_snapshot(snapshot(case, 6, prepared))  # unpinned: the table is set again, sized for the names
+    assert 0 not in model.rows[0].marks
+    panel.table.view.selectRow(1)
     with qtbot.waitSignal(panel.pin_toggled) as asked:
         panel.pin_button.click()
     assert asked.args == ["panel"]
     panel.set_pinning(False)
-    assert panel.pin_button.isHidden() and panel.table.view.isColumnHidden(len(HEADERS) - 1)
+    assert panel.pin_button.isHidden()
 
 
 # -- a meshed solve --------------------------------------------------------------------------------------------
@@ -248,7 +251,7 @@ def test_the_viewer_shows_numbers_labels_and_one_scale(qtbot, meshed):
     assert any(t.startswith("<b>battery</b>") and "°C" in t for t in texts)
     rows = viewer.readouts.table.model.rows
     assert [row.cells[0] for row in rows] == list(case.network.names)
-    assert next(row for row in rows if row.cells[0] == "battery").cells[7] == "pinned"
+    assert next(row for row in rows if row.cells[0] == "battery").marks[0][0] == "pin"
     viewer.toggle_pin("battery")
     assert viewer.pinned == [] and len(viewer.model_view.figure.layout.scene.annotations) == 2
     viewer.markers_check.setChecked(False)
@@ -276,7 +279,7 @@ def test_the_time_bar_plays_and_moves_with_the_time_cursor(qtbot, meshed):
     cursor.set_time(float(case.time_s[300]) + 0.1)
     assert viewer.time_slider.value() == 300 and viewer.time_label.text().startswith("T+")
     viewer.redraw(now=True)
-    assert viewer.readouts.sheet.value("Time") == viewer.time_label.text()
+    assert viewer.time_label.text() == f"{viewer.readouts.sheet.value('Time')} · {case.time_s[300] / 3600.0:.2f} h"
     assert viewer.temperature_map().caption.startswith("Temperature [°C], case hot, t = ")
     viewer.toggle_play()
     assert viewer.is_playing() and viewer.play_button.text() == "Pause"

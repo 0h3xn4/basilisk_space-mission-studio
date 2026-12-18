@@ -42,7 +42,7 @@ Run › Thermal's 3D model tab.
 The map, the readouts and the labels are made on the GUI thread within
 its 50 ms (the meshed map: ``tests/gui/test_thermal_map.py``); changes
 that come quickly (a slider dragged, playing) are drawn once per
-:data:`_REDRAW_MS`.
+:data:`_REDRAW_MS`; a control's change is drawn at once.
 """
 
 from __future__ import annotations
@@ -65,7 +65,7 @@ _REDRAW_MS = 60  # [ms] changes within this time are drawn once
 _PLAY_MS = 250  # [ms] one step of playback
 _PLAY_STEPS = 120  # [-] a whole case plays in about this many steps (30 s)
 _MODEL_HEIGHT_PX = 240  # [px] the view's least height (the page fits a 720 px window)
-_READOUTS_WIDTH_PX = 460  # [px] the readouts' width at first
+_READOUTS_WIDTH_PX = 500  # [px] the readouts' width at first
 
 
 class ThermalViewer(QWidget):
@@ -130,7 +130,7 @@ class ThermalViewer(QWidget):
         self.colour_combo.addItems(MODES)
         self.colour_combo.setToolTip("Which temperature colours each element: its hottest, coldest or mean over "
                                      "the run, or at the time of the time bar")
-        self.colour_combo.currentTextChanged.connect(lambda _text: self.redraw())
+        self.colour_combo.currentTextChanged.connect(lambda _text: self.redraw(now=True))
         row.addWidget(self.colour_combo)
         self.play_button = QPushButton(icon("play"), "Play")
         set_role(self.play_button, variant="secondary")
@@ -204,13 +204,13 @@ class ThermalViewer(QWidget):
         self.edges_check = QCheckBox("Element edges")
         self.edges_check.setChecked(True)
         self.edges_check.setToolTip("Draw the outline of each thermal element")
-        self.edges_check.toggled.connect(lambda _on: self.redraw())
+        self.edges_check.toggled.connect(lambda _on: self.redraw(now=True))
         row.addWidget(self.edges_check)
         self.markers_check = QCheckBox("Hottest and coldest")
         self.markers_check.setChecked(True)
         self.markers_check.setToolTip("Label the elements with the highest and the lowest temperature shown: the "
                                       "hottest and coldest now with 'At a time', else of the quantity shown")
-        self.markers_check.toggled.connect(lambda _on: self.redraw())
+        self.markers_check.toggled.connect(lambda _on: self.redraw(now=True))
         row.addWidget(self.markers_check)
         # Not "Save...": the page has one Save... (UI-44), and a picture of the view is an export of it.
         self.save_map_button = QPushButton("Export picture…")
@@ -320,8 +320,18 @@ class ThermalViewer(QWidget):
             self.colour_combo.blockSignals(True)
             self.colour_combo.setCurrentText(AT_A_TIME)  # a time chosen: its temperatures
             self.colour_combo.blockSignals(False)
+        self._show_time()
         self._move_cursor()
         self.redraw()
+
+    def _show_time(self) -> None:
+        """The time bar's label: the elapsed time as a clock and in hours (as
+        the map's caption gives it)."""
+        if self.case is None:
+            self.time_label.setText("")
+            return
+        seconds = float(self.case.time_s[self.index()])
+        self.time_label.setText(f"{clock_text(seconds)} · {seconds / 3600.0:.2f} h")
 
     def _move_cursor(self) -> None:
         if self._time_cursor is None or self.case is None or self._following_cursor:
@@ -398,7 +408,7 @@ class ThermalViewer(QWidget):
     def _on_scale(self) -> None:
         options = self.map_options()
         scale_settings().set(options["bands"], options["palette"], options["fixed_range"])
-        self.redraw()
+        self.redraw(now=True)
 
     def activate(self) -> None:
         """The tab is shown: make the web view (the first time) and draw."""
@@ -429,11 +439,10 @@ class ThermalViewer(QWidget):
     def _draw(self) -> None:
         case = self.case
         at_time = self.colour_combo.currentText() == AT_A_TIME
+        self._show_time()
         if case is None:
-            self.time_label.setText("")
             self.readouts.show_snapshot(None)
             return
-        self.time_label.setText(clock_text(float(case.time_s[self.index()])))
         shot = self.snapshot()
         self.readouts.show_snapshot(shot, self.pinned)
         if not self._active or self.model_view is None:

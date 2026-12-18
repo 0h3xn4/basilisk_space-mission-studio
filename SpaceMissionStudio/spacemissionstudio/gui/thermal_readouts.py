@@ -23,8 +23,9 @@ in the style of STK's data displays.
   heaters' power, and the hottest and coldest element with where they are.
 - **Nodes** (a table): every named node's temperature now, its coldest
   and hottest over the run, its margin to the nearer limit now, its
-  status in words with its icon, its heaters on or off, and whether its
-  label is pinned in the 3D view. A double click pins or unpins a node.
+  status in words with its icon and its heaters on or off; a pin marks a
+  node whose label is pinned in the 3D view. A double click pins or
+  unpins a node.
 
 The numbers come from ``thermal_map.snapshot`` (no Qt); the panel only
 shows them. Updating it at a new time changes only the cells' texts, so
@@ -44,8 +45,8 @@ from .thermal_map import DEFAULT_BANDS, STATUS_LOOK, CaseScale, Snapshot, case_s
 from .value_sheet import ValueSheet
 
 #: The node table's columns (units in the headers, CLAUDE.md design rule 4).
-HEADERS = ("Node", "Now [degC]", "Min [degC]", "Max [degC]", "Margin [K]", "Status", "Heater", "Label")
-NUMERIC = (1, 2, 3, 4)
+HEADERS = ("Node", "Now [degC]", "Range [degC]", "Margin [K]", "Status", "Heater")
+NUMERIC = (1, 2, 3)
 _SHEET_NAMES = ("Time", "Sun", "Heater power", "Hottest", "Hottest at", "Coldest", "Coldest at")
 
 
@@ -70,15 +71,20 @@ def sheet_rows(shot: Snapshot) -> list[tuple[str, str, str]]:
 
 def node_rows(shot: Snapshot, pinned: Sequence[str] = ()) -> list[Row]:
     """The node table's rows of ``shot``: numbers with their sort keys, the
-    status as a word behind its icon, the margin marked when negative."""
+    range over the run as "low to high", the status as a word behind its
+    icon, the margin marked when negative, a pinned node behind a pin."""
     rows = []
     for node in shot.nodes:
         icon_name, ink = STATUS_LOOK.get(node.status, STATUS_LOOK["none"])
         text_ink = "text.primary" if node.status == "within" else (f"{ink}.text" if ink.startswith("status.") else ink)
-        marks = {5: (icon_name, ink, text_ink)}
+        marks = {4: (icon_name, ink, text_ink)}
         margin = "" if node.margin_k is None else f"{node.margin_k:+.1f}"
         if node.margin_k is not None and node.margin_k < 0.0:
-            marks[4] = (icon_name, ink, text_ink)  # outside its limit now: the icon and the status's ink
+            marks[3] = (icon_name, ink, text_ink)  # outside its limit now: the icon and the status's ink
+        tooltips = {}
+        if node.name in pinned:
+            marks[0] = ("pin", "text.secondary", "text.primary")
+            tooltips[0] = f"{node.name}: its label is pinned in the 3D view"
         status = "no limits" if node.status == "none" else node.status
         limits = []
         if node.operating_c is not None:
@@ -86,26 +92,29 @@ def node_rows(shot: Snapshot, pinned: Sequence[str] = ()) -> list[Row]:
         if node.survival_c is not None:
             limits.append(f"survival {node.survival_c[0]:.1f} to {node.survival_c[1]:.1f} °C")
         tip = "; ".join(limits) or "No limits set for this node"
+        tooltips.update({2: "The coldest and the hottest over the run", 3: tip, 4: tip})
         heater = node.heater + (f" ({node.heater_w:.1f} W)" if node.heater == "on" else "")
-        rows.append(Row([node.name, f"{node.now_c:.1f}", f"{node.min_c:.1f}", f"{node.max_c:.1f}", margin, status,
-                         heater, "pinned" if node.name in pinned else ""],
-                        tooltips={4: tip, 5: tip},
-                        keys=[node.name, node.now_c, node.min_c, node.max_c,
-                              float("inf") if node.margin_k is None else node.margin_k, status, heater,
-                              node.name in pinned],
+        rows.append(Row([node.name, f"{node.now_c:.1f}", f"{node.min_c:.1f} to {node.max_c:.1f}", margin, status,
+                         heater],
+                        tooltips=tooltips,
+                        keys=[node.name, node.now_c, node.min_c,
+                              float("inf") if node.margin_k is None else node.margin_k, status, heater],
                         marks=marks))
     return rows
 
 
-def update_rows(table: DataTable, headers: Sequence[str], rows: list[Row], numeric: Sequence[int] = ()) -> None:
+def update_rows(table: DataTable, headers: Sequence[str], rows: list[Row], numeric: Sequence[int] = (),
+                stretch: int = 0) -> None:
     """Show ``rows`` in ``table``: when the same nodes are listed under the
-    same headers, only the cells change (the selection, the sort and the
-    scroll position stay); otherwise the table is set again."""
+    same headers, with the same marks on their first cell (a pin), only the
+    cells change (the selection, the sort and the scroll position stay);
+    otherwise the table is set again, its columns sized for the new rows."""
     model = table.model
     same = (list(model.headers) == list(headers) and len(model.rows) == len(rows)
-            and all(old.cells[0] == new.cells[0] for old, new in zip(model.rows, rows)))
+            and all(old.cells[0] == new.cells[0] and (0 in old.marks) == (0 in new.marks)
+                    for old, new in zip(model.rows, rows)))
     if not same:
-        table.set_table(headers, rows, numeric=numeric)
+        table.set_table(headers, rows, numeric=numeric, stretch=stretch)
         return
     model.rows = list(rows)
     if rows:
@@ -144,29 +153,22 @@ class ThermalReadouts(QWidget):
         column.addWidget(self.table, 1)
         self.shot: Snapshot | None = None
         self.pinned: list[str] = []
-        self._pinning = True
 
     def set_pinning(self, on: bool) -> None:
-        """Offer pinning (the Pin label button and the Label column) or not
-        (Results › 3D View, which has no labels to pin)."""
+        """Offer pinning (the Pin label button) or not (Results › 3D View,
+        which has no labels to pin)."""
         self.pin_button.setVisible(on)
-        self._pinning = on
-        self._hide_label_column()
-
-    def _hide_label_column(self) -> None:
-        if len(self.table.model.headers) == len(HEADERS):
-            self.table.view.setColumnHidden(len(HEADERS) - 1, not self._pinning)
 
     def show_snapshot(self, shot: Snapshot | None, pinned: Sequence[str] = ()) -> None:
         """Show ``shot`` (None: nothing), with ``pinned`` nodes' labels marked."""
         self.shot, self.pinned = shot, list(pinned)
         if shot is None:
             self.sheet.update_values([(name, "-", "") for name in _SHEET_NAMES])
-            self.table.set_table(HEADERS, [], numeric=NUMERIC)
+            self.table.set_table(HEADERS, [], numeric=NUMERIC, stretch=len(HEADERS) - 1)
             return
         self.sheet.update_values(sheet_rows(shot))
-        update_rows(self.table, HEADERS, node_rows(shot, self.pinned), NUMERIC)
-        self._hide_label_column()
+        # The heaters' column takes the width left: the nodes' names are measured whole, a pin included.
+        update_rows(self.table, HEADERS, node_rows(shot, self.pinned), NUMERIC, stretch=len(HEADERS) - 1)
 
     def node_at(self, row: int) -> str | None:
         rows = self.table.model.rows

@@ -398,7 +398,7 @@ bar. **Readouts** shows or hides them.
 | Part | What it shows |
 |---|---|
 | **At this time** | The time since the start of the run, **sunlit** or **eclipse**, the power of the heaters that are on [W], and the hottest and the coldest element with where they are |
-| **Nodes** | Each node: its temperature now, its coldest and hottest over the run [°C], its margin to the nearer limit now [K] (negative: outside), its status in words with an icon (**within**, **below operating**, **above survival**, ...), its heaters **on** or **off**, and whether its label is pinned |
+| **Nodes** | Each node: its temperature now, its coldest and hottest over the run [°C], its margin to the nearer limit now [K] (negative: outside), its status in words with an icon (**within**, **below operating**, **above survival**, ...), its heaters **on** or **off**. A pin marks a node whose label is pinned |
 
 To pin a node's label in the view, click one of its elements. You can
 also double-click the node in the table, or select it and click

@@ -516,9 +516,9 @@ def node_anchor(made: CaseField, node: str) -> np.ndarray | None:
 #: The marker labels' words per colour mode: (the highest value shown, the lowest).
 MARKER_TITLES = {MODES[0]: ("Highest maximum", "Lowest maximum"), MODES[1]: ("Highest minimum", "Lowest minimum"),
                  MODES[2]: ("Highest mean", "Lowest mean"), MODES[3]: ("Hottest", "Coldest")}
-# Where the labels sit from their point [px]: the markers up left and down right, pinned labels round about.
-_MARKER_OFFSETS = ((-90, -70), (90, 70))
-_PIN_OFFSETS = ((100, -40), (-100, 40), (110, 30), (-110, -30), (60, -90), (-60, 90))
+# Where the labels sit from their point [px]: the markers on the left, the pinned labels on the right.
+_MARKER_OFFSETS = ((-110, -80), (-110, 80))  # on the left
+_PIN_OFFSETS = ((120, -70), (120, 60), (150, -5), (90, -120), (90, 120), (170, 40))  # on the right
 
 
 def map_annotations(made: CaseField, shot: Snapshot, markers: bool = True, pinned=(), values: np.ndarray | None = None,
