@@ -3017,9 +3017,9 @@ See [Fly a formation with relative orbital elements](docs/user-manual/roe-format
 
 **Results › Relative Motion** shows one spacecraft (the *deputy*) as
 seen from another (the *chief*). The tab is there after a run with two
-spacecraft or more. It needs no setting in the scenario: the app works
-out the relative states from the positions and velocities of the run,
-and adds nothing to the run's results.
+spacecraft or more. It needs no setting in the scenario. The app works
+out the relative states from the positions and velocities of the run.
+It adds nothing to the run's results.
 
 The frame turns with the chief. It is the chief's Hill frame: **R-bar**
 radial, out from the central body; **V-bar** along-track, the way the
@@ -3035,13 +3035,14 @@ are the Clohessy-Wiltshire coordinates.
 | **Save CSV...** | The relative position, velocity, range and range rate, with the run's provenance beside the file |
 
 The sheet on the left gives the closest approach and its time (UTC),
-the greatest range, the range at the end, the span on each axis, and
-how often and how long the deputy was inside the keep-out sphere. The
+the greatest range and the range at the end. It also gives the span on
+each axis, and how often and how long the deputy was inside the
+keep-out sphere. The
 time cursor of the plots and the Timeline moves the deputy's marker.
 
-Measured on template 29 (impulsive law, 4 days): closest approach
-281 m, greatest range 4.50 km while the follower moves to its helix,
-and a helix 658 m radially by 597 m cross-track. With the 200 m
+Measured on template 29 (impulsive law, 4 days): the closest approach
+is 281 m. The greatest range is 4.50 km, while the follower moves to
+its helix. The helix is 658 m radially by 597 m cross-track. With the 200 m
 keep-out sphere, the follower never enters it.
 
 ### Optical navigation
