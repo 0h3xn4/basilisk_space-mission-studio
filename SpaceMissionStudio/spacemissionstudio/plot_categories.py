@@ -155,12 +155,6 @@ def _vector_display(name: str) -> SeriesDisplay | None:
         return SeriesDisplay("Position in the Small Body's Frame", "Position", "km", 1e-3, dict(_XYZ_LABELS))
     if name.endswith(".small_body.distance"):
         return SeriesDisplay("Distance from the Small Body's Centre", "Distance", "km", 1e-3, {"r": "Distance"})
-    if name.endswith(".libration.position_R"):
-        return SeriesDisplay("Position from the Libration Point (Rotating Frame)", "Position", "km", 1e-3,
-                             dict(_XYZ_LABELS))
-    if name.endswith(".libration.distance"):
-        return SeriesDisplay("Distance from the Libration Point", "Distance", "km", 1e-3,
-                             {"distance": "Distance"})
     if name.endswith(".attitude_sigma_BN"):
         return SeriesDisplay("Attitude (MRP, Body to Inertial)", "MRP component", "-")
     if name.endswith(".body_rate_omega_BN_B"):
@@ -197,6 +191,17 @@ def _vector_display(name: str) -> SeriesDisplay | None:
     if name.endswith(".eclipse.illumination_factor"):
         return SeriesDisplay("Sunlight (Eclipse)", "Fraction of full Sun", "-", 1.0,
                               {"illumination_factor": "Sunlight"})
+    return None
+
+
+def _libration_display(name: str) -> SeriesDisplay | None:
+    """A libration-point orbit's rotating-frame series (engine.libration_series), in km."""
+    if name.endswith(".libration.position_R"):
+        return SeriesDisplay("Position from the Libration Point (Rotating Frame)", "Position", "km", 1e-3,
+                             dict(_XYZ_LABELS))
+    if name.endswith(".libration.distance"):
+        return SeriesDisplay("Distance from the Libration Point", "Distance", "km", 1e-3,
+                             {"distance": "Distance"})
     return None
 
 
@@ -517,7 +522,7 @@ def categorize(name: str, series: TimeSeries) -> SeriesDisplay | None:
     series still renders reasonably -- exactly as it would have before
     this feature existed -- rather than erroring or looking unfinished.
     """
-    for fn in (_vector_display, _orbit_element_display, _controller_display, _comms_and_thermal_display,
+    for fn in (_vector_display, _libration_display, _orbit_element_display, _controller_display, _comms_and_thermal_display,
                _access_pair_display, _monte_carlo_display, _data_handling_display, _solar_array_display,
                _optical_navigation_display, _landmark_navigation_display):
         result = fn(name)

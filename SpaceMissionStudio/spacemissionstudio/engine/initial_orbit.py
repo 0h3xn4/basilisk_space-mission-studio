@@ -91,9 +91,9 @@ def orbit_ic_to_rv(mu: float, orbit: OrbitIC, epoch_utc: str | None = None):
             raise SimulationServiceError("a libration-point orbit needs the scenario epoch: its start state "
                                          "depends on where the Sun and the Moon are")
         try:
-            return libration.initial_state(orbit.libration_system, orbit.libration_point, orbit.libration_family,
-                                           orbit.libration_amplitude_km, orbit.libration_branch,
-                                           orbit.libration_phase_deg, epoch_utc)
+            return libration.initial_state(str(orbit.libration_system), str(orbit.libration_point),
+                                           str(orbit.libration_family), float(orbit.libration_amplitude_km or 0.0),
+                                           orbit.libration_branch, orbit.libration_phase_deg, epoch_utc)
         except libration.LibrationError as exc:
             raise SimulationServiceError(f"libration-point orbit: {exc}") from exc
 

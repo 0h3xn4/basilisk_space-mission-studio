@@ -133,13 +133,12 @@ def to_classical(orbit: OrbitIC, central_body: str = "earth", epoch_utc: str | N
     if not 0.0 <= oe.e < 1.0 or oe.a <= 0.0:
         raise OrbitConversionError(f"this state is not an elliptical orbit (e = {oe.e:.4g}): it has no classical "
                                    "elements of the kind the editor takes")
-    if anomaly_type == "mean":
-        anomaly = {"mean_anomaly_deg": _degrees(orbital_motion.E2M(orbital_motion.f2E(oe.f, oe.e), oe.e))}
-    else:
-        anomaly = {"true_anomaly_deg": _degrees(oe.f)}
+    mean = anomaly_type == "mean"
+    anomaly_deg = _degrees(orbital_motion.E2M(orbital_motion.f2E(oe.f, oe.e), oe.e) if mean else oe.f)
     return OrbitIC(type="classical_elements", semi_major_axis_km=float(oe.a) / 1e3, eccentricity=float(oe.e),
                    inclination_deg=math.degrees(float(oe.i)), raan_deg=_degrees(oe.Omega),
-                   arg_periapsis_deg=_degrees(oe.omega), anomaly_type=anomaly_type, **anomaly)
+                   arg_periapsis_deg=_degrees(oe.omega), anomaly_type=anomaly_type,
+                   true_anomaly_deg=None if mean else anomaly_deg, mean_anomaly_deg=anomaly_deg if mean else None)
 
 
 def convert(orbit: OrbitIC, to_type: str, central_body: str = "earth", epoch_utc: str | None = None,

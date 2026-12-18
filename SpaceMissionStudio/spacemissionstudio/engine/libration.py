@@ -366,7 +366,7 @@ def correct(s0, mu: float, planar: bool):
         s[2] = 0.0
     for _ in range(_MAX_ITERATIONS):
         t_half, sf, phi = _half_orbit(s, mu)
-        ax, ay, az, _, _ = _accel(*sf[:5], mu)
+        ax, ay, az, _, _ = _accel(sf[0], sf[1], sf[2], sf[3], sf[4], mu)
         vy = sf[4]
         if planar:
             if abs(sf[3]) < _TOLERANCE:
@@ -456,123 +456,132 @@ _CACHE: dict = {}
 
 def _periodic_orbit(system, point, family, amplitude_km, branch):
     key = (system, point, family, round(amplitude_km, 6), branch)
-    if key in _CACHE:
-        return _CACHE[key]
-    if family not in FAMILIES:
-        raise LibrationError(f"unknown orbit family {family!r}, use one of {FAMILIES}")
-    if branch not in BRANCHES:
-        raise LibrationError(f"unknown halo branch {branch!r}, use one of {BRANCHES}")
-    if not (math.isfinite(amplitude_km) and amplitude_km > 0.0):
-        raise LibrationError("the amplitude must be a number greater than 0 km")
-    mu = mass_ratio(system)
-    g = gamma(mu, point)
-    xl = point_x(mu, point)
-    target = amplitude_km * 1000.0 / MEAN_DISTANCE_M[system]  # [-]
-    if target > 0.9 * g:
-        raise LibrationError(f"the amplitude must be less than {0.9 * g * MEAN_DISTANCE_M[system] / 1000.0:,.0f} km "
-                             f"(0.9 x the distance from the {'Earth' if system == 'sun_earth' else 'Moon'} to "
-                             f"{point})")
-    planar = family == "lyapunov"
+    if key not in _CACHE:
+        if len(_CACHE) > 64:
+            _CACHE.clear()
+        _CACHE[key] = _Family(system, point, family).orbit(amplitude_km, branch)
+    return _CACHE[key]
 
-    def solve(parameter, guess, t_guess):
+
+class _Family:
+    """The halo or planar Lyapunov family of one point: corrects orbits along it (LP-3)."""
+
+    def __init__(self, system: str, point: str, family: str):
+        if family not in FAMILIES:
+            raise LibrationError(f"unknown orbit family {family!r}, use one of {FAMILIES}")
+        self.system, self.point, self.family = system, point, family
+        self.mu = mass_ratio(system)
+        self.g = gamma(self.mu, point)
+        self.xl = point_x(self.mu, point)
+        self.planar = family == "lyapunov"
+
+    def orbit(self, amplitude_km: float, branch: str) -> PeriodicOrbit:
+        if branch not in BRANCHES:
+            raise LibrationError(f"unknown halo branch {branch!r}, use one of {BRANCHES}")
+        if not (math.isfinite(amplitude_km) and amplitude_km > 0.0):
+            raise LibrationError("the amplitude must be a number greater than 0 km")
+        target = amplitude_km * 1000.0 / MEAN_DISTANCE_M[self.system]  # [-]
+        if target > 0.9 * self.g:
+            smaller = "Earth" if self.system == "sun_earth" else "Moon"
+            raise LibrationError(f"the amplitude must be less than {0.9 * self.g * MEAN_DISTANCE_M[self.system] / 1e3:,.0f}"
+                                 f" km (0.9 x the distance from the {smaller} to {self.point})")
+        s0, t_half, sh = self._continue_to(target)
+        return self._finish(s0, t_half, sh, branch)
+
+    def _solve(self, parameter, guess, t_guess):
+        """The corrected orbit whose free start coordinate (x0 - x_L, or z0) is ``parameter``."""
         s = np.array(guess, dtype=float)
-        if planar:
-            s[0] = xl + parameter
-        else:
-            s[2] = parameter
-        s0, t_half = correct(s, mu, planar)
+        s[0 if self.planar else 2] = (self.xl if self.planar else 0.0) + parameter
+        s0, t_half = correct(s, self.mu, self.planar)
         if abs(t_half - t_guess) > 0.2 * t_guess:
             raise LibrationError("the correction jumped to another family of orbits")
-        sh = _half_state(s0, mu)[1]
-        return s0, t_half, sh, _amplitude(s0, sh, t_half, mu, planar, xl)
+        sh = _half_state(s0, self.mu)[1]
+        return s0, t_half, sh, _amplitude(s0, sh, t_half, self.mu, self.planar, self.xl)
 
-    def between(p, known):
+    @staticmethod
+    def _between(p, known):
         """The start state and half period for parameter ``p``, linear in the two latest solutions."""
+        if len(known) == 1:
+            return known[0][1], known[0][2]
         (p1, s1, t1), (p2, s2, t2) = known[-2], known[-1]
         w = (p - p2) / (p1 - p2) if p1 != p2 else 0.0
         return s2 + w * (s1 - s2), t2 + w * (t1 - t2)
 
-    def match(amplitude, known, p_first):
+    def _match(self, amplitude, known, p_first):
         """Secant iteration on the start parameter for one amplitude. ``known``: solved (parameter,
-        state, half period), the latest last."""
+        state, half period), the latest last. Returns ((parameter, state, half period), half state, amp)."""
         known = list(known)
         p_a = p_first
-        guess, t_guess = between(p_a, known) if len(known) > 1 else (known[-1][1], known[-1][2])
-        s0, t_half, sh, amp_a = solve(p_a, guess, t_guess)
+        s0, t_half, sh, last_amp = self._solve(p_a, *self._between(p_a, known))
         known.append((p_a, s0, t_half))
-        p_b = p_a * amplitude / amp_a
-        last_amp = amp_a
+        p_b = p_a * amplitude / last_amp
         for _ in range(30):
-            if abs(last_amp - amplitude) <= 1e-9 * g:
+            if abs(last_amp - amplitude) <= 1e-9 * self.g:
                 return known[-1], sh, last_amp
-            guess, t_guess = between(p_b, known)
-            s0_b, t_half_b, sh_b, amp_b = solve(p_b, guess, t_guess)
+            s0_b, t_half_b, sh, amp_b = self._solve(p_b, *self._between(p_b, known))
             known.append((p_b, s0_b, t_half_b))
             if amp_b == last_amp:
                 break
             p_a, p_b, last_amp = p_b, p_b + (amplitude - amp_b) * (p_b - p_a) / (amp_b - last_amp), amp_b
-            sh = sh_b
         raise LibrationError("no periodic orbit found for this amplitude")
 
-    # Natural-parameter continuation from a small orbit, where the series is a good guess, up to the
-    # amplitude asked for.
-    amplitude = min(target, 0.1 * g)
-    if planar:
-        guess, period_guess = linear_lyapunov(mu, point, amplitude)
-        parameter = guess[0] - xl
-    else:
+    def _first(self, amplitude):
+        """The series' guess for a small orbit and its free start coordinate."""
+        if self.planar:
+            guess, period = linear_lyapunov(self.mu, self.point, amplitude)
+            return guess, period, guess[0] - self.xl
         try:
-            guess, period_guess = richardson_halo(mu, point, amplitude, True)
+            guess, period = richardson_halo(self.mu, self.point, amplitude, True)
         except LibrationError:
             raise LibrationError("no halo orbit of this amplitude near the point") from None
-        parameter = guess[2]
-    (p, s0, t_half), sh, amp = match(amplitude, [(parameter, np.array(guess), period_guess / 2)], parameter)
-    solved = [(p, s0, t_half)]
-    amps = [amp]
-    step = 0.05 * g
-    while amp < target - 1e-9 * g:
-        next_amplitude = min(target, amp + step)
-        if len(solved) > 1:
-            predicted = p + (next_amplitude - amp) * (p - solved[-2][0]) / (amp - amps[-2])
-        else:
-            predicted = p * next_amplitude / amp
-        try:
-            (p_new, s_new, t_new), sh_new, amp_new = match(next_amplitude, solved[-2:], predicted)
-        except (LibrationError, np.linalg.LinAlgError):
-            step /= 2.0
-            if step < 1e-4 * g:
-                raise LibrationError("no periodic orbit found for this amplitude; try a smaller one") from None
-            continue
-        p, s0, t_half, sh, amp = p_new, s_new, t_new, sh_new, amp_new
-        solved.append((p, s0, t_half))
-        amps.append(amp)
-    # Phase 0: the crossing farther from the smaller primary.
-    def distance(state):
-        return math.dist(state[:3], (1 - mu, 0.0, 0.0))
-    start = s0 if distance(s0) >= distance(sh) else sh
-    start = np.array(start[:6])
-    start[1] = start[3] = start[5] = 0.0  # on the x-z plane, crossing it at right angles (to the tolerance)
-    if not planar:
-        # Northern: the largest |z| is above the plane (z > 0).
+        return guess, period, guess[2]
+
+    def _continue_to(self, target):
+        """Natural-parameter continuation from a small orbit, where the series is a good guess, up to the
+        amplitude asked for. Returns (start state, half period, half-period state)."""
+        amplitude = min(target, 0.1 * self.g)
+        guess, period, parameter = self._first(amplitude)
+        (p, s0, t_half), sh, amp = self._match(amplitude, [(parameter, np.array(guess), period / 2)], parameter)
+        solved, amps = [(p, s0, t_half)], [amp]
+        step = 0.05 * self.g
+        while amp < target - 1e-9 * self.g:
+            next_amplitude = min(target, amp + step)
+            slope = (p - solved[-2][0]) / (amp - amps[-2]) if len(solved) > 1 else p / amp
+            try:
+                (p, s0, t_half), sh, amp = self._match(next_amplitude, solved[-2:], p + (next_amplitude - amp) * slope)
+            except (LibrationError, np.linalg.LinAlgError):
+                step /= 2.0
+                if step < 1e-4 * self.g:
+                    raise LibrationError("no periodic orbit found for this amplitude; try a smaller one") from None
+                continue
+            solved.append((p, s0, t_half))
+            amps.append(amp)
+        return s0, t_half, sh
+
+    def _finish(self, s0, t_half, sh, branch) -> PeriodicOrbit:
+        """Phase 0 at the crossing farther from the smaller primary, on the branch asked for, with the
+        orbit's period, extents, Jacobi constant and stability index."""
+        mu = self.mu
+
+        def distance(state):
+            return math.dist(state[:3], (1 - mu, 0.0, 0.0))
+
+        start = np.array((s0 if distance(s0) >= distance(sh) else sh)[:6])
+        start[1] = start[3] = start[5] = 0.0  # on the x-z plane, crossing it at right angles (to the tolerance)
         largest_z = s0[2] if abs(s0[2]) >= abs(sh[2]) else sh[2]
-        if (largest_z > 0) != (branch == "north"):
+        if not self.planar and (largest_z > 0) != (branch == "north"):  # northern: the largest |z| has z > 0
             start[2], start[5] = -start[2], -start[5]
-    period = 2.0 * t_half
-    _, end = propagate(start, period, mu, with_stm=True)
-    monodromy = end[6:].reshape(6, 6)
-    largest = float(np.max(np.abs(np.linalg.eigvals(monodromy))))
-    extents = []
-    for index, offset in ((0, xl), (1, 0.0), (2, 0.0)):
-        values = propagate(start, period, mu, extremes_of=index)[2]
-        extents.append(float(max(abs(v - offset) for v in [start[index], *values])))
-    orbit = PeriodicOrbit(
-        system=system, point=point, family=family, branch=branch, mu=mu, state0=tuple(float(v) for v in start),
-        period=period, x_amplitude=extents[0], y_amplitude=extents[1], z_amplitude=extents[2],
-        jacobi=jacobi_constant(start, mu), stability_index=0.5 * (largest + 1.0 / largest))
-    if len(_CACHE) > 64:
-        _CACHE.clear()
-    _CACHE[key] = orbit
-    return orbit
+        period = 2.0 * t_half
+        _, end = propagate(start, period, mu, with_stm=True)
+        largest = float(np.max(np.abs(np.linalg.eigvals(end[6:].reshape(6, 6)))))
+        extents = []
+        for index, offset in ((0, self.xl), (1, 0.0), (2, 0.0)):
+            values = propagate(start, period, mu, extremes_of=index)[2]
+            extents.append(float(max(abs(v - offset) for v in [start[index], *values])))
+        return PeriodicOrbit(
+            system=self.system, point=self.point, family=self.family, branch=branch, mu=mu,
+            state0=tuple(float(v) for v in start), period=period, x_amplitude=extents[0], y_amplitude=extents[1],
+            z_amplitude=extents[2], jacobi=jacobi_constant(start, mu), stability_index=0.5 * (largest + 1.0 / largest))
 
 
 # ---------------------------------------------------------------- the real ephemeris

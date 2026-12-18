@@ -314,7 +314,8 @@ def run_segmented(scenario: Scenario, on_progress: Callable[[ResultSet, float], 
     _whole_run_disturbance_findings(scenario, merged)
     # Only the first segment starts on the libration-point orbit (the later ones on its carried Cartesian
     # state): the rotating-frame series are made again over the whole run (engine.libration_series).
-    libration_series.add_series(merged, scenario)
+    if merged is not None:
+        libration_series.add_series(merged, scenario)
     return merged
 
 

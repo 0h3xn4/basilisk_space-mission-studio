@@ -50,10 +50,17 @@ from .results import ResultSet, TimeSeries
 SERIES_LEAVES = ("libration.position_R", "libration.distance")
 
 
+def spacecraft_series_names(sc) -> list[str]:
+    """The series :func:`add_series` makes for the spacecraft ``sc`` ([] unless its orbit is a libration-point
+    orbit)."""
+    if getattr(sc.orbit, "type", None) != "libration_point":
+        return []
+    return [f"{sc.name}.{leaf}" for leaf in SERIES_LEAVES]
+
+
 def series_names(scenario) -> list[str]:
     """The series :func:`add_series` makes for ``scenario`` (engine.series_names)."""
-    return [f"{sc.name}.{leaf}" for sc in scenario.spacecraft
-            if getattr(sc.orbit, "type", None) == "libration_point" for leaf in SERIES_LEAVES]
+    return [name for sc in scenario.spacecraft for name in spacecraft_series_names(sc)]
 
 
 class EphemerisCache:

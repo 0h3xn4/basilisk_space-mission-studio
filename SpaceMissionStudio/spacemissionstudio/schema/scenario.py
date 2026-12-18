@@ -546,8 +546,8 @@ class OrbitIC:
                 value = getattr(self, name)
                 _require(_is_finite_number(value), f"libration_point orbit: {name} must be a finite number, "
                          f"got {value!r}")
-            limit = LIBRATION_MAX_AMPLITUDE_KM[(self.libration_system, self.libration_point)]
-            _require(0.0 < self.libration_amplitude_km <= limit,
+            limit = LIBRATION_MAX_AMPLITUDE_KM[(str(self.libration_system), str(self.libration_point))]
+            _require(0.0 < float(self.libration_amplitude_km or 0.0) <= limit,
                      f"libration_point orbit: libration_amplitude_km must be > 0 and <= {limit:,.0f} km for "
                      f"{self.libration_system} {self.libration_point}")
 
@@ -2980,19 +2980,7 @@ class Scenario:
         # engine-layer check that only runs when a scenario is actually
         # simulated. Mirrored here so validation can't report a clean
         # bill of health for a scenario guaranteed to fail at run time.
-        for sc in self.spacecraft:
-            # A libration-point orbit starts on the real Sun's and Moon's
-            # geometry around the Earth and needs the system's other
-            # primary as a gravity body (engine.libration, I42-12).
-            if sc.orbit.type != "libration_point":
-                continue
-            _require(self.gravity.central_body == "earth",
-                     f"{sc.name}: a libration-point orbit needs gravity.central_body 'earth', not "
-                     f"{self.gravity.central_body!r}")
-            for body in LIBRATION_SYSTEM_BODIES[sc.orbit.libration_system]:
-                _require(body in self.gravity.third_body_perturbers,
-                         f"{sc.name}: a {sc.orbit.libration_system.replace('_', '-')} libration-point orbit needs "
-                         f"{body!r} in gravity.third_body_perturbers")
+        self._validate_libration_orbits()
         if self.gravity.central_body != "earth":
             for sc in self.spacecraft:
                 # A TLE describes an Earth orbit (SGP4, TEME); around another
@@ -3155,6 +3143,20 @@ class Scenario:
                  f"mission_sequence: its fixed-duration propagates add up to {total_days:.1f} days; a Mission "
                  f"Sequence runs at most {limit_days:g} days (one Basilisk run)")
 
+    def _validate_libration_orbits(self) -> None:
+        """A libration-point orbit starts on the real Sun's and Moon's geometry around the Earth and needs the
+        system's other primary as a gravity body (engine.libration, I42-12)."""
+        for sc in self.spacecraft:
+            if sc.orbit.type != "libration_point":
+                continue
+            _require(self.gravity.central_body == "earth",
+                     f"{sc.name}: a libration-point orbit needs gravity.central_body 'earth', not "
+                     f"{self.gravity.central_body!r}")
+            for body in LIBRATION_SYSTEM_BODIES[sc.orbit.libration_system]:
+                _require(body in self.gravity.third_body_perturbers,
+                         f"{sc.name}: a {sc.orbit.libration_system.replace('_', '-')} libration-point orbit needs "
+                         f"{body!r} in gravity.third_body_perturbers")
+
     # -- (de)serialization -------------------------------------------------
     def to_dict(self) -> dict:
         data = asdict(self)
@@ -3188,9 +3190,7 @@ class Scenario:
         else:
             data["operations"] = operations_schema.compact(data["operations"])
         for sc in data["spacecraft"]:  # a mass properties file's path: written only when recorded (Phase 8c)
-            if sc["orbit"].get("type") != "libration_point":  # written only for that type (schema 11)
-                for name in LIBRATION_FIELDS:
-                    sc["orbit"].pop(name, None)
+            _drop_unset_libration_fields(sc["orbit"])
             mass = (sc.get("model") or {}).get("mass_properties")
             if mass is not None and not mass.get("source_path"):
                 mass.pop("source_path", None)
@@ -3344,6 +3344,14 @@ def _items(data, where: str) -> list:
 def _compact(record: dict) -> dict:
     """``record`` without its None values (the analyses' optional fields)."""
     return {key: value for key, value in record.items() if value is not None}
+
+
+def _drop_unset_libration_fields(orbit: dict) -> None:
+    """An orbit's ``libration_*`` fields are written only for a libration-point orbit (schema 11): every
+    other orbit saves, and hashes, as before."""
+    if orbit.get("type") != "libration_point":
+        for name in LIBRATION_FIELDS:
+            orbit.pop(name, None)
 
 
 def _drop_unset_model_analyses(sc: dict) -> None:
