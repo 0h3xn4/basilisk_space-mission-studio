@@ -22,7 +22,7 @@ The developer guide tells how to
 | Document | ID | Pages | What it contains |
 |---|---|---|---|
 | [User Manual](SMS-UM.pdf) | SMS-UM | 110 | How to use the app, from the first run to each feature; annexes: getting started, troubleshooting, FAQ, tips, glossary |
-| [How-to Guide](SMS-HOWTO.pdf) | SMS-HOWTO | 129 | One task in each chapter, with the clicks and the commands |
+| [How-to Guide](SMS-HOWTO.pdf) | SMS-HOWTO | 130 | One task in each chapter, with the clicks and the commands |
 | [Models and Methods Reference](SMS-MMR.pdf) | SMS-MMR | 107 | How each model calculates: its rules with value, unit and source, and its assumptions |
 | [Reference Guide](SMS-REF.pdf) | SMS-REF | 65 | The Python API, where each feature is, the capabilities and limits, the network use, the data and standards |
 | [Input and Output Formats](SMS-IOF.pdf) | SMS-IOF | 7 | The files that the app reads and writes, for exchange with other tools |
@@ -45,7 +45,7 @@ with its own issue and DRD.
 | [Software Maintenance Plan](SMS-SMP.pdf) | SMS-SMP | 9 | How the software is maintained and released |
 | [Software Verification Plan](SMS-SVerP.pdf) | SMS-SVerP | 8 | How the software is verified |
 | [Software Validation Plan](SMS-SValP.pdf) | SMS-SValP | 9 | How the software is validated |
-| [Software Unit and Integration Test Plan](SMS-SUITP.pdf) | SMS-SUITP | 439 | The test plan; annex: the unit and integration test cases |
+| [Software Unit and Integration Test Plan](SMS-SUITP.pdf) | SMS-SUITP | 441 | The test plan; annex: the unit and integration test cases |
 | [Software Validation Specification](SMS-SVS.pdf) | SMS-SVS | 13 | The validation tests; annex: the validation test cases |
 | [Software Verification Report](SMS-SVR.pdf) | SMS-SVR | 10 | The results of the verification |
 | [Software Reuse File](SMS-SRF.pdf) | SMS-SRF | 10 | The software that the app reuses, its evaluation and the corrective actions |
