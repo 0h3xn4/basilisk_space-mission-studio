@@ -79,6 +79,8 @@ def test_the_scale_bands_values_and_names_its_colours():
 
 
 def test_index_at_and_the_clock():
+    """A time picks the nearest sample, clipped to the run; the clock reads
+    T+hh:mm:ss and adds days past 24 h."""
     from spacemissionstudio.gui.thermal_map import index_at
     from spacemissionstudio.gui.thermal_readouts import clock_text
 
@@ -106,6 +108,9 @@ def _stand_in():
 
 
 def test_a_snapshot_reads_every_node_the_sun_and_the_heaters_at_a_time():
+    """A snapshot gives each node's value now, its run range, status and
+    margin, its heater state, whether the craft is sunlit, the heater
+    power, and the hottest and coldest node; a late index is clipped."""
     from spacemissionstudio.gui.thermal_map import snapshot
 
     case, prepared = _stand_in()
