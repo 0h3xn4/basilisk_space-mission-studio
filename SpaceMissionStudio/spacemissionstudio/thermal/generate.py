@@ -34,11 +34,18 @@ With an element size (``element_size_m``, or ``"auto"`` for
 ``thermal.mesh.suggested_element_size_m``), every node is meshed (decision
 TM-06): its parts are cut into elements of about that size, each with its
 own temperature, joined by conduction through the part's shell, as a
-Thermal Desktop model is. The Generate button and ``thermal --generate``
-mesh by default; ``element_size_m`` None (this function's default) makes
-the lumped model, one temperature per part.
+Thermal Desktop model is. The Generate dialog, ``thermal --generate`` and
+``api.thermal_model`` always mesh (TM-09); ``element_size_m`` None (this
+function's default, for the template builders) makes the lumped model,
+one temperature per part.
 
-The user then merges, splits and renames nodes in the editor.
+:class:`GenerateOptions` (the Generate dialog, TG-01) chooses per part
+whether it is included, the node it goes to (parts given one node name
+share that node), its element size, shell thickness and conductivity,
+its node's material and a coating for all its faces; and for the model
+the contact coefficient and whether touching and enclosed parts get
+contact conductors. Nothing of it is saved: the choices land in the
+section's usual records.
 """
 
 from __future__ import annotations
@@ -47,7 +54,7 @@ import re
 from dataclasses import dataclass, field
 
 from ..schema.thermal import ThermalConfig, ThermalFaceConfig, ThermalMeshConfig, ThermalNodeConfig
-from . import conductors, geometry
+from . import conductors, geometry, library
 from . import mesh as mesh_module
 
 _BAD = re.compile(r"[.\]]")
@@ -62,27 +69,81 @@ def node_name(part_name: str) -> str:
 
 
 @dataclass
+class PartChoice:
+    """What the Generate dialog chose for one part (TG-01); every field
+    left at its default keeps what the generator would do."""
+
+    include: bool = True
+    node: str = ""  # the node's name; parts given the same name share one node ("": the part's own)
+    element_size_m: float | None = None  # [m] None: the model's size
+    thickness_m: float | None = None  # [m] the shell's; None: from the part's mass (TM-02)
+    conductivity_w_m_k: float | None = None  # [W/(m*K)] the shell's; None: from the material
+    material: str = ""  # the node's material, for its specific heat ("": the part's)
+    coating: str = ""  # optics of every face of the part ("": its material's)
+
+
+@dataclass
+class GenerateOptions:
+    """The Generate dialog's choices (TG-01): always meshed (TM-09)."""
+
+    element_size_m: float | str = "auto"  # [m] or "auto" (thermal.mesh.suggested_element_size_m)
+    contact_coefficient_w_m2_k: float = library.BARE_JOINT_W_M2_K  # [W/(m^2*K)]
+    contacts: bool = True  # a contact conductor where two parts touch
+    mounts: bool = True  # a contact conductor from each enclosed part to its holder
+    parts: dict = field(default_factory=dict)  # part name -> PartChoice
+
+    def choice(self, part: str) -> PartChoice:
+        return self.parts.get(part) or PartChoice()
+
+
+@dataclass
 class Generated:
-    """The generated model and what was decided for it, line by line."""
+    """The generated model and what was decided for it, line by line;
+    ``mesh`` the cut it was meshed with (``thermal.mesh.MeshModel``, None
+    when lumped) and ``owner`` each part's node."""
 
     thermal: ThermalConfig
     notes: list[str] = field(default_factory=list)
+    mesh: object = None
+    owner: dict = field(default_factory=dict)
 
 
 def generate(spacecraft, base_dir=None, geom: geometry.Geometry | None = None,
-             element_size_m: float | str | None = None) -> Generated:
+             element_size_m: float | str | None = None, options: GenerateOptions | None = None) -> Generated:
     """The starting thermal model of ``spacecraft`` (module docstring),
     lumped, or meshed at ``element_size_m`` [m] (``"auto"``: suggested from
-    the model's size). Raises ValueError when it has no 3D model."""
+    the model's size); with ``options``, as they choose (always meshed).
+    Raises ValueError when it has no 3D model."""
     model = spacecraft.model
     if model is None or not model.parts:
         raise ValueError(f"{spacecraft.name} has no 3D model to build a thermal model from")
+    if options is not None:
+        element_size_m = options.element_size_m
     arrays = list(getattr(spacecraft, "solar_arrays", None) or [])
     geom = geom if geom is not None else geometry.build(model, base_dir, arrays=arrays)
     notes: list[str] = []
-    nodes, owner, faces = [], {}, []
-    taken: set[str] = set()
+    nodes, owner, faces = _part_nodes(model, geom, arrays, options, notes)
+    unique = _contact_links(model, geom, owner, notes, options)
+    cut = None
+    if element_size_m is not None:
+        cut = _mesh(model, nodes, element_size_m, arrays, geom, notes, options)
+    return Generated(ThermalConfig(nodes=nodes, faces=faces, conductors=unique), notes, cut, owner)
+
+
+def _part_nodes(model, geom, arrays, options: GenerateOptions | None, notes: list[str]):
+    """A node per included part (parts given one node name share it) and
+    per flexible array; returns the nodes, each part's node and the face
+    entries (arrays' coatings, chosen coatings)."""
+    nodes: dict[str, ThermalNodeConfig] = {}
+    owner: dict[str, str] = {}
+    faces: list[ThermalFaceConfig] = []
+    chosen = {c.node for c in (options.parts.values() if options else ()) if c.node}
+    taken: set[str] = set(chosen)
     for part in model.parts:
+        choice = options.choice(part.name) if options else PartChoice()
+        if not choice.include:
+            notes.append(f"{part.name}: left out (not included)")
+            continue
         if arrays and not part.counts_toward_mass:
             notes.append(f"{part.name}: does not count toward the mass (drawn for a flexible array?), left out: "
                          "the arrays have nodes of their own")
@@ -90,69 +151,100 @@ def generate(spacecraft, base_dir=None, geom: geometry.Geometry | None = None,
         if part.mass_kg <= 0.0 and part.name not in geom.surface_parts:
             notes.append(f"{part.name}: no mass and no outer faces, left out")
             continue
-        name = node_name(part.name)
-        while name in taken:
-            name += "-1"
-        taken.add(name)
-        nodes.append(ThermalNodeConfig(name=name, parts=[part.name]))
+        name = choice.node or _unique(node_name(part.name), taken)
+        if name in nodes:
+            nodes[name].parts.append(part.name)
+            notes.append(f"{part.name}: joins node {name!r}")
+        else:
+            nodes[name] = ThermalNodeConfig(name=name, parts=[part.name], material=choice.material)
+            kind = "external" if part.name in geom.surface_parts else "internal"
+            notes.append(f"{part.name}: {kind} node {name!r}"
+                         + ("" if part.mass_kg > 0.0 else ", no mass: give it a capacitance"))
         owner[part.name] = name
-        kind = "external" if part.name in geom.surface_parts else "internal"
-        notes.append(f"{part.name}: {kind} node {name!r}"
-                     + ("" if part.mass_kg > 0.0 else ", no mass: give it a capacitance"))
+        if choice.coating:
+            faces.append(ThermalFaceConfig(part=part.name, coating=choice.coating))
     for array in arrays:
         part = geometry.array_part(array.name)
-        name = node_name(part)
-        while name in taken:
-            name += "-1"
-        taken.add(name)
-        nodes.append(ThermalNodeConfig(name=name, parts=[part]))
+        if options is not None and not options.choice(part).include:
+            notes.append(f"flexible array {array.name}: left out (not included)")
+            continue
+        name = _unique(node_name(part), taken)
+        nodes[name] = ThermalNodeConfig(name=name, parts=[part])
+        owner[part] = name
         for face, coating in ARRAY_COATINGS.items():
             faces.append(ThermalFaceConfig(part=part, face=face, coating=coating))
         notes.append(f"flexible array {array.name}: node {name!r}, {array.mass_kg:g} kg, cells on its cell side "
                      "and black paint on its back; join it to the bus with its hinge's conductance (Conductors)")
-    unique = _contact_links(model, geom, owner, notes)
-    if element_size_m is not None:
-        _mesh(model, nodes, element_size_m, arrays, geom, notes)
-    return Generated(ThermalConfig(nodes=nodes, faces=faces, conductors=unique), notes)
+    return list(nodes.values()), owner, faces
 
 
-def _contact_links(model, geom, owner: dict, notes: list[str]) -> list:
+def _unique(name: str, taken: set[str]) -> str:
+    """``name``, made unique among ``taken`` by "-1" suffixes, and taken."""
+    while name in taken:
+        name += "-1"
+    taken.add(name)
+    return name
+
+
+def _contact_links(model, geom, owner: dict, notes: list[str], options: GenerateOptions | None = None) -> list:
     """Contact conductors between touching parts and from each enclosed
-    part to its holder, once per pair."""
-    links = []
-    for contact in geometry.contacts(geom):
-        if contact.a in owner and contact.b in owner:
-            a, b = owner[contact.a], owner[contact.b]
-            links.append(conductors.contact(f"{a}--{b}", a, b, contact.area_m2))
-            notes.append(f"{contact.a} touches {contact.b} over {contact.area_m2:.4f} m^2: contact conductor")
-    for inner, holder in geometry.enclosures(model, geom).items():
-        if inner in owner and holder in owner:
-            area = geometry.mounting_area_m2(geom, inner)
-            a, b = owner[holder], owner[inner]
-            links.append(conductors.contact(f"{a}--{b}", a, b, area))
-            notes.append(f"{inner} sits in {holder}: mounted over its largest face, {area:.4f} m^2")
-    names = set()
-    unique = []
-    for link in links:
-        if link.name not in names:
-            names.add(link.name)
-            unique.append(link)
-    return unique
+    part to its holder: one per pair of nodes, over the parts' summed
+    touching areas (a pair of parts counted once); none inside a node."""
+    coefficient = options.contact_coefficient_w_m2_k if options else None
+    pairs: list[tuple[str, str, str, str, float]] = []  # part a, part b, node a, node b, area
+    if options is None or options.contacts:
+        for contact in geometry.contacts(geom):
+            if contact.a in owner and contact.b in owner:
+                pairs.append((contact.a, contact.b, owner[contact.a], owner[contact.b], contact.area_m2))
+                notes.append(f"{contact.a} touches {contact.b} over {contact.area_m2:.4f} m^2: contact conductor")
+    if options is None or options.mounts:
+        for inner, holder in geometry.enclosures(model, geom).items():
+            if inner in owner and holder in owner:
+                area = geometry.mounting_area_m2(geom, inner)
+                pairs.append((holder, inner, owner[holder], owner[inner], area))
+                notes.append(f"{inner} sits in {holder}: mounted over its largest face, {area:.4f} m^2")
+    areas: dict[tuple[str, str], float] = {}
+    seen_parts: set[tuple[str, str]] = set()
+    for part_a, part_b, a, b, area in pairs:
+        key = (part_a, part_b)
+        if key in seen_parts:
+            continue
+        seen_parts.add(key)
+        if a == b:
+            notes.append(f"{part_a} and {part_b} are both in node {a!r}: no conductor between them")
+            continue
+        pair = (a, b) if (b, a) not in areas else (b, a)
+        areas[pair] = areas.get(pair, 0.0) + area
+    return [conductors.contact(f"{a}--{b}", a, b, area, coefficient) for (a, b), area in areas.items()]
 
 
-def _mesh(model, nodes, element_size_m, arrays, geom, notes: list[str]) -> None:
+def _mesh(model, nodes, element_size_m, arrays, geom, notes: list[str], options: GenerateOptions | None = None):
     """Give every node a mesh of ``element_size_m`` [m] (``"auto"``:
-    suggested), check that the model cuts, and note the element count."""
+    suggested), or of its parts' chosen size (the smallest of them), shell
+    thickness and conductivity; check that the model cuts, note the
+    element count and return the cut."""
     size = (mesh_module.suggested_element_size_m(model) if element_size_m == "auto"
             else float(element_size_m))
+    sizes: dict[str, float] = {}
+    chosen = False
     for node in nodes:
-        node.mesh = ThermalMeshConfig(element_size_m=size)
-    sizes = {part: size for node in nodes for part in node.parts}
+        picks = [options.choice(part) for part in node.parts] if options else []
+        own = [p.element_size_m for p in picks if p.element_size_m]
+        node_size = min(own) if own else size
+        thickness = next((p.thickness_m for p in picks if p.thickness_m), None)
+        conductivity = next((p.conductivity_w_m_k for p in picks if p.conductivity_w_m_k), None)
+        node.mesh = ThermalMeshConfig(element_size_m=node_size, thickness_m=thickness,
+                                      conductivity_w_m_k=conductivity)
+        chosen = chosen or node_size != size
+        sizes.update({part: node_size for part in node.parts})
     try:
         cut = mesh_module.build(model, sizes, arrays=arrays, derived=geom.derived)
     except mesh_module.MeshError as exc:
         raise ValueError(str(exc)) from exc
     counted = sum(len(cut.by_part.get(part, [])) for part in sizes)
-    notes.insert(0, f"meshed: every node cut into elements of about {size:g} m, {counted} elements in all "
+    where = "every node" if not chosen else "the nodes"
+    notes.insert(0, f"meshed: {where} cut into elements of about {size:g} m"
+                    + (" or their chosen size" if chosen else "") + f", {counted} elements in all "
                     "(each its own temperature; Element [m] blank on a node makes it lumped)")
     notes.extend(cut.notes)
+    return cut

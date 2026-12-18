@@ -682,7 +682,7 @@ The **menu bar** at the top holds every command:
 | **Go** | The nine areas (`Ctrl+1` to `Ctrl+9`) and the **Time Cursor** commands of the **Results** area |
 | **Run** | **Run**, **Cancel run**, **Run Mode**, **Live plot**, **End of Life**, **Budget**, **Design Checks**, **Thermal**, **Plan**, **Open Monte Carlo results...** and **Run this case** (`Ctrl+Shift+R`, [Run one case again](#run-one-case-again)) |
 | **Tools** | **3D Model...**, **Flight Software**, three submenus (below), **Link budget at a geometry...** ([Data handling and the downlink](#data-handling-and-the-downlink)), **Check a CCSDS file...**, **Reference Data...**, **Check reference data** and **Space-weather file of the run** ([Environment](#environment)) |
-| **Help** | **User Manual**, **How SpaceMissionStudio Computes** (the way from a scenario to a number), **PDF documents** (the folder of the PDF editions that the installer put on this computer), **Keyboard shortcuts**, **Third-party licences...** and **About SpaceMissionStudio** (a small window with the version, the Basilisk version, the licence, and buttons for the third-party licences and this manual) |
+| **Help** | **User Manual**, **How SpaceMissionStudio Computes** (the way from a scenario to a number), **PDF documents** (the folder of the PDF editions that the installer put on this computer), **Template files** (the folder of the built-in templates and the sample files they use, such as the camera mesh of template 43), **Keyboard shortcuts**, **Third-party licences...** and **About SpaceMissionStudio** (a small window with the version, the Basilisk version, the licence, and buttons for the third-party licences and this manual) |
 
 The submenus of **Tools**:
 
@@ -3355,9 +3355,10 @@ mode the page says that thermal needs the attitude, with **Switch to Full
 attitude**. It holds:
 
 - one node for each part, made from the model with its masses,
-  materials and contacts (**Generate from the 3D model**). A node is
-  meshed into elements with a temperature each, or lumped (blank
-  **Element [m]**);
+  materials and contacts (**Generate from the 3D model**). Its dialog
+  shows a preview of the mesh. There you choose the element size, the
+  parts, their nodes and the contacts. A node is meshed into elements
+  with a temperature each, or lumped (blank **Element [m]**);
 - the optics of each face, MLI and radiators;
 - conductors and heat pipes;
 - the heat that each unit dissipates, and thermostatic heaters;
