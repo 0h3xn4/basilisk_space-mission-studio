@@ -8,3 +8,9 @@ New: `test_array_drive.py` (the drive's arithmetic, the schema, the
 migration, the series and Explain, Basilisk runs of tracking, following
 a turning hub, a held array, long runs and the build journal, and the
 thermal faces), `gui/test_solar_array_drive_editor.py`.
+
+Changed: `gui/test_detached_workers.py::test_results_overview_still_shows_its_figures`
+waited until no detached worker of the whole process ran. On Windows CI a
+worker that an earlier test in the same process started was still running,
+and the wait timed out twice (Windows 4/5, after the shards moved). It now
+waits until this page's own worker is let go, as the deletion tests do.
