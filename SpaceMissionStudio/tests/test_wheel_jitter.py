@@ -74,6 +74,8 @@ def test_the_factory_table_is_what_basilisk_s_rw_factory_gives():
 
 
 def test_params_win_over_the_wheel_model_and_a_custom_wheel_has_none():
+    """Template 12's rw-1 with U_s in its params keeps the HR12 U_d; rw-2 has both of HR12; a custom wheel has
+    no imbalance and no jitter."""
     sc = _spacecraft(change=lambda s: s["actuators"][0]["params"].update({"U_s": 2e-5}))
     first, second = wheel_jitter.wheel_imbalance(sc)[:2]
     assert (first.static_kg_m, first.dynamic_kg_m2) == (2e-5, 2.2e-7)
@@ -85,6 +87,7 @@ def test_params_win_over_the_wheel_model_and_a_custom_wheel_has_none():
 
 
 def test_the_speed_is_the_bias_speed_else_the_start_speed_else_tbd():
+    """Template 12: the start speeds, rw-4 TBD; with bias speeds set, a non-zero bias wins over the start speed."""
     sc = _spacecraft()
     assert [w.speed_rpm for w in wheel_jitter.wheel_imbalance(sc)] == [4000.0, 2000.0, 3500.0, None]
 
@@ -153,6 +156,7 @@ def test_a_basilisk_jitter_simple_run_measures_the_estimate():
 
 
 def test_the_fit_finds_a_known_tone_under_a_drift():
+    """A 30 Hz tone on a linear drift: the fit gives its amplitude per axis, and the spectrum peaks at 30 Hz."""
     from spacemissionstudio.engine import wheel_jitter_run
 
     t = np.linspace(0.0, 2.0, 4001)
@@ -165,6 +169,7 @@ def test_the_fit_finds_a_known_tone_under_a_drift():
 
 
 def test_the_run_needs_a_wheel_with_an_imbalance_and_a_speed():
+    """A wheel with an imbalance but no speed: the run refuses with JitterRunError."""
     from spacemissionstudio.engine import wheel_jitter_run
 
     with pytest.raises(wheel_jitter_run.JitterRunError, match="no reaction wheel has both"):
@@ -174,6 +179,8 @@ def test_the_run_needs_a_wheel_with_an_imbalance_and_a_speed():
 # -- the pointing budget --------------------------------------------------------------------------------------------
 
 def test_each_wheel_becomes_a_periodic_sinusoidal_contributor_once():
+    """Template 12: one contributor per wheel with the estimate as its spread, sourced values, a TBD period for
+    rw-4; it validates, and a second call adds none."""
     sc = _spacecraft()
     pointing = PointingConfig()
     added = wheel_jitter.jitter_contributors(sc, pointing)
@@ -216,6 +223,7 @@ def test_the_budget_takes_the_jitter_as_a_sinusoid():
 # -- the scenario, the engine and the command -----------------------------------------------------------------------
 
 def test_the_scenario_refuses_a_negative_or_non_numeric_imbalance():
+    """A negative, a text or a NaN U_d fails the scenario's validation."""
     for value in (-1e-6, "a lot", float("nan")):
         data = json.loads(TEMPLATE_12.read_text(encoding="utf-8"))
         data["spacecraft"][0]["actuators"][0]["params"]["U_d"] = value
@@ -247,6 +255,8 @@ def test_the_engine_sets_the_imbalance_on_the_wheel_and_journals_it():
 
 
 def test_the_wheel_jitter_command_prints_the_estimate_and_refuses_options_it_cannot_use(tmp_path, capsys):
+    """wheel-jitter prints the table; --speed without --run, an unknown wheel and a spacecraft without wheels
+    exit 1."""
     assert cli.main(["wheel-jitter", str(TEMPLATE_12)]) == 0
     out = capsys.readouterr().out
     assert "sat-1: wheel imbalance jitter, 4 of 4 wheel(s) with an imbalance" in out
@@ -265,6 +275,7 @@ def test_the_wheel_jitter_command_prints_the_estimate_and_refuses_options_it_can
 
 
 def test_the_wheel_jitter_command_runs_and_writes_the_spectrum(tmp_path, capsys):
+    """wheel-jitter --run prints the measured tones beside the estimate and writes the spectrum CSV."""
     spectrum = tmp_path / "spectrum.csv"
     assert cli.main(["wheel-jitter", str(TEMPLATE_12), "--run", "--speed", "rw-4=1500", "--spectrum",
                      str(spectrum)]) == 0
@@ -284,6 +295,7 @@ def test_the_templates_do_not_set_an_imbalance():
 
 
 def test_report_lines_say_where_each_value_comes_from():
+    """The report names each wheel's imbalance source; a spacecraft with no imbalance gets the title line only."""
     lines = wheel_jitter.report_lines(_spacecraft())
     assert any("rw-1: imbalance from Basilisk rwFactory: the Honeywell_HR12 value" in line for line in lines)
     sc = copy.deepcopy(_one_wheel({}))
