@@ -2753,6 +2753,9 @@ swings, and its motion pushes back on the attitude.
 | First mode, Damping ratio | The panel's first bending frequency with the spacecraft held still, and its damping as a fraction of critical |
 | Initial deflection, Initial rate | The hinge angle and rate at the start; positive turns the tip toward the cell side |
 | Generates power | Whether the panel's cells feed the power budget |
+| Drive | **fixed** (the default) or **Sun tracking**: see "Sun-tracking arrays" below |
+| Drive max rate | The fastest the drive turns, in deg/s (0.5 by default) |
+| Drive initial angle | The drive's angle at the start, about "Extends toward" (right hand); a fixed array is held turned by it |
 
 * **Dry mass includes the arrays.** The hub gets the remaining mass.
   Set the inertia of the spacecraft to that of the hub alone. The
@@ -2777,8 +2780,46 @@ The run records `<sc>.solar_array.<array>.deflection` and
 `.deflection_rate`, and `.power` for a panel that generates power.
 Template 27 shows all of it.
 
-Not modelled: more than one mode for each panel, twist, and panels that
-deploy or move by a motor during the run.
+#### Sun-tracking arrays
+
+Set **Drive** to **Sun tracking** to put a solar array drive at the root
+of the array. The drive turns the array about "Extends toward", so that
+its cell side faces the Sun as well as one axis allows. The array still
+bends on its hinge. The drive:
+
+* turns the short way, and never faster than **Drive max rate**. It
+  turns without end stops (a slip ring);
+* uses the true direction of the Sun, also in eclipse, whatever the
+  attitude control does;
+* stops while the Sun is within 0.5 deg of its axis, where no angle is
+  better than another;
+* pushes back on the spacecraft as it turns.
+
+One axis cannot always face the Sun: the best angle that the cells can
+get to the Sun is 90 deg less the angle between the Sun and the axis.
+Turn the spacecraft so that the axis is across the Sun line (for
+example, an axis along the orbit normal at a low beta angle) to get the
+most power.
+
+A **fixed** drive with a **Drive initial angle** holds the array turned
+by that angle, for example to set a canted array. With **fixed** and 0
+(the defaults), the array is as before, and the file does not change.
+
+The run also records `<sc>.solar_array.<array>.drive_angle` (from -180
+to 180 deg) for an array with a drive, and `.sun_angle`, the angle
+between the cell side and the Sun, for a Sun-tracking array. Both are
+in the **Attitude** plots. The power, and the thermal model's faces of
+the array, follow the turned panel. Long runs carry the drive angle from
+segment to segment. The 3D view shows the model as built: its parts do
+not turn with the drive (or bend with the hinge).
+
+Sun-tracking arrays need `sun` in the third bodies of the gravity, and
+files that use a drive need SpaceMissionStudio 2.30.0 or later (schema
+version 11).
+
+Not modelled: more than one mode for each panel, twist, panels that
+deploy during the run, two-axis drives, end stops, and the drive's own
+power draw.
 
 ### Navigation error
 

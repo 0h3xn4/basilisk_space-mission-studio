@@ -31,7 +31,10 @@
   T-37): each a flat panel of its own, the pseudo-part
   ``"solar array <name>"`` (:func:`array_part`) with a ``cells`` and a
   ``back`` face; their normals turn about the hinge by the deflection the
-  run recorded (:func:`articulated_normals`).
+  run recorded (:func:`articulated_normals`), and an array on a drive
+  (schema 11, decision SAD-6) also about its deploy direction by the
+  drive angle the run recorded, from ``drive_initial_angle_deg`` before
+  a run.
 
 Numpy only.
 """
@@ -114,13 +117,22 @@ def _unit(vector) -> np.ndarray:
     return v / np.linalg.norm(v)
 
 
-def array_axes(array) -> tuple[np.ndarray, np.ndarray]:
+def array_axes(array, drive_rad=None):
     """``(deploy direction e, cell normal n)`` of an undeflected array, unit
-    and exactly perpendicular, as ``engine.solar_arrays.dcm_hb`` takes them."""
+    and exactly perpendicular, as ``engine.solar_arrays.dcm_hb`` takes them,
+    with ``n`` turned about ``e`` by the array's drive angle: ``drive_rad``
+    (a number, or ``(k,)`` for ``(k, 3)``), by default the array's
+    ``drive_initial_angle_deg`` (0 for an array without a drive)."""
     e = _unit(array.deploy_direction_b)
     n = _unit(array.normal_b)
     n = n - e * float(e @ n)
-    return e, n / np.linalg.norm(n)
+    n = n / np.linalg.norm(n)
+    if drive_rad is None:
+        drive_rad = np.radians(float(getattr(array, "drive_initial_angle_deg", 0.0)))
+    angle = np.asarray(drive_rad, dtype=float)
+    if angle.ndim == 0 and float(angle) == 0.0:
+        return e, n
+    return e, np.cos(angle)[..., None] * n + np.sin(angle)[..., None] * np.cross(e, n)
 
 
 def array_parts(spacecraft) -> list:
@@ -163,20 +175,26 @@ def build(model, base_dir=None, derived: model3d.DerivedModel | None = None, arr
     return Geometry(derived, facets, {f.part for f in facets}, {a.name: a for a in arrays or ()})
 
 
-def articulated_normals(facets: list[ThermalFacet], arrays: dict, deflection_rad: dict) -> np.ndarray:
+def articulated_normals(facets: list[ThermalFacet], arrays: dict, deflection_rad: dict,
+                        drive_rad: dict | None = None) -> np.ndarray:
     """``(n, f, 3)`` normals of ``facets`` over time: the faces of the
     flexible ``arrays`` (name -> SolarArrayConfig) turned about their hinge
     by ``deflection_rad[name]`` ((n,) [rad], positive toward
-    the cell side), every other face fixed. The times are those of the
-    deflections, which must all have the same length."""
-    lengths = {len(v) for v in deflection_rad.values()}
+    the cell side) and, for an array on a drive, first about its deploy
+    direction by ``drive_rad[name]`` ((n,) [rad]; its initial angle where
+    absent); every other face fixed. The times are those of the series,
+    which must all have the same length."""
+    drive_rad = drive_rad or {}
+    lengths = {len(v) for v in (*deflection_rad.values(), *drive_rad.values())}
     count = lengths.pop() if lengths else 1
     normals = np.repeat(np.array([f.normal_b for f in facets], dtype=float).reshape(-1, 3)[None], count, axis=0)
     for index, facet in enumerate(facets):
-        if not facet.array or facet.array not in deflection_rad:
+        if not facet.array or (facet.array not in deflection_rad and facet.array not in drive_rad):
             continue
-        e, n = array_axes(arrays[facet.array])
-        theta = np.asarray(deflection_rad[facet.array], dtype=float)[:, None]
+        array = arrays[facet.array]
+        theta = np.asarray(deflection_rad.get(facet.array, np.full(count, np.radians(array.initial_deflection_deg))),
+                           dtype=float)[:, None]
+        e, n = array_axes(array, drive_rad.get(facet.array))
         cells = np.cos(theta) * n - np.sin(theta) * e
         normals[:, index] = cells if facet.face == "cells" else -cells
     return normals
