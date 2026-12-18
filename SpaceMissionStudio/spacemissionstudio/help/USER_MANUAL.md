@@ -3214,7 +3214,7 @@ recorded positions and velocities:
 * A link closes when it is in view and its margin is at least
   `link.required_margin_db`.
 
-The **Plots** catalog shows each link's series under **Link <name>**.
+The **Plots** catalog shows each link's series under `Link <name>`.
 Template 49 shows a relay in geostationary orbit, a formation crosslink
 and an uplink. See
 [RF link, data handling and power](docs/models/link-data-and-power.md#links-between-two-terminals)
