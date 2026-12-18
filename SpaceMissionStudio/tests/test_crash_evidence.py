@@ -152,6 +152,39 @@ def test_each_worker_writes_the_order_of_its_tests_and_no_result_changes(tmp_pat
         assert f"end test_small.py::{name}" in lines
 
 
+_ORDER_DEPENDENT = """
+STATE = []
+
+
+def test_leaves_state():
+    STATE.append(1)
+
+
+def test_between():
+    pass
+
+
+def test_fails_after_it():
+    assert not STATE
+"""
+
+
+def test_a_failed_test_is_reported_with_the_tests_its_process_ran_before_it(tmp_path):
+    """A test that fails because of state an earlier test left: the
+    report "tests before each failure" names it with the tests its process
+    started before it, oldest first, with and without xdist."""
+    for args in ((), ("-n", "1")):
+        evidence = tmp_path / f"evidence{len(args)}"
+        run = _pytest(tmp_path, _ORDER_DEPENDENT, *args, evidence=evidence)
+        assert run.returncode == 1, run.stdout + run.stderr
+        out = run.stdout
+        assert "tests before each failure" in out
+        worker = "gw0" if args else "main"
+        assert (f"test_small.py::test_fails_after_it failed in worker {worker} after 2 test(s)" in out), out
+        listed = out.split("oldest first:", 1)[1].splitlines()[1:3]
+        assert [line.strip() for line in listed] == ["test_small.py::test_leaves_state", "test_small.py::test_between"]
+
+
 def test_without_the_variable_nothing_is_written(tmp_path):
     """Without ``SMS_CRASH_EVIDENCE_DIR`` the plugin is not registered:
     no file, and pytest's own faulthandler (on standard error) is on."""

@@ -159,18 +159,19 @@ jobs:
         working-directory: SpaceMissionStudio
         run: python -m pytest tests/gui/test_help.py -q -p no:cacheprovider
 
-  # The suite with coverage, split over two runners (pytest --shard K/N,
-  # decision CI-3): each runs half of the tests. The "quality" job below
-  # combines their coverage and reports and runs the checks that need no
-  # test run.
+  # The suite with coverage, split over four runners (pytest --shard K/N,
+  # decisions CI-3, CI-5): the tests are shared out by their measured time
+  # (tests/shard_durations.json), so each shard takes about a quarter of
+  # the time. The "quality" job below combines their coverage and reports
+  # and runs the checks that need no test run.
   test:
-    name: test (${{ matrix.shard }}/2)
+    name: test (${{ matrix.shard }}/4)
     needs: changes
     if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     defaults:
@@ -178,6 +179,12 @@ jobs:
         working-directory: SpaceMissionStudio
     env:
       QT_QPA_PLATFORM: offscreen
+      # One BLAS thread per process: the xdist workers already keep every
+      # processor busy, and numpy's OpenBLAS pool of a thread per processor
+      # in each worker made the thermal tests that run side by side twice
+      # as slow (decision CI-5; TM-10 found the same in the solver).
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
         with:
@@ -255,7 +262,9 @@ jobs:
           else
             echo "::warning::no core dump written; a crashed test worker would show no native stack"
           fi
-      - name: Tests with coverage (C-9, C-10), shard ${{ matrix.shard }} of 2
+      # --dist worksteal: a worker with nothing left takes queued tests
+      # from a busy one, so no test waits behind a long one (decision CI-5).
+      - name: Tests with coverage (C-9, C-10), shard ${{ matrix.shard }} of 4
         id: tests
         env:
           # Qt's fatal message and the order of each process's tests, in the
@@ -263,22 +272,29 @@ jobs:
           SMS_CRASH_EVIDENCE_DIR: ${{ runner.temp }}/crash-evidence
         run: |
           ulimit -c unlimited || echo "::warning::core dumps could not be enabled"
-          python -m pytest tests -q -n auto -p no:cacheprovider -o faulthandler_timeout=600 \
-            --shard ${{ matrix.shard }}/2 -m "not timing" \
+          python -m pytest tests -q -n auto --dist worksteal -p no:cacheprovider -o faulthandler_timeout=600 \
+            --shard ${{ matrix.shard }}/4 -m "not timing" \
             --cov=spacemissionstudio --cov-branch --cov-report= \
+            --record-durations="$RUNNER_TEMP/durations-${{ matrix.shard }}.json" \
             --junitxml=test-report-${{ matrix.shard }}.xml
+      # The slowest tests, and one DURATION line for each test of a second
+      # or more, from which scripts/test_durations.py update refreshes
+      # tests/shard_durations.json (decision CI-5).
+      - name: Test times, shard ${{ matrix.shard }} of 4
+        if: (success() || failure()) && steps.tests.conclusion != 'skipped'
+        run: python scripts/test_durations.py report "$RUNNER_TEMP/durations-${{ matrix.shard }}.json"
       # The tests that compare an action's time with a limit (marker
       # "timing", design rule 6), alone in one process after the parallel
       # suite: with -n auto another worker could hold the processor during
       # a measurement (audit CQ-07). The limits are unchanged.
-      - name: Timing tests alone, shard ${{ matrix.shard }} of 2
+      - name: Timing tests alone, shard ${{ matrix.shard }} of 4
         if: (success() || failure()) && steps.tests.conclusion != 'skipped'
         env:
           SMS_CRASH_EVIDENCE_DIR: ${{ runner.temp }}/crash-evidence
         run: |
           ulimit -c unlimited || echo "::warning::core dumps could not be enabled"
           python -m pytest tests -q -n 0 -p no:cacheprovider -o faulthandler_timeout=600 \
-            --shard ${{ matrix.shard }}/2 -m timing \
+            --shard ${{ matrix.shard }}/4 -m timing \
             --cov=spacemissionstudio --cov-branch --cov-append --cov-report= \
             --junitxml=test-report-timing-${{ matrix.shard }}.xml
       - name: Keep the shard's coverage data for the quality job
@@ -323,7 +339,7 @@ jobs:
           path: /tmp/cores/*.txt
           if-no-files-found: ignore
 
-  # The two test shards together: their coverage combined, their reports
+  # The four test shards together: their coverage combined, their reports
   # merged, then the metrics with the coverage limits (C-7, C-10), and the
   # checks that need no test run (decision CI-3). It runs when a shard
   # failed too, as the metrics did before the split.
@@ -446,25 +462,29 @@ jobs:
   # (removed on 2026-10-21 by the user's decision). The Windows installer
   # itself is tested by hand (SValP 9).
   platforms:
-    name: platforms (${{ matrix.os }}, ${{ matrix.shard }}/3)
+    name: platforms (${{ matrix.os }}, ${{ matrix.shard }}/5)
     needs: changes
     if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest]
-        # The suite in three shards (pytest --shard K/N, decision CI-3).
-        shard: [1, 2, 3]
+        # The suite in five shards (pytest --shard K/N, decision CI-3),
+        # shared out by their measured time (decision CI-5).
+        shard: [1, 2, 3, 4, 5]
     runs-on: ${{ matrix.os }}
     # The whole Windows suite took 85 to 90 minutes in December 2026 (7,100
     # tests); at 90 the 2.22.0 release run was cancelled at its limit
-    # (run 48037477048). A third of it in one shard, with room to grow.
+    # (run 48037477048). A fifth of it in one shard, with room to grow.
     timeout-minutes: 90
     defaults:
       run:
         working-directory: SpaceMissionStudio
     env:
       QT_QPA_PLATFORM: offscreen
+      # One BLAS thread per process, as on Linux (decision CI-5).
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
       # The Windows runner has no GPU and, offscreen, no WebGL context:
       # Chromium's software WebGL (ANGLE on SwiftShader) for the 3D View's
       # tests, with the app's own no-background-network flags
@@ -544,17 +564,22 @@ jobs:
       # With coverage of the modules with Windows-only branches only (audit
       # CQ-13: Linux CI never runs those branches); the next step prints it.
       # Measuring the whole package doubled the shard's time (43 min).
-      - name: Tests, shard ${{ matrix.shard }} of 3
+      # --dist worksteal: a worker with nothing left takes queued tests
+      # from a busy one, so no test waits behind a long one (decision CI-5).
+      - name: Tests, shard ${{ matrix.shard }} of 5
         id: tests
-        run: python -m pytest tests -q -n auto -p no:cacheprovider -o faulthandler_timeout=600 --shard ${{ matrix.shard }}/3 -m "not timing" --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py --junitxml=test-report-${{ matrix.os }}-${{ matrix.shard }}.xml --cov=spacemissionstudio.temp_folders --cov=spacemissionstudio.network --cov=spacemissionstudio.gui.monte_carlo_process --cov=spacemissionstudio.fil.compilers --cov=spacemissionstudio.sil.transport --cov=spacemissionstudio.fsw_export.capture --cov-branch --cov-report=
-      - name: Coverage of the modules with Windows-only branches, shard ${{ matrix.shard }} of 3
+        run: python -m pytest tests -q -n auto --dist worksteal -p no:cacheprovider -o faulthandler_timeout=600 --shard ${{ matrix.shard }}/5 -m "not timing" --record-durations="$env:RUNNER_TEMP/durations-${{ matrix.os }}-${{ matrix.shard }}.json" --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py --junitxml=test-report-${{ matrix.os }}-${{ matrix.shard }}.xml --cov=spacemissionstudio.temp_folders --cov=spacemissionstudio.network --cov=spacemissionstudio.gui.monte_carlo_process --cov=spacemissionstudio.fil.compilers --cov=spacemissionstudio.sil.transport --cov=spacemissionstudio.fsw_export.capture --cov-branch --cov-report=
+      - name: Test times, shard ${{ matrix.shard }} of 5 (decision CI-5)
+        if: (success() || failure()) && steps.tests.conclusion != 'skipped'
+        run: python scripts/test_durations.py report "$env:RUNNER_TEMP/durations-${{ matrix.os }}-${{ matrix.shard }}.json"
+      - name: Coverage of the modules with Windows-only branches, shard ${{ matrix.shard }} of 5
         if: (success() || failure()) && steps.tests.conclusion != 'skipped'
         run: python -m coverage report --include="*temp_folders.py,*spacemissionstudio?network.py,*monte_carlo_process.py,*fil?compilers.py,*sil?transport.py,*fsw_export?capture.py"
       # The timing tests alone in one process after the parallel suite
       # (marker "timing", audit CQ-07), as on Linux.
-      - name: Timing tests alone, shard ${{ matrix.shard }} of 3
+      - name: Timing tests alone, shard ${{ matrix.shard }} of 5
         if: (success() || failure()) && steps.tests.conclusion != 'skipped'
-        run: python -m pytest tests -q -n 0 -p no:cacheprovider -o faulthandler_timeout=600 --shard ${{ matrix.shard }}/3 -m timing --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py --junitxml=test-report-timing-${{ matrix.os }}-${{ matrix.shard }}.xml
+        run: python -m pytest tests -q -n 0 -p no:cacheprovider -o faulthandler_timeout=600 --shard ${{ matrix.shard }}/5 -m timing --ignore=tests/gui/test_mission_view.py --ignore=tests/gui/test_live_run_3d.py --junitxml=test-report-timing-${{ matrix.os }}-${{ matrix.shard }}.xml
       # The 3D View's tests in a process of their own: on this runner
       # Chromium's Direct3D compositor can lose its context in a test
       # worker that has shown many web views, and then no page in that

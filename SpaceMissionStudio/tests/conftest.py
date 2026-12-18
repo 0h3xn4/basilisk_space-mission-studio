@@ -39,7 +39,7 @@ import shutil
 import sys
 
 import crash_evidence
-from shards import shard_of
+import shards
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -112,8 +112,13 @@ def pytest_sessionstart(session):
 def pytest_addoption(parser):
     parser.addoption(
         "--shard", default="", metavar="K/N",
-        help="run only shard K of N (1-based): the tests whose node ID's CRC-32 is K-1 modulo N; "
-             "the N shards together run each test once (CI splits the suite over runners, decision CI-3)")
+        help="run only shard K of N (1-based): the tests shared out by their measured time "
+             "(tests/shard_durations.json); the N shards together run each test once, and the tests "
+             "known to be long start first (CI splits the suite over runners, decisions CI-3, CI-5)")
+    parser.addoption(
+        "--record-durations", default="", metavar="PATH",
+        help="write each test's seconds (setup, call and teardown) as JSON to PATH, for "
+             "scripts/test_durations.py, which keeps tests/shard_durations.json (decision CI-5)")
     parser.addoption(
         "--repeat", type=int, default=1, metavar="N",
         help="run each selected test N times in a row in the same process (the nightly crash loop, "
@@ -305,6 +310,21 @@ def basilisk_unavailable(monkeypatch):
         monkeypatch.delitem(sys.modules, name)
 
 
+_MEASURED: dict[str, float] = {}
+
+
+def pytest_runtest_logreport(report):
+    """With ``--record-durations``: each test's seconds, summed over its
+    setup, call and teardown (in the controlling process under xdist)."""
+    _MEASURED[report.nodeid] = _MEASURED.get(report.nodeid, 0.0) + report.duration
+
+
+def pytest_sessionfinish(session):
+    path = session.config.getoption("--record-durations", "")
+    if path and not hasattr(session.config, "workerinput"):
+        shards.write_measured(path, _MEASURED)
+
+
 def pytest_collection_modifyitems(config, items):
     skip_basilisk = pytest.mark.skip(reason="Basilisk is not installed/built in this environment")
     skip_gui = pytest.mark.skip(reason="PySide6 is not installed (pip install -e '.[gui]')")
@@ -316,17 +336,21 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(skip_gui)
         if not C_TOOLCHAIN_AVAILABLE and "requires_c_toolchain" in item.keywords:
             item.add_marker(skip_c)
-    # With --shard K/N, only the tests of shard K (CI splits the suite over
-    # runners, decision CI-3).
+    # With --shard K/N, only the tests of shard K, shared out by their
+    # measured time, the long ones first (CI splits the suite over runners,
+    # decisions CI-3, CI-5).
     value = config.getoption("--shard")
     if value:
         number, _, count = value.partition("/")
         if not (number.isdigit() and count.isdigit() and 1 <= int(number) <= int(count)):
             raise pytest.UsageError(f"--shard {value}: give K/N with 1 <= K <= N")
-        others = [item for item in items if shard_of(item.nodeid, int(count)) != int(number)]
+        durations = shards.load_durations()
+        plan = shards.split([item.nodeid for item in items], int(count), durations)
+        others = [item for item in items if plan[item.nodeid] != int(number)]
         if others:
             config.hook.pytest_deselected(items=others)
-            items[:] = [item for item in items if shard_of(item.nodeid, int(count)) == int(number)]
+        mine = [item for item in items if plan[item.nodeid] == int(number)]
+        items[:] = shards.long_first(mine, durations, key=lambda item: item.nodeid)
 
 
 @pytest.fixture(autouse=True)
