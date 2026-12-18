@@ -464,7 +464,9 @@ def _sizing_traces(prefix: str, budget, sc, source: str) -> dict:
             inputs=(Quantity(f"momentum about {axis} at t_0 = {t[0]:g} s", "H_0", float(momentum[0, i]), "[N*m*s]",
                              source),
                     Quantity(f"momentum about {axis} at t_1 = {t[-1]:g} s, the end of {span}", "H_1",
-                             float(momentum[-1, i]), "[N*m*s]", source)),
+                             float(momentum[-1, i]), "[N*m*s]", source),
+                    Quantity("start of the window", "t_0", float(t[0]), "[s]", source),
+                    Quantity(f"end of {span}", "t_1", float(t[-1]), "[s]", source)),
             equation_id="analyses.secular_torque", id=f"{prefix}sizing/secular/{axis}")
         high, low = int(np.argmax(cyclic[:, i])), int(np.argmin(cyclic[:, i]))
         traces[f"sizing/cyclic/{axis}"] = Trace(

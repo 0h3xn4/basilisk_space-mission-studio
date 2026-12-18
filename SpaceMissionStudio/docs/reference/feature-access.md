@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 213 |
+| OK | 214 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 232 |
+| All | 233 |
 
 The audit fixed these items:
 
@@ -291,7 +291,7 @@ targets from a CSV or GeoJSON file.
 | Starting orbits as CCSDS OPM or OMM | File › Export orbits as CCSDS... (`tools.ccsds_export`) | [Orbit files](../user-manual/orbit-files.md) | `tests/gui/test_ccsds_gui.py::test_export_orbits_writes_a_conforming_opm_per_spacecraft` | OK |
 | Check a CCSDS file | Tools › Check a CCSDS file... (`tools.ccsds_check`) | [Orbit files](../user-manual/orbit-files.md) | `tests/gui/test_ccsds_gui.py::test_the_check_dialog_lists_each_issue` | OK |
 | Events, mission output | **Timeline** › Export CSV...; **Results › Output** › Export CSV... | [§7](../../USER_MANUAL.md#export-the-results) | `tests/gui/test_export_files.py` | OK |
-| The software area: the projects and the SIL runs | Go › Go to Software (`go.software`, `Ctrl+9`) › Projects, SIL runs | [§16](../../USER_MANUAL.md#16-flight-software-and-software-in-the-loop) | `tests/gui/test_workspaces.py` | OK |
+| The software area: the projects, the SIL runs and the control margins | Go › Go to Software (`go.software`, `Ctrl+9`) › Projects, SIL runs, Control margins | [§16](../../USER_MANUAL.md#16-flight-software-and-software-in-the-loop) | `tests/gui/test_workspaces.py` | OK |
 | Flight software project | Tools › Flight Software (`tools.flight_software`) › Software › Projects › Export... | [§16](../../USER_MANUAL.md#exporting-the-flight-software) | `tests/gui/test_fsw_workbench_widget.py` | OK |
 | A run comparison as JSON | File › Export run comparison... (`file.export_comparison`); **Results › Compare** › Export JSON...; Exports › All exports › Run comparison | [§7](../../USER_MANUAL.md#compare-runs) | `tests/gui/test_cli_features_gui.py::test_compare_export_writes_what_compare_out_writes` | OK |
 | A project file (.smsproj): the scenarios of a folder, their files and histories, the last runs on request | File › Export project... (`file.export_project`) | [Send or receive a project](../user-manual/project-file.md#export-a-project) | `tests/gui/test_project_file_gui.py::test_export_project_writes_the_file_project_export_writes` | OK |
@@ -368,7 +368,7 @@ result in another way. No command is CLI only (FA-15).
 | `model` | `--spacecraft` `--apply` `--export-obj` `--export-gltf` | Tools › 3D Model...; Apply the model; Export mesh... | `tests/test_model3d.py` | OK |
 | `check-design` | `--spacecraft` `--samples` `--explain` `--out` `--tables` | **Run › Design Checks**: Check, Save...; each finding's rule; the samples are the parameter in **Scenario › Assumptions** | `tests/test_design_checks.py` | OK |
 | `budgets` | `--spacecraft` `--csv` `--explain` `--pointing` `--run` `--store` | **Budgets › Power**, **Mass**, **Pointing**; Copy as CSV; the findings with their rules; **Measured from Run N** (the last run; `--run` reads a saved run, `--store` the run store) | `tests/test_budgets_import_and_cli.py` | OK |
-| `model-analyses` | `--spacecraft` `--out` `--tables` | **Results › Model Analyses** › Save... | `tests/test_run_analyses.py` | OK |
+| `model-analyses` | `--spacecraft` `--out` `--tables` `--wheel-margin` | **Results › Model Analyses** › Save...; Margin on the cyclic momentum (`--wheel-margin`) | `tests/test_run_analyses.py` | OK |
 | `thermal` | `--spacecraft` `--case` `--no-sizing` `--out` `--tables` `--generate` `--replace` `--element-size` `--sweep` `--sensitivity` `--relative` `--monte-carlo` | **Run › Thermal**: the case, Size the heaters, Save..., Studies; Thermal model › Generate from the 3D model | `tests/test_thermal_studies.py` | OK |
 | `plan opportunities` | `--geometry` `--from-run` `--csv` | **Run › Plan** › Plan (Geometry from the last run); the windows on the Timeline and in Export... | `tests/test_operations_opportunities.py` | OK |
 | `plan schedule` | `--geometry` `--from-run` `--seed` `--iterations` `--plan-out` `--out` | **Run › Plan** › Plan, Save plan..., Export...; the seed and iterations are on **Scenario › Operations › Scheduler** | `tests/test_operations_scheduler.py` | OK |
@@ -379,6 +379,7 @@ result in another way. No command is CLI only (FA-15).
 | `plan compare` | `--out` | **Run › Plan** › Compare with... | `tests/test_operations_phase3.py` | OK |
 | `reentry` | `--spacecraft` `--population-density` `--out` | **Run › End of Life › Re-entry casualty (preliminary)**: Population density, Save... | `tests/test_reentry.py` | OK |
 | `budget` | `--spacecraft` `--run` `--launch-delays` `--altitudes` `--out` `--explain` | **Budgets › Propellant**: Compute budget (after a run for orbit control), Launch delays, Altitude trade, Show calculation, Copy as CSV. `--out` (JSON) is for scripts | `tests/test_propellant_budget.py` | OK |
+| `control-margins` | `--spacecraft` `--gains-only` `--max-gain` `--min-gain` `--out` | **Software › Control margins**: Spacecraft, Gains from ... to ..., Run the test, Save...; the read-out shows without a run (`--gains-only`) | `tests/gui/test_attitude_control_tools.py` | OK |
 | `link-budget` | `--spacecraft` `--station` `--range-km` `--elevation-deg` `--pointing-deg` `--explain` `--out` | Tools › Link budget at a geometry... (Results › Dashboard › What if...): Spacecraft, Ground station, Range or the orbit's slant range, Elevation, Pointing error; Show calculation (`--explain`). `--out` (JSON) is for scripts | `tests/gui/test_cli_features_gui.py::test_the_link_budget_window_gives_link_budgets_numbers` | OK |
 | `network` | `--offline` | **Settings › Network** › Work offline | `tests/test_network.py` | OK |
 | `kernels-status` | none | Tools › Check reference data; Tools › Reference Data... › Download... | `tests/test_cli.py` | OK |

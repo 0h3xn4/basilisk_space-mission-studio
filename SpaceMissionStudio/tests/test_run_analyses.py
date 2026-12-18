@@ -364,6 +364,12 @@ def _again(trace):
         return trace.input("F") * trace.input("Y") * 1e4
     if kind == "analyses.smallest_sample":
         return trace.input("m_k")
+    if kind == "analyses.secular_torque":
+        return (trace.input("H_1") - trace.input("H_0")) / (trace.input("t_1") - trace.input("t_0"))
+    if kind == "analyses.cyclic_momentum":
+        return (trace.input("H_hi") - trace.input("H_lo")) / 2.0
+    if kind == "analyses.secular_dipole":
+        return trace.input("|T_sec|") / trace.input("B_min")
     raise AssertionError(f"no check for {kind}")
 
 

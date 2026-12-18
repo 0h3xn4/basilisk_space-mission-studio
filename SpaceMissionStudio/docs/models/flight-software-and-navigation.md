@@ -51,6 +51,93 @@ The gain of the magnetic momentum management (`c_gain`, Basilisk's
 as its header says (`[1/s]`). The app shows it as
 **Control gain [1/s]**.
 
+## What the gains give: frequency, damping and settling
+
+K and P alone do not say how fast or how damped the loop is. The
+spacecraft's page (**Attitude control** › Control gains) and **Software ›
+Control margins** show what they give about each body axis (42 review
+I42-02, `engine.control_gains`).
+
+Near zero error the MRP is a quarter of the rotation angle,
+sigma = e tan(theta / 4). About one body axis the law above is then
+I theta'' = -(K / 4) theta - P theta', a second-order loop:
+
+- natural frequency `w_n = sqrt(K / (4 I))`, shown in Hz;
+- damping ratio `zeta = P / sqrt(I K)`;
+- settling time: the last time the error of the loop, released from rest,
+  is above 2 % of its start;
+- overshoot `exp(-pi zeta / sqrt(1 - zeta^2))` for zeta below 1, else 0.
+
+`I` is the diagonal moment of the axis: the form's moments on the page,
+and the flight software's inertia (with the arrays) on Control margins.
+The products of inertia are left out. The gains are those that the
+engine applies: the scenario's, else the scaled reference gains.
+
+The read-out leaves out the actuator limits, the sampling and the
+gyroscopic terms. Two warnings say when it cannot be trusted:
+
+- the natural frequency is above a tenth of the flight software rate
+  (one over the integration time step);
+- the damping ratio is below 0.3.
+
+`tests/test_control_gains_response.py` checks the closed forms and a
+simulated step response: the overshoot within half a percentage point,
+the settling time within 5 %.
+
+## Control margins: gain and delay
+
+**Software › Control margins** › Run the test finds the gain margin and
+the delay margin of a spacecraft's attitude loop. The command
+`control-margins` does the same (42 review I42-03,
+`analyses.control_margins`). The method is the classic one: make the loop
+worse until it goes unstable.
+
+`engine.loop_margin` puts a gain and a delay between `mrpFeedback` and
+the modules that read its torque (`rwMotorTorque`, `thrForceMapping` or
+`extForceTorque`). The delay is whole flight software steps. With gain 1
+and no delay the run is identical to the run without it. The stage is
+built only for this test.
+
+Each test run is the scenario again, shortened:
+
+1. A baseline (gain 1, no delay) gives when the attitude error has
+   settled, `t_0`, and its final level. The noise floor is three times
+   that level plus 1 µrad.
+2. Each run lasts `t_0` plus 12 periods of the crossover frequency. The
+   spacecraft starts with an extra body rate about each axis: 1 deg
+   times `w_n`. So the loop always has an error to remove.
+3. The time from `t_0` to the end is cut into four windows. A stable run
+   keeps its error finite. Its largest error in the last window is below
+   half of the first window's, or below the floor.
+4. The gain steps by 3 dB from 1 up to the largest gain (default 10).
+   It then steps down to the smallest gain (default 0.25). The search
+   halves the step down to 0.5 dB.
+5. The delay starts at half the predicted margin and doubles while the
+   loop is stable. It then bisects down to one step or 2 % of the delay.
+
+The margins are the largest stable values. The first unstable value is
+beside each. The attitude error is the principal angle of `sigma_BR`,
+`4 atan |sigma_BR|`.
+
+The prediction beside it is the small-angle continuous loop,
+L(s) = (P s + K / 4) / (I s^2):
+
+- crossover `w_c^2 = (a + sqrt(a^2 + 4 b^2)) / 2`, with
+  `a = (P / I)^2` and `b = K / (4 I)`;
+- phase margin `atan(4 P w_c / K)`;
+- delay margin: the phase margin over `w_c`.
+
+A rigid body under this law has no upper gain margin in continuous time.
+Only the sampling, the delays and the actuator limits give it one. So
+the test often reports "> 20 dB". The measured margins hold for the
+whole simulation: large angles, actuator limits, the sampled loop and
+the sensor noise.
+
+`tests/test_control_margins.py` runs a fast loop (I 1 kg·m², K 1,
+P 0.7, 0.1 s step). The measured delay margin (1.4 s) is within one step
+of the predicted 1.47 s, and 1.5 s is unstable. On template 07 (reaction
+wheels, 1 s step) the test finds 22 s against the predicted 21.7 s.
+
 ## The attitude thrusters' Schmitt trigger
 
 With thrusters for attitude control, the app maps the torque of
