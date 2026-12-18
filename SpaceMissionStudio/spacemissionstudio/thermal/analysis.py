@@ -38,6 +38,7 @@ import numpy as np
 from ..schema import thermal as thermal_schema
 from . import cases as cases_module
 from . import checks, environment, geometry, margins, meshed, network, radiation, results, solver
+from . import progress as monitoring
 
 
 class ThermalAnalysisError(ValueError):
@@ -106,13 +107,23 @@ def prepare(scenario, result, sc_name: str, base_dir=None) -> Prepared:
                                    "its 3D model)")
     if sc.model is None:
         raise ThermalAnalysisError(f"{sc_name} has no 3D model: the thermal model is built on it")
+    monitoring.report(monitoring.STAGE, "building the geometry and the fluxes on every facet")
     geom, env = _geometry_and_environment(scenario, result, sc, sc.thermal, base_dir)
+    monitoring.report(monitoring.STAGE, _geometry_text(geom))
     warnings = [f"{sc_name}: thermal: {w}" for w in env.warnings]
     shading = None if sc.thermal.ray_traced().shading else checks.shading_warning(sc, geom.mesh.lumped if geom.mesh is not None else geom)
     prepared = Prepared(scenario, sc, geom, env, thermal_schema.context_for(sc), shading, warnings, result,
                         base_dir=base_dir)
     _beta_year(prepared)
     return prepared
+
+
+def _geometry_text(geom) -> str:
+    """What the geometry holds, for the solve's log: facets, and elements when meshed."""
+    text = f"geometry: {len(geom.facets)} facets"
+    if geom.mesh is not None:
+        text += f", {len(geom.mesh.elements)} thermal elements"
+    return text
 
 
 def _geometry_and_environment(scenario, result, sc, thermal, base_dir=None) -> tuple:
@@ -139,6 +150,7 @@ def _remesh(prepared: Prepared, thermal) -> None:
     have = prepared.geometry.mesh_sizes if prepared.geometry.mesh is not None else None
     if wanted == have:
         return
+    monitoring.report(monitoring.STAGE, "cutting the model into elements again (the mesh sizes changed)")
     prepared.geometry, prepared.environment = _geometry_and_environment(
         prepared.scenario, prepared.result, prepared.spacecraft, thermal, prepared.base_dir)
     prepared.view_factors.clear()
@@ -208,6 +220,7 @@ def _shading(prepared: Prepared, env, options, progress) -> radiation.Shading:
             raise radiation.RadiationError("the run's Sun direction in the body frame is not available")
         if progress is not None:
             progress("ray tracing the shadows on the faces")
+        monitoring.report(monitoring.STAGE, "ray tracing the shadows on the faces")
         env._shading[options.shading_samples] = radiation.lit_fractions(
             prepared.spacecraft.model, prepared.geometry, env.sun_b, env.illumination, options.shading_samples)
     return env._shading[options.shading_samples]
@@ -219,6 +232,7 @@ def _view_factors(prepared: Prepared, options, progress) -> radiation.ViewFactor
     if options.view_factor_rays not in prepared.view_factors:
         if progress is not None:
             progress("ray tracing the view factors between the faces")
+        monitoring.report(monitoring.STAGE, "ray tracing the view factors between the faces")
         prepared.view_factors[options.view_factor_rays] = radiation.view_factors(
             prepared.spacecraft.model, prepared.geometry, options.view_factor_rays)
     return prepared.view_factors[options.view_factor_rays]
@@ -278,10 +292,12 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
     resolved = cases_module.resolve(thermal if thermal is not None else sc.thermal, case, env.central_body, env.band,
                                     mean_beta, prepared.context, f"{sc.name}: case {case.name!r}")
     groups = None
+    monitoring.report(monitoring.STAGE, "building the network")
     if prepared.geometry.mesh is not None:
         net, groups = meshed.build_network(sc, resolved.thermal, prepared.geometry)
     else:
         net = network.build(sc, resolved.thermal, prepared.geometry)
+    monitoring.report(monitoring.STAGE, f"network: {len(net.names)} nodes")
     options = resolved.thermal.ray_traced()
     lit, ray_record, ray_notes = None, {}, []
     if not options.is_default():
@@ -296,6 +312,7 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
     sized = {}
     if size_heaters:
         for heater in net.heaters:
+            monitoring.report(monitoring.STAGE, f"sizing heater {heater.name}")
             sized[heater.name] = solver.size_heater(net, loads, config, env.period_s, heater.name)
     notes = list(resolved.notes)
     if flown is not None:
@@ -326,9 +343,18 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
 
 def analyse(scenario, result, sc_name: str, base_dir=None, case_names: list[str] | None = None,
             size_heaters: bool = True, step_check: bool = True,
-            progress: Callable[[str], None] | None = None) -> ThermalAnalysis:
+            progress: Callable[[str], None] | None = None,
+            on_case: Callable[[ThermalAnalysis], None] | None = None,
+            on_failure: Callable[[str, str], None] | None = None) -> ThermalAnalysis:
     """Solve every case of ``sc_name`` (its section's cases, or nominal,
-    hot and cold; ``case_names`` picks some)."""
+    hot and cold; ``case_names`` picks some).
+
+    ``on_case`` gets the analysis of the cases solved so far after each
+    case (the GUI shows each case as soon as it is done, S1). Without
+    ``on_failure``, a case that cannot be solved stops the analysis with
+    a :class:`ThermalAnalysisError`; with it, ``on_failure(case, why)`` is
+    told and the other cases are still solved (the error is raised only
+    when no case could be solved)."""
     prepared = prepare(scenario, result, sc_name, base_dir)
     chosen = cases_module.cases_of(prepared.spacecraft.thermal)
     if case_names:
@@ -337,13 +363,25 @@ def analyse(scenario, result, sc_name: str, base_dir=None, case_names: list[str]
             raise ThermalAnalysisError(f"{sc_name}: no case named {', '.join(unknown)} "
                                        f"(cases: {', '.join(c.name for c in chosen)})")
         chosen = [c for c in chosen if c.name in case_names]
-    solved = []
-    for case in chosen:
+    solved, first_error = [], None
+    for index, case in enumerate(chosen):
+        monitoring.begin_case(case.name, index, len(chosen))
         if progress is not None:
             progress(f"solving the {case.name} case")
         try:
             solved.append(solve_case(prepared, case, size_heaters, step_check, progress=progress))
         except (network.ThermalModelError, cases_module.CaseError, solver.ThermalSolveError, radiation.RadiationError,
                 ValueError) as exc:
-            raise ThermalAnalysisError(f"{sc_name}: case {case.name!r}: {exc}") from exc
+            error = ThermalAnalysisError(f"{sc_name}: case {case.name!r}: {exc}")
+            monitoring.end_case(str(exc), failed=True)
+            if on_failure is None:
+                raise error from exc
+            first_error = first_error or error
+            on_failure(case.name, str(exc))
+            continue
+        monitoring.end_case(f"{case.name} solved")
+        if on_case is not None:
+            on_case(ThermalAnalysis(prepared, list(solved)))
+    if not solved and first_error is not None:
+        raise first_error
     return ThermalAnalysis(prepared, solved)
