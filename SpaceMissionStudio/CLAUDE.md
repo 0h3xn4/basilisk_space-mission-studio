@@ -174,11 +174,11 @@ pull request. The hard rules above still apply.
 - The checks on a pull request: "SpaceMissionStudio" (`changes`,
   `pre-commit`, `test (1/4)` to `test (4/4)`, `quality`,
   `platforms (windows-latest, 1/5)` to `5/5`, `docs`),
-  "SpaceMissionStudio sign-off" and "Canary Build" (`Linux Latest
-  Dependencies (3.15)`). Some others run only when their paths change
-  (licences, Windows installer, release). Basilisk's "Pull Request"
-  workflow is turned off in the repository settings, not in its file;
-  "Nightly Wheels" stays on (decision CI-2).
+  and "SpaceMissionStudio sign-off". Some others run only when their
+  paths change (licences, Windows installer, release). Basilisk's "Pull
+  Request" (decision CI-2) and "Canary Build" (decision CI-6) workflows
+  are turned off in the repository settings, not in their files;
+  "Nightly Wheels" stays on.
 
 **Work until the task is complete.** Do not stop to ask about routine
 work: commits, pulls, rebases, pushes, pull requests, CI fixes, merges,
