@@ -25648,3 +25648,32 @@ SRS, ICD (a change record row), CSD, SUM, `releasing.md` and
 
 The space weather is not refreshed: no package carries it since #440,
 and the app fetches it on its first start.
+
+## Release 2.29.0 published (2026-12-18)
+
+2.29.0 is published:
+<https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.29.0>.
+
+- The release pull request #497 was merged at 13:54:01 UTC as
+  `6c8a70a`, with a merge commit. On its head `315f2c2`, the pull
+  request's runs of "SpaceMissionStudio" (run 50294971445) and "Canary
+  Build" (run 50294971289) passed. #495, #496, #498 and #499 were
+  folded in while it was open.
+- CI on `6c8a70a` (run 50309441501) passed at its first attempt, at
+  14:56 UTC.
+- The tag workflow (run 50324600240) passed the release check and
+  tagged `spacemissionstudio-v2.29.0` on `6c8a70a` at 15:17:45 UTC. The
+  tag is annotated and not signed (tag object `4721a5e`).
+- The release workflow (run 50324798096) passed at the first attempt.
+  It attached the 11 files and published the release at 16:37:01 UTC.
+  It was never public without its files.
+
+The release was checked after the publication: the 9 files other than
+the two Qt source archives were downloaded into an empty folder, and
+`sha256sum -c` passed for `SHA256SUMS-linux` (4 files) and
+`SHA256SUMS-windows` (2). The SHA-256 of each Qt source archive in
+`SHA256SUMS-sources` equals GitHub's digest of the attached file.
+
+The records: SRelD issue 82 ("How 2.29.0 was tagged and published", the
+change record), `compliance/human_actions.md` H05, the SDP,
+`releasing.md` and the front-page `README.md` (2.29.0).

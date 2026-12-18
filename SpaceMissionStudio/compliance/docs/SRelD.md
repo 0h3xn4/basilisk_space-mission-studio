@@ -1,11 +1,10 @@
 # SpaceMissionStudio: Software Release Document (SRelD)
 
 DRD: ECSS-E-ST-40C Annex G
-Document: SMS-SRelD, issue 81, 2026-12-18. Remediation R14.
+Document: SMS-SRelD, issue 82, 2026-12-18. Remediation R14.
 
-**Status:** release **2.29.0**, prepared 2026-12-18, not yet
-published. It is to be tagged with the tag workflow after its release
-pull request is merged. 2.29.0 is a minor release: it adds features.
+**Status:** release **2.29.0**, published 2026-12-18 (16:37 UTC), tag
+`spacemissionstudio-v2.29.0` on `6c8a70a`. 2.29.0 is a minor release: it adds features.
 It holds meshed thermal models and thermal wave 2. It also holds the
 3D model editor slices S5 to S12, the SIL slices and Home in about
 1 s.
@@ -23,7 +22,7 @@ has the record of each.
 
 | Release | Published |
 |---|---|
-| 2.29.0 | Not yet (prepared 2026-12-18) |
+| 2.29.0 | 2026-12-18 (16:37 UTC) |
 | 2.28.0 | 2026-12-17 (04:17 UTC) |
 | 2.27.0 | 2026-12-16 (08:33 UTC) |
 | 2.26.0 | 2026-12-15 (11:27 UTC) |
@@ -92,7 +91,7 @@ be wrong, and how to use it.
 | Item | Value |
 |---|---|
 | Configuration item | SpaceMissionStudio (`SpaceMissionStudio/` in the repository) |
-| Baseline | `develop` after the 2.29.0 release pull request: the changes since the 2.28.0 tag, #482 to #499 (the record of the 2.28.0 publication and the screenshots, the release Windows smoke test stopped from outside, the flight software built in the app with the timing tab and the remembered SIL choices, thermal wave 2, the 3D model editor slices S5 to S12, Home in about 1 s, two test races, the live SIL panel with SIL run records and replay, meshed thermal models and the Generate dialog, the template recreatability fixes, the lifetime against altitude the meshed solver off the BLAS thread pool and the Generate dialog's preview stopped on close), and the release's records. To be tagged `spacemissionstudio-v2.29.0` with the tag workflow. |
+| Baseline | `develop` after the 2.29.0 release pull request: the changes since the 2.28.0 tag, #482 to #499 (the record of the 2.28.0 publication and the screenshots, the release Windows smoke test stopped from outside, the flight software built in the app with the timing tab and the remembered SIL choices, thermal wave 2, the 3D model editor slices S5 to S12, Home in about 1 s, two test races, the live SIL panel with SIL run records and replay, meshed thermal models and the Generate dialog, the template recreatability fixes, the lifetime against altitude the meshed solver off the BLAS thread pool and the Generate dialog's preview stopped on close), and the release's records. Tagged `spacemissionstudio-v2.29.0` on `6c8a70a` (`6c8a70a214231a0f0198f3f038f2b2a9a23eede8`) with the tag workflow. |
 |  | 2.28.0's baseline was `develop` after its release pull request #481: the changes since the 2.27.0 tag, #467 to #480 (the record of the 2.27.0 publication, two Windows test races, the release guard without Issues, the visual sweep fixes, the new Home, the style-sheet swap test, the detailed templates in three waves, template 48, the spacing grid, the Export menu and the plasma scale, commands in sentence case and the theme-switch crash), and the release's records. Tagged `spacemissionstudio-v2.28.0` on `aa49263` (`aa4926302d8534aac6b24de6f3f19c6eaa1f0cf3`) with the tag workflow. |
 |  | 2.27.0's baseline was `develop` after its release pull request #466: the changes since the 2.26.0 tag, #449 to #465 (the release guard, the records of the 2.26.0 publication, the documentation for 2.26.0, records as files, the SIL fixes, the thermal fixes and the Thermal and Software areas, the 3D model editor's undo, forms, typed units and picking, a 3D model for every template, the visual comfort fixes and the Visual Studio lookup), and the release's records. Tagged `spacemissionstudio-v2.27.0` on `7fb5fe2` (`7fb5fe25dcf706190743782826f283c40f54a144`) with the tag workflow. |
 |  | 2.26.0's baseline was `develop` after its release pull request #448: the fixes of the December 2026 audit (#427 to #447, without #430; the record is `docs/audit/2026-12/AUDIT.md`), firmware in the loop slice FIL-02 (#424, the compiler setting only), the density timestamp of SIM-06 and the release's records, on top of the work prepared for 2.25.0 (#430). Tagged `spacemissionstudio-v2.26.0` on `29b6ae2` (`29b6ae2db8e92229830783d4e37796f77bf4c100`) with the tag workflow. |
@@ -597,8 +596,8 @@ The record of each release, newest first: what it holds, and how it was tagged a
 
 ### Release 2.29.0
 
-Prepared 2026-12-18, not yet published. It is to be tagged with the tag
-workflow after its release pull request is merged. 2.29.0 is a minor
+Published 2026-12-18 (16:37 UTC), tagged 2026-12-18 (15:17 UTC).
+2.29.0 is a minor
 release: it adds features. It holds the work merged into `develop`
 since the 2.28.0 tag, the pull requests #482 to #499, and the release
 pull request:
@@ -642,6 +641,45 @@ Basilisk is unchanged, and `packaging/constraints.txt` is unchanged
 since 2.28.0. `packaging/constraints-dev.txt` adds cascadio 0.1.1, the
 optional STEP reader, which the installers do not carry (ST-1). NEPTUNE
 stays parked and is not in this release.
+
+#### How 2.29.0 was tagged and published
+
+- The release pull request #497 was merged at 13:54:01 UTC on
+  2026-12-18 as `6c8a70a`, with a merge commit. Its last head was
+  `315f2c2`. There, "SpaceMissionStudio" (run 50294971445), "Canary
+  Build" (run 50294971289), the licences, the install scripts and the
+  release guard passed. The Windows installer passed on `9e9723d`.
+- While the pull request was open, #495, #496, #498 and #499 were
+  merged into `develop` and folded into the release. The full suite
+  passed in 12 shards in a cloud container on `353a9c9`: 9035 tests.
+  After the later folds, the tests that they touched passed locally,
+  and CI ran the whole suite on the last head. A `.deb` built from the
+  branch installed, validated template 33 and ran template 01.
+- CI ("SpaceMissionStudio") on `develop`'s head `6c8a70a`
+  ([run 50309441501](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/50309441501))
+  passed at its first attempt, at 14:56 UTC. The Windows installer
+  passed on `6c8a70a` too.
+- The tag workflow ([run 50324600240](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/50324600240))
+  ran from 15:16:46 to 15:17:52 UTC. It ran the release check on
+  `6c8a70a` and passed. Nothing else was merged into `develop` before
+  the tag.
+- The tag workflow (github-actions) tagged `spacemissionstudio-v2.29.0`
+  (annotated, not signed, D-13; tag object `4721a5e`,
+  `4721a5e7168a9049d79a73c39f92ee06b109c946`) on commit `6c8a70a`
+  (`6c8a70a214231a0f0198f3f038f2b2a9a23eede8`) at 15:17:45 UTC on
+  2026-12-18, the day of the CHANGELOG heading.
+- The release workflow ([run 50324798096](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/50324798096))
+  passed at the first attempt. The Windows tests took 24 to 56 minutes
+  in three shards, and the Linux tests 29 and 74 minutes in two. It
+  attached the 11 files and published the release at 16:37:01 UTC. It
+  was never public without its files.
+- After the publication, the wheel, the sdist, both installers, their
+  bills of materials and the three checksum files were downloaded into
+  an empty folder. `sha256sum -c` passed for `SHA256SUMS-linux`
+  (4 files) and `SHA256SUMS-windows` (2). The two Qt source archives
+  were not downloaded: the SHA-256 of each in `SHA256SUMS-sources`
+  equals GitHub's digest of the attached file.
+- The release guard passed on `6c8a70a`.
 
 ### Release 2.28.0
 
