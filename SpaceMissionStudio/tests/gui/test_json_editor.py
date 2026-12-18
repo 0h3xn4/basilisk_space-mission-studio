@@ -220,7 +220,7 @@ def _select(edit, start, end):
 
 
 def test_typing_a_value_offers_its_choices_and_enter_inserts_one(qtbot, monkeypatch):
-    """The orbit's type, typed over with a quote, offers the three orbit
+    """The orbit's type, typed over with a quote, offers the four orbit
     types; Down and Enter put "cartesian" there, and the edit applies."""
     from PySide6.QtCore import Qt
 
@@ -234,8 +234,8 @@ def test_typing_a_value_offers_its_choices_and_enter_inserts_one(qtbot, monkeypa
     popup = edit.completer.popup()
     assert popup.isVisible()
     assert [edit._model.item(i).text() for i in range(edit._model.rowCount())] == ["classical_elements", "cartesian",
-                                                                                   "tle"]
-    assert "One of: classical_elements, cartesian, tle" in edit._model.item(0).toolTip()
+                                                                                   "tle", "libration_point"]
+    assert "One of: classical_elements, cartesian, tle, libration_point" in edit._model.item(0).toolTip()
     qtbot.keyClick(popup, Qt.Key.Key_Down)
     qtbot.keyClick(popup, Qt.Key.Key_Return)
     assert not popup.isVisible()
