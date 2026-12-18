@@ -40,6 +40,7 @@ from pathlib import Path
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt, QThread, Signal
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication, QWidget
+from shiboken6 import isValid
 
 from .style import AppStyle
 from . import state
@@ -282,6 +283,23 @@ def set_app_style_sheet(app: QApplication, sheet: str) -> None:
         restyle(app.setStyleSheet, sheet)
 
 
+# The AppStyle that apply_theme set last. Qt deletes it when anything sets
+# another style, sheet or no sheet.
+_app_style: list[AppStyle | None] = [None]
+
+
+def _app_style_in_place(app: QApplication) -> bool:
+    """Whether ``app``'s style is an :class:`AppStyle`. While a style sheet
+    is set, ``app.style()`` is Qt's style-sheet style around the real one,
+    so the one apply_theme set counts while Qt has not deleted it. A sheet
+    alone did not count before: a style set under a sheet (as tests reset
+    "Fusion") then stayed, and no dialog was fitted to the screen."""
+    if isinstance(app.style(), AppStyle):
+        return True
+    mine = _app_style[0]
+    return bool(app.styleSheet()) and mine is not None and isValid(mine)
+
+
 def apply_theme(app: QApplication, theme: str | None = None) -> str:
     """Apply ``theme`` (``"light"``, ``"dark"`` or ``"dim"``; None: the theme
     setting) to ``app``, live. Returns the theme applied.
@@ -300,8 +318,9 @@ def apply_theme(app: QApplication, theme: str | None = None) -> str:
     # restyle of every widget. The sheet only ever goes on top of Fusion.
     sheet = stylesheet(state.TOKENS, state.SERIES_COLORS)
     with widgets_kept_alive(app) as restyle:  # style, font and palette reach every widget too
-        if not app.styleSheet() and not isinstance(app.style(), AppStyle):
-            restyle(app.setStyle, AppStyle())  # Fusion, with readable combo-box lists and dialogs (theme/style.py)
+        if not _app_style_in_place(app):
+            _app_style[0] = AppStyle()  # Fusion, with readable combo-box lists and dialogs (theme/style.py)
+            restyle(app.setStyle, _app_style[0])
         if UI_FONT_FAMILY in load_fonts() and app.font().family() != UI_FONT_FAMILY:
             restyle(app.setFont, ui_font())
         restyle(app.setPalette, _palette(app))
