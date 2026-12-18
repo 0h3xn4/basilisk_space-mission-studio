@@ -113,7 +113,6 @@ def test_the_3d_tab_shows_each_element_in_its_band(qtbot, meshed, tmp_path):
     """The meshed case's map has one colour per element, follows the
     colour mode, the bands, the fixed range and the palette, and saves as
     a PNG (its 50 ms budget: the next test)."""
-    from spacemissionstudio.gui import thermal_map
     from spacemissionstudio.gui.thermal_widget import ThermalWidget
 
     scenario, result, base_dir, analysis = meshed
