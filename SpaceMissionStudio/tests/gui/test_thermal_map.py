@@ -111,8 +111,8 @@ def meshed():
 @pytest.mark.requires_basilisk
 def test_the_3d_tab_shows_each_element_in_its_band(qtbot, meshed, tmp_path):
     """The meshed case's map has one colour per element, follows the
-    colour mode, the bands, the fixed range and the palette, saves as a
-    PNG, and is made within the GUI thread's 50 ms."""
+    colour mode, the bands, the fixed range and the palette, and saves as
+    a PNG (its 50 ms budget: the next test)."""
     from spacemissionstudio.gui import thermal_map
     from spacemissionstudio.gui.thermal_widget import ThermalWidget
 
@@ -148,8 +148,18 @@ def test_the_3d_tab_shows_each_element_in_its_band(qtbot, meshed, tmp_path):
     png = widget.save_map(tmp_path / "map.png")
     assert png.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n" and (tmp_path / "map.png.provenance.json").exists()
 
+
+@pytest.mark.timing
+@pytest.mark.requires_basilisk
+def test_the_meshed_map_is_made_within_the_gui_threads_50_ms(meshed):
+    """The meshed case's map and its figure are made within the GUI
+    thread's 50 ms (a timing test: CI runs it alone, audit CQ-07)."""
+    from spacemissionstudio.gui import thermal_map
+
+    _scenario, _result, _base_dir, analysis = meshed
+    case = analysis.cases[0]
+
     def draw():
-        widget._map_cache.clear()
         made = thermal_map.temperature_map(case, analysis.prepared, thermal_map.MODES[0])
         thermal_map.map_figure(made).to_json()
 
