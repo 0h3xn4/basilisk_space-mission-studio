@@ -55,7 +55,7 @@ def test_the_monitor_follows_the_events_of_a_solve(qtbot, tmp_path):
     assert monitor.phase() == "Preparing the geometry and the fluxes"
     monitor.on_event(_event(progress.STAGE, "building the geometry and the fluxes on every facet", elapsed=0.2))
     monitor.on_event(_event(progress.CASE_START, "case 1 of 2: nominal", "nominal", 0, 2, 0.5))
-    for orbit, left in enumerate((3.0, 0.4, 0.004), start=1):
+    for orbit, left in enumerate((float("inf"), 0.4, 0.004), start=1):  # orbit 1 has nothing to compare with
         monitor.on_event(_event(progress.ORBIT, f"orbit {orbit}", "nominal", 0, 2, 0.5 + orbit, orbit=orbit,
                                 max_orbits=50, residual_k=left, tolerance_k=0.01))
     assert monitor.phase() == "Case 1 of 2, nominal: periodic start, orbit 3"
@@ -67,7 +67,10 @@ def test_the_monitor_follows_the_events_of_a_solve(qtbot, tmp_path):
     row = [monitor.table.cell(0, c) for c in range(monitor.table.column_count())]
     assert row[:2] == ["nominal", SOLVED] and row[3:6] == ["3", "0.004", "1"] and row[6] == "5.0"
     assert estimate_fraction(monitor.cases, 8.0) == pytest.approx((1 + 2.5 / 5.0) / 2)
-    assert monitor.chart.series == [("nominal", [3.0, 0.4, 0.004])] and monitor.chart.tolerance_k == 0.01
+    assert estimate_fraction(monitor.cases, 5.5 + 4.9) is None  # slower than the cases before: no false "99 %"
+    assert monitor.chart.series == [("nominal", [float("inf"), 0.4, 0.004])] and monitor.chart.tolerance_k == 0.01
+    monitor.chart.resize(400, 200)
+    monitor.chart.grab()  # paints with the first orbit's infinity left out
     assert "nominal: 3 orbits, 0.004 K left" in monitor.chart.toolTip()
     monitor.finish(outcome_text(1, [], True, 9.0, 2))
     assert monitor.cases[1].state == "Cancelled" and not monitor.running

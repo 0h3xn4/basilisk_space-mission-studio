@@ -93,10 +93,11 @@ def _stamp(seconds: float) -> str:
 
 
 def estimate_fraction(cases: list[CaseProgress], now_s: float) -> float | None:
-    """The share of the solve done (0 to 1), or None before a case is
-    solved: the cases done, plus the running case's time over the mean time
-    of the cases done (at most 95 % of a case: a slow case is not done until
-    it says so)."""
+    """The share of the solve done (0 to 1): the cases done, plus the
+    running case's time over the mean time of the cases done. None when
+    that says nothing: before a case is done, and once the running case has
+    taken 95 % of that mean (a case that needs many more orbits, such as a
+    heater cycling slowly, would read "99 %, a second left" for minutes)."""
     if not cases:
         return None
     done = [c for c in cases if c.state in (SOLVED, FAILED) and c.seconds(now_s) is not None]
@@ -106,7 +107,9 @@ def estimate_fraction(cases: list[CaseProgress], now_s: float) -> float | None:
     running = next((c for c in cases if c.state == RUNNING), None)
     part = 0.0
     if running is not None and mean > 0.0:
-        part = min((running.seconds(now_s) or 0.0) / mean, 0.95)
+        part = (running.seconds(now_s) or 0.0) / mean
+        if part > 0.95:
+            return None
     return min((len(done) + part) / len(cases), 1.0)
 
 
@@ -141,7 +144,8 @@ class ConvergenceChart(QWidget):
         """The chart in words (its tooltip and accessible description)."""
         if not self.series:
             return "No orbit of a periodic start yet."
-        parts = [f"{name}: {len(values)} orbits, {values[-1]:.3g} K left" for name, values in self.series]
+        parts = [f"{name}: {len(values)} orbits" + (f", {values[-1]:.3g} K left" if math.isfinite(values[-1]) else "")
+                 for name, values in self.series]
         if self.tolerance_k is not None:
             parts.append(f"tolerance {self.tolerance_k:g} K")
         return "; ".join(parts)
@@ -195,9 +199,16 @@ class ConvergenceChart(QWidget):
         for k, (name, series) in enumerate(self.series):
             colour = QColor(colours[k % len(colours)])
             painter.setPen(QPen(colour, 2))
-            path = QPainterPath(point(1, series[0]))
-            for orbit, value in enumerate(series[1:], start=2):
-                path.lineTo(point(orbit, value))
+            path, drawing = QPainterPath(), False
+            for orbit, value in enumerate(series, start=1):
+                if not (math.isfinite(value) and value > 0.0):  # the first orbit has nothing to compare with
+                    drawing = False
+                    continue
+                if drawing:
+                    path.lineTo(point(orbit, value))
+                else:
+                    path.moveTo(point(orbit, value))
+                    drawing = True
             painter.drawPath(path)
             painter.drawLine(QPointF(x, legend_y + legend_h / 2), QPointF(x + 14, legend_y + legend_h / 2))
             painter.setPen(text_ink)
@@ -284,7 +295,7 @@ class SolveMonitor(QWidget):
         self.log_view = QPlainTextEdit()
         self.log_view.setReadOnly(True)
         self.log_view.setFont(mono_font("small"))
-        self.log_view.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+        self.log_view.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)  # never sideways
         self.log_view.setAccessibleName("Solve log")
         right_layout.addWidget(self.log_view, 1)
         split.addWidget(right)
@@ -382,7 +393,7 @@ class SolveMonitor(QWidget):
             seconds = case.seconds(self._now_s if self.running else self.strip.elapsed_s())
             cells = (case.name, case.state, case.stage if case.state == RUNNING else case.error,
                      str(len(case.residuals)) if case.residuals else "",
-                     f"{case.residuals[-1]:.3g}" if case.residuals else "",
+                     f"{case.residuals[-1]:.3g}" if case.residuals and math.isfinite(case.residuals[-1]) else "",
                      str(case.sizing_steps) if case.sizing_steps else "",
                      f"{seconds:.1f}" if seconds is not None else "")
             tips = {2: case.error} if case.error else {}
@@ -400,6 +411,8 @@ class SolveMonitor(QWidget):
             fraction = estimate_fraction(self.cases, self._now_s)
             if fraction is not None:
                 self.strip.set_fraction(fraction)
+            elif self.strip.remaining_s() is not None or self.strip.bar.maximum() > 0:
+                self.strip.set_busy()  # the estimate no longer holds: say nothing rather than mislead
         self.strip.setVisible(self.running)
         self.outcome_label.setVisible(not self.running and bool(self.outcome))
         self.outcome_label.setText(self.outcome)

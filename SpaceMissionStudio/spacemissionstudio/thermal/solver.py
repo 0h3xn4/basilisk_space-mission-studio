@@ -484,9 +484,9 @@ def _periodic_start(network: Network, loads_: Loads, start_s: float, period_s: f
         rho = _contraction(means)
         residual = change / (1.0 - rho) if rho is not None else change
         on = run.heater_on[-1]
-        progress.report(progress.ORBIT, f"orbit {count} of at most {max_orbits}: {residual:.3g} K left to go "
-                        f"(tolerance {tolerance_k:g} K)", orbit=count, max_orbits=max_orbits,
-                        residual_k=residual, tolerance_k=tolerance_k)
+        left = f"{residual:.3g} K left to go" if np.isfinite(residual) else "nothing to compare with yet"
+        progress.report(progress.ORBIT, f"orbit {count} of at most {max_orbits}: {left} (tolerance {tolerance_k:g} K)",
+                        orbit=count, max_orbits=max_orbits, residual_k=residual, tolerance_k=tolerance_k)
         if residual < tolerance_k and before is not None and (rho is not None or count >= max_orbits):
             return end, on, (run.temperature_k[-2], float(orbit[-1] - orbit[-2])), \
                 Periodic(count, residual, True, period_s)
