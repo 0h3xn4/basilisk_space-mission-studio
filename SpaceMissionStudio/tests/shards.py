@@ -72,6 +72,17 @@ def split(nodeids, count: int, durations: dict[str, float]) -> dict[str, int]:
     return shards
 
 
+def split_groups(groups, count: int, durations: dict[str, float]) -> dict[str, int]:
+    """:func:`split` of each group of node IDs on its own, together: a
+    group CI runs in a step of its own (the ``timing`` tests) is spread
+    over the shards too, so no shard's step finds no test (pytest's exit
+    status 5)."""
+    shards = {}
+    for nodeids in groups:
+        shards.update(split(nodeids, count, durations))
+    return shards
+
+
 def write_measured(path, seconds: dict[str, float]) -> None:
     """``seconds`` (node ID: setup, call and teardown together) as JSON at
     ``path``, longest first: what ``pytest --record-durations`` writes and

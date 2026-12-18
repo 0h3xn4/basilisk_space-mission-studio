@@ -60,6 +60,19 @@ def test_the_shards_end_near_the_same_total():
     assert sorted(shards.split(["a", "b"], 2, {}).values()) == [1, 2]
 
 
+def test_a_group_split_on_its_own_reaches_every_shard():
+    """split_groups shares each group out on its own: five timing tests
+    reach all five shards even when the other tests' times would have
+    filled some shards first (a shard's timing step with no test fails
+    with pytest's exit status 5), and every test still has one shard."""
+    timing = [f"tests/test_t.py::test_timing_{n}" for n in range(5)]
+    rest = [f"tests/test_r.py::test_{n}" for n in range(50)]
+    durations = {rest[0]: 900.0, rest[1]: 800.0}  # [s]
+    plan = shards.split_groups([timing, rest], 5, durations)
+    assert {plan[t] for t in timing} == {1, 2, 3, 4, 5}
+    assert set(plan) == set(timing) | set(rest)
+
+
 def test_the_long_tests_start_first_and_the_rest_keep_their_order():
     """A shard's tests of FIRST_FROM_S or more move to the front, longest
     first; the other tests keep their collected order."""

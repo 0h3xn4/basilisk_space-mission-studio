@@ -337,15 +337,18 @@ def pytest_collection_modifyitems(config, items):
         if not C_TOOLCHAIN_AVAILABLE and "requires_c_toolchain" in item.keywords:
             item.add_marker(skip_c)
     # With --shard K/N, only the tests of shard K, shared out by their
-    # measured time, the long ones first (CI splits the suite over runners,
-    # decisions CI-3, CI-5).
+    # measured time, the long ones first; the timing tests, which CI runs in
+    # a step of its own, are shared out on their own, so each shard has some
+    # (CI splits the suite over runners, decisions CI-3, CI-5).
     value = config.getoption("--shard")
     if value:
         number, _, count = value.partition("/")
         if not (number.isdigit() and count.isdigit() and 1 <= int(number) <= int(count)):
             raise pytest.UsageError(f"--shard {value}: give K/N with 1 <= K <= N")
         durations = shards.load_durations()
-        plan = shards.split([item.nodeid for item in items], int(count), durations)
+        timing = [item.nodeid for item in items if item.get_closest_marker("timing")]
+        rest = [item.nodeid for item in items if not item.get_closest_marker("timing")]
+        plan = shards.split_groups([timing, rest], int(count), durations)
         others = [item for item in items if plan[item.nodeid] != int(number)]
         if others:
             config.hook.pytest_deselected(items=others)

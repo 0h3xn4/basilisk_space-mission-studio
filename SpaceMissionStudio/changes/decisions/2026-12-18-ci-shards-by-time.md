@@ -7,7 +7,10 @@
   that took 1 s or more in CI; any other test counts as 0.3 s. Longest
   first, each test goes to the shard with the least time so far (ties:
   the lower shard). Every process computes the same split from the same
-  collected tests, so the shards stay disjoint and complete. In each
+  collected tests, so the shards stay disjoint and complete. The
+  `timing` tests, which CI runs in a step of their own, are shared out
+  on their own, so each shard has some (a step with no test fails with
+  pytest's exit status 5). In each
   shard the tests of 30 s or more start first, and CI runs xdist with
   `--dist worksteal`, so an idle worker takes queued tests from a busy
   one. The Linux `test` job has 4 shards (was 2) and the Windows
