@@ -3180,9 +3180,9 @@ above 9 dB, and a patch does not have one.
 
 ### Links between two terminals
 
-A **link** joins two terminals: two spacecraft (a crosslink), a
-spacecraft and a ground station (a downlink), or a ground station and a
-spacecraft (an uplink). Add links on the **Links** page of the
+A **link** joins two terminals. It can join two spacecraft (a
+crosslink), a spacecraft and a ground station (a downlink), or a ground
+station and a spacecraft (an uplink). Add links on the **Links** page of the
 **Scenario** area, under **Ground stations**. A link has its own radio:
 frequency, power, both antenna gains, noise temperature, data rate and
 losses. It does not use the spacecraft's RF link budget.

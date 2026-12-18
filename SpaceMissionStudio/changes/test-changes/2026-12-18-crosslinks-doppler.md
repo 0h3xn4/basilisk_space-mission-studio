@@ -3,6 +3,9 @@
 | Test | Before | After | Why |
 |---|---|---|---|
 | `test_schema_fields.py::test_used_by_gives_a_field_s_module_attributes_and_those_of_the_objects_above_it` | the hub mass is set in 47 templates | in 48 templates | template 49 is new and sets it too |
+| `gui/test_home.py::test_every_template_has_a_card_with_its_type_orbit_and_first_sentence` | 48 template files | 49 | template 49 is new |
+| `gui/test_home.py` (the filter test) | "6 of 48", then 48 cards | "6 of 49", then 49 cards | template 49 is new; "monte carlo" still finds the same six |
+| `test_monte_carlo_statistics.py::test_no_template_has_a_false_finding` | 48 templates | 49 | template 49 is new |
 | `gui/test_field_editability.py` | `EditorPage` knows no Links page; no page claims `LinkConfig` | `EditorPage` reaches `editor.links_page` as "links"; the new page "links" (template 49) claims `Scenario.links` and every `LinkConfig` field | the new fields need a form row (`test_every_field_has_a_page_or_a_reason`) |
 
 New: `tests/test_links.py` (the light time against its closed form, the

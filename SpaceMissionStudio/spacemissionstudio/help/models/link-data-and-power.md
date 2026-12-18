@@ -215,10 +215,13 @@ segment.
 The idea comes from the review of NASA's 42 simulator (idea I42-17).
 The method uses public equations only: no 42 code or data.
 
-Checked by `tests/test_links.py`: the light time against its closed form
-for a receding transmitter, the Doppler shift against `-f v / c`, range
-and range rate on straight-line motion, the margin against the link
-budget's own equation, and the blocking by the central body and the Moon.
+`tests/test_links.py` checks the method:
+
+- the light time against its closed form for a receding transmitter;
+- the Doppler shift against `-f v / c`;
+- range and range rate on straight-line motion;
+- the margin against the link budget's own equation;
+- the blocking by the central body and the Moon.
 
 ## Data handling
 
