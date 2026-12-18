@@ -684,6 +684,8 @@ The **menu bar** at the top holds every command:
 | **Tools** | **3D Model...**, **Flight Software**, three submenus (below), **Link budget at a geometry...** ([Data handling and the downlink](#data-handling-and-the-downlink)), **Check a CCSDS file...**, **Reference Data...**, **Check reference data** and **Space-weather file of the run** ([Environment](#environment)) |
 | **Help** | **User Manual**, **How SpaceMissionStudio Computes** (the way from a scenario to a number), **PDF documents** (the folder of the PDF editions that the installer put on this computer), **Template files** (the folder of the built-in templates and the sample files they use, such as the camera mesh of template 43), **Keyboard shortcuts**, **Third-party licences...** and **About SpaceMissionStudio** (a small window with the version, the Basilisk version, the licence, and buttons for the third-party licences and this manual) |
 
+![The Help menu open on Home, with Template files highlighted between PDF documents and Keyboard shortcuts](docs/images/help_menu.png)
+
 The submenus of **Tools**:
 
 | Submenu | Items |
