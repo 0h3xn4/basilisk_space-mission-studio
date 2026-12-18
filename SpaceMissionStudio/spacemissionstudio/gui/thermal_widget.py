@@ -67,6 +67,7 @@ from .svg_plot import SvgPlotView, render_image, render_size
 from .background_threads import start_detached
 from .theme import FIELD_WIDTH, ROW_HEIGHT, SPACE, current_theme, on_change, set_role
 from .theme.svg_plot_style import svg_plot_style
+from .thermal_monitor import SolveMonitor, outcome_text
 from .value_sheet import NoteList, ValueSheet, ValueTable
 from .widgets import ComboBox, EmptyState, TabWidget, connect_while_alive, own_tooltip, set_off_reason
 
@@ -384,21 +385,53 @@ def _page() -> tuple[QWidget, QVBoxLayout]:
 
 
 class _ThermalWorker(QThread):
+    """Solves the cases in the background, reporting what it does to the
+    Solve monitor (``reported``: ``thermal.progress.Event``), each case as
+    soon as it is solved (``case_solved``: the analysis so far) or failed
+    (``case_failed``), and stopping at the next step after :meth:`cancel`
+    (``cancelled``: the analysis of the cases solved before, or None)."""
+
     progress = Signal(str)
+    reported = Signal(object)  # thermal.progress.Event (not "event": QObject.event is a method)
+    case_solved = Signal(object)  # thermal.analysis.ThermalAnalysis of the cases solved so far
+    case_failed = Signal(str, str)  # the case, why
+    cancelled = Signal(object)  # the analysis of the cases solved before Cancel, or None
     finished_ok = Signal(object)  # thermal.analysis.ThermalAnalysis
     failed = Signal(str)
 
     def __init__(self, scenario, result, name, base_dir, size_heaters, parent=None):
         super().__init__(parent)
         self._args = (scenario, result, name, base_dir, size_heaters)
+        self.case_names: list[str] | None = None  # the cases to solve (None: all)
+        self._monitor = None
+        self._cancel_asked = False
+
+    def cancel(self) -> None:
+        """Stop at the next step (thermal.progress: an orbit, a sizing step, a stage)."""
+        self._cancel_asked = True
+        if self._monitor is not None:
+            self._monitor.cancel()
 
     def run(self) -> None:
-        from ..thermal import analysis
+        from ..thermal import analysis, progress
 
         scenario, result, name, base_dir, size_heaters = self._args
+        partial = [None]
+
+        def solved(found) -> None:
+            partial[0] = found
+            self.case_solved.emit(found)
+
+        self._monitor = monitor = progress.Monitor(self.reported.emit)
+        if self._cancel_asked:
+            monitor.cancel()
         try:
-            self.finished_ok.emit(analysis.analyse(scenario, result, name, base_dir, size_heaters=size_heaters,
-                                                   progress=self.progress.emit))
+            with progress.watching(monitor):
+                self.finished_ok.emit(analysis.analyse(scenario, result, name, base_dir, case_names=self.case_names,
+                                                       size_heaters=size_heaters, progress=self.progress.emit,
+                                                       on_case=solved, on_failure=self.case_failed.emit))
+        except progress.SolveCancelled:
+            self.cancelled.emit(partial[0])
         except analysis.ThermalAnalysisError as exc:
             self.failed.emit(str(exc))
         except (Exception, SystemExit) as exc:  # noqa: BLE001 -- shown on the page, never a crashed thread
@@ -482,6 +515,7 @@ class ThermalWidget(QWidget):
     calculation_requested = Signal(object)  # "How was this computed?" (gui.calculation_panel.Explanation)
     run_requested = Signal()  # the empty state's Run (thermal review TH-08)
     thermal_model_requested = Signal(str)  # the empty state's "Edit thermal model": the spacecraft, or ""
+    solve_state_changed = Signal(str, str)  # a status chip's state (app_shell.CHIP_STATES) and text, as a solve goes
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -528,6 +562,14 @@ class ThermalWidget(QWidget):
                                      "has it, on the orbit and attitude of the last run")
         self.solve_button.clicked.connect(self.solve)
         top.addWidget(self.solve_button)
+        # Which cases Solve solves (TC-10): all, or those ticked here.
+        self.cases_button = QPushButton("All cases")
+        self.cases_button.setToolTip("The cases Solve solves: all of them, or only those ticked here")
+        self.cases_menu = QMenu(self.cases_button)
+        self.cases_menu.aboutToShow.connect(self._fill_cases_menu)
+        self.cases_button.setMenu(self.cases_menu)
+        self._skipped_cases: set[str] = set()  # cases the user unticked
+        top.addWidget(self.cases_button)
         # One entry point for every file the page writes (UI audit UI-44): it had three buttons.
         self.save_button = QPushButton("Save...")
         self.save_button.setToolTip("Save the thermal analysis: everything to a folder, or the temperature plot "
@@ -591,6 +633,12 @@ class ThermalWidget(QWidget):
                                         "shading, the checks) are listed there")
         self.problems_button.clicked.connect(self.problems_requested.emit)
         status.addWidget(self.problems_button)
+        self.log_button = QPushButton("Solve log")
+        self.log_button.setToolTip("The Solve monitor of the last solve: its cases, the periodic start converging "
+                                   "and the log of every step")
+        self.log_button.clicked.connect(self.show_monitor)
+        self.log_button.setVisible(False)
+        status.addWidget(self.log_button)
         layout.addLayout(status)
 
         self.stack = QStackedWidget()
@@ -605,6 +653,13 @@ class ThermalWidget(QWidget):
         self.tabs = TabWidget()
         self.tabs.setObjectName("thermalViews")
         self.stack.addWidget(self.tabs)
+        self.monitor = SolveMonitor()  # what a solve is doing (TC-01, TC-02), shown while it solves
+        self.monitor.cancel_requested.connect(self.cancel_solve)
+        self.monitor.results_requested.connect(self.show_results)
+        self.monitor.export_button.clicked.connect(self._export_log_clicked)
+        self.stack.addWidget(self.monitor)
+        self._solve_failures: list[tuple[str, str]] = []  # (case, why) of the solve going or last done
+        self._solve_total = 0
         layout.addWidget(self.stack, 1)
         self._build_temperatures()
         self._build_heat_flows()
@@ -1171,7 +1226,8 @@ class ThermalWidget(QWidget):
         else:
             self.empty_state.set_text("No thermal result", "Give a spacecraft a thermal model (Spacecraft › Thermal "
                                       "model) and run the scenario, then solve it here.", "Edit thermal model")
-        self.stack.setCurrentWidget(self.empty_state)
+        if self._worker is None or self.stack.currentWidget() is not self.monitor:
+            self.stack.setCurrentWidget(self.empty_state)
         self.choices.setVisible(False)
         for group, _table in self.tables.values():
             group.setVisible(False)
@@ -1203,18 +1259,141 @@ class ThermalWidget(QWidget):
             return  # the editor's scenario cannot be solved on this run: Solve is off and says why
         self._solved_sha = output_provenance.scenario_sha256(self._solvable)
         self._solving_edited = self._edited
+        everything = self._case_names()
+        chosen = [case for case in everything if case not in self._skipped_cases] or everything
         self._worker = worker = _ThermalWorker(self._solvable, self._result, name, self._base_dir,
                                                self.size_check.isChecked())
+        worker.case_names = chosen if chosen != everything else None
+        self._solve_failures, self._solve_total = [], len(chosen)
         connect_while_alive(worker.progress, self._on_progress)
-        connect_while_alive(worker.finished_ok, self.show_analysis)
+        connect_while_alive(worker.finished_ok, self._solved)
         connect_while_alive(worker.failed, self._failed)
         connect_while_alive(worker.finished, self._worker_done)
+        # The monitor's signals: a stand-in worker (a test's) may not have them.
+        for signal, slot in (("reported", self._on_event), ("case_solved", self._on_case_solved),
+                             ("case_failed", self._on_case_failed), ("cancelled", self._on_cancelled)):
+            if hasattr(worker, signal):
+                connect_while_alive(getattr(worker, signal), slot)
         set_off_reason(self.solve_button, False, "Off: the cases are being solved.")
+        set_off_reason(self.cases_button, False, "Off: the cases are being solved.")
+        self.monitor.start(name, self._run_name, chosen, self.size_check.isChecked())
+        self.stack.setCurrentWidget(self.monitor)
+        self.log_button.setVisible(False)
         self.status_label.setText("Building the fluxes on every facet...")
+        self.solve_state_changed.emit("running", f"Thermal: solving {len(chosen)} case"
+                                                 f"{'' if len(chosen) == 1 else 's'}")
         start_detached(worker)
 
     def _on_progress(self, text: str) -> None:
         self.status_label.setText(text.capitalize() + "...")
+
+    def _on_event(self, event) -> None:
+        """One step of the solve (``thermal.progress.Event``): the monitor and the status line."""
+        self.monitor.on_event(event)
+        if self.monitor.running:
+            self.status_label.setText(self.monitor.phase() + "...")
+            if event.case_count:
+                done = sum(1 for case in self.monitor.cases if case.state in ("Solved", "Failed"))
+                self.solve_state_changed.emit("running", f"Thermal: case {min(done + 1, event.case_count)} of "
+                                                         f"{event.case_count}")
+
+    def _on_case_solved(self, analysis) -> None:
+        """A case is solved: the tabs show the cases so far, behind the monitor."""
+        self.show_analysis(analysis)
+
+    def _on_case_failed(self, case: str, why: str) -> None:
+        self._solve_failures.append((case, why))
+
+    def _on_cancelled(self, analysis) -> None:
+        solved = len(analysis.cases) if analysis is not None else 0
+        self.monitor.finish(outcome_text(solved, self._solve_failures, True, self.monitor.elapsed_s(),
+                                         self._solve_total))
+        self.log_button.setVisible(True)
+        if analysis is not None:
+            self.show_analysis(analysis)
+            self.status_label.setText(self._solved_text() + " " + self.monitor.outcome)
+        else:
+            self.status_label.setText(self.monitor.outcome)
+        self.solve_state_changed.emit("cancelled", "Thermal: cancelled")
+
+    def _solved(self, analysis) -> None:
+        """Every case chosen is done (some may have failed)."""
+        self.monitor.finish(outcome_text(len(analysis.cases), self._solve_failures, False,
+                                         self.monitor.elapsed_s(), self._solve_total))
+        self.log_button.setVisible(True)
+        self.show_analysis(analysis)
+        self.show_results()
+        if self._solve_failures:
+            self.status_label.setText(self._solved_text() + " " + self.monitor.outcome)
+        state = "problems" if self._solve_failures else "done"
+        self.solve_state_changed.emit(state, f"Thermal: {self.monitor.outcome.rstrip('.')}")
+
+    def cancel_solve(self) -> None:
+        """Stop the solve going at its next step (Cancel)."""
+        if self._worker is not None and hasattr(self._worker, "cancel"):
+            self._worker.cancel()
+            self.monitor.cancelling()
+
+    def show_monitor(self) -> None:
+        """The Solve monitor of the solve going or last done (Solve log)."""
+        self.stack.setCurrentWidget(self.monitor)
+
+    def show_results(self) -> None:
+        """The tabs of the analysis shown (Show results)."""
+        if self.analysis is not None and self.analysis.cases:
+            self.stack.setCurrentWidget(self.tabs)
+
+    def _case_names(self) -> list[str]:
+        """The cases of the chosen spacecraft's thermal model, as Solve would solve them."""
+        from ..thermal.cases import cases_of
+
+        scenario = self._solvable if self._solvable is not None else self._scenario
+        name = self.spacecraft_combo.currentText()
+        spacecraft = next((sc for sc in getattr(scenario, "spacecraft", []) if sc.name == name), None)
+        if spacecraft is None or getattr(spacecraft, "thermal", None) is None:
+            return []
+        try:
+            return [case.name for case in cases_of(spacecraft.thermal)]
+        except Exception:  # noqa: BLE001 -- a model the editor is half-way through: no list until it reads
+            return []
+
+    def _fill_cases_menu(self) -> None:
+        self.cases_menu.clear()
+        names = self._case_names()
+        for name in names:
+            action = self.cases_menu.addAction(name)
+            action.setCheckable(True)
+            action.setChecked(name not in self._skipped_cases)
+            action.toggled.connect(lambda on, n=name: self._tick_case(n, on))
+        if names:
+            self.cases_menu.addSeparator()
+            every = self.cases_menu.addAction("All cases")
+            every.triggered.connect(lambda: self._tick_case(None, True))
+        self._refresh_cases_button()
+
+    def _tick_case(self, name: str | None, on: bool) -> None:
+        if name is None:
+            self._skipped_cases.clear()
+        elif on:
+            self._skipped_cases.discard(name)
+        else:
+            self._skipped_cases.add(name)
+        self._refresh_cases_button()
+
+    def _refresh_cases_button(self) -> None:
+        names = self._case_names()
+        chosen = [n for n in names if n not in self._skipped_cases]
+        if not chosen or len(chosen) == len(names):
+            self.cases_button.setText("All cases")
+        else:
+            self.cases_button.setText(f"{len(chosen)} of {len(names)} cases")
+
+    def _export_log_clicked(self) -> None:
+        stem = f"thermal_solve_{self.monitor.spacecraft}".replace(" ", "_").replace("/", "_")
+        path, _ = QFileDialog.getSaveFileName(self, "Export the solve log", f"{stem}.log", "Log (*.log *.txt)")
+        if path:
+            self.monitor.export_log(Path(path))
+            export_log.record("thermal", Path(path))
 
     def wait_for_worker(self, timeout_ms: int = 300000) -> None:
         for worker in (self._worker, self._study_worker, self._plot_worker):
@@ -1390,9 +1569,15 @@ class ThermalWidget(QWidget):
 
     def _worker_done(self) -> None:
         self._worker = None
+        if self.monitor.running:  # a stand-in worker that ended without a word
+            self.monitor.finish("The solve ended.")
         self._enable_solve()
 
     def _enable_solve(self) -> None:
+        cases_off = ("Off: the cases are being solved." if self._worker is not None else
+                     "" if self._case_names() else "Off: there is no thermal model to solve yet.")
+        set_off_reason(self.cases_button, not cases_off, cases_off)
+        self._refresh_cases_button()
         if self._worker is not None:
             set_off_reason(self.solve_button, False, "Off: the cases are being solved.")
         elif self._result is None or self.spacecraft_combo.count() == 0:
@@ -1405,6 +1590,9 @@ class ThermalWidget(QWidget):
 
     def _failed(self, message: str) -> None:
         self.status_label.setText(message)
+        self.monitor.finish(f"Failed: {message}")  # the monitor keeps showing, with the log up to the failure
+        self.log_button.setVisible(True)
+        self.solve_state_changed.emit("failed", "Thermal: the solve failed")
 
     # -- showing ------------------------------------------------------------
 
@@ -1441,7 +1629,8 @@ class ThermalWidget(QWidget):
         self.case_combo.addItems([c.name for c in cases])
         self.case_combo.blockSignals(False)
         self.choices.setVisible(bool(cases))
-        self.stack.setCurrentWidget(self.tabs if cases else self.empty_state)
+        if self.stack.currentWidget() is not self.monitor:  # while the monitor shows, it stays (S1)
+            self.stack.setCurrentWidget(self.tabs if cases else self.empty_state)
         self._keep_study(analysis)
         from ..thermal import sweeps
 

@@ -33,6 +33,8 @@ each part its material.
 3. Click **Generate from the 3D model**. The dialog
    **Generate the thermal model from the 3D model** opens. Its preview
    on the right shows the mesh, each node in its own colour.
+
+   ![The Generate dialog for template 33: the element size, the contact coefficient and the parts table on the left, the meshed preview on the right, and "6 nodes, 2538 elements, 3 contact conductors" under it](../images/thermal_generate_dialog.png)
 4. Change what you need. The preview follows about a third of a second
    after each change:
 
@@ -249,9 +251,12 @@ Versions of SpaceMissionStudio before 2.29.0 do not open it.
    list. **Run › Thermal** and **Results › Thermal** show the same
    page. It moves to the area you open, with its results and settings.
 3. Choose the **Spacecraft** and click **Solve**.
-   Each case takes seconds. To size the heaters takes longer: clear
+   To solve only some cases, untick the others in **All cases** beside
+   **Solve** first. Sizing the heaters takes most of the time: clear
    **Size the heaters** to skip it.
-   You should see a status line with the number of cases solved.
+   You should see the Solve monitor while it solves
+   ([Follow a solve](#follow-a-solve)). Then you see the results and the
+   number of cases solved.
 4. Read the findings: limit violations, the shading warning, a start that
    did not converge, a step that is too long.
    The chip beside the status line counts them. **Show in Problems**
@@ -271,6 +276,26 @@ Versions of SpaceMissionStudio before 2.29.0 do not open it.
 
 **Sized power** is the smallest constant heater power that holds the
 node at its "on" temperature over the orbit. Use it in the power budget.
+
+### Follow a solve
+
+While it solves, the page shows the Solve monitor:
+
+| Part | What it shows |
+|---|---|
+| The top row | The case and what it is doing now ("Case 2 of 4, hot: periodic start, orbit 5"), a bar, the time elapsed and, once a case is solved, about how long is left. **Cancel** stops the solve at its next step and keeps the cases already solved |
+| **Cases** | Each case: **Queued**, **Running**, **Solved**, **Failed** or **Cancelled**, the orbits its periodic start took, what was left to go on the last orbit [K], the heater-sizing steps and its time |
+| **Orbit-periodic start** | What is left to go after each orbit, a line per case on a log scale, and the tolerance as a dashed line. A line that stays flat above the tolerance is a start that does not converge |
+| **Log** | Each step with its time: the geometry, each case's network, each orbit, each heater-sizing step, the time-step check. **Copy log** copies it, **Export log...** writes it as a text file |
+
+Each case shows in the tabs as soon as it is solved: click **Show
+results** to read it while the others solve. A case that cannot be
+solved is marked **Failed**, with the reason; the other cases are still
+solved. The status bar shows the solve too, so you can work in another
+area meanwhile. A message tells you when it is done.
+
+After the solve, **Solve log** beside the status line shows the monitor
+again, until the next solve.
 
 A node outside its range shows on the **Timeline** as a `thermal limit`
 event (the check box **Thermal limits**).
@@ -385,6 +410,8 @@ section. Versions of SpaceMissionStudio before 2.29.0 do not open it.
 
 5. Click **Export picture…** to save the view as a PNG, with its
    provenance file.
+
+![Run › Thermal › 3D model for template 33: the meshed bus and arrays coloured by their hottest temperature over the run, in 12 Plasma bands with the legend in °C on the left](../images/thermal_map.png)
 
 Faces in no node are grey. Hold the pointer over an element to read its
 node, part, face and temperature. The hover text also gives its range
