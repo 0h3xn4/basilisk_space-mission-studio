@@ -186,7 +186,9 @@ class MeshWorkbench(QWidget):
                  base_dir_provider: Callable | None = None, faces_of: Callable[[], dict] | None = None,
                  parent: QWidget | None = None):
         super().__init__(parent)
-        from .thermal_editor import RecordTable
+        # The tables are the editor's own kind; taken from ``nodes`` so that
+        # this module does not import thermal_editor (which imports it).
+        RecordTable = type(nodes)  # noqa: N806 - a class
 
         self._nodes = nodes
         self._read_config = read_config

@@ -727,19 +727,7 @@ class ThermalConfig:
                 owner[part] = node.name
             _require(not node.material or node.material in context.materials,
                      f"{where}: node {node.name!r}: material {node.material!r} is not in the library or the model")
-        moved = {}  # meshed node -> the parts a face entry moves a face of to it (they are cut at its size)
-        for entry in self.faces:
-            if entry.node:
-                moved.setdefault(entry.node, set()).add(entry.part)
-        for node in self.nodes:
-            for key in (node.mesh.face_sizes_m if node.mesh is not None else {}):
-                part, face = split_face_key(key, context.parts)
-                _require(part in node.parts or part in moved.get(node.name, ()),
-                         f"{where}: node {node.name!r}: mesh face_sizes_m: {key!r} is not a face of the node's parts")
-                allowed = context.parts.get(part)
-                _require(face == "" or allowed is None or face in allowed,
-                         f"{where}: node {node.name!r}: mesh face_sizes_m: {face!r} is not a face of {part!r}"
-                         + (f" ({_shown(allowed)})" if allowed else ""))
+        self._validate_face_sizes(where, context)
         keys = []
         for entry in self.faces:
             entry.validate(where)
@@ -776,15 +764,29 @@ class ThermalConfig:
             _require(item.node in nodes, f"{where}: heater {item.name!r}: {item.node!r} is not a node")
         self.environment.validate(where)
         self.solver.validate(where)
-        if self.margins is not None:
-            _require(isinstance(self.margins, ThermalMarginsConfig), f"{where}: margins must be an object")
-            self.margins.validate(where)
-        if self.radiation is not None:
-            _require(isinstance(self.radiation, ThermalRadiationConfig), f"{where}: radiation must be an object")
-            self.radiation.validate(where)
-        if self.generation is not None:
-            _require(isinstance(self.generation, ThermalGenerationConfig), f"{where}: generation must be an object")
-            self.generation.validate(where)
+        for key, cls in (("margins", ThermalMarginsConfig), ("radiation", ThermalRadiationConfig),
+                         ("generation", ThermalGenerationConfig)):
+            value = getattr(self, key)
+            if value is not None:
+                _require(isinstance(value, cls), f"{where}: {key} must be an object")
+                value.validate(where)
+
+    def _validate_face_sizes(self, where: str, context: ThermalContext) -> None:
+        """Each mesh ``face_sizes_m`` key names a face (or a part) of the
+        node's own parts, or of a part a face entry moves a face of to it."""
+        moved = {}  # meshed node -> the parts a face entry moves a face of to it (they are cut at its size)
+        for entry in self.faces:
+            if entry.node:
+                moved.setdefault(entry.node, set()).add(entry.part)
+        for node in self.nodes:
+            for key in (node.mesh.face_sizes_m if node.mesh is not None else {}):
+                part, face = split_face_key(key, context.parts)
+                _require(part in node.parts or part in moved.get(node.name, ()),
+                         f"{where}: node {node.name!r}: mesh face_sizes_m: {key!r} is not a face of the node's parts")
+                allowed = context.parts.get(part)
+                _require(face == "" or allowed is None or face in allowed,
+                         f"{where}: node {node.name!r}: mesh face_sizes_m: {face!r} is not a face of {part!r}"
+                         + (f" ({_shown(allowed)})" if allowed else ""))
 
 
 def _shown(names) -> str:

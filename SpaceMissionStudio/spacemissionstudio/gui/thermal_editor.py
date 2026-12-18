@@ -1112,6 +1112,8 @@ class ThermalGroup(QGroupBox):
                                             self._context_parts)
         tag(self.mesh_workbench.nodes_view, "nodes")
         tag(self.mesh_workbench.faces_view, "nodes")
+        tag(self.mesh_workbench.add_face_button, "nodes")  # adds to the selected node's mesh.face_sizes_m
+        tag(self.mesh_workbench.remove_face_button, "nodes")
         self.pages["Mesh"].layout().addWidget(self.mesh_workbench)
         self.case_editor = CaseOverridesEditor(self.tables["cases"], self._case_base)
         tag(self.case_editor, "cases")

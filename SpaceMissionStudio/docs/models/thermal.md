@@ -107,9 +107,9 @@ node of the network, named `<node> #k`. A node without one stays lumped.
   by its nearest face. A thin panel's element has both sides. A face that
   a face entry gives to a meshed node is cut too. The elements are not
   stored in the file: they are cut again from the 3D model each solve.
-- **Element type and face sizes** (section version 6, MW-02/MW-03):
+- **Element type and face sizes** (section version 6, MW-02/MW-03).
   `element_type` `"triangle"` splits each element into triangles from
-  its first corner, and cuts each triangle of a sphere or an imported
+  its first corner. It cuts each triangle of a sphere or an imported
   mesh into `n x n` triangles, `n = ceil(longest edge / size)`.
   `face_sizes_m` gives faces their own size, keyed `"part:face"` (a face
   or a face group such as `sides`) or `"part"`. Where two faces of a

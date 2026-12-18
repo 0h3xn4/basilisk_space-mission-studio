@@ -3399,13 +3399,17 @@ nodes, with the **Inspector** open at 1280 px.
 
 The **Mesh** tab shows the mesh that the solver uses. The 3D view shows
 each node in its own colour. Click the elements of a node to select it:
-the other nodes fade. The table under the view has a row for each node.
-Edit its **Element type**, **Element [m]**, **Shell t** and **Shell k**
-there or on the **Nodes** tab: they are the same cells. The table also
-shows what the cut gives: **Elements**, **Smallest [m]** and
-**Largest [m]** (the longest edge of the smallest and the largest
-element) and **Worst aspect** (longest edge over shortest edge; a
-square is 1). Each edit cuts the model again after a moment.
+the other nodes fade.
+
+The table under the view has a row for each node. Edit its **Element
+type**, **Element [m]**, **Shell t** and **Shell k** there or on the
+**Nodes** tab. Both tabs show the same cells. The table also shows what
+the cut gives.
+
+**Elements** is the element count. **Smallest [m]** and **Largest [m]**
+are the longest edge of the smallest and the largest element. **Worst
+aspect** is the longest edge over the shortest edge, so a square is 1.
+Each edit cuts the model again after a moment.
 
 - **Triangles** cut each element in two. They also cut the faces of a
   sphere and of an imported mesh to the element size. With quadrilaterals

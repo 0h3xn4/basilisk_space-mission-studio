@@ -479,8 +479,8 @@ Design choices, each a decision of the PR's fragment:
   `element_type` and `face_sizes_m` and the section's `generation` (the
   Generate dialog's kept choices), each written only when used.
   `meshed.sizes_of` gives a plain size for a version 5 mesh and a
-  `thermal.mesh.Cut` otherwise, so a version 5 model is cut bit for bit
-  as before; `MeshModel.irregular` names the parts whose edges `edges`
+  `thermal.mesh.Cut` otherwise. A version 5 model is thus cut bit for
+  bit as before. `MeshModel.irregular` names the parts whose edges `edges`
   also joins by shared length.
 - The dense path stays for lumped networks (TM-03): solving them by
   conjugate gradients would change their last digits and every golden.
