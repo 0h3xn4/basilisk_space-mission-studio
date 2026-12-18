@@ -18,8 +18,9 @@
 """The thermal model editor's Mesh tab and the Generate dialog's kept
 choices (thermal coherence review TC-03/TC-04, decisions MW-01 to MW-05):
 the tab shows each node's mesh in 3D and in numbers, edits the Nodes
-table's cells, refines chosen faces, follows a pick in 3D; Generate keeps
-its choices with the model and opens with them again."""
+table's cells, refines chosen faces, follows a pick in 3D and cuts only
+while shown; Generate keeps its choices with the model and opens with
+them again."""
 
 import copy
 from pathlib import Path
@@ -55,6 +56,15 @@ def _settled(qtbot, workbench):
     qtbot.waitUntil(lambda: not workbench.busy(), timeout=60000)
 
 
+def _on_mesh_tab(qtbot, group):
+    """Show the group on its Mesh tab: the tab cuts the model only while shown."""
+    group.show()
+    group.tabs.setCurrentWidget(group.pages["Mesh"])
+    qtbot.waitUntil(lambda: group.mesh_workbench.view is not None, timeout=10000)
+    _settled(qtbot, group.mesh_workbench)
+    return group.mesh_workbench
+
+
 def _row(view, name: str) -> int:
     return view.column_texts("name").index(name)
 
@@ -82,7 +92,7 @@ def test_an_edit_on_the_mesh_tab_is_the_nodes_tables(qtbot, spacecraft):
     """Triangles picked on the Mesh tab land in the Nodes table and the
     section, and the cut follows: twice the elements."""
     group = _group(qtbot, spacecraft)
-    workbench = group.mesh_workbench
+    workbench = _on_mesh_tab(qtbot, group)
     view = workbench.nodes_view
     row = _row(view, "bus")
     view.set_cell(row, view.column("mesh.element_type"), "triangle")
@@ -99,7 +109,7 @@ def test_a_face_size_refines_the_face(qtbot, spacecraft):
     """Add face size gives a face of the selected node half its size;
     the section holds it and the cut has more elements."""
     group = _group(qtbot, spacecraft)
-    workbench = group.mesh_workbench
+    workbench = _on_mesh_tab(qtbot, group)
     workbench.select_node("bus")
     assert workbench.selected == "bus" and workbench.add_face_button.isEnabled()
     workbench.add_face_size()
@@ -119,11 +129,7 @@ def test_a_pick_in_3d_selects_the_node(qtbot, spacecraft):
     """The view sends a node's name on a click (each node a trace with
     meta.part): its row is selected and the other nodes fade."""
     group = _group(qtbot, spacecraft)
-    group.show()
-    group.tabs.setCurrentWidget(group.pages["Mesh"])
-    workbench = group.mesh_workbench
-    qtbot.waitUntil(lambda: workbench.view is not None, timeout=10000)
-    _settled(qtbot, workbench)
+    workbench = _on_mesh_tab(qtbot, group)
     workbench.view.part_picked.emit("radiator")
     assert workbench.selected == "radiator"
     assert workbench.nodes_view.current_row() == _row(workbench.nodes_view, "radiator")
@@ -131,6 +137,20 @@ def test_a_pick_in_3d_selects_the_node(qtbot, spacecraft):
     traces = {t.name: t for t in workbench.view.figure.data if t.type == "mesh3d"}
     assert traces["radiator"].opacity == 1.0 and traces["bus"].opacity < 1.0
     assert traces["radiator"].meta == {"part": "radiator"}
+
+
+def test_a_hidden_mesh_tab_cuts_nothing(qtbot, spacecraft):
+    """Edits while the Mesh tab is hidden only mark its cut out of date;
+    the tab cuts once it is shown, and makes its 3D view then."""
+    group = _group(qtbot, spacecraft)
+    group.show()
+    workbench = group.mesh_workbench
+    nodes = group.tables["nodes"]
+    nodes.set_cell(0, nodes.column("mesh.element_type"), "triangle")
+    assert not workbench.busy() and workbench.built is None and workbench.view is None
+    _on_mesh_tab(qtbot, group)
+    assert workbench.built is not None and workbench.view is not None
+    assert len(workbench.built.mesh.of_part("bus")) == 896
 
 
 def test_the_figure_gives_each_node_a_trace(spacecraft):

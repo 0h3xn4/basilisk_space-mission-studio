@@ -197,7 +197,8 @@ class MeshWorkbench(QWidget):
         self.built: Built | None = None
         self._selected = ""
         self._figure_for = None  # (built, selected, edges) of the figure shown
-        self.view = None  # the 3D view, made when the tab first shows
+        self.view = None  # the 3D view, made when the tab is first shown for a moment
+        self._dirty = True  # the tables changed since the last cut
         self._worker = SerialWorker(self)
         self._worker.finished.connect(self._on_cut)
         self._drawer = SerialWorker(self)
@@ -273,21 +274,29 @@ class MeshWorkbench(QWidget):
 
     # -- the view ------------------------------------------------------------------------------------------------
     def showEvent(self, event) -> None:  # noqa: N802 - Qt's name
-        """The 3D view is made on the first show (a QWebEngineView, CLAUDE.md rule 6)."""
+        """Shown: the 3D view is made and the model cut a moment later, if
+        the tab is still shown then (a glance at the tab costs nothing)."""
         super().showEvent(event)
-        if self.view is None:
-            from .model_view_widget import ModelViewWidget
+        if self.view is None or self._dirty:
+            self._timer.start()
 
-            self.view = ModelViewWidget()
-            self.view.setToolTip("The mesh, each node in its own colour; hover an element for its node, part and "
-                                 "face, click it to select its node.")
-            self.view.part_picked.connect(self.select_node)
-            self._view_layout.addWidget(self.view)
-            self._figure_for = None
-            if self.built is not None:
-                self._draw()
-            else:
-                self.schedule()
+    def hideEvent(self, event) -> None:  # noqa: N802 - Qt's name
+        """Hidden: no cut is started until the tab shows again (CLAUDE.md rule 6)."""
+        super().hideEvent(event)
+        self._timer.stop()
+
+    def _ensure_view(self) -> None:
+        """Make the 3D view (a QWebEngineView, made only when needed: CLAUDE.md rule 6)."""
+        if self.view is not None:
+            return
+        from .model_view_widget import ModelViewWidget
+
+        self.view = ModelViewWidget()
+        self.view.setToolTip("The mesh, each node in its own colour; hover an element for its node, part and "
+                             "face, click it to select its node.")
+        self.view.part_picked.connect(self.select_node)
+        self._view_layout.addWidget(self.view)
+        self._figure_for = None
 
     def select_node(self, name: str) -> None:
         """Select node ``name``: its row, its face sizes, and the others faded in 3D."""
@@ -322,7 +331,10 @@ class MeshWorkbench(QWidget):
             self.nodes_view.model_.set_rows(rows)
             self._fill_quality()
             names = nodes.column_texts("name")
+            sizes = nodes.column_texts("mesh.element_size_m")
             self._selected = ""
+            if keep not in names:  # the first meshed node (else the first), so its face sizes show at once
+                keep = next((n for n, size in zip(names, sizes, strict=True) if size.strip()), names[0] if names else "")
             if keep in names:
                 self.nodes_view.set_current_row(names.index(keep))
                 self._selected = keep
@@ -367,6 +379,8 @@ class MeshWorkbench(QWidget):
             try:
                 sizes = json.loads(text) if text else {}
             except json.JSONDecodeError:
+                sizes = {}
+            if not isinstance(sizes, dict):  # a cell typed by hand that is no object: the section refuses it
                 sizes = {}
         meshed = row >= 0 and bool(self._nodes.cell(row, self._nodes.column("mesh.element_size_m")).strip())
         self.faces_note.setText(
@@ -419,16 +433,26 @@ class MeshWorkbench(QWidget):
 
     # -- cutting and drawing ---------------------------------------------------------------------------------------
     def schedule(self) -> None:
-        """Cut the model again a moment after the last edit."""
-        self._timer.start()
+        """Cut the model again a moment after the last edit, once the tab
+        is shown (a hidden tab only notes that its cut is out of date)."""
+        self._dirty = True
+        if self.isVisible():
+            self._timer.start()
 
     def busy(self) -> bool:
         """A cut or a drawing is waiting or being made."""
         return self._timer.isActive() or self._worker.busy or self._drawer.busy
 
     def refresh(self) -> None:
-        """Cut the model as the tables hold it (in the worker)."""
+        """Cut the model as the tables hold it (in the worker), and make
+        the 3D view first when the tab is shown."""
         self._timer.stop()
+        if self.isVisible():
+            self._ensure_view()
+            if not self._dirty and self.built is not None:
+                self._draw()
+                return
+        self._dirty = False
         spacecraft = self._spacecraft_provider() if self._spacecraft_provider else None
         if spacecraft is None or getattr(spacecraft, "model", None) is None:
             self.summary_label.setText("The mesh needs a 3D model: build or open one first.")

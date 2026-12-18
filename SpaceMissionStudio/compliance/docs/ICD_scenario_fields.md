@@ -960,7 +960,7 @@ A spacecraft's thermal model (module docstring).
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `version` | int | `5` |  |
+| `version` | int | `6` |  |
 | `nodes` | list | `[]` | list[ThermalNodeConfig] |
 | `faces` | list | `[]` | list[ThermalFaceConfig] |
 | `conductors` | list | `[]` | list[ThermalConductorConfig] |
@@ -974,6 +974,7 @@ A spacecraft's thermal model (module docstring).
 | `monte_carlo` | ThermalMonteCarloConfig / None | `None` | Phase 2 (T-36) |
 | `margins` | ThermalMarginsConfig / None | `None` | the worst case's uncertainty, acceptance and qualification margins |
 | `radiation` | ThermalRadiationConfig / None | `None` | opt-in ray-traced shading and face exchange (R8) |
+| `generation` | ThermalGenerationConfig / None | `None` | the Generate dialog's kept choices (version 6, MW-01) |
 
 ## ThermalDispersionConfig
 
@@ -1023,6 +1024,35 @@ A face of a part (``face`` "" for every face of the part, or a face group such a
 | `mli_effective_emittance` | float / None | `None` | [-] e* of an MLI blanket on the face (T-09) |
 | `radiator` | bool | `False` |  |
 
+## ThermalGenerationConfig
+
+The Generate dialog's choices, kept with the model so the next Generate starts from them (version 6, decision MW-01; the dialog's "Keep these choices"): the model's element size (None: suggested from the model's size) and element type, the contact coefficient (None: the bare bolted joint's, T-26), whether touching and enclosed parts get contact conductors, and each part's own choices.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `element_size_m` | float / None | `None` | [m] None: suggested (about 4000 elements, TM-09) |
+| `element_type` | str | `'quad'` | "quad" or "triangle" |
+| `contact_coefficient_w_m2_k` | float / None | `None` | [W/(m^2*K)] None: the bare bolted joint's |
+| `contacts` | bool | `True` | a contact conductor where two parts touch |
+| `mounts` | bool | `True` | a contact conductor from each enclosed part to its holder |
+| `parts` | list | `[]` | list[ThermalGenerationPartConfig] |
+
+## ThermalGenerationPartConfig
+
+What the Generate dialog chose for one part (version 6, decision MW-01), as ``thermal.generate.PartChoice``: every field left at its default keeps what the generator would do. A part no longer in the 3D model is passed over (the dialog says so), not refused.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `part` | str | `required` |  |
+| `include` | bool | `True` |  |
+| `node` | str | `''` | the node's name; parts given one name share it ("": the part's own) |
+| `element_size_m` | float / None | `None` | [m] None: the model's size |
+| `element_type` | str | `''` | "quad" or "triangle"; "": the model's |
+| `thickness_m` | float / None | `None` | [m] the shell's; None: from the part's mass |
+| `conductivity_w_m_k` | float / None | `None` | [W/(m*K)] the shell's; None: the material's |
+| `material` | str | `''` | the node's material ("": the part's) |
+| `coating` | str | `''` | a coating for every face of the part ("": its material's optics) |
+
 ## ThermalHeatPipeConfig
 
 A heat pipe as a high conductance between two nodes while its hotter end is within ``operating_c``, and ``off_conductance_w_k`` outside (an approximation, decision T-08).
@@ -1068,6 +1098,8 @@ How a meshed node's parts are cut into elements (decision TM-01): each face into
 | `element_size_m` | float | `0.1` | [m] about this along each edge of an element |
 | `thickness_m` | float / None | `None` | [m] of the conducting shell; None: mass over density and area |
 | `conductivity_w_m_k` | float / None | `None` | [W/(m*K)] of the shell; None: the material's, else Al 6061-T6 |
+| `element_type` | str | `'quad'` | "quad" or "triangle" (version 6) |
+| `face_sizes_m` | dict | `{}` | [m] "part:face" or "part" -> its element size (version 6) |
 
 ## ThermalMonteCarloConfig
 

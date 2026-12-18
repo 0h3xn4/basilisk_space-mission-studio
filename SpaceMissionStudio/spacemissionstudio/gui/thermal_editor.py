@@ -83,7 +83,8 @@ _MAX_RANGE_C = 2000.0  # [degC] the highest a range picker offers (the schema's 
 
 # Column kinds: "s" text, "f" number, "f?" number or blank, "i" whole number, "b" yes/no, "L" names "a, b",
 # "R?" a range "low, high" or blank, "R" a range, "J" JSON or blank, "c" a value the solver computes (read-only,
-# named "=..."; not a field of the record, TH-06). A range is picked with two numbers, a JSON table or a case's
+# named "=..."; not a field of the record, TH-06), "H" JSON of a field edited elsewhere (read-only here: a node's
+# face sizes, edited on the Mesh tab, MW-04). A range is picked with two numbers, a JSON table or a case's
 # overrides in their own editor (TH-07).
 # A heading is short, with its unit; _HEADING_TIPS names it in full on hover (UI audit B9).
 _NODE = (("name", "Name", "s"), ("parts", "Parts", "L"), ("capacitance_j_k", "C [J/K]", "f?"),
@@ -95,7 +96,7 @@ _NODE = (("name", "Name", "s"), ("parts", "Parts", "L"), ("capacitance_j_k", "C 
          # face sizes (version 6, MW-02/03); the face sizes are edited on the Mesh tab (their column is hidden).
          ("mesh.element_size_m", "Element [m]", "f?"), ("mesh.element_type", "Element type", "s"),
          ("mesh.thickness_m", "Shell t [m]", "f?"), ("mesh.conductivity_w_m_k", "Shell k [W/(m·K)]", "f?"),
-         ("mesh.face_sizes_m", "Face sizes", "J"))
+         ("mesh.face_sizes_m", "Face sizes", "H"))
 _FACE = (("part", "Part", "s"), ("face", "Face", "s"), ("node", "Node", "s"), ("coating", "Coating", "s"),
          ("absorptance", "Absorptance", "f?"), ("emissivity", "Emissivity", "f?"),
          ("mli_effective_emittance", "MLI e*", "f?"), ("=absorptance", "α used", "c"),
@@ -288,7 +289,7 @@ def _text(value, kind: str) -> str:
         return "yes" if value else "no"
     if kind in ("L", "R", "R?"):
         return ", ".join(_number(v) for v in value)
-    if kind == "J":
+    if kind in ("J", "H"):
         return "" if value in ({}, []) else json.dumps(value)
     return _number(value)
 
@@ -314,7 +315,7 @@ def _read(text: str, kind: str, where: str):
             raise ValueError(f"'{text}' is not yes or no")
         if kind == "L":
             return [name.strip() for name in text.split(",") if name.strip()]
-        if kind == "J":
+        if kind in ("J", "H"):
             return json.loads(text) if text else None
         if not text:
             if kind.endswith("?"):
@@ -419,7 +420,7 @@ class RecordModel(QAbstractTableModel):
     def flags(self, index):
         if not index.isValid():
             return Qt.ItemFlag.NoItemFlags
-        if self.columns[index.column()][2] == "c":  # the solver's value: read, never typed
+        if self.columns[index.column()][2] in ("c", "H"):  # the solver's value, or JSON edited elsewhere
             return Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
         return Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEditable
 

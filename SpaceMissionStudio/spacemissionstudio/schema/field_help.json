@@ -623,6 +623,7 @@
   "conductors": "list[ThermalConductorConfig]",
   "dissipations": "list[ThermalDissipationConfig]",
   "faces": "list[ThermalFaceConfig]",
+  "generation": "the Generate dialog's kept choices (version 6, MW-01)",
   "heat_pipes": "list[ThermalHeatPipeConfig]",
   "heaters": "list[ThermalHeaterConfig]",
   "margins": "the worst case's uncertainty, acceptance and qualification margins",
@@ -648,6 +649,23 @@
   "mli_effective_emittance": "[-] e* of an MLI blanket on the face (T-09)",
   "node": "\"\" for the node owning the part"
  },
+ "ThermalGenerationConfig": {
+  "contact_coefficient_w_m2_k": "[W/(m^2*K)] None: the bare bolted joint's",
+  "contacts": "a contact conductor where two parts touch",
+  "element_size_m": "[m] None: suggested (about 4000 elements, TM-09)",
+  "element_type": "\"quad\" or \"triangle\"",
+  "mounts": "a contact conductor from each enclosed part to its holder",
+  "parts": "list[ThermalGenerationPartConfig]"
+ },
+ "ThermalGenerationPartConfig": {
+  "coating": "a coating for every face of the part (\"\": its material's optics)",
+  "conductivity_w_m_k": "[W/(m*K)] the shell's; None: the material's",
+  "element_size_m": "[m] None: the model's size",
+  "element_type": "\"quad\" or \"triangle\"; \"\": the model's",
+  "material": "the node's material (\"\": the part's)",
+  "node": "the node's name; parts given one name share it (\"\": the part's own)",
+  "thickness_m": "[m] the shell's; None: from the part's mass"
+ },
  "ThermalHeatPipeConfig": {
   "conductance_w_k": "[W/K] while operating",
   "off_conductance_w_k": "[W/K] frozen or dried out",
@@ -666,6 +684,8 @@
  "ThermalMeshConfig": {
   "conductivity_w_m_k": "[W/(m*K)] of the shell; None: the material's, else Al 6061-T6",
   "element_size_m": "[m] about this along each edge of an element",
+  "element_type": "\"quad\" or \"triangle\" (version 6)",
+  "face_sizes_m": "[m] \"part:face\" or \"part\" -> its element size (version 6)",
   "thickness_m": "[m] of the conducting shell; None: mass over density and area"
  },
  "ThermalMonteCarloConfig": {
