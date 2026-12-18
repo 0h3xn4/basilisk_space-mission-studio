@@ -176,3 +176,37 @@ def swatch_style(colour: str) -> str:
     """The style sheet of a button that shows a colour the user picked
     (``#RRGGBB``), labelled in ink that reads on it."""
     return f"background-color: {colour}; color: {ink_on(colour)};"
+
+
+# The banded temperature map of a thermal case (Run › Thermal › 3D model,
+# meshed thermal models, decision TM-08): the temperature range cut into
+# equal bands, each one flat colour sampled from a scale, as thermal
+# analysis tools draw a contour. "Plasma" (above, UXP-6) is the default;
+# "Rainbow" is Google's Turbo (A. Mikhailov, 2019, Apache-2.0; the stops of
+# Plotly's "Turbo"), the blue-to-red look of Thermal Desktop pictures with
+# a smoother lightness than the old jet. A value below or above a fixed
+# range takes the out-of-range colour of its side, shown as its own band
+# in the legend ("< low", "> high"). Data, not status, the same in every
+# theme; the legend always gives the values and the unit.
+RAINBOW_STOPS = ("#30123B", "#4145AB", "#4675ED", "#39A2FC", "#1BCFD4", "#24ECA6", "#61FC6C", "#A4FC3B",
+                 "#D1E834", "#F3C63A", "#FE9B2D", "#F36315", "#D93806", "#B11901", "#7A0402")
+CONTOUR_PALETTES = {"Plasma": TEMPERATURE_STOPS, "Rainbow": RAINBOW_STOPS}
+#: Out-of-range colours per palette: (below the fixed range, above it), each outside its scale.
+CONTOUR_OUT_OF_RANGE = {"Plasma": ("#000000", "#00E5FF"), "Rainbow": ("#14002A", "#FF6EF5")}
+
+
+def contour_band_colours(count: int, palette: str = "Plasma") -> list[str]:
+    """``count`` flat band colours, coldest first, sampled at each band's
+    middle from the stops of ``palette`` (a key of
+    :data:`CONTOUR_PALETTES`), as ``#RRGGBB``."""
+    import numpy as np
+
+    stops = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in CONTOUR_PALETTES[palette]], dtype=float)
+    out = []
+    for k in range(count):
+        position = (k + 0.5) / count * (len(stops) - 1)
+        low = min(int(position), len(stops) - 2)
+        weight = position - low
+        rgb = stops[low] * (1.0 - weight) + stops[low + 1] * weight
+        out.append("#" + "".join(f"{int(round(v)):02X}" for v in rgb))
+    return out

@@ -48,7 +48,17 @@ def prepared():
                      ThermalDispersionConfig("heat_pipes[avionics heat pipe].conductance_w_k", 1.0, "uniform")])
     scenario.validate()
     result = api.run(scenario)
-    return scenario, result, analysis.prepare(scenario, result, "microsat-1")
+    meshed = copy.deepcopy(scenario)
+    for node in scenario.spacecraft[0].thermal.nodes:
+        node.mesh = None  # the lumped model these tests were written on (TM-07 meshes the template)
+    return scenario, result, analysis.prepare(scenario, result, "microsat-1"), meshed
+
+
+@pytest.fixture(scope="module")
+def prepared_meshed(prepared):
+    """The template as it is, meshed (TM-07), on the same run."""
+    _scenario, result, _prep, meshed = prepared
+    return meshed, result, analysis.prepare(meshed, result, "microsat-1")
 
 
 def _nominal(prep):
@@ -61,11 +71,13 @@ def _single(prep, overrides):
     return {n.name: n for n in analysis.solve_case(prep, case, size_heaters=False, step_check=False).summary}
 
 
-def test_a_sweep_point_is_the_single_case_it_stands_for(prepared):
+@pytest.mark.parametrize("model", ["lumped", "meshed"])
+def test_a_sweep_point_is_the_single_case_it_stands_for(prepared, prepared_meshed, model):
     """The radiator's absorptance (silvered Teflon, 0.08 in the library)
     swept 0.05, 0.2, 0.35: each point equals the case solved with that
-    override; the avionics warm as the radiator absorbs more."""
-    _scenario, _result, prep = prepared
+    override; the avionics warm as the radiator absorbs more. The same on
+    the meshed template (TM-07)."""
+    prep = prepared[2] if model == "lumped" else prepared_meshed[2]
     assert sweeps.current_value(sweeps._resolved(prep, _nominal(prep)), _RADIATOR, prep.spacecraft) == 0.08
     points = sweeps.sweep(prep, _nominal(prep), _RADIATOR, [0.05, 0.2, 0.35])
     for point in points:
@@ -83,7 +95,7 @@ def test_sensitivity_is_the_central_difference_of_two_single_cases(prepared):
     cases' difference; over the default parameters the avionics' largest
     driver is the radiator (its optics or the heat pipe), and parameters
     with no number (a power-budget dissipation) are left out with a note."""
-    _scenario, _result, prep = prepared
+    _scenario, _result, prep, _meshed = prepared
     path = "heat_pipes[avionics heat pipe].conductance_w_k"
     rows, notes = sweeps.sensitivity(prep, _nominal(prep), [path], relative=0.2)
     assert notes == [] and rows[0].value == 8.0 and rows[0].step == pytest.approx(1.6)
@@ -105,7 +117,7 @@ def test_the_thermal_monte_carlo_is_reproducible_and_opens_in_the_monte_carlo_vi
     Monte Carlo view shows it with the node's tiles."""
     from spacemissionstudio.gui.monte_carlo_results_widget import MonteCarloResultsWidget
 
-    scenario, _result, prep = prepared
+    scenario, _result, prep, _meshed = prepared
     config = scenario.spacecraft[0].thermal.monte_carlo
     first = sweeps.monte_carlo(prep, config)
     again = sweeps.monte_carlo(prep, config)
@@ -143,7 +155,7 @@ def test_the_thermal_monte_carlo_counts_the_runs_outside_each_node_range(prepare
     without one there is none. The failed runs' draws are kept."""
     from spacemissionstudio.engine import monte_carlo_requirements as req
 
-    scenario, _result, prep = prepared
+    scenario, _result, prep, _meshed = prepared
     config = copy.replace(scenario.spacecraft[0].thermal.monte_carlo, confidence=0.9)
     batch = sweeps.monte_carlo(prep, config)
     results = [req.NodeLimitResult.from_dict(row) for row in batch.node_limits]
@@ -167,7 +179,7 @@ def test_the_thermal_monte_carlo_counts_the_runs_outside_each_node_range(prepare
 
 
 def test_the_api_and_the_command_line_reach_the_studies(prepared, tmp_path, capsys):
-    scenario, result, _prep = prepared
+    scenario, result, _prep, _meshed = prepared
     points = api.thermal_sweep(scenario, result, _RADIATOR, [0.1, 0.2])
     assert [p.value for p in points] == [0.1, 0.2]
     rows, _notes = api.thermal_sensitivity(scenario, result, [_RADIATOR], relative=0.5)

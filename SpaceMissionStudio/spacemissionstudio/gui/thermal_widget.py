@@ -69,7 +69,7 @@ from .background_threads import start_detached
 from .theme import FIELD_WIDTH, ROW_HEIGHT, SPACE, current_theme, on_change, set_role
 from .theme.svg_plot_style import svg_plot_style
 from .value_sheet import NoteList, ValueSheet, ValueTable
-from .widgets import ComboBox, EmptyState, TabWidget, connect_while_alive, own_tooltip, set_off_reason
+from .widgets import ComboBox, EmptyState, NumberField, TabWidget, connect_while_alive, own_tooltip, set_off_reason
 
 _ALL_NODES = "All nodes"
 _MODEL_HEIGHT_PX = 240  # [px] the 3D model's least height (the page fits a 720 px window)
@@ -805,9 +805,10 @@ class ThermalWidget(QWidget):
     _COLOUR_MODES = ("Hottest over the run", "Coldest over the run", "Mean over the run", "At a time")
 
     def _build_model_view(self) -> None:
-        """The 3D model coloured by temperature (thermal Phase 2): each part
-        in its node's colour, for the case shown. Its web view is made the
-        first time the tab is shown."""
+        """The 3D model coloured by temperature (thermal Phase 2), as a
+        banded map (decision TM-08): each thermal element of a meshed model
+        in its own band's colour, each face of a lumped one in its node's.
+        Its web view is made the first time the tab is shown."""
         page, layout = _page()
         self.model_group = QWidget()  # the tab's content (the name of 2.11.0's group)
         model_layout = QVBoxLayout(self.model_group)
@@ -835,10 +836,122 @@ class ThermalWidget(QWidget):
         self.view_3d_button.clicked.connect(lambda: self.show_in_3d_view.emit(self.case_combo.currentText()))
         row.addWidget(self.view_3d_button)
         model_layout.addLayout(row)
+        model_layout.addWidget(self._build_map_bar())
         self.model_view = None  # gui.model_view_widget.ModelViewWidget, made when the tab is first shown
+        self._map_cache: dict = {}  # (id(case), mode, index) -> thermal_map.TemperatureMap of the case shown
         layout.addWidget(self.model_group, 1)
         self.model_page = page
         self.tabs.addTab(page, TABS[4])
+
+    def _build_map_bar(self) -> QWidget:
+        """The banded map's controls (decision TM-08): bands, range (auto,
+        or fixed with out-of-range bands), palette, element edges, and
+        exporting the view as a picture. They wrap onto a second line
+        rather than widen the page (test_no_tab_makes_the_page_wider...)."""
+        from . import thermal_map
+        from .flow_layout import FlowLayout
+        from .theme.palettes import CONTOUR_PALETTES
+
+        self.map_bar = QWidget()
+        row = FlowLayout(self.map_bar, spacing=SPACE["sm"])
+        bands_label = QLabel("Bands")
+        row.addWidget(bands_label)
+        self.bands_combo = ComboBox()
+        bands_label.setBuddy(self.bands_combo)
+        self.bands_combo.addItems([str(b) for b in thermal_map.BAND_CHOICES])
+        self.bands_combo.setCurrentText(str(thermal_map.DEFAULT_BANDS))
+        self.bands_combo.setToolTip("How many equal temperature bands the legend has; each element is painted "
+                                    "the flat colour of its band")
+        self.bands_combo.currentTextChanged.connect(lambda _text: self._show_model_colours())
+        row.addWidget(self.bands_combo)
+        self.auto_range_check = QCheckBox("Auto range")
+        self.auto_range_check.setChecked(True)
+        self.auto_range_check.setToolTip("The bands span the coldest to the hottest temperature shown. Clear it to "
+                                         "fix the range: colder and hotter elements get their own < and > bands")
+        self.auto_range_check.toggled.connect(self._on_auto_range)
+        row.addWidget(self.auto_range_check)
+        # The fixed range's limits, shown only with Auto range cleared.
+        self.range_low = NumberField("degC", minimum=-273.0, maximum=3000.0, decimals=1, step=5.0, value=-20.0)
+        self.range_high = NumberField("degC", minimum=-273.0, maximum=3000.0, decimals=1, step=5.0, value=60.0)
+        for field_, name in ((self.range_low, "Lowest band limit"), (self.range_high, "Highest band limit")):
+            field_.setAccessibleName(name)
+            field_.setToolTip(name + " of the fixed range")
+            field_.editingFinished.connect(self._show_model_colours)
+            row.addWidget(field_)
+        palette_label = QLabel("Palette")
+        row.addWidget(palette_label)
+        self.palette_combo = ComboBox()
+        palette_label.setBuddy(self.palette_combo)
+        self.palette_combo.addItems(list(CONTOUR_PALETTES))
+        self.palette_combo.setToolTip("Plasma reads in grey and for colour-blind eyes; Rainbow is the classic "
+                                      "thermal contour")
+        self.palette_combo.currentTextChanged.connect(lambda _text: self._show_model_colours())
+        row.addWidget(self.palette_combo)
+        self.edges_check = QCheckBox("Element edges")
+        self.edges_check.setChecked(True)
+        self.edges_check.setToolTip("Draw the outline of each thermal element")
+        self.edges_check.toggled.connect(lambda _on: self._show_model_colours())
+        row.addWidget(self.edges_check)
+        # Not "Save...": the page has one Save... (UI-44), and a picture of the view is an export of it.
+        self.save_map_button = QPushButton("Export picture…")
+        set_role(self.save_map_button, variant="secondary")
+        self.save_map_button.setToolTip("Save the temperature map shown as a PNG picture")
+        self.save_map_button.clicked.connect(self._save_map)
+        row.addWidget(self.save_map_button)
+        self._on_auto_range(True)
+        return self.map_bar
+
+    def _on_auto_range(self, on: bool) -> None:
+        for field_ in (self.range_low, self.range_high):
+            field_.setHidden(on)
+        self._show_model_colours()
+
+    def map_options(self) -> dict:
+        """The banded map's options from its controls
+        (``thermal_map.map_figure``'s keywords)."""
+        fixed = None
+        if not self.auto_range_check.isChecked():
+            low, high = sorted((self.range_low.value(), self.range_high.value()))
+            fixed = (low, high if high > low else low + 1.0)
+        return {"bands": int(self.bands_combo.currentText()), "fixed_range": fixed,
+                "palette": self.palette_combo.currentText(), "edges": self.edges_check.isChecked()}
+
+    def temperature_map(self):
+        """The ``thermal_map.TemperatureMap`` of the case shown by the
+        colour mode (None without a case); the last few are kept."""
+        from . import thermal_map
+
+        case = self._case()
+        if case is None:
+            return None
+        mode = self.colour_combo.currentText()
+        index = min(self.time_slider.value(), len(case.time_s) - 1) if mode == self._COLOUR_MODES[3] else 0
+        key = (id(case), mode, index)
+        if key not in self._map_cache:
+            if len(self._map_cache) > 8:
+                self._map_cache.clear()
+            self._map_cache[key] = thermal_map.temperature_map(case, self.analysis.prepared, mode, index)
+        return self._map_cache[key]
+
+    def _save_map(self) -> None:
+        case = self._case()
+        if case is None or self.model_view is None:
+            return
+        stem = f"thermal_{case.name}_temperature_map".replace(" ", "_").replace("/", "_")
+        path, _ = QFileDialog.getSaveFileName(self, "Save the temperature map as PNG", f"{stem}.png", "PNG (*.png)")
+        if path:
+            self.save_map(Path(path))
+
+    def save_map(self, path: Path) -> Path:
+        """The temperature map shown, as a PNG picture, with its provenance."""
+        from ..engine.analysis_records import _plain
+
+        self.model_view.web_view.grab().save(str(path), "PNG")
+        record = self._record()
+        output_provenance.write_sidecar(path, dict(_plain(record["provenance"]), kind=record["kind"],
+                                                   plot=path.stem, spacecraft=record["spacecraft"]))
+        export_log.record("thermal", path)
+        return path
 
     def _build_studies(self) -> None:
         """Sweeps, sensitivity and the thermal Monte Carlo of the case shown
@@ -1040,7 +1153,9 @@ class ThermalWidget(QWidget):
             self.model_view = ModelViewWidget()
             self.model_view.setMinimumHeight(_MODEL_HEIGHT_PX)
             self.model_group.layout().addWidget(self.model_view, 1)
-        self.model_view.show_model(self.analysis.prepared.geometry.derived, temperatures=self.part_temperatures())
+        data = self.temperature_map()
+        if data is not None:
+            self.model_view.show_temperature_map(data, **self.map_options())
 
     @staticmethod
     def has_thermal(scenario) -> bool:
@@ -1147,6 +1262,7 @@ class ThermalWidget(QWidget):
         had = self.analysis is not None
         self.analysis = None
         self._export_cache = (None, "", "")
+        self._map_cache = {}
         self._plot_number += 1  # a picture still being made is not wanted
         ready = self._result is not None and self.spacecraft_combo.count() > 0
         self.status_label.setText("")  # the empty state says what to do
@@ -1401,6 +1517,7 @@ class ThermalWidget(QWidget):
         """Show ``analysis`` (a thermal.analysis.ThermalAnalysis)."""
         self.analysis = analysis
         self._export_cache = (None, "", "")
+        self._map_cache = {}
         cases = analysis.cases
         # One short line (UI audit UI-07): each case's start and checks are on Notes, the findings in Problems.
         self._solved_edited = self._solving_edited

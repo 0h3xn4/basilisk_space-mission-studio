@@ -65,6 +65,7 @@ class ThermalFacet:
     normal_b: np.ndarray  # [-]
     centroid_b: np.ndarray  # [m]
     array: str = ""  # the flexible solar array the face belongs to, or ""
+    element: int = -1  # its element in a meshed model (``thermal.mesh``, TM-01), or -1
 
     @property
     def key(self) -> str:
@@ -82,6 +83,8 @@ class Geometry:
     arrays: dict = field(default_factory=dict)  # flexible array name -> its SolarArrayConfig
     _contacts: list | None = None
     _covered: dict = field(default_factory=dict)  # facet index -> [m^2] covered by a touching part
+    mesh: object | None = None  # the thermal.mesh.MeshModel of a meshed model (TM-01), or None
+    mesh_sizes: dict = field(default_factory=dict)  # part -> element size [m] it was cut with
 
     def covered_m2(self, index: int) -> float:
         """The area [m^2] of facet ``index`` another part covers (face to

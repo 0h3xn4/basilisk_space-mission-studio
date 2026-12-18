@@ -40,8 +40,8 @@ from ..engine.events import THERMAL_LIMIT, Event, intervals
 from ..engine.findings import Finding
 from ..engine.results import TimeSeries
 from ..engine.trace import Quantity, Trace, helper
-from .network import ZERO_C_K, Network
-from .solver import SIGMA, Loads, Solution, _heater_power
+from .network import ZERO_C_K, HeatPipe, Heater, Link, Network
+from .solver import SIGMA, Integration, Loads, Solution, _heater_power
 
 FLOW_KINDS = ("solar", "albedo", "infrared", "emitted", "conduction", "heat pipes", "radiation", "dissipation",
               "heater")
@@ -111,6 +111,31 @@ class RadiatorReport:
 
 
 @dataclass
+class ElementField:
+    """Every network node's temperature of a meshed case (TM-05), for the
+    3D temperature view and the element CSV: ``temperature_c`` (k, m) on
+    ``time_s``, ``names`` the network nodes (``"<node> #k"`` or a lumped
+    node), ``node_of_element`` each mesh element's network node (-1: in no
+    node), ``mesh`` the elements (``thermal.mesh.MeshModel``)."""
+
+    time_s: np.ndarray
+    temperature_c: np.ndarray
+    names: list
+    group_of: np.ndarray  # per network node: its named node's index
+    node_of_element: np.ndarray
+    mesh: object
+
+    def element_temperature_c(self, index: int | None = None) -> np.ndarray:
+        """Each mesh element's temperature [degC] at sample ``index``
+        (None: the whole history, (k, e)); NaN for an element in no node."""
+        rows = self.temperature_c if index is None else self.temperature_c[index][None, :]
+        values = np.full((rows.shape[0], len(self.node_of_element)), np.nan)
+        inside = self.node_of_element >= 0
+        values[:, inside] = rows[:, self.node_of_element[inside]]
+        return values if index is None else values[0]
+
+
+@dataclass
 class CaseResult:
     """One case's solve and what is read from it."""
 
@@ -137,6 +162,10 @@ class CaseResult:
     #: What the ray-traced radiation did (R8), empty when it is off: ``shading`` (directions cast, the most
     #: blocked faces) and ``exchange`` (each node's share of its emission to space, the links it added).
     radiation: dict = field(default_factory=dict, compare=False, repr=False)
+    #: A meshed case (TM-05): every element's temperature, and per named node its coldest and hottest
+    #: element's temperature over time, ``{node: (low (k,), high (k,))}`` [degC]. None and empty when lumped.
+    elements: ElementField | None = field(default=None, compare=False, repr=False)
+    extremes: dict = field(default_factory=dict, compare=False, repr=False)
 
     @property
     def time_s(self) -> np.ndarray:
@@ -231,11 +260,15 @@ def _average(series: np.ndarray, time_s: np.ndarray, window: slice) -> float:
 
 def summarise(name: str, notes: list[str], network: Network, loads_: Loads, solution: Solution,
               period_s: float, spacecraft: str, sized: dict | None = None,
-              uncertainty_k: float = 0.0) -> CaseResult:
+              uncertainty_k: float = 0.0, node_flows: dict | None = None, extremes: dict | None = None,
+              radiators: list | None = None) -> CaseResult:
     """The :class:`CaseResult` of a solve (module docstring);
     ``uncertainty_k`` [K] widens each node's range for its margins and
-    status (``thermal.margins``; 0 keeps the computed range)."""
-    node_flows = flows(network, loads_, solution)
+    status (``thermal.margins``; 0 keeps the computed range). A meshed
+    case (:func:`summarise_meshed`) gives its flows, its elements'
+    extremes per node and its radiator reports, computed on the
+    elements."""
+    node_flows = flows(network, loads_, solution) if node_flows is None else node_flows
     window = orbit_window(solution.time_s, period_s)
     averages = {node: {kind: _average(values, solution.time_s, window) for kind, values in f.items()}
                 for node, f in node_flows.items()}
@@ -244,7 +277,8 @@ def summarise(name: str, notes: list[str], network: Network, loads_: Loads, solu
     for i, node in enumerate(network.names):
         op = network.operating_k[i]
         sv = network.survival_k[i]
-        summary.append(NodeSummary(node, float(temp_c[:, i].min()), float(temp_c[:, i].max()),
+        low, high = (temp_c[:, i], temp_c[:, i]) if extremes is None else extremes[node]
+        summary.append(NodeSummary(node, float(low.min()), float(high.max()),
                                    float(temp_c[:, i].mean()),
                                    None if op is None else (op[0] - ZERO_C_K, op[1] - ZERO_C_K),
                                    None if sv is None else (sv[0] - ZERO_C_K, sv[1] - ZERO_C_K),
@@ -260,8 +294,8 @@ def summarise(name: str, notes: list[str], network: Network, loads_: Loads, solu
                                     float(np.sum(dt * on) / span), energy,
                                     _average(run.heater_on[:, k].astype(float) * heater.power_w, run.time_s, window),
                                     (sized or {}).get(heater.name)))
-    radiators = []
-    for node_index, node in enumerate(network.names):
+    radiators = [] if radiators is None else radiators
+    for node_index, node in enumerate(network.names if not radiators else ()):
         faces = [f for f in network.facets if f.radiator and f.node == node_index]
         if not faces:
             continue
@@ -274,7 +308,9 @@ def summarise(name: str, notes: list[str], network: Network, loads_: Loads, solu
         absorbed = (visible_share * (averages[node]["solar"] + averages[node]["albedo"])
                     + share * averages[node]["infrared"])
         radiators.append(RadiatorReport(node, area, emitted, absorbed, emitted - absorbed))
-    events, findings = limit_events(network, solution, spacecraft, name)
+    events, findings = limit_events(network, solution, spacecraft, name, None if extremes is None else (
+        np.column_stack([extremes[n][0] for n in network.names]),
+        np.column_stack([extremes[n][1] for n in network.names])))
     if solution.periodic is not None and not solution.periodic.converged:
         findings.append(Finding(f"{spacecraft}: thermal {name}: the orbit-periodic start did not converge "
                                 f"({solution.periodic.residual_k:.3g} K over the last orbit)", "thermal.not_converged",
@@ -284,9 +320,166 @@ def summarise(name: str, notes: list[str], network: Network, loads_: Loads, solu
                                 f"{solution.step_check_k:.2f} K", "thermal.step",
                                 actual=f"{solution.step_check_k:.2f} K", limit=f"{_STEP_LIMIT_K} K"))
     result = CaseResult(name, notes, network, loads_, solution, node_flows, averages, summary, heaters, radiators,
-                        events, findings + list(solution.warnings))
+                        events, findings + list(solution.warnings), extremes=dict(extremes or {}))
     result.traces = _traces(result, spacecraft, window)
     return result
+
+
+# -- a meshed case (TM-05) --------------------------------------------------------------------------------------
+
+def _by_group(values: np.ndarray, starts: np.ndarray) -> np.ndarray:
+    """Columns (k, m) summed per named node (its network nodes are
+    contiguous, starting at ``starts``)."""
+    return np.add.reduceat(values, starts, axis=1)
+
+
+def summarise_meshed(name: str, notes: list[str], network: Network, groups, loads_: Loads, solution: Solution,
+                     period_s: float, spacecraft: str, sized: dict | None = None, uncertainty_k: float = 0.0,
+                     mesh=None) -> CaseResult:
+    """The :class:`CaseResult` of a meshed solve (TM-05), per named node as
+    the user sees the model: temperatures are capacity-weighted means of
+    its elements, its range is its coldest and hottest element's, its heat
+    flows are summed over its elements (exchanges between its own elements
+    cancel). The element temperatures are kept in
+    :attr:`CaseResult.elements`. ``groups`` is ``thermal.meshed.Groups``."""
+    run = solution.integration
+    t = run.temperature_k
+    k_count = len(run.time_s)
+    starts = np.array([int(g[0]) for g in groups.members], dtype=np.int64)
+    named = list(groups.names)
+    count = len(named)
+    mean_k = np.column_stack([t[:, g] @ w for g, w in zip(groups.members, groups.weights, strict=True)])
+    extremes = {node: (t[:, g].min(axis=1) - ZERO_C_K, t[:, g].max(axis=1) - ZERO_C_K)
+                for node, g in zip(named, groups.members, strict=True)}
+    group_of = groups.group_of
+
+    # Heat flows per network node, then per named node.
+    at = {kind: loads_.at(run.time_s, kind) for kind in ("solar", "albedo", "infrared")}
+    absorbed = {kind: _by_group(values, starts) for kind, values in at.items()}
+    emitted = -_by_group(loads_.emission_w_k4[None, :] * t ** 4, starts)
+    heater_w = _by_group(np.array([_heater_power(network, on, None) for on in run.heater_on]).reshape(k_count, -1),
+                         starts)
+    per_node: list[dict] = [{} for _ in named]
+    totals = {kind: np.zeros((k_count, count)) for kind in ("conduction", "heat pipes", "radiation")}
+
+    def add(kind: str, label: str, gi: int, gj: int, flow: np.ndarray) -> None:
+        if gi == gj:
+            return
+        totals[kind][:, gi] += flow
+        totals[kind][:, gj] -= flow
+        per_node[gi][label] = per_node[gi].get(label, 0.0) + flow
+        per_node[gj][label] = per_node[gj].get(label, 0.0) - flow
+
+    ci, cj, cg = network.link_arrays("conductors")
+    if network.conductance_tables:
+        g_rows = np.array([network.conductances(row) for row in t])
+    else:
+        g_rows = np.broadcast_to(cg, (k_count, len(cg)))
+    for index, link in enumerate(network.conductors):
+        gi, gj = int(group_of[link.i]), int(group_of[link.j])
+        if gi != gj:
+            add("conduction", f"conductor {link.name}", gi, gj, g_rows[:, index] * (t[:, link.j] - t[:, link.i]))
+    for index, pipe in enumerate(network.heat_pipes):
+        gi, gj = int(group_of[pipe.i]), int(group_of[pipe.j])
+        if gi == gj:
+            continue
+        g = (np.where(run.pipe_on[:, index], pipe.on_w_k, pipe.off_w_k) if run.pipe_on.size
+             else np.full(k_count, pipe.off_w_k))
+        add("heat pipes", f"heat pipe {pipe.name}", gi, gj, g * (t[:, pipe.j] - t[:, pipe.i]))
+    for link in network.links:
+        gi, gj = int(group_of[link.i]), int(group_of[link.j])
+        if gi != gj:
+            add("radiation", f"link {link.name}", gi, gj, SIGMA * link.value * (t[:, link.j] ** 4 - t[:, link.i] ** 4))
+    dissipation = np.add.reduceat(network.dissipation_w, starts)
+    node_flows = {}
+    for g, node in enumerate(named):
+        own = per_node[g]
+        flows_g = {"solar": absorbed["solar"][:, g], "albedo": absorbed["albedo"][:, g],
+                   "infrared": absorbed["infrared"][:, g], "emitted": emitted[:, g]}
+        flows_g.update({k: v for k, v in own.items() if k.startswith("conductor ")})
+        flows_g["conduction"] = totals["conduction"][:, g]
+        flows_g["heat pipes"] = totals["heat pipes"][:, g]
+        flows_g.update({k: v for k, v in own.items() if k.startswith("heat pipe ")})
+        flows_g.update({k: v for k, v in own.items() if k.startswith("link ")})
+        flows_g["radiation"] = totals["radiation"][:, g]
+        flows_g["dissipation"] = np.full(k_count, dissipation[g])
+        flows_g["heater"] = heater_w[:, g]
+        node_flows[node] = flows_g
+
+    # The network as the user sees it: named nodes, typed items only.
+    facets = [f.__class__(f.facet, int(group_of[f.node]), f.area_m2, f.absorptance, f.emissivity, f.radiator,
+                          f.source, f.space_view) for f in network.facets]
+    conductors = _summed(network.conductors, group_of, skip_mesh=True)
+    radiative = _summed(network.links, group_of)
+    pipes, pipe_rows = [], []
+    for name_ in dict.fromkeys(p.name for p in network.heat_pipes):
+        mine = [k for k, p in enumerate(network.heat_pipes) if p.name == name_]
+        first = network.heat_pipes[mine[0]]
+        pipes.append(HeatPipe(name_, int(group_of[first.i]), int(group_of[first.j]),
+                              sum(network.heat_pipes[k].on_w_k for k in mine),
+                              sum(network.heat_pipes[k].off_w_k for k in mine), first.low_k, first.high_k))
+        pipe_rows.append(run.pipe_on[:, mine].any(axis=1) if run.pipe_on.size else np.zeros(k_count, bool))
+    heaters = [Heater(h.name, int(group_of[h.node]), h.power_w, h.on_k, h.off_k) for h in network.heaters]
+    capacitance = np.add.reduceat(network.capacitance_j_k, starts)
+    how = [network.capacitance_how[int(g[0])].split(": ", 1)[-1] if len(g) > 1 else network.capacitance_how[int(g[0])]
+           for g in groups.members]
+    dissipations = [(n, int(group_of[i]), w, h) for n, i, w, h in network.dissipations]
+    shown = Network(named, capacitance, how, facets, conductors, pipes, radiative, dissipation, dissipations, heaters,
+                    [network.operating_k[int(g[0])] for g in groups.members],
+                    [network.survival_k[int(g[0])] for g in groups.members],
+                    np.array([network.initial_k[int(g[0])] for g in groups.members]), list(network.unassigned))
+    shown_loads = Loads(loads_.time_s, _by_group(loads_.solar_w, starts), _by_group(loads_.albedo_w, starts),
+                        _by_group(loads_.infrared_w, starts), np.add.reduceat(loads_.emission_w_k4, starts),
+                        loads_.breaks_s)
+    integration = Integration(run.time_s, mean_k, run.heater_on,
+                              np.column_stack(pipe_rows) if pipe_rows else np.zeros((k_count, 0), bool))
+    shown_solution = Solution(integration, solution.start, solution.periodic, solution.energy_residual_j,
+                              solution.energy_throughput_j, solution.step_check_k, list(solution.warnings))
+
+    # Radiators on the elements' own temperatures.
+    window = orbit_window(run.time_s, period_s)
+    node_vis = np.bincount(np.array([f.node for f in network.facets], dtype=np.int64),
+                           np.array([f.absorptance * f.area_m2 for f in network.facets]),
+                           minlength=len(network.names)) if network.facets else np.zeros(len(network.names))
+    radiator_reports = []
+    for g, node in enumerate(named):
+        faces = [f for f in network.facets if f.radiator and group_of[f.node] == g]
+        if not faces:
+            continue
+        area = sum(f.area_m2 for f in faces)
+        emitted_series = sum(SIGMA * f.emission_m2 * t[:, f.node] ** 4 for f in faces)
+        emitted_w = _average(emitted_series, run.time_s, window)
+        absorbed_w = 0.0
+        for f in faces:
+            k = f.node
+            node_e = loads_.emission_w_k4[k]
+            vis_share = f.absorptance * f.area_m2 / node_vis[k] if node_vis[k] > 0 else 0.0
+            ir_share = SIGMA * f.emission_m2 / node_e if node_e > 0 else 0.0
+            absorbed_w += (vis_share * _average(at["solar"][:, k] + at["albedo"][:, k], run.time_s, window)
+                           + ir_share * _average(at["infrared"][:, k], run.time_s, window))
+        radiator_reports.append(RadiatorReport(node, area, emitted_w, absorbed_w, emitted_w - absorbed_w))
+    result = summarise(name, notes, shown, shown_loads, shown_solution, period_s, spacecraft, sized, uncertainty_k,
+                       node_flows=node_flows, extremes=extremes, radiators=radiator_reports)
+    result.elements = ElementField(run.time_s, (t - ZERO_C_K).astype(np.float32), list(network.names),
+                                   np.asarray(group_of), groups.node_of_element, mesh)
+    return result
+
+
+def _summed(items: list, group_of: np.ndarray, skip_mesh: bool = False) -> list:
+    """Links between named nodes: the element links of each typed item
+    summed per pair of named nodes (the shells' own ``mesh`` links left
+    out with ``skip_mesh``)."""
+    found: dict = {}
+    for link in items:
+        if skip_mesh and link.name.startswith("mesh "):
+            continue
+        gi, gj = int(group_of[link.i]), int(group_of[link.j])
+        if gi == gj:
+            continue
+        key = (link.name, gi, gj)
+        previous = found.get(key)
+        found[key] = Link(link.name, gi, gj, link.value + (previous.value if previous else 0.0), link.how)
+    return list(found.values())
 
 
 # -- the traces (TR-R1b-05) --------------------------------------------------------------------------------------
@@ -318,7 +511,21 @@ def _node_traces(prefix: str, case: CaseResult, i: int, node: NodeSummary) -> li
     temp_c = case.solution.temperature_c[:, i]
     where = f"thermal.nodes[{node.name}]"
     base = f"node/{node.name}/"
+    extremes = case.extremes.get(node.name)
     for key, pick, words, symbol in (("min_c", np.argmin, "Lowest", "T_min"), ("max_c", np.argmax, "Highest", "T_max")):
+        if extremes is not None:  # a meshed node: its coldest or hottest element (TM-05)
+            series = extremes[0] if key == "min_c" else extremes[1]
+            index = int(pick(series))
+            element = "coldest" if key == "min_c" else "hottest"
+            found.append(_thermal_trace(
+                prefix, base + key, f"{words} temperature of {node.name} in {case.name}", symbol, getattr(node, key),
+                "[degC]", f"{symbol} = {'min' if key == 'min_c' else 'max'} over the solve's {len(series)} samples of "
+                f"the {element} element's T",
+                (Quantity(f"{element} element's temperature at sample {index}", "T_k", float(series[index]), "[degC]",
+                          f"computed: the solve's temperatures of {node.name}'s elements, sample {index} "
+                          f"(t = {float(case.time_s[index]):.10g} s)"),),
+                equation_id="thermal.extreme"))
+            continue
         index = int(pick(temp_c))
         found.append(_thermal_trace(
             prefix, base + key, f"{words} temperature of {node.name} in {case.name}", symbol, getattr(node, key),
@@ -483,29 +690,34 @@ def _traces(case: CaseResult, spacecraft: str, window: slice) -> dict:
     return dict(found)
 
 
-def limit_events(network: Network, solution: Solution, spacecraft: str, case: str) -> tuple[list[Event], list]:
+def limit_events(network: Network, solution: Solution, spacecraft: str, case: str,
+                 extremes: tuple | None = None) -> tuple[list[Event], list]:
     """The spans each node is outside its operating range (and survival
     range), as Timeline events of kind ``thermal limit``, and a finding
-    per node that leaves its range."""
+    per node that leaves its range. ``extremes`` (a meshed case, TM-05):
+    ``(coldest, hottest)`` element temperatures per node (k, m) [degC],
+    checked against the low and the high limit."""
     events, findings = [], []
     t = solution.time_s
     temp_c = solution.temperature_c
+    cold, hot = (temp_c, temp_c) if extremes is None else extremes
     for i, node in enumerate(network.names):
         for label, limits in (("operating", network.operating_k[i]), ("survival", network.survival_k[i])):
             if limits is None:
                 continue
             low, high = limits[0] - ZERO_C_K, limits[1] - ZERO_C_K
-            for side, mask in (("below", temp_c[:, i] < low), ("above", temp_c[:, i] > high)):
+            for side, mask in (("below", cold[:, i] < low), ("above", hot[:, i] > high)):
+                series = cold if side == "below" else hot
                 spans = intervals(t, mask)
                 for first, last in spans:
-                    extreme = float(temp_c[first:last + 1, i].min() if side == "below"
-                                    else temp_c[first:last + 1, i].max())
+                    extreme = float(series[first:last + 1, i].min() if side == "below"
+                                    else series[first:last + 1, i].max())
                     events.append(Event(THERMAL_LIMIT, spacecraft, float(t[first]), float(t[last]),
                                         f"{node} {side} {label}", detail=f"{case}: {node} {side} its {label} range "
                                         f"[{low:g}, {high:g}] degC", other="",
                                         quantities=(("temperature", extreme),), note=case))
                 if spans:
-                    worst = float(temp_c[:, i][mask].min() if side == "below" else temp_c[:, i][mask].max())
+                    worst = float(series[:, i][mask].min() if side == "below" else series[:, i][mask].max())
                     findings.append(Finding(f"{spacecraft}: thermal {case}: {node} goes {side} its {label} range "
                                             f"[{low:g}, {high:g}] degC, to {worst:.1f} degC", "thermal.limit",
                                             actual=f"{worst:.1f} degC",

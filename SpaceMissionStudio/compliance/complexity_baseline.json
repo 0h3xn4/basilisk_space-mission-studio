@@ -8,7 +8,7 @@
   "spacemissionstudio/commands/design.py::cmd_check_design": 17,
   "spacemissionstudio/commands/design.py::cmd_model": 16,
   "spacemissionstudio/commands/design.py::cmd_model_analyses": 16,
-  "spacemissionstudio/commands/design.py::cmd_thermal": 21,
+  "spacemissionstudio/commands/design.py::cmd_thermal": 16,
   "spacemissionstudio/commands/monte_carlo.py::cmd_monte_carlo": 18,
   "spacemissionstudio/commands/planning.py::cmd_plan": 35,
   "spacemissionstudio/engine/ccsds_adm.py::read": 26,

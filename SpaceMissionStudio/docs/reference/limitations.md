@@ -596,9 +596,12 @@ items:
   view factors carry Monte Carlo noise (a fixed seed).
 * **Specular and spectral radiation.** Surfaces are diffuse and grey
   (one solar absorptance, one infrared emissivity).
-* **Fluid loops**, **meshing** (a part is one isothermal node; to
-  resolve gradients, split a part into several parts),
-  **phase-change materials** and **thermoelectric coolers**.
+* **Fluid loops**, **phase-change materials** and **thermoelectric
+  coolers**.
+* **Through-thickness gradients.** A meshed node's elements are thin
+  shells: a wall has one temperature across its thickness. A lumped node
+  has one temperature for all its parts. Ray-traced exchange works on
+  lumped models only.
 * **Power feedback.** The analysis reports and sizes the heater power
   for the power budget. The run does not take it from the battery.
 * **STEP-TAS** exchange with other thermal tools.

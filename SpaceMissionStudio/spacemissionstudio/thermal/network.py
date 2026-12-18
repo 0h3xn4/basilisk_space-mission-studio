@@ -95,6 +95,19 @@ class Heater:
     power_w: float  # [W]
     on_k: float  # [K]
     off_k: float  # [K]
+    #: On a meshed node (TM-04): the elements that take the power and their shares (empty: all on ``node``) ...
+    targets: tuple = ()
+    shares: tuple = ()
+    #: ... and the elements whose capacity-weighted mean the thermostat reads (empty: ``node``).
+    sensed: tuple = ()
+    sensed_weights: tuple = ()
+
+    def sense(self, temperatures: np.ndarray) -> np.ndarray | float:
+        """The thermostat's temperature [K] from node temperatures (m,)
+        or a history (k, m)."""
+        if not self.sensed:
+            return temperatures[..., self.node]
+        return temperatures[..., list(self.sensed)] @ np.asarray(self.sensed_weights)
 
 
 @dataclass
@@ -117,6 +130,37 @@ class Network:
     unassigned: list[str] = field(default_factory=list)  # "part:face" of facets in no node
     conductance_tables: dict = field(default_factory=dict)  # conductor index -> (ThermalConductorConfig, materials)
     capacitance_tables: dict = field(default_factory=dict)  # node index -> (mass [kg], (k, 2) [[K, J/(kg*K)]])
+    #: A meshed network (TM-03): links kept as lists, solved by ``thermal.sparse``; ``conductance_matrix`` is
+    #: not used. ``table_weights`` scales a temperature-dependent conductor spread over element pairs.
+    sparse: bool = False
+    table_weights: dict = field(default_factory=dict)
+    #: A meshed network's named node of each network node (TM-03; None: each node its own). The periodic start
+    #: judges an orbit by the named nodes' capacity-weighted means, as the results report them.
+    group_of: np.ndarray | None = None
+    _arrays: dict = field(default_factory=dict, repr=False, compare=False)
+
+    def link_arrays(self, which: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """``(i, j, value)`` of the conductors (``"conductors"``, fixed
+        values) or the radiative links (``"links"``), as arrays."""
+        if which not in self._arrays:
+            items = getattr(self, which)
+            self._arrays[which] = (np.array([x.i for x in items], dtype=np.int64),
+                                   np.array([x.j for x in items], dtype=np.int64),
+                                   np.array([x.value for x in items], dtype=float))
+        return self._arrays[which]
+
+    def conductances(self, temperatures_k: np.ndarray | None = None) -> np.ndarray:
+        """The conductors' conductances [W/K] (sparse networks), the
+        temperature-dependent ones at the mean of their nodes."""
+        i, j, g = self.link_arrays("conductors")
+        if not self.conductance_tables or temperatures_k is None:
+            return g
+        g = g.copy()
+        for index, (config, materials) in self.conductance_tables.items():
+            link = self.conductors[index]
+            mean_c = 0.5 * (temperatures_k[link.i] + temperatures_k[link.j]) - ZERO_C_K
+            g[index] = conductors.conductance(config, materials, mean_c).value_w_k * self.table_weights.get(index, 1.0)
+        return g
 
     def index(self, name: str) -> int:
         return self.names.index(name)
@@ -128,6 +172,10 @@ class Network:
         if not self.capacitance_tables:
             return self.capacitance_j_k
         out = self.capacitance_j_k.copy()
+        if self.sparse:  # hundreds of elements share a few tables: by table, not one by one
+            for idx, mass, rows in self._table_groups():
+                out[idx] = mass * np.interp(temperatures_k[idx], rows[:, 0], rows[:, 1])
+            return out
         for i, (mass, rows) in self.capacitance_tables.items():
             out[i] = mass * float(np.interp(temperatures_k[i], rows[:, 0], rows[:, 1]))
         return out
@@ -137,9 +185,29 @@ class Network:
         exact integral of mass times the piecewise-linear specific heat
         from 0 K otherwise (an offset that cancels in every difference)."""
         out = self.capacitance_j_k * temperatures_k
+        if self.sparse:
+            for idx, mass, rows in self._table_groups():
+                out[idx] = mass * _integrals(rows, temperatures_k[idx])
+            return out
         for i, (mass, rows) in self.capacitance_tables.items():
             out[i] = mass * _integral(rows, float(temperatures_k[i]))
         return out
+
+    def _table_groups(self) -> list:
+        """``[(nodes, masses, rows)]``: the specific-heat tables' nodes
+        grouped by table (a meshed node's elements share their node's,
+        and nodes of one material the same rows)."""
+        if "tables" not in self._arrays:
+            groups: dict[bytes, tuple] = {}
+            for i, (mass, rows) in self.capacitance_tables.items():
+                rows = np.asarray(rows, dtype=float)
+                key = rows.tobytes() + str(rows.shape).encode()
+                groups.setdefault(key, (rows, [], []))
+                groups[key][1].append(i)
+                groups[key][2].append(mass)
+            self._arrays["tables"] = [(np.array(idx, dtype=np.int64), np.array(masses, dtype=float), rows)
+                                      for rows, idx, masses in groups.values()]
+        return self._arrays["tables"]
 
     def conductance_matrix(self, temperatures_k: np.ndarray | None = None) -> np.ndarray:
         """``K`` (m, m): ``K @ T`` is the net conducted heat into each node
@@ -173,6 +241,19 @@ def _integral(rows: np.ndarray, upper: float) -> float:
             return total + 0.5 * (y[k] + value) * (upper - x[k])
         total += 0.5 * (y[k] + y[k + 1]) * (x[k + 1] - x[k])
     return total + y[-1] * (upper - x[-1])
+
+
+def _integrals(rows: np.ndarray, upper: np.ndarray) -> np.ndarray:
+    """:func:`_integral` at each of ``upper`` (an array), at once."""
+    x, y = rows[:, 0], rows[:, 1]
+    cumulative = np.concatenate([[y[0] * x[0]], y[0] * x[0] + np.cumsum(0.5 * (y[1:] + y[:-1]) * np.diff(x))])
+    k = np.clip(np.searchsorted(x, upper, side="right") - 1, 0, len(x) - 1)
+    inside = k < len(x) - 1
+    slope = np.zeros(len(upper))
+    slope[inside] = (y[k[inside] + 1] - y[k[inside]]) / (x[k[inside] + 1] - x[k[inside]])
+    value = y[k] + slope * (upper - x[k])
+    out = cumulative[k] + 0.5 * (y[k] + value) * (upper - x[k])
+    return np.where(upper <= x[0], y[0] * upper, out)
 
 
 def _material_optics(name: str, materials) -> tuple[float | None, float | None]:

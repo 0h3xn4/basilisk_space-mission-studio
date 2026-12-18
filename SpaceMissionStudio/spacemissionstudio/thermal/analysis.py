@@ -37,7 +37,7 @@ import numpy as np
 
 from ..schema import thermal as thermal_schema
 from . import cases as cases_module
-from . import checks, environment, geometry, margins, network, radiation, results, solver
+from . import checks, environment, geometry, margins, meshed, network, radiation, results, solver
 
 
 class ThermalAnalysisError(ValueError):
@@ -61,6 +61,7 @@ class Prepared:
     beta_year: tuple | None = None  # [deg] (lowest, highest) beta over the year after the run's epoch (Earth)
     beta_year_abs: tuple | None = None  # ((|beta| lowest, its epoch), (|beta| highest, its epoch)) [deg]
     view_factors: dict = field(default_factory=dict)  # rays -> radiation.ViewFactors (ray-traced exchange, R8)
+    base_dir: object = None  # the scenario file's folder (an imported mesh's files)
 
     @property
     def mean_beta_deg(self) -> float:
@@ -105,16 +106,43 @@ def prepare(scenario, result, sc_name: str, base_dir=None) -> Prepared:
                                    "its 3D model)")
     if sc.model is None:
         raise ThermalAnalysisError(f"{sc_name} has no 3D model: the thermal model is built on it")
-    geom = geometry.build(sc.model, base_dir, arrays=sc.solar_arrays)
-    try:
-        env = environment.build(result, sc_name, scenario.gravity.central_body, geom.facets, arrays=geom.arrays)
-    except environment.ThermalEnvironmentError as exc:
-        raise ThermalAnalysisError(str(exc)) from exc
+    geom, env = _geometry_and_environment(scenario, result, sc, sc.thermal, base_dir)
     warnings = [f"{sc_name}: thermal: {w}" for w in env.warnings]
-    shading = None if sc.thermal.ray_traced().shading else checks.shading_warning(sc, geom)
-    prepared = Prepared(scenario, sc, geom, env, thermal_schema.context_for(sc), shading, warnings, result)
+    shading = None if sc.thermal.ray_traced().shading else checks.shading_warning(sc, geom.mesh.lumped if geom.mesh is not None else geom)
+    prepared = Prepared(scenario, sc, geom, env, thermal_schema.context_for(sc), shading, warnings, result,
+                        base_dir=base_dir)
     _beta_year(prepared)
     return prepared
+
+
+def _geometry_and_environment(scenario, result, sc, thermal, base_dir=None) -> tuple:
+    """The geometry of ``sc``'s model for ``thermal`` (cut into elements
+    when a node is meshed, TM-01) and the run's fluxes on its facets."""
+    try:
+        if meshed.is_meshed(thermal):
+            geom = meshed.build_geometry(sc, thermal, base_dir)
+        else:
+            geom = geometry.build(sc.model, base_dir, arrays=sc.solar_arrays)
+    except network.ThermalModelError as exc:
+        raise ThermalAnalysisError(str(exc)) from exc
+    try:
+        env = environment.build(result, sc.name, scenario.gravity.central_body, geom.facets, arrays=geom.arrays)
+    except environment.ThermalEnvironmentError as exc:
+        raise ThermalAnalysisError(str(exc)) from exc
+    return geom, env
+
+
+def _remesh(prepared: Prepared, thermal) -> None:
+    """Cut the model again when ``thermal`` meshes other parts, or to
+    other sizes, than the prepared geometry (an edited section, a sweep)."""
+    wanted = meshed.sizes_of(thermal) if meshed.is_meshed(thermal) else None
+    have = prepared.geometry.mesh_sizes if prepared.geometry.mesh is not None else None
+    if wanted == have:
+        return
+    prepared.geometry, prepared.environment = _geometry_and_environment(
+        prepared.scenario, prepared.result, prepared.spacecraft, thermal, prepared.base_dir)
+    prepared.view_factors.clear()
+    prepared.flights.clear()
 
 
 def _beta_year(prepared: Prepared) -> None:
@@ -204,11 +232,14 @@ def _ray_traced(prepared: Prepared, net, env, options, progress):
         shading = _shading(prepared, env, options, progress)
         lit = shading.lit
         facets = prepared.geometry.facets
-        worst = sorted(shading.worst.items(), key=lambda kv: -kv[1])
+        by_face: dict = {}
+        for k, v in shading.worst.items():  # a meshed model's elements: the face's most shaded one (TM-07)
+            by_face[facets[k].key] = max(by_face.get(facets[k].key, 0.0), v)
+        worst = sorted(by_face.items(), key=lambda kv: -kv[1])
         record["shading"] = {"directions": shading.directions, "samples": shading.samples,
-                             "faces": {facets[k].key: round(v, 4) for k, v in worst}}
+                             "faces": {key: round(v, 4) for key, v in worst}}
         if worst:
-            shown = ", ".join(f"{facets[k].key} up to {v:.0%}" for k, v in worst[:4])
+            shown = ", ".join(f"{key} up to {v:.0%}" for key, v in worst[:4])
             notes.append(f"ray-traced shading: {len(worst)} faces lose sunlight to other parts ({shown}"
                          f"{', ...' if len(worst) > 4 else ''})")
         else:
@@ -237,6 +268,7 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
     from, the spacecraft's by default). A case flown at its own epoch,
     beta angle or attitude is solved on its own pass (R6)."""
     sc = prepared.spacecraft
+    _remesh(prepared, thermal if thermal is not None else sc.thermal)
     env, flown = prepared.environment, None
     if case.flown():
         from . import case_runs
@@ -245,7 +277,11 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
     mean_beta = float(np.mean(np.abs(env.beta_deg)))
     resolved = cases_module.resolve(thermal if thermal is not None else sc.thermal, case, env.central_body, env.band,
                                     mean_beta, prepared.context, f"{sc.name}: case {case.name!r}")
-    net = network.build(sc, resolved.thermal, prepared.geometry)
+    groups = None
+    if prepared.geometry.mesh is not None:
+        net, groups = meshed.build_network(sc, resolved.thermal, prepared.geometry)
+    else:
+        net = network.build(sc, resolved.thermal, prepared.geometry)
     options = resolved.thermal.ray_traced()
     lit, ray_record, ray_notes = None, {}, []
     if not options.is_default():
@@ -271,8 +307,15 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
     notes.extend(ray_notes)
     if net.unassigned:
         notes.append(f"faces in no node, left out: {', '.join(net.unassigned[:8])}")
-    solved = results.summarise(case.name, notes, net, loads, solution, env.period_s, sc.name, sized,
-                               uncertainty_k=resolved.thermal.uncertainty_k())
+    if groups is not None:
+        notes.append(f"meshed: {len(net.names)} nodes, {sum(groups.meshed)} of {len(groups.names)} nodes cut into "
+                     "elements")
+        solved = results.summarise_meshed(case.name, notes, net, groups, loads, solution, env.period_s, sc.name, sized,
+                                          uncertainty_k=resolved.thermal.uncertainty_k(),
+                                          mesh=prepared.geometry.mesh)
+    else:
+        solved = results.summarise(case.name, notes, net, loads, solution, env.period_s, sc.name, sized,
+                                   uncertainty_k=resolved.thermal.uncertainty_k())
     solved.flight = {"epoch_utc": _iso(flown.epoch if flown is not None else prepared.scenario.epoch_utc),
                      "own_pass": flown is not None,
                      "attitude": (flown.attitude if flown is not None and flown.attitude else sc.fsw_mode) or "",

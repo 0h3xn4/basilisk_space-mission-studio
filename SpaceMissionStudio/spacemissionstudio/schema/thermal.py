@@ -34,7 +34,9 @@ version 2 adds ``margins`` (thermal review R5, decision TW-01) and
 version 3 a case's ``epoch_utc``, ``beta_extreme``, ``beta_target_deg``
 and ``attitude`` (R6, decision TW-06) and version 4 ``radiation``, the
 opt-in ray-traced shading and exchange between faces (R8, decision
-TW-10), so a model without them saves, and
+TW-10) and version 5 a node's ``mesh``, which cuts its parts into
+elements of their own temperature (meshed thermal models, decision
+TM-01), so a model without them saves, and
 hashes, as version 1 did, and an older app refuses only a file that uses
 what it cannot read. Without numpy, Basilisk
 or the GUI, like the rest of the schema.
@@ -46,10 +48,10 @@ import math
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-THERMAL_VERSION = 4
+THERMAL_VERSION = 5
 #: What each section version added (:func:`required_version`).
 VERSION_FEATURES = {2: "margins", 3: "a case's epoch_utc, beta_extreme, beta_target_deg or attitude",
-                    4: "radiation (ray-traced shading and exchange)"}
+                    4: "radiation (ray-traced shading and exchange)", 5: "a node's mesh (meshed thermal model)"}
 #: A case's fields of version 3 (R6): where and how its orbit and attitude are flown.
 CASE_FLIGHT_FIELDS = ("epoch_utc", "beta_extreme", "beta_target_deg", "attitude")
 #: A case's beta angle: the epoch of the year's highest or lowest |beta| (R6).
@@ -109,6 +111,27 @@ def _name(value, where: str, what: str) -> None:
 
 
 @dataclass
+class ThermalMeshConfig:
+    """How a meshed node's parts are cut into elements (decision TM-01):
+    each face into elements of about ``element_size_m`` along each edge,
+    every element a node of its own. The elements are thin shells of
+    ``thickness_m`` (None: the part's mass over its material's density and
+    its surface) conducting through ``conductivity_w_m_k`` (None: the
+    node's or part's material's, else aluminium 6061-T6's)."""
+
+    element_size_m: float = 0.1  # [m] about this along each edge of an element
+    thickness_m: float | None = None  # [m] of the conducting shell; None: mass over density and area
+    conductivity_w_m_k: float | None = None  # [W/(m*K)] of the shell; None: the material's, else Al 6061-T6
+
+    def validate(self, where: str) -> None:
+        where = f"{where}: mesh"
+        _require(_number(self.element_size_m) and 1.0e-3 <= self.element_size_m <= 100.0,
+                 f"{where}: element_size_m must be between 0.001 and 100 m")
+        _optional_range(self.thickness_m, where, "thickness_m", 0.0, 1.0, closed_low=False)
+        _optional_range(self.conductivity_w_m_k, where, "conductivity_w_m_k", 0.0, 1.0e5, closed_low=False)
+
+
+@dataclass
 class ThermalNodeConfig:
     """A node: one temperature with a heat capacity. It owns the external
     faces of ``parts`` (less those a ``faces`` entry moves elsewhere); a
@@ -130,9 +153,13 @@ class ThermalNodeConfig:
     operating_c: list | None = None  # [degC] [lowest, highest]
     survival_c: list | None = None  # [degC] [lowest, highest]
     initial_c: float | None = None  # [degC] for start "fixed"
+    mesh: ThermalMeshConfig | None = None  # cut into elements (TM-01); None: lumped
 
     def validate(self, where: str) -> None:
         _name(self.name, where, "node")
+        if self.mesh is not None:
+            _require(isinstance(self.mesh, ThermalMeshConfig), f"{where}: node {self.name!r}: mesh must be an object")
+            self.mesh.validate(f"{where}: node {self.name!r}")
         if self.specific_heat_table is not None:
             _table(self.specific_heat_table, f"{where}: node {self.name!r}", "specific_heat_table")
             _require(self.capacitance_j_k is None and self.specific_heat_j_kg_k is None,
@@ -719,6 +746,11 @@ def from_dict(data, where: str, record, records, fields_of) -> ThermalConfig:
     """The section read from its JSON object, with the scenario loader's
     record builders (so every structural error reads the same)."""
     data = fields_of(data, where)
+    nodes = data.get("nodes")
+    if isinstance(nodes, list):
+        data["nodes"] = [dict(node, mesh=record(ThermalMeshConfig, node["mesh"], f"{where}.nodes[{k}].mesh"))
+                         if isinstance(node, dict) and isinstance(node.get("mesh"), dict) else node
+                         for k, node in enumerate(nodes)]
     for name, cls in _LISTS:
         data[name] = records(cls, data.pop(name, []), f"{where}.{name}")
     for name, cls in (("environment", ThermalEnvironmentConfig), ("solver", ThermalSolverConfig)):
@@ -747,7 +779,8 @@ def _flies_cases(section: dict) -> bool:
 
 #: Whether a section (its saved form) uses what each version added.
 _USES = {2: lambda section: section.get("margins") not in (None, {}), 3: _flies_cases,
-         4: lambda section: section.get("radiation") not in (None, {})}
+         4: lambda section: section.get("radiation") not in (None, {}),
+         5: lambda section: any(node.get("mesh") is not None for node in section.get("nodes") or [])}
 
 
 def required_version(section: dict) -> int:
@@ -769,7 +802,8 @@ def compact(section: dict) -> dict:
     section = dict(section, margins=margins, radiation=radiation)
     out: dict = {"version": required_version(section)}
     for name, _cls in _LISTS:
-        items = [{k: v for k, v in item.items() if v is not None and v != "" and v != {}}
+        items = [{k: ({m: n for m, n in v.items() if n is not None} if k == "mesh" else v)
+                  for k, v in item.items() if v is not None and v != "" and v != {}}
                  for item in section.get(name, [])]
         if items:
             out[name] = items
