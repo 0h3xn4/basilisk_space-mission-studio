@@ -93,7 +93,7 @@ class _WaitingWorker(QThread):
     waits until Cancel."""
 
     progress = Signal(str)
-    event = Signal(object)
+    reported = Signal(object)
     case_solved = Signal(object)
     case_failed = Signal(str, str)
     cancelled = Signal(object)
@@ -111,8 +111,8 @@ class _WaitingWorker(QThread):
         self.stop = True
 
     def run(self) -> None:
-        self.event.emit(_event(progress.CASE_START, "case 1 of 4: nominal", "nominal", 0, 4, 0.1))
-        self.event.emit(_event(progress.ORBIT, "orbit 1", "nominal", 0, 4, 0.4, orbit=1, max_orbits=50,
+        self.reported.emit(_event(progress.CASE_START, "case 1 of 4: nominal", "nominal", 0, 4, 0.1))
+        self.reported.emit(_event(progress.ORBIT, "orbit 1", "nominal", 0, 4, 0.4, orbit=1, max_orbits=50,
                                residual_k=2.0, tolerance_k=0.01))
         while not self.stop:
             self.msleep(20)

@@ -388,13 +388,13 @@ def _page() -> tuple[QWidget, QVBoxLayout]:
 
 class _ThermalWorker(QThread):
     """Solves the cases in the background, reporting what it does to the
-    Solve monitor (``event``: ``thermal.progress.Event``), each case as
+    Solve monitor (``reported``: ``thermal.progress.Event``), each case as
     soon as it is solved (``case_solved``: the analysis so far) or failed
     (``case_failed``), and stopping at the next step after :meth:`cancel`
     (``cancelled``: the analysis of the cases solved before, or None)."""
 
     progress = Signal(str)
-    event = Signal(object)  # thermal.progress.Event
+    reported = Signal(object)  # thermal.progress.Event (not "event": QObject.event is a method)
     case_solved = Signal(object)  # thermal.analysis.ThermalAnalysis of the cases solved so far
     case_failed = Signal(str, str)  # the case, why
     cancelled = Signal(object)  # the analysis of the cases solved before Cancel, or None
@@ -424,7 +424,7 @@ class _ThermalWorker(QThread):
             partial[0] = found
             self.case_solved.emit(found)
 
-        self._monitor = monitor = progress.Monitor(self.event.emit)
+        self._monitor = monitor = progress.Monitor(self.reported.emit)
         if self._cancel_asked:
             monitor.cancel()
         try:
@@ -1375,7 +1375,7 @@ class ThermalWidget(QWidget):
         connect_while_alive(worker.failed, self._failed)
         connect_while_alive(worker.finished, self._worker_done)
         # The monitor's signals: a stand-in worker (a test's) may not have them.
-        for signal, slot in (("event", self._on_event), ("case_solved", self._on_case_solved),
+        for signal, slot in (("reported", self._on_event), ("case_solved", self._on_case_solved),
                              ("case_failed", self._on_case_failed), ("cancelled", self._on_cancelled)):
             if hasattr(worker, signal):
                 connect_while_alive(getattr(worker, signal), slot)
