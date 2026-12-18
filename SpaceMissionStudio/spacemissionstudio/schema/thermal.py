@@ -774,7 +774,7 @@ class ThermalConfig:
     def _validate_face_sizes(self, where: str, context: ThermalContext) -> None:
         """Each mesh ``face_sizes_m`` key names a face (or a part) of the
         node's own parts, or of a part a face entry moves a face of to it."""
-        moved = {}  # meshed node -> the parts a face entry moves a face of to it (they are cut at its size)
+        moved: dict[str, set[str]] = {}  # meshed node -> the parts a face entry moves a face of to it (they are cut at its size)
         for entry in self.faces:
             if entry.node:
                 moved.setdefault(entry.node, set()).add(entry.part)
