@@ -67,6 +67,10 @@ class TemperatureMap:
     values_c: np.ndarray  # per element [degC]
     caption: str
     meshed: bool = False
+    #: Per element its hover lines after the value (its range over the run, its margin), or None.
+    detail: list | None = None
+    centroids: np.ndarray | None = None  # (e, 3) [m] each element's centroid, for markers and pinned labels
+    case_range_c: tuple | None = None  # [degC] the case's coldest and hottest over the run: the views' one scale
 
     def range_c(self) -> tuple[float, float] | None:
         finite = self.values_c[np.isfinite(self.values_c)]
@@ -134,30 +138,94 @@ def prepare_drawing(mesh) -> dict:
     return _geometry_of(mesh)
 
 
-def temperature_map(case, prepared, mode: str = MODES[0], index: int = 0) -> TemperatureMap:
-    """The :class:`TemperatureMap` of ``case`` (a ``CaseResult``) of the
-    analysis ``prepared`` (``thermal.analysis.Prepared``) by ``mode`` (one
-    of :data:`MODES`; ``index`` the time sample for "At a time")."""
-    field_ = getattr(case, "elements", None)
-    if field_ is not None:  # a meshed case: every element its own temperature
-        values = _pick(field_.temperature_c, mode, index)
-        mesh = field_.mesh
-        out_values = np.full(len(mesh.elements), np.nan)
-        labels = []
-        for k, element in enumerate(mesh.elements):
-            node = int(field_.node_of_element[k])
-            name = field_.names[node] if node >= 0 else "in no node"
-            if node >= 0:
-                out_values[k] = float(values[node])
-            labels.append(f"{name} ({element.part}, {element.face})")
-        drawing = _geometry_of(mesh)
-        return TemperatureMap(**drawing, labels=labels, values_c=out_values, caption=_caption(case, mode, index),
-                              meshed=True)
-    return _lumped_map(case, prepared, mode, index)
+@dataclass
+class CaseField:
+    """A case's temperatures on the drawn elements, made once per case and
+    kept on it (:func:`case_field`), so the map, the readouts and Results ›
+    3D View read the same numbers on the same scale (decision TV-01).
+
+    ``columns`` (k, c) [degC] are the temperatures the solver gave on
+    ``time_s``: one column per network node of a meshed case (every
+    element its own), one per named node of a lumped one. Per element:
+    ``element_column`` (its column, -1: in no node), ``element_node`` (its
+    named node's index in ``names``, -1) and its label "node (part, face)".
+    ``column_min_c`` and ``column_max_c`` are each column's coldest and
+    hottest over the run; ``low_c`` and ``high_c`` the case's over every
+    drawn element and every time (the one scale of both 3D views)."""
+
+    drawing: dict
+    labels: list
+    element_column: np.ndarray  # (e,)
+    element_node: np.ndarray  # (e,)
+    columns: np.ndarray  # (k, c) [degC]
+    time_s: np.ndarray  # (k,) [s]
+    names: list
+    meshed: bool
+    centroids: np.ndarray  # (e, 3) [m] in the body frame
+    column_min_c: np.ndarray  # (c,) [degC]
+    column_max_c: np.ndarray  # (c,) [degC]
+    low_c: float  # [degC]
+    high_c: float  # [degC]
+
+    def element_values(self, values: np.ndarray) -> np.ndarray:
+        """Per element the value of its column in ``values`` (c,); NaN in
+        no node."""
+        out = np.full(len(self.element_column), np.nan)
+        inside = self.element_column >= 0
+        out[inside] = np.asarray(values, dtype=float)[self.element_column[inside]]
+        return out
 
 
-def _lumped_map(case, prepared, mode: str, index: int) -> TemperatureMap:
-    """A lumped case on its parts' faces: each face in its node's colour
+def case_field(case, prepared) -> CaseField:
+    """The :class:`CaseField` of ``case`` (a ``CaseResult``) of the
+    analysis ``prepared``, made the first time and kept on the case."""
+    made = getattr(case, "_sms_field", None)
+    if made is None:
+        made = _meshed_field(case) if getattr(case, "elements", None) is not None else _lumped_field(case, prepared)
+        try:
+            case._sms_field = made
+        except AttributeError:  # a frozen stand-in: made again next time
+            pass
+    return made
+
+
+def _finish(drawing: dict, labels: list, element_column: np.ndarray, element_node: np.ndarray, columns: np.ndarray,
+            time_s: np.ndarray, names: list, meshed: bool, centroids: np.ndarray) -> CaseField:
+    columns = np.asarray(columns)
+    if columns.shape[1]:
+        column_min, column_max = np.nanmin(columns, axis=0), np.nanmax(columns, axis=0)
+    else:
+        column_min = column_max = np.zeros(0)
+    drawn = np.unique(element_column[element_column >= 0])
+    if len(drawn):
+        low, high = float(column_min[drawn].min()), float(column_max[drawn].max())
+    elif len(column_min):
+        low, high = float(column_min.min()), float(column_max.max())
+    else:
+        low, high = 0.0, 1.0
+    return CaseField(drawing, labels, element_column, element_node, columns, np.asarray(time_s, dtype=float), names,
+                     meshed, centroids, column_min, column_max, low, high)
+
+
+def _meshed_field(case) -> CaseField:
+    """A meshed case: every element the column of its own network node."""
+    field_ = case.elements
+    mesh = field_.mesh
+    names = list(case.network.names)
+    node_of_element = np.asarray(field_.node_of_element, dtype=int)
+    group_of = np.asarray(field_.group_of, dtype=int)
+    element_node = np.where(node_of_element >= 0, group_of[np.maximum(node_of_element, 0)], -1)
+    labels = []
+    for k, element in enumerate(mesh.elements):
+        node = int(node_of_element[k])
+        labels.append(f"{field_.names[node] if node >= 0 else 'in no node'} ({element.part}, {element.face})")
+    centroids = np.array([np.asarray(e.centroid_b, dtype=float) for e in mesh.elements]).reshape(-1, 3)
+    return _finish(_geometry_of(mesh), labels, node_of_element, element_node, field_.temperature_c, field_.time_s,
+                   names, True, centroids)
+
+
+def _lumped_field(case, prepared) -> CaseField:
+    """A lumped case on its parts' faces: each face in its node's column
     (a face entry naming a node moves the face, as the network does)."""
     from ..thermal import mesh as mesh_module, network as network_module
 
@@ -168,18 +236,331 @@ def _lumped_map(case, prepared, mode: str, index: int) -> TemperatureMap:
     owner = {part: node.name for node in thermal.nodes for part in node.parts}
     entries = {e.name: e for e in thermal.faces}
     names = list(case.network.names)
-    values = _pick(case.solution.temperature_c, mode, index)
-    out_values = np.full(len(cut.elements), np.nan)
+    column = np.full(len(cut.elements), -1, dtype=int)
     labels = []
     for k, element in enumerate(cut.elements):
         skin = element.skins[0]
         entry = network_module._face_entry(entries, element.part, skin.face, skin.group)
         node = entry.node if entry is not None and entry.node else owner.get(element.part)
         if node in names:
-            out_values[k] = float(values[names.index(node)])
+            column[k] = names.index(node)
         labels.append(f"{node or 'in no node'} ({element.part}, {element.face})")
-    return TemperatureMap(**_geometry(cut.elements), labels=labels, values_c=out_values,
-                          caption=_caption(case, mode, index))
+    centroids = np.array([np.asarray(e.centroid_b, dtype=float) for e in cut.elements]).reshape(-1, 3)
+    return _finish(_geometry(cut.elements), labels, column, column.copy(), case.solution.temperature_c,
+                   case.time_s, names, False, centroids)
+
+
+def temperature_map(case, prepared, mode: str = MODES[0], index: int = 0) -> TemperatureMap:
+    """The :class:`TemperatureMap` of ``case`` (a ``CaseResult``) of the
+    analysis ``prepared`` (``thermal.analysis.Prepared``) by ``mode`` (one
+    of :data:`MODES`; ``index`` the time sample for "At a time"). A meshed
+    case colours every element by its own temperature; a lumped one each
+    face by its node's."""
+    made = case_field(case, prepared)
+    values = made.element_values(_pick(made.columns, mode, index))
+    return TemperatureMap(**made.drawing, labels=made.labels, values_c=values, caption=_caption(case, mode, index),
+                          meshed=made.meshed, detail=_details(made, prepared, values),
+                          centroids=made.centroids, case_range_c=(made.low_c, made.high_c))
+
+
+def _details(made: CaseField, prepared, values: np.ndarray) -> list[str]:
+    """Each element's hover lines after its value: its range over the run
+    and its margin to its node's operating limits at the value shown."""
+    limits = node_limits(prepared, made.names)
+    low = made.element_values(made.column_min_c)
+    high = made.element_values(made.column_max_c)
+    out = []
+    for k in range(len(values)):
+        if not np.isfinite(values[k]):
+            out.append("")
+            continue
+        line = f"over the run {low[k]:.1f} to {high[k]:.1f} °C"
+        node = int(made.element_node[k])
+        operating = limits.get(made.names[node], (None, None))[0] if node >= 0 else None
+        if operating is not None:
+            margin = min(values[k] - operating[0], operating[1] - values[k])
+            line += f"<br>margin to operating {margin:+.1f} K"
+        out.append(line)
+    return out
+
+
+def node_limits(prepared, names) -> dict:
+    """``{node: (operating (low, high) or None, survival or None)}`` [degC]
+    of the thermal nodes named ``names``, from the spacecraft's section."""
+    try:
+        nodes = {node.name: node for node in prepared.spacecraft.thermal.nodes}
+    except AttributeError:
+        return {}
+    out = {}
+    for name in names:
+        node = nodes.get(name)
+        if node is not None:
+            out[name] = (_pair(getattr(node, "operating_c", None)), _pair(getattr(node, "survival_c", None)))
+    return out
+
+
+def _pair(limits) -> tuple | None:
+    if limits is None:
+        return None
+    try:
+        low, high = (float(v) for v in limits)
+    except (TypeError, ValueError):
+        return None
+    return low, high
+
+
+# -- one scale, readouts at a time (S4: TC-05, TC-06) -------------------------------------------------------------
+
+@dataclass(frozen=True)
+class CaseScale:
+    """The colour scale of both 3D views (decision TV-01): ``bands`` equal
+    bands from ``low_c`` to ``high_c`` [degC] in ``palette``;
+    ``out_of_range`` adds the < and > bands of a fixed range."""
+
+    low_c: float
+    high_c: float
+    bands: int = DEFAULT_BANDS
+    palette: str = "Plasma"
+    out_of_range: bool = False
+
+    def edges(self) -> np.ndarray:
+        return band_edges(self.low_c, self.high_c, self.bands)
+
+    def colours(self) -> list[str]:
+        return contour_band_colours(self.bands, self.palette if self.palette in CONTOUR_PALETTES else "Plasma")
+
+    def outside(self) -> tuple[str, str]:
+        """The colours below and above a fixed range."""
+        return CONTOUR_OUT_OF_RANGE[self.palette if self.palette in CONTOUR_OUT_OF_RANGE else "Plasma"]
+
+    def band_values(self, values: np.ndarray) -> np.ndarray:
+        """Each value's entry of :meth:`palette_rgb`: 0 to bands - 1 the
+        bands, then above, below and no node (NaN) (uint8)."""
+        which = band_of(np.asarray(values, dtype=float), self.edges())
+        out = np.where(which == -1, self.bands + 1, which)
+        out = np.where(which == -2, self.bands + 2, out)
+        return out.astype(np.uint8)
+
+    def palette_rgb(self) -> list[list[int]]:
+        """``[r, g, b]`` (0 to 255) of the bands, then above, below and no node."""
+        below, above = self.outside()
+        return [[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in self.colours() + [above, below, NO_TEMPERATURE_COLOUR]]
+
+    def legend(self) -> list[str]:
+        return legend_labels(self.edges(), self.out_of_range)
+
+
+def case_scale(low_c: float, high_c: float, bands: int = DEFAULT_BANDS, fixed_range: tuple | None = None,
+               palette: str = "Plasma") -> CaseScale:
+    """The :class:`CaseScale` of a case whose coldest and hottest over the
+    run are ``low_c`` and ``high_c``, or of ``fixed_range`` (with
+    out-of-range bands)."""
+    if fixed_range is not None:
+        return CaseScale(float(fixed_range[0]), float(fixed_range[1]), int(bands), palette, True)
+    return CaseScale(float(low_c), float(high_c), int(bands), palette, False)
+
+
+def status_now(value_c: float, operating_c: tuple | None, survival_c: tuple | None) -> str:
+    """A temperature against the limits, as ``thermal.results.limit_status``
+    words it for a range: "below survival", "above survival", "below
+    operating", "above operating", "within" or "none" (no limits)."""
+    for limits, kind in ((survival_c, "survival"), (operating_c, "operating")):
+        if limits is None:
+            continue
+        if value_c < limits[0]:
+            return f"below {kind}"
+        if value_c > limits[1]:
+            return f"above {kind}"
+    return "none" if operating_c is None and survival_c is None else "within"
+
+
+def margin_now(value_c: float, operating_c: tuple | None, survival_c: tuple | None) -> float | None:
+    """The margin [K] of a temperature to the nearer operating limit (or
+    survival, without operating limits); negative outside; None without."""
+    limits = operating_c if operating_c is not None else survival_c
+    return None if limits is None else float(min(value_c - limits[0], limits[1] - value_c))
+
+
+#: A status's (icon, ink token) in the readouts; the word is always shown beside it.
+STATUS_LOOK = {"within": ("circle-check", "status.normal"), "none": ("", "text.secondary"),
+               "below operating": ("triangle-alert", "status.caution"),
+               "above operating": ("triangle-alert", "status.caution"),
+               "below survival": ("octagon-alert", "status.critical"),
+               "above survival": ("octagon-alert", "status.critical")}
+
+
+@dataclass
+class NodeReadout:
+    """One named node at one time of a case."""
+
+    name: str
+    now_c: float  # [degC]
+    min_c: float  # [degC] over the run
+    max_c: float  # [degC] over the run
+    operating_c: tuple | None
+    survival_c: tuple | None
+    margin_k: float | None  # [K] now, to the nearer limit (margin_now)
+    status: str  # status_now
+    heater: str = ""  # "on", "off", or "" for a node with no heater
+    heater_w: float = 0.0  # [W] its heaters' power now
+
+
+@dataclass
+class Snapshot:
+    """What the readouts show of a case at sample ``index``: the time, sunlit
+    or in eclipse (None: not known), the heaters' power, every named node,
+    and the hottest and coldest element ``(label, degC, element)`` (the
+    element is -1 without a drawing)."""
+
+    case: str
+    index: int
+    time_s: float  # [s]
+    sunlit: bool | None
+    heater_w: float  # [W]
+    nodes: list
+    hottest: tuple | None
+    coldest: tuple | None
+
+
+def index_at(time_s: np.ndarray, t: float) -> int:
+    """The sample of ``time_s`` nearest to ``t`` [s]."""
+    times = np.asarray(time_s, dtype=float)
+    if not len(times):
+        return 0
+    k = int(np.clip(np.searchsorted(times, float(t)), 1, len(times) - 1)) if len(times) > 1 else 0
+    if k and abs(times[k - 1] - t) <= abs(times[k] - t):
+        k -= 1
+    return k
+
+
+def _sunlit(case, t: float) -> bool | None:
+    loads = getattr(case, "loads", None)
+    solar = getattr(loads, "solar_w", None)
+    if solar is None or not len(getattr(loads, "time_s", ())):
+        return None
+    total = getattr(case, "_sms_solar", None)
+    if total is None:
+        total = np.asarray(solar, dtype=float).sum(axis=1)
+        try:
+            case._sms_solar = total
+        except AttributeError:
+            pass
+    return bool(np.interp(t, loads.time_s, total) > 1e-9)
+
+
+def _heaters_at(case, index: int) -> dict:
+    """``{node: (on, power [W])}`` of the nodes with heaters at ``index``."""
+    network = getattr(case, "network", None)
+    heaters = list(getattr(network, "heaters", None) or [])
+    if not heaters:
+        return {}
+    names = list(network.names)
+    try:
+        on_rows = case.solution.integration.heater_on
+    except AttributeError:
+        on_rows = np.zeros((0, len(heaters)), bool)
+    out: dict = {}
+    for k, heater in enumerate(heaters):
+        node = names[int(heater.node)]
+        on = bool(on_rows[min(index, len(on_rows) - 1), k]) if len(on_rows) and k < on_rows.shape[1] else False
+        was_on, power = out.get(node, (False, 0.0))
+        out[node] = (was_on or on, power + (float(heater.power_w) if on else 0.0))
+    return out
+
+
+def snapshot(case, index: int, prepared=None, made: CaseField | None = None) -> Snapshot:
+    """The :class:`Snapshot` of ``case`` at sample ``index`` (clipped);
+    ``made`` its :class:`CaseField` (the hottest and coldest elements),
+    ``prepared`` the analysis's (the nodes' limits)."""
+    times = np.asarray(case.time_s, dtype=float)
+    index = int(min(max(index, 0), len(times) - 1))
+    names = list(case.network.names)
+    limits = node_limits(prepared, names) if prepared is not None else {}
+    heaters = _heaters_at(case, index)
+    nodes = []
+    for name in names:
+        series = np.asarray(case.temperature_c(name), dtype=float)
+        now = float(series[index])
+        operating, survival = limits.get(name, (None, None))
+        on, power = heaters.get(name, (None, 0.0))
+        nodes.append(NodeReadout(name, now, float(np.nanmin(series)), float(np.nanmax(series)), operating, survival,
+                                 margin_now(now, operating, survival), status_now(now, operating, survival),
+                                 "" if on is None else ("on" if on else "off"), power))
+    hottest = coldest = None
+    if made is not None and len(made.element_column):
+        values = made.element_values(made.columns[min(index, len(made.columns) - 1)])
+        if np.isfinite(values).any():
+            hot, cold = int(np.nanargmax(values)), int(np.nanargmin(values))
+            hottest = (made.labels[hot], float(values[hot]), hot)
+            coldest = (made.labels[cold], float(values[cold]), cold)
+    elif nodes:
+        hot = max(nodes, key=lambda n: n.now_c)
+        cold = min(nodes, key=lambda n: n.now_c)
+        hottest, coldest = (hot.name, hot.now_c, -1), (cold.name, cold.now_c, -1)
+    return Snapshot(case.name, index, float(times[index]), _sunlit(case, float(times[index])),
+                    float(sum(power for _on, power in heaters.values())), nodes, hottest, coldest)
+
+
+def node_anchor(made: CaseField, node: str) -> np.ndarray | None:
+    """Where a pinned label of ``node`` points: the centroid of its element
+    nearest to the middle of all its elements (on its surface, seen)."""
+    if node not in made.names:
+        return None
+    mine = np.flatnonzero(made.element_node == made.names.index(node))
+    if not len(mine):
+        return None
+    middle = made.centroids[mine].mean(axis=0)
+    return made.centroids[mine[int(np.argmin(np.linalg.norm(made.centroids[mine] - middle, axis=1)))]]
+
+
+#: The marker labels' words per colour mode: (the highest value shown, the lowest).
+MARKER_TITLES = {MODES[0]: ("Highest maximum", "Lowest maximum"), MODES[1]: ("Highest minimum", "Lowest minimum"),
+                 MODES[2]: ("Highest mean", "Lowest mean"), MODES[3]: ("Hottest", "Coldest")}
+# Where the labels sit from their point [px]: the markers up left and down right, pinned labels round about.
+_MARKER_OFFSETS = ((-90, -70), (90, 70))
+_PIN_OFFSETS = ((100, -40), (-100, 40), (110, 30), (-110, -30), (60, -90), (-60, 90))
+
+
+def map_annotations(made: CaseField, shot: Snapshot, markers: bool = True, pinned=(), values: np.ndarray | None = None,
+                    mode: str = MODES[3]) -> list[dict]:
+    """Labels in the 3D scene (Plotly ``scene.annotations``, so the
+    figure's traces stay the same). With ``markers``, the elements of the
+    highest and lowest of ``values`` (per element, the map shown; None:
+    the hottest and coldest at the snapshot's time), named for ``mode``
+    (:data:`MARKER_TITLES`); a label per ``pinned`` node with its name, its
+    temperature at the snapshot's time and its status in words (colour is
+    never the only cue)."""
+    out = []
+
+    def label(point, text: str, ink: str, offset: tuple) -> dict:
+        return {"x": float(point[0]), "y": float(point[1]), "z": float(point[2]), "text": text, "showarrow": True,
+                "arrowhead": 0, "arrowwidth": 1, "arrowcolor": TOKENS[ink], "ax": offset[0], "ay": offset[1],
+                "bgcolor": TOKENS["bg.raised"], "bordercolor": TOKENS[ink], "borderwidth": 1, "borderpad": 4,
+                "font": {"color": TOKENS["text.primary"], "size": 12}, "align": "left"}
+
+    if markers:
+        if values is not None and np.isfinite(values).any():
+            hot, cold = int(np.nanargmax(values)), int(np.nanargmin(values))
+            extremes = ((made.labels[hot], float(values[hot]), hot), (made.labels[cold], float(values[cold]), cold))
+        else:
+            extremes = (shot.hottest, shot.coldest)
+        titles = MARKER_TITLES.get(mode, MARKER_TITLES[MODES[3]])
+        for which, title, offset in zip(extremes, titles, _MARKER_OFFSETS, strict=True):
+            if which is not None and which[2] >= 0:
+                out.append(label(made.centroids[which[2]], f"{title} {which[1]:.1f} °C<br>{which[0]}",
+                                 "text.secondary", offset))
+    by_name = {n.name: n for n in shot.nodes}
+    for k, node in enumerate(pinned):
+        point = node_anchor(made, node)
+        readout = by_name.get(node)
+        if point is None or readout is None:
+            continue
+        ink = STATUS_LOOK.get(readout.status, STATUS_LOOK["none"])[1]
+        status = "" if readout.status == "none" else f"<br>{readout.status}"
+        heater = f"<br>heater {readout.heater}" if readout.heater else ""
+        out.append(label(point, f"<b>{node}</b> {readout.now_c:.1f} °C{status}{heater}", ink,
+                         _PIN_OFFSETS[k % len(_PIN_OFFSETS)]))
+    return out
 
 
 def nice_step(span: float, bands: int) -> float:
@@ -214,16 +595,19 @@ def band_of(values: np.ndarray, edges: np.ndarray) -> np.ndarray:
 
 def map_figure(data: TemperatureMap, bands: int = DEFAULT_BANDS, fixed_range: tuple | None = None,
                palette: str = "Plasma", edges: bool = True, *, camera: dict | None = None,
-               orthographic: bool = False, revision: int = 0) -> go.Figure:
+               orthographic: bool = False, revision: int = 0, range_c: tuple | None = None,
+               annotations=()) -> go.Figure:
     """The Plotly figure of a :class:`TemperatureMap` (module docstring):
-    ``bands`` equal bands over the map's range, or over ``fixed_range``
-    (``(low, high)`` [degC]) with an out-of-range band on each side;
-    ``palette`` a key of ``theme.palettes.CONTOUR_PALETTES``; ``edges``
-    draws each element's outline."""
+    ``bands`` equal bands over the map's range (or ``range_c``, ``(low,
+    high)`` [degC]: the case's whole range, the scale Results › 3D View
+    shares, TV-01), or over ``fixed_range`` with an out-of-range band on
+    each side; ``palette`` a key of ``theme.palettes.CONTOUR_PALETTES``;
+    ``edges`` draws each element's outline; ``annotations`` are labels in
+    the scene (:func:`map_annotations`)."""
     wait_for_pandas()  # plotly reads pandas; a batch's worker may be importing it (SRelD K-44)
     if palette not in CONTOUR_PALETTES:
         palette = "Plasma"
-    span = data.range_c()
+    span = range_c if range_c is not None else data.range_c()
     low, high = fixed_range if fixed_range is not None else (span if span is not None else (0.0, 1.0))
     limits = band_edges(float(low), float(high), int(bands))
     colours = contour_band_colours(len(limits) - 1, palette)
@@ -236,6 +620,8 @@ def map_figure(data: TemperatureMap, bands: int = DEFAULT_BANDS, fixed_range: tu
     element_colour = palette_of_band[which]
     shown = [f"{label}: " + (f"{value:.2f} °C" if np.isfinite(value) else "no node")
              for label, value in zip(data.labels, data.values_c, strict=True)]
+    if data.detail is not None:  # the range over the run and the margin, on lines of their own
+        shown = [f"{text}<br>{more}" if more else text for text, more in zip(shown, data.detail, strict=True)]
     traces = []
     t = len(data.triangle_element)
     if t:
@@ -245,6 +631,7 @@ def map_figure(data: TemperatureMap, bands: int = DEFAULT_BANDS, fixed_range: tu
                        "facecolor": element_colour[data.triangle_element],
                        "text": np.array(shown, dtype=object)[np.repeat(data.triangle_element, 3)],
                        "hovertemplate": "%{text}<extra></extra>", "flatshading": True, "showscale": False,
+                       "meta": {"elements": True},  # a click names the element (model_view_widget.ELEMENT_MESSAGE)
                        "lighting": {"ambient": 0.75, "diffuse": 0.4, "specular": 0.02}})
     if edges and data.edge_x:
         traces.append({"type": "scatter3d", "x": data.edge_x, "y": data.edge_y, "z": data.edge_z, "mode": "lines",
@@ -253,7 +640,7 @@ def map_figure(data: TemperatureMap, bands: int = DEFAULT_BANDS, fixed_range: tu
     traces.append(_legend(limits, colours, below, above, fixed_range is not None))
     axis = {"visible": False, "showbackground": False}
     scene = {"xaxis": dict(axis), "yaxis": dict(axis), "zaxis": dict(axis), "aspectmode": "data",
-             "bgcolor": TOKENS["bg.surface"],
+             "bgcolor": TOKENS["bg.surface"], "annotations": list(annotations),
              "camera": dict(camera or {"eye": {"x": 1.4, "y": -1.4, "z": 0.9}},
                             projection={"type": "orthographic" if orthographic else "perspective"})}
     layout = {"scene": scene, "paper_bgcolor": TOKENS["bg.surface"], "showlegend": False,
