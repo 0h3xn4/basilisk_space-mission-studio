@@ -441,7 +441,7 @@ def monte_carlo_outcome_key(spacecraft: str, outcome: str) -> str:
 
 @dataclass
 class OrbitIC:
-    """One spacecraft's orbit initial condition, in exactly one of three
+    """One spacecraft's orbit initial condition, in exactly one of four
     forms. Only the fields for ``type`` need to be set; the others are
     left ``None`` and ignored -- this keeps the JSON readable (no
     all-fields-always-present clutter) while still being one dataclass, so
