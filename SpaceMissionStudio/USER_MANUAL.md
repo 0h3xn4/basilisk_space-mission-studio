@@ -3355,9 +3355,10 @@ mode the page says that thermal needs the attitude, with **Switch to Full
 attitude**. It holds:
 
 - one node for each part, made from the model with its masses,
-  materials and contacts (**Generate from the 3D model**). A node is
-  meshed into elements with a temperature each, or lumped (blank
-  **Element [m]**);
+  materials and contacts (**Generate from the 3D model**). Its dialog
+  shows a preview of the mesh. There you choose the element size, the
+  parts, their nodes and the contacts. A node is meshed into elements
+  with a temperature each, or lumped (blank **Element [m]**);
 - the optics of each face, MLI and radiators;
 - conductors and heat pipes;
 - the heat that each unit dissipates, and thermostatic heaters;

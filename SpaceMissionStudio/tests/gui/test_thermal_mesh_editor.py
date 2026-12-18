@@ -74,6 +74,9 @@ def test_generate_always_meshes(qtbot, spacecraft, monkeypatch):
     group = _group(qtbot, spacecraft, spacecraft.thermal)
     assert not hasattr(group, "generate_mesh_combo")
     group.generate_button.click()
+    dialog = group.generate_dialog  # TG-01: Generate opens its dialog; accept its preview
+    qtbot.waitUntil(dialog.generate_button.isEnabled, timeout=60000)
+    dialog.accept()
     nodes = group.to_config().nodes
     assert nodes and all(node.mesh is not None for node in nodes)
     assert len({node.mesh.element_size_m for node in nodes}) == 1

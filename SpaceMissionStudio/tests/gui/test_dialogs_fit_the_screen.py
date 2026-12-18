@@ -73,6 +73,12 @@ def _model_editor(_tmp_path):
     return ModelEditorDialog(spacecraft.model, spacecraft_name=spacecraft.name, devices=spacecraft)
 
 
+def _thermal_generate(_tmp_path):
+    from spacemissionstudio.gui.thermal_generate_dialog import GenerateThermalDialog
+
+    return GenerateThermalDialog(_template("33").spacecraft[0], materials=["aluminium_6061_t6", "white_paint_z93"])
+
+
 def _spacecraft_editor(_tmp_path):
     from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
 
@@ -176,6 +182,7 @@ _FACTORIES = {
                                                                    "SpacecraftTemplateDialog"),
     "roe_formation_dialog.RoeFormationDialog": _formation("roe_formation_dialog", "RoeFormationDialog"),
     "template_wizard.TemplateCustomizeWizard": _wizard("33"),
+    "thermal_generate_dialog.GenerateThermalDialog": _thermal_generate,
     "spacecraft_editor.SpacecraftEditorDialog": _spacecraft_editor,
     "ground_station_editor.GroundStationEditorDialog": lambda _p: importlib.import_module(
         "spacemissionstudio.gui.ground_station_editor").GroundStationEditorDialog(_template("19").ground_stations[0]),

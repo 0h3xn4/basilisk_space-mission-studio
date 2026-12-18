@@ -98,7 +98,6 @@ def test_a_cell_that_does_not_read_names_its_place(qtbot):
 def test_generate_fills_the_tables_from_the_3d_model_and_keeps_the_rest(qtbot, monkeypatch):
     """No model: a message. With one: a node per part and its conductors;
     the heaters, heat pipes and cases already set are kept."""
-    from spacemissionstudio.gui import thermal_editor
 
     scenario = load_scenario(_TEMPLATE)
     sc = scenario.spacecraft[0]
@@ -110,9 +109,10 @@ def test_generate_fills_the_tables_from_the_3d_model_and_keeps_the_rest(qtbot, m
     kept.nodes, kept.faces, kept.conductors = [], [], []
     group = ThermalGroup(kept, lambda: sc, lambda: _TEMPLATE.parent)
     qtbot.addWidget(group)
-    monkeypatch.setattr(thermal_editor.QMessageBox, "question",
-                        staticmethod(lambda *a, **k: thermal_editor.QMessageBox.StandardButton.Yes))
     group._on_generate()
+    dialog = group.generate_dialog  # TG-01: Generate opens its dialog; accept its preview
+    qtbot.waitUntil(dialog.generate_button.isEnabled, timeout=60000)
+    dialog.accept()
     made = group.to_config()
     assert [n.name for n in made.nodes] == [n.name for n in generate.generate(sc, _TEMPLATE.parent).thermal.nodes]
     assert made.heaters == kept.heaters and made.heat_pipes == kept.heat_pipes and made.cases == kept.cases

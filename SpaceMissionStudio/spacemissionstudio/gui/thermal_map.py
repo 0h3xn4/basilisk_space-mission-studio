@@ -41,7 +41,8 @@ import plotly.graph_objects as go
 
 from .background_threads import wait_for_pandas
 from .theme import TOKENS
-from .theme.palettes import CONTOUR_OUT_OF_RANGE, CONTOUR_PALETTES, NO_TEMPERATURE_COLOUR, contour_band_colours
+from .theme.palettes import (CONTOUR_OUT_OF_RANGE, CONTOUR_PALETTES, NO_TEMPERATURE_COLOUR, contour_band_colours,
+                             depicted)
 
 #: What the map shows of the case's temperatures.
 MODES = ("Hottest over the run", "Coldest over the run", "Mean over the run", "At a time")
@@ -125,6 +126,12 @@ def _geometry_of(mesh) -> dict:
         drawing = _geometry(mesh.elements)
         mesh.drawing = drawing
     return drawing
+
+
+def prepare_drawing(mesh) -> dict:
+    """The drawing of ``mesh``, made now and kept on it: for a worker, so
+    that :func:`preview_figure` on the GUI thread only colours it."""
+    return _geometry_of(mesh)
 
 
 def temperature_map(case, prepared, mode: str = MODES[0], index: int = 0) -> TemperatureMap:
@@ -257,6 +264,50 @@ def map_figure(data: TemperatureMap, bands: int = DEFAULT_BANDS, fixed_range: tu
                                "font": {"color": TOKENS["text.secondary"]}}]}
     # Not validated: the figure is made here from known keys, and checking ten thousand face colours one by
     # one took over 100 ms of the GUI thread (CLAUDE.md: under 50 ms).
+    return go.Figure({"data": traces, "layout": layout}, _validate=False)
+
+
+def preview_figure(mesh, owner: dict, caption: str, edges: bool = True, *, camera: dict | None = None,
+                   orthographic: bool = False, revision: int = 0) -> go.Figure:
+    """The Generate dialog's preview (TG-01): the elements of ``mesh`` (a
+    ``thermal.mesh.MeshModel``), each in its node's colour (``owner``:
+    part -> node; parts in no node grey), hovering its node and part, and
+    ``caption`` under it. Built like :func:`map_figure`, unvalidated."""
+    wait_for_pandas()
+    drawing = _geometry_of(mesh)
+    nodes = list(dict.fromkeys(owner.values()))
+    colours = depicted()
+    colour_of = {node: colours[k % len(colours)] for k, node in enumerate(nodes)}
+    element_colour = np.array([colour_of.get(owner.get(e.part, ""), NO_TEMPERATURE_COLOUR) for e in mesh.elements],
+                              dtype=object)
+    shown = np.array([f"{owner.get(e.part, 'left out')} ({e.part}, {e.skins[0].face})" for e in mesh.elements],
+                     dtype=object)
+    traces = []
+    owner_of_triangle = drawing["triangle_element"]
+    t = len(owner_of_triangle)
+    if t:
+        v = drawing["vertices"]
+        traces.append({"type": "mesh3d", "x": v[:, 0], "y": v[:, 1], "z": v[:, 2], "i": 3 * np.arange(t),
+                       "j": 3 * np.arange(t) + 1, "k": 3 * np.arange(t) + 2, "name": "elements",
+                       "facecolor": element_colour[owner_of_triangle],
+                       "text": shown[np.repeat(owner_of_triangle, 3)],
+                       "hovertemplate": "%{text}<extra></extra>", "flatshading": True, "showscale": False,
+                       "lighting": {"ambient": 0.75, "diffuse": 0.4, "specular": 0.02}})
+    if edges and drawing["edge_x"]:
+        traces.append({"type": "scatter3d", "x": drawing["edge_x"], "y": drawing["edge_y"], "z": drawing["edge_z"],
+                       "mode": "lines", "name": "element edges", "hoverinfo": "skip", "opacity": 0.55,
+                       "line": {"color": TOKENS["text.primary"], "width": 1}})
+    axis = {"visible": False, "showbackground": False}
+    scene = {"xaxis": dict(axis), "yaxis": dict(axis), "zaxis": dict(axis), "aspectmode": "data",
+             "bgcolor": TOKENS["bg.surface"],
+             "camera": dict(camera or {"eye": {"x": 1.4, "y": -1.4, "z": 0.9}},
+                            projection={"type": "orthographic" if orthographic else "perspective"})}
+    layout = {"scene": scene, "paper_bgcolor": TOKENS["bg.surface"], "showlegend": False,
+              "margin": {"l": 0, "r": 0, "t": 0, "b": 28}, "uirevision": revision,
+              "font": {"color": TOKENS["text.primary"]},
+              "annotations": [{"text": caption, "showarrow": False, "xref": "paper", "yref": "paper",
+                               "x": 0.0, "y": 0.0, "xanchor": "left", "yanchor": "top",
+                               "font": {"color": TOKENS["text.secondary"]}}]}
     return go.Figure({"data": traces, "layout": layout}, _validate=False)
 
 
