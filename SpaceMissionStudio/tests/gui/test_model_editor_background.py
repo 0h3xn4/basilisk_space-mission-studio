@@ -92,6 +92,110 @@ def test_a_cancelled_job_gives_nothing_and_a_failing_one_says_why(qtbot):
     assert results == [(None, "ZeroDivisionError: division by zero")]
 
 
+class _Marker:
+    """Records on which thread it is let go (``__del__``)."""
+
+    def __init__(self, deaths: list) -> None:
+        self._deaths = deaths
+
+    def __del__(self) -> None:
+        self._deaths.append(threading.current_thread() is threading.main_thread())
+
+
+def test_deleting_the_owner_does_not_wait_for_its_running_job(qtbot):
+    """K44-15: the owner of a worker (a 3D model editor) closed while a long
+    job runs (a CAD file read) is deleted at once. Its pool waited for the
+    job on the GUI thread before, and the window froze until the read
+    ended. The job ends later, unseen."""
+    from shiboken6 import delete
+
+    from spacemissionstudio.gui import model_worker
+    from PySide6.QtCore import QObject
+
+    owner = QObject()
+    worker = model_worker.SerialWorker(owner)
+    results = []
+    worker.finished.connect(lambda result, error: results.append(result))
+    started, gate = threading.Event(), threading.Event()
+    worker.request(lambda: started.set() or gate.wait(3) and "late")
+    assert started.wait(5)
+    start = time.perf_counter()
+    delete(owner)
+    waited = time.perf_counter() - start
+    gate.set()
+    assert waited < 0.5, f"deleting the owner waited {waited:.2f} s for its job"
+    qtbot.waitUntil(lambda: model_worker.jobs_running() == 0, timeout=5000)
+    qtbot.wait(50)
+    assert results == []
+
+
+def test_a_job_and_its_result_are_let_go_on_the_gui_thread(qtbot):
+    """K44-15 keeps K-44's rule: what a job refers to and what it returns
+    are let go on the GUI thread, also when the owner went while the job
+    ran. A widget that only a job still held was so never freed in a
+    worker thread. Before, the pool let the job go in its thread."""
+    from shiboken6 import delete
+
+    from spacemissionstudio.gui import model_worker
+    from PySide6.QtCore import QObject
+
+    deaths: list = []
+    for owner_goes in (False, True):
+        owner = QObject()
+        worker = model_worker.SerialWorker(owner)
+        held, gate = _Marker(deaths), threading.Event()
+
+        def job(held=held, gate=gate):
+            gate.wait(3)
+            return _Marker(deaths) if held else None
+
+        worker.request(job)
+        del held, job
+        if owner_goes:
+            delete(owner)
+        gate.set()
+        count = 2 if not owner_goes else 4  # the job's marker and the result's, each round
+        qtbot.waitUntil(lambda count=count: len(deaths) >= count, timeout=5000)
+        if not owner_goes:
+            delete(owner)
+    assert deaths == [True] * 4, deaths
+
+
+def test_closing_the_editor_during_an_import_does_not_wait_for_the_read(qtbot, tmp_path, monkeypatch):
+    """K44-15: the 3D model editor closed while a file is read goes at once
+    (the window does not freeze until the read ends), and the read's result
+    is dropped: nothing is reported."""
+    from PySide6.QtCore import QCoreApplication, QEvent, Qt
+    from shiboken6 import isValid
+
+    from spacemissionstudio.gui import model_editor_dialog, model_worker
+    from spacemissionstudio.gui.model_editor_dialog import ModelEditorDialog
+
+    path = tmp_path / "part.obj"
+    _write_obj(path)
+    started, gate = threading.Event(), threading.Event()
+    real = model_editor_dialog.mesh_files.read_mesh
+    monkeypatch.setattr(model_editor_dialog.mesh_files, "read_mesh",
+                        lambda *a, **k: started.set() or gate.wait(3) and real(*a, **k))
+    said = []
+    monkeypatch.setattr(model_editor_dialog, "report", lambda parent, text, **kw: said.append(text))
+    dialog = ModelEditorDialog(_model(), spacecraft_name="sat-1")
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)  # as the spacecraft editors open it
+    dialog.show()
+    dialog.start_import(str(path))
+    assert started.wait(5)
+    dialog.reject()  # nothing edited: closes without asking
+    start = time.perf_counter()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
+    waited = time.perf_counter() - start
+    gate.set()
+    assert not isValid(dialog)
+    assert waited < 0.5, f"closing the editor waited {waited:.2f} s for the read"
+    qtbot.waitUntil(lambda: model_worker.jobs_running() == 0, timeout=5000)
+    qtbot.wait(50)
+    assert said == []
+
+
 # -- deriving ----------------------------------------------------------------------------------------------
 
 
