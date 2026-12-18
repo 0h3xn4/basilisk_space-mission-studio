@@ -1273,6 +1273,18 @@ templates 33, 34 and 48 changed by the owner's decision to mesh them
 (`docs/changes.md`). The space weather is not refreshed: no package
 carries it since #440.
 
+2.29.0 was published on 2026-12-18. Its release pull request #497 was
+merged at 13:54:01 UTC as `6c8a70a`, after #495, #496, #498 and #499
+were folded in. CI on `6c8a70a`
+([run 50309441501](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/50309441501)) passed at the first
+attempt, at 14:56. The tag workflow
+([run 50324600240](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/50324600240)) passed the release
+check and tagged `6c8a70a` at 15:17:45. The release workflow
+([run 50324798096](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/50324798096)) passed at the first
+attempt, attached the 11 files and published the release at 16:37:01.
+The record of the publication sets the front-page `README.md` to
+2.29.0.
+
 <!-- check-writing: on -->
 
 ---
