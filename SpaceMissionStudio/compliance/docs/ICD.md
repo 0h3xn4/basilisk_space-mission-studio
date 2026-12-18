@@ -147,7 +147,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 9 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 12 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -186,7 +186,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 11,
+  "schema_version": 12,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -208,7 +208,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 
 ##### 5.3.1.2 Versioning
 
-The scenario file's `schema_version` is currently 9.
+The scenario file's `schema_version` is currently 12.
 `schema/migrations.py` upgrades older files on load.
 
 | `schema_version` | Adds | Does not open in |
@@ -218,6 +218,9 @@ The scenario file's `schema_version` is currently 9.
 | 7 | The optional `monte_carlo.seed` and a thermal Monte Carlo's optional `confidence` | 2.14.2 or earlier |
 | 8 | The Monte Carlo dispersion quantity `density_scale`: a scale with no unit on the atmospheric density that drag reads, whose `spacecraft` is empty | 2.15.0 or earlier |
 | 9 | The Monte Carlo dispersion quantities `burn_magnitude_error` [%] and `burn_direction_error` [deg]: the execution errors of a spacecraft's burns in the Mission Sequence, drawn again for each burn; `thruster_force_error` [%] and `thruster_misalignment` [deg]: the errors of each thruster of a spacecraft; `wheel_coulomb_friction` and `wheel_torque_bias` [N*m]: the errors of each reaction wheel of a spacecraft; `propellant_mass_kg` [kg] and `center_of_mass_b_m` [m]: a spacecraft's propellant load and centre of mass. The optional `monte_carlo.outcomes` (custom outcomes: `name`, `spacecraft`, `series`, `reduction`, `column`); a requirement's `outcome` may name one of its spacecraft. The optional `monte_carlo.sampling` (`random`, the default, or `latin_hypercube`) | 2.21.0 or earlier |
+| 10 | The optional `scenario_id`, which study the file is; the app writes one when it first saves a file | 2.25.0 or earlier |
+| 11 | A solar array's optional `drive` (`fixed`, the default, or `sun_tracking`), `drive_max_rate_deg_s` [deg/s] and `drive_initial_angle_deg` [deg]: a solar array drive that turns the array about its deploy direction toward the Sun, or holds it turned; each written only when it differs from its default | 2.29.0 or earlier |
+| 12 | A spacecraft's optional `attitude_timeline` for `fsw_mode` `attitudeTimeline`: a list of pointing entries, each with `name`, `start` (`time`, `eclipse_entry`, `eclipse_exit`, `pass_start`, `pass_end`, `periapsis` or `apoapsis`), `time_s` [s] (start `time`), `ground_station` (pass starts), `primary_axis_b`, `primary_target`, `secondary_axis_b` and `secondary_target`; a target has `kind` (`sun`, `nadir`, `velocity`, `orbit_normal`, `ground_station`, `body`, `spacecraft` or `inertial`); written only when set | 2.29.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 3.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1 or 2

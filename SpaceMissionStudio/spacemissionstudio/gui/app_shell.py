@@ -209,6 +209,14 @@ class RunProgressStrip(QFrame):
         self.bar.setValue(int(round(fraction * 100)))
         self.refresh_time()
 
+    def set_busy(self) -> None:
+        """The fraction is no longer known (a step that takes longer than
+        the estimate thought): the bar is busy again and no time left is said."""
+        self._fraction = None
+        self.bar.setRange(0, 0)
+        self.bar.setVisible(not reduce_motion())
+        self.refresh_time()
+
     def cancelling(self) -> None:
         """Cancel was asked for: it takes effect at the next checkpoint."""
         self.cancel_button.setEnabled(False)

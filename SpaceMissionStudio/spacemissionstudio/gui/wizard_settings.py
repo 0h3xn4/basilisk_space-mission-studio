@@ -139,6 +139,11 @@ _META: dict[str, SettingMeta] = {
     "initial_deflection_deg": SettingMeta("Initial deflection", " deg"),
     "initial_rate_deg_s": SettingMeta("Initial deflection rate", " deg/s"),
     "generates_power": SettingMeta("Generates power"),
+    "drive": SettingMeta("Drive", "", "Sun tracking turns the array about the direction it extends toward, so its "
+                         "cell side faces the Sun as well as one axis allows; fixed holds it at its initial angle."),
+    "drive_max_rate_deg_s": SettingMeta("Drive max rate", " deg/s"),
+    "drive_initial_angle_deg": SettingMeta("Drive initial angle", " deg", "About the direction the array extends "
+                                           "toward, right hand."),
     # Mounts on the 3D model (model analyses)
     "position_m": SettingMeta("Mount position (on its part)", " m"),
     "boresight": SettingMeta("Boresight (on its part)"),

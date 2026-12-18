@@ -475,20 +475,20 @@ def test_the_step_from_9_to_10_only_sets_the_version(tmp_path):
     assert output_provenance.scenario_file_record(path)["scenario_file_migrations"] == []
 
 
-def test_the_step_from_10_to_11_only_sets_the_version(tmp_path):
-    """Version 11 adds the optional attitude timeline (``fsw_mode``
+def test_the_step_from_11_to_12_only_sets_the_version(tmp_path):
+    """Version 12 adds the optional attitude timeline (``fsw_mode``
     ``"attitudeTimeline"`` and ``attitude_timeline``; decision AT-1). A
-    version 10 file has neither, so it opens as it was: the step sets the
+    version 11 file has neither, so it opens as it was: the step sets the
     version and changes nothing else."""
     template = _TESTS.parent / "spacemissionstudio" / "scenarios" / "templates" / "06_attitude_pointing_basic.json"
     data = json.loads(template.read_text(encoding="utf-8"))
-    data["schema_version"] = 10
-    stepped = MIGRATIONS[10](json.loads(json.dumps(data)))
-    assert stepped == {**data, "schema_version": 11}
+    data["schema_version"] = 11
+    stepped = MIGRATIONS[11](json.loads(json.dumps(data)))
+    assert stepped == {**data, "schema_version": 12}
     changes: list = []
     migrated = migrate(json.loads(json.dumps(data)), changes)
     assert changes == [] and migrated["schema_version"] == CURRENT_SCHEMA_VERSION
-    path = tmp_path / "v10.json"
+    path = tmp_path / "v11.json"
     path.write_text(json.dumps(data), encoding="utf-8")
     scenario = load_scenario(path)
     assert scenario.spacecraft[0].attitude_timeline == []

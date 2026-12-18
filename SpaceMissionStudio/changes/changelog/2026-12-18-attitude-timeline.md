@@ -13,7 +13,7 @@
   form for each. The run records the entry in force and the pointing
   error of each axis, and the Events tab shows each entry's spans as
   mode events. The idea comes from NASA's 42 simulator; the app uses its
-  own code. **Scenario schema version 11**: the migration from version
-  10 only sets the version, so every older file opens as it was. A file
-  saved with version 11 does not open in 2.29.0 or earlier. No template
+  own code. **Scenario schema version 12**: the migration from version
+  11 only sets the version, so every older file opens as it was. A file
+  saved with version 12 does not open in 2.29.0 or earlier. No template
   changes its results.

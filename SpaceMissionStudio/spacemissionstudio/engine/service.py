@@ -2157,6 +2157,7 @@ class SimulationService:
                 panel_efficiency=sc_config.power.panel_efficiency if sc_config.power is not None else 0.0,
                 sc_index=sc_index, links=({"sun": _spice_link(body_names, "sun"), "eclipse": eclipse_link}
                                           if build_journal.enabled() and "sun" in body_names else None),
+                record_interval_s=scenario.sim_settings.record_interval_s,
             )
             handle.solar_panels += [module for module in handle.solar_arrays.effectors
                                     if hasattr(module, "panelEfficiency")]
@@ -3863,6 +3864,16 @@ class SimulationService:
                     result.add(TimeSeries(f"{prefix}.power", power_t_s, ("power",),
                                            np.asarray(power_recorder.netPower, dtype=float).reshape(-1)[kept],
                                            units="W"))
+            for array_name, drive_recorder, drive in zip(arrays.names, arrays.drive_recorders, arrays.drives):
+                prefix = f"{name}.solar_array.{array_name}"
+                if drive_recorder is not None:  # an array with a drive (engine.array_drive)
+                    angle = np.asarray(drive_recorder.theta, dtype=float)
+                    result.add(TimeSeries(f"{prefix}.drive_angle", drive_recorder.times() * macros.NANO2SEC,
+                                           ("drive_angle",), np.remainder(angle + np.pi, 2.0 * np.pi) - np.pi,
+                                           units="rad"))
+                if drive is not None and drive.tLog:  # a Sun-tracking one
+                    result.add(TimeSeries(f"{prefix}.sun_angle", np.asarray(drive.tLog), ("sun_angle",),
+                                           np.asarray(drive.sunAngleLog, dtype=float), units="rad"))
 
         if handle.link_gate is not None:
             gate = handle.link_gate

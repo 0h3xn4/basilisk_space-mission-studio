@@ -515,6 +515,9 @@
  "SolarArrayConfig": {
   "damping_ratio": "[-] of that mode",
   "deploy_direction_b": "body-frame direction from the hinge to the tip",
+  "drive": "one of SOLAR_ARRAY_DRIVES: \"fixed\", or \"sun_tracking\" (turned toward the Sun)",
+  "drive_initial_angle_deg": "[deg] the drive's angle at the start, about deploy_direction_b",
+  "drive_max_rate_deg_s": "[deg/s] the drive's fastest turn",
   "first_mode_hz": "[Hz] first bending frequency, hub held fixed",
   "hinge_position_b": "[m] body frame",
   "initial_deflection_deg": "[deg] about the hinge, positive toward normal_b",
@@ -538,7 +541,7 @@
  },
  "SpacecraftConfig": {
   "actuators": "list[ActuatorConfig]",
-  "attitude_timeline": "With fsw_mode \"attitudeTimeline\": the pointing entries, in force from their start time or event (list[AttitudeEntryConfig]; schema 11, decision AT-1). Written only when set.",
+  "attitude_timeline": "With fsw_mode \"attitudeTimeline\": the pointing entries, in force from their start time or event (list[AttitudeEntryConfig]; schema 12, decision AT-1). Written only when set.",
   "budgets": "equipment list, system modes, power budget (schema/budgets.py, SRS-F-31)",
   "center_of_mass_b_m": "[m] The center of mass from body point B, in body axes (Basilisk's hub.r_BcB_B); inertia_kg_m2 is about this point. Facet locations, thruster and sensor positions stay measured from B, so an offset here gives drag, SRP and thrust their torque about the center of mass.",
   "control_params": "{\"K\": ..., \"P\": ...} MRP feedback control gains; see engine.fsw.DEFAULT_MRP_GAINS for the defaults used when a key is absent.",

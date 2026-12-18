@@ -274,6 +274,12 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self._busy_label = self.run_progress.time_label
         self._busy_progress = self.run_progress.bar
         self.run_chip = StatusChip()
+        # A thermal solve's state (thermal coherence review TC-01, S1): seen from any area; hidden until one.
+        self.thermal_chip = StatusChip()
+        self.thermal_chip.setObjectName("thermalChip")
+        self.thermal_chip.setToolTip("The thermal solve going or last done: Thermal › Analysis shows it, "
+                                     "with its Solve log")
+        self.thermal_chip.hide()
         # The rail and the areas (gui.shell). Above the run views, the
         # stale-results banner (U-20) sits over the area shown.
         self.shell = Shell()
@@ -332,7 +338,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # the frames. Local files only.
         self.status_items = StatusBarItems(self)
         self.basilisk_version_label = self.status_items.basilisk_label
-        for widget in (self.run_progress, self.run_chip, *self.status_items.widgets):
+        for widget in (self.run_progress, self.run_chip, self.thermal_chip, *self.status_items.widgets):
             self.statusBar().addPermanentWidget(widget)
         self.status_items.set_details(self.status_details_action.isChecked())
         self._refresh_status_chips()
@@ -494,6 +500,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.thermal_widget.problems_changed.connect(self._on_plan_problems_changed)
         self.thermal_widget.problems_requested.connect(self.show_problems)
         self.thermal_widget.thermal_model_requested.connect(self.open_thermal_model)  # its empty state (TH-08)
+        self.thermal_widget.solve_state_changed.connect(self._on_thermal_solve_state)
         self.plan_scroll = QScrollArea()
         self.plan_scroll.setWidgetResizable(True)
         self.plan_scroll.setWidget(self.plan_widget)
@@ -2258,6 +2265,15 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             name = next((config.name for config in configs if config.thermal is not None), names[0] if names else "")
         self.shell.show_area("scenario")
         self.scenario_editor.show_thermal_model(name)
+
+    def _on_thermal_solve_state(self, state: str, text: str) -> None:
+        """A thermal solve's state in the status bar; a toast when it ends
+        while the thermal page is out of sight (S1)."""
+        self.thermal_chip.set_state(state, text)
+        self.thermal_chip.show()
+        if state != "running" and not self.thermal_widget.isVisible():
+            kind = {"done": "success", "problems": "warning", "failed": "error"}.get(state, "info")
+            show_toast(self, text, kind=kind)
 
     def show_thermal_results(self) -> None:
         """Results › Thermal: the thermal page, in the Results area."""

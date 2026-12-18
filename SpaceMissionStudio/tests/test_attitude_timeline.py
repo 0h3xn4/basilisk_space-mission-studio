@@ -15,7 +15,7 @@
 #
 #
 """Tests for the attitude timeline (``fsw_mode: "attitudeTimeline"``,
-schema 11, engine.attitude_timeline; decisions AT-1 to AT-8)."""
+schema 12, engine.attitude_timeline; decisions AT-1 to AT-8)."""
 
 import json
 from pathlib import Path
