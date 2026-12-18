@@ -88,7 +88,7 @@ from ..config import models as model_registry, registry
 from ..schema.scenario import (ALBEDO_MAPS, PLANETARY_EPHEMERIS_SPAN, SMALL_BODY_EPHEMERIS_SPAN, Scenario,
                                import_records, preset_records)
 from . import (atmosphere_tables, build_journal, data_handling, disturbance_recorder, earth_orientation, effective_config, environment_models, formation_control, frames, fsw,
-               gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, kernels, landmark_navigation, lineage, link_budget, long_run,
+               gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, kernels, landmark_navigation, libration_series, lineage, link_budget, long_run,
                optical_navigation, orbit_maintenance, pipeline, pipeline_export, planet_rotation, polyhedron, roe_formation, seeds,
                shadows, small_bodies, solar_arrays, solar_degradation, time_system, tle)
 from .findings import Finding
@@ -3454,6 +3454,10 @@ class SimulationService:
             self._add_attitude_results(result, name, handle, t_s)
             self._add_power_results(result, name, handle)
             self._add_controller_results(result, name, handle)
+        # A libration-point orbit's rotating-frame position (engine.libration_series, I42-12); the
+        # ephemeris cache lives as long as the service, so each chunk of run_live reads only new samples.
+        if libration_series.series_names(self.scenario):
+            libration_series.add_series(result, self.scenario, self.__dict__.setdefault("_libration_caches", {}))
         for (gs_name, sc_name), recorder in self._access_recorders.items():
             access_t_s = recorder.times() * macros.NANO2SEC
             series_name = f"{gs_name}.access_to_{sc_name}"

@@ -144,6 +144,10 @@ def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
     if sc.data_handling is not None:
         names += [f"{name}.data_handling.{part}"
                   for part in ("stored", "downlink_rate", "data_generated", "data_downlinked", "data_lost")]
+    if sc.orbit.type == "libration_point":  # engine.libration_series
+        from .libration_series import SERIES_LEAVES
+
+        names += [f"{name}.{leaf}" for leaf in SERIES_LEAVES]
     return names
 
 

@@ -162,7 +162,25 @@ def _body_problem(where: str, name: str, small_bodies: bool = False) -> str:
     allowed = SUPPORTED_CENTRAL_BODIES + (SMALL_BODY_CENTRAL_BODIES if small_bodies else ())
     return f"{where} {name!r} must be one of {allowed}"
 
-ORBIT_IC_TYPES = ("classical_elements", "cartesian", "tle")
+ORBIT_IC_TYPES = ("classical_elements", "cartesian", "tle", "libration_point")
+
+# libration_point only (engine.libration, idea I42-12): the three-body
+# system, the collinear point, the orbit family and the halo's branch.
+LIBRATION_SYSTEMS = ("sun_earth", "earth_moon")
+LIBRATION_POINTS = ("L1", "L2")
+LIBRATION_FAMILIES = ("halo", "lyapunov")
+LIBRATION_BRANCHES = ("north", "south")
+# The bodies each system's run needs as gravity.third_body_perturbers (the
+# Earth is the central body).
+LIBRATION_SYSTEM_BODIES = {"sun_earth": ("sun",), "earth_moon": ("moon",)}
+# The largest amplitude [km]: 0.9 x the distance from the smaller primary to
+# the point at the primaries' mean distance (engine.libration checks the same).
+LIBRATION_MAX_AMPLITUDE_KM = {("sun_earth", "L1"): 1_340_000.0, ("sun_earth", "L2"): 1_350_000.0,
+                              ("earth_moon", "L1"): 52_000.0, ("earth_moon", "L2"): 58_000.0}
+#: The libration_point fields, written only for that type (older files and
+#: their hashes stay as they were).
+LIBRATION_FIELDS = ("libration_system", "libration_point", "libration_family", "libration_branch",
+                    "libration_amplitude_km", "libration_phase_deg")
 
 # classical_elements only: which anomaly field the user supplied (they're
 # not interchangeable inputs -- mean anomaly needs Kepler's equation solved
@@ -456,6 +474,22 @@ class OrbitIC:
     tle_line1: str | None = None
     tle_line2: str | None = None
 
+    # type == "libration_point" (schema 11, engine.libration): a periodic
+    # orbit near L1 or L2, found in the circular restricted three-body
+    # problem and started at the scenario epoch on the real Sun's and
+    # Moon's geometry. The amplitude is the halo's largest out-of-plane
+    # distance from the point, or the planar Lyapunov orbit's largest
+    # distance along the Sun-Earth (Earth-Moon) line, at the primaries'
+    # mean distance. The phase is where on the orbit the run starts, from
+    # the x-z plane crossing farther from the Earth (Moon), in the
+    # direction of motion.
+    libration_system: str | None = None  # one of LIBRATION_SYSTEMS
+    libration_point: str | None = None  # one of LIBRATION_POINTS
+    libration_family: str | None = None  # one of LIBRATION_FAMILIES
+    libration_branch: str = "north"  # halo only: one of LIBRATION_BRANCHES
+    libration_amplitude_km: float | None = None  # [km]
+    libration_phase_deg: float = 0.0  # [deg]
+
     def validate(self) -> None:
         _require(self.type in ORBIT_IC_TYPES,
                   f"orbit.type {self.type!r} must be one of {ORBIT_IC_TYPES}")
@@ -495,6 +529,27 @@ class OrbitIC:
                 check_lines(self.tle_line1, self.tle_line2)
             except TLEError as exc:
                 raise ScenarioValidationError(f"tle orbit: {exc}") from None
+        elif self.type == "libration_point":
+            _require(self.libration_system in LIBRATION_SYSTEMS,
+                     f"libration_point orbit: libration_system {self.libration_system!r} must be one of "
+                     f"{LIBRATION_SYSTEMS}")
+            _require(self.libration_point in LIBRATION_POINTS,
+                     f"libration_point orbit: libration_point {self.libration_point!r} must be one of "
+                     f"{LIBRATION_POINTS}")
+            _require(self.libration_family in LIBRATION_FAMILIES,
+                     f"libration_point orbit: libration_family {self.libration_family!r} must be one of "
+                     f"{LIBRATION_FAMILIES}")
+            _require(self.libration_branch in LIBRATION_BRANCHES,
+                     f"libration_point orbit: libration_branch {self.libration_branch!r} must be one of "
+                     f"{LIBRATION_BRANCHES}")
+            for name in ("libration_amplitude_km", "libration_phase_deg"):
+                value = getattr(self, name)
+                _require(_is_finite_number(value), f"libration_point orbit: {name} must be a finite number, "
+                         f"got {value!r}")
+            limit = LIBRATION_MAX_AMPLITUDE_KM[(self.libration_system, self.libration_point)]
+            _require(0.0 < self.libration_amplitude_km <= limit,
+                     f"libration_point orbit: libration_amplitude_km must be > 0 and <= {limit:,.0f} km for "
+                     f"{self.libration_system} {self.libration_point}")
 
 
 @dataclass
@@ -2925,6 +2980,19 @@ class Scenario:
         # engine-layer check that only runs when a scenario is actually
         # simulated. Mirrored here so validation can't report a clean
         # bill of health for a scenario guaranteed to fail at run time.
+        for sc in self.spacecraft:
+            # A libration-point orbit starts on the real Sun's and Moon's
+            # geometry around the Earth and needs the system's other
+            # primary as a gravity body (engine.libration, I42-12).
+            if sc.orbit.type != "libration_point":
+                continue
+            _require(self.gravity.central_body == "earth",
+                     f"{sc.name}: a libration-point orbit needs gravity.central_body 'earth', not "
+                     f"{self.gravity.central_body!r}")
+            for body in LIBRATION_SYSTEM_BODIES[sc.orbit.libration_system]:
+                _require(body in self.gravity.third_body_perturbers,
+                         f"{sc.name}: a {sc.orbit.libration_system.replace('_', '-')} libration-point orbit needs "
+                         f"{body!r} in gravity.third_body_perturbers")
         if self.gravity.central_body != "earth":
             for sc in self.spacecraft:
                 # A TLE describes an Earth orbit (SGP4, TEME); around another
@@ -3120,6 +3188,9 @@ class Scenario:
         else:
             data["operations"] = operations_schema.compact(data["operations"])
         for sc in data["spacecraft"]:  # a mass properties file's path: written only when recorded (Phase 8c)
+            if sc["orbit"].get("type") != "libration_point":  # written only for that type (schema 11)
+                for name in LIBRATION_FIELDS:
+                    sc["orbit"].pop(name, None)
             mass = (sc.get("model") or {}).get("mass_properties")
             if mass is not None and not mass.get("source_path"):
                 mass.pop("source_path", None)

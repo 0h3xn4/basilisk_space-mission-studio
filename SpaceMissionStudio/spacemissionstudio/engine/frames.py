@@ -68,6 +68,10 @@ def definitions(central_body: str = "earth", earth_frame: str = "IAU_EARTH") -> 
         Frame("H", "Hill (orbit)", "spacecraft", "x radial out, z orbit normal, y completes (along-track)"),
         Frame("L", "Topocentric (ground station)", "ground station site (WGS-84 geodetic, engine.geodesy)",
               "South-East-Zenith; elevation/azimuth from the geodetic horizon, azimuth from North to East"),
+        Frame("R", "Rotating three-body (libration-point orbits only)", "the libration point L1 or L2",
+              "x from the larger primary to the smaller (Sun to Earth-Moon barycentre, or Earth to Moon), z along "
+              "their orbit's angular momentum, y completes; instantaneous, from the ephemeris (engine.libration)",
+              time_scale="TDB", realisation="SPICE with DE430"),
         Frame("TEME", "True equator, mean equinox of date (TLE input only)", "Earth centre of mass",
               "SGP4 output frame, converted to N at the scenario epoch (engine.tle)", time_scale="UTC"),
     ]
@@ -81,6 +85,8 @@ TRANSFORMATIONS = {
     "N -> H": "dcm_HN from r_BN_N, v_BN_N (Basilisk hillFrame convention)",
     "P -> L": "dcm_LP from the site's geodetic latitude and longitude (engine.geodesy)",
     "TEME -> N": "P^T N^T R3(-Eq) at the scenario epoch, IAU 1976/1980 (engine.tle)",
+    "N -> R": "axes from the primaries' relative position and velocity at each sample (DE430); origin at the "
+              "libration point at the primaries' current distance (engine.libration.rotating_offset_m)",
 }
 
 
@@ -93,6 +99,8 @@ def series_frames(series_names) -> dict[str, str]:
             frames[name] = "B relative to N"
         elif leaf.endswith("_N"):
             frames[name] = "N"
+        elif leaf.endswith("_R") and ".libration." in name:
+            frames[name] = "R"
         elif leaf.endswith("_B") or leaf.endswith("_body") or "body" in leaf.split("_"):
             frames[name] = "B"
         elif ".orbit_elements" in name:

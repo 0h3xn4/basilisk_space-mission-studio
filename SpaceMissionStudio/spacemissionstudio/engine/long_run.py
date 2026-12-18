@@ -65,7 +65,7 @@ from ..schema.command import runs_sequence
 from ..schema.epochs import parse_epoch_utc
 from ..schema.scenario import (SMALL_BODY_CENTRAL_BODIES, OrbitIC, Scenario, SimSettings, SpaceWeatherConfig,
                                import_records, preset_records)
-from . import time_system
+from . import libration_series, time_system
 from .findings import Finding
 from .results import ResultSet, TimeSeries
 from .seeds import derived_seed
@@ -312,6 +312,9 @@ def run_segmented(scenario: Scenario, on_progress: Callable[[ResultSet, float], 
             merged.warnings.insert(0, warning)
     merged.provenance = _whole_run_provenance(scenario, provenances, weather)
     _whole_run_disturbance_findings(scenario, merged)
+    # Only the first segment starts on the libration-point orbit (the later ones on its carried Cartesian
+    # state): the rotating-frame series are made again over the whole run (engine.libration_series).
+    libration_series.add_series(merged, scenario)
     return merged
 
 

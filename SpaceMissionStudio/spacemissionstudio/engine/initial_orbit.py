@@ -36,7 +36,7 @@ if TYPE_CHECKING:
 
 
 def orbit_ic_to_rv(mu: float, orbit: OrbitIC, epoch_utc: str | None = None):
-    """(r_N, v_N) [m], [m/s] from a schema.OrbitIC, for any of its three
+    """(r_N, v_N) [m], [m/s] from a schema.OrbitIC, for any of its four
     forms. ``orbit.validate()`` is assumed to have already been called
     (Scenario.validate() does this) -- this function trusts the fields for
     ``orbit.type`` are populated.
@@ -44,7 +44,10 @@ def orbit_ic_to_rv(mu: float, orbit: OrbitIC, epoch_utc: str | None = None):
     A TLE is propagated by SGP4 to ``epoch_utc`` (the scenario epoch) and
     rotated from TEME to EME2000 (:mod:`engine.tle`); without ``epoch_utc``
     its state at the TLE's own epoch is returned (only for callers that use
-    the orbit's shape, not its timing).
+    the orbit's shape, not its timing). A libration-point orbit
+    (:mod:`engine.libration`) needs ``epoch_utc``: its state is placed on the
+    Sun's and the Moon's positions then, read from the ephemeris; ``mu`` is
+    not used for it.
     """
     if orbit.type == "classical_elements":
         from Basilisk.utilities import orbitalMotion  # here: importing this module needs no Basilisk
@@ -80,5 +83,18 @@ def orbit_ic_to_rv(mu: float, orbit: OrbitIC, epoch_utc: str | None = None):
         except tle.TLEError as exc:
             raise SimulationServiceError(str(exc)) from exc
         return state.r_m, state.v_m_s
+
+    if orbit.type == "libration_point":
+        from . import libration
+
+        if epoch_utc is None:
+            raise SimulationServiceError("a libration-point orbit needs the scenario epoch: its start state "
+                                         "depends on where the Sun and the Moon are")
+        try:
+            return libration.initial_state(orbit.libration_system, orbit.libration_point, orbit.libration_family,
+                                           orbit.libration_amplitude_km, orbit.libration_branch,
+                                           orbit.libration_phase_deg, epoch_utc)
+        except libration.LibrationError as exc:
+            raise SimulationServiceError(f"libration-point orbit: {exc}") from exc
 
     raise SimulationServiceError(f"unknown orbit IC type {orbit.type!r}")  # unreachable if orbit.validate() passed
