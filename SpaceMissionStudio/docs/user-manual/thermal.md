@@ -33,6 +33,8 @@ each part its material.
 3. Click **Generate from the 3D model**. The dialog
    **Generate the thermal model from the 3D model** opens. Its preview
    on the right shows the mesh, each node in its own colour.
+
+   ![The Generate dialog for template 33: the element size, the contact coefficient and the parts table on the left, the meshed preview on the right, and "6 nodes, 2538 elements, 3 contact conductors" under it](../images/thermal_generate_dialog.png)
 4. Change what you need. The preview follows about a third of a second
    after each change:
 
@@ -381,6 +383,8 @@ section. Versions of SpaceMissionStudio before 2.29.0 do not open it.
 
 5. Click **Export picture…** to save the view as a PNG, with its
    provenance file.
+
+![Run › Thermal › 3D model for template 33: the meshed bus and arrays coloured by their hottest temperature over the run, in 12 Plasma bands with the legend in °C on the left](../images/thermal_map.png)
 
 Faces in no node are grey. Hold the pointer over an element to read its
 node, part, face and temperature.
