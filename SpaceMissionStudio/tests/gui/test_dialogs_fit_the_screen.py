@@ -258,6 +258,28 @@ def test_every_dialog_fits_a_1280_by_720_screen(qtbot, tmp_path, screen_1280, na
         f"{name}: opens at {dialog.size().toTuple()} px, room {screen_1280.toTuple()} px")
 
 
+@pytest.fixture
+def sheet_left_over_plain_fusion(restored_theme):
+    """What an earlier test in the same process can leave: the theme's
+    style sheet still set over Qt's plain Fusion, as this file's fixtures
+    reset the style after each test (PR #502's Windows shard 3/5)."""
+    from spacemissionstudio.gui.theme import apply_theme
+
+    apply_theme(restored_theme, "light")
+    restored_theme.setStyle("Fusion")
+    return restored_theme
+
+
+def test_a_dialog_fits_after_an_earlier_test_left_a_sheet_over_plain_fusion(
+        qtbot, tmp_path, sheet_left_over_plain_fusion, screen_1280):
+    """apply_theme puts the app's style back under a sheet that is already
+    set, so the dialogs are fitted to the screen again: the formation
+    phasing dialog (887 x 951 px unfitted) opens within the room."""
+    dialog = _shown(qtbot, _FACTORIES["phasing_formation_dialog.PhasingFormationDialog"](tmp_path))
+    assert dialog.width() <= screen_1280.width() and dialog.height() <= screen_1280.height(), (
+        f"opens at {dialog.size().toTuple()} px, room {screen_1280.toTuple()} px")
+
+
 def test_the_model_editor_part_form_needs_no_sideways_scrolling(qtbot, screen_1280):
     """UI-28: at its size on a 1280 x 720 screen the part form fits its
     column: every Position and Rotation field, the Shown box and every
