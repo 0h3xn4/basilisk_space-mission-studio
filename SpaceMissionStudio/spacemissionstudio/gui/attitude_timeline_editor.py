@@ -166,8 +166,9 @@ class _TargetRow(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         self.kind_combo = ComboBox()
         self.kind_combo.setMaximumWidth(CHOICE_FIELD_MAX_WIDTH_PX)
-        for kind in ATTITUDE_TARGET_KINDS:
-            self.kind_combo.addItem(TARGET_LABELS.get(kind, kind), userData=kind)
+        for kind in ATTITUDE_TARGET_KINDS:  # "spacecraft" once there is another (AttitudeTimelineEditor)
+            if kind != "spacecraft":
+                self.kind_combo.addItem(TARGET_LABELS.get(kind, kind), userData=kind)
         self.kind_combo.setToolTip(f"What the {role} axis points at.")
         self.name_combo = ComboBox()
         self.name_combo.setMaximumWidth(CHOICE_FIELD_MAX_WIDTH_PX)
@@ -183,6 +184,15 @@ class _TargetRow(QWidget):
 
     def set_names(self, kind: str, names: list[str]) -> None:
         self._names[kind] = list(names)
+
+    def offer_kind(self, kind: str, offered: bool) -> None:
+        """Adds or takes away the target kind ``kind`` (a spacecraft target needs another spacecraft)."""
+        index = self.kind_combo.findData(kind)
+        if offered and index < 0:
+            at = list(ATTITUDE_TARGET_KINDS).index(kind)
+            self.kind_combo.insertItem(min(at, self.kind_combo.count()), TARGET_LABELS.get(kind, kind), userData=kind)
+        elif not offered and index >= 0 and self.kind_combo.currentIndex() != index:
+            self.kind_combo.removeItem(index)
 
     def _fill_names(self, kind: str, name: str | None) -> None:
         self.name_combo.blockSignals(True)
@@ -219,6 +229,8 @@ class _TargetRow(QWidget):
 
     def set_value(self, target: AttitudeTargetConfig) -> None:
         self.kind_combo.blockSignals(True)
+        if self.kind_combo.findData(target.kind) < 0:  # a file's spacecraft target: shown though not offered
+            self.kind_combo.addItem(TARGET_LABELS.get(target.kind, target.kind), userData=target.kind)
         index = self.kind_combo.findData(target.kind)
         self.kind_combo.setCurrentIndex(max(index, 0))
         self.kind_combo.blockSignals(False)
@@ -294,9 +306,9 @@ class AttitudeTimelineEditor(QGroupBox):
         form.addRow("Starts", self.start_combo)
         form.addRow("Time", self.time_box)
         form.addRow("Station", self.station_combo)
-        form.addRow("Primary axis", self.primary_axis)
+        form.addRow("Primary axis (body frame B)", self.primary_axis)
         form.addRow("Primary target", self.primary_target)
-        form.addRow("Secondary axis", self.secondary_axis)
+        form.addRow("Secondary axis (body frame B)", self.secondary_axis)
         form.addRow("Secondary target", self.secondary_target)
         layout.addWidget(self.form_holder)
 
@@ -322,8 +334,10 @@ class AttitudeTimelineEditor(QGroupBox):
         self.station_combo.blockSignals(False)
 
     def set_spacecraft_names(self, names: list[str]) -> None:
+        """The other spacecraft a target can name; without any, the kind is not offered."""
         for row in (self.primary_target, self.secondary_target):
             row.set_names("spacecraft", names)
+            row.offer_kind("spacecraft", bool(names))
 
     # -- entries ---------------------------------------------------------------------------------------------
     def entries(self) -> list[AttitudeEntryConfig]:
@@ -361,7 +375,8 @@ class AttitudeTimelineEditor(QGroupBox):
     def _refresh_buttons(self) -> None:
         index = self._selected()
         has = index >= 0
-        set_off_reason(self.remove_button, has, "Off: select an entry.")
+        set_off_reason(self.remove_button, has and len(self._entries) > 1,
+                       "Off: select an entry. A timeline keeps at least one.")
         set_off_reason(self.up_button, has and index > 0, "Off: select an entry below the first.")
         set_off_reason(self.down_button, has and index < len(self._entries) - 1, "Off: select an entry above the last.")
         self.form_holder.setVisible(has)

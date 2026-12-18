@@ -37,15 +37,15 @@ def _timeline():
 
 
 def test_picking_the_mode_shows_the_timeline_with_a_working_first_entry(qtbot):
-    """The mode hides the pointing parameters, shows the timeline and gives
+    """The mode hides the pointing parameters, turns the timeline on and gives
     it a nadir entry at 0 s; the saved spacecraft validates and flies it."""
     from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
 
     dialog = SpacecraftEditorDialog()
     qtbot.addWidget(dialog)
-    assert dialog.timeline_editor.isHidden()
+    assert not dialog.timeline_editor.isEnabled()
     dialog.fsw_mode_combo.setCurrentIndex(dialog.fsw_mode_combo.findData("attitudeTimeline"))
-    assert not dialog.timeline_editor.isHidden() and dialog.fsw_params_group.isHidden()
+    assert dialog.timeline_editor.isEnabled() and dialog.fsw_params_group.isHidden()
     sc = dialog.to_dataclass()
     assert sc.fsw_mode == "attitudeTimeline"
     assert [(e.name, e.start, e.time_s, e.primary_target.kind) for e in sc.attitude_timeline] == [
@@ -93,6 +93,8 @@ def test_the_form_edits_the_selected_entry_and_the_buttons_order_them(qtbot):
     assert [e.name for e in editor.entries()] == ["nadir", "entry 3", "downlink"]
     editor.remove_button.click()
     assert [e.name for e in editor.entries()] == ["nadir", "downlink"]
+    editor.remove_button.click()
+    assert not editor.remove_button.isEnabled()  # a timeline keeps at least one entry
 
 
 def test_a_target_kind_shows_only_the_parts_it_needs(qtbot):
@@ -113,3 +115,6 @@ def test_a_target_kind_shows_only_the_parts_it_needs(qtbot):
     assert editor.entries()[0].primary_target.vector_n == [1.0, 0.0, 0.0]
     row.kind_combo.setCurrentIndex(row.kind_combo.findData("sun"))
     assert row.name_combo.isHidden() and row.vector_row.isHidden()
+    assert row.kind_combo.findData("spacecraft") < 0  # no other spacecraft to point at
+    editor.set_spacecraft_names(["sat-2"])
+    assert row.kind_combo.findData("spacecraft") >= 0

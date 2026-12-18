@@ -2986,9 +2986,8 @@ class Scenario:
                           f"{sc.name}: comms_pointing.target_ground_station "
                           f"{sc.comms_pointing.target_ground_station!r} is not one of this scenario's "
                           f"ground_stations {gs_names}")
-        for sc in self.spacecraft:
-            for problem in attitude_timeline_reference_errors(self, sc):
-                _require(False, problem)
+        problems = [p for sc in self.spacecraft for p in attitude_timeline_reference_errors(self, sc)]
+        _require(not problems, problems[0] if problems else "")
         for sc in self.spacecraft:
             target_body = sc.fsw_params.get("target_body") if sc.fsw_mode == "locationPointing" else None
             if target_body is not None:
@@ -3316,8 +3315,7 @@ class Scenario:
             if mass is not None and not mass.get("source_path"):
                 mass.pop("source_path", None)
             _drop_unset_model_analyses(sc)
-            if not sc["attitude_timeline"]:  # written only when set (schema 11, decision AT-1)
-                del sc["attitude_timeline"]
+            _drop_unset_timeline(sc)
         return data
 
     @staticmethod
@@ -3352,14 +3350,7 @@ class Scenario:
             for name, cls in (("sensors", SensorConfig), ("facets", FacetConfig), ("actuators", ActuatorConfig),
                               ("solar_arrays", SolarArrayConfig)):
                 sc[name] = _records(cls, sc.pop(name, []), f"{where}.{name}")
-            timeline = []
-            for k, item in enumerate(_items(sc.pop("attitude_timeline", []), f"{where}.attitude_timeline")):
-                item = _fields_of(item, f"{where}.attitude_timeline[{k}]")
-                for key in ("primary_target", "secondary_target"):
-                    if key in item:
-                        item[key] = _record(AttitudeTargetConfig, item[key], f"{where}.attitude_timeline[{k}].{key}")
-                timeline.append(_record(AttitudeEntryConfig, item, f"{where}.attitude_timeline[{k}]"))
-            sc["attitude_timeline"] = timeline
+            sc["attitude_timeline"] = _attitude_timeline(sc.pop("attitude_timeline", []), f"{where}.attitude_timeline")
             for name in ("sensors", "actuators"):
                 for k, item in enumerate(sc[name]):
                     if item.mount is not None:
@@ -3458,6 +3449,19 @@ class Scenario:
             raise
 
 
+def _attitude_timeline(data, where: str) -> list:
+    """The entries of a spacecraft's ``attitude_timeline`` (schema 11), each
+    with its two targets as records."""
+    timeline = []
+    for k, item in enumerate(_items(data, where)):
+        item = _fields_of(item, f"{where}[{k}]")
+        for key in ("primary_target", "secondary_target"):
+            if key in item:
+                item[key] = _record(AttitudeTargetConfig, item[key], f"{where}[{k}].{key}")
+        timeline.append(_record(AttitudeEntryConfig, item, f"{where}[{k}]"))
+    return timeline
+
+
 def _fields_of(data, where: str) -> dict:
     """A copy of ``data``, which must be a JSON object."""
     if not isinstance(data, dict):
@@ -3475,6 +3479,14 @@ def _items(data, where: str) -> list:
 def _compact(record: dict) -> dict:
     """``record`` without its None values (the analyses' optional fields)."""
     return {key: value for key, value in record.items() if value is not None}
+
+
+def _drop_unset_timeline(sc: dict) -> None:
+    """Leave an empty ``attitude_timeline`` out of a saved spacecraft: it is
+    written only when set (schema 11, decision AT-1), so a scenario without
+    it saves, and hashes, as before."""
+    if not sc.get("attitude_timeline"):
+        sc.pop("attitude_timeline", None)
 
 
 def _drop_unset_model_analyses(sc: dict) -> None:

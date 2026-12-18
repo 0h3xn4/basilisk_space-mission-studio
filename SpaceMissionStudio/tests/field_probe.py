@@ -598,7 +598,7 @@ class Prober:
         self._resume = None
         while index < len(widgets):
             kind, widget = widgets[index]
-            if not self.live.ok(widget) or not widget.isEnabled() or (start and kind != "table"):
+            if not self.live.ok(widget) or not widget.isEnabled() or (start and kind not in ("table", "combo")):
                 index += 1
                 start = 0
                 continue
@@ -607,13 +607,14 @@ class Prober:
                 import time as _t
                 print(index, len(widgets), label, round(_t.time() - self.t0, 2), flush=True)
             try:
-                clean = getattr(self, "_" + kind)(widget, label, *([start] if kind == "table" else []))
+                clean = getattr(self, "_" + kind)(widget, label, *([start] if kind in ("table", "combo") else []))
             except Exception as exc:  # noqa: BLE001
                 self.results.append(Result(self.surface.name, kind, label, None, None, [], f"probe failed: {exc!r}"))
                 clean = False
                 self._resume = None
             start = 0
-            if not clean and kind == "table" and self._resume is not None:  # the rest of the table, after a reload
+            # The rest of the table, or of the combo's choices, after a reload.
+            if not clean and kind in ("table", "combo") and self._resume is not None:
                 start = self._resume
                 widgets = self._reload()
                 continue
@@ -643,12 +644,17 @@ class Prober:
                 break
         return self._back(None)
 
-    def _combo(self, combo, label) -> bool:
+    def _combo(self, combo, label, start: int = 0) -> bool:
+        """Each choice of ``combo`` from ``start`` on, and what each makes usable. A choice whose nested
+        probes leave the form changed ends the pass; at the top level :attr:`_resume` then says which
+        choice is next after the reload, so the later choices are still probed."""
+        if self.depth == 0:
+            self._resume = None
         old = combo.currentIndex()
         old_text = combo.currentText()
         unit = shown_unit(combo)
         nested = True
-        for i in range(min(combo.count(), 40)):
+        for i in range(start, min(combo.count(), 40)):
             if i == old:
                 continue
             before = self._usable_now() if combo.count() <= 12 and nested else None
@@ -659,6 +665,8 @@ class Prober:
             if before is not None and self.live.ok(combo):
                 nested = self._nested(before, f"{label}={combo.itemText(i)}")
             if not nested or not self.live.ok(combo):
+                if self.depth == 0:  # (a nested table's own resume step is not this combo's)
+                    self._resume = i + 1 if i + 1 < min(combo.count(), 40) else None
                 return False
         if old >= 0:
             combo.setCurrentIndex(old)
