@@ -1729,6 +1729,16 @@ owner has answered the plan's open questions.
     K44-13): `theme.widgets_kept_alive` deletes waiting `deleteLater`
     widgets first (no event loop running), holds the automatic garbage
     collection and a reference to every widget while Qt restyles.
+  - 2026-12-18, job 155003185785 (Windows nightly stress, develop
+    fe3e4f8):
+    `test_thermal_pages.py::test_generate_fills_the_tables_from_the_3d_model_and_keeps_the_rest`;
+    0xC0000005, a null pointer written in `Py_Dealloc` under PySide's
+    attribute look-up of a posted event's receiver, "Garbage-collecting",
+    while the Generate dialog's preview worker ran `thermal.mesh.build`.
+    The file had no `requires_gui` mark, so the automatic collection was
+    on and the worker freed widgets that earlier tests had dropped.
+    Fixed by decision K44-14 (every test in `tests/gui` collects on the
+    GUI thread).
   The other crashes of the audit's list (jobs 148774233369,
   148358077206, 148148334279, 147444611898) are in
   `docs/audit/2026-12/AUDIT.md`. From 2026-12-11 the log has a section
