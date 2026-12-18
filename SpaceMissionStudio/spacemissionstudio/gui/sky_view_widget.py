@@ -559,7 +559,7 @@ class SkyViewWidget(QWidget):
         return (f"Paths of the Sun, {name} (its centre) and the Moon in the body frame, faint at the start of the "
                 "run and full at its end; the Sun's is dotted in umbra. Each item: a cross on its boresight, its "
                 f"field of view filled, its exclusion cones dashed (Sun), dotted ({name}) or dash-dot (Moon). "
-                "Equal-area map seen from inside the spacecraft, lines every 30 deg.")
+                "Equal-area map seen from inside the spacecraft, lines every 30°.")
 
     # -- the controls ---------------------------------------------------------
 

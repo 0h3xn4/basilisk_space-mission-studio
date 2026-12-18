@@ -1580,8 +1580,8 @@ Without a Mission Sequence, this view is empty.
 **Sky View** (a view of **Results**, after the **3D View**) shows the
 sky around the spacecraft in its own body frame. Use it to choose where
 a star tracker, a sun sensor or a camera goes. The tab is there after a
-run with attitude whose spacecraft has a sensor, camera or antenna on
-its 3D model or with a direction of its own.
+run with attitude. The spacecraft must have a sensor, camera or antenna
+with a direction.
 
 - **The map** is an equal-area map of all directions around the
   spacecraft, seen from inside, as a sky chart. The lines are 30° apart,
@@ -1592,26 +1592,31 @@ its 3D model or with a direction of its own.
   body) and the Moon over the run. Each path is faint at the start of
   the run and full at its end. The path of the Sun is dotted while the
   spacecraft is in the shadow of the Earth.
-- **At the time shown** (the time cursor, or the end of the run without
-  one), a marker shows each body and a disc shows the Earth. Click a
-  path to move the time cursor to that moment.
-- **Each item** has a cross on its boresight with its name, its field of
-  view (filled, with a solid line) and its exclusion cones: dashed for
-  the Sun, dotted for the Earth, dash-dot for the Moon. **Exclusion
-  cones** chooses which cones the map draws.
+- **At the time shown**, a marker shows each body and a disc shows the
+  Earth. The time shown is the time cursor, or the end of the run
+  without one. Click a path to move the time cursor to that moment.
+- **Each item** has a cross on its boresight with its name. Its field
+  of view is filled, with a solid line. Its exclusion cones are dashed
+  for the Sun, dotted for the Earth and dash-dot for the Moon.
+  **Exclusion cones** chooses which cones the map draws.
 
 A body blinds an item while the body's disc reaches into the item's
-exclusion cone (the Earth with the item's atmosphere margin, the Sun
-only out of the shadow). This is the rule of the sensor blinding
-analysis ([Analyses built on the 3D model](#analyses-built-on-the-3d-model)). The
-table under the map gives, for each item, its angles, the share of the
-run that each body blinds it, the share with the lit Sun in its field of
-view, and whether it is blinded at the time shown.
+exclusion cone. The Earth's disc includes the item's atmosphere margin.
+The Sun does not blind in the shadow. This is the rule of the sensor
+blinding analysis
+([Analyses built on the 3D model](#analyses-built-on-the-3d-model)).
 
-The view computes nothing that the run keeps. When the run did not
-record the Sun or the Moon (a run records them only for a model analysis
-or a thermal analysis), the view computes their directions (ERFA,
-within arcseconds) and a note says so.
+The table under the map has one row for each item:
+
+- its field of view and exclusion angles;
+- the share of the run that each body blinds it;
+- the share of the run with the lit Sun in its field of view;
+- whether it is blinded at the time shown.
+
+The view computes nothing that the run keeps. A run records the Sun and
+the Moon only for a model analysis or a thermal analysis. Without them,
+the view computes their directions (ERFA, within arcseconds), and a
+note says so.
 
 ### Tables of results
 
