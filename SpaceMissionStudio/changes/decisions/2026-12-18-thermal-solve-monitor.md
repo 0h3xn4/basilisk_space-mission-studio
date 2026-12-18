@@ -33,7 +33,10 @@
   with the spacecraft, the run and the start time at its top. Rationale:
   no output or format change.
 - **TSM-6. The time left is estimated from the cases already solved**
-  (their mean time; the running case counts at most 95 % until it ends),
-  and not at all before the first case ends. Rationale: the orbits a
-  periodic start needs, and the sizing steps, are not known in advance;
-  a guess from nothing would mislead.
+  (their mean time), not at all before the first case ends, and not
+  while the running case is past 95 % of that mean: then the bar turns
+  busy and shows only the time elapsed. Rationale: the orbits a
+  periodic start needs, and the sizing steps, are not known in advance
+  (cold safe mode on template 33 takes 50 orbits, the other cases 11),
+  and a guess from nothing, or a "99 %, 0:01 left" for minutes, would
+  mislead.
