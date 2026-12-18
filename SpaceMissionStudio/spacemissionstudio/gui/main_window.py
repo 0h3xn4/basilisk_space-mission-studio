@@ -1119,6 +1119,11 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             tip="Opens the folder of the PDF editions the installer put on this computer: the User Manual, the "
                 "guides and the ECSS documents.")
         self._refresh_pdf_documents()
+        # The folder a template's own files come from (template recreatability TR-03): template 43's mesh.
+        add("help.template_files", "&Template files", self.on_template_files, category="Help", area="help",
+            keywords=("templates folder", "sample files", "mesh", "obj", "examples"),
+            tip="Opens the folder of the built-in templates and the sample files they use (the camera mesh of "
+                "template 43), to import a file into your own scenario or to copy a template.")
         self.shortcuts_action = add("help.shortcuts", "&Keyboard shortcuts", self.on_keyboard_shortcuts,
                                     category="Help", area="settings", shortcut="Ctrl+/",
                                     tip="Lists the keyboard shortcuts (Settings › Keyboard).")
@@ -2318,6 +2323,16 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             self.statusBar().showMessage("This installation has no PDF documents.")
             return False
         return QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
+
+    def on_template_files(self) -> bool:
+        """Help › Template files: the folder of the built-in templates and
+        their sample files (``templates/`` and ``meshes/``) in the system's
+        file manager, so a user who builds a template from a blank scenario
+        can import the same files (TR-03)."""
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+
+        return QDesktopServices.openUrl(QUrl.fromLocalFile(str(TEMPLATES_DIR.parent)))
 
     def on_licences(self) -> None:
         """Help > Third-Party Licences: one window, kept when closed."""

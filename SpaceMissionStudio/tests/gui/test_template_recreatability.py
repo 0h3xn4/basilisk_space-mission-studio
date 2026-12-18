@@ -72,3 +72,30 @@ def test_no_template_key_is_left_to_the_json_box(template, qtbot):
                 if extras:
                     left.append((spacecraft.name, f"{item.kind} {item.name!r}", sorted(extras)))
     assert left == []
+
+
+@pytest.mark.requires_gui
+def test_help_template_files_opens_the_folder_of_the_templates_and_meshes(qtbot, monkeypatch):
+    """Help › Template files opens the folder that holds the templates and
+    the sample files they name, so a user building template 43 from a blank
+    scenario finds its camera mesh for Import .obj... (TR-03). Every file a
+    template names is in that folder."""
+    import json
+
+    from PySide6.QtGui import QDesktopServices
+
+    from spacemissionstudio.gui.main_window import MainWindow
+    from spacemissionstudio.gui.menu_bar import MENUS
+
+    assert "help.template_files" in dict(MENUS)["&Help"]
+    opened = []
+    monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url) or True)
+    window = MainWindow(prompt_startup_fetch=False, check_autosave_recovery=False)
+    qtbot.addWidget(window)
+    window.commands.action("help.template_files").trigger()
+    folder = Path(opened[-1].toLocalFile())
+    assert folder.resolve() == _TEMPLATES.parent.resolve()
+    named = [(_TEMPLATES / mesh["path"]).resolve() for name in _templates()
+             for spacecraft in json.loads((_TEMPLATES / name).read_text(encoding="utf-8"))["spacecraft"]
+             for mesh in (spacecraft.get("model") or {}).get("meshes", [])]
+    assert named and all(path.is_file() and folder.resolve() in path.parents for path in named)
