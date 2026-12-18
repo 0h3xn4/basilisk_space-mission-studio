@@ -213,6 +213,26 @@ def window(qtbot, monkeypatch, tmp_path):
     return w
 
 
+def _give_focus(qtbot, window, widget) -> None:
+    """Give ``widget`` the keyboard focus. Only a widget of the active
+    window gets it, so the window is made active first, not taken to be
+    active because it was shown (develop run 50335094449 found it not
+    active once). A failure names the window and widget that were."""
+    from PySide6.QtWidgets import QApplication
+
+    with qtbot.waitActive(window):
+        window.activateWindow()
+    widget.setFocus()
+
+    def focused() -> bool:
+        assert widget.hasFocus(), (
+            f"active window {QApplication.activeWindow()!r}, focus {QApplication.focusWidget()!r}, "
+            f"popup {QApplication.activePopupWidget()!r}, modal {QApplication.activeModalWidget()!r}")
+        return True
+
+    qtbot.waitUntil(focused)
+
+
 def test_ctrl_shift_i_explains_the_focused_card_and_go_to_opens_a_parameter(window, qtbot):
     """View › How was this computed? (Ctrl+Shift+I) on a focused Overview
     card shows its trace in the Calculation panel; without a focused number
@@ -231,8 +251,7 @@ def test_ctrl_shift_i_explains_the_focused_card_and_go_to_opens_a_parameter(wind
         overview.set_run(_result(), "Run 1")
     card = next(c for c in overview.cards if c.figure.key == "sat-1.lowest_link_margin")
     window.show_view(overview)
-    card.setFocus()
-    qtbot.waitUntil(card.hasFocus)
+    _give_focus(qtbot, window, card)
     action.trigger()
     assert window.calculation_dock.isVisible() and window.calculation_panel.trace is card.figure.trace
     window.calculation_dock.hide()
