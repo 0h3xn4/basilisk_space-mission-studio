@@ -390,6 +390,12 @@ def _solar_array_display(name: str) -> SeriesDisplay | None:
                               {"deflection_rate": "Deflection rate"})
     if field_name == "power":
         return SeriesDisplay(f"Solar Array Power: {array}", "Power", "W", 1.0, {"power": "Power"})
+    if field_name == "drive_angle":
+        return SeriesDisplay(f"Solar Array Drive Angle: {array}", "Drive angle", "deg", _RAD2DEG,
+                              {"drive_angle": "Drive angle"})
+    if field_name == "sun_angle":
+        return SeriesDisplay(f"Solar Array Sun Angle: {array}", "Sun angle", "deg", _RAD2DEG,
+                              {"sun_angle": "Angle to the Sun"})
     return None
 
 

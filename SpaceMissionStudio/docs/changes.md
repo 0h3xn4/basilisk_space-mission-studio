@@ -17,6 +17,35 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-18: libration-point orbits (42 review I42-12, decisions LP-1 to LP-13)
+
+**No number changes for a scenario without a libration-point orbit**
+(the golden files of templates 01 to 48 are byte for byte the same: a
+run records frame R only when a spacecraft flies such an orbit,
+decision LP-13). Schema version 12 adds the orbit type
+`libration_point` and six `orbit.libration_*` fields, written only for
+that type; the templates change only on their `schema_version` line,
+so `tests/data/scenario_hashes.json` is recorded again. New: template
+50 and its golden files (a 0.25-day and a 120-day case); the long-step
+check uses `checks.long_step_libration_s` (600 s) when every spacecraft
+flies a Sun-Earth libration-point orbit. Checked with
+`tests/test_libration.py`, `tests/test_libration_scenario.py`,
+`tests/test_template_claims.py` and the full suite.
+
+## 2026-12-18: Sun-tracking solar arrays (42 review I42-05, decisions SAD-1 to SAD-7)
+
+**No number changes for a scenario without a drive** (the golden files
+are byte for byte the same: an array without a drive is built as
+before). Schema version 11 adds a solar array's optional `drive`,
+`drive_max_rate_deg_s` and `drive_initial_angle_deg`, each written only
+when set; the 48 templates change only on their `schema_version` line.
+As at every schema step, that line changes each template's saved text
+and `scenario_sha256` (`tests/data/scenario_hashes.json` is recorded
+again, 96 values). A scenario with a drive records the new series
+`<sc>.solar_array.<array>.drive_angle` and, when it tracks the Sun,
+`.sun_angle`. Checked with `tests/test_array_drive.py` and the full
+suite.
+
 ## 2026-12-18: the altitude sweep example uses the app's sweep (decision LS-7)
 
 **Only `examples/altitude_lifetime_sweep.py` changes; no number the app

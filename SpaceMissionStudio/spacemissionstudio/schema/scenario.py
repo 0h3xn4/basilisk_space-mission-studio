@@ -206,6 +206,10 @@ ANOMALY_TYPES = ("true", "mean")
 # flags, which stayed inert booleans, an actuator kind that silently did
 # nothing would be a live foot-gun -- a spacecraft configured to detumble
 # on magnetic torque rods that simply never fire).
+# How a solar array is held about its deploy direction (``SolarArrayConfig.drive``): "fixed" at
+# ``drive_initial_angle_deg`` (0 by default: as configured), or "sun_tracking", turned by a solar array drive
+# toward the Sun at no more than ``drive_max_rate_deg_s`` (engine.array_drive, decision SAD-1).
+SOLAR_ARRAY_DRIVES = ("fixed", "sun_tracking")
 SUPPORTED_SENSOR_KINDS = ("star_tracker", "imu", "coarse_sun_sensor", "magnetometer", "thermal")
 SUPPORTED_ACTUATOR_KINDS = ("reaction_wheel", "thruster", "magnetic_torque_rod")
 
@@ -474,7 +478,7 @@ class OrbitIC:
     tle_line1: str | None = None
     tle_line2: str | None = None
 
-    # type == "libration_point" (schema 11, engine.libration): a periodic
+    # type == "libration_point" (schema 12, engine.libration): a periodic
     # orbit near L1 or L2, found in the circular restricted three-body
     # problem and started at the scenario epoch on the real Sun's and
     # Moon's geometry. The amplitude is the halo's largest out-of-plane
@@ -885,6 +889,9 @@ class DataHandlingConfig:
         return self.transmitter_power_w > 0 or any(i.power_w > 0 for i in self.instruments)
 
 
+DEFAULT_DRIVE_MAX_RATE_DEG_S = 0.5  # [deg/s] SolarArrayConfig.drive_max_rate_deg_s (decision SAD-3)
+
+
 @dataclass
 class SolarArrayConfig:
     """A deployed solar array that flexes: a rigid flat panel on a
@@ -905,6 +912,17 @@ class SolarArrayConfig:
     the arrays. With ``generates_power`` and a power budget, the array is
     a solar panel of ``span_m * width_m`` facing ``normal_b``, following its
     own flexed orientation.
+
+    ``drive`` "sun_tracking" (schema 11, decision SAD-1) puts a solar array
+    drive at the root: the array then turns about ``deploy_direction_b``
+    so that its cell side faces the Sun as closely as that one axis
+    allows, at no more than ``drive_max_rate_deg_s``, and still flexes
+    about its hinge (Basilisk's ``spinningBodyTwoDOFStateEffector``,
+    ``engine.array_drive``). ``drive_initial_angle_deg`` is the drive's
+    angle at the start, positive about ``deploy_direction_b`` (right
+    hand): a "fixed" array with a non-zero angle is held turned by it.
+    With "fixed" and angle 0 (the defaults) the array is as before, and
+    none of the three fields is written to the file.
     """
 
     name: str
@@ -919,6 +937,9 @@ class SolarArrayConfig:
     initial_deflection_deg: float = 0.0  # [deg] about the hinge, positive toward normal_b
     initial_rate_deg_s: float = 0.0  # [deg/s]
     generates_power: bool = True
+    drive: str = "fixed"  # one of SOLAR_ARRAY_DRIVES: "fixed", or "sun_tracking" (turned toward the Sun)
+    drive_max_rate_deg_s: float = DEFAULT_DRIVE_MAX_RATE_DEG_S  # [deg/s] the drive's fastest turn
+    drive_initial_angle_deg: float = 0.0  # [deg] the drive's angle at the start, about deploy_direction_b
 
     def validate(self, spacecraft_name: str) -> None:
         label = f"{spacecraft_name}: solar array {self.name!r}"
@@ -946,6 +967,20 @@ class SolarArrayConfig:
         for key in ("initial_deflection_deg", "initial_rate_deg_s"):
             _require(_is_finite_number(getattr(self, key)), f"{label}: {key} must be a finite number")
         _require(abs(self.initial_deflection_deg) < 90.0, f"{label}: initial_deflection_deg must be within 90 deg")
+        _require(self.drive in SOLAR_ARRAY_DRIVES,
+                  f"{label}: drive must be one of {', '.join(SOLAR_ARRAY_DRIVES)}, got {self.drive!r}")
+        _require(_is_finite_number(self.drive_max_rate_deg_s) and 0.0 < self.drive_max_rate_deg_s <= 10.0,
+                  f"{label}: drive_max_rate_deg_s must be > 0 and at most 10 deg/s -- a solar array drive turns "
+                  "slowly; check for a units mixup")
+        _require(_is_finite_number(self.drive_initial_angle_deg) and abs(self.drive_initial_angle_deg) <= 360.0,
+                  f"{label}: drive_initial_angle_deg must be a finite number within 360 deg")
+
+    @property
+    def has_drive(self) -> bool:
+        """True when the array sits on a drive (``engine.array_drive``):
+        it tracks the Sun, or is held turned from its configured
+        orientation; False for an array as before schema 11."""
+        return self.drive != "fixed" or self.drive_initial_angle_deg != 0.0
 
 
 @dataclass
@@ -2973,6 +3008,7 @@ class Scenario:
             _require(not thermal or sun_tracked,
                       f"{sc.name}: thermal sensor {thermal[0] if thermal else ''!r} needs the Sun's position -- add "
                       "'sun' to gravity.third_body_perturbers")
+        _require_sun_for_tracking(self.spacecraft, sun_tracked)
         # Same mirroring reasoning as needs_sun just above:
         # engine.fsw.attach_sensors() raises an FswError for a
         # "magnetometer" sensor the moment gravity.central_body != "earth"
@@ -3191,6 +3227,7 @@ class Scenario:
             data["operations"] = operations_schema.compact(data["operations"])
         for sc in data["spacecraft"]:  # a mass properties file's path: written only when recorded (Phase 8c)
             _drop_unset_libration_fields(sc["orbit"])
+            _compact_solar_arrays(sc)
             mass = (sc.get("model") or {}).get("mass_properties")
             if mass is not None and not mass.get("source_path"):
                 mass.pop("source_path", None)
@@ -3347,11 +3384,42 @@ def _compact(record: dict) -> dict:
 
 
 def _drop_unset_libration_fields(orbit: dict) -> None:
-    """An orbit's ``libration_*`` fields are written only for a libration-point orbit (schema 11): every
+    """An orbit's ``libration_*`` fields are written only for a libration-point orbit (schema 12): every
     other orbit saves, and hashes, as before."""
     if orbit.get("type") != "libration_point":
         for name in LIBRATION_FIELDS:
             orbit.pop(name, None)
+
+
+def _require_sun_for_tracking(spacecraft: list, sun_tracked: bool) -> None:
+    """A Sun-tracking array turns toward the Sun's position
+    (engine.array_drive, decision SAD-2): refused without a tracked Sun."""
+    for sc in spacecraft:
+        tracking = [array.name for array in sc.solar_arrays if array.drive == "sun_tracking"]
+        _require(not tracking or sun_tracked,
+                  f"{sc.name}: solar array {tracking[0] if tracking else ''!r} tracks the Sun, which needs the "
+                  "Sun's position -- add 'sun' to gravity.third_body_perturbers")
+
+
+def _compact_solar_arrays(sc: dict) -> None:
+    """Each solar array of one spacecraft's dict through
+    :func:`compact_solar_array`: a drive is written only when set
+    (schema 11, decision SAD-1)."""
+    for array in sc.get("solar_arrays", []):
+        compact_solar_array(array)
+
+
+def compact_solar_array(array: dict) -> None:
+    """Drops from one solar array's dict (``asdict`` of a
+    :class:`SolarArrayConfig`) the drive fields left at their defaults,
+    so an array without a drive saves, and hashes, as before schema 11
+    (``tests/test_scenario_hashes.py``)."""
+    if array.get("drive") == "fixed":
+        del array["drive"]
+    if array.get("drive_max_rate_deg_s") == DEFAULT_DRIVE_MAX_RATE_DEG_S:
+        del array["drive_max_rate_deg_s"]
+    if array.get("drive_initial_angle_deg") == 0.0:
+        del array["drive_initial_angle_deg"]
 
 
 def _drop_unset_model_analyses(sc: dict) -> None:

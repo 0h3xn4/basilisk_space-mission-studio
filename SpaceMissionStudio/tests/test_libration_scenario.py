@@ -62,6 +62,21 @@ def test_other_orbit_types_save_no_libration_fields():
     assert not any(key.startswith("libration_") for key in orbit)
 
 
+def test_the_step_to_12_only_sets_the_version():
+    """A version 11 file opens as it was (decision LP-14); a libration-point orbit needs version 12."""
+    from spacemissionstudio.schema import migrations
+    from spacemissionstudio.schema.base import CURRENT_SCHEMA_VERSION
+    from spacemissionstudio.schema.scenario import scenario_text
+
+    data = json.loads(scenario_text(load_scenario(_TEMPLATE)))
+    data["schema_version"] = 11
+    changes: list = []
+    migrated = migrations.migrate(json.loads(json.dumps(data)), changes)
+    assert changes == [] and migrated["schema_version"] == CURRENT_SCHEMA_VERSION == 12
+    assert {k: v for k, v in migrated.items() if k != "schema_version"} == \
+        {k: v for k, v in data.items() if k != "schema_version"}
+
+
 @pytest.mark.parametrize("changes, message", [
     ({"libration_system": "earth_mars"}, "libration_system"),
     ({"libration_point": "L3"}, "libration_point"),

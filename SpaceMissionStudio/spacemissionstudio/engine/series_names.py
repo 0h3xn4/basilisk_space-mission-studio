@@ -39,6 +39,15 @@ from . import libration_series, link_budget
 _ELEMENTS = ("semi_major_axis", "eccentricity", "inclination", "raan", "arg_periapsis", "true_anomaly")
 
 
+def _array_drive_series(name: str, array) -> list[str]:
+    """A solar array's drive series (schema 11, engine.array_drive): its
+    angle with a drive, and its Sun angle when it tracks the Sun."""
+    names = [f"{name}.solar_array.{array.name}.drive_angle"] if array.has_drive else []
+    if array.drive == "sun_tracking":
+        names.append(f"{name}.solar_array.{array.name}.sun_angle")
+    return names
+
+
 def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
     name = sc.name
     names = [f"{name}.position_N", f"{name}.velocity_N"]
@@ -141,6 +150,7 @@ def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
         names += [f"{name}.solar_array.{array.name}.deflection", f"{name}.solar_array.{array.name}.deflection_rate"]
         if array.generates_power and sc.power is not None:
             names.append(f"{name}.solar_array.{array.name}.power")
+        names += _array_drive_series(name, array)
     if sc.data_handling is not None:
         names += [f"{name}.data_handling.{part}"
                   for part in ("stored", "downlink_rate", "data_generated", "data_downlinked", "data_lost")]

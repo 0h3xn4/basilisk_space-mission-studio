@@ -127,6 +127,7 @@ CHOICES = {
     ("OrbitIC", "libration_family"): "LIBRATION_FAMILIES",
     ("OrbitIC", "libration_branch"): "LIBRATION_BRANCHES",
     ("SensorConfig", "kind"): "SUPPORTED_SENSOR_KINDS",
+    ("SolarArrayConfig", "drive"): "SOLAR_ARRAY_DRIVES",
     ("ActuatorConfig", "kind"): "SUPPORTED_ACTUATOR_KINDS",
     ("SpacecraftConfig", "fsw_mode"): "SUPPORTED_FSW_MODES",
     ("RFLinkConfig", "antenna_pattern"): "SUPPORTED_ANTENNA_PATTERNS",
