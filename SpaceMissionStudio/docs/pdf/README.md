@@ -45,7 +45,7 @@ with its own issue and DRD.
 | [Software Maintenance Plan](SMS-SMP.pdf) | SMS-SMP | 9 | How the software is maintained and released |
 | [Software Verification Plan](SMS-SVerP.pdf) | SMS-SVerP | 8 | How the software is verified |
 | [Software Validation Plan](SMS-SValP.pdf) | SMS-SValP | 9 | How the software is validated |
-| [Software Unit and Integration Test Plan](SMS-SUITP.pdf) | SMS-SUITP | 441 | The test plan; annex: the unit and integration test cases |
+| [Software Unit and Integration Test Plan](SMS-SUITP.pdf) | SMS-SUITP | 442 | The test plan; annex: the unit and integration test cases |
 | [Software Validation Specification](SMS-SVS.pdf) | SMS-SVS | 13 | The validation tests; annex: the validation test cases |
 | [Software Verification Report](SMS-SVR.pdf) | SMS-SVR | 10 | The results of the verification |
 | [Software Reuse File](SMS-SRF.pdf) | SMS-SRF | 10 | The software that the app reuses, its evaluation and the corrective actions |
