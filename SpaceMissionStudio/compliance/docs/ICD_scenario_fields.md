@@ -960,7 +960,7 @@ A spacecraft's thermal model (module docstring).
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `version` | int | `4` |  |
+| `version` | int | `5` |  |
 | `nodes` | list | `[]` | list[ThermalNodeConfig] |
 | `faces` | list | `[]` | list[ThermalFaceConfig] |
 | `conductors` | list | `[]` | list[ThermalConductorConfig] |
@@ -1059,6 +1059,16 @@ The margins a review applies to the predicted temperatures (thermal review R5, T
 | `acceptance_k` | float / None | `None` | [K] operating range to acceptance range, each side |
 | `qualification_k` | float / None | `None` | [K] acceptance range to qualification range, each side |
 
+## ThermalMeshConfig
+
+How a meshed node's parts are cut into elements (decision TM-01): each face into elements of about ``element_size_m`` along each edge, every element a node of its own. The elements are thin shells of ``thickness_m`` (None: the part's mass over its material's density and its surface) conducting through ``conductivity_w_m_k`` (None: the node's or part's material's, else aluminium 6061-T6's).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `element_size_m` | float | `0.1` | [m] about this along each edge of an element |
+| `thickness_m` | float / None | `None` | [m] of the conducting shell; None: mass over density and area |
+| `conductivity_w_m_k` | float / None | `None` | [W/(m*K)] of the shell; None: the material's, else Al 6061-T6 |
+
 ## ThermalMonteCarloConfig
 
 A thermal Monte Carlo on one run (Phase 2, T-36): ``runs`` draws of the ``dispersions``, from ``seed``, each solved in ``case``. With ``confidence`` (scenario schema 7, Monte Carlo plan B4, decision MC-22), the runs that leave a node's operating or survival range get an exact upper bound on that probability at this confidence; without it, the counts and the estimate only. It has no default (as a requirement's, MC-13).
@@ -1087,6 +1097,7 @@ A node: one temperature with a heat capacity. It owns the external faces of ``pa
 | `operating_c` | list / None | `None` | [degC] [lowest, highest] |
 | `survival_c` | list / None | `None` | [degC] [lowest, highest] |
 | `initial_c` | float / None | `None` | [degC] for start "fixed" |
+| `mesh` | ThermalMeshConfig / None | `None` | cut into elements (TM-01); None: lumped |
 
 ## ThermalRadiationConfig
 

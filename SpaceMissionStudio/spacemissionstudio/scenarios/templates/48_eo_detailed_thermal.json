@@ -3521,7 +3521,7 @@
         ]
       },
       "thermal": {
-        "version": 1,
+        "version": 5,
         "nodes": [
           {
             "name": "primary structure",
@@ -3586,7 +3586,12 @@
             "operating_c": [
               -50.0,
               70.0
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.2,
+              "thickness_m": 0.0008,
+              "conductivity_w_m_k": 151.3
+            }
           },
           {
             "name": "panel -x",
@@ -3617,7 +3622,12 @@
             "operating_c": [
               -50.0,
               70.0
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.2,
+              "thickness_m": 0.0008,
+              "conductivity_w_m_k": 151.3
+            }
           },
           {
             "name": "panel +y",
@@ -3648,7 +3658,12 @@
             "operating_c": [
               -50.0,
               70.0
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.2,
+              "thickness_m": 0.0008,
+              "conductivity_w_m_k": 151.3
+            }
           },
           {
             "name": "panel -y",
@@ -3679,7 +3694,12 @@
             "operating_c": [
               -50.0,
               70.0
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.2,
+              "thickness_m": 0.0008,
+              "conductivity_w_m_k": 151.3
+            }
           },
           {
             "name": "panel +z",
@@ -3710,7 +3730,12 @@
             "operating_c": [
               -50.0,
               70.0
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.2,
+              "thickness_m": 0.0008,
+              "conductivity_w_m_k": 151.3
+            }
           },
           {
             "name": "panel -z",
@@ -3741,7 +3766,12 @@
             "operating_c": [
               -50.0,
               70.0
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.2,
+              "thickness_m": 0.0008,
+              "conductivity_w_m_k": 151.3
+            }
           },
           {
             "name": "radiator +z",
@@ -3770,7 +3800,11 @@
                 25.0,
                 950.8
               ]
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.2,
+              "conductivity_w_m_k": 151.3
+            }
           },
           {
             "name": "radiator -y",
@@ -3799,7 +3833,11 @@
                 25.0,
                 950.8
               ]
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.2,
+              "conductivity_w_m_k": 151.3
+            }
           },
           {
             "name": "array panel 1",
@@ -3809,7 +3847,11 @@
             "operating_c": [
               -100.0,
               110.0
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.2,
+              "conductivity_w_m_k": 151.3
+            }
           },
           {
             "name": "array panel 2",
@@ -3819,7 +3861,11 @@
             "operating_c": [
               -100.0,
               110.0
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.2,
+              "conductivity_w_m_k": 151.3
+            }
           },
           {
             "name": "telescope",
@@ -5395,6 +5441,6 @@
   },
   "mission_sequence": [],
   "fsw_exports": [],
-  "description": "A 150 kg Earth-observation microsatellite with a detailed thermal model: 39 nodes built from its 3D model. It has bolted-joint and strap conductors, two heat pipes, radiation inside the bus, battery heaters, and five cases from cold safe mode to hot end of life.\n\nWhat to look at:\n- Spacecraft > eo-thermal > Thermal model: every unit, panel, mirror and the tank is a node; conductors come from contact coefficients and NIST aluminium data.\n- Run > Thermal, Solve (about 4 min; untick Size the heaters for about 30 s): the bus at 4 to 6 degC in standby, 19 degC hot at begin of life and 27 degC at end of life.\n- Hot end of life: aged radiator paint and MLI lift every unit by about 8 K; the focal plane reaches 32 of its 35 degC.\n- Cold safe mode: the bus falls to -8 degC; the mirror, focal plane and tank leave their ranges, and the battery heaters run all the time (sized at about 6.2 W).\n- Run > Thermal, Studies: a Monte Carlo of hot end of life (20 runs) keeps every node in range; the focal plane reaches about 34 degC.\n\nTry changing:\n- The battery heaters' power (Heat loads): 5 W now, the sizing asks for about 6.2 W.\n- The tank heater's power (Heat loads) in cold safe mode: 2 W keeps the tank at 3.7 degC, under its 5 degC.\n- The radiators' size in the 3D model, then run again and Solve the hot end-of-life case.",
+  "description": "A 150 kg Earth-observation microsatellite with a detailed thermal model: 39 nodes built from its 3D model. It has bolted-joint and strap conductors, two heat pipes, radiation inside the bus, battery heaters, and five cases from cold safe mode to hot end of life.\n\nWhat to look at:\n- Spacecraft > eo-thermal > Thermal model: every unit, panel, mirror and the tank is a node; conductors come from contact coefficients and NIST aluminium data.\n- Run > Thermal, Solve (about 7 min; untick Size the heaters for about 3 min): the bus at 5 to 6 degC in standby, 20 degC hot at begin of life and 28 degC at end of life.\n- Panels, radiators and arrays are meshed at 20 cm.\n- Hot end of life: aged radiator paint and MLI lift every unit by about 8 K; the focal plane reaches 32.5 of its 35 degC.\n- Cold safe mode: the bus falls to -7 degC; the mirror, focal plane and tank leave their ranges, and the battery heaters run all the time (sized at about 5.9 W).\n- Run > Thermal, Studies: a Monte Carlo of hot end of life (20 runs) keeps every node in range; the focal plane reaches about 34 degC.\n\nTry changing:\n- The battery heaters' power (Heat loads): 5 W now, the sizing asks for about 5.9 W.\n- The tank heater's power (Heat loads) in cold safe mode: 2 W keeps the tank at 4.1 degC, under its 5 degC.\n- The radiators' size in the 3D model, then run again and Solve the hot end-of-life case.",
   "schema_version": 10
 }

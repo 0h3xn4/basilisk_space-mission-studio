@@ -100,8 +100,43 @@ def _scene(model, geometry):
         raise RadiationError(f"the 3D model cannot be ray traced: {exc}") from exc
 
 
+#: Sample points per element of a meshed model (TM-07): fewer than per whole face, as elements are small.
+ELEMENT_SAMPLES = 8
+
+
+def _element_samples(scene, facets, count: int) -> dict:
+    """facet index -> (points, normals, weights) for the element facets of
+    a meshed model (TM-07): the samples of each whole face, about
+    ``count`` per element, each given to the element whose centroid is
+    nearest."""
+    found = {}
+    by_face: dict = {}
+    names = set(scene.names)
+    for index, facet in enumerate(facets):
+        if facet.element >= 0 and not facet.array and facet.part in names:
+            by_face.setdefault((facet.part, facet.face), []).append(index)
+    for (part, face), members in by_face.items():
+        try:
+            points, normals, weights = scene.face_samples(part, face, count * len(members))
+        except (ValueError, KeyError, IndexError):
+            continue
+        points, normals, weights = (np.asarray(points, float), np.asarray(normals, float),
+                                    np.asarray(weights, float))
+        if not len(points):
+            continue
+        centres = np.array([facets[k].centroid_b for k in members])
+        nearest = np.argmin(((points[:, None, :] - centres[None, :, :]) ** 2).sum(axis=2), axis=1)
+        for j, k in enumerate(members):
+            mine = nearest == j
+            if mine.any() and float(weights[mine].sum()) > 0.0:
+                found[k] = (points[mine], normals[mine], weights[mine])
+    return found
+
+
 def _samples(scene, facets, count: int) -> dict:
     """facet index -> (points, normals, weights) for every traced facet."""
+    if any(f.element >= 0 for f in facets):
+        return _element_samples(scene, facets, max(ELEMENT_SAMPLES, count // 8))
     found = {}
     names = set(scene.names)
     for index, facet in enumerate(facets):
@@ -213,6 +248,9 @@ def view_factors(model, geometry, rays: int = 4000, seed: int = SEED) -> ViewFac
     model ``model``) with about
     ``rays`` rays per facet (module docstring)."""
     facets = geometry.facets
+    if getattr(geometry, "mesh", None) is not None:
+        raise RadiationError("ray-traced exchange works on whole faces: it is not available for a meshed model "
+                             "(turn exchange off, or make the nodes lumped); ray-traced shading works per element")
     f = len(facets)
     matrix = np.zeros((f, f))
     traced = np.zeros(f, dtype=bool)

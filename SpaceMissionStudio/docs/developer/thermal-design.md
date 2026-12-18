@@ -451,6 +451,42 @@ is at the top of the Thermal page and in every result.
   attitude. Their facet normals rotate with the array angle series (as
   built: T-37, albedo at the initial normal).
 
+### 2.12 Meshed models (TM-01 to TM-09, 2026-12-17)
+
+The owner asked for results like a finite-element thermal tool's. Each
+part is cut into elements with a temperature each, shown as a banded
+contour on the 3D model. A lumped model keeps every number (its path is
+untouched); a node with `mesh` takes the new path.
+
+| Module | What it holds |
+|---|---|
+| `thermal/mesh.py` | Cutting the 3D model's parts into elements (`Skin`, `Element`, `MeshModel`), shared edges with the fold-corrected distance (`edges`), touching element pairs with their overlap (`contacts`), `suggested_element_size_m` |
+| `thermal/meshed.py` | The geometry of a meshed model (facets are element skins) and its network: element nodes, shell links, couplings placed on elements, `Groups` mapping elements to named nodes |
+| `thermal/sparse.py` | Link-list Laplacian products and Jacobi-preconditioned conjugate gradients (numpy only; no SciPy in the app) |
+| `thermal/solver.py` | `_newton_sparse`, `_sparse_loads`, the periodic start judged by named-node means (`_NamedMeans`) |
+| `thermal/results.py` | `summarise_meshed` (named-node means, extremes, exact flows) and `ElementField` |
+| `thermal/records.py` | `thermal_<case>_elements.csv` and `thermal_<case>_element_temperature.csv` |
+| `gui/thermal_map.py` | The banded map: `temperature_map` (meshed and lumped), `map_figure` (Plotly, one flat colour per element, a discrete colour bar, out-of-range bands, edges, caption) |
+
+Design choices, each a decision of the PR's fragment:
+
+- The elements are not stored (TM-01): the file holds the mesh's three
+  inputs per node; elements are cut again each solve, so a model edit
+  never leaves a stale mesh. Section version 5 (TW-01's rule) is written
+  only when a node has a mesh.
+- The dense path stays for lumped networks (TM-03): solving them by
+  conjugate gradients would change their last digits and every golden.
+- Radiative links enter the sparse Newton step by their secant
+  conductance, which keeps the matrix symmetric for conjugate gradients;
+  Newton converges on the same residual.
+- Ray-traced exchange refuses a meshed model (`RadiationError`): view
+  factors per element would need rays per element (later work). Shading
+  works per element (samples of the parent face given to the nearest
+  element).
+- Specific-heat tables of a meshed network are evaluated by table, not
+  node by node (`Network._table_groups`); the lumped loop is kept as it
+  was for the same numbers.
+
 ## 3. Basilisk modules used
 
 - `albedo.Albedo` with `addPlanetandAlbedoDataModel`,

@@ -588,10 +588,10 @@ solves four cases: nominal, hot, cold, and cold in safe mode.
 What to look at:
 - The avionics dissipate the power budget's 60 W bus load; a heat pipe takes most of it to the \
 radiator.
-- Run > Thermal, Solve: the bus at 11 to 14 degC in the first three cases, and the radiator \
-rejecting about 37 W.
-- The cold safe-mode case: with the avionics down to 15 W the bus falls to about -22 degC and \
-heater A runs all the time (sized at about 7.6 W).
+- Run > Thermal, Solve (about 2 min): the bus, cut into 10 cm elements, averages 7 to 10 degC in \
+the first three cases, its elements 0 to 22 degC. The radiator rejects about 40 W.
+- The cold safe-mode case: with the avionics down to 15 W the bus falls to about -23 degC and \
+heater A runs almost all the time (sized at about 6.6 W).
 - In that case the avionics leave their -20 degC limit: the Timeline and the Problems panel show it.
 
 Try changing:
@@ -605,9 +605,10 @@ nominal, hot and cold, and its Studies run a Monte Carlo of the hot case.
 What to look at:
 - The wings swing by about 0.01 deg in the Sun-safe turn: their sunlight follows the hinge, and \
 the hinge barely moves.
-- Each wing at about -46 to 88 degC, the bus at 14 to 18 degC and the battery at 24 to 28 degC.
-- Studies, Monte Carlo: in 4 of 20 runs the battery passes its 30 degC limit, when its isolators \
-conduct less.
+- Each wing at about -48 to 89 degC. The bus, cut into 10 cm elements, averages 11 to 15 degC (its \
+elements 6 to 24 degC), and the battery stays at 22 to 26 degC.
+- Studies, Monte Carlo (20 runs, the radiator, heat pipe and battery isolators dispersed): the \
+battery stays under its 30 degC limit in every run.
 
 Try changing:
 - The isolators' conductance (Conductors), then run the Monte Carlo again.
@@ -877,17 +878,18 @@ and five cases from cold safe mode to hot end of life.
 What to look at:
 - Spacecraft > eo-thermal > Thermal model: every unit, panel, mirror and the tank is a node; conductors \
 come from contact coefficients and NIST aluminium data.
-- Run > Thermal, Solve (about 4 min; untick Size the heaters for about 30 s): the bus at 4 to 6 degC \
-in standby, 19 degC hot at begin of life and 27 degC at end of life.
-- Hot end of life: aged radiator paint and MLI lift every unit by about 8 K; the focal plane reaches 32 of \
+- Run > Thermal, Solve (about 7 min; untick Size the heaters for about 3 min): the bus at 5 to 6 degC \
+in standby, 20 degC hot at begin of life and 28 degC at end of life.
+- Panels, radiators and arrays are meshed at 20 cm.
+- Hot end of life: aged radiator paint and MLI lift every unit by about 8 K; the focal plane reaches 32.5 of \
 its 35 degC.
-- Cold safe mode: the bus falls to -8 degC; the mirror, focal plane and tank leave their ranges, and the \
-battery heaters run all the time (sized at about 6.2 W).
+- Cold safe mode: the bus falls to -7 degC; the mirror, focal plane and tank leave their ranges, and the \
+battery heaters run all the time (sized at about 5.9 W).
 - Run > Thermal, Studies: a Monte Carlo of hot end of life (20 runs) keeps every node in range; the focal \
 plane reaches about 34 degC.
 
 Try changing:
-- The battery heaters' power (Heat loads): 5 W now, the sizing asks for about 6.2 W.
-- The tank heater's power (Heat loads) in cold safe mode: 2 W keeps the tank at 3.7 degC, under its 5 degC.
+- The battery heaters' power (Heat loads): 5 W now, the sizing asks for about 5.9 W.
+- The tank heater's power (Heat loads) in cold safe mode: 2 W keeps the tank at 4.1 degC, under its 5 degC.
 - The radiators' size in the 3D model, then run again and Solve the hot end-of-life case.""",
 }

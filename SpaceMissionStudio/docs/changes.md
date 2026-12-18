@@ -17,6 +17,52 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-17: templates 33, 34 and 48 meshed (decisions TM-01 to TM-08, PR #492)
+
+**Thermal results of templates 33, 34 and 48 change; every other
+template's numbers are byte for byte the same** (their thermal sections
+are lumped and take the unchanged dense path). The owner asked for
+meshed thermal models and picked "Mesh templates 33, 34 and 48" on the
+thread's decision card (2026-12-17). Their structure, arrays and
+radiators are now cut into elements (TM-07): 33 and 34 at 0.1 m, the bus
+walls conducting through two 0.5 mm aluminium face sheets; 48 at 0.2 m,
+its panels through two 0.4 mm face sheets. A node's row now spans its
+coldest to its hottest element, so the lumped node's single temperature
+becomes a range, and heat that a unit puts into the wall it sits on stays
+near it (the wall's spreading resistance), which warms that unit.
+
+Thermal summary (golden spans, degC):
+
+| Template, case, node | Before (lumped) | After (meshed) |
+|---|---|---|
+| 33 hot, bus | 14.05 to 14.40 | 3.63 to 21.93 |
+| 33 hot, radiator | 10.07 to 14.06 | 10.93 to 19.79 |
+| 33 hot, avionics (lumped, on the bus) | 15.53 to 16.99 | 21.41 to 22.88 |
+| 33 hot, battery (lumped) | 24.21 to 24.24 | 21.49 to 21.51 |
+| 33 cold safe mode, battery | 14.17 to 14.25 | 12.11 to 15.00 |
+| 33 hot, arrays | -45.24 to 88.97 | the same (isolated, evenly lit) |
+| 34 hot, bus | 17.30 to 18.07 | 10.27 to 24.04 |
+| 34 hot, wings | -42.82 to 87.52 | -44.71 to 88.75 |
+| 48 hot operational EOL, panel +x | 24.28 to 26.64 | 22.36 to 28.17 |
+| 48 hot operational EOL, panel -z | 24.16 to 26.67 | 22.14 to 29.64 |
+| 48 hot operational EOL, primary structure (lumped) | 26.74 to 27.06 | 27.43 to 27.73 |
+| 48 cold safe mode, battery string 1 | 0.79 to 0.97 | 1.32 to 1.49 |
+
+48's battery heaters are sized 5.88 W and 5.91 W in cold safe mode
+(before: 6.18 W each; 5 W installed, as before). The heat flows and
+radiator tables of the three templates change with the temperatures;
+the shell's own conduction between two named nodes is labelled
+`conductor mesh <part>`. 33's cold safe mode now takes 50 orbits to its
+periodic start (before: 32): the battery heater cycles at its own pace,
+and the meshed network is judged by its named nodes' means (TM-03).
+
+Checked: a meshed bar against `Q dx / (k t W)`; the sparse solve against
+the dense one (1e-6 K); very conductive shells against the lumped node
+(0.01 K); energy residual of 33's hot case 5.4 kJ in 15.6 MJ; step check
+0.48 K; `tests/test_thermal_mesh.py`. Solve times on this machine: 33
+with heater sizing about 2 min (lumped 17 s); 48 about 7 min (lumped
+about 4.5 min).
+
 ## 2026-12-16: thermal models on templates 23, 26, 35 and 36, and single-spacecraft card labels (decisions TD-W3-1 to TD-W3-4)
 
 **No simulated output changes.** Wave 3 of Burki's "Enrich in place, in

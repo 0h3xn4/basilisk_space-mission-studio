@@ -595,7 +595,7 @@
         "apply_facets": true
       },
       "thermal": {
-        "version": 1,
+        "version": 5,
         "nodes": [
           {
             "name": "bus",
@@ -609,13 +609,20 @@
             "survival_c": [
               -40.0,
               60.0
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.1,
+              "thickness_m": 0.001
+            }
           },
           {
             "name": "radiator",
             "parts": [
               "radiator"
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.1
+            }
           },
           {
             "name": "battery",
@@ -653,7 +660,10 @@
             "operating_c": [
               -100.0,
               110.0
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.1
+            }
           },
           {
             "name": "solar array wing-2",
@@ -663,7 +673,10 @@
             "operating_c": [
               -100.0,
               110.0
-            ]
+            ],
+            "mesh": {
+              "element_size_m": 0.1
+            }
           }
         ],
         "faces": [
@@ -854,6 +867,6 @@
   },
   "mission_sequence": [],
   "fsw_exports": [],
-  "description": "Template 33's microsatellite with its two arrays as flexible wings on hinges. Each wing is a node of the thermal model whose faces turn with the hinge angle the run records. Run > Thermal solves nominal, hot and cold, and its Studies run a Monte Carlo of the hot case.\n\nWhat to look at:\n- The wings swing by about 0.01 deg in the Sun-safe turn: their sunlight follows the hinge, and the hinge barely moves.\n- Each wing at about -46 to 88 degC, the bus at 14 to 18 degC and the battery at 24 to 28 degC.\n- Studies, Monte Carlo: in 4 of 20 runs the battery passes its 30 degC limit, when its isolators conduct less.\n\nTry changing:\n- The isolators' conductance (Conductors), then run the Monte Carlo again.\n- A wing's first mode (Spacecraft > Solar arrays): a softer hinge swings further.",
+  "description": "Template 33's microsatellite with its two arrays as flexible wings on hinges. Each wing is a node of the thermal model whose faces turn with the hinge angle the run records. Run > Thermal solves nominal, hot and cold, and its Studies run a Monte Carlo of the hot case.\n\nWhat to look at:\n- The wings swing by about 0.01 deg in the Sun-safe turn: their sunlight follows the hinge, and the hinge barely moves.\n- Each wing at about -48 to 89 degC. The bus, cut into 10 cm elements, averages 11 to 15 degC (its elements 6 to 24 degC), and the battery stays at 22 to 26 degC.\n- Studies, Monte Carlo (20 runs, the radiator, heat pipe and battery isolators dispersed): the battery stays under its 30 degC limit in every run.\n\nTry changing:\n- The isolators' conductance (Conductors), then run the Monte Carlo again.\n- A wing's first mode (Spacecraft > Solar arrays): a softer hinge swings further.",
   "schema_version": 10
 }

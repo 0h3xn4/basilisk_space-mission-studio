@@ -458,6 +458,7 @@ class ModelViewWidget(QWidget):
         self._items: list = []
         self._highlight: str | None = None
         self._temperatures: dict | None = None
+        self._map: tuple | None = None  # (TemperatureMap, options) while a banded temperature map is shown
         self._measurement = None  # a model3d.measure.Distance drawn in the view (S6)
         on_change(self._on_theme_changed)
 
@@ -552,7 +553,9 @@ class ModelViewWidget(QWidget):
         self._redraw()
 
     def _redraw(self) -> None:
-        if self._derived is not None:
+        if self._map is not None:
+            self.show_temperature_map(self._map[0], **self._map[1])
+        elif self._derived is not None:
             self.show_model(self._derived, self._selected, self._items, self._highlight, self._temperatures,
                             self._measurement)
 
@@ -608,6 +611,7 @@ class ModelViewWidget(QWidget):
         bar sets; ``measurement`` adds a measured distance (S6)."""
         self._derived, self._selected, self._items, self._highlight = derived, selected, list(items), highlight
         self._temperatures, self._measurement = temperatures, measurement
+        self._map = None
         arguments = (derived, selected, self._items, highlight, temperatures)
         options = {"camera": self._camera, "orthographic": self._orthographic, "wireframe": self._wireframe,
                    "normals": self._normals, "revision": self._revision, "measurement": measurement}
@@ -622,6 +626,20 @@ class ModelViewWidget(QWidget):
             return figure, figure.to_json()
 
         self._figure_worker.request(build)  # review ME-10: about 0.2 s for 200 000 triangles
+
+    def show_temperature_map(self, data, **options) -> None:
+        """Draw the banded temperature map ``data`` (a
+        ``thermal_map.TemperatureMap``) in the view the bar sets;
+        ``options`` are :func:`thermal_map.map_figure`'s ``bands``,
+        ``fixed_range``, ``palette`` and ``edges``. Built here: under
+        50 ms for a few thousand elements (tests/gui/test_thermal_map.py)."""
+        from .thermal_map import map_figure
+
+        self._figure_worker.cancel()  # a model's figure still being built is not wanted now
+        self._map = (data, dict(options))
+        figure = map_figure(data, camera=self._camera, orthographic=self._orthographic, revision=self._revision,
+                            **options)
+        self._show_figure((figure, figure.to_json()), "")
 
     @property
     def drawing(self) -> bool:
@@ -647,6 +665,5 @@ class ModelViewWidget(QWidget):
             self.web_view.page().runJavaScript(
                 f"document.body.style.background = '{TOKENS['bg.surface']}';"
                 f"document.getElementById('{_DIV_ID}').style.background = '{TOKENS['bg.surface']}';")
-        if self._derived is not None:
-            self.show_model(self._derived, self._selected, self._items, self._highlight, self._temperatures,
-                            self._measurement)
+        if self._map is not None or self._derived is not None:
+            self._redraw()
