@@ -47,6 +47,7 @@ from .badges import MUTED, SUCCESS, WARNING, set_badge
 from .feedback import report
 from .calculation_panel import Explanation
 from .chained_inputs_panel import ChainedInputsPanel
+from .lifetime_sweep_section import nice_ticks as _nice_ticks
 from .scenario_explainer_widget import _clear_layout, _stat_tile
 from .theme import CONTENT_MAX_WIDTH_PX, PALETTE, SERIES_COLORS, set_role
 from .value_sheet import FoldSection, NoteList
@@ -197,18 +198,6 @@ class AltitudeChart(QWidget):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawPath(path)
         painter.end()
-
-
-def _nice_ticks(low: float, high: float, count: int = 5) -> list:
-    import math
-
-    raw = (high - low) / count
-    if raw <= 0.0:
-        return []
-    magnitude = 10.0 ** math.floor(math.log10(raw))
-    step = min((s * magnitude for s in (1.0, 2.0, 5.0, 10.0) if s * magnitude >= raw), default=raw)
-    first = math.ceil(low / step) * step
-    return [first + k * step for k in range(int((high - first) / step) + 1)]
 
 
 class LifetimeWidget(QWidget):

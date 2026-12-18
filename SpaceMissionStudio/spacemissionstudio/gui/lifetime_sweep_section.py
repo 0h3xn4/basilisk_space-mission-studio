@@ -29,6 +29,7 @@ table opens that altitude's calculation in the Trace panel
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QThread, Signal
@@ -61,6 +62,17 @@ _RULE_MARKS = {
     "not known": ("circle-minus", "status.standby", "status.standby.text"),
 }
 _ALTITUDE_COLUMN, _LIFETIME_COLUMN, _FIRST_RULE_COLUMN = 0, 3, 4
+
+
+def nice_ticks(low: float, high: float, count: int = 5) -> list:
+    """About ``count`` round tick values (1, 2 or 5 times a power of ten apart) from ``low`` to ``high``."""
+    raw = (high - low) / count
+    if raw <= 0.0:
+        return []
+    magnitude = 10.0 ** math.floor(math.log10(raw))
+    step = min((s * magnitude for s in (1.0, 2.0, 5.0, 10.0) if s * magnitude >= raw), default=raw)
+    first = math.ceil(low / step) * step
+    return [first + k * step for k in range(int((high - first) / step) + 1)]
 
 
 class _SweepWorker(QThread):
@@ -118,8 +130,6 @@ class LifetimeAltitudeChart(QWidget):
         return list(self._points)
 
     def paintEvent(self, event) -> None:  # noqa: N802 -- Qt override
-        from .lifetime_widget import _nice_ticks
-
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         painter.fillRect(self.rect(), QColor(PALETTE["surface"]))
@@ -143,14 +153,14 @@ class LifetimeAltitudeChart(QWidget):
         axis_pen, text_pen = QPen(QColor(PALETTE["border"])), QPen(QColor(PALETTE["text_muted"]))
         painter.setPen(axis_pen)
         painter.drawRect(plot)
-        for years in _nice_ticks(0.0, top_years):
+        for years in nice_ticks(0.0, top_years):
             y = point(low_km, years).y()
             painter.setPen(axis_pen)
             painter.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y))
             painter.setPen(text_pen)
             painter.drawText(QRectF(0.0, y - 8.0, plot.left() - 6.0, 16.0),
                              Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, f"{years:g}")
-        for km in _nice_ticks(low_km, high_km):
+        for km in nice_ticks(low_km, high_km):
             x = point(km, 0.0).x()
             painter.drawText(QRectF(x - 32.0, plot.bottom() + 4.0, 64.0, 16.0), Qt.AlignmentFlag.AlignHCenter,
                              f"{km:g} km")
