@@ -54,3 +54,24 @@ rotating-frame results, one template, no station keeping yet.
   50 ms the GUI thread may take; the run gives the start state, the note
   the period. A trajectory view (x-y, x-z, y-z projections) is a
   follow-up; the plots show x, y and z in the rotating frame against time.
+- **LP-10: template 50, a Sun-Earth L2 halo orbit for 120 days.** A
+  500 kg observatory on a 300,000 km northern halo, with the Sun and the
+  Moon, orbit only, a 600 s step and hourly records (about 5 s for the two
+  segments). In "Deep space and navigation", first. The distance from L2
+  stays between 340,000 and 730,000 km for 90 days and reaches about
+  970,000 km at day 120; a 150-day run gets the departure warning at day
+  130. **Why:** 120 days shows the halo and its drift without a warning in
+  the shipped template; the description tells the user how to see the
+  warning. Its whole 120 days is a long golden case
+  (`tests/golden/long/`). It is numbered 50 because PR 510 adds template
+  49; if this merges first it keeps 50 and 49 follows.
+- **LP-11: a 600 s step limit when every spacecraft flies a Sun-Earth
+  libration-point orbit** (`checks.long_step_libration_s`, in place of
+  `checks.long_step_s` for `step.long`). Measured over ten days on a
+  300,000 km Sun-Earth L2 halo against a 10 s step: 0.1 m at 60 s, 14 m at
+  600 s, 479 m at 1800 s and 7.0 km at 3600 s. Earth-Moon orbits keep
+  60 s: a 15,000 km Earth-Moon L2 halo was 125 m off at 60 s and 13 km at
+  600 s (the Moon's position is held over each step). **Why:** at a 60 s
+  step a 120-day Sun-Earth run takes about 50 s instead of 5 s for no
+  accuracy that matters 1.5 million km out. Checks of every other
+  scenario are unchanged.

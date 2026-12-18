@@ -14,3 +14,10 @@
   orbit's period and a warning the time the spacecraft left the orbit
   (there is no station keeping yet). The scenario file gets six
   `orbit.libration_*` fields, written only for this type.
+- **Template 50: a halo orbit around the Sun-Earth L2 point.** A 500 kg
+  observatory on a 300,000 km halo for 120 days, seen in the rotating
+  frame: it holds the orbit for about three months, then drifts away
+  without station keeping.
+- **A 600 s step limit for Sun-Earth libration-point orbits**
+  (`checks.long_step_libration_s`): when every spacecraft flies one, the
+  long-step warning starts above 600 s instead of 60 s.

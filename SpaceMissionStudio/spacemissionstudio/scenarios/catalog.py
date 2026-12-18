@@ -45,7 +45,8 @@ magnetometer, navigation error) in "Attitude and control". Batch B
 "Orbits and orbit keeping"; 46 (assignment, if, while, script block) in
 "Maneuvers and Mission Sequence"; 47 (sensor faults) in "Attitude and
 control". 48 (a detailed thermal model) in "Spacecraft model, thermal and
-budgets", after 34.
+budgets", after 34. 50 (a Sun-Earth L2 halo orbit, decision LP-10) in
+"Deep space and navigation", first.
 """
 
 from __future__ import annotations
@@ -133,8 +134,9 @@ CATEGORIES: tuple[Category, ...] = (
               "37_monte_carlo_requirements_and_sensitivity.json",
               "44_monte_carlo_attitude_inertia_rate_srp_density.json")),
     Category("deep-space", "Deep space and navigation",
-             "Orbits around Mars and an asteroid, estimated from camera images.",
-             ("30_mars_optical_navigation.json",
+             "A halo orbit around Sun-Earth L2; Mars and an asteroid seen in camera images.",
+             ("50_sun_earth_l2_halo_orbit.json",
+              "30_mars_optical_navigation.json",
               "31_eros_landmark_navigation.json")),
 )
 

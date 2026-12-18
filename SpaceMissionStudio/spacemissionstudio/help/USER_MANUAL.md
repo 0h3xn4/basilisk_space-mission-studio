@@ -409,7 +409,7 @@ category, or choose the template that you need:
 | Spacecraft model, thermal and budgets | 28, 43, 32, 38, 27, 20, 33, 34, 48 | A 3D model and the mass properties from its parts; cylinders, spheres and an imported mesh; equipment mounted, with fields of view, a plume and the mass budget checked; an equipment list with the power, mass, pointing and propellant budgets; flexible wings swinging in a turn; sensor and wheel-motor temperatures; a thermal model in hot, cold and safe-mode cases; flexible arrays in the thermal model; a detailed 39-node thermal model with begin- and end-of-life cases |
 | Operations planning | 35, 36 | A week of planned operations: targets, passes and calibrations scheduled against the battery, the memory and a contact budget, flown and checked in the simulation; three spacecraft sharing two stations |
 | Uncertainty (Monte Carlo) | 09, 25, 37, 44 | Monte Carlo batches: mass, orbit insertion, drag; requirements, statistics and sensitivity; attitude, inertia, body rate, SRP and density |
-| Deep space and navigation | 30, 31 | Estimating an orbit around Mars from camera images of the planet; flying around asteroid Eros with its shape's gravity and navigating from its landmarks |
+| Deep space and navigation | 50, 30, 31 | A halo orbit around the Sun-Earth L2 point and why it needs station keeping; estimating an orbit around Mars from camera images of the planet; flying around asteroid Eros with its shape's gravity and navigating from its landmarks |
 
 **Do you start a mission of your own?**
 
@@ -2637,6 +2637,11 @@ With rkf78 (the default), keep the dynamics step at 60 s or less. Above
 day in a 7000 km orbit. The orbit was 2 cm wrong at 60 s, 11 m at 300 s
 and 8.6 km at 1800 s. rkf45 was 3.8 m wrong at 60 s and 2 cm at 10 s.
 
+The limit is 600 s when every spacecraft flies a Sun-Earth
+libration-point orbit (`checks.long_step_libration_s`). Ten days on an
+L2 halo orbit were 14 m wrong at 600 s. Earth-Moon libration-point
+orbits keep the 60 s limit: the Moon moves too far in a long step.
+
 RK2 and Euler need a far shorter step. In the same test, RK2 was 130 km
 wrong at 10 s (the default step). It was 1 km wrong at 1 s and 0.9 m at
 0.03 s. Euler was thousands of kilometres wrong even at 0.1 s. The check
@@ -2729,8 +2734,8 @@ app asks first:
 * **Use the page's values** takes the values that the other page has.
 
 The app never makes a TLE or a libration-point orbit from the other
-forms, and it does not convert a libration-point orbit on this page: a
-run's position and velocity at t = 0 give its start state. A TLE holds
+forms. It does not convert a libration-point orbit on this page either:
+a run's position and velocity at t = 0 give its start state. A TLE holds
 SGP4 mean elements fitted to tracking data. Template 39 flies one orbit of each
 form. **Import CCSDS OPM/OMM...** sets the orbit from an orbit file
 that another tool or an operator wrote
@@ -2750,17 +2755,17 @@ form. Then set:
   two bodies' orbit).
 * **Halo branch:** **Northern** puts the largest out-of-plane distance
   above that plane, **Southern** below it.
-* **Amplitude [km]:** the halo's largest distance from the point out of
-  that plane, or the Lyapunov orbit's largest distance from the point
-  along the line through the two bodies.
+* **Amplitude [km]:** for a halo, its largest distance from the point
+  out of that plane. For a Lyapunov orbit, its largest distance from the
+  point along the line through the two bodies.
 * **Start phase [deg]:** where the run starts on the orbit, as a part of
   one period. 0° is where the orbit crosses the plane through the two
   bodies at right angles, on the side away from the smaller body.
 
 The app finds the periodic orbit in the circular restricted three-body
-problem with published methods: Richardson's third-order solution
-(1980) as the first guess, then Howell's differential correction
-(1984). It then puts the orbit on the real Sun's and Moon's positions
+problem with published methods. Richardson's third-order solution
+(1980) is the first guess, then Howell's differential correction
+(1984) makes it periodic. It then puts the orbit on the real Sun's and Moon's positions
 (DE430) at the scenario epoch, and the run propagates it with real
 gravity. The run needs the Earth as central body and the Sun (Sun-Earth)
 or the Moon (Earth-Moon) in **Third bodies**; add both for the most
@@ -2768,16 +2773,16 @@ realistic run. The amplitude is at the two bodies' mean distance, and
 the start state scales with their real distance at the epoch.
 
 These orbits are unstable. Without station keeping a spacecraft leaves
-its orbit, typically within one revolution: about half a year for the
-Sun-Earth points, about two weeks for the Earth-Moon points. The app
+its orbit, typically within one revolution. That is about half a year
+for the Sun-Earth points, and about two weeks for the Earth-Moon points. The app
 does not plan station keeping yet.
 
-The results add `<name>.libration.position_R`, the position from the
-point along the rotating axes (x from the larger body to the smaller,
-z along their orbit's angular momentum), and
-`<name>.libration.distance`. A note gives the periodic orbit's period,
-and a warning gives the time when the spacecraft went farther than 1.5
-times the orbit's largest distance from the point.
+The results add `<name>.libration.position_R` and
+`<name>.libration.distance`. The first is the position from the point
+on the rotating axes. Its x runs from the larger body to the smaller,
+and z along their orbit's angular momentum. A note gives the periodic orbit's
+period. A warning gives the time when the spacecraft went farther than
+1.5 times the orbit's largest distance from the point.
 
 **Flat plates.** On the **Orbit / mass** page, **Surface facets** describes the
 spacecraft as flat plates. **Box + solar array...** adds a bus and an

@@ -190,5 +190,9 @@
  "48_eo_detailed_thermal": {
   "saved_text_sha256": "1ed6b2b9a6ca3fdc97e5abb7ef29449e4758ce8af333bdb18a96783659955d3d",
   "scenario_sha256": "db85c24a468f1d5e968beea3fc786253a36f178940124ba9d91b9108b4b97e4b"
+ },
+ "50_sun_earth_l2_halo_orbit": {
+  "saved_text_sha256": "fa021bdee1952622025979e461fc751f9e349705942225b52b1b1fd2c5ba667b",
+  "scenario_sha256": "26bbe29957e73ed1c0012c75c80c2c3771ccc8e076a6a4b455235d0e75065cbc"
  }
 }

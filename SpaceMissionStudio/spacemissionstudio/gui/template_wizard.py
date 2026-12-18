@@ -82,7 +82,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import constants
-from ..schema.scenario import Scenario, SimSettings
+from ..schema.scenario import LIBRATION_MAX_AMPLITUDE_KM, Scenario, SimSettings
 from .theme import FORM_SPACING, SPACE, set_role
 from .widgets import (PreciseDoubleSpinBox, RowHeightDelegate, layout_item_widgets, read_layout_item,
                       style_number)
@@ -2553,6 +2553,32 @@ _SPECS: dict[str, TemplateWizardSpec] = {
             ),
             _duration_page("The thermal cases are orbit-periodic: a longer run adds orbits, not accuracy.",
                            SimSettings._MAX_SINGLE_RUN_DAYS),
+        ],
+    ),
+    "50_sun_earth_l2_halo_orbit.json": TemplateWizardSpec(
+        template_filename="50_sun_earth_l2_halo_orbit.json",
+        pages=[
+            WizardPageSpec(
+                title="Halo orbit",
+                intro="observatory starts on the periodic halo orbit of this height around L2.",
+                fields=[
+                    WizardField(
+                        "Amplitude", "The halo's largest distance above the ecliptic plane.",
+                        lambda s: s.spacecraft[0].orbit.libration_amplitude_km,
+                        lambda s, v: setattr(s.spacecraft[0].orbit, "libration_amplitude_km", v),
+                        1.0, LIBRATION_MAX_AMPLITUDE_KM[("sun_earth", "L2")], decimals=0, step=10000.0,
+                        suffix=" km", hint="Larger: a slightly shorter period",
+                    ),
+                    WizardField(
+                        "Phase", "Where on the orbit it starts: 0 deg is where it crosses the Sun-Earth line beyond L2.",
+                        lambda s: s.spacecraft[0].orbit.libration_phase_deg,
+                        lambda s, v: setattr(s.spacecraft[0].orbit, "libration_phase_deg", v),
+                        0.0, 360.0, decimals=1, step=10.0, suffix=" deg", hint="180 deg: the crossing on the Earth side",
+                    ),
+                ],
+            ),
+            _duration_page("Without station keeping it leaves the orbit at about day 130.",
+                           SimSettings._MAX_DURATION_DAYS),
         ],
     ),
 }

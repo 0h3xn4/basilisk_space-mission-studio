@@ -453,6 +453,7 @@ BUILDERS = {
     "45": {"*": lambda sc: microsat(sc)},
     "46": {"*": electric_microsat},
     "47": {"*": fault_microsat},
+    "50": {"*": leo_classic},
 }
 
 # Templates whose run must keep the spacecraft's own flat-plate (cannonball)

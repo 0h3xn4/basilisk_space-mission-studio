@@ -3221,6 +3221,38 @@ def build_48_eo_detailed_thermal() -> Scenario:
     return scenario
 
 
+def build_50_sun_earth_l2_halo_orbit() -> Scenario:
+    # A 500 kg observatory on a 300,000 km northern halo orbit around the
+    # Sun-Earth L2 point (decision LP-10), started on the periodic orbit of
+    # the circular restricted three-body problem and flown with the real
+    # Sun and Moon (engine/libration.py). There is no station keeping, so it
+    # leaves the orbit: about 90 days in, the distance from L2 starts to
+    # grow, and at about 130 days it is 1.5 times the orbit's largest
+    # distance (the "libration.departed" warning). 120 days shows the drift
+    # without the warning. Orbit only at a 600 s step: the 120 days (two
+    # segments) take a few seconds, within 4 km of a 60 s run at the end.
+    epoch_utc = "2030-01-01T00:00:00"
+    return Scenario(
+        name="50 - Halo orbit around the Sun-Earth L2 point",
+        description=DESCRIPTIONS["50"],
+        epoch_utc=epoch_utc,
+        simulation_mode="orbit_only",
+        gravity=GravityConfig(central_body="earth", central_body_degree=0, third_body_perturbers=["sun", "moon"]),
+        sim_settings=SimSettings(duration_days=120.0, dynamics_task_rate_s=600.0, integrator="rkf78",
+                                 record_interval_s=3600.0),  # [day], [s], [s]
+        spacecraft=[
+            SpacecraftConfig(
+                name="observatory",
+                orbit=OrbitIC(type="libration_point", libration_system="sun_earth", libration_point="L2",
+                               libration_family="halo", libration_branch="north",
+                               libration_amplitude_km=300000.0, libration_phase_deg=0.0),  # [km], [deg]
+                dry_mass_kg=_LARGE_SMALLSAT_MASS_KG,
+                inertia_kg_m2=_box_inertia(_LARGE_SMALLSAT_MASS_KG, _LARGE_SMALLSAT_SIZE_M),
+            ),
+        ],
+    )
+
+
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     _save(build_01_two_body_circular_orbit(), "01_two_body_circular_orbit.json")
@@ -3273,6 +3305,7 @@ def main() -> None:
     _save(build_46_mission_sequence_control_flow(), "46_mission_sequence_control_flow.json")
     _save(build_47_sensor_faults(), "47_sensor_faults.json")
     _save(build_48_eo_detailed_thermal(), "48_eo_detailed_thermal.json")
+    _save(build_50_sun_earth_l2_halo_orbit(), "50_sun_earth_l2_halo_orbit.json")
 
 
 if __name__ == "__main__":

@@ -7,3 +7,19 @@
   `test_frame_rotations_are_orthonormal_and_right_handed` expects the
   fourth orbit type and checks that frame R's axes are a proper rotation.
   Nothing these tests checked before is checked less.
+- Template 50 (`50_sun_earth_l2_halo_orbit.json`) joins every
+  all-template test. New: its golden fingerprints
+  `tests/golden/50_sun_earth_l2_halo_orbit.json` and, over its whole
+  120 days, `tests/golden/long/50_sun_earth_l2_halo_orbit.json`
+  (`golden_capture.LONG_SPANS` gains it), its entry in
+  `tests/data/scenario_hashes.json`, and
+  `tests/test_template_claims.py::test_50_halo_orbit_holds_for_three_months_then_drifts_away`.
+  No other template's fingerprint or hash changes.
+- `tests/test_config.py::_CHECK_CASES` gains
+  `checks.long_step_libration_s` (template 50 at its 600 s step is flagged
+  with the limit at 300 s).
+- Template counts move from 48 to 49 with template 50:
+  `tests/gui/test_home.py` (the cards and the filter's "6 of 49"),
+  `tests/test_monte_carlo_statistics.py::test_no_template_has_a_false_finding`
+  and `tests/test_schema_fields.py::test_used_by_gives_a_field_s_module_attributes_and_those_of_the_objects_above_it`
+  (48 templates set the dry mass). Nothing checked before is checked less.

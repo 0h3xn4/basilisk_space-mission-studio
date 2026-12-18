@@ -207,6 +207,7 @@ LONG_SPANS = {  # [day] template -> simulated span
     "02_elliptical_orbit_with_perturbations": 3.0,
     "18_leo_station_keeping": 14.0,
     "45_solar_activity_past_104_days": 110.0,
+    "50_sun_earth_l2_halo_orbit": 120.0,  # the halo and its drift (decision LP-10), about 10 s
 }
 LONG_GOLDEN = GOLDEN / "long"
 
