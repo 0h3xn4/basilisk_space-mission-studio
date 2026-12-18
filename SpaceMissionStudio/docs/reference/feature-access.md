@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 211 |
+| OK | 212 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 230 |
+| All | 231 |
 
 The audit fixed these items:
 
@@ -322,6 +322,7 @@ targets from a CSV or GeoJSON file.
 | The User Manual, offline | Help › User Manual (`help.manual`, `F1`); the rail's Help | [§18](../../USER_MANUAL.md#18-where-to-go-next) | `tests/gui/test_help.py` | OK |
 | How the app computes, from scenario to number | Help › How SpaceMissionStudio Computes (`help.how_computes`) | [§4](../../USER_MANUAL.md#menus) | `tests/gui/test_help.py::test_how_spacemissionstudio_computes_opens_its_page_with_links_to_the_models` | OK |
 | The PDF editions of the documents (installers only) | Help › PDF documents (`help.pdf_documents`); off, with the reason, where none are installed | [§18](../../USER_MANUAL.md#18-where-to-go-next) | `tests/gui/test_help.py::test_help_pdf_documents_opens_the_installed_folder_or_says_why_it_is_off` | OK |
+| The built-in templates and their sample files (template 43's mesh), to import or copy | Help › Template files (`help.template_files`) | [§4](../../USER_MANUAL.md#menus) | `tests/gui/test_template_recreatability.py::test_help_template_files_opens_the_folder_of_the_templates_and_meshes` | OK |
 | Keyboard shortcuts | Help › Keyboard shortcuts (`help.shortcuts`, `Ctrl+/`) | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_settings_page.py::test_the_keyboard_table_fills_the_width` | OK |
 | The command palette | View › Command palette... (`help.palette`, `Ctrl+K`) | [§4](../../USER_MANUAL.md#the-command-palette) | `tests/gui/test_command_palette.py` | OK |
 | About | Help › About SpaceMissionStudio (`help.about`) | [§4](../../USER_MANUAL.md#settings) | `tests/gui/test_feature_access_gui.py::test_every_command_is_in_the_palette_and_runs_from_it` | OK |
