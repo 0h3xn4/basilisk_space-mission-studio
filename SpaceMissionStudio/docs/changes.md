@@ -17,6 +17,20 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-18: schema version 11, the attitude timeline (decisions AT-1 to AT-8)
+
+**No number changes.** Schema version 11 adds the optional fsw_mode
+`"attitudeTimeline"` and `attitude_timeline` list. No template uses
+them.
+
+- The 48 templates change only on their `schema_version` line. As at
+  every schema step, that line changes each template's saved text and
+  `scenario_sha256` (`tests/data/scenario_hashes.json` is recorded
+  again, 96 values).
+- Outputs affected: the scenario hash of every template run; nothing in
+  the regression baseline (it leaves the scenario hash out). Checked
+  with the full suite.
+
 ## 2026-12-18: the altitude sweep example uses the app's sweep (decision LS-7)
 
 **Only `examples/altitude_lifetime_sweep.py` changes; no number the app

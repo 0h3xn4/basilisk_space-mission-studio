@@ -186,7 +186,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 10,
+  "schema_version": 11,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {

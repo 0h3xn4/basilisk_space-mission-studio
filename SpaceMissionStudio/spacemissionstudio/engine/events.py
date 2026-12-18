@@ -115,6 +115,9 @@ _MODE_SOURCES: dict[str, tuple[str, tuple[str, float], str]] = {
     "ROE drift": (".roe_formation.state", ("state", _ROE_DRIFTING), "to the target's along-track offset"),
     "phasing drift": (".phasing_keeping.state", ("state", _PHASING_DRIFT), "between the two burns"),
 }
+# The attitude timeline (engine.attitude_timeline): one mode event per span of one entry in force.
+_ATTITUDE_ENTRY = ".attitude_timeline.entry"
+_ATTITUDE_LABEL = "attitude entry "
 _REFERENCE = "SpaceMissionStudio's events (docs/models/reading-results.md)"
 
 
@@ -323,6 +326,20 @@ def _modes(result: ResultSet) -> list[Event]:
             spacecraft = name[:-len(suffix)]
             events += _spans(series, _on_rule(series, rule), lambda f, la, s=series, sc=spacecraft, lb=label,
                              d=detail: Event(MODE, sc, *edge_times(s.time_s, f, la), lb, d, note=d))
+        if name.endswith(_ATTITUDE_ENTRY):
+            events += _attitude_entries(series, name[:-len(_ATTITUDE_ENTRY)])
+    return events
+
+
+def _attitude_entries(series: TimeSeries, spacecraft: str) -> list[Event]:
+    """Each span in which one entry of the attitude timeline is in force
+    (the series holds its number, 1 for the first; 0 before any)."""
+    values = _column(series)
+    events = []
+    for number in sorted({int(round(v)) for v in values if np.isfinite(v) and v >= 0.5}):
+        label = f"{_ATTITUDE_LABEL}{number}"
+        events += _spans(series, np.rint(values) == number, lambda f, la, lb=label: Event(
+            MODE, spacecraft, *edge_times(series.time_s, f, la), lb, "attitude timeline", note="attitude timeline"))
     return events
 
 
@@ -433,6 +450,10 @@ def _source(result: ResultSet, event: Event) -> tuple[str, np.ndarray, str]:
     if event.kind == THRUSTER:
         name = f"{sc}.thruster_on_time"
         return name, _on_firing(result.series[name]), "any thruster's on-time > 0"
+    if event.kind == MODE and event.label.startswith(_ATTITUDE_LABEL):
+        number = int(event.label[len(_ATTITUDE_LABEL):])
+        series = result.series[sc + _ATTITUDE_ENTRY]
+        return sc + _ATTITUDE_ENTRY, np.rint(_column(series)) == number, f"entry == {number} (that entry in force)"
     if event.kind == MODE:
         suffix, rule, _detail = _MODE_SOURCES[event.label]
         series = result.series[sc + suffix]
@@ -577,9 +598,9 @@ def missing_kinds(result: ResultSet | None) -> dict[str, str]:
                   lambda n: n.endswith(".eclipse.illumination_factor")),
         BURN: ("no station-keeping or formation control",
                lambda n: n.endswith((".burn_on", ".phasing_keeping.state", ".roe_formation.state"))),
-        MODE: ("no comms pointing or formation control",
+        MODE: ("no comms pointing, attitude timeline or formation control",
                lambda n: n.endswith((".comms_pointing.active_mode", ".phasing_keeping.state",
-                                     ".roe_formation.state"))),
+                                     ".roe_formation.state", _ATTITUDE_ENTRY))),
         DOWNLINK: ("no data handling", lambda n: n.endswith(".data_handling.downlink_rate")),
     }
     return {kind: why for kind, (why, has) in reasons.items() if not any(has(n) for n in names)}

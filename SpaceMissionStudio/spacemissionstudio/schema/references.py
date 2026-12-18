@@ -162,6 +162,8 @@ def find_spacecraft_references(scenario: Scenario, name: str) -> list[Reference]
                 path=f"spacecraft[{i}] ({sc.name!r}).roe_formation.chief_spacecraft",
                 resource_kind="spacecraft", name=name,
             ))
+        refs.extend(Reference(path=path, resource_kind="spacecraft", name=name)
+                    for path in _timeline_paths(sc, i, "spacecraft", name))
     for i, dispersion in enumerate(scenario.monte_carlo.dispersions):
         if dispersion.spacecraft == name:
             refs.append(Reference(
@@ -177,6 +179,36 @@ def find_spacecraft_references(scenario: Scenario, name: str) -> list[Reference]
     refs.extend(Reference(path=path, resource_kind="spacecraft", name=name)
                 for path in operations.references(getattr(scenario, "operations", None), "spacecraft", name))
     return refs
+
+
+def _timeline_paths(sc, index: int, kind: str, name: str) -> list[str]:
+    """The fields of ``sc``'s attitude timeline that name the ``kind``
+    (``"ground_station"`` or ``"spacecraft"``) ``name``: target names and,
+    for a station, pass starts (decision AT-1)."""
+    paths = []
+    for j, entry in enumerate(getattr(sc, "attitude_timeline", [])):
+        at = f"spacecraft[{index}] ({sc.name!r}).attitude_timeline[{j}]"
+        if kind == "ground_station" and entry.ground_station == name:
+            paths.append(f"{at}.ground_station")
+        for role in ("primary_target", "secondary_target"):
+            target = getattr(entry, role)
+            if target.kind == kind and target.name == name:
+                paths.append(f"{at}.{role}.name")
+    return paths
+
+
+def _rename_in_timeline(sc, kind: str, old_name: str, new_name: str) -> int:
+    """Renames ``old_name`` in ``sc``'s attitude timeline; returns how many fields changed."""
+    updated = 0
+    for entry in getattr(sc, "attitude_timeline", []):
+        if kind == "ground_station" and entry.ground_station == old_name:
+            entry.ground_station = new_name
+            updated += 1
+        for target in (entry.primary_target, entry.secondary_target):
+            if target.kind == kind and target.name == old_name:
+                target.name = new_name
+                updated += 1
+    return updated
 
 
 def find_ground_station_references(scenario: Scenario, name: str) -> list[Reference]:
@@ -195,6 +227,8 @@ def find_ground_station_references(scenario: Scenario, name: str) -> list[Refere
                 path=f"spacecraft[{i}] ({sc.name!r}).comms_pointing.target_ground_station",
                 resource_kind="ground_station", name=name,
             ))
+        refs.extend(Reference(path=path, resource_kind="ground_station", name=name)
+                    for path in _timeline_paths(sc, i, "ground_station", name))
     refs.extend(r for r in _command_references(scenario.mission_sequence, "mission_sequence")
                 if r.resource_kind == "ground_station" and r.name == name)
     from . import operations  # local, as schema.scenario below
@@ -227,6 +261,7 @@ def rename_spacecraft(scenario: Scenario, old_name: str, new_name: str) -> int:
         if sc.roe_formation is not None and sc.roe_formation.chief_spacecraft == old_name:
             sc.roe_formation.chief_spacecraft = new_name
             updated += 1
+        updated += _rename_in_timeline(sc, "spacecraft", old_name, new_name)
     for dispersion in scenario.monte_carlo.dispersions:
         if dispersion.spacecraft == old_name:
             dispersion.spacecraft = new_name
@@ -271,6 +306,7 @@ def rename_ground_station(scenario: Scenario, old_name: str, new_name: str) -> i
         if sc.comms_pointing is not None and sc.comms_pointing.target_ground_station == old_name:
             sc.comms_pointing.target_ground_station = new_name
             updated += 1
+        updated += _rename_in_timeline(sc, "ground_station", old_name, new_name)
     updated += _rename_in_commands(scenario.mission_sequence, "ground_station", old_name, new_name)
     updated += rename_in_value_marks(scenario.value_marks, "ground_stations", old_name, new_name)
     from . import operations
