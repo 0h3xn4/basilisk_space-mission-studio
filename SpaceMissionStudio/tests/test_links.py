@@ -14,7 +14,7 @@
 #
 #
 #
-"""Tests for links between two terminals (schema 11, engine/links.py,
+"""Tests for links between two terminals (schema 12, engine/links.py,
 decision XL-1). No Basilisk: the engine is checked on hand-built results
 whose answers follow from the geometry (straight-line motion, a light-time
 equation solvable in closed form), and the link margin against
@@ -316,15 +316,15 @@ def test_links_between_stations_duplicates_and_clashing_names_are_refused():
         clash.validate()
 
 
-def test_a_version_10_file_migrates_to_11_unchanged_but_its_version():
-    """The step 10 to 11 only sets the version: a version 10 file has no
+def test_a_version_11_file_migrates_to_12_unchanged_but_its_version():
+    """The step 11 to 12 only sets the version: a version 11 file has no
     links, and nothing else changes."""
     data = _scenario().to_dict()
-    data["schema_version"] = 10
+    data["schema_version"] = 11
     before = copy.deepcopy(data)
     migrated = migrations.migrate(data)
-    assert CURRENT_SCHEMA_VERSION == 11 and migrated["schema_version"] == 11
-    before["schema_version"] = 11
+    assert CURRENT_SCHEMA_VERSION == 12 and migrated["schema_version"] == 12
+    before["schema_version"] = 12
     assert migrated == before
 
 

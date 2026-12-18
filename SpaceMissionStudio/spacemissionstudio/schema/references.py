@@ -176,7 +176,7 @@ def find_spacecraft_references(scenario: Scenario, name: str) -> list[Reference]
 
     refs.extend(Reference(path=path, resource_kind="spacecraft", name=name)
                 for path in operations.references(getattr(scenario, "operations", None), "spacecraft", name))
-    from . import links  # a link's ends (schema 11)
+    from . import links  # a link's ends (schema 12)
 
     refs.extend(Reference(path=path, resource_kind="spacecraft", name=name)
                 for path in links.references(getattr(scenario, "links", None), name))
@@ -205,7 +205,7 @@ def find_ground_station_references(scenario: Scenario, name: str) -> list[Refere
 
     refs.extend(Reference(path=path, resource_kind="ground_station", name=name)
                 for path in operations.references(getattr(scenario, "operations", None), "ground_station", name))
-    from . import links  # a link's ends (schema 11)
+    from . import links  # a link's ends (schema 12)
 
     refs.extend(Reference(path=path, resource_kind="ground_station", name=name)
                 for path in links.references(getattr(scenario, "links", None), name))

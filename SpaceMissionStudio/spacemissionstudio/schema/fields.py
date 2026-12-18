@@ -124,6 +124,7 @@ CHOICES = {
     ("OrbitIC", "type"): "ORBIT_IC_TYPES",
     ("OrbitIC", "anomaly_type"): "ANOMALY_TYPES",
     ("SensorConfig", "kind"): "SUPPORTED_SENSOR_KINDS",
+    ("SolarArrayConfig", "drive"): "SOLAR_ARRAY_DRIVES",
     ("ActuatorConfig", "kind"): "SUPPORTED_ACTUATOR_KINDS",
     ("SpacecraftConfig", "fsw_mode"): "SUPPORTED_FSW_MODES",
     ("RFLinkConfig", "antenna_pattern"): "SUPPORTED_ANTENNA_PATTERNS",

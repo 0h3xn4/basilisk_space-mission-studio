@@ -509,7 +509,7 @@ class ScenarioEditorWidget(QWidget):
         return group
 
     def _build_links_group(self) -> QGroupBox:
-        """Scenario › Links (schema 11, decision XL-1): crosslinks, downlinks and uplinks."""
+        """Scenario › Links (schema 12, decision XL-1): crosslinks, downlinks and uplinks."""
         group = QGroupBox("Links")
         layout = QVBoxLayout(group)
         self.link_list = LinkListWidget()
@@ -854,7 +854,7 @@ class ScenarioEditorWidget(QWidget):
 
             operations_schema.rename(self._operations, "spacecraft" if kind == "spacecraft" else "ground_station",
                                      node.config.name, config.name)
-            from ..schema import links as links_schema  # a link's ends follow too (schema 11)
+            from ..schema import links as links_schema  # a link's ends follow too (schema 12)
 
             renamed = copy.deepcopy(self.link_list.to_list())
             if links_schema.rename(renamed, node.config.name, config.name):

@@ -17,31 +17,31 @@ case; and how it was checked.
 
 Newest first.
 
-## 2026-12-18: Scenario schema version 11, links between two terminals, template 49 (decision XL-1)
+## 2026-12-18: Scenario schema version 12, links between two terminals, template 49 (decision XL-1)
 
 **No computed number of an existing template changes. The scenario
 hashes of the templates change.** The scenario file is now at schema
-version 11. Version 11 adds the optional list `links`: radio links
+version 12. Version 12 adds the optional list `links`: radio links
 between two terminals (spacecraft or ground stations), with range, range
 rate, light time, Doppler shift and rate, in view, margin, link closed
 and data volume as new series `link.<name>.<field>`. The migration from
-10 to 11 sets the version and changes nothing else, as the steps to 6
-to 10 did. A scenario without links saves no `links` key and records no
+11 to 12 sets the version and changes nothing else, as the steps to 6
+to 11 did. A scenario without links saves no `links` key and records no
 new series.
 
-The 48 templates are saved at version 11. In each template file, only
-the line `"schema_version": 10` changed to `"schema_version": 11`. No
+The 48 templates are saved at version 12. In each template file, only
+the line `"schema_version": 11` changed to `"schema_version": 12`. No
 existing template has a link. Both hashes of each template in
 `tests/data/scenario_hashes.json` change (96 values), and template 49 adds
 two. The file was recorded again with the computation of
 `tests/test_scenario_hashes.py`.
 
-| Template | Hash | Before (version 10) | After (version 11) |
+| Template | Hash | Before (version 11) | After (version 12) |
 |---|---|---|---|
-| 01 two-body circular orbit | saved text SHA-256 | `0b7f20230220...` | `6a725f003d6f...` |
-| 01 two-body circular orbit | scenario SHA-256 | `b886c43bf7da...` | `f750e052c4cb...` |
-| 48 Earth observation detailed thermal | saved text SHA-256 | `1ed6b2b9a6ca...` | `cb72dadf8fc5...` |
-| 48 Earth observation detailed thermal | scenario SHA-256 | `db85c24a468f...` | `baa84afdce53...` |
+| 01 two-body circular orbit | saved text SHA-256 | `6a725f003d6f...` | `4d56028b9a78...` |
+| 01 two-body circular orbit | scenario SHA-256 | `f750e052c4cb...` | `bef3de40b371...` |
+| 48 Earth observation detailed thermal | saved text SHA-256 | `cb72dadf8fc5...` | `ce5e2108c5f1...` |
+| 48 Earth observation detailed thermal | scenario SHA-256 | `baa84afdce53...` | `fd90a8cb8562...` |
 
 Template 49 (a relay in geostationary orbit, a formation crosslink and
 an uplink) is new, with its own baseline
@@ -51,15 +51,29 @@ its run: the link to the relay is in view 66.6 % of the day, with
 the relay to Berlin has a fixed 38 610 km range and a 19.9 dB margin.
 
 How it was checked: for each of the 48 templates, the version was set
-back to 10 in the saved text at version 11. The text then gives the
-recorded version 10 hash, and so does the canonical JSON. So the version
+back to 11 in the saved text at version 12. The text then gives the
+recorded version 11 hash, and so does the canonical JSON. So the version
 is the only difference. The golden output files of templates 01 to 48 do
 not change (`scripts/update_golden_outputs.py` reports no difference).
 The engine is checked by `tests/test_links.py`; the margin of the relay
 to Berlin was also computed by hand (19.9 dB).
 
-A file saved at version 11 does not open in SpaceMissionStudio 2.29.0 or
+A file saved at version 12 does not open in SpaceMissionStudio 2.29.0 or
 earlier. Every older file still opens.
+
+## 2026-12-18: Sun-tracking solar arrays (42 review I42-05, decisions SAD-1 to SAD-7)
+
+**No number changes for a scenario without a drive** (the golden files
+are byte for byte the same: an array without a drive is built as
+before). Schema version 11 adds a solar array's optional `drive`,
+`drive_max_rate_deg_s` and `drive_initial_angle_deg`, each written only
+when set; the 48 templates change only on their `schema_version` line.
+As at every schema step, that line changes each template's saved text
+and `scenario_sha256` (`tests/data/scenario_hashes.json` is recorded
+again, 96 values). A scenario with a drive records the new series
+`<sc>.solar_array.<array>.drive_angle` and, when it tracks the Sun,
+`.sun_angle`. Checked with `tests/test_array_drive.py` and the full
+suite.
 
 ## 2026-12-18: the altitude sweep example uses the app's sweep (decision LS-7)
 

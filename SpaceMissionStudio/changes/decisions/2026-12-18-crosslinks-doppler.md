@@ -1,7 +1,7 @@
 ## Links between two terminals (XL-1 to XL-6, 2026-12-18)
 
 - **Decision XL-1: a link is a scenario-level list `links` of
-  `LinkConfig` (schema 11), evaluated after the run by
+  `LinkConfig` (schema 12), evaluated after the run by
   `engine/links.py` from the recorded states, not by a Basilisk
   module.** Each link has a transmitter and a receiver (spacecraft or
   ground station, at least one spacecraft) and its own radio settings.

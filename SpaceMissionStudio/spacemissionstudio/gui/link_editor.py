@@ -17,7 +17,7 @@
 #
 
 """Scenario › Links: the scenario's radio links between two terminals
-(:class:`schema.links.LinkConfig`, schema 11, decision XL-1), a list with
+(:class:`schema.links.LinkConfig`, schema 12, decision XL-1), a list with
 Add and Remove and the selected link's form under it (:class:`InlineForm`,
 as the Monte Carlo lists).
 

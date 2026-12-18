@@ -54,6 +54,7 @@ import numpy as np
 
 from ..constants import CENTRAL_BODY_EQUATORIAL_RADIUS_KM, CENTRAL_BODY_J2, EARTH_GM_M3_S2
 from ..schema.epochs import parse_epoch_utc
+from . import progress as monitoring
 
 YEAR_DAYS = 365.25  # [day] the span the beta search covers, from the run's epoch
 _SEARCH_STEP_H = 6.0  # [h] the beta search's step
@@ -295,6 +296,8 @@ def fly(prepared, case, progress=None):
                                prepared.result)
     if progress is not None:
         progress(f"flying the {case.name} case at {case_flight.epoch.isoformat(timespec='minutes')}Z")
+    monitoring.report(monitoring.STAGE, f"flying the case's own orbit and attitude pass at "
+                      f"{case_flight.epoch.isoformat(timespec='minutes')}Z (Basilisk)")
     try:
         scenario.validate()
         result = _run(scenario)

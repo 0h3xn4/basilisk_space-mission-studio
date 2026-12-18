@@ -684,6 +684,8 @@ The **menu bar** at the top holds every command:
 | **Tools** | **3D Model...**, **Flight Software**, three submenus (below), **Link budget at a geometry...** ([Data handling and the downlink](#data-handling-and-the-downlink)), **Check a CCSDS file...**, **Reference Data...**, **Check reference data** and **Space-weather file of the run** ([Environment](#environment)) |
 | **Help** | **User Manual**, **How SpaceMissionStudio Computes** (the way from a scenario to a number), **PDF documents** (the folder of the PDF editions that the installer put on this computer), **Template files** (the folder of the built-in templates and the sample files they use, such as the camera mesh of template 43), **Keyboard shortcuts**, **Third-party licences...** and **About SpaceMissionStudio** (a small window with the version, the Basilisk version, the licence, and buttons for the third-party licences and this manual) |
 
+![The Help menu open on Home, with Template files highlighted between PDF documents and Keyboard shortcuts](docs/images/help_menu.png)
+
 The submenus of **Tools**:
 
 | Submenu | Items |
@@ -2753,6 +2755,9 @@ swings, and its motion pushes back on the attitude.
 | First mode, Damping ratio | The panel's first bending frequency with the spacecraft held still, and its damping as a fraction of critical |
 | Initial deflection, Initial rate | The hinge angle and rate at the start; positive turns the tip toward the cell side |
 | Generates power | Whether the panel's cells feed the power budget |
+| Drive | **fixed** (the default) or **Sun tracking**: see "Sun-tracking arrays" below |
+| Drive max rate | The fastest the drive turns, in deg/s (0.5 by default) |
+| Drive initial angle | The drive's angle at the start, about "Extends toward" (right hand); a fixed array is held turned by it |
 
 * **Dry mass includes the arrays.** The hub gets the remaining mass.
   Set the inertia of the spacecraft to that of the hub alone. The
@@ -2777,8 +2782,45 @@ The run records `<sc>.solar_array.<array>.deflection` and
 `.deflection_rate`, and `.power` for a panel that generates power.
 Template 27 shows all of it.
 
+#### Sun-tracking arrays
+
+Set **Drive** to **Sun tracking** to put a solar array drive at the root
+of the array. The drive turns the array about "Extends toward", so that
+its cell side faces the Sun as well as one axis allows. The array still
+bends on its hinge. The drive:
+
+* turns the short way, and never faster than **Drive max rate**. It
+  turns without end stops (a slip ring);
+* uses the true direction of the Sun, also in eclipse, whatever the
+  attitude control does;
+* stops while the Sun is within 0.5 deg of its axis, where no angle is
+  better than another;
+* pushes back on the spacecraft as it turns.
+
+One axis cannot always face the Sun. The smallest angle from the cells
+to the Sun is 90 deg less the angle between the Sun and the axis. To get
+the most power, turn the spacecraft so that the axis is across the Sun
+line. An example is an axis along the orbit normal at a low beta angle.
+
+A **fixed** drive with a **Drive initial angle** holds the array turned
+by that angle, for example to set a canted array. With **fixed** and 0
+(the defaults), the array is as before, and the file does not change.
+
+For an array with a drive, the run also records
+`<sc>.solar_array.<array>.drive_angle`, from -180 to 180 deg. For a
+Sun-tracking array, it records `.sun_angle`, the angle between the cell
+side and the Sun. Both are in the **Attitude** plots. The power, and the thermal model's faces of
+the array, follow the turned panel. Long runs carry the drive angle from
+segment to segment. The 3D view shows the model as built: its parts do
+not turn with the drive (or bend with the hinge).
+
+Sun-tracking arrays need `sun` in the third bodies of the gravity, and
+files that use a drive need SpaceMissionStudio 2.30.0 or later (schema
+version 11).
+
 Not modelled: more than one mode for each panel, twist, and panels that
-deploy or move by a motor during the run.
+deploy during the run. Nor are two-axis drives, end stops, and the
+drive's own power draw.
 
 ### Navigation error
 

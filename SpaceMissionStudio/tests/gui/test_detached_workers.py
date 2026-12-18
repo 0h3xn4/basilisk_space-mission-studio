@@ -102,8 +102,11 @@ def test_results_overview_still_shows_its_figures(qtbot):
     qtbot.addWidget(page)
     with qtbot.waitSignal(page.summarized, timeout=10000):  # [ms]
         page.set_run(ResultSet("demo"), "Run 1")
+        worker = page._worker
     assert not page.pending
-    qtbot.waitUntil(lambda: background_threads.detached_running() == 0, timeout=5000)  # [ms]
+    # This page's worker is let go. Not detached_running() == 0: a worker an
+    # earlier test in the same process started may still run (Windows CI).
+    qtbot.waitUntil(lambda: worker not in background_threads._DETACHED, timeout=5000)  # [ms]
 
 
 def test_reentry_section_deleted_while_it_estimates(qtbot, monkeypatch):

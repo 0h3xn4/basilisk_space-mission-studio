@@ -521,6 +521,9 @@
  "SolarArrayConfig": {
   "damping_ratio": "[-] of that mode",
   "deploy_direction_b": "body-frame direction from the hinge to the tip",
+  "drive": "one of SOLAR_ARRAY_DRIVES: \"fixed\", or \"sun_tracking\" (turned toward the Sun)",
+  "drive_initial_angle_deg": "[deg] the drive's angle at the start, about deploy_direction_b",
+  "drive_max_rate_deg_s": "[deg/s] the drive's fastest turn",
   "first_mode_hz": "[Hz] first bending frequency, hub held fixed",
   "hinge_position_b": "[m] body frame",
   "initial_deflection_deg": "[deg] about the hinge, positive toward normal_b",

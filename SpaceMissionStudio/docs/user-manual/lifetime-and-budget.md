@@ -72,6 +72,8 @@ same page:
    lifetime and the two rules at each altitude. For template 22: 400 km, 2.68 years;
    550 km, 17.29 years.
 
+   ![Lifetime against altitude for template 22 at 400, 450, 500 and 550 km, kept Sun-synchronous: the table with the inclination, re-entry date, lifetime and the two rules, and the plot of the lifetime against the altitude with the 5-year line](../images/lifetime_sweep.png)
+
 The sweep uses the **Solar activity**, the **Drag coefficient** and the
 **Look ahead** of the page. Each altitude starts from the start of the
 scenario, without a deorbit burn. The altitude is the semi-major axis

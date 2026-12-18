@@ -16,7 +16,7 @@
 #
 #
 
-"""Radio links between two terminals in the scenario file (schema 11,
+"""Radio links between two terminals in the scenario file (schema 12,
 decision XL-1): a crosslink between two spacecraft, a downlink from a
 spacecraft to a ground station, or an uplink from a station to a
 spacecraft. ``schema.scenario`` re-exports every name (audit CQ-08).

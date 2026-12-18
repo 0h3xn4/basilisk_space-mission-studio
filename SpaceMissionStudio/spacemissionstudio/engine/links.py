@@ -16,7 +16,7 @@
 #
 #
 
-r"""Radio links between two terminals, evaluated after the run (schema 11,
+r"""Radio links between two terminals, evaluated after the run (schema 12,
 :class:`schema.links.LinkConfig`, decision XL-1).
 
 For each link and each recorded sample of its spacecraft (the

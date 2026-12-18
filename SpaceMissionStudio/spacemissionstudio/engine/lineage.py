@@ -295,7 +295,7 @@ RULES: tuple[Rule, ...] = (
     Rule(rf"^{_GS}\.access_to_{_SC}\.(?:link_margin_db|antenna_off_boresight|link_closed)$", "sms_module",
          "data_handling._DownlinkGate", "{sc}DownlinkGate", function="engine.link_budget",
          docs=_DOCS_LINK, note="with no data handling: computed after the run from the access series"),
-    # Links between two terminals (schema 11, decision XL-1): computed after the run from both ends' states;
+    # Links between two terminals (schema 12, decision XL-1): computed after the run from both ends' states;
     # derived_from comes from the scenario's link (_link_sources).
     Rule(r"^link\.(?P<name>[^.]+)\.(?:range|range_rate|light_time|doppler|doppler_rate|in_view|margin|link_closed"
          r"|data_volume)$", "python_post", function="engine.links.add_to", docs=_DOCS_LINK,

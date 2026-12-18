@@ -170,7 +170,7 @@ For a gain table, the app finds the half-power beamwidth on a 0.05° grid.
 
 ## Links between two terminals
 
-A scenario's `links` (schema 11, decision XL-1) join any two terminals:
+A scenario's `links` (schema 12, decision XL-1) join any two terminals:
 two spacecraft, or a spacecraft and a ground station, in either
 direction. `engine/links.py` evaluates them after the run, from the
 recorded positions and velocities in the central body's inertial frame.

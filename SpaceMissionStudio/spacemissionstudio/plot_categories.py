@@ -379,6 +379,12 @@ def _solar_array_display(name: str) -> SeriesDisplay | None:
                               {"deflection_rate": "Deflection rate"})
     if field_name == "power":
         return SeriesDisplay(f"Solar Array Power: {array}", "Power", "W", 1.0, {"power": "Power"})
+    if field_name == "drive_angle":
+        return SeriesDisplay(f"Solar Array Drive Angle: {array}", "Drive angle", "deg", _RAD2DEG,
+                              {"drive_angle": "Drive angle"})
+    if field_name == "sun_angle":
+        return SeriesDisplay(f"Solar Array Sun Angle: {array}", "Sun angle", "deg", _RAD2DEG,
+                              {"sun_angle": "Angle to the Sun"})
     return None
 
 
@@ -391,7 +397,7 @@ def _data_handling_display(name: str) -> SeriesDisplay | None:
     return _DATA_HANDLING_DISPLAYS.get(field_name)
 
 
-# A link's series (engine.links, schema 11): leaf -> (title, axis title, display unit, factor).
+# A link's series (engine.links, schema 12): leaf -> (title, axis title, display unit, factor).
 _LINK_DISPLAYS = {
     "range": ("Range", "Range", "km", 0.001),
     "range_rate": ("Range Rate", "Range rate", "m/s", 1.0),

@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `11` |  |
+| `schema_version` | int | `12` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -815,6 +815,9 @@ A deployed solar array that flexes: a rigid flat panel on a torsional spring-dam
 | `initial_deflection_deg` | float | `0.0` | [deg] about the hinge, positive toward normal_b |
 | `initial_rate_deg_s` | float | `0.0` | [deg/s] |
 | `generates_power` | bool | `True` |  |
+| `drive` | str | `'fixed'` | one of SOLAR_ARRAY_DRIVES: "fixed", or "sun_tracking" (turned toward the Sun) |
+| `drive_max_rate_deg_s` | float | `0.5` | [deg/s] the drive's fastest turn |
+| `drive_initial_angle_deg` | float | `0.0` | [deg] the drive's angle at the start, about deploy_direction_b |
 
 ## SourcedValue
 
