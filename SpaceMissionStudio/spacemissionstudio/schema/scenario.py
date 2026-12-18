@@ -75,7 +75,6 @@ from .findings import Finding
 from .base import (CURRENT_SCHEMA_VERSION, MAX_NAME_CHARS, ScenarioValidationError, _NAME_FORBIDDEN,  # noqa: F401
                    _StructureError, _WINDOWS_RESERVED, _finite_vector, _is_direction_vector, _is_finite_number,
                    _prefixed, _require, name_error, problem_text)
-from ..constants import CENTRAL_BODY_EQUATORIAL_RADIUS_KM
 from .epochs import parse_epoch_utc
 from . import budgets as budgets_schema
 from . import operations as operations_schema
@@ -3043,7 +3042,7 @@ class Scenario:
             self.operations.validate(self)
         validate_links(self.links, [sc.name for sc in self.spacecraft], gs_names,
                        [body for body in self.gravity.third_body_perturbers if body != self.gravity.central_body],
-                       CENTRAL_BODY_EQUATORIAL_RADIUS_KM)
+                       SUPPORTED_CENTRAL_BODIES)  # each has a radius in constants (tests/test_links.py)
         # local import: schema.references only imports schema.scenario
         # under TYPE_CHECKING (never at runtime), so this has no real
         # import cycle to avoid -- kept local anyway, matching

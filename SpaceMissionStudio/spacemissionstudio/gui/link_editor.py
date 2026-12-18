@@ -113,33 +113,36 @@ class LinkEditorDialog(QDialog):
         self.rx_antenna_gain_dbi = precise_spin(-50.0, 100.0, item.rx_antenna_gain_dbi, decimals=2, step=1.0)
         self.rx_antenna_gain_dbi.setToolTip("Receive antenna gain toward the transmitter.")
         form.addRow("Receive antenna gain [dBi]", self.rx_antenna_gain_dbi)
+        # Two columns, so the form fits a 1280 x 720 screen (tests/gui/test_dialogs_fit_the_screen.py):
+        # the ends and the radio on the left, the receiver, the data and the line of sight on the right.
+        right = QFormLayout()
         self.system_noise_temp_k = precise_spin(0.1, 1.0e5, item.system_noise_temp_k, decimals=2, step=10.0)
         self.system_noise_temp_k.setToolTip("Receiver system noise temperature. Lower is a quieter receiver.")
-        form.addRow("System noise temperature [K]", self.system_noise_temp_k)
+        right.addRow("System noise temperature [K]", self.system_noise_temp_k)
         self.data_rate_mbps = precise_spin(1.0e-6, 1.0e6, 0.0, decimals=6, step=1.0)
         set_file_value(self.data_rate_mbps, item.data_rate_bps, _MBPS)
         self.data_rate_mbps.setToolTip("Data rate while the link closes; the data volume counts it. Shown in "
                                        "Mbit/s, saved in bit/s (data_rate_bps).")
-        form.addRow("Data rate [Mbit/s]", self.data_rate_mbps)
+        right.addRow("Data rate [Mbit/s]", self.data_rate_mbps)
         self.implementation_loss_db = precise_spin(0.0, 50.0, item.implementation_loss_db, decimals=2, step=0.5)
         self.implementation_loss_db.setToolTip("A fixed allowance for polarization, cable and implementation "
                                                "losses.")
-        form.addRow("Implementation loss [dB]", self.implementation_loss_db)
+        right.addRow("Implementation loss [dB]", self.implementation_loss_db)
         self.required_ebno_db = precise_spin(-50.0, 50.0, item.required_ebno_db, decimals=2, step=0.5)
         self.required_ebno_db.setToolTip("The Eb/N0 the receiver's modulation and coding need. The margin is the "
                                          "computed Eb/N0 minus this value.")
-        form.addRow("Required Eb/N0 [dB]", self.required_ebno_db)
+        right.addRow("Required Eb/N0 [dB]", self.required_ebno_db)
 
         self.light_time_check = QCheckBox("Correct for the light time")
         self.light_time_check.setChecked(item.light_time)
         self.light_time_check.setToolTip("The receiver at each sample's time, the transmitter where it was when "
                                          "the signal left it. Off: both at the same time.")
-        form.addRow("", self.light_time_check)
+        right.addRow("", self.light_time_check)
         self.grazing_altitude_km = precise_spin(0.0, 1000.0, item.grazing_altitude_km, decimals=1, step=10.0)
         self.grazing_altitude_km.setToolTip("Between two spacecraft, the central body blocks a line of sight that "
                                             "passes lower than this above its equatorial radius (an allowance "
                                             "for the atmosphere). A ground end uses its station's elevation mask.")
-        form.addRow("Grazing altitude [km]", self.grazing_altitude_km)
+        right.addRow("Grazing altitude [km]", self.grazing_altitude_km)
 
         self.occulting_list = QListWidget()
         set_role(self.occulting_list, role="checklist")
@@ -166,8 +169,11 @@ class LinkEditorDialog(QDialog):
         holder_layout.setContentsMargins(0, 0, 0, 0)
         holder_layout.addWidget(self.occulting_list)
         holder_layout.addWidget(self.no_bodies_label)
-        form.addRow("Also blocked by", holder)
-        layout.addLayout(form)
+        right.addRow("Also blocked by", holder)
+        columns = QHBoxLayout()
+        columns.addLayout(form)
+        columns.addLayout(right)
+        layout.addLayout(columns)
         finish_form(self)
         self.resize(self.sizeHint())
 

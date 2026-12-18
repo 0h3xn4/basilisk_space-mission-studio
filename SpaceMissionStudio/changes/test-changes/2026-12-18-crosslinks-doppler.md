@@ -6,6 +6,8 @@
 | `gui/test_home.py::test_every_template_has_a_card_with_its_type_orbit_and_first_sentence` | 48 template files | 49 | template 49 is new |
 | `gui/test_home.py` (the filter test) | "6 of 48", then 48 cards | "6 of 49", then 49 cards | template 49 is new; "monte carlo" still finds the same six |
 | `test_monte_carlo_statistics.py::test_no_template_has_a_false_finding` | 48 templates | 49 | template 49 is new |
+| `gui/test_workspace.py::test_the_areas_and_what_they_hold` | the Scenario tree's pages without Links | "Links" after the ground stations | the new Links page |
+| `gui/test_dialogs_fit_the_screen.py` (`_FACTORIES`) | no entry for `link_editor.LinkEditorDialog` | an entry that opens template 49's first link | every dialog class needs one (`test_every_dialog_class_is_checked`) |
 | `gui/test_field_editability.py` | `EditorPage` knows no Links page; no page claims `LinkConfig` | `EditorPage` reaches `editor.links_page` as "links"; the new page "links" (template 49) claims `Scenario.links` and every `LinkConfig` field | the new fields need a form row (`test_every_field_has_a_page_or_a_reason`) |
 
 New: `tests/test_links.py` (the light time against its closed form, the

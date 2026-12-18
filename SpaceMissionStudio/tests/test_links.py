@@ -226,6 +226,15 @@ def test_add_to_names_the_series_as_series_names_predicts():
     assert set(produced) <= set(series_names.expected_series_names(scenario))
 
 
+def test_every_body_a_link_can_name_has_a_radius():
+    """The schema lets a link name any supported third body as occulting;
+    the engine finds each one's radius."""
+    from spacemissionstudio.constants import CENTRAL_BODY_EQUATORIAL_RADIUS_KM
+    from spacemissionstudio.schema.scenario import SUPPORTED_CENTRAL_BODIES
+
+    assert all(body in CENTRAL_BODY_EQUATORIAL_RADIUS_KM for body in SUPPORTED_CENTRAL_BODIES)
+
+
 def test_the_run_records_what_the_links_need():
     """Stations at a link's end and its occulting bodies are recorded;
     a scenario without links needs nothing."""

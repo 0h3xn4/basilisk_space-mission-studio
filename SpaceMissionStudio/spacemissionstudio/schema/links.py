@@ -88,7 +88,8 @@ class LinkConfig:
 
     def validate(self, spacecraft_names, station_names, third_bodies, radii) -> None:
         """Checks the link against the scenario's spacecraft and station
-        names, its third bodies and the radii [km] the app knows."""
+        names, its third bodies and ``radii``, the bodies whose radius the
+        app knows (``constants.CENTRAL_BODY_EQUATORIAL_RADIUS_KM``)."""
         where = f"links[{self.name}]"
         problem = name_error("link", self.name)
         _require(problem is None, problem or "")
