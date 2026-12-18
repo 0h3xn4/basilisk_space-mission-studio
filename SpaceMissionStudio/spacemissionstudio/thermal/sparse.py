@@ -30,9 +30,19 @@ conjugate gradient method with a Jacobi (diagonal) preconditioner solves
 it. The secant is exact for the flow (``h (T_j - T_i)`` is the link's
 heat) and close to the true derivative near the solution, so Newton still
 converges; the solver checks it does.
+
+No step calls into BLAS or LAPACK with a matrix (``@`` on a matrix,
+``np.linalg.inv``): numpy's OpenBLAS runs those on its own thread pool,
+and when other processes keep the processors busy (a parallel test run,
+a Monte Carlo batch) its threads wait on one another, so one 186-node
+inverse took 0.7 s instead of 2.5 ms and template 48's analysis took
+five times as long. The preconditioner's inverse is made by Gauss-Jordan
+elimination in numpy's own loops and applied with ``np.einsum``.
 """
 
 from __future__ import annotations
+
+import math
 
 import numpy as np
 
@@ -67,14 +77,14 @@ def solve_spd(diagonal: np.ndarray, i: np.ndarray, j: np.ndarray, g: np.ndarray,
     jacobi = diagonal + degree
     if np.any(jacobi <= 0.0):
         raise SparseSolveError("a node has no capacity, no emission and no link")
-    norm_b = float(np.linalg.norm(rhs))
+    norm_b = math.sqrt(float(rhs @ rhs))  # np.linalg.norm's value, without its overhead
     if norm_b == 0.0:
         return np.zeros(m)
     if preconditioner is not None and preconditioner.usable(m):
         inverse = preconditioner.inverse_for(diagonal, i, j, g)
 
         def precondition(r: np.ndarray) -> np.ndarray:
-            return inverse @ r
+            return np.einsum("ij,j->i", inverse, r)  # not BLAS: no thread pool (module docstring)
     else:
         preconditioner = None
         scale = 1.0 / jacobi
@@ -92,7 +102,7 @@ def solve_spd(diagonal: np.ndarray, i: np.ndarray, j: np.ndarray, g: np.ndarray,
     rz = float(r @ z)
     limit = max(2000, int(MAX_ITERATIONS_FACTOR * np.sqrt(m)))
     for count in range(limit):
-        if float(np.linalg.norm(r)) <= TOLERANCE * norm_b:
+        if math.sqrt(float(r @ r)) <= TOLERANCE * norm_b:
             if preconditioner is not None:
                 preconditioner.used(count)
             return x
@@ -107,7 +117,7 @@ def solve_spd(diagonal: np.ndarray, i: np.ndarray, j: np.ndarray, g: np.ndarray,
         rz_new = float(r @ z)
         p = z + (rz_new / rz) * p
         rz = rz_new
-    if float(np.linalg.norm(r)) <= 1.0e3 * TOLERANCE * norm_b:
+    if math.sqrt(float(r @ r)) <= 1.0e3 * TOLERANCE * norm_b:
         return x
     raise SparseSolveError(f"the conjugate gradients did not converge in {limit} iterations")
 
@@ -142,7 +152,7 @@ class Preconditioner:
             np.add.at(matrix, (j, j), g)
             np.add.at(matrix, (i, j), -g)
             np.add.at(matrix, (j, i), -g)
-            self.inverse = np.linalg.inv(matrix)
+            self.inverse = spd_inverse(matrix)
             self.inverse = 0.5 * (self.inverse + self.inverse.T)  # symmetric to rounding
             self.stale = False
         return self.inverse
@@ -150,6 +160,23 @@ class Preconditioner:
     def used(self, iterations: int) -> None:
         if iterations > self.REFRESH_ITERATIONS:
             self.stale = True
+
+
+def spd_inverse(matrix: np.ndarray) -> np.ndarray:
+    """The inverse of a symmetric positive definite ``matrix`` by
+    Gauss-Jordan elimination without pivoting (a positive definite matrix
+    needs none), in numpy's own loops instead of LAPACK's thread pool
+    (module docstring): about 8 ms for 186 nodes."""
+    a = np.array(matrix, dtype=float)
+    for k in range(a.shape[0]):
+        pivot = 1.0 / a[k, k]
+        row = a[k] * pivot
+        column = a[:, k].copy()
+        a -= np.multiply.outer(column, row)
+        a[k] = row
+        a[:, k] = -column * pivot
+        a[k, k] = pivot
+    return a
 
 
 def secant_radiation(i: np.ndarray, j: np.ndarray, ea: np.ndarray, sigma: float,

@@ -318,6 +318,56 @@ def test_the_kept_inverse_gives_the_same_solution_as_the_diagonal():
     assert np.allclose(stale, sparse.solve_spd(diagonal * 1.3, i, j, g, rhs), rtol=0.0, atol=1e-9)
 
 
+def test_the_kept_inverse_stays_off_the_blas_thread_pool(monkeypatch):
+    """The preconditioner is made and applied without LAPACK or a BLAS
+    matrix product (``thermal.sparse`` docstring): numpy's OpenBLAS runs
+    those on a thread pool whose threads wait on one another when other
+    processes keep the processors busy, which made template 48's analysis
+    five times slower in a parallel test run. A kept inverse of a
+    186-node meshed network is made with ``np.linalg`` switched off."""
+    from spacemissionstudio.thermal import sparse
+
+    def refused(*_args, **_kwargs):
+        raise AssertionError("np.linalg in the sparse solve")
+
+    for name in ("inv", "solve", "cholesky", "lstsq", "pinv"):
+        monkeypatch.setattr(np.linalg, name, refused)
+    rng = np.random.default_rng(4)
+    m = 186
+    i = np.concatenate([np.arange(m - 1), rng.integers(0, m, 3 * m)])
+    j = np.concatenate([np.arange(1, m), rng.integers(0, m, 3 * m)])
+    g = rng.uniform(0.01, 2.0, len(i))
+    diagonal = rng.uniform(1e-3, 0.1, m)
+    rhs = rng.normal(size=m)
+    kept = sparse.Preconditioner()
+    assert kept.usable(m)
+    x = sparse.solve_spd(diagonal, i, j, g, rhs, kept)
+    assert kept.inverse is not None
+    residual = rhs - (diagonal * x - sparse.flow_in(i, j, g, x))
+    assert float(np.sqrt(residual @ residual)) <= 1e-9 * float(np.sqrt(rhs @ rhs))
+
+
+def test_the_gauss_jordan_inverse_matches_the_exact_inverse():
+    """``sparse.spd_inverse`` inverts a symmetric positive definite matrix
+    (capacity diagonal plus a conductor Laplacian) to rounding."""
+    from spacemissionstudio.thermal import sparse
+
+    rng = np.random.default_rng(5)
+    m = 40
+    matrix = np.diag(rng.uniform(0.01, 1.0, m))
+    for _ in range(3 * m):
+        a, b = rng.integers(0, m, 2)
+        if a != b:
+            w = rng.uniform(0.1, 3.0)
+            matrix[a, a] += w
+            matrix[b, b] += w
+            matrix[a, b] -= w
+            matrix[b, a] -= w
+    inverse = sparse.spd_inverse(matrix)
+    assert np.allclose(inverse @ matrix, np.eye(m), rtol=0.0, atol=1e-10)
+    assert np.allclose(inverse, np.linalg.inv(matrix), rtol=1e-10, atol=1e-12)
+
+
 def test_the_api_always_meshes_a_generated_model():
     """``api.thermal_model`` meshes every node at the suggested size and
     refuses to make a lumped model (TM-09)."""
