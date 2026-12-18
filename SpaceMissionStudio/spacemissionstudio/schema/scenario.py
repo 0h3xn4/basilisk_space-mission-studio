@@ -1456,7 +1456,7 @@ class AttitudeEntryConfig:
         _require(self.start in ATTITUDE_ENTRY_STARTS,
                  f"{where}: start {self.start!r} must be one of {ATTITUDE_ENTRY_STARTS}")
         if self.start == "time":
-            _require(_is_finite_number(self.time_s) and self.time_s >= 0.0,
+            _require(self.time_s is not None and _is_finite_number(self.time_s) and self.time_s >= 0.0,
                      f"{where}: a 'time' entry needs time_s, the seconds after the start of the run (0 or more)")
         else:
             _require(self.time_s is None, f"{where}: only a 'time' entry takes time_s")

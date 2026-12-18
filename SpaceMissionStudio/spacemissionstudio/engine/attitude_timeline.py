@@ -68,6 +68,7 @@ before: a pass event comes at most one dynamics step late (decision AT-6).
 from __future__ import annotations
 
 import math
+from typing import Any
 
 import numpy as np
 from Basilisk.architecture import messaging, sysModel
@@ -148,9 +149,9 @@ class AttitudeTimelineReference(sysModel.SysModel):
         self.centralInMsg = messaging.SpicePlanetStateMsgReader()  # the central body, if linked
         self.sunInMsg = messaging.SpicePlanetStateMsgReader()  # the Sun, if a target or event needs it
         self.eclipseInMsg = messaging.EclipseMsgReader()  # the spacecraft's sunlight, for eclipse events
-        self.bodyInMsgs: dict[str, object] = {}  # SPICE body name -> SpicePlanetStateMsgReader
-        self.spacecraftInMsgs: dict[str, object] = {}  # other spacecraft -> SCStatesMsgReader
-        self.accessInMsgs: dict[str, object] = {}  # station -> AccessMsgReader (pass events)
+        self.bodyInMsgs: dict[str, Any] = {}  # SPICE body name -> SpicePlanetStateMsgReader
+        self.spacecraftInMsgs: dict[str, Any] = {}  # other spacecraft -> SCStatesMsgReader
+        self.accessInMsgs: dict[str, Any] = {}  # station -> AccessMsgReader (pass events)
         self.stations: dict[str, np.ndarray] = {}  # station -> [m] position in the central body's frame
         self.attRefOutMsg = messaging.AttRefMsg()
 
@@ -222,10 +223,12 @@ class AttitudeTimelineReference(sysModel.SysModel):
         secondary_n = self._direction(entry.secondary_target, dt, state)
         if norm(cross(primary_n, secondary_n)) < PARALLEL_LIMIT_RAD:
             degenerate.append(True)
-            secondary_n = self._last_secondary_n
-            if secondary_n is None or norm(cross(primary_n, secondary_n)) < PARALLEL_LIMIT_RAD:
+            last = self._last_secondary_n
+            if last is None or norm(cross(primary_n, last)) < PARALLEL_LIMIT_RAD:
                 helper = np.eye(3)[int(np.argmin(np.abs(primary_n)))]
                 secondary_n = unit(cross(primary_n, helper))
+            else:
+                secondary_n = last
         elif dt == 0.0:
             self._last_secondary_n = secondary_n
         return triad_dcm(np.asarray(entry.primary_axis_b, dtype=float), np.asarray(entry.secondary_axis_b, dtype=float),
@@ -377,6 +380,8 @@ def build(scSim, task_name: str, tag: str, entries: list, nav, mu: float, centra
     to ``task_name``. The spacecraft targets and the pass events are linked
     later, by :func:`link_spacecraft` and :func:`link_access`, when every
     spacecraft and access message exists."""
+    body_state_msgs = body_state_msgs or {}
+    station_positions = station_positions or {}
     module = AttitudeTimelineReference(f"{tag}_attitudeTimeline", entries, mu)
     module.transInMsg.subscribeTo(nav.transOutMsg)
     module.attInMsg.subscribeTo(nav.attOutMsg)

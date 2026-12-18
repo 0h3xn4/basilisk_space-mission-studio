@@ -338,8 +338,12 @@ def _attitude_entries(series: TimeSeries, spacecraft: str) -> list[Event]:
     events = []
     for number in sorted({int(round(v)) for v in values if np.isfinite(v) and v >= 0.5}):
         label = f"{_ATTITUDE_LABEL}{number}"
-        events += _spans(series, np.rint(values) == number, lambda f, la, lb=label: Event(
-            MODE, spacecraft, *edge_times(series.time_s, f, la), lb, "attitude timeline", note="attitude timeline"))
+
+        def entry_event(first: int, last: int, label: str = label) -> Event:
+            return Event(MODE, spacecraft, *edge_times(series.time_s, first, last), label, "attitude timeline",
+                         note="attitude timeline")
+
+        events += _spans(series, np.rint(values) == number, entry_event)
     return events
 
 

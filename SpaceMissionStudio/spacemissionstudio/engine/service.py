@@ -91,6 +91,7 @@ from . import (atmosphere_tables, attitude_timeline, build_journal, data_handlin
                gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, kernels, landmark_navigation, lineage, link_budget, long_run,
                optical_navigation, orbit_maintenance, pipeline, pipeline_export, planet_rotation, polyhedron, roe_formation, seeds,
                shadows, small_bodies, solar_arrays, solar_degradation, time_system, tle)
+from .attitude_timeline import AttitudeTimelineReference
 from .findings import Finding
 from .initial_orbit import orbit_ic_to_rv as _orbit_ic_to_rv
 from .mean_elements import cl_mean_osc_map
@@ -975,7 +976,7 @@ class _SpacecraftHandle:
     comms_power_sink: object | None = None  # the simplePowerSink.SimplePowerSink() itself, or None
     comms_pointing_arbitrator: object | None = None  # set once the deferred pass runs; owns tLog/modeLog/pointingErrorDegLog
     plan_executor: object | None = None  # operations.execution.ExecutorHandle when the run flies a plan
-    attitude_timeline: object | None = None  # engine.attitude_timeline.AttitudeTimelineReference (fsw_mode)
+    attitude_timeline: AttitudeTimelineReference | None = None  # only with fsw_mode attitudeTimeline
     # engine.data_handling: the live link gate (rf_link with data_handling or
     # an antenna pattern) and the data chain (data_handling), both built in
     # a deferred pass once the access messages exist.
@@ -2545,7 +2546,10 @@ class SimulationService:
     def _connect_attitude_timelines(self, ctx: _BuildContext) -> None:
         """Link each attitude timeline's spacecraft targets and pass events, now that every spacecraft
         and access message exists."""
-        state_msgs = {name: handle.sc_object.scStateOutMsg for name, handle in self._handles.items()}
+        state_msgs = {}
+        for name, handle in self._handles.items():
+            sc_object: Any = handle.sc_object
+            state_msgs[name] = sc_object.scStateOutMsg
         for name, handle in self._handles.items():
             if handle.attitude_timeline is None:
                 continue
@@ -3830,6 +3834,32 @@ class SimulationService:
 
         self._add_mission_results(result, name, handle)
 
+    def _add_solar_array_results(self, result: ResultSet, name: str, arrays) -> None:
+        """Each flexible array's deflection and power, and each driven array's drive angle and Sun angle."""
+        for array_name, recorder, power_recorder in zip(arrays.names, arrays.state_recorders,
+                                                        arrays.power_recorders):
+            prefix = f"{name}.solar_array.{array_name}"
+            array_t_s = recorder.times() * macros.NANO2SEC
+            result.add(TimeSeries(f"{prefix}.deflection", array_t_s, ("deflection",),
+                                   np.asarray(recorder.theta, dtype=float), units="rad"))
+            result.add(TimeSeries(f"{prefix}.deflection_rate", array_t_s, ("deflection_rate",),
+                                   np.asarray(recorder.thetaDot, dtype=float), units="rad/s"))
+            if power_recorder is not None:  # the panel runs before the spacecraft (SIM-06)
+                power_t_s, kept = self._state_times(power_recorder.times())
+                result.add(TimeSeries(f"{prefix}.power", power_t_s, ("power",),
+                                       np.asarray(power_recorder.netPower, dtype=float).reshape(-1)[kept],
+                                       units="W"))
+        for array_name, drive_recorder, drive in zip(arrays.names, arrays.drive_recorders, arrays.drives):
+            prefix = f"{name}.solar_array.{array_name}"
+            if drive_recorder is not None:  # an array with a drive (engine.array_drive)
+                angle = np.asarray(drive_recorder.theta, dtype=float)
+                result.add(TimeSeries(f"{prefix}.drive_angle", drive_recorder.times() * macros.NANO2SEC,
+                                       ("drive_angle",), np.remainder(angle + np.pi, 2.0 * np.pi) - np.pi,
+                                       units="rad"))
+            if drive is not None and drive.tLog:  # a Sun-tracking one
+                result.add(TimeSeries(f"{prefix}.sun_angle", np.asarray(drive.tLog), ("sun_angle",),
+                                       np.asarray(drive.sunAngleLog, dtype=float), units="rad"))
+
     def _add_mission_results(self, result: ResultSet, name: str, handle) -> None:
         """The spacecraft's plan, comms pointing, flexible arrays, live link and data handling."""
         if handle.plan_executor is not None:
@@ -3850,30 +3880,7 @@ class SimulationService:
                 result.add(series)
 
         if handle.solar_arrays is not None:
-            arrays = handle.solar_arrays
-            for array_name, recorder, power_recorder in zip(arrays.names, arrays.state_recorders,
-                                                            arrays.power_recorders):
-                prefix = f"{name}.solar_array.{array_name}"
-                array_t_s = recorder.times() * macros.NANO2SEC
-                result.add(TimeSeries(f"{prefix}.deflection", array_t_s, ("deflection",),
-                                       np.asarray(recorder.theta, dtype=float), units="rad"))
-                result.add(TimeSeries(f"{prefix}.deflection_rate", array_t_s, ("deflection_rate",),
-                                       np.asarray(recorder.thetaDot, dtype=float), units="rad/s"))
-                if power_recorder is not None:  # the panel runs before the spacecraft (SIM-06)
-                    power_t_s, kept = self._state_times(power_recorder.times())
-                    result.add(TimeSeries(f"{prefix}.power", power_t_s, ("power",),
-                                           np.asarray(power_recorder.netPower, dtype=float).reshape(-1)[kept],
-                                           units="W"))
-            for array_name, drive_recorder, drive in zip(arrays.names, arrays.drive_recorders, arrays.drives):
-                prefix = f"{name}.solar_array.{array_name}"
-                if drive_recorder is not None:  # an array with a drive (engine.array_drive)
-                    angle = np.asarray(drive_recorder.theta, dtype=float)
-                    result.add(TimeSeries(f"{prefix}.drive_angle", drive_recorder.times() * macros.NANO2SEC,
-                                           ("drive_angle",), np.remainder(angle + np.pi, 2.0 * np.pi) - np.pi,
-                                           units="rad"))
-                if drive is not None and drive.tLog:  # a Sun-tracking one
-                    result.add(TimeSeries(f"{prefix}.sun_angle", np.asarray(drive.tLog), ("sun_angle",),
-                                           np.asarray(drive.sunAngleLog, dtype=float), units="rad"))
+            self._add_solar_array_results(result, name, handle.solar_arrays)
 
         if handle.link_gate is not None:
             gate = handle.link_gate
