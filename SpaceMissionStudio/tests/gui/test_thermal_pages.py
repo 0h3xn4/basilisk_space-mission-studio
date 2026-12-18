@@ -111,7 +111,7 @@ def test_generate_fills_the_tables_from_the_3d_model_and_keeps_the_rest(qtbot, m
     qtbot.addWidget(group)
     group._on_generate()
     dialog = group.generate_dialog  # TG-01: Generate opens its dialog; accept its preview
-    qtbot.waitUntil(dialog.generate_button.isEnabled, timeout=60000)
+    qtbot.waitUntil(lambda: dialog.generate_button.isEnabled() and not dialog.busy(), timeout=60000)
     dialog.accept()
     made = group.to_config()
     assert [n.name for n in made.nodes] == [n.name for n in generate.generate(sc, _TEMPLATE.parent).thermal.nodes]

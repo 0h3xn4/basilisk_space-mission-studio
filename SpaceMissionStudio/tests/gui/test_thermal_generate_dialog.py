@@ -26,7 +26,7 @@ import pytest
 from PySide6.QtCore import Qt
 
 from spacemissionstudio.gui.thermal_generate_dialog import (CONDUCTIVITY, ELEMENT, INCLUDE, NODE, PART,
-                                                            GenerateThermalDialog)
+                                                            PREVIEW_DELAY_MS, GenerateThermalDialog)
 from spacemissionstudio.schema import load_scenario
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -121,3 +121,19 @@ def test_the_preview_is_shown_within_the_gui_threads_budget(qtbot, dialog):
     dialog.edges_check.setChecked(False)
     _settled(qtbot, dialog)
     assert [t.name for t in dialog.preview.figure.data] == ["elements"]
+
+
+@pytest.mark.parametrize("close", ["reject", "accept"])
+def test_closing_starts_and_shows_no_preview_after_it(qtbot, dialog, close):
+    """A change just before Cancel or Generate left the preview's timer
+    running: its preview started in the closed dialog (decision K44-14).
+    After the close nothing is started, waiting or wanted."""
+    started = []
+    dialog._worker.request = lambda job: started.append(job)
+    dialog.edges_check.setChecked(False)  # a worker job for the drawing, still wanted
+    dialog.contacts_check.setChecked(False)  # the timer runs
+    assert dialog.busy()
+    getattr(dialog, close)()
+    assert not dialog.busy()
+    qtbot.wait(2 * PREVIEW_DELAY_MS)
+    assert started == [] and not dialog.busy()
