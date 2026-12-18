@@ -484,7 +484,11 @@ def _periodic_start(network: Network, loads_: Loads, start_s: float, period_s: f
         rho = _contraction(means)
         residual = change / (1.0 - rho) if rho is not None else change
         on = run.heater_on[-1]
-        left = f"{residual:.3g} K left to go" if np.isfinite(residual) else "nothing to compare with yet"
+        if np.isfinite(residual):
+            left = f"{residual:.3g} K left to go"
+        else:
+            left = "restarted after the jump ahead, nothing to compare with yet" if jump["last"] is not None and \
+                len(means) == 1 else "nothing to compare with yet"
         progress.report(progress.ORBIT, f"orbit {count} of at most {max_orbits}: {left} (tolerance {tolerance_k:g} K)",
                         orbit=count, max_orbits=max_orbits, residual_k=residual, tolerance_k=tolerance_k)
         if residual < tolerance_k and before is not None and (rho is not None or count >= max_orbits):
@@ -494,6 +498,8 @@ def _periodic_start(network: Network, loads_: Loads, start_s: float, period_s: f
         if step is not None:
             t0, before = end.copy(), None
             named.jump(t0, judged, step)  # a jump: the next orbit restarts its BDF2 history
+            progress.report(progress.STAGE, f"jumping ahead along the slow drift: up to {float(np.max(np.abs(step))):.3g} K "
+                            "(extrapolated from the last orbits)")
             jump["last"] = step
             means.clear()
         else:  # a plain orbit, carrying the BDF2 history

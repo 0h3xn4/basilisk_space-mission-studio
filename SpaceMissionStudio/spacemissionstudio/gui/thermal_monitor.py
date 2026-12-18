@@ -298,6 +298,12 @@ class SolveMonitor(QWidget):
         self.log_view.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)  # never sideways
         self.log_view.setAccessibleName("Solve log")
         right_layout.addWidget(self.log_view, 1)
+        # The log keeps its newest line in sight, also when re-wrapping on a resize grows it, until the user
+        # scrolls up to read an older line; scrolling back to the end follows again.
+        self._following = True
+        bar = self.log_view.verticalScrollBar()
+        bar.valueChanged.connect(self._log_scrolled)
+        bar.rangeChanged.connect(self._log_grew)
         split.addWidget(right)
         split.setStretchFactor(0, 1)
         split.setStretchFactor(1, 1)
@@ -310,6 +316,8 @@ class SolveMonitor(QWidget):
         """A solve of ``cases`` of ``spacecraft`` on ``run_name`` starts."""
         self.cases = [CaseProgress(name) for name in cases]
         self.lines = []
+        self.log_view.clear()  # a new solve, a new log
+        self._following = True
         self.running = True
         self.outcome = ""
         self.spacecraft, self.run_name = spacecraft, run_name
@@ -373,6 +381,13 @@ class SolveMonitor(QWidget):
         return self.strip.elapsed_s()
 
     # -- showing ------------------------------------------------------------------------------------------------
+
+    def _log_scrolled(self, value: int) -> None:
+        self._following = value >= self.log_view.verticalScrollBar().maximum() - 4
+
+    def _log_grew(self, _low: int, high: int) -> None:
+        if self._following:
+            self.log_view.verticalScrollBar().setValue(high)
 
     def _log(self, seconds: float, text: str) -> None:
         line = f"[{_stamp(seconds)}] {text}"

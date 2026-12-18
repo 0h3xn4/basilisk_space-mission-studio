@@ -82,6 +82,32 @@ def test_the_monitor_follows_the_events_of_a_solve(qtbot, tmp_path):
     assert text.rstrip().endswith("Cancelled after 1 of 2 cases (0:09).")
 
 
+def test_the_log_follows_its_newest_line_unless_scrolled_up(qtbot):
+    """The log keeps its newest line in sight as a solve runs, and stays
+    where the user scrolled to read an older one."""
+    from spacemissionstudio.gui.thermal_monitor import SolveMonitor
+
+    monitor = SolveMonitor()
+    qtbot.addWidget(monitor)
+    monitor.resize(1200, 600)
+    monitor.show()
+    monitor.start("microsat-1", "Run 2", ["nominal"], size_heaters=False)
+    bar = monitor.log_view.verticalScrollBar()
+    for orbit in range(1, 80):
+        monitor.on_event(_event(progress.ORBIT, f"orbit {orbit} of at most 50: a long line that wraps " * 2,
+                                "nominal", 0, 1, orbit * 0.1, orbit=orbit, max_orbits=80, residual_k=1.0,
+                                tolerance_k=0.01))
+    assert bar.maximum() > 0 and bar.value() == bar.maximum()
+    monitor.resize(700, 600)  # narrower: the lines wrap again and the log grows
+    qtbot.wait(50)
+    assert bar.value() == bar.maximum()
+    bar.setValue(0)
+    monitor.on_event(_event(progress.STAGE, "solving the run window", "nominal", 0, 1, 9.0))
+    assert bar.value() == 0
+    monitor.start("microsat-1", "Run 3", ["hot"], size_heaters=False)  # the next solve starts a new log
+    assert monitor.log_view.blockCount() == 1 and monitor.log_view.toPlainText().startswith("[00:00.0] solve of")
+
+
 def test_the_outcome_says_what_failed():
     from spacemissionstudio.gui.thermal_monitor import outcome_text
 
