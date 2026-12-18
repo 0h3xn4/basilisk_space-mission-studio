@@ -109,6 +109,8 @@ def test_the_log_follows_its_newest_line_unless_scrolled_up(qtbot):
 
 
 def test_the_outcome_says_what_failed():
+    """The line at the end of a solve counts the cases solved, names each
+    case that failed with its reason, and says when the user cancelled."""
     from spacemissionstudio.gui.thermal_monitor import outcome_text
 
     assert outcome_text(4, [], False, 226.0, 4) == "Solved 4 cases in 3:46."
