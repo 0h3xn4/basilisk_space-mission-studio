@@ -75,3 +75,13 @@ rotating-frame results, one template, no station keeping yet.
   step a 120-day Sun-Earth run takes about 50 s instead of 5 s for no
   accuracy that matters 1.5 million km out. Checks of every other
   scenario are unchanged.
+- **LP-12: the orbit type control's TLE button says "TLE"**; its tooltip,
+  the type list and every message keep "Two-Line Element (TLE)". The
+  libration page's frame line wraps. **Why:** with a fourth button the
+  control was the widest thing on the spacecraft page and seven
+  templates' pages scrolled sideways at 1280 x 720
+  (`tests/gui/test_forms.py`).
+- **LP-13: a run records frame R and "N -> R" in its provenance only
+  when a spacecraft flies a libration-point orbit**
+  (`engine.frames.for_run`). **Why:** every other run's record, and so
+  every other golden fingerprint, stays as it was.

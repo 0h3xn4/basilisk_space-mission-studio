@@ -90,6 +90,17 @@ TRANSFORMATIONS = {
 }
 
 
+def for_run(scenario, earth_frame: str = "IAU_EARTH") -> tuple[dict, dict]:
+    """The frames and transformations a run of ``scenario`` records in its provenance: frame R and
+    "N -> R" only when a spacecraft flies a libration-point orbit, so other runs record what they did
+    before (decision LP-8)."""
+    frames = definitions(scenario.gravity.central_body, earth_frame)
+    transformations = dict(TRANSFORMATIONS)
+    if not any(sc.orbit.type == "libration_point" for sc in scenario.spacecraft):
+        del frames["R"], transformations["N -> R"]
+    return frames, transformations
+
+
 def series_frames(series_names) -> dict[str, str]:
     """Frame mnemonic of each result series that has one, from its name."""
     frames = {}

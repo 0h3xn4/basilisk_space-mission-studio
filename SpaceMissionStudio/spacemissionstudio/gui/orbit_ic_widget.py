@@ -67,6 +67,9 @@ _TYPE_LABELS = {
     "tle": "Two-Line Element (TLE)",
     "libration_point": "Libration point",
 }
+# The segmented control's own, shorter label for the TLE (its tooltip and messages keep the full name):
+# with four types the control would otherwise be the widest thing on the spacecraft page (decision LP-12).
+_TYPE_BUTTON_LABELS = {"tle": "TLE"}
 _LIBRATION_SYSTEM_LABELS = {"sun_earth": "Sun-Earth", "earth_moon": "Earth-Moon"}
 _LIBRATION_FAMILY_LABELS = {"halo": "Halo", "lyapunov": "Planar Lyapunov"}
 _LIBRATION_BRANCH_LABELS = {"north": "Northern", "south": "Southern"}
@@ -187,7 +190,7 @@ class OrbitIcWidget(QWidget):
         self.type_group = QButtonGroup(self)
         self.type_buttons = {}
         for orbit_type in ORBIT_IC_TYPES:
-            button = QPushButton(_TYPE_LABELS[orbit_type])
+            button = QPushButton(_TYPE_BUTTON_LABELS.get(orbit_type, _TYPE_LABELS[orbit_type]))
             button.setObjectName("segmentButton")
             button.setCheckable(True)
             button.setProperty("orbitType", orbit_type)
@@ -620,7 +623,8 @@ class OrbitIcWidget(QWidget):
         note.setWordWrap(True)
         set_role(note, tone="secondary")
         form.addRow(note)
-        frame_note = QLabel("Rotating frame of the two bodies -> EME2000, Earth-centred, at the scenario epoch")
+        frame_note = QLabel("Rotating frame of the two bodies -> EME2000 (Earth-centred) at the scenario epoch")
+        frame_note.setWordWrap(True)  # the page is no wider than the other orbit pages
         frame_note.setToolTip("The orbit is computed in the frame that turns with the two bodies; the start state "
                               "is put into EME2000 (SPICE J2000) with the Sun's and Moon's states from DE430.")
         form.addRow("Frame", frame_note)

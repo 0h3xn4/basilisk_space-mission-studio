@@ -23,3 +23,9 @@
   `tests/test_monte_carlo_statistics.py::test_no_template_has_a_false_finding`
   and `tests/test_schema_fields.py::test_used_by_gives_a_field_s_module_attributes_and_those_of_the_objects_above_it`
   (48 templates set the dry mass). Nothing checked before is checked less.
+- `tests/gui/test_home_categories.py`: "Deep space and navigation" now
+  holds three templates ("3 of 49"), and its first card, the one
+  `test_opening_a_template_from_a_group_opens_its_file` opens, is
+  template 50.
+- `tests/gui/test_orbit_switch.py::test_the_type_is_a_segmented_control`
+  expects the TLE button's short label "TLE" (decision LP-12).

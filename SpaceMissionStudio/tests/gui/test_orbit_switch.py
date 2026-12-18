@@ -65,7 +65,7 @@ def answer(monkeypatch):
 def test_the_type_is_a_segmented_control(widget):
     """Four buttons (the libration point since schema 11), the current type checked; the combo is hidden."""
     assert [b.text() for b in widget.type_group.buttons()] == ["Classical elements", "Cartesian state",
-                                                               "Two-Line Element (TLE)", "Libration point"]
+                                                               "TLE", "Libration point"]
     assert widget.type_buttons["classical_elements"].isChecked()
     assert not widget.type_combo.isVisibleTo(widget)
 

@@ -6,7 +6,7 @@ to other tools as standard CCSDS files.
 ## Start from a TLE
 
 1. Open the spacecraft's **Orbit / mass** page.
-2. Choose the orbit type **Two-Line Element (TLE)**.
+2. Choose the orbit type **TLE** (Two-Line Element).
 3. Paste the two lines into **TLE line 1** and **TLE line 2**, for
    example from [CelesTrak](https://celestrak.org).
    You should see the **TLE epoch** under the lines.
