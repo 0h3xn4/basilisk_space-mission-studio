@@ -304,6 +304,16 @@ class GenerateThermalDialog(QDialog):
         """A preview is waiting or being made."""
         return self._timer.isActive() or self._worker.busy or self._drawer.busy
 
+    def done(self, result: int) -> None:
+        """Generate, Cancel or close: no preview is started or shown after
+        this (decision K44-14). A change just before it left the timer
+        running: its preview started in the closed dialog, and the
+        dialog's deletion then waited for that job on the GUI thread."""
+        self._timer.stop()
+        self._worker.cancel()
+        self._drawer.cancel()
+        super().done(result)
+
     def _refresh(self) -> None:
         try:
             options = self.options()

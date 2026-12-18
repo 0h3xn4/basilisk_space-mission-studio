@@ -151,7 +151,7 @@ def _no_modifier_key_held_after_the_test():
 
 @pytest.fixture(autouse=True)
 def _garbage_collected_on_the_gui_thread(request):
-    """Collects garbage on the GUI thread only while a window test runs, as
+    """Collects garbage on the GUI thread only while a GUI test runs, as
     the app does from its start (``gui.background_threads``, SRelD K-44).
 
     Python collects in the thread that passes the collector's threshold. A
@@ -159,11 +159,15 @@ def _garbage_collected_on_the_gui_thread(request):
     tests had dropped, while the GUI thread used them: a segmentation fault
     or an access violation in a worker thread "Garbage-collecting" (CI,
     Linux and Windows). After the test the automatic collection is back, so
-    the tests without a window run as before.
+    the tests outside this folder run as before.
+
+    Every test in this folder, marked ``requires_gui`` or not (decision
+    K44-14): 24 files here had no mark, so their workers still collected.
+    The Generate dialog's preview worker (``thermal_pages``) so freed a
+    widget that an earlier test had dropped, while the GUI thread delivered
+    an event: an access violation, "Garbage-collecting" (Windows nightly,
+    job 155003185785).
     """
-    if request.node.get_closest_marker("requires_gui") is None:
-        yield
-        return
     try:
         from spacemissionstudio.gui import background_threads
     except ImportError:  # no PySide6: these tests are skipped via requires_gui anyway
