@@ -250,9 +250,8 @@ class AttitudeTimelineEditor(QGroupBox):
         self._entries: list[AttitudeEntryConfig] = []
         self._loading = False
         layout = QVBoxLayout(self)
-        legend = QLabel("The entry that started last is in force. One entry must start at 0 s. Each points its "
-                        "primary axis exactly at its target and turns the secondary axis as close as it can to its "
-                        "own.")
+        legend = QLabel("The entry that started last is in force; one must start at 0 s. Each points its primary "
+                        "axis at its target and turns the secondary axis toward its own.")
         legend.setWordWrap(True)
         set_role(legend, tone="secondary")
         layout.addWidget(legend)
