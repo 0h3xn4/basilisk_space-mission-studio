@@ -4131,3 +4131,112 @@ CI on the 2.27.0 merge (`7fb5fe2`) needed two re-runs. Each failed attempt stopp
 |---|---|---|---|
 | `gui/test_own_windows.py::test_the_input_differences_are_a_window_of_their_own` | set a stand-in run (`SimpleNamespace(number=1)`) at once | waits for the window's list of earlier runs (`run_history.wait_loaded()`) first | the list is read in a worker; its result came after the stand-in and passed it to `set_runs`, which reads a real run's `name` (AttributeError). Reproduced by emitting `run_history.loaded` after the stand-in |
 | `test_build_journal.py` coverage child (`_in_child`), used by `test_a_read_that_runs_on_is_left_out_like_a_crash` and the coverage tests | a child that stopped before its first read failed the test | a child that crashes before its first read starts again once; a second crash, or an exit that is not a crash, fails as before, now with its exit code | the child stopped while it compiled a module in its imports, which blames no path. New test `test_a_crash_before_the_first_read_starts_the_child_again_once` fails without the change |
+
+## Meshed thermal models (TM-01 to TM-09, 2026-12-17)
+
+New: `tests/test_thermal_mesh.py` (elements, edges, contacts, a meshed
+bar against `Q dx / (k t W)`, sparse against dense, a very conductive
+shell against the lumped node, couplings on elements, version 5, the
+generator, face entries, exchange refused), `tests/gui/test_thermal_map.py`
+(bands, legend, colours, the 3D tab, its 50 ms budget, a lumped case
+face by face) and `tests/gui/test_thermal_mesh_editor.py` (the Nodes
+table's mesh columns, Generate always meshed, TM-09).
+
+Changed, because templates 33, 34 and 48 are meshed now (TM-07) and the
+section has a version 5:
+
+- `tests/test_thermal_schema.py`: the refused version is 6 (5 is read
+  now).
+- `tests/test_thermal_radiation.py`, `tests/test_thermal_margins.py`,
+  `tests/test_thermal_case_matrix.py`: `_raw()` and the `run_33` fixture
+  take template 33 as it was, lumped (meshes removed, version 1): these
+  tests are about the lumped section's versions, margins, flown cases and
+  ray-traced exchange (which refuses a meshed model). Their checks are
+  unchanged.
+- `tests/test_thermal_margins.py::test_every_template_still_saves_its_thermal_section_as_version_1`:
+  the three meshed templates save as version 5; every template still
+  has no margins, which is what the test is about (TW-04).
+- `tests/test_thermal_studies.py`: the `prepared` fixture is lumped as
+  before; the sweep test also runs on the meshed template
+  (`prepared_meshed`, the same run). No check is weaker.
+- `tests/gui/test_field_editability.py`: template 33's page claims the
+  new `ThermalNodeConfig.mesh` and `ThermalMeshConfig`; the probe changes
+  each through the Nodes table's cells.
+- `tests/test_golden_outputs.py`: templates 33 and 34 join `_SLOW`
+  (about 2 min each now that they are meshed); 48's note gives its new
+  time. Their fingerprints are checked as before wherever slow tests run
+  (CI).
+- `tests/test_thermal_analysis.py`: `_scenario()` builds its lumped
+  model with `thermal.generate.generate(sc)` instead of
+  `api.thermal_model(scenario)`, which always meshes now (TM-09). The
+  model and every check are unchanged.
+
+## 3D model editor groups (slice S12, 2026-12-17)
+
+No check is weaker. The field tests learn the new fields, as for every new field.
+
+- `tests/gui/test_field_editability.py`: the `model_28` page also claims `SpacecraftModelConfig.groups`, `ModelPartConfig.group` and the fields of `ModelGroupConfig`. The probe changes them through the Groups tab and the part form's **Group** choice. A new set-up `_model_groups` gives template 28's model two groups first, so the tab's **In group** choice has another group to choose.
+- `tests/gui/test_field_paths.py`: two new `COUPLED` entries. A renamed group is renamed where a part or a group names it. A part put in a group keeps its stowed pose where it is, so its stowed position and rotation change with its `group`.
+
+## Monte Carlo plot page retry: the test says when the retry runs (2026-12-17)
+
+- `tests/gui/test_monte_carlo_results_widget.py`,
+  `test_a_page_the_web_view_still_holds_is_deleted_a_little_later`:
+  the nightly Windows stress run 50010521031 (develop a2e834f) failed
+  with `plot._stale == [first]` found `[]`. On the slow runner the
+  250 ms retry timer of `InsightPlot` (`_RETRY_MS`) fired before the
+  test checked, so the page was already deleted. The test now sets the
+  timer's interval to one hour right after it makes the plot, checks
+  that the first delete failed and that the retry timer is active, then
+  sets the interval to 0 and starts the timer, and waits until only the
+  newest page is left and nothing waits for a retry. The timer itself
+  still runs the retry, so the test still proves that the timer is
+  connected to `_remove_stale`. The app does not change.
+- Evidence: with `_RETRY_MS = 0` (a slow runner, made certain) the old
+  test failed 3 times in 3 runs with the CI message; the new test passed
+  15 times in 15 runs with it and 15 in 15 without it. With
+  `_remove_stale` replaced by a function that does nothing, the new test
+  fails. No check was removed and no check is weaker.
+
+## Thermal model generation dialog (TG-01, 2026-12-17)
+
+New: `tests/test_thermal_generate_options.py` (the generator's choices:
+no choice, a part left out, parts sharing a node, a part's mesh,
+material and coating, the contact coefficient and switches) and
+`tests/gui/test_thermal_generate_dialog.py` (the preview follows the
+choices, Generate waits for it, a bad number names its cell, the typed
+coefficient, the preview drawn within 50 ms).
+
+Changed, only in how they reach the widget (Generate now opens a
+dialog):
+
+- `tests/gui/test_thermal_pages.py::test_generate_fills_the_tables_from_the_3d_model_and_keeps_the_rest`
+  and `tests/gui/test_thermal_mesh_editor.py::test_generate_always_meshes`:
+  after Generate they wait for the dialog's preview and accept it. The
+  first no longer patches the "Replace the thermal model?" question,
+  which the dialog's text replaces. Their checks are unchanged.
+- `tests/gui/test_dialogs_fit_the_screen.py`: the new dialog is in
+  `_FACTORIES`.
+
+## Thermal section version 2 (thermal review R5, 2026-12-17)
+
+- `tests/test_thermal_schema.py::test_each_rule_names_what_is_wrong`: the
+  case "a newer section version is refused" uses version 5, not 2, since
+  this version reads 2 (decision TW-01), 3 with the case matrix (TW-06)
+  and 4 with ray-traced radiation (TW-10). The rule and its message are the
+  same; the test is not weakened. `tests/test_thermal_margins.py` also
+  checks the refusal of `THERMAL_VERSION + 1`.
+
+## Thermal wave 2 fields in the field probe (thermal review R5, R6, R8, 2026-12-17)
+
+- `tests/gui/test_field_editability.py`: the page of template 33 claims
+  the new records `ThermalMarginsConfig` and `ThermalRadiationConfig`,
+  and its mutation `_thermal_wave2` (which still adds the radiative link
+  of `_radiative_link`) puts values in the cells the template leaves
+  blank: the cases' flight fields, the margins and the radiation
+  options. The probe then changes each of them through its widget.
+  `ThermalConfig.margins` and `ThermalConfig.radiation` are on
+  `NOT_IN_A_FORM`: they are optional records that the Solver page writes
+  only when a value differs from the defaults, and the reason names the
+  GUI tests that check this. No claim was removed and no check is
+  weaker.

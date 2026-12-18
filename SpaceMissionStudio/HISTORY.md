@@ -25604,3 +25604,43 @@ The records: SRelD issue 80 ("How 2.28.0 was tagged and published", the
 change record), `compliance/human_actions.md` H05, the SDP,
 `releasing.md` and the front-page `README.md` (2.28.0). The same pull
 request captures the 12 screenshots of `docs/images` again.
+
+## Release 2.29.0 prepared (2026-12-18)
+
+A minor release: it adds features. The scenario file stays at schema
+version 10. A spacecraft's thermal section goes up to its own version 5.
+
+Contents since 2.28.0 (`git log aa49263..develop`), the pull requests
+#482 to #494:
+- the record of the 2.28.0 publication and the screenshots (#482);
+- meshed thermal models with the banded temperature map, Generate that
+  always meshes, and templates 33, 34 and 48 meshed (#492), then the
+  Generate dialog with a live mesh preview (#494);
+- thermal wave 2: the worst case per node with review margins, cases
+  flown at their own epoch, beta angle or attitude, and opt-in
+  ray-traced radiation (#485);
+- the 3D model editor slices S5 to S12: placement, measuring, the mass
+  report, the header strip, speed with detailed models, STL, glTF and
+  STEP import, groups and multiple selection (#486, #490, #491);
+- the flight software and SIL slices: the timing tab, remembered SIL
+  choices, the export built in the app (#484), the live SIL panel with
+  Stop above and SIL run records with offline replay (#489);
+- Home in about 1 s (#487);
+- the release Windows smoke test stopped from outside (#483) and two
+  test races (#488, #493).
+
+These have no entries of their own here. Their story is in
+`docs/DECISIONS.md`, in `docs/changes.md` (every changed result) and in
+the descriptions of the pull requests.
+
+Prepared by `docs/developer/releasing.md` sections 1 to 4. The version
+is 2.29.0 in `pyproject.toml`, `__init__.py` and the Inno Setup script.
+`packaging/records.py release 2.29.0` moved the waiting entries under
+2.29.0, appended the decisions and test changes, and regenerated the
+SUITP, SVS and SDD listings. The section has an introduction, Who should
+update and Known limits. SRelD issue 81 records the release. The SDP,
+SRS, ICD (a change record row), CSD, SUM, `releasing.md` and
+`SpaceMissionStudio/README.md` name 2.29.0. The PDF editions are rebuilt.
+
+The space weather is not refreshed: no package carries it since #440,
+and the app fetches it on its first start.

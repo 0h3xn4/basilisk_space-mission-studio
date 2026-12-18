@@ -13575,3 +13575,409 @@ Burki asked on 2026-12-15 for screenshots of every window, dialog, popup, menu a
 - **VS-5. An empty choice says why and is off (VS-05, VS-06).** The thermal pages' Spacecraft choice: "No run yet" or "No thermal model"; the 3D View's camera choice: "Camera". With a placeholder Qt selects no entry by itself, so the code selects the first.
 - **VS-6. A stack of pages as tall as the page shown (VS-16).** `widgets.CurrentPageStack` shows one page and hides the others, so the layout leaves them out. **Why:** a `QStackedWidget` asks every page for its height for a width (a form with wrapping rows), whatever its size policy. So the ROE dialog kept room for six rows under the four safe-formation rows.
 - **VS-7. Smaller layout fixes (VS-07 to VS-15, VS-17).** The scroll area corner is transparent; the SIL runs comparison is hidden until the first run; the compilers table's empty state has no button of its own; a stretch under the device card; content-sized Budgets columns get `SPACE["md"]`, and hidden ones are measured too; swatch padding `SPACE["sm"]`; the run mode actions hide their icons in the menu (`setIconVisibleInMenu(False)`, the palette keeps them); the simulation mode choice is as wide as its longest entry; path fields at least `FIELD_WIDTH["choice"] * 3 / 2` (480 px) wide and showing their start; the 3D page hides its own scroll bars. VS-17 was not confirmed (no WebGL offscreen); the rule is harmless.
+
+## Build in the app: the FIL build pipeline and the export's Build button (FIL-04, FIL-05, SW-06, 2026-12-17)
+
+| ID | Decision | Rationale |
+|---|---|---|
+| FB-1 | FIL-04 and FIL-05 come forward to serve the export (FSW review section 6, item 2; the owner asked for the review's follow-ups on 2026-12-16). Their scope is the design's section 11 minus the generate step, which belongs to the firmware projects (FIL-08) | The export already holds its generated files; the pipeline is the same code a firmware project will use |
+| FB-2 | The export builds with C99 plus the compiler's extensions (`-std=gnu99`), the "minimal" warning profile, `_USE_MATH_DEFINES` on MSVC, and `m` or `ws2_32`, as its `CMakeLists.txt` does. `fil.flags` gained the `gnu99/gnu11/gnu17` standards for this; MSVC takes the plain standard | The Basilisk modules use `M_PI`; the strict "embedded" profile would bury the user in warnings on vendored code that the review does not ask to change |
+| FB-3 | `fsw_adapter_host` is built from every `.c` file under `adapter/`, not from the two files that `CMakeLists.txt` lists | The adapter guide tells users to add their sources; picking them up spares an edit of a CMake file the app does not read. Other libraries still need CMake (manual) |
+| FB-4 | App builds go to `~/.spacemissionstudio/fil/exports/<hash of the export path>/builds/<key>/`, never into the export; `latest.json` names the newest successful one; 5 builds kept | Design section 11.2 (the app's data folder); the export's files and its `manifest.json` hashes stay untouched, so a build never makes an export "Changed on disk" |
+| FB-5 | The SIL form's default program is the newest (by file time) of the app build's `fsw_host`, taken from `build.json` with its SHA-256 checked, and a CMake build in `<export>/build`. A form that shows the export's build follows a newer build when its page is shown again | "The program found by the build record and not by a path guess" (FSW-UX-02); both ways of building stay valid |
+| FB-6 | The trust tick stays for app-built programs | Removing it is FIL-08's job, with the process guard of FIL-07; S-15 applies until then |
+| FB-7 | The build key covers the snapshot's hashes, the targets, the options, the interface version and the compiler's command, name, version text, target, size and modification time; a failed build is recorded but never reused | Design section 11.4; a failed build must be built again after the user's fix even if the key matched |
+| FB-8 | A finding in `generated/`, `basilisk/` or `host/` of an export is marked "a bug of SpaceMissionStudio" | Design section 11.3: those files are the app's; Basilisk's sources are vendored unchanged by the app |
+| FB-9 | Refused flags also include `-iquote`, `-idirafter`, `-imacros`, `-include`, `-isysroot`, `-fprofile-use`, `-o` and MSVC `/Fe` `/Fo` | Each reads a file outside the snapshot or redirects the build's own outputs; same reasoning as the design's list |
+| FB-10 | Ctrl+B on the Projects page builds the card that has the focus, else the only buildable card; a page-local shortcut, not an app command | The review asks for Ctrl+B on the export card; a global command would need a target when several spacecraft are exported |
+| FB-11 | A build folder is named by the first 16 digits of its key, the export's folder by 16 digits of its path's hash, and an object file by its source's file name and 10 digits of a hash of its path and defines; `build.json` keeps the whole key and reuse checks it | MSVC's `cl.exe` cannot open a path over 260 characters: with the whole 64-digit key and the folders in the object names, the CI's Windows build failed (about 310 characters) |
+
+## A late result of the run-list worker is ignored (2026-12-17)
+
+The CI watch found a Windows failure on `develop` (`3f08998`, job
+154068838823) in
+`gui/test_own_windows.py::test_the_input_differences_are_a_window_of_their_own`,
+the same AttributeError as at the 2.27.0 release. PR #468 had made the
+test wait for the earlier runs (`RunHistory.wait_loaded`) before it sets
+a stand-in run.
+
+The cause was in `wait_loaded`. It disconnects the worker's `done` signal, waits for the worker and lists the runs. The
+worker can send `done` before that disconnect. Qt then queues the call,
+and a disconnect does not take back a queued call. A PySide6 6.11
+script showed it: 200 of 200 queued calls arrived after the
+disconnect.
+
+The event loop then listed every earlier run again and sent `loaded`
+again, into the stand-in run.
+
+- **RH-1:** `RunHistory._on_loaded` does nothing when no worker waits
+  (`wait_loaded` has listed the runs). Rationale: the smallest change
+  that makes `wait_loaded` do what it says; a test-only change would
+  leave earlier runs listed twice in the app.
+- **RH-2:** the new test `gui/test_run_history_loading.py` makes the
+  order of events itself: the worker ends, its call waits in the queue,
+  then the wait starts. So it fails every time without the fix, on every
+  platform. A repeated stress test would only make the failure likely.
+
+## Meshed thermal models and the banded temperature map (TM-01 to TM-09, 2026-12-17)
+
+The owner asked why the thermal results do not look like a
+finite-element thermal tool's (a meshed spacecraft, one colour per
+element, a banded legend) and said the lumped model is not enough, and
+that Generate from the 3D model must mesh too. The owner picked "Mesh
+templates 33, 34 and 48" on the thread's decision card (2026-12-17
+08:43Z): those three templates change results, every other template
+keeps its numbers byte for byte.
+
+- **TM-01 A node may carry a `mesh`; elements are not stored.**
+  `mesh` holds `element_size_m`, and optionally `thickness_m` and
+  `conductivity_w_m_k`; a node without it is lumped as before. The
+  elements are cut again from the 3D model at every solve. Section
+  version 5, written only when a node has a mesh (TW-01's rule).
+  Rationale: a stored mesh goes stale with every model edit; three
+  numbers per node keep the file small and diffable.
+- **TM-02 Elements are thin shells.** Capacity shared by part mass,
+  then by area; conduction `k t L / d` between elements sharing an edge,
+  `d` fold-corrected across a box's edge; `t` given or mass over density
+  and area; `k` given, the material's, or aluminium 6061-T6's 167 W/(m K)
+  (ASM Handbook via MatWeb). Rationale: spacecraft walls are thin; a
+  through-thickness gradient needs solid elements, which the 3D model's
+  surface parts do not have.
+- **TM-03 A meshed network is solved sparsely; a lumped one as before.**
+  Links as lists, Jacobi-preconditioned conjugate gradients (numpy only),
+  radiative links by their secant conductance (symmetric). The periodic
+  start judges a meshed network by its named nodes' capacity-weighted
+  means. Rationale: a dense solve of a few thousand nodes is too slow and
+  too large; keeping the dense path for lumped networks keeps their last
+  digits; element-level judging made a thermostat-held unit's neighbours
+  drift at the unit's pace and template 33's safe mode miss its 50 orbits.
+- **TM-04 What the user typed lands on elements.** A contact on the
+  touching element pairs by overlap area; other conductors, heat pipes
+  and radiative links on the nearest elements of each end; dissipation
+  and heaters by area; a thermostat reads the node's mean; limits against
+  the coldest and hottest element. Two nodes that share a part (a box's
+  panels by face entries) are joined only by the typed conductors.
+  Rationale: the model the user built keeps its meaning, and a panel
+  model with typed edge joints does not get its joints twice.
+- **TM-05 Results stay per named node.** Mean, coldest and hottest
+  element, exact flows between named nodes; the element temperatures go
+  to the 3D map and to `thermal_<case>_elements.csv` and
+  `thermal_<case>_element_temperature.csv`. Rationale: every table,
+  finding, margin and record keeps its shape.
+- **TM-06 Generate meshes.** First built as a default with a Lumped
+  choice; replaced by TM-09 the same day.
+- **TM-07 Templates 33, 34 and 48 are meshed.** 33 and 34: bus (two
+  0.5 mm face sheets), arrays and radiator at 0.1 m; 48: the six panels
+  (two 0.4 mm face sheets), two radiators and two array panels at 0.2 m;
+  the units stay lumped. Ray-traced exchange refuses a meshed model.
+  Rationale: the card's choice; the units are boxes whose gradients
+  nobody reads, and meshing them would only slow the solve.
+- **TM-08 The banded temperature map.** Run › Thermal › 3D model draws
+  each element (each face of a lumped node) in the flat colour of its
+  band: a discrete legend, `<` and `>` bands with a fixed range, element
+  edges, a caption with the case and time, Plasma (default, UXP-6) or
+  Rainbow, Export picture…. Rationale: the picture the owner showed;
+  Plasma stays the app's colour-blind-safe default.
+- **TM-09 Generate always meshes, finely.** The owner, 2026-12-17
+  12:02Z: the generator "shall also create very detailed models and
+  never just" lumped ones. The editor's Lumped choice and
+  `thermal --generate --lumped` are removed; `api.thermal_model` meshes
+  by default and refuses `element_size_m=None`. The suggested element
+  size aims at about 4000 elements (was 1500): 5 cm on template 33's
+  microsatellite, about 2300 network nodes, a case in about 27 s (10 cm:
+  578 nodes, 8 s; the bus's hottest element 26.4 degC at 5 cm against
+  21.9 degC at 10 cm). A node can still be made lumped by clearing its
+  Element [m] in the editor; the template builders keep the engine's
+  lumped call, so no template changes. Rationale: the owner's words.
+
+## 3D model editor: groups of parts (2026-12-17)
+
+Model editor review 2026-12, slice S12 (finding ME-11). New `model3d/groups.py` and `gui/model_groups_tab.py`; `model3d.model.placements` composes every part's pose.
+
+| ID | Decision | Rationale |
+|---|---|---|
+| GR-1 | Groups are additive optional fields (`model.groups[]` with `name`, `position_b_m`, `rotation_deg`, `parent`; `parts[].group`), written only when set. No schema version step and no migration. | Burki's card asked for a schema step with a migration; the migration rules (`schema/migrations.py`) say additive fields with a default need none, as for D-01. Files without groups stay byte-identical and still open in 2.28; a file with groups is refused there with "unexpected field", never read wrongly. |
+| GR-2 | A part's position and rotation are in its group's frame; a group's in its parent's frame (the body frame for none). Body pose = group chain composed outermost first. | The usual CAD assembly rule; moving a group moves its contents without rewriting them. |
+| GR-3 | A part in no group takes exactly the old path (`rotation_matrix(rot)`, `position`), so every derived result is bit-identical for models without groups. | Checked over all 126 template derives (old and new code, fresh and cached). Golden files unchanged. |
+| GR-4 | Putting a part in a group, taking it out, making, nesting and taking apart a group keep every part where it is in the body frame (values rounded to 10 significant digits, as the editor writes). | Grouping is organisation, not a move; a moved part would be a surprise. |
+| GR-5 | A stowed pose of a part in a group is in the group's frame and is reframed with the part. | One rule for both configurations. |
+| GR-6 | Moving the model's origin moves the parts in no group and the outer groups only. | The groups inside move with their parents; moving them too would move their parts twice. |
+| GR-7 | Mirror copy of a group: the copy's frame is `M F L` (body reflection, group frame, the group's own y reflection) and everything inside is mirrored about its frame's own x-z plane, as `placement.mirrored` mirrors one part. Names swap `+plane` and `-plane`. | The exact mirror image with proper rotations only, nested groups included. |
+| GR-8 | The placement helpers (turn, place against, point an axis, mirror) work on the body pose and write back in the group's frame. | The buttons mean the same for every part. |
+| GR-9 | The parts list keeps model order (a row is a part's index); groups show as "in <group>" on the row and as a tree in the Groups tab. The filter hides rows, it does not reorder them. | Every editor action addresses parts by row; a tree in the list would change all of them. |
+| GR-10 | Bulk edit is a **Selected parts** menu (an icon button beside the filter) with the flags, the material and the group; each choice is one undo step. Delete and Duplicate still act on the current part. | The editor's minimum height must stay within 416 px at 150 % (dialog fit test); a header button adds no row. |
+| GR-11 | Known limit: an IDM-CIC re-import's origin shift and the launcher envelope read body-frame values through `placements`; the IDM import itself writes parts in no group. | IDM-CIC has its own assembly tree; mapping it to groups is a later slice. |
+
+## 3D model editor: measure, mass report and header strip (2026-12-17)
+
+Model editor review 2026-12, wave 2 slices S6, S7 and S9 (findings ME-06's unchecked overlaps, ME-09, ME-12, ME-13). Burki asked for the review's remaining slices on 2026-12-16 ("I also want your optional follow-ups").
+
+| ID | Decision | Rationale |
+|---|---|---|
+| MR-1 | The distance between two parts is exact for triangle meshes: every vertex against every triangle both ways, and every edge against every edge (`model3d/measure.py`, numpy only). Above 20 million element pairs it is measured between the vertices only and says "Approximate". | Exact for the shapes and normal CAD exports without a new dependency (no scipy); a 389k-triangle mesh against a box stays exact. |
+| MR-2 | Overlap = an edge of one part strictly crosses a face of the other, or points just inside one part (each triangle's centroid moved 1e-4 of the part's size against its normal) lie inside the other. Touching faces never count. | Vertex tests alone miss two same-section boxes pushed into each other, the error ME-06 describes. |
+| MR-3 | A part fully inside another is reported only when its faces are in the surface model. | An inner part (a tank in the bus) is normal; only its facets counting as exposed is wrong. |
+| MR-4 | The checks and the zero-mass list are shown in the Measure and check and Mass report tabs only, not in the editor's message list, `derive()` warnings, `validate` or the CLI. | The stock models of 50 templates hold many 0 kg detail parts and embedded parts (a baffle in its star tracker) by design; warnings everywhere would bury real problems. No output, file or result changes. |
+| MR-5 | `DerivedPart.mass_properties` holds each counted part's placed mass properties; `equipment.named_point_masses` gives the equipment's with names. The report's rows add up to `DerivedModel.computed` exactly. | One source for the total and its rows; the derived values are unchanged (same bodies, same order). |
+| MR-6 | The report's JSON is a superset of the mass import's JSON (the same keys for the total about its centre of mass, tensor form) plus `format`, `spacecraft`, `reference_point_m`, `inertia_about_reference_kg_m2` and `parts`. Its CSV is exactly the import's `quantity,value` form. The parts table is a separate CSV with a header row. They are not listed on Exports › All exports: that page's list is fixed by its test (25 exports), so adding one is left to a change that updates the list on purpose. | Both round-trip through **Import file** (ME-13: hand the same numbers to the systems engineer and back). A new export file, no file-format change. |
+| MR-7 | Volumes and areas of shapes are the closed forms (pi r^2 h for a cylinder); a mesh's are its triangles', with no volume when it is not closed. "From density" works for solid parts only and uses the model's own material before the library's, as the re-entry estimate does. | Matches the exact mass properties; a shell needs a wall thickness the model does not hold. |
+| MR-8 | The header strip carries the two apply switches (same widgets and model fields as before); the Use tab keeps the note on what the next run takes and the `.obj` export. | ME-12: what OK changes is in view. |
+| MR-9 | The Mass report and Measure and check tabs refresh after a recompute only while shown, and when shown again; the measured line is dropped when the tab is left. | Design rule 6: the checks take up to about 30 ms on template 48; a hidden line would go stale. |
+
+## 3D model editor: placement helpers (2026-12-17)
+
+Model editor review 2026-12, slice S5 (finding ME-06). New `model3d/placement.py` and `gui/model_placement.py`.
+
+| ID | Decision | Rationale |
+|---|---|---|
+| PL-1 | Every helper writes only `position_b_m` and `rotation_deg`; nothing about how a part was placed is stored. | No file-format change; the result is what a user could type, and the review said "placement helpers that write the same two fields". |
+| PL-2 | Faces are the six faces of a part's bounding box in its own frame (`+x` ... `-z`), for shapes and mesh parts alike. | One rule for every part; a mesh's own faces change with the mesh. |
+| PL-3 | "Place against" turns the part by the smallest rotation that makes its face look opposite to the target face, then moves it so the face centres meet (or, "keep", only along the normal), plus the gap along the target's outward normal. | Predictable: a part already facing the right way does not turn. |
+| PL-4 | Euler angles come back from the matrix as `R = Rz(yaw) Ry(pitch) Rx(roll)`, rounded to 1e-9 deg; quarter turns are snapped to exact matrices first, so 90 is stored as 90. At pitch +/-90 deg roll is 0. | No 89.99999999999999 in a saved file. |
+| PL-5 | A mirror copy is placed with `M R L_y` (M the body reflection, L_y the part's own y reflection): every shape is symmetric about its own x-z plane, so this is the exact mirror image with a proper rotation. A mesh part also gets its y scale negated, which mirrors any mesh exactly (the winding is reversed by the existing negative-scale rule). A box's `+y` and `-y` face settings swap; face properties are copied. | No new "mirrored" flag in the format; works for any rotation and any mesh. |
+| PL-6 | The mirror copy's name swaps `+plane` and `-plane` ("panel +y" becomes "panel -y"), else gets " mirror"; its `source_id` is cleared and it gets no stowed pose or equipment. | The usual naming of twin parts; a re-import does not match a user's copy. |
+| PL-7 | Turn shortcuts Ctrl+[ and Ctrl+] (window-wide in the editor), shown in the buttons' tooltips. | Design rule 5; they were free in the editor. |
+
+## 3D model editor: workers and the per-part derive cache (2026-12-17)
+
+Model editor review 2026-12, slice S8 (finding ME-10). New `gui/model_worker.py`; `model3d/model.py` (cache), `model3d/measure.py` (culling), the editor, its view and its check tab.
+
+| ID | Decision | Rationale |
+|---|---|---|
+| PF-1 | `MeshCache` keeps each part as placed (body mesh and named faces), keyed by everything they depend on: the shape and its dimensions, sides and segments, or the mesh file version, group, scale and distribution; the part's name, placed position and rotation, `in_surface_model` and excluded faces. The mass is not in the key: it is scaled and placed on every derive, as before. Only the keys the last derive used are kept. | One edit re-places one part; dragging a part through many positions keeps one placement per part. The same computations in the same order give bit-identical results (checked on every template, deployed and stowed, and by a test). |
+| PF-2 | A derive holds the cache's lock from start to end. | The editor derives in a worker and, for OK and undo, on the GUI thread with one cache. |
+| PF-3 | The editor derives in a worker when the last derive took longer than 50 ms or the model's mesh files are larger than 2 MB; otherwise at once, as before. `recompute_now()` stays synchronous and drops any worker result still to come; OK and undo use it. | Design rule 6. Small models (all the templates) behave exactly as before, and tests keep calling `recompute_now()`. |
+| PF-4 | One serial worker per kind of job (`SerialWorker`): a newer job replaces the one waiting, only the newest result is shown, and a cancel drops the result. | Typing in a field asks for many derives; only the last one matters. The pattern of `monte_carlo_insight.InsightComputer`. |
+| PF-5 | The button **Import .obj...** reads the file in the worker (`start_import`) and offers **Cancel**; `import_obj()` stays synchronous and takes an already read file. A file that cannot be read is said as before ("Could not import ..."). | ME-10 asked for progress and cancel. The reader cannot be interrupted, so Cancel drops its result; Import waits until the read is done or cancelled, so a second click cannot import twice. |
+| PF-6 | The view builds its figure in a worker above 50 000 triangles; the check tab runs its checks and a measurement in workers above the same count (of the model, or of the two parts measured). | 200 000 triangles took 0.17 s to build and write as a figure and 0.56 s to check. |
+| PF-7 | `measure.distance` first cuts each mesh down to the triangles whose boxes come within a bound of the other mesh's box; the bound is the distance between two surface vertices, the nearest pair of up to 1000 samples of each. A mesh that keeps every triangle is used as it is. | Exact: the closest points, or a crossing, lie in triangles within the bound. A 192 720-triangle hull against a 12-triangle cap went from 4.1 s to 0.17 s. |
+
+## 3D model editor: STEP files (2026-12-17)
+
+Model editor review 2026-12, slice S11. `model3d/mesh_files.read_step`; ICD-11 section 5.3.11.7.
+
+| ID | Decision | Rationale |
+|---|---|---|
+| ST-1 | The STEP reader is cascadio 0.1.1 (MIT), in a new optional extra `step`, pinned exactly; the installers, the `.deb` and the setup program leave it out. | Recommended on the S11 card and taken under the owner's standing permission. The hard rule puts new dependencies in the `gui` extra; this one stays out of every install by default instead, because its wheel is about 28 MB and contains Open CASCADE (LGPL-2.1 with the OCCT exception), which the installers then never bundle. cadquery-ocp would be about 100 MB. |
+| ST-2 | CI's test job installs the `step` extra (cascadio pinned in `constraints-dev.txt`), so the real STEP tests run there and pip-audit checks it; the Windows jobs do not. | Evidence that the reader works, without a skipped test in CI. The tests that need it use `pytest.importorskip`, so a plain install still passes. |
+| ST-3 | STEP goes through cascadio to a `.glb` in memory, read by the existing glTF reader; the mesh record keeps the `.step` path. | One reader of node trees, names and colours; no temporary files; the scenario names the source the user chose. |
+| ST-4 | A STEP file is read in metres (cascadio writes metres, whatever the file's unit) and keeps its own axes; the import fixes `units: m` and asks only for the up axis. | Measured: a 1000 mm box reads 1.0 m long, and the axes are not turned to glTF's +Y. |
+| ST-5 | Meshing: relative deflection 0.002 of the edge length and 0.15 rad between facets on a curve (42 sides on a cylinder, 0.4 % less volume); one thread (`use_parallel=False`). | Mass properties within half a percent at any model size; the editor already reads in a worker, and one thread keeps the GUI's other workers responsive. |
+| ST-6 | A model with a STEP mesh is always derived in the worker, and the file is meshed again when the scenario opens (no cache on disk). | Meshing takes longer than design rule 6's 50 ms; a cache file would be a new file format. |
+| ST-7 | No reader installed: the import stops with an ObjError that names the install command and the formats that need nothing (glTF, STL, `.obj`). | The user learns the fix where the problem shows. |
+
+## 3D model editor: STL and glTF files (2026-12-17)
+
+Model editor review 2026-12, slice S10. New `model3d/mesh_files.py`; ICD-11 sections 5.3.11.4 to 5.3.11.6.
+
+| ID | Decision | Rationale |
+|---|---|---|
+| MF-1 | The reader is chosen by the mesh file's extension (`.obj`, `.stl`, `.gltf`, `.glb`, any case); `ModelMeshConfig` gets no `format` field. | No file-format change, as the review proposed; a renamed file would not read anyway. |
+| MF-2 | Own readers and writer with numpy only, no new dependency. | The formats are small and documented; the `.obj` reader set the pattern; no licence or packaging work. |
+| MF-3 | An STL file is binary when its size is 84 + 50 n (n at byte 80), whatever its header says; otherwise text starting with `solid`. Corners at the same point are joined. | Many exporters start a binary header with "solid"; joining keeps a closed solid closed for the mass properties. |
+| MF-4 | glTF is read in metres with +Y up and the model records `units: m`, `up_axis: y`; the import dialog shows them and does not let them change. | The glTF specification fixes both; asking would invite a wrong answer. |
+| MF-5 | One part per glTF node with a mesh (primitives joined), with the whole node transform chain applied; a mirroring transform reverses the winding. Only triangle primitives; points and lines are left out with a warning. | A CAD export's assembly tree maps to parts; the parts land where the file puts them. |
+| MF-6 | Buffers only from the `.glb`, `data:` URIs or files in the `.gltf`'s own folder; required mesh-compression extensions and sparse accessors are refused with the reason. | The `mtllib` rule (no arbitrary paths). Draco and meshopt need decoders this app does not have. |
+| MF-7 | glTF export: one node, mesh and material per part; float32 positions with min and max, uint32 indices, the body's +z as glTF's +y. `.gltf` keeps its buffer as a `data:` URI so the export is one file. | What viewers expect; one file to share. |
+| MF-8 | The buttons are now **Import mesh...** and **Export mesh...**; the Exports page row says "OBJ and MTL, or glTF". The export keeps its export-log kind `model_obj`. | The labels name what they now do; one row per export, as the Exports page lists it. |
+
+## Release GUI smoke test ends from outside (2026-12-17)
+
+F12-21 changed the test children that open a `MainWindow`: the test
+stops them from outside. The GUI smoke step of the release workflow's
+Windows job did not change then. It still ended its own process with
+`TerminateProcess`. In the Windows test jobs on 2026-12-16 (runs
+49775130863 and 49777652313), that call hung or crashed after the check
+had passed.
+
+- **F12-22. The release workflow's Windows GUI smoke test uses the
+  marker pattern of F12-21.** The new script `packaging/gui_smoke.py`
+  runs with the runner's Python and starts the installed Python as a
+  child. The child opens the main window and checks the version and the
+  Inter font. Then it prints a marker and waits on its standard input. The script
+  stops the child on the marker (`tests/marker_child.py`, `Popen.kill`).
+- An exit, a crash or a hang (300 s) before the marker fails the step,
+  with the exit code and the child's standard error. The exit after the
+  marker is not checked. **Why:** a check that has
+  passed must not fail on the exit of the process, and a self-ended
+  process hung or crashed on Windows. The Linux job's check keeps
+  `os._exit`, which skips the exit teardown on Linux and has not failed.
+
+## Live SIL panel and "Stop above" (FSW review SW-15, 2026-12-17)
+
+| ID | Decision | Rationale |
+|---|---|---|
+| SW15-1 | The live state (`sil.runner.LiveState`) is built in the progress callback that `run_live` already calls, and sent to the GUI by the run worker's new `sil_live` signal | No new thread or timer; the run's own progress chunks set the update rate, as for the other live plots |
+| SW15-2 | The live plots use the comparator's samples (the same times as the report's residuals), with the program's commands sampled at those times; the commands are not added to the report | No format change; at most `MAX_SAMPLES` points per signal however long the run is |
+| SW15-3 | "Stop above" compares each step's largest residual, in each signal's own unit, with one value; a step over it ends the run through the failure path (`SilRunError`, phase "step", with that step's inputs) | The same report, Last inputs tab and saved files as any failed run; a limit per signal can come later if users ask |
+| SW15-4 | "Stop above" has no CLI flag; the CLI keeps `--max-error`, which checks the whole run at the end | A CI check wants every residual over the limit, not the first; the CLI's options and exit statuses stay as they are |
+| SW15-5 | "Stop above" is off by default and is remembered per scenario and spacecraft with the other choices (SW09-1) | An unchanged default keeps every existing run as it was |
+
+## SIL run record and offline replay (FSW review SW-08, 2026-12-17)
+
+| ID | Decision | Rationale |
+|---|---|---|
+| SW08-1 | Every SIL run started in the app is recorded, also a failed or stopped one; the command line records only with the new `--trace-dir DIR` | The owner's standing permission took the recommended option of the decision card: a failed run can then always be replayed under a debugger, and CI runs write nothing new unless asked |
+| SW08-2 | The app keeps the newest 10 recorded runs in `~/.spacemissionstudio/sil-runs/<UTC time>_<spacecraft>/`, folders only for the user (0700 on POSIX); older ones are deleted when a new run starts | Disk use stays bounded (about 27 MB per one-day run of template 06); the time first in the name sorts the runs |
+| SW08-3 | The traces use the export's own trace format (`SMSFTRC1`, `fsw_trace.h`): `inputs.trace` (kind 1, the RESET inputs then each STEP), `outputs.trace` and `reference.trace` (kind 2); the record count is written into the header when the recorder closes | `fsw_host replay` and `fsw_adapter_host replay` read them as they are; no new format; a run that stopped is still a complete file |
+| SW08-4 | A dropped step (its answer missed the deadline) has no port written in `outputs.trace`; `reference.trace` has every step | The program's late answer was not received; every input step keeps its reference, so `--expect reference.trace` lines up |
+| SW08-5 | The folder also holds `report.json` (as `--report`) and `fsw.log` (the program's whole output, kept also after a run that passed); the report's JSON is unchanged (`SilReport.trace_dir` is in memory only) | One folder has all that a replay or a bug report needs; no report format change |
+| SW08-6 | Replay Offline runs `<program> replay inputs.trace replayed.trace --expect outputs.trace` in a QProcess, after checking that the program's SHA-256 is still the run's | Never freezes (design rule 6); only the program the user trusted for the run is started again (security analysis S-15) |
+
+## SIL timing and remembered SIL choices (FSW review SW-04, SW-09, 2026-12-17)
+
+| ID | Decision | Rationale |
+|---|---|---|
+| SW04-1 | The GUI shows jitter as p99 - p50; the report's JSON keeps `jitter_s` as the standard deviation, and the CLI summary is unchanged | A report and CLI output change is an output change; the page is where the misleading number was read (FSW-UX-10) |
+| SW04-2 | The histogram is kept in the in-memory report only (`SilReport.histograms`, removed by `to_json`), with 40 bins spaced evenly in log(time) | No format change; host stalls lie decades above the median, so linear bins would put every step in one bar |
+| SW04-3 | The Timing tab uses the Monte Carlo view's `InsightPlot`, made the first time the tab is shown | One Plotly page component; a web view costs a Chromium renderer (design rule 6) |
+| SW04-4 | Times in the Timing table are all in microseconds, three significant figures, never in exponent form | One unit per column header (design rule 4); round trips and step times differ by decades |
+| SW09-1 | The program, link, deadline, timeout and wrapper are kept per scenario identity (`scenario_id`, else the file path) and spacecraft, in `settings.ini` under a hashed group `sil_run/<hash>` | Settings only, never the scenario file (review: no format change); the hash keeps paths and names out of the key syntax |
+| SW09-2 | They are saved when Run accepts the form, not on each edit | "The last run's choices" is what the review asks for; a half-typed path is never remembered |
+| SW09-3 | The trust tick and debug mode are never remembered | Security analysis S-15: each program is trusted in each form; debug mode makes the timing non-representative and must be a deliberate choice |
+| SW09-4 | A remembered program that is no longer a file falls back to the export's build | The form always offers a runnable default |
+
+## Start-up: Home first (2026-12-17)
+
+Burki asked for the home screen review's optional follow-up: Home shown in under 1.5 s. HOME-9 had left that target open at 2.5 s. Measured offscreen on Linux, 4 CPUs, develop aa49263: the process reached its first event loop turn after 2.65 s (imports 0.57 s, `MainWindow()` 2.0 s).
+
+| ID | Decision | Rationale |
+|---|---|---|
+| START-1 | The main window is built in two steps. `MainWindow(defer_areas=True)` builds the first screen (the rail, Home, the top bar, the menus, the Inspector, Trace and Problems panels and the status bar, with the work areas' "No scenario open" state) and builds the rest (every other area's screen, their commands' links, the full `_set_scenario_open(False)`, the splitters, the start-up checks) once the window's first expose is handled, or after `_FINISH_BUILD_AFTER_MS` (1 s) at the latest. Anything that asks for a part of the rest first (a command, a signal, a test) builds it at once (`MainWindow.__getattr__`). Only `gui/app.py` passes `defer_areas`; `MainWindow()` still builds the whole window in one step, so every test and script sees the window as before. `when_built()` runs the start-up's "At start" step and the garbage collector's freeze after the rest. | Rule 2 of the home screen review (show Home quickly). Measured with `scripts/measure_start_up.py`: Home painted 0.95-1.1 s after the process starts (was 2.65 s), the whole window built after 2.6-2.9 s (unchanged). The safety net keeps behaviour the same however early a user or a signal reaches a part of the rest. |
+| START-2 | Why the build was slow: the app's style sheet. Each widget put into a parent restyles its whole subtree (Qt's `inheritStyle`), so building the window sent 20,660 style-change events to its 3,916 widgets; without a sheet `MainWindow()` takes 0.8 s instead of 2.3 s. Setting the sheet after the build was tried and rejected: it saves about 1 s overall, but some size hints read during the build differ (the shell's 1084 px against 1054 px), a layout change. | The cause is written down, and the option that changes the layout is not taken (change no behaviour). |
+| START-3 | The rest is built in one step right after the first paint (about 1.6 s on the GUI thread, as before the window showed), not area by area on first open. The areas are linked by signals, shared views (Thermal in three places, the time cursor, the banners) and commands; building them apart would change the order of those links. A key press in that moment waits, as a key press did before the window showed. | Simplest change that meets the target without changing what the areas do. Per-area building stays possible later. |
+| START-4 | Commands whose action a view makes (Run this case, the three Budgets actions, the eight time cursor keys) keep their place with `ActionRegistry.reserve()`: a disabled stand-in in the registry and the menus, until `adopt()` puts the view's action in the same place. Commands that only carry a view as data (the analyses and tools, Explain, the Pointing, Scenario and export commands) get their data when the views are built; their handlers build the rest first. The breakout views' names come from `MainWindow._BREAKOUT_VIEWS`. | The menus, the palette's order and the shortcut list are the same as before (tested). |
+| START-5 | With a scenario file to open (`spacemissionstudio gui my.json`), the app builds the window in one step: the file opens in the other areas at once. | Nothing to gain by waiting, and the file manager's start stays as it was. |
+| START-6 | The timing check: `tests/gui/test_start_up.py` checks the first screen takes under 40 % of the whole window's build time, with the app's look (best of three, TEST-1; about 20 % here), and that a window built in two steps ends equal to one built at once (commands, menus, areas, panels, top bar). `scripts/measure_start_up.py` measures the times in a new process per start. | A ratio does not change with a runner's speed; the absolute times are machine-dependent and are written here and in the changelog. |
+| START-7 | The first screen holds a hidden `QQuickWidget` stand-in until the rest is built. The rest holds web views (Results, Compare), and a web view needs an OpenGL, Direct3D or Metal window. A window first made for plain widgets was made again when the first view arrived. Checked on X11 (Xvfb): the window's native window changed and the keyboard focus left the start button. With the stand-in, the window is made right when it is shown, as when the views were built before it showed. The stand-in costs no measurable time; `PySide6.QtQuickWidgets` is loaded with the web views anyway. | A second native window would flicker and lose the focus on a user's desktop (change no behaviour). Found by comparing the first screen with the whole window in screenshots and a focus probe. |
+
+## Thermal case matrix (thermal review R6, TW-06 to TW-09, 2026-12-17)
+
+Thermal wave 2, slice R6 (TH-04), under the owner's standing permission
+and the recommended option of the wave's decision card ("all opt-in,
+results unchanged").
+
+- **TW-06 Four optional case fields, section version 3.** `epoch_utc`,
+  `beta_extreme` (`highest`, `lowest`), `beta_target_deg` and `attitude`;
+  at most one of the first three. The section is written as version 3
+  only when a case sets one (TW-01's rule). Rationale: no template uses
+  them, so every template saves, hashes and computes as before.
+- **TW-07 A short Basilisk pass per flown case, not a rotated copy of the
+  run.** The spacecraft alone, 1.5 to 2 orbits (not longer than the run),
+  initial elements with the node and the argument of periapsis moved by
+  their J2 secular rates, anomaly kept; cached by epoch and attitude.
+  Rationale: the run's own models (eclipse, attitude control, the albedo
+  map's planet orientation) give the fluxes, as for the run; a pass of a
+  few seconds is cheap next to the solve. The other spacecraft, the
+  Mission Sequence, the operations plan, the Monte Carlo and the formation
+  controllers are left out: they belong to the mission, not to one
+  thermal case.
+- **TW-08 The beta search and the note.** A year from the run's epoch,
+  6-hour steps refined to 10 minutes, with the node's J2 drift and the
+  Astronomical Almanac's low-precision Sun; the extremes are of |beta|.
+  A hot or cold preset case that flies the run gets a note (not a
+  finding) when the year's extreme |beta| is more than 10 degrees away.
+  Rationale: a note informs without adding Problems rows to existing
+  models (template 33 is 7.6 degrees from its extreme, so it gets none).
+- **TW-09 Earth only.** The drift and the beta search use Earth's
+  constants and the Sun as seen from Earth; a flown case on another
+  central body is refused with its name.
+
+## Thermal model generation dialog (TG-01, 2026-12-17)
+
+- **TG-01 Generate opens a dialog with a live mesh preview; nothing is
+  saved.** The owner asked for more control while generating (2026-12-17
+  12:03Z) and chose "Dialog with preview, nothing saved" on the thread's
+  card (12:20Z). Model choices: element size (Auto, about 4000 elements,
+  or typed), contact coefficient (bare joint, filled joint or typed),
+  contact conductors for touching parts and for enclosed parts. Per part:
+  include, node name (parts given one name share a node; contacts inside
+  it are dropped, contacts to another node summed), element size,
+  shell thickness and conductivity, the node's material and a coating
+  for all its faces. A node of several parts takes their smallest
+  element size and the first thickness and conductivity given. The
+  model and the preview's figure with its JSON (about 50 ms for 2500
+  elements) are made in a `SerialWorker`, about 0.3 s after the last
+  change; Generate is enabled only for a current
+  preview. The choices go into the section's usual records, so the file
+  format does not change. Rationale: the owner's choice; a saved recipe
+  would change the format and can come later. `thermal --generate`
+  keeps only `--element-size`.
+
+## Thermal worst case and review margins (thermal review R5, TW-01 to TW-05, 2026-12-17)
+
+Thermal wave 2, slice R5 (TH-05, TH-09). The owner's standing permission
+(2026-12-13) covers the choices below; the decision card of 2026-12-17
+recommended "all opt-in, results unchanged".
+
+- **TW-01 Section version 2, written only when needed.** `margins` is new
+  and optional, so `thermal.version` steps to 2 and the scenario schema
+  stays at 10. `from_dict` reads versions 1 and 2 as the current one;
+  `compact` writes the lowest version that holds what the section sets
+  (`required_version`, `VERSION_FEATURES`). Margins at their defaults are
+  not written. Rationale: every template saves and hashes as before
+  (tests/test_scenario_hashes.py), and an older app refuses only a file
+  that uses margins.
+- **TW-02 The worst case is over every case.** The coldest and the hottest
+  temperature of a node are taken over all cases, not only the cases
+  named or preset cold and hot. Rationale: a custom case (safe mode, end
+  of life) can drive a node, and nothing is left out by a naming rule.
+- **TW-03 One uncertainty margin for the whole model, default 0 K.** It is
+  added to the hottest and taken from the coldest temperature, and the
+  margins, the status (each case's and the worst case's) and the new
+  finding `thermal.margin` use the predicted range. Limit events on the
+  Timeline and the `thermal.limit` findings stay on the computed
+  temperatures. Rationale: 0 keeps every verdict of earlier versions
+  (review D-3); ECSS practice (about 10 K before a thermal balance test)
+  is one value in the editor. A per-node margin is left for later.
+- **TW-04 No template sets margins.** Rationale: golden files and template
+  hashes stay byte-identical (CLAUDE.md hard rule).
+- **TW-05 The worst-case table is its own table.** `records.tables`, which
+  the golden files read, is unchanged; the record gets
+  `results.worst_case` and the exports `thermal_worst_case.csv`. The last
+  study (sweep or sensitivity) stays on the page over a solve, goes into
+  `thermal.json` as `studies` and saves as CSV; a study of another
+  spacecraft is dropped. Interactive plots with eclipse bands (TH-10, Low)
+  stay for a later slice.
+
+## Thermal ray-traced radiation (thermal review R8, TW-10 to TW-13, 2026-12-17)
+
+Thermal wave 2, slice R8, under the owner's standing permission and the
+recommended option of the wave's decision card ("all opt-in, results
+unchanged"). Review decision D-4 is answered the same way: off by
+default for every model, and no template turns it on.
+
+- **TW-10 `radiation` options, section version 4, off by default.**
+  `shading`, `exchange` (booleans), `shading_samples` (16 to 4096, 64)
+  and `view_factor_rays` (100 to 200000, 4000). Written only when an
+  option is on (TW-01's rule), and only the ray counts that differ from
+  the defaults. Rationale: the results change when it is on, so every
+  template keeps its golden files, hashes and results.
+- **TW-11 Shading of the direct sunlight only, one cast per Sun direction
+  within 1 degree.** The lit fraction multiplies the solar term
+  (`Environment.fluxes(shading=)`, the T-06 hook); albedo and planetary
+  infrared are not shaded. Rationale: direct sunlight is the large term
+  that a deployed part blocks; grouping directions keeps a turning
+  spacecraft at one cast per degree (template 33: 11 casts, about 0.1 s).
+  A hit on the face's own convex part is a grazing ray's rounding and is
+  not a shadow.
+- **TW-12 Monte Carlo view factors on the outer faces, Gebhart exchange,
+  symmetric links.** Cosine-distributed rays from stratified points on
+  each face, a fixed seed; a hit is put on the face of the nearest
+  sample point of the part it meets. Each face's emission to space is cut
+  to `B_space` (`FacetOptics.space_view`); two nodes get one link
+  `(G_ij + G_ji) / 2`. Rationale: the solver already takes radiative links
+  between nodes, so the exchange needs no solver change; making the link
+  symmetric removes the Monte Carlo imbalance and conserves energy. The
+  shares of every face still sum to 1.
+- **TW-13 What is not traced.** Flexible arrays (not in the ray-cast
+  scene, T-37), inner faces (the typed radiative links stay, with a note
+  when a pair has both), a face in no node (a ray that meets it is lost
+  to space, as that face's own heat is). Rationale: each needs data the
+  model does not have yet (a moving scene, inner geometry, the face's
+  node); the notes and the limitations page say so.
+- **The rules `thermal.shading` and `thermal.margin` name no
+  parameter.** `Rule.parameter` names a registered tuning parameter, and
+  `thermal.margins.uncertainty_k` and `thermal.radiation.shading` are
+  scenario fields: the rule text names them instead.
+  `tests/test_findings.py` requires a registered name.

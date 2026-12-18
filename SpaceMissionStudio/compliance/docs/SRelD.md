@@ -1,15 +1,18 @@
 # SpaceMissionStudio: Software Release Document (SRelD)
 
 DRD: ECSS-E-ST-40C Annex G
-Document: SMS-SRelD, issue 80, 2026-12-17. Remediation R14.
+Document: SMS-SRelD, issue 81, 2026-12-18. Remediation R14.
 
-**Status:** release **2.28.0**, published 2026-12-17 (04:17 UTC), tag
-`spacemissionstudio-v2.28.0` on `aa49263`. 2.28.0 is a minor release: it adds features.
-It holds the detailed templates, template 48 with its thermal model,
-the new Home, the visual sweep fixes and the UX/UI polish.
+**Status:** release **2.29.0**, prepared 2026-12-18, not yet
+published. It is to be tagged with the tag workflow after its release
+pull request is merged. 2.29.0 is a minor release: it adds features.
+It holds meshed thermal models and thermal wave 2. It also holds the
+3D model editor slices S5 to S12, the SIL slices and Home in about
+1 s.
 
 The scenario file stays at schema version 10, and a spacecraft's budgets
-section stays at its own version 3. The record of this release is in
+section stays at its own version 3. A spacecraft's thermal section goes
+up to its own version 5. The record of this release is in
 section 8, with those of the earlier releases. The change record lists
 every release.
 
@@ -20,6 +23,7 @@ has the record of each.
 
 | Release | Published |
 |---|---|
+| 2.29.0 | Not yet (prepared 2026-12-18) |
 | 2.28.0 | 2026-12-17 (04:17 UTC) |
 | 2.27.0 | 2026-12-16 (08:33 UTC) |
 | 2.26.0 | 2026-12-15 (11:27 UTC) |
@@ -61,9 +65,9 @@ has the record of each.
 
 ## 1 Introduction (G.2.1<1>)
 
-This SRelD describes release 2.28.0 of SpaceMissionStudio in
+This SRelD describes release 2.29.0 of SpaceMissionStudio in
 `0h3xn4/basilisk_space-mission-studio`. It says what the release
-contains, what changed since 2.27.0 (commit `7fb5fe2`), what is known to
+contains, what changed since 2.28.0 (commit `aa49263`), what is known to
 be wrong, and how to use it.
 
 ## 2 Applicable and reference documents (G.2.1<2>)
@@ -88,20 +92,23 @@ be wrong, and how to use it.
 | Item | Value |
 |---|---|
 | Configuration item | SpaceMissionStudio (`SpaceMissionStudio/` in the repository) |
-| Baseline | `develop` after the 2.28.0 release pull request: the changes since the 2.27.0 tag, #467 to #480 (the record of the 2.27.0 publication, two Windows test races, the release guard without Issues, the visual sweep fixes, the new Home, the style-sheet swap test, the detailed templates in three waves, template 48, the spacing grid, the Export menu and the plasma scale, commands in sentence case and the theme-switch crash), and the release's records. Tagged `spacemissionstudio-v2.28.0` on `aa49263` (`aa4926302d8534aac6b24de6f3f19c6eaa1f0cf3`) with the tag workflow. |
+| Baseline | `develop` after the 2.29.0 release pull request: the changes since the 2.28.0 tag, #482 to #494 (the record of the 2.28.0 publication and the screenshots, the release Windows smoke test stopped from outside, the flight software built in the app with the timing tab and the remembered SIL choices, thermal wave 2, the 3D model editor slices S5 to S12, Home in about 1 s, two test races, the live SIL panel with SIL run records and replay, meshed thermal models and the Generate dialog), and the release's records. To be tagged `spacemissionstudio-v2.29.0` with the tag workflow. |
+|  | 2.28.0's baseline was `develop` after its release pull request #481: the changes since the 2.27.0 tag, #467 to #480 (the record of the 2.27.0 publication, two Windows test races, the release guard without Issues, the visual sweep fixes, the new Home, the style-sheet swap test, the detailed templates in three waves, template 48, the spacing grid, the Export menu and the plasma scale, commands in sentence case and the theme-switch crash), and the release's records. Tagged `spacemissionstudio-v2.28.0` on `aa49263` (`aa4926302d8534aac6b24de6f3f19c6eaa1f0cf3`) with the tag workflow. |
 |  | 2.27.0's baseline was `develop` after its release pull request #466: the changes since the 2.26.0 tag, #449 to #465 (the release guard, the records of the 2.26.0 publication, the documentation for 2.26.0, records as files, the SIL fixes, the thermal fixes and the Thermal and Software areas, the 3D model editor's undo, forms, typed units and picking, a 3D model for every template, the visual comfort fixes and the Visual Studio lookup), and the release's records. Tagged `spacemissionstudio-v2.27.0` on `7fb5fe2` (`7fb5fe25dcf706190743782826f283c40f54a144`) with the tag workflow. |
 |  | 2.26.0's baseline was `develop` after its release pull request #448: the fixes of the December 2026 audit (#427 to #447, without #430; the record is `docs/audit/2026-12/AUDIT.md`), firmware in the loop slice FIL-02 (#424, the compiler setting only), the density timestamp of SIM-06 and the release's records, on top of the work prepared for 2.25.0 (#430). Tagged `spacemissionstudio-v2.26.0` on `29b6ae2` (`29b6ae2db8e92229830783d4e37796f77bf4c100`) with the tag workflow. |
 |  | 2.25.0 was prepared on `develop` after its release pull request #430 (the changes since the 2.24.0 tag: #400, the build journal of the whole build; #401, CI once per commit, in shards; #402, the `pipeline` command, `pipeline.json`, the field-usage map, the Run › Pipeline table, Explain's Simulation section and the Inspector's Used by table; #403, the timing tests; #404, "Configured by" from the build journal; #408, the record of the 2.24.0 publication; #413 with #423, the User Manual in 18 chapters; #414, #417 and #420, the designs of firmware in the loop and NEPTUNE (parked); #419, the lane graph, the module inspector, the build before a run, the manual window and the PDF editions in the installers; #421 and #426, the records of R2; #422, the documents of R2; #425, the help window's screenshots; and the release's records), and never tagged. |
-|  | Previous release: 2.27.0, commit `7fb5fe2` (`7fb5fe25dcf706190743782826f283c40f54a144`), tagged `spacemissionstudio-v2.27.0`. |
+|  | Previous release: 2.28.0, commit `aa49263` (`aa4926302d8534aac6b24de6f3f19c6eaa1f0cf3`), tagged `spacemissionstudio-v2.28.0`. |
 | Reused software baseline | Basilisk 2.12.0 (PyPI), numpy, sgp4, pyerfa, PySide6, plotly (RD3); the tested versions are pinned in `packaging/constraints.txt`. |
 |  | Bundled with the GUI as files, not packages: Inter 4.1 and JetBrains Mono 2.304 (SIL OFL 1.1), 55 Lucide icons from lucide-static 1.52.0 (ISC), and for the 3D View three.js 0.187.0 (MIT, one bundle built from the pinned npm packages) and resized copies of NASA's Blue Marble (also under the 2D map and in the app icon) and Deep Star Maps 2020 (public domain), with versions, sources and checksums in `docs/THIRD_PARTY_ASSETS.md`. |
 |  | The installers also carry CPython 3.14.8 (python-build-standalone 20261013, SHA-256 pinned) with every installed package and the reference data; each build lists them in its `SPACEMISSIONSTUDIO_RUNTIME.json`, and `docs/THIRD_PARTY_ASSETS.md` ("In the installers") gives their licences |
 | Platform | The installers: Linux x86_64 with glibc 2.34 or newer (`.deb`), Windows 10/11 x64; no Python needed. From source: Python 3.14 (3.11 to 3.13 are no longer supported; Basilisk 2.12.0 and PySide6 6.11 do not install on 3.15 yet) |
-| Delivery | Attached to the GitHub release by the release workflow (`.github/workflows/spacemissionstudio-release.yml`): the wheel and sdist, the Debian package `spacemissionstudio_2.28.0_amd64.deb`, the Windows setup program `spacemissionstudio-2.28.0-setup.exe` (not signed, D-13), each installer's bill of materials (`spacemissionstudio_2.28.0_amd64.cdx.json`, `spacemissionstudio-2.28.0-setup.cdx.json`, CycloneDX 1.6), `SHA256SUMS-linux` and `SHA256SUMS-windows`; since 2.7.0, the complete source of the LGPL-3.0 Qt libraries the installers carry (`qt-everywhere-src-6.11.2.tar.xz`, `pyside-setup-everywhere-src-6.11.2.tar.xz`, checked against the size and SHA-256 Qt publishes, `packaging/legal/qt-sources.json`) with `SHA256SUMS-sources`, and a Sigstore-signed build provenance of every built file (`gh attestation verify`); 11 files in all. From 2.21.0 to 2.24.0 the release also attached the 22 PDF editions of `docs/pdf/` (decisions PDF-23 to PDF-25), 33 files in all. From 2.25.0 no PDF is attached (decision PDF-29, the owner, 2026-12-09): the installers carry the 22 PDF editions (the `.deb` in `/usr/share/doc/spacemissionstudio/pdf/`, the Windows setup in the `docs` folder of the installation), and the release workflow stops when an installer lacks one or holds one that differs from `docs/pdf/` |
+| Delivery | Attached to the GitHub release by the release workflow (`.github/workflows/spacemissionstudio-release.yml`): the wheel and sdist, the Debian package `spacemissionstudio_2.29.0_amd64.deb`, the Windows setup program `spacemissionstudio-2.29.0-setup.exe` (not signed, D-13), each installer's bill of materials (`spacemissionstudio_2.29.0_amd64.cdx.json`, `spacemissionstudio-2.29.0-setup.cdx.json`, CycloneDX 1.6), `SHA256SUMS-linux` and `SHA256SUMS-windows`; since 2.7.0, the complete source of the LGPL-3.0 Qt libraries the installers carry (`qt-everywhere-src-6.11.2.tar.xz`, `pyside-setup-everywhere-src-6.11.2.tar.xz`, checked against the size and SHA-256 Qt publishes, `packaging/legal/qt-sources.json`) with `SHA256SUMS-sources`, and a Sigstore-signed build provenance of every built file (`gh attestation verify`); 11 files in all. From 2.21.0 to 2.24.0 the release also attached the 22 PDF editions of `docs/pdf/` (decisions PDF-23 to PDF-25), 33 files in all. From 2.25.0 no PDF is attached (decision PDF-29, the owner, 2026-12-09): the installers carry the 22 PDF editions (the `.deb` in `/usr/share/doc/spacemissionstudio/pdf/`, the Windows setup in the `docs` folder of the installation), and the release workflow stops when an installer lacks one or holds one that differs from `docs/pdf/` |
 | Documentation | SUM and `USER_MANUAL.md`; the documents in `compliance/docs/` |
 | Basilisk framework | No Basilisk source, module or test changed. |
 |  | Since 2.24.0 these files changed outside `SpaceMissionStudio/` (`git diff --name-only 12cc900`): `.github/workflows/spacemissionstudio.yml`, which runs once per commit of a branch, runs pre-commit and splits the tests into shards (#401, decisions CI-1 and CI-3); `spacemissionstudio-licences.yml`, whose push runs are on `develop` only (CI-1); `spacemissionstudio-release.yml` and `spacemissionstudio-windows-installer.yml`, which check that each installer holds the PDF editions and attach no PDF (#419, PDF-29); and the front-page `README.md`, whose version badge and Version line the record of the 2.24.0 publication (#408) set to 2.24.0. Basilisk's own "Pull Request" workflow is turned off in the repository settings, not in its file (CI-2); "Nightly Wheels" stays on. |
 |  | Since 2.25.0 was prepared, the audit fixes changed these files outside `SpaceMissionStudio/`: every workflow and composite action that uses a GitHub Action now pins it to a commit (BLD-07, #440), `.github/dependabot.yml` updates them weekly, and three workflows are new: `spacemissionstudio-crash-loop.yml` (CQ-01, #427), `spacemissionstudio-install-scripts.yml` (BLD-05) and `spacemissionstudio-latest-deps.yml` (BLD-02, #440). No Basilisk source, module or test changed. |
+|  | Since 2.28.0 these files changed outside `SpaceMissionStudio/` (`git diff --name-only aa49263`): `.github/workflows/spacemissionstudio.yml`, which installs the optional `step` extra so that CI tests the STEP reader (#491, decision ST-1); `spacemissionstudio-release.yml`, whose Windows smoke step runs `packaging/gui_smoke.py` and stops the window's process from outside (#483, F12-22); and the front-page `README.md`, set to 2.28.0 by the record of its publication (#482). The 2.29.0 release pull request changes no file outside `SpaceMissionStudio/`. No Basilisk source, module or test changed. |
+|  | 2.29.0 adds no Basilisk interface that changes a run of the flight dynamics. The meshed thermal models, the case flights and the ray-traced radiation are in the app's own thermal solver; a case flown at its own epoch or attitude builds a short run with the modules that the app already builds (TW-05). The golden outputs of templates 33, 34 and 48 change by the decisions in `docs/changes.md` (2026-12-17); every other template's are byte for byte the same. |
 |  | Since 2.27.0 these files changed outside `SpaceMissionStudio/` (`git diff --name-only 7fb5fe2`): `.github/workflows/spacemissionstudio-release-guard.yml`, which opens its issue only where Issues are on (#469, decisions GUARD-6 and GUARD-7), and the front-page `README.md`, set to 2.27.0 by the record of its publication (#467). The 2.28.0 release pull request changes no file outside `SpaceMissionStudio/`. No Basilisk source, module or test changed. |
 |  | 2.28.0 adds no Basilisk interface. The detailed templates set more of the modules that the app already builds: the catalog sensors' noise and the navigation errors, four reaction wheels, degree-80 gravity and the albedo on the coarse sun sensors (TD-W1-1 to TD-W2-4). The thermal models of templates 23, 26, 35, 36 and 48 use the app's own thermal solver. The golden outputs of 14 templates change by the decisions in `docs/changes.md` (2026-12-16). |
 |  | Since 2.26.0 these files changed outside `SpaceMissionStudio/` (`git diff --name-only 29b6ae2`): `.github/workflows/spacemissionstudio-release-guard.yml`, new (#449, decision GUARD-1); `.github/workflows/spacemissionstudio.yml`, which runs `packaging/records.py check` and no longer compares the three listings that the release refreshes (#458, REC-1 and REC-4); and the front-page `README.md`, set to 2.26.0 by the record of its publication (#450). The 2.27.0 release pull request changes no file outside `SpaceMissionStudio/`. No Basilisk source, module or test changed. |
@@ -135,8 +142,15 @@ be wrong, and how to use it.
 
 ### 5.1 Evolution since previous version (G.2.1<5.1>)
 
-`CHANGELOG.md` 2.28.0 lists the changes since 2.27.0 (commit
-`7fb5fe2`). RD1 runs from "Release 2.27.0 published" to "Release 2.28.0
+`CHANGELOG.md` 2.29.0 lists the changes since 2.28.0 (commit
+`aa49263`). RD1 runs from "Release 2.28.0 published" to "Release 2.29.0
+prepared". Reviews of December 2026 led to them: thermal, the 3D
+model editor, flight software and SIL, and the start-up time. Their
+decisions are in `docs/DECISIONS.md`. `docs/changes.md` gives every
+change of a computed result with its values before and after.
+
+`CHANGELOG.md` 2.28.0 lists the changes from 2.27.0 (commit
+`7fb5fe2`) to 2.28.0. RD1 runs from "Release 2.27.0 published" to "Release 2.28.0
 prepared". The reviews of December 2026 behind them (template detail,
 Home, the visual sweep and UX/UI) give their findings in their decisions in `docs/DECISIONS.md`; `docs/changes.md` gives every
 change of a computed result with its values before and after.
@@ -580,6 +594,48 @@ once a qualified Basilisk release fixes F-01 and F-07 (H10).
 ## 8 Release records
 
 The record of each release, newest first: what it holds, and how it was tagged and published.
+
+### Release 2.29.0
+
+Prepared 2026-12-18, not yet published. It is to be tagged with the tag
+workflow after its release pull request is merged. 2.29.0 is a minor
+release: it adds features. It holds the work merged into `develop`
+since the 2.28.0 tag, the pull requests #482 to #494, and the release
+pull request:
+- **Meshed thermal models** (#492, #494): a node can be cut into
+  elements, each with its own temperature. A banded temperature map
+  shows them on the 3D model. Generate from the 3D model always meshes,
+  through a dialog with a live preview. Templates 33, 34 and 48 are
+  meshed.
+- **Thermal wave 2** (thermal review R5, R6 and R8, #485): the worst
+  case per node with review margins. Cases can fly at their own epoch,
+  beta angle or attitude. Ray-traced shading and radiation exchange are
+  opt-in.
+- **3D model editor** (model editor review slices S5 to S12, #486,
+  #490, #491): placement against other parts, measuring, the mass
+  report, the header strip, speed with detailed models, STL, glTF and
+  STEP import, groups and multiple selection.
+- **Flight software and SIL** (FSW review, slices FIL-04 and FIL-05,
+  #484, #489): the export is built in the app. The SIL comparison has a
+  timing tab, and the SIL form remembers the last choices. A live SIL
+  panel has Stop above. Each SIL run is recorded and can be replayed
+  offline.
+- **Start-up** (#487): Home shows in about 1 s.
+- **Fixes and records** (#482, #483, #488, #493): the record of the
+  2.28.0 publication. The release Windows smoke test is stopped from
+  outside. The earlier runs are listed once. The Monte Carlo page retry
+  test no longer depends on timing.
+
+The scenario file stays at schema version 10. A spacecraft's thermal
+section goes up to its own version 5: margins, case flight fields,
+radiation and mesh. A model is saved at the lowest version that holds
+what it uses. The golden files of templates 33, 34 and 48 change with
+their meshes (`docs/changes.md`).
+
+Basilisk is unchanged, and `packaging/constraints.txt` is unchanged
+since 2.28.0. `packaging/constraints-dev.txt` adds cascadio 0.1.1, the
+optional STEP reader, which the installers do not carry (ST-1). NEPTUNE
+stays parked and is not in this release.
 
 ### Release 2.28.0
 
