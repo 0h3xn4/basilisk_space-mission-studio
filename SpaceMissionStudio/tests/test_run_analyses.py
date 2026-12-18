@@ -370,6 +370,10 @@ def _again(trace):
         return (trace.input("H_hi") - trace.input("H_lo")) / 2.0
     if kind == "analyses.secular_dipole":
         return trace.input("|T_sec|") / trace.input("B_min")
+    if kind == "analyses.wheel_momentum_needed":
+        return (1.0 + trace.input("m")) * trace.input("H_cyc")
+    if kind == "analyses.time_between_dumps":
+        return max(trace.input("H_w") - trace.input("H_need"), 0.0) / trace.input("|T_sec|") / 3600.0
     raise AssertionError(f"no check for {kind}")
 
 

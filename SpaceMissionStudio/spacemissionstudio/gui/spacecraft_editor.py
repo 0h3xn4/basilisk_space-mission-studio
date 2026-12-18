@@ -994,10 +994,11 @@ class SpacecraftEditorDialog(QDialog):
         # What the applied gains give about each body axis (42 review I42-02): the small-angle loop's natural
         # frequency, damping and settling, never K and P alone.
         self.gain_response_table = ValueTable(
-            "What the gains give", ["Axis", "Natural frequency [Hz]", "Damping ratio", "Settling time [s]",
-                                    "Overshoot [%]"], numeric=(1, 2, 3, 4),
-            note="The small-angle loop about each body axis (w_n = sqrt(K / 4I), zeta = P / sqrt(I K)); settling "
-                 "to 2 % of the initial error. No actuator limits, no sampling.")
+            "What the gains give", ["Axis", "Frequency [Hz]", "Damping", "Settling [s]", "Overshoot [%]"],
+            numeric=(1, 2, 3, 4),
+            note="Small turns about each body axis, settling to 2 % of the first error. Actuator limits and the "
+                 "flight software step are left out.")
+        self.gain_response_table.note_label.setWordWrap(True)  # the form's width, never wider
         control_layout.addWidget(self.gain_response_table)
         self.gain_response_notes = NoteList("warning")
         control_layout.addWidget(self.gain_response_notes)
@@ -2447,6 +2448,14 @@ class SpacecraftEditorDialog(QDialog):
             if box is not None and not box.isChecked():
                 self.control_param_form.set_value(key, float(f"{value:.4g}"), include=False)
         self._show_gain_response()
+
+    def set_fsw_step_provider(self, provider) -> None:
+        """Give the gains read-out the flight software step [s] (``provider()``,
+        the scenario's integration time step); a section not built yet reads
+        it when it is built (this builds none)."""
+        self.fsw_step_provider = provider
+        if "gain_response_table" in self.__dict__:
+            self._show_gain_response()
 
     def _show_gain_response(self) -> None:
         """The natural frequency, damping, settling time and overshoot that

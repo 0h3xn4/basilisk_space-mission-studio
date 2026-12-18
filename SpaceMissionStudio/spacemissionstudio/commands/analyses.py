@@ -327,10 +327,7 @@ def cmd_control_margins(args: argparse.Namespace) -> int:
     for note in result.notes:
         print(f"NOTE: {note}")
     if args.out is not None:
-        from ..engine.analysis_records import _provenance
+        from ..analyses import control_margins as margins
 
-        record = {"kind": "control_margins", "spacecraft": name,
-                  "model": {"page": "docs/models/flight-software-and-navigation.md"},
-                  "results": result.to_record(), "provenance": _provenance(scenario, {})}
-        return _write_record(args, record, file_record)
+        return _write_record(args, margins.record(result, scenario), file_record)
     return 0

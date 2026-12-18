@@ -126,6 +126,7 @@ class ModelAnalysesWidget(QWidget):
         sizing_layout.addWidget(self.dipole_sheet)
         self.sizing_group.setVisible(False)
         layout.addWidget(self.sizing_group)
+        self._margin_traces: dict = {}  # the sizing's traces at the margin shown (_show_sizing)
         self.findings_label = NoteList("finding")
         layout.addWidget(self.findings_label)
         self.tables: dict = {}
@@ -218,14 +219,22 @@ class ModelAnalysesWidget(QWidget):
         dipole = sizing.dipole_rows()
         self.dipole_sheet.set_rows(dipole)
         self.dipole_sheet.setVisible(bool(dipole))
-        for row, kind in enumerate(("secular", "cyclic"), start=1):
+        # The needed momentum and the time between dumps follow the margin shown: their traces are made again at
+        # it, next to the run's (which hold them at margin 0).
+        from ..analyses import run_analyses
+
+        cyclic = self._traces().get("sizing/cyclic/x")
+        prefix = cyclic.id[:-len("sizing/cyclic/x")] if cyclic is not None and cyclic.id else ""
+        self._margin_traces = run_analyses.sizing_margin_traces(prefix, sizing)
+        for row, kind in enumerate(("sizing/secular", "sizing/cyclic", "sizing/needed", "momentum/wheels",
+                                    "sizing/dumps"), start=1):
             for column, axis in enumerate("xyz", start=1):
                 cell = layout_item_widget(self.sizing_table.grid, row, column)
-                if cell is not None:
-                    key = f"sizing/{kind}/{axis}"
+                key = f"{kind}/{axis}"
+                if cell is not None and key in self._sizing_traces():
                     trace_affordance.install(cell,
                                              lambda key=key: analysis_traces.explanation(self._trace_title(),
-                                                                                         self._traces(), [key]),
+                                                                                         self._sizing_traces(), [key]),
                                              self.calculation_requested.emit, icon_shown=False)
         if dipole:
             analysis_traces.install_sheet(self.dipole_sheet, self._trace_title, self._traces,
@@ -239,6 +248,10 @@ class ModelAnalysesWidget(QWidget):
 
     def _traces(self) -> dict:
         return self.report.traces if self.report is not None else {}
+
+    def _sizing_traces(self) -> dict:
+        """The run's traces, with the sizing's at the margin shown."""
+        return {**self._traces(), **self._margin_traces}
 
     def _keys(self, table: str, row: int, column: int | None) -> list:
         rows = self.report.tables().get(table, []) if self.report is not None else []

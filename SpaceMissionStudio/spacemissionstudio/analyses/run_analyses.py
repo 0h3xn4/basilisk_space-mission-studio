@@ -35,6 +35,7 @@ brightness tables. Each names the series of the run it was read from.
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -173,7 +174,8 @@ class RunReport:
     #: ``momentum/needed/<axis>``, ``momentum/wheels/<axis>``, ``momentum/max``,
     #: ``blinding/<item>/percent|minutes``, ``obstruction/<station>/pass_minutes|obstructed_minutes``,
     #: ``shading/<cells>/mean|max``, ``exposure/<face>/ao_fluence|sun_hours|erosion`` and
-    #: ``brightness/<site>/visible_minutes|brightest``.
+    #: ``brightness/<site>/visible_minutes|brightest``; the actuator sizing's
+    #: ``sizing/secular|cyclic|needed|dumps/<axis>`` and ``sizing/dipole``.
     traces: dict = field(default_factory=dict, compare=False, repr=False)
 
     def findings(self) -> list:
@@ -489,6 +491,39 @@ def _sizing_traces(prefix: str, budget, sc, source: str) -> dict:
                                    f"last run: {sc.name}.disturbance.magnetic_field_body")),
             notes=("a lower bound: the field taken perpendicular to the dipole",),
             equation_id="analyses.secular_dipole", id=f"{prefix}sizing/dipole")
+    traces.update(sizing_margin_traces(prefix, sizing))
+    return traces
+
+
+def sizing_margin_traces(prefix: str, sizing) -> dict:
+    """The traces of the sizing figures that depend on the wheels' margin
+    (``sizing``, an :class:`~.disturbances.ActuatorSizing`): the momentum
+    needed and the time between dumps per axis (``sizing/needed/<axis>``,
+    ``sizing/dumps/<axis>``). The run's report holds them at margin 0;
+    Results › Model analyses makes them again at the margin it shows."""
+    traces = {}
+    dumps = sizing.time_between_dumps_s()
+    for i, axis in enumerate(_AXES):
+        traces[f"sizing/needed/{axis}"] = Trace(
+            f"Wheel momentum needed about body {axis}", "H_need", float(sizing.wheel_needed_n_m_s[i]), "[N*m*s]",
+            "H_need = (1 + m) H_cyc", _OWN,
+            inputs=(Quantity(f"cyclic momentum about {axis}", "H_cyc", float(sizing.cyclic_amplitude_n_m_s[i]),
+                             "[N*m*s]", "computed: sizing/cyclic"),
+                    Quantity("margin on the cyclic momentum", "m", sizing.margin, "[-]",
+                             "input: the margin of Results › Model analyses (model-analyses --wheel-margin)")),
+            equation_id="analyses.wheel_momentum_needed", id=f"{prefix}sizing/needed/{axis}")
+        if dumps is None or not math.isfinite(float(dumps[i])):
+            continue
+        traces[f"sizing/dumps/{axis}"] = Trace(
+            f"Time between momentum dumps about body {axis}", "t_d", float(dumps[i]) / 3600.0, "[h]",
+            "t_d = max(H_w - H_need, 0) / |T_sec| / 3600", _OWN,
+            inputs=(Quantity(f"momentum the wheels hold about {axis}", "H_w", float(sizing.wheel_capacity_n_m_s[i]),
+                             "[N*m*s]", "computed: momentum/wheels"),
+                    Quantity(f"wheel momentum needed about {axis}", "H_need", float(sizing.wheel_needed_n_m_s[i]),
+                             "[N*m*s]", "computed: sizing/needed"),
+                    Quantity(f"secular torque about {axis}, magnitude", "|T_sec|",
+                             abs(float(sizing.secular_torque_n_m[i])), "[N*m]", "computed: sizing/secular")),
+            equation_id="analyses.time_between_dumps", id=f"{prefix}sizing/dumps/{axis}")
     return traces
 
 

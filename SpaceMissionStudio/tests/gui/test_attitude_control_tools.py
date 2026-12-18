@@ -52,7 +52,7 @@ def test_the_spacecraft_editor_shows_what_the_gains_give(qtbot):
     expected = control_gains.response_rows(control_gains.gain_response({}, scenario.spacecraft[0].inertia_kg_m2))
     assert dialog.gain_response_table.rows == expected
     assert dialog.gain_response_notes.text() == ""
-    dialog.fsw_step_provider = lambda: 100.0  # [s]
+    dialog.set_fsw_step_provider(lambda: 100.0)  # [s]
     dialog.control_param_form.set_value("K", 50.0, include=True)
     dialog._show_gain_response()
     text = dialog.gain_response_notes.text()

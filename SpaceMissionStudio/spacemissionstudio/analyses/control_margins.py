@@ -457,3 +457,16 @@ def _delay_search(result: ControlMargins, trial) -> None:
     if unstable is None:
         result.notes.append(f"no instability up to a delay of {stable * result.step_s:.4g} s "
                             f"({DELAY_SEARCH_LIMIT:g} times the predicted margin)")
+
+
+#: The model page of the control margins test, named in its record.
+MODEL_PAGE = "docs/models/flight-software-and-navigation.md"
+
+
+def record(result: ControlMargins, scenario) -> dict:
+    """The analysis record of ``result`` (kind ``control_margins``), as the
+    command line's ``--out`` and the page's Save write it."""
+    from ..engine.analysis_records import _provenance
+
+    return {"kind": "control_margins", "spacecraft": result.spacecraft, "model": {"page": MODEL_PAGE},
+            "results": result.to_record(), "provenance": _provenance(scenario, {})}

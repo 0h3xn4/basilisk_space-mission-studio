@@ -51,7 +51,10 @@ published methods are used; no 42 code or data is in the app.
   wheels need the cyclic amplitude times one plus the margin; the time
   between dumps is what is left over the secular torque, from a dump to
   zero. The rods need `|T_sec| / B_min`. Rationale: the classic method;
-  a wheel kept at the centre of its swing.
+  a wheel kept at the centre of its swing. Each sizing figure has a trace;
+  the run's report holds the needed momentum and the time between dumps
+  at margin 0, and Results › Model analyses makes their traces again at
+  the margin it shows.
 - **ACT-10. The sizing margin is 0 % by default and adds no finding.**
   Rationale: decision D-18 found no margin to source; existing findings
   and results do not change. The record gains the key

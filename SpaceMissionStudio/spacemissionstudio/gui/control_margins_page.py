@@ -287,10 +287,7 @@ class ControlMarginsPage(QWidget):
 
     def save(self, path: Path) -> Path:
         """Write the record of the last test to ``path``."""
+        from ..analyses import control_margins
         from ..engine import analysis_records
-        from ..engine.analysis_records import _provenance
 
-        record = {"kind": "control_margins", "spacecraft": self.result.spacecraft,
-                  "model": {"page": "docs/models/flight-software-and-navigation.md"},
-                  "results": self.result.to_record(), "provenance": _provenance(self._scenario, {})}
-        return analysis_records.write(path, record)
+        return analysis_records.write(path, control_margins.record(self.result, self._scenario))
