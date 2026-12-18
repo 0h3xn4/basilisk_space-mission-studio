@@ -90,6 +90,9 @@ EXPORTS = (
            "In the file", "In the file: the inputs, rules, traces, decay curve, data files and the scenario's SHA-256"),
     Export("budget_csv", "Budget", "CSV text", "Budgets › Propellant › Copy as CSV", "Clipboard", "Its last lines",
            "Its last lines: the versions, the scenario's SHA-256 and the time"),
+    Export("relative_motion_csv", "Relative motion", "CSV", "Results › Relative Motion › Save CSV...",
+           "File chosen", "<file>.provenance.json", "<file>.provenance.json beside it; the frame and t0 in the "
+           "file's first lines"),
     Export("design_checks", "Design checks", "JSON, a CSV a table", "Run › Design Checks › Save...", "Folder chosen",
            "In the record; <file>.provenance.json", "In design_checks.json, and <file>.provenance.json beside each "
            "table"),

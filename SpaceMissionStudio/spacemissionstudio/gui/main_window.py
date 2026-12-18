@@ -85,6 +85,7 @@ from .budget_widget import BudgetWidget
 from .budgets_area import BudgetsViews
 from .design_checks_widget import DesignChecksWidget
 from .model_analyses_widget import ModelAnalysesWidget
+from .relative_motion_widget import RelativeMotionWidget
 from .fsw_workbench_widget import FlightSoftwareWidget
 from .lifetime_widget import LifetimeWidget
 from .shared_tab import SharedTab
@@ -546,6 +547,10 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.model_analyses_scroll.setWidgetResizable(True)
         self.model_analyses_scroll.setWidget(self.model_analyses_widget)
         self.model_analyses_scroll.hide()
+        # Added after a run with two or more spacecraft, removed otherwise (proximity operations, I42-13).
+        self.relative_motion_widget = RelativeMotionWidget(self)
+        self.relative_motion_widget.set_time_cursor(self.time_cursor)
+        self.relative_motion_widget.hide()
 
         # Compare is a view of the results (§5.2), after them.
         self.compare_widget = CompareWidget()
@@ -2439,6 +2444,19 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                 self.results_views.addTab(self.model_analyses_scroll, "Model Analyses")
         elif index >= 0:
             self.results_views.removeTab(index)
+
+    def _set_relative_motion_tab(self, scenario, result) -> None:
+        """Results › Relative Motion, while the run shown has two spacecraft
+        or more; after the 3D View, where proximity operations are looked at."""
+        wanted = RelativeMotionWidget.has_pair(result)
+        widget = self.relative_motion_widget
+        index = self.results_views.indexOf(widget)
+        widget.set_run(scenario if wanted else None, result if wanted else None, self._last_run_epoch_utc)
+        if wanted and index < 0:
+            self.results_views.insertTab(self.results_views.indexOf(self.mission_view_widget) + 1, widget,
+                                         "Relative Motion")
+        elif not wanted and index >= 0:
+            self.results_views.removeTab(index)  # the widget stays, hidden, as the tab stack's child
 
     def _show_thermal_in_3d_view(self, case: str) -> None:
         """Run › Thermal's "Show on 3D View": the 3D View, coloured by ``case``."""
