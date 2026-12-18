@@ -405,7 +405,7 @@ category, or choose the template that you need:
 | Orbits and orbit keeping | 39, 42, 45, 18, 03, 40, 04, 05, 24, 29 | An orbit from a TLE or a state vector; drag from a tabular atmosphere and the lifetime; the Sun at the 95th percentile over a run past 104 days; station keeping against drag (low orbit) and drift (geostationary); continuous low thrust; a Walker constellation; a formation held by two different control laws; a passively safe formation in relative orbital elements |
 | Maneuvers and Mission Sequence | 08, 16, 46 | Mission Sequences: an impulsive burn, a Lambert transfer; assignments, a loop, a check and a script block |
 | Attitude and control | 06, 07, 41, 15, 10, 11, 17, 12, 13, 14, 47, 21 | Attitude control, ideal and with real hardware; velocity pointing with a magnetometer and navigation errors; pointing at the Moon; gravity-gradient torque; thrusters for pointing and the propellant they use; unloading wheels with thrusters or torque rods; finding the Sun with sun sensors; sensor faults; surface torques from a facet model |
-| Power, communications and data | 19, 26 | Power and a radio link working together; data from instrument to ground |
+| Power, communications and data | 19, 26, 49 | Power and a radio link working together; data from instrument to ground; links through a relay, with Doppler |
 | Spacecraft model, thermal and budgets | 28, 43, 32, 38, 27, 20, 33, 34, 48 | A 3D model and the mass properties from its parts; cylinders, spheres and an imported mesh; equipment mounted, with fields of view, a plume and the mass budget checked; an equipment list with the power, mass, pointing and propellant budgets; flexible wings swinging in a turn; sensor and wheel-motor temperatures; a thermal model in hot, cold and safe-mode cases; flexible arrays in the thermal model; a detailed 39-node thermal model with begin- and end-of-life cases |
 | Operations planning | 35, 36 | A week of planned operations: targets, passes and calibrations scheduled against the battery, the memory and a contact budget, flown and checked in the simulation; three spacecraft sharing two stations |
 | Uncertainty (Monte Carlo) | 09, 25, 37, 44 | Monte Carlo batches: mass, orbit insertion, drag; requirements, statistics and sensitivity; attitude, inertia, body rate, SRP and density |
@@ -3177,6 +3177,54 @@ narrower than the beam of the model (120° wide at half power for
 6 dBi). A datasheet table is better. The app does not use the
 antenna model of Basilisk (`simpleAntenna`). It needs a directivity
 above 9 dB, and a patch does not have one.
+
+### Links between two terminals
+
+A **link** joins two terminals: two spacecraft (a crosslink), a
+spacecraft and a ground station (a downlink), or a ground station and a
+spacecraft (an uplink). Add links on the **Links** page of the
+**Scenario** area, under **Ground stations**. A link has its own radio:
+frequency, power, both antenna gains, noise temperature, data rate and
+losses. It does not use the spacecraft's RF link budget.
+
+After the run, the app computes these series for each link from the
+recorded positions and velocities:
+
+| Series | Unit | What it is |
+|---|---|---|
+| `link.<name>.range` | m | The distance the signal travels |
+| `link.<name>.range_rate` | m/s | How fast the range grows |
+| `link.<name>.light_time` | s | The one-way travel time of the signal |
+| `link.<name>.doppler` | Hz | The received frequency minus the transmitted frequency |
+| `link.<name>.doppler_rate` | Hz/s | How fast the Doppler shift changes |
+| `link.<name>.in_view` | - | 1 while the two ends see each other |
+| `link.<name>.margin` | dB | The Eb/N0 margin while in view |
+| `link.<name>.link_closed` | - | 1 while in view with enough margin |
+| `link.<name>.data_volume` | bit | The data sent so far while the link closes |
+
+* **Light time** takes the transmitter where it was when it sent the
+  signal. Untick it to use both ends at the same time.
+* A ground end is in view during the passes of its station, above its
+  elevation mask.
+* Between two spacecraft, the central body blocks the ray. **Grazing
+  altitude** makes the ray clear the surface by that height, for example
+  100 km of atmosphere.
+* **Occulting bodies** block the ray too. Choose them from the third
+  bodies of the propagation setup, for example the Moon.
+* A link closes when it is in view and its margin is at least
+  `link.required_margin_db`.
+
+The **Plots** catalog shows each link's series under **Link <name>**.
+Template 49 shows a relay in geostationary orbit, a formation crosslink
+and an uplink. See
+[RF link, data handling and power](docs/models/link-data-and-power.md#links-between-two-terminals)
+for the equations.
+
+Not modelled:
+
+- antenna pointing and patterns on a link (the gains are fixed);
+- relativistic Doppler terms (about 1 Hz at S band in low Earth orbit);
+- data that a relay stores and forwards: each link counts its own data.
 
 ### Operations planning
 

@@ -190,5 +190,9 @@
  "48_eo_detailed_thermal": {
   "saved_text_sha256": "cb72dadf8fc52ac4502203870e395d6d38e969cd9533bcb5d44d8b9790c8fe75",
   "scenario_sha256": "baa84afdce53d1840c0f13bfa39a18a64f7729603aad18a615e52a5243f8aaa5"
+ },
+ "49_relay_crosslinks_and_doppler": {
+  "saved_text_sha256": "b27e9e525986924f07f08b34018f4f6bc5157c06f61ebca6f696981bcb81a8de",
+  "scenario_sha256": "997f57413ef24c51904a0cdb4a24bdb03f64d0cd6acec4214169cc2ecc7ade04"
  }
 }

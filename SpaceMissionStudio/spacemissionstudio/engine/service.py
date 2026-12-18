@@ -1621,13 +1621,19 @@ class SimulationService:
         self._records_orientation = (any(sc.thermal is not None for sc in scenario.spacecraft)
                                      or getattr(scenario, "operations", None) is not None
                                      or self.record_orientation)
+        sources: dict = {}
         if analyses or self._records_orientation:
             sources = {f"ephemeris.{body}": self._planet_state_out_msgs[body]
                        for body in dict.fromkeys((gravity.central_body, "sun", "moon"))
                        if body in self._planet_state_out_msgs}
+        # The links after the run (engine.links, schema 11) need the inertial positions of their ground
+        # ends and the ephemerides of the bodies that block them: recorded only when a link needs one.
+        sources.update({f"ephemeris.{body}": self._planet_state_out_msgs[body]
+                        for body in links.needed_bodies(scenario)})
+        stations = set(self._ground_locations) if analyses else set(links.needed_stations(scenario))
+        sources.update({f"{gs}.station": location.currentGroundStateOutMsg
+                        for gs, location in self._ground_locations.items() if gs in stations})
         if analyses:
-            sources.update({f"{gs}.station": location.currentGroundStateOutMsg
-                            for gs, location in self._ground_locations.items()})
             self._observer_locations = {}  # the brightness's observer sites, placed as ground stations are
             for sc in scenario.spacecraft:
                 if sc.model_analyses is None or not sc.model_analyses.brightness:
@@ -1639,20 +1645,9 @@ class SimulationService:
                         self.scSim, dyn_task_name, site, central_body.radEquator, central_body_state_out_msg,
                         sc_state_out_msgs=[], central_body=gravity.central_body)
                     sources[f"{site.name}.station"] = self._observer_locations[site.name].currentGroundStateOutMsg
-        if analyses or self._records_orientation:
-            for key, msg in sources.items():
-                self._analysis_recorders[key] = self._record(msg)
-                self.scSim.AddModelToTask(dyn_task_name, self._analysis_recorders[key])
-        # The links after the run (engine.links, schema 11): the inertial positions of their ground ends
-        # and the ephemerides of the bodies that block them, recorded only when a link needs one.
-        link_sources = {f"{gs}.station": self._ground_locations[gs].currentGroundStateOutMsg
-                        for gs in links.needed_stations(scenario)}
-        link_sources.update({f"ephemeris.{body}": self._planet_state_out_msgs[body]
-                             for body in links.needed_bodies(scenario)})
-        for key, msg in link_sources.items():
-            if key not in self._analysis_recorders:
-                self._analysis_recorders[key] = self._record(msg)
-                self.scSim.AddModelToTask(dyn_task_name, self._analysis_recorders[key])
+        for key, msg in sources.items():
+            self._analysis_recorders[key] = self._record(msg)
+            self.scSim.AddModelToTask(dyn_task_name, self._analysis_recorders[key])
 
     def _build_magnetic_field(self, ctx: _BuildContext) -> None:
         """Build the shared WMM magnetic field when a spacecraft needs one."""
