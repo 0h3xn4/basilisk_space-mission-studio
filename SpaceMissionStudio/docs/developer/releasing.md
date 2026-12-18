@@ -1262,11 +1262,11 @@ The record of the publication sets the front-page `README.md` to
 2.28.0.
 
 2.29.0 was prepared on 2026-12-18 by this checklist, on the release
-pull request's branch from `develop` at `fe3e4f8`: the work since the
-2.28.0 tag, #482 to #495 (meshed thermal models and the Generate dialog,
+pull request's branch from `develop` at `92399d3`: the work since the
+2.28.0 tag, #482 to #496 (meshed thermal models and the Generate dialog,
 thermal wave 2, the 3D model editor slices S5 to S12, the flight
-software and SIL slices, Home in about 1 s and the template
-recreatability fixes). It is a minor release
+software and SIL slices, Home in about 1 s, the template
+recreatability fixes and the lifetime against altitude). It is a minor release
 because it adds features. The scenario file stays at schema version 10;
 the thermal section goes up to its own version 5. The golden files of
 templates 33, 34 and 48 changed by the owner's decision to mesh them

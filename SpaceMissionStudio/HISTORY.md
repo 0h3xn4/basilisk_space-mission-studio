@@ -25611,7 +25611,7 @@ A minor release: it adds features. The scenario file stays at schema
 version 10. A spacecraft's thermal section goes up to its own version 5.
 
 Contents since 2.28.0 (`git log aa49263..develop`), the pull requests
-#482 to #495:
+#482 to #496:
 - the record of the 2.28.0 publication and the screenshots (#482);
 - meshed thermal models with the banded temperature map, Generate that
   always meshes, and templates 33, 34 and 48 meshed (#492), then the
@@ -25627,7 +25627,7 @@ Contents since 2.28.0 (`git log aa49263..develop`), the pull requests
   Stop above and SIL run records with offline replay (#489);
 - Home in about 1 s (#487);
 - every value a template sets in a form row, and Help › Template files
-  (#495);
+  (#495), and lifetime against altitude on the End of Life page (#496);
 - the release Windows smoke test stopped from outside (#483) and two
   test races (#488, #493).
 
