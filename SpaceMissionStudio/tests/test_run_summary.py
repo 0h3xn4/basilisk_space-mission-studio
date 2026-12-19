@@ -114,6 +114,23 @@ def test_a_bodys_ephemeris_is_not_a_spacecraft():
     figures = run_summary.by_key(run_summary.summarize(result))
     assert figures["sat.delta_v"].label == "Delta-V"
 
+def test_a_bodys_ephemeris_gets_no_orbit_figures_on_the_overview():
+    """Results > Overview listed "ephemeris.earth: Altitude above
+    equatorial radius -6378.1 km" for template 32 once its blinding
+    analysis recorded the Earth's, the Sun's and the Moon's positions:
+    the orbit figures counted every ``*.position_N`` as a spacecraft."""
+    result = _run()
+    result.series["sat.position_N"].data[:] = (6928e3, 0.0, 0.0)  # [m] a 550 km orbit
+    _add(result, "ephemeris.sun.position_N", ("x", "y", "z"), np.full((_N, 3), 1e11), "m")
+    _add(result, "ephemeris.earth.position_N", ("x", "y", "z"), np.zeros((_N, 3)), "m")
+    _add(result, "ephemeris.moon.position_N", ("x", "y", "z"), np.full((_N, 3), 2e8), "m")
+    figures = run_summary.overview_figures(result)
+    assert not [f.key for f in figures if f.key.startswith("ephemeris.")]
+    altitudes = [f for f in figures if f.key.startswith("sat.") and "ltitude" in f.label]
+    assert altitudes and all(not f.label.startswith("sat:") for f in altitudes)  # one spacecraft: no name
+    assert math.isclose(altitudes[0].value, 6928.0 - 6378.137, abs_tol=0.01)  # [km]
+
+
 def test_the_event_table_counts_each_kind_with_its_total_time():
     """The event table gives each kind's count and total minutes."""
     from spacemissionstudio.engine import events
