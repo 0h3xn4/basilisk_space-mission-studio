@@ -119,7 +119,7 @@ def test_the_count_follows_the_templates_folder(home):
     assert home.templates_count.text() == str(files)
     assert len(home.cards) == len(home.grid.cards) == files
     home.set_category("deep-space")
-    assert home.templates_count.text() == f"2 of {files}"
+    assert home.templates_count.text() == f"3 of {files}"
 
 
 def test_the_empty_state_shows_when_the_filters_match_nothing(home):
@@ -156,8 +156,8 @@ def test_opening_a_template_from_a_group_opens_its_file(home, qtbot):
     qtbot.keyClick(card, Qt.Key.Key_Return)
     home.open_template_button.click()
     qtbot.mouseDClick(card, Qt.MouseButton.LeftButton)
-    assert opened == [TEMPLATES_DIR / "30_mars_optical_navigation.json"] * 3
-    assert home.description_title.text() == "30 - Mars orbit: optical navigation from the planet's disk"
+    assert opened == [TEMPLATES_DIR / "50_sun_earth_l2_halo_orbit.json"] * 3
+    assert home.description_title.text() == "50 - Halo orbit around the Sun-Earth L2 point"
 
 
 def test_opening_a_template_from_a_group_in_the_window(qtbot):

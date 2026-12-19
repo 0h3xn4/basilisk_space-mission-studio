@@ -230,7 +230,8 @@ def test_the_window_feeds_the_editors_scenario_and_the_empty_page_buttons(window
     """In the window: after a run Solve is on and names the run; an edit
     outside the thermal model turns it off with the reason; the empty
     page's "Edit thermal model" opens the spacecraft's thermal model
-    in the Scenario Editor, and its Run runs."""
+    in Thermal › Model (thermal coherence TC-07: it was the Scenario
+    Editor, whose editor it is), and its Run runs."""
     from test_run_state import _finish_a_run  # what a finished run leaves behind, without Basilisk
 
     page = window.thermal_widget
@@ -245,8 +246,8 @@ def test_the_window_feeds_the_editors_scenario_and_the_empty_page_buttons(window
     editor = window.scenario_editor
     node = editor._spacecraft_nodes[0]
     assert window.current_view() is not page
-    item = editor.page_tree.tree.currentItem()
-    assert item is node.item or item.parent() is node.item  # the spacecraft's page, at the section with the model
+    assert window.shell.current_area() == "thermal"
+    assert window.thermal_workspace.model_page.isAncestorOf(node.form.thermal_group)
     assert node.form.thermal_group.isVisibleTo(window)
 
 

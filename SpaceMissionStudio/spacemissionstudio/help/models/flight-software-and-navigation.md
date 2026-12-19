@@ -3,6 +3,7 @@
 This page gives the rules inside the run's flight software and
 navigation filters that a scenario does not set:
 
+- the reference attitude of the attitude timeline;
 - the Schmitt trigger of the attitude thrusters;
 - the filter of optical navigation (Basilisk's `relativeODuKF`);
 - the filter of landmark navigation (the tool's own filter);
@@ -18,7 +19,7 @@ The scenario sets these values (`fsw_mode`, `control_params`,
 The User Manual describes those settings.
 
 **Code:** `spacemissionstudio/engine/fsw.py`,
-`engine/optical_navigation.py`, `engine/landmark_navigation.py`,
+`engine/attitude_timeline.py`, `engine/optical_navigation.py`, `engine/landmark_navigation.py`,
 `engine/landmarks.py`.
 
 ## The attitude controller's gains: their units
@@ -50,6 +51,40 @@ The gain of the magnetic momentum management (`c_gain`, Basilisk's
 -cGain times the momentum error of the wheels (`mtbMomentumManagement.c`),
 as its header says (`[1/s]`). The app shows it as
 **Control gain [1/s]**.
+
+## The attitude timeline's reference
+
+With `fsw_mode` `"attitudeTimeline"`, the tool's own module
+(`AttitudeTimelineReference`) writes the reference attitude that
+Basilisk's `attTrackingError` and `mrpFeedback` follow (decisions AT-1
+to AT-8). Each entry gives a primary body axis p and a secondary body
+axis s. Each axis has a target direction in the inertial frame, P and S.
+
+- **The attitude** is the TRIAD solution (Shuster and Oh, 1981). p lies
+  on P exactly. s lies in the plane of P and S, on the side of S. The
+  formulas are below.
+
+  ```
+  t1 = p,  t2 = p x s / |p x s|,  t3 = t1 x t2   (and u1, u2, u3 from P, S)
+  [RN] = [t1 t2 t3] [u1 u2 u3]^T
+  ```
+
+- **The reference rate** is a central difference of [RN] over 0.5 s on
+  each side of the step. The positions move along their velocities over
+  that span, and the spacecraft also takes its two-body acceleration.
+  The angular acceleration is set to zero. For nadir with the orbit
+  normal, the run's attitude is that of `hillPoint` to 2e-7 (MRP).
+- **The events** are edges between two steps. The shadow factor goes
+  below 1 or back to 1 (the rule of the Events tab). A station's
+  geodetic access starts or ends. r . v turns positive (periapsis) or
+  negative (apoapsis). The first step has no edge.
+- **A pass event can come one step late.** The module runs before the
+  access modules in the task. It reads their messages of the step
+  before.
+- **Parallel targets:** when |P x S| < 1e-6, the module keeps the S of
+  the step before and counts the step in
+  `<sc>.attitude_timeline.degenerate`.
+- The schema refuses two body axes nearer than 1 deg.
 
 ## The attitude thrusters' Schmitt trigger
 
@@ -188,6 +223,10 @@ From the [transparency audit](../transparency_audit.md), Section 2:
     - the filter that the run builds for template 30;
     - the steps of the landmark filter;
   - each parameter at its default leaves that as it was.
+- `tests/test_attitude_timeline.py`: the TRIAD attitude and the rate;
+  the events that start the entries; a run with nadir and the orbit
+  normal flies as `hillPoint`; over one orbit, the eclipse entries
+  switch where the Events tab puts the eclipse, within 2 steps.
 - `tests/test_landmarks.py`: the landmark filter finds the orbit from
   landmark pixels; the focal length sets no result.
 - `tests/test_optical_navigation_run.py`, `tests/test_landmark_navigation_run.py`:

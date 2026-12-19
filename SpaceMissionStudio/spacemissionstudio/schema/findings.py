@@ -355,6 +355,15 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
          "Turn on drag or SRP, or remove the facets."),
     Rule("station_keeping.no_drag", "Altitude station keeping needs drag to trip its deadband.",
          "With drag off the average altitude barely drifts.", "Turn on drag, or remove station keeping."),
+    # A libration-point orbit's run (engine.libration_series, idea I42-12).
+    Rule("libration.orbit", "A libration-point orbit starts on the periodic orbit of the circular restricted "
+         "three-body problem.", "The real Sun, Earth and Moon do not move on circles, so the run's orbit is "
+         "close to the periodic one but not the same.", "Nothing to fix: the note gives the periodic orbit's "
+         "period."),
+    Rule("libration.departed", "A spacecraft on a libration-point orbit stays within 1.5 times the orbit's "
+         "largest distance from the point.", "Libration-point orbits are unstable: without station keeping a "
+         "spacecraft leaves the orbit, typically within one revolution, and the results after that are no longer "
+         "the orbit.", "Shorten the run, or plan station-keeping manoeuvres (a later feature)."),
     # A run's own warnings (engine.service, engine.long_run, engine.results).
     Rule("run.small_body_impact", "A spacecraft inside the small body's shape has hit it.",
          "The run integrates on through the body, so its results after the impact are not physical.",
@@ -501,7 +510,7 @@ def not_flyable(warnings) -> list[Finding]:
 # the window lists them under the warnings and does not count them, so that
 # a routine "4 warnings" does not hide one that matters. Files and the
 # command line keep every finding as before.
-NOTE_RULES = frozenset({"earth_orientation.none", "earth_orientation.predicted", "space_weather.daily_forecast",
+NOTE_RULES = frozenset({"libration.orbit", "earth_orientation.none", "earth_orientation.predicted", "space_weather.daily_forecast",
                         "space_weather.monthly_forecast", "space_weather.msfc_prediction"})
 
 # The levels of a warning, most serious first (level()).

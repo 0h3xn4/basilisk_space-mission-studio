@@ -892,4 +892,42 @@ Try changing:
 - The battery heaters' power (Heat loads): 5 W now, the sizing asks for about 5.9 W.
 - The tank heater's power (Heat loads) in cold safe mode: 2 W keeps the tank at 4.1 degC, under its 5 degC.
 - The radiators' size in the 3D model, then run again and Solve the hot end-of-life case.""",
+    "49": """\
+Four links between two terminals each: a 550 km imager sends its data through a relay in geostationary \
+orbit (10 deg E) to Berlin, talks to a twin 480 km behind it on an S-band crosslink, and Berlin commands \
+it directly. One day, orbit only.
+
+Each link gives range, range rate, light time, Doppler shift and rate, whether the two ends see each \
+other, the margin, whether it closes, and the data it carries. The ray to the relay must clear 100 km of \
+atmosphere and the Moon.
+
+What to look at:
+- link.leo-to-relay.in_view: the Earth hides the relay for about 40 min of every orbit.
+- link.leo-to-relay.doppler: up to +-660 kHz at 26 GHz, crossing zero once per contact.
+- link.leo-to-relay.margin: 4.7 to 6.7 dB; 2.9 Tbit carried in the day.
+- link.relay-to-ground: a fixed range of 38,610 km, no Doppler and a 20 dB margin all day.
+- link.uplink: four passes, 27 min in all; the Doppler is +-48 kHz at 2.05 GHz.
+
+Try changing:
+- Grazing altitude 0 km on leo-to-relay: the relay is in view 70% of the day instead of 67%.
+- Light time off on leo-to-relay: the range moves by up to 1.06 km and the Doppler by 100 Hz.
+- Data rate 4 Mbit/s on the formation link: the margin falls 6 dB, to about 0 dB.""",
+    "50": """\
+A 500 kg observatory on a halo orbit around the Sun-Earth L2 point, 1.5 million km beyond the Earth, \
+flown with the real Sun, Earth and Moon. It starts on the periodic orbit of the three-body problem and \
+has no station keeping.
+
+What to look at:
+- Results > Plots > Orbit > Position from the Libration Point (Rotating Frame): x points away from the \
+Sun, z out of the ecliptic; the halo rises up to 300,000 km above it.
+- Distance from the Libration Point: from 340,000 to 730,000 km over the first 90 days.
+- After about 90 days the distance keeps growing: the orbit is unstable, and without corrections the \
+observatory drifts away (970,000 km at day 120).
+- Results > Overview: a note gives the periodic orbit's period, 180.1 days.
+
+Try changing:
+- Duration 150 days: a warning says that the observatory left the orbit at about day 130.
+- Point L1: the same halo on the Sun side of the Earth (period 177.7 days), as unstable.
+- Family Planar Lyapunov: an orbit in the ecliptic, 300,000 km along x from L2.
+- Amplitude, up to 1.35 million km: the period falls from 180 days at small heights to 173 days.""",
 }

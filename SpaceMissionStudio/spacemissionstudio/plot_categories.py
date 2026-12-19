@@ -194,6 +194,17 @@ def _vector_display(name: str) -> SeriesDisplay | None:
     return None
 
 
+def _libration_display(name: str) -> SeriesDisplay | None:
+    """A libration-point orbit's rotating-frame series (engine.libration_series), in km."""
+    if name.endswith(".libration.position_R"):
+        return SeriesDisplay("Position from the Libration Point (Rotating Frame)", "Position", "km", 1e-3,
+                             dict(_XYZ_LABELS))
+    if name.endswith(".libration.distance"):
+        return SeriesDisplay("Distance from the Libration Point", "Distance", "km", 1e-3,
+                             {"distance": "Distance"})
+    return None
+
+
 def _orbit_element_display(name: str) -> SeriesDisplay | None:
     """The 6 osculating + 6 mean (first-order-J2) Keplerian element
     series ``engine.service._extract_results`` produces --
@@ -379,6 +390,12 @@ def _solar_array_display(name: str) -> SeriesDisplay | None:
                               {"deflection_rate": "Deflection rate"})
     if field_name == "power":
         return SeriesDisplay(f"Solar Array Power: {array}", "Power", "W", 1.0, {"power": "Power"})
+    if field_name == "drive_angle":
+        return SeriesDisplay(f"Solar Array Drive Angle: {array}", "Drive angle", "deg", _RAD2DEG,
+                              {"drive_angle": "Drive angle"})
+    if field_name == "sun_angle":
+        return SeriesDisplay(f"Solar Array Sun Angle: {array}", "Sun angle", "deg", _RAD2DEG,
+                              {"sun_angle": "Angle to the Sun"})
     return None
 
 
@@ -389,6 +406,39 @@ def _data_handling_display(name: str) -> SeriesDisplay | None:
     if not prefix.endswith(".data_handling"):
         return None
     return _DATA_HANDLING_DISPLAYS.get(field_name)
+
+
+# A link's series (engine.links, schema 12): leaf -> (title, axis title, display unit, factor).
+_LINK_DISPLAYS = {
+    "range": ("Range", "Range", "km", 0.001),
+    "range_rate": ("Range Rate", "Range rate", "m/s", 1.0),
+    "light_time": ("One-Way Light Time", "Light time", "ms", 1000.0),
+    "doppler": ("Doppler Shift", "Doppler shift (received - transmitted)", "kHz", 0.001),
+    "doppler_rate": ("Doppler Rate", "Doppler rate", "Hz/s", 1.0),
+    "in_view": ("In View", "In view", "-", 1.0),
+    "margin": ("Link Margin", "Link margin", "dB", 1.0),
+    "link_closed": ("Link Closes", "Link closes", "-", 1.0),
+    "data_volume": ("Data Sent", "Data sent", "Gbit", 1e-9),
+}
+
+
+def parse_link(name: str) -> tuple[str, str] | None:
+    """``(link, leaf)`` of a ``"link.<link>.<leaf>"`` series
+    (``engine.links``), or None."""
+    parts = name.split(".")
+    if len(parts) != 3 or parts[0] != "link" or parts[2] not in _LINK_DISPLAYS:
+        return None
+    return parts[1], parts[2]
+
+
+def _link_display(name: str) -> SeriesDisplay | None:
+    """A link's series (:func:`parse_link`), titled with the link's name."""
+    parsed = parse_link(name)
+    if parsed is None:
+        return None
+    link, leaf = parsed
+    title, label, unit, factor = _LINK_DISPLAYS[leaf]
+    return SeriesDisplay(f"{title}: link {link}", label, unit, factor, {leaf: label}, standalone_title=True)
 
 
 _MONTE_CARLO_OFFSETS = {"radial": "Radial", "along_track": "Along-track", "cross_track": "Cross-track"}
@@ -511,9 +561,9 @@ def categorize(name: str, series: TimeSeries) -> SeriesDisplay | None:
     series still renders reasonably -- exactly as it would have before
     this feature existed -- rather than erroring or looking unfinished.
     """
-    for fn in (_vector_display, _orbit_element_display, _controller_display, _comms_and_thermal_display,
+    for fn in (_vector_display, _libration_display, _orbit_element_display, _controller_display, _comms_and_thermal_display,
                _access_pair_display, _monte_carlo_display, _data_handling_display, _solar_array_display,
-               _optical_navigation_display, _landmark_navigation_display):
+               _optical_navigation_display, _landmark_navigation_display, _link_display):
         result = fn(name)
         if result is not None:
             return result
@@ -565,7 +615,7 @@ def plot_group(name: str, series: TimeSeries) -> str:
         return "Flight software"
     if name.endswith(_PROPELLANT_ENDINGS):
         return "Propellant"
-    if parse_access_pair(name) is not None:
+    if parse_access_pair(name) is not None or parse_link(name) is not None:
         return "Link"
     if name.rpartition(".")[0].endswith(".data_handling"):
         return "Data"
@@ -585,7 +635,7 @@ def plot_group(name: str, series: TimeSeries) -> str:
     if navigation is not None:
         return "Orbit" if navigation.group(1) in ("position", "velocity") else "Attitude"
     if (name.endswith((".position_N", ".velocity_N", ".position_P", ".eclipse.illumination_factor"))
-            or ".small_body." in name
+            or ".small_body." in name or ".libration." in name
             or ".orbit_elements" in name or any(f".{key}." in name for key in _CONTROLLER_TITLES)):
         return "Orbit"
     return "Other"
@@ -656,6 +706,9 @@ def catalog_path(name: str, label: str, group: str) -> tuple[str, str | None, st
     if name.startswith("ephemeris."):
         body = name.split(".")[1]
         return group, None, "Sun, Moon and planets", f"{body.capitalize()} position (EME2000)"
+    link = parse_link(name)
+    if link is not None:  # a link's plots, grouped by link (engine.links)
+        return group, None, f"Link {link[0]}", _LINK_DISPLAYS[link[1]][0][:1] + _LINK_DISPLAYS[link[1]][0][1:].lower()
     spacecraft, _sep, _rest = name.partition(".")
     for part, topic in _GROUP_OVERRIDES:
         if part in name:

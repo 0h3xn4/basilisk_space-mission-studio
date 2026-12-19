@@ -61,6 +61,10 @@ _NO_UNIT = {
     "Batch seed": "a seed",
     "Degree/order": "a count",
     "Number of revolutions": "a count",
+    "Primary axis (body frame B)": "a direction [-]",
+    "Secondary axis (body frame B)": "a direction [-]",
+    "Primary target": "a fixed target's direction (J2000) [-]",
+    "Secondary target": "a fixed target's direction (J2000) [-]",
 }
 
 

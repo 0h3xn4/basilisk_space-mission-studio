@@ -180,10 +180,11 @@ def test_the_inputs_are_a_value_sheet_with_a_source_column(panel):
                                            ("spice:de430.bsp", "SPICE kernel", "")]
 
 
-def test_the_panel_fits_the_inspectors_width(panel, qtbot):
+def test_the_panel_fits_the_inspectors_width(app_look, panel, qtbot):
     """The panel at the dock's 320 px needs no sideways scroll: each
     source wraps on its own line under its row, and the header and the
-    lineage wrap their text values."""
+    lineage wrap their text values. Measured in the app's own look
+    (``app_look``), not in whatever look earlier tests in the worker left."""
     from spacemissionstudio.engine import lineage
     from spacemissionstudio.gui.calculation_panel import Explanation
     from spacemissionstudio.gui.theme import INSPECTOR_WIDTH

@@ -234,6 +234,24 @@ def _deflections(result, sc_name: str, facets, t: np.ndarray, warnings: list) ->
     return found
 
 
+def _drive_angles(result, sc_name: str, facets, arrays: dict, t: np.ndarray, warnings: list) -> dict:
+    """Each driven array's recorded drive angle [rad] on ``t``
+    (schema 11, decision SAD-6), unwrapped before it is interpolated."""
+    found = {}
+    for name in sorted({f.array for f in facets if f.array}):
+        array = arrays.get(name)
+        if array is None or not getattr(array, "has_drive", False):
+            continue
+        series = result.series.get(f"{sc_name}.solar_array.{name}.drive_angle")
+        if series is None:
+            warnings.append(f"solar array {name}'s drive angle was not recorded: its faces keep their initial "
+                            "drive angle")
+            continue
+        angle = np.unwrap(np.asarray(series.data, float).reshape(-1))
+        found[name] = np.interp(t, np.asarray(series.time_s, float), angle)
+    return found
+
+
 def build(result, sc_name: str, central_body: str, facets, map_path=None, arrays: dict | None = None) -> Environment:
     """The :class:`Environment` of spacecraft ``sc_name`` in a finished
     run ``result`` (a ResultSet), on ``facets`` (``geometry.facets``).
@@ -278,7 +296,9 @@ def build(result, sc_name: str, central_body: str, facets, map_path=None, arrays
                         "did not turn; use a constant albedo coefficient")
     normals = np.array([f.normal_b for f in facets], dtype=float).reshape(-1, 3)
     deflections = _deflections(result, sc_name, facets, t, warnings) if arrays else {}
-    turning = geometry_module.articulated_normals(facets, arrays, deflections) if deflections else None
+    drives = _drive_angles(result, sc_name, facets, arrays, t, warnings) if arrays else {}
+    turning = (geometry_module.articulated_normals(facets, arrays, deflections, drives)
+               if deflections or drives else None)
     sun_b, sun_distance = geometry.unit_body(geometry.sun_n)
     if turning is None:
         cosines = np.clip(sun_b @ normals.T, 0.0, None)

@@ -100,7 +100,7 @@ EXPORTS = (
            "Folder chosen", "In the record; <file>.provenance.json", "In model_analyses.json (with the run's own "
            "record), and <file>.provenance.json beside each table"),
     Export("thermal", "Thermal analysis", "JSON, CSV tables and series, SVG and PNG plots",
-           "Run › Thermal › Save...", "Folder chosen", "In the record; <file>.provenance.json",
+           "Thermal › Results › Save...", "Folder chosen", "In the record; <file>.provenance.json",
            "In thermal.json (with the run's own record), and <file>.provenance.json beside each table, series "
            "and plot"),
     Export("plan", "Operations plan", "JSON (spacemissionstudio-plan)", "Run › Plan › Save plan...", "plan.json",

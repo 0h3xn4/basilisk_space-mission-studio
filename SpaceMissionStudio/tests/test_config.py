@@ -1417,6 +1417,7 @@ _CHECK_CASES = {
     "checks.many_samples": (1000, lambda c: _check_warnings(c, "01", _every_step)),
     "checks.coarse_recording_factor": (1.0, lambda c: _check_warnings(c, "19", _coarse_recording)),
     "checks.long_step_s": (200.0, lambda c: _check_warnings(c, "01", _long_step)),
+    "checks.long_step_libration_s": (300.0, lambda c: _check_warnings(c, "50")),
     "checks.long_step_rk2_s": (0.1, lambda c: _check_warnings(c, "01", _rk2_step)),
     "checks.late_first_pass_fraction": (0.9, lambda c: _check_warnings(c, "19", _late_pass)),
     "checks.css_facing_min_cosine": (0.3, lambda c: _check_warnings(c, "07", _sun_sensor_off_axis)),

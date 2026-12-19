@@ -217,6 +217,10 @@ def _orbit_summary(orbit, gravity, scenario=None) -> str:
         return "Cartesian state"
     if orbit_type == "tle":
         return "TLE"
+    if orbit_type == "libration_point":
+        from .libration_series import describe
+
+        return describe(orbit)[:1].upper() + describe(orbit)[1:]
     return "Orbit"
 
 
@@ -259,6 +263,7 @@ FSW_MODE_NAMES = {
     "velocityPoint": "Velocity pointing",
     "sunSafePoint": "Sun pointing",
     "locationPointing": "Target pointing",
+    "attitudeTimeline": "Attitude timeline",
 }
 
 
@@ -483,6 +488,13 @@ def _solar_array_section(scenario) -> ExplanationSection | None:
         fastest_hz = max(a.first_mode_hz for a in sc.solar_arrays)  # [Hz] hub fixed; free, it is higher
         if fastest_hz > 0.5 / sample_s:
             badges.append(Badge(f"{sc.name}: samples every {sample_s:g} s alias the flexing", "warning"))
+        tracking = [a for a in sc.solar_arrays if a.drive == "sun_tracking"]  # schema 11 (engine.array_drive)
+        if tracking:
+            slowest = min(a.drive_max_rate_deg_s for a in tracking)  # [deg/s]
+            notes.append(f"{sc.name}: {len(tracking)} array{'s' if len(tracking) > 1 else ''} tracking the Sun, "
+                         f"drives up to {slowest:g} deg/s")
+    if any(a.drive == "sun_tracking" for sc in with_arrays for a in sc.solar_arrays):
+        badges.insert(1, Badge("Sun-tracking arrays", "accent"))
     return ExplanationSection(title="Flexible solar arrays", badges=badges, notes=notes)
 
 

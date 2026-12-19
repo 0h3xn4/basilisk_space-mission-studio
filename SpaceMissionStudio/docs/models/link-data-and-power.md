@@ -168,6 +168,61 @@ For a gain table, the app finds the half-power beamwidth on a 0.05° grid.
   `tests/test_gaseous_attenuation.py` computes again its specific
   attenuation at 1 to 350 GHz and its slant paths, to 1e-12.
 
+## Links between two terminals
+
+A scenario's `links` (schema 12, decision XL-1) join any two terminals:
+two spacecraft, or a spacecraft and a ground station, in either
+direction. `engine/links.py` evaluates them after the run, from the
+recorded positions and velocities in the central body's inertial frame.
+No Basilisk module is involved. Each link has its own radio settings;
+the spacecraft's `rf_link` is not used.
+
+For each recorded sample `t` of the link's spacecraft (the transmitter
+when it is one):
+
+    tau     = |r_rx(t) - r_tx(t - tau)| / c                        [s]
+    r_tx(t - tau) ~ r_tx - v_tx tau + a_tx tau^2 / 2                [m]
+    range   = |r_rx(t) - r_tx(t - tau)|                             [m]
+    n       = (r_rx(t) - r_tx(t - tau)) / range                     [-]
+    rate    = n . (v_rx(t) - v_tx(t - tau))                         [m/s]
+    doppler = f (1 - n . v_rx / c) / (1 - n . v_tx / c) - f         [Hz]
+
+- **tau** is solved by four fixed-point steps (well under 1 ns for any
+  Solar System link). With `light_time` false, `tau = range / c` and both
+  ends are at `t`.
+- A ground station's position is the recorded
+  `<station>.station.position_N`; its velocity and acceleration are
+  central differences of it.
+- **doppler_rate** is the central difference of the Doppler shift.
+- The relativistic terms (order v^2/c^2, about 1 Hz at S band in low
+  Earth orbit) are left out.
+
+**In view:** a ground end needs its station's pass (`has_access`, the
+geodetic elevation above the mask). Between two spacecraft, the central
+body blocks the segment from the transmitter to the receiver when it
+passes lower than the equatorial radius plus `grazing_altitude_km`. Each
+of `occulting_bodies` blocks the segment the same way, from its recorded
+ephemeris and its equatorial radius.
+
+**Margin** is the link budget above with fixed gains, at the link's
+range, while in view (NaN otherwise). A ground end adds `A_gas` at the
+station's elevation when `link.atmospheric_loss` chooses a model. **Link
+closed** is in view with a margin of at least `link.required_margin_db`.
+**Data volume** adds `data_rate_bps` times each recording interval whose
+start has the link closed. A long run continues it from segment to
+segment.
+
+The idea comes from the review of NASA's 42 simulator (idea I42-17).
+The method uses public equations only: no 42 code or data.
+
+`tests/test_links.py` checks the method:
+
+- the light time against its closed form for a receding transmitter;
+- the Doppler shift against `-f v / c`;
+- range and range rate on straight-line motion;
+- the margin against the link budget's own equation;
+- the blocking by the central body and the Moon.
+
 ## Data handling
 
 Basilisk's own chain, connected as in its

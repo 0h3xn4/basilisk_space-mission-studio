@@ -99,12 +99,13 @@ Pointing, sensors and actuators, disturbance torques and wheel momentum.
 
 ### Power, communications and data
 
-Power, the radio link to a ground station and the data on board.
+Power, radio links to ground stations and other spacecraft, and the data on board.
 
 | # | File | Teaches |
 |---|------|---------|
 | 19 | `19_sun_pointing_comms_link.json` | Sun pointing, with automatic slews to the Berlin station for the radio link, and the power budget. |
 | 26 | `26_earth_observation_data_downlink.json` | Earth observation data: a camera fills the onboard memory, and an S-band link sends the data to Berlin. |
+| 49 | `49_relay_crosslinks_and_doppler.json` | Links between two terminals: a crosslink to a GEO relay, the relay to Berlin, a formation crosslink and an uplink, with Doppler and light time. |
 
 ### Spacecraft model, thermal and budgets
 
@@ -144,10 +145,11 @@ Batches of runs with dispersed inputs, requirements and statistics.
 
 ### Deep space and navigation
 
-Orbits around Mars and an asteroid, estimated from camera images.
+A halo orbit around Sun-Earth L2; Mars and an asteroid seen in camera images.
 
 | # | File | Teaches |
 |---|------|---------|
+| 50 | `50_sun_earth_l2_halo_orbit.json` | A halo orbit around the Sun-Earth L2 point, seen in the rotating frame, and how it drifts away without station keeping. |
 | 30 | `30_mars_optical_navigation.json` | Mars orbit: optical navigation from the disk of the planet in camera images. |
 | 31 | `31_eros_landmark_navigation.json` | Asteroid Eros: landmark navigation, with gravity from the shape model. |
 

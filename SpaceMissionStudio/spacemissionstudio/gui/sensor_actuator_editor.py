@@ -222,6 +222,13 @@ _KIND_PARAM_SPECS: dict[str, list[_ParamSpec]] = {
                     "listed values (Honeywell_HR12: 12, 25 or 50); rw_type='custom' derives Js from it as "
                     "maxMomentum / Omega_max, so set it OR Js, never both"),
         _ParamSpec("Omega", False, 0.0, "wheel speed at the start [RPM] – 0 (default) starts the wheel at rest"),
+        # Wheel imbalance (review I42-06, decision WJ-1): engine.fsw sets them on the wheel after
+        # rwFactory.create(); a named rw_type gives its own when they are unset. The pointing budget's Add Wheel
+        # Jitter turns them into jitter; the run uses them only with RWModel JitterSimple.
+        _ParamSpec("U_s", False, 0.0, "static imbalance [kg*m] – the rotor's mass times its centre's offset "
+                    "from the spin axis; unset: the wheel model's own (0 for 'custom')"),
+        _ParamSpec("U_d", False, 0.0, "dynamic imbalance [kg*m^2] – the rotor's product of inertia about the "
+                    "spin axis; unset: the wheel model's own (0 for 'custom')"),
         # Device-interface realism: real simIncludeRW.rwFactory() kwargs,
         # already passed straight through by this app's own
         # engine.fsw._coerce_rw_kwargs() -- these were already wired, just
@@ -352,6 +359,8 @@ _PARAM_LABELS: dict[tuple[str, str], str] = {
     ("reaction_wheel", "Js"): "Rotor inertia (spin axis)",
     ("reaction_wheel", "maxMomentum"): "Momentum capacity",
     ("reaction_wheel", "Omega"): "Start wheel speed",
+    ("reaction_wheel", "U_s"): "Static imbalance",
+    ("reaction_wheel", "U_d"): "Dynamic imbalance",
     ("reaction_wheel", "motor_thermal_ambient_temp_c"): "Motor surroundings temperature",
     ("reaction_wheel", "useRWfriction"): "Friction model",
     ("reaction_wheel", "fCoulomb"): "Coulomb friction",

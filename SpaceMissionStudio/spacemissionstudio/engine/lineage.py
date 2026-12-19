@@ -186,6 +186,13 @@ RULES: tuple[Rule, ...] = (
          note="the position in the small body's fixed frame"),
     Rule(rf"^{_SC}\.small_body\.distance$", "python_post", derived_from=("{sc}.position_P",),
          function="engine.service._add_small_body_results", docs=_DOCS_DYNAMICS),
+    Rule(rf"^{_SC}\.libration\.position_R$", "python_post", derived_from=("{sc}.position_N",),
+         function="engine.libration_series.add_series",
+         docs=_DOCS_DYNAMICS,
+         note="the position from the libration point along the rotating axes of the Sun-Earth or Earth-Moon "
+              "system, from the DE430 Sun and Moon at each sample (engine.libration.rotating_offset_m)"),
+    Rule(rf"^{_SC}\.libration\.distance$", "python_post", derived_from=("{sc}.libration.position_R",),
+         function="engine.libration_series.add_series", docs=_DOCS_DYNAMICS),
     # Attitude: the true navigation message when there is a navigation module, else the hub.
     Rule(rf"^{_SC}\.attitude_sigma_BN$", "basilisk_message", "simpleNav.SimpleNav", "{sc}_simpleNav", "attOutMsg",
          "sigma_BN", alternate_tags=("{sc}",), docs=_DOCS_FSW,
@@ -272,6 +279,8 @@ RULES: tuple[Rule, ...] = (
          docs=_DOCS_ROE),
     Rule(rf"^{_SC}\.comms_pointing\.[a-z_]+$", "sms_module", "fsw._CommsPointingArbitrator", "{sc}_commsPointing",
          function="engine.fsw", docs=_DOCS_FSW),
+    Rule(rf"^{_SC}\.attitude_timeline\.[a-z_]+$", "sms_module", "attitude_timeline.AttitudeTimelineReference",
+         "{sc}_attitudeTimeline", function="engine.attitude_timeline", docs=_DOCS_FSW),
     Rule(rf"^{_SC}\.optical_navigation\.[a-z_0-9]+$", "basilisk_message", "relativeODuKF.RelativeODuKF",
          "{sc}RelativeODuKF", "filtDataOutMsg", "state", function="engine.optical_navigation.result_series", docs=_DOCS_FSW,
          note="result_series combines the filter's navStateOutMsg and filtDataOutMsg with pixelLine's opNavOutMsg"),
@@ -295,6 +304,12 @@ RULES: tuple[Rule, ...] = (
     Rule(rf"^{_GS}\.access_to_{_SC}\.(?:link_margin_db|antenna_off_boresight|link_closed)$", "sms_module",
          "data_handling._DownlinkGate", "{sc}DownlinkGate", function="engine.link_budget",
          docs=_DOCS_LINK, note="with no data handling: computed after the run from the access series"),
+    # Links between two terminals (schema 12, decision XL-1): computed after the run from both ends' states;
+    # derived_from comes from the scenario's link (_link_sources).
+    Rule(r"^link\.(?P<name>[^.]+)\.(?:range|range_rate|light_time|doppler|doppler_rate|in_view|margin|link_closed"
+         r"|data_volume)$", "python_post", function="engine.links.add_to", docs=_DOCS_LINK,
+         note="links[{name}]: its two ends' recorded positions and velocities, a ground end's pass, and the "
+              "ephemerides of its occulting bodies"),
 )
 
 #: The module, message and field of a sensor series by the sensor's kind.
@@ -454,6 +469,24 @@ def _journal_tags(rule: Rule, journal, fill, task: str) -> tuple[str, ...]:
     return tuple(tags)
 
 
+def _link_sources(scenario, link_name: str) -> tuple[str, ...]:
+    """The series that the link ``link_name`` of ``scenario`` is computed
+    from (``engine.links.link_series``); empty without the scenario."""
+    link = next((item for item in getattr(scenario, "links", None) or [] if item.name == link_name), None)
+    if link is None:
+        return ()
+    spacecraft = {sc.name for sc in scenario.spacecraft}
+    owner = link.transmitter if link.transmitter in spacecraft else link.receiver
+    sources: list[str] = []
+    for end in (link.transmitter, link.receiver):
+        if end in spacecraft:
+            sources += [f"{end}.position_N", f"{end}.velocity_N"]
+        else:
+            sources += [f"{end}.station.position_N", f"{end}.access_to_{owner}.has_access"]
+    sources += [f"ephemeris.{body}.position_N" for body in link.occulting_bodies]
+    return tuple(sources)
+
+
 def lineage_of(name: str, scenario=None, units: str = "", frame: str = "", journal=None,
                task: str = "") -> SeriesLineage | None:
     """The lineage of the series ``name``, or None when no rule matches.
@@ -480,9 +513,12 @@ def lineage_of(name: str, scenario=None, units: str = "", frame: str = "", journ
         interval = None
         if rule.producer == "basilisk_message" and scenario is not None:
             interval = float(scenario.sim_settings.record_interval_s or 0.0)  # [s]
+        derived = tuple(fill(d) for d in rule.derived_from)
+        if name.startswith("link.") and rule.function == "engine.links.add_to":
+            derived = _link_sources(scenario, groups.get("name", ""))
         return SeriesLineage(rule.producer, module_class, fill(rule.model_tag), message, field_name,
                              recorder_interval_s=interval, frame=frame, units=units, configured_by=refs,
-                             derived_from=tuple(fill(d) for d in rule.derived_from),
+                             derived_from=derived,
                              function=("spacemissionstudio." + rule.function) if rule.function else "",
                              docs=rule.docs, note=rule.note)
     return None
