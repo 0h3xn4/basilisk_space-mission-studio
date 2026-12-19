@@ -42,7 +42,9 @@ H = 500.0e3  # [m] altitude
 def _angle_deg(a, b) -> np.ndarray:
     a = np.atleast_2d(a) / np.linalg.norm(np.atleast_2d(a), axis=1)[:, None]
     b = np.atleast_2d(b) / np.linalg.norm(np.atleast_2d(b), axis=1)[:, None]
-    return np.degrees(np.arccos(np.clip(np.sum(a * b, axis=1), -1.0, 1.0)))
+    # atan2, not arccos: arccos of a dot product one rounding step under 1
+    # is already 1e-6 deg, so it cannot check small angles
+    return np.degrees(np.arctan2(np.linalg.norm(np.cross(a, b), axis=1), np.sum(a * b, axis=1)))
 
 
 # -- the projection ------------------------------------------------------------------------------------------------
