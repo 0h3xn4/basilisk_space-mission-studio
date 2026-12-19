@@ -17,3 +17,9 @@
 - **Orbit only: the Power section says why it is empty.** The power
   system and the arrays need the attitude, so in Orbit only the section
   says so and offers **Switch to Full attitude**, as Thermal model does.
+
+### Fixed
+
+- **A form's fields start at one x also beside a drop-down in the label
+  column** (the orbit's True anomaly / Mean anomaly choice). Before, the
+  Orbit page put Name and the orbit's fields at two x.

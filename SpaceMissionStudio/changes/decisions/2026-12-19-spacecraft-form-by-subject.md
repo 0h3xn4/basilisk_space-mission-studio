@@ -42,3 +42,10 @@ review's table (`reviews/workspaces-2026-12.md` §5.0).
   tabs make the tab bar about 1020 px; past that width the bar scrolls.
   Rationale: the dialog still opens with every tab label in view on a
   1280 px screen, and never wider than the screen.
+- **SF-8. The form grid counts a widget in the label column that is no
+  label.** The orbit's anomaly choice (a drop-down in the label column)
+  is wider than the Orbit page's labels; the grid could not widen it, so
+  Name and the orbit's fields started at two x
+  (`test_form_grid::test_the_fields_of_a_page_start_at_one_x`). On the
+  old "Orbit / mass" page a longer label hid this. Rationale: the column
+  must hold what is in it; the fix is in `FormGrid.column_x`.
