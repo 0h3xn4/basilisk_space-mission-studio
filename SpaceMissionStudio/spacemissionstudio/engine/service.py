@@ -87,10 +87,11 @@ from .. import constants, dependencies, output_provenance, plugins
 from ..config import models as model_registry, registry
 from ..schema.scenario import (ALBEDO_MAPS, PLANETARY_EPHEMERIS_SPAN, SMALL_BODY_EPHEMERIS_SPAN, Scenario,
                                import_records, preset_records)
-from . import (atmosphere_tables, build_journal, data_handling, disturbance_recorder, earth_orientation, effective_config, environment_models, formation_control, frames, fsw,
-               gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, kernels, landmark_navigation, lineage, link_budget, links, long_run,
+from . import (atmosphere_tables, attitude_timeline, build_journal, data_handling, disturbance_recorder, earth_orientation, effective_config, environment_models, formation_control, frames, fsw,
+               gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, kernels, landmark_navigation, libration_series, lineage, link_budget, links, long_run,
                optical_navigation, orbit_maintenance, pipeline, pipeline_export, planet_rotation, polyhedron, roe_formation, seeds,
                shadows, small_bodies, solar_arrays, solar_degradation, time_system, tle)
+from .attitude_timeline import AttitudeTimelineReference
 from .findings import Finding
 from .initial_orbit import orbit_ic_to_rv as _orbit_ic_to_rv
 from .mean_elements import cl_mean_osc_map
@@ -329,6 +330,12 @@ def _journal_hub(sc_object, index: int, sc_config, mass_kg: float, inertia, r_N,
     elif orbit.type == "tle":
         r_detail = v_detail = (f"{at}.orbit.tle_line1, {at}.orbit.tle_line2, epoch_utc "
                                "(SGP4 to the epoch, TEME to EME2000)")
+    elif orbit.type == "libration_point":
+        r_detail = v_detail = (f"{at}.orbit.libration_system, {at}.orbit.libration_point, "
+                               f"{at}.orbit.libration_family, {at}.orbit.libration_branch, "
+                               f"{at}.orbit.libration_amplitude_km, {at}.orbit.libration_phase_deg, epoch_utc "
+                               "(engine.libration: periodic three-body orbit, rotating frame to EME2000 on the "
+                               "DE430 Sun and Moon)")
     else:
         r_detail = v_detail = f"{at}.orbit, gravity.central_body (classical elements to r and v, with the body's mu)"
     build_journal.record(sc_object, "hub.r_CN_NInit", r_N, field_kind, r_detail, unit="m")
@@ -975,6 +982,7 @@ class _SpacecraftHandle:
     comms_power_sink: object | None = None  # the simplePowerSink.SimplePowerSink() itself, or None
     comms_pointing_arbitrator: object | None = None  # set once the deferred pass runs; owns tLog/modeLog/pointingErrorDegLog
     plan_executor: object | None = None  # operations.execution.ExecutorHandle when the run flies a plan
+    attitude_timeline: AttitudeTimelineReference | None = None  # only with fsw_mode attitudeTimeline
     # engine.data_handling: the live link gate (rf_link with data_handling or
     # an antenna pattern) and the data chain (data_handling), both built in
     # a deferred pass once the access messages exist.
@@ -1160,6 +1168,7 @@ class SimulationService:
         self._mag_field_model = None
         self._access_recorders: dict[tuple, object] = {}  # (ground_station_name, spacecraft_name) -> recorder
         self._ground_station_latitudes: dict[str, tuple] = {}  # name -> (geocentric, geodetic) [rad]
+        self._ground_station_positions: dict[str, np.ndarray] = {}  # name -> [m] r_LP_P, in the central body's frame
         self._access_out_msgs: dict[tuple, object] = {}  # (ground_station_name, spacecraft_name) -> accessOutMsg
         self._geodetic_access: dict[str, object] = {}  # ground station -> engine.geodetic_access.GeodeticAccess
         self._eclipse_object = None  # Phase 4: only built if some spacecraft has power or station_keeping configured
@@ -1283,6 +1292,7 @@ class SimulationService:
         self._build_optical_navigation(ctx)
         self._build_landmark_navigation(ctx)
         self._build_access(ctx)
+        self._connect_attitude_timelines(ctx)
         self._build_comms_arbitration(ctx)
         self._build_data_handling(ctx)
 
@@ -1293,7 +1303,8 @@ class SimulationService:
                                handle.phasing_keeping_controller, handle.roe_formation_controller,
                                handle.constant_thrust_controller,
                                handle.comms_pointing_arbitrator,
-                               handle.plan_executor.arbitrator if handle.plan_executor is not None else None):
+                               handle.plan_executor.arbitrator if handle.plan_executor is not None else None,
+                               handle.attitude_timeline):
                 if controller is not None:
                     controller.logThinner.intervalS = sim_settings.record_interval_s
                     if build_journal.enabled():
@@ -1591,6 +1602,7 @@ class SimulationService:
                                               math.radians(gs_config.longitude_deg), gs_config.altitude_m, ellipsoid)
             # (geocentric, geodetic) latitude: Basilisk reports geocentric
             # elevation/azimuth; the recorded series are geodetic.
+            self._ground_station_positions[gs_config.name] = np.asarray(r_LP_P, dtype=float)
             self._ground_station_latitudes[gs_config.name] = (geodesy.geocentric_latitude(r_LP_P),
                                                               math.radians(gs_config.latitude_deg))
             # Access is decided on the geodetic elevation (engine.geodetic_access, audit 2026-12 SIM-08):
@@ -2490,15 +2502,18 @@ class SimulationService:
                 links={"planet": _spice_link(body_names, target_body_name)} if fsw_links is not None else None,
             )
 
-        try:
-            guid_msg = fsw.build_guidance(
-                self.scSim, dyn_task_name, sc_config.name, sc_config.fsw_mode, sc_config.fsw_params,
-                nav, mu, self._ground_locations,
-                sun_direction_override_msg=sun_direction_override_msg,
-                target_body_eph_msg=target_body_eph_msg, sc_index=sc_index,
-            )
-        except fsw.FswError as exc:
-            raise SimulationServiceError(str(exc)) from exc
+        if sc_config.fsw_mode == "attitudeTimeline":
+            guid_msg = self._build_attitude_timeline(ctx, craft, nav)
+        else:
+            try:
+                guid_msg = fsw.build_guidance(
+                    self.scSim, dyn_task_name, sc_config.name, sc_config.fsw_mode, sc_config.fsw_params,
+                    nav, mu, self._ground_locations,
+                    sun_direction_override_msg=sun_direction_override_msg,
+                    target_body_eph_msg=target_body_eph_msg, sc_index=sc_index,
+                )
+            except fsw.FswError as exc:
+                raise SimulationServiceError(str(exc)) from exc
 
         if self._flies_plan(sc_config):
             from ..operations import execution
@@ -2516,6 +2531,41 @@ class SimulationService:
         handle.control_torque_recorder = self._record(mrp.cmdTorqueOutMsg)
         self.scSim.AddModelToTask(dyn_task_name, handle.nav_recorder)
         self.scSim.AddModelToTask(dyn_task_name, handle.control_torque_recorder)
+
+    def _build_attitude_timeline(self, ctx: _BuildContext, craft: _SpacecraftBuild, nav):
+        """The attitude timeline's reference (engine.attitude_timeline) and its attTrackingError; returns
+        the guidance message. Its spacecraft targets and pass events are linked once every spacecraft
+        and access message exists (:meth:`_connect_attitude_timelines`)."""
+        sc_config, handle = craft.sc_config, craft.handle
+        module = attitude_timeline.build(
+            self.scSim, ctx.dyn_task_name, sc_config.name, sc_config.attitude_timeline, nav, ctx.mu,
+            central_state_msg=ctx.central_body_state_out_msg, sun_state_msg=self._sun_state_out_msg,
+            eclipse_msg=craft.sc_eclipse_out_msg, body_state_msgs=self._planet_state_out_msgs,
+            station_positions=self._ground_station_positions)
+        handle.attitude_timeline = module
+        if build_journal.enabled():
+            at = f"spacecraft[{craft.sc_index}].attitude_timeline"
+            build_journal.record(module, "entries", [entry.name for entry in module.entries], build_journal.FIELD,
+                                 f"{at} (the entries' names, in order)")
+            build_journal.record(module, "mu", module.mu, build_journal.FIELD,
+                                 "gravity.central_body (the gravity body's mu)", unit="m^3/s^2")
+            build_journal.record(module, "transInMsg", f"{nav.ModelTag}.transOutMsg", build_journal.ENGINE_DEFAULT,
+                                 "engine.attitude_timeline: the navigation's position and velocity")
+        return fsw._wrap_with_att_tracking_error(self.scSim, ctx.dyn_task_name, sc_config.name,
+                                                 module.attRefOutMsg, nav, module)
+
+    def _connect_attitude_timelines(self, ctx: _BuildContext) -> None:
+        """Link each attitude timeline's spacecraft targets and pass events, now that every spacecraft
+        and access message exists."""
+        state_msgs = {}
+        for name, handle in self._handles.items():
+            sc_object: Any = handle.sc_object
+            state_msgs[name] = sc_object.scStateOutMsg
+        for name, handle in self._handles.items():
+            if handle.attitude_timeline is None:
+                continue
+            attitude_timeline.link_spacecraft(handle.attitude_timeline, state_msgs)
+            attitude_timeline.link_access(handle.attitude_timeline, self._access_out_msgs, name)
 
     def _build_actuators(self, ctx: _BuildContext, craft: _SpacecraftBuild, guid_msg, veh_config_msg):
         """Build the spacecraft's control and actuators (reaction wheels, thrusters, magnetic torque
@@ -3401,8 +3451,8 @@ class SimulationService:
             scenario_sha256=self._scenario_sha256,
             data_files=dict(self._data_files),
             time_system=time_system.time_scales(self.scenario.epoch_utc),
-            frames=frames.definitions(self.scenario.gravity.central_body, self.earth_frame),
-            transformations=dict(frames.TRANSFORMATIONS),
+            frames=frames.for_run(self.scenario, self.earth_frame)[0],
+            transformations=frames.for_run(self.scenario, self.earth_frame)[1],
             central_body=self.scenario.gravity.central_body,
             central_body_mu_m3_s2=float(self.mu) if self.mu is not None else 0.0,
             effective_defaults=effective_config.defaults_used(self._recorded_params),
@@ -3460,6 +3510,10 @@ class SimulationService:
             self._add_attitude_results(result, name, handle, t_s)
             self._add_power_results(result, name, handle)
             self._add_controller_results(result, name, handle)
+        # A libration-point orbit's rotating-frame position (engine.libration_series, I42-12); the
+        # ephemeris cache lives as long as the service, so each chunk of run_live reads only new samples. It
+        # adds nothing for a scenario without one.
+        libration_series.add_series(result, self.scenario, self.__dict__.setdefault("_libration_caches", {}))
         for (gs_name, sc_name), recorder in self._access_recorders.items():
             access_t_s = recorder.times() * macros.NANO2SEC
             series_name = f"{gs_name}.access_to_{sc_name}"
@@ -3797,6 +3851,32 @@ class SimulationService:
 
         self._add_mission_results(result, name, handle)
 
+    def _add_solar_array_results(self, result: ResultSet, name: str, arrays) -> None:
+        """Each flexible array's deflection and power, and each driven array's drive angle and Sun angle."""
+        for array_name, recorder, power_recorder in zip(arrays.names, arrays.state_recorders,
+                                                        arrays.power_recorders):
+            prefix = f"{name}.solar_array.{array_name}"
+            array_t_s = recorder.times() * macros.NANO2SEC
+            result.add(TimeSeries(f"{prefix}.deflection", array_t_s, ("deflection",),
+                                   np.asarray(recorder.theta, dtype=float), units="rad"))
+            result.add(TimeSeries(f"{prefix}.deflection_rate", array_t_s, ("deflection_rate",),
+                                   np.asarray(recorder.thetaDot, dtype=float), units="rad/s"))
+            if power_recorder is not None:  # the panel runs before the spacecraft (SIM-06)
+                power_t_s, kept = self._state_times(power_recorder.times())
+                result.add(TimeSeries(f"{prefix}.power", power_t_s, ("power",),
+                                       np.asarray(power_recorder.netPower, dtype=float).reshape(-1)[kept],
+                                       units="W"))
+        for array_name, drive_recorder, drive in zip(arrays.names, arrays.drive_recorders, arrays.drives):
+            prefix = f"{name}.solar_array.{array_name}"
+            if drive_recorder is not None:  # an array with a drive (engine.array_drive)
+                angle = np.asarray(drive_recorder.theta, dtype=float)
+                result.add(TimeSeries(f"{prefix}.drive_angle", drive_recorder.times() * macros.NANO2SEC,
+                                       ("drive_angle",), np.remainder(angle + np.pi, 2.0 * np.pi) - np.pi,
+                                       units="rad"))
+            if drive is not None and drive.tLog:  # a Sun-tracking one
+                result.add(TimeSeries(f"{prefix}.sun_angle", np.asarray(drive.tLog), ("sun_angle",),
+                                       np.asarray(drive.sunAngleLog, dtype=float), units="rad"))
+
     def _add_mission_results(self, result: ResultSet, name: str, handle) -> None:
         """The spacecraft's plan, comms pointing, flexible arrays, live link and data handling."""
         if handle.plan_executor is not None:
@@ -3812,31 +3892,12 @@ class SimulationService:
             result.add(TimeSeries(f"{name}.comms_pointing.pointing_error_deg", cp_t_s, ("pointing_error_deg",),
                                    np.asarray(arbitrator.pointingErrorDegLog), units="deg"))
 
+        if handle.attitude_timeline is not None:
+            for series in attitude_timeline.result_series(handle.attitude_timeline, name):
+                result.add(series)
+
         if handle.solar_arrays is not None:
-            arrays = handle.solar_arrays
-            for array_name, recorder, power_recorder in zip(arrays.names, arrays.state_recorders,
-                                                            arrays.power_recorders):
-                prefix = f"{name}.solar_array.{array_name}"
-                array_t_s = recorder.times() * macros.NANO2SEC
-                result.add(TimeSeries(f"{prefix}.deflection", array_t_s, ("deflection",),
-                                       np.asarray(recorder.theta, dtype=float), units="rad"))
-                result.add(TimeSeries(f"{prefix}.deflection_rate", array_t_s, ("deflection_rate",),
-                                       np.asarray(recorder.thetaDot, dtype=float), units="rad/s"))
-                if power_recorder is not None:  # the panel runs before the spacecraft (SIM-06)
-                    power_t_s, kept = self._state_times(power_recorder.times())
-                    result.add(TimeSeries(f"{prefix}.power", power_t_s, ("power",),
-                                           np.asarray(power_recorder.netPower, dtype=float).reshape(-1)[kept],
-                                           units="W"))
-            for array_name, drive_recorder, drive in zip(arrays.names, arrays.drive_recorders, arrays.drives):
-                prefix = f"{name}.solar_array.{array_name}"
-                if drive_recorder is not None:  # an array with a drive (engine.array_drive)
-                    angle = np.asarray(drive_recorder.theta, dtype=float)
-                    result.add(TimeSeries(f"{prefix}.drive_angle", drive_recorder.times() * macros.NANO2SEC,
-                                           ("drive_angle",), np.remainder(angle + np.pi, 2.0 * np.pi) - np.pi,
-                                           units="rad"))
-                if drive is not None and drive.tLog:  # a Sun-tracking one
-                    result.add(TimeSeries(f"{prefix}.sun_angle", np.asarray(drive.tLog), ("sun_angle",),
-                                           np.asarray(drive.sunAngleLog, dtype=float), units="rad"))
+            self._add_solar_array_results(result, name, handle.solar_arrays)
 
         if handle.link_gate is not None:
             gate = handle.link_gate

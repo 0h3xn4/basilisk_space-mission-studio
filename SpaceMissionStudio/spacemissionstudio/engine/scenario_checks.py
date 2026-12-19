@@ -801,13 +801,25 @@ def _step_warnings(scenario) -> list[str]:
     if scenario.sim_settings.integrator in ("euler", "rk2"):
         return integrator_warnings(scenario.sim_settings, scenario)
     step_s = scenario.sim_settings.dynamics_task_rate_s  # [s]
-    long_step_s = rule("long_step_s", scenario)  # [s]
+    if _all_sun_earth_libration(scenario):
+        long_step_s = rule("long_step_libration_s", scenario)  # [s]
+        measured = "on a Sun-Earth L2 halo ten days were 14 m off at 600 s and 7 km at 3600 s"
+    else:
+        long_step_s = rule("long_step_s", scenario)  # [s]
+        measured = "a one-day two-body test was 11 m off at 300 s and 8.6 km at 1800 s"
     if step_s <= long_step_s:
         return []
     return [Finding(f"the dynamics step is {step_s:g} s: above {long_step_s:g} s the orbit loses accuracy "
-                    "(a one-day two-body test was 11 m off at 300 s and 8.6 km at 1800 s) -- "
-                    f"use {long_step_s:g} s or less, and 'Record every' to keep fewer samples", "step.long",
-                    actual=f"{step_s:g} s", limit=f"{long_step_s:g} s")]
+                    f"({measured}) -- use {long_step_s:g} s or less, and 'Record every' to keep fewer samples",
+                    "step.long", actual=f"{step_s:g} s", limit=f"{long_step_s:g} s")]
+
+
+def _all_sun_earth_libration(scenario) -> bool:
+    """True when every spacecraft flies a Sun-Earth libration-point orbit: far from every body, so a
+    longer step keeps the orbit (``checks.long_step_libration_s``, decision LP-11). Earth-Moon ones keep
+    ``checks.long_step_s``: the Moon moves too far in a long step."""
+    return bool(scenario.spacecraft) and all(
+        sc.orbit.type == "libration_point" and sc.orbit.libration_system == "sun_earth" for sc in scenario.spacecraft)
 
 
 def _monte_carlo_warnings(scenario) -> list[str]:

@@ -82,7 +82,7 @@ MENUS: tuple[tuple[str, tuple[Entry, ...]], ...] = (
                 ("&Pointing Budget", ("budgets.pointing.add_budget", "-", "budgets.pointing.add_requirement",
                                       "budgets.pointing.remove_requirement", "-",
                                       "budgets.pointing.add_contributor", "budgets.pointing.remove_contributor",
-                                      "budgets.pointing.add_sensors")), "-",
+                                      "budgets.pointing.add_sensors", "budgets.pointing.add_wheel_jitter")), "-",
                 "tools.link_budget", "-", "tools.ccsds_check", "-",
                 "tools.reference_data", "run.check_data", "tools.space_weather_file")),
     ("&Help", ("help.manual", "help.how_computes", "help.pdf_documents", "help.template_files", "help.shortcuts", "-",

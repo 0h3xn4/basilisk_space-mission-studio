@@ -59,7 +59,7 @@ stops a run. The run itself refuses only what it cannot do, and says so.
 | No pass in the look-ahead either | `passes.none_in_lookahead` | none comes in the run or the look-ahead after it | `pass_lookahead_days` |
 | Every step is recorded | `recording.every_step` | **Record every [s]** (`sim_settings.record_interval_s`) is 0 and a series would hold more than `many_samples` samples (1,000,000) | `many_samples` |
 | Recording too coarse for the passes | `recording.coarse` | the shortest pass predicted over the first day lasts no more than `coarse_recording_factor` recording intervals (3) | `coarse_recording_factor` |
-| A long dynamics step | `step.long` | with rkf45 or rkf78, the step is longer than `long_step_s` (60 s) | `long_step_s` |
+| A long dynamics step | `step.long` | with rkf45 or rkf78, the step is longer than `long_step_s` (60 s), or than `long_step_libration_s` (600 s) when every spacecraft flies a Sun-Earth libration-point orbit | `long_step_s`, `long_step_libration_s` |
 | A long step for rk2 | `step.low_order` | with rk2, the step is longer than `long_step_rk2_s` (0.03 s) | `long_step_rk2_s` |
 | Recording rounded to whole steps | `recording.rounded` | **Record every [s]** is not a whole number of dynamics steps; it says the interval used | (none) |
 | No sun sensor faces the Sun-pointing axis | `sensors.sun_sensor_facing` | no coarse sun sensor's normal is within the angle whose cosine is `css_facing_min_cosine` (0.5, 60 deg) of the axis the spacecraft keeps on the Sun | `css_facing_min_cosine` |
@@ -145,6 +145,7 @@ Each rule is a named parameter, `checks.<name>`.
 | `checks.many_samples` | 1,000,000 | [-] | The samples per series above which recording every step is flagged | SpaceMissionStudio's own choice (about 1.7 MB per simulated day for one LEO spacecraft; no derivation recorded for the limit) |
 | `checks.coarse_recording_factor` | 3 | [-] | How many recording intervals a pass must outlast | SpaceMissionStudio's own choice (no derivation recorded) |
 | `checks.long_step_s` | 60 | [s] | The dynamics step above which the run is flagged | SpaceMissionStudio's measurement (audit E3): a one-day two-body run at 7000 km was under 2 cm off at 60 s, 0.9 m at 120 s, 11 m at 300 s, 8.6 km at 1800 s |
+| `checks.long_step_libration_s` | 600 | [s] | The dynamics step above which the run is flagged when every spacecraft flies a Sun-Earth libration-point orbit | SpaceMissionStudio's measurement (decision LP-11): ten days on a 300,000 km Sun-Earth L2 halo were 0.1 m off at 60 s, 14 m at 600 s, 479 m at 1800 s, 7.0 km at 3600 s; Earth-Moon orbits keep `long_step_s` (13 km at 600 s) |
 | `checks.long_step_rk2_s` | 0.03 | [s] | The dynamics step above which a run with rk2 is flagged | SpaceMissionStudio's measurement (audit SIM-01), as for `long_step_s`: rk2 was 130 km off at 10 s, 1.05 km at 1 s, 10 m at 0.1 s, 0.9 m at 0.03 s (rkf45: 3.8 m at 60 s) |
 | `checks.late_first_pass_fraction` | 0.5 | [-] | How late in the run a first pass is flagged | SpaceMissionStudio's own choice (no derivation recorded) |
 | `checks.css_facing_min_cosine` | 0.5 | [-] | How close to the Sun-pointing axis a sun sensor must face | SpaceMissionStudio's own choice (no derivation recorded) |

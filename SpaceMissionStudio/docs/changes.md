@@ -17,6 +17,41 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-18: schema version 14, libration-point orbits (42 review I42-12, decisions LP-1 to LP-14)
+
+**No number changes for a scenario without a libration-point orbit**
+(the golden files of templates 01 to 49 are byte for byte the same: a
+run records frame R only when a spacecraft flies such an orbit,
+decision LP-13). Schema version 14 adds the orbit type
+`libration_point` and six `orbit.libration_*` fields, written only for
+that type.
+
+- The templates change only on their `schema_version` line. As at
+  every schema step, that line changes each template's saved text and
+  `scenario_sha256` (`tests/data/scenario_hashes.json` is recorded
+  again, 100 values).
+- New: template 50 and its golden files (a 0.25-day and a 120-day
+  case).
+- The long-step check uses `checks.long_step_libration_s` (600 s) when
+  every spacecraft flies a Sun-Earth libration-point orbit.
+- Checked with `tests/test_libration.py`,
+  `tests/test_libration_scenario.py`, `tests/test_template_claims.py`
+  and the full suite.
+
+## 2026-12-18: schema version 13, the attitude timeline (decisions AT-1 to AT-8)
+
+**No number changes.** Schema version 13 adds the optional fsw_mode
+`"attitudeTimeline"` and `attitude_timeline` list. No template uses
+them.
+
+- The 49 templates change only on their `schema_version` line. As at
+  every schema step, that line changes each template's saved text and
+  `scenario_sha256` (`tests/data/scenario_hashes.json` is recorded
+  again, 98 values).
+- Outputs affected: the scenario hash of every template run; nothing in
+  the regression baseline (it leaves the scenario hash out). Checked
+  with the full suite.
+
 ## 2026-12-18: Scenario schema version 12, links between two terminals, template 49 (decision XL-1)
 
 **No computed number of an existing template changes. The scenario

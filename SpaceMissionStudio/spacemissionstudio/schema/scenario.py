@@ -163,7 +163,25 @@ def _body_problem(where: str, name: str, small_bodies: bool = False) -> str:
     allowed = SUPPORTED_CENTRAL_BODIES + (SMALL_BODY_CENTRAL_BODIES if small_bodies else ())
     return f"{where} {name!r} must be one of {allowed}"
 
-ORBIT_IC_TYPES = ("classical_elements", "cartesian", "tle")
+ORBIT_IC_TYPES = ("classical_elements", "cartesian", "tle", "libration_point")
+
+# libration_point only (engine.libration, idea I42-12): the three-body
+# system, the collinear point, the orbit family and the halo's branch.
+LIBRATION_SYSTEMS = ("sun_earth", "earth_moon")
+LIBRATION_POINTS = ("L1", "L2")
+LIBRATION_FAMILIES = ("halo", "lyapunov")
+LIBRATION_BRANCHES = ("north", "south")
+# The bodies each system's run needs as gravity.third_body_perturbers (the
+# Earth is the central body).
+LIBRATION_SYSTEM_BODIES = {"sun_earth": ("sun",), "earth_moon": ("moon",)}
+# The largest amplitude [km]: 0.9 x the distance from the smaller primary to
+# the point at the primaries' mean distance (engine.libration checks the same).
+LIBRATION_MAX_AMPLITUDE_KM = {("sun_earth", "L1"): 1_340_000.0, ("sun_earth", "L2"): 1_350_000.0,
+                              ("earth_moon", "L1"): 52_000.0, ("earth_moon", "L2"): 58_000.0}
+#: The libration_point fields, written only for that type (older files and
+#: their hashes stay as they were).
+LIBRATION_FIELDS = ("libration_system", "libration_point", "libration_family", "libration_branch",
+                    "libration_amplitude_km", "libration_phase_deg")
 
 # classical_elements only: which anomaly field the user supplied (they're
 # not interchangeable inputs -- mean anomaly needs Kepler's equation solved
@@ -253,6 +271,9 @@ def reaction_wheel_param_errors(where: str, params: dict) -> list:
     errors += _factory_param_errors(where, params, _RW_NUMBER_KWARGS, _RW_POSITIVE_KWARGS, _RW_BOOL_KWARGS)
     if "RWModel" in params and not (isinstance(params["RWModel"], int) and not isinstance(params["RWModel"], bool)):
         errors.append(f"{where}: params['RWModel'] must be an integer")
+    for key, unit in (("U_s", "kg*m"), ("U_d", "kg*m^2")):  # the imbalance, set after create() (WJ-1)
+        if key in params and not (_is_finite_number(params[key]) and params[key] >= 0):
+            errors.append(f"{where}: params[{key!r}] must be a finite number >= 0 [{unit}], got {params[key]!r}")
     if _is_finite_number(params.get("betaStatic")) and params["betaStatic"] == 0:
         errors.append(f"{where}: params['betaStatic'] must not be 0 (positive turns Stribeck friction on, "
                       "negative off)")
@@ -305,7 +326,8 @@ def thruster_param_errors(where: str, params: dict) -> list:
 # params set the motor_thermal_* group below -- a reaction wheel's spin
 # losses/friction generate real heat, independent of whether this
 # spacecraft has any "thermal" sensor configured at all.
-SUPPORTED_FSW_MODES = ("inertial3D", "hillPoint", "velocityPoint", "sunSafePoint", "locationPointing")
+SUPPORTED_FSW_MODES = ("inertial3D", "hillPoint", "velocityPoint", "sunSafePoint", "locationPointing",
+                       "attitudeTimeline")
 SUPPORTED_ANTENNA_PATTERNS = ("fixed", "cosine", "table")
 _MIN_COSINE_GAIN_DBI = 10.0 * math.log10(2.0) - 1e-9  # [dBi] cos^0 over a hemisphere, the least a "cosine" pattern can have
 
@@ -428,7 +450,7 @@ def monte_carlo_outcome_key(spacecraft: str, outcome: str) -> str:
 
 @dataclass
 class OrbitIC:
-    """One spacecraft's orbit initial condition, in exactly one of three
+    """One spacecraft's orbit initial condition, in exactly one of four
     forms. Only the fields for ``type`` need to be set; the others are
     left ``None`` and ignored -- this keeps the JSON readable (no
     all-fields-always-present clutter) while still being one dataclass, so
@@ -460,6 +482,22 @@ class OrbitIC:
     # type == "tle"
     tle_line1: str | None = None
     tle_line2: str | None = None
+
+    # type == "libration_point" (schema 14, engine.libration): a periodic
+    # orbit near L1 or L2, found in the circular restricted three-body
+    # problem and started at the scenario epoch on the real Sun's and
+    # Moon's geometry. The amplitude is the halo's largest out-of-plane
+    # distance from the point, or the planar Lyapunov orbit's largest
+    # distance along the Sun-Earth (Earth-Moon) line, at the primaries'
+    # mean distance. The phase is where on the orbit the run starts, from
+    # the x-z plane crossing farther from the Earth (Moon), in the
+    # direction of motion.
+    libration_system: str | None = None  # one of LIBRATION_SYSTEMS
+    libration_point: str | None = None  # one of LIBRATION_POINTS
+    libration_family: str | None = None  # one of LIBRATION_FAMILIES
+    libration_branch: str = "north"  # halo only: one of LIBRATION_BRANCHES
+    libration_amplitude_km: float | None = None  # [km]
+    libration_phase_deg: float = 0.0  # [deg]
 
     def validate(self) -> None:
         _require(self.type in ORBIT_IC_TYPES,
@@ -500,6 +538,27 @@ class OrbitIC:
                 check_lines(self.tle_line1, self.tle_line2)
             except TLEError as exc:
                 raise ScenarioValidationError(f"tle orbit: {exc}") from None
+        elif self.type == "libration_point":
+            _require(self.libration_system in LIBRATION_SYSTEMS,
+                     f"libration_point orbit: libration_system {self.libration_system!r} must be one of "
+                     f"{LIBRATION_SYSTEMS}")
+            _require(self.libration_point in LIBRATION_POINTS,
+                     f"libration_point orbit: libration_point {self.libration_point!r} must be one of "
+                     f"{LIBRATION_POINTS}")
+            _require(self.libration_family in LIBRATION_FAMILIES,
+                     f"libration_point orbit: libration_family {self.libration_family!r} must be one of "
+                     f"{LIBRATION_FAMILIES}")
+            _require(self.libration_branch in LIBRATION_BRANCHES,
+                     f"libration_point orbit: libration_branch {self.libration_branch!r} must be one of "
+                     f"{LIBRATION_BRANCHES}")
+            for name in ("libration_amplitude_km", "libration_phase_deg"):
+                value = getattr(self, name)
+                _require(_is_finite_number(value), f"libration_point orbit: {name} must be a finite number, "
+                         f"got {value!r}")
+            limit = LIBRATION_MAX_AMPLITUDE_KM[(str(self.libration_system), str(self.libration_point))]
+            _require(0.0 < float(self.libration_amplitude_km or 0.0) <= limit,
+                     f"libration_point orbit: libration_amplitude_km must be > 0 and <= {limit:,.0f} km for "
+                     f"{self.libration_system} {self.libration_point}")
 
 
 @dataclass
@@ -1372,6 +1431,188 @@ class FacetConfig:
                   f"{where}: specular_coeff and diffuse_coeff must each be in [0, 1] and sum to at most 1")
 
 
+#: What an attitude timeline entry can point a body axis at (decision AT-2).
+ATTITUDE_TARGET_KINDS = ("sun", "nadir", "velocity", "orbit_normal", "ground_station", "body", "spacecraft",
+                         "inertial")
+#: The target kinds that name something: a ground station, a SPICE body, another spacecraft.
+ATTITUDE_NAMED_TARGETS = ("ground_station", "body", "spacecraft")
+#: How an attitude timeline entry starts: at a time, or each time an event happens (decision AT-3).
+ATTITUDE_ENTRY_STARTS = ("time", "eclipse_entry", "eclipse_exit", "pass_start", "pass_end", "periapsis",
+                         "apoapsis")
+#: The starts that need a ground station.
+ATTITUDE_PASS_STARTS = ("pass_start", "pass_end")
+#: The starts that need the Sun (the eclipse of the spacecraft).
+ATTITUDE_ECLIPSE_STARTS = ("eclipse_entry", "eclipse_exit")
+#: The smallest angle between an entry's primary and secondary body axes [deg]: two axes closer than
+#: this do not fix the attitude about the primary axis.
+ATTITUDE_MIN_AXIS_ANGLE_DEG = 1.0
+
+
+@dataclass
+class AttitudeTargetConfig:
+    """What a body axis of an attitude timeline entry points at
+    (``engine.attitude_timeline``; decision AT-2).
+
+    ``kind`` is one of :data:`ATTITUDE_TARGET_KINDS`: the Sun, nadir (the
+    centre of the central body), the inertial velocity, the orbit normal
+    (``r x v``), a ground station, a SPICE body or another spacecraft of
+    the scenario (by ``name``), or a fixed direction in the inertial frame
+    (``vector_n``, J2000). Zenith is nadir with the body axis reversed.
+    """
+
+    kind: str
+    name: str | None = None  # ground_station, body or spacecraft: its name
+    vector_n: list | None = None  # inertial: [-] the direction in the inertial frame (J2000), normalised when built
+
+    def validate(self, where: str) -> None:
+        _require(self.kind in ATTITUDE_TARGET_KINDS,
+                 f"{where}: kind {self.kind!r} must be one of {ATTITUDE_TARGET_KINDS}")
+        if self.kind in ATTITUDE_NAMED_TARGETS:
+            _require(isinstance(self.name, str) and bool(self.name.strip()),
+                     f"{where}: a {self.kind!r} target needs a name")
+        else:
+            _require(self.name is None, f"{where}: a {self.kind!r} target takes no name")
+        if self.kind == "inertial":
+            _require(self.vector_n is not None and _is_direction_vector(self.vector_n),
+                     f"{where}: an 'inertial' target needs vector_n, a non-zero, finite 3-element direction")
+        else:
+            _require(self.vector_n is None, f"{where}: only an 'inertial' target takes vector_n")
+
+
+@dataclass
+class AttitudeEntryConfig:
+    """One entry of a spacecraft's attitude timeline
+    (``SpacecraftConfig.attitude_timeline``, ``fsw_mode
+    "attitudeTimeline"``; ``engine.attitude_timeline``, decisions AT-1 to
+    AT-6).
+
+    The entry points ``primary_axis_b`` exactly at ``primary_target`` and
+    turns the spacecraft about that axis so that ``secondary_axis_b`` comes
+    as close as it can to ``secondary_target`` (the two-vector, or TRIAD,
+    construction). The controller and the actuators slew to it: the entry
+    sets the reference attitude, not the attitude.
+
+    ``start`` is one of :data:`ATTITUDE_ENTRY_STARTS`. ``"time"`` starts the
+    entry once, ``time_s`` after the start of the run. An event starts it
+    each time the event happens: the spacecraft enters or leaves the
+    eclipse, a pass over ``ground_station`` starts or ends, or the
+    spacecraft passes periapsis or apoapsis. The entry that started last is
+    the one in force; one of the timeline starts at time 0.
+    """
+
+    name: str
+    start: str
+    primary_axis_b: list  # [-] body frame, normalised when built
+    primary_target: AttitudeTargetConfig
+    secondary_axis_b: list  # [-] body frame, normalised when built; at least 1 deg from primary_axis_b
+    secondary_target: AttitudeTargetConfig
+    time_s: float | None = None  # [s] after the start of the run; start "time" only
+    ground_station: str | None = None  # pass_start, pass_end: the station whose passes start the entry
+
+    def validate(self, where: str) -> None:
+        _require(isinstance(self.name, str) and bool(self.name.strip()), f"{where}: every entry needs a name")
+        where = f"{where} {self.name!r}"
+        _require(self.start in ATTITUDE_ENTRY_STARTS,
+                 f"{where}: start {self.start!r} must be one of {ATTITUDE_ENTRY_STARTS}")
+        if self.start == "time":
+            _require(self.time_s is not None and _is_finite_number(self.time_s) and self.time_s >= 0.0,
+                     f"{where}: a 'time' entry needs time_s, the seconds after the start of the run (0 or more)")
+        else:
+            _require(self.time_s is None, f"{where}: only a 'time' entry takes time_s")
+        if self.start in ATTITUDE_PASS_STARTS:
+            _require(isinstance(self.ground_station, str) and bool(self.ground_station.strip()),
+                     f"{where}: a {self.start!r} entry needs ground_station")
+        else:
+            _require(self.ground_station is None, f"{where}: only a pass entry takes ground_station")
+        for key in ("primary_axis_b", "secondary_axis_b"):
+            _require(_is_direction_vector(getattr(self, key)),
+                     f"{where}: {key} must be a non-zero, finite 3-element body-frame vector")
+        primary = [float(v) for v in self.primary_axis_b]
+        secondary = [float(v) for v in self.secondary_axis_b]
+        cos_angle = sum(p * s for p, s in zip(primary, secondary)) / (math.hypot(*primary) * math.hypot(*secondary))
+        angle = math.degrees(math.acos(max(-1.0, min(1.0, cos_angle))))
+        _require(ATTITUDE_MIN_AXIS_ANGLE_DEG <= angle <= 180.0 - ATTITUDE_MIN_AXIS_ANGLE_DEG,
+                 f"{where}: primary_axis_b and secondary_axis_b are {angle:.2f} deg apart; they must be at least "
+                 f"{ATTITUDE_MIN_AXIS_ANGLE_DEG:g} deg from parallel, or the secondary axis does not fix the "
+                 "attitude about the primary one")
+        for key in ("primary_target", "secondary_target"):
+            target = getattr(self, key)
+            _require(isinstance(target, AttitudeTargetConfig), f"{where}: {key} must be an object")
+            target.validate(f"{where}: {key}")
+
+
+def attitude_timeline_errors(spacecraft) -> list[str]:
+    """The problems of ``spacecraft``'s attitude timeline that need only the
+    spacecraft (decision AT-1): its use with ``fsw_mode``, the entries,
+    unique names and an entry at time 0. :meth:`Scenario.validate` checks the
+    names of stations, bodies and spacecraft."""
+    timeline = spacecraft.attitude_timeline
+    name = spacecraft.name
+    errors: list[str] = []
+    if spacecraft.fsw_mode == "attitudeTimeline":
+        if not timeline:
+            errors.append(f"{name}: fsw_mode 'attitudeTimeline' needs at least one attitude_timeline entry")
+    elif timeline:
+        errors.append(f"{name}: attitude_timeline is set but fsw_mode is {spacecraft.fsw_mode!r}; set fsw_mode to "
+                      "'attitudeTimeline', or remove the timeline")
+    if not isinstance(timeline, list):
+        return [f"{name}: attitude_timeline must be a list"]
+    for index, entry in enumerate(timeline):
+        if not isinstance(entry, AttitudeEntryConfig):
+            errors.append(f"{name}: attitude_timeline[{index}] must be an object")
+            continue
+        try:
+            entry.validate(f"{name}: attitude_timeline[{index}]")
+        except ScenarioValidationError as exc:
+            errors.append(str(exc))
+    entries = [e for e in timeline if isinstance(e, AttitudeEntryConfig)]
+    names = [e.name for e in entries]
+    duplicates = sorted({n for n in names if names.count(n) > 1})
+    if duplicates:
+        errors.append(f"{name}: attitude_timeline entry names must be unique, got {duplicates} more than once")
+    if entries and not any(e.start == "time" and e.time_s == 0 for e in entries):
+        errors.append(f"{name}: attitude_timeline needs an entry with start 'time' and time_s 0, the attitude "
+                      "at the start of the run")
+    return errors
+
+
+def attitude_timeline_reference_errors(scenario, spacecraft) -> list[str]:
+    """The problems of ``spacecraft``'s attitude timeline that need the whole
+    ``scenario``: the ground stations, SPICE bodies and spacecraft that its
+    entries name, and the Sun that Sun targets and eclipse events need."""
+    errors: list[str] = []
+    stations = [gs.name for gs in scenario.ground_stations]
+    others = [sc.name for sc in scenario.spacecraft if sc.name != spacecraft.name]
+    tracked = {scenario.gravity.central_body, *scenario.gravity.third_body_perturbers}
+    sun_tracked = "sun" in tracked
+    for entry in spacecraft.attitude_timeline:
+        where = f"{spacecraft.name}: attitude_timeline entry {entry.name!r}"
+        if entry.start in ATTITUDE_PASS_STARTS and entry.ground_station not in stations:
+            errors.append(f"{where}: ground_station {entry.ground_station!r} is not one of this scenario's "
+                          f"ground_stations {stations}")
+        if entry.start in ATTITUDE_ECLIPSE_STARTS:
+            if not sun_tracked:
+                errors.append(f"{where}: an eclipse start needs 'sun' in gravity.third_body_perturbers")
+            elif scenario.gravity.central_body == "sun":
+                errors.append(f"{where}: an eclipse start needs a central body other than the Sun")
+        for key in ("primary_target", "secondary_target"):
+            target = getattr(entry, key)
+            if target.kind == "sun" and not sun_tracked:
+                errors.append(f"{where}: {key} 'sun' needs 'sun' in gravity.third_body_perturbers")
+            elif target.kind == "ground_station" and target.name not in stations:
+                errors.append(f"{where}: {key} ground station {target.name!r} is not one of this scenario's "
+                              f"ground_stations {stations}")
+            elif target.kind == "body" and target.name not in tracked:
+                errors.append(f"{where}: {key} body {target.name!r} needs a SPICE ephemeris: it must be "
+                              f"gravity.central_body or one of gravity.third_body_perturbers, got {sorted(tracked)}")
+            elif target.kind == "body" and target.name == scenario.gravity.central_body:
+                errors.append(f"{where}: {key} body {target.name!r} is the central body: use the 'nadir' target")
+            elif target.kind == "spacecraft" and target.name not in others:
+                errors.append(f"{where}: {key} spacecraft {target.name!r} is not one of the other spacecraft "
+                              f"of this scenario {others}")
+    return errors
+
+
 @dataclass
 class SpacecraftConfig:
     name: str
@@ -1438,6 +1679,10 @@ class SpacecraftConfig:
     # {"K": ..., "P": ...} MRP feedback control gains; see
     # engine.fsw.DEFAULT_MRP_GAINS for the defaults used when a key is absent.
     control_params: dict = field(default_factory=dict)
+    # With fsw_mode "attitudeTimeline": the pointing entries, in force from
+    # their start time or event (list[AttitudeEntryConfig]; schema 13,
+    # decision AT-1). Written only when set.
+    attitude_timeline: list = field(default_factory=list)
 
     power: PowerConfig | None = None
     rf_link: RFLinkConfig | None = None
@@ -1589,6 +1834,8 @@ class SpacecraftConfig:
             _require(has_gs != has_body,  # xor: exactly one target
                       f"{self.name}: fsw_mode 'locationPointing' needs exactly one of "
                       "fsw_params['target_ground_station'] or fsw_params['target_body']")
+        timeline_errors = attitude_timeline_errors(self)
+        _require(not timeline_errors, timeline_errors[0] if timeline_errors else "")
         if self.fsw_mode == "sunSafePoint" and self.fsw_params.get("use_css_estimation"):
             _require(any(s.kind == "coarse_sun_sensor" for s in self.sensors),
                       f"{self.name}: fsw_params['use_css_estimation'] is set but this spacecraft has no "
@@ -2839,6 +3086,8 @@ class Scenario:
                           f"{sc.name}: comms_pointing.target_ground_station "
                           f"{sc.comms_pointing.target_ground_station!r} is not one of this scenario's "
                           f"ground_stations {gs_names}")
+        problems = [p for sc in self.spacecraft for p in attitude_timeline_reference_errors(self, sc)]
+        _require(not problems, problems[0] if problems else "")
         for sc in self.spacecraft:
             target_body = sc.fsw_params.get("target_body") if sc.fsw_mode == "locationPointing" else None
             if target_body is not None:
@@ -2968,6 +3217,7 @@ class Scenario:
         # engine-layer check that only runs when a scenario is actually
         # simulated. Mirrored here so validation can't report a clean
         # bill of health for a scenario guaranteed to fail at run time.
+        self._validate_libration_orbits()
         if self.gravity.central_body != "earth":
             for sc in self.spacecraft:
                 # A TLE describes an Earth orbit (SGP4, TEME); around another
@@ -3133,6 +3383,20 @@ class Scenario:
                  f"mission_sequence: its fixed-duration propagates add up to {total_days:.1f} days; a Mission "
                  f"Sequence runs at most {limit_days:g} days (one Basilisk run)")
 
+    def _validate_libration_orbits(self) -> None:
+        """A libration-point orbit starts on the real Sun's and Moon's geometry around the Earth and needs the
+        system's other primary as a gravity body (engine.libration, I42-12)."""
+        for sc in self.spacecraft:
+            if sc.orbit.type != "libration_point":
+                continue
+            _require(self.gravity.central_body == "earth",
+                     f"{sc.name}: a libration-point orbit needs gravity.central_body 'earth', not "
+                     f"{self.gravity.central_body!r}")
+            for body in LIBRATION_SYSTEM_BODIES[sc.orbit.libration_system]:
+                _require(body in self.gravity.third_body_perturbers,
+                         f"{sc.name}: a {sc.orbit.libration_system.replace('_', '-')} libration-point orbit needs "
+                         f"{body!r} in gravity.third_body_perturbers")
+
     # -- (de)serialization -------------------------------------------------
     def to_dict(self) -> dict:
         data = asdict(self)
@@ -3163,11 +3427,13 @@ class Scenario:
         else:
             data["operations"] = operations_schema.compact(data["operations"])
         for sc in data["spacecraft"]:  # a mass properties file's path: written only when recorded (Phase 8c)
+            _drop_unset_libration_fields(sc["orbit"])
             _compact_solar_arrays(sc)
             mass = (sc.get("model") or {}).get("mass_properties")
             if mass is not None and not mass.get("source_path"):
                 mass.pop("source_path", None)
             _drop_unset_model_analyses(sc)
+            _drop_unset_timeline(sc)
         return data
 
     @staticmethod
@@ -3202,6 +3468,7 @@ class Scenario:
             for name, cls in (("sensors", SensorConfig), ("facets", FacetConfig), ("actuators", ActuatorConfig),
                               ("solar_arrays", SolarArrayConfig)):
                 sc[name] = _records(cls, sc.pop(name, []), f"{where}.{name}")
+            sc["attitude_timeline"] = _attitude_timeline(sc.pop("attitude_timeline", []), f"{where}.attitude_timeline")
             for name in ("sensors", "actuators"):
                 for k, item in enumerate(sc[name]):
                     if item.mount is not None:
@@ -3301,6 +3568,19 @@ class Scenario:
             raise
 
 
+def _attitude_timeline(data, where: str) -> list:
+    """The entries of a spacecraft's ``attitude_timeline`` (schema 13), each
+    with its two targets as records."""
+    timeline = []
+    for k, item in enumerate(_items(data, where)):
+        item = _fields_of(item, f"{where}[{k}]")
+        for key in ("primary_target", "secondary_target"):
+            if key in item:
+                item[key] = _record(AttitudeTargetConfig, item[key], f"{where}[{k}].{key}")
+        timeline.append(_record(AttitudeEntryConfig, item, f"{where}[{k}]"))
+    return timeline
+
+
 def _fields_of(data, where: str) -> dict:
     """A copy of ``data``, which must be a JSON object."""
     if not isinstance(data, dict):
@@ -3318,6 +3598,22 @@ def _items(data, where: str) -> list:
 def _compact(record: dict) -> dict:
     """``record`` without its None values (the analyses' optional fields)."""
     return {key: value for key, value in record.items() if value is not None}
+
+
+def _drop_unset_libration_fields(orbit: dict) -> None:
+    """An orbit's ``libration_*`` fields are written only for a libration-point orbit (schema 14): every
+    other orbit saves, and hashes, as before."""
+    if orbit.get("type") != "libration_point":
+        for name in LIBRATION_FIELDS:
+            orbit.pop(name, None)
+
+
+def _drop_unset_timeline(sc: dict) -> None:
+    """Leave an empty ``attitude_timeline`` out of a saved spacecraft: it is
+    written only when set (schema 13, decision AT-1), so a scenario without
+    it saves, and hashes, as before."""
+    if not sc.get("attitude_timeline"):
+        sc.pop("attitude_timeline", None)
 
 
 def _require_sun_for_tracking(spacecraft: list, sun_tracked: bool) -> None:

@@ -24,9 +24,10 @@ each part its material.
 
 1. Open the spacecraft's **Thermal model** page in the scenario tree
    (**Scenario › Spacecraft ›** the name **› Thermal model**). Or click
-   **Thermal** on the navigation rail, pick the spacecraft and click
-   **Edit thermal model**. In the command palette (`Ctrl+K`), type
-   `thermal` and choose **Thermal › Edit thermal model of** the name.
+   **Thermal** on the navigation rail, then **Model** in its list, and
+   pick the spacecraft. Both show the same editor: an edit in one is in
+   the other. In the command palette (`Ctrl+K`), type `thermal` and
+   choose **Thermal › Edit thermal model of** the name.
    In **Orbit only** mode, the page says that thermal needs the
    attitude. Click **Switch to Full attitude** (Undo goes back).
 2. Tick the group **Thermal model**.
@@ -245,11 +246,29 @@ Versions of SpaceMissionStudio before 2.29.0 do not open it.
 
 ## Solve and read the results
 
-1. Run the scenario.
+The **Thermal** area on the navigation rail holds the whole job in one
+list:
+
+| Page | What it is for |
+|---|---|
+| **Overview** | Each spacecraft's thermal model: nodes, mesh, cases |
+| **Model** | The thermal model editor of the spacecraft picked |
+| **Cases** | The cases, the Monte Carlo, the margins and the solver settings |
+| **Solve** | Solve the last run and follow the solve |
+| **Results** | The temperatures, findings, plots and the 3D model |
+| **Studies** | Sweeps, sensitivity and Monte Carlo |
+
+A strip over the pages shows the four steps: **Model**, **Run**,
+**Solve** and **Results**. Each step shows its state by an icon and a
+word. Click a step to open its page. The button on the right does the
+next step, for example **Run and solve**.
+
+1. Click **Run and solve** on the strip. Or run the scenario and
+   click **Solve**.
    A spacecraft with a thermal model records what the analysis needs.
-2. Click **Thermal** on the navigation rail, then **Analysis** in its
-   list. **Run › Thermal** and **Results › Thermal** show the same
-   page. It moves to the area you open, with its results and settings.
+2. **Run › Thermal** and **Results › Thermal** show the same page as
+   **Thermal › Solve** and **Results**. It moves to the area you open,
+   with its results and settings.
 3. Choose the **Spacecraft** and click **Solve**.
    To solve only some cases, untick the others in **All cases** beside
    **Solve** first. Sizing the heaters takes most of the time: clear
@@ -305,6 +324,11 @@ To show the **Thermal** page in a window of its own, press
 top row. To bring it back, press `Ctrl+Shift+D` there, click
 **Bring back** or close the window
 ([Open a view in its own window](../../USER_MANUAL.md#open-a-view-in-its-own-window)).
+
+The app keeps the last eight solves of the session, one per run and
+spacecraft. A new run does not lose the solve of the run before it.
+Click **Kept solves** on the strip and pick one to show it again, with
+its run. The kept solves go when you open another scenario.
 
 ### Margins for a review
 
@@ -394,15 +418,19 @@ section. Versions of SpaceMissionStudio before 2.29.0 do not open it.
    The caption names the case and the time.
 2. Choose **Colour by**: **Hottest over the run**,
    **Coldest over the run**, **Mean over the run**, or **At a time**.
-3. With **At a time**, move the slider.
+3. Move the time bar, or click **Play** (or press Space) to step through
+   the case. The colours then show **At a time**. The time bar moves the
+   time cursor of the plots, the **Timeline** and **Results › 3D View**,
+   and follows it.
 4. Set the contour:
 
    | Control | What it does |
    |---|---|
    | **Bands** | How many equal bands the legend has (6 to 20) |
-   | **Auto range** | On: the bands span the coldest to the hottest temperature shown. Off: type the lowest and the highest limit; colder elements get a `<` band and hotter ones a `>` band |
+   | **Auto range** | On: the bands span the case's coldest to hottest element over the whole run, so a colour means the same temperature at every time and on **Results › 3D View**. Off: type the lowest and the highest limit; colder elements get a `<` band and hotter ones a `>` band |
    | **Palette** | **Plasma** (reads in grey and for colour-blind eyes) or **Rainbow** |
    | **Element edges** | Draw each element's outline |
+   | **Hottest and coldest** | Label the hottest and the coldest element now (with **At a time**), or the highest and lowest value of the quantity shown |
 
 5. Click **Export picture…** to save the view as a PNG, with its
    provenance file.
@@ -410,7 +438,24 @@ section. Versions of SpaceMissionStudio before 2.29.0 do not open it.
 ![Run › Thermal › 3D model for template 33: the meshed bus and arrays coloured by their hottest temperature over the run, in 12 Plasma bands with the legend in °C on the left](../images/thermal_map.png)
 
 Faces in no node are grey. Hold the pointer over an element to read its
-node, part, face and temperature.
+node, part, face and temperature. The hover text also gives its range
+over the run and its margin to the operating limits of its node.
+
+### Read the temperatures at a time
+
+The readouts beside the view give the numbers at the time of the time
+bar. **Readouts** shows or hides them.
+
+| Part | What it shows |
+|---|---|
+| **At this time** | The time since the start of the run, **sunlit** or **eclipse**, the power of the heaters that are on [W], and the hottest and the coldest element with where they are |
+| **Nodes** | Each node: its temperature now, its coldest and hottest over the run [°C], its margin to the nearer limit now [K] (negative: outside), its status in words with an icon (**within**, **below operating**, **above survival**, ...), its heaters **on** or **off**. A pin marks a node whose label is pinned |
+
+To pin a node's label in the view, click one of its elements. You can
+also double-click the node in the table, or select it and click
+**Pin label**. The label gives the node's name, its temperature now,
+its status and its heaters, and follows the time. Do the same again to
+unpin it.
 
 ## See the temperatures as the run plays back
 
@@ -422,12 +467,18 @@ a case while it plays the run back.
 3. Choose **Temperature:** and the case.
    You can also click **Show on 3D View** on the tab **3D model** of the
    **Thermal** page. It opens the 3D View with the case shown there.
+   From **Whole orbit**, where the spacecraft is a dot, the view changes
+   to **Follow** the spacecraft at its true size.
 4. Play the run, drag the slider, or click a plot or the **Timeline**.
-   Each part takes the temperature of its node at that time. Blue is
-   cold, red is warm, and grey is a part in no node.
-   The colour bar at the top right of the view gives the case. It also
-   gives the coldest and the hottest temperature in °C.
-5. To show the own colours of the model again, choose **Model colours**.
+   A meshed node shows each of its elements in its own colour; a lumped
+   node colours its parts. Grey is a part in no node.
+   The tab **3D model** sets the bands, the palette and the range.
+   Thus a colour means the same temperature in both views.
+5. Read the colour bar at the top right: the case and its range.
+   Under it, the readouts give the numbers at the time shown
+   ([Read the temperatures at a time](#read-the-temperatures-at-a-time)).
+   **Readouts** on the colour bar shows or hides them.
+6. To show the own colours of the model again, choose **Model colours**.
 
 The list offers the cases only when the thermal result belongs to the
 run that the 3D View shows. A run shown while it runs has no

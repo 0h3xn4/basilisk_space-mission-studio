@@ -145,10 +145,11 @@ Batches of runs with dispersed inputs, requirements and statistics.
 
 ### Deep space and navigation
 
-Orbits around Mars and an asteroid, estimated from camera images.
+A halo orbit around Sun-Earth L2; Mars and an asteroid seen in camera images.
 
 | # | File | Teaches |
 |---|------|---------|
+| 50 | `50_sun_earth_l2_halo_orbit.json` | A halo orbit around the Sun-Earth L2 point, seen in the rotating frame, and how it drifts away without station keeping. |
 | 30 | `30_mars_optical_navigation.json` | Mars orbit: optical navigation from the disk of the planet in camera images. |
 | 31 | `31_eros_landmark_navigation.json` | Asteroid Eros: landmark navigation, with gravity from the shape model. |
 

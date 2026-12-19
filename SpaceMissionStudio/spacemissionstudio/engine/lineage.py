@@ -186,6 +186,13 @@ RULES: tuple[Rule, ...] = (
          note="the position in the small body's fixed frame"),
     Rule(rf"^{_SC}\.small_body\.distance$", "python_post", derived_from=("{sc}.position_P",),
          function="engine.service._add_small_body_results", docs=_DOCS_DYNAMICS),
+    Rule(rf"^{_SC}\.libration\.position_R$", "python_post", derived_from=("{sc}.position_N",),
+         function="engine.libration_series.add_series",
+         docs=_DOCS_DYNAMICS,
+         note="the position from the libration point along the rotating axes of the Sun-Earth or Earth-Moon "
+              "system, from the DE430 Sun and Moon at each sample (engine.libration.rotating_offset_m)"),
+    Rule(rf"^{_SC}\.libration\.distance$", "python_post", derived_from=("{sc}.libration.position_R",),
+         function="engine.libration_series.add_series", docs=_DOCS_DYNAMICS),
     # Attitude: the true navigation message when there is a navigation module, else the hub.
     Rule(rf"^{_SC}\.attitude_sigma_BN$", "basilisk_message", "simpleNav.SimpleNav", "{sc}_simpleNav", "attOutMsg",
          "sigma_BN", alternate_tags=("{sc}",), docs=_DOCS_FSW,
@@ -272,6 +279,8 @@ RULES: tuple[Rule, ...] = (
          docs=_DOCS_ROE),
     Rule(rf"^{_SC}\.comms_pointing\.[a-z_]+$", "sms_module", "fsw._CommsPointingArbitrator", "{sc}_commsPointing",
          function="engine.fsw", docs=_DOCS_FSW),
+    Rule(rf"^{_SC}\.attitude_timeline\.[a-z_]+$", "sms_module", "attitude_timeline.AttitudeTimelineReference",
+         "{sc}_attitudeTimeline", function="engine.attitude_timeline", docs=_DOCS_FSW),
     Rule(rf"^{_SC}\.optical_navigation\.[a-z_0-9]+$", "basilisk_message", "relativeODuKF.RelativeODuKF",
          "{sc}RelativeODuKF", "filtDataOutMsg", "state", function="engine.optical_navigation.result_series", docs=_DOCS_FSW,
          note="result_series combines the filter's navStateOutMsg and filtDataOutMsg with pixelLine's opNavOutMsg"),

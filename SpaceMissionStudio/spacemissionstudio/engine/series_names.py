@@ -34,7 +34,7 @@ import re
 
 
 from ..schema.scenario import SMALL_BODY_CENTRAL_BODIES, Scenario
-from . import link_budget
+from . import libration_series, link_budget
 
 _ELEMENTS = ("semi_major_axis", "eccentricity", "inclination", "raan", "arg_periapsis", "true_anomaly")
 
@@ -154,6 +154,7 @@ def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
     if sc.data_handling is not None:
         names += [f"{name}.data_handling.{part}"
                   for part in ("stored", "downlink_rate", "data_generated", "data_downlinked", "data_lost")]
+    names += libration_series.spacecraft_series_names(sc)  # a libration-point orbit's (engine.libration_series)
     return names
 
 

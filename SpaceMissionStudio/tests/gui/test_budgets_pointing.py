@@ -393,6 +393,32 @@ def test_the_empty_contributor_list_offers_the_scenario_sensors_too(unopened, tm
     assert len(_pointing(unopened).contributors) == 3
 
 
+def test_add_wheel_jitter_adds_each_wheel_s_imbalance_jitter_once(unopened, tmp_path, toasts):
+    """Template 32's three HR12 wheels (no speed) become periodic,
+    sinusoidal performance contributors with Basilisk's HR12 imbalance and a
+    TBD period (decision WJ-5); a second time adds nothing."""
+    from spacemissionstudio.engine import wheel_jitter
+
+    _open(unopened, tmp_path, _with_pointing({}, template=fx.MODEL_TEMPLATE))
+    unopened.show_view(unopened.budgets_views.pointing_page)
+    page = _page(unopened)
+    button = next(b for b in page.contributors_table.buttons if b.defaultAction() is page.add_wheel_jitter_action)
+    button.click()
+    added = _pointing(unopened).contributors
+    assert [(c.name, c.kind, c.behaviour, c.distribution) for c in added] == [
+        (f"rw-{axis} imbalance jitter", "performance", "periodic", "sinusoidal") for axis in "xyz"]
+    sc = unopened.scenario_editor.draft_scenario().spacecraft[0]
+    expected = wheel_jitter.wheel_jitter(sc)[0].amplitude_arcsec
+    assert [added[0].spread_arcsec[a].value for a in "xyz"] == pytest.approx(expected, rel=1e-5)
+    assert added[0].period_s.placeholder
+    assert "Honeywell_HR12" in added[0].spread_arcsec["x"].source and page.contributors_table.cell(0, 11) == "several"
+    assert ("Added 3 wheel jitter contributor(s): rw-x imbalance jitter, rw-y imbalance jitter, rw-z imbalance "
+            "jitter.", "success") in toasts
+    unopened.commands.action("budgets.pointing.add_wheel_jitter").trigger()
+    assert len(_pointing(unopened).contributors) == 3
+    assert toasts[-1][1] == "info" and "not in the list yet" in toasts[-1][0]
+
+
 # -- copy, names, themes, room and time ---------------------------------------------------------------------------
 
 def test_copy_as_csv_has_the_results_the_terms_and_the_provenance(window, qapp, qtbot, toasts):

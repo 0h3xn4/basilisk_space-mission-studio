@@ -242,7 +242,7 @@ _TIPS = {
     "heat_pipes": "High conductance within its operating range, the small one outside it.",
     "radiative_links": "An optional radiative exchange between two nodes (effective area, view factor included).",
     "dissipations": "Heat a node dissipates: a constant power, or a load of the power budget by name.",
-    "heaters": "Thermostatic heaters: on below 'on', off above 'off'. Run › Thermal sizes them for the cold case.",
+    "heaters": "Thermostatic heaters: on below 'on', off above 'off'. Thermal › Solve sizes them for the cold case.",
     "cases": "Cases with a preset (nominal, hot, cold) and overrides: select a case to edit its overrides below. "
              "None: nominal, hot and cold.",
 }
@@ -1036,7 +1036,7 @@ class ThermalGroup(QGroupBox):
         self.setCheckable(True)
         self.setChecked(config is not None)
         self.setToolTip("A thermal model on the 3D model's parts, lumped or meshed, solved after a run in "
-                        "Run › Thermal (user manual, chapter 15, \"Thermal analysis\").")
+                        "Thermal › Solve (user manual, chapter 15, \"Thermal analysis\").")
         self._spacecraft_provider = spacecraft_provider
         self._base_dir_provider = base_dir_provider
         self._version = config.version if config is not None else thermal_schema.THERMAL_VERSION
@@ -1120,7 +1120,7 @@ class ThermalGroup(QGroupBox):
         self.pages["Cases"].layout().addWidget(self.case_editor)
         cases = self.pages["Cases"].layout()
         cases.addWidget(_section("Monte Carlo"))
-        cases.addWidget(_note("Thermal Monte Carlo (Run › Thermal › Monte Carlo...): the runs, the seed (the "
+        cases.addWidget(_note("Thermal Monte Carlo (Thermal › Studies › Monte Carlo...): the runs, the seed (the "
                               "same seed, the same draws), the case, and the parameters it draws by path. "
                               "No dispersion: no Monte Carlo."))
         mc = c.monte_carlo or thermal_schema.ThermalMonteCarloConfig()
@@ -1157,7 +1157,7 @@ class ThermalGroup(QGroupBox):
         tag(self.solver_table, "solver")
         solver.addWidget(self.solver_table)
         solver.addWidget(_section("Margins"))
-        solver.addWidget(_note("Run › Thermal › Summary holds the worst case per node against the limits with the "
+        solver.addWidget(_note("Thermal › Results › Summary holds the worst case per node against the limits with the "
                                "uncertainty margin added (ECSS-E-ST-31C); 0 uses the computed temperatures. The "
                                "acceptance and qualification margins give the test ranges."))
         self.margins_table = RecordTable(thermal_schema.ThermalMarginsConfig, _MARGINS,

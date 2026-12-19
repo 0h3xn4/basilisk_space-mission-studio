@@ -103,6 +103,7 @@ from ..schema.scenario import (
     SUPPORTED_SENSOR_KINDS,
     SUPPORTED_THRUST_FRAMES,
 )
+from .attitude_timeline_editor import AttitudeTimelineEditor
 from .data_handling_editor import GainTableWidget, InstrumentTableWidget
 from .roe_formation_editor import RoeTargetTableWidget
 from .facet_editor import FacetTableWidget
@@ -178,6 +179,7 @@ _FSW_MODE_PARAM_SPECS: dict[str, list[_FswParamSpec]] = {
         _FswParamSpec("pHat_B", False, [0.0, 0.0, 1.0], "body-frame pointing axis, unit vector [-]",
                       label="Pointing axis"),
     ],
+    "attitudeTimeline": [],  # its entries are attitude_timeline, edited in gui.attitude_timeline_editor
 }
 
 # One line per mode, shown under the mode combo.
@@ -188,6 +190,8 @@ _FSW_MODE_SUMMARIES: dict = {
     "velocityPoint": "Keeps the body aligned with the velocity direction.",
     "sunSafePoint": "Points a body axis at the Sun.",
     "locationPointing": "Points a body axis at a ground station or a celestial body.",
+    "attitudeTimeline": "Follows a list of pointing entries, each started at a time or by an event "
+                        "(eclipse, a pass, periapsis, apoapsis).",
 }
 
 _TARGET_BODY_CHOICES = ["moon", "sun", "earth", "mars barycenter", "venus", "jupiter barycenter"]
@@ -212,6 +216,13 @@ _CONTROL_PARAM_SPECS: list[_FswParamSpec] = [
                   "integral windup limit [s] – the largest each element of the integral of sigma may reach",
                   label="Integral limit"),
 ]
+
+
+# The modes in the FSW mode field: the single-target modes, then the attitude timeline, which
+# combines them, then target pointing with its own target fields (as SUPPORTED_FSW_MODES, but the
+# timeline before locationPointing).
+_FSW_MODE_ORDER = [m for m in SUPPORTED_FSW_MODES if m not in ("attitudeTimeline", "locationPointing")] + [
+    "attitudeTimeline", "locationPointing"]
 
 
 def _fsw_template_params(fsw_mode: str | None) -> dict:
@@ -282,7 +293,7 @@ _SECTION_PREFIXES = {"station_keeping": "sk_", "geo_station_keeping": "geo_", "c
                      "optical_navigation": "on_", "landmark_navigation": "ln_",
                      "magnetic_momentum_management": "mmm_", "fuel_tank": "ft_", "rf_link": "rf_",
                      "data_handling": "dh_", "budgets": "budgets_"}
-_FIELD_WIDGETS = {"name": "name_edit", "propellant_budget": "budget_group", "inertia_kg_m2": "ixx", "center_of_mass_b_m": "com_x", "sigma_bn_init": "sigma1",
+_FIELD_WIDGETS = {"name": "name_edit", "attitude_timeline": "timeline_editor", "propellant_budget": "budget_group", "inertia_kg_m2": "ixx", "center_of_mass_b_m": "com_x", "sigma_bn_init": "sigma1",
                   "omega_bn_b_init_rad_s": "omega1", "enable_gravity_gradient": "gravity_gradient_check",
                   "facets": "facet_table", "solar_arrays": "solar_array_table", "sensors": "sensor_list",
                   "actuators": "actuator_list", "model": "open_model_button", "fsw_params": "fsw_param_form",
@@ -367,6 +378,7 @@ _FIELD_PATHS = {
     "iyy": "inertia_kg_m2[4]",
     "izz": "inertia_kg_m2[8]",
     "fsw_mode_combo": "fsw_mode",
+    "timeline_editor": "attitude_timeline",
     "cp_ground_station_combo": "comms_pointing.target_ground_station",
     "cp_sun_axis_default_check": "comms_pointing.sun_pointing_axis_b",
     "cp_sun_axis_x": "comms_pointing.sun_pointing_axis_b[0]",
@@ -933,7 +945,7 @@ class SpacecraftEditorDialog(QDialog):
             "needs in 'FSW params' underneath."
         )
         self.fsw_mode_combo.addItem(_FSW_MODE_NONE_LABEL, userData=None)
-        for mode in SUPPORTED_FSW_MODES:  # its label shown, its code kept (UI-08)
+        for mode in _FSW_MODE_ORDER:  # its label shown, its code kept (UI-08)
             self.fsw_mode_combo.addItem(mode_label(mode), userData=mode)
             self.fsw_mode_combo.setItemData(self.fsw_mode_combo.count() - 1, f"fsw_mode: {mode}",
                                             Qt.ItemDataRole.ToolTipRole)
@@ -975,6 +987,11 @@ class SpacecraftEditorDialog(QDialog):
         initial_fsw_params = (dict(config.fsw_params) if config
                               else self._fsw_default_params(self._current_fsw_mode))
         self._build_fsw_form(self._current_fsw_mode, initial_fsw_params)
+        self.timeline_editor = AttitudeTimelineEditor()
+        self.timeline_editor.set_ground_station_names(self._ground_station_names)
+        self.timeline_editor.set_spacecraft_names(self._other_spacecraft_names)
+        self.timeline_editor.set_entries(list(config.attitude_timeline) if config else [])
+        fsw_layout.addWidget(self.timeline_editor)
 
         self.control_group = QGroupBox("Control gains (MRP feedback)")
         control_layout = QVBoxLayout(self.control_group)
@@ -2286,6 +2303,8 @@ class SpacecraftEditorDialog(QDialog):
             pass  # unparseable advanced JSON: just don't snapshot it
         self._current_fsw_mode = mode
         self._build_fsw_form(mode, self._fsw_mode_params.get(mode, self._fsw_default_params(mode)))
+        if mode == "attitudeTimeline":
+            self.timeline_editor.ensure_entry()
         self._refresh_fsw_hint()
 
     def _refresh_fsw_hint(self, *_args) -> None:
@@ -2295,7 +2314,10 @@ class SpacecraftEditorDialog(QDialog):
         # spacecraft such as template 19's.
         mode = self.fsw_mode_combo.currentData()
         comms = self.comms_pointing_group.isChecked() and mode is None
-        self.fsw_params_group.setVisible(mode is not None)
+        self.fsw_params_group.setVisible(mode is not None and mode != "attitudeTimeline")
+        # Shown in every mode, so the page keeps its layout; it edits only in its own mode (AT-1).
+        set_off_reason(self.timeline_editor, mode == "attitudeTimeline",
+                       "Off: set FSW mode to Attitude timeline to edit its entries.")
         if comms:
             self.fsw_hint_label.setText("Attitude is controlled by Comms pointing below; the control gains "
                                         "still apply.")
@@ -2354,6 +2376,7 @@ class SpacecraftEditorDialog(QDialog):
             # the spacecraft being edited before the scenario's mode was
             # switched to "orbit_only".
             fsw_mode, fsw_params, sensors, actuators, power, comms_pointing = None, {}, [], [], None, None
+            attitude_timeline = []
         else:
             fsw_mode = self.fsw_mode_combo.currentData()
             fsw_params = self._form_params(self.fsw_param_form, "Pointing parameters")
@@ -2366,6 +2389,7 @@ class SpacecraftEditorDialog(QDialog):
                     f"FSW mode {fsw_mode!r} is missing required params key(s): {', '.join(missing)} – "
                     "use 'Reset to template' for a working example"
                 )
+            attitude_timeline = self.timeline_editor.entries() if fsw_mode == "attitudeTimeline" else []
             sensors = self.sensor_list.to_list()
             actuators = self.actuator_list.to_list()
             power = self._power_to_dataclass()
@@ -2383,6 +2407,7 @@ class SpacecraftEditorDialog(QDialog):
             actuators=actuators,
             fsw_mode=fsw_mode,
             fsw_params=fsw_params,
+            attitude_timeline=attitude_timeline,
             control_params=self._form_params(self.control_param_form, "Control gains"),
             power=power,
             comms_pointing=comms_pointing,
