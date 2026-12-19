@@ -1,0 +1,4 @@
+### Added
+
+- **Results › Relative Motion: proximity operations for any two spacecraft** (42 review I42-13). After a run with two spacecraft or more, pick a chief and a deputy. The page shows the deputy in the chief's Hill frame: R-bar radial, V-bar along-track, H-bar cross-track. The views are a chief-centred 3D view with a keep-out sphere, the V-bar / R-bar and V-bar / H-bar planes, and the range over time. A sheet gives the closest approach and its UTC time, the greatest and final range and the span on each axis. It also counts the entries into the keep-out sphere and the time inside it.
+- **Save the relative motion as CSV** (I42-13). **Save CSV...** writes the relative position, velocity, range and range rate, with the run's provenance beside the file. The time cursor moves the deputy's marker. The states come from the run's own positions and velocities. There is no scenario setting and no new result series, so every run gives the results it gave before.
