@@ -24,6 +24,16 @@
   "max_rate_deg_s": "[deg/s] 'limits'",
   "source": "one of AGILITY_SOURCES"
  },
+ "AttitudeEntryConfig": {
+  "ground_station": "pass_start, pass_end: the station whose passes start the entry",
+  "primary_axis_b": "[-] body frame, normalised when built",
+  "secondary_axis_b": "[-] body frame, normalised when built; at least 1 deg from primary_axis_b",
+  "time_s": "[s] after the start of the run; start \"time\" only"
+ },
+ "AttitudeTargetConfig": {
+  "name": "ground_station, body or spacecraft: its name",
+  "vector_n": "inertial: [-] the direction in the inertial frame (J2000), normalised when built"
+ },
  "BudgetBusConfig": {
   "converter_efficiency": "[-] ratio in (0, 1]"
  },
@@ -184,6 +194,21 @@
   "source": "where the limits come from",
   "width_axis_b": "[-] box only",
   "width_m": "[m]"
+ },
+ "LinkConfig": {
+  "data_rate_bps": "[bit/s] data rate while the link closes",
+  "frequency_hz": "[Hz] carrier frequency, as transmitted",
+  "grazing_altitude_km": "[km] the central body blocks a line of sight that passes lower than this above its equatorial radius (an allowance for the atmosphere).",
+  "implementation_loss_db": "[dB] combined polarization, cable and implementation loss",
+  "light_time": "Correct the geometry for the one-way light time: the receiver at the sample's time, the transmitter where it was when the signal left it.",
+  "occulting_bodies": "Third bodies that also block the line of sight, as spheres of their equatorial radius: each must be one of gravity.third_body_perturbers (the run records only their ephemerides), e.g. [\"moon\"].",
+  "receiver": "the spacecraft or ground station that receives",
+  "required_ebno_db": "[dB] required Eb/N0 for the modulation and coding",
+  "rx_antenna_gain_dbi": "[dBi] receive antenna gain toward the transmitter",
+  "system_noise_temp_k": "[K] receiver system noise temperature",
+  "transmitter": "the spacecraft or ground station that sends",
+  "tx_antenna_gain_dbi": "[dBi] transmit antenna gain toward the receiver",
+  "tx_power_w": "[W] transmitter RF output power"
  },
  "LockedActivityConfig": {},
  "MagneticMomentumManagementConfig": {
@@ -346,6 +371,12 @@
  },
  "OrbitIC": {
   "anomaly_type": "one of ANOMALY_TYPES",
+  "libration_amplitude_km": "[km]",
+  "libration_branch": "halo only: one of LIBRATION_BRANCHES",
+  "libration_family": "one of LIBRATION_FAMILIES",
+  "libration_phase_deg": "[deg]",
+  "libration_point": "one of LIBRATION_POINTS",
+  "libration_system": "one of LIBRATION_SYSTEMS",
   "position_km": "[x, y, z]",
   "semi_major_axis_km": "type == \"classical_elements\" (angles in degrees, matching the rest of this codebase's convention -- see mission_config.py in ../missionAnalysis). Exactly one of true_anomaly_deg/mean_anomaly_deg is used, chosen by anomaly_type -- mean anomaly is the natural input for a mission design spec (e.g. \"M0 at epoch\"), true anomaly for a specific geometric snapshot; engine.service converts mean -> true via Kepler's equation before calling elem2rv (which only accepts true anomaly).",
   "tle_line1": "type == \"tle\"",
@@ -482,6 +513,7 @@
   "fsw_exports": "list[FswExportRecord], at most one per spacecraft",
   "ground_stations": "list[GroundStationConfig]",
   "imports": "list[ImportRecord]",
+  "links": "list[LinkConfig]",
   "mission_sequence": "list[Command]",
   "operations": "The operations planner's inputs (schema.operations.OperationsConfig; the user manual, chapter 14, \"Operations planning\"); None, as every scenario before it, and then not written.",
   "presets": "list[PresetRecord]",
@@ -505,6 +537,9 @@
  "SolarArrayConfig": {
   "damping_ratio": "[-] of that mode",
   "deploy_direction_b": "body-frame direction from the hinge to the tip",
+  "drive": "one of SOLAR_ARRAY_DRIVES: \"fixed\", or \"sun_tracking\" (turned toward the Sun)",
+  "drive_initial_angle_deg": "[deg] the drive's angle at the start, about deploy_direction_b",
+  "drive_max_rate_deg_s": "[deg/s] the drive's fastest turn",
   "first_mode_hz": "[Hz] first bending frequency, hub held fixed",
   "hinge_position_b": "[m] body frame",
   "initial_deflection_deg": "[deg] about the hinge, positive toward normal_b",
@@ -528,6 +563,7 @@
  },
  "SpacecraftConfig": {
   "actuators": "list[ActuatorConfig]",
+  "attitude_timeline": "With fsw_mode \"attitudeTimeline\": the pointing entries, in force from their start time or event (list[AttitudeEntryConfig]; schema 13, decision AT-1). Written only when set.",
   "budgets": "equipment list, system modes, power budget (schema/budgets.py, SRS-F-31)",
   "center_of_mass_b_m": "[m] The center of mass from body point B, in body axes (Basilisk's hub.r_BcB_B); inertia_kg_m2 is about this point. Facet locations, thruster and sensor positions stay measured from B, so an offset here gives drag, SRP and thrust their torque about the center of mass.",
   "control_params": "{\"K\": ..., \"P\": ...} MRP feedback control gains; see engine.fsw.DEFAULT_MRP_GAINS for the defaults used when a key is absent.",

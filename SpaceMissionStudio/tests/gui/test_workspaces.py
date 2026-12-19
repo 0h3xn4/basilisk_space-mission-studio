@@ -148,11 +148,15 @@ def test_prepare_a_sil_run_opens_run_in_sil_mode(qtbot, monkeypatch):
 
 
 def test_thermal_lists_each_spacecrafts_model_and_edits_it_in_the_scenario(qtbot, monkeypatch):
-    """Thermal › Thermal model: a row per spacecraft with its model's size;
-    Edit thermal model opens Scenario › Spacecraft › <name> › Thermal model."""
+    """Thermal › Overview: a row per spacecraft with its model's size;
+    Edit thermal model opens the model under Thermal › Model (thermal
+    coherence TC-07: it opened Scenario › Spacecraft › <name> › Thermal
+    model, which still shows the same editor)."""
+    from spacemissionstudio.gui.thermal_workspace import PAGES
+
     window = _window(qtbot, monkeypatch)
     workspace = window.thermal_workspace
-    assert _titles(workspace) == ["Thermal model", "Analysis"]
+    assert _titles(workspace) == list(PAGES)
     page = workspace.models_page
     thermal = window.scenario_editor.to_scenario().spacecraft[0].thermal
     assert page.table.row_count() == 1
@@ -160,9 +164,9 @@ def test_thermal_lists_each_spacecrafts_model_and_edits_it_in_the_scenario(qtbot
     assert page.table.cell(0, 2) == str(len(thermal.nodes))
     assert page.picked() == "microsat-1" and page.edit_button.isEnabled()
     page.edit_button.click()
-    tree = window.scenario_editor.page_tree
-    assert window.shell.current_area() == "scenario"
-    assert tree.section_key(tree.tree.currentItem()) == "Thermal model"
+    assert window.shell.current_area() == "thermal"
+    assert workspace.current_page() is workspace.model_page
+    assert workspace.editor_form() is window.scenario_editor._spacecraft_nodes[0].form
 
 
 def test_thermal_says_why_an_orbit_only_spacecraft_has_no_model(qtbot, monkeypatch):
@@ -176,24 +180,25 @@ def test_thermal_says_why_an_orbit_only_spacecraft_has_no_model(qtbot, monkeypat
 
 
 def test_thermal_analysis_is_the_shared_page_with_its_tabs_in_the_list(qtbot, monkeypatch):
-    """Thermal › Analysis brings the one thermal page; its tabs are the
-    list's sections and its own tab bar is hidden there; a section shows
-    its tab, and a tab the page picks itself moves the list. Run › Thermal
-    takes the page back, with its tab bar."""
+    """Thermal › Results brings the one thermal page; its tabs are the
+    list's sections (Studies a node of its own, thermal coherence TC-11)
+    and its own tab bar is hidden there; a section shows its tab, and a tab
+    the page picks itself moves the list. Run › Thermal takes the page
+    back, with its tab bar."""
     from spacemissionstudio.gui.thermal_widget import TABS
 
     window = _window(qtbot, monkeypatch)
     window.show()
     workspace, page = window.thermal_workspace, window.thermal_widget
     analysis = workspace.analysis_item
-    assert [analysis.child(i).text(0) for i in range(analysis.childCount())] == list(TABS)
+    assert [analysis.child(i).text(0) for i in range(analysis.childCount())] == [t for t in TABS if t != "Studies"]
     window.shell.show_area("thermal")
-    assert workspace.show_section(analysis, "Studies")
+    workspace.tree.setCurrentItem(workspace.studies_item)
     assert workspace.analysis_holder.isAncestorOf(page)
     assert page.tabs.tabText(page.tabs.currentIndex()) == "Studies"
     assert page.tabs.tabBar().isHidden()
     assert window.current_view() is page
-    assert window.top_bar.breadcrumb_label.text() == "Thermal › Analysis › Studies"
+    assert window.top_bar.breadcrumb_label.text() == "Thermal › Studies"
     page.tabs.setCurrentIndex(list(TABS).index("Notes"))
     assert workspace.tree.currentItem().text(0) == "Notes"
     window.show_view(window.run_views)

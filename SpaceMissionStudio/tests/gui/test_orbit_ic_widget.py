@@ -198,3 +198,28 @@ def test_the_ltan_help_states_mean_solar_time_and_j2000(widget):
     is a J2000 element (audit 2026-12 SIM-03)."""
     help_text = widget.sso_ltan_hour.toolTip() + widget.sso_raan_button.toolTip()
     assert "mean solar time" in help_text and "EME2000" in help_text
+
+
+def test_libration_point_page_round_trips_its_orbit(widget):
+    """The libration-point page shows an orbit's six fields and gives them back unchanged (I42-12)."""
+    from spacemissionstudio.schema.scenario import OrbitIC
+
+    orbit = OrbitIC(type="libration_point", libration_system="earth_moon", libration_point="L1",
+                    libration_family="halo", libration_branch="south", libration_amplitude_km=12000.0,
+                    libration_phase_deg=45.0)
+    widget.from_dataclass(orbit)
+    assert widget.stack.currentIndex() == 3 and widget.type_buttons["libration_point"].isChecked()
+    assert widget.to_dataclass() == orbit
+    orbit.validate()
+
+
+def test_libration_branch_is_only_for_halos_and_amplitude_follows_the_system(widget):
+    """The halo branch is off for a planar Lyapunov orbit; an amplitude too
+    large for the Earth-Moon system becomes its typical one."""
+    widget.from_dataclass(widget.to_dataclass("libration_point"))
+    assert widget.libration_amplitude_km.value() == 300000.0
+    widget.libration_family.setCurrentIndex(widget.libration_family.findData("lyapunov"))
+    assert not widget.libration_branch.isEnabled()
+    widget.libration_system.setCurrentIndex(widget.libration_system.findData("earth_moon"))
+    assert widget.libration_amplitude_km.value() == 15000.0
+    widget.to_dataclass().validate()

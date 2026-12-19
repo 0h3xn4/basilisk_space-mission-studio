@@ -1418,3 +1418,22 @@ def test_48_the_detailed_thermal_model_ages_warm_and_safe_mode_runs_cold():
     assert len(batch.runs) == 20 and not batch.failed
     assert all(row["outside"] == 0 for row in batch.node_limits)
     assert batch.temperatures_c["focal plane"].max() == pytest.approx(34.4, abs=0.5)
+
+
+def test_50_halo_orbit_holds_for_three_months_then_drifts_away():
+    """Template 50 (decision LP-10): between 340,000 and 730,000 km from L2
+    over the first 90 days, about 970,000 km at day 120 without station
+    keeping, and the departure warning at about day 130 in a 150-day run."""
+    scenario = _template("50")
+    result = _run(scenario)
+    distance = result.series["observatory.libration.distance"]
+    first = distance.data[distance.time_s <= 90.0 * 86400.0, 0] / 1e3  # [km]
+    assert 330_000.0 < first.min() < 350_000.0 and 720_000.0 < first.max() < 740_000.0
+    assert _at(distance, 120.0 * 86400.0) / 1e3 == pytest.approx(970_000.0, rel=0.02)
+    assert not [w for w in result.warnings if w.rule.rule_id == "libration.departed"]
+    note = next(w for w in result.warnings if w.rule.rule_id == "libration.orbit")
+    assert "period 180.1 days" in str(note)
+
+    longer = _run(_template("50"), duration_days=150.0)
+    departed = next(w for w in longer.warnings if w.rule.rule_id == "libration.departed")
+    assert "t = 130." in str(departed)

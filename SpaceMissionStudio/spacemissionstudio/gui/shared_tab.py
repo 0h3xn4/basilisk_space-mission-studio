@@ -35,10 +35,16 @@ area shown last.
 Kept apart from the main window so that the view can move to another
 place by changing one registration: the Thermal area's Analysis page
 (review slice R2, :mod:`gui.thermal_workspace`) is a third place.
+
+A view that is already a tab of its first place is taken as it is
+(thermal coherence review S2, TC-07: a spacecraft form's Thermal model
+section, which the Thermal area's Model page borrows). :meth:`SharedTab.forget`
+ends the sharing: the stand-ins go, the view stays where it is.
 """
 
 from __future__ import annotations
 
+import shiboken6
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtWidgets import QTabWidget, QWidget
 
@@ -60,7 +66,7 @@ class _StandIn(QWidget):
         QTimer.singleShot(0, self, self._claim)
 
     def _claim(self) -> None:
-        if self.isVisible():
+        if self.isVisible() and self._owner is not None:
             self._owner.move_to(_tabs_of(self))
 
     def on_current_changed(self, _index: int) -> None:
@@ -68,15 +74,16 @@ class _StandIn(QWidget):
         not by a move, take the view at once (its tab was picked): whoever
         picked it reads the view as the tab's page right after."""
         tabs = _tabs_of(self)
-        if not self._owner.moving and tabs is not None and tabs.currentWidget() is self:
+        if self._owner is not None and not self._owner.moving and tabs is not None and tabs.currentWidget() is self:
             self._owner.move_to(tabs)
 
 
 class SharedTab(QObject):
     """``widget`` as a tab titled ``title`` in each of ``places`` (a tab
     widget and the index of the tab there). It starts in the first place;
-    the others get a stand-in. ``breakouts`` and ``view_id``: the view can
-    also be in a window of its own. :attr:`moved` is sent after each move."""
+    the others get a stand-in. A ``widget`` already a tab of the first
+    place stays as it is. ``breakouts`` and ``view_id``: the view can also
+    be in a window of its own. :attr:`moved` is sent after each move."""
 
     moved = Signal()
 
@@ -89,11 +96,13 @@ class SharedTab(QObject):
         self._view_id = view_id
         self._stand_ins: dict[int, _StandIn] = {}  # id(tab widget) -> its stand-in
         self.moving = False  # a move picks a stand-in in the tab widget the view leaves: not a user's pick
+        self._places: list[QTabWidget] = [tabs for tabs, _index in places]
         for number, (tabs, index) in enumerate(places):
             stand_in = _StandIn(self)
             self._stand_ins[id(tabs)] = stand_in
             if number == 0:
-                tabs.insertTab(index, widget, title)
+                if tabs.indexOf(widget) < 0:
+                    tabs.insertTab(index, widget, title)
                 stand_in.setParent(tabs)  # unused until the view leaves: kept, hidden, with the tab widget
                 stand_in.hide()
             else:
@@ -123,6 +132,8 @@ class SharedTab(QObject):
         if tabs is None or id(tabs) not in self._stand_ins:
             return
         occupant = self._occupant()
+        if not shiboken6.isValid(occupant):
+            return
         source = _tabs_of(occupant)
         if source is tabs or source is None:
             return
@@ -133,3 +144,25 @@ class SharedTab(QObject):
         finally:
             self.moving = False
         self.moved.emit()
+
+    def forget(self, only: QTabWidget | None = None) -> None:
+        """End the sharing: each stand-in leaves its tab widget and is
+        deleted; the view stays where it is (a tab widget already deleted
+        took its stand-in with it). ``only``: touch that tab widget alone
+        (another one is being deleted)."""
+        for tabs in self._places:
+            if only is not None and tabs is not only:
+                continue
+            stand_in = self._stand_ins.get(id(tabs))
+            if stand_in is None or not shiboken6.isValid(stand_in):
+                continue
+            if shiboken6.isValid(tabs) and tabs.indexOf(stand_in) >= 0:
+                self.moving = True
+                try:
+                    tabs.removeTab(tabs.indexOf(stand_in))
+                finally:
+                    self.moving = False
+            stand_in._owner = None
+            stand_in.deleteLater()
+        self._stand_ins.clear()
+        self._places = []

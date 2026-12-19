@@ -82,7 +82,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import constants
-from ..schema.scenario import Scenario, SimSettings
+from ..schema.scenario import LIBRATION_MAX_AMPLITUDE_KM, Scenario, SimSettings
 from .theme import FORM_SPACING, SPACE, set_role
 from .widgets import (PreciseDoubleSpinBox, RowHeightDelegate, layout_item_widgets, read_layout_item,
                       style_number)
@@ -770,6 +770,11 @@ def _set_raise_thrust_mn(scenario: Scenario, value: float) -> None:
 def _faulty_sensor(name: str):
     """'47''s faulty-sat sensor ``name``."""
     return lambda scenario: next(s for s in _spacecraft("faulty-sat")(scenario).sensors if s.name == name)
+
+
+def _link(scenario, name: str):
+    """The link ``name`` of ``scenario`` ('49')."""
+    return next(link for link in scenario.links if link.name == name)
 
 
 def _short_duration_page(intro: str) -> WizardPageSpec:
@@ -2028,7 +2033,7 @@ _SPECS: dict[str, TemplateWizardSpec] = {
         pages=[
             WizardPageSpec(
                 title="Thermal",
-                intro="Run › Thermal solves the cases on the run and shows what these change.",
+                intro="Thermal › Solve solves the cases on the run and shows what these change.",
                 fields=[
                     WizardField(
                         "Safe-mode avionics power", "What the avionics dissipate in the cold safe-mode case.",
@@ -2039,7 +2044,7 @@ _SPECS: dict[str, TemplateWizardSpec] = {
                         "Battery heater A", "The power of the battery's main thermostatic heater.",
                         lambda s: _heater(s, "battery heater A").power_w,
                         lambda s, v: setattr(_heater(s, "battery heater A"), "power_w", v),
-                        0.0, 50.0, decimals=1, step=1.0, suffix=" W", hint="Run › Thermal sizes it",
+                        0.0, 50.0, decimals=1, step=1.0, suffix=" W", hint="Thermal › Solve sizes it",
                     ),
                 ],
             ),
@@ -2052,7 +2057,7 @@ _SPECS: dict[str, TemplateWizardSpec] = {
         pages=[
             WizardPageSpec(
                 title="Thermal studies",
-                intro="Run › Thermal solves the cases; its Studies run the Monte Carlo set here.",
+                intro="Thermal › Solve solves the cases; Thermal › Studies runs the Monte Carlo set here.",
                 fields=[
                     WizardField(
                         "Battery isolators", "The conductance from the bus to the battery, through its isolators.",
@@ -2553,6 +2558,57 @@ _SPECS: dict[str, TemplateWizardSpec] = {
             ),
             _duration_page("The thermal cases are orbit-periodic: a longer run adds orbits, not accuracy.",
                            SimSettings._MAX_SINGLE_RUN_DAYS),
+        ],
+    ),
+    "49_relay_crosslinks_and_doppler.json": TemplateWizardSpec(
+        template_filename="49_relay_crosslinks_and_doppler.json",
+        pages=[
+            WizardPageSpec(
+                title="Link to the relay",
+                intro="eo-sat sends its data to relay-geo at 26 GHz whenever the two see each other.",
+                fields=[
+                    WizardField(
+                        "Data rate", "What leo-to-relay sends while it closes.",
+                        lambda s: _link(s, "leo-to-relay").data_rate_bps * 1.0e-6,
+                        lambda s, v: setattr(_link(s, "leo-to-relay"), "data_rate_bps", v * 1.0e6),
+                        0.1, 1000.0, decimals=1, step=10.0, suffix=" Mbit/s", hint="Double it: 3 dB less margin",
+                    ),
+                    WizardField(
+                        "Grazing altitude", "How far above the Earth's surface the ray to the relay must pass.",
+                        lambda s: _link(s, "leo-to-relay").grazing_altitude_km,
+                        lambda s, v: setattr(_link(s, "leo-to-relay"), "grazing_altitude_km", v),
+                        0.0, 1000.0, decimals=0, step=10.0, suffix=" km", hint="More: shorter contacts",
+                    ),
+                ],
+            ),
+            _duration_page("The Earth hides the relay for about 40 min of every 95 min orbit.",
+                           SimSettings._MAX_SINGLE_RUN_DAYS),
+        ],
+    ),
+    "50_sun_earth_l2_halo_orbit.json": TemplateWizardSpec(
+        template_filename="50_sun_earth_l2_halo_orbit.json",
+        pages=[
+            WizardPageSpec(
+                title="Halo orbit",
+                intro="observatory starts on the periodic halo orbit of this height around L2.",
+                fields=[
+                    WizardField(
+                        "Amplitude", "The halo's largest distance above the ecliptic plane.",
+                        lambda s: s.spacecraft[0].orbit.libration_amplitude_km,
+                        lambda s, v: setattr(s.spacecraft[0].orbit, "libration_amplitude_km", v),
+                        1.0, LIBRATION_MAX_AMPLITUDE_KM[("sun_earth", "L2")], decimals=0, step=10000.0,
+                        suffix=" km", hint="Larger: a slightly shorter period",
+                    ),
+                    WizardField(
+                        "Phase", "Where on the orbit it starts: 0° is where it crosses the Sun-Earth line beyond L2.",
+                        lambda s: s.spacecraft[0].orbit.libration_phase_deg,
+                        lambda s, v: setattr(s.spacecraft[0].orbit, "libration_phase_deg", v),
+                        0.0, 360.0, decimals=1, step=10.0, suffix=" deg", hint="180°: the crossing on the Earth side",
+                    ),
+                ],
+            ),
+            _duration_page("Without station keeping it leaves the orbit at about day 130.",
+                           SimSettings._MAX_DURATION_DAYS),
         ],
     ),
 }

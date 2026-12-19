@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `10` |  |
+| `schema_version` | int | `14` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -28,6 +28,7 @@ Top-level scenario object (the JSON file's root).
 | `presets` | list | `[]` | list[PresetRecord] |
 | `imports` | list | `[]` | list[ImportRecord] |
 | `operations` | operations_schema.OperationsConfig / None | `None` |  |
+| `links` | list | `[]` | list[LinkConfig] |
 
 ## ActuatorConfig
 
@@ -39,6 +40,31 @@ One actuator instance. ``kind`` is one of :data:`SUPPORTED_ACTUATOR_KINDS`. See 
 | `name` | str | `required` |  |
 | `params` | dict | `{}` |  |
 | `mount` | MountConfig / None | `None` | where it sits on the 3D model; written only when set |
+
+## AttitudeEntryConfig
+
+One entry of a spacecraft's attitude timeline (``SpacecraftConfig.attitude_timeline``, ``fsw_mode "attitudeTimeline"``; ``engine.attitude_timeline``, decisions AT-1 to AT-6).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `start` | str | `required` |  |
+| `primary_axis_b` | list | `required` | [-] body frame, normalised when built |
+| `primary_target` | AttitudeTargetConfig | `required` |  |
+| `secondary_axis_b` | list | `required` | [-] body frame, normalised when built; at least 1 deg from primary_axis_b |
+| `secondary_target` | AttitudeTargetConfig | `required` |  |
+| `time_s` | float / None | `None` | [s] after the start of the run; start "time" only |
+| `ground_station` | str / None | `None` | pass_start, pass_end: the station whose passes start the entry |
+
+## AttitudeTargetConfig
+
+What a body axis of an attitude timeline entry points at (``engine.attitude_timeline``; decision AT-2).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `kind` | str | `required` |  |
+| `name` | str / None | `None` | ground_station, body or spacecraft: its name |
+| `vector_n` | list / None | `None` | inertial: [-] the direction in the inertial frame (J2000), normalised when built |
 
 ## BudgetBusConfig
 
@@ -569,7 +595,7 @@ Optical navigation from the central body's disk (``engine.opnav`` for the camera
 
 ## OrbitIC
 
-One spacecraft's orbit initial condition, in exactly one of three forms. Only the fields for ``type`` need to be set; the others are left ``None`` and ignored -- this keeps the JSON readable (no all-fields-always-present clutter) while still being one dataclass, so ``engine.service.SimulationService`` has a single type to switch on.
+One spacecraft's orbit initial condition, in exactly one of four forms. Only the fields for ``type`` need to be set; the others are left ``None`` and ignored -- this keeps the JSON readable (no all-fields-always-present clutter) while still being one dataclass, so ``engine.service.SimulationService`` has a single type to switch on.
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
@@ -586,6 +612,12 @@ One spacecraft's orbit initial condition, in exactly one of three forms. Only th
 | `velocity_km_s` | list / None | `None` | [vx, vy, vz] |
 | `tle_line1` | str / None | `None` |  |
 | `tle_line2` | str / None | `None` |  |
+| `libration_system` | str / None | `None` | one of LIBRATION_SYSTEMS |
+| `libration_point` | str / None | `None` | one of LIBRATION_POINTS |
+| `libration_family` | str / None | `None` | one of LIBRATION_FAMILIES |
+| `libration_branch` | str | `'north'` | halo only: one of LIBRATION_BRANCHES |
+| `libration_amplitude_km` | float / None | `None` | [km] |
+| `libration_phase_deg` | float | `0.0` | [deg] |
 
 ## PartPoseConfig
 
@@ -814,6 +846,9 @@ A deployed solar array that flexes: a rigid flat panel on a torsional spring-dam
 | `initial_deflection_deg` | float | `0.0` | [deg] about the hinge, positive toward normal_b |
 | `initial_rate_deg_s` | float | `0.0` | [deg/s] |
 | `generates_power` | bool | `True` |  |
+| `drive` | str | `'fixed'` | one of SOLAR_ARRAY_DRIVES: "fixed", or "sun_tracking" (turned toward the Sun) |
+| `drive_max_rate_deg_s` | float | `0.5` | [deg/s] the drive's fastest turn |
+| `drive_initial_angle_deg` | float | `0.0` | [deg] the drive's angle at the start, about deploy_direction_b |
 
 ## SourcedValue
 
@@ -864,6 +899,7 @@ See engine/spaceweather.py and engine/service.py. Real data only (user requireme
 | `fsw_mode` | str / None | `None` |  |
 | `fsw_params` | dict | `{}` |  |
 | `control_params` | dict | `{}` |  |
+| `attitude_timeline` | list | `[]` |  |
 | `power` | PowerConfig / None | `None` |  |
 | `rf_link` | RFLinkConfig / None | `None` |  |
 | `comms_pointing` | CommsPointingConfig / None | `None` |  |
