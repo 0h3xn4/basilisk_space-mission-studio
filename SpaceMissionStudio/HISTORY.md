@@ -25685,7 +25685,7 @@ version 10 to 14. A spacecraft's thermal section goes up to its own
 version 6.
 
 Contents since 2.29.0 (`git log 6c8a70a..develop`), the pull requests
-#500 to #519:
+#500 to #519, #521 and #523:
 - a closed 3D model editor no longer waits for its running job (#500);
 - CI shards evened by measured time, and their times refreshed (#501,
   #502);
@@ -25706,8 +25706,9 @@ Contents since 2.29.0 (`git log 6c8a70a..develop`), the pull requests
   14 (#516);
 - no orbit cards for the Sun, the Earth or the Moon on Results ›
   Overview (#517);
-- the workspace kit and the rail order (#518), and the 3D model editor
-  as pages of a Model area (#519).
+- the workspace kit and the rail order (#518), the 3D model editor as
+  pages of a Model area (#519), the Comms area (#521) and the Attitude
+  area with the pointing budget and control margins (#523).
 
 These have no entries of their own here. Their story is in
 `docs/DECISIONS.md`, in `docs/changes.md` (every changed result) and in

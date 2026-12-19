@@ -7,7 +7,7 @@ Document: SMS-SRelD, issue 83, 2026-12-19. Remediation R14.
 published. It is to be tagged with the tag workflow after its release
 pull request is merged. 2.30.0 is a minor release: it adds features.
 It holds the thermal coherence slices and ideas from the review of
-NASA's 42. It also holds the workspace kit and the Model area.
+NASA's 42. It also holds the workspace kit and the Model, Comms and Attitude areas.
 
 The scenario file goes from schema version 10 to 14, and a spacecraft's
 budgets section stays at its own version 3. A spacecraft's thermal
@@ -92,7 +92,7 @@ be wrong, and how to use it.
 | Item | Value |
 |---|---|
 | Configuration item | SpaceMissionStudio (`SpaceMissionStudio/` in the repository) |
-| Baseline | `develop` after the 2.30.0 release pull request: the changes since the 2.29.0 tag, #500 to #519 (a closed 3D model editor that does not wait for its job, CI shards by measured time, the record of the 2.29.0 publication and its screenshots, the thermal Solve monitor, one Thermal workspace, the thermal 3D readouts, the mesh workbench, Sun-tracking solar arrays, links with Doppler and template 49, the attitude timeline, wheel imbalance jitter, Results › Sky View, Results › Relative Motion, the attitude gains read-out with control margins and actuator sizing, libration-point orbits and template 50, the Overview without body cards, the workspace kit and rail order, and the Model area), and the release's records. To be tagged `spacemissionstudio-v2.30.0` with the tag workflow. |
+| Baseline | `develop` after the 2.30.0 release pull request: the changes since the 2.29.0 tag, #500 to #519, #521 and #523 (a closed 3D model editor that does not wait for its job, CI shards by measured time, the record of the 2.29.0 publication and its screenshots, the thermal Solve monitor, one Thermal workspace, the thermal 3D readouts, the mesh workbench, Sun-tracking solar arrays, links with Doppler and template 49, the attitude timeline, wheel imbalance jitter, Results › Sky View, Results › Relative Motion, the attitude gains read-out with control margins and actuator sizing, libration-point orbits and template 50, the Overview without body cards, the workspace kit and rail order, the Model area, the Comms area and the Attitude area), and the release's records. To be tagged `spacemissionstudio-v2.30.0` with the tag workflow. |
 |  | 2.29.0's baseline was `develop` after its release pull request #497: the changes since the 2.28.0 tag, #482 to #499 (the record of the 2.28.0 publication and the screenshots, the release Windows smoke test stopped from outside, the flight software built in the app with the timing tab and the remembered SIL choices, thermal wave 2, the 3D model editor slices S5 to S12, Home in about 1 s, two test races, the live SIL panel with SIL run records and replay, meshed thermal models and the Generate dialog, the template recreatability fixes, the lifetime against altitude the meshed solver off the BLAS thread pool and the Generate dialog's preview stopped on close), and the release's records. Tagged `spacemissionstudio-v2.29.0` on `6c8a70a` (`6c8a70a214231a0f0198f3f038f2b2a9a23eede8`) with the tag workflow. |
 |  | 2.28.0's baseline was `develop` after its release pull request #481: the changes since the 2.27.0 tag, #467 to #480 (the record of the 2.27.0 publication, two Windows test races, the release guard without Issues, the visual sweep fixes, the new Home, the style-sheet swap test, the detailed templates in three waves, template 48, the spacing grid, the Export menu and the plasma scale, commands in sentence case and the theme-switch crash), and the release's records. Tagged `spacemissionstudio-v2.28.0` on `aa49263` (`aa4926302d8534aac6b24de6f3f19c6eaa1f0cf3`) with the tag workflow. |
 |  | 2.27.0's baseline was `develop` after its release pull request #466: the changes since the 2.26.0 tag, #449 to #465 (the release guard, the records of the 2.26.0 publication, the documentation for 2.26.0, records as files, the SIL fixes, the thermal fixes and the Thermal and Software areas, the 3D model editor's undo, forms, typed units and picking, a 3D model for every template, the visual comfort fixes and the Visual Studio lookup), and the release's records. Tagged `spacemissionstudio-v2.27.0` on `7fb5fe2` (`7fb5fe25dcf706190743782826f283c40f54a144`) with the tag workflow. |
@@ -610,8 +610,8 @@ The record of each release, newest first: what it holds, and how it was tagged a
 Prepared 2026-12-19, not yet published. It is to be tagged with the tag
 workflow after its release pull request is merged. 2.30.0 is a minor
 release: it adds features. It holds the work merged into `develop`
-since the 2.29.0 tag, the pull requests #500 to #519, and the release
-pull request:
+since the 2.29.0 tag, the pull requests #500 to #519, #521 and #523,
+and the release pull request:
 - **Thermal coherence** (thermal coherence review slices S1 to S4,
   #505, #506, #507, #511): the Solve monitor with live progress, Cancel
   and a solve log; one Thermal workspace in the order of the work, with
@@ -626,9 +626,9 @@ pull request:
   Motion; the attitude gains read-out with control margins and actuator
   sizing; libration-point orbits with template 50. The app uses its own
   code; 42's licence allows ideas only.
-- **Workspaces** (slices W0-2 and M-2, #518, #519): the workspace kit;
-  the rail in the order of the work; the 3D model editor as pages of a
-  Model area.
+- **Workspaces** (slices W0-2, M-2, C-1 and A-1, #518, #519, #521,
+  #523): the workspace kit; the rail in the order of the work; the 3D
+  model editor as pages of a Model area; the Comms and Attitude areas.
 - **Fixes and records** (#500 to #504, #517): a closed 3D model editor
   no longer waits for its running job; CI shards by measured time; the
   record of the 2.29.0 publication and its screenshots; no orbit cards

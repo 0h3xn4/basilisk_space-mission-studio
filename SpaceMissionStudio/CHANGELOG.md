@@ -25,8 +25,8 @@ solar arrays, links between two terminals with Doppler, an attitude
 timeline that changes the pointing during a run, halo and Lyapunov
 orbits around L1 and L2, Results › Sky View, Results › Relative Motion,
 wheel imbalance jitter in the pointing budget, and attitude control
-margins and actuator sizing. The 3D model editor can now also sit in a
-Model area of the main window.
+margins and actuator sizing. New Model, Comms and Attitude areas on the
+navigation rail gather each subject's work in one place.
 
 A scenario saved with 2.30.0 uses schema version 14 (2.29.0 used
 version 10), and 2.29.0 and earlier cannot open it. Every older file
@@ -41,7 +41,7 @@ outputs of its star tracker, and templates 49 and 50 are new.
   damping ratio, the settling time and the overshoot that K and P give
   about each body axis. A warning shows when the loop is too fast for the
   integration time step, or barely damped (42 review I42-02).
-- **Control margins.** **Software › Control margins** and the new command
+- **Control margins.** **Attitude › Control margins** and the new command
   `control-margins` find the gain margin and the delay margin of a
   spacecraft's attitude loop. The test runs the scenario again with a
   gain and a delay between the controller and the actuators, and shows
@@ -192,8 +192,8 @@ outputs of its star tracker, and templates 49 and 50 are new.
   cases** beside **Solve** picks the cases to solve. The status bar
   shows the solve from any area. **Solve log** shows the monitor again
   after it. The temperatures do not change.
-- **Wheel imbalance jitter in the pointing budget.** **Budgets ›
-  Pointing › Add Wheel Jitter** adds the jitter of each reaction wheel
+- **Wheel imbalance jitter in the pointing budget.** **Attitude ›
+  Pointing budget › Add Wheel Jitter** adds the jitter of each reaction wheel
   with an imbalance as a periodic, sinusoidal performance contributor.
   Its spread about each body axis is the swing that the imbalance gives
   the hub, above the attitude loop. Its period comes from the wheel
@@ -233,6 +233,14 @@ outputs of its star tracker, and templates 49 and 50 are new.
   form. **Ground stations** and **Links** are the Scenario area's own
   pages, shown here, so an edit is an edit of the scenario (Undo, the
   Problems panel). **Link budget** is the downlink budget at a geometry.
+- **An Attitude area on the rail** (workspaces review 2026-12, slice A-1,
+  WK-02; `Ctrl+Shift+3`, Go › Go to Attitude and pointing). Its
+  **Overview** has a row for each spacecraft. The row gives its state
+  ("Controlled", "No controller" or "Needs Full attitude") and guidance
+  mode. It counts the actuators and sensors by kind and gives the pointing
+  budget status. **Open pointing budget** opens the budget of the spacecraft
+  that you pick. **Edit attitude control** opens its attitude control in
+  the Scenario area.
 
 ### Changed
 
@@ -289,6 +297,12 @@ outputs of its star tracker, and templates 49 and 50 are new.
   **What if...** opens the same page. The figures and Show calculation
   are as before; an input's source in the calculation now reads
   "option: Comms › Link budget, Range".
+- **The pointing error budget moved from Budgets › Pointing to Attitude ›
+  Pointing budget.** The page, its commands (Tools › Pointing Budget,
+  `Ctrl+Shift+E`, `Ctrl+Shift+T`), its Copy as CSV and its "Measured
+  from Run N" are the same. A problem or a trace that names a field of the
+  pointing budget opens it there. The Budgets area keeps Equipment,
+  Power, Mass and Propellant.
 
 ### Fixed
 
@@ -376,8 +390,9 @@ outputs of its star tracker, and templates 49 and 50 are new.
 - **Libration-point orbits have no station keeping.** A halo or
   Lyapunov orbit holds for some months, then the spacecraft drifts away;
   the run warns when it leaves the orbit.
-- **The subject workspaces are coming one at a time.** The Model area is
-  in this release. Orbit, Attitude, Power and Comms areas are not yet.
+- **The subject workspaces are coming one at a time.** The Model, Comms
+  and Attitude areas are in this release. The Orbit and Power areas are
+  not yet.
 - **Firmware in the loop is not finished.** The app builds the exported
   flight software for this computer, but nothing builds or runs your
   firmware on hardware yet. Software in the loop (SIL) works.
