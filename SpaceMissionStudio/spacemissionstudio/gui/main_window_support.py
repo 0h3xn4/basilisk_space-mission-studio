@@ -62,7 +62,7 @@ _RUN_GOING = "A run is going. Wait for it to end, or cancel it (Esc)."
 _NO_RUN_GOING = "No run is going."
 _NO_RUN_SHOWN = "No run is shown: run the scenario, or show a run from Run › History."
 _RUN_CANCELLING = "The run is being cancelled: it stops at its next checkpoint."
-_NO_OWN_WINDOW = "The view shown has no window of its own: show Results › 3D View, Run › Thermal or Budgets."
+_NO_OWN_WINDOW = "The view shown has no window of its own: show Results › 3D View, Thermal › Results or Budgets."
 # [-] saveState() version: bump when the docks change, so an old layout is ignored. 6: the docks' own title
 # bars and the Inspector's width (UI audit B8); a layout of version 5 opens the default layout.
 _LAYOUT_VERSION = 6

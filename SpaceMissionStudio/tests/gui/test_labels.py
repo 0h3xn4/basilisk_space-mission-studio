@@ -118,7 +118,7 @@ def test_the_guidance_modes_are_named_and_the_code_is_kept(qtbot):
     combo = dialog.fsw_mode_combo
     shown = [combo.itemText(i) for i in range(1, combo.count())]
     assert shown == ["Inertial hold", "Orbit-frame (nadir) pointing", "Velocity pointing", "Sun pointing",
-                     "Target pointing"]
+                     "Attitude timeline", "Target pointing"]
     assert combo.currentData() == config.fsw_mode and combo.currentText() != config.fsw_mode
     assert dialog.to_dataclass().fsw_mode == config.fsw_mode
 

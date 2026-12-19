@@ -785,7 +785,7 @@ file without a layout keeps the layout on the screen.
 ### Open a view in its own window
 
 Three large views can open in a window of their own: **Results › 3D
-View**, **Run › Thermal** and the **Budgets** area. Put the window beside
+View**, the thermal page (**Thermal › Results**) and the **Budgets** area. Put the window beside
 the main window or on a second screen. The 2D map of the 3D View can also open alone
 ([The 2D map](#the-2d-map)).
 
@@ -1227,7 +1227,7 @@ the same list, and `run --out-dir` writes it as `pipeline.json`
 
 If you change the scenario after a run, a yellow banner shows above
 every view of the run. These are **Results** (with **Overview** and the
-**3D View**), the **Timeline**, **Exports** and **Run › Thermal**. The
+**3D View**), the **Timeline**, **Exports** and the thermal page. The
 banner says that the results are from an earlier version of the
 scenario. The top bar adds "older than the scenario" to the run.
 
@@ -1238,7 +1238,7 @@ does not show: the views fill from the run that goes, and **Run**
 starts nothing until it ends.
 
 A view of the run in its own window has the banner at its top too. These
-are the **3D View**, the 2D map and **Run › Thermal**
+are the **3D View**, the 2D map and the thermal page
 ([Open a view in its own window](#open-a-view-in-its-own-window)). The
 banner shows there whatever the main window shows. The banner of the
 next section does the same.
@@ -2822,6 +2822,51 @@ Not modelled: more than one mode for each panel, twist, and panels that
 deploy during the run. Nor are two-axis drives, end stops, and the
 drive's own power draw.
 
+### Attitude timeline
+
+One pointing mode holds for the whole run. To change the pointing during
+the run, use the attitude timeline: a list of pointing entries, each
+started at a time or by an event.
+
+1. Open the **Attitude control** page of the spacecraft.
+2. Set **FSW mode** to **Attitude timeline**. The table gets a first
+   entry: -X at nadir, +Z toward the orbit normal, from 0 s. This is the
+   attitude of orbit-frame pointing.
+3. Click **Add entry** for each other pointing, and set its values in the
+   form under the table.
+
+Each entry has these settings:
+
+| Setting | What it does |
+|---|---|
+| Starts | **At a time** (once, at **Time** after the start of the run), or each time an event occurs: **Eclipse entry**, **Eclipse exit**, **Pass start**, **Pass end** (of the **Station**), **Periapsis**, **Apoapsis** |
+| Primary axis, Primary target | The body axis points exactly at this target |
+| Secondary axis, Secondary target | The spacecraft turns about the primary axis until this axis is as near as possible to its target |
+
+A target can be the Sun, nadir (the centre of the central body), the
+velocity or the orbit normal. It can also be a ground station, a tracked
+celestial body, another spacecraft, or a fixed direction in J2000.
+
+- The entry that started last is in force. When two entries start in the
+  same step, the lower one in the table wins.
+- One entry must start at 0 s.
+- The two axes of an entry must be at least 1 degree apart.
+- Two targets can be parallel, for example the Sun behind nadir. Then the
+  secondary direction of the step before is kept, and the step is counted
+  in `<sc>.attitude_timeline.degenerate`.
+- Eclipse events and Sun targets need the Sun in the tracked bodies. A
+  pass event can come one step after the pass starts.
+- The timeline sets the target attitude only. The control gains and the
+  actuators make the slew, as in the other modes.
+
+The run records `<sc>.attitude_timeline.entry`: 1 is the first entry of
+the table, 0 is none. It also records `.primary_error_deg` and
+`.secondary_error_deg`, how far each axis is from its target attitude. The **Events** tab shows
+each span of an entry as a mode event, "attitude entry 2" for example.
+
+The idea of a pointing timeline with two-vector targets comes from NASA's
+42 simulator. The app uses its own code, not the code of 42.
+
 ### Navigation error
 
 By default, the flight software gets the true state. To see how it
@@ -3429,20 +3474,38 @@ On the command line: `check-design`, `model-analyses` and `reentry`.
 
 ### Thermal analysis
 
-The **Thermal** area on the navigation rail (`Ctrl+8`) holds the
-thermal work of the scenario. Its list at the left has two pages:
+The **Thermal** area on the navigation rail (`Ctrl+8`) holds all of the
+thermal work of the scenario. Its list at the left is in the order of
+the work:
 
 | Page | What it holds |
 |---|---|
-| **Thermal model** | A row for each spacecraft: the state of its thermal model, its nodes, conductors, radiative links, heaters and cases. **Edit thermal model** opens the model of the spacecraft that you pick |
-| **Analysis** | The thermal analysis of the last run. The list shows its tabs, from **Temperatures** to **Notes** |
+| **Overview** | A row for each spacecraft: the state of its thermal model, its nodes, conductors, radiative links, heaters and cases. **Edit thermal model** opens the model of the spacecraft that you pick, under **Model** |
+| **Model** | The thermal model editor: **Nodes**, **Faces**, **Couplings** and **Heat loads**. **Spacecraft** at the top picks the spacecraft |
+| **Cases** | The same editor: **Cases and Monte Carlo**, and **Margins and solver** |
+| **Solve** | The thermal page with **Solve**, on the last run |
+| **Results** | The results of the solve, from **Temperatures** to **Notes** |
+| **Studies** | The sweep, the sensitivity and the thermal Monte Carlo |
 
-A spacecraft with a 3D model can have a thermal model. It is on the
-**Thermal model** page of the spacecraft (**Scenario › Spacecraft ›** the
-name **› Thermal model**; in the command palette, **Thermal › Edit
-Thermal Model of** the name), group **Thermal model**. In **Orbit only**
-mode the page says that thermal needs the attitude, with **Switch to Full
-attitude**. It holds:
+A strip above the pages tells you where the work is. It shows
+**Model**, **Run**, **Solve** and **Results**, each with a status icon
+and words. An example is "Solve: 4 cases, the model changed since".
+Click a step to open its page.
+
+The button at the right of the strip does the next step. It can be
+**Run and solve**, **Solve**, **Solve again (model changed)** or **Show
+results**. **Run and solve** runs the scenario, then solves on that run.
+
+A spacecraft with a 3D model can have a thermal model. **Model** and
+**Cases** show the thermal model editor of the spacecraft. The
+Scenario area shows the same editor, on the **Thermal model** page of
+the spacecraft (**Scenario › Spacecraft ›** the name **› Thermal
+model**). An edit in one shows in the other, and **Undo** undoes it.
+
+In the command palette, **Thermal › Edit Thermal Model of** the name
+opens it under **Model**. In **Orbit only** mode the page says that
+thermal needs the attitude, with **Switch to Full attitude**. The editor
+holds:
 
 - one node for each part, made from the model with its masses,
   materials and contacts (**Generate from the 3D model**). Its dialog
@@ -3489,12 +3552,20 @@ example, a node has 1000 J/K and a heater has 0 W. Change the values
 that you need. If the row needs a node that is not there, the status line
 tells you what to add first.
 
-After a run, **Run › Thermal** solves the model in a nominal, a hot and
+After a run, **Thermal › Solve** solves the model in a nominal, a hot and
 a cold case (NASA/TM-2001-211221), or in the cases that you define. It
 uses the orbit, the attitude and the eclipses of the run. It applies
 sunlight, the albedo of the planet (Basilisk's `albedo` module) and its
 infrared on each face.
-**Results › Thermal** and **Thermal › Analysis** show the same page.
+**Run › Thermal** and **Results › Thermal** show the same page as
+**Thermal › Solve**, **Results** and **Studies**.
+
+A new run does not discard a solve. The app keeps the solve of each run
+and spacecraft until you close it or open another scenario. **Kept
+solves** at the right of the strip lists them, for example "Run 3 ·
+microsat-1 · 4 cases · solved 18:40:12Z". Pick one to show it again
+with its run, without a new solve. The app does not save kept solves to
+a file: use **Save...** for that.
 
 It shows each of these on its own tab:
 

@@ -24,9 +24,10 @@ each part its material.
 
 1. Open the spacecraft's **Thermal model** page in the scenario tree
    (**Scenario › Spacecraft ›** the name **› Thermal model**). Or click
-   **Thermal** on the navigation rail, pick the spacecraft and click
-   **Edit thermal model**. In the command palette (`Ctrl+K`), type
-   `thermal` and choose **Thermal › Edit thermal model of** the name.
+   **Thermal** on the navigation rail, then **Model** in its list, and
+   pick the spacecraft. Both show the same editor: an edit in one is in
+   the other. In the command palette (`Ctrl+K`), type `thermal` and
+   choose **Thermal › Edit thermal model of** the name.
    In **Orbit only** mode, the page says that thermal needs the
    attitude. Click **Switch to Full attitude** (Undo goes back).
 2. Tick the group **Thermal model**.
@@ -245,11 +246,29 @@ Versions of SpaceMissionStudio before 2.29.0 do not open it.
 
 ## Solve and read the results
 
-1. Run the scenario.
+The **Thermal** area on the navigation rail holds the whole job in one
+list:
+
+| Page | What it is for |
+|---|---|
+| **Overview** | Each spacecraft's thermal model: nodes, mesh, cases |
+| **Model** | The thermal model editor of the spacecraft picked |
+| **Cases** | The cases, the Monte Carlo, the margins and the solver settings |
+| **Solve** | Solve the last run and follow the solve |
+| **Results** | The temperatures, findings, plots and the 3D model |
+| **Studies** | Sweeps, sensitivity and Monte Carlo |
+
+A strip over the pages shows the four steps: **Model**, **Run**,
+**Solve** and **Results**. Each step shows its state by an icon and a
+word. Click a step to open its page. The button on the right does the
+next step, for example **Run and solve**.
+
+1. Click **Run and solve** on the strip. Or run the scenario and
+   click **Solve**.
    A spacecraft with a thermal model records what the analysis needs.
-2. Click **Thermal** on the navigation rail, then **Analysis** in its
-   list. **Run › Thermal** and **Results › Thermal** show the same
-   page. It moves to the area you open, with its results and settings.
+2. **Run › Thermal** and **Results › Thermal** show the same page as
+   **Thermal › Solve** and **Results**. It moves to the area you open,
+   with its results and settings.
 3. Choose the **Spacecraft** and click **Solve**.
    To solve only some cases, untick the others in **All cases** beside
    **Solve** first. Sizing the heaters takes most of the time: clear
@@ -305,6 +324,11 @@ To show the **Thermal** page in a window of its own, press
 top row. To bring it back, press `Ctrl+Shift+D` there, click
 **Bring back** or close the window
 ([Open a view in its own window](../../USER_MANUAL.md#open-a-view-in-its-own-window)).
+
+The app keeps the last eight solves of the session, one per run and
+spacecraft. A new run does not lose the solve of the run before it.
+Click **Kept solves** on the strip and pick one to show it again, with
+its run. The kept solves go when you open another scenario.
 
 ### Margins for a review
 

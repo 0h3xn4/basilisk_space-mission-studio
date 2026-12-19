@@ -259,6 +259,7 @@ FSW_MODE_NAMES = {
     "velocityPoint": "Velocity pointing",
     "sunSafePoint": "Sun pointing",
     "locationPointing": "Target pointing",
+    "attitudeTimeline": "Attitude timeline",
 }
 
 

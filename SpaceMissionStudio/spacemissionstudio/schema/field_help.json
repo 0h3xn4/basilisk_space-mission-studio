@@ -24,6 +24,16 @@
   "max_rate_deg_s": "[deg/s] 'limits'",
   "source": "one of AGILITY_SOURCES"
  },
+ "AttitudeEntryConfig": {
+  "ground_station": "pass_start, pass_end: the station whose passes start the entry",
+  "primary_axis_b": "[-] body frame, normalised when built",
+  "secondary_axis_b": "[-] body frame, normalised when built; at least 1 deg from primary_axis_b",
+  "time_s": "[s] after the start of the run; start \"time\" only"
+ },
+ "AttitudeTargetConfig": {
+  "name": "ground_station, body or spacecraft: its name",
+  "vector_n": "inertial: [-] the direction in the inertial frame (J2000), normalised when built"
+ },
  "BudgetBusConfig": {
   "converter_efficiency": "[-] ratio in (0, 1]"
  },
@@ -547,6 +557,7 @@
  },
  "SpacecraftConfig": {
   "actuators": "list[ActuatorConfig]",
+  "attitude_timeline": "With fsw_mode \"attitudeTimeline\": the pointing entries, in force from their start time or event (list[AttitudeEntryConfig]; schema 13, decision AT-1). Written only when set.",
   "budgets": "equipment list, system modes, power budget (schema/budgets.py, SRS-F-31)",
   "center_of_mass_b_m": "[m] The center of mass from body point B, in body axes (Basilisk's hub.r_BcB_B); inertia_kg_m2 is about this point. Facet locations, thruster and sensor positions stay measured from B, so an offset here gives drag, SRP and thrust their torque about the center of mass.",
   "control_params": "{\"K\": ..., \"P\": ...} MRP feedback control gains; see engine.fsw.DEFAULT_MRP_GAINS for the defaults used when a key is absent.",

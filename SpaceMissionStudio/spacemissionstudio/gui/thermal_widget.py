@@ -15,7 +15,9 @@
 #
 #
 #
-"""Run › Thermal: the thermal analysis of a run (``thermal.analysis``) for
+"""The thermal page (Thermal › Solve, Results and Studies; also Run ›
+Thermal and Results › Thermal, thermal coherence review S2): the thermal
+analysis of a run (``thermal.analysis``) for
 a spacecraft with a thermal model. **Solve** solves its cases on a
 background thread (seconds per case; sizing the heaters takes longer).
 The page then has a tab each (decision T-41) for the temperatures with a
@@ -1865,3 +1867,49 @@ class ThermalWidget(QWidget):
                                                    plot=path.stem, spacecraft=record["spacecraft"]))
         export_log.record("thermal", path)
         return path
+
+    # -- the Thermal area (thermal coherence review S2) ---------------------------------------------------------
+    def page_state(self) -> dict:
+        """What the Thermal area's workflow strip says of this page (TC-08):
+        the spacecraft chosen, the run, whether Solve is on and why not,
+        whether it solves, how many cases are shown, and whether the
+        scenario in the editor changed after that solve (``stale``; only
+        its thermal models: ``stale_model_only``)."""
+        stale = (self.analysis is not None and self._editor is not _NO_EDITOR and self._solved_sha is not None and (
+            self._editor is None or output_provenance.scenario_sha256(self._editor) != self._solved_sha))
+        return {"spacecraft": self.spacecraft_combo.currentText(), "run": self._run_name,
+                "result": self._result, "has_run": self._result is not None, "solving": self._worker is not None,
+                "can_solve": self.solve_button.isEnabled(), "off_reason": self._off_reason,
+                "cases": len(self.analysis.cases) if self.analysis is not None else 0,
+                "stale": stale, "stale_model_only": stale and self._solvable is not None
+                and self._solvable is self._editor}
+
+    def solve_snapshot(self):
+        """The solve shown, with what showing it again needs
+        (:class:`.thermal_solves.SolveSnapshot`), or None (TC-09)."""
+        from .thermal_solves import SolveSnapshot
+
+        if self.analysis is None or self._result is None:
+            return None
+        return SolveSnapshot(self._run_name, self.spacecraft_combo.currentText(), self._scenario, self._result,
+                             self._base_dir, self.analysis, self._solved_sha, self._solved_edited)
+
+    def restore_solve(self, snapshot) -> bool:
+        """Show a kept solve again (TC-09): its run, when not the run shown,
+        and its spacecraft, without solving. False while a solve runs or
+        when its spacecraft is not in the run."""
+        if self._worker is not None:
+            return False
+        if snapshot.result is not self._result:
+            self.set_run(snapshot.scenario, snapshot.result, snapshot.base_dir, snapshot.run_name)
+        combo = self.spacecraft_combo
+        index = combo.findText(snapshot.spacecraft)
+        if index < 0:
+            return False
+        if index != combo.currentIndex():
+            combo.blockSignals(True)
+            combo.setCurrentIndex(index)
+            combo.blockSignals(False)
+        self._solved_sha, self._solving_edited = snapshot.solved_sha, snapshot.solved_edited
+        self.show_analysis(snapshot.analysis)
+        return True

@@ -343,6 +343,30 @@ def _without_the_model(scenario) -> None:
     scenario.spacecraft[0].thermal = None
 
 
+def _attitude_timeline(scenario) -> None:
+    """Template 23's spacecraft (without its model, as :func:`_without_the_model`) on an attitude timeline
+    of two entries (decision AT-1): first a pass of its station that points at the station and holds a
+    fixed direction, then nadir from 0 s. The form shows the first entry, whose start can change; a
+    second station gives the pass a station to change to."""
+    from spacemissionstudio.schema.scenario import AttitudeEntryConfig, AttitudeTargetConfig
+
+    _without_the_model(scenario)
+    second = copy.deepcopy(scenario.ground_stations[0])
+    second.name, second.latitude_deg = "second-gs", second.latitude_deg - 10.0  # [deg]
+    scenario.ground_stations.append(second)
+    sc = scenario.spacecraft[0]
+    station = scenario.ground_stations[0].name
+    sc.fsw_mode, sc.fsw_params = "attitudeTimeline", {}
+    sc.attitude_timeline = [
+        AttitudeEntryConfig(name="pass", start="pass_start", ground_station=station, primary_axis_b=[0.0, 0.0, 1.0],
+                            primary_target=AttitudeTargetConfig(kind="ground_station", name=station),
+                            secondary_axis_b=[1.0, 0.0, 0.0],
+                            secondary_target=AttitudeTargetConfig(kind="inertial", vector_n=[0.0, 0.0, 1.0])),
+        AttitudeEntryConfig(name="nadir", start="time", time_s=0.0, primary_axis_b=[-1.0, 0.0, 0.0],
+                            primary_target=AttitudeTargetConfig(kind="nadir"), secondary_axis_b=[0.0, 0.0, 1.0],
+                            secondary_target=AttitudeTargetConfig(kind="orbit_normal"))]
+
+
 def _third_spacecraft(scenario) -> None:
     """A third spacecraft, so a chief can be picked among two."""
     extra = copy.deepcopy(scenario.spacecraft[-1])
@@ -545,6 +569,8 @@ PAGES: dict[str, tuple] = {
           "NavigationErrorConfig.seed", "PropellantBudgetConfig", "ModelAnalysesConfig.sensor_blinding",
           "ModelAnalysesConfig.disturbance_torques", "ModelAnalysesConfig.residual_dipole_a_m2",
           "ModelAnalysesConfig.samples")),
+    "spacecraft_timeline": ("editor", "23", ("spacecraft 0",), _attitude_timeline,
+         ("SpacecraftConfig.attitude_timeline", "AttitudeEntryConfig", "AttitudeTargetConfig")),
     "spacecraft_05": ("editor", "05", ("spacecraft 1",), _third_spacecraft,
          ("SpacecraftConfig.phasing_keeping", "PhasingKeepingConfig")),
     "spacecraft_29": ("editor", "29", ("spacecraft 1",), _third_spacecraft_and_a_second_target,
