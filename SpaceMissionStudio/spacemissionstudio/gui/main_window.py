@@ -90,6 +90,7 @@ from .sky_view_widget import SkyViewWidget
 from .fsw_workbench_widget import FlightSoftwareWidget
 from .lifetime_widget import LifetimeWidget
 from .shared_tab import SharedTab
+from .orbit_workspace import install_orbit_area
 from .software_workspace import SoftwareWorkspace
 from .thermal_widget import ThermalWidget
 from .thermal_workspace import ThermalWorkspace
@@ -1313,6 +1314,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.settings_page.learn_shown_changed.connect(self.load_scenario_widget.show_learn)
         self._refresh_breadcrumbs()
         self._on_run_mode_changed()  # the Run area's mode button has its text too
+        install_orbit_area(self)  # the Orbit area (workspaces review O-1): Ctrl+Shift+2
 
     def _fill_commands(self) -> None:
         """The commands that are views' own actions, or that act on a view,
@@ -1552,8 +1554,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                 names.insert(0, item.text(0))
                 item = item.parent()
             parts += names
-        elif area_id in ("thermal", "software"):
-            parts += (self.thermal_workspace if area_id == "thermal" else self.software_workspace).current_path()
+        elif isinstance(getattr(self, f"{area_id}_workspace", None), Workspace):  # the subject workspaces' lists
+            parts += getattr(self, f"{area_id}_workspace").current_path()
         elif area_id in ("results", "run", "budgets", "reports"):
             tabs = {"results": self.results_views, "run": self.run_views, "budgets": self.budgets_views,
                     "reports": self.reports_views}[area_id]
@@ -2466,6 +2468,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # Thermal › Overview's table, Model's spacecraft and the workflow strip (thermal coherence S2).
         self.thermal_workspace.set_scenario(scenario, problems=scenario is None and self._scenario_open)
         self._thermal_strip_later()
+        if hasattr(self, "orbit_workspace"):  # Orbit › Overview, once the areas are built (O-1)
+            self.orbit_workspace.set_scenario(scenario, len(self.scenario_editor.spacecraft_list.to_list()))
         # Run > Pipeline builds it without a run when the page shows (TR-R2-17).
         self.pipeline_view.set_scenario(scenario, str(self._current_path.parent) if self._current_path else None)
         self._update_monte_carlo_tab(scenario)
