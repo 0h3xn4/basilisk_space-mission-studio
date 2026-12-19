@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 218 |
+| OK | 219 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 237 |
+| All | 238 |
 
 The audit fixed these items:
 
