@@ -39,6 +39,15 @@ from . import link_budget
 _ELEMENTS = ("semi_major_axis", "eccentricity", "inclination", "raan", "arg_periapsis", "true_anomaly")
 
 
+def _array_drive_series(name: str, array) -> list[str]:
+    """A solar array's drive series (schema 11, engine.array_drive): its
+    angle with a drive, and its Sun angle when it tracks the Sun."""
+    names = [f"{name}.solar_array.{array.name}.drive_angle"] if array.has_drive else []
+    if array.drive == "sun_tracking":
+        names.append(f"{name}.solar_array.{array.name}.sun_angle")
+    return names
+
+
 def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
     name = sc.name
     names = [f"{name}.position_N", f"{name}.velocity_N"]
@@ -141,6 +150,7 @@ def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
         names += [f"{name}.solar_array.{array.name}.deflection", f"{name}.solar_array.{array.name}.deflection_rate"]
         if array.generates_power and sc.power is not None:
             names.append(f"{name}.solar_array.{array.name}.power")
+        names += _array_drive_series(name, array)
     if sc.data_handling is not None:
         names += [f"{name}.data_handling.{part}"
                   for part in ("stored", "downlink_rate", "data_generated", "data_downlinked", "data_lost")]
@@ -171,7 +181,21 @@ def expected_series_names(scenario: Scenario) -> list[str]:
         names += [f"{name}.impulsive_burn.{leaf}" for leaf in ("delta_v_N", "position_at_burn_N",
                                                                "velocity_before_burn_N")]
     names += _model_analyses_series(scenario)
+    names += _link_series(scenario)
     return sorted(dict.fromkeys(names))
+
+
+def _link_series(scenario: Scenario) -> list[str]:
+    """What engine.links adds for the scenario's links (schema 12), and the
+    station positions and ephemerides it records for them."""
+    from ..schema import links as links_schema
+    from . import links
+
+    found = getattr(scenario, "links", None) or []
+    names = [name for link in found for name in links_schema.series_names(link)]
+    names += [f"{name}.station.position_N" for name in links.needed_stations(scenario)]
+    names += [f"ephemeris.{body}.position_N" for body in links.needed_bodies(scenario)]
+    return names
 
 
 def _burning_spacecraft(commands, propagated: bool = False) -> list[str]:

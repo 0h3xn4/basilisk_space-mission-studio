@@ -165,6 +165,29 @@ def _migrate_9_to_10(data: dict) -> dict:
     return data
 
 
+def _migrate_10_to_11(data: dict) -> dict:
+    """v10 -> v11: a solar array can sit on a drive: ``drive``
+    ("sun_tracking" turns it toward the Sun), ``drive_max_rate_deg_s`` and
+    ``drive_initial_angle_deg`` (42 review I42-05, decision SAD-1). They
+    are new and optional, so a version 10 file has none and its arrays
+    stay fixed as before, and nothing else changes: the step only sets the
+    version, as the steps to 6 to 10 did. Version 11 marks the files that
+    2.29.0 and earlier cannot read."""
+    data["schema_version"] = 11
+    return data
+
+
+def _migrate_11_to_12(data: dict) -> dict:
+    """v11 -> v12: a scenario can hold ``links``, radio links between two
+    terminals (crosslinks, downlinks and uplinks with Doppler; decision
+    XL-1). The list is new and optional, so a version 11 file has none, and
+    nothing else changes: the step only sets the version, as the steps to 6
+    to 11 did. Version 12 marks the files that 2.29.0 and earlier cannot
+    read."""
+    data["schema_version"] = 12
+    return data
+
+
 #: Fields this version no longer has, dropped on load whatever the file's
 #: version (step "retired fields"): a spacecraft's and its 3D model's.
 #: Files without them also open in versions that still had them (they had
@@ -209,6 +232,8 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {
     7: _migrate_7_to_8,
     8: _migrate_8_to_9,
     9: _migrate_9_to_10,
+    10: _migrate_10_to_11,
+    11: _migrate_11_to_12,
 }
 
 
