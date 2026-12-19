@@ -313,6 +313,63 @@ def _print_pointing_budget(sc, as_csv: bool, run: int | None = None, store=None)
     return 0
 
 
+def cmd_wheel_jitter(args: argparse.Namespace) -> int:
+    """The pointing jitter of a spacecraft's reaction wheel imbalance
+    (engine.wheel_jitter): per wheel its speed, imbalance, torque and swing
+    about each body axis; ``--run`` also measures it in a short Basilisk run
+    (engine.wheel_jitter_run), ``--spectrum`` writes that run's spectrum."""
+    loaded = _load_hashed(args.scenario)
+    if isinstance(loaded, int):
+        return loaded
+    scenario, _file_record = loaded
+    from ..analyses import common
+    from ..engine import wheel_jitter
+
+    try:
+        sc = common.spacecraft(scenario, args.spacecraft)
+    except common.AnalysisError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    wheels = {a.name for a in sc.actuators if a.kind == "reaction_wheel"}
+    if not wheels:
+        print(f"ERROR: {sc.name} has no reaction wheel", file=sys.stderr)
+        return 1
+    speeds = {}
+    for text in args.speed or []:
+        name, _, value = text.rpartition("=")
+        try:
+            speeds[name] = float(value)
+        except ValueError:
+            name = ""
+        if name not in wheels or not speeds.get(name):
+            print(f"ERROR: --speed {text!r} must be WHEEL=RPM with a wheel of {sc.name} ({', '.join(sorted(wheels))}) "
+                  "and a speed that is not zero", file=sys.stderr)
+            return 1
+    if (speeds or args.spectrum) and not args.run:
+        print("ERROR: --speed and --spectrum need --run", file=sys.stderr)
+        return 1
+    for line in wheel_jitter.report_lines(sc):
+        print(line)
+    if not args.run:
+        return 0
+    from ..engine import wheel_jitter_run
+
+    try:
+        result = wheel_jitter_run.run(sc, speeds)
+    except wheel_jitter_run.JitterRunError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    for line in wheel_jitter_run.report_lines(result):
+        print(line)
+    if args.spectrum:
+        import csv
+
+        with open(args.spectrum, "w", newline="", encoding="utf-8") as handle:
+            csv.writer(handle, lineterminator="\n").writerows(result.spectrum_rows())
+        print(f"Wrote the spectrum to {args.spectrum}")
+    return 0
+
+
 def _print_rows(title: str, rows: list) -> None:
     if not rows:
         return

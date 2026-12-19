@@ -85,7 +85,7 @@ from .schema.scenario import PHASING_CONTROL_LAWS, ROE_CONTROL_LAWS
 # The command groups (audit CQ-08); the parser below names their commands,
 # and tests and scripts reach them here.
 from .commands.analyses import cmd_budget, cmd_lifetime, cmd_link_budget, cmd_reentry
-from .commands.design import cmd_budgets, cmd_check_design, cmd_model, cmd_model_analyses, cmd_thermal
+from .commands.design import cmd_budgets, cmd_check_design, cmd_model, cmd_model_analyses, cmd_thermal, cmd_wheel_jitter
 from .commands.generators import cmd_generate_constellation, cmd_generate_phasing_formation, cmd_generate_roe_formation
 from .commands.monte_carlo import _monte_carlo_processes_arg, _monte_carlo_runs_arg, cmd_monte_carlo
 from .commands.planning import cmd_plan
@@ -1420,6 +1420,20 @@ def _add_design_commands(subparsers) -> None:
                                 "from saved run N ('runs' lists them), beside the budget's values")
     p_budgets.add_argument("--store", type=Path, default=None, help="the run store's folder (default: the app's)")
     p_budgets.set_defaults(func=cmd_budgets)
+
+    p_jitter = subparsers.add_parser("wheel-jitter", help="the pointing jitter of a spacecraft's reaction wheel "
+                                     "imbalance: per wheel its speed, imbalance, torque and swing about each body "
+                                     "axis (no Basilisk needed); with --run, measured in a short Basilisk run too")
+    p_jitter.add_argument("scenario", type=Path)
+    p_jitter.add_argument("--spacecraft", help="spacecraft name (default: the first)")
+    p_jitter.add_argument("--run", action="store_true", help="also measure the jitter in a short Basilisk run of the "
+                          "hub and its JitterSimple wheels, beside the estimate")
+    p_jitter.add_argument("--speed", action="append", metavar="WHEEL=RPM",
+                          help="with --run: turn this wheel at this speed [rpm] (repeatable; default: its bias speed, "
+                               "else its starting speed)")
+    p_jitter.add_argument("--spectrum", type=Path, metavar="CSV", help="with --run: write the attitude's amplitude "
+                          "spectrum per body axis [arcsec]")
+    p_jitter.set_defaults(func=cmd_wheel_jitter)
 
     p_analyses = subparsers.add_parser("model-analyses", help="run the scenario and report its model analyses: "
                                        "disturbance torques, blinding, obstruction, shading, exposure, brightness")
