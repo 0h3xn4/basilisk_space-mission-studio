@@ -475,6 +475,27 @@ def test_the_step_from_9_to_10_only_sets_the_version(tmp_path):
     assert output_provenance.scenario_file_record(path)["scenario_file_migrations"] == []
 
 
+def test_the_step_from_12_to_13_only_sets_the_version(tmp_path):
+    """Version 13 adds the optional attitude timeline (``fsw_mode``
+    ``"attitudeTimeline"`` and ``attitude_timeline``; decision AT-1). A
+    version 12 file has neither, so it opens as it was: the step sets the
+    version and changes nothing else."""
+    template = _TESTS.parent / "spacemissionstudio" / "scenarios" / "templates" / "06_attitude_pointing_basic.json"
+    data = json.loads(template.read_text(encoding="utf-8"))
+    data["schema_version"] = 12
+    stepped = MIGRATIONS[12](json.loads(json.dumps(data)))
+    assert stepped == {**data, "schema_version": 13}
+    changes: list = []
+    migrated = migrate(json.loads(json.dumps(data)), changes)
+    assert changes == [] and migrated["schema_version"] == CURRENT_SCHEMA_VERSION
+    path = tmp_path / "v12.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    scenario = load_scenario(path)
+    assert scenario.spacecraft[0].attitude_timeline == []
+    assert "attitude_timeline" not in scenario.to_dict()["spacecraft"][0]
+    assert scenario.to_dict() == load_scenario(template).to_dict()
+
+
 def test_a_scenario_id_is_kept_and_left_out_of_the_hash_and_the_diff(tmp_path):
     """The ID is saved and read back, refused when it is not one the app
     writes, and two copies that fly the same have one hash and no input

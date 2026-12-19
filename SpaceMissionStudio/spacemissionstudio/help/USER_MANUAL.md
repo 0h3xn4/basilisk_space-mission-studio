@@ -2822,6 +2822,51 @@ Not modelled: more than one mode for each panel, twist, and panels that
 deploy during the run. Nor are two-axis drives, end stops, and the
 drive's own power draw.
 
+### Attitude timeline
+
+One pointing mode holds for the whole run. To change the pointing during
+the run, use the attitude timeline: a list of pointing entries, each
+started at a time or by an event.
+
+1. Open the **Attitude control** page of the spacecraft.
+2. Set **FSW mode** to **Attitude timeline**. The table gets a first
+   entry: -X at nadir, +Z toward the orbit normal, from 0 s. This is the
+   attitude of orbit-frame pointing.
+3. Click **Add entry** for each other pointing, and set its values in the
+   form under the table.
+
+Each entry has these settings:
+
+| Setting | What it does |
+|---|---|
+| Starts | **At a time** (once, at **Time** after the start of the run), or each time an event occurs: **Eclipse entry**, **Eclipse exit**, **Pass start**, **Pass end** (of the **Station**), **Periapsis**, **Apoapsis** |
+| Primary axis, Primary target | The body axis points exactly at this target |
+| Secondary axis, Secondary target | The spacecraft turns about the primary axis until this axis is as near as possible to its target |
+
+A target can be the Sun, nadir (the centre of the central body), the
+velocity or the orbit normal. It can also be a ground station, a tracked
+celestial body, another spacecraft, or a fixed direction in J2000.
+
+- The entry that started last is in force. When two entries start in the
+  same step, the lower one in the table wins.
+- One entry must start at 0 s.
+- The two axes of an entry must be at least 1 degree apart.
+- Two targets can be parallel, for example the Sun behind nadir. Then the
+  secondary direction of the step before is kept, and the step is counted
+  in `<sc>.attitude_timeline.degenerate`.
+- Eclipse events and Sun targets need the Sun in the tracked bodies. A
+  pass event can come one step after the pass starts.
+- The timeline sets the target attitude only. The control gains and the
+  actuators make the slew, as in the other modes.
+
+The run records `<sc>.attitude_timeline.entry`: 1 is the first entry of
+the table, 0 is none. It also records `.primary_error_deg` and
+`.secondary_error_deg`, how far each axis is from its target attitude. The **Events** tab shows
+each span of an entry as a mode event, "attitude entry 2" for example.
+
+The idea of a pointing timeline with two-vector targets comes from NASA's
+42 simulator. The app uses its own code, not the code of 42.
+
 ### Navigation error
 
 By default, the flight software gets the true state. To see how it
