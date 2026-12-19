@@ -25677,3 +25677,50 @@ the two Qt source archives were downloaded into an empty folder, and
 The records: SRelD issue 82 ("How 2.29.0 was tagged and published", the
 change record), `compliance/human_actions.md` H05, the SDP,
 `releasing.md` and the front-page `README.md` (2.29.0).
+
+## Release 2.30.0 prepared (2026-12-19)
+
+A minor release: it adds features. The scenario file goes from schema
+version 10 to 14. A spacecraft's thermal section goes up to its own
+version 6.
+
+Contents since 2.29.0 (`git log 6c8a70a..develop`), the pull requests
+#500 to #519:
+- a closed 3D model editor no longer waits for its running job (#500);
+- CI shards evened by measured time, and their times refreshed (#501,
+  #502);
+- the record of the 2.29.0 publication (#503) and the screenshots for
+  2.29.0 (#504);
+- thermal coherence: the Solve monitor (#505), one Thermal workspace
+  with the workflow strip and kept solves (#506), the 3D views with
+  readouts and one colour scale (#507), and the mesh workbench with
+  triangle elements, face sizes and the kept Generate choices, thermal
+  section version 6 (#511);
+- ideas from the review of NASA's 42: Sun-tracking solar arrays, schema
+  11 (#508); links between two terminals with Doppler and template 49,
+  schema 12 (#510); the attitude timeline, schema 13 (#509); wheel
+  imbalance jitter in the pointing budget (#512); Results › Sky View and
+  the star tracker blinding of template 32 (#513); Results › Relative
+  Motion (#514); the attitude gains read-out, control margins and
+  actuator sizing (#515); libration-point orbits and template 50, schema
+  14 (#516);
+- no orbit cards for the Sun, the Earth or the Moon on Results ›
+  Overview (#517);
+- the workspace kit and the rail order (#518), and the 3D model editor
+  as pages of a Model area (#519).
+
+These have no entries of their own here. Their story is in
+`docs/DECISIONS.md`, in `docs/changes.md` (every changed result) and in
+the descriptions of the pull requests.
+
+Prepared by `docs/developer/releasing.md` sections 1 to 4. The version
+is 2.30.0 in `pyproject.toml`, `__init__.py` and the Inno Setup script.
+`packaging/records.py release 2.30.0` moved the waiting entries under
+2.30.0, appended the decisions and test changes, and regenerated the
+SUITP, SVS and SDD listings. The section has an introduction, Who should
+update and Known limits. SRelD issue 83 records the release. The SDP,
+SRS, ICD (a change record row), CSD, SUM, `releasing.md` and
+`SpaceMissionStudio/README.md` name 2.30.0. The PDF editions are rebuilt.
+
+The space weather is not refreshed: no package carries it since #440,
+and the app fetches it on its first start.

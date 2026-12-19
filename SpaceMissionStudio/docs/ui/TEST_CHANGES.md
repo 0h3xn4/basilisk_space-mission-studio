@@ -4267,3 +4267,250 @@ unchanged.
   `requires_gui` mark on purpose) and
   `test_thermal_generate_dialog.py::test_closing_starts_and_shows_no_preview_after_it`.
   All four tests failed before decision K44-14.
+
+## Attitude control sizing and margin tools (2026-12-18)
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `gui/test_workspaces.py::test_software_holds_the_projects_and_exports_no_longer_does` | the Software area's pages are Projects, SIL runs | Projects, SIL runs, Control margins | the new page (decision ACT-8) |
+| `test_run_analyses.py::_again` (helper) | no check for the sizing equations | computes `analyses.secular_torque`, `analyses.cyclic_momentum`, `analyses.secular_dipole`, `analyses.wheel_momentum_needed` and `analyses.time_between_dumps` again from their inputs | the sizing traces (decision ACT-9); the helper fails on an equation it does not know |
+| `gui/test_analysis_traces.py::NOT_TRACED` | no Model analyses entry | "Weakest field of the run" of the torque-rod sheet, with its reason | the field is read from the run, not computed; the dipole's trace names it (decision ACT-9) |
+| `test_chained_inputs.py::test_the_end_of_life_page_shows_the_chain_and_takes_the_edited_propellant` | stubbed `_LifetimeWorker.start`, so the worker stayed in `gui.background_threads` as running for the rest of the process | stubs `lifetime_widget.start_detached` | with the new tests the shards changed and `test_detached_workers::test_results_overview_still_shows_its_figures` ran after it in the same process and waited for a worker that never runs |
+| `gui/test_model_editor_forms_undo.py::test_the_part_form_keeps_its_columns_while_the_equipment_tab_is_open` | measured the form in whatever style and font earlier tests of the worker left | takes the `app_look` fixture | with the shards moved, Windows showed a sideways scroll bar in that order, twice (it was seen once before, in the CI speed-up's first run) |
+| `gui/test_thermal_solve_monitor.py::test_a_solve_shows_the_monitor_not_press_solve_and_cancel_stops_it` | the cancelled outcome's clock had to be 0:00 | any time under ten seconds (0:0N) | the clock is wall time; a loaded Windows runner took a second |
+
+New: `test_control_gains_response.py`, `test_loop_margin.py`,
+`test_control_margins.py`, `test_actuator_sizing.py`,
+`test_cli_control_margins.py`, `gui/test_attitude_control_tools.py`.
+
+## The attitude timeline's mode in the mode list (AT-1, 2026-12-18)
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `gui/test_labels.py::test_the_guidance_modes_are_named_and_the_code_is_kept` | the FSW mode field lists five labels | it lists the same five, with "Attitude timeline" before "Target pointing" | schema 13 adds the mode `attitudeTimeline` (decision AT-1); the five labels and the kept code are checked as before |
+| `field_probe.py` (`Prober._combo`, `Prober.run`) | a drop-down whose choice left the form changed (its nested probes did not undo cleanly) ended the drop-down: the choices after it were never probed | after the reload the probe goes on at the next choice (`_resume`, as a table already did) | the FSW mode field has a choice after target pointing now; the probe reaches more choices than before, never fewer |
+| `gui/test_display_units.py` (`_NO_UNIT`) | the list of dimensionless number fields | adds the timeline's primary and secondary axes and the fixed directions of its targets, each "a direction [-]" | new dimensionless fields, named with their reason as the test asks |
+| `gui/test_field_editability.py` (`PAGES`) | no page for the attitude timeline | page `spacecraft_timeline` (template 23 on a timeline of two entries, a second station) claims `SpacecraftConfig.attitude_timeline`, `AttitudeEntryConfig`, `AttitudeTargetConfig` | every new field is proved through its widget |
+
+New: `tests/test_attitude_timeline.py` (schema, TRIAD, rate, events,
+runs against `hillPoint` and the eclipse events, references),
+`tests/gui/test_attitude_timeline_editor.py` (the editor), and
+`tests/test_migrations.py::test_the_step_from_12_to_13_only_sets_the_version`.
+
+`tests/test_links.py::test_a_version_11_file_migrates_to_12_unchanged_but_its_version`
+checked that the full migration ends at 12 and that 12 is the current
+version. Now it checks the step 11 to 12 on its own: the step sets the
+version and changes nothing else, as before. It also checks that the full
+migration ends at the current version, 13 since the attitude timeline.
+
+## CI test shards by measured time (CI-5, 2026-12-18)
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `test_shards.py::test_each_test_is_in_exactly_one_shard` | `shard_of` gives each node ID one shard of 1 to 4 | `test_each_test_is_in_exactly_one_shard_whatever_the_order`: `shards.split` gives each node ID one shard of 1 to 6, none empty, the same for any order of the IDs | the split is made from measured times now (CI-5); `shard_of` is gone |
+| `test_shards.py::test_the_shards_of_a_run_split_its_tests_without_overlap_or_loss` | 2 shards disjoint, union the whole run | 2 and 3 shards, disjoint and complete | checks more |
+| `test_template_claims.py::test_34_the_wings_turn_with_the_run_and_the_monte_carlo_keeps_the_battery_in_range` | one test: the run, the three cases, the 20-run Monte Carlo, then the 20 runs solved again and compared | two tests with the same checks: `test_34_the_wings_turn_with_the_run_and_every_case_keeps_the_battery_in_range` (run and cases) and `test_34_the_hot_case_monte_carlo_keeps_the_battery_under_its_limit_and_repeats_by_seed` (Monte Carlo); the repeat solves the first two runs again (`sweeps.monte_carlo` with `runs=2`) and compares them with the first two rows | the draws are made in run order from the seed, so two runs check the same thing, and the full check is `test_thermal_studies.py`'s; 25 min in one test before, 11 and 5 min side by side after (decision CI-5) |
+| `gui/test_trace_affordance.py::test_ctrl_shift_i_explains_the_focused_card_and_go_to_opens_a_parameter` | `card.setFocus()`, then waits for the focus | makes the window active first (`qtbot.waitActive`), then gives the card the focus; a failure names the active window, focus widget, popup and modal | the focus goes only to a widget of the active window; develop run 50335094449 found the window not active once (5 s timeout) |
+
+New: `test_shards.py::test_the_shards_end_near_the_same_total`,
+`test_the_long_tests_start_first_and_the_rest_keep_their_order`,
+`test_a_group_split_on_its_own_reaches_every_shard`,
+`test_the_durations_file_lists_both_platforms_from_a_second_up`,
+`test_a_run_records_each_tests_seconds`;
+`test_crash_evidence.py::test_a_failed_test_is_reported_with_the_tests_its_process_ran_before_it`;
+`gui/test_dialogs_fit_the_screen.py::test_a_dialog_fits_after_an_earlier_test_left_a_sheet_over_plain_fusion`.
+
+## Links between two terminals (XL-1, 2026-12-18)
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `test_schema_fields.py::test_used_by_gives_a_field_s_module_attributes_and_those_of_the_objects_above_it` | the hub mass is set in 47 templates | in 48 templates | template 49 is new and sets it too |
+| `gui/test_home.py::test_every_template_has_a_card_with_its_type_orbit_and_first_sentence` | 48 template files | 49 | template 49 is new |
+| `gui/test_home.py` (the filter test) | "6 of 48", then 48 cards | "6 of 49", then 49 cards | template 49 is new; "monte carlo" still finds the same six |
+| `test_monte_carlo_statistics.py::test_no_template_has_a_false_finding` | 48 templates | 49 | template 49 is new |
+| `gui/test_workspace.py::test_the_areas_and_what_they_hold` | the Scenario tree's pages without Links | "Links" after the ground stations | the new Links page |
+| `gui/test_dialogs_fit_the_screen.py` (`_FACTORIES`) | no entry for `link_editor.LinkEditorDialog` | an entry that opens template 49's first link | every dialog class needs one (`test_every_dialog_class_is_checked`) |
+| `test_array_drive.py::test_the_step_to_11_only_sets_the_version` | a version 10 file migrates to version 11 | to `CURRENT_SCHEMA_VERSION` (12 now), the rest unchanged | `migrate` walks every step; links are schema 12 |
+| `gui/test_field_editability.py` | `EditorPage` knows no Links page; no page claims `LinkConfig` | `EditorPage` reaches `editor.links_page` as "links"; the new page "links" (template 49) claims `Scenario.links` and every `LinkConfig` field | the new fields need a form row (`test_every_field_has_a_page_or_a_reason`) |
+
+New: `tests/test_links.py` (the light time against its closed form, the
+Doppler shift, range and range rate on straight-line motion, the margin
+against the link budget's equation, blocking by the central body, the
+grazing altitude and the Moon, a ground end's pass, missing series, the
+series names, the long-run data volume, validation, the schema 11 to 12
+migration, references and renames) and `tests/gui/test_link_editor.py`
+(every link field has a widget, template 49's links round-trip through
+the editor, editing, adding and removing a link, renaming a spacecraft).
+
+## Libration-point orbits: the fourth orbit type and frame R (2026-12-18)
+
+- `tests/gui/test_orbit_switch.py::test_the_type_is_a_segmented_control`
+  expects four buttons: "Libration point" follows the three it listed.
+- `tests/test_frames.py::test_every_frame_has_a_unique_name_mnemonic_and_origin`
+  expects frame R in the definitions, and
+  `test_frame_rotations_are_orthonormal_and_right_handed` expects the
+  fourth orbit type and checks that frame R's axes are a proper rotation.
+  Nothing these tests checked before is checked less.
+- Template 50 (`50_sun_earth_l2_halo_orbit.json`) joins every
+  all-template test. New: its golden fingerprints
+  `tests/golden/50_sun_earth_l2_halo_orbit.json` and, over its whole
+  120 days, `tests/golden/long/50_sun_earth_l2_halo_orbit.json`
+  (`golden_capture.LONG_SPANS` gains it), its entry in
+  `tests/data/scenario_hashes.json`, and
+  `tests/test_template_claims.py::test_50_halo_orbit_holds_for_three_months_then_drifts_away`.
+  No other template's fingerprint or hash changes.
+- `tests/test_config.py::_CHECK_CASES` gains
+  `checks.long_step_libration_s` (template 50 at its 600 s step is flagged
+  with the limit at 300 s).
+- Template counts move from 49 to 50 with template 50:
+  `tests/gui/test_home.py` (the cards and the filter's "6 of 50"),
+  `tests/test_monte_carlo_statistics.py::test_no_template_has_a_false_finding`
+  and `tests/test_schema_fields.py::test_used_by_gives_a_field_s_module_attributes_and_those_of_the_objects_above_it`
+  (49 templates set the dry mass). Nothing checked before is checked less.
+- `tests/gui/test_home_categories.py`: "Deep space and navigation" now
+  holds three templates ("3 of 50"), and its first card, the one
+  `test_opening_a_template_from_a_group_opens_its_file` opens, is
+  template 50.
+- `tests/gui/test_orbit_switch.py::test_the_type_is_a_segmented_control`
+  expects the TLE button's short label "TLE" (decision LP-12).
+- `tests/gui/test_json_editor.py::test_f12_goes_to_the_definition_and_ctrl_period_fixes`:
+  Ctrl+. on a misspelt orbit type offers the four types, closest first
+  ("libration_point" is second for "clasical"), and
+  `test_typing_a_value_offers_its_choices_and_enter_inserts_one` lists
+  the four orbit types the completer offers.
+- `tests/test_json_refactor.py::test_a_value_that_is_not_a_choice_or_a_name_is_fixed`:
+  the same four quick fixes, closest first.
+- `tests/gui/test_field_editability.py::PAGES` gains `spacecraft_50`: the
+  six `orbit.libration_*` fields, changed through their widgets on
+  template 50's spacecraft page.
+- Schema version 14: every template's `schema_version` line and so
+  `tests/data/scenario_hashes.json` (100 values) are recorded again; no
+  golden file of templates 01 to 49 changes.
+- New `tests/test_libration_scenario.py::test_the_step_from_13_to_14_only_sets_the_version`.
+- `tests/gui/test_calculation_panel.py::test_the_panel_fits_the_inspectors_width`
+  takes the `app_look` fixture, so it measures the panel in the app's own
+  theme (as `gui/app.py` sets it). The new tests of this change moved the
+  test into a Windows worker where it was the first GUI test. There it
+  measured Qt's native Windows look: 472 px wide against 340 px. CI run
+  50418968487 failed so twice (`platforms (windows-latest, 5/5)`). The
+  assertions are unchanged; the pattern is the one PR #384 set for layout
+  tests.
+
+## One Thermal workspace (thermal coherence review S2, 2026-12-18)
+
+The owner's choice of slice S2 changes where three commands go and the
+names of the Thermal area's pages (decisions TCW-1 and TCW-3). These
+tests now expect that; none checks less than before.
+
+- `test_workspaces.py::test_thermal_lists_each_spacecrafts_model_and_edits_it_in_the_scenario`:
+  the list's titles are `thermal_workspace.PAGES`; Edit thermal model
+  opens Thermal › Model with the spacecraft form's editor, not the
+  Scenario area.
+- `test_workspaces.py::test_thermal_analysis_is_the_shared_page_with_its_tabs_in_the_list`:
+  the Results node lists the tabs but Studies; Studies is reached by its
+  own node, and the breadcrumb reads "Thermal › Studies".
+- `test_thermal_findable.py::test_the_palette_finds_the_thermal_model_before_the_templates`:
+  the palette's entry opens Thermal › Model with the spacecraft form's
+  editor.
+- `test_thermal_findable.py::test_results_shows_the_thermal_page_too`:
+  `show_thermal_results()` shows the page in Thermal › Results.
+- `test_thermal_solve_current_model.py::test_the_window_feeds_the_editors_scenario_and_the_empty_page_buttons`:
+  the empty page's Edit thermal model shows the spacecraft's editor in
+  Thermal › Model.
+
+## Results › Relative Motion (I42-13, 2026-12-18)
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `gui/test_reports_and_settings.py::test_every_export_is_listed_never_written_at_first` | 25 exports, the names without "Relative motion" | 26 exports, "Relative motion" among the names | the new export Results › Relative Motion › Save CSV... is listed on Exports › All exports, as every export is |
+
+New: `test_relative_motion.py` (the Hill frame, Clohessy-Wiltshire,
+`rv2hill`, keep-out passes, resampling, a real template 05 run) and
+`gui/test_relative_motion_widget.py` (pair, views, keep-out setting,
+time cursor, Save CSV, empty state, the tab after the 3D View).
+
+## Sun-tracking solar arrays: the scenario hash baseline (SAD-1, 2026-12-18)
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `test_scenario_hashes.py::test_a_template_saves_and_hashes_as_recorded` | `tests/data/scenario_hashes.json` with every template at `schema_version` 10 | recorded again with every template at 11 (96 values); a check before writing confirmed that each saved text differs from the old one only on its `schema_version` line | the schema step to 11 (SAD-1), as at the steps to 6-10; no field a template uses changes |
+
+New: `test_array_drive.py` (the drive's arithmetic, the schema, the
+migration, the series and Explain, Basilisk runs of tracking, following
+a turning hub, a held array, long runs and the build journal, and the
+thermal faces), `gui/test_solar_array_drive_editor.py`.
+
+Changed: `gui/test_detached_workers.py::test_results_overview_still_shows_its_figures`
+waited until no detached worker of the whole process ran. On Windows CI a
+worker that an earlier test in the same process started was still running,
+and the wait timed out twice (Windows 4/5, after the shards moved). It now
+waits until this page's own worker is let go, as the deletion tests do.
+
+## Thermal mesh workbench (MW-01 to MW-05, 2026-12-18)
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `test_thermal_mesh.py::test_version_5_holds_the_mesh_and_lumped_sections_keep_their_version` | `THERMAL_VERSION == 5` | `THERMAL_VERSION >= 5` | the section version is 6 now (MW-01); the test's own checks (a mesh saves as version 5) are unchanged |
+| `test_thermal_schema.py::test_each_rule_names_what_is_wrong` | version 6 is refused as newer | version 7 is refused as newer | version 6 is read now (MW-01) |
+| `gui/test_field_editability.py` `NOT_IN_A_FORM` | - | the fields of `ThermalConfig.generation`, `ThermalGenerationConfig` and `ThermalGenerationPartConfig`, with their reason | new fields, set by the Generate dialog's Keep these choices, not by a form |
+
+New: `test_thermal_mesh_workbench.py` (engine and format, 18 tests) and
+`gui/test_thermal_mesh_tab.py` (the Mesh tab and the kept Generate
+choices, 8 tests).
+
+## Thermal Solve monitor (thermal coherence review S1, 2026-12-18)
+
+No existing test changed. New: `tests/test_thermal_progress.py` (the
+engine's events, bit-identical temperatures with a monitor, quiet
+heater sizing, Cancel, `on_case` and `on_failure`) and
+`tests/gui/test_thermal_solve_monitor.py` (the monitor's table, chart,
+estimate and log; the page shows the monitor during a solve, Cancel,
+picking cases, and a real solve case by case).
+
+## The Model area in the lists of every area (MWS-7, 2026-12-19)
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `gui/test_workspace.py::test_the_areas_and_what_they_hold` | the rail's areas without Model | Model is between Budgets and Thermal, its place in the workspace kit's rail table | slice M-2 adds the Model area (decision MWS-7); every area is still checked |
+| `gui/test_primary_action.py::test_every_area_shows_its_title_in_a_header_of_one_height` | the areas seen are the ten of before, and each header says the area's rail label | `model` is in the set, and each header says the area's name (`Area.name`: its title when it has one, else its label) | the new area has its header of the same height, as the test asks of every area; its header says "Spacecraft model" and its rail button "Model" (slice W0-2's `title`), so the test reaches the header text through the name |
+| `gui/test_budgets_area.py::test_the_budgets_area_follows_results_with_its_four_pages` | the areas in rail order without Model | Model between Budgets and Thermal | the new area in its rail place; Budgets is still checked after Results with Ctrl+5 |
+| `gui/test_workspace_kit.py::test_the_window_shows_the_rail_in_the_table_order_without_the_workspaces_to_come` | no workspace of RAIL_AREAS on the rail; `go.model` not registered | Model on the rail and in the Go menu in its table place; the four still to come (Orbit, Attitude, Power, Comms) not registered | the window adds the Model area itself now; the rule the test checks (table order, later slots absent until added) is the same |
+| `gui/test_workspace_kit.py::test_a_workspace_added_later_takes_its_place_on_the_rail_the_go_menu_and_the_palette` | the test added Power and Model with `add_workspace_area` | it adds Power, and reaches Model's page (added by the window) through `shell.page("model")`; every assertion on order, label, tooltip, Go command, palette and keys is kept | `add_workspace_area("model", ...)` a second time would register the area twice |
+
+New: `tests/gui/test_model_workspace.py`.
+
+## Overview orbit cards skip a body's ephemeris (2026-12-19)
+
+No existing test changed. New:
+`tests/test_run_summary.py::test_a_bodys_ephemeris_gets_no_orbit_figures_on_the_overview`
+(red before the fix: altitude cards for `ephemeris.earth`, `.moon` and
+`.sun`).
+
+## Workspace kit and rail order (workspaces review W0-2, 2026-12-19)
+
+The owner's choice D-2 puts Thermal and Software before Timeline and
+Exports, and the rail's areas now come from `gui.shell.RAIL_AREAS`
+instead of `MainWindow._AREAS` (decisions WSK-1 to WSK-3). These tests
+read the new table and expect the new order; none checks less than
+before.
+
+- `test_budgets_area.py::test_the_budgets_area_follows_results_with_its_four_pages`:
+  the rail's areas from `shell.page_areas()`, in the new order.
+- `test_workspaces.py::test_the_rail_has_thermal_and_software_before_timeline_and_exports`
+  (was `..._after_exports`): Thermal and Software come before Timeline
+  and Exports; their shortcuts are checked as before.
+- `test_shell.py::test_the_rail_follows_the_area_shown_and_keys_switch_areas`:
+  each area's shortcut and tooltip from its `RAIL_AREAS` entry, and the
+  top areas still use exactly Ctrl+1 to Ctrl+9.
+- `test_panels.py` (the keyboard test): presses each area's Ctrl+digit
+  from `RAIL_AREAS`.
+- `test_menu_bar.py::test_every_command_is_in_exactly_one_menu`: the Go
+  commands of the workspaces still to come are placed in `MENUS` before
+  they are registered; every registered command is still placed once.
+- `test_workspace.py::test_the_areas_and_what_they_hold`: the rail's
+  areas in the new order.
+- `test_form_grid.py::test_every_page_of_every_area_starts_its_content_at_one_inset`:
+  a workspace's list is flush now, as the Scenario tree, so the test
+  measures each page of the list (as it does the Scenario tree's pages),
+  not the whole area. This found Software › SIL runs 96 px too low,
+  fixed in this change.
