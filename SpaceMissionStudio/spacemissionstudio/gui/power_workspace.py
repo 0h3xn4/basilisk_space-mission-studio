@@ -1,0 +1,525 @@
+#
+#  SpaceMissionStudio
+#
+#  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+#
+#  Licensed under the EUPL
+#
+#  SPDX-License-Identifier: EUPL-1.2
+#
+#  The European Union Public Licence v. 1.2 is in the files LICENSE
+#  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+#  of every package. Third-party components, each under its own licence,
+#  are listed in THIRD_PARTY_NOTICES.
+#
+#
+#
+"""The Power area (workspaces review 2026-12, slice P-1): a spacecraft's
+power work in one place, its list in the order of the work. It is made of
+the workspace kit's pieces (:mod:`gui.workspace_kit`).
+
+* **Overview**: each spacecraft's power at a glance, a row each: what
+  describes its power ("Simulated", "Budget only", "No power model"), the
+  body-fixed panel, the flexible arrays and their drive, the battery, the
+  simulated bus load, the power budget's duty-cycle average, and from the
+  last run the lowest battery charge and the time in eclipse. **Open power
+  budget** opens the picked spacecraft's budget here; **Edit power system**
+  opens its power fields in the Scenario area.
+* **Power modes**: the power side of the picked spacecraft's equipment
+  list, read only: each powered item's power modes and the system modes
+  that use each one. The list is edited on Budgets › Equipment (**Edit
+  equipment list**), so there is one editor (decision PWR-2).
+* **Power budget**: the Budgets area's Power page itself, shown here. The
+  same widget moves (:mod:`gui.shared_tab`, the way the thermal page is in
+  Run, Results and Thermal), so it is in both places until the Budgets area
+  is folded in (slice X-1, decision PWR-1).
+
+The workspace's spacecraft picker, in its header, is the one Power modes
+and Power budget show; the Overview's table follows it and moves it.
+
+Nothing here computes anything new: the figures are the scenario's own
+fields, ``analyses.power_budget`` (the budget page's) and the recorded
+series of the last run. The pages fill only while the area shows (the
+Budgets area's rule, decision B-23).
+"""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import shiboken6
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QAction, QGuiApplication
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QStackedWidget, QToolButton, QVBoxLayout, QWidget
+
+from ..schema.budgets import powered
+from .budgets_area import PLACEHOLDER_TEXT, UNKNOWN_TEXT
+from .data_table import DataTable, Row
+from .feedback import show_toast
+from .shared_tab import SharedTab
+from .theme import SPACE, icon, set_role
+from .widgets import EmptyState, TabWidget, set_off_reason
+from .workspace_area import Workspace
+from .workspace_kit import NEEDS_FULL_ATTITUDE, OverviewPage, SpacecraftPicker, orbit_only
+
+OVERVIEW_PAGE = "Overview"
+MODES_PAGE = "Power modes"
+BUDGET_PAGE = "Power budget"
+#: The page titles in the list's order: the order of the work.
+PAGES = (OVERVIEW_PAGE, MODES_PAGE, BUDGET_PAGE)
+BUDGET_TAB = "Power"  # the Budgets area's tab whose page Power budget shows
+
+# The states of a spacecraft's power, as the Overview says them.
+SIMULATED = "Simulated"
+BUDGET_ONLY = "Budget only"
+NO_POWER = "No power model"
+NEEDS_ATTITUDE = NEEDS_FULL_ATTITUDE
+
+OVERVIEW_HEADERS = ("Spacecraft", "State", "Panel area [m²]", "Flexible arrays", "Battery [W*h]", "Bus load [W]",
+                    "Budget average [W]", "Lowest charge [%]", "Eclipse [%]")
+_OVERVIEW_NUMERIC = (2, 4, 5, 6, 7, 8)
+_RUN_COLUMNS = (7, 8)  # the columns read from the last run
+MODES_HEADERS = ("Item", "Subsystem", "Bus", "Power mode", "Average [W]", "Peak [W]", "Duty cycle [-]",
+                 "In system modes")
+_MODES_NUMERIC = (4, 5, 6)
+
+
+# -- the figures ----------------------------------------------------------------------------------------------------
+
+def _number(value: float | None, decimals: int) -> str:
+    return "" if value is None or not math.isfinite(value) else f"{value:.{decimals}f}"
+
+
+def _sourced(value) -> str:
+    """A budgets value (``schema.budgets.SourcedValue``): its number, or
+    "TBD" for a placeholder."""
+    if value is None:
+        return ""
+    known = value.known
+    return PLACEHOLDER_TEXT if known is None else f"{known:.2f}"
+
+
+def power_state(scenario, spacecraft) -> tuple[str, str]:
+    """What describes ``spacecraft``'s power, and why, for its tooltip."""
+    budgeted = spacecraft.budgets is not None and any(powered(item) for item in spacecraft.budgets.equipment)
+    if spacecraft.power is not None:
+        return SIMULATED, "The run simulates its solar panels, bus load and battery (Scenario › Spacecraft)."
+    if budgeted:
+        return BUDGET_ONLY, ("Its equipment list has power modes, so it has a power budget, but the run simulates "
+                             "no power for it. Edit power system gives it a power system.")
+    if orbit_only(scenario):
+        return NEEDS_ATTITUDE, ("Orbit only simulates no attitude, which the solar panels' power follows. Switch the "
+                                "scenario to Full attitude to simulate power.")
+    return NO_POWER, "No power system and no equipment list with power modes. Edit power system adds one."
+
+
+def arrays_text(spacecraft) -> tuple[str, str]:
+    """The flexible solar arrays that make power ("2, Sun-tracking"), and
+    their names for the tooltip; "" for none."""
+    arrays = [array for array in spacecraft.solar_arrays if array.generates_power]
+    if not arrays:
+        return "", ""
+    drives = {"sun_tracking": "Sun-tracking", "fixed": "fixed"}
+    kinds = sorted({drives.get(array.drive, array.drive) for array in arrays})
+    names = ", ".join(f"{array.name} ({drives.get(array.drive, array.drive)}, "
+                      f"{array.span_m * array.width_m:.2f} m²)" for array in arrays)
+    return f"{len(arrays)}, {' and '.join(kinds)}", names
+
+
+def budget_average_w(spacecraft) -> tuple[str, str]:
+    """The power budget's duty-cycle average source power with margins
+    [W] (Power budget's bold row), and a tooltip; "" without a budget,
+    "unknown" when a value it needs is missing."""
+    section = spacecraft.budgets
+    if section is None or not any(powered(item) for item in section.equipment):
+        return "", ""
+    from ..analyses.power_budget import power_budget
+
+    try:
+        average = power_budget(spacecraft).duty_cycle_average()
+    except (ValueError, ArithmeticError, KeyError):  # a section the editor holds mid-edit: no figure, no crash
+        return UNKNOWN_TEXT, "The budget cannot be computed from the section as it is."
+    if average is None:
+        return "", ("No duty-cycle average: the system modes' duty cycles do not add up to 1. Power budget shows "
+                    "each mode.")
+    value = average.source_margined_w
+    if value is None:
+        return UNKNOWN_TEXT, "A value the budget needs is missing or TBD: Power budget says which."
+    return f"{value:.2f}", "The duty-cycle average source power with margins (Power budget)"
+
+
+def lowest_charge_percent(result, spacecraft: str, capacity_wh: float | None) -> float | None:
+    """The lowest battery charge of ``spacecraft`` in ``result``, as a
+    percentage of ``capacity_wh``; None when the run recorded none."""
+    series = result.series.get(f"{spacecraft}.battery_charge") if result is not None else None
+    if series is None or not series.data.shape[0] or not capacity_wh:
+        return None
+    values = series.data[:, 0]
+    values = values[np.isfinite(values)]
+    return float(values.min()) / capacity_wh * 100.0 if values.size else None  # [%]
+
+
+def eclipse_percent(result, spacecraft: str) -> float | None:
+    """The share of ``spacecraft``'s run time in eclipse [%]: the samples
+    whose illumination factor is below 1, each counting from midway after
+    the sample before to midway before the next (the eclipses' own rule,
+    ``engine.events``); None when the run recorded no illumination."""
+    series = result.series.get(f"{spacecraft}.eclipse.illumination_factor") if result is not None else None
+    if series is None or series.time_s.size < 2:
+        return None
+    time_s = np.asarray(series.time_s, dtype=float)  # [s]
+    values = series.data[:, 0]
+    middles = (time_s[1:] + time_s[:-1]) / 2.0  # [s]
+    weights = np.diff(np.concatenate(([time_s[0]], middles, [time_s[-1]])))  # [s] each sample's share
+    finite = np.isfinite(values)
+    total = float(weights[finite].sum())
+    if total <= 0.0:
+        return None
+    return float(weights[finite & (values < 1.0)].sum()) / total * 100.0  # [%]
+
+
+def overview_rows(scenario, run=None) -> list[Row]:
+    """A row per spacecraft of ``scenario``; ``run``: (the scenario as run,
+    its result, its label "Run 3") or None, for the last two columns."""
+    rows = []
+    run_scenario, result, label = run if run is not None else (None, None, "")
+    for spacecraft in scenario.spacecraft if scenario is not None else []:
+        state, why = power_state(scenario, spacecraft)
+        power = spacecraft.power
+        arrays, array_names = arrays_text(spacecraft)
+        budget, budget_tip = budget_average_w(spacecraft)
+        ran = next((sc for sc in run_scenario.spacecraft if sc.name == spacecraft.name), None) \
+            if run_scenario is not None else None
+        capacity = ran.power.battery_capacity_wh if ran is not None and ran.power is not None else None
+        lowest = lowest_charge_percent(result, spacecraft.name, capacity) if ran is not None else None
+        eclipse = eclipse_percent(result, spacecraft.name) if ran is not None else None
+        tooltips = {1: why}
+        if array_names:
+            tooltips[3] = array_names
+        if budget_tip:
+            tooltips[6] = budget_tip
+        if power is not None:
+            tooltips[2] = f"Body-fixed panel, efficiency {power.panel_efficiency:g}"
+            tooltips[4] = f"Capacity; charged to {power.battery_initial_soc * 100:.0f} % at the start"
+            tooltips[5] = "The constant housekeeping load the run simulates"
+        if label:
+            tooltips[7] = f"{label}: the battery's lowest stored energy, of its capacity"
+            tooltips[8] = f"{label}: the share of the run's time in the Earth's (or a body's) shadow"
+        rows.append(Row([spacecraft.name, state,
+                         _number(power.panel_area_m2, 2) if power is not None else "",
+                         arrays,
+                         _number(power.battery_capacity_wh, 1) if power is not None else "",
+                         _number(power.bus_idle_power_w, 2) if power is not None else "",
+                         budget, _number(lowest, 1), _number(eclipse, 1)],
+                        tooltips=tooltips, muted=frozenset({1} if state != SIMULATED else ())))
+    return rows
+
+
+def modes_rows(spacecraft) -> list[Row]:
+    """A row per power mode of each powered item of ``spacecraft``'s
+    equipment list, with the system modes that put the item in it."""
+    section = spacecraft.budgets if spacecraft is not None else None
+    rows = []
+    for item in section.equipment if section is not None else []:
+        for mode in item.power_modes:
+            used = [system.name for system in section.modes if system.units.get(item.name) == mode.name]
+            peak = mode.peak_w
+            rows.append(Row([item.name, item.subsystem, item.bus, mode.name, _sourced(mode.average_w),
+                             _sourced(peak) if peak is not None else _sourced(mode.average_w),
+                             f"{mode.duty_cycle:g}", ", ".join(used)],
+                            tooltips={5: "No peak given: the average"} if peak is None else {},
+                            muted=frozenset({5}) if peak is None else frozenset()))
+    return rows
+
+
+# -- the pages ------------------------------------------------------------------------------------------------------
+
+class PowerOverviewPage(OverviewPage):
+    """Each spacecraft's power at a glance (the kit's Overview page)."""
+
+    edit_requested = Signal(str)  # Edit power system: the spacecraft's power fields in the Scenario area
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        self._run = None
+        super().__init__("Each spacecraft's power: what the run simulates and what its power budget says. The last "
+                         "two columns are from the last run. Open power budget shows the picked spacecraft's budget "
+                         "here; then Power modes lists its equipment's power modes.", "Open power budget",
+                         OVERVIEW_HEADERS, lambda scenario: overview_rows(scenario, self._run), _OVERVIEW_NUMERIC,
+                         open_tip=lambda name: f"Show the power budget of {name} under Power › Power budget.",
+                         parent=parent)
+        self.edit_button = QPushButton("Edit power system")
+        self.edit_button.clicked.connect(self._on_edit)
+        self.commands.insertWidget(1, self.edit_button)
+        self.table.row_chosen.connect(self._refresh_edit)
+        self._refresh_edit()
+
+    def set_run(self, run) -> None:
+        """``run``: (the scenario as run, its result, its label) or None."""
+        self._run = run
+
+    def set_scenario(self, scenario) -> None:
+        super().set_scenario(scenario)
+        self._refresh_edit()
+
+    def _refresh_edit(self, *_args) -> None:
+        if not hasattr(self, "edit_button"):
+            return  # the base class fills the table before the button exists
+        name = self.picked()
+        set_off_reason(self.edit_button, name is not None,
+                       "Off: pick a spacecraft in the table." if self.names() else "Off: the scenario has no spacecraft.")
+        if name is not None:
+            self.edit_button.setToolTip(f"Open the power fields of {name} in Scenario › Spacecraft › {name}.")
+
+    def _on_edit(self) -> None:
+        name = self.picked()
+        if name is not None:
+            self.edit_requested.emit(name)
+
+
+class PowerModesPage(QWidget):
+    """The power side of the picked spacecraft's equipment list, read only
+    (decision PWR-2): a row per power mode of each powered item.
+    **Edit equipment list** asks for Budgets › Equipment."""
+
+    equipment_requested = Signal(str)  # the spacecraft whose equipment list to edit
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._name = ""
+        layout = QVBoxLayout(self)
+        layout.setSpacing(SPACE["sm"])
+        top = QHBoxLayout()
+        top.setSpacing(SPACE["sm"])
+        self.title_label = set_role(QLabel("Power modes"), role="section-title")
+        top.addWidget(self.title_label)
+        top.addStretch(1)
+        self.edit_button = QPushButton("Edit equipment list")
+        self.edit_button.clicked.connect(lambda: self.equipment_requested.emit(self._name))
+        top.addWidget(self.edit_button)
+        layout.addLayout(top)
+        self.intro_label = set_role(QLabel("Each powered item's power modes, and the system modes that put it in "
+                                           "each. The power budget adds them up per system mode."), tone="secondary")
+        self.intro_label.setWordWrap(True)
+        layout.addWidget(self.intro_label)
+        self.stack = QStackedWidget()
+        self.empty_state = EmptyState("No spacecraft")
+        self.empty_state.button.clicked.connect(lambda: self.equipment_requested.emit(self._name))
+        self.stack.addWidget(self.empty_state)
+        self.table = DataTable("No item of the equipment list has a power mode.")
+        self.table.view.setAccessibleName("Power modes of the equipment")
+        self.stack.addWidget(self.table)
+        layout.addWidget(self.stack, 1)
+        self.note_label = set_role(QLabel(), role="caption")
+        self.note_label.setWordWrap(True)
+        layout.addWidget(self.note_label)
+        self.set_spacecraft(None)
+
+    def set_spacecraft(self, spacecraft) -> None:
+        """Show ``spacecraft``'s power modes (None: no spacecraft)."""
+        self._name = spacecraft.name if spacecraft is not None else ""
+        section = spacecraft.budgets if spacecraft is not None else None
+        self.title_label.setText(f"Power modes of {self._name}" if self._name else "Power modes")
+        set_off_reason(self.edit_button, bool(self._name), "Off: the scenario has no spacecraft.")
+        if spacecraft is None:
+            self.empty_state.set_text("No spacecraft", "The scenario has no spacecraft. Add one in Scenario › "
+                                                       "Spacecraft.")
+            self.stack.setCurrentWidget(self.empty_state)
+            self.note_label.setText("")
+            return
+        if section is None:
+            self.empty_state.set_text("No equipment list", f"{self._name} has no budgets section, so no item has a "
+                                      "power mode. Add one on Budgets › Equipment.", "Edit equipment list")
+            self.stack.setCurrentWidget(self.empty_state)
+            self.note_label.setText("")
+            return
+        self.table.set_table(MODES_HEADERS, modes_rows(spacecraft), numeric=_MODES_NUMERIC, stretch=len(MODES_HEADERS) - 1)
+        self.stack.setCurrentWidget(self.table)
+        unpowered = [item.name for item in section.equipment if not powered(item)]
+        self.note_label.setText(
+            f"{len(unpowered)} item{'' if len(unpowered) == 1 else 's'} with no power mode, in the mass budget only: "
+            f"{', '.join(unpowered)}." if unpowered else "")
+
+    def spacecraft_name(self) -> str:
+        return self._name
+
+
+class PowerWorkspace(Workspace):
+    """The Power area's pages: Overview, Power modes and Power budget, with
+    the spacecraft picker of the header. :meth:`share_budget` makes Power
+    budget show the Budgets area's Power page."""
+
+    edit_requested = Signal(str)  # Edit power system for a spacecraft
+    equipment_requested = Signal(str)  # Edit equipment list for a spacecraft
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__("Power", parent)
+        self._scenario = None  # validated, or None
+        self._draft = None  # as edited, valid or not
+        self._run = None
+        self._stale = True  # a scenario came while the area was not shown: shown, it fills
+        self.budget_share: SharedTab | None = None
+        self.budget_page = None  # the Budgets area's Power page (budgets_area.PowerPage), share_budget
+        self._budgets = None
+        self._budget_copy_button: QToolButton | None = None  # the Budgets area's Copy on the shared page
+        self._copy_button: QToolButton | None = None  # this area's Copy on the shared page
+        self.picker = SpacecraftPicker("The spacecraft whose power modes and power budget the pages show")
+        self.add_header(self.picker)
+        self.overview_page = PowerOverviewPage()
+        self.overview_item = self.add_page(OVERVIEW_PAGE, self.overview_page)
+        self.modes_page = PowerModesPage()
+        self.modes_item = self.add_page(MODES_PAGE, self.modes_page)
+        self.budget_holder = TabWidget()  # the place of the shared Power page here, without a tab bar
+        self.budget_holder.setObjectName("powerBudgetHolder")
+        self.budget_holder.tabBar().hide()  # one page: the list names it
+        self.budget_holder.setDocumentMode(True)
+        self.budget_item = self.add_page(BUDGET_PAGE, self.budget_holder)
+        # Copy as CSV of the page while it is here: the Budgets area's own copies the page shown there.
+        self.copy_action = QAction(icon("file-output", "text.secondary"), "Copy as CSV", self)
+        self.copy_action.setToolTip("Copy the power budget of the spacecraft shown as CSV")
+        self.copy_action.triggered.connect(self.copy_csv)
+        self.picker.picked_changed.connect(self._on_picked)
+        self.overview_page.table.row_chosen.connect(self._on_overview_row)
+        self.overview_page.open_requested.connect(self.show_budget)
+        self.overview_page.edit_requested.connect(self.edit_requested)
+        self.modes_page.equipment_requested.connect(self._on_equipment_requested)
+
+    # -- building ------------------------------------------------------------------------------------------------
+
+    def share_budget(self, budgets_views) -> SharedTab:
+        """Power budget shows ``budgets_views``' Power page (the Budgets
+        area's tabs): the page moves here when Power budget shows and back
+        when its Budgets tab does (decision PWR-1)."""
+        page = budgets_views.power_page
+        self._budgets, self.budget_page = budgets_views, page
+        share = SharedTab(page, BUDGET_TAB, [(budgets_views, budgets_views.indexOf(page)), (self.budget_holder, 0)],
+                          parent=self)
+        share.moved.connect(self._on_budget_moved)
+        self.budget_share = share
+        copy_button = QToolButton()  # as the Budgets area's own Copy button (budgets_area._text_button)
+        copy_button.setDefaultAction(self.copy_action)
+        copy_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        copy_button.setAccessibleName(self.copy_action.text())
+        copy_button.setVisible(False)
+        page.top_row.addWidget(copy_button)
+        self._copy_button = copy_button
+        self._budget_copy_button = getattr(page, "copy_button", None)
+        return share
+
+    # -- the scenario and the run ------------------------------------------------------------------------------------
+
+    def set_scenario(self, scenario, draft=None) -> None:
+        """``scenario``: the edited scenario when it validates, else None;
+        ``draft``: the scenario as edited, valid or not (its spacecraft
+        names; the power modes)."""
+        self._scenario = scenario
+        self._draft = draft if draft is not None else scenario
+        names = [sc.name for sc in self._draft.spacecraft] if self._draft is not None else []
+        self.picker.update_names(names)
+        self.refresh()
+
+    def set_run(self, scenario, result, label: str = "") -> None:
+        """The last run (None, None: no run) for the Overview's last two columns."""
+        self._run = (scenario, result, label) if result is not None and scenario is not None else None
+        self.overview_page.set_run(self._run)
+        self.refresh()
+
+    def scenario(self):
+        return self._scenario
+
+    def picked_spacecraft(self) -> str:
+        return self.picker.picked()
+
+    def refresh(self) -> None:
+        """The pages from the scenario, now while the area shows, else when it
+        is shown next (the Budgets area's rule, decision B-23)."""
+        if not self.isVisible():
+            self._stale = True
+            return
+        self._stale = False
+        self.overview_page.set_scenario(self._scenario if self._scenario is not None else self._draft)
+        self.overview_page.pick(self.picker.picked())
+        self.modes_page.set_spacecraft(self._named(self._draft, self.picker.picked()))
+        self._fill_budget()
+
+    def showEvent(self, event) -> None:  # noqa: N802 -- Qt API name
+        super().showEvent(event)
+        if self._stale:
+            QTimer.singleShot(0, self, self._refresh_if_stale)
+
+    def _refresh_if_stale(self) -> None:
+        if self._stale:
+            self.refresh()
+
+    @staticmethod
+    def _named(scenario, name: str):
+        if scenario is None:
+            return None
+        return next((sc for sc in scenario.spacecraft if sc.name == name), None)
+
+    # -- the spacecraft picked -------------------------------------------------------------------------------------
+
+    def _on_picked(self, name: str) -> None:
+        if self.overview_page.picked() != name:
+            self.overview_page.pick(name)
+        if self.isVisible():
+            self.modes_page.set_spacecraft(self._named(self._draft, name))
+            self._fill_budget()
+        else:
+            self._stale = True
+
+    def _on_overview_row(self, *_args) -> None:
+        name = self.overview_page.picked()
+        if name and name != self.picker.picked():
+            self.picker.pick(name)
+
+    def show_budget(self, name: str = "") -> None:
+        """Power budget, for spacecraft ``name`` (the one picked when empty)."""
+        if name:
+            self.picker.pick(name)
+        self.tree.setCurrentItem(self.budget_item)
+
+    def show_modes(self, name: str = "") -> None:
+        if name:
+            self.picker.pick(name)
+        self.tree.setCurrentItem(self.modes_item)
+
+    def _on_equipment_requested(self, name: str) -> None:
+        self.equipment_requested.emit(name or self.picker.picked())
+
+    # -- the shared Power page ---------------------------------------------------------------------------------------
+
+    def holds_budget(self) -> bool:
+        page = self.budget_page
+        return page is not None and shiboken6.isValid(page) and self.budget_holder.indexOf(page) >= 0
+
+    def _on_budget_moved(self) -> None:
+        """The Power page moved: here, it shows the picked spacecraft and this
+        area's Copy; back in Budgets, that area's spacecraft and Copy."""
+        here = self.holds_budget()
+        self._copy_button.setVisible(here)
+        if self._budget_copy_button is not None and shiboken6.isValid(self._budget_copy_button):
+            self._budget_copy_button.setVisible(not here)
+        if here:
+            self._fill_budget()
+        elif self._budgets is not None and shiboken6.isValid(self._budgets):
+            self._budgets.refresh()  # its own spacecraft again (filled while the area shows)
+
+    def _fill_budget(self) -> None:
+        """The Power page, while it is here, for the picked spacecraft."""
+        if not self.holds_budget():
+            return
+        name = self.picker.picked()
+        valid = self._named(self._scenario, name)
+        invalid = self._scenario is None and self._named(self._draft, name) is not None
+        self.budget_page.set_spacecraft(valid, self._scenario, invalid)
+
+    def copy_csv(self) -> str:
+        """The power budget shown here, as CSV, to the clipboard. Returns the text copied."""
+        text = self.budget_page.csv_text() if self.holds_budget() else ""
+        if not text:
+            show_toast(self.window(), "Nothing to copy on this page yet.", kind="info")
+            return ""
+        QGuiApplication.clipboard().setText(text)
+        show_toast(self.window(), "Copied the power budget as CSV.")
+        return text
