@@ -84,7 +84,8 @@ def test_the_areas_and_what_they_hold(window):
     Help opens the manual; Explain is the
     Scenario tree's first node, Overview (M4b)."""
     assert [area.label for area in window.shell.page_areas()] == [
-        "Home", "Scenario", "Run", "Results", "Budgets", "Thermal", "Software", "Timeline", "Exports", "Settings"]
+        "Home", "Scenario", "Run", "Results", "Budgets", "Power", "Thermal", "Software", "Timeline", "Exports",
+        "Settings"]
     assert window.shell.areas["help"].page is None and window.shell.areas["help"].action is window.manual_action
     assert window.shell.page("home").content is window.load_scenario_widget
     assert [path for path, _page in window.scenario_editor.page_tree.paths()] == [
@@ -105,6 +106,7 @@ def test_the_areas_and_what_they_hold(window):
     assert _tab_texts(window.reports_views) == ["All exports"]
     assert window.shell.page("software").content is window.software_workspace  # SW-10
     assert window.shell.page("thermal").content is window.thermal_workspace  # R2
+    assert window.shell.page("power").content is window.power_workspace  # workspaces review P-1
     assert window.side_dock.widget() is window.inspector_widget
     assert window.scenario_editor.page_tree.item_of(window.scenario_explainer_widget) is window.overview_item
     assert window.current_view() is window.scenario_editor  # opening a template shows the editor

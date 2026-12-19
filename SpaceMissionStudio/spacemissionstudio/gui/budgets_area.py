@@ -1315,7 +1315,8 @@ class PowerPage(QWidget):
 
     def set_copy_action(self, action: QAction) -> None:
         self.copy_action = action
-        self.top_row.addWidget(_text_button(action))
+        self.copy_button = _text_button(action)  # hidden while the Power area shows the page (power_workspace)
+        self.top_row.addWidget(self.copy_button)
 
     def set_spacecraft(self, sc, scenario=None, invalid: bool = False) -> None:
         """Show ``sc``'s power budget; ``invalid``: the scenario does not

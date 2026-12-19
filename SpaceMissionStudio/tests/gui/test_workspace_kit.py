@@ -88,18 +88,19 @@ def test_the_rail_table_is_in_the_order_of_the_work_with_one_shortcut_each():
 def test_the_window_shows_the_rail_in_the_table_order_without_the_workspaces_to_come(window):
     """The window's rail and Go menu follow RAIL_AREAS; the workspaces
     still to come have no button and no registered Go command yet, but
-    their place in MENUS."""
+    their place in MENUS. Power is on the rail (slice P-1)."""
     from spacemissionstudio.gui.menu_bar import command_ids
     from spacemissionstudio.gui.shell import RAIL_AREAS
 
     assert [area.id for area in window.shell.page_areas()] == [
-        "home", "scenario", "run", "results", "budgets", "thermal", "software", "timeline", "reports", "settings"]
+        "home", "scenario", "run", "results", "budgets", "power", "thermal", "software", "timeline", "reports",
+        "settings"]
     rail = window.shell.rail
     top = [rail._top.itemAt(i).widget() for i in range(rail._top.count())]
-    assert top == [rail.buttons[a] for a in ("home", "scenario", "run", "results", "budgets", "thermal", "software",
-                                             "timeline", "reports")]
+    assert top == [rail.buttons[a] for a in ("home", "scenario", "run", "results", "budgets", "power", "thermal",
+                                             "software", "timeline", "reports")]
     go = [action.objectName() for action in window.menus["Go"].actions() if action.objectName().startswith("go.")]
-    assert go == [f"go.{slot.id}" for slot in RAIL_AREAS if not slot.later]
+    assert go == [f"go.{slot.id}" for slot in RAIL_AREAS if not slot.later or slot.id in window.shell.areas]
     assert all(f"go.{slot.id}" in command_ids() for slot in RAIL_AREAS)
     assert "go.model" not in window.commands
 
@@ -112,8 +113,8 @@ def test_a_workspace_added_later_takes_its_place_on_the_rail_the_go_menu_and_the
     the tooltip and the Go command the full name."""
     from PySide6.QtCore import Qt
 
-    power, model = _content(), _content()
-    window.add_workspace_area("power", power)
+    assert "power" in window.shell.areas  # the Power area (slice P-1) is on the rail from the window's build
+    model = _content()
     page = window.add_workspace_area("model", model)
     assert page.content is model and page.title_label.text() == "Spacecraft model"
     with pytest.raises(ValueError):

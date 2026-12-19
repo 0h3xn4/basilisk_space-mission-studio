@@ -202,7 +202,7 @@ def test_every_area_shows_its_title_in_a_header_of_one_height(window, qtbot, ope
         assert page.title_label.isVisible() and page.title_label.text() == area.label
         seen[area.id] = page.title_bar.height()
     assert set(seen) == {"home", "scenario", "run", "results", "budgets", "timeline", "reports", "thermal", "software",
-                         "settings"}
+                         "settings", "power"}  # Power: workspaces review P-1
     assert set(seen.values()) == {AREA_HEADER_HEIGHT}
 
 

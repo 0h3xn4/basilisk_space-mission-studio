@@ -94,6 +94,7 @@ from .software_workspace import SoftwareWorkspace
 from .thermal_widget import ThermalWidget
 from .thermal_workspace import ThermalWorkspace
 from .pipeline_view import PipelineView
+from .main_window_power import add_power_area, build_power_area
 from .plan_widget import PlanWidget
 from .scenario_explainer_widget import ScenarioExplainerWidget
 from .settings_page import SettingsPage
@@ -641,6 +642,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.budgets_views.add_propellant(budget_scroll, self.budget_widget)
         self.budgets_views.budgets_edited.connect(self._on_budgets_edited)
         self.budgets_views.spacecraft_changed.connect(self._on_budgets_spacecraft_changed)
+        self.power_workspace = build_power_area(self)  # its Power budget is Budgets › Power, shared (P-1)
         # Views that can open in a window of their own (gui.breakout; 2.12.0, decision "Breakout windows"):
         # the same widget moves, so nothing is built twice. They open docked ("Calm by default").
         # The 2D map sits in the 3D View, beside the globe, and opens in its own window on its own (Q3).
@@ -1311,6 +1313,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.breakouts.changed.connect(self.thermal_workspace.refresh_tab_bars)
         self.load_scenario_widget.learn_hidden.connect(self.settings_page.refresh_home_choices)
         self.settings_page.learn_shown_changed.connect(self.load_scenario_widget.show_learn)
+        add_power_area(self)  # the Power area on the rail (workspaces review P-1)
         self._refresh_breadcrumbs()
         self._on_run_mode_changed()  # the Run area's mode button has its text too
 
@@ -1552,8 +1555,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                 names.insert(0, item.text(0))
                 item = item.parent()
             parts += names
-        elif area_id in ("thermal", "software"):
-            parts += (self.thermal_workspace if area_id == "thermal" else self.software_workspace).current_path()
+        elif isinstance(self.shell.page(area_id).content, Workspace):  # Thermal, Software, the subject workspaces
+            parts += self.shell.page(area_id).content.current_path()
         elif area_id in ("results", "run", "budgets", "reports"):
             tabs = {"results": self.results_views, "run": self.run_views, "budgets": self.budgets_views,
                     "reports": self.reports_views}[area_id]
@@ -2456,8 +2459,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.thermal_widget.set_scenario(scenario)  # Solve solves the editor's thermal model (thermal review TH-01)
         self.budget_widget.set_scenario(scenario)
         # The Budgets area edits the section of a scenario that does not validate too.
-        self.budgets_views.set_scenario(scenario, scenario if scenario is not None
-                                        else self.scenario_editor.draft_scenario())
+        draft = scenario if scenario is not None else self.scenario_editor.draft_scenario()
+        self.budgets_views.set_scenario(scenario, draft)
         self.design_checks_widget.set_scenario(scenario, self._current_path.parent if self._current_path else None)
         self.lifetime_widget.reentry_section.set_scenario(
             scenario, self._current_path.parent if self._current_path else None)
@@ -2466,6 +2469,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # Thermal › Overview's table, Model's spacecraft and the workflow strip (thermal coherence S2).
         self.thermal_workspace.set_scenario(scenario, problems=scenario is None and self._scenario_open)
         self._thermal_strip_later()
+        self.power_workspace.set_scenario(scenario, draft)  # filled when shown (P-1)
         # Run > Pipeline builds it without a run when the page shows (TR-R2-17).
         self.pipeline_view.set_scenario(scenario, str(self._current_path.parent) if self._current_path else None)
         self._update_monte_carlo_tab(scenario)
