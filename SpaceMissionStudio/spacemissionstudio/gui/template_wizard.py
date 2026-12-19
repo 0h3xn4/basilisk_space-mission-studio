@@ -2033,7 +2033,7 @@ _SPECS: dict[str, TemplateWizardSpec] = {
         pages=[
             WizardPageSpec(
                 title="Thermal",
-                intro="Run › Thermal solves the cases on the run and shows what these change.",
+                intro="Thermal › Solve solves the cases on the run and shows what these change.",
                 fields=[
                     WizardField(
                         "Safe-mode avionics power", "What the avionics dissipate in the cold safe-mode case.",
@@ -2044,7 +2044,7 @@ _SPECS: dict[str, TemplateWizardSpec] = {
                         "Battery heater A", "The power of the battery's main thermostatic heater.",
                         lambda s: _heater(s, "battery heater A").power_w,
                         lambda s, v: setattr(_heater(s, "battery heater A"), "power_w", v),
-                        0.0, 50.0, decimals=1, step=1.0, suffix=" W", hint="Run › Thermal sizes it",
+                        0.0, 50.0, decimals=1, step=1.0, suffix=" W", hint="Thermal › Solve sizes it",
                     ),
                 ],
             ),
@@ -2057,7 +2057,7 @@ _SPECS: dict[str, TemplateWizardSpec] = {
         pages=[
             WizardPageSpec(
                 title="Thermal studies",
-                intro="Run › Thermal solves the cases; its Studies run the Monte Carlo set here.",
+                intro="Thermal › Solve solves the cases; Thermal › Studies runs the Monte Carlo set here.",
                 fields=[
                     WizardField(
                         "Battery isolators", "The conductance from the bus to the battery, through its isolators.",
