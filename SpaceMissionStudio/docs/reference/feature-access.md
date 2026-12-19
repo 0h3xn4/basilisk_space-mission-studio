@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 217 |
+| OK | 219 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 236 |
+| All | 238 |
 
 The audit fixed these items:
 
@@ -162,6 +162,7 @@ targets from a CSV or GeoJSON file.
 | Feature | GUI path | Manual | Test | Status |
 |---|---|---|---|---|
 | The 3D model editor | Tools › 3D Model... (`tools.model_3d`); **Scenario** header › 3D Model... | [§15](../../USER_MANUAL.md#a-3d-model-of-the-spacecraft) | `tests/gui/test_model_editor.py` | OK |
+| The 3D model editor as pages of the main window | Go › Go to Spacecraft model (`go.model`, `Ctrl+Shift+1`) › Parts, Mass properties, ..., Use; the rail's **Model** | [3D model](../user-manual/3d-model.md) | `tests/gui/test_model_workspace.py` | OK |
 | Parts, meshes (.obj), materials, faces | 3D Model... › its tabs | [3D model](../user-manual/3d-model.md) | `tests/gui/test_model_editor_window.py` | OK |
 | Mounted equipment | 3D Model... › Equipment | [Model analyses](../user-manual/model-analyses.md) | `tests/gui/test_model_analyses_pages.py` | OK |
 | Apply the model's mass properties | **3D model** › Apply the model | [§15](../../USER_MANUAL.md#a-3d-model-of-the-spacecraft) | `tests/gui/test_model_editor.py` | OK |
@@ -175,7 +176,7 @@ targets from a CSV or GeoJSON file.
 | Feature | GUI path | Manual | Test | Status |
 |---|---|---|---|---|
 | The Budgets area | Go › Go to Budgets (`go.budgets`, `Ctrl+5`) | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
-| The attitude area: each spacecraft's attitude, the pointing budget | Go › Go to Attitude and pointing (`go.attitude`, `Ctrl+Shift+3`) › Overview, Pointing budget | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_attitude_workspace.py` | OK |
+| The attitude area: each spacecraft's attitude, the pointing budget, the control margins | Go › Go to Attitude and pointing (`go.attitude`, `Ctrl+Shift+3`) › Overview, Pointing budget, Control margins | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_attitude_workspace.py` | OK |
 | Add an equipment item | Tools › Budgets › Add equipment item (`budgets.add_item`, `Ctrl+Shift+N`) | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
 | Remove an equipment item | Tools › Budgets › Remove equipment item (`budgets.remove_item`, `Ctrl+Del`) | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
 | Copy a budget as CSV | Tools › Budgets › Copy as CSV (`budgets.copy_csv`, `Ctrl+Shift+C`) | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
@@ -372,7 +373,7 @@ result in another way. No command is CLI only (FA-15).
 | `check-design` | `--spacecraft` `--samples` `--explain` `--out` `--tables` | **Run › Design Checks**: Check, Save...; each finding's rule; the samples are the parameter in **Scenario › Assumptions** | `tests/test_design_checks.py` | OK |
 | `budgets` | `--spacecraft` `--csv` `--explain` `--pointing` `--run` `--store` | **Budgets › Power**, **Mass**; **Attitude › Pointing budget**; Copy as CSV; the findings with their rules; **Measured from Run N** (the last run; `--run` reads a saved run, `--store` the run store) | `tests/test_budgets_import_and_cli.py` | OK |
 | `wheel-jitter` | `--spacecraft` `--run` `--speed` `--spectrum` | **Attitude › Pointing budget › Add Wheel Jitter** (the estimate per wheel; the check run is for the command line, its result is the same within a few per cent) | `tests/test_wheel_jitter.py` | OK |
-| `model-analyses` | `--spacecraft` `--out` `--tables` | **Results › Model Analyses** › Save... | `tests/test_run_analyses.py` | OK |
+| `model-analyses` | `--spacecraft` `--out` `--tables` `--wheel-margin` | **Results › Model Analyses** › Save...; Margin on the cyclic momentum (`--wheel-margin`) | `tests/test_run_analyses.py` | OK |
 | `thermal` | `--spacecraft` `--case` `--no-sizing` `--out` `--tables` `--generate` `--replace` `--element-size` `--sweep` `--sensitivity` `--relative` `--monte-carlo` | **Run › Thermal**: the case, Size the heaters, Save..., Studies; Thermal model › Generate from the 3D model | `tests/test_thermal_studies.py` | OK |
 | `plan opportunities` | `--geometry` `--from-run` `--csv` | **Run › Plan** › Plan (Geometry from the last run); the windows on the Timeline and in Export... | `tests/test_operations_opportunities.py` | OK |
 | `plan schedule` | `--geometry` `--from-run` `--seed` `--iterations` `--plan-out` `--out` | **Run › Plan** › Plan, Save plan..., Export...; the seed and iterations are on **Scenario › Operations › Scheduler** | `tests/test_operations_scheduler.py` | OK |
@@ -383,6 +384,7 @@ result in another way. No command is CLI only (FA-15).
 | `plan compare` | `--out` | **Run › Plan** › Compare with... | `tests/test_operations_phase3.py` | OK |
 | `reentry` | `--spacecraft` `--population-density` `--out` | **Run › End of Life › Re-entry casualty (preliminary)**: Population density, Save... | `tests/test_reentry.py` | OK |
 | `budget` | `--spacecraft` `--run` `--launch-delays` `--altitudes` `--out` `--explain` | **Budgets › Propellant**: Compute budget (after a run for orbit control), Launch delays, Altitude trade, Show calculation, Copy as CSV. `--out` (JSON) is for scripts | `tests/test_propellant_budget.py` | OK |
+| `control-margins` | `--spacecraft` `--gains-only` `--max-gain` `--min-gain` `--out` | **Attitude › Control margins**: Spacecraft, Gains from ... to ..., Run the test, Save...; the read-out shows without a run (`--gains-only`) | `tests/gui/test_attitude_control_tools.py` | OK |
 | `link-budget` | `--spacecraft` `--station` `--range-km` `--elevation-deg` `--pointing-deg` `--explain` `--out` | Tools › Link budget at a geometry... (Results › Dashboard › What if...): Spacecraft, Ground station, Range or the orbit's slant range, Elevation, Pointing error; Show calculation (`--explain`). `--out` (JSON) is for scripts | `tests/gui/test_cli_features_gui.py::test_the_link_budget_window_gives_link_budgets_numbers` | OK |
 | `network` | `--offline` | **Settings › Network** › Work offline | `tests/test_network.py` | OK |
 | `kernels-status` | none | Tools › Check reference data; Tools › Reference Data... › Download... | `tests/test_cli.py` | OK |

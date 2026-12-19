@@ -35,6 +35,7 @@ brightness tables. Each names the series of the run it was read from.
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -173,7 +174,8 @@ class RunReport:
     #: ``momentum/needed/<axis>``, ``momentum/wheels/<axis>``, ``momentum/max``,
     #: ``blinding/<item>/percent|minutes``, ``obstruction/<station>/pass_minutes|obstructed_minutes``,
     #: ``shading/<cells>/mean|max``, ``exposure/<face>/ao_fluence|sun_hours|erosion`` and
-    #: ``brightness/<site>/visible_minutes|brightest``.
+    #: ``brightness/<site>/visible_minutes|brightest``; the actuator sizing's
+    #: ``sizing/secular|cyclic|needed|dumps/<axis>`` and ``sizing/dipole``.
     traces: dict = field(default_factory=dict, compare=False, repr=False)
 
     def findings(self) -> list:
@@ -442,6 +444,86 @@ def _momentum_traces(prefix: str, budget, sc) -> dict:
         inputs=tuple(Quantity(f"momentum at t_k = {t[k]:g} s, {axis}", f"H_{axis}", float(momentum[k, i]),
                               "[N*m*s]", source) for i, axis in enumerate(_AXES)) if len(norms) else (),
         equation_id="analyses.largest_magnitude", id=prefix + "momentum/max")
+    traces.update(_sizing_traces(prefix, budget, sc, source))
+    return traces
+
+
+def _sizing_traces(prefix: str, budget, sc, source: str) -> dict:
+    """The traces of the actuator sizing (42 review I42-04): the secular
+    torque and the cyclic momentum per axis, and the torque rods' dipole."""
+    traces = {}
+    sizing = budget.sizing()
+    inside = budget.sizing_window()
+    t, momentum = budget.time_s[inside], budget.momentum_n_m_s[inside]
+    if len(t) < 2:
+        return traces
+    span = "the whole orbits" if sizing.whole_orbits else "the run"
+    cyclic = momentum - momentum[0] - np.outer(t - t[0], sizing.secular_torque_n_m)
+    for i, axis in enumerate(_AXES):
+        traces[f"sizing/secular/{axis}"] = Trace(
+            f"Secular torque about body {axis}", "T_sec", float(sizing.secular_torque_n_m[i]), "[N*m]",
+            "T_sec = (H(t_1) - H(t_0)) / (t_1 - t_0)", _OWN,
+            inputs=(Quantity(f"momentum about {axis} at t_0 = {t[0]:g} s", "H_0", float(momentum[0, i]), "[N*m*s]",
+                             source),
+                    Quantity(f"momentum about {axis} at t_1 = {t[-1]:g} s, the end of {span}", "H_1",
+                             float(momentum[-1, i]), "[N*m*s]", source),
+                    Quantity("start of the window", "t_0", float(t[0]), "[s]", source),
+                    Quantity(f"end of {span}", "t_1", float(t[-1]), "[s]", source)),
+            equation_id="analyses.secular_torque", id=f"{prefix}sizing/secular/{axis}")
+        high, low = int(np.argmax(cyclic[:, i])), int(np.argmin(cyclic[:, i]))
+        traces[f"sizing/cyclic/{axis}"] = Trace(
+            f"Cyclic momentum about body {axis}", "H_cyc", float(sizing.cyclic_amplitude_n_m_s[i]), "[N*m*s]",
+            "H_cyc = (max - min) / 2 of H(t) - H(t_0) - T_sec (t - t_0)", _OWN,
+            inputs=(Quantity(f"cyclic momentum at its largest, t = {t[high]:g} s", "H_hi", float(cyclic[high, i]),
+                             "[N*m*s]", f"computed: {source}, less the secular part"),
+                    Quantity(f"cyclic momentum at its smallest, t = {t[low]:g} s", "H_lo", float(cyclic[low, i]),
+                             "[N*m*s]", f"computed: {source}, less the secular part"),
+                    Quantity(f"secular torque about {axis}", "T_sec", float(sizing.secular_torque_n_m[i]), "[N*m]",
+                             "computed: sizing/secular")),
+            equation_id="analyses.cyclic_momentum", id=f"{prefix}sizing/cyclic/{axis}")
+    needed = sizing.dipole_needed_a_m2()
+    if needed is not None:
+        traces["sizing/dipole"] = Trace(
+            "Torque-rod dipole to cancel the secular torque", "m_sec", needed, "[A*m^2]", "m_sec = |T_sec| / B_min",
+            _OWN, inputs=(Quantity("secular torque, magnitude", "|T_sec|", sizing.secular_magnitude_n_m, "[N*m]",
+                                   "computed: sizing/secular"),
+                          Quantity("weakest field of the run", "B_min", sizing.field_min_t, "[T]",
+                                   f"last run: {sc.name}.disturbance.magnetic_field_body")),
+            notes=("a lower bound: the field taken perpendicular to the dipole",),
+            equation_id="analyses.secular_dipole", id=f"{prefix}sizing/dipole")
+    traces.update(sizing_margin_traces(prefix, sizing))
+    return traces
+
+
+def sizing_margin_traces(prefix: str, sizing) -> dict:
+    """The traces of the sizing figures that depend on the wheels' margin
+    (``sizing``, an :class:`~.disturbances.ActuatorSizing`): the momentum
+    needed and the time between dumps per axis (``sizing/needed/<axis>``,
+    ``sizing/dumps/<axis>``). The run's report holds them at margin 0;
+    Results › Model analyses makes them again at the margin it shows."""
+    traces = {}
+    dumps = sizing.time_between_dumps_s()
+    for i, axis in enumerate(_AXES):
+        traces[f"sizing/needed/{axis}"] = Trace(
+            f"Wheel momentum needed about body {axis}", "H_need", float(sizing.wheel_needed_n_m_s[i]), "[N*m*s]",
+            "H_need = (1 + m) H_cyc", _OWN,
+            inputs=(Quantity(f"cyclic momentum about {axis}", "H_cyc", float(sizing.cyclic_amplitude_n_m_s[i]),
+                             "[N*m*s]", "computed: sizing/cyclic"),
+                    Quantity("margin on the cyclic momentum", "m", sizing.margin, "[-]",
+                             "input: the margin of Results › Model analyses (model-analyses --wheel-margin)")),
+            equation_id="analyses.wheel_momentum_needed", id=f"{prefix}sizing/needed/{axis}")
+        if dumps is None or not math.isfinite(float(dumps[i])):
+            continue
+        traces[f"sizing/dumps/{axis}"] = Trace(
+            f"Time between momentum dumps about body {axis}", "t_d", float(dumps[i]) / 3600.0, "[h]",
+            "t_d = max(H_w - H_need, 0) / |T_sec| / 3600", _OWN,
+            inputs=(Quantity(f"momentum the wheels hold about {axis}", "H_w", float(sizing.wheel_capacity_n_m_s[i]),
+                             "[N*m*s]", "computed: momentum/wheels"),
+                    Quantity(f"wheel momentum needed about {axis}", "H_need", float(sizing.wheel_needed_n_m_s[i]),
+                             "[N*m*s]", "computed: sizing/needed"),
+                    Quantity(f"secular torque about {axis}, magnitude", "|T_sec|",
+                             abs(float(sizing.secular_torque_n_m[i])), "[N*m]", "computed: sizing/secular")),
+            equation_id="analyses.time_between_dumps", id=f"{prefix}sizing/dumps/{axis}")
     return traces
 
 

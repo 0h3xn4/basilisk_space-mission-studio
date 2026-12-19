@@ -49,7 +49,16 @@ The editor is a window of its own (:meth:`ModelEditorDialog.show_window`):
 not modal, so the rest of the application stays usable while it is open,
 and not attached to the window that opened it, so it moves, minimises and
 stacks on its own. Its owner applies the result when it emits
-``accepted``. Files it writes (a copied ``.obj``, an IDM-CIC import's
+``accepted``.
+
+The same editor can also show inside the main window, as the pages of the
+Spacecraft model area (workspaces review slice M-2,
+:mod:`.model_workspace`): :meth:`ModelEditorDialog.embed` puts it in a host
+page, and an editor that shows while :func:`shown_in` lasts goes into that
+host instead of a window. Embedded, OK is "Apply to <spacecraft>", Cancel
+is "Discard changes" (both still emit ``accepted`` and ``finished`` for
+the owner), Esc and Enter do not close it, and "Open in own window" moves
+it back into a window of its own with its edits. Files it writes (a copied ``.obj``, an IDM-CIC import's
 meshes) go beside the scenario file, so it refuses to write while the
 scenario has no folder of its own: unsaved, a built-in template, or a
 read-only folder.
@@ -57,6 +66,7 @@ read-only folder.
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import dataclasses
 import os
@@ -129,8 +139,28 @@ _UP_AXIS_LABELS = {"z": "Z up (as the body frame)", "y": "Y up (most modelling t
 # The caption of each box of a vector row (model editor review ME-07): which component it holds.
 _XYZ = ("x", "y", "z")
 _ROLL_PITCH_YAW = ("roll", "pitch", "yaw")
+# The bottom tabs, in order: the Spacecraft model area lists them as its pages (model_workspace).
+TAB_TITLES = ("Mass properties", "Mass report", "Measure and check", "Surfaces", "Equipment", "Stowed", "Groups",
+              "Materials", "Budget and launcher", "Use")
 _UNDO_TOAST_MS = 4000  # [ms] "Deleted bus. Undo: Ctrl+Z." stays this long
 _DONE_TOAST_MS = 2000  # [ms] "Undone: ..." and "Redone: ..."
+
+
+# The hosts that take the editors shown while shown_in() lasts, innermost last.
+_OPENING_HOSTS: list = []
+
+
+@contextlib.contextmanager
+def shown_in(host):
+    """While this lasts, an editor asked to show (:meth:`ModelEditorDialog.show_window`)
+    goes into ``host`` instead of a window of its own: ``host.take_editor(editor)``
+    embeds it (the Spacecraft model area opening a spacecraft's editor
+    through its owner, ``SpacecraftListEditor.open_model_editor``)."""
+    _OPENING_HOSTS.append(host)
+    try:
+        yield host
+    finally:
+        _OPENING_HOSTS.remove(host)
 
 
 def _spin(minimum: float, maximum: float, value: float, decimals: int = 3, step: float = 0.1,
@@ -200,16 +230,26 @@ class _FieldUndoKeys(QObject):
             widget.installEventFilter(self)
 
     def eventFilter(self, watched, event):  # noqa: N802 -- Qt API name
-        if event.type() != QEvent.Type.ShortcutOverride or not isinstance(event, QKeyEvent):
+        kind = event.type()
+        if kind not in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress) or not isinstance(event, QKeyEvent):
             return False
         edit = watched.lineEdit() if isinstance(watched, QAbstractSpinBox) else watched
         if not isinstance(edit, QLineEdit):
             return False
         pressed = QKeySequence(event.keyCombination())
+        editor = self.parent()
         if pressed in self._undo:
-            return not edit.isUndoAvailable()  # True: the field does not take it, the editor's shortcut runs
-        if pressed in self._redo:
-            return not edit.isRedoAvailable()
+            passed, act = not edit.isUndoAvailable(), "undo"
+        elif pressed in self._redo:
+            passed, act = not edit.isRedoAvailable(), "redo"
+        else:
+            return False
+        if kind == QEvent.Type.ShortcutOverride:
+            return passed  # True: the field does not take it, the editor's shortcut runs
+        # Embedded, the editor takes the key itself (no shortcut): the field would undo its own text again.
+        if passed and getattr(editor, "host", None) is not None:
+            getattr(editor, act)()
+            return True
         return False
 
 
@@ -342,6 +382,8 @@ class ModelEditorDialog(QDialog):
         super().__init__(parent)
         make_window(self)  # a window of its own (show_window), with the buttons of one; not a dialog frame
         self.accept_check = None
+        self._host = None  # the page it shows in, when embedded (embed); None: a window of its own
+        self._window_parent = parent  # the owner it goes back to as a window (pop_out)
         # The spacecraft's earlier IDM-CIC import record (re-import compares with it), and the one an import
         # here makes (import_record(); the caller keeps it with the scenario on OK).
         self._previous_import = previous_import
@@ -409,7 +451,9 @@ class ModelEditorDialog(QDialog):
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self._on_ok)
         buttons.rejected.connect(self.reject)
+        self.button_box = buttons
         outer.addWidget(buttons)
+        outer.addWidget(self._build_page_buttons())
 
         self._refresh_parts_list()
         self._load_use_tab()
@@ -460,8 +504,111 @@ class ModelEditorDialog(QDialog):
         not attached to the window that opened it (a window manager moves a
         modal dialog with its parent, and keeps a transient one above it).
         Opened from inside a modal dialog it stays that dialog's transient
-        window, the one kind a modal dialog leaves usable."""
+        window, the one kind a modal dialog leaves usable.
+
+        Embedded, or asked while :func:`shown_in` lasts, its host shows it
+        instead (``host.take_editor``): one editor per spacecraft, where it
+        is."""
+        host = self._host if self._host is not None else (_OPENING_HOSTS[-1] if _OPENING_HOSTS else None)
+        if host is not None:
+            host.take_editor(self)
+            return
         show_window(self)
+
+    @property
+    def host(self):
+        """The page the editor shows in (:meth:`embed`), or None for a window of its own."""
+        return self._host
+
+    def embed(self, host) -> None:
+        """The editor as a page of ``host``, which puts it in its layout: no
+        window frame, "Apply to <spacecraft>" and "Discard changes" for OK
+        and Cancel, and "Open in own window". The bottom tabs' bar is the
+        host's to hide (its side list names them)."""
+        self._host = host
+        if self.windowType() != Qt.WindowType.Widget:
+            self.setWindowFlags(Qt.WindowType.Widget)
+        self._show_buttons()
+        self._show_header()
+
+    def pop_out(self) -> None:
+        """Back in a window of its own, in front, with its edits (Open in
+        own window): its host lets it go first (``host.release_editor``)."""
+        host, self._host = self._host, None
+        if host is None:
+            return
+        host.release_editor(self)
+        self.bottom_tabs.tabBar().show()
+        self.set_tabs_shown(True)
+        self.setParent(self._window_parent)
+        make_window(self)
+        self._show_buttons()
+        self._show_header()
+        self.resize(1280, 820)
+        show_window(self)
+
+    def set_tabs_shown(self, shown: bool) -> None:
+        """Embedded, on the Parts page: the bottom tabs out of the way, so
+        the parts, the form and the view have the height."""
+        self.bottom_tabs.setVisible(shown)
+
+    def _build_page_buttons(self) -> QWidget:
+        """OK and Cancel of the embedded editor (:meth:`embed`), and Open in
+        own window. Not a button box: a page has no default button (Enter in
+        a field must not apply the model), and the one accent of the view is
+        the top bar's Run (UI audit UI-03)."""
+        row = QWidget()
+        layout = QHBoxLayout(row)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(SPACE["sm"])
+        self.pop_out_button = QPushButton("Open in own window")
+        set_role(self.pop_out_button, variant="secondary")
+        own_tooltip(self.pop_out_button, "Show this 3D model in a window of its own, with the changes not yet "
+                                         "applied.")
+        self.pop_out_button.clicked.connect(self.pop_out)
+        layout.addWidget(self.pop_out_button)
+        layout.addStretch(1)
+        self.apply_button = QPushButton()
+        self.apply_button.clicked.connect(self._on_ok)
+        layout.addWidget(self.apply_button)
+        self.discard_button = QPushButton("Discard changes")
+        set_role(self.discard_button, variant="secondary")
+        self.discard_button.clicked.connect(self.reject)
+        layout.addWidget(self.discard_button)
+        for button in (self.pop_out_button, self.apply_button, self.discard_button):
+            button.setAutoDefault(False)
+        self.page_buttons = row
+        row.hide()
+        return row
+
+    def _apply_word(self) -> str:
+        """What the header strip calls the button that applies the model."""
+        return "OK" if self._host is None else f"Apply to {self._spacecraft_name}"
+
+    def _show_buttons(self) -> None:
+        """OK and Cancel as a window's, or Apply and Discard as a page's."""
+        embedded = self._host is not None
+        self.button_box.setVisible(not embedded)
+        self.page_buttons.setVisible(embedded)
+        self.apply_button.setText(f"Apply to {self._spacecraft_name}")
+        own_tooltip(self.apply_button, f"Write this model, and what the strip above says it writes, into "
+                                       f"{self._spacecraft_name}.")
+        own_tooltip(self.discard_button, f"Go back to {self._spacecraft_name}'s model as it is in the scenario.")
+        for shortcut in getattr(self, "_shortcuts", ()):
+            shortcut.setEnabled(not embedded)
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 -- Qt API name
+        """Embedded, the editor's keys (:meth:`_build_shortcuts`), and Esc
+        and Enter are the page's, not Cancel and OK."""
+        slot = self._embedded_slot(event)
+        if slot is not None:
+            event.accept()
+            slot()
+            return
+        if self._host is not None and event.key() in (Qt.Key.Key_Escape, Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            QWidget.keyPressEvent(self, event)
+            return
+        super().keyPressEvent(event)
 
     @property
     def spacecraft_name(self) -> str:
@@ -471,6 +618,10 @@ class ModelEditorDialog(QDialog):
         """The spacecraft was renamed while the editor was open."""
         self._spacecraft_name = name
         self.setWindowTitle(f"3D model: {name}")
+        if self._host is not None:
+            self._show_buttons()
+            self._show_header()
+            self._host.editor_renamed(self)
 
     @property
     def _base_dir(self) -> Path | None:
@@ -1745,8 +1896,14 @@ class ModelEditorDialog(QDialog):
             orbit_only = self._simulation_mode == "orbit_only"
             applied.append(f"{len(facets)} facets" + (" (not used: this scenario runs orbit only)" if orbit_only
                                                      else ""))
-        self.applies_label.setText(f"OK applies to {self._spacecraft_name}: " + "; ".join(applied) if applied else
-                                   f"OK applies nothing to {self._spacecraft_name}'s run: the model is drawing only.")
+        if self._host is None:
+            self.applies_label.setText(f"OK applies to {self._spacecraft_name}: " + "; ".join(applied) if applied
+                                       else f"OK applies nothing to {self._spacecraft_name}'s run: the model is "
+                                            "drawing only.")
+        else:
+            word = self._apply_word()
+            self.applies_label.setText(f"{word} writes: " + "; ".join(applied) if applied else
+                                       f"{word} writes nothing for its run: the model is drawing only.")
 
     def _on_export(self) -> None:
         groups = model3d.obj_groups(self.derived)
@@ -1820,12 +1977,23 @@ class ModelEditorDialog(QDialog):
 
     def _build_shortcuts(self) -> None:
         """Undo, Redo, Delete, Duplicate and Add from the keyboard (design
-        rule 5, review ME-02); the buttons' tooltips name the keys."""
+        rule 5, review ME-02); the buttons' tooltips name the keys.
+
+        Embedded (:meth:`embed`) the shortcuts are off: the main window has
+        its own Ctrl+Z, Ctrl+Y and Ctrl+N, and a key bound twice fires
+        neither. The editor then takes the same keys while the focus is in
+        it (:meth:`event`, :meth:`keyPressEvent`), and the main window's
+        keys work everywhere else."""
+        self._shortcuts: list[QShortcut] = []
+        self._key_slots: list[tuple[list[QKeySequence], object, QWidget | None]] = []
+
         def bind(keys, slot, parent=None, context=Qt.ShortcutContext.WindowShortcut):
+            self._key_slots.append((list(keys), slot, parent))
             for sequence in keys:
                 shortcut = QShortcut(sequence, parent or self)
                 shortcut.setContext(context)
                 shortcut.activated.connect(slot)
+                self._shortcuts.append(shortcut)
 
         bind(_shortcut_keys(QKeySequence.StandardKey.Undo), self.undo)
         bind(_shortcut_keys(QKeySequence.StandardKey.Redo, "Ctrl+Y", "Ctrl+Shift+Z"), self.redo)
@@ -1836,6 +2004,29 @@ class ModelEditorDialog(QDialog):
         bind([QKeySequence("Ctrl+[")], lambda: self.turn_part(-90.0))
         bind([QKeySequence("Ctrl+]")], lambda: self.turn_part(90.0))
         bind([QKeySequence("Ctrl+N")], self.add_button.showMenu)
+        self._show_buttons()  # embedded before its shortcuts were made: they are off
+
+    def _embedded_slot(self, event: QKeyEvent):
+        """Embedded, the editor's own action for the key ``event``, while the
+        focus is in the editor (Delete: in the parts list); None otherwise."""
+        if self._host is None or not hasattr(self, "_key_slots"):
+            return None
+        focus = QApplication.focusWidget()
+        if focus is None or not (focus is self or self.isAncestorOf(focus)):
+            return None
+        pressed = QKeySequence(event.keyCombination())
+        for keys, slot, within in self._key_slots:
+            if pressed in keys and (within is None or focus is within or within.isAncestorOf(focus)):
+                return slot
+        return None
+
+    def event(self, event) -> bool:
+        """Embedded, the editor's keys are its own while the focus is in it:
+        no shortcut of the main window fires for them."""
+        if event.type() == QEvent.Type.ShortcutOverride and self._embedded_slot(event) is not None:
+            event.accept()
+            return True
+        return super().event(event)
 
     def _delete_from_keys(self) -> None:
         if self.delete_button.isEnabled():

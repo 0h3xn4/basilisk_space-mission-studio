@@ -39,7 +39,7 @@ from . import analysis_traces, export_log, trace_affordance
 from .data_table import DataTable, Row
 from .theme import set_role
 from .value_sheet import NoteList, ValueSheet, ValueTable
-from .widgets import ComboBox, layout_item_widget
+from .widgets import ComboBox, DoubleSpinBox, layout_item_widget
 
 _TABLES = (("disturbance_torques", "Disturbance torques"), ("blinding", "Sensor blinding"),
            ("antenna_obstruction", "Antenna obstruction during passes"), ("array_shading", "Array shading"),
@@ -102,6 +102,31 @@ class ModelAnalysesWidget(QWidget):
         self.momentum_table.layout().addWidget(self.momentum_sheet)
         self.momentum_table.setVisible(False)
         layout.addWidget(self.momentum_table)
+        # The wheels and torque rods the disturbances ask for (42 review I42-04): the secular and cyclic parts of
+        # the momentum, the wheels' need with a margin set here, the time between dumps and the rods' dipole.
+        self.sizing_group = QWidget()
+        sizing_layout = QVBoxLayout(self.sizing_group)
+        sizing_layout.setContentsMargins(0, 0, 0, 0)
+        margin_row = QHBoxLayout()
+        margin_row.addWidget(QLabel("Margin on the cyclic momentum"))
+        self.wheel_margin_spin = DoubleSpinBox()
+        self.wheel_margin_spin.setRange(0.0, 500.0)
+        self.wheel_margin_spin.setDecimals(0)
+        self.wheel_margin_spin.setSingleStep(5.0)
+        self.wheel_margin_spin.setSuffix(" %")
+        self.wheel_margin_spin.setToolTip("The wheels' momentum needed is the cyclic momentum times one plus this "
+                                          "margin; the rest of what they hold fills with the secular torque")
+        self.wheel_margin_spin.valueChanged.connect(lambda _value: self._show_sizing())
+        margin_row.addWidget(self.wheel_margin_spin)
+        margin_row.addStretch(1)
+        self.sizing_table = ValueTable("Actuator sizing", ["", "x", "y", "z"], numeric=(1, 2, 3))
+        sizing_layout.addWidget(self.sizing_table)
+        sizing_layout.addLayout(margin_row)
+        self.dipole_sheet = ValueSheet("Torque rods")
+        sizing_layout.addWidget(self.dipole_sheet)
+        self.sizing_group.setVisible(False)
+        layout.addWidget(self.sizing_group)
+        self._margin_traces: dict = {}  # the sizing's traces at the margin shown (_show_sizing)
         self.findings_label = NoteList("finding")
         layout.addWidget(self.findings_label)
         self.tables: dict = {}
@@ -146,6 +171,7 @@ class ModelAnalysesWidget(QWidget):
             for group in self.groups.values():
                 group.setVisible(False)
             self.momentum_table.setVisible(False)
+            self.sizing_group.setVisible(False)
             self.findings_label.set_notes([])
             self.notes_label.set_notes([])
             return
@@ -169,14 +195,51 @@ class ModelAnalysesWidget(QWidget):
             self.momentum_sheet.set_rows([("Largest over the run", f"{budget.momentum_max_n_m_s:.4g}", "N·m·s")])
             self._install_momentum(budget)
             self.momentum_table.setVisible(True)
+            self._show_sizing()
+            self.sizing_group.setVisible(True)
             self.summary_label.setText("From the disturbance torques of the run, in the body frame.")
         else:
             self.momentum_table.setVisible(False)
+            self.sizing_group.setVisible(False)
             self.summary_label.setText("No disturbance torques recorded (model_analyses.disturbance_torques).")
         findings = self.report.findings()
         self.findings_label.set_notes(findings)
         notes = list(self.report.notes) + (list(budget.notes) if budget is not None else [])
         self.notes_label.set_notes(notes)
+
+    def _show_sizing(self) -> None:
+        """The actuator sizing at the margin of the spin box."""
+        budget = self.report.disturbances if self.report is not None else None
+        if budget is None:
+            return
+        sizing = budget.sizing(self.wheel_margin_spin.value() / 100.0)
+        span = "over the whole orbits" if sizing.whole_orbits else "over the run"
+        self.sizing_table.title_label.setText(f"Actuator sizing ({span}, body frame)")
+        self.sizing_table.set_rows(sizing.rows())
+        dipole = sizing.dipole_rows()
+        self.dipole_sheet.set_rows(dipole)
+        self.dipole_sheet.setVisible(bool(dipole))
+        # The needed momentum and the time between dumps follow the margin shown: their traces are made again at
+        # it, next to the run's (which hold them at margin 0).
+        from ..analyses import run_analyses
+
+        cyclic = self._traces().get("sizing/cyclic/x")
+        prefix = cyclic.id[:-len("sizing/cyclic/x")] if cyclic is not None and cyclic.id else ""
+        self._margin_traces = run_analyses.sizing_margin_traces(prefix, sizing)
+        for row, kind in enumerate(("sizing/secular", "sizing/cyclic", "sizing/needed", "momentum/wheels",
+                                    "sizing/dumps"), start=1):
+            for column, axis in enumerate("xyz", start=1):
+                cell = layout_item_widget(self.sizing_table.grid, row, column)
+                key = f"{kind}/{axis}"
+                if cell is not None and key in self._sizing_traces():
+                    trace_affordance.install(cell,
+                                             lambda key=key: analysis_traces.explanation(self._trace_title(),
+                                                                                         self._sizing_traces(), [key]),
+                                             self.calculation_requested.emit, icon_shown=False)
+        if dipole:
+            analysis_traces.install_sheet(self.dipole_sheet, self._trace_title, self._traces,
+                                          {"Dipole to cancel the secular torque": "sizing/dipole"},
+                                          self.calculation_requested.emit)
 
     # -- How was this computed? (TR-R1b-08) --
 
@@ -185,6 +248,10 @@ class ModelAnalysesWidget(QWidget):
 
     def _traces(self) -> dict:
         return self.report.traces if self.report is not None else {}
+
+    def _sizing_traces(self) -> dict:
+        """The run's traces, with the sizing's at the margin shown."""
+        return {**self._traces(), **self._margin_traces}
 
     def _keys(self, table: str, row: int, column: int | None) -> list:
         rows = self.report.tables().get(table, []) if self.report is not None else []

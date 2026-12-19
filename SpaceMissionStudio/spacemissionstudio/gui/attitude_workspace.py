@@ -27,6 +27,10 @@ attitude and pointing work in one place, built from the workspace kit
   (:class:`.budgets_area.PointingPage`), moved here from Budgets › Pointing,
   with a spacecraft picker above it. Its edits go into the scenario as
   before (``MainWindow._on_budgets_edited``: saved, undone, checked).
+* **Control margins**: what a spacecraft's attitude gains give and the
+  gain and delay margins of its loop
+  (:class:`.control_margins_page.ControlMarginsPage`, 42 review I42-02,
+  I42-03), moved here from Software (decision AW-6).
 
 The pages fill from the scenario only while the area is shown, so an edit
 elsewhere costs the area nothing (as the Budgets area, decision B-23).
@@ -51,8 +55,9 @@ from .workspace_kit import NEEDS_FULL_ATTITUDE, OverviewPage, SpacecraftPicker, 
 
 OVERVIEW_PAGE = "Overview"
 POINTING_PAGE = "Pointing budget"
+CONTROL_MARGINS_PAGE = "Control margins"
 #: The page titles in the list's order: the order of the work.
-PAGES = (OVERVIEW_PAGE, POINTING_PAGE)
+PAGES = (OVERVIEW_PAGE, POINTING_PAGE, CONTROL_MARGINS_PAGE)
 
 # The states of a spacecraft's attitude, as the Overview says them.
 CONTROLLED, NO_CONTROLLER, NEEDS_ATTITUDE = "Controlled", "No controller", NEEDS_FULL_ATTITUDE
@@ -274,7 +279,7 @@ def _named(scenario, name: str):
 
 
 class AttitudeWorkspace(Workspace):
-    """The Attitude area's pages: Overview and Pointing budget."""
+    """The Attitude area's pages: Overview, Pointing budget and Control margins."""
 
     budgets_edited = Signal(str, object)  # (spacecraft, section): the Pointing budget page's edit
     calculation_requested = Signal(object)
@@ -290,6 +295,10 @@ class AttitudeWorkspace(Workspace):
         self.pointing_page = self.pointing_budget_page.page
         self.overview_item = self.add_page(OVERVIEW_PAGE, self.overview_page)
         self.pointing_item = self.add_page(POINTING_PAGE, self.pointing_budget_page)
+        from .control_margins_page import ControlMarginsPage
+
+        self.control_margins_page = ControlMarginsPage()
+        self.control_margins_item = self.add_page(CONTROL_MARGINS_PAGE, self.control_margins_page)
         self.overview_page.open_requested.connect(self.show_pointing)
         self.overview_page.attitude_requested.connect(self.attitude_requested)
         self.pointing_budget_page.budgets_edited.connect(self.budgets_edited)
@@ -301,6 +310,7 @@ class AttitudeWorkspace(Workspace):
         scenario that does not validate. The Overview fills while it shows."""
         self._scenario, self._problems = scenario, problems
         self.pointing_budget_page.set_scenario(scenario, draft)
+        self.control_margins_page.set_scenario(scenario)  # its read-out: cheap, no run
         if self.overview_page.isVisibleTo(self.window()):
             self._fill_overview()
         else:

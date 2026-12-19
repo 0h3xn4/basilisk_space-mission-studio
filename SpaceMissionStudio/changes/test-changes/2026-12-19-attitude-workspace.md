@@ -7,4 +7,6 @@
 | `gui/test_field_editability.py` (`BudgetsPage`, "where" 3) | the Budgets area's tab 3 | `attitude_workspace.PointingBudgetPage`, wired to the editor the same way | the same page and fields, reached in their new place |
 | `gui/test_budgets_area.py`, `gui/test_workspace.py`, `gui/test_workspace_kit.py` | the rail and the Budgets tabs without Attitude, with Pointing | Attitude after Budgets; Budgets without Pointing; the Go menu check takes the workspaces already on the rail | the new area (A-1); the WK-14 row check covers the Attitude list too |
 
+| `gui/test_workspaces.py::test_software_holds_the_projects_and_exports_no_longer_does` | the Software area's pages are Projects, SIL runs, Control margins | Projects, SIL runs | Control margins moved to Attitude (AW-6) |
+
 New: `tests/gui/test_attitude_workspace.py`.

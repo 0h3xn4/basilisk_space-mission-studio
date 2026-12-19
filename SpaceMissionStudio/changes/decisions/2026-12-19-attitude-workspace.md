@@ -26,6 +26,11 @@ that move. No file format, command line or result changes.
 - **AW-5: the pages fill from the scenario only while the area is shown**
   (as the Budgets area, B-23). **Why:** the Overview computes each
   spacecraft's pointing budget; an edit elsewhere should cost nothing.
-- **AW-6: Control margins stay in Software in this change.** **Why:** they
-  come with PR 515, which is not on `develop` yet; they move to Attitude
-  once it is.
+- **AW-6: Control margins move from Software to Attitude** (they came
+  with PR 515 as Software › Control margins, ACT-8; this changes ACT-8).
+  The page itself is unchanged; it reads the scenario as the other
+  Attitude pages do, and Close still cancels and waits for its test.
+  **Why:** the gains and the margins are attitude control work, the
+  subject of this area (WK-02); Software keeps the flight software
+  projects and the SIL runs. The Overview has no gains columns: the
+  Control margins page shows the read-out per axis.

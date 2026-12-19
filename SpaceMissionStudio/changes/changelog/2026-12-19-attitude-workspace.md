@@ -17,3 +17,6 @@
   from Run N" are the same. A problem or a trace that names a field of the
   pointing budget opens it there. The Budgets area keeps Equipment,
   Power, Mass and Propellant.
+- **Control margins moved from Software › Control margins to Attitude ›
+  Control margins.** The page, its read-out, Run the test and Save... are
+  the same. The Software area keeps Projects and SIL runs.

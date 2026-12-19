@@ -61,15 +61,15 @@ def _rows(table) -> list[list[str]]:
 
 
 def test_the_attitude_area_is_on_the_rail_with_its_pages_and_budgets_has_no_pointing_tab(window, qtbot):
-    """Attitude sits after Budgets in the rail order, with Ctrl+Shift+3, its
-    full name in the header, the Go menu and the tooltip; its list is
-    Overview then Pointing budget; Budgets keeps Equipment, Power, Mass and
+    """Attitude sits after Budgets and Model in the rail order, with
+    Ctrl+Shift+3, its full name in the header, the Go menu and the tooltip;
+    its list is Overview, Pointing budget, Control margins; Budgets keeps Equipment, Power, Mass and
     Propellant. With nothing open it shows the empty state."""
     from PySide6.QtCore import Qt
 
     workspace = window.attitude_workspace
     order = [area.id for area in window.shell.page_areas()]
-    assert order[order.index("budgets") + 1] == "attitude"
+    assert order[order.index("budgets") + 1:order.index("budgets") + 3] == ["model", "attitude"]
     page = window.shell.page("attitude")
     assert page.content is workspace and page.title_label.text() == "Attitude and pointing"
     assert page.showing_empty
@@ -77,7 +77,7 @@ def test_the_attitude_area_is_on_the_rail_with_its_pages_and_budgets_has_no_poin
     assert window.shell.rail.buttons["attitude"].toolTip() == "Attitude and pointing (Ctrl+Shift+3)"
     assert window.commands.action("go.attitude").text() == "Go to Attitude and pointing"
     assert "go.attitude" in [a.objectName() for a in window.menus["Go"].actions()]
-    assert _titles(workspace) == ["Overview", "Pointing budget"]
+    assert _titles(workspace) == ["Overview", "Pointing budget", "Control margins"]
     views = window.budgets_views
     assert [views.tabText(i) for i in range(views.count())] == ["Equipment", "Power", "Mass", "Propellant"]
     assert all(command.area == "attitude" for command in window.commands if command.id.startswith("budgets.pointing."))
