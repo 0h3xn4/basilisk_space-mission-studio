@@ -85,7 +85,7 @@ rotating-frame results, one template, no station keeping yet.
   when a spacecraft flies a libration-point orbit**
   (`engine.frames.for_run`). **Why:** every other run's record, and so
   every other golden fingerprint, stays as it was.
-- **LP-14: schema version 12** (`_migrate_11_to_12` only sets the
-  version). PR 508 took 11 first; the templates change only on their
-  version line. **Why:** a file with a libration-point orbit must not
+- **LP-14: schema version 14** (`_migrate_13_to_14` only sets the
+  version). PRs 508, 510 and 509 took 11, 12 and 13 first; the templates
+  change only on their version line. **Why:** a file with a libration-point orbit must not
   open in a version that does not know the type.

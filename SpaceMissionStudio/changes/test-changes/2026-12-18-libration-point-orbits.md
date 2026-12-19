@@ -39,12 +39,10 @@
 - `tests/gui/test_field_editability.py::PAGES` gains `spacecraft_50`: the
   six `orbit.libration_*` fields, changed through their widgets on
   template 50's spacecraft page.
-- Schema version 12: every template's `schema_version` line and so
-  `tests/data/scenario_hashes.json` (98 values) are recorded again; no
-  golden file of templates 01 to 48 changes.
-- `tests/test_array_drive.py::test_the_step_to_11_only_sets_the_version`
-  expects a version 10 file to end at the current version (12 now), not
-  at 11; new `tests/test_libration_scenario.py::test_the_step_to_12_only_sets_the_version`.
+- Schema version 14: every template's `schema_version` line and so
+  `tests/data/scenario_hashes.json` (100 values) are recorded again; no
+  golden file of templates 01 to 49 changes.
+- New `tests/test_libration_scenario.py::test_the_step_from_13_to_14_only_sets_the_version`.
 - `tests/gui/test_calculation_panel.py::test_the_panel_fits_the_inspectors_width`
   takes the `app_look` fixture, so it measures the panel in the app's own
   theme (as `gui/app.py` sets it). The new tests of this change moved the

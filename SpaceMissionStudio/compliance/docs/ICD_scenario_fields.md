@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `12` |  |
+| `schema_version` | int | `14` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -40,6 +40,31 @@ One actuator instance. ``kind`` is one of :data:`SUPPORTED_ACTUATOR_KINDS`. See 
 | `name` | str | `required` |  |
 | `params` | dict | `{}` |  |
 | `mount` | MountConfig / None | `None` | where it sits on the 3D model; written only when set |
+
+## AttitudeEntryConfig
+
+One entry of a spacecraft's attitude timeline (``SpacecraftConfig.attitude_timeline``, ``fsw_mode "attitudeTimeline"``; ``engine.attitude_timeline``, decisions AT-1 to AT-6).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `start` | str | `required` |  |
+| `primary_axis_b` | list | `required` | [-] body frame, normalised when built |
+| `primary_target` | AttitudeTargetConfig | `required` |  |
+| `secondary_axis_b` | list | `required` | [-] body frame, normalised when built; at least 1 deg from primary_axis_b |
+| `secondary_target` | AttitudeTargetConfig | `required` |  |
+| `time_s` | float / None | `None` | [s] after the start of the run; start "time" only |
+| `ground_station` | str / None | `None` | pass_start, pass_end: the station whose passes start the entry |
+
+## AttitudeTargetConfig
+
+What a body axis of an attitude timeline entry points at (``engine.attitude_timeline``; decision AT-2).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `kind` | str | `required` |  |
+| `name` | str / None | `None` | ground_station, body or spacecraft: its name |
+| `vector_n` | list / None | `None` | inertial: [-] the direction in the inertial frame (J2000), normalised when built |
 
 ## BudgetBusConfig
 
@@ -874,6 +899,7 @@ See engine/spaceweather.py and engine/service.py. Real data only (user requireme
 | `fsw_mode` | str / None | `None` |  |
 | `fsw_params` | dict | `{}` |  |
 | `control_params` | dict | `{}` |  |
+| `attitude_timeline` | list | `[]` |  |
 | `power` | PowerConfig / None | `None` |  |
 | `rf_link` | RFLinkConfig / None | `None` |  |
 | `comms_pointing` | CommsPointingConfig / None | `None` |  |

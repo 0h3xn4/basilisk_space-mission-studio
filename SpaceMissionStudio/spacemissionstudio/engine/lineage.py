@@ -279,6 +279,8 @@ RULES: tuple[Rule, ...] = (
          docs=_DOCS_ROE),
     Rule(rf"^{_SC}\.comms_pointing\.[a-z_]+$", "sms_module", "fsw._CommsPointingArbitrator", "{sc}_commsPointing",
          function="engine.fsw", docs=_DOCS_FSW),
+    Rule(rf"^{_SC}\.attitude_timeline\.[a-z_]+$", "sms_module", "attitude_timeline.AttitudeTimelineReference",
+         "{sc}_attitudeTimeline", function="engine.attitude_timeline", docs=_DOCS_FSW),
     Rule(rf"^{_SC}\.optical_navigation\.[a-z_0-9]+$", "basilisk_message", "relativeODuKF.RelativeODuKF",
          "{sc}RelativeODuKF", "filtDataOutMsg", "state", function="engine.optical_navigation.result_series", docs=_DOCS_FSW,
          note="result_series combines the filter's navStateOutMsg and filtDataOutMsg with pixelLine's opNavOutMsg"),

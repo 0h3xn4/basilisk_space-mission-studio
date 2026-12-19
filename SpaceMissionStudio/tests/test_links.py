@@ -322,10 +322,11 @@ def test_a_version_11_file_migrates_to_12_unchanged_but_its_version():
     data = _scenario().to_dict()
     data["schema_version"] = 11
     before = copy.deepcopy(data)
-    migrated = migrations.migrate(data)
-    assert CURRENT_SCHEMA_VERSION == 12 and migrated["schema_version"] == 12
+    migrated = migrations.MIGRATIONS[11](data)
+    assert migrated["schema_version"] == 12
     before["schema_version"] = 12
     assert migrated == before
+    assert migrations.migrate(copy.deepcopy(before))["schema_version"] == CURRENT_SCHEMA_VERSION
 
 
 def test_renaming_a_terminal_renames_its_link_ends_and_references_find_them():

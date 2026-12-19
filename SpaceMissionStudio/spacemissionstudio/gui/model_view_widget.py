@@ -31,7 +31,9 @@ standard views along the body axes and an isometric one (keys 1 to 7),
 edges and the outward normals of the facets drag and solar radiation
 pressure act on. The keys work while the view has the focus.
 A click on a part emits :attr:`ModelViewWidget.part_picked` with its
-name; the model editor selects it. A hidden part that is selected is
+name; the model editor selects it. On a temperature map, a click on an
+element emits :attr:`ModelViewWidget.element_picked` with its index
+(the thermal viewer pins its node, S4). A hidden part that is selected is
 outlined by its bounding box.
 
 :func:`model_figure` builds the Plotly figure (testable on its own); the
@@ -90,6 +92,7 @@ _FEATURE_ANGLE_DEG = 1.0  # [deg] two triangles meeting at a smaller angle are o
 
 PICK_MESSAGE = "spacemissionstudio-pick:"
 CAMERA_MESSAGE = "spacemissionstudio-camera:"
+ELEMENT_MESSAGE = "spacemissionstudio-element:"  # a click on a temperature map: the vertex clicked (S4)
 
 # The standard views: (from, up) in the body frame; the camera looks from "from" towards the model's
 # centre. The six along the body axes, then the isometric one (Plotly's own starting direction).
@@ -403,10 +406,11 @@ def _checked(action: QAction, on: bool) -> bool:
 
 def parse_message(title: str) -> tuple[str, object] | None:
     """``(prefix, payload)`` of a message the page put in its title
-    (:data:`PICK_MESSAGE` or :data:`CAMERA_MESSAGE`, JSON, ``|``, a
-    counter), or ``None`` for any other title."""
+    (:data:`PICK_MESSAGE`, :data:`CAMERA_MESSAGE` or
+    :data:`ELEMENT_MESSAGE`, JSON, ``|``, a counter), or ``None`` for any
+    other title."""
     message = title.rpartition("|")[0]
-    for prefix in (PICK_MESSAGE, CAMERA_MESSAGE):
+    for prefix in (PICK_MESSAGE, CAMERA_MESSAGE, ELEMENT_MESSAGE):
         if message.startswith(prefix):
             try:
                 return prefix, json.loads(message[len(prefix):])
@@ -422,6 +426,8 @@ class ModelViewWidget(QWidget):
     clicked in the view."""
 
     part_picked = Signal(str)
+    # A click on an element of a temperature map (show_temperature_map): the element's index in its map.
+    element_picked = Signal(int)
     # A figure built in the worker is shown (or could not be built): :attr:`drawing` is False again.
     drawn = Signal()
 
@@ -579,6 +585,8 @@ class ModelViewWidget(QWidget):
                 "  var trace = ev.points[0].data || {};"
                 "  if (trace.meta && typeof trace.meta.part === 'string') {"
                 f"   send({PICK_MESSAGE!r} + JSON.stringify(trace.meta.part)); }}"
+                "  if (trace.meta && trace.meta.elements && typeof ev.points[0].pointNumber === 'number') {"
+                f"   send({ELEMENT_MESSAGE!r} + JSON.stringify(ev.points[0].pointNumber)); }}"
                 " });"
                 " gd.on('plotly_relayout', function(ev) {"
                 "  if (ev && ev['scene.camera']) {"
@@ -602,6 +610,10 @@ class ModelViewWidget(QWidget):
         prefix, payload = message
         if prefix == PICK_MESSAGE and isinstance(payload, str):
             self.part_picked.emit(payload)
+        elif prefix == ELEMENT_MESSAGE and isinstance(payload, int):
+            element = self.element_at(payload)
+            if element is not None:
+                self.element_picked.emit(element)
         elif prefix == CAMERA_MESSAGE and isinstance(payload, dict) and isinstance(payload.get("eye"), dict):
             self._camera = {key: payload[key] for key in ("eye", "up", "center") if isinstance(payload.get(key), dict)}
 
@@ -642,6 +654,15 @@ class ModelViewWidget(QWidget):
         figure = map_figure(data, camera=self._camera, orthographic=self._orthographic, revision=self._revision,
                             **options)
         self._show_figure((figure, figure.to_json()), "")
+
+    def element_at(self, vertex: int) -> int | None:
+        """The element of the temperature map shown whose triangle has
+        ``vertex`` (each triangle has three vertices of its own), or None."""
+        if self._map is None or self._map[0] == "preview":
+            return None
+        owner = self._map[0].triangle_element
+        triangle = int(vertex) // 3
+        return int(owner[triangle]) if 0 <= triangle < len(owner) else None
 
     def show_mesh_preview(self, mesh, owner: dict, caption: str, edges: bool = True) -> None:
         """Draw the Generate dialog's mesh preview (TG-01): ``mesh``'s

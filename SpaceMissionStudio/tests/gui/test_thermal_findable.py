@@ -113,7 +113,8 @@ def test_a_dialog_has_no_switch_button(qtbot):
 def test_the_palette_finds_the_thermal_model_before_the_templates(qtbot, monkeypatch):
     """Ctrl+K "thermal": an entry per spacecraft that opens its thermal
     model, Solve and Results, all before any template; the entry opens
-    the Thermal model node (TH-02)."""
+    the thermal model in Thermal › Model (TH-02; thermal coherence TC-07:
+    it opened the Scenario area's Thermal model node)."""
     from spacemissionstudio.gui.command_palette import matches
 
     window = _window(qtbot, monkeypatch, "33_microsat_thermal.json")
@@ -125,14 +126,15 @@ def test_the_palette_finds_the_thermal_model_before_the_templates(qtbot, monkeyp
     assert found.index("Thermal > Edit thermal model of microsat-1") < first_template
     entry = next(e for e in window.palette_entries() if e.label == "Thermal > Edit thermal model of microsat-1")
     entry.run()
-    tree = window.scenario_editor.page_tree
-    assert tree.section_key(tree.tree.currentItem()) == "Thermal model"
-    assert window.shell.current_area() == "scenario"
+    assert window.shell.current_area() == "thermal"
+    assert window.thermal_workspace.current_page() is window.thermal_workspace.model_page
+    assert window.thermal_workspace.editor_form() is window.scenario_editor._spacecraft_nodes[0].form
 
 
 def test_results_shows_the_thermal_page_too(qtbot, monkeypatch):
     """Results has a Thermal tab before Compare: picking it moves the one
-    thermal page there; picking Run › Thermal moves it back (TH-02)."""
+    thermal page there; picking Run › Thermal moves it back (TH-02);
+    Thermal Results opens Thermal › Results (thermal coherence TC-07)."""
     window = _window(qtbot, monkeypatch, "33_microsat_thermal.json")
     page = window.thermal_widget
     results, run = window.results_views, window.run_views
@@ -147,7 +149,7 @@ def test_results_shows_the_thermal_page_too(qtbot, monkeypatch):
     qtbot.waitUntil(lambda: run.indexOf(page) >= 0, timeout=5000)
     assert results.indexOf(page) < 0
     window.show_thermal_results()
-    assert results.currentWidget() is page
+    assert window.thermal_workspace.analysis_holder.currentWidget() is page
 
 
 def test_the_thermal_page_moves_while_in_its_own_window(qtbot, monkeypatch):

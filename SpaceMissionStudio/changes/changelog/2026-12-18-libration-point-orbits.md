@@ -14,7 +14,7 @@
   orbit's period and a warning the time the spacecraft left the orbit
   (there is no station keeping yet). The scenario file gets six
   `orbit.libration_*` fields, written only for this type, and moves to
-  schema version 12; files of version 12 do not open in 2.29.0 or earlier.
+  schema version 14; files of version 14 do not open in earlier versions.
 - **Template 50: a halo orbit around the Sun-Earth L2 point.** A 500 kg
   observatory on a 300,000 km halo for 120 days, seen in the rotating
   frame: it holds the orbit for about three months, then drifts away

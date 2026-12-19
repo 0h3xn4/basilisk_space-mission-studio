@@ -36,7 +36,7 @@ def test_every_frame_has_a_unique_name_mnemonic_and_origin():
     """Each frame is named, has a unique mnemonic and an origin; the
     inertial frame states its epoch and time scale."""
     definitions = frames.definitions("earth", "ITRF93")
-    assert set(definitions) == {"N", "P", "B", "H", "L", "TEME", "R"}  # R since schema 12 (I42-12)
+    assert set(definitions) == {"N", "P", "B", "H", "L", "TEME", "R"}  # R since schema 14 (I42-12)
     assert len({d["name"] for d in definitions.values()}) == len(definitions)
     assert all(d["origin"] and d["axes"] for d in definitions.values())
     assert definitions["N"]["epoch"].startswith("J2000.0")
@@ -109,7 +109,7 @@ def test_frame_rotations_are_orthonormal_and_right_handed():
     Zenith (S x E = Z) with azimuth from North to East, and its geodetic
     tilt keeps lengths. Orbit inputs are only classical elements,
     cartesian N states, TLEs (TEME) and libration-point orbits (the rotating
-    frame R, schema 12), none of them left-handed."""
+    frame R, schema 14), none of them left-handed."""
     import math
     from datetime import datetime
 
