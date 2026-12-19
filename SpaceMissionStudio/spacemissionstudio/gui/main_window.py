@@ -89,6 +89,7 @@ from .sky_view_widget import SkyViewWidget
 from .fsw_workbench_widget import FlightSoftwareWidget
 from .lifetime_widget import LifetimeWidget
 from .shared_tab import SharedTab
+from .model_workspace import ModelWorkspace
 from .software_workspace import SoftwareWorkspace
 from .thermal_widget import ThermalWidget
 from .thermal_workspace import ThermalWorkspace
@@ -471,6 +472,12 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # was Exports › Flight Software; Exports › All exports still names where each of its exports is made.
         self.software_workspace = SoftwareWorkspace(self.flight_software_widget)
         self.software_workspace.sil_runs_page.setup_requested.connect(self._prepare_sil_run)
+        # The Spacecraft model area (workspaces review slice M-2): the 3D model editor as pages. The spacecraft
+        # list still owns the editors; Tools › 3D Model... still opens one in a window of its own.
+        self.model_workspace = ModelWorkspace()
+        self.model_workspace.set_spacecraft_list(self.scenario_editor.spacecraft_list)
+        self.model_workspace.editor_page.shown_requested.connect(self._show_model_workspace)
+        self.model_workspace.editor_page.add_spacecraft_requested.connect(self._add_spacecraft_from_thermal)
         # Exports (M8; the area was "Reports" until audit 2026-12 UX-12): every export in one table.
         self.exports_page = ExportsPage()
         self.exports_page.open_requested.connect(self._on_export_open_requested)
@@ -1203,6 +1210,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                                        keywords=self._AREA_KEYWORDS.get(area_id, ()))
             action.setData(area_id)
             action.triggered.connect(self._on_go_to_area)
+        self._register_model_area()
         # While no scenario is open, the work areas say so, with the actions that open one.
         self.no_scenario_states = {}
         for area_id in self._SCENARIO_AREAS:
@@ -1226,13 +1234,31 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.shell.show_area("home")  # a new user's first move is picking a template or a file
         self._refresh_breadcrumbs()
 
+    def _register_model_area(self) -> None:
+        """The Spacecraft model area (slice M-2), after Software, until the
+        workspace kit's rail table places it (slice W0-2: its id "model",
+        its icon and its shortcut come from there)."""
+        self.shell.register("model", "box", "Model", None, len(self._AREAS), content_later=True)
+        action = self.commands.add("go.model", "Go to Spacecraft model", None, category="Go", area="global",
+                                   tip="Show the Spacecraft model area: the 3D model editor's pages.",
+                                   keywords=("3d model", "parts", "mass properties", "stowed", "materials"))
+        action.setData("model")
+        action.triggered.connect(self._on_go_to_area)
+
+    def _show_model_workspace(self) -> None:
+        """An editor of the Spacecraft model area was asked to show (Tools ›
+        3D Model..., a Problems entry): the area, at Parts."""
+        self.shell.show_area("model")
+        self.model_workspace.show_parts()
+
     def _fill_areas(self) -> None:
         """The areas' screens, their header commands and their signals,
         once the screens are built (START-1)."""
         contents = {"scenario": self.scenario_editor, "run": self.run_views,
                     "results": self.results_views, "budgets": self.budgets_views,
                     "timeline": self.event_timeline_widget, "reports": self.reports_views,
-                    "thermal": self.thermal_workspace, "software": self.software_workspace}
+                    "thermal": self.thermal_workspace, "software": self.software_workspace,
+                    "model": self.model_workspace}
         for area_id, content in contents.items():
             self.shell.page(area_id).set_content(content)
         self.settings_page = SettingsPage(self.commands)
@@ -1277,7 +1303,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.scenario_editor.mode_changed.connect(self._refresh_breadcrumbs)
         for tabs in (self.results_views, self.run_views, self.budgets_views, self.reports_views):
             connect_while_alive(tabs.currentChanged, self._refresh_breadcrumbs)
-        for workspace in (self.thermal_workspace, self.software_workspace):
+        for workspace in (self.thermal_workspace, self.software_workspace, self.model_workspace):
             workspace.tree.currentItemChanged.connect(self._refresh_breadcrumbs)
         # The thermal page's own tab bar: hidden in the Thermal area (the list names its tabs), shown elsewhere.
         self.breakouts.changed.connect(self.thermal_workspace.refresh_tab_bars)
@@ -1348,7 +1374,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self._update_window_title()
 
     # The areas that work on an open scenario: an empty state while none is.
-    _SCENARIO_AREAS = ("scenario", "run", "results", "budgets", "timeline", "reports", "thermal", "software")
+    _SCENARIO_AREAS = ("scenario", "run", "results", "budgets", "timeline", "reports", "thermal", "software",
+                       "model")
     # The commands that need an open scenario: disabled while none is (Settings, Help, New and Open stay).
     # Run and Clear time cursor have their own rules too (_refresh_run_command, _refresh_clear_cursor).
     _SCENARIO_COMMANDS = ("file.save", "file.save_as", "file.change_history", "run.run", "run.mode.single",
@@ -1523,8 +1550,9 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                 names.insert(0, item.text(0))
                 item = item.parent()
             parts += names
-        elif area_id in ("thermal", "software"):
-            parts += (self.thermal_workspace if area_id == "thermal" else self.software_workspace).current_path()
+        elif area_id in ("thermal", "software", "model"):
+            parts += {"thermal": self.thermal_workspace, "software": self.software_workspace,
+                      "model": self.model_workspace}[area_id].current_path()
         elif area_id in ("results", "run", "budgets", "reports"):
             tabs = {"results": self.results_views, "run": self.run_views, "budgets": self.budgets_views,
                     "reports": self.reports_views}[area_id]

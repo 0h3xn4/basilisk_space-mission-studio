@@ -17,6 +17,7 @@ modelling tool as an `.obj` file, or do both.
 ## Contents
 
 - [Open the editor](#open-the-editor)
+  - [Edit the model in the main window](#edit-the-model-in-the-main-window)
 - [Build from shapes](#build-from-shapes)
 - [Place a part](#place-a-part)
 - [Groups of parts](#groups-of-parts)
@@ -57,6 +58,36 @@ editor. When you open it again, the app brings it to the front.
 
 **File › New scenario**, **File › Open...** and **File › Quit** also ask
 first while an editor holds changes.
+
+### Edit the model in the main window
+
+You can also edit the model in the main window, without a window of its
+own.
+
+1. Click **Model** on the navigation rail, or use **Go › Go to Spacecraft
+   model**.
+2. If the scenario has more than one spacecraft, choose the spacecraft
+   at the top.
+   You should see the parts, the selected part and the 3D view.
+
+The list at the left has **Parts** and one page for each tab of the
+editor (**Mass properties** to **Use**). On a tab's page, the 3D view
+stays above the tab.
+
+| Button | What it does |
+|---|---|
+| **Apply to** *spacecraft* | Does what **OK** does in the window |
+| **Discard changes** | Goes back to the model as the scenario has it. It asks first when you changed something |
+| **Open in own window** | Moves the editor, with your changes, to a window of its own |
+
+It is the same editor as the window, so each spacecraft still has one
+editor. If the editor of a spacecraft is open in a window, the page
+tells you so. Click **Move it here** to bring it, with your changes, into
+the main window. **3D Model...** then shows the page.
+
+While the focus is in the editor, **Ctrl+Z**, **Ctrl+Y**, **Ctrl+N**,
+**Ctrl+D** and **Delete** do what they do in the window. Elsewhere in the
+main window they do the main window's commands.
 
 ## Build from shapes
 

@@ -80,11 +80,13 @@ def test_the_areas_and_what_they_hold(window):
     its editor) and ground station; Run the analyses and the log; Results
     the run's plots, 3D view, dashboard, output and Compare; Budgets the
     equipment list and the power, mass and propellant budgets (Q3); Timeline
-    the events; Exports the exports; Thermal and Software their workspaces (thermal review R2, FSW review SW-10).
+    the events; Exports the exports; Thermal and Software their workspaces (thermal review R2, FSW review SW-10);
+    Model the 3D model editor's pages (workspaces review M-2).
     Help opens the manual; Explain is the
     Scenario tree's first node, Overview (M4b)."""
     assert [area.label for area in window.shell.page_areas()] == [
-        "Home", "Scenario", "Run", "Results", "Budgets", "Timeline", "Exports", "Thermal", "Software", "Settings"]
+        "Home", "Scenario", "Run", "Results", "Budgets", "Timeline", "Exports", "Thermal", "Software", "Model",
+        "Settings"]
     assert window.shell.areas["help"].page is None and window.shell.areas["help"].action is window.manual_action
     assert window.shell.page("home").content is window.load_scenario_widget
     assert [path for path, _page in window.scenario_editor.page_tree.paths()] == [
