@@ -3608,18 +3608,22 @@ holds:
 - one node for each part, made from the model with its masses,
   materials and contacts (**Generate from the 3D model**). Its dialog
   shows a preview of the mesh. There you choose the element size, the
-  parts, their nodes and the contacts. A node is meshed into elements
-  with a temperature each, or lumped (blank **Element [m]**);
+  element type (quadrilaterals or triangles), the parts, their nodes and
+  the contacts. A node is meshed into elements with a temperature each,
+  or lumped (blank **Element [m]**). With **Keep these choices for the
+  next Generate** (on by default), the dialog opens with your choices
+  the next time;
 - the optics of each face, MLI and radiators;
 - conductors and heat pipes;
 - the heat that each unit dissipates, and thermostatic heaters;
 - the limits of each node.
 
-Its tables are on six tabs:
+Its tables are on seven tabs:
 
 | Tab | What it holds |
 |---|---|
 | **Nodes** | The nodes |
+| **Mesh** | The mesh in 3D, each node's element type, size and shell, and the faces with their own element size |
 | **Faces** | The faces |
 | **Couplings** | Conductors, heat pipes, radiative links |
 | **Heat loads** | Dissipation, heaters |
@@ -3638,10 +3642,38 @@ The headings are short, with the unit:
 | **Ac**, **hc** | The contact area and coefficient |
 | **cp(T)**, **k(T)** | The tables by temperature |
 | **Element [m]**, **Shell t**, **Shell k** | A meshed node's element size, wall thickness and wall conductivity |
+| **Element type** | A meshed node's element shape: quad or triangle |
 
 Hold the pointer on a heading to see its full name. A table that is too
 wide for the window scrolls sideways. Examples are the conductors or the
 nodes, with the **Inspector** open at 1280 px.
+
+The **Mesh** tab shows the mesh that the solver uses. The 3D view shows
+each node in its own colour. Click the elements of a node to select it:
+the other nodes fade.
+
+The table under the view has a row for each node. Edit its **Element
+type**, **Element [m]**, **Shell t** and **Shell k** there or on the
+**Nodes** tab. Both tabs show the same cells. The table also shows what
+the cut gives.
+
+**Elements** is the element count. **Smallest [m]** and **Largest [m]**
+are the longest edge of the smallest and the largest element. **Worst
+aspect** is the longest edge over the shortest edge, so a square is 1.
+Each edit cuts the model again after a moment.
+
+- **Triangles** cut each element in two. They also cut the faces of a
+  sphere and of an imported mesh to the element size. With quadrilaterals
+  an imported mesh gets one element per face. A node in triangles gets
+  slightly different temperatures.
+- **Face sizes**: select a node, then **Add face size**. The face gets
+  half the node's element size. Change the face or the size in its row.
+  Use this to refine the mesh where the temperatures matter, for example
+  on a radiator or at a mounting face.
+
+The element type, the face sizes and the kept Generate choices make the
+file use thermal section version 6. SpaceMissionStudio 2.29 and earlier
+cannot open such a file. A model that uses none of them saves as before.
 
 Each table has an Add button that names its row, for example
 **Add node** or **Add heat pipe**. A new row is valid at once. It has a
