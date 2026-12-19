@@ -167,7 +167,8 @@ class SilRunsPage(QWidget):
 
 
 class SoftwareWorkspace(Workspace):
-    """The Software area's pages: Projects and SIL runs."""
+    """The Software area's pages: Projects and SIL runs (Control margins are
+    in the Attitude area, decision AW-6)."""
 
     def __init__(self, flight_software_widget, parent: QWidget | None = None) -> None:
         super().__init__("Software", parent)

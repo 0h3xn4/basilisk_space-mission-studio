@@ -130,7 +130,7 @@ def test_a_state_gives_its_osculating_elements_and_periods_read_in_their_unit():
 # -- the area -------------------------------------------------------------------------------------------------------
 
 def test_the_orbit_area_sits_after_budgets_with_ctrl_shift_2_and_its_two_pages(window, qtbot):
-    """Orbit is on the rail before Thermal, reached with Ctrl+Shift+2 and
+    """Orbit is on the rail after Spacecraft model and before Thermal, reached with Ctrl+Shift+2 and
     Go › Go to Orbit and lifetime; empty while no scenario is open; its
     list is Overview, then Constellations and formations, named in the
     breadcrumbs."""
@@ -139,7 +139,7 @@ def test_the_orbit_area_sits_after_budgets_with_ctrl_shift_2_and_its_two_pages(w
     from spacemissionstudio.gui.orbit_workspace import PAGES
 
     areas = [area.id for area in window.shell.page_areas()]
-    assert areas.index("orbit") == areas.index("budgets") + 1 and areas.index("thermal") == areas.index("orbit") + 1
+    assert areas.index("orbit") == areas.index("model") + 1 and areas.index("orbit") < areas.index("thermal")
     assert window.shell.page("orbit").content is window.orbit_workspace
     assert window.shell.page("orbit").showing_empty
     action = window.commands.action("go.orbit")

@@ -31,9 +31,8 @@ owner chose "All five, Budgets folded in" on 2026-12-19.
   for the three generators (Undo, the toast, the value marks); the
   Tools › Scenario commands still go to Scenario › Spacecraft as before.
 - **ORB-5: the area is built by `orbit_workspace.install_orbit_area`,
-  called once at the end of `MainWindow._fill_areas`, and the
-  breadcrumbs show the list path of any area whose content is a
-  `Workspace`.** Its links hold the window weakly. **Why:** wave 2 adds
+  called once at the end of `MainWindow._fill_areas`.** Its links hold
+  the window weakly. **Why:** wave 2 adds
   five workspaces in parallel; a short hook in `main_window.py` keeps
   their changes apart, and a closure over the window would keep a
   dropped window alive (`test_menu_bar`).

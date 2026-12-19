@@ -112,7 +112,7 @@ here and in every document of the list in `tests/test_writing_style.py`.
 | Customize dialog | **Customize and open...** on a template card |
 | User Manual | **Help** on the navigation rail, **Help › User Manual**, `F1` |
 | **About SpaceMissionStudio** | **Help › About SpaceMissionStudio**, or **Settings › About** |
-| **Link Budget at a Geometry** window | **Tools › Link Budget at a Geometry...**, or **What if...** on **Results › Dashboard** |
+| **Comms › Link budget** page | **Go › Go to Communications** (`Ctrl+Shift+5`), **Tools › Link Budget at a Geometry...**, or **What if...** on **Results › Dashboard** |
 
 ### Menus and shortcuts
 

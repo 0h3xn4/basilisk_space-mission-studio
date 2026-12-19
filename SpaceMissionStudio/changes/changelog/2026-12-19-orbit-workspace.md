@@ -2,7 +2,7 @@
 
 - **An Orbit area on the navigation rail** (workspaces review 2026-12,
   slice O-1, WK-07). Go › Go to Orbit and lifetime, `Ctrl+Shift+2`, or
-  the rail's Orbit button, between Budgets and Thermal. Its
+  the rail's Orbit button, after Spacecraft model. Its
   **Overview** has a row per spacecraft: the orbit (classical elements,
   Cartesian state, TLE, or the halo or Lyapunov orbit), the semi-major
   axis, eccentricity, inclination and period, and the lifetime and

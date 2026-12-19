@@ -88,21 +88,23 @@ def test_the_rail_table_is_in_the_order_of_the_work_with_one_shortcut_each():
 def test_the_window_shows_the_rail_in_the_table_order_without_the_workspaces_to_come(window):
     """The window's rail and Go menu follow RAIL_AREAS; the workspaces
     still to come have no button and no registered Go command yet, but
-    their place in MENUS. Orbit is built (slice O-1)."""
+    their place in MENUS. Spacecraft model, Orbit, Attitude and Comms are
+    on the rail already (slices M-2, O-1, A-1, C-1)."""
     from spacemissionstudio.gui.menu_bar import command_ids
     from spacemissionstudio.gui.shell import RAIL_AREAS
 
-    assert [area.id for area in window.shell.page_areas()] == [
-        "home", "scenario", "run", "results", "budgets", "orbit", "thermal", "software", "timeline", "reports",
-        "settings"]
+    built = {"model", "orbit", "attitude", "comms"}  # the subject workspaces their slices added (M-2, O-1, A-1, C-1)
+    shown = [slot.id for slot in RAIL_AREAS if not slot.later or slot.id in built]
+    assert shown == ["home", "scenario", "run", "results", "budgets", "model", "orbit", "attitude", "comms",
+                     "thermal", "software", "timeline", "reports"]
+    assert [area.id for area in window.shell.page_areas()] == shown + ["settings"]
     rail = window.shell.rail
     top = [rail._top.itemAt(i).widget() for i in range(rail._top.count())]
-    assert top == [rail.buttons[a] for a in ("home", "scenario", "run", "results", "budgets", "orbit", "thermal",
-                                             "software", "timeline", "reports")]
+    assert top == [rail.buttons[a] for a in shown]
     go = [action.objectName() for action in window.menus["Go"].actions() if action.objectName().startswith("go.")]
-    assert go == [f"go.{slot.id}" for slot in RAIL_AREAS if not slot.later or slot.id == "orbit"]
+    assert go == [f"go.{a}" for a in shown]
     assert all(f"go.{slot.id}" in command_ids() for slot in RAIL_AREAS)
-    assert "go.model" not in window.commands
+    assert not any(f"go.{slot.id}" in window.commands for slot in RAIL_AREAS if slot.later and slot.id not in built)
 
 
 def test_a_workspace_added_later_takes_its_place_on_the_rail_the_go_menu_and_the_palette(window, qtbot):
@@ -113,22 +115,28 @@ def test_a_workspace_added_later_takes_its_place_on_the_rail_the_go_menu_and_the
     the tooltip and the Go command the full name."""
     from PySide6.QtCore import Qt
 
-    power, model = _content(), _content()
+    power = _content()
     window.add_workspace_area("power", power)
-    page = window.add_workspace_area("model", model)
-    assert page.content is model and page.title_label.text() == "Spacecraft model"
+    page = window.shell.page("model")  # added by the window itself (slice M-2)
+    assert page.content is window.model_workspace and page.title_label.text() == "Spacecraft model"
     with pytest.raises(ValueError):
         window.add_workspace_area("thermal", _content())  # on the rail from the start
     order = [area.id for area in window.shell.page_areas()]
-    assert order[3:9] == ["results", "budgets", "model", "orbit", "power", "thermal"]
+    # The other workspaces on the rail already (A-1: Attitude, C-1: Comms) keep their places.
+    assert [a for a in order if a in ("results", "budgets", "model", "attitude", "power", "thermal")] == [
+        "results", "budgets", "model", "attitude", "power", "thermal"]
+    assert order.index("model") == order.index("budgets") + 1
+    assert order.index("power") == order.index("attitude") + 1 == order.index("model") + 3
     rail = window.shell.rail
     top = [rail._top.itemAt(i).widget() for i in range(rail._top.count())]
-    assert top.index(rail.buttons["model"]) == 5 and top.index(rail.buttons["power"]) == 7
+    assert top.index(rail.buttons["model"]) == 5 and top.index(rail.buttons["power"]) == 8
     assert rail.buttons["model"].text() == "Model"
     assert rail.buttons["model"].toolTip() == "Spacecraft model (Ctrl+Shift+1)"
     assert window.commands.action("go.model").text() == "Go to Spacecraft model"
     go = [action.objectName() for action in window.menus["Go"].actions() if action.objectName().startswith("go.")]
-    assert go[3:9] == ["go.results", "go.budgets", "go.model", "go.orbit", "go.power", "go.thermal"]
+    assert [g for g in go if g in ("go.results", "go.budgets", "go.model", "go.attitude", "go.power", "go.thermal")] == [
+        "go.results", "go.budgets", "go.model", "go.attitude", "go.power", "go.thermal"]
+    assert go.index("go.power") == go.index("go.attitude") + 1 == go.index("go.model") + 3
     assert window.shell.page("power").showing_empty  # nothing open: the work areas say so
     labels = {entry.label for entry in window.palette_entries()}
     assert {"Go to > Spacecraft model", "Go to > Power"} <= labels
@@ -193,7 +201,7 @@ def test_every_workspace_list_has_the_scenario_trees_rows_and_edge(window, qtbot
     qtbot.waitUntil(lambda: tree.visualItemRect(tree.topLevelItem(0)).height() > 0)
     height = tree.visualItemRect(tree.topLevelItem(0)).height()
     left = tree.mapTo(window, tree.rect().topLeft())
-    for area in ("software", "thermal"):
+    for area in ("software", "thermal", "attitude"):
         window.shell.show_area(area)
         listed = getattr(window, f"{area}_workspace").tree
         qtbot.waitUntil(lambda listed=listed: listed.visualItemRect(listed.topLevelItem(0)).height() == height)
