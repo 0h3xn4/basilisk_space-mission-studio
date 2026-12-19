@@ -35,6 +35,17 @@ along an edge:
 - a flexible solar array: a grid like a panel, with its ``cells`` and
   ``back`` skins.
 
+A part's :class:`Cut` (mesh workbench, decisions MW-02 and MW-03) can
+give chosen faces their own size (``face_sizes``) and ask for triangles
+(``element_type`` "triangle"): every polygon element is then split into
+triangles from its first corner, and the triangles of a sphere or an
+imported mesh are each cut into ``n * n`` triangles, ``n = ceil(longest
+edge / size)``, so an imported part is meshed to size too. Where two
+faces of a part are cut to different sizes their edges no longer meet
+corner to corner: :func:`edges` then also joins elements along the
+length their edges share (``MeshModel.irregular``). A plain number for a
+part keeps the quadrilaterals of version 5, bit for bit.
+
 A lumped part (in no meshed node) is cut once per face, so contacts,
 drawing and coverage work the same for every part. Each element has one
 or two :class:`Skin` s, the flat faces it shows; a skin carries the face
@@ -120,15 +131,79 @@ class Element:
 
 @dataclass
 class MeshModel:
-    """Every element of a model, by part."""
+    """Every element of a model, by part; ``irregular`` the parts whose
+    elements do not all meet corner to corner (faces cut to different
+    sizes, or triangles cut to size), for :func:`edges`."""
 
     elements: list[Element]
     by_part: dict  # part name -> [element index]
-    element_size_m: dict  # part name -> element size [m], None when cut once per face
+    element_size_m: dict  # part name -> element size [m] (or its Cut), None when cut once per face
     notes: list[str] = field(default_factory=list)
+    irregular: set = field(default_factory=set)
 
     def of_part(self, part: str) -> list[Element]:
         return [self.elements[k] for k in self.by_part.get(part, [])]
+
+
+ELEMENT_TYPES = ("quad", "triangle")
+
+
+@dataclass(frozen=True)
+class Cut:
+    """How one part is cut (mesh workbench, MW-02/03): ``size_m`` along
+    each edge, ``element_type`` "quad" or "triangle", and ``face_sizes``,
+    ``((face, size), ...)`` sorted, a face name, a face group ("sides")
+    or "" (all of the part's faces) with its own size."""
+
+    size_m: float
+    element_type: str = "quad"
+    face_sizes: tuple = ()
+
+    def size_for(self, face: str, group: str = "") -> float:
+        """The size [m] a face is cut to: its own, its group's, the part's
+        (""), else :attr:`size_m`."""
+        given = dict(self.face_sizes)
+        for key in (face, group, ""):
+            if key in given:
+                return float(given[key])
+        return float(self.size_m)
+
+    @property
+    def smallest_m(self) -> float:
+        return min([float(self.size_m)] + [float(v) for _k, v in self.face_sizes])
+
+
+def as_cut(value) -> Cut | None:
+    """A part's entry of :func:`build`'s ``sizes`` as a :class:`Cut`
+    (a number: quadrilaterals of that size), or None (once per face)."""
+    if value is None or isinstance(value, Cut):
+        return value
+    return Cut(float(value))
+
+
+def combine(a, b):
+    """The finer of two cuts of one part (a part a face entry moves to a
+    second meshed node): the smaller sizes, triangles when either asks.
+    Two numbers give the smaller number, as before."""
+    if a is None:
+        return b
+    if b is None:
+        return a
+    if not isinstance(a, Cut) and not isinstance(b, Cut):
+        return min(a, b)
+    a, b = as_cut(a), as_cut(b)
+    faces = dict(a.face_sizes)
+    for key, size in b.face_sizes:
+        faces[key] = min(size, faces.get(key, size))
+    kind = "triangle" if "triangle" in (a.element_type, b.element_type) else "quad"
+    return Cut(min(a.size_m, b.size_m), kind, tuple(sorted(faces.items())))
+
+
+def _size_function(size):
+    """``(face, group) -> size [m] or None`` for a number, a Cut or None."""
+    if isinstance(size, Cut):
+        return size.size_for
+    return lambda _face, _group="": size
 
 
 # --- cutting one shape, in its own frame -------------------------------------------------------------------
@@ -161,6 +236,7 @@ def _grid(origin, u, v, nu: int, nv: int):
 
 
 def _box_pieces(x: float, y: float, z: float, size):
+    size_of = _size_function(size)
     half = np.array([x, y, z]) / 2.0
     pieces = []
     for axis, sign, name in ((0, 1, "+x"), (0, -1, "-x"), (1, 1, "+y"), (1, -1, "-y"), (2, 1, "+z"), (2, -1, "-z")):
@@ -177,7 +253,7 @@ def _box_pieces(x: float, y: float, z: float, size):
         u[a] = 2.0 * half[a]
         v = np.zeros(3)
         v[b] = 2.0 * half[b]
-        nu, nv = _count(u[a], size), _count(v[b], size)
+        nu, nv = _count(u[a], size_of(name, name)), _count(v[b], size_of(name, name))
         points = _grid(origin, u, v, nu, nv)
         for i in range(nu):
             for j in range(nv):
@@ -188,6 +264,8 @@ def _box_pieces(x: float, y: float, z: float, size):
 
 
 def _panel_pieces(width: float, length: float, thickness: float, size, faces=("+z", "-z")):
+    if isinstance(size, Cut):  # both skins share the elements: the finer of the two faces' sizes
+        size = min(size.size_for(faces[0]), size.size_for(faces[1]))
     nu, nv = _count(width, size), _count(length, size)
     origin = np.array([-width / 2.0, -length / 2.0, 0.0])
     points = _grid(origin, np.array([width, 0.0, 0.0]), np.array([0.0, length, 0.0]), nu, nv)
@@ -214,6 +292,7 @@ def _cap_pieces(name: str, z: float, up: bool, corner_radius: float, count: int,
     normal = np.array([0.0, 0.0, 1.0 if up else -1.0])
     half = math.pi / count
     angles = [2.0 * math.pi * k / count for k in range(count)]
+    size = _size_function(size)(name, name)
     if size is None:
         corners = np.array([_ring_point(corner_radius, a - half, z) for a in angles])
         corners = corners if up else corners[::-1]
@@ -238,10 +317,11 @@ def _cap_pieces(name: str, z: float, up: bool, corner_radius: float, count: int,
 
 def _prism_pieces(corner_radius: float, height: float, count: int, side_area: float, cap_area: float, size):
     half = math.pi / count
-    nh = _count(height, size)
-    zs = np.linspace(-height / 2.0, height / 2.0, nh + 1)
+    size_of = _size_function(size)
     pieces = []
     for k in range(count):
+        nh = _count(height, size_of(f"side {k + 1}", "sides"))
+        zs = np.linspace(-height / 2.0, height / 2.0, nh + 1)
         angle = 2.0 * math.pi * k / count
         normal = np.array([math.cos(angle), math.sin(angle), 0.0])
         for j in range(nh):
@@ -259,11 +339,12 @@ def _prism_pieces(corner_radius: float, height: float, count: int, side_area: fl
 def _cone_pieces(radius: float, height: float, count: int, size):
     half = math.pi / count
     slant = math.hypot(radius, height)
-    ns = _count(slant, size)
+    size_of = _size_function(size)
     side_area = math.pi * radius * slant / count
-    fractions = np.linspace(0.0, 1.0, ns + 1)  # from the base to the apex
     pieces = []
     for k in range(count):
+        ns = _count(slant, size_of(f"side {k + 1}", "sides"))
+        fractions = np.linspace(0.0, 1.0, ns + 1)  # from the base to the apex
         angle = 2.0 * math.pi * k / count
         normal = np.array([height * math.cos(angle), height * math.sin(angle), radius]) / slant
 
@@ -392,6 +473,8 @@ def _element_from_piece(part: str, index: int, piece, rotation, position, array:
 def _array_pieces(array, size):
     """A flexible array's grid, in the array's own frame: x across its
     width, y along its span from the hinge, z its cell normal."""
+    if isinstance(size, Cut):
+        size = min(size.size_for("cells"), size.size_for("back"))
     pieces = _panel_pieces(float(array.width_m), float(array.span_m), 0.0, size, faces=("cells", "back"))
     return [([(f, g, n, c + np.array([0.0, float(array.span_m) / 2.0, 0.0]), a) for f, g, n, c, a in skins], area,
              outline + np.array([0.0, float(array.span_m) / 2.0, 0.0])) for skins, area, outline in pieces]
@@ -427,6 +510,7 @@ def build(model, sizes: dict, arrays=(), derived=None, base_dir=None) -> MeshMod
     elements: list[Element] = []
     by_part: dict[str, list[int]] = {}
     notes: list[str] = []
+    irregular: set[str] = set()
     for part in model.parts:
         size = sizes.get(part.name)
         placed = derived_parts.get(part.name)
@@ -447,13 +531,19 @@ def build(model, sizes: dict, arrays=(), derived=None, base_dir=None) -> MeshMod
                 pieces = [piece]
             else:
                 pieces = _local_pieces(part, size, local_faces, local_mesh)
-            if size is not None:
-                notes.append(f"{part.name}: an imported mesh is cut once per face ({len(pieces)} elements)")
+            if size is not None and as_cut(size).element_type != "triangle":
+                notes.append(f"{part.name}: an imported mesh is cut once per face ({len(pieces)} elements; "
+                             "element type triangle cuts it to size)")
         else:
             pieces = _local_pieces(part, size)
+        cut = as_cut(size)
+        if cut is not None and cut.element_type == "triangle":
+            pieces = _triangulated(pieces, cut)
+        if cut is not None and (cut.face_sizes or cut.element_type == "triangle"):
+            irregular.add(part.name)
         if len(pieces) > MAX_ELEMENTS_PER_PART:
-            raise MeshError(f"part {part.name!r}: an element size of {size:g} m cuts it into {len(pieces)} elements, "
-                            f"more than {MAX_ELEMENTS_PER_PART}: use a larger element size")
+            raise MeshError(f"part {part.name!r}: an element size of {cut.smallest_m:g} m cuts it into {len(pieces)} "
+                            f"elements, more than {MAX_ELEMENTS_PER_PART}: use a larger element size")
         start = len(elements)
         for piece in pieces:
             elements.append(_element_from_piece(part.name, len(elements), piece, rotation, position))
@@ -462,10 +552,107 @@ def build(model, sizes: dict, arrays=(), derived=None, base_dir=None) -> MeshMod
         name = geometry_module.array_part(array.name)
         rotation, hinge = _array_frame(array)
         start = len(elements)
-        for piece in _array_pieces(array, sizes.get(name)):
+        cut = as_cut(sizes.get(name))
+        pieces = _array_pieces(array, sizes.get(name))
+        if cut is not None and cut.element_type == "triangle":
+            pieces = _triangulated(pieces, cut)
+            irregular.add(name)
+        for piece in pieces:
             elements.append(_element_from_piece(name, len(elements), piece, rotation, hinge, array=array.name))
         by_part[name] = list(range(start, len(elements)))
-    return MeshModel(elements, by_part, {p: sizes.get(p) for p in by_part}, notes)
+    return MeshModel(elements, by_part, {p: sizes.get(p) for p in by_part}, notes, irregular)
+
+
+# --- triangles (MW-02) -------------------------------------------------------------------------------------
+
+
+def _triangulated(pieces: list, cut: Cut) -> list:
+    """``pieces`` as triangles: each polygon split from its first corner
+    (every skin alike), each set of triangles (a sphere's or an imported
+    mesh's face) cut to the face's size."""
+    out = []
+    for piece in pieces:
+        outline = np.asarray(piece[2], dtype=float)
+        out += _split_triangles(piece, cut) if outline.ndim == 3 else _split_polygon(piece)
+    return out
+
+
+def _split_polygon(piece) -> list:
+    skins, area, outline = piece
+    outline = np.asarray(outline, dtype=float)
+    if len(outline) <= 3:
+        return [piece]
+    mapped = []  # per skin: (reversed, offset from the outline)
+    for _face, _group, _normal, corners, _area in skins:
+        corners = np.asarray(corners, dtype=float)
+        if corners.shape != outline.shape:
+            return [piece]
+        for reverse, shown in ((False, corners), (True, corners[::-1])):
+            offset = shown - outline
+            if np.allclose(offset, offset[0], rtol=0.0, atol=1.0e-12):
+                mapped.append((reverse, offset[0]))
+                break
+        else:
+            return [piece]
+    whole = _polygon_area(outline)
+    count = len(outline) - 2
+    out = []
+    for i in range(1, len(outline) - 1):
+        tri = outline[[0, i, i + 1]]
+        share = _polygon_area(tri) / whole if whole > 0.0 else 1.0 / count
+        new = []
+        for (face, group, normal, _corners, skin_area), (reverse, offset) in zip(skins, mapped):
+            corners = tri + offset
+            new.append((face, group, normal, corners[::-1] if reverse else corners, skin_area * share))
+        out.append((new, area * share, tri))
+    return out
+
+
+def subdivide(triangles: np.ndarray, n: int) -> np.ndarray:
+    """Each triangle of ``triangles`` (t, 3, 3) cut into ``n * n``
+    triangles of the same winding (t * n * n, 3, 3)."""
+    triangles = np.asarray(triangles, dtype=float)
+    if n <= 1:
+        return triangles
+    a, b, c = triangles[:, 0], triangles[:, 1], triangles[:, 2]
+    index = {}
+    weights = []
+    for i in range(n + 1):
+        for j in range(n + 1 - i):
+            index[(i, j)] = len(weights)
+            weights.append((i / n, j / n))
+    w = np.array(weights)  # (p, 2)
+    points = a[:, None, :] + w[None, :, 0:1] * (b - a)[:, None, :] + w[None, :, 1:2] * (c - a)[:, None, :]
+    cells = []
+    for i in range(n):
+        for j in range(n - i):
+            cells.append((index[(i, j)], index[(i + 1, j)], index[(i, j + 1)]))
+            if i + j < n - 1:
+                cells.append((index[(i + 1, j)], index[(i + 1, j + 1)], index[(i, j + 1)]))
+    cells = np.array(cells)
+    return points[:, cells, :].reshape(-1, 3, 3)
+
+
+def _split_triangles(piece, cut: Cut) -> list:
+    skins, _area, triangles = piece
+    face, group, normal, _corners, skin_area = skins[0]
+    triangles = np.asarray(triangles, dtype=float)
+    longest = float(np.max(np.linalg.norm(triangles - np.roll(triangles, -1, axis=1), axis=2)))
+    subs = subdivide(triangles, _count(longest, cut.size_for(face, group)))
+    cross = np.cross(subs[:, 1] - subs[:, 0], subs[:, 2] - subs[:, 0])
+    norm = np.linalg.norm(cross, axis=1)
+    keep = norm > 1.0e-14
+    subs, cross, norm = subs[keep], cross[keep], norm[keep]
+    total = float(norm.sum())
+    face_normal = np.asarray(normal, dtype=float)
+    out = []
+    for tri, c, n in zip(subs, cross, norm):
+        own = c / n
+        if float(own @ face_normal) < 0.0:  # wound against the face's outward normal
+            tri, own = tri[::-1], -own
+        share = float(n) / total
+        out.append(([(face, group, own, tri, float(skin_area) * share)], float(skin_area) * share, tri))
+    return out
 
 
 def _triangle_area(tri: np.ndarray) -> float:
@@ -490,7 +677,7 @@ class Edge:
 def edges(mesh: MeshModel) -> list[Edge]:
     """Every pair of elements of the same part that share an edge."""
     found = []
-    for indices in mesh.by_part.values():
+    for part, indices in mesh.by_part.items():
         owners: dict = {}
         for k in indices:
             element = mesh.elements[k]
@@ -507,6 +694,42 @@ def edges(mesh: MeshModel) -> list[Edge]:
                     if i == j:
                         continue
                     found.append(_edge(mesh, i, j, length))
+        if part in mesh.irregular:
+            loose = [(key, shared[0][0]) for key, shared in owners.items() if len(shared) == 1]
+            found += _overlapping_edges(mesh, loose)
+    return found
+
+
+_COLLINEAR_M = 1.0e-7  # [m] two edges this close to one line are on it
+_OVERLAP_M = 1.0e-9  # [m] the least length two edges must share to join their elements
+
+
+def _overlapping_edges(mesh: MeshModel, loose: list) -> list[Edge]:
+    """Edges of elements that meet along part of an edge, not corner to
+    corner (a face cut finer than its neighbour, MW-03): each pair of
+    unshared edges on one line, over the length they share."""
+    if len(loose) < 2:
+        return []
+    start = np.array([key[0] for key, _k in loose], dtype=float)
+    end = np.array([key[1] for key, _k in loose], dtype=float)
+    owner = np.array([k for _key, k in loose])
+    found = []
+    for x in range(len(loose) - 1):
+        d = end[x] - start[x]
+        length = float(np.linalg.norm(d))
+        if length <= _OVERLAP_M:
+            continue
+        u = d / length
+        rest = slice(x + 1, None)
+        off_a = np.linalg.norm(np.cross(start[rest] - start[x], u), axis=1)
+        off_b = np.linalg.norm(np.cross(end[rest] - start[x], u), axis=1)
+        ta = (start[rest] - start[x]) @ u
+        tb = (end[rest] - start[x]) @ u
+        shared = np.minimum(length, np.maximum(ta, tb)) - np.maximum(0.0, np.minimum(ta, tb))
+        hits = np.nonzero((off_a < _COLLINEAR_M) & (off_b < _COLLINEAR_M) & (shared > _OVERLAP_M)
+                          & (owner[rest] != owner[x]))[0]
+        for h in hits:
+            found.append(_edge(mesh, int(owner[x]), int(owner[x + 1 + h]), float(shared[h])))
     return found
 
 
@@ -615,3 +838,31 @@ def suggested_element_size_m(model, target: int = 4000) -> float:
         if value >= raw:
             return float(f"{value:.3g}")
     return float(f"{raw:.3g}")
+
+
+@dataclass(frozen=True)
+class Quality:
+    """The elements of some parts, for the mesh workbench (TC-03): how
+    many, the sizes [m] of the smallest and largest (each element's
+    longest edge) and the worst aspect ratio (longest over shortest edge)."""
+
+    elements: int
+    smallest_m: float
+    largest_m: float
+    worst_aspect: float
+
+
+def quality(mesh: MeshModel, parts) -> Quality | None:
+    """The :class:`Quality` of ``parts``' elements in ``mesh``, or None
+    when they have none."""
+    longest, aspect = [], []
+    for part in parts:
+        for element in mesh.of_part(part):
+            lengths = [length for _a, _b, length in element.outline if length > 0.0]
+            if not lengths:
+                continue
+            longest.append(max(lengths))
+            aspect.append(max(lengths) / min(lengths))
+    if not longest:
+        return None
+    return Quality(len(longest), float(min(longest)), float(max(longest)), float(max(aspect)))

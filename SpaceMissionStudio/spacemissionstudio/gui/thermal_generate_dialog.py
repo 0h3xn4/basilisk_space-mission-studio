@@ -24,8 +24,12 @@ element size, shell thickness and conductivity, its node's material and a
 coating for its faces. The preview is generated in a worker (CLAUDE.md:
 nothing over 50 ms on the GUI thread) a moment after each change; the
 dialog's :attr:`generated` is the model of the choices shown, and
-Generate is enabled only when it is current. Nothing of the choices is
-saved: they land in the section's records (TG-01)."""
+Generate is enabled only when it is current. The choices land in the
+section's records (TG-01); with **Keep these choices** (on by default)
+they are also kept with the model as its ``generation`` (thermal section
+version 6, decision MW-01), and the next Generate starts from them. The
+element type (quadrilaterals or triangles, MW-02) is chosen for the
+model and, where wanted, per part."""
 
 from __future__ import annotations
 
@@ -51,13 +55,19 @@ COLUMNS = (
              "elements joined through their shells)."),
     ("Element [m]", "The part's element size [m]; blank: the model's. A node of several parts takes the "
                     "smallest."),
+    ("Type", "The part's element shape: quad or triangle; blank: the model's. A node of several parts takes its "
+             "first part's."),
     ("Shell t [m]", "The shell's thickness [m]; blank: from the part's mass, area and density."),
     ("Shell k [W/(m·K)]", "The shell's conductivity [W/(m·K)]; blank: the material's (aluminium 6061-T6 "
                           "when it names none)."),
     ("Material", "The node's material, for its specific heat; blank: the part's."),
     ("Coating", "A coating for every face of the part; blank: its material's optics."),
 )
-INCLUDE, PART, NODE, ELEMENT, THICKNESS, CONDUCTIVITY, MATERIAL, COATING = range(len(COLUMNS))
+INCLUDE, PART, NODE, ELEMENT, TYPE, THICKNESS, CONDUCTIVITY, MATERIAL, COATING = range(len(COLUMNS))
+#: The element types offered (MW-02): (label, schema value).
+ELEMENT_TYPE_CHOICES = (("Quadrilaterals", "quad"), ("Triangles", "triangle"))
+#: A part's element type cell: blank (the model's), quad or triangle.
+PART_TYPES = ("", "quad", "triangle")
 #: The contact coefficient's presets [W/(m^2*K)] (thermal.library, decision T-26).
 CONTACT_PRESETS = (("Bare bolted joint", library.BARE_JOINT_W_M2_K),
                    ("Joint with a filler", library.FILLED_JOINT_W_M2_K),
@@ -72,7 +82,7 @@ class GenerateThermalDialog(QDialog):
     offer (the library's and the model's)."""
 
     def __init__(self, spacecraft, base_dir=None, materials: list[str] | tuple = (), replaces: bool = False,
-                 parent: QWidget | None = None):
+                 parent: QWidget | None = None, recipe=None):
         super().__init__(parent)
         self.setWindowTitle("Generate the thermal model from the 3D model")
         self.setModal(True)
@@ -114,9 +124,21 @@ class GenerateThermalDialog(QDialog):
         self.generate_button.setEnabled(False)
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
-        layout.addWidget(self.buttons)
+        self.keep_check = QCheckBox("Keep these choices for the next Generate")
+        self.keep_check.setChecked(True)
+        self.keep_check.setToolTip("Save the choices with the thermal model, so Generate opens with them again. "
+                                   "The model is then saved as thermal section version 6, which SpaceMissionStudio "
+                                   "2.29 and earlier cannot open.")
+        bottom = QHBoxLayout()
+        bottom.addWidget(self.keep_check)
+        bottom.addStretch(1)
+        bottom.addWidget(self.buttons)
+        layout.addLayout(bottom)
         prepare(self)
         self._fill_parts()
+        self.recipe_note = ""  # what of a kept recipe no longer applies (parts no longer in the 3D model)
+        if recipe is not None:
+            self._apply_recipe(recipe)
         self._changed()
 
     def showEvent(self, event) -> None:  # noqa: N802 - Qt's name
@@ -144,6 +166,14 @@ class GenerateThermalDialog(QDialog):
         size_row.addWidget(self.auto_size_check)
         size_row.addWidget(self.size_field, 1)
         form.addRow("Element size", size_row)
+        self.type_combo = ComboBox()
+        for label, value in ELEMENT_TYPE_CHOICES:
+            self.type_combo.addItem(label, value)
+        self.type_combo.setAccessibleName("Element type")
+        self.type_combo.setToolTip("Quadrilaterals follow a box's or a panel's edges. Triangles cut each element in "
+                                   "two, and cut a sphere's or an imported mesh's triangles to size (thermal section "
+                                   "version 6).")
+        form.addRow("Element type", self.type_combo)
         contact_row = QHBoxLayout()
         self.contact_combo = ComboBox()
         for label, value in CONTACT_PRESETS:
@@ -182,6 +212,7 @@ class GenerateThermalDialog(QDialog):
 
         self.auto_size_check.toggled.connect(self._on_auto)
         self.size_field.valueChanged.connect(self._changed)
+        self.type_combo.currentIndexChanged.connect(self._changed)
         self.contact_combo.currentIndexChanged.connect(self._on_preset)
         self.contact_field.valueChanged.connect(self._changed)
         self.contacts_check.toggled.connect(self._changed)
@@ -232,6 +263,12 @@ class GenerateThermalDialog(QDialog):
                 if array:  # a flexible array keeps its own node and its coatings (T-37)
                     item.setFlags(Qt.ItemFlag.ItemIsEnabled)
                 table.setItem(row, col, item)
+            kind = ComboBox()
+            kind.addItems(PART_TYPES)
+            kind.setAccessibleName(f"Element type of {name}")
+            kind.setToolTip(COLUMNS[TYPE][1])
+            kind.currentIndexChanged.connect(self._changed)
+            table.setCellWidget(row, TYPE, kind)
             for col in (MATERIAL, COATING):
                 combo = ComboBox()
                 combo.addItems(self._materials)
@@ -255,6 +292,7 @@ class GenerateThermalDialog(QDialog):
                 include=table.item(row, INCLUDE).checkState() == Qt.CheckState.Checked,
                 node=table.item(row, NODE).text().strip() if not name.startswith("solar array ") else "",
                 element_size_m=self._number(row, ELEMENT, name),
+                element_type=table.cellWidget(row, TYPE).currentText(),
                 thickness_m=self._number(row, THICKNESS, name),
                 conductivity_w_m_k=self._number(row, CONDUCTIVITY, name),
                 material=table.cellWidget(row, MATERIAL).currentText(),
@@ -265,9 +303,73 @@ class GenerateThermalDialog(QDialog):
                 parts[name] = choice
         preset = self.contact_combo.currentData()
         coefficient = float(preset) if preset is not None else float(self.contact_field.value())
-        return generate.GenerateOptions(element_size_m=size, contact_coefficient_w_m2_k=coefficient,
+        return generate.GenerateOptions(element_size_m=size, element_type=self.type_combo.currentData(),
+                                        contact_coefficient_w_m2_k=coefficient,
                                         contacts=self.contacts_check.isChecked(),
                                         mounts=self.mounts_check.isChecked(), parts=parts)
+
+    @property
+    def recipe(self):
+        """The choices of the model shown as the section's ``generation``
+        (MW-01), or None when Keep these choices is off or no model is shown."""
+        if not self.keep_check.isChecked() or self._shown_options is None:
+            return None
+        return generate.recipe_of(self._shown_options)
+
+    def _apply_recipe(self, recipe) -> None:
+        """Show a kept ``generation`` (MW-01): the model's choices and each
+        part's still in the 3D model; the others are named in
+        :attr:`recipe_note`."""
+        options = generate.options_of(recipe)
+        widgets = (self.auto_size_check, self.size_field, self.type_combo, self.contact_combo, self.contact_field,
+                   self.contacts_check, self.mounts_check, self.parts_table)
+        for widget in widgets:
+            widget.blockSignals(True)
+        try:
+            auto = options.element_size_m == "auto"
+            self.auto_size_check.setChecked(auto)
+            self.size_field.setEnabled(not auto)
+            if not auto:
+                self.size_field.setValue(float(options.element_size_m))
+            self.type_combo.setCurrentIndex(max(0, self.type_combo.findData(options.element_type)))
+            preset = next((k for k, (_label, value) in enumerate(CONTACT_PRESETS)
+                           if value is not None and value == options.contact_coefficient_w_m2_k), None)
+            self.contact_combo.setCurrentIndex(len(CONTACT_PRESETS) - 1 if preset is None else preset)
+            self.contact_field.setEnabled(preset is None)
+            self.contact_field.setValue(round(float(options.contact_coefficient_w_m2_k), 1))
+            self.contacts_check.setChecked(options.contacts)
+            self.mounts_check.setChecked(options.mounts)
+            table = self.parts_table
+            rows = {table.item(r, PART).text(): r for r in range(table.rowCount())}
+            for name, choice in options.parts.items():
+                row = rows.get(name)
+                if row is None:
+                    continue
+                table.item(row, INCLUDE).setCheckState(Qt.CheckState.Checked if choice.include
+                                                       else Qt.CheckState.Unchecked)
+                if choice.node and table.item(row, NODE).flags() & Qt.ItemFlag.ItemIsEditable:
+                    table.item(row, NODE).setText(choice.node)
+                for col, value in ((ELEMENT, choice.element_size_m), (THICKNESS, choice.thickness_m),
+                                   (CONDUCTIVITY, choice.conductivity_w_m_k)):
+                    if value is not None and table.item(row, col).flags() & Qt.ItemFlag.ItemIsEditable:
+                        table.item(row, col).setText(f"{value:g}")
+                for col, value in ((TYPE, choice.element_type), (MATERIAL, choice.material),
+                                   (COATING, choice.coating)):
+                    combo = table.cellWidget(row, col)
+                    found = combo.findText(value)
+                    if value and found < 0 and col != TYPE:  # a material no longer offered: keep it shown
+                        combo.addItem(value)
+                        found = combo.findText(value)
+                    combo.blockSignals(True)
+                    combo.setCurrentIndex(max(found, 0))
+                    combo.blockSignals(False)
+        finally:
+            for widget in widgets:
+                widget.blockSignals(False)
+        gone = sorted(set(options.parts) - set(rows))
+        if gone:
+            self.recipe_note = ("The kept choices name parts no longer in the 3D model, passed over: "
+                                + ", ".join(gone) + ".")
 
     def _number(self, row: int, col: int, part: str) -> float | None:
         text = self.parts_table.item(row, col).text().strip()
@@ -343,7 +445,8 @@ class GenerateThermalDialog(QDialog):
         made = self.generated
         elements = len(made.mesh.elements) if made.mesh is not None else 0
         self.summary_label.setText(f"{len(made.thermal.nodes)} nodes, {elements} elements, "
-                                   f"{len(made.thermal.conductors)} contact conductors.")
+                                   f"{len(made.thermal.conductors)} contact conductors."
+                                   + (f" {self.recipe_note}" if self.recipe_note else ""))
         self.generate_button.setEnabled(not self._timer.isActive())
         self._show_preview()
 

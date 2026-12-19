@@ -73,6 +73,7 @@ from ..schema import thermal as thermal_schema
 from .data_table import fit_widths
 from .field_paths import tag
 from .thermal_case_editor import CaseOverridesEditor
+from .thermal_mesh_workbench import HEADING_TIPS as MESH_HEADING_TIPS
 from .thermal_table_editor import TemperatureTableEditor
 from .theme import FIELD_WIDTH, ROW_HEIGHT, SPACE, TOKENS, numeric_font, set_role
 from .widgets import ComboBox, EmptyStack, EmptyState, TabWidget, precise_spin
@@ -82,7 +83,8 @@ _MAX_RANGE_C = 2000.0  # [degC] the highest a range picker offers (the schema's 
 
 # Column kinds: "s" text, "f" number, "f?" number or blank, "i" whole number, "b" yes/no, "L" names "a, b",
 # "R?" a range "low, high" or blank, "R" a range, "J" JSON or blank, "c" a value the solver computes (read-only,
-# named "=..."; not a field of the record, TH-06). A range is picked with two numbers, a JSON table or a case's
+# named "=..."; not a field of the record, TH-06), "H" JSON of a field edited elsewhere (read-only here: a node's
+# face sizes, edited on the Mesh tab, MW-04). A range is picked with two numbers, a JSON table or a case's
 # overrides in their own editor (TH-07).
 # A heading is short, with its unit; _HEADING_TIPS names it in full on hover (UI audit B9).
 _NODE = (("name", "Name", "s"), ("parts", "Parts", "L"), ("capacitance_j_k", "C [J/K]", "f?"),
@@ -90,9 +92,11 @@ _NODE = (("name", "Name", "s"), ("parts", "Parts", "L"), ("capacitance_j_k", "C 
          ("material", "Material", "s"), ("specific_heat_table", "cp(T)", "J"),
          ("=capacitance", "C used [J/K]", "c"), ("operating_c", "Operating [°C]", "R?"),
          ("survival_c", "Survival [°C]", "R?"), ("initial_c", "Initial [°C]", "f?"),
-         # The node's mesh (decision TM-01): blank Element [m] keeps the node lumped.
-         ("mesh.element_size_m", "Element [m]", "f?"), ("mesh.thickness_m", "Shell t [m]", "f?"),
-         ("mesh.conductivity_w_m_k", "Shell k [W/(m·K)]", "f?"))
+         # The node's mesh (decision TM-01): blank Element [m] keeps the node lumped. Its element type and
+         # face sizes (version 6, MW-02/03); the face sizes are edited on the Mesh tab (their column is hidden).
+         ("mesh.element_size_m", "Element [m]", "f?"), ("mesh.element_type", "Element type", "s"),
+         ("mesh.thickness_m", "Shell t [m]", "f?"), ("mesh.conductivity_w_m_k", "Shell k [W/(m·K)]", "f?"),
+         ("mesh.face_sizes_m", "Face sizes", "H"))
 _FACE = (("part", "Part", "s"), ("face", "Face", "s"), ("node", "Node", "s"), ("coating", "Coating", "s"),
          ("absorptance", "Absorptance", "f?"), ("emissivity", "Emissivity", "f?"),
          ("mli_effective_emittance", "MLI e*", "f?"), ("=absorptance", "α used", "c"),
@@ -181,6 +185,9 @@ _HEADING_TIPS = {
                "source on hover)"),
 }
 
+_HEADING_TIPS.update(MESH_HEADING_TIPS)  # the Mesh tab's (MW-04)
+_HEADING_TIPS["Face sizes"] = "Face sizes: faces with their own element size, as JSON (edited on the Mesh tab)"
+
 # What Add puts in a new row (decision FA-28): a row that validates, with a free name, the first nodes, and a
 # value for each number its kind needs. The values are small and plain; the user types the real ones.
 _NEW_NAMES = {"nodes": "node", "conductors": "conductor", "heat_pipes": "heat pipe", "radiative_links": "link",
@@ -223,7 +230,7 @@ TAB_OF = {"nodes": "Nodes", "faces": "Faces", "conductors": "Couplings", "heat_p
           "radiative_links": "Couplings", "dissipations": "Heat loads", "heaters": "Heat loads", "cases": "Cases",
           "monte_carlo": "Cases", "environment": "Solver", "solver": "Solver", "margins": "Solver",
           "radiation": "Solver"}
-TAB_TITLES = ("Nodes", "Faces", "Couplings", "Heat loads", "Cases", "Solver")
+TAB_TITLES = ("Nodes", "Mesh", "Faces", "Couplings", "Heat loads", "Cases", "Solver")
 _NUMERIC_KINDS = ("f", "f?", "i")
 _TIPS = {
     "nodes": "One isothermal node per row: its parts and capacitance (or mass and specific heat). C used is what "
@@ -262,8 +269,10 @@ def _nested(values: dict, where: str) -> dict:
         fields = {name.split(".", 1)[1]: value for name, value in values.items() if name.startswith(prefix + ".")}
         if not fields:
             continue
+        fields = {name: value for name, value in fields.items() if value not in (None, "")}  # blank: the default
         if fields.get(key) is None:
-            given = [name for name, value in fields.items() if value is not None]
+            defaults = {f.name: f.default for f in dataclasses.fields(cls)}
+            given = [name for name, value in fields.items() if value != defaults.get(name)]  # "quad" is no choice
             if given:
                 raise ValueError(f"thermal.{where}.{prefix}.{given[0]}: give the element size too, or leave the "
                                  "cell blank (the node is lumped)")
@@ -280,7 +289,7 @@ def _text(value, kind: str) -> str:
         return "yes" if value else "no"
     if kind in ("L", "R", "R?"):
         return ", ".join(_number(v) for v in value)
-    if kind == "J":
+    if kind in ("J", "H"):
         return "" if value in ({}, []) else json.dumps(value)
     return _number(value)
 
@@ -306,7 +315,7 @@ def _read(text: str, kind: str, where: str):
             raise ValueError(f"'{text}' is not yes or no")
         if kind == "L":
             return [name.strip() for name in text.split(",") if name.strip()]
-        if kind == "J":
+        if kind in ("J", "H"):
             return json.loads(text) if text else None
         if not text:
             if kind.endswith("?"):
@@ -411,7 +420,7 @@ class RecordModel(QAbstractTableModel):
     def flags(self, index):
         if not index.isValid():
             return Qt.ItemFlag.NoItemFlags
-        if self.columns[index.column()][2] == "c":  # the solver's value: read, never typed
+        if self.columns[index.column()][2] in ("c", "H"):  # the solver's value, or JSON edited elsewhere
             return Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
         return Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEditable
 
@@ -1094,6 +1103,18 @@ class ThermalGroup(QGroupBox):
                 for signal in (table.model_.rowsRemoved, table.model_.modelReset):  # its row may be gone
                     signal.connect(editor.hide)
                 page_layout.addWidget(editor)
+        nodes = self.tables["nodes"]
+        nodes.setColumnHidden(nodes.column("mesh.face_sizes_m"), True)  # edited on the Mesh tab (MW-03)
+        from .thermal_mesh_workbench import MeshWorkbench
+
+        self._generation = c.generation  # the Generate dialog's kept choices (version 6, MW-01)
+        self.mesh_workbench = MeshWorkbench(nodes, self._mesh_config, spacecraft_provider, base_dir_provider,
+                                            self._context_parts)
+        tag(self.mesh_workbench.nodes_view, "nodes")
+        tag(self.mesh_workbench.faces_view, "nodes")
+        tag(self.mesh_workbench.add_face_button, "nodes")  # adds to the selected node's mesh.face_sizes_m
+        tag(self.mesh_workbench.remove_face_button, "nodes")
+        self.pages["Mesh"].layout().addWidget(self.mesh_workbench)
         self.case_editor = CaseOverridesEditor(self.tables["cases"], self._case_base)
         tag(self.case_editor, "cases")
         self.pages["Cases"].layout().addWidget(self.case_editor)
@@ -1193,6 +1214,11 @@ class ThermalGroup(QGroupBox):
             self.tables[key].model_.set_computed(name, found[name])
             self.tables[key]._fit()
 
+    def _mesh_config(self) -> thermal_schema.ThermalConfig | None:
+        """The section as the tables hold it, for the Mesh tab (raises
+        ValueError while a cell does not read)."""
+        return self.to_config() if self.isChecked() else None
+
     def _material_names(self) -> list[str]:
         """The materials of the library and the 3D model, "" first (none)."""
         found = self._context()
@@ -1275,6 +1301,7 @@ class ThermalGroup(QGroupBox):
         tables["faces"].set_choices("face", faces)
         tables["faces"].set_choices("coating", materials)
         tables["nodes"].set_choices("material", materials)
+        tables["nodes"].set_choices("mesh.element_type", lambda _row: ["", *thermal_schema.ELEMENT_TYPES])
         tables["conductors"].set_choices("material", materials)
         tables["conductors"].set_choices("kind", lambda _row: list(thermal_schema.CONDUCTOR_KINDS))
         tables["dissipations"].set_choices("source", loads)
@@ -1444,6 +1471,15 @@ class ThermalGroup(QGroupBox):
                                          "monte_carlo": self.dispersion_table}.get(key)
         if table is None:
             return None
+        if key == "nodes" and ".mesh." in name:  # a node's mesh: on the Mesh tab (MW-04)
+            self.tabs.setCurrentWidget(self.pages["Mesh"])
+            index = name[len(key) + 1:name.find("]")] if name.startswith(f"{key}[") and "]" in name else ""
+            names = table.column_texts("name")
+            if index in names:
+                self.mesh_workbench.select_node(index)
+            elif index.isdigit() and int(index) < len(names):
+                self.mesh_workbench.select_node(names[int(index)])
+            return self.mesh_workbench.faces_view if name.endswith("face_sizes_m") else self.mesh_workbench.nodes_view
         self.tabs.setCurrentWidget(self.pages[TAB_OF[key]])
         index = name[len(key) + 1:name.find("]")] if name.startswith(f"{key}[") and "]" in name else ""
         if index.isdigit() and int(index) < table.row_count() and key in self.tables:
@@ -1456,6 +1492,7 @@ class ThermalGroup(QGroupBox):
     def set_config(self, config: thermal_schema.ThermalConfig) -> None:
         self.setChecked(True)
         self._version = config.version
+        self._generation = config.generation
         for key, table in self.tables.items():
             table.set_records(getattr(config, key))
         self.environment_table.set_records([config.environment])
@@ -1486,7 +1523,8 @@ class ThermalGroup(QGroupBox):
             environment=environment[0] if environment else thermal_schema.ThermalEnvironmentConfig(),
             solver=solver[0] if solver else thermal_schema.ThermalSolverConfig(), monte_carlo=monte_carlo,
             margins=margins[0] if margins and not margins[0].is_default() else None,
-            radiation=radiation[0] if radiation and not radiation[0].is_default() else None)
+            radiation=radiation[0] if radiation and not radiation[0].is_default() else None,
+            generation=self._generation)
 
     def _on_generate(self) -> None:
         """Open the Generate dialog (TG-01) on the 3D model; its model
@@ -1499,24 +1537,38 @@ class ThermalGroup(QGroupBox):
             return
         has_records = any(table.row_count() for table in self.tables.values())
         dialog = GenerateThermalDialog(spacecraft, self._base_dir_provider() if self._base_dir_provider else None,
-                                       self._material_names(), replaces=has_records, parent=self)
-        dialog.accepted.connect(lambda: self._apply_generated(dialog.generated, has_records))
+                                       self._material_names(), replaces=has_records, parent=self,
+                                       recipe=self._generation if self.isChecked() else None)
+        dialog.accepted.connect(lambda: self._apply_generated(dialog.generated, has_records, dialog.recipe))
         dialog.finished.connect(dialog.deleteLater)
         self.generate_dialog = dialog
         dialog.open()
 
-    def _apply_generated(self, generated, has_records: bool) -> None:
+    def _apply_generated(self, generated, has_records: bool, recipe=None) -> None:
         """Set the dialog's model; heat pipes, heaters, dissipation, cases
-        and the solver's settings already there are kept."""
+        and the solver's settings already there are kept, and so are the
+        face sizes of a node that keeps its name, on its parts (MW-03);
+        ``recipe`` (the dialog's kept choices, or None) is kept with it (MW-01)."""
         if generated is None:
             return
-        kept = self.to_config() if has_records else None
-        model = generated.thermal
+        try:
+            kept = self.to_config() if has_records else None
+        except ValueError:
+            kept = None
+        model = dataclasses.replace(generated.thermal, generation=recipe)
         if kept is not None:
             model = dataclasses.replace(model, heat_pipes=kept.heat_pipes, radiative_links=kept.radiative_links,
                                         dissipations=kept.dissipations, heaters=kept.heaters, cases=kept.cases,
                                         environment=kept.environment, solver=kept.solver, margins=kept.margins,
                                         radiation=kept.radiation)
+            old_faces = {node.name: node.mesh.face_sizes_m for node in kept.nodes
+                         if node.mesh is not None and node.mesh.face_sizes_m}
+            for node in model.nodes:
+                faces = old_faces.get(node.name)
+                if node.mesh is not None and faces:
+                    mine = {k: v for k, v in faces.items()
+                            if thermal_schema.split_face_key(k, set(node.parts))[0] in node.parts}
+                    node.mesh = dataclasses.replace(node.mesh, face_sizes_m=mine)
         self.set_config(model)
         self.status_label.setText(f"Generated {len(model.nodes)} nodes, {len(model.faces)} face entries and "
                                   f"{len(model.conductors)} conductors. " + " ".join(generated.notes))
