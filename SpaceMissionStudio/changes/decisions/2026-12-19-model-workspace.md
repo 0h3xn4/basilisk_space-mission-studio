@@ -35,10 +35,11 @@ no simulation result and no existing workflow changes.
 - **MWS-6: Apply is not in the accent, and the page has no default
   button.** **Why:** the top bar's Run is the one accent of a view (UI
   audit UI-03), and Enter in a field must not apply the model.
-- **MWS-7: the area is registered after Software with id `model`, label
-  "Model", no Ctrl key and no Go command, by
-  `MainWindow._register_model_area`, until the workspace kit (slice W0-2)
-  places it and gives it its Go command, shortcut and menu place.** An editor on the pages whose
-  spacecraft is removed is discarded: its model has nowhere to go.
-  **Why:** W0-2 owns the rail order and the shortcuts; this keeps the two
-  slices apart.
+- **MWS-7: the area joins the rail through the workspace kit
+  (`MainWindow.add_workspace_area("model", ...)`, slice W0-2) at the end
+  of `_fill_areas`**: its place after Budgets, its label "Model", its
+  title "Spacecraft model", Go › Go to Spacecraft model with Ctrl+Shift+1
+  and the empty state while no scenario is open all come from the kit's
+  rail table. An editor on the pages whose spacecraft is removed is
+  discarded: its model has nowhere to go. **Why:** one table owns the
+  rail; the slice adds only its content.

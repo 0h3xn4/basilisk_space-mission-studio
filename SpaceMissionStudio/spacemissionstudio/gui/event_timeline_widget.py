@@ -487,13 +487,16 @@ def _merged(x0: np.ndarray, x1: np.ndarray) -> list[tuple]:
 
 
 class EventTimelineWidget(QWidget):
-    """The Timeline area (the run's events)."""
+    """The Timeline area (the run's events). ``kinds``: show only events of
+    these kinds (a workspace's Events page, gui.workspace_kit.EventsPage);
+    None, every kind."""
 
     calculation_requested = Signal(object)  # a gui.calculation_panel.Explanation
     run_requested = Signal()  # the empty state's Run, before a run (FA-6)
 
-    def __init__(self, parent: QWidget | None = None):
+    def __init__(self, parent: QWidget | None = None, kinds=None):
         super().__init__(parent)
+        self.kinds: frozenset[str] | None = frozenset(kinds) if kinds is not None else None
         self._cursor: TimeCursor | None = None
         self._result: ResultSet | None = None
         self._epoch_utc: str | None = None
@@ -507,6 +510,7 @@ class EventTimelineWidget(QWidget):
             box.setChecked(True)
             set_role(box, series=str(KIND_SLOTS[kind]))  # a swatch of the kind's colour
             box.toggled.connect(self._apply_filter)
+            box.setVisible(self._shows(kind))
             controls.addWidget(box)
             self.kind_boxes[kind] = box
         # The model analyses' events (blinding, obstruction, visible), shown only in a run that has them.
@@ -631,12 +635,17 @@ class EventTimelineWidget(QWidget):
         self._extra_events = [event for found in self._extra_sources.values() for event in found]
         self._show_events()
 
+    def _shows(self, kind: str) -> bool:
+        """Events of ``kind`` are shown here at all (``kinds``)."""
+        return self.kinds is None or kind in self.kinds
+
     def _show_events(self) -> None:
         result = self._result
-        self.events = sorted(self._run_events + self._extra_events,
+        self.events = sorted((event for event in self._run_events + self._extra_events if self._shows(event.kind)),
                              key=lambda e: (e.start_s, e.kind, e.spacecraft, e.label))
         self._texts = [_event_text(event) for event in self.events]
         missing = event_model.missing_kinds(result) if result is not None else {}
+        missing = {kind: why for kind, why in missing.items() if self._shows(kind)}
         counts = {kind: sum(e.kind == kind for e in self.events)
                   for kind in event_model.KINDS + event_model.MODEL_KINDS + event_model.THERMAL_KINDS
                   + event_model.PLAN_KINDS}

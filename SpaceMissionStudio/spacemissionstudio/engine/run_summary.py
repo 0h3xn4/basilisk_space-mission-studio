@@ -166,17 +166,24 @@ def edge_resolution_note(series: list[TimeSeries], what: str) -> str:
     return f"each {what} edge ±{max(steps) / 2.0:.3g} s" if steps else ""
 
 
+def _positioned_spacecraft(result: ResultSet) -> list[str]:
+    """The spacecraft that recorded their position (``<sc>.position_N``),
+    sorted. A body's ephemeris (``ephemeris.earth.position_N``, recorded
+    for a thermal model, a link's occultation or the sensor blinding
+    analysis) is not a spacecraft: it named a single one's figures and
+    gave the Overview orbit figures of its own (an altitude of -6378 km
+    for the Earth)."""
+    return sorted(name[:-len(".position_N")] for name in result.series
+                  if name.endswith(".position_N") and not name.startswith("ephemeris."))
+
+
 def summarize(result: ResultSet | None, events: list[event_model.Event] | None = None) -> list[Figure]:
     """The headline figures of ``result`` (``events`` from
     :func:`engine.events.extract_events`, read here when not given)."""
     if result is None:
         return []
     events = event_model.extract_events(result) if events is None else events
-    # A body's ephemeris ("ephemeris.earth.position_N", recorded for a
-    # thermal model) is not a spacecraft: it named a single one's figures.
-    spacecraft = sorted({e.spacecraft for e in events} | {
-        name[:-len(".position_N")] for name in result.series
-        if name.endswith(".position_N") and not name.startswith("ephemeris.")})
+    spacecraft = sorted({e.spacecraft for e in events} | set(_positioned_spacecraft(result)))
     several = len(spacecraft) > 1
     figures: list[Figure] = []
 
@@ -367,7 +374,7 @@ def orbit_figures(result: ResultSet) -> list[Figure]:
     one radius (a small body) has no altitude."""
     from ..constants import CENTRAL_BODY_EQUATORIAL_RADIUS_KM
 
-    spacecraft = sorted(name[:-len(".position_N")] for name in result.series if name.endswith(".position_N"))
+    spacecraft = _positioned_spacecraft(result)
     several = len(spacecraft) > 1
     body = (getattr(result.provenance, "central_body", "") or "earth").lower()
     radius_km = CENTRAL_BODY_EQUATORIAL_RADIUS_KM.get(body)  # [km]

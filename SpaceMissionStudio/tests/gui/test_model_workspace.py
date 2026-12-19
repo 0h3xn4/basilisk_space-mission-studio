@@ -84,14 +84,16 @@ def _titles(workspace) -> list[str]:
 
 
 def test_the_area_lists_parts_and_each_tab_of_the_editor(qtbot, window):
-    """The area is on the rail after Software; its list has Parts and one
+    """The area is on the rail after Budgets, Ctrl+Shift+1; its list has Parts and one
     page per tab of the editor, named as the tabs are; showing it opens
     the spacecraft's editor in the page, owned by the spacecraft list like
     the window's, and the breadcrumbs name the page."""
     from spacemissionstudio.gui.model_editor_dialog import TAB_TITLES
 
     rail = window.shell.rail
-    assert list(rail.buttons).index("model") == list(rail.buttons).index("software") + 1
+    order = [area.id for area in window.shell.page_areas()]  # rail order
+    assert order.index("model") == order.index("budgets") + 1 and "model" in rail.buttons
+    assert window.commands["go.model"].action.shortcut().toString() == "Ctrl+Shift+1"
     workspace, editor = _open_area(qtbot, window)
     assert window.shell.current_area() == "model"
     assert _titles(workspace) == ["Parts", *TAB_TITLES]
@@ -99,7 +101,7 @@ def test_the_area_lists_parts_and_each_tab_of_the_editor(qtbot, window):
     assert [tabs.tabText(i) for i in range(tabs.count())] == list(TAB_TITLES)
     assert not editor.isWindow() and workspace.editor_page.isAncestorOf(editor)
     assert window.scenario_editor.spacecraft_list.model_editors() == [editor]
-    assert window.top_bar.breadcrumb_label.text() == "Model › Parts"
+    assert window.top_bar.breadcrumb_label.text() == "Spacecraft model › Parts"
 
 
 def test_parts_gives_the_tabs_height_and_a_tab_page_shows_its_tab(qtbot, window):
@@ -114,7 +116,7 @@ def test_parts_gives_the_tabs_height_and_a_tab_page_shows_its_tab(qtbot, window)
     assert editor.bottom_tabs.tabText(editor.bottom_tabs.currentIndex()) == "Stowed"
     editor.bottom_tabs.setCurrentIndex(editor.bottom_tabs.count() - 1)
     assert workspace.tree.currentItem() is workspace.tab_items["Use"]
-    assert window.top_bar.breadcrumb_label.text() == "Model › Use"
+    assert window.top_bar.breadcrumb_label.text() == "Spacecraft model › Use"
 
 
 def test_apply_writes_the_model_and_the_page_shows_the_scenarios_model(qtbot, window):

@@ -1,7 +1,8 @@
 ### Added
 
 - **The 3D model editor as pages of the main window** (workspaces review
-  2026-12, slice M-2, WK-06). A new **Model** area on the navigation rail lists **Parts** and one page for each tab
+  2026-12, slice M-2, WK-06). A new **Model** area on the navigation rail (Go › Go to Spacecraft
+  model, Ctrl+Shift+1) lists **Parts** and one page for each tab
   of the editor, from **Mass properties** to **Use**, with a spacecraft
   picker at the top. On a tab's page the 3D view stays above the tab. It
   is the same editor as the window of Tools › 3D Model...: **Apply to**

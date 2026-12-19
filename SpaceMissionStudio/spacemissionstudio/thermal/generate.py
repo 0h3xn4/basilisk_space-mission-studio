@@ -44,8 +44,11 @@ whether it is included, the node it goes to (parts given one node name
 share that node), its element size, shell thickness and conductivity,
 its node's material and a coating for all its faces; and for the model
 the contact coefficient and whether touching and enclosed parts get
-contact conductors. Nothing of it is saved: the choices land in the
-section's usual records.
+contact conductors. The choices land in the section's usual records, and
+the element type (quadrilaterals or triangles, version 6, MW-02) in each
+node's mesh. :func:`recipe_of` and :func:`options_of` turn them into the
+section's ``generation`` and back, so the dialog's next Generate starts
+from them (decision MW-01).
 """
 
 from __future__ import annotations
@@ -53,7 +56,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from ..schema.thermal import ThermalConfig, ThermalFaceConfig, ThermalMeshConfig, ThermalNodeConfig
+from ..schema.thermal import (ThermalConfig, ThermalFaceConfig, ThermalGenerationConfig, ThermalGenerationPartConfig,
+                              ThermalMeshConfig, ThermalNodeConfig)
 from . import conductors, geometry, library
 from . import mesh as mesh_module
 
@@ -76,6 +80,7 @@ class PartChoice:
     include: bool = True
     node: str = ""  # the node's name; parts given the same name share one node ("": the part's own)
     element_size_m: float | None = None  # [m] None: the model's size
+    element_type: str = ""  # "quad" or "triangle"; "": the model's (MW-02)
     thickness_m: float | None = None  # [m] the shell's; None: from the part's mass (TM-02)
     conductivity_w_m_k: float | None = None  # [W/(m*K)] the shell's; None: from the material
     material: str = ""  # the node's material, for its specific heat ("": the part's)
@@ -87,6 +92,7 @@ class GenerateOptions:
     """The Generate dialog's choices (TG-01): always meshed (TM-09)."""
 
     element_size_m: float | str = "auto"  # [m] or "auto" (thermal.mesh.suggested_element_size_m)
+    element_type: str = "quad"  # "quad" or "triangle" (MW-02)
     contact_coefficient_w_m2_k: float = library.BARE_JOINT_W_M2_K  # [W/(m^2*K)]
     contacts: bool = True  # a contact conductor where two parts touch
     mounts: bool = True  # a contact conductor from each enclosed part to its holder
@@ -94,6 +100,37 @@ class GenerateOptions:
 
     def choice(self, part: str) -> PartChoice:
         return self.parts.get(part) or PartChoice()
+
+
+def recipe_of(options: GenerateOptions) -> ThermalGenerationConfig:
+    """``options`` as the section's ``generation`` (MW-01): "auto" as no
+    size, the bare joint's coefficient as none, each part's choices (a
+    node named as the part's own as none)."""
+    coefficient = float(options.contact_coefficient_w_m2_k)
+    parts = [ThermalGenerationPartConfig(part=name, include=c.include, node="" if c.node == node_name(name) else c.node,
+                                         element_size_m=c.element_size_m,
+                                         element_type=c.element_type, thickness_m=c.thickness_m,
+                                         conductivity_w_m_k=c.conductivity_w_m_k, material=c.material,
+                                         coating=c.coating)
+             for name, c in options.parts.items()]
+    return ThermalGenerationConfig(
+        element_size_m=None if options.element_size_m == "auto" else float(options.element_size_m),
+        element_type=options.element_type,
+        contact_coefficient_w_m2_k=None if coefficient == library.BARE_JOINT_W_M2_K else coefficient,
+        contacts=options.contacts, mounts=options.mounts, parts=parts)
+
+
+def options_of(recipe: ThermalGenerationConfig) -> GenerateOptions:
+    """The :class:`GenerateOptions` a kept ``generation`` gives (MW-01)."""
+    coefficient = recipe.contact_coefficient_w_m2_k
+    parts = {c.part: PartChoice(include=c.include, node=c.node, element_size_m=c.element_size_m,
+                                element_type=c.element_type, thickness_m=c.thickness_m,
+                                conductivity_w_m_k=c.conductivity_w_m_k, material=c.material, coating=c.coating)
+             for c in recipe.parts}
+    return GenerateOptions(element_size_m="auto" if recipe.element_size_m is None else float(recipe.element_size_m),
+                           element_type=recipe.element_type,
+                           contact_coefficient_w_m2_k=library.BARE_JOINT_W_M2_K if coefficient is None
+                           else float(coefficient), contacts=recipe.contacts, mounts=recipe.mounts, parts=parts)
 
 
 @dataclass
@@ -223,9 +260,11 @@ def _mesh(model, nodes, element_size_m, arrays, geom, notes: list[str], options:
     suggested), or of its parts' chosen size (the smallest of them), shell
     thickness and conductivity; check that the model cuts, note the
     element count and return the cut."""
+    from .meshed import sizes_of
+
     size = (mesh_module.suggested_element_size_m(model) if element_size_m == "auto"
             else float(element_size_m))
-    sizes: dict[str, float] = {}
+    model_type = options.element_type if options else "quad"
     chosen = False
     for node in nodes:
         picks = [options.choice(part) for part in node.parts] if options else []
@@ -233,10 +272,11 @@ def _mesh(model, nodes, element_size_m, arrays, geom, notes: list[str], options:
         node_size = min(own) if own else size
         thickness = next((p.thickness_m for p in picks if p.thickness_m), None)
         conductivity = next((p.conductivity_w_m_k for p in picks if p.conductivity_w_m_k), None)
+        kind = next((p.element_type for p in picks if p.element_type), model_type)
         node.mesh = ThermalMeshConfig(element_size_m=node_size, thickness_m=thickness,
-                                      conductivity_w_m_k=conductivity)
+                                      conductivity_w_m_k=conductivity, element_type=kind)
         chosen = chosen or node_size != size
-        sizes.update({part: node_size for part in node.parts})
+    sizes = sizes_of(ThermalConfig(nodes=nodes))
     try:
         cut = mesh_module.build(model, sizes, arrays=arrays, derived=geom.derived)
     except mesh_module.MeshError as exc:
@@ -246,5 +286,9 @@ def _mesh(model, nodes, element_size_m, arrays, geom, notes: list[str], options:
     notes.insert(0, f"meshed: {where} cut into elements of about {size:g} m"
                     + (" or their chosen size" if chosen else "") + f", {counted} elements in all "
                     "(each its own temperature; Element [m] blank on a node makes it lumped)")
+    triangles = [node.name for node in nodes if node.mesh.element_type == "triangle"]
+    if triangles:
+        notes.insert(1, "triangles: " + ("every node" if len(triangles) == len(nodes) else ", ".join(triangles))
+                     + " (each element cut in two; a sphere's and an imported mesh's triangles cut to size)")
     notes.extend(cut.notes)
     return cut

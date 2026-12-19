@@ -38,14 +38,23 @@ a node of its own for one tab (or for a part of the page that is not a tab:
 :attr:`PageTree.section_shown` says its key). A view whose tab widget is
 replaced (the thermal editor of another spacecraft) gives the new one with
 :meth:`Workspace.set_tabs`.
+
+Every workspace's list looks and moves as the Scenario tree does
+(workspaces review 2026-12, WK-14): flush with the area's edges, its pages
+at the page inset (:meth:`Workspace.inset_pages`), and its rows at the
+height the style gives them. :meth:`Workspace.add_header` puts a row above
+the pages (a spacecraft picker, a workflow strip). The pages that the
+subject workspaces share are in :mod:`gui.workspace_kit`.
 """
 
 from __future__ import annotations
 
 import shiboken6
-from PySide6.QtWidgets import QTabWidget, QTreeWidgetItem, QWidget
+from PySide6.QtCore import QEvent, QObject, QTimer
+from PySide6.QtWidgets import QTabWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
 from .page_tree import _SECTION_ROLE, _SECTION_WIDGET_ROLE, _WIDGET_ROLE, PageTree
+from .theme import PAGE_INSET, SPACE
 from .widgets import connect_while_alive
 
 
@@ -72,6 +81,28 @@ class _TabsPage:
         return _alive(tabs) and (self.page is tabs or self.page.isAncestorOf(tabs))
 
 
+class _RowHeights(QObject):
+    """The list's rows laid out again once the style is known or changes.
+
+    A list filled before the window's style sheet reached it kept the rows
+    of the bare font, 16 px instead of the style's 24 px, until something
+    laid it out again (WK-14: the Software and Thermal lists, filled once at
+    start-up; the Scenario tree is filled again for each scenario). It keeps
+    no Python attribute (the lesson of page_tree._Refit, SRelD K-44); its
+    workspace is its parent."""
+
+    def __init__(self, workspace: Workspace) -> None:
+        super().__init__(workspace)
+
+    def eventFilter(self, watched, event):  # noqa: N802 -- Qt API name
+        if event.type() in (QEvent.Type.Show, QEvent.Type.Polish, QEvent.Type.StyleChange,
+                            QEvent.Type.FontChange):
+            workspace = self.parent()
+            if isinstance(workspace, Workspace):
+                workspace.relayout_rows_later()
+        return False
+
+
 class Workspace(PageTree):
     """The side list of an area's pages, beside the page picked."""
 
@@ -83,6 +114,43 @@ class Workspace(PageTree):
         self._following = False  # a tab picked in the view moves the list: not a pick of the list
         self.page_shown.connect(self._on_page_shown)
         self.section_shown.connect(self._on_section_shown)
+        self._rows_timer = QTimer(self)
+        self._rows_timer.setSingleShot(True)
+        self._rows_timer.setInterval(0)
+        self._rows_timer.timeout.connect(self.tree.doItemsLayout)
+        self.tree.installEventFilter(_RowHeights(self))
+        self._column: QWidget | None = None  # the header row and the pages (add_header)
+
+    def relayout_rows_later(self) -> None:
+        """The list's rows at the height the style gives them, after this event."""
+        self._rows_timer.start()
+
+    def inset_pages(self) -> None:
+        """The pages at the page inset, the list flush with the area's edges,
+        as the Scenario tree (UI audit UI-16; WK-14). The area page calls it
+        (shell.AreaPage)."""
+        from .shell import inset_stack
+
+        inset_stack(self.stack)
+
+    def add_header(self, widget: QWidget) -> None:
+        """``widget`` in a row above the pages, beside the list (the thermal
+        workflow strip, a workspace's spacecraft picker); several stack in
+        the order added. The pages' own inset keeps them apart from it."""
+        if self._column is None:
+            self._column = QWidget()
+            column = QVBoxLayout(self._column)
+            column.setContentsMargins(0, 0, 0, 0)
+            column.setSpacing(0)
+            self.header_box = QWidget()  # at the page inset, as the pages' content below it
+            box = QVBoxLayout(self.header_box)
+            box.setContentsMargins(PAGE_INSET, PAGE_INSET, PAGE_INSET, 0)
+            box.setSpacing(SPACE["sm"])
+            column.addWidget(self.header_box)
+            column.addWidget(self.stack, 1)  # out of the splitter, into the column: the splitter drops it
+            self.splitter.insertWidget(1, self._column)
+            self.splitter.setStretchFactor(1, 1)
+        self.header_box.layout().addWidget(widget)
 
     # -- building ------------------------------------------------------------------------------------------------
 

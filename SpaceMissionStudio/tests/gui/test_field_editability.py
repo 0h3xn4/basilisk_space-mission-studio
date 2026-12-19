@@ -46,6 +46,8 @@ from pathlib import Path
 
 import pytest
 
+from spacemissionstudio.schema.thermal import ThermalGenerationConfig, ThermalGenerationPartConfig
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from test_feature_access import _scenario_fields  # noqa: E402
@@ -693,6 +695,11 @@ NOT_IN_A_FORM: dict[tuple, str] = {
        for f, test in (("margins", "tests/gui/test_thermal_margins_page.py::test_the_editor_edits_the_margins"),
                        ("radiation", "tests/gui/test_thermal_radiation_page.py::"
                                      "test_the_editor_turns_on_ray_traced_radiation"))},
+    **{(record, f): ("the Generate dialog's choices, kept with the model by its Keep these choices "
+                     "(tests/gui/test_thermal_mesh_tab.py::test_generate_keeps_its_choices_and_opens_with_them)")
+       for record, f in [("ThermalConfig", "generation")] + [
+           ("ThermalGenerationConfig", f.name) for f in dataclasses.fields(ThermalGenerationConfig)] + [
+           ("ThermalGenerationPartConfig", f.name) for f in dataclasses.fields(ThermalGenerationPartConfig)]},
     **{(record, "version"): "the section's format version: there is one" for record in (
         "ThermalConfig", "BudgetsConfig", "OperationsConfig")},
     **{(record, f): "Import .obj... sets it from the file and its options dialog (tests/gui/test_model_editor.py::"

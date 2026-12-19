@@ -61,10 +61,13 @@ def test_every_command_is_in_exactly_one_menu(window):
     place in gui.menu_bar.MENUS), and the menus hold the registry's own
     actions, so text, shortcut and enabled state are shared."""
     from spacemissionstudio.gui.menu_bar import command_ids
+    from spacemissionstudio.gui.shell import RAIL_AREAS
 
     placed = command_ids()
     assert len(placed) == len(set(placed)), "a command is in two menus"
-    assert set(placed) == {command.id for command in window.commands}
+    # The Go commands of the workspaces still to come are placed already; they are registered with their area.
+    waiting = {f"go.{slot.id}" for slot in RAIL_AREAS if slot.later and slot.id not in window.shell.areas}
+    assert set(placed) - waiting == {command.id for command in window.commands}
 
     def actions(menu):
         found = []

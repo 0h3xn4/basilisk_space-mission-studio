@@ -121,6 +121,9 @@ class SilRunsPage(QWidget):
         self.live_panel = SilLivePanel()
         layout.addWidget(self.live_panel, 1)
         layout.addWidget(comparison, 1)
+        # Takes the room only while the live panel and the comparison are hidden: the list stays at the top
+        # (it sat 96 px down, in the middle of the page's height, before the first SIL run; WK-14).
+        layout.addStretch(0)
         # Until the first SIL run the table's empty state says it all: the
         # comparison's own "No SIL run yet" said it twice (visual sweep VS-08).
         comparison.setVisible(False)
