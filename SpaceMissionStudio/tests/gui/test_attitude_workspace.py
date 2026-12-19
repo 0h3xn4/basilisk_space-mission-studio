@@ -69,7 +69,7 @@ def test_the_attitude_area_is_on_the_rail_with_its_pages_and_budgets_has_no_poin
 
     workspace = window.attitude_workspace
     order = [area.id for area in window.shell.page_areas()]
-    assert order[order.index("budgets") + 1:order.index("budgets") + 3] == ["model", "attitude"]
+    assert order[order.index("budgets") + 1:order.index("budgets") + 4] == ["model", "orbit", "attitude"]
     page = window.shell.page("attitude")
     assert page.content is workspace and page.title_label.text() == "Attitude and pointing"
     assert page.showing_empty
