@@ -64,8 +64,7 @@ first while an editor holds changes.
 You can also edit the model in the main window, without a window of its
 own.
 
-1. Click **Model** on the navigation rail, or use **Go › Go to Spacecraft
-   model**.
+1. Click **Model** on the navigation rail.
 2. If the scenario has more than one spacecraft, choose the spacecraft
    at the top.
    You should see the parts, the selected part and the 3D view.

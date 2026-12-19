@@ -1235,15 +1235,10 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self._refresh_breadcrumbs()
 
     def _register_model_area(self) -> None:
-        """The Spacecraft model area (slice M-2), after Software, until the
-        workspace kit's rail table places it (slice W0-2: its id "model",
-        its icon and its shortcut come from there)."""
+        """The Spacecraft model area (slice M-2): its rail button, after
+        Software, until the workspace kit's rail table places it (slice
+        W0-2 gives it its Go command, its shortcut and its menu place)."""
         self.shell.register("model", "box", "Model", None, len(self._AREAS), content_later=True)
-        action = self.commands.add("go.model", "Go to Spacecraft model", None, category="Go", area="global",
-                                   tip="Show the Spacecraft model area: the 3D model editor's pages.",
-                                   keywords=("3d model", "parts", "mass properties", "stowed", "materials"))
-        action.setData("model")
-        action.triggered.connect(self._on_go_to_area)
 
     def _show_model_workspace(self) -> None:
         """An editor of the Spacecraft model area was asked to show (Tools ›

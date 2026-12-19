@@ -36,8 +36,9 @@ no simulation result and no existing workflow changes.
   button.** **Why:** the top bar's Run is the one accent of a view (UI
   audit UI-03), and Enter in a field must not apply the model.
 - **MWS-7: the area is registered after Software with id `model`, label
-  "Model" and no Ctrl key, by `MainWindow._register_model_area`, until
-  the workspace kit (slice W0-2) places it.** An editor on the pages whose
+  "Model", no Ctrl key and no Go command, by
+  `MainWindow._register_model_area`, until the workspace kit (slice W0-2)
+  places it and gives it its Go command, shortcut and menu place.** An editor on the pages whose
   spacecraft is removed is discarded: its model has nowhere to go.
   **Why:** W0-2 owns the rail order and the shortcuts; this keeps the two
   slices apart.

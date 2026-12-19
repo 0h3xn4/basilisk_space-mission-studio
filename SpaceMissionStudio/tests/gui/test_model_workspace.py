@@ -72,7 +72,7 @@ def window(qtbot, asked):
 
 def _open_area(qtbot, window):
     """Show the Spacecraft model area and wait for its editor."""
-    window.commands.action("go.model").trigger()
+    window.shell.rail.buttons["model"].click()
     workspace = window.model_workspace
     qtbot.waitUntil(lambda: workspace.editor() is not None)
     return workspace, workspace.editor()
@@ -206,7 +206,7 @@ def test_an_editor_moves_between_its_window_and_the_pages_with_its_edits(qtbot, 
     editor = spacecraft_list.open_model_editor(0)
     editor.add_part("box")
     assert editor.isWindow()
-    window.commands.action("go.model").trigger()
+    window.shell.rail.buttons["model"].click()
     page = window.model_workspace.editor_page
     qtbot.waitUntil(lambda: page.stack.currentWidget() is page.window_state)
     assert "open in a window of its own" in page.window_state.text_label.text()
@@ -271,7 +271,7 @@ def test_without_a_spacecraft_the_page_says_how_to_add_one(qtbot, asked):
     opens Scenario › Spacecraft."""
     window = _window(qtbot)
     window.scenario_editor.spacecraft_list.from_list([])
-    window.commands.action("go.model").trigger()
+    window.shell.rail.buttons["model"].click()
     page = window.model_workspace.editor_page
     qtbot.waitUntil(lambda: page.stack.currentWidget() is page.empty_state)
     page.empty_state.button.click()
