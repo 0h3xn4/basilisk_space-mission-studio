@@ -156,6 +156,8 @@ def test_a_pointing_budget_field_leads_to_attitude_and_other_budgets_fields_to_b
 
 
 def test_the_palette_goes_to_each_page_of_the_area(window):
+    """Ctrl+K offers "Go to > Attitude > <page>" for each page of the list
+    and no longer Budgets › Pointing; the entry shows the page."""
     assert window.open_path(_ORBIT_ONLY)
     entries = {entry.label: entry for entry in window.palette_entries()}
     assert {"Go to > Attitude > Overview", "Go to > Attitude > Pointing budget"} <= set(entries)
@@ -179,6 +181,8 @@ def test_the_overview_fills_only_while_shown_and_says_when_the_scenario_has_prob
 
 
 def test_devices_text_counts_each_kind_in_the_order_first_met():
+    """The Overview's actuators and sensors: each kind's name and count, in
+    the order first met; "None" for none."""
     from types import SimpleNamespace
 
     from spacemissionstudio.gui.attitude_workspace import devices_text
