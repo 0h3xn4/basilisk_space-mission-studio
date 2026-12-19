@@ -1,0 +1,188 @@
+#
+#  SpaceMissionStudio
+#
+#  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+#
+#  Licensed under the EUPL
+#
+#  SPDX-License-Identifier: EUPL-1.2
+#
+#  The European Union Public Licence v. 1.2 is in the files LICENSE
+#  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+#  of every package. Third-party components, each under its own licence,
+#  are listed in THIRD_PARTY_NOTICES.
+#
+#
+#
+"""The Attitude area (workspaces review 2026-12, slice A-1, WK-02): on the
+rail with Ctrl+Shift+3, its Overview of each spacecraft's attitude, and the
+pointing budget moved in from Budgets › Pointing, with its commands, its
+fields' problems and the palette leading there."""
+
+from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.requires_gui
+
+_TEMPLATES = Path(__file__).resolve().parents[2] / "spacemissionstudio" / "scenarios" / "templates"
+_FULL_ATTITUDE = _TEMPLATES / "35_eo_operations_week.json"  # one spacecraft, wheels and rods, no pointing budget
+_ORBIT_ONLY = _TEMPLATES / "38_budgets_equipment_power_mass_propellant.json"  # orbit only, a pointing budget
+
+
+@pytest.fixture(autouse=True)
+def _isolated_autosave(tmp_path, monkeypatch):
+    """Keep the window's autosave away from the real home directory."""
+    from spacemissionstudio.gui import autosave
+
+    monkeypatch.setattr(autosave, "_AUTOSAVE_DIR", tmp_path / "autosave")
+    monkeypatch.setattr(autosave, "_RECOVERY_FILE", tmp_path / "autosave" / "recovery.json")
+
+
+@pytest.fixture
+def window(qtbot, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    from spacemissionstudio.gui.main_window import MainWindow
+
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.StandardButton.Discard))
+    w = MainWindow(prompt_startup_fetch=False, check_autosave_recovery=False)
+    qtbot.addWidget(w)
+    return w
+
+
+def _titles(workspace) -> list[str]:
+    tree = workspace.tree
+    return [tree.topLevelItem(i).text(0) for i in range(tree.topLevelItemCount())]
+
+
+def _rows(table) -> list[list[str]]:
+    return [[table.cell(r, c) for c in range(len(table.model.headers))] for r in range(table.row_count())]
+
+
+def test_the_attitude_area_is_on_the_rail_with_its_pages_and_budgets_has_no_pointing_tab(window, qtbot):
+    """Attitude sits after Budgets in the rail order, with Ctrl+Shift+3, its
+    full name in the header, the Go menu and the tooltip; its list is
+    Overview then Pointing budget; Budgets keeps Equipment, Power, Mass and
+    Propellant. With nothing open it shows the empty state."""
+    from PySide6.QtCore import Qt
+
+    workspace = window.attitude_workspace
+    order = [area.id for area in window.shell.page_areas()]
+    assert order[order.index("budgets") + 1] == "attitude"
+    page = window.shell.page("attitude")
+    assert page.content is workspace and page.title_label.text() == "Attitude and pointing"
+    assert page.showing_empty
+    assert window.shell.rail.buttons["attitude"].text() == "Attitude"
+    assert window.shell.rail.buttons["attitude"].toolTip() == "Attitude and pointing (Ctrl+Shift+3)"
+    assert window.commands.action("go.attitude").text() == "Go to Attitude and pointing"
+    assert "go.attitude" in [a.objectName() for a in window.menus["Go"].actions()]
+    assert _titles(workspace) == ["Overview", "Pointing budget"]
+    views = window.budgets_views
+    assert [views.tabText(i) for i in range(views.count())] == ["Equipment", "Power", "Mass", "Propellant"]
+    assert all(command.area == "attitude" for command in window.commands if command.id.startswith("budgets.pointing."))
+
+    window.resize(1400, 900)  # [px]
+    window.show()
+    qtbot.waitExposed(window)
+    window.activateWindow()  # its shortcuts take key presses
+    qtbot.waitUntil(window.isActiveWindow)
+    assert window.open_path(_FULL_ATTITUDE)
+    qtbot.keyClick(window, Qt.Key.Key_3, Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)
+    assert window.shell.current_area() == "attitude" and not page.showing_empty
+    assert window.top_bar.breadcrumb_label.text() == "Attitude and pointing › Overview"
+
+
+def test_the_overview_lists_each_spacecraft_s_attitude(window):
+    """A full-attitude spacecraft reads Controlled, with its guidance mode,
+    its actuators and sensors by kind and count, and no pointing budget."""
+    assert window.open_path(_FULL_ATTITUDE)
+    window.shell.show_area("attitude")
+    overview = window.attitude_workspace.overview_page
+    assert tuple(overview.table.model.headers) == ("Spacecraft", "State", "Guidance mode", "Actuators", "Sensors",
+                                      "Pointing budget")
+    assert _rows(overview.table) == [[
+        "eo-micro", "Controlled", "Orbit-frame (nadir) pointing", "Reaction wheel × 4, Magnetorquer × 3",
+        "Star tracker × 1, Gyro / IMU × 1, Sun sensor × 6, Magnetometer × 1", "None"]]
+    assert overview.picked() == "eo-micro"
+    assert overview.open_button.isEnabled() and overview.attitude_button.isEnabled()
+
+
+def test_an_orbit_only_scenario_needs_full_attitude_and_still_shows_its_pointing_budget(window):
+    """Orbit only simulates no attitude: the row says so and why, Edit
+    attitude control is off with the reason, and the pointing budget,
+    which needs no run, still shows its status."""
+    assert window.open_path(_ORBIT_ONLY)
+    window.shell.show_area("attitude")
+    overview = window.attitude_workspace.overview_page
+    row = _rows(overview.table)[0]
+    assert row[:2] == ["eo-sat", "Needs Full attitude"] and row[5] == "All met"
+    assert "Full attitude" in overview.table.cell_tooltip(0, 1)
+    assert not overview.attitude_button.isEnabled()
+    assert "Full attitude" in overview.attitude_button.toolTip()
+    assert overview.open_button.isEnabled()
+
+
+def test_open_pointing_budget_and_edit_attitude_control_go_where_they_say(window):
+    """Open pointing budget shows the picked spacecraft's budget in the
+    area; Edit attitude control shows its attitude control section in the
+    Scenario area."""
+    assert window.open_path(_ORBIT_ONLY)
+    window.shell.show_area("attitude")
+    workspace = window.attitude_workspace
+    workspace.overview_page.open_button.click()
+    assert window.current_view() is workspace.pointing_budget_page
+    assert workspace.pointing_page.spacecraft_name == "eo-sat"
+    assert window.top_bar.breadcrumb_label.text() == "Attitude and pointing › Pointing budget"
+
+    assert window.open_path(_FULL_ATTITUDE)
+    window.shell.show_area("attitude")
+    workspace.tree.setCurrentItem(workspace.overview_item)
+    workspace.overview_page.attitude_button.click()
+    assert window.shell.current_area() == "scenario"
+    crumbs = window.top_bar.breadcrumb_label.text()  # a node's title may carry its problem count: "eo-micro (1)"
+    assert "eo-micro" in crumbs and crumbs.endswith("› Attitude control")
+
+
+def test_a_pointing_budget_field_leads_to_attitude_and_other_budgets_fields_to_budgets(window):
+    """A field of a spacecraft's pointing budget (a problem, a trace's Go to)
+    opens Attitude › Pointing budget of that spacecraft; another field of
+    its budgets section still opens Budgets › Equipment."""
+    assert window.open_path(_ORBIT_ONLY)
+    window._open_field("spacecraft[eo-sat].budgets.pointing.requirements[0].limit")
+    assert window.current_view() is window.attitude_workspace.pointing_budget_page
+    window._open_field("spacecraft[eo-sat].budgets.equipment[0].mass")
+    assert window.current_view() is window.budgets_views.equipment_page
+
+
+def test_the_palette_goes_to_each_page_of_the_area(window):
+    assert window.open_path(_ORBIT_ONLY)
+    entries = {entry.label: entry for entry in window.palette_entries()}
+    assert {"Go to > Attitude > Overview", "Go to > Attitude > Pointing budget"} <= set(entries)
+    assert not any(label.startswith("Go to > Budgets > Pointing") for label in entries)
+    entries["Go to > Attitude > Pointing budget"].run()
+    assert window.current_view() is window.attitude_workspace.pointing_budget_page
+
+
+def test_the_overview_fills_only_while_shown_and_says_when_the_scenario_has_problems(window):
+    """An edit while another area shows costs the Overview nothing; shown,
+    it fills. A scenario that does not validate empties it with the reason."""
+    assert window.open_path(_FULL_ATTITUDE)
+    window.shell.show_area("scenario")
+    workspace = window.attitude_workspace
+    assert workspace.overview_page.table.row_count() == 0  # never shown yet
+    window.shell.show_area("attitude")
+    assert workspace.overview_page.table.row_count() == 1
+    workspace.set_scenario(None, None, problems=True)
+    assert workspace.overview_page.table.row_count() == 0
+    assert "Problems panel" in workspace.overview_page.table.empty_label.text()
+
+
+def test_devices_text_counts_each_kind_in_the_order_first_met():
+    from types import SimpleNamespace
+
+    from spacemissionstudio.gui.attitude_workspace import devices_text
+
+    devices = [SimpleNamespace(kind=kind) for kind in ("reaction_wheel", "thruster", "reaction_wheel")]
+    assert devices_text(devices) == "Reaction wheel × 2, Thruster × 1"
+    assert devices_text([]) == "None"

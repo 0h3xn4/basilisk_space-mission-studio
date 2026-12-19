@@ -3812,17 +3812,21 @@ With more than one spacecraft, choose one at the top.
 | **Equipment** | Tables of the equipment list and, in tabs below it, the power modes, the system modes and the power settings, which you edit |
 | **Power** | The power budget for each system mode |
 | **Mass** | The mass budget |
-| **Pointing** | The pointing error budget ([The pointing error budget](#the-pointing-error-budget)) |
 | **Propellant** | The delta-V and propellant budget ([The delta-V and propellant budget](#the-delta-v-and-propellant-budget)) |
 
 ### The pointing error budget
 
-**Budgets › Pointing** (the tab after **Mass**) holds the pointing error
-budget of a spacecraft. It tells how far the spacecraft can point from
-its target and with what probability:
+**Attitude › Pointing budget** holds the pointing error budget of a
+spacecraft (it was **Budgets › Pointing** before). The budget tells how
+far the spacecraft can point from its target and with what probability:
 
 - from where it must point (performance);
 - from where it believes that it points (knowledge).
+
+The **Overview** of the **Attitude** area (`Ctrl+Shift+3`) shows each
+spacecraft's guidance mode, actuators, sensors and pointing budget status. **Open pointing budget**
+opens the budget of the spacecraft that you pick. **Edit attitude
+control** opens its attitude control in the **Scenario** area.
 
 It needs no run. The ideas are the public ideas of the ECSS control
 performance standard (ECSS-E-ST-60-10C), in the words of this app. Each
