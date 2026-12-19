@@ -912,4 +912,22 @@ Try changing:
 - Grazing altitude 0 km on leo-to-relay: the relay is in view 70% of the day instead of 67%.
 - Light time off on leo-to-relay: the range moves by up to 1.06 km and the Doppler by 100 Hz.
 - Data rate 4 Mbit/s on the formation link: the margin falls 6 dB, to about 0 dB.""",
+    "50": """\
+A 500 kg observatory on a halo orbit around the Sun-Earth L2 point, 1.5 million km beyond the Earth, \
+flown with the real Sun, Earth and Moon. It starts on the periodic orbit of the three-body problem and \
+has no station keeping.
+
+What to look at:
+- Results > Plots > Orbit > Position from the Libration Point (Rotating Frame): x points away from the \
+Sun, z out of the ecliptic; the halo rises up to 300,000 km above it.
+- Distance from the Libration Point: from 340,000 to 730,000 km over the first 90 days.
+- After about 90 days the distance keeps growing: the orbit is unstable, and without corrections the \
+observatory drifts away (970,000 km at day 120).
+- Results > Overview: a note gives the periodic orbit's period, 180.1 days.
+
+Try changing:
+- Duration 150 days: a warning says that the observatory left the orbit at about day 130.
+- Point L1: the same halo on the Sun side of the Earth (period 177.7 days), as unstable.
+- Family Planar Lyapunov: an orbit in the ecliptic, 300,000 km along x from L2.
+- Amplitude, up to 1.35 million km: the period falls from 180 days at small heights to 173 days.""",
 }

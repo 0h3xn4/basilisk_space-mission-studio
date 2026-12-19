@@ -229,6 +229,10 @@ def orbit_summary(scenario) -> str:
         return parts[0]
     if orbit.type == "tle":
         return " · ".join(parts + ["TLE"])
+    if orbit.type == "libration_point":
+        from ..engine.libration_series import describe
+
+        return " · ".join(parts + [describe(orbit)])
     if orbit.type != "classical_elements" or orbit.semi_major_axis_km is None:
         return " · ".join(parts + ["Cartesian state"])
     sma, ecc, inc = orbit.semi_major_axis_km, orbit.eccentricity or 0.0, orbit.inclination_deg

@@ -220,7 +220,7 @@ def _select(edit, start, end):
 
 
 def test_typing_a_value_offers_its_choices_and_enter_inserts_one(qtbot, monkeypatch):
-    """The orbit's type, typed over with a quote, offers the three orbit
+    """The orbit's type, typed over with a quote, offers the four orbit
     types; Down and Enter put "cartesian" there, and the edit applies."""
     from PySide6.QtCore import Qt
 
@@ -234,8 +234,8 @@ def test_typing_a_value_offers_its_choices_and_enter_inserts_one(qtbot, monkeypa
     popup = edit.completer.popup()
     assert popup.isVisible()
     assert [edit._model.item(i).text() for i in range(edit._model.rowCount())] == ["classical_elements", "cartesian",
-                                                                                   "tle"]
-    assert "One of: classical_elements, cartesian, tle" in edit._model.item(0).toolTip()
+                                                                                   "tle", "libration_point"]
+    assert "One of: classical_elements, cartesian, tle, libration_point" in edit._model.item(0).toolTip()
     qtbot.keyClick(popup, Qt.Key.Key_Down)
     qtbot.keyClick(popup, Qt.Key.Key_Return)
     assert not popup.isVisible()
@@ -329,7 +329,7 @@ def test_f2_renames_a_spacecraft_everywhere_and_applies(qtbot, monkeypatch):
 
 def test_f12_goes_to_the_definition_and_ctrl_period_fixes(qtbot, monkeypatch):
     """F12 on the chief selects its own name; Ctrl+. on an orbit type that
-    is not one offers the three, and the first is applied."""
+    is not one offers the four, closest first, and the first is applied."""
     from PySide6.QtCore import Qt
 
     window = _page_of(qtbot, monkeypatch, "05_formation_flying_phasing.json")
@@ -344,7 +344,8 @@ def test_f12_goes_to_the_definition_and_ctrl_period_fixes(qtbot, monkeypatch):
     _select(edit, start, start + len('"classical_elements"'))
     edit.insertPlainText('"clasical"')
     _select(edit, start + 2, start + 2)
-    assert [f.label for f in edit.fixes()] == ["Use 'classical_elements'", "Use 'cartesian'", "Use 'tle'"]
+    assert [f.label for f in edit.fixes()] == ["Use 'classical_elements'", "Use 'libration_point'", "Use 'cartesian'",
+                                               "Use 'tle'"]
     menu = edit.show_quick_fixes()
     assert menu is not None and [a.text() for a in menu.actions()][0] == "Use 'classical_elements'"
     menu.actions()[0].trigger()

@@ -88,7 +88,7 @@ from ..config import models as model_registry, registry
 from ..schema.scenario import (ALBEDO_MAPS, PLANETARY_EPHEMERIS_SPAN, SMALL_BODY_EPHEMERIS_SPAN, Scenario,
                                import_records, preset_records)
 from . import (atmosphere_tables, attitude_timeline, build_journal, data_handling, disturbance_recorder, earth_orientation, effective_config, environment_models, formation_control, frames, fsw,
-               gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, kernels, landmark_navigation, lineage, link_budget, links, long_run,
+               gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, kernels, landmark_navigation, libration_series, lineage, link_budget, links, long_run,
                optical_navigation, orbit_maintenance, pipeline, pipeline_export, planet_rotation, polyhedron, roe_formation, seeds,
                shadows, small_bodies, solar_arrays, solar_degradation, time_system, tle)
 from .attitude_timeline import AttitudeTimelineReference
@@ -330,6 +330,12 @@ def _journal_hub(sc_object, index: int, sc_config, mass_kg: float, inertia, r_N,
     elif orbit.type == "tle":
         r_detail = v_detail = (f"{at}.orbit.tle_line1, {at}.orbit.tle_line2, epoch_utc "
                                "(SGP4 to the epoch, TEME to EME2000)")
+    elif orbit.type == "libration_point":
+        r_detail = v_detail = (f"{at}.orbit.libration_system, {at}.orbit.libration_point, "
+                               f"{at}.orbit.libration_family, {at}.orbit.libration_branch, "
+                               f"{at}.orbit.libration_amplitude_km, {at}.orbit.libration_phase_deg, epoch_utc "
+                               "(engine.libration: periodic three-body orbit, rotating frame to EME2000 on the "
+                               "DE430 Sun and Moon)")
     else:
         r_detail = v_detail = f"{at}.orbit, gravity.central_body (classical elements to r and v, with the body's mu)"
     build_journal.record(sc_object, "hub.r_CN_NInit", r_N, field_kind, r_detail, unit="m")
@@ -3445,8 +3451,8 @@ class SimulationService:
             scenario_sha256=self._scenario_sha256,
             data_files=dict(self._data_files),
             time_system=time_system.time_scales(self.scenario.epoch_utc),
-            frames=frames.definitions(self.scenario.gravity.central_body, self.earth_frame),
-            transformations=dict(frames.TRANSFORMATIONS),
+            frames=frames.for_run(self.scenario, self.earth_frame)[0],
+            transformations=frames.for_run(self.scenario, self.earth_frame)[1],
             central_body=self.scenario.gravity.central_body,
             central_body_mu_m3_s2=float(self.mu) if self.mu is not None else 0.0,
             effective_defaults=effective_config.defaults_used(self._recorded_params),
@@ -3504,6 +3510,10 @@ class SimulationService:
             self._add_attitude_results(result, name, handle, t_s)
             self._add_power_results(result, name, handle)
             self._add_controller_results(result, name, handle)
+        # A libration-point orbit's rotating-frame position (engine.libration_series, I42-12); the
+        # ephemeris cache lives as long as the service, so each chunk of run_live reads only new samples. It
+        # adds nothing for a scenario without one.
+        libration_series.add_series(result, self.scenario, self.__dict__.setdefault("_libration_caches", {}))
         for (gs_name, sc_name), recorder in self._access_recorders.items():
             access_t_s = recorder.times() * macros.NANO2SEC
             series_name = f"{gs_name}.access_to_{sc_name}"

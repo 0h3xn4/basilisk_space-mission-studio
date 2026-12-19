@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `13` |  |
+| `schema_version` | int | `14` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -595,7 +595,7 @@ Optical navigation from the central body's disk (``engine.opnav`` for the camera
 
 ## OrbitIC
 
-One spacecraft's orbit initial condition, in exactly one of three forms. Only the fields for ``type`` need to be set; the others are left ``None`` and ignored -- this keeps the JSON readable (no all-fields-always-present clutter) while still being one dataclass, so ``engine.service.SimulationService`` has a single type to switch on.
+One spacecraft's orbit initial condition, in exactly one of four forms. Only the fields for ``type`` need to be set; the others are left ``None`` and ignored -- this keeps the JSON readable (no all-fields-always-present clutter) while still being one dataclass, so ``engine.service.SimulationService`` has a single type to switch on.
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
@@ -612,6 +612,12 @@ One spacecraft's orbit initial condition, in exactly one of three forms. Only th
 | `velocity_km_s` | list / None | `None` | [vx, vy, vz] |
 | `tle_line1` | str / None | `None` |  |
 | `tle_line2` | str / None | `None` |  |
+| `libration_system` | str / None | `None` | one of LIBRATION_SYSTEMS |
+| `libration_point` | str / None | `None` | one of LIBRATION_POINTS |
+| `libration_family` | str / None | `None` | one of LIBRATION_FAMILIES |
+| `libration_branch` | str | `'north'` | halo only: one of LIBRATION_BRANCHES |
+| `libration_amplitude_km` | float / None | `None` | [km] |
+| `libration_phase_deg` | float | `0.0` | [deg] |
 
 ## PartPoseConfig
 

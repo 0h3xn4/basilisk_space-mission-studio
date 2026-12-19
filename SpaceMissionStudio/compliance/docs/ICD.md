@@ -147,7 +147,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 13 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 14 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -186,7 +186,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 13,
+  "schema_version": 14,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -208,7 +208,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 
 ##### 5.3.1.2 Versioning
 
-The scenario file's `schema_version` is currently 13.
+The scenario file's `schema_version` is currently 14.
 `schema/migrations.py` upgrades older files on load.
 
 | `schema_version` | Adds | Does not open in |
@@ -222,6 +222,7 @@ The scenario file's `schema_version` is currently 13.
 | 11 | A solar array's optional `drive` (`fixed`, the default, or `sun_tracking`), `drive_max_rate_deg_s` [deg/s] and `drive_initial_angle_deg` [deg]: a solar array drive that turns the array about its deploy direction toward the Sun, or holds it turned; each written only when it differs from its default | 2.29.0 or earlier |
 | 12 | The optional `links`: radio links between two terminals, each a spacecraft or a ground station (`name`, `transmitter`, `receiver`, `frequency_hz` [Hz], `tx_power_w` [W], `tx_antenna_gain_dbi` and `rx_antenna_gain_dbi` [dBi], `system_noise_temp_k` [K], `data_rate_bps` [bit/s], `implementation_loss_db` and `required_ebno_db` [dB], `light_time`, `grazing_altitude_km` [km], `occulting_bodies`). A run with links records `link.<name>.range` [m], `range_rate` [m/s], `light_time` [s], `doppler` [Hz], `doppler_rate` [Hz/s], `in_view` [-], `margin` [dB], `link_closed` [-] and `data_volume` [bit] (decision XL-1) | 2.29.0 or earlier |
 | 13 | A spacecraft's optional `attitude_timeline` for `fsw_mode` `attitudeTimeline`: a list of pointing entries, each with `name`, `start` (`time`, `eclipse_entry`, `eclipse_exit`, `pass_start`, `pass_end`, `periapsis` or `apoapsis`), `time_s` [s] (start `time`), `ground_station` (pass starts), `primary_axis_b`, `primary_target`, `secondary_axis_b` and `secondary_target`; a target has `kind` (`sun`, `nadir`, `velocity`, `orbit_normal`, `ground_station`, `body`, `spacecraft` or `inertial`); written only when set | 2.29.0 or earlier |
+| 14 | An orbit's `type` `libration_point` with `libration_system` (`sun_earth` or `earth_moon`), `libration_point` (`L1` or `L2`), `libration_family` (`halo` or `lyapunov`), `libration_branch` (`north` or `south`), `libration_amplitude_km` [km] and `libration_phase_deg` [deg]: a halo or planar Lyapunov orbit near a collinear libration point; written only for that type | 2.29.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 3.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1 or 2

@@ -217,6 +217,10 @@ def _orbit_summary(orbit, gravity, scenario=None) -> str:
         return "Cartesian state"
     if orbit_type == "tle":
         return "TLE"
+    if orbit_type == "libration_point":
+        from .libration_series import describe
+
+        return describe(orbit)[:1].upper() + describe(orbit)[1:]
     return "Orbit"
 
 
