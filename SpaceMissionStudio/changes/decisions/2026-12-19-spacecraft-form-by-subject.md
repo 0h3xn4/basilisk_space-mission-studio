@@ -49,3 +49,10 @@ review's table (`reviews/workspaces-2026-12.md` §5.0).
   (`test_form_grid::test_the_fields_of_a_page_start_at_one_x`). On the
   old "Orbit / mass" page a longer label hid this. Rationale: the column
   must hold what is in it; the fix is in `FormGrid.column_x`.
+- **SF-9. Five thermal help labels are cut to 160 characters.** With
+  Thermal model as the last section, `test_label_text` walks the thermal
+  editor's tabs while they are shown and found five help labels of 187 to
+  302 characters (Faces, Cases, Solver margins and ray tracing, Mesh).
+  They are shorter now, the longest notes as two or three lines of their
+  own. Rationale: the design rule the test keeps (no cramped help
+  paragraphs); the words keep their meaning.
