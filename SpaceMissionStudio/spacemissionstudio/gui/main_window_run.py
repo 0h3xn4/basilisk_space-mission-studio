@@ -676,7 +676,7 @@ class RunMixin:
             self._keep_run(result, cancelled=False)
             self.lifetime_widget.set_last_run(self._last_run_scenario, result)
             self.budget_widget.set_last_run(self._last_run_scenario, result)
-            self.budgets_views.pointing_page.set_last_run(result, f"Run {number}")
+            self.attitude_workspace.pointing_page.set_last_run(result, f"Run {number}")
             self.power_workspace.set_run(self._last_run_scenario, result, f"Run {number}")  # Power › Overview
             self._set_model_analyses_tab(self._last_run_scenario, result)
             self._set_sky_view_tab(self._last_run_scenario, result)

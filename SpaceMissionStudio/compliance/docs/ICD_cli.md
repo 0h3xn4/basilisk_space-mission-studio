@@ -179,6 +179,7 @@ run the scenario and report its model analyses: disturbance torques, blinding, o
 | `--spacecraft` | spacecraft name (default: every one with model_analyses) |
 | `--out` | write the record (one spacecraft) |
 | `--tables` | write each table as CSV, with its provenance |
+| `--wheel-margin` | margin on the cyclic momentum in the wheel sizing [%%] (default 0) |
 
 ## `thermal`
 
@@ -247,6 +248,19 @@ the downlink's Eb/N0 budget at a slant range (no Basilisk needed)
 | `--pointing-deg` | angle between the antenna's boresight and the station [deg] (default: 0) |
 | `--explain` | how each figure was computed: the equation, the inputs with their units and sources |
 | `--out` | also write the budget as JSON: inputs, figures, traces, the provenance |
+
+## `control-margins`
+
+the attitude loop of a spacecraft: natural frequency, damping and settling time of its gains, then its gain and delay margins, found by running the scenario again with a gain and a delay in the loop
+
+| Argument | Help |
+|---|---|
+| `scenario` |  |
+| `--spacecraft` | spacecraft name (default: the first with an attitude controller) |
+| `--gains-only` | only what the gains give and the predicted margins, with no runs (no Basilisk needed) |
+| `--max-gain` | the largest loop gain to try, above 1 (default: 10, that is 20 dB) |
+| `--min-gain` | the smallest loop gain to try, between 0 and 1 (default: 0.25, that is -12 dB) |
+| `--out` | also write the record: the read-out, every run, the margins, the provenance |
 
 ## `network`
 

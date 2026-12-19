@@ -21,8 +21,8 @@ spacecraft's equipment list, its static power budget per system mode, its
 mass budget and, moved from Run › Budget, the delta-V and propellant
 budget.
 
-* :class:`BudgetsViews` -- the area's tabs (Equipment, Power, Mass,
-  Pointing and, added by the window, Propellant) and the spacecraft picker of the
+* :class:`BudgetsViews` -- the area's tabs (Equipment, Power, Mass and,
+  added by the window, Propellant) and the spacecraft picker of the
   area's header;
 * :class:`EquipmentPage` -- the ``budgets`` section as editable tables:
   the items, the power modes of the item picked, the system modes and the
@@ -34,6 +34,8 @@ budget.
   tables (requirements, contributors) and ``engine.pointing_budget`` of
   it, each margin's status an icon and a word
   (``docs/developer/pointing-error-budget-design.md``, PE-1 to PE-20).
+  It is a page of the Attitude area now (``gui.attitude_workspace``,
+  workspaces review 2026-12, slice A-1).
 
 The editable tables are a model/view grid (:class:`GridModel`, a
 ``QAbstractTableModel`` with ``ItemIsEditable``; decision B-12). An edit
@@ -2275,6 +2277,17 @@ class PointingPage(QWidget):
                                   + ", ".join(c.name for c in added) + ".")
 
     # -- copy -------------------------------------------------------------------------------------------------------
+    def copy_csv(self) -> str:
+        """The result as CSV (:meth:`csv_text`), to the clipboard, said in a
+        toast. Returns the text copied ("" for none)."""
+        text = self.csv_text()
+        if not text:
+            show_toast(self.window(), "Nothing to copy on this page yet.", kind="info")
+            return ""
+        QGuiApplication.clipboard().setText(text)
+        show_toast(self.window(), "Copied the pointing budget as CSV.")
+        return text
+
     def csv_text(self) -> str:
         from ..engine.pointing_budget import csv_rows
 
@@ -2293,8 +2306,9 @@ def _two_lines(header: str) -> str:
 class BudgetsViews(TabWidget):
     """The Budgets area's tabs and the spacecraft picker of its header.
     :attr:`budgets_edited` carries (spacecraft name, section) after an edit
-    on the Equipment or the Pointing page; :attr:`spacecraft_changed` the spacecraft
-    picked."""
+    on the Equipment page; :attr:`spacecraft_changed` the spacecraft
+    picked. The Pointing page moved to the Attitude area (workspaces review
+    2026-12, slice A-1: ``gui.attitude_workspace``)."""
 
     budgets_edited = Signal(str, object)
     spacecraft_changed = Signal(str)
@@ -2327,37 +2341,25 @@ class BudgetsViews(TabWidget):
         self.equipment_page.section_added.connect(self.add_section)
         self.power_page = PowerPage()
         self.mass_page = MassPage()
-        self.pointing_page = PointingPage()
-        self.pointing_page.edited.connect(self._on_edited)
         self.addTab(self.equipment_page, "Equipment")
         self.addTab(self.power_page, "Power")
         self.addTab(self.mass_page, "Mass")
-        self.addTab(self.pointing_page, "Pointing")  # after Mass (the owner, 2026-11-24; PE-1)
-        for page in (self.power_page, self.mass_page, self.pointing_page):
+        for page in (self.power_page, self.mass_page):
             page.calculation_requested.connect(self.calculation_requested)
         # Each table and field's place in the spacecraft's budgets (gui.field_paths, TR-R1a-19b); the area is the
         # scope spacecraft[i].budgets of the spacecraft it shows (refresh). The power settings mix the section's
         # own fields: they are the section itself.
         tag_fields(self.equipment_page, {"items_table": "equipment", "modes_table": "equipment",
                                          "system_modes_table": "modes", "settings_table": ""})
-        tag_fields(self.pointing_page, {"requirements_table": "pointing.requirements",
-                                        "contributors_table": "pointing.contributors",
-                                        "line_of_sight_combo": "pointing.line_of_sight",
-                                        "fix_interval_edit": "pointing.attitude_fix_interval_s",
-                                        "fix_source_edit": "pointing.attitude_fix_interval_s"})
         tag(self.equipment_page.empty_state.button, "")  # Add Budgets Section
-        for page in (self.equipment_page, self.pointing_page):  # a table's empty state adds to its table
-            for table in page.findChildren(EditableTable):
-                if own_tag(table) is not None:
-                    tag(table.empty.button, own_tag(table))
-        tag(self.pointing_page.results_table.empty_button, "pointing.requirements")  # its Add Requirement
-        tag(self.pointing_page.terms_table.empty_button, "pointing.contributors")  # its Add Contributor
-        tag(self.pointing_page.empty_state.button, "pointing")  # Add pointing budget
+        for table in self.equipment_page.findChildren(EditableTable):  # a table's empty state adds to its table
+            if own_tag(table) is not None:
+                tag(table.empty.button, own_tag(table))
         # Copy as CSV: the table of the page shown (the window's Budgets › Copy Budget as CSV).
         self.copy_action = QAction(icon("file-output", "text.secondary"), "Copy as CSV", self)
         self.copy_action.setShortcut(QKeySequence("Ctrl+Shift+C"))  # the window's (Budgets › Copy as CSV)
         self.copy_action.triggered.connect(self.copy_csv)
-        for page in (self.equipment_page, self.power_page, self.mass_page, self.pointing_page):
+        for page in (self.equipment_page, self.power_page, self.mass_page):
             page.set_copy_action(self.copy_action)
         self.propellant_widget = None  # BudgetWidget, given by add_propellant
         connect_while_alive(self.currentChanged, self._apply_pending)  # sent when a page is deleted (K-44)
@@ -2433,8 +2435,7 @@ class BudgetsViews(TabWidget):
         invalid = self._scenario is None and self._draft is not None and draft_sc is not None
         self._pending = {self.equipment_page: (draft_sc, self._scenario),
                          self.power_page: (valid_sc, self._scenario, invalid),
-                         self.mass_page: (valid_sc, self._scenario, invalid),
-                         self.pointing_page: (draft_sc, self._scenario, invalid)}
+                         self.mass_page: (valid_sc, self._scenario, invalid)}
         self._apply_pending()
 
     def refresh_if_stale(self, *_args) -> None:
@@ -2469,7 +2470,7 @@ class BudgetsViews(TabWidget):
     # -- copy -------------------------------------------------------------------------------------------------------
     def _current_csv_page(self):
         page = self.currentWidget()
-        return page if page in (self.equipment_page, self.power_page, self.mass_page, self.pointing_page) else None
+        return page if page in (self.equipment_page, self.power_page, self.mass_page) else None
 
     def copy_csv(self) -> str:
         """The table of the page shown, as CSV, to the clipboard (Propellant:

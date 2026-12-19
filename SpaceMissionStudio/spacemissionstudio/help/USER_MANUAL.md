@@ -465,6 +465,8 @@ top to bottom:
 | **Run** | Start a run and see the runs of the scenario ([chapter 6](#6-run-a-simulation)) | `Ctrl+3` |
 | **Results** | Read the results of a run ([chapter 7](#7-read-the-results)) | `Ctrl+4` |
 | **Budgets** | The budgets of a spacecraft, without a run ([The budgets of a spacecraft](#the-budgets-of-a-spacecraft)) | `Ctrl+5` |
+| **Attitude** | Each spacecraft's attitude, the pointing budget and the control margins ([The pointing error budget](#the-pointing-error-budget), [Control margins](#control-margins)) | `Ctrl+Shift+3` |
+| **Comms** | Communications: the radio of each spacecraft, the ground stations, the links and the link budget ([The Comms area](#the-comms-area)) | `Ctrl+Shift+5` |
 | **Thermal** | The thermal model of each spacecraft and the thermal analysis ([Thermal analysis](#thermal-analysis)) | `Ctrl+8` |
 | **Software** | The flight software: its export and the SIL runs ([chapter 16](#16-flight-software-and-software-in-the-loop)) | `Ctrl+9` |
 | **Timeline** | The passes, eclipses, burns and mode changes of a run ([The Timeline](#the-timeline)) | `Ctrl+6` |
@@ -521,6 +523,26 @@ The **Budgets** area (`Ctrl+5`) holds the budgets of a spacecraft,
 without a run. With more than one spacecraft, choose one at the top.
 Its tabs are in
 [The budgets of a spacecraft](#the-budgets-of-a-spacecraft).
+
+### The Comms area
+
+The **Comms** area (`Ctrl+Shift+5`) holds the communications work in
+one place. Its list has these pages:
+
+| Page | What it holds |
+|---|---|
+| **Overview** | The network (ground stations, and links by kind) and a table with a row for each spacecraft: its radio (**Downlink and data**, **Downlink**, **Data, no downlink**, **Links only** or **No radio**), the downlink frequency, rate and transmit power, the data that its instruments make, its storage and its links. **Edit radio and data** opens the RF link of the spacecraft that you chose in **Scenario › Spacecraft** |
+| **Ground stations** | The ground stations of the scenario, the same page as **Scenario › Ground stations**. **Add** and **Edit** open the form of the station in the Scenario area |
+| **Links** | The links between two terminals, the same page as **Scenario › Links** ([Links between two terminals](#links-between-two-terminals)) |
+| **Link budget** | The downlink budget at a geometry that you choose ([The link budget at a geometry](#the-link-budget-at-a-geometry)) |
+
+**Ground stations** and **Links** are the pages of the Scenario area,
+shown here. An edit on them is an edit of the scenario: **Undo** and
+the **Problems** panel work as in the Scenario area.
+
+A spacecraft with **Data, no downlink** has data handling but no RF
+link. Its memory fills and the run sends no data. The table marks it
+with a caution icon.
 
 ### The Timeline and Exports areas
 
@@ -1870,7 +1892,7 @@ the app computed a number. These open it:
   **Power** card opens its own calculation. The pointing error and the
   slant range open the recorded sample that they show;
 * a card of the **Overview** of the run;
-* the **Link Budget at a Geometry** window;
+* the **Comms › Link budget** page;
 * **View › How was this computed?** (`Ctrl+Shift+I`) on the number
   that has the focus, or **How was this computed?** in its context
   menu (the cards of the **Overview**). When the pointer is on a card,
@@ -3340,8 +3362,8 @@ the station.
 
 - **Show calculation** beside it opens how the app computed the margin.
   The range and the pointing error come from the run.
-- **What if...** beside it opens **Tools › Link budget at a geometry...**
-  at the range, elevation and pointing error of the cursor.
+- **What if...** beside it opens **Comms › Link budget** at the range,
+  elevation and pointing error of the cursor.
 - The **Show calculation** of the **Power** card opens how the app read
   its figures. These are the battery series and the sample at the
   cursor, and the state of charge from the capacity of the battery.
@@ -3367,12 +3389,15 @@ Not modelled:
 
 ### The link budget at a geometry
 
-The **Link Budget at a Geometry** window gives the budget at a geometry
-that you choose, without a run. Its fields are the spacecraft, the
-ground station, the **Range**, the **Elevation** and the **Pointing
-error**. For an orbit given as classical elements, **Slant range of the
-orbit at the elevation** replaces the range. The window shows each
-figure with its unit, and if the link closes. **Show calculation** opens
+The **Comms › Link budget** page gives the budget at a geometry that
+you choose, without a run. **Tools › Link budget at a geometry...**
+opens it too.
+
+Its fields are the spacecraft, the ground station, the
+**Range**, the **Elevation** and the **Pointing error**. For an orbit
+given as classical elements, **Slant range of the orbit at the
+elevation** replaces the range. The page shows each figure with its
+unit, and if the link closes. **Show calculation** opens
 how the app computed each figure. The numbers are the same as those of
 `spacemissionstudio link-budget`.
 
@@ -3812,17 +3837,23 @@ With more than one spacecraft, choose one at the top.
 | **Equipment** | Tables of the equipment list and, in tabs below it, the power modes, the system modes and the power settings, which you edit |
 | **Power** | The power budget for each system mode |
 | **Mass** | The mass budget |
-| **Pointing** | The pointing error budget ([The pointing error budget](#the-pointing-error-budget)) |
 | **Propellant** | The delta-V and propellant budget ([The delta-V and propellant budget](#the-delta-v-and-propellant-budget)) |
 
 ### The pointing error budget
 
-**Budgets › Pointing** (the tab after **Mass**) holds the pointing error
-budget of a spacecraft. It tells how far the spacecraft can point from
-its target and with what probability:
+**Attitude › Pointing budget** holds the pointing error budget of a
+spacecraft (it was **Budgets › Pointing** before). The budget tells how
+far the spacecraft can point from its target and with what probability:
 
 - from where it must point (performance);
 - from where it believes that it points (knowledge).
+
+The **Overview** of the **Attitude** area (`Ctrl+Shift+3`) shows each
+spacecraft's guidance mode, actuators, sensors and pointing budget status. **Open pointing budget**
+opens the budget of the spacecraft that you pick. **Edit attitude
+control** opens its attitude control in the **Scenario** area. **Control
+margins** shows what the attitude gains give and the gain and delay
+margins of the loop ([Control margins](#control-margins)).
 
 It needs no run. The ideas are the public ideas of the ECSS control
 performance standard (ECSS-E-ST-60-10C), in the words of this app. Each
@@ -4331,6 +4362,40 @@ The limits:
   error of the spacecraft ([Navigation error](#navigation-error)).
 - There is one rate group, the dynamics step.
 - The payloads are in the byte order of the host.
+
+### Control margins
+
+K and P do not say how fast or how damped the attitude loop is. The
+**Attitude control** page of the spacecraft shows what the gains give
+about each body axis, under **Control gains**. It shows the natural
+frequency, the damping ratio, the settling time and the overshoot. A
+warning shows when the loop is too fast for the integration time step,
+or barely damped.
+
+To find the gain margin and the delay margin of the loop, do these steps:
+
+1. Go to **Attitude › Control margins** (`Ctrl+Shift+3`).
+2. Pick the spacecraft. The read-out and the predicted margins show at
+   once.
+3. Optionally, change the range of the gains to try (**Gains from** and
+   **to**).
+4. Click **Run the test**. **Cancel** stops after the run under way.
+
+The test runs the scenario again many times, shortened. It puts a gain
+and then a delay between the controller and the actuators. It raises
+each one until the attitude error no longer dies away.
+
+The page shows the measured margins, the predicted delay margin and each
+run. **Save...** writes the record. When you change the scenario, the
+margins read "not current". The command `control-margins` does the same
+([Flight software and navigation](docs/models/flight-software-and-navigation.md#control-margins-gain-and-delay)).
+
+The disturbance torques also size the actuators, in **Results › Model
+Analyses** › **Actuator sizing**. The secular torque and the cyclic
+momentum give the wheel momentum that you need, with the margin that
+you set. They also give the time between dumps and the dipole that the
+torque rods need
+([Analyses built on the 3D model](docs/models/model-analyses.md#actuator-sizing)).
 
 ## 17. A short glossary
 

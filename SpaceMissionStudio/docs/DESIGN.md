@@ -299,8 +299,8 @@ The app shell (`gui/shell.py`, `gui/app_shell.py`; M2a) has a menu bar
   short for the names (a 720 px window with the Problems panel open) shows
   icons only until there is room again; the tooltips and accessible names
   keep the names (decision B-19).
-- **Workspaces** (`gui/workspace_area.py`): Thermal and Software are an
-  area each with a side list of pages, the Scenario area's tree
+- **Workspaces** (`gui/workspace_area.py`): Attitude (slice A-1), Thermal
+  and Software are an area each with a side list of pages, the Scenario area's tree
   (`gui/page_tree.py`). A tabbed view can also be in other areas (the
   thermal page, `gui/shared_tab.py`). Its tabs are then the list's
   sections, and its own tab bar is hidden there (decisions WS-1 to WS-5).
@@ -1068,7 +1068,10 @@ writing check does not read the table.
 | Go > Go to Run | Ctrl+3 | - |
 | Go > Go to Results | Ctrl+4 | - |
 | Go > Go to Budgets | Ctrl+5 | - |
+| Go > Go to Spacecraft model | Ctrl+Shift+1 | - |
+| Go > Go to Attitude and pointing | Ctrl+Shift+3 | - |
 | Go > Go to Power | Ctrl+Shift+4 | - |
+| Go > Go to Communications | Ctrl+Shift+5 | - |
 | Go > Go to Thermal | Ctrl+8 | - |
 | Go > Go to Software | Ctrl+9 | - |
 | Go > Go to Timeline | Ctrl+6 | - |
@@ -1076,8 +1079,8 @@ writing check does not read the table.
 | Budgets > Add equipment item | Ctrl+Shift+N | - |
 | Budgets > Remove equipment item | Ctrl+Del | - |
 | Budgets > Copy as CSV | Ctrl+Shift+C | - |
-| Budgets > Add pointing requirement | Ctrl+Shift+E | - |
-| Budgets > Add pointing contributor | Ctrl+Shift+T | - |
+| Attitude > Add pointing requirement | Ctrl+Shift+E | - |
+| Attitude > Add pointing contributor | Ctrl+Shift+T | - |
 
 <!-- check-writing: on -->
 

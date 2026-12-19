@@ -50,6 +50,19 @@ orbit along it; the magnetorquers' dipole along each axis against
 orbit's momentum with the field at its mean and always perpendicular (a
 lower bound). A ratio below 1 is a finding; no margin above 1 is
 required, since none could be sourced (decision D-18).
+
+**Actuator sizing** (:meth:`DisturbanceBudget.sizing`, 42 review I42-04;
+the classic split, not 42's code). Over the whole orbits (or the run when
+it is shorter) the momentum is a **secular** part, the mean torque times
+the time, ``T_sec = (H(t_1) - H(t_0)) / (t_1 - t_0)``, and a **cyclic**
+part, the rest: ``H_cyc(t) = H(t) - H(t_0) - T_sec (t - t_0)``. Per body
+axis the wheels must hold the cyclic amplitude ``(max H_cyc - min
+H_cyc) / 2`` (the swing about the wheel's mean), times one plus a margin
+the user sets; what they hold beyond that fills with the secular torque,
+which sets the time between dumps ``(H_w - H_need) / |T_sec|``. The
+torque rods must cancel the secular torque at the weakest field of the
+run: a dipole of at least ``|T_sec| / B_min`` (a lower bound, the field
+always perpendicular).
 """
 
 from __future__ import annotations
@@ -100,6 +113,32 @@ class DisturbanceBudget:
     # each wheel's term of the capacity, (name, h_max [N*m*s], unit axis, source of h_max).
     worst_orbit_start_s: np.ndarray | None = field(default=None, compare=False, repr=False)  # [s]
     wheel_terms: list = field(default_factory=list, compare=False, repr=False)
+    field_min_t: float | None = field(default=None, compare=False, repr=False)  # [T] weakest field of the run
+
+    def sizing_window(self) -> np.ndarray:
+        """The samples of the sizing: the whole orbits from the run's
+        start, or the run when it is shorter than an orbit."""
+        t = self.time_s
+        if self.momentum_per_orbit_n_m_s is None or not self.whole_orbits:
+            return np.ones(len(t), bool)
+        end = t[0] + self.whole_orbits * self.period_s * (1.0 + _PERIOD_TOLERANCE)
+        return t <= end
+
+    def sizing(self, margin: float = 0.0) -> ActuatorSizing:
+        """:class:`ActuatorSizing` with the wheels' ``margin`` [-] on the
+        cyclic momentum (0.25: 25 %)."""
+        inside = self.sizing_window()
+        t, momentum = self.time_s[inside], self.momentum_n_m_s[inside]
+        span = float(t[-1] - t[0]) if len(t) > 1 else 0.0  # [s]
+        secular = (momentum[-1] - momentum[0]) / span if span > 0.0 else np.zeros(3)  # [N*m]
+        cyclic = momentum - momentum[0] - np.outer(t - t[0], secular) if len(t) else np.zeros((0, 3))  # [N*m*s]
+        amplitude = 0.5 * (cyclic.max(axis=0) - cyclic.min(axis=0)) if len(t) else np.zeros(3)  # [N*m*s]
+        sizing = ActuatorSizing(margin=float(margin), window_s=span, whole_orbits=bool(
+            self.momentum_per_orbit_n_m_s is not None and self.whole_orbits), secular_torque_n_m=secular,
+            cyclic_amplitude_n_m_s=amplitude, wheel_needed_n_m_s=amplitude * (1.0 + margin),
+            wheel_capacity_n_m_s=self.wheel_capacity_n_m_s, field_min_t=self.field_min_t,
+            dipole_available_a_m2=self.dipole_available_a_m2)
+        return sizing
 
     @property
     def momentum_end_n_m_s(self) -> float:
@@ -162,6 +201,80 @@ class DisturbanceBudget:
                     "orbit's momentum", "design.dipole_capacity", actual=f"{self.dipole_needed_a_m2[k]:.3g} A*m^2",
                     limit=f"{self.dipole_available_a_m2[k]:.3g} A*m^2"))
         return found
+
+
+@dataclass
+class ActuatorSizing:
+    """The wheels and torque rods the disturbances ask for (see the
+    module docstring, "Actuator sizing")."""
+
+    margin: float  # [-] on the cyclic momentum
+    window_s: float  # [s] the whole orbits, or the run
+    whole_orbits: bool
+    secular_torque_n_m: np.ndarray  # [N*m] per body axis
+    cyclic_amplitude_n_m_s: np.ndarray  # [N*m*s] per body axis
+    wheel_needed_n_m_s: np.ndarray  # [N*m*s] per body axis, with the margin
+    wheel_capacity_n_m_s: np.ndarray | None = None  # [N*m*s] per body axis, the wheels mounted
+    field_min_t: float | None = None  # [T]
+    dipole_available_a_m2: np.ndarray | None = None  # [A*m^2] per body axis, the rods mounted
+
+    @property
+    def secular_magnitude_n_m(self) -> float:
+        return float(np.linalg.norm(self.secular_torque_n_m))
+
+    def time_between_dumps_s(self) -> np.ndarray | None:
+        """Per body axis, ``(H_w - H_need) / |T_sec|`` [s]: inf without a
+        secular torque, 0 when the wheels cannot hold the cyclic momentum,
+        None without wheels."""
+        if self.wheel_capacity_n_m_s is None:
+            return None
+        room = np.maximum(self.wheel_capacity_n_m_s - self.wheel_needed_n_m_s, 0.0)  # [N*m*s]
+        rate = np.abs(self.secular_torque_n_m)  # [N*m]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return np.where(rate > 0.0, room / np.where(rate > 0.0, rate, 1.0), np.inf)
+
+    def dipole_needed_a_m2(self) -> float | None:
+        """``|T_sec| / B_min`` [A*m^2], or None without a field."""
+        if not self.field_min_t or self.field_min_t <= 0.0:
+            return None
+        return self.secular_magnitude_n_m / self.field_min_t
+
+    def rows(self) -> list[list[str]]:
+        """The per-axis figures as table rows: a label (with its unit),
+        then x, y and z."""
+        def cells(values, digits=".4g"):
+            return [format(float(v), digits) for v in values]
+
+        rows = [["Secular torque [N·m]"] + cells(self.secular_torque_n_m),
+                ["Cyclic momentum [N·m·s]"] + cells(self.cyclic_amplitude_n_m_s),
+                [f"Wheel momentum needed, margin {100.0 * self.margin:g} % [N·m·s]"] + cells(self.wheel_needed_n_m_s)]
+        if self.wheel_capacity_n_m_s is not None:
+            rows.append(["The wheels hold [N·m·s]"] + cells(self.wheel_capacity_n_m_s))
+            dumps = self.time_between_dumps_s() / 3600.0  # [h]
+            rows.append(["Time between dumps [h]"] + ["no secular torque" if math.isinf(v) else format(v, ".4g")
+                                                      for v in dumps])
+        return rows
+
+    def dipole_rows(self) -> list[tuple[str, str, str]]:
+        """(label, value, unit) rows of the torque rods' sizing."""
+        needed = self.dipole_needed_a_m2()
+        if needed is None:
+            return []
+        rows = [("Dipole to cancel the secular torque", f"{needed:.4g}", "A·m²"),
+                ("Weakest field of the run", f"{self.field_min_t:.4g}", "T")]
+        if self.dipole_available_a_m2 is not None:
+            rows.append(("The rods give, weakest axis", f"{float(self.dipole_available_a_m2.min()):.4g}", "A·m²"))
+        return rows
+
+    def to_record(self) -> dict:
+        """A plain dict (for JSON)."""
+        dumps = self.time_between_dumps_s()
+        return {"margin": self.margin, "window_s": self.window_s, "whole_orbits": self.whole_orbits,
+                "secular_torque_n_m": self.secular_torque_n_m, "cyclic_amplitude_n_m_s": self.cyclic_amplitude_n_m_s,
+                "wheel_needed_n_m_s": self.wheel_needed_n_m_s,
+                "time_between_dumps_s": None if dumps is None else [None if math.isinf(v) else float(v)
+                                                                    for v in dumps],
+                "field_min_t": self.field_min_t, "dipole_needed_a_m2": self.dipole_needed_a_m2()}
 
 
 def integrate(time_s: np.ndarray, torque: np.ndarray) -> np.ndarray:
@@ -310,6 +423,8 @@ def disturbance_budget(result, sc) -> DisturbanceBudget | None:
     budget.wheel_capacity_n_m_s = _wheel_capacity(sc, budget.wheel_terms)
     budget.dipole_available_a_m2 = _dipole_available(sc)
     field_mean = float(np.linalg.norm(field_b, axis=1).mean()) if len(field_b) else 0.0
+    field_norms = np.linalg.norm(field_b, axis=1) if len(field_b) else np.zeros(0)
+    budget.field_min_t = float(field_norms.min()) if len(field_norms) and field_norms.min() > 0.0 else None
     if budget.dipole_available_a_m2 is not None and field_mean > 0.0:
         window_s = period if budget.momentum_per_orbit_n_m_s is not None else max(budget.duration_s, 1e-9)  # [s]
         budget.dipole_needed_a_m2 = budget.required_momentum_n_m_s() / (window_s * field_mean)

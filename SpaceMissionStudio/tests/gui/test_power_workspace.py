@@ -157,15 +157,19 @@ def test_the_power_modes_rows_list_each_powered_item_and_its_system_modes():
 # -- the area -----------------------------------------------------------------------------------------------------
 
 def test_the_power_area_is_on_the_rail_with_its_key_and_its_pages(window, qtbot):
-    """Power sits between Budgets and Thermal (the review's order with no
-    other workspace yet), Ctrl+Shift+4 shows it, its list is Overview,
+    """Power sits after Attitude and before Comms (the review's rail order),
+    Ctrl+Shift+4 shows it, its list is Overview,
     Power modes, Power budget, and the breadcrumbs name the page."""
     from PySide6.QtCore import Qt
 
     from spacemissionstudio.gui.power_workspace import PAGES
 
+    from spacemissionstudio.gui.shell import RAIL_AREAS
+
+    slots = [slot.id for slot in RAIL_AREAS]
+    assert slots.index("attitude") < slots.index("power") < slots.index("comms")
     order = [area.id for area in window.shell.page_areas()]
-    assert order.index("power") == order.index("budgets") + 1
+    assert order.index("attitude") < order.index("power") < order.index("comms")
     assert window.shell.page("power").content is window.power_workspace
     assert window.shell.page("power").showing_empty  # nothing open: the work areas say so
     workspace = window.power_workspace

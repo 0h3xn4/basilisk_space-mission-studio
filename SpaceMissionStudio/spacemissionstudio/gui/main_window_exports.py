@@ -33,7 +33,7 @@ from .background_threads import start_detached
 from .feedback import bring_into_view
 from .feedback import report
 from .feedback import show_toast
-from .link_budget_window import LinkBudgetWindow
+from .link_budget_window import LinkBudgetPage
 from .widgets import show_window
 from .main_window_support import (_FILE_FILTER, _RUN_GOING, _run_logger)
 
@@ -137,31 +137,18 @@ class ExportsMixin:
         tip = reason.removeprefix("Off: ") if "an export" in reason else ""
         self.commands.set_available("file.export_comparison", tip)
 
-    def on_link_budget(self) -> LinkBudgetWindow:
-        """Tools › Link budget at a geometry... (``link-budget``, FA-13): its
-        window, with the scenario open."""
-        window = self._link_budget_window
-        if window is None:
-            window = self._link_budget_window = LinkBudgetWindow(self)
-            window.calculation_requested.connect(self.show_calculation)
-            self.scenario_editor.changed.connect(self._refresh_link_budget_window)
-        self._refresh_link_budget_window()
-        show_window(window)
-        return window
+    def on_link_budget(self) -> LinkBudgetPage:
+        """Tools › Link budget at a geometry... (``link-budget``, FA-13):
+        Comms › Link budget, with the scenario open (workspaces review
+        2026-12, slice C-1: it was a window of its own)."""
+        page = self._link_budget_window
+        self.show_view(page)  # the Comms area shows: it reads the scenario (gui.main_window_comms)
+        self.comms_workspace.wiring.refresh()
+        return page
 
     def on_link_budget_what_if(self, geometry: dict) -> None:
-        """Results › Dashboard's What if...: the window at the time cursor's geometry."""
+        """Results › Dashboard's What if...: the page at the time cursor's geometry."""
         self.on_link_budget().set_geometry(**geometry)
-
-    def _refresh_link_budget_window(self) -> None:
-        window = self._link_budget_window
-        if window is None or not window.isVisible() and window.budget is not None:
-            return
-        try:
-            scenario = self.scenario_editor.to_scenario() if self._scenario_open else None
-        except ScenarioValidationError:
-            scenario = None
-        window.set_scenario(scenario)
 
     def on_space_weather_file(self) -> None:
         """Tools › Space-weather file of the run (``spaceweather-resolve``,

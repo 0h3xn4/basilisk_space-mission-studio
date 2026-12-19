@@ -88,7 +88,8 @@ The link closes when the station sees the spacecraft and the margin is
 
 To size the link before a run:
 
-1. Click **Tools › Link budget at a geometry...**.
+1. Click **Comms › Link budget** (or **Tools › Link budget at a
+   geometry...**).
 2. Choose the spacecraft and the ground station.
 3. Type the **Range**, or tick **Slant range of the orbit at the
    elevation**.
@@ -97,7 +98,7 @@ To size the link before a run:
    link closes.
 5. Click **Show calculation** to see how each value was computed.
 
-After a run, **What if...** on **Results › Dashboard** opens the window
+After a run, **What if...** on **Results › Dashboard** opens the page
 at the geometry of the time cursor. The command
 `spacemissionstudio link-budget scenario.json` gives the same values.
 Add `--explain` to see how each value was computed
