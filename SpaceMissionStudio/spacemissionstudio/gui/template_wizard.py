@@ -772,6 +772,11 @@ def _faulty_sensor(name: str):
     return lambda scenario: next(s for s in _spacecraft("faulty-sat")(scenario).sensors if s.name == name)
 
 
+def _link(scenario, name: str):
+    """The link ``name`` of ``scenario`` ('49')."""
+    return next(link for link in scenario.links if link.name == name)
+
+
 def _short_duration_page(intro: str) -> WizardPageSpec:
     """A simulation length for a run under the usual page's 0.1 day ('41')."""
     return WizardPageSpec(
@@ -2552,6 +2557,31 @@ _SPECS: dict[str, TemplateWizardSpec] = {
                 ],
             ),
             _duration_page("The thermal cases are orbit-periodic: a longer run adds orbits, not accuracy.",
+                           SimSettings._MAX_SINGLE_RUN_DAYS),
+        ],
+    ),
+    "49_relay_crosslinks_and_doppler.json": TemplateWizardSpec(
+        template_filename="49_relay_crosslinks_and_doppler.json",
+        pages=[
+            WizardPageSpec(
+                title="Link to the relay",
+                intro="eo-sat sends its data to relay-geo at 26 GHz whenever the two see each other.",
+                fields=[
+                    WizardField(
+                        "Data rate", "What leo-to-relay sends while it closes.",
+                        lambda s: _link(s, "leo-to-relay").data_rate_bps * 1.0e-6,
+                        lambda s, v: setattr(_link(s, "leo-to-relay"), "data_rate_bps", v * 1.0e6),
+                        0.1, 1000.0, decimals=1, step=10.0, suffix=" Mbit/s", hint="Double it: 3 dB less margin",
+                    ),
+                    WizardField(
+                        "Grazing altitude", "How far above the Earth's surface the ray to the relay must pass.",
+                        lambda s: _link(s, "leo-to-relay").grazing_altitude_km,
+                        lambda s, v: setattr(_link(s, "leo-to-relay"), "grazing_altitude_km", v),
+                        0.0, 1000.0, decimals=0, step=10.0, suffix=" km", hint="More: shorter contacts",
+                    ),
+                ],
+            ),
+            _duration_page("The Earth hides the relay for about 40 min of every 95 min orbit.",
                            SimSettings._MAX_SINGLE_RUN_DAYS),
         ],
     ),

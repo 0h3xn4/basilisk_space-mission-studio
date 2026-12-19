@@ -186,6 +186,9 @@ _FACTORIES = {
     "spacecraft_editor.SpacecraftEditorDialog": _spacecraft_editor,
     "ground_station_editor.GroundStationEditorDialog": lambda _p: importlib.import_module(
         "spacemissionstudio.gui.ground_station_editor").GroundStationEditorDialog(_template("19").ground_stations[0]),
+    "link_editor.LinkEditorDialog": lambda _p: importlib.import_module(
+        "spacemissionstudio.gui.link_editor").LinkEditorDialog(
+            _template("49").links[0], ["eo-sat", "eo-sat-b", "relay-geo"], ["berlin-gs"], ["sun", "moon"]),
     "constellation_dialog.WalkerConstellationDialog": _simple("constellation_dialog", "WalkerConstellationDialog",
                                                               ["sat-1"]),
     "propagation_setup_dialog.PropagationSetupDialog": _propagation,
