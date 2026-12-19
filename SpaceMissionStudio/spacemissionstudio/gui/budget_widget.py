@@ -316,6 +316,8 @@ class BudgetWidget(QWidget):
         self._computed_keys: dict[str, str | None] = {}
         self._computed_scenario = None
         self._last_mode = "budget"
+        self._started_for = ""  # the spacecraft of the worker started last
+        self._nominal: tuple[str, float] | None = None  # (spacecraft, total delta-V [m/s]) of the last Compute budget
         layout = QVBoxLayout(self)
         top = QHBoxLayout()
         self.spacecraft_combo = ComboBox()
@@ -459,6 +461,9 @@ class BudgetWidget(QWidget):
         were computed for its scenario. A sweep also fills the budget table,
         a trade the sweep and the budget too."""
         mode, key, scenario = self._pending_stamp
+        # The Overview's delta-V: the budget of Compute budget only (a sweep or a trade fills the table with others).
+        self._nominal = (self._started_for, float(_result.total_delta_v_m_s)) \
+            if mode == "budget" and _result is not None else None
         for kind in {"budget": ("budget",), "sweep": ("budget", "sweep")}.get(mode, ("budget", "sweep", "trade")):
             self._computed_keys[kind] = key
         self._computed_scenario = scenario
@@ -551,6 +556,7 @@ class BudgetWidget(QWidget):
         if run_scenario is not None and name not in {sc.name for sc in run_scenario.spacecraft}:
             run_scenario = result = None
         self._worker = _BudgetWorker(self._scenario, name, result, run_scenario, mode, altitudes)  # no parent (K-44)
+        self._started_for = name
         self._worker.finished_ok.connect({"sweep": self._show_sweep, "trade": self._show_trade}.get(mode, self._show))
         self._last_mode = mode
         self._pending_stamp = (mode, scenario_key(self._scenario), self._scenario)
@@ -566,6 +572,16 @@ class BudgetWidget(QWidget):
 
     def _show_progress(self, fraction: float, label: str) -> None:
         self.status_label.setText(f"{fraction:.0%}: {label}...")
+
+    def current_delta_v(self, name: str) -> float | None:
+        """[m/s] the total delta-V of spacecraft ``name``'s budget from the
+        last Compute budget, while the scenario is as it was computed for
+        (the Orbit area's Overview, workspaces review O-1); None otherwise."""
+        if self._nominal is None or self._nominal[0] != name:
+            return None
+        if self._computed_keys.get("budget") != scenario_key(self._scenario):
+            return None
+        return self._nominal[1]
 
     def wait_for_worker(self, timeout_ms: int = 300000) -> None:
         if self._worker is not None:

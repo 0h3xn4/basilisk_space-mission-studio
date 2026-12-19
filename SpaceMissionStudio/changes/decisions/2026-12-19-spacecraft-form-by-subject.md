@@ -67,3 +67,8 @@ review's table (`reviews/workspaces-2026-12.md` §5.0).
   C-7 (15). The Power builder's old baseline entry (18) is gone: it now
   scores 2. Rationale: C-7 counts the whole builder; the split keeps the
   group order on the page.
+- **SF-12. Orbit › Edit orbit opens the form's "Orbit" section by its
+  name** (`orbit_workspace.OrbitWorkspace.open_orbit`), no longer the
+  first section whose name starts with "Orbit", which PR 520 used while
+  the section was still "Orbit / mass". Rationale: "Orbit control and
+  propulsion" also starts with "Orbit".

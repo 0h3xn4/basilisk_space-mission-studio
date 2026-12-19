@@ -213,6 +213,7 @@ class LifetimeWidget(QWidget):
         self._worker: _LifetimeWorker | None = None
         self._computed_key = None  # scenario_key of the editor's scenario the estimate shown was computed for
         self._computed_run = None  # the run it started from (End of last run), else None
+        self._computed_name = ""  # the spacecraft of the estimate started last
         self._badges = []  # (badge, rule label, verdict kind, verdict text) of the estimate shown
 
         layout = QVBoxLayout(self)
@@ -476,6 +477,7 @@ class LifetimeWidget(QWidget):
         self._computed_for = scenario  # its rules mark the result (_show)
         self._computed_key = scenario_key(self._scenario)  # the editor's scenario (HF-02)
         self._computed_run = result
+        self._computed_name = name
         self._worker = _LifetimeWorker(scenario, name, result, perigee_km, self.horizon_spin.value(),
                                        self._activity_items[self.activity_combo.currentIndex()][1],  # no parent (K-44)
                                        drag_coeff=self._drag_items[self.drag_combo.currentIndex()][1],
@@ -549,6 +551,18 @@ class LifetimeWidget(QWidget):
     def _worker_done(self) -> None:
         self._worker = None
         self._update_from_choices()
+
+    def current_lifetime(self, name: str) -> str | None:
+        """The lifetime of the estimate shown, as its tile says it ("4.2
+        years", "> 25.0 years"), when it is spacecraft ``name``'s and current
+        (the Orbit area's Overview, workspaces review O-1); None otherwise."""
+        end = self._end_of_life
+        if end is None or self._computed_name != name or self._worker is not None or self.is_stale():
+            return None
+        result = end.lifetime
+        if result.reentered:
+            return _years_text(result.lifetime_years)
+        return f"> {result.horizon_years or end.options.get('max_years') or self.horizon_spin.value():.1f} years"
 
     def wait_for_worker(self, timeout_ms: int = 120000) -> None:
         """Blocks until a running estimate finishes (tests, shutdown). A
