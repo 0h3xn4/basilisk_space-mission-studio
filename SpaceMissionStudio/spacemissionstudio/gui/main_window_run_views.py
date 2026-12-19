@@ -134,7 +134,8 @@ class RunViewsMixin:
         return self.current_view() in (self.results_widget, self.results_overview, self.mission_view_widget,
                                        self.mission_dashboard_widget, self.mission_output_widget,
                                        self.monte_carlo_results_widget, self.model_analyses_widget,
-                                       self.event_timeline_widget, self.compare_widget, self.exports_page,
+                                       self.sky_view_widget, self.event_timeline_widget, self.compare_widget,
+                                       self.exports_page,
                                        self.thermal_widget)  # Run › Thermal is solved on the last run (HF-02)
 
     def _shown_run_problems(self) -> tuple[str, list]:
@@ -179,6 +180,10 @@ class RunViewsMixin:
         self.event_timeline_widget.set_result(None)
         self.pipeline_view.set_record(None)
         self.results_widget.set_runs(self._listed_runs(), None)
+        if hasattr(self, "relative_motion_widget"):  # the tab stays while it is shown: no jump to another tab
+            self.relative_motion_widget.set_run(None, None)
+            if self.results_views.currentWidget() is not self.relative_motion_widget:
+                self._set_relative_motion_tab(None, None)
         self._refresh_compare_tab()
         self.time_cursor.clear()
 

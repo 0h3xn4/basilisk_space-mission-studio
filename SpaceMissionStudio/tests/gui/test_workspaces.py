@@ -76,12 +76,14 @@ def _titles(workspace) -> list[str]:
     return [tree.topLevelItem(i).text(0) for i in range(tree.topLevelItemCount())]
 
 
-def test_the_rail_has_thermal_and_software_after_exports(qtbot, monkeypatch):
-    """The two areas are on the rail after Exports, with Ctrl+8 and Ctrl+9,
-    so Ctrl+1 to Ctrl+7 keep their areas; each shows its empty state while
-    no scenario is open, like the other work areas."""
+def test_the_rail_has_thermal_and_software_before_timeline_and_exports(qtbot, monkeypatch):
+    """The two areas are on the rail with the subject workspaces, before
+    Timeline and Exports (workspaces review 2026-12, D-2), and keep Ctrl+8
+    and Ctrl+9, so Ctrl+1 to Ctrl+7 keep their areas; each shows its empty
+    state while no scenario is open, like the other work areas."""
     window = _window(qtbot, monkeypatch, None)
-    assert [area_id for area_id, _icon, _label in window._AREAS][-3:] == ["reports", "thermal", "software"]
+    assert [area.id for area in window.shell.page_areas()][-5:] == [
+        "thermal", "software", "timeline", "reports", "settings"]
     assert window.commands["go.thermal"].action.shortcut().toString() == "Ctrl+8"
     assert window.commands["go.software"].action.shortcut().toString() == "Ctrl+9"
     assert window.commands["go.reports"].action.shortcut().toString() == "Ctrl+7"

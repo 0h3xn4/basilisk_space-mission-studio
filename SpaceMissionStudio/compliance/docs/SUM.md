@@ -156,7 +156,7 @@ The tool lets a mission analyst do the following without writing code:
   | **Home** | Templates, recent scenarios |
   | **Scenario** | The scenario tree, with **Overview**, the former Explain |
   | **Run** | **Run**, **End of Life**, **Design Checks**, **History**, **Log** |
-  | **Results** | **Overview**, **Plots**, **Dashboard**, **Output**, **Compare**; **Model Analyses** when the run asked for some; **Monte Carlo** when there is a batch |
+  | **Results** | **Overview**, **Plots**, **Dashboard**, **Output**, **Compare**; **Relative Motion** when the run has two spacecraft or more; **Model Analyses** when the run asked for some; **Monte Carlo** when there is a batch |
   | **Budgets** | **Equipment**, **Power**, **Mass**, **Propellant** (the former Run › Budget); since 2.11.0 |
   | **Timeline** | The former Events |
   | **Reports** | **Exports**, **Flight Software** |

@@ -28,6 +28,10 @@ separator, ``(title, entries)`` for a submenu, or :data:`RECENT` for the
 recent scenarios. ``tests/gui/test_menu_bar.py`` checks that every
 registered command is in a menu once, so a new command needs a place
 here.
+
+A command placed here but not registered yet (the Go command of a
+workspace that comes later, gui.shell.RAIL_AREAS) is left out of the
+menu; :func:`place_command` puts it in its place once it is registered.
 """
 
 from __future__ import annotations
@@ -61,8 +65,9 @@ MENUS: tuple[tuple[str, tuple[Entry, ...]], ...] = (
                "view.theme.system", "view.theme.light", "view.theme.dark", "view.theme.dim", "-",
                "view.reset_layout", "-",
                "help.palette")),
-    ("&Go", ("go.home", "go.scenario", "go.run", "go.results", "go.budgets", "go.timeline", "go.reports",
-             "go.thermal", "go.software", "-",
+    # The areas in rail order (gui.shell.RAIL_AREAS); the workspaces' entries show once each is on the rail.
+    ("&Go", ("go.home", "go.scenario", "go.run", "go.results", "go.budgets", "go.model", "go.orbit", "go.attitude",
+             "go.power", "go.comms", "go.thermal", "go.software", "go.timeline", "go.reports", "-",
              ("&Time Cursor", ("cursor.next_sample", "cursor.previous_sample", "cursor.ten_samples_on",
                                "cursor.ten_samples_back", "-", "cursor.next_event", "cursor.previous_event", "-",
                                "cursor.start_of_the_run", "cursor.end_of_the_run", "-",
@@ -134,8 +139,63 @@ def _fill(menu: QMenu, entries: Sequence[Entry], registry: ActionRegistry, open_
             submenu.setObjectName(f"menu.{title.replace('&', '').lower().replace(' ', '_')}")
             menus[title.replace("&", "")] = submenu
             _fill(submenu, children, registry, open_recent, menus)
-        else:
+        elif entry in registry:  # else not registered yet: place_command puts it here later
             menu.addAction(registry.action(entry))
+
+
+def _path_to(command_id: str, entries: Sequence[Entry], titles: tuple[str, ...] = ()):
+    """(the titles of the menus down to ``command_id``, the entries of its
+    menu), or None when :data:`MENUS` does not place it."""
+    for entry in entries:
+        if isinstance(entry, tuple):
+            found = _path_to(command_id, entry[1], titles + (entry[0],))
+            if found is not None:
+                return found
+        elif entry == command_id:
+            return titles, entries
+    return None
+
+
+def place_command(menus: dict[str, QMenu], registry: ActionRegistry, command_id: str) -> bool:
+    """Put ``command_id``, registered after the menu bar was built (a
+    workspace's Go command), in its place of :data:`MENUS`: before the
+    next entry of its menu that the menu holds (a command, a separator, a
+    submenu), else at the menu's end. ``menus``: what
+    :func:`build_menu_bar` returned. False when :data:`MENUS` does not
+    place it."""
+    found = None
+    for title, entries in MENUS:
+        found = _path_to(command_id, entries, (title,))
+        if found is not None:
+            break
+    if found is None:
+        return False
+    titles, entries = found
+    entries = list(entries)
+    menu = menus[titles[-1].replace("&", "")]
+    action = registry.action(command_id)
+    shown = menu.actions()
+    if action in shown:
+        return True
+    separators = [item for item in shown if item.isSeparator()]
+    before = None
+    position = entries.index(command_id)
+    for entry in entries[position + 1:]:
+        if entry == "-":  # the separator after the group: the n-th of the menu
+            number = entries[:entries.index(entry, position + 1)].count("-")
+            before = separators[number] if number < len(separators) else None
+        elif isinstance(entry, tuple):
+            submenu = menus.get(entry[0].replace("&", ""))
+            before = submenu.menuAction() if submenu is not None else None
+        elif entry != RECENT and entry in registry and registry.action(entry) in shown:
+            before = registry.action(entry)
+        if before is not None:
+            break
+    if before is None:
+        menu.addAction(action)
+    else:
+        menu.insertAction(before, action)
+    return True
 
 
 class RecentMenu:

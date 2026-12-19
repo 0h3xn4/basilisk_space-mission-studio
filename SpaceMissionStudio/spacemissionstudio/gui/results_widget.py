@@ -987,6 +987,12 @@ class ResultsWidget(QWidget):
         """The selected plot's go.Figure, or None (empty state)."""
         return self.figures[self._focused] if 0 <= self._focused < len(self.figures) else None
 
+    def set_plot_groups(self, groups=None) -> None:
+        """The catalog lists the plots of ``groups`` (of ``PLOT_GROUPS``)
+        only, while a workspace's Results page holds this view
+        (gui.workspace_kit.share_plots); None, every plot."""
+        self.catalog.set_groups(groups)
+
     def _catalog_entries(self, result: ResultSet) -> list:
         """``(name, label, group)`` of every plot: the label is the plot
         title, or the code name when two plots would have the same title."""

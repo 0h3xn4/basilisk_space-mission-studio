@@ -465,10 +465,10 @@ top to bottom:
 | **Run** | Start a run and see the runs of the scenario ([chapter 6](#6-run-a-simulation)) | `Ctrl+3` |
 | **Results** | Read the results of a run ([chapter 7](#7-read-the-results)) | `Ctrl+4` |
 | **Budgets** | The budgets of a spacecraft, without a run ([The budgets of a spacecraft](#the-budgets-of-a-spacecraft)) | `Ctrl+5` |
-| **Timeline** | The passes, eclipses, burns and mode changes of a run ([The Timeline](#the-timeline)) | `Ctrl+6` |
-| **Exports** | Where each export is made | `Ctrl+7` |
 | **Thermal** | The thermal model of each spacecraft and the thermal analysis ([Thermal analysis](#thermal-analysis)) | `Ctrl+8` |
 | **Software** | The flight software: its export, the SIL runs and the control margins ([chapter 16](#16-flight-software-and-software-in-the-loop)) | `Ctrl+9` |
+| **Timeline** | The passes, eclipses, burns and mode changes of a run ([The Timeline](#the-timeline)) | `Ctrl+6` |
+| **Exports** | Where each export is made | `Ctrl+7` |
 | **Settings** | The look of the app, the reference data, the network, the layout and the keys ([Settings](#settings)) | `Ctrl+,` |
 | **Help** | This manual | `F1` |
 
@@ -510,6 +510,8 @@ The **Results** area shows the results of a run
 |---|---|
 | **Overview** | The headline figures of the run |
 | **Plots**, **Dashboard**, **Output** | The plots, the dashboard and the mission output |
+| **Sky View** | After the **3D View**, when a spacecraft has a sensor, camera or antenna: the Sun, the Earth and the Moon in the body frame, against the fields of view and exclusion cones ([The Sky View](#the-sky-view)) |
+| **Relative Motion** | After the **3D View** and the **Sky View**, when the run has two spacecraft or more: one spacecraft seen from another ([Relative motion and proximity operations](#relative-motion-and-proximity-operations)) |
 | **Compare** | Your saved runs side by side. These are the runs of the open scenario, from this session and from earlier sessions. It shows a summary with the differences, the inputs that are different, the events and the plots on top of each other |
 | **Monte Carlo** | Last, when the scenario has Monte Carlo on or a batch is open ([chapter 11](#11-monte-carlo-running-many-variations-at-once)) |
 
@@ -1574,6 +1576,49 @@ quantity and one column for each report, in the units of the plots.
 
 Without a Mission Sequence, this view is empty.
 
+### The Sky View
+
+**Sky View** (a view of **Results**, after the **3D View**) shows the
+sky around the spacecraft in its own body frame. Use it to choose where
+a star tracker, a sun sensor or a camera goes. The tab is there after a
+run with attitude. The spacecraft must have a sensor, camera or antenna
+with a direction.
+
+- **The map** is an equal-area map of all directions around the
+  spacecraft, seen from inside, as a sky chart. The lines are 30° apart,
+  and the six body axes are marked. **Centre** chooses the body axis in
+  the middle. At first it is the axis nearest the first item with
+  exclusion angles.
+- **The paths** of the Sun, the centre of the Earth (or the central
+  body) and the Moon over the run. Each path is faint at the start of
+  the run and full at its end. The path of the Sun is dotted while the
+  spacecraft is in the shadow of the Earth.
+- **At the time shown**, a marker shows each body and a disc shows the
+  Earth. The time shown is the time cursor, or the end of the run
+  without one. Click a path to move the time cursor to that moment.
+- **Each item** has a cross on its boresight with its name. Its field
+  of view is filled, with a solid line. Its exclusion cones are dashed
+  for the Sun, dotted for the Earth and dash-dot for the Moon.
+  **Exclusion cones** chooses which cones the map draws.
+
+A body blinds an item while the body's disc reaches into the item's
+exclusion cone. The Earth's disc includes the item's atmosphere margin.
+The Sun does not blind in the shadow. This is the rule of the sensor
+blinding analysis
+([Analyses built on the 3D model](#analyses-built-on-the-3d-model)).
+
+The table under the map has one row for each item:
+
+- its field of view and exclusion angles;
+- the share of the run that each body blinds it;
+- the share of the run with the lit Sun in its field of view;
+- whether it is blinded at the time shown.
+
+The view computes nothing that the run keeps. A run records the Sun and
+the Moon only for a model analysis or a thermal analysis. Without them,
+the view computes their directions (ERFA, within arcseconds), and a
+note says so.
+
 ### Tables of results
 
 The tables of **Results** (**Output**, the Monte Carlo runs, the summary,
@@ -1643,6 +1688,8 @@ a plot in **Results**, or click or drag on the **Timeline**. Then:
   the run;
 - the **Output** marks the last report before it. Click the column
   heading of a report to go there.
+- the **Sky View** shows the Sun, the Earth and the Moon at that moment.
+  Click a path on its map to move the cursor there.
 
 A table row of the **Timeline** moves the cursor to the start of that
 event (click it, or go to it with the arrow keys). In **Results**, these
@@ -3149,6 +3196,38 @@ times the drag area of the chief, held for 3 days.
 
 See [Fly a formation with relative orbital elements](docs/user-manual/roe-formation.md).
 
+### Relative motion and proximity operations
+
+**Results › Relative Motion** shows one spacecraft (the *deputy*) as
+seen from another (the *chief*). The tab is there after a run with two
+spacecraft or more. It needs no setting in the scenario. The app works
+out the relative states from the positions and velocities of the run.
+It adds nothing to the run's results.
+
+The frame turns with the chief. It is the chief's Hill frame: **R-bar**
+radial, out from the central body; **V-bar** along-track, the way the
+chief flies; **H-bar** along the orbit normal. The velocity is as seen
+in the turning frame. For a close deputy on a near-circular orbit these
+are the Clohessy-Wiltshire coordinates.
+
+| Control | What it does |
+|---|---|
+| **Chief**, **Deputy**, **Swap** | The pair. The page opens on a formation follower and its chief, else on the first two spacecraft |
+| **View** | **Chief-centred 3D**: the deputy's path around the chief, with the keep-out sphere. **V-bar / R-bar**: the orbit plane, along-track to the right, radial up. **V-bar / H-bar**: seen from above. **Range** over time |
+| **Keep-out radius** | The sphere around the chief that the deputy must stay out of. A view setting, kept with the app's settings, not in the scenario |
+| **Save CSV...** | The relative position, velocity, range and range rate, with the run's provenance beside the file |
+
+The sheet on the left gives the closest approach and its time (UTC),
+the greatest range and the range at the end. It also gives the span on
+each axis, and how often and how long the deputy was inside the
+keep-out sphere. The
+time cursor of the plots and the Timeline moves the deputy's marker.
+
+Measured on template 29 (impulsive law, 4 days): the closest approach
+is 281 m. The greatest range is 4.50 km, while the follower moves to
+its helix. The helix is 658 m radially by 597 m cross-track. With the 200 m
+keep-out sphere, the follower never enters it.
+
 ### Optical navigation
 
 **Optical navigation (camera on the central body)** gives a spacecraft
@@ -3562,18 +3641,22 @@ holds:
 - one node for each part, made from the model with its masses,
   materials and contacts (**Generate from the 3D model**). Its dialog
   shows a preview of the mesh. There you choose the element size, the
-  parts, their nodes and the contacts. A node is meshed into elements
-  with a temperature each, or lumped (blank **Element [m]**);
+  element type (quadrilaterals or triangles), the parts, their nodes and
+  the contacts. A node is meshed into elements with a temperature each,
+  or lumped (blank **Element [m]**). With **Keep these choices for the
+  next Generate** (on by default), the dialog opens with your choices
+  the next time;
 - the optics of each face, MLI and radiators;
 - conductors and heat pipes;
 - the heat that each unit dissipates, and thermostatic heaters;
 - the limits of each node.
 
-Its tables are on six tabs:
+Its tables are on seven tabs:
 
 | Tab | What it holds |
 |---|---|
 | **Nodes** | The nodes |
+| **Mesh** | The mesh in 3D, each node's element type, size and shell, and the faces with their own element size |
 | **Faces** | The faces |
 | **Couplings** | Conductors, heat pipes, radiative links |
 | **Heat loads** | Dissipation, heaters |
@@ -3592,10 +3675,38 @@ The headings are short, with the unit:
 | **Ac**, **hc** | The contact area and coefficient |
 | **cp(T)**, **k(T)** | The tables by temperature |
 | **Element [m]**, **Shell t**, **Shell k** | A meshed node's element size, wall thickness and wall conductivity |
+| **Element type** | A meshed node's element shape: quad or triangle |
 
 Hold the pointer on a heading to see its full name. A table that is too
 wide for the window scrolls sideways. Examples are the conductors or the
 nodes, with the **Inspector** open at 1280 px.
+
+The **Mesh** tab shows the mesh that the solver uses. The 3D view shows
+each node in its own colour. Click the elements of a node to select it:
+the other nodes fade.
+
+The table under the view has a row for each node. Edit its **Element
+type**, **Element [m]**, **Shell t** and **Shell k** there or on the
+**Nodes** tab. Both tabs show the same cells. The table also shows what
+the cut gives.
+
+**Elements** is the element count. **Smallest [m]** and **Largest [m]**
+are the longest edge of the smallest and the largest element. **Worst
+aspect** is the longest edge over the shortest edge, so a square is 1.
+Each edit cuts the model again after a moment.
+
+- **Triangles** cut each element in two. They also cut the faces of a
+  sphere and of an imported mesh to the element size. With quadrilaterals
+  an imported mesh gets one element per face. A node in triangles gets
+  slightly different temperatures.
+- **Face sizes**: select a node, then **Add face size**. The face gets
+  half the node's element size. Change the face or the size in its row.
+  Use this to refine the mesh where the temperatures matter, for example
+  on a radiator or at a mounting face.
+
+The element type, the face sizes and the kept Generate choices make the
+file use thermal section version 6. SpaceMissionStudio 2.29 and earlier
+cannot open such a file. A model that uses none of them saves as before.
 
 Each table has an Add button that names its row, for example
 **Add node** or **Add heat pipe**. A new row is valid at once. It has a

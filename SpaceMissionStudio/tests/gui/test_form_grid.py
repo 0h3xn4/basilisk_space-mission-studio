@@ -125,15 +125,26 @@ def _tree_pages(window, qtbot):
 
 def _area_pages(window, qtbot):
     """Every page of every area but Scenario's tree: each tab of a tabbed
-    area, or the area's content. Yields (name, page)."""
+    area, each page of a workspace's list, or the area's content. Yields
+    (name, page)."""
     from PySide6.QtWidgets import QTabWidget
+
+    from spacemissionstudio.gui.workspace_area import Workspace
 
     for area in window.shell.page_areas():
         if area.id == "scenario":
             continue
         window.shell.show_area(area.id)
         content = area.page.content
-        if isinstance(content, QTabWidget):
+        if isinstance(content, Workspace):  # its list is flush, as the Scenario tree (WK-14): each page
+            tree = content.tree
+            for index in range(tree.topLevelItemCount()):
+                item = tree.topLevelItem(index)
+                tree.setCurrentItem(item)
+                page = content.stack.currentWidget()
+                _settle(qtbot, page)
+                yield f"{area.label} › {item.text(0)}", page
+        elif isinstance(content, QTabWidget):
             for index in range(content.count()):
                 content.setCurrentIndex(index)
                 page = content.widget(index)

@@ -467,6 +467,7 @@ untouched); a node with `mesh` takes the new path.
 | `thermal/results.py` | `summarise_meshed` (named-node means, extremes, exact flows) and `ElementField` |
 | `thermal/records.py` | `thermal_<case>_elements.csv` and `thermal_<case>_element_temperature.csv` |
 | `gui/thermal_map.py` | The banded map: `temperature_map` (meshed and lumped), `map_figure` (Plotly, one flat colour per element, a discrete colour bar, out-of-range bands, edges, caption); `preview_figure`, the Generate dialog's mesh in node colours |
+| `gui/thermal_mesh_workbench.py` | The editor's Mesh tab (MW-04): `MeshWorkbench` (3D view with a trace per node, the nodes' mesh cells mirrored from the Nodes table with element count and quality, face sizes), `cut` and the figure made in `SerialWorker`s |
 | `gui/thermal_generate_dialog.py` | The Generate dialog (TG-01): `GenerateThermalDialog`, its choices as `thermal.generate.GenerateOptions` and `PartChoice`, the model, the drawing and the figure's JSON made in a `SerialWorker` |
 
 Design choices, each a decision of the PR's fragment:
@@ -474,7 +475,13 @@ Design choices, each a decision of the PR's fragment:
 - The elements are not stored (TM-01): the file holds the mesh's three
   inputs per node; elements are cut again each solve, so a model edit
   never leaves a stale mesh. Section version 5 (TW-01's rule) is written
-  only when a node has a mesh.
+  only when a node has a mesh. Version 6 (MW-01 to MW-03) adds a mesh's
+  `element_type` and `face_sizes_m` and the section's `generation` (the
+  Generate dialog's kept choices), each written only when used.
+  `meshed.sizes_of` gives a plain size for a version 5 mesh and a
+  `thermal.mesh.Cut` otherwise. A version 5 model is thus cut bit for
+  bit as before. `MeshModel.irregular` names the parts whose edges `edges`
+  also joins by shared length.
 - The dense path stays for lumped networks (TM-03): solving them by
   conjugate gradients would change their last digits and every golden.
 - Radiative links enter the sparse Newton step by their secant

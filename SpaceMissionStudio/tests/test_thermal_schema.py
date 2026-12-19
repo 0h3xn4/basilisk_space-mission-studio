@@ -120,7 +120,7 @@ def test_the_section_saves_only_what_it_sets_and_loads_back_unchanged():
     (lambda t: t["cases"][0].update(preset="lukewarm"), "preset must be one of"),
     (lambda t: t.update(solver={"start": "cold"}), "start must be one of"),
     (lambda t: t.update(environment={"albedo": 1.5}), "albedo must be in [0, 1]"),
-    (lambda t: t.update(version=6), "version 6 is not one this version reads"),
+    (lambda t: t.update(version=7), "version 7 is not one this version reads"),
     (lambda t: t.update(nodes=[], faces=[], conductors=[], heat_pipes=[], radiative_links=[], dissipations=[],
                         heaters=[]), "needs at least one node"),
 ])
