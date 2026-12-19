@@ -15,7 +15,9 @@
  *   MV.setQuality(q)        'full' or 'reduced' (2k textures, no atmosphere, pixel ratio 1)
  *   MV.setPlayback(p)       {speed: text, playing: bool} for the overlay
  *   MV.setTemperatures(t)   a spacecraft's parts in a thermal case's colours, frame by frame
- *                           (mission_view_widget.temperature_frames), or null for the model's own
+ *                           (mission_view_widget.temperature_frames), or null for the model's own;
+ *                           with t.field (a meshed case) its thermal elements are drawn instead of
+ *                           the model, each in its band's colour (slice S4, decision TV-01)
  *   MV.state()              what is drawn, for the tests
  *
  * A ground station is a glyph (a triangle on a mast, outlined, 14 px on
@@ -843,14 +845,68 @@ const SRGB_TO_LINEAR = (function () {
 // for none, drawn in t.none); null puts back every model's own colours.
 MV.setTemperatures = function (t) {
   MV.temperatures = t && MV.data && t.craft < MV.crafts.length ? t : null;
-  MV.crafts.forEach(function (c) { c.painted = undefined; });
+  MV.crafts.forEach(function (c, n) {
+    c.painted = undefined;
+    MV.thermalMesh(c, MV.temperatures && MV.temperatures.craft === n ? MV.temperatures.field || null : null);
+  });
   MV.paintTemperatures();
   MV.dirty = true;
   return MV.temperatures !== null;
 };
 
+// A meshed case's elements (f: mission_view_widget.element_field) drawn in
+// the body frame instead of spacecraft c's model, which is hidden; null
+// puts the model back. f.bands holds per sample and column the entry of
+// f.palette (bands, then above, below and no node), base64 bytes.
+MV.thermalMesh = function (c, f) {
+  if (c.thermal && c.thermal.f === f) return;
+  if (c.thermal) {
+    c.body.remove(c.thermal.mesh);
+    c.thermal.mesh.geometry.dispose();
+    c.thermal.mesh.material.dispose();
+    c.thermal = null;
+  }
+  c.mesh.visible = !f;
+  if (!f) return;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(f.p, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(f.n, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(f.p.length), 3));
+  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({vertexColors: true, metalness: 0.15, roughness: 0.6,
+                                                                 side: THREE.DoubleSide}));
+  c.body.add(mesh);
+  const raw = atob(f.bands), bands = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bands[i] = raw.charCodeAt(i);
+  const column = new Int32Array(f.triangle_element.length);
+  for (let i = 0; i < column.length; i++) column[i] = f.element_column[f.triangle_element[i]];
+  const palette = f.palette.map(function (rgb) {
+    return [SRGB_TO_LINEAR[rgb[0]], SRGB_TO_LINEAR[rgb[1]], SRGB_TO_LINEAR[rgb[2]]];
+  });
+  c.thermal = {f: f, mesh: mesh, bands: bands, column: column, palette: palette, painted: null};
+};
+
+MV.paintThermalMesh = function (c) {
+  const th = c.thermal, f = th.f;
+  const sample = f.samples[Math.min(MV.frame, f.samples.length - 1)];
+  if (th.painted === sample) return;
+  const attribute = th.mesh.geometry.getAttribute('color'), a = attribute.array;
+  const base = sample * f.columns, none = th.palette[th.palette.length - 1];
+  for (let i = 0; i < th.column.length; i++) {
+    const k = th.column[i], rgb = k < 0 ? none : th.palette[th.bands[base + k]];
+    for (let v = 0; v < 3; v++) {
+      const j = 9 * i + 3 * v;
+      a[j] = rgb[0];
+      a[j + 1] = rgb[1];
+      a[j + 2] = rgb[2];
+    }
+  }
+  attribute.needsUpdate = true;
+  th.painted = sample;
+};
+
 MV.paintTemperatures = function () {
   const t = MV.temperatures;
+  MV.crafts.forEach(function (c) { if (c.thermal) MV.paintThermalMesh(c); });
   MV.crafts.forEach(function (c, n) {
     const attribute = c.mesh.geometry.getAttribute('color'), a = attribute.array;
     if (!t || t.craft !== n) {
@@ -1342,6 +1398,10 @@ MV.state = function () {
     trackPoints: MV.crafts.map(function (c) { return c.data.track ? c.data.track.length : null; }),
     temperatures: MV.temperatures ? {craft: MV.temperatures.craft, case: MV.temperatures.case,
                                      frames: MV.temperatures.colours.length} : null,
+    thermalMesh: MV.crafts.map(function (c) {
+      return c.thermal ? {triangles: c.thermal.column.length, sample: c.thermal.painted, modelShown: c.mesh.visible,
+                          colour: Array.from(c.thermal.mesh.geometry.getAttribute('color').array.slice(0, 3))} : null;
+    }),
     contextLost: MV.contextLost, recoveries: MV.recoveries,
     contextAlive: MV.renderer ? !MV.renderer.getContext().isContextLost() : null,
   };
