@@ -36,7 +36,7 @@ its own explicit enable control here:
 * atmospheric drag / solar radiation pressure -- these are PER
   -SPACECRAFT, not scenario-wide (a spacecraft's own cross-section/
   coefficient are needed either way), so they stay on
-  ``gui.spacecraft_editor.SpacecraftEditorDialog``'s "Orbit / mass" tab
+  ``gui.spacecraft_editor.SpacecraftEditorDialog``'s "Mass and drag" tab
   (``enable_drag``/``enable_srp``) -- already present, and already
   reachable in "orbit_only" (cannonball) mode since that tab is never
   hidden for that mode. Real user report: this wasn't discoverable --
@@ -520,7 +520,7 @@ class PropagationSetupDialog(QDialog):
         # top-level intro_label already uses successfully, doesn't have
         # that negotiation problem.
         srp_pointer = QLabel(
-            "Drag and solar radiation pressure are set per spacecraft, on its Orbit / mass tab."
+            "Drag and solar radiation pressure are set per spacecraft, in its Mass and drag section."
         )
         srp_pointer.setWordWrap(True)
         srp_pointer.setMaximumWidth(_CONTENT_WIDTH)

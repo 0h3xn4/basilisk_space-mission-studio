@@ -91,8 +91,9 @@ def test_the_areas_and_what_they_hold(window):
     assert window.shell.page("home").content is window.load_scenario_widget
     assert [path for path, _page in window.scenario_editor.page_tree.paths()] == [
         "Overview", "General", "Environment", "Spacecraft", "Spacecraft > my-sat",
-        *(f"Spacecraft > my-sat > {tab}" for tab in ("Orbit / mass", "Power / propulsion / link budget", "3D model",
-                                                     "Thermal model", "Budget (AD10)")),
+        *(f"Spacecraft > my-sat > {tab}" for tab in ("Orbit", "Orbit control and propulsion", "Mass and drag",
+                                                     "Navigation", "Power", "Communications", "3D model",
+                                                     "Thermal model")),
         "Ground stations",
         "Ground stations > berlin-gs", "Links", "Mission sequence", "Monte Carlo", "Assumptions"]  # Assumptions: Phase 3d
     assert window.shell.page("scenario").header.isAncestorOf(window.scenario_editor.mode_toggle)  # Form · JSON

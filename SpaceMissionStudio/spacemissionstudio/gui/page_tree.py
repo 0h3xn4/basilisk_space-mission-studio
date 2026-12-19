@@ -21,8 +21,8 @@ selected node's page on the right. The Scenario Editor is built on it.
 
 :class:`PageTree` holds the tree and a stack of pages. A node is a page, or
 a group without a page of its own that shows its first child, or a section:
-a part of its parent's page (a spacecraft's Orbit / mass or Attitude
-control), which :attr:`PageTree.section_shown` asks the page to show. A node
+a part of its parent's page (a spacecraft's Orbit or Attitude section),
+which :attr:`PageTree.section_shown` asks the page to show. A node
 can carry a problem count, shown after its title in the error colour, or in
 the warning colour when all of them are warnings. A page's widget can be any
 widget; :meth:`PageTree.show_page` selects the node of any widget inside a
@@ -329,7 +329,7 @@ class PageTree(QWidget):
         yield from walk(self.tree.invisibleRootItem())
 
     def paths(self) -> list[tuple[str, QTreeWidgetItem]]:
-        """``("Spacecraft > my-sat > Orbit / mass", node)`` for every node
+        """``("Spacecraft > my-sat > Orbit", node)`` for every node
         with a page, in tree order (select one with ``tree.setCurrentItem``)."""
         result = []
         for item, _widget in self.items():
