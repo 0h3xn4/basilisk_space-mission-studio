@@ -124,8 +124,8 @@
   "scenario_sha256": "ba0573d3047ab8605271d62a72513bfa4a05900ab535bec224e71b894f3a2753"
  },
  "32_smallsat_design_checks": {
-  "saved_text_sha256": "171dc439424f524c677bf8bab573f50da22a0b3205e8b5c26a6ed9f40775525c",
-  "scenario_sha256": "808a383985f113c5063e5d285da45624281aa0e26d1d123f117b0d34bfd0165e"
+  "saved_text_sha256": "864deaa9b866871447b7c7c8fc5c216a30c754922760f398cef50c7f6669ffa6",
+  "scenario_sha256": "60c44b453dc8d94355fa0220de71d563ce1355a99617bf4ada10590d3f6407af"
  },
  "33_microsat_thermal": {
   "saved_text_sha256": "31bb007269a5b09cfc85d498507b200bfec15d3177ed1cca9ac9d2b181d9593e",

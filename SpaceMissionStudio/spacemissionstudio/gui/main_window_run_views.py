@@ -134,7 +134,8 @@ class RunViewsMixin:
         return self.current_view() in (self.results_widget, self.results_overview, self.mission_view_widget,
                                        self.mission_dashboard_widget, self.mission_output_widget,
                                        self.monte_carlo_results_widget, self.model_analyses_widget,
-                                       self.event_timeline_widget, self.compare_widget, self.exports_page,
+                                       self.sky_view_widget, self.event_timeline_widget, self.compare_widget,
+                                       self.exports_page,
                                        self.thermal_widget)  # Run › Thermal is solved on the last run (HF-02)
 
     def _shown_run_problems(self) -> tuple[str, list]:

@@ -230,3 +230,22 @@ def test_the_tab_follows_the_run_shown(qtbot, monkeypatch):
     window._set_relative_motion_tab(_scenario(("alpha",)), _result(("alpha",), (0.0,)))
     assert tabs.indexOf(widget) < 0
     widget.wait()
+
+
+def test_the_tab_comes_after_the_sky_view_when_both_show(qtbot, monkeypatch):
+    """With the Sky View shown after the 3D View, Relative Motion goes after
+    the Sky View, whichever was added last."""
+    from PySide6.QtWidgets import QMessageBox
+
+    from spacemissionstudio.gui.main_window import MainWindow
+
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.StandardButton.Discard))
+    window = MainWindow(prompt_startup_fetch=False, check_autosave_recovery=False)
+    qtbot.addWidget(window)
+    assert window.open_path(_TEMPLATES / "05_formation_flying_phasing.json")
+    tabs = window.results_views
+    tabs.insertTab(tabs.indexOf(window.mission_view_widget) + 1, window.sky_view_widget, "Sky View")
+    window._set_relative_motion_tab(_scenario(), _result())
+    order = [tabs.tabText(i) for i in range(tabs.count())]
+    assert order.index("Relative Motion") == order.index("Sky View") + 1 == order.index("3D View") + 2
+    window.relative_motion_widget.wait()

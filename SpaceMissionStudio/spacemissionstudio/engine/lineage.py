@@ -261,6 +261,9 @@ RULES: tuple[Rule, ...] = (
     Rule(rf"^{_SC}\.shading\.[^.]+(?: [^.]+)?$", "python_post", function="analyses.run_analyses.add_to",
          derived_from=("{sc}.attitude_sigma_BN", "{sc}.position_N"),
          docs=_DOCS_ANALYSES),
+    Rule(rf"^{_SC}\.blinding\.[^.]+$", "python_post", function="analyses.run_analyses.add_to",
+         derived_from=("{sc}.attitude_sigma_BN", "{sc}.position_N"),
+         docs=_DOCS_ANALYSES, note="the Sun and Moon from the run's ephemeris (analyses.blinding)"),
     # Orbit control and formations: SpaceMissionStudio's own modules.
     Rule(rf"^{_SC}\.station_keeping\.[a-z_]+$", "sms_module", "orbit_maintenance.StationKeepingController",
          "{sc}StationKeeping", function="engine.orbit_maintenance",

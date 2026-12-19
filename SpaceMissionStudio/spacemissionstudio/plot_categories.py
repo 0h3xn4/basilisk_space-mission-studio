@@ -567,7 +567,25 @@ def categorize(name: str, series: TimeSeries) -> SeriesDisplay | None:
         result = fn(name)
         if result is not None:
             return result
-    return _sil_residual_display(name, series) or _sensor_display(name, series)
+    return _sil_residual_display(name, series) or _blinding_display(name) or _sensor_display(name, series)
+
+
+_BLINDING = ".blinding."
+_BLINDING_COLUMNS = {"sun": "Sun", "earth": "Central body", "moon": "Moon", "blinded": "Blinded by any"}
+
+
+def _blinding_display(name: str) -> SeriesDisplay | None:
+    """A sensor's blinding flags (``<sc>.blinding.<item>``, one column per
+    body and one for any, ``analyses.blinding``) and the flag that every
+    star tracker is blinded (``<sc>.blinding.all_star_trackers``): 1 while
+    blinded, 0 otherwise. The ``earth`` column is the central body's."""
+    if _BLINDING not in name:
+        return None
+    item = name.split(_BLINDING, 1)[1]
+    if item == "all_star_trackers":
+        return SeriesDisplay("Blinding of all star trackers", "Blinded (1 = yes)", "-",
+                             columns={"all_blinded": "All blinded"})
+    return SeriesDisplay(f"Blinding of {item}", "Blinded (1 = yes)", "-", columns=dict(_BLINDING_COLUMNS))
 
 
 _SIL_RESIDUAL = ".sil_residual."
@@ -623,7 +641,7 @@ def plot_group(name: str, series: TimeSeries) -> str:
         return "Thermal"
     if ".sensor." in name:
         return "Thermal" if tuple(series.columns) == ("temperature",) else "Sensors"
-    if ".optical_navigation." in name or ".landmark_navigation." in name:
+    if ".optical_navigation." in name or ".landmark_navigation." in name or _BLINDING in name:
         return "Sensors"
     if ".solar_array." in name:
         return "Power" if name.endswith(".power") else "Attitude"
@@ -678,6 +696,7 @@ _SUBGROUPS = (  # (part of the series name, subgroup title, prefix the plot titl
     (".disturbance.", "Disturbances", ""),
     (".shading.", "Array shading", ""),
     (".sensor.", "Sensors", ""),
+    (_BLINDING, "Blinding", "Blinding of "),
 )
 _RAW_TITLES = {  # a series without a title of its own: the last part of its name
     "aero_torque": "Aerodynamic torque", "srp_torque": "Solar pressure torque",

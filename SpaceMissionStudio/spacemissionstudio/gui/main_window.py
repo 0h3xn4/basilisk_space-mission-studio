@@ -86,6 +86,7 @@ from .budgets_area import BudgetsViews
 from .design_checks_widget import DesignChecksWidget
 from .model_analyses_widget import ModelAnalysesWidget
 from .relative_motion_widget import RelativeMotionWidget
+from .sky_view_widget import SkyViewWidget
 from .fsw_workbench_widget import FlightSoftwareWidget
 from .lifetime_widget import LifetimeWidget
 from .shared_tab import SharedTab
@@ -532,6 +533,12 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.mission_view_widget = MissionViewWidget()
         self.mission_view_widget.set_time_cursor(self.time_cursor)
         self.results_views.addTab(self.mission_view_widget, "3D View")
+        # Results › Sky View (I42-18): added after the 3D View for a run whose spacecraft has a sensor, camera or
+        # antenna and an attitude (_set_sky_view_tab), removed otherwise, as Model Analyses.
+        self.sky_view_widget = SkyViewWidget(self)
+        self.sky_view_widget.hide()
+        self.sky_view_widget.set_time_cursor(self.time_cursor)
+        self.sky_view_widget.run_requested.connect(self.on_run)
         # The thermal result of the run shown colours the spacecraft on the 3D View (T-42).
         self.thermal_widget.analysis_changed.connect(self.mission_view_widget.set_thermal)
         self.thermal_widget.show_in_3d_view.connect(self._show_thermal_in_3d_view)
@@ -2472,16 +2479,34 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         elif index >= 0:
             self.results_views.removeTab(index)
 
+    def _set_sky_view_tab(self, scenario, result) -> None:
+        """Results › Sky View, after the 3D View, while the run shown has a body-frame sky to show."""
+        from ..analyses.sky_view import has_sky
+
+        wanted = has_sky(scenario, result)
+        index = self.results_views.indexOf(self.sky_view_widget)
+        if wanted:
+            self.sky_view_widget.set_run(scenario, result, getattr(self, "_last_run_epoch_utc", None))
+            if index < 0:
+                self.results_views.insertTab(self.results_views.indexOf(self.mission_view_widget) + 1,
+                                             self.sky_view_widget, "Sky View")
+        else:
+            self.sky_view_widget.set_run(None, None)
+            if index >= 0:
+                self.results_views.removeTab(index)
+
     def _set_relative_motion_tab(self, scenario, result) -> None:
         """Results › Relative Motion, while the run shown has two spacecraft
-        or more; after the 3D View, where proximity operations are looked at."""
+        or more; after the 3D View and the Sky View, where proximity
+        operations are looked at."""
         wanted = RelativeMotionWidget.has_pair(result)
         widget = self.relative_motion_widget
         index = self.results_views.indexOf(widget)
         widget.set_run(scenario if wanted else None, result if wanted else None, self._last_run_epoch_utc)
         if wanted and index < 0:
-            self.results_views.insertTab(self.results_views.indexOf(self.mission_view_widget) + 1, widget,
-                                         "Relative Motion")
+            after = max(self.results_views.indexOf(self.mission_view_widget),
+                        self.results_views.indexOf(self.sky_view_widget))
+            self.results_views.insertTab(after + 1, widget, "Relative Motion")
         elif not wanted and index >= 0:
             self.results_views.removeTab(index)  # the widget stays, hidden, as the tab stack's child
 
