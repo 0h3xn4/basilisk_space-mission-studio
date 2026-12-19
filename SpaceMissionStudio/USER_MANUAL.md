@@ -510,6 +510,7 @@ The **Results** area shows the results of a run
 |---|---|
 | **Overview** | The headline figures of the run |
 | **Plots**, **Dashboard**, **Output** | The plots, the dashboard and the mission output |
+| **Sky View** | After the **3D View**, when a spacecraft has a sensor, camera or antenna: the Sun, the Earth and the Moon in the body frame, against the fields of view and exclusion cones ([The Sky View](#the-sky-view)) |
 | **Compare** | Your saved runs side by side. These are the runs of the open scenario, from this session and from earlier sessions. It shows a summary with the differences, the inputs that are different, the events and the plots on top of each other |
 | **Monte Carlo** | Last, when the scenario has Monte Carlo on or a batch is open ([chapter 11](#11-monte-carlo-running-many-variations-at-once)) |
 
@@ -1574,6 +1575,49 @@ quantity and one column for each report, in the units of the plots.
 
 Without a Mission Sequence, this view is empty.
 
+### The Sky View
+
+**Sky View** (a view of **Results**, after the **3D View**) shows the
+sky around the spacecraft in its own body frame. Use it to choose where
+a star tracker, a sun sensor or a camera goes. The tab is there after a
+run with attitude. The spacecraft must have a sensor, camera or antenna
+with a direction.
+
+- **The map** is an equal-area map of all directions around the
+  spacecraft, seen from inside, as a sky chart. The lines are 30° apart,
+  and the six body axes are marked. **Centre** chooses the body axis in
+  the middle. At first it is the axis nearest the first item with
+  exclusion angles.
+- **The paths** of the Sun, the centre of the Earth (or the central
+  body) and the Moon over the run. Each path is faint at the start of
+  the run and full at its end. The path of the Sun is dotted while the
+  spacecraft is in the shadow of the Earth.
+- **At the time shown**, a marker shows each body and a disc shows the
+  Earth. The time shown is the time cursor, or the end of the run
+  without one. Click a path to move the time cursor to that moment.
+- **Each item** has a cross on its boresight with its name. Its field
+  of view is filled, with a solid line. Its exclusion cones are dashed
+  for the Sun, dotted for the Earth and dash-dot for the Moon.
+  **Exclusion cones** chooses which cones the map draws.
+
+A body blinds an item while the body's disc reaches into the item's
+exclusion cone. The Earth's disc includes the item's atmosphere margin.
+The Sun does not blind in the shadow. This is the rule of the sensor
+blinding analysis
+([Analyses built on the 3D model](#analyses-built-on-the-3d-model)).
+
+The table under the map has one row for each item:
+
+- its field of view and exclusion angles;
+- the share of the run that each body blinds it;
+- the share of the run with the lit Sun in its field of view;
+- whether it is blinded at the time shown.
+
+The view computes nothing that the run keeps. A run records the Sun and
+the Moon only for a model analysis or a thermal analysis. Without them,
+the view computes their directions (ERFA, within arcseconds), and a
+note says so.
+
 ### Tables of results
 
 The tables of **Results** (**Output**, the Monte Carlo runs, the summary,
@@ -1643,6 +1687,8 @@ a plot in **Results**, or click or drag on the **Timeline**. Then:
   the run;
 - the **Output** marks the last report before it. Click the column
   heading of a report to go there.
+- the **Sky View** shows the Sun, the Earth and the Moon at that moment.
+  Click a path on its map to move the cursor there.
 
 A table row of the **Timeline** moves the cursor to the start of that
 event (click it, or go to it with the arrow keys). In **Results**, these

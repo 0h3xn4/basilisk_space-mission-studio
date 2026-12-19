@@ -381,6 +381,28 @@
  "run": {
   "events": [
    {
+    "detail": "",
+    "end_s": 75.0,
+    "kind": "blinding",
+    "label": "all star trackers blinded",
+    "note": "",
+    "other": "",
+    "quantities": [],
+    "spacecraft": "smallsat-1",
+    "start_s": 0.0
+   },
+   {
+    "detail": "by earth",
+    "end_s": 75.0,
+    "kind": "blinding",
+    "label": "st-1 blinded",
+    "note": "earth",
+    "other": "",
+    "quantities": [],
+    "spacecraft": "smallsat-1",
+    "start_s": 0.0
+   },
+   {
     "detail": "lowest sunlight 0%",
     "end_s": 3494.0,
     "kind": "eclipse",
@@ -395,6 +417,28 @@
     ],
     "spacecraft": "smallsat-1",
     "start_s": 1384.0
+   },
+   {
+    "detail": "",
+    "end_s": 5625.0,
+    "kind": "blinding",
+    "label": "all star trackers blinded",
+    "note": "",
+    "other": "",
+    "quantities": [],
+    "spacecraft": "smallsat-1",
+    "start_s": 2785.0
+   },
+   {
+    "detail": "by earth",
+    "end_s": 5625.0,
+    "kind": "blinding",
+    "label": "st-1 blinded",
+    "note": "earth",
+    "other": "",
+    "quantities": [],
+    "spacecraft": "smallsat-1",
+    "start_s": 2785.0
    }
   ],
   "provenance": {
@@ -1113,6 +1157,172 @@
      ]
     },
     "units": "W"
+   },
+   "smallsat-1.blinding.all_star_trackers": {
+    "columns": [
+     "all_blinded"
+    ],
+    "data": [
+     {
+      "first": 1.0,
+      "last": 0.0,
+      "max": 1.0,
+      "mean": 0.4826446280991736,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       0.0
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 6040.0,
+     "max": 6040.0,
+     "mean": 3020.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      600.0,
+      1210.0,
+      1810.0,
+      2420.0,
+      3020.0,
+      3620.0,
+      4230.0,
+      4830.0,
+      5440.0,
+      6040.0
+     ]
+    },
+    "units": "-"
+   },
+   "smallsat-1.blinding.st-1": {
+    "columns": [
+     "sun",
+     "earth",
+     "moon",
+     "blinded"
+    ],
+    "data": [
+     {
+      "first": 0.0,
+      "last": 0.0,
+      "max": 0.0,
+      "mean": 0.0,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "first": 1.0,
+      "last": 0.0,
+      "max": 1.0,
+      "mean": 0.4826446280991736,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       0.0
+      ]
+     },
+     {
+      "first": 0.0,
+      "last": 0.0,
+      "max": 0.0,
+      "mean": 0.0,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "first": 1.0,
+      "last": 0.0,
+      "max": 1.0,
+      "mean": 0.4826446280991736,
+      "min": 0.0,
+      "non_finite": 0,
+      "samples": [
+       1.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       0.0
+      ]
+     }
+    ],
+    "time_s": {
+     "first": 0.0,
+     "last": 6040.0,
+     "max": 6040.0,
+     "mean": 3020.0,
+     "min": 0.0,
+     "non_finite": 0,
+     "samples": [
+      0.0,
+      600.0,
+      1210.0,
+      1810.0,
+      2420.0,
+      3020.0,
+      3620.0,
+      4230.0,
+      4830.0,
+      5440.0,
+      6040.0
+     ]
+    },
+    "units": "-"
    },
    "smallsat-1.body_rate_omega_BN_B": {
     "columns": [
