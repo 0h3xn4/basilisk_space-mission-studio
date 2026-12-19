@@ -168,10 +168,19 @@ def test_the_editors_keys_work_on_the_page_and_the_windows_elsewhere(qtbot, wind
     focus in the side list it is the main window's again."""
     from PySide6.QtCore import Qt
 
+    import warnings
+
+    from PySide6.QtWidgets import QApplication
+
     workspace, editor = _open_area(qtbot, window)
     parts = editor.parts_list.count()
     editor.add_part("box")
-    window.activateWindow()
+    # Qt's own active window, which the shortcut map and the focus need: activateWindow is only a request to
+    # the window system, which other test workers' windows can refuse (as in test_keyboard_cursor.py).
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        QApplication.setActiveWindow(window)
+    assert QApplication.activeWindow() is window
     editor.parts_list.setFocus()
     qtbot.waitUntil(editor.parts_list.hasFocus)
     undone = []
