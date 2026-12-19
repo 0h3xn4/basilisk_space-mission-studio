@@ -1554,6 +1554,70 @@ class SpacecraftEditorDialog(QDialog):
         tank and the delta-V and propellant budget inputs (ESA AD10)."""
         config = self._init_config
         layout = QVBoxLayout(propulsion_tab)
+        self._build_keeping_groups(layout, config)
+        self._build_formation_groups(layout, config)
+
+        # Requires a "thruster" actuator on this spacecraft (see
+        # schema.scenario.FuelTankConfig's docstring) -- same
+        # not-cross-checked-here convention as momentum_dumping/
+        # magnetic_momentum_management above.
+        ft0 = config.fuel_tank if config else None
+        self.fuel_tank_group = QGroupBox("Fuel tank (real propellant depletion for thrusters)")
+        self.fuel_tank_group.setCheckable(True)
+        self.fuel_tank_group.setToolTip(
+            "Checking this ON adds a real Basilisk fuel-tank state effector: any 'thruster' "
+            "actuator on this spacecraft draws propellant from it as it fires, and the "
+            "spacecraft's own simulated mass (and center of mass, since the tank has a "
+            "position) decreases as the tank drains – unlike station-keeping/constant-thrust's "
+            "own simplified propellant bookkeeping above, this feeds back into the real "
+            "simulated dynamics. REQUIRES a 'thruster' actuator configured in the "
+            "Sensors and actuators section."
+        )
+        self.fuel_tank_group.setChecked(ft0 is not None)
+        ft_form = QFormLayout(self.fuel_tank_group)
+        self.ft_propellant_mass = _spin(0.0, 1.0e6, decimals=3, step=1.0,
+                                          value=ft0.propellant_mass_kg if ft0 else 10.0)
+        self.ft_propellant_mass.setToolTip("Propellant mass actually loaded in the tank at the epoch.")
+        ft_form.addRow("Propellant mass [kg]", self.ft_propellant_mass)
+        self.ft_max_propellant_mass = _spin(1.0e-6, 1.0e6, decimals=3, step=1.0,
+                                              value=ft0.max_propellant_mass_kg if ft0 else 20.0)
+        self.ft_max_propellant_mass.setToolTip(
+            "The tank's physical capacity – must be at least as large as the propellant mass "
+            "above (you can load a partially-full tank, never more than it can hold)."
+        )
+        ft_form.addRow("Tank capacity [kg]", self.ft_max_propellant_mass)
+        tank_pos = ft0.tank_position_b_m if ft0 else [0.0, 0.0, 0.0]
+        tank_pos_row = QHBoxLayout()
+        self.ft_tank_pos_x = _spin(-1.0e3, 1.0e3, decimals=3, step=0.1, value=tank_pos[0])
+        self.ft_tank_pos_y = _spin(-1.0e3, 1.0e3, decimals=3, step=0.1, value=tank_pos[1])
+        self.ft_tank_pos_z = _spin(-1.0e3, 1.0e3, decimals=3, step=0.1, value=tank_pos[2])
+        _ft_tank_pos_tip = (
+            "Where the tank physically sits, in the spacecraft body frame (origin at the body "
+            "reference point). As the tank drains, the spacecraft's real center of mass shifts "
+            "slightly toward or away from this position – usually a small effect, more "
+            "noticeable for a large tank far from the body's own center."
+        )
+        for box in (self.ft_tank_pos_x, self.ft_tank_pos_y, self.ft_tank_pos_z):
+            box.setToolTip(_ft_tank_pos_tip)
+        tank_pos_row.addWidget(self.ft_tank_pos_x)
+        tank_pos_row.addWidget(self.ft_tank_pos_y)
+        tank_pos_row.addWidget(self.ft_tank_pos_z)
+        tank_pos_row_widget = QWidget()
+        tank_pos_row_widget.setLayout(tank_pos_row)
+        ft_form.addRow("Tank position r_TB_B [m] (body frame B)", tank_pos_row_widget)
+        layout.addWidget(self.fuel_tank_group)
+
+        # -- Delta-V and propellant budget inputs (ESA AD10) --------------------
+        from .budget_widget import BudgetInputsGroup
+
+        self.budget_group = BudgetInputsGroup(config.propellant_budget if config else None)
+        layout.addWidget(self.budget_group)
+        layout.addStretch(1)
+
+    def _build_keeping_groups(self, layout, config) -> None:
+        """Orbit control and propulsion: station keeping, GEO station
+        keeping and constant thrust (split from the section's builder for
+        the complexity limit, C-7)."""
         sk0 = config.station_keeping if config else None
         self.station_keeping_group = QGroupBox("Station keeping (altitude maintenance, delta-V + fuel tracking)")
         self.station_keeping_group.setCheckable(True)
@@ -1724,6 +1788,9 @@ class SpacecraftEditorDialog(QDialog):
         ct_form.addRow("Propellant available [kg]", self.ct_propellant_kg)
         layout.addWidget(self.constant_thrust_group)
 
+    def _build_formation_groups(self, layout, config) -> None:
+        """Orbit control and propulsion: phasing keeping and the ROE
+        formation, which fire the station-keeping thruster."""
         # Requires station keeping above -- shares one physical thruster/tank
         # (see schema.scenario.PhasingKeepingConfig's docstring), so this has
         # no thrust/Isp/propellant fields of its own.
@@ -2003,63 +2070,6 @@ class SpacecraftEditorDialog(QDialog):
         self.roe_control_law_combo.currentIndexChanged.connect(self._show_roe_law_fields)
         self._show_roe_law_fields()
         layout.addWidget(self.roe_formation_group)
-
-        # Requires a "thruster" actuator on this spacecraft (see
-        # schema.scenario.FuelTankConfig's docstring) -- same
-        # not-cross-checked-here convention as momentum_dumping/
-        # magnetic_momentum_management above.
-        ft0 = config.fuel_tank if config else None
-        self.fuel_tank_group = QGroupBox("Fuel tank (real propellant depletion for thrusters)")
-        self.fuel_tank_group.setCheckable(True)
-        self.fuel_tank_group.setToolTip(
-            "Checking this ON adds a real Basilisk fuel-tank state effector: any 'thruster' "
-            "actuator on this spacecraft draws propellant from it as it fires, and the "
-            "spacecraft's own simulated mass (and center of mass, since the tank has a "
-            "position) decreases as the tank drains – unlike station-keeping/constant-thrust's "
-            "own simplified propellant bookkeeping above, this feeds back into the real "
-            "simulated dynamics. REQUIRES a 'thruster' actuator configured in the "
-            "Sensors and actuators section."
-        )
-        self.fuel_tank_group.setChecked(ft0 is not None)
-        ft_form = QFormLayout(self.fuel_tank_group)
-        self.ft_propellant_mass = _spin(0.0, 1.0e6, decimals=3, step=1.0,
-                                          value=ft0.propellant_mass_kg if ft0 else 10.0)
-        self.ft_propellant_mass.setToolTip("Propellant mass actually loaded in the tank at the epoch.")
-        ft_form.addRow("Propellant mass [kg]", self.ft_propellant_mass)
-        self.ft_max_propellant_mass = _spin(1.0e-6, 1.0e6, decimals=3, step=1.0,
-                                              value=ft0.max_propellant_mass_kg if ft0 else 20.0)
-        self.ft_max_propellant_mass.setToolTip(
-            "The tank's physical capacity – must be at least as large as the propellant mass "
-            "above (you can load a partially-full tank, never more than it can hold)."
-        )
-        ft_form.addRow("Tank capacity [kg]", self.ft_max_propellant_mass)
-        tank_pos = ft0.tank_position_b_m if ft0 else [0.0, 0.0, 0.0]
-        tank_pos_row = QHBoxLayout()
-        self.ft_tank_pos_x = _spin(-1.0e3, 1.0e3, decimals=3, step=0.1, value=tank_pos[0])
-        self.ft_tank_pos_y = _spin(-1.0e3, 1.0e3, decimals=3, step=0.1, value=tank_pos[1])
-        self.ft_tank_pos_z = _spin(-1.0e3, 1.0e3, decimals=3, step=0.1, value=tank_pos[2])
-        _ft_tank_pos_tip = (
-            "Where the tank physically sits, in the spacecraft body frame (origin at the body "
-            "reference point). As the tank drains, the spacecraft's real center of mass shifts "
-            "slightly toward or away from this position – usually a small effect, more "
-            "noticeable for a large tank far from the body's own center."
-        )
-        for box in (self.ft_tank_pos_x, self.ft_tank_pos_y, self.ft_tank_pos_z):
-            box.setToolTip(_ft_tank_pos_tip)
-        tank_pos_row.addWidget(self.ft_tank_pos_x)
-        tank_pos_row.addWidget(self.ft_tank_pos_y)
-        tank_pos_row.addWidget(self.ft_tank_pos_z)
-        tank_pos_row_widget = QWidget()
-        tank_pos_row_widget.setLayout(tank_pos_row)
-        ft_form.addRow("Tank position r_TB_B [m] (body frame B)", tank_pos_row_widget)
-        layout.addWidget(self.fuel_tank_group)
-
-        # -- Delta-V and propellant budget inputs (ESA AD10) --------------------
-        from .budget_widget import BudgetInputsGroup
-
-        self.budget_group = BudgetInputsGroup(config.propellant_budget if config else None)
-        layout.addWidget(self.budget_group)
-        layout.addStretch(1)
 
     def _build_budgets_summary(self, layout, config) -> None:
         """A read-only summary of the spacecraft's ``budgets`` section (the

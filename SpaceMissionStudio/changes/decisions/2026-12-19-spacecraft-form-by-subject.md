@@ -61,3 +61,9 @@ review's table (`reviews/workspaces-2026-12.md` §5.0).
   values). Only their descriptions changed (SF-6); the description is a
   part of the saved text and of the scenario hash. No golden file holds
   the hash. Rationale: as for template 32's description in PR 513.
+- **SF-11. The Orbit control and propulsion builder is split in three**
+  (`_build_propulsion_section`, `_build_keeping_groups`,
+  `_build_formation_groups`), so it stays under the complexity limit
+  C-7 (15). The Power builder's old baseline entry (18) is gone: it now
+  scores 2. Rationale: C-7 counts the whole builder; the split keeps the
+  group order on the page.

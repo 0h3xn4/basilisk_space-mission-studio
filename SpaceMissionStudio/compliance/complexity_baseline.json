@@ -38,7 +38,6 @@
   "spacemissionstudio/gui/monte_carlo_editor.py::_DispersionEditorDialog.__init__": 17,
   "spacemissionstudio/gui/scenario_editor.py::ScenarioEditorWidget._update_problem_counts": 21,
   "spacemissionstudio/gui/scenario_explainer_widget.py::ScenarioExplainerWidget._render": 20,
-  "spacemissionstudio/gui/spacecraft_editor.py::SpacecraftEditorDialog._build_power_section": 18,
   "spacemissionstudio/idm/shapes.py::geometry": 45,
   "spacemissionstudio/idm_devices.py::build_devices": 17,
   "spacemissionstudio/idm_import.py::ImportSummary.lines": 18,
