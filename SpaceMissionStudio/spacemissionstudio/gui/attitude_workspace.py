@@ -210,7 +210,7 @@ class PointingBudgetPage(QWidget):
         tag(self.page.results_table.empty_button, "pointing.requirements")  # its Add Requirement
         tag(self.page.terms_table.empty_button, "pointing.contributors")  # its Add Contributor
         tag(self.page.empty_state.button, "pointing")  # Add pointing budget
-        self.picker.picked_changed.connect(lambda _name: self.refresh())
+        self.picker.picked_changed.connect(self._on_picked)
 
     # -- the scenario ---------------------------------------------------------------------------------------------
     def set_scenario(self, scenario, draft=None) -> None:
@@ -225,6 +225,9 @@ class PointingBudgetPage(QWidget):
 
     def spacecraft_name(self) -> str:
         return self.picker.picked()
+
+    def _on_picked(self, _name: str) -> None:
+        self.refresh()
 
     def show_spacecraft(self, name: str) -> None:
         self.picker.pick(name)
