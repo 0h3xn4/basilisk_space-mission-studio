@@ -511,6 +511,7 @@ The **Results** area shows the results of a run
 | **Overview** | The headline figures of the run |
 | **Plots**, **Dashboard**, **Output** | The plots, the dashboard and the mission output |
 | **Sky View** | After the **3D View**, when a spacecraft has a sensor, camera or antenna: the Sun, the Earth and the Moon in the body frame, against the fields of view and exclusion cones ([The Sky View](#the-sky-view)) |
+| **Relative Motion** | After the **3D View** and the **Sky View**, when the run has two spacecraft or more: one spacecraft seen from another ([Relative motion and proximity operations](#relative-motion-and-proximity-operations)) |
 | **Compare** | Your saved runs side by side. These are the runs of the open scenario, from this session and from earlier sessions. It shows a summary with the differences, the inputs that are different, the events and the plots on top of each other |
 | **Monte Carlo** | Last, when the scenario has Monte Carlo on or a batch is open ([chapter 11](#11-monte-carlo-running-many-variations-at-once)) |
 
@@ -3194,6 +3195,38 @@ times the drag area of the chief, held for 3 days.
 | Off | Within 27 m | 57 | 0.044 m/s |
 
 See [Fly a formation with relative orbital elements](docs/user-manual/roe-formation.md).
+
+### Relative motion and proximity operations
+
+**Results › Relative Motion** shows one spacecraft (the *deputy*) as
+seen from another (the *chief*). The tab is there after a run with two
+spacecraft or more. It needs no setting in the scenario. The app works
+out the relative states from the positions and velocities of the run.
+It adds nothing to the run's results.
+
+The frame turns with the chief. It is the chief's Hill frame: **R-bar**
+radial, out from the central body; **V-bar** along-track, the way the
+chief flies; **H-bar** along the orbit normal. The velocity is as seen
+in the turning frame. For a close deputy on a near-circular orbit these
+are the Clohessy-Wiltshire coordinates.
+
+| Control | What it does |
+|---|---|
+| **Chief**, **Deputy**, **Swap** | The pair. The page opens on a formation follower and its chief, else on the first two spacecraft |
+| **View** | **Chief-centred 3D**: the deputy's path around the chief, with the keep-out sphere. **V-bar / R-bar**: the orbit plane, along-track to the right, radial up. **V-bar / H-bar**: seen from above. **Range** over time |
+| **Keep-out radius** | The sphere around the chief that the deputy must stay out of. A view setting, kept with the app's settings, not in the scenario |
+| **Save CSV...** | The relative position, velocity, range and range rate, with the run's provenance beside the file |
+
+The sheet on the left gives the closest approach and its time (UTC),
+the greatest range and the range at the end. It also gives the span on
+each axis, and how often and how long the deputy was inside the
+keep-out sphere. The
+time cursor of the plots and the Timeline moves the deputy's marker.
+
+Measured on template 29 (impulsive law, 4 days): the closest approach
+is 281 m. The greatest range is 4.50 km, while the follower moves to
+its helix. The helix is 658 m radially by 597 m cross-track. With the 200 m
+keep-out sphere, the follower never enters it.
 
 ### Optical navigation
 
