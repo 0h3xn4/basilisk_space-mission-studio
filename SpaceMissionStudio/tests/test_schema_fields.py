@@ -231,7 +231,7 @@ def test_used_by_gives_a_field_s_module_attributes_and_those_of_the_objects_abov
     assert fields.usage_path("spacecraft[2].sensors[10].params.nHat_B") == "spacecraft[].sensors[].params.nHat_B"
     mass = fields.used_by("spacecraft[1].dry_mass_kg")
     hub = next(entry for entry in mass if (entry["module"], entry["attribute"]) == ("Spacecraft", "hub.mHub"))
-    assert hub["unit"] == "kg" and hub["field"] == "spacecraft[].dry_mass_kg" and len(hub["templates"]) == 47
+    assert hub["unit"] == "kg" and hub["field"] == "spacecraft[].dry_mass_kg" and len(hub["templates"]) == 48
     inertia = fields.used_by("spacecraft[0].inertia_kg_m2[2]")
     assert ("Spacecraft", "hub.IHubPntBc_B", "kg*m^2", "spacecraft[].inertia_kg_m2") in {
         (entry["module"], entry["attribute"], entry["unit"], entry["field"]) for entry in inertia}

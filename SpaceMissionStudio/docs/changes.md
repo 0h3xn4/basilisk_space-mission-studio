@@ -17,19 +17,63 @@ case; and how it was checked.
 
 Newest first.
 
-## 2026-12-18: schema version 12, the attitude timeline (decisions AT-1 to AT-8)
+## 2026-12-18: schema version 13, the attitude timeline (decisions AT-1 to AT-8)
 
-**No number changes.** Schema version 12 adds the optional fsw_mode
+**No number changes.** Schema version 13 adds the optional fsw_mode
 `"attitudeTimeline"` and `attitude_timeline` list. No template uses
 them.
 
-- The 48 templates change only on their `schema_version` line. As at
+- The 49 templates change only on their `schema_version` line. As at
   every schema step, that line changes each template's saved text and
   `scenario_sha256` (`tests/data/scenario_hashes.json` is recorded
-  again, 96 values).
+  again, 98 values).
 - Outputs affected: the scenario hash of every template run; nothing in
   the regression baseline (it leaves the scenario hash out). Checked
   with the full suite.
+
+## 2026-12-18: Scenario schema version 12, links between two terminals, template 49 (decision XL-1)
+
+**No computed number of an existing template changes. The scenario
+hashes of the templates change.** The scenario file is now at schema
+version 12. Version 12 adds the optional list `links`: radio links
+between two terminals (spacecraft or ground stations), with range, range
+rate, light time, Doppler shift and rate, in view, margin, link closed
+and data volume as new series `link.<name>.<field>`. The migration from
+11 to 12 sets the version and changes nothing else, as the steps to 6
+to 11 did. A scenario without links saves no `links` key and records no
+new series.
+
+The 48 templates are saved at version 12. In each template file, only
+the line `"schema_version": 11` changed to `"schema_version": 12`. No
+existing template has a link. Both hashes of each template in
+`tests/data/scenario_hashes.json` change (96 values), and template 49 adds
+two. The file was recorded again with the computation of
+`tests/test_scenario_hashes.py`.
+
+| Template | Hash | Before (version 11) | After (version 12) |
+|---|---|---|---|
+| 01 two-body circular orbit | saved text SHA-256 | `6a725f003d6f...` | `4d56028b9a78...` |
+| 01 two-body circular orbit | scenario SHA-256 | `f750e052c4cb...` | `bef3de40b371...` |
+| 48 Earth observation detailed thermal | saved text SHA-256 | `cb72dadf8fc5...` | `ce5e2108c5f1...` |
+| 48 Earth observation detailed thermal | scenario SHA-256 | `baa84afdce53...` | `fd90a8cb8562...` |
+
+Template 49 (a relay in geostationary orbit, a formation crosslink and
+an uplink) is new, with its own baseline
+`tests/golden/49_relay_crosslinks_and_doppler.json`. Its numbers, from
+its run: the link to the relay is in view 66.6 % of the day, with
+4.7 to 6.7 dB of margin and up to 660 kHz of Doppler shift at 26 GHz;
+the relay to Berlin has a fixed 38 610 km range and a 19.9 dB margin.
+
+How it was checked: for each of the 48 templates, the version was set
+back to 11 in the saved text at version 12. The text then gives the
+recorded version 11 hash, and so does the canonical JSON. So the version
+is the only difference. The golden output files of templates 01 to 48 do
+not change (`scripts/update_golden_outputs.py` reports no difference).
+The engine is checked by `tests/test_links.py`; the margin of the relay
+to Berlin was also computed by hand (19.9 dB).
+
+A file saved at version 12 does not open in SpaceMissionStudio 2.29.0 or
+earlier. Every older file still opens.
 
 ## 2026-12-18: Sun-tracking solar arrays (42 review I42-05, decisions SAD-1 to SAD-7)
 

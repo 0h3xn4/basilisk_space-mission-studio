@@ -98,6 +98,7 @@ from .formations import (LandmarkNavigationConfig, OpticalNavigationConfig, PHAS
                          PhasingKeepingConfig, ROE_CONTROL_LAWS, ROE_MAX_CHIEF_ECCENTRICITY, RoeFormationConfig,
                          RoeTargetConfig)
 from .references import rename_in_value_marks  # noqa: F401 -- re-exported
+from .links import LINK_KINDS, LinkConfig, validate_links  # noqa: F401 -- re-exported (schema 12, decision XL-1)
 from .tle_format import TLEError, check_lines
 from .command import Command, command_dict, report_before_propagate_errors, runs_sequence
 
@@ -1621,7 +1622,7 @@ class SpacecraftConfig:
     # engine.fsw.DEFAULT_MRP_GAINS for the defaults used when a key is absent.
     control_params: dict = field(default_factory=dict)
     # With fsw_mode "attitudeTimeline": the pointing entries, in force from
-    # their start time or event (list[AttitudeEntryConfig]; schema 12,
+    # their start time or event (list[AttitudeEntryConfig]; schema 13,
     # decision AT-1). Written only when set.
     attitude_timeline: list = field(default_factory=list)
 
@@ -2864,6 +2865,12 @@ class Scenario:
     # the user manual, chapter 14, "Operations planning"); None, as every
     # scenario before it, and then not written.
     operations: operations_schema.OperationsConfig | None = None
+    # Radio links between two terminals, each a spacecraft or a ground
+    # station (schema.links.LinkConfig; schema 12, decision XL-1):
+    # crosslinks, downlinks and uplinks with range, range rate, light time,
+    # Doppler, line of sight, margin and data volume, evaluated after the
+    # run (engine.links). Written only when there is one.
+    links: list = field(default_factory=list)  # list[LinkConfig]
 
     def _validate_small_body(self) -> None:
         """Checks for a run around a small body (``SMALL_BODY_CENTRAL_BODIES``)."""
@@ -3260,6 +3267,9 @@ class Scenario:
         if self.operations is not None:
             _require(isinstance(self.operations, operations_schema.OperationsConfig), "operations must be an object")
             self.operations.validate(self)
+        validate_links(self.links, [sc.name for sc in self.spacecraft], gs_names,
+                       [body for body in self.gravity.third_body_perturbers if body != self.gravity.central_body],
+                       SUPPORTED_CENTRAL_BODIES)  # each has a radius in constants (tests/test_links.py)
         # local import: schema.references only imports schema.scenario
         # under TYPE_CHECKING (never at runtime), so this has no real
         # import cycle to avoid -- kept local anyway, matching
@@ -3333,12 +3343,9 @@ class Scenario:
             del data["monte_carlo"]["outcomes"]
         if data["monte_carlo"]["sampling"] == "random":  # the same (schema 9, decision MC-52)
             del data["monte_carlo"]["sampling"]
-        if not data["value_marks"]:  # the same
-            del data["value_marks"]
-        if not data["presets"]:  # the same
-            del data["presets"]
-        if not data["imports"]:  # the same
-            del data["imports"]
+        for key in ("value_marks", "presets", "imports", "links"):  # the same (links: schema 12, decision XL-1)
+            if not data[key]:
+                del data[key]
         for record in data.get("imports", []):  # an import record's details: written only when set
             if not record.get("details"):
                 record.pop("details", None)
@@ -3450,6 +3457,7 @@ class Scenario:
         value_marks = _records(ValueMark, data.pop("value_marks", []), "value_marks")
         presets = _records(PresetRecord, data.pop("presets", []), "presets")
         imports = _records(ImportRecord, data.pop("imports", []), "imports")
+        links = _records(LinkConfig, data.pop("links", []), "links")
         if data.get("operations") is not None:
             data["operations"] = operations_schema.from_dict(data["operations"], "operations", _record, _records,
                                                              _fields_of)
@@ -3457,7 +3465,7 @@ class Scenario:
         data.update(gravity=gravity, sim_settings=sim_settings, space_weather=space_weather,
                     ground_stations=ground_stations, spacecraft=spacecraft, monte_carlo=monte_carlo,
                     mission_sequence=mission_sequence, fsw_exports=fsw_exports, value_marks=value_marks,
-                    presets=presets, imports=imports)
+                    presets=presets, imports=imports, links=links)
         return _record(Scenario, data, "the scenario")
 
     def save(self, path: str | Path) -> None:
@@ -3487,7 +3495,7 @@ class Scenario:
 
 
 def _attitude_timeline(data, where: str) -> list:
-    """The entries of a spacecraft's ``attitude_timeline`` (schema 12), each
+    """The entries of a spacecraft's ``attitude_timeline`` (schema 13), each
     with its two targets as records."""
     timeline = []
     for k, item in enumerate(_items(data, where)):
@@ -3520,7 +3528,7 @@ def _compact(record: dict) -> dict:
 
 def _drop_unset_timeline(sc: dict) -> None:
     """Leave an empty ``attitude_timeline`` out of a saved spacecraft: it is
-    written only when set (schema 12, decision AT-1), so a scenario without
+    written only when set (schema 13, decision AT-1), so a scenario without
     it saves, and hashes, as before."""
     if not sc.get("attitude_timeline"):
         sc.pop("attitude_timeline", None)

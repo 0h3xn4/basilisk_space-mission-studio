@@ -95,7 +95,7 @@ def _scenario(template: str, mutate):
 
 class EditorPage:
     """Pages of the Scenario editor: "general", "environment", "spacecraft" (the list), "spacecraft N"
-    (a spacecraft's form), "stations", "station N", "sequence", "monte_carlo", "operations"."""
+    (a spacecraft's form), "stations", "station N", "links", "sequence", "monte_carlo", "operations"."""
 
     def __init__(self, name: str, scenario, pages: tuple) -> None:
         from spacemissionstudio.gui.scenario_editor import ScenarioEditorWidget
@@ -138,7 +138,7 @@ class EditorPage:
                 found.append({"general": editor.scenario_page, "environment": editor.environment_page,
                               "spacecraft": editor.spacecraft_page, "stations": editor.ground_station_page,
                               "sequence": editor.mission_sequence_page, "monte_carlo": editor.monte_carlo_page,
-                              "assumptions": editor.assumptions_page}[kind])
+                              "assumptions": editor.assumptions_page, "links": editor.links_page}[kind])
         return found
 
     def read(self):
@@ -518,6 +518,8 @@ PAGES: dict[str, tuple] = {
          ("Scenario.name", "Scenario.epoch_utc", "Scenario.simulation_mode", "Scenario.spacecraft",
           "Scenario.ground_stations", "Scenario.description", "GravityConfig", "GroundStationConfig",
           "SpaceWeatherConfig", "SimSettings")),
+    "links": ("editor", "49", ("links",), None,
+         ("Scenario.links", "LinkConfig")),
     "sequence": ("editor", "46", ("sequence",), None,
          ("Scenario.mission_sequence", "Command")),
     "monte_carlo": ("editor", "37", ("monte_carlo",), _second_spacecraft,

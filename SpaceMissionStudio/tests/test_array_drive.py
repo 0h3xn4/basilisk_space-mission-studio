@@ -190,7 +190,7 @@ def test_the_step_to_11_only_sets_the_version():
     data["schema_version"] = 10
     changes: list = []
     migrated = migrations.migrate(json.loads(json.dumps(data)), changes)
-    assert changes == [] and migrated["schema_version"] == migrations.CURRENT_SCHEMA_VERSION
+    assert changes == [] and migrated["schema_version"] == migrations.CURRENT_SCHEMA_VERSION  # 11, then each later step
     assert {k: v for k, v in migrated.items() if k != "schema_version"} == \
         {k: v for k, v in data.items() if k != "schema_version"}
     assert not Scenario.from_dict(migrated).spacecraft[0].solar_arrays[0].has_drive

@@ -7,8 +7,8 @@ under NOSA 1.3, which is not compatible with the EUPL: the app takes the
 idea and published methods only, no 42 code.
 
 - **AT-1: a new `fsw_mode` `"attitudeTimeline"` with a new list
-  `SpacecraftConfig.attitude_timeline`, schema version 12.** The list is
-  written only when it is set, and the 11 to 12 step only sets the
+  `SpacecraftConfig.attitude_timeline`, schema version 13.** The list is
+  written only when it is set, and the 12 to 13 step only sets the
   version. **Why:** a mode keeps the existing modes and files as they
   are; a separate list, not `fsw_params`, gets typed records, validation
   and field help like every other section.
