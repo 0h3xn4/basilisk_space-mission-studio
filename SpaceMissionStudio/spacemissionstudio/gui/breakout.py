@@ -387,8 +387,11 @@ class Breakouts(QObject):
         view.added_actions = [action for action in (actions(view_id) if actions is not None else []) if action not in own]
         widget.addActions(view.added_actions)
         widget.installEventFilter(view.watcher)
-        self._place(view, docked_size)
+        centred = self._place(view, docked_size)
+        placed = widget.size()
         self._show(view, first=True)
+        if centred and widget.size() != placed and not widget.isMaximized():
+            self._centre(view)  # Qt enlarged it at show (a minimum it knew only once shown): centred again
         self._focus(view)
         self._notify(view)
         return widget
@@ -470,14 +473,15 @@ class Breakouts(QObject):
         rect = window.normalGeometry() if maximized and window.normalGeometry().isValid() else window.geometry()
         self._geometry[view.id] = (QRect(rect), maximized)
 
-    def _place(self, view: _View, docked_size: QSize) -> None:
+    def _place(self, view: _View, docked_size: QSize) -> bool:
         """A saved rectangle on a screen that exists; else the saved (or the
-        docked) size, centred on the main window. Wayland: the size only."""
+        docked) size, centred on the main window. Wayland: the size only.
+        True when the window was centred."""
         window = view.widget
         rect, _maximized = self.saved_geometry(view.id)
         if rect is not None and not position_ignored() and on_a_screen(rect):
             window.setGeometry(rect)
-            return
+            return False
         size = rect.size() if rect is not None else docked_size.expandedTo(_DEFAULT_SIZE)
         # Never smaller than the view's own minimum: Qt would enlarge it at show, after it was centred.
         size = size.expandedTo(_MIN_SIZE).expandedTo(window.minimumSizeHint())
@@ -487,16 +491,25 @@ class Breakouts(QObject):
             size = size.boundedTo(screen.availableGeometry().size())
         window.resize(size)
         if position_ignored():
-            return  # the compositor places it
+            return False  # the compositor places it
+        return self._centre(view)
+
+    def _centre(self, view: _View) -> bool:
+        """The window centred on the main window (on its screen when the
+        main window is hidden). True when it was moved."""
+        window = view.widget
+        owner = self._owner()
+        screen = (owner.screen() if owner is not None else None) or QGuiApplication.primaryScreen()
         if owner is not None and owner.isVisible():
             centre = owner.frameGeometry().center()
         elif screen is not None:
             centre = screen.availableGeometry().center()
         else:
-            return
+            return False
         frame = QRect(window.geometry())
         frame.moveCenter(centre)
         window.move(frame.topLeft())
+        return True
 
     def _show(self, view: _View, first: bool = False) -> None:
         show_window(view.widget)

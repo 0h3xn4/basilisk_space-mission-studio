@@ -26,3 +26,10 @@
   The solve of each run and spacecraft is kept for the session (at most
   eight, not saved), and Kept solves shows one again with its run,
   without a new solve.
+
+### Fixed
+
+- **A view opened in its own window stays centred when Qt enlarges it as
+  it shows.** On Windows, the Thermal window opened 59 px right of the
+  main window's centre. Its fonts made it wider than the size it was
+  centred with. It is now centred again after it shows.

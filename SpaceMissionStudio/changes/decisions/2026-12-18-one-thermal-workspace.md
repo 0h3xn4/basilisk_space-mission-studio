@@ -46,5 +46,11 @@ includes slice S2 (`reviews/thermal-coherence-2026-12.md`, section 5).
 - **TCW-7: the Solve node asks the page for its Solve monitor** (slice S1,
   `show_monitor`) and the Results and Studies nodes for its results
   (`show_results`), when the page has them. Before the first solve the
-  monitor is empty, so the Solve node then leaves the page as it is: its
-  empty state with the Solve button, or its results.
+  monitor is empty. The Solve node then leaves the page as it is, with
+  its Solve button or its results.
+- **TCW-8: a window that Qt enlarges at show is centred again**
+  (`breakout.Breakouts.detach`). The minimum size read before show can
+  be smaller than the one Qt applies at show (Windows fonts). Polishing
+  first did not change the size read on Linux. So the window is centred
+  again after show when its size changed. This applies only to a window
+  that was centred: not a saved rectangle, Wayland or a maximised window.
