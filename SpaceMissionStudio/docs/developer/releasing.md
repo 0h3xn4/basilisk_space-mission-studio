@@ -1296,6 +1296,18 @@ existing templates are unchanged, apart from new outputs in template 32
 (`docs/changes.md`); templates 49 and 50 are new. The space weather is
 not refreshed: no package carries it since #440.
 
+2.30.0 was published on 2026-12-19. Its release pull request #525 was
+merged at 21:29:07 UTC as `c445c89`, after #521 and #523 were folded
+in. CI on `c445c89`
+([run 50542017036](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/50542017036)) passed at the first
+attempt, at 22:02. The tag workflow
+([run 50545380354](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/50545380354)) passed the release
+check and tagged `c445c89` at 22:04:11. The release workflow
+([run 50545488387](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/50545488387)) passed at the first
+attempt, attached the 11 files and published the release at 22:44:03.
+The record of the publication sets the front-page `README.md` to
+2.30.0.
+
 <!-- check-writing: on -->
 
 ---
