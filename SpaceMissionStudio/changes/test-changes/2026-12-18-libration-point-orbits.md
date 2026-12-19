@@ -45,3 +45,11 @@
 - `tests/test_array_drive.py::test_the_step_to_11_only_sets_the_version`
   expects a version 10 file to end at the current version (12 now), not
   at 11; new `tests/test_libration_scenario.py::test_the_step_to_12_only_sets_the_version`.
+- `tests/gui/test_calculation_panel.py::test_the_panel_fits_the_inspectors_width`
+  takes the `app_look` fixture, so it measures the panel in the app's own
+  theme (as `gui/app.py` sets it). The new tests of this change moved the
+  test into a Windows worker where it was the first GUI test. There it
+  measured Qt's native Windows look: 472 px wide against 340 px. CI run
+  50418968487 failed so twice (`platforms (windows-latest, 5/5)`). The
+  assertions are unchanged; the pattern is the one PR #384 set for layout
+  tests.
