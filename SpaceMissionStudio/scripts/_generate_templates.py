@@ -57,6 +57,7 @@ from spacemissionstudio.schema.scenario import (
     GravityConfig,
     GroundStationConfig,
     InstrumentConfig,
+    LinkConfig,
     MagneticMomentumManagementConfig,
     MomentumDumpingConfig,
     MonteCarloConfig,
@@ -3221,6 +3222,65 @@ def build_48_eo_detailed_thermal() -> Scenario:
     return scenario
 
 
+def build_49_relay_crosslinks_and_doppler() -> Scenario:
+    # Links between any two terminals (idea I42-17 of the 42 review; ideas
+    # only, no 42 code or data): a 550 km imager sends its data through a
+    # GEO relay at 10 deg E to Berlin, talks to a twin 4 deg behind it on a
+    # short S-band crosslink, and Berlin commands it directly. Orbit only,
+    # so the day runs in seconds; the link values come from the trajectories.
+    epoch = _COMMS_EPOCH_UTC
+    inclination_deg, raan_deg, true_anomaly_deg = geostationary_elements_deg(epoch, 10.0)
+    leader = _starter_orbit(epoch_utc=epoch)
+    trailer = _starter_orbit(epoch_utc=epoch)
+    trailer.true_anomaly_deg = -4.0  # [deg] about 480 km behind
+
+    def leo(name: str, orbit: OrbitIC) -> SpacecraftConfig:
+        return SpacecraftConfig(name=name, orbit=orbit, dry_mass_kg=_MICROSAT_MASS_KG,
+                                inertia_kg_m2=_box_inertia(_MICROSAT_MASS_KG, _MICROSAT_SIZE_M))
+
+    return Scenario(
+        name="49 - Relay crosslinks and Doppler",
+        description=DESCRIPTIONS["49"],
+        epoch_utc=epoch,
+        simulation_mode="orbit_only",
+        gravity=GravityConfig(central_body="earth", central_body_degree=10, third_body_perturbers=["sun", "moon"]),
+        sim_settings=SimSettings(duration_days=1.0, dynamics_task_rate_s=30.0, integrator="rkf78"),
+        ground_stations=[_berlin_ground_station()],
+        spacecraft=[
+            leo("eo-sat", leader),
+            leo("eo-sat-b", trailer),
+            SpacecraftConfig(
+                name="relay-geo",
+                orbit=OrbitIC(type="classical_elements", semi_major_axis_km=42166.2, eccentricity=0.0,
+                              inclination_deg=inclination_deg, raan_deg=raan_deg, arg_periapsis_deg=0.0,
+                              true_anomaly_deg=true_anomaly_deg),
+                dry_mass_kg=_LARGE_SMALLSAT_MASS_KG,
+                inertia_kg_m2=_box_inertia(_LARGE_SMALLSAT_MASS_KG, _LARGE_SMALLSAT_SIZE_M),
+            ),
+        ],
+        links=[
+            # Ka-band inter-satellite link to the relay, the EDRS idea at
+            # microsat scale: a 0.3 m dish on the imager, 2 m on the relay.
+            # The ray must clear 100 km of atmosphere and the Moon.
+            LinkConfig(name="leo-to-relay", transmitter="eo-sat", receiver="relay-geo",
+                       frequency_hz=26.0e9, tx_power_w=20.0, tx_antenna_gain_dbi=36.0,  # [Hz], [W], [dBi]
+                       rx_antenna_gain_dbi=52.0, system_noise_temp_k=600.0,  # [dBi], [K]
+                       data_rate_bps=50.0e6, required_ebno_db=4.5,  # [bit/s], [dB]
+                       grazing_altitude_km=100.0, occulting_bodies=["moon"]),  # [km]
+            LinkConfig(name="relay-to-ground", transmitter="relay-geo", receiver="berlin-gs",
+                       frequency_hz=20.0e9, tx_power_w=20.0, tx_antenna_gain_dbi=40.0,  # [Hz], [W], [dBi]
+                       rx_antenna_gain_dbi=58.0, system_noise_temp_k=200.0,  # [dBi], [K]
+                       data_rate_bps=100.0e6, required_ebno_db=4.5),  # [bit/s], [dB]
+            LinkConfig(name="formation", transmitter="eo-sat", receiver="eo-sat-b",
+                       frequency_hz=2.2e9, tx_power_w=2.0, tx_antenna_gain_dbi=10.0,  # [Hz], [W], [dBi] helix
+                       rx_antenna_gain_dbi=10.0, data_rate_bps=1.0e6),  # [dBi], [bit/s]
+            LinkConfig(name="uplink", transmitter="berlin-gs", receiver="eo-sat",
+                       frequency_hz=2.05e9, tx_power_w=50.0, tx_antenna_gain_dbi=30.0,  # [Hz], [W], [dBi]
+                       rx_antenna_gain_dbi=0.0, system_noise_temp_k=600.0, data_rate_bps=64.0e3),  # [dBi], [K], [bit/s]
+        ],
+    )
+
+
 def build_50_sun_earth_l2_halo_orbit() -> Scenario:
     # A 500 kg observatory on a 300,000 km northern halo orbit around the
     # Sun-Earth L2 point (decision LP-10), started on the periodic orbit of
@@ -3305,6 +3365,7 @@ def main() -> None:
     _save(build_46_mission_sequence_control_flow(), "46_mission_sequence_control_flow.json")
     _save(build_47_sensor_faults(), "47_sensor_faults.json")
     _save(build_48_eo_detailed_thermal(), "48_eo_detailed_thermal.json")
+    _save(build_49_relay_crosslinks_and_doppler(), "49_relay_crosslinks_and_doppler.json")
     _save(build_50_sun_earth_l2_halo_orbit(), "50_sun_earth_l2_halo_orbit.json")
 
 

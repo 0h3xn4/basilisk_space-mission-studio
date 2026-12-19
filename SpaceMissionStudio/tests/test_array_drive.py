@@ -32,7 +32,6 @@ from spacemissionstudio.engine import array_drive
 from spacemissionstudio.engine.scenario_explainer import explain
 from spacemissionstudio.engine.series_names import expected_series_names
 from spacemissionstudio.schema import migrations
-from spacemissionstudio.schema.base import CURRENT_SCHEMA_VERSION
 from spacemissionstudio.schema.scenario import (DEFAULT_DRIVE_MAX_RATE_DEG_S, SOLAR_ARRAY_DRIVES, GravityConfig,
                                                 OrbitIC, PowerConfig, Scenario, ScenarioValidationError, SimSettings,
                                                 SolarArrayConfig, SpacecraftConfig, scenario_text)
@@ -191,7 +190,7 @@ def test_the_step_to_11_only_sets_the_version():
     data["schema_version"] = 10
     changes: list = []
     migrated = migrations.migrate(json.loads(json.dumps(data)), changes)
-    assert changes == [] and migrated["schema_version"] == CURRENT_SCHEMA_VERSION  # 11, and later steps
+    assert changes == [] and migrated["schema_version"] == migrations.CURRENT_SCHEMA_VERSION  # 11, then each later step
     assert {k: v for k, v in migrated.items() if k != "schema_version"} == \
         {k: v for k, v in data.items() if k != "schema_version"}
     assert not Scenario.from_dict(migrated).spacecraft[0].solar_arrays[0].has_drive

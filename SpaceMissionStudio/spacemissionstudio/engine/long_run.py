@@ -203,7 +203,7 @@ def _carry_array_state(array, effector) -> None:
     array.initial_rate_deg_s = math.degrees(float(state.thetaDot))  # [deg/s]
 
 
-_CUMULATIVE_SUFFIXES = (".delta_v", ".data_generated", ".data_downlinked", ".data_lost")
+_CUMULATIVE_SUFFIXES = (".delta_v", ".data_generated", ".data_downlinked", ".data_lost", ".data_volume")
 
 
 def _is_cumulative(name: str) -> bool:

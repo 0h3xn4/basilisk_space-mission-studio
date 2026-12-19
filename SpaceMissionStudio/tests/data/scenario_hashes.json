@@ -191,6 +191,10 @@
   "saved_text_sha256": "ce5e2108c5f1abefbc1d5d92d9001f195cfb972269aa745c4f90548283560bda",
   "scenario_sha256": "fd90a8cb85624b72602350a180b21154ea75e5e937695075c5d2ccd52887f9c0"
  },
+ "49_relay_crosslinks_and_doppler": {
+  "saved_text_sha256": "10b0acd4a5be20620b6c128e9c44ee9e15edef55cb1af317b00cbbf58d6fc41a",
+  "scenario_sha256": "8c6d93425deec970a82e63e8740c7404312b6e4b803d1a3f52241e0ecfb6e5bb"
+ },
  "50_sun_earth_l2_halo_orbit": {
   "saved_text_sha256": "d2c556644ad597566314f8c3246a2a18682844d56f7d4fc1aaec4709f2448b09",
   "scenario_sha256": "077599f5a28b70c27b6f473c5dc3109291854c3e18e87cdb8356df9f71d9db40"

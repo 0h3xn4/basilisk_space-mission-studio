@@ -178,14 +178,12 @@ def _migrate_10_to_11(data: dict) -> dict:
 
 
 def _migrate_11_to_12(data: dict) -> dict:
-    """v11 -> v12: an orbit can be a libration-point orbit: ``type``
-    "libration_point" with ``libration_system``, ``libration_point``,
-    ``libration_family``, ``libration_branch``, ``libration_amplitude_km``
-    and ``libration_phase_deg`` (42 review I42-12, decisions LP-1 to
-    LP-13). They are new and written only for that type, so a version 11
-    file has none, and nothing else changes: the step only sets the
-    version, as the steps to 6 to 11 did. Version 12 marks the files that
-    2.29.0 and earlier cannot read."""
+    """v11 -> v12: a scenario can hold ``links``, radio links between two
+    terminals (crosslinks, downlinks and uplinks with Doppler; decision
+    XL-1). The list is new and optional, so a version 11 file has none, and
+    nothing else changes: the step only sets the version, as the steps to 6
+    to 11 did. Version 12 marks the files that 2.29.0 and earlier cannot
+    read."""
     data["schema_version"] = 12
     return data
 

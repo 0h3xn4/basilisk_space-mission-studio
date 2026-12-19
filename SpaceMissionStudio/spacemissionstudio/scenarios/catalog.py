@@ -45,7 +45,8 @@ magnetometer, navigation error) in "Attitude and control". Batch B
 "Orbits and orbit keeping"; 46 (assignment, if, while, script block) in
 "Maneuvers and Mission Sequence"; 47 (sensor faults) in "Attitude and
 control". 48 (a detailed thermal model) in "Spacecraft model, thermal and
-budgets", after 34. 50 (a Sun-Earth L2 halo orbit, decision LP-10) in
+budgets", after 34. 49 (links between two terminals, decision XL-1) in
+"Power, communications and data", after 26. 50 (a Sun-Earth L2 halo orbit, decision LP-10) in
 "Deep space and navigation", first.
 """
 
@@ -109,9 +110,10 @@ CATEGORIES: tuple[Category, ...] = (
               "47_sensor_faults.json",
               "21_disturbance_torques.json")),
     Category("power-comms-data", "Power, communications and data",
-             "Power, the radio link to a ground station and the data on board.",
+             "Power, radio links to ground stations and other spacecraft, and the data on board.",
              ("19_sun_pointing_comms_link.json",
-              "26_earth_observation_data_downlink.json")),
+              "26_earth_observation_data_downlink.json",
+              "49_relay_crosslinks_and_doppler.json")),
     Category("spacecraft-model", "Spacecraft model, thermal and budgets",
              "The spacecraft as designed: 3D model, equipment, flexible arrays, thermal and budgets.",
              ("28_octagonal_bus_3d_model.json",

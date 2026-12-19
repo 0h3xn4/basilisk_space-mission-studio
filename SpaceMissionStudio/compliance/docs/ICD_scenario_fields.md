@@ -28,6 +28,7 @@ Top-level scenario object (the JSON file's root).
 | `presets` | list | `[]` | list[PresetRecord] |
 | `imports` | list | `[]` | list[ImportRecord] |
 | `operations` | operations_schema.OperationsConfig / None | `None` |  |
+| `links` | list | `[]` | list[LinkConfig] |
 
 ## ActuatorConfig
 

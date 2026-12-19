@@ -453,6 +453,7 @@ BUILDERS = {
     "45": {"*": lambda sc: microsat(sc)},
     "46": {"*": electric_microsat},
     "47": {"*": fault_microsat},
+    "49": {"relay-geo": t03, "*": lambda sc: microsat(sc)},
     "50": {"*": leo_classic},
 }
 

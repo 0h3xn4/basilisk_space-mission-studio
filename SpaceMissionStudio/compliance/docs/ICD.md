@@ -147,7 +147,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 12 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 11 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -220,7 +220,7 @@ The scenario file's `schema_version` is currently 12.
 | 9 | The Monte Carlo dispersion quantities `burn_magnitude_error` [%] and `burn_direction_error` [deg]: the execution errors of a spacecraft's burns in the Mission Sequence, drawn again for each burn; `thruster_force_error` [%] and `thruster_misalignment` [deg]: the errors of each thruster of a spacecraft; `wheel_coulomb_friction` and `wheel_torque_bias` [N*m]: the errors of each reaction wheel of a spacecraft; `propellant_mass_kg` [kg] and `center_of_mass_b_m` [m]: a spacecraft's propellant load and centre of mass. The optional `monte_carlo.outcomes` (custom outcomes: `name`, `spacecraft`, `series`, `reduction`, `column`); a requirement's `outcome` may name one of its spacecraft. The optional `monte_carlo.sampling` (`random`, the default, or `latin_hypercube`) | 2.21.0 or earlier |
 | 10 | The optional `scenario_id`, which study the file is; the app writes one when it first saves a file | 2.25.0 or earlier |
 | 11 | A solar array's optional `drive` (`fixed`, the default, or `sun_tracking`), `drive_max_rate_deg_s` [deg/s] and `drive_initial_angle_deg` [deg]: a solar array drive that turns the array about its deploy direction toward the Sun, or holds it turned; each written only when it differs from its default | 2.29.0 or earlier |
-| 12 | An orbit's `type` `libration_point` with `libration_system` (`sun_earth` or `earth_moon`), `libration_point` (`L1` or `L2`), `libration_family` (`halo` or `lyapunov`), `libration_branch` (`north` or `south`), `libration_amplitude_km` [km] and `libration_phase_deg` [deg]: a halo or planar Lyapunov orbit near a collinear libration point; written only for that type | 2.29.0 or earlier |
+| 12 | The optional `links`: radio links between two terminals, each a spacecraft or a ground station (`name`, `transmitter`, `receiver`, `frequency_hz` [Hz], `tx_power_w` [W], `tx_antenna_gain_dbi` and `rx_antenna_gain_dbi` [dBi], `system_noise_temp_k` [K], `data_rate_bps` [bit/s], `implementation_loss_db` and `required_ebno_db` [dB], `light_time`, `grazing_altitude_km` [km], `occulting_bodies`). A run with links records `link.<name>.range` [m], `range_rate` [m/s], `light_time` [s], `doppler` [Hz], `doppler_rate` [Hz/s], `in_view` [-], `margin` [dB], `link_closed` [-] and `data_volume` [bit] (decision XL-1) | 2.29.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 3.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1 or 2
