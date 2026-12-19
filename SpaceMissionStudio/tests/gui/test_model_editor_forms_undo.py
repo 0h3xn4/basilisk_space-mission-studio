@@ -56,10 +56,13 @@ def _field_x(dialog, key: str) -> int:
     return box.mapTo(dialog._form_area.widget(), box.rect().topLeft()).x()
 
 
-def test_the_part_form_keeps_its_columns_while_the_equipment_tab_is_open(qtbot):
+def test_the_part_form_keeps_its_columns_while_the_equipment_tab_is_open(qtbot, app_look):
     """ME-03: with the Equipment tab shown, the part form's fields start
     where they start with any other tab, and the form needs no sideways
-    scrolling (its label column was lined up with the Equipment form's)."""
+    scrolling (its label column was lined up with the Equipment form's).
+    In the app's own look (``app_look``): without it the widths were those
+    of the style and font earlier tests in the worker left (Windows CI, a
+    sideways scroll bar after the shards moved, PR #515)."""
     dialog = _editor(qtbot, shown=True)
     dialog.add_part("box")
     dialog.equipment_tab.add_item("camera")

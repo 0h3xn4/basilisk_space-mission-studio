@@ -468,7 +468,7 @@ top to bottom:
 | **Timeline** | The passes, eclipses, burns and mode changes of a run ([The Timeline](#the-timeline)) | `Ctrl+6` |
 | **Exports** | Where each export is made | `Ctrl+7` |
 | **Thermal** | The thermal model of each spacecraft and the thermal analysis ([Thermal analysis](#thermal-analysis)) | `Ctrl+8` |
-| **Software** | The flight software: its export and the SIL runs ([chapter 16](#16-flight-software-and-software-in-the-loop)) | `Ctrl+9` |
+| **Software** | The flight software: its export, the SIL runs and the control margins ([chapter 16](#16-flight-software-and-software-in-the-loop)) | `Ctrl+9` |
 | **Settings** | The look of the app, the reference data, the network, the layout and the keys ([Settings](#settings)) | `Ctrl+,` |
 | **Help** | This manual | `F1` |
 
@@ -3951,12 +3951,13 @@ does the same sweep in Python.
 ### Exporting the flight software
 
 The **Software** area on the navigation rail (`Ctrl+9`) holds the
-flight software. Its list at the left has two pages:
+flight software. Its list at the left has three pages:
 
 | Page | What it holds |
 |---|---|
 | **Projects** | A card for each spacecraft: the export of its flight software and its state |
 | **SIL runs** | The SIL runs of this session, newest first, and the comparison of the run that you pick |
+| **Control margins** | What the attitude gains give, and the gain and delay margins of the loop ([Control margins](#control-margins)) |
 
 The **Projects** page writes
 the attitude flight software of a spacecraft as a standalone C project.
@@ -4220,6 +4221,40 @@ The limits:
   error of the spacecraft ([Navigation error](#navigation-error)).
 - There is one rate group, the dynamics step.
 - The payloads are in the byte order of the host.
+
+### Control margins
+
+K and P do not say how fast or how damped the attitude loop is. The
+**Attitude control** page of the spacecraft shows what the gains give
+about each body axis, under **Control gains**. It shows the natural
+frequency, the damping ratio, the settling time and the overshoot. A
+warning shows when the loop is too fast for the integration time step,
+or barely damped.
+
+To find the gain margin and the delay margin of the loop, do these steps:
+
+1. Go to **Software › Control margins** (`Ctrl+9`).
+2. Pick the spacecraft. The read-out and the predicted margins show at
+   once.
+3. Optionally, change the range of the gains to try (**Gains from** and
+   **to**).
+4. Click **Run the test**. **Cancel** stops after the run under way.
+
+The test runs the scenario again many times, shortened. It puts a gain
+and then a delay between the controller and the actuators. It raises
+each one until the attitude error no longer dies away.
+
+The page shows the measured margins, the predicted delay margin and each
+run. **Save...** writes the record. When you change the scenario, the
+margins read "not current". The command `control-margins` does the same
+([Flight software and navigation](docs/models/flight-software-and-navigation.md#control-margins-gain-and-delay)).
+
+The disturbance torques also size the actuators, in **Results › Model
+Analyses** › **Actuator sizing**. The secular torque and the cyclic
+momentum give the wheel momentum that you need, with the margin that
+you set. They also give the time between dumps and the dipole that the
+torque rods need
+([Analyses built on the 3D model](docs/models/model-analyses.md#actuator-sizing)).
 
 ## 17. A short glossary
 
