@@ -162,6 +162,7 @@ targets from a CSV or GeoJSON file.
 | Feature | GUI path | Manual | Test | Status |
 |---|---|---|---|---|
 | The 3D model editor | Tools › 3D Model... (`tools.model_3d`); **Scenario** header › 3D Model... | [§15](../../USER_MANUAL.md#a-3d-model-of-the-spacecraft) | `tests/gui/test_model_editor.py` | OK |
+| The 3D model editor as pages of the main window | Go › Go to Spacecraft model (`go.model`, `Ctrl+Shift+1`) › Parts, Mass properties, ..., Use; the rail's **Model** | [3D model](../user-manual/3d-model.md) | `tests/gui/test_model_workspace.py` | OK |
 | Parts, meshes (.obj), materials, faces | 3D Model... › its tabs | [3D model](../user-manual/3d-model.md) | `tests/gui/test_model_editor_window.py` | OK |
 | Mounted equipment | 3D Model... › Equipment | [Model analyses](../user-manual/model-analyses.md) | `tests/gui/test_model_analyses_pages.py` | OK |
 | Apply the model's mass properties | **3D model** › Apply the model | [§15](../../USER_MANUAL.md#a-3d-model-of-the-spacecraft) | `tests/gui/test_model_editor.py` | OK |
