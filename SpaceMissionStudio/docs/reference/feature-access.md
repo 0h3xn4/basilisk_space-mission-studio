@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 222 |
+| OK | 223 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 241 |
+| All | 242 |
 
 The audit fixed these items:
 
@@ -150,6 +150,7 @@ targets from a CSV or GeoJSON file.
 | Orbit from a CCSDS OPM or OMM | **Orbit / mass** › Import CCSDS OPM/OMM... | [Orbit files](../user-manual/orbit-files.md) | `tests/gui/test_ccsds_gui.py::test_an_import_on_a_spacecraft_page_reaches_the_scenario` | OK |
 | Sensors and actuators, faults | **Sensors / actuators** | [Attitude and hardware](../user-manual/attitude-and-hardware.md) | `tests/gui/test_sensor_actuator_editor.py` | OK |
 | Attitude control and the flight software mode | **Attitude control** | [Attitude and hardware](../user-manual/attitude-and-hardware.md) | `tests/gui/test_spacecraft_editor.py` | OK |
+| Attitude gains from bandwidth and damping | **Attitude control** › Gains from bandwidth and damping: Bandwidth, Damping ratio, Design on, Apply design | [Control margins](../../USER_MANUAL.md#gains-from-bandwidth-and-damping) | `tests/gui/test_gain_design.py` | OK |
 | Navigation error | **Attitude control** › Navigation error | [§12](../../USER_MANUAL.md#navigation-error) | `tests/gui/test_spacecraft_editor.py` | OK |
 | Power, propulsion, RF link, antenna pattern | **Power / propulsion / link budget** | [Power, link and data](../user-manual/power-link-and-data.md) | `tests/gui/test_spacecraft_editor.py` | OK |
 | Data handling and downlink | **Power / propulsion / link budget** › Data handling | [§14](../../USER_MANUAL.md#data-handling-and-the-downlink) | `tests/gui/test_data_handling_editor.py` | OK |

@@ -73,7 +73,7 @@ def test_the_step_from_13_to_14_only_sets_the_version():
     assert migrations.MIGRATIONS[13](json.loads(json.dumps(data))) == {**data, "schema_version": 14}
     changes: list = []
     migrated = migrations.migrate(json.loads(json.dumps(data)), changes)
-    assert changes == [] and migrated["schema_version"] == CURRENT_SCHEMA_VERSION == 14
+    assert changes == [] and migrated["schema_version"] == CURRENT_SCHEMA_VERSION
     assert {k: v for k, v in migrated.items() if k != "schema_version"} == \
         {k: v for k, v in data.items() if k != "schema_version"}
 

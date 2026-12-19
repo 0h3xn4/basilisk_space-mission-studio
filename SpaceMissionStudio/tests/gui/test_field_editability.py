@@ -348,6 +348,18 @@ def _without_the_model(scenario) -> None:
     scenario.spacecraft[0].thermal = None
 
 
+def _gain_design(scenario) -> None:
+    """Template 23's spacecraft (without its model, as :func:`_without_the_model`) with its gains worked
+    out from a bandwidth and a damping ratio (decision GD-1)."""
+    from spacemissionstudio.engine import control_gains
+    from spacemissionstudio.schema.scenario import ControlDesignConfig
+
+    _without_the_model(scenario)
+    sc = scenario.spacecraft[0]
+    sc.control_design = ControlDesignConfig(natural_frequency_hz=0.02, damping_ratio=0.8, inertia_axis="mean")
+    sc.control_params = dict(sc.control_params, **control_gains.design_gains(sc.control_design, sc.inertia_kg_m2))
+
+
 def _attitude_timeline(scenario) -> None:
     """Template 23's spacecraft (without its model, as :func:`_without_the_model`) on an attitude timeline
     of two entries (decision AT-1): first a pass of its station that points at the station and holds a
@@ -576,6 +588,8 @@ PAGES: dict[str, tuple] = {
           "ModelAnalysesConfig.samples")),
     "spacecraft_timeline": ("editor", "23", ("spacecraft 0",), _attitude_timeline,
          ("SpacecraftConfig.attitude_timeline", "AttitudeEntryConfig", "AttitudeTargetConfig")),
+    "spacecraft_gain_design": ("editor", "23", ("spacecraft 0",), _gain_design,
+         ("SpacecraftConfig.control_design", "ControlDesignConfig")),
     "spacecraft_05": ("editor", "05", ("spacecraft 1",), _third_spacecraft,
          ("SpacecraftConfig.phasing_keeping", "PhasingKeepingConfig")),
     "spacecraft_29": ("editor", "29", ("spacecraft 1",), _third_spacecraft_and_a_second_target,

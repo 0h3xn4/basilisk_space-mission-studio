@@ -231,3 +231,98 @@ def response_rows(responses: list[AxisResponse]) -> list[list[str]]:
     damping ratio [-], settling time [s], overshoot [%]."""
     return [[r.axis, f"{r.natural_frequency_hz:.3g}", f"{r.damping:.3g}", f"{r.settling_time_s:.4g}",
              f"{100.0 * r.overshoot:.3g}"] for r in responses]
+
+
+# -- The other way round: K and P from a bandwidth and a damping ratio (42 review I42-02 step 2) --
+#
+# The same small-angle loop, solved for the gains: K = 4 I w_n^2 and P = 2 zeta I w_n. K and P are scalars,
+# the same about every axis, so one moment of inertia is chosen to design on (DESIGN_AXES): the largest gives
+# every axis at least the bandwidth and the damping asked for, as the smaller axes come out faster and better
+# damped. The scenario keeps K and P, which the simulation applies; the design only says where they came from.
+
+#: The moments of inertia a design can be worked out for: the largest, the mean (trace / 3, as the default gains
+#: are scaled) or the smallest of the diagonal.
+DESIGN_AXES = ("largest", "mean", "smallest")
+#: Significant figures of the gains a design gives (the file keeps what the form shows).
+DESIGN_SIGNIFICANT_FIGURES = 6
+#: Relative difference above which stored gains no longer match their design.
+DESIGN_TOLERANCE = 1.0e-4  # [-]
+
+
+def design_inertia(inertia_kg_m2: list[float] | None, axis: str) -> float | None:
+    """The moment of inertia [kg*m^2] a design on ``axis`` (one of
+    :data:`DESIGN_AXES`) uses, from the diagonal of the row-major 3x3
+    inertia; None without an inertia or with a moment that is not
+    positive."""
+    if not inertia_kg_m2:
+        return None
+    moments = [float(inertia_kg_m2[k]) for k in (0, 4, 8)]
+    if not all(m > 0.0 for m in moments):
+        return None
+    if axis == "largest":
+        return max(moments)
+    if axis == "smallest":
+        return min(moments)
+    if axis == "mean":
+        return sum(moments) / 3.0
+    raise ValueError(f"inertia axis {axis!r} must be one of {DESIGN_AXES}")
+
+
+def gains_for(natural_frequency_hz: float, damping_ratio: float, inertia_kg_m2: float) -> dict[str, float]:
+    """K [N*m] and P [N*m*s] that give the small-angle loop about an axis
+    of moment of inertia ``I`` the natural frequency [Hz] and damping
+    ratio asked for, to :data:`DESIGN_SIGNIFICANT_FIGURES` figures. The
+    inverse of :func:`axis_response`."""
+    if not (natural_frequency_hz > 0.0 and damping_ratio > 0.0 and inertia_kg_m2 > 0.0):
+        raise ValueError("the natural frequency, the damping ratio and the moment of inertia must be positive")
+    w = 2.0 * math.pi * natural_frequency_hz  # [rad/s]
+    gain_k = 4.0 * inertia_kg_m2 * w * w  # [N*m]
+    gain_p = 2.0 * damping_ratio * inertia_kg_m2 * w  # [N*m*s]
+    figures = DESIGN_SIGNIFICANT_FIGURES
+    return {"K": float(f"{gain_k:.{figures}g}"), "P": float(f"{gain_p:.{figures}g}")}
+
+
+def design_gains(design, inertia_kg_m2: list[float] | None) -> dict[str, float] | None:
+    """K and P of a ``ControlDesignConfig`` (natural frequency, damping
+    ratio, inertia axis) for this inertia; None when the inertia gives no
+    moment to design on."""
+    moment = design_inertia(inertia_kg_m2, design.inertia_axis)
+    if moment is None:
+        return None
+    return gains_for(design.natural_frequency_hz, design.damping_ratio, moment)
+
+
+def design_mismatch(design, control_params: dict | None, inertia_kg_m2: list[float] | None) -> str | None:
+    """One sentence when the stored K or P no longer match what ``design``
+    gives for this inertia (the inertia changed, or a gain was edited by
+    hand), else None. K and P are what the simulation applies."""
+    if design is None:
+        return None
+    wanted = design_gains(design, inertia_kg_m2)
+    if wanted is None:
+        return None
+    params = control_params or {}
+    stored = {key: params.get(key) for key in ("K", "P")}
+    if all(isinstance(value, (int, float)) and not isinstance(value, bool)
+           and abs(float(value) - wanted[key]) <= DESIGN_TOLERANCE * abs(wanted[key])
+           for key, value in stored.items()):
+        return None
+    shown = ", ".join(f"{key} {value:.4g}" if isinstance(value, (int, float)) else f"{key} unset"
+                      for key, value in stored.items())
+    return (f"the attitude gains ({shown}) no longer match the bandwidth {design.natural_frequency_hz:.4g} Hz and "
+            f"damping {design.damping_ratio:.3g} they were worked out from (K {wanted['K']:.4g}, P {wanted['P']:.4g} "
+            "for the inertia now): the run applies the stored gains")
+
+
+def design_rows(design, inertia_kg_m2: list[float] | None) -> list[tuple[str, str, str]]:
+    """A design as rows of (label, value, unit) for a value sheet: what was
+    asked for, the moment of inertia it used and the gains it gives."""
+    rows = [("Bandwidth (natural frequency)", f"{design.natural_frequency_hz:.4g}", "Hz"),
+            ("Damping ratio", f"{design.damping_ratio:.3g}", ""),
+            ("Designed on", f"{design.inertia_axis} moment of inertia", "")]
+    moment = design_inertia(inertia_kg_m2, design.inertia_axis)
+    if moment is not None:
+        gains = gains_for(design.natural_frequency_hz, design.damping_ratio, moment)
+        rows += [("Moment of inertia", f"{moment:.4g}", "kg*m^2"), ("Attitude gain K", f"{gains['K']:.6g}", "N*m"),
+                 ("Rate gain P", f"{gains['P']:.6g}", "N*m*s")]
+    return rows

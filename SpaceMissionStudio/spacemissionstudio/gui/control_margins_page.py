@@ -38,6 +38,7 @@ from .analysis_staleness import scenario_key
 from .background_threads import start_detached
 from .data_table import DataTable, Row
 from .theme import set_role
+from . import units
 from .value_sheet import NoteList, ValueSheet, ValueTable
 from .widgets import ComboBox, DoubleSpinBox, EmptyState, connect_while_alive
 
@@ -121,6 +122,9 @@ class ControlMarginsPage(QWidget):
         self.status_label = set_role(QLabel(""), tone="secondary")
         self.status_label.setWordWrap(True)
         body.addWidget(self.status_label)
+        # The bandwidth and damping the gains were worked out from, when the spacecraft has a design (GD-1).
+        self.design_sheet = ValueSheet("Gains designed for")
+        body.addWidget(self.design_sheet)
         self.response_table = ValueTable(
             "What the gains give (small-angle loop)",
             ["Axis", "Natural frequency [Hz]", "Damping ratio", "Settling time [s]", "Overshoot [%]"],
@@ -188,6 +192,8 @@ class ControlMarginsPage(QWidget):
                                          f"{p.delay_margin_s:.4g}"] for p in prepared.predictions]
                                        if prepared else [])
         self.readout_notes.set_notes(prepared.notes if prepared else [])
+        self.design_sheet.set_rows(units.display_rows(prepared.design_rows) if prepared else [])
+        self.design_sheet.setVisible(bool(prepared and prepared.design_rows))
         self._update_enabled()
         self._show_result()
 
