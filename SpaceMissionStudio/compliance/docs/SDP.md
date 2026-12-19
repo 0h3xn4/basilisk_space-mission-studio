@@ -68,11 +68,12 @@ The objectives, in order:
 
 No project master schedule exists. Development is continuous and driven by
 the user's requests. Releases are made when the user decides, tagged, not
-signed (decision 11). The current release is 2.29.0, published on 2026-12-18; 2.25.0 was prepared on 2026-12-11 and never published.
+signed (decision 11). The current release is 2.30.0, prepared on 2026-12-19; 2.25.0 was prepared on 2026-12-11 and never published.
 The table gives each release with its date, newest first.
 
 | Release | Date | Contents |
 |---|---|---|
+| 2.30.0 | 2026-12-19 | Thermal you can follow and ideas from NASA's 42 (#500 to #519, #521, #523): the Solve monitor with live progress and Cancel, one Thermal workspace with the workflow strip and kept solves, the 3D views with readouts and one colour scale, the mesh workbench with triangles, face sizes and kept Generate choices (thermal section version 6); Sun-tracking solar arrays, links between two terminals with Doppler and template 49, the attitude timeline, libration-point orbits and template 50 (scenario schema versions 11 to 14); Results › Sky View, Results › Relative Motion, wheel imbalance jitter in the pointing budget, the attitude gains read-out, control margins and actuator sizing; the workspace kit, the rail order and the Model, Comms and Attitude areas; a closed 3D model editor that does not wait for its job; CI shards by measured time. Minor release. |
 | 2.29.0 | 2026-12-18 | Meshed thermal, the 3D model editor and flight software in the app (#482 to #499): meshed thermal nodes with a banded temperature map, Generate always meshing through a dialog with a live preview, templates 33, 34 and 48 meshed; the worst case per node with review margins, cases at their own epoch, beta angle or attitude, and opt-in ray-traced radiation (thermal section version 5); placement, groups, multiple selection, measuring, the mass report and STL, glTF and STEP import in the 3D model editor; the exported flight software built in the app, the live SIL panel with Stop above, SIL run records with offline replay and the timing tab; Home in about 1 s; every value a template sets in a form row and Help › Template files; lifetime against altitude on the End of Life page; the meshed thermal solver kept off the BLAS thread pool; the Generate dialog's preview stopped when it closes; the release Windows smoke test stopped from outside. Minor release. |
 | 2.28.0 | 2026-12-17 | Templates closer to real missions and a quicker Home (#468 to #480): datasheet sensors, four-wheel pyramids, degree-80 gravity and real power loads in 14 templates and the spacecraft presets; thermal models on templates 23, 26, 35 and 36; template 48 with a 39-node thermal model; Home with Continue, pins, a filter and the recovered-work card; the visual sweep fixes VS-01 to VS-17; one spacing grid, one Export menu on Results › Plots, a plasma scale for temperatures and commands in sentence case; the theme-switch crash fixed; the release guard without Issues. Minor release. |
 | 2.27.0 | 2026-12-16 | Thermal, flight software and the 3D model editor (#452 to #465): Thermal and Software areas on the navigation rail; Run › Thermal solves the edited thermal model, and the thermal editor shows the values the solver uses; SIL failure reports, readable signal names and debug mode; undo and redo, part picking and standard views in the 3D model editor; typed units in every number field; a 3D model for every template spacecraft, which sets its mass properties; the visual comfort fixes and a Dim theme; records as one file per change and the release guard. |
@@ -190,7 +191,7 @@ Incremental development on the `develop` line.
 - **Versioning:** semantic version (`MAJOR.MINOR.PATCH`) in
   `spacemissionstudio/__init__.py`, `pyproject.toml` and the Inno Setup
   script, set at release (`docs/developer/releasing.md`); the current
-  release is 2.29.0, and the code is at 2.29.0.
+  release is 2.30.0, and the code is at 2.30.0.
 - **Processes covered:**
   - requirements: SRS;
   - design: SDD;
