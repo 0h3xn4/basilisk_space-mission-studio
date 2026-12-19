@@ -331,6 +331,36 @@ def test_a_window_saved_on_a_screen_that_is_gone_opens_on_the_main_window(window
     assert abs(centre.x() - middle.x()) <= 4 and abs(centre.y() - middle.y()) <= 4  # [px] the frame's margins
 
 
+def test_a_window_qt_enlarges_at_show_is_centred_again(qtbot):
+    """A view whose minimum is larger once it shows (on Windows, fonts the
+    window knows only then) is centred again after Qt enlarged it, not left
+    off centre by half the growth."""
+    from PySide6.QtWidgets import QVBoxLayout, QWidget
+
+    from spacemissionstudio.gui.breakout import Breakouts
+
+    class Growing(QWidget):
+        def showEvent(self, event):  # noqa: N802 (Qt's name)
+            self.setMinimumWidth(self.width() + 118)  # [px] as the Thermal window grew on Windows CI
+            super().showEvent(event)
+
+    owner = QWidget()
+    qtbot.addWidget(owner)
+    view = Growing()
+    QVBoxLayout(owner).addWidget(view)
+    owner.resize(700, 500)  # [px]
+    owner.show()
+    breakouts = Breakouts(owner)
+    breakouts.register("growing", view, "Growing")
+    try:
+        window = breakouts.detach("growing")
+        assert window.width() == window.minimumWidth()  # Qt did enlarge it at show
+        centre, middle = window.geometry().center(), owner.frameGeometry().center()
+        assert abs(centre.x() - middle.x()) <= 4 and abs(centre.y() - middle.y()) <= 4  # [px] the frame's margins
+    finally:
+        breakouts.attach("growing")
+
+
 def test_on_wayland_only_the_size_is_used(window, monkeypatch):
     """Wayland ignores a window's position: the saved size is kept, the
     compositor places the window."""

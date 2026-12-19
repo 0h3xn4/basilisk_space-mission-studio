@@ -115,6 +115,7 @@ from .main_window_exports import ExportsMixin
 from .main_window_document import DocumentMixin
 from .main_window_run_views import RunViewsMixin
 from .main_window_run import RunMixin
+from .main_window_thermal import ThermalMixin
 from .main_window_support import (_in_budgets, _is_template, _HISTORY_SETTLE_MS,
                                  _AUTOSAVE_INTERVAL_MS, _NO_SCENARIO_OPEN, _NO_RUN_GOING, _NO_RUN_SHOWN, _LAYOUT_VERSION,
                                  _join_finished_worker)
@@ -128,7 +129,7 @@ from .main_window_support import (  # noqa: E402, F401
     _INSPECTOR_MIN_SCREEN_PX, _retire_worker, events_summary, get_log_file_path)
 
 
-class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMixin, QMainWindow):
+class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMixin, ThermalMixin, QMainWindow):
     def __init__(self, prompt_startup_fetch: bool = True, check_autosave_recovery: bool = True, *,
                  defer_areas: bool = False):
         """``defer_areas``: show Home first and build the other areas once
@@ -608,9 +609,9 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.run_views.addTab(self.pipeline_view, "Pipeline")
         self.run_views.addTab(self.history_view, "History")
         self.run_views.addTab(self.log_widget, "Log")
-        # Thermal (thermal review TH-02): one page in Run, where it is solved, in Results, before Compare,
-        # where every other result is, and in the Thermal area's Analysis (review R2). It moves to the place
-        # shown (gui.shared_tab).
+        # Thermal (thermal review TH-02): one page in Run, in Results, before Compare, where every other result
+        # is, and in the Thermal area's Solve, Results and Studies (review R2, thermal coherence S2). It moves to
+        # the place shown (gui.shared_tab). The area also shows the thermal model editor (Model, Cases).
         self.thermal_workspace = ThermalWorkspace()
         self.thermal_tab = SharedTab(self.thermal_widget, "Thermal",
                                      [(self.run_views, self.run_views.indexOf(self.plan_scroll)),
@@ -621,6 +622,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.thermal_workspace.analysis_requested.connect(self._move_thermal_to_workspace)
         self.thermal_workspace.models_page.edit_requested.connect(self.open_thermal_model)
         self.thermal_tab.moved.connect(self.thermal_workspace.refresh_tab_bars)
+        self._wire_thermal_workspace()  # its strip, its next step, the kept solves (gui.main_window_thermal)
         # The Budgets area (System Budget Studio merge, phase 1): the equipment list,
         # the power and mass budgets, and the propellant budget, moved from Run › Budget (Q3).
         self.budgets_views = BudgetsViews()
@@ -1251,6 +1253,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.shell.page("reports").add_command(self.reproduce_bundle_action)
 
         self.shell.area_changed.connect(self._on_area_changed)
+        self.shell.area_changed.connect(self._on_thermal_area_left)  # the thermal editor back in its form
+        self.run_action.changed.connect(self._thermal_strip_later)  # Run on or off: the strip's Run and solve
         self.shell.area_changed.connect(self.budgets_views.refresh_if_stale)  # computed when shown
         # View > Own Windows > Open in own window follows the view shown.
         self.shell.area_changed.connect(self._refresh_breakout_commands)
@@ -1265,7 +1269,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             connect_while_alive(tabs.currentChanged, self._refresh_breadcrumbs)
         for workspace in (self.thermal_workspace, self.software_workspace):
             workspace.tree.currentItemChanged.connect(self._refresh_breadcrumbs)
-        # The thermal page's own tab bar: hidden on Thermal › Analysis (the list names its tabs), shown elsewhere.
+        # The thermal page's own tab bar: hidden in the Thermal area (the list names its tabs), shown elsewhere.
         self.breakouts.changed.connect(self.thermal_workspace.refresh_tab_bars)
         self.load_scenario_widget.learn_hidden.connect(self.settings_page.refresh_home_choices)
         self.settings_page.learn_shown_changed.connect(self.load_scenario_widget.show_learn)
@@ -1763,7 +1767,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.show_panel(self.problems_dock)
 
     # -- views in a window of their own (gui.breakout) ------------------------------------------
-    _BREAKOUT_TIP = ("Open the view shown (Results › 3D View, Run › Thermal or Budgets) in a window of its own, "
+    _BREAKOUT_TIP = ("Open the view shown (Results › 3D View, the thermal page or Budgets) in a window of its own, "
                      "or bring it back to the main window. Closing its window brings it back too. The 3D View's "
                      "2D map has its own command.")
     # The area whose commands a view's window carries besides the global ones (Ctrl+K, Ctrl+S, Ctrl+R, ...).
@@ -2245,8 +2249,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         return entries
 
     def _move_thermal_to_workspace(self) -> None:
-        """Thermal › Analysis picked: the thermal page comes there now, so
-        the list's sections show its tabs."""
+        """Thermal › Solve, Results or Studies picked: the thermal page comes
+        there now, so the list's nodes show its tabs."""
         self.thermal_tab.move_to(self.thermal_workspace.analysis_holder)
 
     def _prepare_sil_run(self) -> None:
@@ -2256,16 +2260,18 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.show_view(self.run_page)
 
     def open_thermal_model(self, name: str = "") -> None:
-        """Spacecraft ``name``'s thermal model: Scenario › Spacecraft ›
-        (name) › Thermal model. Without such a spacecraft (Run › Thermal's
-        empty state before a run, TH-08): the first one that has a thermal
-        model, else the first one."""
+        """Spacecraft ``name``'s thermal model: Thermal › Model (thermal
+        coherence review TC-07: it left for the Scenario area, where
+        Scenario › Spacecraft › (name) › Thermal model still shows it).
+        Without such a spacecraft (the thermal page's empty state before a
+        run, TH-08): the first one that has a thermal model, else the
+        first one."""
         configs = self.scenario_editor.spacecraft_list.to_list()
         names = [config.name for config in configs]
         if name not in names:
             name = next((config.name for config in configs if config.thermal is not None), names[0] if names else "")
-        self.shell.show_area("scenario")
-        self.scenario_editor.show_thermal_model(name)
+        self.shell.show_area("thermal")
+        self.thermal_workspace.show_model(name)
 
     def _on_thermal_solve_state(self, state: str, text: str) -> None:
         """A thermal solve's state in the status bar; a toast when it ends
@@ -2277,16 +2283,15 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             show_toast(self, text, kind=kind)
 
     def show_thermal_results(self) -> None:
-        """Results › Thermal: the thermal page, in the Results area."""
-        self.thermal_tab.move_to(self.results_views)
-        self.show_view(self.thermal_widget)
+        """Thermal › Results: the thermal page's results, in the Thermal area
+        (thermal coherence review TC-07; Results › Thermal is the same page)."""
+        self.shell.show_area("thermal")
+        self.thermal_workspace.tree.setCurrentItem(self.thermal_workspace.analysis_item)
 
     def _solve_thermal_from_palette(self) -> None:
-        """The thermal page, solving when Solve is on there (its tooltip
-        says why when it is off)."""
-        self.show_view(self.thermal_widget)
-        if self.thermal_widget.solve_button.isEnabled():
-            self.thermal_widget.solve_button.click()
+        """Thermal › Solve, solving when Solve is on there (its tooltip says
+        why when it is off)."""
+        self.do_thermal_step("solve")
 
     def show_settings(self, section: str = "") -> None:
         """The Settings area, at ``section`` ("keyboard", "appearance", ...)."""
@@ -2418,7 +2423,9 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             scenario, self._current_path.parent if self._current_path else None)
         self.flight_software_widget.set_base_dir(self._current_path.parent if self._current_path else None)
         self.flight_software_widget.set_scenario(scenario)
-        self.thermal_workspace.set_scenario(scenario)  # Thermal › Thermal model's table
+        # Thermal › Overview's table, Model's spacecraft and the workflow strip (thermal coherence S2).
+        self.thermal_workspace.set_scenario(scenario, problems=scenario is None and self._scenario_open)
+        self._thermal_strip_later()
         # Run > Pipeline builds it without a run when the page shows (TR-R2-17).
         self.pipeline_view.set_scenario(scenario, str(self._current_path.parent) if self._current_path else None)
         self._update_monte_carlo_tab(scenario)
