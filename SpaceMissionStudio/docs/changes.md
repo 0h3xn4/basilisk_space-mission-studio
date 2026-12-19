@@ -17,6 +17,32 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-19: template 32 checks its star tracker for blinding (42 review I42-18, PR #513, decision SKY-8)
+
+**Only template 32 changes, and only by new outputs: no number it gave
+before moves.** Burki asked (2026-12-19) for exclusion angles on template
+32's star tracker, so Results › Sky View and the sensor blinding
+analysis have an example. The star tracker `st-1` gets
+`exclusion_sun_deg` 30, `exclusion_earth_deg` 20,
+`exclusion_moon_deg` 10 and `earth_atmosphere_km` 100, and
+`model_analyses.sensor_blinding` is turned on.
+
+- New series: `smallsat-1.blinding.st-1` and
+  `smallsat-1.blinding.all_star_trackers`. New events: four blinding
+  events (the run had one eclipse event, it now has five).
+- Before: no blinding output. After: `st-1` is blinded by the Earth's
+  limb for 48.3 % of the orbit (48.7 min), never by the Sun or the Moon.
+  Results › Sky View gives the same 48.3 %.
+- Every other series of template 32 is unchanged (the run already
+  recorded the Sun and the Moon for its other model analyses). The
+  template's saved text and `scenario_sha256` change
+  (`tests/data/scenario_hashes.json`, one entry), and its golden file is
+  rewritten (`scripts/update_golden_outputs.py --write 32_`: three
+  differences, all additions).
+- Checked with `tests/test_golden_outputs.py`,
+  `tests/test_template_claims.py`, `tests/test_scenario_hashes.py` and
+  the full suite.
+
 ## 2026-12-18: schema version 14, libration-point orbits (42 review I42-12, decisions LP-1 to LP-14)
 
 **No number changes for a scenario without a libration-point orbit**

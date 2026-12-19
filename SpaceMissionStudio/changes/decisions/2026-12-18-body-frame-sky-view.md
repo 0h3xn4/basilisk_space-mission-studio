@@ -48,3 +48,10 @@
   field of view, the share with the lit Sun inside it (coarse sun
   sensors). Rationale: the two views give the same numbers for the
   same run.
+- **SKY-8. Template 32's star tracker has exclusion angles, and the
+  template runs the sensor blinding analysis** (Burki, 2026-12-19: "Add
+  them to 32"): Sun 30°, the Earth's limb 20° with 100 km of atmosphere,
+  the Moon 10°, common values for a small-satellite star tracker. Only
+  new outputs: the blinding series and events (`docs/changes.md`).
+  Rationale: the Sky View and the blinding analysis need an example
+  with exclusion cones; no template had one.

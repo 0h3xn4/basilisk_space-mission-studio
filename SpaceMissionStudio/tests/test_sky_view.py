@@ -138,6 +138,8 @@ def _scenario(**exclusions):
     scenario = load_scenario(_TEMPLATE)
     sc = scenario.spacecraft[0]
     tracker = next(sensor for sensor in sc.sensors if sensor.kind == "star_tracker")
+    for name in ("exclusion_sun_deg", "exclusion_earth_deg", "exclusion_moon_deg", "earth_atmosphere_km"):
+        setattr(tracker.mount, name, None)  # the template's own angles off: each test sets its own
     for name, value in exclusions.items():
         setattr(tracker.mount, name, value)
     return scenario

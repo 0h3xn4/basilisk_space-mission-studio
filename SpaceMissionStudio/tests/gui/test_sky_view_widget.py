@@ -51,6 +51,8 @@ def _scenario():
     tracker = next(sensor for sensor in scenario.spacecraft[0].sensors if sensor.kind == "star_tracker")
     tracker.mount.exclusion_sun_deg = 30.0  # [deg]
     tracker.mount.exclusion_earth_deg = 20.0  # [deg]
+    tracker.mount.exclusion_moon_deg = None
+    tracker.mount.earth_atmosphere_km = None
     return scenario
 
 

@@ -12,4 +12,12 @@
   the lit Sun in each field of view, and whether each item is blinded at
   the time shown. A click on a path moves the time cursor. When the run
   did not record the Sun or the Moon, the view computes them (ERFA). No
-  file format, run result or simulation changes.
+  file format or simulation changes.
+
+### Changed
+
+- **Template 32 checks its star tracker for blinding** (decision
+  SKY-8). The star tracker has exclusion angles (Sun 30°, Earth limb 20°
+  with 100 km of atmosphere, Moon 10°) and the template runs the sensor
+  blinding analysis: the tracker is blinded by the Earth for 48.3 % of
+  the orbit. Only new outputs; `docs/changes.md` has the entry.
