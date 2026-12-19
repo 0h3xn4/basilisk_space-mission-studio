@@ -405,7 +405,7 @@ category, or choose the template that you need:
 | Orbits and orbit keeping | 39, 42, 45, 18, 03, 40, 04, 05, 24, 29 | An orbit from a TLE or a state vector; drag from a tabular atmosphere and the lifetime; the Sun at the 95th percentile over a run past 104 days; station keeping against drag (low orbit) and drift (geostationary); continuous low thrust; a Walker constellation; a formation held by two different control laws; a passively safe formation in relative orbital elements |
 | Maneuvers and Mission Sequence | 08, 16, 46 | Mission Sequences: an impulsive burn, a Lambert transfer; assignments, a loop, a check and a script block |
 | Attitude and control | 06, 07, 41, 15, 10, 11, 17, 12, 13, 14, 47, 21 | Attitude control, ideal and with real hardware; velocity pointing with a magnetometer and navigation errors; pointing at the Moon; gravity-gradient torque; thrusters for pointing and the propellant they use; unloading wheels with thrusters or torque rods; finding the Sun with sun sensors; sensor faults; surface torques from a facet model |
-| Power, communications and data | 19, 26 | Power and a radio link working together; data from instrument to ground |
+| Power, communications and data | 19, 26, 49 | Power and a radio link working together; data from instrument to ground; links through a relay, with Doppler |
 | Spacecraft model, thermal and budgets | 28, 43, 32, 38, 27, 20, 33, 34, 48 | A 3D model and the mass properties from its parts; cylinders, spheres and an imported mesh; equipment mounted, with fields of view, a plume and the mass budget checked; an equipment list with the power, mass, pointing and propellant budgets; flexible wings swinging in a turn; sensor and wheel-motor temperatures; a thermal model in hot, cold and safe-mode cases; flexible arrays in the thermal model; a detailed 39-node thermal model with begin- and end-of-life cases |
 | Operations planning | 35, 36 | A week of planned operations: targets, passes and calibrations scheduled against the battery, the memory and a contact budget, flown and checked in the simulation; three spacecraft sharing two stations |
 | Uncertainty (Monte Carlo) | 09, 25, 37, 44 | Monte Carlo batches: mass, orbit insertion, drag; requirements, statistics and sensitivity; attitude, inertia, body rate, SRP and density |
@@ -683,6 +683,8 @@ The **menu bar** at the top holds every command:
 | **Run** | **Run**, **Cancel run**, **Run Mode**, **Live plot**, **End of Life**, **Budget**, **Design Checks**, **Thermal**, **Plan**, **Open Monte Carlo results...** and **Run this case** (`Ctrl+Shift+R`, [Run one case again](#run-one-case-again)) |
 | **Tools** | **3D Model...**, **Flight Software**, three submenus (below), **Link budget at a geometry...** ([Data handling and the downlink](#data-handling-and-the-downlink)), **Check a CCSDS file...**, **Reference Data...**, **Check reference data** and **Space-weather file of the run** ([Environment](#environment)) |
 | **Help** | **User Manual**, **How SpaceMissionStudio Computes** (the way from a scenario to a number), **PDF documents** (the folder of the PDF editions that the installer put on this computer), **Template files** (the folder of the built-in templates and the sample files they use, such as the camera mesh of template 43), **Keyboard shortcuts**, **Third-party licences...** and **About SpaceMissionStudio** (a small window with the version, the Basilisk version, the licence, and buttons for the third-party licences and this manual) |
+
+![The Help menu open on Home, with Template files highlighted between PDF documents and Keyboard shortcuts](docs/images/help_menu.png)
 
 The submenus of **Tools**:
 
@@ -2753,6 +2755,9 @@ swings, and its motion pushes back on the attitude.
 | First mode, Damping ratio | The panel's first bending frequency with the spacecraft held still, and its damping as a fraction of critical |
 | Initial deflection, Initial rate | The hinge angle and rate at the start; positive turns the tip toward the cell side |
 | Generates power | Whether the panel's cells feed the power budget |
+| Drive | **fixed** (the default) or **Sun tracking**: see "Sun-tracking arrays" below |
+| Drive max rate | The fastest the drive turns, in deg/s (0.5 by default) |
+| Drive initial angle | The drive's angle at the start, about "Extends toward" (right hand); a fixed array is held turned by it |
 
 * **Dry mass includes the arrays.** The hub gets the remaining mass.
   Set the inertia of the spacecraft to that of the hub alone. The
@@ -2777,8 +2782,45 @@ The run records `<sc>.solar_array.<array>.deflection` and
 `.deflection_rate`, and `.power` for a panel that generates power.
 Template 27 shows all of it.
 
+#### Sun-tracking arrays
+
+Set **Drive** to **Sun tracking** to put a solar array drive at the root
+of the array. The drive turns the array about "Extends toward", so that
+its cell side faces the Sun as well as one axis allows. The array still
+bends on its hinge. The drive:
+
+* turns the short way, and never faster than **Drive max rate**. It
+  turns without end stops (a slip ring);
+* uses the true direction of the Sun, also in eclipse, whatever the
+  attitude control does;
+* stops while the Sun is within 0.5 deg of its axis, where no angle is
+  better than another;
+* pushes back on the spacecraft as it turns.
+
+One axis cannot always face the Sun. The smallest angle from the cells
+to the Sun is 90 deg less the angle between the Sun and the axis. To get
+the most power, turn the spacecraft so that the axis is across the Sun
+line. An example is an axis along the orbit normal at a low beta angle.
+
+A **fixed** drive with a **Drive initial angle** holds the array turned
+by that angle, for example to set a canted array. With **fixed** and 0
+(the defaults), the array is as before, and the file does not change.
+
+For an array with a drive, the run also records
+`<sc>.solar_array.<array>.drive_angle`, from -180 to 180 deg. For a
+Sun-tracking array, it records `.sun_angle`, the angle between the cell
+side and the Sun. Both are in the **Attitude** plots. The power, and the thermal model's faces of
+the array, follow the turned panel. Long runs carry the drive angle from
+segment to segment. The 3D view shows the model as built: its parts do
+not turn with the drive (or bend with the hinge).
+
+Sun-tracking arrays need `sun` in the third bodies of the gravity, and
+files that use a drive need SpaceMissionStudio 2.30.0 or later (schema
+version 11).
+
 Not modelled: more than one mode for each panel, twist, and panels that
-deploy or move by a motor during the run.
+deploy during the run. Nor are two-axis drives, end stops, and the
+drive's own power draw.
 
 ### Navigation error
 
@@ -3177,6 +3219,54 @@ narrower than the beam of the model (120° wide at half power for
 6 dBi). A datasheet table is better. The app does not use the
 antenna model of Basilisk (`simpleAntenna`). It needs a directivity
 above 9 dB, and a patch does not have one.
+
+### Links between two terminals
+
+A **link** joins two terminals. It can join two spacecraft (a
+crosslink), a spacecraft and a ground station (a downlink), or a ground
+station and a spacecraft (an uplink). Add links on the **Links** page of the
+**Scenario** area, under **Ground stations**. A link has its own radio:
+frequency, power, both antenna gains, noise temperature, data rate and
+losses. It does not use the spacecraft's RF link budget.
+
+After the run, the app computes these series for each link from the
+recorded positions and velocities:
+
+| Series | Unit | What it is |
+|---|---|---|
+| `link.<name>.range` | m | The distance the signal travels |
+| `link.<name>.range_rate` | m/s | How fast the range grows |
+| `link.<name>.light_time` | s | The one-way travel time of the signal |
+| `link.<name>.doppler` | Hz | The received frequency minus the transmitted frequency |
+| `link.<name>.doppler_rate` | Hz/s | How fast the Doppler shift changes |
+| `link.<name>.in_view` | - | 1 while the two ends see each other |
+| `link.<name>.margin` | dB | The Eb/N0 margin while in view |
+| `link.<name>.link_closed` | - | 1 while in view with enough margin |
+| `link.<name>.data_volume` | bit | The data sent so far while the link closes |
+
+* **Light time** takes the transmitter where it was when it sent the
+  signal. Untick it to use both ends at the same time.
+* A ground end is in view during the passes of its station, above its
+  elevation mask.
+* Between two spacecraft, the central body blocks the ray. **Grazing
+  altitude** makes the ray clear the surface by that height, for example
+  100 km of atmosphere.
+* **Occulting bodies** block the ray too. Choose them from the third
+  bodies of the propagation setup, for example the Moon.
+* A link closes when it is in view and its margin is at least
+  `link.required_margin_db`.
+
+The **Plots** catalog shows each link's series under `Link <name>`.
+Template 49 shows a relay in geostationary orbit, a formation crosslink
+and an uplink. See
+[RF link, data handling and power](docs/models/link-data-and-power.md#links-between-two-terminals)
+for the equations.
+
+Not modelled:
+
+- antenna pointing and patterns on a link (the gains are fixed);
+- relativistic Doppler terms (about 1 Hz at S band in low Earth orbit);
+- data that a relay stores and forwards: each link counts its own data.
 
 ### Operations planning
 

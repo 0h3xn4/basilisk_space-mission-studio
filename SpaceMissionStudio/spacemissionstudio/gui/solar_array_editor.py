@@ -23,12 +23,17 @@
 from __future__ import annotations
 
 
-from PySide6.QtWidgets import QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QStyledItemDelegate, QWidget
 
-from ..schema.scenario import SolarArrayConfig
+from ..schema.scenario import DEFAULT_DRIVE_MAX_RATE_DEG_S, SolarArrayConfig
 from .data_handling_editor import _TableEditor
+from .widgets import ComboBox
 
-# (header, attribute, kind): "text", "number", "vector" ("x, y, z") or "yesno"
+# How a drive (SolarArrayConfig.drive, schema 11) reads in the table: words, not the file's identifiers.
+_DRIVE_TEXT = {"fixed": "fixed", "sun_tracking": "Sun tracking"}  # a test checks it covers SOLAR_ARRAY_DRIVES
+
+# (header, attribute, kind): "text", "number", "vector" ("x, y, z"), "yesno" or "drive"
 _COLUMNS = (
     ("Name", "name", "text"),
     ("Mass [kg]", "mass_kg", "number"),
@@ -42,7 +47,28 @@ _COLUMNS = (
     ("Initial deflection [deg]", "initial_deflection_deg", "number"),
     ("Initial rate [deg/s]", "initial_rate_deg_s", "number"),
     ("Generates power", "generates_power", "yesno"),
+    ("Drive", "drive", "drive"),
+    ("Drive max rate [deg/s]", "drive_max_rate_deg_s", "number"),
+    ("Drive initial angle [deg]", "drive_initial_angle_deg", "number"),
 )
+
+
+class _DriveDelegate(QStyledItemDelegate):
+    """The Drive cell's editor: a list of the drives, in words (FA-25: a
+    choice field offers its values)."""
+
+    def createEditor(self, parent, option, index):  # noqa: N802 -- Qt API name
+        combo = ComboBox(parent)
+        for drive, words in _DRIVE_TEXT.items():
+            combo.addItem(words, drive)  # the words shown, the file's identifier as the item's data
+        return combo
+
+    def setEditorData(self, editor, index) -> None:  # noqa: N802 -- Qt API name
+        found = editor.findText(str(index.data(Qt.ItemDataRole.EditRole) or ""), Qt.MatchFlag.MatchFixedString)
+        editor.setCurrentIndex(max(found, 0))
+
+    def setModelData(self, editor, model, index) -> None:  # noqa: N802 -- Qt API name
+        model.setData(index, editor.currentText())
 
 
 class SolarArrayTableWidget(_TableEditor):
@@ -51,10 +77,14 @@ class SolarArrayTableWidget(_TableEditor):
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__([header for header, _, _ in _COLUMNS], parent)
+        self._drive_delegate = _DriveDelegate(self.table)
+        self.table.setItemDelegateForColumn([kind for _, _, kind in _COLUMNS].index("drive"), self._drive_delegate)
         self.table.setToolTip(
             "Each array is a flat panel on a spring-damper hinge at its root. First mode: its first bending "
             "frequency with the spacecraft held fixed, from the array's structural analysis. Mass is part of "
-            "the dry mass; the inertia above is the body's without the arrays.")
+            "the dry mass; the inertia above is the body's without the arrays. Drive: \"Sun tracking\" turns "
+            "the array about the direction it extends toward, so its cell side faces the Sun as well as one axis "
+            "allows, at no more than the drive's max rate; \"fixed\" holds it at the drive's initial angle.")
 
     def from_list(self, arrays: list[SolarArrayConfig]) -> None:
         self.table.setRowCount(0)
@@ -66,6 +96,8 @@ class SolarArrayTableWidget(_TableEditor):
                     texts.append(", ".join(f"{v:g}" for v in value))
                 elif kind == "yesno":
                     texts.append("yes" if value else "no")
+                elif kind == "drive":
+                    texts.append(_DRIVE_TEXT.get(value, value))
                 elif kind == "number":
                     texts.append(f"{value:g}")
                 else:
@@ -87,6 +119,12 @@ class SolarArrayTableWidget(_TableEditor):
                     if text.lower() not in ("yes", "no"):
                         raise ValueError(f"Solar array row {row + 1}: {header} {text!r} must be yes or no")
                     values[attribute] = text.lower() == "yes"
+                elif kind == "drive":
+                    found = [key for key, words in _DRIVE_TEXT.items() if text.lower() in (words.lower(), key)]
+                    if not found:
+                        raise ValueError(f"Solar array row {row + 1}: {header} {text!r} must be "
+                                         f"{' or '.join(_DRIVE_TEXT.values())}")
+                    values[attribute] = found[0]
                 else:
                     parts = [p.strip() for p in text.split(",")]
                     try:
@@ -104,4 +142,4 @@ class SolarArrayTableWidget(_TableEditor):
         number = self.table.rowCount() + 1
         sign = 1 if number % 2 else -1
         self._append_row([f"wing-{number}", "5", "1.2", "0.6", f"0, {0.4 * sign:g}, 0", f"0, {sign}, 0", "0, 0, 1",
-                          "1", "0.01", "0", "0", "yes"])
+                          "1", "0.01", "0", "0", "yes", "fixed", f"{DEFAULT_DRIVE_MAX_RATE_DEG_S:g}", "0"])

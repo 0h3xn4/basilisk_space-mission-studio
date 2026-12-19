@@ -48,7 +48,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from . import sparse
+from . import progress, sparse
 from .network import ZERO_C_K, Network
 
 SIGMA = 5.670374419e-8  # [W/(m^2*K^4)] Stefan-Boltzmann, CODATA 2018
@@ -484,6 +484,13 @@ def _periodic_start(network: Network, loads_: Loads, start_s: float, period_s: f
         rho = _contraction(means)
         residual = change / (1.0 - rho) if rho is not None else change
         on = run.heater_on[-1]
+        if np.isfinite(residual):
+            left = f"{residual:.3g} K left to go"
+        else:
+            left = "restarted after the jump ahead, nothing to compare with yet" if jump["last"] is not None and \
+                len(means) == 1 else "nothing to compare with yet"
+        progress.report(progress.ORBIT, f"orbit {count} of at most {max_orbits}: {left} (tolerance {tolerance_k:g} K)",
+                        orbit=count, max_orbits=max_orbits, residual_k=residual, tolerance_k=tolerance_k)
         if residual < tolerance_k and before is not None and (rho is not None or count >= max_orbits):
             return end, on, (run.temperature_k[-2], float(orbit[-1] - orbit[-2])), \
                 Periodic(count, residual, True, period_s)
@@ -491,6 +498,8 @@ def _periodic_start(network: Network, loads_: Loads, start_s: float, period_s: f
         if step is not None:
             t0, before = end.copy(), None
             named.jump(t0, judged, step)  # a jump: the next orbit restarts its BDF2 history
+            progress.report(progress.STAGE, f"jumping ahead along the slow drift: up to {float(np.max(np.abs(step))):.3g} K "
+                            "(extrapolated from the last orbits)")
             jump["last"] = step
             means.clear()
         else:  # a plain orbit, carrying the BDF2 history
@@ -622,16 +631,19 @@ def solve(network: Network, loads_: Loads, solver, period_s: float, start_s: flo
         window = grid(start_s, end_s, solver.time_step_s)
         t0 = steady_state(network, loads_.at(window).mean(axis=0), loads_.emission_w_k4)
     else:
+        progress.report(progress.STAGE, "finding the orbit-periodic start")
         t0, on, before, periodic = _periodic_start(network, loads_, start_s, period_s, solver.time_step_s,
                                                    solver.tolerance_k, solver.max_orbits, fixed_heaters, warm)
         if not periodic.converged:
             warnings.append(f"the orbit-periodic start did not converge in {periodic.orbits} orbits "
                             f"(last change {periodic.residual_k:.3g} K); raise max_orbits")
     times = grid(start_s, end_s, solver.time_step_s, loads_.breaks_s)
+    progress.report(progress.STAGE, f"solving the run window ({len(times) - 1} steps of {solver.time_step_s:g} s)")
     run = integrate(network, loads_, times, t0, on, fixed_heaters, before)
     residual, throughput = energy_balance(network, loads_, run, fixed_heaters)
     check = None
     if step_check:
+        progress.report(progress.STAGE, "checking the time step (solving again with half the step)")
         half_before = None if before is None else (before[0], before[1])
         half = integrate(network, loads_, grid(start_s, end_s, solver.time_step_s / 2.0, loads_.breaks_s), t0, on,
                          fixed_heaters,
@@ -657,12 +669,17 @@ def size_heater(network: Network, loads_: Loads, solver, period_s: float, heater
     def margin(power: float) -> float:
         """The node's coldest temperature less its setpoint [K] with the
         heater at ``power``, warm-started from the previous evaluation."""
-        sol = solve(network, loads_, solver, span, start_s, start_s + span, step_check=False,
-                    fixed_heaters={heater_name: power}, warm=state.get("warm"))
+        with progress.quiet():  # its own orbits and stages are not news; its step is (below)
+            sol = solve(network, loads_, solver, span, start_s, start_s + span, step_check=False,
+                        fixed_heaters={heater_name: power}, warm=state.get("warm"))
         run = sol.integration
         state["warm"] = (run.temperature_k[-1], run.heater_on[-1], (run.temperature_k[-2],
                                                                      float(run.time_s[-1] - run.time_s[-2])))
-        return float(np.min(heater.sense(run.temperature_k))) - heater.on_k
+        found = float(np.min(heater.sense(run.temperature_k))) - heater.on_k
+        state["steps"] = state.get("steps", 0) + 1
+        progress.report(progress.SIZING, f"sizing heater {heater_name}, step {state['steps']}: {power:.2f} W keeps "
+                        f"it {found:+.3f} K from its 'on' setpoint", heater=heater_name, power_w=power, margin_k=found)
+        return found
 
     low, f_low = 0.0, margin(0.0)
     if f_low >= 0.0:

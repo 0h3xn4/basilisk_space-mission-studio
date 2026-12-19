@@ -169,11 +169,8 @@ def _carry_state(segment: Scenario, service, result: ResultSet) -> dict[str, flo
             stored_j = float(handle.battery_module.batPowerOutMsg.read().storageLevel)  # [J]
             sc.power.battery_initial_soc = min(1.0, max(0.0, stored_j / (sc.power.battery_capacity_wh * 3600.0)))
         if handle.solar_arrays is not None:
-            effectors = [e for e in handle.solar_arrays.effectors if hasattr(e, "hingedRigidBodyOutMsg")]
-            for array, effector in zip(sc.solar_arrays, effectors):
-                state = effector.hingedRigidBodyOutMsg.read()
-                array.initial_deflection_deg = math.degrees(float(state.theta))  # [deg]
-                array.initial_rate_deg_s = math.degrees(float(state.thetaDot))  # [deg/s]
+            for array, effector in zip(sc.solar_arrays, handle.solar_arrays.bodies):
+                _carry_array_state(array, effector)
         if handle.data_handling is not None:
             from .data_handling import BITS_PER_GBIT, stored_bits_by_instrument
 
@@ -192,7 +189,21 @@ def _carry_state(segment: Scenario, service, result: ResultSet) -> dict[str, flo
             if _is_cumulative(name) and len(ts.data)}
 
 
-_CUMULATIVE_SUFFIXES = (".delta_v", ".data_generated", ".data_downlinked", ".data_lost")
+def _carry_array_state(array, effector) -> None:
+    """One solar array's hinge deflection and rate, and its drive angle
+    when it has a drive (engine.array_drive), at the end of a segment as
+    the next segment's initial values."""
+    if hasattr(effector, "spinningBodyOutMsgs"):  # an array with a drive: a spinning body
+        state = effector.spinningBodyOutMsgs[1].read()
+        drive = float(effector.spinningBodyOutMsgs[0].read().theta)  # [rad]
+        array.drive_initial_angle_deg = math.degrees(math.remainder(drive, 2.0 * math.pi))  # [deg]
+    else:
+        state = effector.hingedRigidBodyOutMsg.read()
+    array.initial_deflection_deg = math.degrees(float(state.theta))  # [deg]
+    array.initial_rate_deg_s = math.degrees(float(state.thetaDot))  # [deg/s]
+
+
+_CUMULATIVE_SUFFIXES = (".delta_v", ".data_generated", ".data_downlinked", ".data_lost", ".data_volume")
 
 
 def _is_cumulative(name: str) -> bool:

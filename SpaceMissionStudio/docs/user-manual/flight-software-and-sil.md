@@ -28,7 +28,7 @@ terminal.
    ctest --test-dir <folder>/build
    ```
 
-![The Flight Software page for template 07: one card per spacecraft with its export status and the Export... and Open folder buttons](../images/flight_software_tab.png)
+![Software › Projects for template 07: one card per spacecraft with its export status and the Open folder, Build and Export... buttons](../images/flight_software_tab.png)
 
 The folder holds:
 

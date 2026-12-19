@@ -23,11 +23,19 @@ Basilisk 2.12.0, the ``gui`` extra and the reference data installed::
     QT_QPA_PLATFORM=offscreen python scripts/capture_screenshots.py docs/images
 
 It opens templates 22, 18 and 07 (22 also on its JSON page, a key
-misspelt), runs template 22 for one day and then
-two (Compare), runs template 25's Monte Carlo batch into a temporary
-folder, estimates template 22's lifetime and template 18's propellant
-budget, and saves each view at 1600 x 900 pixels, and the 3D model editor
-with an octagonal bus. The batch takes the longest (20 runs of 3 days).
+misspelt), opens the Help menu at Template files, runs template 22 for
+one day and then two (Compare), runs template 25's Monte Carlo batch
+into a temporary folder, estimates template 22's lifetime and sweeps it
+over four altitudes, estimates template 18's propellant budget, opens
+template 33's Generate dialog, runs template 33 and solves its meshed
+thermal model, and saves each view at 1600 x 900 pixels, and the 3D model
+editor with an octagonal bus. The thermal solve and the batch take the
+longest (a few minutes each).
+
+On the offscreen platform, the script gives Qt a screen of at least
+1920 x 1080 pixels (a configuration file in a temporary folder). The
+offscreen platform's own screen is 800 x 800 pixels, and it cuts the
+dialogs to that width.
 
 ``--theme light|dark`` captures in that theme (default: light, as the
 documentation shows) and ``--size WxH`` at another window size, e.g. for
@@ -44,13 +52,34 @@ sandbox::
 """
 
 import argparse
+import json
+import os
 import sys
+import tempfile
 import time
 from pathlib import Path
 
 WINDOW_SIZE = (1600, 900)  # [px]
 WIZARD_SIZE = (960, 640)  # [px]
 TOAST_S = 5.0  # [s] long enough for the "Opened ..." notice to fade
+SCREEN_SIZE = (1920, 1080)  # [px] the smallest offscreen screen the script gives Qt
+SWEEP_ALTITUDES = "400, 450, 500, 550"  # [km] the manual's example (Lifetime against altitude)
+
+
+def _offscreen_screen(size: tuple) -> None:
+    """On the plain offscreen platform, a screen of at least
+    ``SCREEN_SIZE`` and ``size`` [px], before the QApplication starts.
+    The platform's own screen is 800 x 800 px, and a dialog bigger than
+    the screen is cut to it (the 3D model editor, the IDM import and the
+    Customize dialog)."""
+    if os.environ.get("QT_QPA_PLATFORM") != "offscreen":
+        return
+    width, height = max(size[0], SCREEN_SIZE[0]), max(size[1], SCREEN_SIZE[1])  # [px]
+    config = Path(tempfile.mkdtemp(prefix="sms_screens_")) / "offscreen.json"
+    config.write_text(json.dumps({"screens": [{"name": "docs", "x": 0, "y": 0, "width": width, "height": height,
+                                               "logicalDpi": 96, "logicalBaseDpi": 96, "dpr": 1}]}),
+                      encoding="utf-8")
+    os.environ["QT_QPA_PLATFORM"] = f"offscreen:configfile={config}"
 
 
 def _octagonal_bus_model():
@@ -73,6 +102,7 @@ def _octagonal_bus_model():
 
 
 def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
+    _offscreen_screen(size)
     from PySide6.QtWidgets import QApplication
 
     app = QApplication(sys.argv[:1])
@@ -121,6 +151,7 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     card.setFocus()
     spin(1.0)  # [s]
     save("load_scenario_tab.png")
+    capture_help_menu(window, out, spin)
 
     open_template("22_starter_first_leo_satellite.json")
     window.show_view(window.scenario_editor.scenario_page)  # its Scenario page (Explain is the tree's Overview, M4b)
@@ -150,6 +181,7 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     window.lifetime_widget.compute()
     wait(lambda: window.lifetime_widget._worker is None, 300.0, "the lifetime estimate")  # [s]
     save("end_of_life_tab.png")
+    capture_lifetime_sweep(window, out, spin, wait)
 
     open_template("18_leo_station_keeping.json")
     window.show_view(window.budget_widget)
@@ -180,6 +212,7 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     window.show_view(window.flight_software_widget)
     spin(1.5)  # [s]
     save("flight_software_tab.png")
+    capture_thermal(window, out, spin, wait, open_template)
 
     from spacemissionstudio.gui.model_editor_dialog import ModelEditorDialog
 
@@ -234,10 +267,99 @@ def capture_json_page(window, out: Path, spin) -> None:
     print(f"wrote {out / 'json_page.png'}")
     edit.undo()
     editor.json_view.flush()
+    editor.set_json_mode(False)  # the form again, as the template's Thermal model page needs later
     # The misspelt key, a new error, opened the Problems panel (G8); the
     # shots after this one show the template as it is, without it.
     window.problems_dock.hide()
     spin(1.0)  # [s]
+
+
+def capture_help_menu(window, out: Path, spin) -> None:
+    """``help_menu.png``: the Help menu open on Home, at **Template
+    files**. The menu is a window of its own, so it is drawn on the main
+    window's picture where it opened."""
+    from PySide6.QtGui import QPainter
+
+    bar = window.menuBar()
+    help_action = next(a for a in bar.actions() if a.text().replace("&", "") == "Help")
+    menu = help_action.menu()
+    bar.setActiveAction(help_action)
+    spin(1.0)  # [s]
+    menu.setActiveAction(next(a for a in menu.actions() if a.text().replace("&", "") == "Template files"))
+    spin(1.0)  # [s]
+    picture = window.grab()
+    painter = QPainter(picture)
+    painter.drawPixmap(window.mapFromGlobal(menu.pos()), menu.grab())
+    painter.end()
+    picture.save(str(out / "help_menu.png"))
+    print(f"wrote {out / 'help_menu.png'}")
+    menu.close()
+    bar.setActiveAction(None)
+    spin(0.5)  # [s]
+
+
+def capture_lifetime_sweep(window, out: Path, spin, wait) -> None:
+    """``lifetime_sweep.png``: End of Life › Lifetime against altitude
+    for template 22 at the manual's four altitudes, kept Sun-synchronous,
+    the page scrolled to the table and the plot."""
+    from PySide6.QtWidgets import QScrollArea
+
+    section = window.lifetime_widget.sweep_section
+    section.altitudes_edit.setText(SWEEP_ALTITUDES)
+    section.compute()
+    wait(lambda: section._worker is None, 600.0, "the altitude sweep of template 22")  # [s]
+    scroll = section.parentWidget()
+    while scroll is not None and not isinstance(scroll, QScrollArea):
+        scroll = scroll.parentWidget()
+    if scroll is not None:
+        scroll.ensureWidgetVisible(section, 0, 0)
+    spin(1.0)  # [s]
+    window.grab().save(str(out / "lifetime_sweep.png"))
+    print(f"wrote {out / 'lifetime_sweep.png'}")
+
+
+def capture_thermal(window, out: Path, spin, wait, open_template) -> None:
+    """``thermal_generate_dialog.png``: template 33's Generate dialog
+    (Scenario › Spacecraft › microsat-1 › Thermal model › Generate from
+    the 3D model) with its mesh preview; nothing is generated.
+    ``thermal_map.png``: template 33 run and solved, Run › Thermal ›
+    3D model, the banded temperature map of the hottest temperatures."""
+    from spacemissionstudio.gui.thermal_editor import ThermalGroup
+
+    open_template("33_microsat_thermal.json")
+    window.open_thermal_model("microsat-1")
+
+    def shown_group():
+        return next((group for group in window.findChildren(ThermalGroup) if group.isVisible()), None)
+
+    wait(lambda: shown_group() is not None, 60.0, "the thermal model page of template 33")  # [s]
+    editor = shown_group()
+    editor.generate_button.click()
+    dialog = editor.generate_dialog
+    spin(1.0)  # [s]
+    wait(lambda: not dialog.busy(), 120.0, "the Generate dialog's preview")  # [s]
+    spin(6.0)  # [s] the preview's web view loads plotly.js and draws
+    dialog.grab().save(str(out / "thermal_generate_dialog.png"))
+    print(f"wrote {out / 'thermal_generate_dialog.png'}")
+    dialog.reject()
+    spin(1.0)  # [s]
+
+    runs_before = len(window.run_history.runs)
+    window.on_run()
+    wait(lambda: len(window.run_history.runs) > runs_before and not window._run_worker.isRunning(), 600.0,
+         "the run of template 33")  # [s]
+    thermal = window.thermal_widget
+    window.show_view(thermal)
+    spin(1.0)  # [s]
+    thermal.solve()
+    wait(lambda: thermal._worker is None and thermal.analysis is not None, 1800.0,
+         "the thermal solve of template 33")  # [s]
+    thermal.tabs.setCurrentWidget(thermal.model_page)
+    spin(10.0)  # [s] the 3D view loads plotly.js and draws the map
+    window.statusBar().clearMessage()
+    spin(0.2)  # [s]
+    window.grab().save(str(out / "thermal_map.png"))
+    print(f"wrote {out / 'thermal_map.png'}")
 
 
 def capture_idm_import(out: Path, spin) -> None:
