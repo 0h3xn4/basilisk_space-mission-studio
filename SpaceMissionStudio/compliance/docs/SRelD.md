@@ -1,11 +1,10 @@
 # SpaceMissionStudio: Software Release Document (SRelD)
 
 DRD: ECSS-E-ST-40C Annex G
-Document: SMS-SRelD, issue 83, 2026-12-19. Remediation R14.
+Document: SMS-SRelD, issue 84, 2026-12-19. Remediation R14.
 
-**Status:** release **2.30.0**, prepared 2026-12-19, not yet
-published. It is to be tagged with the tag workflow after its release
-pull request is merged. 2.30.0 is a minor release: it adds features.
+**Status:** release **2.30.0**, published 2026-12-19 (22:44 UTC), tag
+`spacemissionstudio-v2.30.0` on `c445c89`. 2.30.0 is a minor release: it adds features.
 It holds the thermal coherence slices and ideas from the review of
 NASA's 42. It also holds the workspace kit and the Model, Comms and Attitude areas.
 
@@ -22,7 +21,7 @@ has the record of each.
 
 | Release | Published |
 |---|---|
-| 2.30.0 | Not yet (prepared 2026-12-19) |
+| 2.30.0 | 2026-12-19 (22:44 UTC) |
 | 2.29.0 | 2026-12-18 (16:37 UTC) |
 | 2.28.0 | 2026-12-17 (04:17 UTC) |
 | 2.27.0 | 2026-12-16 (08:33 UTC) |
@@ -92,7 +91,7 @@ be wrong, and how to use it.
 | Item | Value |
 |---|---|
 | Configuration item | SpaceMissionStudio (`SpaceMissionStudio/` in the repository) |
-| Baseline | `develop` after the 2.30.0 release pull request: the changes since the 2.29.0 tag, #500 to #519, #521 and #523 (a closed 3D model editor that does not wait for its job, CI shards by measured time, the record of the 2.29.0 publication and its screenshots, the thermal Solve monitor, one Thermal workspace, the thermal 3D readouts, the mesh workbench, Sun-tracking solar arrays, links with Doppler and template 49, the attitude timeline, wheel imbalance jitter, Results › Sky View, Results › Relative Motion, the attitude gains read-out with control margins and actuator sizing, libration-point orbits and template 50, the Overview without body cards, the workspace kit and rail order, the Model area, the Comms area and the Attitude area), and the release's records. To be tagged `spacemissionstudio-v2.30.0` with the tag workflow. |
+| Baseline | `develop` after the 2.30.0 release pull request: the changes since the 2.29.0 tag, #500 to #519, #521 and #523 (a closed 3D model editor that does not wait for its job, CI shards by measured time, the record of the 2.29.0 publication and its screenshots, the thermal Solve monitor, one Thermal workspace, the thermal 3D readouts, the mesh workbench, Sun-tracking solar arrays, links with Doppler and template 49, the attitude timeline, wheel imbalance jitter, Results › Sky View, Results › Relative Motion, the attitude gains read-out with control margins and actuator sizing, libration-point orbits and template 50, the Overview without body cards, the workspace kit and rail order, the Model area, the Comms area and the Attitude area), and the release's records. Tagged `spacemissionstudio-v2.30.0` on `c445c89` (`c445c89e1d7fd7847412ab1e096df75b1592c087`) with the tag workflow. |
 |  | 2.29.0's baseline was `develop` after its release pull request #497: the changes since the 2.28.0 tag, #482 to #499 (the record of the 2.28.0 publication and the screenshots, the release Windows smoke test stopped from outside, the flight software built in the app with the timing tab and the remembered SIL choices, thermal wave 2, the 3D model editor slices S5 to S12, Home in about 1 s, two test races, the live SIL panel with SIL run records and replay, meshed thermal models and the Generate dialog, the template recreatability fixes, the lifetime against altitude the meshed solver off the BLAS thread pool and the Generate dialog's preview stopped on close), and the release's records. Tagged `spacemissionstudio-v2.29.0` on `6c8a70a` (`6c8a70a214231a0f0198f3f038f2b2a9a23eede8`) with the tag workflow. |
 |  | 2.28.0's baseline was `develop` after its release pull request #481: the changes since the 2.27.0 tag, #467 to #480 (the record of the 2.27.0 publication, two Windows test races, the release guard without Issues, the visual sweep fixes, the new Home, the style-sheet swap test, the detailed templates in three waves, template 48, the spacing grid, the Export menu and the plasma scale, commands in sentence case and the theme-switch crash), and the release's records. Tagged `spacemissionstudio-v2.28.0` on `aa49263` (`aa4926302d8534aac6b24de6f3f19c6eaa1f0cf3`) with the tag workflow. |
 |  | 2.27.0's baseline was `develop` after its release pull request #466: the changes since the 2.26.0 tag, #449 to #465 (the release guard, the records of the 2.26.0 publication, the documentation for 2.26.0, records as files, the SIL fixes, the thermal fixes and the Thermal and Software areas, the 3D model editor's undo, forms, typed units and picking, a 3D model for every template, the visual comfort fixes and the Visual Studio lookup), and the release's records. Tagged `spacemissionstudio-v2.27.0` on `7fb5fe2` (`7fb5fe25dcf706190743782826f283c40f54a144`) with the tag workflow. |
@@ -607,8 +606,8 @@ The record of each release, newest first: what it holds, and how it was tagged a
 
 ### Release 2.30.0
 
-Prepared 2026-12-19, not yet published. It is to be tagged with the tag
-workflow after its release pull request is merged. 2.30.0 is a minor
+Published 2026-12-19 (22:44 UTC), tagged 2026-12-19 (22:04 UTC).
+2.30.0 is a minor
 release: it adds features. It holds the work merged into `develop`
 since the 2.29.0 tag, the pull requests #500 to #519, #521 and #523,
 and the release pull request:
@@ -645,6 +644,47 @@ from the new outputs of template 32 (`docs/changes.md`).
 Basilisk is unchanged, and `packaging/constraints.txt` and
 `packaging/constraints-dev.txt` are unchanged since 2.29.0. NEPTUNE
 stays parked and is not in this release.
+
+#### How 2.30.0 was tagged and published
+
+- The release pull request #525 was merged at 21:29:07 UTC on
+  2026-12-19 as `c445c89`, with a merge commit. Its last head was
+  `0ad268f`. There, "SpaceMissionStudio" (run 50537093852), the
+  licences, the install scripts and the release guard passed.
+- While the pull request was open, #521 and #523 were merged into
+  `develop` and folded into the release. The full suite passed in 12
+  shards in a cloud container on the code of `3c31c87`. One GUI smoke
+  test failed there only because its child process loaded the other
+  checkout's version, and it passed in the release checkout. The tests
+  that #521 and #523 touched passed locally, and CI ran the whole suite
+  on the last head. A `.deb` built from the branch installed, validated
+  template 50 and ran template 01.
+- The SUITP edition was over the size limit of PDF-20. Thus the release
+  pull request also holds decision PDF-30: no break points in the code
+  of a table with fixed column widths.
+- CI ("SpaceMissionStudio") on `develop`'s head `c445c89`
+  ([run 50542017036](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/50542017036))
+  passed at its first attempt, at 22:02 UTC. The Windows installer
+  passed on `c445c89` too.
+- The tag workflow ([run 50545380354](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/50545380354))
+  ran from 22:03:11 to 22:04:17 UTC. It ran the release check on
+  `c445c89` and passed. Nothing else was merged into `develop` before
+  the tag.
+- The tag workflow (github-actions) tagged `spacemissionstudio-v2.30.0`
+  (annotated, not signed, D-13; tag object `d83b9b8`,
+  `d83b9b8935fab2a1be7f7282b6fed268d52e0bd6`) on commit `c445c89`
+  (`c445c89e1d7fd7847412ab1e096df75b1592c087`) at 22:04:11 UTC on
+  2026-12-19, the day of the CHANGELOG heading.
+- The release workflow ([run 50545488387](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/50545488387))
+  passed at the first attempt. The Windows tests took 18 to 32 minutes
+  in five shards, and the Linux tests 17 to 36 minutes in four. It
+  attached the 11 files and published the release at 22:44:03 UTC. It
+  was never public without its files.
+- After the publication, all 11 files were downloaded into an empty
+  folder. The size and SHA-256 of each equal GitHub's. `sha256sum -c`
+  passed for `SHA256SUMS-linux` (4 files), `SHA256SUMS-windows` (2) and
+  `SHA256SUMS-sources` (2).
+- The release guard passed on `c445c89`.
 
 ### Release 2.29.0
 
