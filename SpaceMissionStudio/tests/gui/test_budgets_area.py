@@ -17,10 +17,12 @@
 #
 """The Budgets area (System Budget Studio merge, phase 1, PR B; design note
 section 8, decisions B-11, B-12, B-15): its place in the rail, its pages
-(Equipment, Power, Mass, Propellant), the editable equipment grid and its
-way into the scenario (saved, undone, checked), the placeholders, the
+(Power, Pointing, Propellant), the editable equipment grid and its way
+into the scenario (saved, undone, checked), the placeholders, the
 shortcuts and palette entries, the accessible names, both themes and the
-1280 x 720 window."""
+1280 x 720 window. The Equipment and Mass pages are in the Spacecraft
+model area since the workspaces review's slice M-1 (Equipment list, Mass
+budget); their tests stay here and reach them there."""
 
 import copy
 import json
@@ -67,10 +69,13 @@ def toasts(monkeypatch):
     """The toasts the Budgets area shows, as ``(message, kind)``."""
     from spacemissionstudio.gui import budgets_area
 
+    from spacemissionstudio.gui import model_workspace
+
     shown = []
     real = budgets_area.show_toast
-    monkeypatch.setattr(budgets_area, "show_toast", lambda parent, message, kind="success", **k: shown.append(
-        (message, kind)) or real(parent, message, kind, **k))
+    for module in (budgets_area, model_workspace):  # the Equipment list and Mass budget pages' own (M-1)
+        monkeypatch.setattr(module, "show_toast", lambda parent, message, kind="success", **k: shown.append(
+            (message, kind)) or real(parent, message, kind, **k))
     return shown
 
 
@@ -95,15 +100,16 @@ def _section(window, name: str = "my-sat"):
 
 
 def _items(window):
-    return window.budgets_views.equipment_page.items_table
+    return window.model_workspace.equipment_page.items_table
 
 
 # -- the area -----------------------------------------------------------------------------------
 
 def test_the_budgets_area_follows_results_with_its_four_pages(window):
-    """Budgets is after Results in the rail, Ctrl+5 (B-11), with Equipment,
-    Power, Mass and Propellant; the propellant budget moved there from
-    Run › Budget (Q3) and Analyses › Budget shows it there."""
+    """Budgets is after Results in the rail, Ctrl+5 (B-11), with Power,
+    Pointing and Propellant (Equipment and Mass moved to the Spacecraft
+    model area, M-1); the propellant budget moved there from Run › Budget
+    (Q3) and Analyses › Budget shows it there."""
     assert [area.id for area in window.shell.page_areas()] == [
         "home", "scenario", "run", "results", "budgets", "model", "thermal", "software", "timeline", "reports",
         "settings"]
@@ -112,8 +118,7 @@ def test_the_budgets_area_follows_results_with_its_four_pages(window):
     assert window.shell.rail.buttons["budgets"].toolTip() == "Budgets (Ctrl+5)"
     assert window.shell.page("budgets").content is window.budgets_views
     views = window.budgets_views
-    assert [views.tabText(i) for i in range(views.count())] == ["Equipment", "Power", "Mass", "Pointing",
-                                                                "Propellant"]
+    assert [views.tabText(i) for i in range(views.count())] == ["Power", "Pointing", "Propellant"]
     assert "Budget" not in [window.run_views.tabText(i) for i in range(window.run_views.count())]
     assert window.commands["analyses.budget"].area == "budgets"
     window.commands.action("analyses.budget").trigger()
@@ -129,8 +134,10 @@ def test_the_go_menu_palette_and_breadcrumbs_name_each_page(window):
     placed = command_ids()
     assert placed.index("go.budgets") == placed.index("go.results") + 1
     labels = {entry.label: entry for entry in window.palette_entries()}
-    for page in ("Equipment", "Power", "Mass", "Propellant"):
+    for page in ("Power", "Propellant"):
         assert f"Go to > Budgets > {page}" in labels
+    for page in ("Equipment list", "Mass budget"):  # moved to the Spacecraft model area (M-1)
+        assert f"Go to > Spacecraft model > {page}" in labels
     assert "Go to > Budgets" in labels and "power budget" in labels["Go to > Budgets"].keywords
     labels["Go to > Budgets > Power"].run()
     assert window.current_view() is window.budgets_views.power_page
@@ -163,7 +170,7 @@ def test_the_equipment_grid_is_a_model_view_table_of_the_items(window):
     table = _items(window)
     assert isinstance(table.view, QTableView) and not isinstance(table.view, QTableWidget)
     assert isinstance(table.model, QAbstractTableModel)
-    assert window.budgets_views.findChildren(QTableWidget) == []
+    assert window.model_workspace.equipment_list_page.findChildren(QTableWidget) == []
     assert tuple(table.headers()) == _EQUIPMENT
     assert [table.cell(r, 0) for r in range(table.model.rowCount())] == ["OBC", "camera", "harness"]
     assert table.model.flags(table.model.index(0, 0)) & Qt.ItemFlag.ItemIsEditable
@@ -224,7 +231,7 @@ def test_a_renamed_item_keeps_its_system_modes(window):
     mode renamed follows too; the system modes table has a column per item
     with power modes, and an item a mode does not list reads "not listed"."""
     window.show_budgets()
-    page = window.budgets_views.equipment_page
+    page = window.model_workspace.equipment_page
     assert _items(window).edit_cell(1, 0, "imager")
     assert [mode.units for mode in _section(window).modes] == [{"OBC": "on", "imager": "off"},
                                                                {"OBC": "on", "imager": "imaging"}]
@@ -242,7 +249,7 @@ def test_add_and_remove_items_modes_and_buses(window, toasts):
     """The page's buttons and their empty states: Add makes a placeholder,
     never a guessed number; Remove takes an item out of the modes too."""
     window.show_budgets()
-    page = window.budgets_views.equipment_page
+    page = window.model_workspace.equipment_page
     page.add_item_action.trigger()
     item = _section(window).item("item 1")
     assert item is not None and item.mass_kg.placeholder
@@ -275,7 +282,7 @@ def test_a_spacecraft_without_a_section_offers_to_add_one(unopened, tmp_path, to
     del data["spacecraft"][0]["budgets"]
     _open(unopened, tmp_path, data)
     unopened.show_budgets()
-    page = unopened.budgets_views.equipment_page
+    page = unopened.model_workspace.equipment_page
     assert page.stack.currentWidget() is page.empty_state
     assert page.empty_state.title_label.text() == "No equipment list"
     assert page.empty_state.button.text() == "Add Budgets Section"
@@ -296,7 +303,7 @@ def test_a_spacecraft_without_a_section_offers_to_add_one(unopened, tmp_path, to
 def test_a_problem_shows_in_the_problems_panel_not_a_dialog(window):
     """A name used twice does not validate: the Problems panel lists it,
     the Power page says to fix it first, and activating the problem opens
-    Budgets › Equipment (no dialog: the GUI tests' guard fails on one)."""
+    Spacecraft model › Equipment list (no dialog: the GUI tests' guard fails on one)."""
     window.show_budgets()
     assert _items(window).edit_cell(1, 0, "OBC")
     texts = [window.problems_widget.problem_at(r).text for r in range(window.problems_widget.model.rowCount())]
@@ -306,15 +313,15 @@ def test_a_problem_shows_in_the_problems_panel_not_a_dialog(window):
     assert window.budgets_views.power_page.empty_state.title_label.text() == "The scenario has problems"
     window.shell.show_area("home")
     window._on_problem_activated(problem)
-    assert window.current_view() is window.budgets_views.equipment_page
+    assert window.current_view() is window.model_workspace.equipment_list_page
 
 
 def test_a_budget_finding_opens_the_budgets_area_of_its_spacecraft(window):
     texts = [window.problems_widget.problem_at(r).text for r in range(window.problems_widget.model.rowCount())]
     finding = next(text for text in texts if "the mass of harness is a placeholder" in text)
     window._on_problem_activated(finding)
-    assert window.shell.current_area() == "budgets"
-    assert window.budgets_views.currentWidget() is window.budgets_views.equipment_page
+    assert window.shell.current_area() == "model"  # the equipment list is there since M-1
+    assert window.model_workspace.current_page() is window.model_workspace.equipment_list_page
 
 
 # -- the Power and Mass pages ------------------------------------------------------------------
@@ -345,7 +352,7 @@ def test_an_unknown_power_says_so_with_a_badge_and_the_reason(window):
     """A placeholder efficiency: the source power is unknown, never zero;
     the badge says it in text, the notes say why."""
     window.show_budgets()
-    page = window.budgets_views.equipment_page
+    page = window.model_workspace.equipment_page
     bus_row = next(r for r, setting in enumerate(page.settings_table.model.rows) if setting.bus is not None)
     assert page.settings_table.edit_cell(bus_row, 3, "TBD")
     window.show_view(window.budgets_views.power_page)
@@ -358,8 +365,8 @@ def test_an_unknown_power_says_so_with_a_badge_and_the_reason(window):
 
 
 def test_the_mass_page_shows_the_equipment_lines_and_the_unknown_mass(window):
-    window.show_view(window.budgets_views.mass_page)
-    page = window.budgets_views.mass_page
+    window.show_view(window.model_workspace.mass_page)
+    page = window.model_workspace.mass_page
     table = page.table
     assert [table.cell(r, 0) for r in range(table.row_count())] == ["OBC", "camera", "harness"]
     assert table.cell(2, 4) == "unknown" and table.cell(0, 4) == "1.20" and table.cell(0, 1) == "equipment list"
@@ -372,15 +379,16 @@ def test_copy_as_csv_on_each_page_has_the_provenance(window, qapp, toasts):
     from PySide6.QtGui import QGuiApplication
 
     views = window.budgets_views
+    model = window.model_workspace  # Equipment list and Mass budget (M-1)
     texts = {}
-    for page in (views.equipment_page, views.power_page, views.mass_page):
+    for page in (model.equipment_page, views.power_page, model.mass_page):
         window.show_view(page)
         window.commands.action("budgets.copy_csv").trigger()
         texts[page] = QGuiApplication.clipboard().text()
         assert "Scenario SHA-256" in texts[page]
-    assert texts[views.equipment_page].startswith("item,subsystem,mass_column,bus,maturity,mass_kg")
+    assert texts[model.equipment_page].startswith("item,subsystem,mass_column,bus,maturity,mass_kg")
     assert texts[views.power_page].splitlines()[1].startswith("nominal,0.8,4.0,")
-    assert "harness,equipment list,wire_harness,1: estimated,,55.0" in texts[views.mass_page]
+    assert "harness,equipment list,wire_harness,1: estimated,,55.0" in texts[model.mass_page]
     assert ("Copied the mass budget as CSV.", "success") in toasts
 
 
@@ -388,22 +396,26 @@ def test_copy_as_csv_on_each_page_has_the_provenance(window, qapp, toasts):
 
 def test_the_propellant_page_is_the_budget_widget_and_follows_the_spacecraft(unopened, tmp_path):
     """Two spacecraft: the header's picker shows, picks the pages'
-    spacecraft and Propellant's too."""
+    spacecraft and Propellant's too. Spacecraft model › Equipment list has
+    a picker of its own (M-1)."""
     data = fx.scenario_data()
     second = copy.deepcopy(data["spacecraft"][0])
     second["name"] = "my-sat-2"
     del second["budgets"]
     data["spacecraft"].append(second)
     _open(unopened, tmp_path, data)
-    unopened.show_budgets()
     views = unopened.budgets_views
+    unopened.show_view(views.power_page)
     assert views.selector.isVisibleTo(unopened)
     assert unopened.shell.page("budgets").header.isAncestorOf(views.selector)
     views.spacecraft_combo.setCurrentText("my-sat-2")
-    assert views.equipment_page.empty_state.title_label.text() == "No equipment list"
+    assert views.power_page.empty_state.title_label.text() == "No power budget"
     assert unopened.budget_widget.spacecraft_combo.currentText() == "my-sat-2"
+    unopened.show_budgets("my-sat-2")
+    equipment = unopened.model_workspace.equipment_list_page
+    assert equipment.page.empty_state.title_label.text() == "No equipment list"
     unopened.show_budgets("my-sat")
-    assert views.spacecraft_name() == "my-sat" and views.equipment_page.items_table.cell(0, 0) == "OBC"
+    assert equipment.spacecraft_name() == "my-sat" and equipment.page.items_table.cell(0, 0) == "OBC"
 
 
 def test_the_exports_page_says_where_the_propellant_budget_is_copied():
@@ -455,11 +467,11 @@ def test_the_budgets_commands_have_shortcuts_in_tooltips_menus_and_the_palette(a
 
 
 def test_remove_from_another_area_only_shows_the_page(window):
-    """Ctrl+Del is the window's: from another area it shows Budgets ›
-    Equipment and removes nothing."""
+    """Ctrl+Del is the window's: from another area it shows Spacecraft
+    model › Equipment list and removes nothing."""
     window.shell.show_area("scenario")
     window.commands.action("budgets.remove_item").trigger()
-    assert window.current_view() is window.budgets_views.equipment_page
+    assert window.current_view() is window.model_workspace.equipment_list_page
     assert len(_section(window).equipment) == 3
 
 
@@ -496,14 +508,14 @@ def test_the_pages_in_both_themes(window, restored_theme, mode):
 
     apply_theme(restored_theme, mode)  # the fixture puts the app's look back afterwards
     window.show()
-    for page in (window.budgets_views.equipment_page, window.budgets_views.power_page,
-                 window.budgets_views.mass_page):
+    for page in (window.model_workspace.equipment_page, window.budgets_views.power_page,
+                 window.model_workspace.mass_page):
         window.show_view(page)
         restored_theme.processEvents()
         assert not page.grab().isNull()
     decoration = _items(window).model.data(_items(window).model.index(2, _MASS), Qt.ItemDataRole.DecorationRole)
     assert not decoration.pixmap(16, 16).isNull()
-    assert window.budgets_views.mass_page.status_badge.property("badge") == "caution"
+    assert window.model_workspace.mass_page.status_badge.property("badge") == "caution"
 
 
 def test_the_window_fits_1280_by_720_with_the_budgets_area(window, restored_theme, qtbot):
@@ -550,7 +562,7 @@ def test_the_lower_tables_are_tabs_and_a_shared_source_is_said_once(unopened):
     window.show_budgets()
     for _ in range(5):
         QApplication.processEvents()
-    page = window.budgets_views.equipment_page
+    page = window.model_workspace.equipment_page
     assert isinstance(page.lower, QTabWidget)
     assert [page.lower.tabText(i) for i in range(page.lower.count())] == ["Power modes", "System modes",
                                                                           "Power settings"]
@@ -579,7 +591,7 @@ def test_a_source_column_shown_after_an_added_item_has_its_width(unopened):
     window.resize(1280, 720)
     window.show()
     window.show_budgets()
-    page = window.budgets_views.equipment_page
+    page = window.model_workspace.equipment_page
     items = page.items_table
     column = items.headers().index("Mass source")
     assert items.view.isColumnHidden(column)

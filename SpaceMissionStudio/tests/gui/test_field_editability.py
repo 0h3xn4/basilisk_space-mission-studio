@@ -228,16 +228,18 @@ class ModelPage(EditorPage):
 
 
 class BudgetsPage(EditorPage):
-    """A tab of the Budgets area ("where": 0 Equipment, 3 Pointing), wired to a Scenario editor as the
-    window wires it (``MainWindow._on_budgets_edited``)."""
+    """A tab of the Budgets area ("where": 1 Pointing), or "equipment": Spacecraft model › Equipment
+    list (it was the Budgets area's tab 0 until the workspaces review's slice M-1), wired to a Scenario
+    editor as the window wires it (``MainWindow._on_budgets_edited``)."""
 
-    def __init__(self, name: str, scenario, tab: int) -> None:
+    def __init__(self, name: str, scenario, tab) -> None:
         from spacemissionstudio.gui.budgets_area import BudgetsViews
+        from spacemissionstudio.gui.model_workspace import EquipmentListPage
         from spacemissionstudio.gui.scenario_editor import ScenarioEditorWidget
 
         self.name, self.scenario, self.tab = name, scenario, tab
         self.editor = ScenarioEditorWidget()
-        self.views = BudgetsViews()
+        self.views = EquipmentListPage() if tab == "equipment" else BudgetsViews()
         self.views.resize(1400, 900)  # [px]
         self.views.show()
         self.views.budgets_edited.connect(self.editor.set_budgets)
@@ -246,10 +248,11 @@ class BudgetsPage(EditorPage):
     def load(self) -> None:
         self.editor.from_scenario(copy.deepcopy(self.scenario))
         self.views.set_scenario(None, self.editor.draft_scenario())
-        self.views.setCurrentIndex(self.tab)
+        if self.tab != "equipment":
+            self.views.setCurrentIndex(self.tab)
 
     def root(self):
-        return self.views.widget(self.tab)
+        return self.views.page if self.tab == "equipment" else self.views.widget(self.tab)
 
     def read(self):
         return self.editor.draft_scenario()
@@ -514,7 +517,7 @@ def _no_pointing_budget(scenario) -> None:
 
 # name: (kind, template, where, mutate, claims). The kind is "editor" (the Scenario editor: "where" lists
 # its pages), "model" (the 3D model editor of spacecraft "where") or "budgets" (the Budgets area's tab
-# "where": 0 Equipment, 3 Pointing). A claim is "Record" (each field of it) or "Record.field".
+# "where": 1 Pointing; "equipment": Spacecraft model › Equipment list, slice M-1). A claim is "Record" (each field of it) or "Record.field".
 PAGES: dict[str, tuple] = {
     "general": ("editor", "23", ("general", "environment", "spacecraft", "stations", "station 0"), None,
          ("Scenario.name", "Scenario.epoch_utc", "Scenario.simulation_mode", "Scenario.spacecraft",
@@ -646,20 +649,20 @@ PAGES: dict[str, tuple] = {
          ("ModelPartConfig.scale",)),
     "model_antenna": ("model", "23", (0, "rf_link"), None,
          ("RFLinkConfig.antenna_mount",)),
-    "budgets_equipment": ("budgets", "38", 0, None,
+    "budgets_equipment": ("budgets", "38", "equipment", None,
          ("BudgetBusConfig", "SourcedValue", "BudgetsConfig.equipment", "BudgetsConfig.modes",
           "BudgetEquipmentConfig", "BudgetPowerModeConfig", "BudgetModeConfig",
           "PointingRequirementConfig.modes", "PointingContributorConfig.equipment")),
-    "budgets_pointing": ("budgets", "38", 3, None,
+    "budgets_pointing": ("budgets", "38", 1, None,
          ("PointingConfig", "PointingRequirementConfig.name", "PointingRequirementConfig.index",
           "PointingRequirementConfig.kind", "PointingRequirementConfig.axis",
           "PointingRequirementConfig.interpretation", "PointingContributorConfig.name",
           "PointingContributorConfig.kind", "PointingContributorConfig.behaviour",
           "PointingContributorConfig.distribution", "PointingContributorConfig.mean_arcsec",
           "PointingContributorConfig.spread_arcsec", "PointingContributorConfig.group")),
-    "budgets_add": ("budgets", "22", 0, None,
+    "budgets_add": ("budgets", "22", "equipment", None,
          ("SpacecraftConfig.budgets",)),
-    "budgets_add_pointing": ("budgets", "38", 3, _no_pointing_budget,
+    "budgets_add_pointing": ("budgets", "38", 1, _no_pointing_budget,
          ("BudgetsConfig.pointing",)),
 }
 
@@ -950,13 +953,13 @@ def test_a_step_inside_another_is_added_and_removed(qtbot):
 
 @pytest.mark.requires_gui
 def test_a_power_margin_is_added_and_removed_in_its_row(qapp, monkeypatch):
-    """Budgets › Equipment: a maturity category's row adds its power margin
+    """Spacecraft model › Equipment list: a maturity category's row adds its power margin
     with a value, and clearing its value and its source takes it away."""
     _answer_dialogs(monkeypatch)
     page = make_page("budgets_equipment")
     try:
         page.load()
-        table = page.views.equipment_page.settings_table
+        table = page.views.page.settings_table
         row = [table.cell(r, 0) for r in range(table.model.rowCount())].index("Power margin, estimated")
 
         def margins():

@@ -20,12 +20,12 @@ cursor and the exported files.
 | **Run › History** | Every kept run, newest first, with its status, start and duration. **Show everything recorded** opens the full record of a run | Yes |
 | **Run › Log** | What the app logged in this session, with each message of a notification. A failed run opens it | No |
 | **Run › End of Life** | The orbital lifetime and the deorbit check ([Lifetime](lifetime-and-budget.md)) | No |
-| **Run › Design Checks** | The fields of view, thrusters and plumes, mass budget and launcher envelope of the 3D model ([Check the design](model-analyses.md#check-the-design-no-run)) | No |
+| **Spacecraft model › Design checks** | The fields of view, thrusters and plumes, mass budget and launcher envelope of the 3D model ([Check the design](model-analyses.md#check-the-design-no-run)) | No |
 | **Run › Thermal** | The thermal analysis of the last run ([Thermal analysis](thermal.md)), also on **Thermal › Solve** and **Results** | Yes |
 | **Run › Plan** | The operations plan ([Operations planning](operations.md)) | No |
-| **Budgets › Equipment** | The equipment list, the power modes, the system modes and the power settings, as tables that you edit ([Equipment list and power budget](budgets.md)) | No |
+| **Spacecraft model › Equipment list** | The equipment list, the power modes, the system modes and the power settings, as tables that you edit ([Equipment list and power budget](budgets.md)) | No |
 | **Budgets › Power** | The power budget of each system mode: by item, subsystem and bus, with margins and losses | No |
-| **Budgets › Mass** | The mass budget with the equipment list and the AIAA S-120 growth allowances | No |
+| **Spacecraft model › Mass budget** | The mass budget with the equipment list and the AIAA S-120 growth allowances | No |
 | **Budgets › Pointing** | The pointing error budget | No |
 | **Budgets › Propellant** | The delta-V and propellant budget | No (better after a run) |
 | **Exports › All exports** | Every export of the app, where the app makes it, and when this computer last wrote one | No |

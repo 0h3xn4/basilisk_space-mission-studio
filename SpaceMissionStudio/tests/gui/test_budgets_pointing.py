@@ -138,12 +138,13 @@ def _result_texts(page) -> list:
 # -- the tab and its empty states ---------------------------------------------------------------------------------
 
 def test_the_pointing_tab_follows_mass_and_offers_to_add_a_budget(unopened, tmp_path, toasts):
-    """PE-1 and the owner's answer 5: Pointing is after Mass. A spacecraft
+    """PE-1 and the owner's answer 5: Pointing is after Mass (Equipment and
+    Mass moved to the Spacecraft model area, slice M-1). A spacecraft
     without a pointing budget says so, with its one action; added, each
     table shows its own empty state with its primary action."""
     _open(unopened, tmp_path, fx.scenario_data())
     views = unopened.budgets_views
-    assert [views.tabText(i) for i in range(4)] == ["Equipment", "Power", "Mass", "Pointing"]
+    assert [views.tabText(i) for i in range(2)] == ["Power", "Pointing"]
     unopened.show_view(views.pointing_page)
     assert unopened.top_bar.breadcrumb_label.text() == "Budgets › Pointing"
     page = _page(unopened)
@@ -266,7 +267,7 @@ def test_a_renamed_or_removed_system_mode_or_item_follows_into_the_pointing_budg
     mode and a contributor's equipment item follow a rename and go with a
     removal."""
     window.show_budgets()
-    equipment = window.budgets_views.equipment_page
+    equipment = window.model_workspace.equipment_page  # Spacecraft model › Equipment list (M-1)
     assert equipment.system_modes_table.edit_cell(1, 0, "science")
     assert _pointing(window).requirement("APE cone").modes == ["science"]
     assert equipment.items_table.edit_cell(1, 0, "imager")

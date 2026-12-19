@@ -27,7 +27,7 @@ Use the file list to move data to and from other tools.
 | `Alt+Backspace` (also `Esc` in the **Timeline**) | **Clear time cursor** |
 | `Alt+Right`, `Alt+Left` (with `Shift`: ten samples) | Move the time cursor one sample |
 | `Alt+PgDown`, `Alt+PgUp`, `Alt+Home`, `Alt+End` | Move the time cursor to the next event, the previous event, the start or the end of the run |
-| `Ctrl+Shift+N`, `Ctrl+Del` | **Add equipment item**, **Remove equipment item** (**Budgets › Equipment**) |
+| `Ctrl+Shift+N`, `Ctrl+Del` | **Add equipment item**, **Remove equipment item** (**Spacecraft model › Equipment list**) |
 | `Ctrl+Shift+C` | **Copy as CSV**: the **Budgets** page that shows |
 | `Ctrl+Shift+D` | **Open in own window**: the view that shows |
 
@@ -126,8 +126,8 @@ keys. **Exports › All exports** lists each export and where you make it.
 | Plots | PNG, SVG | **Results › Plots › Export... › Save PNG...**, **Save SVG...**; **Export all** (each plot that shows, with CSV) |
 | Lifetime | JSON with the inputs, the traces and the provenance | **Run › End of Life › Export JSON...**; `lifetime --out` |
 | Propellant budget | CSV on the clipboard | **Budgets › Propellant › Copy as CSV**; `budget --out` (JSON) |
-| Power and mass budgets, equipment list | CSV on the clipboard | **Budgets › Power**, **Mass** or **Equipment**, **Copy as CSV** (`Ctrl+Shift+C`) |
-| Design checks | JSON, and a CSV file for each table | **Run › Design Checks › Save...**; `check-design --out --tables` |
+| Power and mass budgets, equipment list | CSV on the clipboard | **Budgets › Power**, **Spacecraft model › Mass budget** or **Equipment list**, **Copy as CSV** (`Ctrl+Shift+C`) |
+| Design checks | JSON, and a CSV file for each table | **Spacecraft model › Design checks › Save...**; `check-design --out --tables` |
 | Model analyses | JSON, and a CSV file for each table | **Results › Model Analyses › Save...**; `model-analyses --out --tables` |
 | Thermal analysis | JSON, CSV tables and series, SVG and PNG plots | **Thermal › Results › Save...** |
 | Re-entry estimate | JSON with the provenance | **Run › End of Life › Re-entry casualty › Save...**; `reentry --out` |

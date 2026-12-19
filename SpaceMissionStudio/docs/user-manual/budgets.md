@@ -31,21 +31,26 @@ example, and its source says so.
 
 The group **Equipment list and power modes** on the spacecraft's
 **Power / propulsion / link budget** page shows a summary of the section.
-**Run › Design Checks** shows its masses in the mass budget.
+**Spacecraft model › Design checks** shows its masses in the mass budget.
 
-## The Budgets area
+## The Budgets area and the Model area
 
 1. Click **Budgets** on the navigation rail, or press `Ctrl+5`
    (**Go › Go to Budgets**).
-   You should see five tabs: **Equipment**, **Power**, **Mass**,
-   **Pointing** and **Propellant**.
+   You should see three tabs: **Power**, **Pointing** and
+   **Propellant**.
 2. If the scenario has more than one spacecraft, choose one in
    **Spacecraft** at the top.
    Each tab shows that spacecraft.
+3. For the equipment list and the mass budget, click **Model** on the
+   navigation rail, or press `Ctrl+Shift+1`. Then click **Equipment
+   list** or **Mass budget** in its list.
+   Each page has its own **Spacecraft** at the top.
 
 ### Edit the equipment
 
-The tab **Equipment** edits the section in tables:
+The page **Spacecraft model › Equipment list** edits the section in
+tables:
 
 | Table | What it holds |
 |---|---|
@@ -81,14 +86,14 @@ efficiency, the distribution loss and the system margin.
 
 ### Read the budgets
 
-| Tab | What it shows |
+| Tab or page | What it shows |
 |---|---|
 | **Power** | The power budget of each system mode: the load, the load with the margins, the power at the source, and the peak. When the duty cycles of the modes add up to 1, the last row is the duty-cycle average. Choose a **System mode** to see its items, subsystems and buses. A badge says **Complete** or **Unknown values**, and the notes under it say which number is missing. A cell that the app cannot compute says "unknown". **Computed with** lists the margins, losses and efficiencies that the budget used |
-| **Mass** | The mass budget: the lines of the 3D model and of the equipment list, with the AIAA S-120 growth allowances, and the totals. A placeholder mass reads "unknown", and the badge says that the totals are incomplete. It is the same budget as on **Run › Design Checks** |
+| **Spacecraft model › Mass budget** | The mass budget: the lines of the 3D model and of the equipment list, with the AIAA S-120 growth allowances, and the totals. A placeholder mass reads "unknown", and the badge says that the totals are incomplete. It is the same budget as on **Spacecraft model › Design checks** |
 | **Pointing** | The pointing error budget: the requirements and the error contributors in tables, and the result of each requirement with its margin and status ([The pointing error budget](#the-pointing-error-budget)) |
 | **Propellant** | The delta-V and propellant budget ([Lifetime and propellant budget](lifetime-and-budget.md)) |
 
-Each tab has **Copy as CSV**. The CSV ends with the provenance of the
+Each tab and page has **Copy as CSV**. The CSV ends with the provenance of the
 scenario: the versions, the SHA-256 of the scenario and the time.
 
 ### Keys
@@ -97,8 +102,8 @@ scenario: the versions, the SHA-256 of the scenario and the time.
 |---|---|
 | `Ctrl+5` | Go to the **Budgets** area |
 | `Ctrl+Shift+N` | Add an item to the equipment list |
-| `Ctrl+Del` | Remove the item picked (**Budgets › Equipment** only) |
-| `Ctrl+Shift+C` | Copy the tab shown as CSV |
+| `Ctrl+Del` | Remove the item picked (**Spacecraft model › Equipment list** only) |
+| `Ctrl+Shift+C` | Copy the tab or page shown as CSV |
 | `Ctrl+C` | Copy the selected rows of a table as tab-separated text |
 | `Ctrl+Shift+D` | Open the **Budgets** area in its own window, or bring it back |
 | `Ctrl+Shift+E` | Add a pointing requirement (**Budgets › Pointing**) |
