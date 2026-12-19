@@ -74,7 +74,7 @@ def _check(path, stored, span_days: float) -> None:
 @pytest.mark.parametrize("stem", sorted(golden_capture.LONG_SPANS))
 def test_each_long_case_gives_its_recorded_outputs(stem):
     """The long cases (audit CQ-06): the template over its whole span
-    (3, 14 and 110 days), with its lifetime, budget and Explain text,
+    (3, 14, 110 and 120 days), with its lifetime, budget and Explain text,
     matches its stored fingerprint in ``tests/golden/long/``."""
     _check(golden_capture.TEMPLATES / f"{stem}.json", golden_capture.LONG_GOLDEN / f"{stem}.json",
            golden_capture.LONG_SPANS[stem])

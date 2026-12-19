@@ -78,7 +78,7 @@ one, and the templates that show it best:
 |---|---|---|---|
 | Epoch and simulation mode | When it starts; orbit only, or orbit and attitude | Scenario tree › **General** | 01 (orbit only), 06 (attitude) |
 | Environment | The planet, the gravity detail, the Sun and the Moon, the atmosphere, the duration | Scenario tree › **Environment** | 02, 18, 42, 45 |
-| Orbit and mass of a spacecraft | Where it starts (orbital elements, position and velocity, or a TLE); its mass, inertia, drag and sunlight areas (or flat plates) | Scenario tree › **Spacecraft** › its name › **Orbit / mass** | 01, 22, 39 |
+| Orbit and mass of a spacecraft | Where it starts (orbital elements, position and velocity, a TLE, or a libration-point orbit); its mass, inertia, drag and sunlight areas (or flat plates) | Scenario tree › **Spacecraft** › its name › **Orbit / mass** | 01, 22, 39 |
 | Sensors and actuators | Sensors, wheels, torque rods, thrusters | ... › **Sensors / actuators** | 07, 12, 13, 14, 41, 47 |
 | Pointing | The pointing mode | ... › **Attitude control** | 06, 15, 19, 41 |
 | Power, thrusters and radio | The tank, the battery, the radio; station keeping and formation keeping | ... › **Power / propulsion / link budget** | 07, 17, 18, 19, 40 |
@@ -405,11 +405,11 @@ category, or choose the template that you need:
 | Orbits and orbit keeping | 39, 42, 45, 18, 03, 40, 04, 05, 24, 29 | An orbit from a TLE or a state vector; drag from a tabular atmosphere and the lifetime; the Sun at the 95th percentile over a run past 104 days; station keeping against drag (low orbit) and drift (geostationary); continuous low thrust; a Walker constellation; a formation held by two different control laws; a passively safe formation in relative orbital elements |
 | Maneuvers and Mission Sequence | 08, 16, 46 | Mission Sequences: an impulsive burn, a Lambert transfer; assignments, a loop, a check and a script block |
 | Attitude and control | 06, 07, 41, 15, 10, 11, 17, 12, 13, 14, 47, 21 | Attitude control, ideal and with real hardware; velocity pointing with a magnetometer and navigation errors; pointing at the Moon; gravity-gradient torque; thrusters for pointing and the propellant they use; unloading wheels with thrusters or torque rods; finding the Sun with sun sensors; sensor faults; surface torques from a facet model |
-| Power, communications and data | 19, 26 | Power and a radio link working together; data from instrument to ground |
+| Power, communications and data | 19, 26, 49 | Power and a radio link working together; data from instrument to ground; links through a relay, with Doppler |
 | Spacecraft model, thermal and budgets | 28, 43, 32, 38, 27, 20, 33, 34, 48 | A 3D model and the mass properties from its parts; cylinders, spheres and an imported mesh; equipment mounted, with fields of view, a plume and the mass budget checked; an equipment list with the power, mass, pointing and propellant budgets; flexible wings swinging in a turn; sensor and wheel-motor temperatures; a thermal model in hot, cold and safe-mode cases; flexible arrays in the thermal model; a detailed 39-node thermal model with begin- and end-of-life cases |
 | Operations planning | 35, 36 | A week of planned operations: targets, passes and calibrations scheduled against the battery, the memory and a contact budget, flown and checked in the simulation; three spacecraft sharing two stations |
 | Uncertainty (Monte Carlo) | 09, 25, 37, 44 | Monte Carlo batches: mass, orbit insertion, drag; requirements, statistics and sensitivity; attitude, inertia, body rate, SRP and density |
-| Deep space and navigation | 30, 31 | Estimating an orbit around Mars from camera images of the planet; flying around asteroid Eros with its shape's gravity and navigating from its landmarks |
+| Deep space and navigation | 50, 30, 31 | A halo orbit around the Sun-Earth L2 point and why it needs station keeping; estimating an orbit around Mars from camera images of the planet; flying around asteroid Eros with its shape's gravity and navigating from its landmarks |
 
 **Do you start a mission of your own?**
 
@@ -785,7 +785,7 @@ file without a layout keeps the layout on the screen.
 ### Open a view in its own window
 
 Three large views can open in a window of their own: **Results › 3D
-View**, **Run › Thermal** and the **Budgets** area. Put the window beside
+View**, the thermal page (**Thermal › Results**) and the **Budgets** area. Put the window beside
 the main window or on a second screen. The 2D map of the 3D View can also open alone
 ([The 2D map](#the-2d-map)).
 
@@ -1227,7 +1227,7 @@ the same list, and `run --out-dir` writes it as `pipeline.json`
 
 If you change the scenario after a run, a yellow banner shows above
 every view of the run. These are **Results** (with **Overview** and the
-**3D View**), the **Timeline**, **Exports** and **Run › Thermal**. The
+**3D View**), the **Timeline**, **Exports** and the thermal page. The
 banner says that the results are from an earlier version of the
 scenario. The top bar adds "older than the scenario" to the run.
 
@@ -1238,7 +1238,7 @@ does not show: the views fill from the run that goes, and **Run**
 starts nothing until it ends.
 
 A view of the run in its own window has the banner at its top too. These
-are the **3D View**, the 2D map and **Run › Thermal**
+are the **3D View**, the 2D map and the thermal page
 ([Open a view in its own window](#open-a-view-in-its-own-window)). The
 banner shows there whatever the main window shows. The banner of the
 next section does the same.
@@ -2637,6 +2637,11 @@ With rkf78 (the default), keep the dynamics step at 60 s or less. Above
 day in a 7000 km orbit. The orbit was 2 cm wrong at 60 s, 11 m at 300 s
 and 8.6 km at 1800 s. rkf45 was 3.8 m wrong at 60 s and 2 cm at 10 s.
 
+The limit is 600 s when every spacecraft flies a Sun-Earth
+libration-point orbit (`checks.long_step_libration_s`). Ten days on an
+L2 halo orbit were 14 m wrong at 600 s. Earth-Moon libration-point
+orbits keep the 60 s limit: the Moon moves too far in a long step.
+
 RK2 and Euler need a far shorter step. In the same test, RK2 was 130 km
 wrong at 10 s (the default step). It was 1 km wrong at 1 s and 0.9 m at
 0.03 s. Euler was thousands of kilometres wrong even at 0.1 s. The check
@@ -2699,13 +2704,15 @@ An edit applies while you type, when it is valid. The app does not
 apply an edit that is not valid (for example, a name that is already
 used), and the form tells why.
 
-**The orbit.** An orbit can have one of three forms:
+**The orbit.** An orbit can have one of four forms:
 
 * classical orbital elements (semi-major axis, eccentricity,
   inclination and the others);
 * Cartesian position and velocity;
 * a TLE, the format in which the orbits of tracked satellites are
-  published.
+  published;
+* a libration-point orbit: a halo or planar Lyapunov orbit near L1 or
+  L2 of the Sun-Earth or Earth-Moon system (see below).
 
 **The frame of the elements.** The classical elements and the
 Cartesian state are in EME2000 (SPICE J2000): Earth's mean equator and
@@ -2726,11 +2733,56 @@ app asks first:
   the scenario epoch.
 * **Use the page's values** takes the values that the other page has.
 
-The app never makes a TLE from the other forms. A TLE holds SGP4 mean
-elements fitted to tracking data. Template 39 flies one orbit of each
+The app never makes a TLE or a libration-point orbit from the other
+forms. It does not convert a libration-point orbit on this page either:
+a run's position and velocity at t = 0 give its start state. A TLE holds
+SGP4 mean elements fitted to tracking data. Template 39 flies one orbit of each
 form. **Import CCSDS OPM/OMM...** sets the orbit from an orbit file
 that another tool or an operator wrote
 ([Exchange orbits with other tools](docs/user-manual/orbit-files.md)).
+
+**Libration-point orbits.** Choose **Libration point** on the orbit
+form. Then set:
+
+* **System:** Sun-Earth or Earth-Moon. The Sun-Earth system uses the
+  Earth-Moon barycentre as its smaller body.
+* **Point:** L1 (between the two bodies) or L2 (beyond the smaller
+  body). The Sun-Earth points are about 1.5 million km from the Earth;
+  the Earth-Moon points about 58,000 km (L1) and 64,000 km (L2) from
+  the Moon.
+* **Orbit family:** **Halo** (a three-dimensional orbit, as SOHO, Gaia
+  and JWST fly) or **Planar Lyapunov** (an orbit in the plane of the
+  two bodies' orbit).
+* **Halo branch:** **Northern** puts the largest out-of-plane distance
+  above that plane, **Southern** below it.
+* **Amplitude [km]:** for a halo, its largest distance from the point
+  out of that plane. For a Lyapunov orbit, its largest distance from the
+  point along the line through the two bodies.
+* **Start phase [deg]:** where the run starts on the orbit, as a part of
+  one period. 0° is where the orbit crosses the plane through the two
+  bodies at right angles, on the side away from the smaller body.
+
+The app finds the periodic orbit in the circular restricted three-body
+problem with published methods. Richardson's third-order solution
+(1980) is the first guess, then Howell's differential correction
+(1984) makes it periodic. It then puts the orbit on the real Sun's and Moon's positions
+(DE430) at the scenario epoch, and the run propagates it with real
+gravity. The run needs the Earth as central body and the Sun (Sun-Earth)
+or the Moon (Earth-Moon) in **Third bodies**; add both for the most
+realistic run. The amplitude is at the two bodies' mean distance, and
+the start state scales with their real distance at the epoch.
+
+These orbits are unstable. Without station keeping a spacecraft leaves
+its orbit, typically within one revolution. That is about half a year
+for the Sun-Earth points, and about two weeks for the Earth-Moon points. The app
+does not plan station keeping yet.
+
+The results add `<name>.libration.position_R` and
+`<name>.libration.distance`. The first is the position from the point
+on the rotating axes. Its x runs from the larger body to the smaller,
+and z along their orbit's angular momentum. A note gives the periodic orbit's
+period. A warning gives the time when the spacecraft went farther than
+1.5 times the orbit's largest distance from the point.
 
 **Flat plates.** On the **Orbit / mass** page, **Surface facets** describes the
 spacecraft as flat plates. **Box + solar array...** adds a bus and an
@@ -2755,6 +2807,9 @@ swings, and its motion pushes back on the attitude.
 | First mode, Damping ratio | The panel's first bending frequency with the spacecraft held still, and its damping as a fraction of critical |
 | Initial deflection, Initial rate | The hinge angle and rate at the start; positive turns the tip toward the cell side |
 | Generates power | Whether the panel's cells feed the power budget |
+| Drive | **fixed** (the default) or **Sun tracking**: see "Sun-tracking arrays" below |
+| Drive max rate | The fastest the drive turns, in deg/s (0.5 by default) |
+| Drive initial angle | The drive's angle at the start, about "Extends toward" (right hand); a fixed array is held turned by it |
 
 * **Dry mass includes the arrays.** The hub gets the remaining mass.
   Set the inertia of the spacecraft to that of the hub alone. The
@@ -2779,8 +2834,90 @@ The run records `<sc>.solar_array.<array>.deflection` and
 `.deflection_rate`, and `.power` for a panel that generates power.
 Template 27 shows all of it.
 
+#### Sun-tracking arrays
+
+Set **Drive** to **Sun tracking** to put a solar array drive at the root
+of the array. The drive turns the array about "Extends toward", so that
+its cell side faces the Sun as well as one axis allows. The array still
+bends on its hinge. The drive:
+
+* turns the short way, and never faster than **Drive max rate**. It
+  turns without end stops (a slip ring);
+* uses the true direction of the Sun, also in eclipse, whatever the
+  attitude control does;
+* stops while the Sun is within 0.5 deg of its axis, where no angle is
+  better than another;
+* pushes back on the spacecraft as it turns.
+
+One axis cannot always face the Sun. The smallest angle from the cells
+to the Sun is 90 deg less the angle between the Sun and the axis. To get
+the most power, turn the spacecraft so that the axis is across the Sun
+line. An example is an axis along the orbit normal at a low beta angle.
+
+A **fixed** drive with a **Drive initial angle** holds the array turned
+by that angle, for example to set a canted array. With **fixed** and 0
+(the defaults), the array is as before, and the file does not change.
+
+For an array with a drive, the run also records
+`<sc>.solar_array.<array>.drive_angle`, from -180 to 180 deg. For a
+Sun-tracking array, it records `.sun_angle`, the angle between the cell
+side and the Sun. Both are in the **Attitude** plots. The power, and the thermal model's faces of
+the array, follow the turned panel. Long runs carry the drive angle from
+segment to segment. The 3D view shows the model as built: its parts do
+not turn with the drive (or bend with the hinge).
+
+Sun-tracking arrays need `sun` in the third bodies of the gravity, and
+files that use a drive need SpaceMissionStudio 2.30.0 or later (schema
+version 11).
+
 Not modelled: more than one mode for each panel, twist, and panels that
-deploy or move by a motor during the run.
+deploy during the run. Nor are two-axis drives, end stops, and the
+drive's own power draw.
+
+### Attitude timeline
+
+One pointing mode holds for the whole run. To change the pointing during
+the run, use the attitude timeline: a list of pointing entries, each
+started at a time or by an event.
+
+1. Open the **Attitude control** page of the spacecraft.
+2. Set **FSW mode** to **Attitude timeline**. The table gets a first
+   entry: -X at nadir, +Z toward the orbit normal, from 0 s. This is the
+   attitude of orbit-frame pointing.
+3. Click **Add entry** for each other pointing, and set its values in the
+   form under the table.
+
+Each entry has these settings:
+
+| Setting | What it does |
+|---|---|
+| Starts | **At a time** (once, at **Time** after the start of the run), or each time an event occurs: **Eclipse entry**, **Eclipse exit**, **Pass start**, **Pass end** (of the **Station**), **Periapsis**, **Apoapsis** |
+| Primary axis, Primary target | The body axis points exactly at this target |
+| Secondary axis, Secondary target | The spacecraft turns about the primary axis until this axis is as near as possible to its target |
+
+A target can be the Sun, nadir (the centre of the central body), the
+velocity or the orbit normal. It can also be a ground station, a tracked
+celestial body, another spacecraft, or a fixed direction in J2000.
+
+- The entry that started last is in force. When two entries start in the
+  same step, the lower one in the table wins.
+- One entry must start at 0 s.
+- The two axes of an entry must be at least 1 degree apart.
+- Two targets can be parallel, for example the Sun behind nadir. Then the
+  secondary direction of the step before is kept, and the step is counted
+  in `<sc>.attitude_timeline.degenerate`.
+- Eclipse events and Sun targets need the Sun in the tracked bodies. A
+  pass event can come one step after the pass starts.
+- The timeline sets the target attitude only. The control gains and the
+  actuators make the slew, as in the other modes.
+
+The run records `<sc>.attitude_timeline.entry`: 1 is the first entry of
+the table, 0 is none. It also records `.primary_error_deg` and
+`.secondary_error_deg`, how far each axis is from its target attitude. The **Events** tab shows
+each span of an entry as a mode event, "attitude entry 2" for example.
+
+The idea of a pointing timeline with two-vector targets comes from NASA's
+42 simulator. The app uses its own code, not the code of 42.
 
 ### Navigation error
 
@@ -3180,6 +3317,54 @@ narrower than the beam of the model (120° wide at half power for
 antenna model of Basilisk (`simpleAntenna`). It needs a directivity
 above 9 dB, and a patch does not have one.
 
+### Links between two terminals
+
+A **link** joins two terminals. It can join two spacecraft (a
+crosslink), a spacecraft and a ground station (a downlink), or a ground
+station and a spacecraft (an uplink). Add links on the **Links** page of the
+**Scenario** area, under **Ground stations**. A link has its own radio:
+frequency, power, both antenna gains, noise temperature, data rate and
+losses. It does not use the spacecraft's RF link budget.
+
+After the run, the app computes these series for each link from the
+recorded positions and velocities:
+
+| Series | Unit | What it is |
+|---|---|---|
+| `link.<name>.range` | m | The distance the signal travels |
+| `link.<name>.range_rate` | m/s | How fast the range grows |
+| `link.<name>.light_time` | s | The one-way travel time of the signal |
+| `link.<name>.doppler` | Hz | The received frequency minus the transmitted frequency |
+| `link.<name>.doppler_rate` | Hz/s | How fast the Doppler shift changes |
+| `link.<name>.in_view` | - | 1 while the two ends see each other |
+| `link.<name>.margin` | dB | The Eb/N0 margin while in view |
+| `link.<name>.link_closed` | - | 1 while in view with enough margin |
+| `link.<name>.data_volume` | bit | The data sent so far while the link closes |
+
+* **Light time** takes the transmitter where it was when it sent the
+  signal. Untick it to use both ends at the same time.
+* A ground end is in view during the passes of its station, above its
+  elevation mask.
+* Between two spacecraft, the central body blocks the ray. **Grazing
+  altitude** makes the ray clear the surface by that height, for example
+  100 km of atmosphere.
+* **Occulting bodies** block the ray too. Choose them from the third
+  bodies of the propagation setup, for example the Moon.
+* A link closes when it is in view and its margin is at least
+  `link.required_margin_db`.
+
+The **Plots** catalog shows each link's series under `Link <name>`.
+Template 49 shows a relay in geostationary orbit, a formation crosslink
+and an uplink. See
+[RF link, data handling and power](docs/models/link-data-and-power.md#links-between-two-terminals)
+for the equations.
+
+Not modelled:
+
+- antenna pointing and patterns on a link (the gains are fixed);
+- relativistic Doppler terms (about 1 Hz at S band in low Earth orbit);
+- data that a relay stores and forwards: each link counts its own data.
+
 ### Operations planning
 
 A scenario can have an operations section. It holds:
@@ -3341,20 +3526,38 @@ On the command line: `check-design`, `model-analyses` and `reentry`.
 
 ### Thermal analysis
 
-The **Thermal** area on the navigation rail (`Ctrl+8`) holds the
-thermal work of the scenario. Its list at the left has two pages:
+The **Thermal** area on the navigation rail (`Ctrl+8`) holds all of the
+thermal work of the scenario. Its list at the left is in the order of
+the work:
 
 | Page | What it holds |
 |---|---|
-| **Thermal model** | A row for each spacecraft: the state of its thermal model, its nodes, conductors, radiative links, heaters and cases. **Edit thermal model** opens the model of the spacecraft that you pick |
-| **Analysis** | The thermal analysis of the last run. The list shows its tabs, from **Temperatures** to **Notes** |
+| **Overview** | A row for each spacecraft: the state of its thermal model, its nodes, conductors, radiative links, heaters and cases. **Edit thermal model** opens the model of the spacecraft that you pick, under **Model** |
+| **Model** | The thermal model editor: **Nodes**, **Faces**, **Couplings** and **Heat loads**. **Spacecraft** at the top picks the spacecraft |
+| **Cases** | The same editor: **Cases and Monte Carlo**, and **Margins and solver** |
+| **Solve** | The thermal page with **Solve**, on the last run |
+| **Results** | The results of the solve, from **Temperatures** to **Notes** |
+| **Studies** | The sweep, the sensitivity and the thermal Monte Carlo |
 
-A spacecraft with a 3D model can have a thermal model. It is on the
-**Thermal model** page of the spacecraft (**Scenario › Spacecraft ›** the
-name **› Thermal model**; in the command palette, **Thermal › Edit
-Thermal Model of** the name), group **Thermal model**. In **Orbit only**
-mode the page says that thermal needs the attitude, with **Switch to Full
-attitude**. It holds:
+A strip above the pages tells you where the work is. It shows
+**Model**, **Run**, **Solve** and **Results**, each with a status icon
+and words. An example is "Solve: 4 cases, the model changed since".
+Click a step to open its page.
+
+The button at the right of the strip does the next step. It can be
+**Run and solve**, **Solve**, **Solve again (model changed)** or **Show
+results**. **Run and solve** runs the scenario, then solves on that run.
+
+A spacecraft with a 3D model can have a thermal model. **Model** and
+**Cases** show the thermal model editor of the spacecraft. The
+Scenario area shows the same editor, on the **Thermal model** page of
+the spacecraft (**Scenario › Spacecraft ›** the name **› Thermal
+model**). An edit in one shows in the other, and **Undo** undoes it.
+
+In the command palette, **Thermal › Edit Thermal Model of** the name
+opens it under **Model**. In **Orbit only** mode the page says that
+thermal needs the attitude, with **Switch to Full attitude**. The editor
+holds:
 
 - one node for each part, made from the model with its masses,
   materials and contacts (**Generate from the 3D model**). Its dialog
@@ -3401,12 +3604,20 @@ example, a node has 1000 J/K and a heater has 0 W. Change the values
 that you need. If the row needs a node that is not there, the status line
 tells you what to add first.
 
-After a run, **Run › Thermal** solves the model in a nominal, a hot and
+After a run, **Thermal › Solve** solves the model in a nominal, a hot and
 a cold case (NASA/TM-2001-211221), or in the cases that you define. It
 uses the orbit, the attitude and the eclipses of the run. It applies
 sunlight, the albedo of the planet (Basilisk's `albedo` module) and its
 infrared on each face.
-**Results › Thermal** and **Thermal › Analysis** show the same page.
+**Run › Thermal** and **Results › Thermal** show the same page as
+**Thermal › Solve**, **Results** and **Studies**.
+
+A new run does not discard a solve. The app keeps the solve of each run
+and spacecraft until you close it or open another scenario. **Kept
+solves** at the right of the strip lists them, for example "Run 3 ·
+microsat-1 · 4 cases · solved 18:40:12Z". Pick one to show it again
+with its run, without a new solve. The app does not save kept solves to
+a file: use **Save...** for that.
 
 It shows each of these on its own tab:
 
@@ -3520,6 +3731,19 @@ number has a source or reads **TBD**. The app guesses no number.
   **Time between attitude fixes [s]**: the rate noise times
   sqrt(time × 1 s). The source of the contributor shows the rule. While
   the time is empty or TBD, the angle of a gyroscope reads **TBD**.
+- **Add Wheel Jitter** adds a contributor for each reaction wheel with
+  an imbalance, for example "rw-1 imbalance jitter". It is a periodic,
+  sinusoidal performance contributor. Its spread about each axis is the
+  swing that the imbalance gives the hub, above the attitude loop.
+- Its period is 60 / the wheel speed in rpm. The speed is the bias speed
+  of the magnetic momentum management, or else the start speed. Without
+  a speed, the period reads **TBD**.
+- The imbalance is the **Static imbalance** [kg·m] and the **Dynamic
+  imbalance** [kg·m²] of the wheel, in its actuator form. Without them,
+  the app uses the values of the Basilisk wheel model. The method is in
+  [Wheel imbalance jitter](docs/models/wheel-jitter.md).
+  `spacemissionstudio wheel-jitter` prints the same numbers. With
+  `--run`, it also measures them in a short Basilisk run.
 - **Time between attitude fixes [s]** and its **Source** are under the
   title. Empty is TBD. **Add Scenario Sensors** reads the time when it
   adds a gyroscope. A contributor in the list keeps its value.

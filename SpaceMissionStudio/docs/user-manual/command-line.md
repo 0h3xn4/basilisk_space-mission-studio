@@ -45,7 +45,7 @@ reason.
 
 ```console
 $ spacemissionstudio validate spacemissionstudio/scenarios/templates/22_starter_first_leo_satellite.json
-OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 10, epoch 2030-01-01T08:30:00
+OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 14, epoch 2030-01-01T08:30:00
 ```
 
 The options of `run`:
@@ -127,7 +127,7 @@ run records them (`scenario_file_migrations`):
 
 ```console
 $ spacemissionstudio validate old.json
-OK: 'old' -- 1 spacecraft, schema version 10, epoch 2030-01-01T00:00:00
+OK: 'old' -- 1 spacecraft, schema version 14, epoch 2030-01-01T00:00:00
 MIGRATED: schema 1 -> 2: space_weather.source 'celestrak' -> 'synthetic'
 MIGRATED: schema 2 -> 3: space_weather.source 'synthetic' -> 'bundled'
 ```
@@ -218,6 +218,7 @@ the app and shows the same report
 | `budget scenario.json --altitudes 400,450,500` | The altitude that the tank permits |
 | `budget scenario.json --launch-delays --out sweep.json` | Writes each launch date's budget as JSON, with its provenance. `--altitudes` writes the altitude trade in the same way |
 | `budgets scenario.json` | The static power budget of the `budgets` section of a spacecraft, for each system mode, without a run. Options: `--spacecraft`, `--csv`, `--explain`, `--pointing` (the pointing error budget), `--run N` and `--store` (with `--pointing`: the errors measured from saved run N). See [Equipment list and power budget](budgets.md) |
+| `wheel-jitter scenario.json` | The pointing jitter that the imbalance of each reaction wheel gives, without a run: its speed, imbalance, torque and swing about each body axis. Options: `--spacecraft`, `--run` (also measure it in a short Basilisk run), `--speed WHEEL=RPM` and `--spectrum FILE.csv` (with `--run`). See [Wheel imbalance jitter](../models/wheel-jitter.md) |
 | `link-budget scenario.json` | The Eb/N0 budget of the downlink at the longest range of a pass. Options: `--spacecraft`, `--station`, `--range-km`, `--elevation-deg` (for the default range), `--pointing-deg`, `--explain`, `--out`. In the app: **Tools › Link budget at a geometry...** |
 | `check-design scenario.json` | The design checks of a 3D model, without a run: field-of-view obstruction, thruster authority and plumes, mass budget, launcher envelope. Options: `--spacecraft`, `--samples` (rays per cone), `--explain`, `--out` (the record), `--tables DIR` (the CSV tables). See [Analyses built on the 3D model](model-analyses.md) |
 | `model-analyses scenario.json` | Runs the scenario and reports its model analyses: disturbance torques with the wheel and magnetorquer sizing, blinding, antenna obstruction, array shading, exposure and brightness. Options: `--spacecraft`, `--out`, `--tables DIR`, `--wheel-margin PERCENT` (the margin on the cyclic momentum in the wheel sizing, default 0) |

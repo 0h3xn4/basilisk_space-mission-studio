@@ -77,6 +77,12 @@ def state_km(orbit: OrbitIC, central_body: str = "earth", epoch_utc: str | None 
     run starts it in (EME2000 for Earth). A TLE needs ``epoch_utc``."""
     if orbit.type == "cartesian":
         return list(orbit.position_km), list(orbit.velocity_km_s)
+    if orbit.type == "libration_point":
+        # Its state comes from a three-body solution and the ephemeris, which take up to seconds: not
+        # computed for a switch in the editor (it would freeze it). A run's position_N at t = 0 is that state.
+        raise OrbitConversionError("a libration-point orbit is not converted here: its start state comes from the "
+                                   "three-body solution at the epoch; run the scenario and read the position and "
+                                   "velocity at t = 0 in the results")
     if orbit.type == "tle":
         if not epoch_utc:
             raise OrbitConversionError("a TLE is converted at the scenario epoch, and there is none")
@@ -127,13 +133,12 @@ def to_classical(orbit: OrbitIC, central_body: str = "earth", epoch_utc: str | N
     if not 0.0 <= oe.e < 1.0 or oe.a <= 0.0:
         raise OrbitConversionError(f"this state is not an elliptical orbit (e = {oe.e:.4g}): it has no classical "
                                    "elements of the kind the editor takes")
-    if anomaly_type == "mean":
-        anomaly = {"mean_anomaly_deg": _degrees(orbital_motion.E2M(orbital_motion.f2E(oe.f, oe.e), oe.e))}
-    else:
-        anomaly = {"true_anomaly_deg": _degrees(oe.f)}
+    mean = anomaly_type == "mean"
+    anomaly_deg = _degrees(orbital_motion.E2M(orbital_motion.f2E(oe.f, oe.e), oe.e) if mean else oe.f)
     return OrbitIC(type="classical_elements", semi_major_axis_km=float(oe.a) / 1e3, eccentricity=float(oe.e),
                    inclination_deg=math.degrees(float(oe.i)), raan_deg=_degrees(oe.Omega),
-                   arg_periapsis_deg=_degrees(oe.omega), anomaly_type=anomaly_type, **anomaly)
+                   arg_periapsis_deg=_degrees(oe.omega), anomaly_type=anomaly_type,
+                   true_anomaly_deg=None if mean else anomaly_deg, mean_anomaly_deg=anomaly_deg if mean else None)
 
 
 def convert(orbit: OrbitIC, to_type: str, central_body: str = "earth", epoch_utc: str | None = None,
@@ -144,5 +149,8 @@ def convert(orbit: OrbitIC, to_type: str, central_body: str = "earth", epoch_utc
         return to_cartesian(orbit, central_body, epoch_utc)
     if to_type == "classical_elements":
         return to_classical(orbit, central_body, epoch_utc, anomaly_type)
+    if to_type == "libration_point":
+        raise OrbitConversionError("nothing converts to a libration-point orbit: give its system, point, family "
+                                   "and amplitude instead")
     raise OrbitConversionError("nothing converts to a TLE: a TLE holds SGP4 mean elements fitted to tracking "
                                "data; paste the satellite's two lines instead")

@@ -36,7 +36,7 @@ def test_every_frame_has_a_unique_name_mnemonic_and_origin():
     """Each frame is named, has a unique mnemonic and an origin; the
     inertial frame states its epoch and time scale."""
     definitions = frames.definitions("earth", "ITRF93")
-    assert set(definitions) == {"N", "P", "B", "H", "L", "TEME"}
+    assert set(definitions) == {"N", "P", "B", "H", "L", "TEME", "R"}  # R since schema 14 (I42-12)
     assert len({d["name"] for d in definitions.values()}) == len(definitions)
     assert all(d["origin"] and d["axes"] for d in definitions.values())
     assert definitions["N"]["epoch"].startswith("J2000.0")
@@ -108,7 +108,8 @@ def test_frame_rotations_are_orthonormal_and_right_handed():
     (orthonormal, determinant +1); the topocentric frame is South-East-
     Zenith (S x E = Z) with azimuth from North to East, and its geodetic
     tilt keeps lengths. Orbit inputs are only classical elements,
-    cartesian N states and TLEs (TEME), none of them left-handed."""
+    cartesian N states, TLEs (TEME) and libration-point orbits (the rotating
+    frame R, schema 14), none of them left-handed."""
     import math
     from datetime import datetime
 
@@ -129,4 +130,11 @@ def test_frame_rotations_are_orthonormal_and_right_handed():
     tilted_zenith = [math.sin(theta), 0.0, math.cos(theta)]
     elevation, _ = geodesy.geodetic_elevation_azimuth([tilted_zenith], 0.9 + theta, 0.9)
     assert elevation[0] == pytest.approx(math.pi / 2, abs=1e-7)
-    assert ORBIT_IC_TYPES == ("classical_elements", "cartesian", "tle")
+    assert ORBIT_IC_TYPES == ("classical_elements", "cartesian", "tle", "libration_point")
+    from spacemissionstudio.engine import libration
+
+    larger = np.array([-1.4e11, 3.0e10, 1.0e10, -6.0e3, -2.9e4, -1.2e4])  # [m, m/s] a Sun-like state
+    smaller = np.zeros(6)
+    axes, _, _, _ = libration._frame(larger, smaller)
+    np.testing.assert_allclose(axes @ axes.T, np.eye(3), atol=1e-15)
+    assert np.linalg.det(axes) == pytest.approx(1.0, abs=1e-15)

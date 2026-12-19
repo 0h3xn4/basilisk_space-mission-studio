@@ -45,7 +45,9 @@ magnetometer, navigation error) in "Attitude and control". Batch B
 "Orbits and orbit keeping"; 46 (assignment, if, while, script block) in
 "Maneuvers and Mission Sequence"; 47 (sensor faults) in "Attitude and
 control". 48 (a detailed thermal model) in "Spacecraft model, thermal and
-budgets", after 34.
+budgets", after 34. 49 (links between two terminals, decision XL-1) in
+"Power, communications and data", after 26. 50 (a Sun-Earth L2 halo orbit, decision LP-10) in
+"Deep space and navigation", first.
 """
 
 from __future__ import annotations
@@ -108,9 +110,10 @@ CATEGORIES: tuple[Category, ...] = (
               "47_sensor_faults.json",
               "21_disturbance_torques.json")),
     Category("power-comms-data", "Power, communications and data",
-             "Power, the radio link to a ground station and the data on board.",
+             "Power, radio links to ground stations and other spacecraft, and the data on board.",
              ("19_sun_pointing_comms_link.json",
-              "26_earth_observation_data_downlink.json")),
+              "26_earth_observation_data_downlink.json",
+              "49_relay_crosslinks_and_doppler.json")),
     Category("spacecraft-model", "Spacecraft model, thermal and budgets",
              "The spacecraft as designed: 3D model, equipment, flexible arrays, thermal and budgets.",
              ("28_octagonal_bus_3d_model.json",
@@ -133,8 +136,9 @@ CATEGORIES: tuple[Category, ...] = (
               "37_monte_carlo_requirements_and_sensitivity.json",
               "44_monte_carlo_attitude_inertia_rate_srp_density.json")),
     Category("deep-space", "Deep space and navigation",
-             "Orbits around Mars and an asteroid, estimated from camera images.",
-             ("30_mars_optical_navigation.json",
+             "A halo orbit around Sun-Earth L2; Mars and an asteroid seen in camera images.",
+             ("50_sun_earth_l2_halo_orbit.json",
+              "30_mars_optical_navigation.json",
               "31_eros_landmark_navigation.json")),
 )
 

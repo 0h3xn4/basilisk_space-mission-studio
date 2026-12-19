@@ -523,6 +523,14 @@ register(
               "tolerance.", "SpaceMissionStudio's measurement (audit E3, 2026-10-27)",
               "In a one-day two-body run at 7000 km against Kepler, the position error was under 2 cm at 60 s, "
               "0.9 m at 120 s, 11 m at 300 s and 8.6 km at 1800 s.", minimum=1.0, maximum=3600.0),
+    Parameter("checks.long_step_libration_s", 600.0, "[s]",
+              "When every spacecraft flies a Sun-Earth libration-point orbit, a dynamics step longer than this "
+              "is flagged in place of checks.long_step_s.",
+              "SpaceMissionStudio's measurement (decision LP-11, 2026-12-18)",
+              "Over ten days on a 300,000 km Sun-Earth L2 halo orbit with the Sun and the Moon, against a 10 s "
+              "step, the position was 0.1 m off at 60 s, 14 m at 600 s, 479 m at 1800 s and 7.0 km at 3600 s. "
+              "Earth-Moon orbits keep checks.long_step_s: a 15,000 km Earth-Moon L2 halo was 125 m off at 60 s "
+              "and 13 km at 600 s.", minimum=1.0, maximum=3600.0),
     Parameter("checks.long_step_rk2_s", 0.03, "[s]",
               "With the rk2 integrator, a dynamics step longer than this is flagged: the fixed-step, second-order "
               "method loses far more per step than rkf45 or rkf78.",

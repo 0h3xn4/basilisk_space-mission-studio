@@ -29,27 +29,47 @@ is a tab of Run and of Results too, :mod:`gui.shared_tab`):
 :meth:`Workspace.add_tabs_page` makes its tabs sections of the list. While
 the view is on the workspace's page its own tab bar is hidden, because the
 list shows the same tabs; it comes back when the view is elsewhere.
+
+One tabbed view can give several nodes of the list (thermal coherence
+review S2, TC-07: the thermal page's tabs are the steps Results and
+Studies): :meth:`Workspace.add_tabs_page` called again with the same page
+adds another node over some of its tabs, and :meth:`Workspace.add_tab_node`
+a node of its own for one tab (or for a part of the page that is not a tab:
+:attr:`PageTree.section_shown` says its key). A view whose tab widget is
+replaced (the thermal editor of another spacecraft) gives the new one with
+:meth:`Workspace.set_tabs`.
 """
 
 from __future__ import annotations
 
+import shiboken6
 from PySide6.QtWidgets import QTabWidget, QTreeWidgetItem, QWidget
 
-from .page_tree import PageTree
+from .page_tree import _SECTION_ROLE, _SECTION_WIDGET_ROLE, _WIDGET_ROLE, PageTree
 from .widgets import connect_while_alive
 
 
-class _TabsPage:
-    """A page whose sections are the tabs of a tab widget ``tabs`` while
-    ``page`` holds it."""
+def _key(tabs: QTabWidget, index: int) -> str:
+    return tabs.tabText(index).replace("&", "")
 
-    def __init__(self, item: QTreeWidgetItem, page: QWidget, tabs: QTabWidget) -> None:
+
+def _alive(widget) -> bool:
+    return widget is not None and shiboken6.isValid(widget)
+
+
+class _TabsPage:
+    """A page whose list nodes show the tabs of a tab widget ``tabs`` while
+    ``page`` holds it: ``nodes`` maps a tab's title to its node."""
+
+    def __init__(self, item: QTreeWidgetItem, page: QWidget, tabs: QTabWidget | None) -> None:
         self.item = item
         self.page = page
         self.tabs = tabs
+        self.nodes: dict[str, QTreeWidgetItem] = {}
 
     def holds(self) -> bool:
-        return self.page is self.tabs or self.page.isAncestorOf(self.tabs)
+        tabs = self.tabs
+        return _alive(tabs) and (self.page is tabs or self.page.isAncestorOf(tabs))
 
 
 class Workspace(PageTree):
@@ -64,32 +84,103 @@ class Workspace(PageTree):
         self.page_shown.connect(self._on_page_shown)
         self.section_shown.connect(self._on_section_shown)
 
-    def add_tabs_page(self, title: str, page: QWidget, tabs: QTabWidget) -> QTreeWidgetItem:
+    # -- building ------------------------------------------------------------------------------------------------
+
+    def _entry(self, page: QWidget) -> _TabsPage | None:
+        return next((entry for entry in self._tabs_pages if entry.page is page), None)
+
+    def _another_node(self, title: str, page: QWidget, parent: QTreeWidgetItem | None = None,
+                      index: int | None = None) -> QTreeWidgetItem:
+        """A node showing ``page``, which an earlier node already shows (the
+        stack holds a page once)."""
+        item = self._new_item(title, parent, index)
+        item.setData(0, _WIDGET_ROLE, page)
+        return item
+
+    def add_tabs_page(self, title: str, page: QWidget, tabs: QTabWidget | None, keys: list[str] | None = None,
+                      titles: dict[str, str] | None = None) -> QTreeWidgetItem:
         """A node showing ``page``, with a section per tab of ``tabs`` (a
-        tab widget that ``page`` holds, or holds at times)."""
-        item = self.add_page(title, page)
-        entry = _TabsPage(item, page, tabs)
-        self._tabs_pages.append(entry)
-        for index in range(tabs.count()):
-            title_of_tab = tabs.tabText(index).replace("&", "")
-            section = self.add_section(title_of_tab, title_of_tab, item)
-            self.set_section_widget(section, tabs.widget(index))
-        connect_while_alive(tabs.currentChanged, self._follow_tab, sender=tabs)  # weakly (K-44)
+        tab widget that ``page`` holds, or holds at times): every tab, or
+        those titled ``keys``, each named ``titles[key]`` when given. Called
+        again with the same page, another node of that page (``tabs`` is
+        then the page's own)."""
+        entry = self._entry(page)
+        if entry is None:
+            item = self.add_page(title, page)
+            entry = _TabsPage(item, page, None)
+            self._tabs_pages.append(entry)
+            self.set_tabs(page, tabs)
+        else:
+            item = self._another_node(title, page)
+        if keys is None:
+            keys = [_key(tabs, index) for index in range(tabs.count())] if tabs is not None else []
+        for key in keys:
+            section = self.add_section((titles or {}).get(key, key), key, item)
+            entry.nodes[key] = section
+        self._point_sections(entry)
         self.refresh_tab_bars()
         return item
 
+    def add_tab_node(self, title: str, page: QWidget, key: str, index: int | None = None) -> QTreeWidgetItem:
+        """A node of its own, at the top of the list (at ``index``, else
+        last), showing tab ``key`` of a page added with
+        :meth:`add_tabs_page` (or a part of the page that is not a tab:
+        :attr:`section_shown` sends ``key``)."""
+        entry = self._entry(page)
+        item = self._another_node(title, page, None, index)
+        item.setData(0, _SECTION_ROLE, key)
+        item.setToolTip(0, title)
+        entry.nodes[key] = item
+        self._point_sections(entry)
+        return item
+
+    def add_tab_section(self, item: QTreeWidgetItem, page: QWidget, key: str, title: str = "") -> QTreeWidgetItem:
+        """One more section under ``item`` (a node of ``page``), for tab
+        ``key`` (a tab the view gained: a new tab of the thermal editor)."""
+        entry = self._entry(page)
+        section = self.add_section(title or key, key, item)
+        entry.nodes[key] = section
+        self._point_sections(entry)
+        return section
+
+    def set_tabs(self, page: QWidget, tabs: QTabWidget | None) -> None:
+        """``page``'s tab widget is now ``tabs`` (the thermal editor of
+        another spacecraft): the nodes show its tabs."""
+        entry = self._entry(page)
+        if entry is None or entry.tabs is tabs:
+            return
+        entry.tabs = tabs
+        if tabs is not None:
+            connect_while_alive(tabs.currentChanged, self._follow_tab, sender=tabs)  # weakly (K-44)
+        self._point_sections(entry)
+        self.refresh_tab_bars()
+
+    def _point_sections(self, entry: _TabsPage) -> None:
+        """Each node of ``entry`` knows the tab page it shows (item_of)."""
+        tabs = entry.tabs if _alive(entry.tabs) else None
+        pages = {_key(tabs, index): tabs.widget(index) for index in range(tabs.count())} if tabs is not None else {}
+        for key, node in entry.nodes.items():
+            self.set_section_widget(node, pages.get(key))
+
     def tabs_page_of(self, page: QWidget) -> QTabWidget | None:
         """The tab widget whose tabs are the sections of ``page``, or None."""
-        return next((entry.tabs for entry in self._tabs_pages if entry.page is page), None)
+        entry = self._entry(page)
+        return entry.tabs if entry is not None else None
+
+    def node_of(self, page: QWidget, key: str) -> QTreeWidgetItem | None:
+        """The node showing ``page`` at its tab (or part) ``key``, or None."""
+        entry = self._entry(page)
+        return entry.nodes.get(key) if entry is not None else None
 
     def refresh_tab_bars(self) -> None:
         """Each tabbed view's own tab bar hidden while this workspace holds
         it (the list shows its tabs), shown while it is elsewhere."""
         for entry in self._tabs_pages:
-            entry.tabs.tabBar().setVisible(not entry.holds())
+            if _alive(entry.tabs):
+                entry.tabs.tabBar().setVisible(not entry.holds())
 
     def current_path(self) -> list[str]:
-        """The titles from the top of the list to the node picked: "Analysis",
+        """The titles from the top of the list to the node picked: "Results",
         "Temperatures"."""
         names = []
         item = self.tree.currentItem()
@@ -100,16 +191,29 @@ class Workspace(PageTree):
 
     # -- showing -------------------------------------------------------------------------------------------------
 
+    def item_of(self, widget: QWidget) -> QTreeWidgetItem | None:
+        """As :meth:`PageTree.item_of`, and the node of the tab that holds
+        ``widget`` when its page gives several nodes."""
+        for entry in self._tabs_pages:
+            if not (entry.page is widget or entry.page.isAncestorOf(widget)) or not entry.holds():
+                continue
+            for node in entry.nodes.values():
+                part = node.data(0, _SECTION_WIDGET_ROLE)
+                if part is not None and _alive(part) and (part is widget or part.isAncestorOf(widget)):
+                    return node
+        return super().item_of(widget)
+
     def show_page(self, widget: QWidget) -> bool:
         """The node of the page that is or holds ``widget``. A tabbed page
-        opens on the section of the tab its view shows, not on its first."""
+        opens on the node of the tab its view shows, not on its first."""
         item = self.item_of(widget)
         if item is None:
             return False
         entry = next((e for e in self._tabs_pages if e.item is item), None)
         if entry is not None and entry.holds():
-            key = entry.tabs.tabText(entry.tabs.currentIndex()).replace("&", "")
-            if self.show_section(item, key):
+            node = entry.nodes.get(_key(entry.tabs, entry.tabs.currentIndex()))
+            if node is not None:
+                self.tree.setCurrentItem(node)
                 return True
         self.tree.setCurrentItem(item)
         return True
@@ -118,11 +222,11 @@ class Workspace(PageTree):
         self.refresh_tab_bars()
 
     def _on_section_shown(self, page: QWidget, key: str) -> None:
-        entry = next((e for e in self._tabs_pages if e.page is page), None)
+        entry = self._entry(page)
         if entry is None or self._following or not entry.holds():
             return
         tabs = entry.tabs
-        index = next((i for i in range(tabs.count()) if tabs.tabText(i).replace("&", "") == key), -1)
+        index = next((i for i in range(tabs.count()) if _key(tabs, i) == key), -1)
         if index >= 0:
             tabs.setCurrentIndex(index)
 
@@ -132,8 +236,11 @@ class Workspace(PageTree):
         entry = next((e for e in self._tabs_pages if e.tabs is tabs), None)
         if entry is None or index < 0 or not entry.holds() or self.current_page() is not entry.page:
             return
+        node = entry.nodes.get(_key(tabs, index))
+        if node is None or node is self.tree.currentItem():
+            return
         self._following = True
         try:
-            self.show_section(entry.item, entry.tabs.tabText(index).replace("&", ""))
+            self.tree.setCurrentItem(node)
         finally:
             self._following = False

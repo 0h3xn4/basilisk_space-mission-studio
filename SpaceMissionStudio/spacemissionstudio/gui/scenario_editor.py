@@ -80,6 +80,7 @@ from .mission_guide import MissionGuide
 from .assumptions_page import AssumptionsPage
 from .page_tree import PageTree, embed_dialog, watch_edits
 from .ground_station_editor import GroundStationListWidget
+from .link_editor import LinkListWidget
 from .mission_sequence_editor import MissionSequenceEditorWidget
 from .monte_carlo_editor import MonteCarloGroupWidget, dispersion_nominals
 from .operations_editor import OperationsEditor, default_section
@@ -240,6 +241,7 @@ class ScenarioEditorWidget(QWidget):
         self.environment_page = self._build_propagation_group()
         self.spacecraft_page = _page(self._build_spacecraft_group())
         self.ground_station_page = _page(self._build_ground_station_group())
+        self.links_page = _page(self._build_links_group(), top=True)
         # Its tree and form scroll themselves: in a plain page, which the area insets.
         self.mission_sequence_page = QWidget()
         QVBoxLayout(self.mission_sequence_page).addWidget(self._build_mission_sequence_group())
@@ -265,6 +267,7 @@ class ScenarioEditorWidget(QWidget):
         self.environment_item = tree.add_page("Environment", self.environment_page)
         self.spacecraft_item = tree.add_page("Spacecraft", self.spacecraft_page)
         self.ground_station_item = tree.add_page("Ground stations", self.ground_station_page)
+        self.links_item = tree.add_page("Links", self.links_page)
         self.mission_sequence_item = tree.add_page("Mission sequence", self.mission_sequence_page)
         self.monte_carlo_item = tree.add_page("Monte Carlo", self.monte_carlo_page)
         self.assumptions_item = tree.add_page("Assumptions", self.assumptions_page)
@@ -294,6 +297,7 @@ class ScenarioEditorWidget(QWidget):
         # and the status bar count them, and a field with an error is marked.
 
         self.changed.connect(self._sync_operations)  # before revalidate: a renamed station follows on its page
+        self.changed.connect(self._refresh_link_choices)  # a link's ends and blocking bodies follow the scenario
         self.changed.connect(self.revalidate)
         self.changed.connect(self._on_changed_for_json)
         self._rebuild_environment_form()
@@ -503,6 +507,26 @@ class ScenarioEditorWidget(QWidget):
         self.ground_station_list.changed.connect(self.changed)
         layout.addWidget(self.ground_station_list)
         return group
+
+    def _build_links_group(self) -> QGroupBox:
+        """Scenario › Links (schema 12, decision XL-1): crosslinks, downlinks and uplinks."""
+        group = QGroupBox("Links")
+        layout = QVBoxLayout(group)
+        self.link_list = LinkListWidget()
+        scope(self.link_list, "links")
+        self.link_list.changed.connect(self.changed)
+        layout.addWidget(self.link_list)
+        return group
+
+    def _refresh_link_choices(self) -> None:
+        """The Links page offers the scenario's spacecraft and stations as a
+        link's ends, and its third bodies as the bodies that block it."""
+        if not hasattr(self, "link_list"):
+            return
+        self.link_list.set_terminals([sc.name for sc in self.spacecraft_list.to_list()],
+                                     [gs.name for gs in self.ground_station_list.to_list()])
+        self.link_list.set_third_bodies([body for body in self._gravity.third_body_perturbers
+                                         if body != self._gravity.central_body])
 
     def _build_mission_sequence_group(self) -> QGroupBox:
         group = QGroupBox("Mission sequence")
@@ -831,6 +855,11 @@ class ScenarioEditorWidget(QWidget):
 
             operations_schema.rename(self._operations, "spacecraft" if kind == "spacecraft" else "ground_station",
                                      node.config.name, config.name)
+            from ..schema import links as links_schema  # a link's ends follow too (schema 12)
+
+            renamed = copy.deepcopy(self.link_list.to_list())
+            if links_schema.rename(renamed, node.config.name, config.name):
+                self.link_list.from_list(renamed)
         node.config = config
         self._applying = True
         try:
@@ -862,6 +891,8 @@ class ScenarioEditorWidget(QWidget):
             self.mission_sequence_editor.flush()
         if hasattr(self, "operations_editor"):
             self.operations_editor.flush()
+        if hasattr(self, "link_list"):
+            self.link_list.flush()
 
     # -- the JSON page ---------------------------------------------------------
     def _on_changed_for_json(self) -> None:
@@ -957,7 +988,7 @@ class ScenarioEditorWidget(QWidget):
         """Whether ``page`` is one of the editor's own (not Templates or an
         analysis, which MainWindow adds)."""
         return page in (self.scenario_page, self.environment_page, self.spacecraft_page, self.ground_station_page,
-                        self.mission_sequence_page, self.monte_carlo_page, self.assumptions_page,
+                        self.links_page, self.mission_sequence_page, self.monte_carlo_page, self.assumptions_page,
                         self.json_page) or self._node_of(page) is not None or self.operations_editor.owns(page)
 
     def _show_node(self, nodes: list, row: int):
@@ -986,6 +1017,20 @@ class ScenarioEditorWidget(QWidget):
         if not self.page_tree.show_section(node.item, THERMAL_TAB):
             self._show_node(self._spacecraft_nodes, rows.index(name))
         return True
+
+    def thermal_form(self, name: str):
+        """Spacecraft ``name``'s live form, built through its Thermal model
+        section, or None for no such spacecraft. The Thermal area's Model
+        page shows that section's page (thermal coherence review S2,
+        TC-07): one editor, which moves; a form built again (an edit made
+        outside it, Undo) is a new one, and its ``destroyed`` says so."""
+        node = next((n for n in self._spacecraft_nodes if n.config.name == name), None)
+        if node is None:
+            return None
+        if node.form is None:
+            self._build_form(node)
+        node.form.build_sections(THERMAL_TAB)
+        return node.form
 
     def _on_attitude_mode_requested(self) -> None:
         """A spacecraft's Thermal model section in orbit-only mode asked for
@@ -1173,6 +1218,7 @@ class ScenarioEditorWidget(QWidget):
             space_weather=self._space_weather,
             spacecraft=self.spacecraft_list.to_list(),
             ground_stations=self.ground_station_list.to_list(),
+            links=self.link_list.to_list(),
             monte_carlo=self.monte_carlo_group.to_dataclass(),
             mission_sequence=self.mission_sequence_editor.to_command_list(),
             fsw_exports=list(self._fsw_exports),
@@ -1356,6 +1402,8 @@ class ScenarioEditorWidget(QWidget):
 
         self.spacecraft_list.from_list(scenario.spacecraft)
         self.ground_station_list.from_list(scenario.ground_stations)
+        self._refresh_link_choices()
+        self.link_list.from_list(list(getattr(scenario, "links", [])))
         self._refresh_monte_carlo_spacecraft_names()
         self.monte_carlo_group.from_dataclass(scenario.monte_carlo)
         self.mission_sequence_editor.from_command_list(scenario.mission_sequence)

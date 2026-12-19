@@ -134,7 +134,8 @@ def test_a_key_the_record_does_not_have_is_marked_and_fixed():
 def test_a_value_that_is_not_a_choice_or_a_name_is_fixed():
     text = _text(_FORMATION).replace('"type": "classical_elements"', '"type": "clasical"', 1)
     fixes = refactor.quick_fixes(text, _at(text, '"type": "'))
-    assert [f.label for f in fixes] == ["Use 'classical_elements'", "Use 'cartesian'", "Use 'tle'"]
+    assert [f.label for f in fixes] == ["Use 'classical_elements'", "Use 'libration_point'", "Use 'cartesian'",
+                                        "Use 'tle'"]
     wrong = _text(_FORMATION).replace('"chief_spacecraft": "chief-1"', '"chief_spacecraft": "chief-2"')
     fixes = refactor.quick_fixes(wrong, _at(wrong, '"chief_spacecraft": "'))
     assert [f.label for f in fixes][0] == "Use 'chief-1'"

@@ -1634,6 +1634,10 @@ class PointingPage(QWidget):
         self.add_sensors_action = self._action("Add Scenario Sensors", "activity", self.add_sensors)
         self.add_sensors_action.setToolTip("Add the star trackers, gyroscopes and sun sensors of the spacecraft as "
                                            "knowledge contributors, with their noise and its source")
+        self.add_wheel_jitter_action = self._action("Add Wheel Jitter", "activity", self.add_wheel_jitter)
+        self.add_wheel_jitter_action.setToolTip("Add the jitter that each reaction wheel's imbalance gives as a "
+                                                "periodic performance contributor, with its amplitude per axis, "
+                                                "its period and their sources")
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -1698,7 +1702,8 @@ class PointingPage(QWidget):
             "Contributors", "No contributor yet",
             "Add each source of pointing error with its behaviour and spread, or the scenario's sensors.",
             self.add_contributor_action,
-            (self.add_contributor_action, self.remove_contributor_action, self.add_sensors_action), icon_only=False)
+            (self.add_contributor_action, self.remove_contributor_action, self.add_sensors_action,
+             self.add_wheel_jitter_action), icon_only=False)
         self.contributors_table.empty.button.setText("Add Contributor")
         self.contributors_table.empty.add_action("Add Scenario Sensors").clicked.connect(
             self.add_sensors_action.trigger)
@@ -2246,6 +2251,26 @@ class PointingPage(QWidget):
         self._reload()
         self._commit()
         show_toast(self.window(), f"Added {len(added)} sensor contributor(s): "
+                                  + ", ".join(c.name for c in added) + ".")
+
+    def add_wheel_jitter(self) -> None:
+        """Add Wheel Jitter: each reaction wheel with an imbalance not in the
+        list yet, as a periodic performance contributor with the swing its
+        imbalance gives a rigid hub and its period (decision WJ-5)."""
+        from ..engine.wheel_jitter import jitter_contributors
+
+        pointing = self.pointing
+        if pointing is None or self._sc is None:
+            return
+        added = jitter_contributors(self._sc, pointing)
+        if not added:
+            show_toast(self.window(), f"{self.spacecraft_name} has no reaction wheel with an imbalance that is not "
+                                      "in the list yet.", kind="info")
+            return
+        pointing.contributors.extend(added)
+        self._reload()
+        self._commit()
+        show_toast(self.window(), f"Added {len(added)} wheel jitter contributor(s): "
                                   + ", ".join(c.name for c in added) + ".")
 
     # -- copy -------------------------------------------------------------------------------------------------------

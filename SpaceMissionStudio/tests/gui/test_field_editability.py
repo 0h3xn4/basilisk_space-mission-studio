@@ -95,7 +95,7 @@ def _scenario(template: str, mutate):
 
 class EditorPage:
     """Pages of the Scenario editor: "general", "environment", "spacecraft" (the list), "spacecraft N"
-    (a spacecraft's form), "stations", "station N", "sequence", "monte_carlo", "operations"."""
+    (a spacecraft's form), "stations", "station N", "links", "sequence", "monte_carlo", "operations"."""
 
     def __init__(self, name: str, scenario, pages: tuple) -> None:
         from spacemissionstudio.gui.scenario_editor import ScenarioEditorWidget
@@ -138,7 +138,7 @@ class EditorPage:
                 found.append({"general": editor.scenario_page, "environment": editor.environment_page,
                               "spacecraft": editor.spacecraft_page, "stations": editor.ground_station_page,
                               "sequence": editor.mission_sequence_page, "monte_carlo": editor.monte_carlo_page,
-                              "assumptions": editor.assumptions_page}[kind])
+                              "assumptions": editor.assumptions_page, "links": editor.links_page}[kind])
         return found
 
     def read(self):
@@ -343,6 +343,30 @@ def _without_the_model(scenario) -> None:
     scenario.spacecraft[0].thermal = None
 
 
+def _attitude_timeline(scenario) -> None:
+    """Template 23's spacecraft (without its model, as :func:`_without_the_model`) on an attitude timeline
+    of two entries (decision AT-1): first a pass of its station that points at the station and holds a
+    fixed direction, then nadir from 0 s. The form shows the first entry, whose start can change; a
+    second station gives the pass a station to change to."""
+    from spacemissionstudio.schema.scenario import AttitudeEntryConfig, AttitudeTargetConfig
+
+    _without_the_model(scenario)
+    second = copy.deepcopy(scenario.ground_stations[0])
+    second.name, second.latitude_deg = "second-gs", second.latitude_deg - 10.0  # [deg]
+    scenario.ground_stations.append(second)
+    sc = scenario.spacecraft[0]
+    station = scenario.ground_stations[0].name
+    sc.fsw_mode, sc.fsw_params = "attitudeTimeline", {}
+    sc.attitude_timeline = [
+        AttitudeEntryConfig(name="pass", start="pass_start", ground_station=station, primary_axis_b=[0.0, 0.0, 1.0],
+                            primary_target=AttitudeTargetConfig(kind="ground_station", name=station),
+                            secondary_axis_b=[1.0, 0.0, 0.0],
+                            secondary_target=AttitudeTargetConfig(kind="inertial", vector_n=[0.0, 0.0, 1.0])),
+        AttitudeEntryConfig(name="nadir", start="time", time_s=0.0, primary_axis_b=[-1.0, 0.0, 0.0],
+                            primary_target=AttitudeTargetConfig(kind="nadir"), secondary_axis_b=[0.0, 0.0, 1.0],
+                            secondary_target=AttitudeTargetConfig(kind="orbit_normal"))]
+
+
 def _third_spacecraft(scenario) -> None:
     """A third spacecraft, so a chief can be picked among two."""
     extra = copy.deepcopy(scenario.spacecraft[-1])
@@ -494,6 +518,8 @@ PAGES: dict[str, tuple] = {
          ("Scenario.name", "Scenario.epoch_utc", "Scenario.simulation_mode", "Scenario.spacecraft",
           "Scenario.ground_stations", "Scenario.description", "GravityConfig", "GroundStationConfig",
           "SpaceWeatherConfig", "SimSettings")),
+    "links": ("editor", "49", ("links",), None,
+         ("Scenario.links", "LinkConfig")),
     "sequence": ("editor", "46", ("sequence",), None,
          ("Scenario.mission_sequence", "Command")),
     "monte_carlo": ("editor", "37", ("monte_carlo",), _second_spacecraft,
@@ -543,6 +569,8 @@ PAGES: dict[str, tuple] = {
           "NavigationErrorConfig.seed", "PropellantBudgetConfig", "ModelAnalysesConfig.sensor_blinding",
           "ModelAnalysesConfig.disturbance_torques", "ModelAnalysesConfig.residual_dipole_a_m2",
           "ModelAnalysesConfig.samples")),
+    "spacecraft_timeline": ("editor", "23", ("spacecraft 0",), _attitude_timeline,
+         ("SpacecraftConfig.attitude_timeline", "AttitudeEntryConfig", "AttitudeTargetConfig")),
     "spacecraft_05": ("editor", "05", ("spacecraft 1",), _third_spacecraft,
          ("SpacecraftConfig.phasing_keeping", "PhasingKeepingConfig")),
     "spacecraft_29": ("editor", "29", ("spacecraft 1",), _third_spacecraft_and_a_second_target,
@@ -582,6 +610,9 @@ PAGES: dict[str, tuple] = {
          ("SpacecraftConfig.model",)),
     "spacecraft_39": ("editor", "39", ("spacecraft 0",), None,
          ("OrbitIC.tle_line1", "OrbitIC.tle_line2")),
+    "spacecraft_50": ("editor", "50", ("spacecraft 0",), None,
+         ("OrbitIC.libration_system", "OrbitIC.libration_point", "OrbitIC.libration_family",
+          "OrbitIC.libration_branch", "OrbitIC.libration_amplitude_km", "OrbitIC.libration_phase_deg")),
     "spacecraft_41": ("editor", "41", ("spacecraft 0",), _sun_heading_bound,
          ("NavigationErrorConfig.attitude_step_deg", "NavigationErrorConfig.rate_step_deg_s",
           "NavigationErrorConfig.sun_step_deg", "NavigationErrorConfig.position_step_m",
