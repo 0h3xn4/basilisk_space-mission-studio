@@ -263,7 +263,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self._licences_dialog = None  # Help > Third-Party Licences' window, once opened
         self._about_dialog = None  # Help > About's window, once opened
         self._history_window = None  # File > Change History's window, once opened
-        self._link_budget_window = None  # Tools > Link Budget at a Geometry's window, once opened (FA-13)
+        self._link_budget_window = None  # Comms › Link budget, the page of Tools › Link budget... (FA-13, C-1)
         self._reproduction = None  # Exports > Reproduce a bundle...: the one going (gui.reproduce_bundle, FA-14)
         self._project_job = None  # File > Export project... or Import project...: the one going (PROJ-04)
         self._project_report = None  # the last import's report window
@@ -1058,9 +1058,9 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             tip="Run a reproduction bundle again and compare every series with the bundle's, as "
                 "'spacemissionstudio reproduce' does; then the two runs side by side in Results › Compare.")
         add("tools.link_budget", "Link budget at a geometry...", self.on_link_budget, category="Tools",
-            area="results", keywords=("link-budget", "what if", "link margin", "slant range", "downlink"),
-            tip="The downlink's budget at a range, elevation and pointing error you choose, as "
-                "'spacemissionstudio link-budget' gives it, with Show calculation.")
+            area="comms", keywords=("link-budget", "what if", "link margin", "slant range", "downlink"),
+            tip="Comms › Link budget: the downlink's budget at a range, elevation and pointing error you choose, "
+                "as 'spacemissionstudio link-budget' gives it, with Show calculation.")
         add("tools.space_weather_file", "Space-weather file of the run", self.on_space_weather_file,
             category="Tools", area="scenario", keywords=("spaceweather-resolve", "space weather", "F10.7", "Ap"),
             tip="Scenario › Environment: the space-weather file the run will read and its days, as "
@@ -1333,6 +1333,9 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.shell.area_changed.connect(self.attitude_workspace.refresh_if_stale)  # filled when shown
         self._refresh_breadcrumbs()
         self._on_run_mode_changed()  # the Run area's mode button has its text too
+        from .main_window_comms import add_comms_area  # the Comms area (workspaces review 2026-12, slice C-1)
+
+        add_comms_area(self)
 
     def _show_model_workspace(self) -> None:
         """An editor of the Spacecraft model area was asked to show (Tools ›
@@ -1578,9 +1581,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                 names.insert(0, item.text(0))
                 item = item.parent()
             parts += names
-        elif area_id in ("thermal", "software", "model", "attitude"):
-            parts += {"thermal": self.thermal_workspace, "software": self.software_workspace,
-                      "model": self.model_workspace, "attitude": self.attitude_workspace}[area_id].current_path()
+        elif isinstance(self.shell.page(area_id).content, Workspace):  # Thermal, Software, the subject workspaces
+            parts += self.shell.page(area_id).content.current_path()
         elif area_id in ("results", "run", "budgets", "reports"):
             tabs = {"results": self.results_views, "run": self.run_views, "budgets": self.budgets_views,
                     "reports": self.reports_views}[area_id]
