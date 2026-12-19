@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 216 |
+| OK | 217 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 235 |
+| All | 236 |
 
 The audit fixed these items:
 
@@ -82,7 +82,7 @@ their path in the app (decisions FA-11 to FA-14):
 - `compare --out`: **Results › Compare › Export JSON...**;
 - `spaceweather-resolve`: **Scenario › Environment**, the file that the
   run reads;
-- `link-budget`: **Tools › Link budget at a geometry...**;
+- `link-budget`: **Comms › Link budget** (**Tools › Link budget at a geometry...**);
 - `reproduce`: **Exports › Reproduce a bundle...**.
 
 "Backlog" has no rows. `pipeline` (TR-R2-12) has its page in the app,
@@ -255,7 +255,8 @@ targets from a CSV or GeoJSON file.
 | The 3D View in its own window | View › Own Windows › Open 3D View in own window (`view.window.3d_view`) | [§4](../../USER_MANUAL.md#open-a-view-in-its-own-window) | `tests/gui/test_own_windows.py` | OK |
 | The map in its own window | View › Own Windows › Open map in own window (`view.window.map`) | [§4](../../USER_MANUAL.md#open-a-view-in-its-own-window) | `tests/gui/test_own_windows.py` | OK |
 | Live status readouts | **Results › Dashboard**; empty: Run, Open Template 19 | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_mission_dashboard_widget.py` | Fixed (FA-6) |
-| The link budget at a chosen geometry | Tools › Link budget at a geometry... (`tools.link_budget`); **Results › Dashboard** › What if...; its Show calculation | [§14](../../USER_MANUAL.md#data-handling-and-the-downlink) | `tests/gui/test_cli_features_gui.py::test_the_link_budget_window_gives_link_budgets_numbers` | OK |
+| The Comms area: each spacecraft's radio, the ground stations, the links, the link budget | Go › Go to Communications (`go.comms`, `Ctrl+Shift+5`) › Overview, Ground stations, Links, Link budget | [§4](../../USER_MANUAL.md#the-comms-area) | `tests/gui/test_comms_workspace.py` | OK |
+| The link budget at a chosen geometry | **Comms › Link budget**; Tools › Link budget at a geometry... (`tools.link_budget`); **Results › Dashboard** › What if...; its Show calculation | [§14](../../USER_MANUAL.md#data-handling-and-the-downlink) | `tests/gui/test_cli_features_gui.py::test_the_link_budget_window_gives_link_budgets_numbers` | OK |
 | Mission output (Report steps) | **Results › Output**; empty: Go to Mission Sequence | [§7](../../USER_MANUAL.md#the-output-view) | `tests/gui/test_feature_access_gui.py::test_the_run_views_empty_states_lead_to_their_action` | Fixed (FA-6) |
 | Compare runs | **Results › Compare** | [§7](../../USER_MANUAL.md#compare-runs) | `tests/gui/test_compare_tab.py` | OK |
 | Events: passes, eclipses, burns | Go › Go to Timeline (`go.timeline`, `Ctrl+6`) | [§7](../../USER_MANUAL.md#the-timeline) | `tests/gui/test_event_timeline_widget.py` | OK |
@@ -382,7 +383,7 @@ result in another way. No command is CLI only (FA-15).
 | `plan compare` | `--out` | **Run › Plan** › Compare with... | `tests/test_operations_phase3.py` | OK |
 | `reentry` | `--spacecraft` `--population-density` `--out` | **Run › End of Life › Re-entry casualty (preliminary)**: Population density, Save... | `tests/test_reentry.py` | OK |
 | `budget` | `--spacecraft` `--run` `--launch-delays` `--altitudes` `--out` `--explain` | **Budgets › Propellant**: Compute budget (after a run for orbit control), Launch delays, Altitude trade, Show calculation, Copy as CSV. `--out` (JSON) is for scripts | `tests/test_propellant_budget.py` | OK |
-| `link-budget` | `--spacecraft` `--station` `--range-km` `--elevation-deg` `--pointing-deg` `--explain` `--out` | Tools › Link budget at a geometry... (Results › Dashboard › What if...): Spacecraft, Ground station, Range or the orbit's slant range, Elevation, Pointing error; Show calculation (`--explain`). `--out` (JSON) is for scripts | `tests/gui/test_cli_features_gui.py::test_the_link_budget_window_gives_link_budgets_numbers` | OK |
+| `link-budget` | `--spacecraft` `--station` `--range-km` `--elevation-deg` `--pointing-deg` `--explain` `--out` | Comms › Link budget, also Tools › Link budget at a geometry... (Results › Dashboard › What if...): Spacecraft, Ground station, Range or the orbit's slant range, Elevation, Pointing error; Show calculation (`--explain`). `--out` (JSON) is for scripts | `tests/gui/test_cli_features_gui.py::test_the_link_budget_window_gives_link_budgets_numbers` | OK |
 | `network` | `--offline` | **Settings › Network** › Work offline | `tests/test_network.py` | OK |
 | `kernels-status` | none | Tools › Check reference data; Tools › Reference Data... › Download... | `tests/test_cli.py` | OK |
 | `earth-orientation` | `--fetch` `--import` `--rollback` | Tools › Reference Data... › Download..., Import..., Roll back | `tests/gui/test_data_panel_widget.py` | OK |

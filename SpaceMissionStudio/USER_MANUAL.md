@@ -465,6 +465,7 @@ top to bottom:
 | **Run** | Start a run and see the runs of the scenario ([chapter 6](#6-run-a-simulation)) | `Ctrl+3` |
 | **Results** | Read the results of a run ([chapter 7](#7-read-the-results)) | `Ctrl+4` |
 | **Budgets** | The budgets of a spacecraft, without a run ([The budgets of a spacecraft](#the-budgets-of-a-spacecraft)) | `Ctrl+5` |
+| **Comms** | Communications: the radio of each spacecraft, the ground stations, the links and the link budget ([The Comms area](#the-comms-area)) | `Ctrl+Shift+5` |
 | **Thermal** | The thermal model of each spacecraft and the thermal analysis ([Thermal analysis](#thermal-analysis)) | `Ctrl+8` |
 | **Software** | The flight software: its export and the SIL runs ([chapter 16](#16-flight-software-and-software-in-the-loop)) | `Ctrl+9` |
 | **Timeline** | The passes, eclipses, burns and mode changes of a run ([The Timeline](#the-timeline)) | `Ctrl+6` |
@@ -521,6 +522,26 @@ The **Budgets** area (`Ctrl+5`) holds the budgets of a spacecraft,
 without a run. With more than one spacecraft, choose one at the top.
 Its tabs are in
 [The budgets of a spacecraft](#the-budgets-of-a-spacecraft).
+
+### The Comms area
+
+The **Comms** area (`Ctrl+Shift+5`) holds the communications work in
+one place. Its list has these pages:
+
+| Page | What it holds |
+|---|---|
+| **Overview** | The network (ground stations, and links by kind) and a table with a row for each spacecraft: its radio (**Downlink and data**, **Downlink**, **Data, no downlink**, **Links only** or **No radio**), the downlink frequency, rate and transmit power, the data that its instruments make, its storage and its links. **Edit radio and data** opens the RF link of the spacecraft that you chose in **Scenario › Spacecraft** |
+| **Ground stations** | The ground stations of the scenario, the same page as **Scenario › Ground stations**. **Add** and **Edit** open the form of the station in the Scenario area |
+| **Links** | The links between two terminals, the same page as **Scenario › Links** ([Links between two terminals](#links-between-two-terminals)) |
+| **Link budget** | The downlink budget at a geometry that you choose ([The link budget at a geometry](#the-link-budget-at-a-geometry)) |
+
+**Ground stations** and **Links** are the pages of the Scenario area,
+shown here. An edit on them is an edit of the scenario: **Undo** and
+the **Problems** panel work as in the Scenario area.
+
+A spacecraft with **Data, no downlink** has data handling but no RF
+link. Its memory fills and the run sends no data. The table marks it
+with a caution icon.
 
 ### The Timeline and Exports areas
 
@@ -1870,7 +1891,7 @@ the app computed a number. These open it:
   **Power** card opens its own calculation. The pointing error and the
   slant range open the recorded sample that they show;
 * a card of the **Overview** of the run;
-* the **Link Budget at a Geometry** window;
+* the **Comms › Link budget** page;
 * **View › How was this computed?** (`Ctrl+Shift+I`) on the number
   that has the focus, or **How was this computed?** in its context
   menu (the cards of the **Overview**). When the pointer is on a card,
@@ -3340,8 +3361,8 @@ the station.
 
 - **Show calculation** beside it opens how the app computed the margin.
   The range and the pointing error come from the run.
-- **What if...** beside it opens **Tools › Link budget at a geometry...**
-  at the range, elevation and pointing error of the cursor.
+- **What if...** beside it opens **Comms › Link budget** at the range,
+  elevation and pointing error of the cursor.
 - The **Show calculation** of the **Power** card opens how the app read
   its figures. These are the battery series and the sample at the
   cursor, and the state of charge from the capacity of the battery.
@@ -3367,12 +3388,15 @@ Not modelled:
 
 ### The link budget at a geometry
 
-The **Link Budget at a Geometry** window gives the budget at a geometry
-that you choose, without a run. Its fields are the spacecraft, the
-ground station, the **Range**, the **Elevation** and the **Pointing
-error**. For an orbit given as classical elements, **Slant range of the
-orbit at the elevation** replaces the range. The window shows each
-figure with its unit, and if the link closes. **Show calculation** opens
+The **Comms › Link budget** page gives the budget at a geometry that
+you choose, without a run. **Tools › Link budget at a geometry...**
+opens it too.
+
+Its fields are the spacecraft, the ground station, the
+**Range**, the **Elevation** and the **Pointing error**. For an orbit
+given as classical elements, **Slant range of the orbit at the
+elevation** replaces the range. The page shows each figure with its
+unit, and if the link closes. **Show calculation** opens
 how the app computed each figure. The numbers are the same as those of
 `spacemissionstudio link-budget`.
 
