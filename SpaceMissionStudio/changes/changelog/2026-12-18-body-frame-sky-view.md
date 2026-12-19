@@ -21,3 +21,8 @@
   with 100 km of atmosphere, Moon 10°) and the template runs the sensor
   blinding analysis: the tracker is blinded by the Earth for 48.3 % of
   the orbit. Only new outputs; `docs/changes.md` has the entry.
+- **Blinding series have plot titles and a lineage.** Results › Plots
+  lists `<spacecraft>.blinding.<item>` and
+  `<spacecraft>.blinding.all_star_trackers` under Sensors › Blinding,
+  with each body's column named, and Results › Lineage says which
+  analysis computes them.
