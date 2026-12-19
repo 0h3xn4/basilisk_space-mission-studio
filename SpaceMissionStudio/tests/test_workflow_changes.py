@@ -86,11 +86,14 @@ def _classify(repo: Path, tmp_path: Path, event: str, base: str = "") -> dict:
 
 
 def test_a_docs_only_pull_request_skips_the_tests(repo, tmp_path):
+    """A pull request that changes only Markdown takes the docs path, with
+    its base commit as the base of the pre-commit job."""
     base = _commit(repo, "MANUAL.md", "# Manual\n\nMore.\n")
     assert _classify(repo, tmp_path, "pull_request", base) == {"code": "false", "base": base}
 
 
 def test_a_pull_request_with_code_runs_the_tests(repo, tmp_path):
+    """A pull request that changes a file other than Markdown runs the tests."""
     base = _commit(repo, "tool.py", "x = 2\n")
     assert _classify(repo, tmp_path, "pull_request", base)["code"] == "true"
 
@@ -107,4 +110,5 @@ def test_a_docs_only_push_to_develop_still_runs_the_tests(repo, tmp_path):
 
 
 def test_a_manual_run_runs_the_tests_with_no_base(repo, tmp_path):
+    """A manual run has no base commit and runs the tests."""
     assert _classify(repo, tmp_path, "workflow_dispatch") == {"code": "true", "base": ""}
