@@ -311,6 +311,10 @@ outputs of its star tracker, and templates 49 and 50 are new.
   offscreen screen cut them to 800 px wide.
   `scripts/capture_screenshots.py` captures the new views, and gives Qt
   a screen of at least 1920 x 1080 px on the offscreen platform.
+- **A smaller test plan PDF.** The tables of the unit and integration
+  test cases in `SMS-SUITP.pdf` no longer split each test's name into
+  tagged pieces at its break points, so the edition stays under the
+  repository's 10,000 KiB limit (decision PDF-30). The text is the same.
 
 ### Who should update
 

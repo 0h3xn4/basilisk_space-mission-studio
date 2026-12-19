@@ -623,6 +623,23 @@ def test_a_row_with_an_empty_first_cell_continues_the_row_above():
     assert "<tr><td>SRS-F-02</td>" in out
 
 
+def test_a_fixed_width_table_gives_its_code_no_break_points():
+    """A long code span of a table with fixed column widths gets no
+    ``<wbr>``: it may break anywhere already, and each break point splits
+    it into tagged pieces that made the SUITP pass the size limit
+    (decision PDF-30). A table that the browser sizes keeps them."""
+    name = "test_the_window_fits_1280_by_720_with_the_pointing_tab"
+    row = f"<tr><td><code>{name}</code></td><td>Why.</td><td>-</td><td>unit</td></tr>"
+    fixed = ("<table><thead><tr><th>Test case</th><th>Purpose</th><th>Requirements</th><th>Level</th></tr>"
+             f"</thead><tbody>{row}{row}</tbody></table>")
+    out = build_pdf_docs.shape_blocks(fixed, 8)
+    assert "fixed" in re.search(r"<table[^>]*>", out)[0]
+    assert f"<code>{name}</code>" in out and "<wbr>" not in out
+    sized = fixed.replace("<th>Level</th>", "<th>Kind</th>")
+    out = build_pdf_docs.shape_blocks(sized, 8)
+    assert "fixed" not in re.search(r"<table[^>]*>", out)[0] and "test_<wbr>the_<wbr>window" in out
+
+
 def test_dates_and_identifiers_never_break():
     """A date and an identifier stay on one line: the PDF does not break
     them at their hyphens."""

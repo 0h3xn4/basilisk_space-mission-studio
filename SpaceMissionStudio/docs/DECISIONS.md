@@ -14948,3 +14948,23 @@ D-2 (one rail area per workspace, 15 areas), D-3 and D-4.
   workspace's spacecraft picker. **Why:** the lists were filled before
   the style sheet reached them, so their rows kept the bare font's
   16 px; and the Scenario tree, the model for the lists, is flush.
+
+## PDF editions: no break points in fixed-width tables (PDF-30, 2026-12-19)
+
+The 2.30.0 release pull request found the SUITP edition at 10,073 KiB
+after compression, over the limit of decision PDF-20 (10,000 KiB, the
+repository's `check-added-large-files` hook). It has 5439 test cases.
+
+- **Decision PDF-30: a code span in a table with fixed column widths
+  (`COLUMN_WIDTHS`) gets no `<wbr>` break points.** Such a table already
+  lets its code break anywhere (`table.fixed code`), so the break points
+  only chose where. Each break point split the span into its own tagged
+  piece: about 76,000 `NonStruct` elements of the SUITP's 115,000. Without
+  them the SUITP is about 9,050 KiB instead of 10,073 KiB, and it stays
+  tagged. Tables that the browser sizes keep the break points, as they
+  need them to size their columns. **Why:** the smallest change that
+  keeps the tags (PDF-20) and the content. The other choices were worse:
+  a higher limit changes the hook, a file outside `SpaceMissionStudio/`;
+  a split SUITP changes the number of PDFs that the release check and
+  the installers count (PDF-26, PDF-29). The SUITP grows by about
+  200 KiB a release, so a split may still be needed in some releases.

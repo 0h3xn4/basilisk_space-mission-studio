@@ -589,17 +589,21 @@ def shape_blocks(part_html: str, wide_columns: int) -> str:
     points after its separators,
     and may break anywhere when a part is still long, so that it does not
     widen its column past the page. The tables of :data:`COLUMN_WIDTHS`
-    get their fixed widths. A rule just before a heading goes: the
-    heading starts a new section anyway."""
+    get their fixed widths; their code spans get no break points, as
+    they may break anywhere already (each break point splits the span
+    into tagged pieces of the structure tree, decision PDF-30). A rule
+    just before a heading goes: the heading starts a new section anyway."""
     part_html = re.sub(r"<colgroup>.*?</colgroup>\s*", "", part_html, flags=re.DOTALL)
     part_html = re.sub(r"<hr\s*/?>\s*(?=<h[1-6]\b|\Z)", "", part_html)
 
-    def code(match: re.Match) -> str:
+    def code(match: re.Match, fixed: bool = False) -> str:
         text = html.unescape(match[1])
         if "<" in match[1]:
             return match[0]
         if len(text) <= BREAK_CODE:
             return f'<code class="nowrap">{match[1]}</code>'
+        if fixed:
+            return f"<code>{match[1]}</code>"
         inner = re.sub(r"([._/,(=\[])", r"\1<wbr>", match[1])
         long = max(len(piece) for piece in re.split(r"[._/,(=\[]", text)) > LONG_CODE
         return f'<code class="long">{inner}</code>' if long else f"<code>{inner}</code>"
@@ -608,14 +612,15 @@ def shape_blocks(part_html: str, wide_columns: int) -> str:
         rows = len(re.findall(r"<tr\b", match[0]))
         if rows <= 1:
             return '<p class="empty-table">None.</p>'
-        text = re.sub(r"<code>(.*?)</code>", code, match[0], flags=re.DOTALL)
-        head = re.search(r"<tr\b.*?</tr>", text, re.DOTALL)
+        head = re.search(r"<tr\b.*?</tr>", match[0], re.DOTALL)
         cells = re.findall(r"<t[hd]\b[^>]*>(.*?)</t[hd]>", head[0], re.DOTALL) if head else []
         names = tuple(html.unescape(re.sub(r"<[^>]*>", "", cell)).strip() for cell in cells)
+        fixed = names in COLUMN_WIDTHS
+        text = re.sub(r"<code>(.*?)</code>", lambda m: code(m, fixed), match[0], flags=re.DOTALL)
         classes, columns = [], ""
         if rows <= SHORT_TABLE_ROWS and len(re.sub(r"<[^>]*>", "", text)) <= SHORT_TABLE_TEXT:
             classes.append("short")
-        if names in COLUMN_WIDTHS:
+        if fixed:
             classes.append("fixed")
             columns = "<colgroup>" + "".join(f'<col style="width: {width}%">' for width in COLUMN_WIDTHS[names])
             columns += "</colgroup>"
