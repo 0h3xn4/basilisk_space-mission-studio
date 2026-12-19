@@ -26,6 +26,7 @@ are now.
 | `gui/test_workspace.py::test_the_areas_and_what_they_hold` | Run's tabs with Design Checks | Run's tabs without it; the Spacecraft model area's Design checks page holds the widget | Design Checks moved (MDL-2) |
 | `gui/test_attitude_workspace.py::test_a_pointing_budget_field_leads_to_attitude_and_other_budgets_fields_to_budgets` | another budgets field opens `budgets_views.equipment_page` | it opens `model_workspace.equipment_list_page` | the same field leads to the equipment list, which moved |
 | `gui/test_attitude_workspace.py::test_the_attitude_area_is_on_the_rail_with_its_pages_and_budgets_has_no_pointing_tab` | Budgets tabs Equipment, Power, Mass, Propellant | Power, Propellant | Equipment and Mass moved (MDL-2); no Pointing tab is still checked |
+| `gui/test_attitude_workspace.py::test_the_attitude_area_is_on_the_rail_with_its_pages_and_budgets_has_no_pointing_tab` (activation) | `activateWindow()`, then wait 5 s for `isActiveWindow` (timed out on Windows CI after 40 tests in the worker) | `QApplication.setActiveWindow(window)`, as `test_keyboard_cursor.py` does | the same key presses reach the same shortcuts; only how the window becomes Qt's active window changed |
 | `gui/test_budgets_area.py` (the tabs test) | tabs Equipment, Power, Mass, Propellant (Pointing gone after A-1) | tabs Power, Propellant | Equipment and Mass moved (MDL-2) |
 
 New: `tests/gui/test_model_workspace_overview.py`.
