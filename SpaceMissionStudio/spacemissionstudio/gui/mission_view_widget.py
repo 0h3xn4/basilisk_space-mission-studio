@@ -90,7 +90,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QEvent, QPointF, QSettings, QSize, QThread, QTimer, QUrl, Qt, Signal
+from PySide6.QtCore import QEvent, QPointF, QRectF, QSettings, QSize, QThread, QTimer, QUrl, Qt, Signal
 from PySide6.QtGui import QAction, QColor, QKeySequence, QLinearGradient, QPainter, QPen, QShortcut
 from PySide6.QtWidgets import (QBoxLayout, QButtonGroup, QComboBox, QFrame, QHBoxLayout, QLabel, QLayout, QMenu,
                                QPushButton, QSizePolicy, QSlider, QSplitter, QStackedWidget, QToolButton, QVBoxLayout,
@@ -105,6 +105,7 @@ from .theme import SPACE, TOKENS, current_theme, icon, mono_font, on_change, set
 from .theme.mission_view_style import mission_view_style
 from .theme.palettes import NO_TEMPERATURE_COLOUR, SPACE_COLOUR, TEMPERATURE_STOPS, temperature_rgb
 from .app_shell import ElidedLabel
+from .thermal_readouts import ThermalReadouts, scale_settings
 from .widgets import EmptyState, connect_while_alive
 from .background_threads import start_detached
 
@@ -115,6 +116,8 @@ _TICK_MS = 40  # [ms] playback timer: 25 frames a second
 _ORBIT_CRAFT_FRACTION = 0.04  # [-] in Whole orbit, a spacecraft is drawn this fraction of the scene's half-width
 _REDUCE_ABOVE_MS = 50.0  # [ms] the page draws in reduced quality when a frame takes longer (under 20 fps)
 _TRAIL_FRACTION = 0.1  # [-] of a run's frames drawn as each spacecraft's trail (as the page's own)
+_READOUTS_MS = 150  # [ms] the thermal readouts follow the frame at most this often
+_READOUTS_WIDTH_PX = 460  # [px] the thermal readouts' widest
 #: Playback speeds offered: simulated seconds per real second.
 SPEEDS = (1, 10, 60, 300, 1800, 3600, 21600, 86400)
 #: What the Show menu switches, in its order: key in the page, menu text.
@@ -259,7 +262,7 @@ class SceneBuilder(QThread):
         self.built.emit(scene, payload)
 
 
-def temperature_frames(scene: scene3d.Scene, analysis, case_name: str) -> dict | None:
+def temperature_frames(scene: scene3d.Scene, analysis, case_name: str, choice: tuple | None = None) -> dict | None:
     """A thermal case's colours on ``scene``'s frames (T-42), as the
     page's ``MV.setTemperatures`` takes them, or None when the scene has no
     spacecraft of ``analysis`` (a ``thermal.analysis.ThermalAnalysis``).
@@ -271,7 +274,14 @@ def temperature_frames(scene: scene3d.Scene, analysis, case_name: str) -> dict |
     over one range per case: the coldest to the hottest temperature of the
     nodes drawn over the whole case (``low_c``, ``high_c``), so a colour
     means the same temperature on every frame. ``colours`` holds, per
-    frame, each node's red, green and blue (0 to 255, sRGB)."""
+    frame, each node's red, green and blue (0 to 255, sRGB).
+
+    ``choice`` (``(bands, palette, fixed range or None)``, the thermal
+    viewer's, ``thermal_readouts.ScaleSettings``) puts the colours on the
+    viewer's banded scale instead (decision TV-01): the case's whole range
+    as the viewer takes it, or the fixed range, in the same bands and
+    palette; a meshed case then also gets ``field``
+    (:func:`element_field`), its elements in their own bands."""
     craft_index = next((k for k, craft in enumerate(scene.crafts) if craft.name == analysis.spacecraft), None)
     if craft_index is None:
         return None
@@ -291,11 +301,78 @@ def temperature_frames(scene: scene3d.Scene, analysis, case_name: str) -> dict |
     low, high = float(np.min(series[:, drawn])), float(np.max(series[:, drawn]))
     times = np.asarray(scene.times_s, dtype=float)
     frames = np.column_stack([np.interp(times, case.time_s, series[:, k]) for k in range(len(names))])
-    fraction = (frames - low) / (high - low) if high > low else np.full(frames.shape, 0.5)
-    rgb = np.rint(temperature_rgb(fraction)).astype(int)  # (frames, nodes, 3)
     none = [int(NO_TEMPERATURE_COLOUR[i:i + 2], 16) for i in (1, 3, 5)]
-    return {"craft": craft_index, "case": case_name, "triangles": triangles.tolist(), "nodes": names,
-            "colours": rgb.reshape(len(times), -1).tolist(), "none": none, "low_c": low, "high_c": high}
+    if choice is None:
+        fraction = (frames - low) / (high - low) if high > low else np.full(frames.shape, 0.5)
+        rgb = np.rint(temperature_rgb(fraction)).astype(int)  # (frames, nodes, 3)
+        return {"craft": craft_index, "case": case_name, "triangles": triangles.tolist(), "nodes": names,
+                "colours": rgb.reshape(len(times), -1).tolist(), "none": none, "low_c": low, "high_c": high}
+    from . import thermal_map
+
+    made = _case_field(case, analysis)
+    if made is not None:
+        low, high = made.low_c, made.high_c  # the viewer's whole range of the case (its drawn elements)
+    bands, palette, fixed = choice
+    scale = thermal_map.case_scale(low, high, bands, fixed, palette)
+    rgb = np.array(scale.palette_rgb(), dtype=int)[scale.band_values(frames)]  # (frames, nodes, 3)
+    table = {"craft": craft_index, "case": case_name, "triangles": triangles.tolist(), "nodes": names,
+             "colours": rgb.reshape(len(times), -1).tolist(), "none": none, "low_c": scale.low_c,
+             "high_c": scale.high_c, "scale": {"bands": scale.bands, "palette": scale.palette,
+                                               "fixed": scale.out_of_range, "legend": scale.legend(),
+                                               "colours": scale.colours(), "outside": list(scale.outside())}}
+    if made is not None and made.meshed:
+        table["field"] = element_field(made, times, scale)
+    return table
+
+
+def _case_field(case, analysis):
+    """The case's ``thermal_map.CaseField``, or None for a result that has
+    none (a stand-in without the analysis's geometry)."""
+    from . import thermal_map
+
+    try:
+        return thermal_map.case_field(case, analysis.prepared)
+    except Exception:  # noqa: BLE001 -- the colours fall back to the nodes drawn; nothing else depends on it
+        return None
+
+
+#: At most this many of a meshed case's samples go to the page (its bands: samples x elements bytes).
+FIELD_SAMPLES = 400
+
+
+def element_field(made, times_s: np.ndarray, scale) -> dict:
+    """A meshed case's elements as the page draws them instead of the
+    model (``MV.setTemperatures``'s ``field``, slice S4): their triangles
+    in the body frame [km] with flat normals, each triangle's element and
+    each element's column; per frame the sample of the case shown
+    (``samples``, the nearest of at most :data:`FIELD_SAMPLES`); per sample
+    and column its entry of ``palette`` (``bands``, base64 bytes:
+    ``thermal_map.CaseScale.band_values``)."""
+    import base64
+
+    vertices = np.asarray(made.drawing["vertices"], dtype=float).reshape(-1, 3, 3)
+    normal = np.cross(vertices[:, 1] - vertices[:, 0], vertices[:, 2] - vertices[:, 0])
+    length = np.linalg.norm(normal, axis=1, keepdims=True)
+    normal = np.divide(normal, length, out=np.tile([0.0, 0.0, 1.0], (len(normal), 1)), where=length > 0.0)
+    case_times = np.asarray(made.time_s, dtype=float)
+    nearest = np.array([_nearest(case_times, t) for t in times_s], dtype=int) if len(case_times) else np.zeros(
+        len(times_s), int)
+    chosen = np.unique(nearest)
+    if len(chosen) > FIELD_SAMPLES:
+        chosen = chosen[np.unique(np.rint(np.linspace(0, len(chosen) - 1, FIELD_SAMPLES)).astype(int))]
+    picked = np.array([_nearest(case_times[chosen], case_times[k]) for k in nearest], dtype=int)
+    bands = scale.band_values(np.asarray(made.columns, dtype=float)[chosen])  # (samples, columns)
+    return {"p": _rows((vertices / 1000.0).ravel(), 8), "n": _rows(np.repeat(normal, 3, axis=0).ravel(), 4),
+            "triangle_element": np.asarray(made.drawing["triangle_element"], dtype=int).tolist(),
+            "element_column": np.asarray(made.element_column, dtype=int).tolist(), "columns": int(bands.shape[1]),
+            "samples": picked.tolist(), "bands": base64.b64encode(np.ascontiguousarray(bands).tobytes()).decode(),
+            "palette": scale.palette_rgb()}
+
+
+def _nearest(times: np.ndarray, t: float) -> int:
+    from .thermal_map import index_at
+
+    return index_at(times, t)
 
 
 class TemperatureFramesBuilder(QThread):
@@ -304,13 +381,15 @@ class TemperatureFramesBuilder(QThread):
     built = Signal(int, object, str)  # the request's number, the table (dict or None), its JSON
     failed = Signal(int, str)
 
-    def __init__(self, number: int, scene, analysis, case_name: str, parent=None):
+    def __init__(self, number: int, scene, analysis, case_name: str, parent=None, choice: tuple | None = None):
         super().__init__(parent)
         self._number, self._scene, self._analysis, self._case = number, scene, analysis, case_name
+        self._choice = choice
 
     def run(self) -> None:
         try:
-            table = temperature_frames(self._scene, self._analysis, self._case)
+            table = (temperature_frames(self._scene, self._analysis, self._case) if self._choice is None
+                     else temperature_frames(self._scene, self._analysis, self._case, self._choice))
             text = json.dumps(table, separators=(",", ":")) if table is not None else "null"
         except Exception as exc:  # noqa: BLE001 -- said in the view; the run and the analysis are not affected
             self.failed.emit(self._number, str(exc))
@@ -320,19 +399,31 @@ class TemperatureFramesBuilder(QThread):
 
 class _ScaleStrip(QWidget):
     """The temperature scale as a strip, cold to hot (theme.palettes);
-    data colours, so they stay the same in both themes."""
+    data colours, so they stay the same in both themes. With ``blocks``
+    (the thermal viewer's bands, TV-01) one flat block per band."""
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setFixedSize(5 * SPACE["xxl"], SPACE["md"])
+        self.blocks: list[str] = []
+
+    def set_blocks(self, blocks: list[str]) -> None:
+        self.blocks = list(blocks)
+        self.update()
 
     def paintEvent(self, _event) -> None:  # noqa: N802 -- Qt's name
         painter = QPainter(self)
-        gradient = QLinearGradient(QPointF(0.0, 0.0), QPointF(float(self.width()), 0.0))
-        for k, colour in enumerate(TEMPERATURE_STOPS):
-            gradient.setColorAt(k / (len(TEMPERATURE_STOPS) - 1), QColor(colour))
         painter.setPen(QPen(QColor(TOKENS["border.subtle"])))
-        painter.setBrush(gradient)
+        if self.blocks:
+            width = self.width() / len(self.blocks)
+            for k, colour in enumerate(self.blocks):
+                painter.fillRect(QRectF(k * width, 0.0, width + 1.0, float(self.height())), QColor(colour))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+        else:
+            gradient = QLinearGradient(QPointF(0.0, 0.0), QPointF(float(self.width()), 0.0))
+            for k, colour in enumerate(TEMPERATURE_STOPS):
+                gradient.setColorAt(k / (len(TEMPERATURE_STOPS) - 1), QColor(colour))
+            painter.setBrush(gradient)
         painter.drawRect(self.rect().adjusted(0, 0, -1, -1))
         painter.end()
 
@@ -357,13 +448,32 @@ class TemperatureBar(QFrame):
         row.addWidget(self.strip)
         self.high_label = set_role(QLabel(""), role="mono")
         row.addWidget(self.high_label)
+        self.readouts_button = QToolButton()
+        self.readouts_button.setText("Readouts")
+        self.readouts_button.setCheckable(True)
+        self.readouts_button.setChecked(True)
+        self.readouts_button.setToolTip("Show or hide the thermal readouts: the time, sunlit or eclipse, the heaters, "
+                                        "the hottest and coldest element and every node now")
+        set_role(self.readouts_button, variant="secondary")
+        row.addWidget(self.readouts_button)
 
-    def set_range(self, case: str, low_c: float, high_c: float) -> None:
+    def set_range(self, case: str, low_c: float, high_c: float, scale: dict | None = None) -> None:
+        """The case and its range; ``scale`` (``temperature_frames``'s, the
+        thermal viewer's bands) paints the strip in its bands."""
         self.title_label.setText(f"Temperature, {case} case")
         self.low_label.setText(f"{low_c:.1f} °C")
         self.high_label.setText(f"{high_c:.1f} °C")
-        text = (f"Colour scale of the {case} case: {low_c:.1f} °C (blue) to {high_c:.1f} °C (red); grey: a part in "
-                "no thermal node")
+        if scale is None:
+            self.strip.set_blocks([])
+            text = (f"Colour scale of the {case} case: {low_c:.1f} °C (blue) to {high_c:.1f} °C (red); grey: a part "
+                    "in no thermal node")
+        else:
+            below, above = scale["outside"]
+            self.strip.set_blocks(([below] if scale["fixed"] else []) + list(scale["colours"])
+                                  + ([above] if scale["fixed"] else []))
+            text = (f"Colour scale of the {case} case, as on Run › Thermal › 3D model: {scale['bands']} bands of "
+                    f"{scale['palette']} from {low_c:.1f} °C to {high_c:.1f} °C (limits "
+                    f"{', '.join(scale['legend'])} °C); grey: a part in no thermal node")
         self.setToolTip(text)
         self.setAccessibleName(text)
 
@@ -633,6 +743,21 @@ class MissionViewWidget(QWidget):
         layout.addWidget(self.splitter, 1)
         self.temperature_bar = TemperatureBar(self.stack)  # over the view, not one of the stack's pages
         self.temperature_bar.hide()
+        # The thermal readouts (S4, TC-05), floating under the colour bar: numbers for what the colours show.
+        self.readouts_card = QFrame(self.stack)
+        set_role(self.readouts_card, role="card")
+        card = QVBoxLayout(self.readouts_card)
+        card.setContentsMargins(SPACE["md"], SPACE["sm"], SPACE["md"], SPACE["sm"])
+        self.readouts = ThermalReadouts()
+        self.readouts.set_pinning(False)  # labels are pinned on Run › Thermal › 3D model
+        card.addWidget(self.readouts)
+        self.readouts_card.hide()
+        self.temperature_bar.readouts_button.toggled.connect(lambda _on: self._place_temperature_bar())
+        self._readouts_timer = QTimer(self)
+        self._readouts_timer.setSingleShot(True)
+        self._readouts_timer.setInterval(_READOUTS_MS)
+        self._readouts_timer.timeout.connect(self._update_readouts)
+        connect_while_alive(scale_settings().changed, self._on_scale_changed)
         self.stack.installEventFilter(self)
 
         self._timer = QTimer(self)
@@ -1144,6 +1269,8 @@ class MissionViewWidget(QWidget):
         moment = (self._epoch + timedelta(seconds=seconds)).strftime("%Y-%m-%dT%H:%M:%SZ") if self._epoch else ""
         self.time_label.setText(f"T+{_elapsed_text(seconds)}  {moment}")
         self.ground_map.set_time_text(self.time_label.text())
+        if self._temperatures is not None and not self._readouts_timer.isActive():
+            self._readouts_timer.start()  # at most every _READOUTS_MS while playing
 
     def _set_controls_enabled(self, enabled: bool) -> None:
         for widget in (self.play_button, self.slider, self.speed_combo, self.view_combo, self.show_button):
@@ -1191,11 +1318,16 @@ class MissionViewWidget(QWidget):
         if case is None or self.scene is None:
             self._temperatures = None
             self.temperature_bar.hide()
+            self.readouts_card.hide()
             self._call("MV.setTemperatures(null);")
             return
         if self._temperatures is not None and self._temperatures[0]["case"] == case:
             return
-        builder = TemperatureFramesBuilder(self._temperature_number, self.scene, self.thermal, case)  # no parent
+        self._follow_thermal_craft()
+        settings = scale_settings()
+        choice = (settings.bands, settings.palette, settings.fixed_range)
+        builder = TemperatureFramesBuilder(self._temperature_number, self.scene, self.thermal, case,
+                                           choice=choice)  # no parent
         builder.built.connect(self._on_temperatures_built)
         builder.failed.connect(self._on_temperatures_failed)
         connect_while_alive(builder.finished, self._temperature_builder_done, sender=builder)
@@ -1211,21 +1343,74 @@ class MissionViewWidget(QWidget):
         if table is None:
             self._temperatures = None
             self.temperature_bar.hide()
+            self.readouts_card.hide()
             self._call("MV.setTemperatures(null);")
             return
         self._temperatures = (table, text)
-        self.temperature_bar.set_range(table["case"], table["low_c"], table["high_c"])
+        self.temperature_bar.set_range(table["case"], table["low_c"], table["high_c"], table.get("scale"))
         self.temperature_bar.show()
         self._place_temperature_bar()
+        self._update_readouts()
         self._call(f"MV.setTemperatures({text});")
 
     def _place_temperature_bar(self) -> None:
-        """The colour bar in the view's top right corner, above the page."""
+        """The colour bar in the view's top right corner, above the page,
+        and the readouts under it (when on), as wide as there is room for."""
         bar = self.temperature_bar
         size = bar.sizeHint()
         bar.setGeometry(max(0, self.stack.width() - size.width() - SPACE["md"]), SPACE["md"], size.width(),
                         size.height())
         bar.raise_()
+        card = self.readouts_card
+        wanted = (self._temperatures is not None and bar.isVisibleTo(self)
+                  and bar.readouts_button.isChecked())
+        card.setVisible(wanted)
+        if wanted:
+            top = bar.geometry().bottom() + SPACE["sm"]
+            width = min(_READOUTS_WIDTH_PX, max(0, self.stack.width() - 2 * SPACE["md"]))
+            height = max(0, min(card.sizeHint().height(), self.stack.height() - top - SPACE["md"]))
+            card.setGeometry(max(0, self.stack.width() - width - SPACE["md"]), top, width, height)
+            card.raise_()
+
+    def readout_snapshot(self):
+        """The ``thermal_map.Snapshot`` of the case shown at the frame shown
+        (None without temperatures)."""
+        case_name = self.temperature_case()
+        if case_name is None or self._temperatures is None or self.scene is None or self.thermal is None:
+            return None
+        from . import thermal_map
+
+        case = self.thermal.case(case_name)
+        frame = int(np.clip(self.slider.value(), 0, len(self.scene.times_s) - 1))
+        index = thermal_map.index_at(case.time_s, float(self.scene.times_s[frame]))
+        prepared = getattr(self.thermal, "prepared", None)
+        return thermal_map.snapshot(case, index, prepared, getattr(case, "_sms_field", None))
+
+    def _update_readouts(self) -> None:
+        self.readouts.show_snapshot(self.readout_snapshot())
+        self._place_temperature_bar()
+
+    def _on_scale_changed(self) -> None:
+        """The thermal viewer's bands, palette or range changed: the case
+        shown is coloured again on them."""
+        if self.temperature_case() is not None:
+            self._temperatures = None
+            self._on_colour_mode()
+
+    def _follow_thermal_craft(self) -> None:
+        """Temperatures are read on the spacecraft at its true size: from
+        Whole orbit (where it is a dot) the view follows it (TC-05)."""
+        spec = self.view_combo.currentData()
+        if self.thermal is None or self.scene is None or (spec and spec.get("mode") != "orbit"):
+            return
+        craft = next((k for k, c in enumerate(self.scene.crafts) if c.name == self.thermal.spacecraft), None)
+        if craft is None:
+            return
+        for index in range(self.view_combo.count()):
+            data = self.view_combo.itemData(index)
+            if data and data.get("mode") == "follow" and data.get("craft") == craft:
+                self.view_combo.setCurrentIndex(index)
+                return
 
     def eventFilter(self, watched, event) -> bool:  # noqa: N802 -- Qt's name
         if watched is self.stack and event.type() in (QEvent.Type.Resize, QEvent.Type.ChildAdded):
@@ -1238,6 +1423,7 @@ class MissionViewWidget(QWidget):
     def _on_temperatures_failed(self, number: int, message: str) -> None:
         if number == self._temperature_number:
             self.temperature_bar.hide()
+            self.readouts_card.hide()
             self.scale_note.setText(f"The temperatures could not be shown: {message}")
 
     # -- the shared time cursor --------------------------------------------------------

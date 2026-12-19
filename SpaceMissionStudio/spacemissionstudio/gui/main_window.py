@@ -534,6 +534,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # The thermal result of the run shown colours the spacecraft on the 3D View (T-42).
         self.thermal_widget.analysis_changed.connect(self.mission_view_widget.set_thermal)
         self.thermal_widget.show_in_3d_view.connect(self._show_thermal_in_3d_view)
+        self.thermal_widget.set_time_cursor(self.time_cursor)  # the 3D model's time bar (S4)
         self.results_views.addTab(self.mission_dashboard_widget, "Dashboard")
         self.results_views.addTab(self.mission_output_widget, "Output")
         # Added and removed as needed (_update_monte_carlo_tab), never kept

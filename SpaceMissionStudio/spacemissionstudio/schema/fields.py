@@ -85,6 +85,7 @@ LIST_ITEMS = {
     ("Scenario", "value_marks"): "ValueMark",
     ("Scenario", "presets"): "PresetRecord",
     ("Scenario", "imports"): "ImportRecord",
+    ("Scenario", "links"): "LinkConfig",
     ("MonteCarloConfig", "dispersions"): "DispersionConfig",
     ("MonteCarloConfig", "requirements"): "MonteCarloRequirementConfig",
     ("MonteCarloConfig", "outcomes"): "MonteCarloOutcomeConfig",
