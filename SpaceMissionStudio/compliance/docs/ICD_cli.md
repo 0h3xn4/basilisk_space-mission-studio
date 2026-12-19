@@ -157,6 +157,18 @@ the static power budget of a spacecraft's budgets section per system mode: loads
 | `--run` | with --pointing: also the absolute, mean and relative performance errors measured from saved run N ('runs' lists them), beside the budget's values |
 | `--store` | the run store's folder (default: the app's) |
 
+## `wheel-jitter`
+
+the pointing jitter of a spacecraft's reaction wheel imbalance: per wheel its speed, imbalance, torque and swing about each body axis (no Basilisk needed); with --run, measured in a short Basilisk run too
+
+| Argument | Help |
+|---|---|
+| `scenario` |  |
+| `--spacecraft` | spacecraft name (default: the first) |
+| `--run` | also measure the jitter in a short Basilisk run of the hub and its JitterSimple wheels, beside the estimate |
+| `--speed` | with --run: turn this wheel at this speed [rpm] (repeatable; default: its bias speed, else its starting speed) |
+| `--spectrum` | with --run: write the attitude's amplitude spectrum per body axis [arcsec] |
+
 ## `model-analyses`
 
 run the scenario and report its model analyses: disturbance torques, blinding, obstruction, shading, exposure, brightness
