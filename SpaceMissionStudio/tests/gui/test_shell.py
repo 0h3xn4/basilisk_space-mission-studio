@@ -180,16 +180,21 @@ def test_a_hidden_area_that_becomes_wider_widens_the_area_stack_at_once(qtbot):
 
 
 def test_the_rail_follows_the_area_shown_and_keys_switch_areas(window):
-    """Showing a view checks its area's rail button; Ctrl+1 to Ctrl+7 are
-    the Go commands of the seven top areas, named in the buttons' tooltips."""
+    """Showing a view checks its area's rail button; each top area's Go
+    command has its shortcut of the rail table (Ctrl+1 to Ctrl+9), named in
+    the buttons' tooltips."""
+    from spacemissionstudio.gui.shell import RAIL_AREAS
+
     window.show_view(window.compare_widget)
     assert window.shell.rail.current() == "results"
-    for number, (area_id, _icon, label) in enumerate(window._AREAS, start=1):
-        action = window.commands.action(f"go.{area_id}")
-        assert action.shortcut().toString() == f"Ctrl+{number}"
-        assert window.shell.rail.buttons[area_id].toolTip() == f"{label} (Ctrl+{number})"
+    on_rail = [slot for slot in RAIL_AREAS if slot.id in window.shell.areas]
+    assert {slot.keys for slot in on_rail if not slot.later} == {f"Ctrl+{number}" for number in range(1, 10)}
+    for slot in on_rail:
+        action = window.commands.action(f"go.{slot.id}")
+        assert action.shortcut().toString() == slot.keys
+        assert window.shell.rail.buttons[slot.id].toolTip() == f"{slot.name} ({slot.keys})"
         action.trigger()
-        assert window.shell.current_area() == area_id
+        assert window.shell.current_area() == slot.id
 
 
 def test_the_rail_collapses_to_icons_and_back(window):

@@ -426,9 +426,12 @@ def test_a_keyboard_only_walk_of_the_shell(shown, qtbot, monkeypatch):
 
     window = shown
     window.on_new()  # the window starts with nothing open (the landing page): New opens a scenario
-    for number, (area_id, _icon, _label) in enumerate(window._AREAS, start=1):
-        qtbot.keyClick(window, getattr(Qt.Key, f"Key_{number}"), Qt.KeyboardModifier.ControlModifier)
-        assert window.shell.current_area() == area_id
+    from spacemissionstudio.gui.shell import RAIL_AREAS
+
+    for slot in RAIL_AREAS:
+        if slot.id in window.shell.areas and slot.keys.startswith("Ctrl+") and slot.keys[5:].isdigit():
+            qtbot.keyClick(window, getattr(Qt.Key, f"Key_{slot.keys[5:]}"), Qt.KeyboardModifier.ControlModifier)
+            assert window.shell.current_area() == slot.id
 
     rail = window.shell.rail
     rail.buttons["home"].setFocus()

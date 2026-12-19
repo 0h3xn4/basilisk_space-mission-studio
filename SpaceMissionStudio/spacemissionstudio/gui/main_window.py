@@ -61,7 +61,7 @@ from PySide6.QtWidgets import (
 from ..engine import run_store
 from ..schema.scenario import Scenario, ScenarioValidationError, new_scenario_id
 from .actions import ActionRegistry
-from .menu_bar import build_menu_bar
+from .menu_bar import build_menu_bar, place_command
 from .breakout import OPEN_TEXT, SHORTCUT as BREAKOUT_SHORTCUT, Breakouts
 from .app_shell import (DockTitleBar, NoScenarioState, RunProgressStrip, StatusBarItems, StatusChip,
                         SteadyToolButton, TopBar, source_of)
@@ -97,7 +97,7 @@ from .pipeline_view import PipelineView
 from .plan_widget import PlanWidget
 from .scenario_explainer_widget import ScenarioExplainerWidget
 from .settings_page import SettingsPage
-from .shell import AreaPage, AreaStack, Shell
+from .shell import RAIL_AREAS, AreaPage, AreaStack, Shell, rail_order, rail_slot
 from .spacecraft_editor import prepare_labels
 from .time_cursor import TimeCursor
 from .undo_history import ScenarioHistory
@@ -1179,47 +1179,26 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         return button
 
     # -- areas: the navigation rail (gui.shell) ----------------------------------
-    _AREAS = (("home", "house", "Home"), ("scenario", "file-text", "Scenario"), ("run", "play", "Run"),
-              ("results", "chart-line", "Results"), ("budgets", "calculator", "Budgets"),
-              ("timeline", "chart-gantt", "Timeline"), ("reports", "file-output", "Exports"),
-              ("thermal", "thermometer", "Thermal"), ("software", "cpu", "Software"))
-    # "Exports", not "Reports": the area lists where each export is made (audit 2026-12 UX-12). Its id stays.
-    # Thermal and Software (thermal review R2, FSW review SW-10) come last, so Ctrl+1 to Ctrl+7 keep their areas
-    # (decision WS-2).
-    # The palette's other words for an area (Go to > ...).
-    _AREA_KEYWORDS = {"timeline": ("events",), "budgets": ("equipment list", "power budget", "mass budget",
-                                                           "propellant"),
-                      "thermal": ("temperatures", "heaters", "radiators", "thermal model"),
-                      "software": ("flight software", "FSW", "SIL", "firmware", "software in the loop")}
+    # The rail's areas, their order, icons, names, shortcuts and palette words: gui.shell.RAIL_AREAS
+    # (workspaces review 2026-12, slice W0-2).
 
     def _build_areas(self) -> None:
         """The rail's areas, each hosting its screens unchanged (decision of
-        M2a), with the area's commands in its header; Ctrl+1 to Ctrl+9
-        open the nine of the top (Budgets is Ctrl+5: decision B-11). Home's
-        screen now, the others' once they are built (START-1, _fill_areas)."""
-        for order, (area_id, icon_name, label) in enumerate(self._AREAS):
-            keys = f"Ctrl+{order + 1}"
-            if area_id == "home":
-                self.shell.register(area_id, icon_name, label, self.load_scenario_widget, order, keys=keys)
-            else:
-                self.shell.register(area_id, icon_name, label, None, order, keys=keys, content_later=True)
-            action = self.commands.add(f"go.{area_id}", f"Go to {label}", None, category="Go", area=area_id,
-                                       shortcut=keys, tip=f"Show the {label} area.",
-                                       keywords=self._AREA_KEYWORDS.get(area_id, ()))
-            action.setData(area_id)
-            action.triggered.connect(self._on_go_to_area)
+        M2a), with the area's commands in its header and its Go command
+        (``RAIL_AREAS``: Ctrl+1 to Ctrl+9, the workspaces Ctrl+Shift+1 to
+        Ctrl+Shift+5). Home's screen now, the others' once they are built
+        (START-1, _fill_areas). A workspace that comes later
+        (``RailSlot.later``) is added by :meth:`add_workspace_area`."""
+        for slot in RAIL_AREAS:
+            if not slot.later:
+                self._register_area(slot)
         # While no scenario is open, the work areas say so, with the actions that open one.
         self.no_scenario_states = {}
-        for area_id in self._SCENARIO_AREAS:
-            state = NoScenarioState(self.shell.areas[area_id].label)
-            state.new_requested.connect(self.on_new)
-            state.open_requested.connect(self.on_open)
-            state.home_requested.connect(self._go_home)
-            self.shell.page(area_id).set_empty_state(state)
-            self.no_scenario_states[area_id] = state
-        self.shell.register("settings", "settings", "Settings", None, len(self._AREAS), bottom=True,
+        for area_id in self._scenario_areas():
+            self._add_no_scenario_state(area_id)
+        self.shell.register("settings", "settings", "Settings", None, len(RAIL_AREAS), bottom=True,
                             content_later=True)
-        self.shell.register("help", "circle-help", "Help", None, len(self._AREAS) + 1, bottom=True,
+        self.shell.register("help", "circle-help", "Help", None, len(RAIL_AREAS) + 1, bottom=True,
                             action=self.manual_action, keys="F1")
         self.shell.rail.collapsed_changed.connect(self.rail_collapse_action.setChecked)
         # The menu bar: the same commands, by menu (gui.menu_bar).
@@ -1230,6 +1209,50 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                                                                   "help.shortcuts", "help.palette")])
         self.shell.show_area("home")  # a new user's first move is picking a template or a file
         self._refresh_breadcrumbs()
+
+    def _register_area(self, slot) -> None:
+        """``slot``'s area on the rail (its screen later) and its Go command."""
+        home = slot.id == "home"  # its screen now: the window shows Home first (START-1)
+        self.shell.register(slot.id, slot.icon, slot.label, self.load_scenario_widget if home else None,
+                            rail_order(slot.id), keys=slot.keys, content_later=not home, title=slot.title)
+        action = self.commands.add(f"go.{slot.id}", f"Go to {slot.name}", None, category="Go", area=slot.id,
+                                   shortcut=slot.keys, tip=f"Show the {slot.name} area.", keywords=slot.keywords)
+        action.setData(slot.id)
+        action.triggered.connect(self._on_go_to_area)
+
+    def _add_no_scenario_state(self, area_id: str) -> None:
+        """While no scenario is open, the area says so, with the actions that open one."""
+        state = NoScenarioState(self.shell.areas[area_id].name)
+        state.new_requested.connect(self.on_new)
+        state.open_requested.connect(self.on_open)
+        state.home_requested.connect(self._go_home)
+        self.shell.page(area_id).set_empty_state(state)
+        self.no_scenario_states[area_id] = state
+
+    def add_workspace_area(self, area_id: str, content: QWidget) -> AreaPage:
+        """Put a subject workspace on the rail in its place of
+        ``RAIL_AREAS`` (one whose slot is ``later``: workspaces review
+        2026-12, wave 2), with ``content`` as its screen: its rail button,
+        its Go command in the Go menu and the palette, and the empty state
+        while no scenario is open. Call it once the window's screens are
+        built (in or after :meth:`_fill_areas`). Returns the area's page,
+        for its header commands."""
+        slot = rail_slot(area_id)
+        if not slot.later:
+            raise ValueError(f"area {area_id!r} is on the rail from the start")
+        self._register_area(slot)
+        place_command(self.menus, self.commands, f"go.{area_id}")
+        page = self.shell.page(area_id)
+        page.set_content(content)
+        self._add_no_scenario_state(area_id)
+        page.show_empty(not self._scenario_open)
+        return page
+
+    def _scenario_areas(self) -> list[str]:
+        """The areas that work on an open scenario: ``_SCENARIO_AREAS`` and
+        the subject workspaces on the rail now."""
+        return [*self._SCENARIO_AREAS,
+                *(slot.id for slot in RAIL_AREAS if slot.later and slot.id in self.shell.areas)]
 
     def _fill_areas(self) -> None:
         """The areas' screens, their header commands and their signals,
@@ -1343,7 +1366,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         """The first screen's "nothing open" state (START-1): what
         :meth:`_set_scenario_open` shows, for the parts already built. The
         whole switch runs once the rest of the window is built."""
-        for area_id in self._SCENARIO_AREAS:
+        for area_id in self._scenario_areas():
             self.shell.page(area_id).show_empty(True)
         for command_id in (*self._SCENARIO_COMMANDS, *self._OPERATIONS_COMMANDS, "edit.undo", "edit.redo"):
             self.commands.set_available(command_id, _NO_SCENARIO_OPEN)
@@ -1353,6 +1376,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self._update_window_title()
 
     # The areas that work on an open scenario: an empty state while none is.
+    # The subject workspaces that join later (RailSlot.later) work on an open scenario too (_scenario_areas).
     _SCENARIO_AREAS = ("scenario", "run", "results", "budgets", "timeline", "reports", "thermal", "software")
     # The commands that need an open scenario: disabled while none is (Settings, Help, New and Open stay).
     # Run and Clear time cursor have their own rules too (_refresh_run_command, _refresh_clear_cursor).
@@ -1413,7 +1437,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         was_open, self._scenario_open = self._scenario_open, is_open
         if not is_open:
             self.breakouts.attach_all()  # their areas show the empty state; no window stays open for nothing
-        for area_id in self._SCENARIO_AREAS:
+        for area_id in self._scenario_areas():
             self.shell.page(area_id).show_empty(not is_open)
         for command_id in self._SCENARIO_COMMANDS:  # off with the reason, in the palette too (UI audit UI-40)
             self.commands.set_available(command_id, "" if is_open else _NO_SCENARIO_OPEN)
@@ -1516,8 +1540,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         area_id = self.shell.current_area()
         if area_id is None:
             return
-        parts = [self.shell.areas[area_id].label]
-        if not self._scenario_open and area_id in self._SCENARIO_AREAS:
+        parts = [self.shell.areas[area_id].name]
+        if not self._scenario_open and area_id in self._scenario_areas():
             pass  # its empty state: nothing below the area
         elif area_id == "scenario" and self.scenario_editor.json_mode:
             parts.append("JSON")
@@ -2201,8 +2225,9 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         for area in self.shell.page_areas():
             if area.id == "scenario":
                 continue  # its tree's paths below
-            entries.append(PaletteEntry(f"Go to > {area.label}", lambda area_id=area.id: self.shell.show_area(area_id),
-                                        keywords=" ".join(self._AREA_KEYWORDS.get(area.id, ()))))
+            keywords = rail_slot(area.id).keywords if area.id in {slot.id for slot in RAIL_AREAS} else ()
+            entries.append(PaletteEntry(f"Go to > {area.name}", lambda area_id=area.id: self.shell.show_area(area_id),
+                                        keywords=" ".join(keywords)))
         # With no scenario open, its pages and the run views are not offered: their areas show the empty state.
         scenario_pages = self.scenario_editor.page_tree.paths() if self._scenario_open else []
         for path, item in scenario_pages:
