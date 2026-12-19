@@ -52,6 +52,8 @@ def _template(name):
 
 
 def test_the_form_has_ten_sections_one_subject_each():
+    """The form's sections are the ten subject sections, in the order of
+    the work (workspaces review W0-1)."""
     from spacemissionstudio.gui.spacecraft_editor import TAB_TITLES
 
     assert TAB_TITLES == tuple(_SECTIONS)

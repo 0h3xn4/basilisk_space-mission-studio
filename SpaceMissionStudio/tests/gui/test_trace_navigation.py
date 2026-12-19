@@ -65,15 +65,17 @@ def _go(panel, name):
 
 
 def test_a_field_of_the_spacecraft_the_trace_is_about_gets_the_focus(window, qtbot):
-    """A field named from a spacecraft ("dry_mass_kg") opens the page of the
-    spacecraft that the explanation names, with the field's widget focused."""
+    """A field named from a spacecraft ("drag_area_m2") opens the page of the
+    spacecraft that the explanation names, with the field's widget focused.
+    (Not the dry mass: follower-1's 3D model gives it, so its box is off.)"""
     from spacemissionstudio.engine.trace import Quantity
 
-    panel = _explain(window, "Budget: follower-1", Quantity("dry mass", "m", 10.0, "[kg]", "scenario: dry_mass_kg"))
-    _go(panel, "dry_mass_kg")
+    panel = _explain(window, "Budget: follower-1", Quantity("drag area", "A", 1.0, "[m^2]", "scenario: drag_area_m2"))
+    _go(panel, "drag_area_m2")
     editor = window.scenario_editor
     node = next(n for n in editor._spacecraft_nodes if n.config.name == "follower-1")
-    widget = node.form.field_widget("dry_mass_kg")
+    widget = node.form.field_widget("drag_area_m2")
+    assert widget.isEnabled()
     assert window.current_view() is editor
     item = editor.page_tree.tree.currentItem()
     assert item is node.item or item.parent() is node.item  # the spacecraft's page, or the tab of the field
