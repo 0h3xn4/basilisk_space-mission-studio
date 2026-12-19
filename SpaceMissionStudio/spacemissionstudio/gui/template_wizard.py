@@ -2009,7 +2009,7 @@ _SPECS: dict[str, TemplateWizardSpec] = {
         pages=[
             WizardPageSpec(
                 title="Design",
-                intro="Spacecraft model › Design checks shows what these change; a run records the torques and shading.",
+                intro="Model › Design checks shows what these change; a run records torques and shading.",
                 fields=[
                     WizardField(
                         "Star tracker tilt", "How far below the arrays' plane st-1 looks.",
