@@ -11,6 +11,7 @@ name (decision SF-1). No check is weakened.
 | `gui/test_forms.py`, `gui/test_wide_screen.py` | "Sensors / actuators" | "Sensors and actuators" | renamed section |
 | `gui/test_typing_errors.py::_name_field` | the node ending "Orbit / mass" | the node ending " > Orbit" | renamed section (SF-3) |
 | `gui/test_scenario_tree.py` | "Attitude control" shown only in full attitude | "Attitude" | renamed section |
+| `tests/data/scenario_hashes.json` (data of `test_scenario_hashes.py`) | the hashes of templates 07, 23, 26 and 27 | recorded again (8 values) | their descriptions name the new sections (SF-10) |
 | `test_place_names.py::_OLD_NAMES` | three old dialog names | also the old section names | stale places are found (SF-6) |
 
 New: `gui/test_form_subject_sections.py`;

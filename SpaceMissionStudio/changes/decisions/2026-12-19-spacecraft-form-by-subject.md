@@ -56,3 +56,8 @@ review's table (`reviews/workspaces-2026-12.md` §5.0).
   They are shorter now, the longest notes as two or three lines of their
   own. Rationale: the design rule the test keeps (no cramped help
   paragraphs); the words keep their meaning.
+- **SF-10. The saved-text and scenario hashes of templates 07, 23, 26
+  and 27 are recorded again** (`tests/data/scenario_hashes.json`, 8
+  values). Only their descriptions changed (SF-6); the description is a
+  part of the saved text and of the scenario hash. No golden file holds
+  the hash. Rationale: as for template 32's description in PR 513.
