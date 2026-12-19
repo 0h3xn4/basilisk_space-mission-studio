@@ -67,7 +67,7 @@ Assumptions:
 
 ## In the pointing budget
 
-**Budgets › Pointing › Add Wheel Jitter** adds one contributor for each
+**Attitude › Pointing budget › Add Wheel Jitter** adds one contributor for each
 wheel that has an imbalance:
 
 | Field | Value |

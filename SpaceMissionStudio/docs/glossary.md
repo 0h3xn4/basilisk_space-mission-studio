@@ -26,9 +26,9 @@ end, a pointing mode and the devices that it switches on
 ([Operations planning](user-manual/operations.md)).
 
 **AD10:** ESA's guideline for delta-V and propellant budgets (document
-EOP-FM/2024-07-177). The **Budget (AD10)** page follows its structure:
-margins, residual propellant, and solar activity at the 95th percentile
-for operations.
+EOP-FM/2024-07-177). The AD10 budget group (**Orbit control and
+propulsion** section) follows its structure: margins, residual
+propellant, and solar activity at the 95th percentile for operations.
 
 **ADCS:** Attitude Determination and Control System. The sensors,
 actuators and software that find the direction of a spacecraft and turn

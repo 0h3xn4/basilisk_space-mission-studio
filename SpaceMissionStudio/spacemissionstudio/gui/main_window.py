@@ -82,6 +82,7 @@ from .problem_location import (GROUND_STATION, JSON_VIEW, MISSION_SEQUENCE, OPER
 from .run_worker import MonteCarloWorker, RunWorker
 from .scenario_editor import ScenarioEditorWidget
 from .budget_widget import BudgetWidget
+from .attitude_workspace import AttitudeWorkspace
 from .budgets_area import BudgetsViews
 from .design_checks_widget import DesignChecksWidget
 from .model_analyses_widget import ModelAnalysesWidget
@@ -262,7 +263,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self._licences_dialog = None  # Help > Third-Party Licences' window, once opened
         self._about_dialog = None  # Help > About's window, once opened
         self._history_window = None  # File > Change History's window, once opened
-        self._link_budget_window = None  # Tools > Link Budget at a Geometry's window, once opened (FA-13)
+        self._link_budget_window = None  # Comms › Link budget, the page of Tools › Link budget... (FA-13, C-1)
         self._reproduction = None  # Exports > Reproduce a bundle...: the one going (gui.reproduce_bundle, FA-14)
         self._project_job = None  # File > Export project... or Import project...: the one going (PROJ-04)
         self._project_report = None  # the last import's report window
@@ -648,6 +649,12 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.budgets_views.add_propellant(budget_scroll, self.budget_widget)
         self.budgets_views.budgets_edited.connect(self._on_budgets_edited)
         self.budgets_views.spacecraft_changed.connect(self._on_budgets_spacecraft_changed)
+        # The Attitude area (workspaces review 2026-12, slice A-1): its Overview and the pointing budget, which
+        # moved from Budgets › Pointing. On the rail once the screens are built (_fill_areas).
+        self.attitude_workspace = AttitudeWorkspace()
+        self.attitude_workspace.budgets_edited.connect(self._on_budgets_edited)
+        self.attitude_workspace.calculation_requested.connect(self.show_calculation)
+        self.attitude_workspace.attitude_requested.connect(self._open_attitude_control)
         # Views that can open in a window of their own (gui.breakout; 2.12.0, decision "Breakout windows"):
         # the same widget moves, so nothing is built twice. They open docked ("Calm by default").
         # The 2D map sits in the 3D View, beside the globe, and opens in its own window on its own (Q3).
@@ -772,20 +779,20 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
 
     # -- commands: the action registry (gui.actions) ----------------------------
     # The Pointing page's commands (decision FA-2): id, label, the page's action (an attribute of
-    # BudgetsViews.pointing_page), keys, tip.
+    # AttitudeWorkspace.pointing_page), keys, tip.
     _POINTING_COMMANDS = (
         ("budgets.pointing.add_budget", "Add pointing budget", "add_pointing_action", None,
-         "Give the spacecraft shown an empty pointing error budget (Budgets › Pointing)."),
+         "Give the spacecraft shown an empty pointing error budget (Attitude › Pointing budget)."),
         ("budgets.pointing.add_requirement", "Add pointing requirement", "add_requirement_action",
          "Ctrl+Shift+E", "Add a requirement to the pointing budget: its index, axis, limit and probability."),
         ("budgets.pointing.remove_requirement", "Remove pointing requirement",
          "remove_requirement_action", None,
-         "Remove the requirement picked in Budgets › Pointing (Undo brings it back)."),
+         "Remove the requirement picked in Attitude › Pointing budget (Undo brings it back)."),
         ("budgets.pointing.add_contributor", "Add pointing contributor", "add_contributor_action",
          "Ctrl+Shift+T", "Add a source of pointing error to the budget, with its behaviour and spread."),
         ("budgets.pointing.remove_contributor", "Remove pointing contributor",
          "remove_contributor_action", None,
-         "Remove the contributor picked in Budgets › Pointing (Undo brings it back)."),
+         "Remove the contributor picked in Attitude › Pointing budget (Undo brings it back)."),
         ("budgets.pointing.add_sensors", "Add scenario sensors to pointing budget", "add_sensors_action",
          None, "Add the spacecraft's star trackers, gyroscopes and sun sensors as knowledge contributors, "
                "with their noise and its source."),
@@ -834,7 +841,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         ("budgets.remove_item", "Remove equipment item",
          "Remove the item picked from the equipment list (Undo brings it back)."),
         ("budgets.copy_csv", "Copy as CSV",
-         "Copy the table of the Budgets page shown as CSV, with the scenario's provenance."))
+         "Copy the table of the Budgets page shown, or the pointing budget shown, as CSV, with the scenario's "
+         "provenance."))
     # The views that can open in a window of their own (gui.breakout): id and title, in their menu's order.
     _BREAKOUT_VIEWS = (("3d_view", "3D View"), ("thermal", "Thermal"), ("budgets", "Budgets"), ("map", "Map"))
     # Results › Plots › Export... › Export all's run exports in File (decision FA-4): id, the view's action.
@@ -1002,8 +1010,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # The Pointing page's commands (decision FA-2): window actions that show the page first (it is filled
         # from the scenario when shown), then do the page's own action. The page's buttons show the keys too.
         for command_id, label, _page_action, keys, tip in self._POINTING_COMMANDS:
-            # The page's action (its icon and data) once the Budgets area is built (START-1, _fill_commands).
-            add(command_id, label, self._on_pointing_command, category="Budgets", area="budgets", shortcut=keys,
+            # The page's action (its icon and data) once the Attitude area is built (START-1, _fill_commands).
+            add(command_id, label, self._on_pointing_command, category="Attitude", area="attitude", shortcut=keys,
                 tip=tip, keywords=("pointing error budget", "pointing budget"))
         # The Spacecraft and Ground stations pages' buttons as commands (decision FA-3): the page shows,
         # then its button is clicked, so the command does what the button does, with its rules.
@@ -1050,9 +1058,9 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             tip="Run a reproduction bundle again and compare every series with the bundle's, as "
                 "'spacemissionstudio reproduce' does; then the two runs side by side in Results › Compare.")
         add("tools.link_budget", "Link budget at a geometry...", self.on_link_budget, category="Tools",
-            area="results", keywords=("link-budget", "what if", "link margin", "slant range", "downlink"),
-            tip="The downlink's budget at a range, elevation and pointing error you choose, as "
-                "'spacemissionstudio link-budget' gives it, with Show calculation.")
+            area="comms", keywords=("link-budget", "what if", "link margin", "slant range", "downlink"),
+            tip="Comms › Link budget: the downlink's budget at a range, elevation and pointing error you choose, "
+                "as 'spacemissionstudio link-budget' gives it, with Show calculation.")
         add("tools.space_weather_file", "Space-weather file of the run", self.on_space_weather_file,
             category="Tools", area="scenario", keywords=("spaceweather-resolve", "space weather", "F10.7", "Ap"),
             tip="Scenario › Environment: the space-weather file the run will read and its days, as "
@@ -1320,8 +1328,14 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.settings_page.learn_shown_changed.connect(self.load_scenario_widget.show_learn)
         # The Spacecraft model area (workspaces review slice M-2): the 3D model editor's pages.
         self.add_workspace_area("model", self.model_workspace)
+        self.add_workspace_area("attitude", self.attitude_workspace)  # slice A-1
+        self.attitude_workspace.tree.currentItemChanged.connect(self._refresh_breadcrumbs)
+        self.shell.area_changed.connect(self.attitude_workspace.refresh_if_stale)  # filled when shown
         self._refresh_breadcrumbs()
         self._on_run_mode_changed()  # the Run area's mode button has its text too
+        from .main_window_comms import add_comms_area  # the Comms area (workspaces review 2026-12, slice C-1)
+
+        add_comms_area(self)
 
     def _show_model_workspace(self) -> None:
         """An editor of the Spacecraft model area was asked to show (Tools ›
@@ -1346,7 +1360,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             registry.adopt(command_id, action, text=action.text())
         # The Pointing page's commands (decision FA-2): window actions that show the page first (it is filled
         # from the scenario when shown), then do the page's own action. The page's buttons show the keys too.
-        pointing = self.budgets_views.pointing_page
+        pointing = self.attitude_workspace.pointing_page
         for command_id, _label, name, keys, _tip in self._POINTING_COMMANDS:
             page_action = getattr(pointing, name)
             action = registry.action(command_id)
@@ -1567,9 +1581,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                 names.insert(0, item.text(0))
                 item = item.parent()
             parts += names
-        elif area_id in ("thermal", "software", "model"):
-            parts += {"thermal": self.thermal_workspace, "software": self.software_workspace,
-                      "model": self.model_workspace}[area_id].current_path()
+        elif isinstance(self.shell.page(area_id).content, Workspace):  # Thermal, Software, the subject workspaces
+            parts += self.shell.page(area_id).content.current_path()
         elif area_id in ("results", "run", "budgets", "reports"):
             tabs = {"results": self.results_views, "run": self.run_views, "budgets": self.budgets_views,
                     "reports": self.reports_views}[area_id]
@@ -1728,7 +1741,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         stations = [g.name for g in editor.ground_station_list.to_list()]
         location = locate_field(path, spacecraft, stations, self._trace_spacecraft(spacecraft))
         if location.area == SPACECRAFT and _in_budgets(location.path):
-            self.show_budgets(location.name)
+            self.show_budgets(location.name, location.path)
             return
         self._show_scenario_editor()
         if editor.json_mode and not editor.set_json_mode(False):
@@ -1900,6 +1913,11 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.show_view(tree.page_of(item))
         tree.tree.setCurrentItem(item)
 
+    def _show_workspace_item(self, workspace, item) -> None:
+        """A workspace list's node ``item``: its area, then the node."""
+        self.show_view(workspace)
+        workspace.tree.setCurrentItem(item)
+
     def _on_page_action(self) -> None:
         self.finish_building()  # the page is the action's data once built (START-1)
         self._show_page(self.sender().data())
@@ -1945,7 +1963,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         location = locate(text, [c.name for c in editor.spacecraft_list.to_list()],
                           [g.name for g in editor.ground_station_list.to_list()])
         if location is not None and location.area == SPACECRAFT and _in_budgets(location.path):
-            self.show_budgets(location.name)  # the section's place is the Budgets area (B-15, PR B)
+            self.show_budgets(location.name, location.path)  # the section's place is the Budgets area (B-15, PR B)
             return
         self._show_scenario_editor()
         if editor.json_mode and (location is None or location.area != JSON_VIEW) and not editor.set_json_mode(False):
@@ -1977,11 +1995,22 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         else:
             self.show_view(widget)
 
-    def show_budgets(self, spacecraft: str = "") -> None:
-        """Budgets › Equipment, of the spacecraft named ``spacecraft`` when given."""
+    def show_budgets(self, spacecraft: str = "", path: str = "") -> None:
+        """Budgets › Equipment, of the spacecraft named ``spacecraft`` when
+        given; Attitude › Pointing budget for a field ``path`` of its
+        pointing budget (slice A-1)."""
+        if path == "budgets.pointing" or path.startswith(("budgets.pointing.", "budgets.pointing[")):
+            self.shell.show_area("attitude")
+            self.attitude_workspace.show_pointing(spacecraft)
+            return
         self.show_view(self.budgets_views.equipment_page)
         if spacecraft:
             self.budgets_views.show_spacecraft(spacecraft)
+
+    def _open_attitude_control(self, name: str) -> None:
+        """Attitude › Overview's Edit attitude control: spacecraft ``name``'s
+        guidance mode in the Scenario area, its section shown."""
+        self._open_field(f"spacecraft[{name}].fsw_mode")
 
     def _on_budgets_edited(self, spacecraft: str, section) -> None:
         """An edit on Budgets › Equipment: into the scenario, as any edit
@@ -1997,6 +2026,11 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
     def _on_budgets_command(self) -> None:
         """A Budgets command from the menu or the palette: its page in view
         (Copy as CSV copies the page shown, so it keeps it)."""
+        if self.sender() is self.budgets_views.copy_action and self.shell.current_area() == "attitude":
+            # Attitude › Pointing budget shown: the window's Copy as CSV copies it there (slice A-1).
+            if self.attitude_workspace.pointing_budget_page.shown():
+                self.attitude_workspace.pointing_budget_page.copy_csv()
+                return
         if self.breakouts.is_detached("budgets"):
             # In its own window, the area is shown (B-21, Q2 of the windows design): its window comes to the front.
             self.show_view(self.budgets_views.equipment_page if self.sender() is not self.budgets_views.copy_action
@@ -2007,10 +2041,10 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             self.show_view(self.budgets_views.equipment_page)
 
     def _on_pointing_command(self) -> None:
-        """A Budgets › Pointing command from the menu, the palette or its
-        keys: the Pointing page in view (filled from the scenario), then the
-        page's own action; when it cannot act, a note says why."""
-        page = self.budgets_views.pointing_page
+        """An Attitude › Pointing budget command from the menu, the palette
+        or its keys: the Pointing page in view (filled from the scenario),
+        then the page's own action; when it cannot act, a note says why."""
+        page = self.attitude_workspace.pointing_page
         page_action = self.sender().data()
         self.show_view(page)
         if not page.spacecraft_name:
@@ -2250,6 +2284,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             entries.append(PaletteEntry(f"Go to > Scenario > {path}", lambda item=item: self._show_tree_item(item)))
         if self._scenario_open:
             entries += self._thermal_palette_entries()
+            entries += [PaletteEntry(f"Go to > Attitude > {path}", lambda item=item: self._show_workspace_item(self.attitude_workspace, item))
+                        for path, item in self.attitude_workspace.paths()]
             entries.append(PaletteEntry("Go to > Scenario > JSON",
                                         lambda: self.show_view(self.scenario_editor.json_page), keywords="form text"))
         view_tabs = (("Results", self.results_views), ("Run", self.run_views), ("Budgets", self.budgets_views),
@@ -2474,12 +2510,14 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # The Budgets area edits the section of a scenario that does not validate too.
         self.budgets_views.set_scenario(scenario, scenario if scenario is not None
                                         else self.scenario_editor.draft_scenario())
+        self.attitude_workspace.set_scenario(scenario, scenario if scenario is not None
+                                             else self.scenario_editor.draft_scenario(),
+                                             problems=scenario is None and self._scenario_open)
         self.design_checks_widget.set_scenario(scenario, self._current_path.parent if self._current_path else None)
         self.lifetime_widget.reentry_section.set_scenario(
             scenario, self._current_path.parent if self._current_path else None)
         self.flight_software_widget.set_base_dir(self._current_path.parent if self._current_path else None)
         self.flight_software_widget.set_scenario(scenario)
-        self.software_workspace.control_margins_page.set_scenario(scenario)
         # Thermal › Overview's table, Model's spacecraft and the workflow strip (thermal coherence S2).
         self.thermal_workspace.set_scenario(scenario, problems=scenario is None and self._scenario_open)
         self._thermal_strip_later()
@@ -2658,8 +2696,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             self.thermal_widget.wait_for_worker()
             self.plan_widget.wait_for_worker()
             self.flight_software_widget.wait_for_worker()
-            self.software_workspace.control_margins_page.cancel()  # ends after the run under way
-            self.software_workspace.control_margins_page.wait_for_worker()
+            self.attitude_workspace.control_margins_page.cancel()  # ends after the run under way
+            self.attitude_workspace.control_margins_page.wait_for_worker()
             self.settings_page.stop_compiler_search()  # a compiler search: cancelled, ends after its step
             self.data_panel_widget.wait_for_reader()  # the start-up read of the reference data files
             self.results_widget.wait_for_export()  # an export's files are finished, not cut off

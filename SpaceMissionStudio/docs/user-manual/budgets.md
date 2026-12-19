@@ -37,8 +37,9 @@ The group **Equipment list and power modes** on the spacecraft's
 
 1. Click **Budgets** on the navigation rail, or press `Ctrl+5`
    (**Go › Go to Budgets**).
-   You should see five tabs: **Equipment**, **Power**, **Mass**,
-   **Pointing** and **Propellant**.
+   You should see four tabs: **Equipment**, **Power**, **Mass** and
+   **Propellant**. The pointing error budget is in the **Attitude** area
+   (**Attitude › Pointing budget**, `Ctrl+Shift+3`).
 2. If the scenario has more than one spacecraft, choose one in
    **Spacecraft** at the top.
    Each tab shows that spacecraft.
@@ -85,7 +86,6 @@ efficiency, the distribution loss and the system margin.
 |---|---|
 | **Power** | The power budget of each system mode: the load, the load with the margins, the power at the source, and the peak. When the duty cycles of the modes add up to 1, the last row is the duty-cycle average. Choose a **System mode** to see its items, subsystems and buses. A badge says **Complete** or **Unknown values**, and the notes under it say which number is missing. A cell that the app cannot compute says "unknown". **Computed with** lists the margins, losses and efficiencies that the budget used |
 | **Mass** | The mass budget: the lines of the 3D model and of the equipment list, with the AIAA S-120 growth allowances, and the totals. A placeholder mass reads "unknown", and the badge says that the totals are incomplete. It is the same budget as on **Run › Design Checks** |
-| **Pointing** | The pointing error budget: the requirements and the error contributors in tables, and the result of each requirement with its margin and status ([The pointing error budget](#the-pointing-error-budget)) |
 | **Propellant** | The delta-V and propellant budget ([Lifetime and propellant budget](lifetime-and-budget.md)) |
 
 Each tab has **Copy as CSV**. The CSV ends with the provenance of the
@@ -101,8 +101,8 @@ scenario: the versions, the SHA-256 of the scenario and the time.
 | `Ctrl+Shift+C` | Copy the tab shown as CSV |
 | `Ctrl+C` | Copy the selected rows of a table as tab-separated text |
 | `Ctrl+Shift+D` | Open the **Budgets** area in its own window, or bring it back |
-| `Ctrl+Shift+E` | Add a pointing requirement (**Budgets › Pointing**) |
-| `Ctrl+Shift+T` | Add a pointing contributor (**Budgets › Pointing**) |
+| `Ctrl+Shift+E` | Add a pointing requirement (**Attitude › Pointing budget**) |
+| `Ctrl+Shift+T` | Add a pointing contributor (**Attitude › Pointing budget**) |
 
 The commands are also in **Tools › Budgets** and **Tools › Pointing
 Budget**, and in the command palette (`Ctrl+K`, type "budget").
@@ -246,7 +246,7 @@ From Python: `api.power_budget(scenario)` ([The Python API](../api.md)).
 ## The pointing error budget
 
 The `pointing` part of the section (version 2 and later) holds the
-pointing error budget that **Budgets › Pointing** edits:
+pointing error budget that **Attitude › Pointing budget** edits:
 
 ```json
 "pointing": {
@@ -349,7 +349,7 @@ $ spacemissionstudio budgets scenario.json --pointing --run 3
 After the budget, a second table gives each requirement the measured
 error beside the value of the budget, with its own margin and status.
 `--store` names another run store. With `--csv`, the measured rows come
-after the budget, after a blank row. In the app, **Budgets › Pointing**
+after the budget, after a blank row. In the app, **Attitude › Pointing budget**
 shows the same table for the last run, under **Measured from Run N**.
 
 - The run must record the attitude error. A Mission Plan and comms

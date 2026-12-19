@@ -308,7 +308,7 @@ application. It is reported as follows:
 | Budget | **Budgets › Propellant** | `spacemissionstudio budget FILE` |
 | Equipment list, power budget | **Budgets › Equipment**, **Budgets › Power** | `spacemissionstudio budgets FILE` |
 | Earth orientation files | the reference-data card on Home; **Settings › Reference data** | `spacemissionstudio earth-orientation [--fetch \| --import FILES \| --rollback]` |
-| CCSDS | **Import CCSDS OPM/OMM...** (a spacecraft's Orbit / mass page); **Export Orbits as CCSDS...** and **Check a CCSDS File...** (`Ctrl+K`); **Results › Plots › Export all... › CCSDS ephemeris (OEM)...** | `ccsds-validate`, `ccsds-export`, `ccsds-import`, `run --oem` |
+| CCSDS | **Import CCSDS OPM/OMM...** (a spacecraft's Orbit page); **Export Orbits as CCSDS...** and **Check a CCSDS File...** (`Ctrl+K`); **Results › Plots › Export all... › CCSDS ephemeris (OEM)...** | `ccsds-validate`, `ccsds-export`, `ccsds-import`, `run --oem` |
 | IDM-CIC model | **3D Model... › Import IDM-CIC model...** | `idm-info FILE.idm`, `idm-import FILE.idm SCENARIO --spacecraft NAME` |
 | Edit the scenario as text | **Form · JSON** (Scenario area): `Ctrl+Space` completion, `Ctrl+Shift+Space` a key's help, `F8` the next problem, `F2` rename, `F12` definition, `Ctrl+.` quick fixes, `Shift+Alt+F` format | any text editor; `spacemissionstudio validate FILE` |
 | Offline mode | **Settings › Network › Work offline** | `spacemissionstudio network --offline on` |

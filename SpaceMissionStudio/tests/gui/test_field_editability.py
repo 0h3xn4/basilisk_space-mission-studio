@@ -232,12 +232,14 @@ class BudgetsPage(EditorPage):
     window wires it (``MainWindow._on_budgets_edited``)."""
 
     def __init__(self, name: str, scenario, tab: int) -> None:
+        from spacemissionstudio.gui.attitude_workspace import PointingBudgetPage
         from spacemissionstudio.gui.budgets_area import BudgetsViews
         from spacemissionstudio.gui.scenario_editor import ScenarioEditorWidget
 
         self.name, self.scenario, self.tab = name, scenario, tab
         self.editor = ScenarioEditorWidget()
-        self.views = BudgetsViews()
+        # The Pointing page is Attitude › Pointing budget since slice A-1: its own page, with the same signals.
+        self.views = BudgetsViews() if tab != 3 else PointingBudgetPage()
         self.views.resize(1400, 900)  # [px]
         self.views.show()
         self.views.budgets_edited.connect(self.editor.set_budgets)
@@ -246,10 +248,11 @@ class BudgetsPage(EditorPage):
     def load(self) -> None:
         self.editor.from_scenario(copy.deepcopy(self.scenario))
         self.views.set_scenario(None, self.editor.draft_scenario())
-        self.views.setCurrentIndex(self.tab)
+        if self.tab != 3:
+            self.views.setCurrentIndex(self.tab)
 
     def root(self):
-        return self.views.widget(self.tab)
+        return self.views.widget(self.tab) if self.tab != 3 else self.views.page
 
     def read(self):
         return self.editor.draft_scenario()

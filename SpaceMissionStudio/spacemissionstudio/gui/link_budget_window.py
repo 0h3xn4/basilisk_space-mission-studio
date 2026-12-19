@@ -16,19 +16,22 @@
 #
 #
 
-"""Tools › Link budget at a geometry... (decision FA-13): the downlink's
-budget at one range, elevation and pointing error, as the command line's
-``link-budget`` gives it, in a window of its own.
+"""Comms › Link budget (decision FA-13; workspaces review 2026-12, slice
+C-1): the downlink's budget at one range, elevation and pointing error, as
+the command line's ``link-budget`` gives it. It was the window of Tools ›
+Link budget at a geometry...; that command now opens this page of the
+Comms area (:mod:`gui.comms_workspace`).
 
-The run gives the link margin over its own geometry (Results ›
-Dashboard, with Show calculation). This window answers "what if": a
+The run gives the link margin over its own geometry (Results › Plots,
+group Link; Results › Dashboard for a spacecraft with Comms pointing).
+This page answers "what if": a
 spacecraft with an RF link, a ground station, the range (or the slant
 range of the orbit at the elevation), the elevation and the pointing
 error. The numbers are :func:`engine.link_budget.budget_at_geometry`'s,
 the command line's own; **Show calculation** opens the Calculation
 panel with the traces that ``link-budget --explain`` prints, the margin
 first. The Dashboard's RF link card opens it at the time cursor's
-geometry (**What if...**).
+geometry (**What if...**) here.
 
 The budget is a few equations: it is computed on the GUI thread, 250 ms
 after the last edit (design rule 6), and again when the scenario changes.
@@ -36,18 +39,18 @@ after the last edit (design rule 6), and again when the scenario changes.
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QTimer, Signal
 from PySide6.QtWidgets import QCheckBox, QFormLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from ..engine import link_budget
 from .badges import DANGER, MUTED, SUCCESS, StatusBadge
 from .calculation_panel import Explanation
-from .theme import SPACE, set_role
+from .theme import CONTENT_MAX_WIDTH_PX, SPACE, set_role
 from .value_sheet import NoteList, ValueSheet
-from .widgets import ComboBox, NumberField, make_window, set_off_reason
+from .widgets import ComboBox, NumberField, set_off_reason
 
 DEBOUNCE_MS = 250  # [ms] after the last edit, the budget is computed again (design rule 6)
-TITLE = "Link Budget at a Geometry"
+TITLE = "Comms › Link budget"
 # Where the inputs come from, as the traces and the messages name them (the command line names its options).
 GUI_INPUTS = {"range": "a Range", "elevation": "an Elevation",
               "range_source": f"option: {TITLE}, Range",
@@ -61,18 +64,17 @@ def _unit(trace) -> str:
     return trace.unit.strip("[]")
 
 
-class LinkBudgetWindow(QWidget):
-    """The what-if link budget (module docstring). ``calculation_requested``
-    carries the :class:`Explanation` of the budget shown."""
+class LinkBudgetPage(QWidget):
+    """The what-if link budget (module docstring), a page of the Comms
+    area: the area gives it its inset. ``calculation_requested`` carries
+    the :class:`Explanation` of the budget shown."""
 
     calculation_requested = Signal(object)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        make_window(self)
-        self.setWindowTitle(TITLE)
-        self.setObjectName("linkBudgetWindow")
-        self.resize(560, 620)  # [px]
+        self.setObjectName("linkBudgetPage")
+        self.setMaximumWidth(CONTENT_MAX_WIDTH_PX)  # a form, not a canvas: as wide as the Scenario pages
         self._scenario = None
         self.budget: link_budget.GeometryBudget | None = None
         self._timer = QTimer(self)
@@ -81,12 +83,13 @@ class LinkBudgetWindow(QWidget):
         self._timer.timeout.connect(self.compute)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(SPACE["lg"], SPACE["lg"], SPACE["lg"], SPACE["lg"])
         layout.setSpacing(SPACE["md"])
+        # Not "on Results › Dashboard": that page shows only a spacecraft with Comms pointing (WK-05).
         intro = set_role(QLabel("The downlink's budget at one geometry, as 'spacemissionstudio link-budget' gives "
-                                "it. A run's own link margin over its passes is on Results › Dashboard."),
+                                "it. A run's own link margin over its passes is in Results › Plots, group Link."),
                          tone="secondary")
         intro.setWordWrap(True)
+        self.intro_label = intro
         layout.addWidget(intro)
 
         form = QFormLayout()
@@ -280,9 +283,3 @@ class LinkBudgetWindow(QWidget):
         explanation = self.explanation()
         if explanation is not None:
             self.calculation_requested.emit(explanation)
-
-    def keyPressEvent(self, event) -> None:  # noqa: N802 -- Qt API name
-        if event.key() == Qt.Key.Key_Escape:
-            self.close()
-            return
-        super().keyPressEvent(event)

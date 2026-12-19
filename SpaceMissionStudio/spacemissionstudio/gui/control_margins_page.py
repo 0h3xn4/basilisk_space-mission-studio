@@ -15,7 +15,7 @@
 #
 #
 #
-"""Software › Control margins: what a spacecraft's attitude gains give and
+"""Attitude › Control margins: what a spacecraft's attitude gains give and
 the gain and delay margins of its loop (42 review I42-02 and I42-03,
 ``analyses.control_margins``).
 
@@ -74,7 +74,7 @@ class _MarginsWorker(QThread):
 
 
 class ControlMarginsPage(QWidget):
-    """The Control margins page of the Software area."""
+    """The Control margins page of the Attitude area (decision AW-6)."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
