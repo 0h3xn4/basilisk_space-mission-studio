@@ -21,6 +21,7 @@ place of "No thermal result. Press Solve"; Cancel stops it and keeps the
 cases solved; each case shows as soon as it is done; Solve can solve only
 the cases ticked; and the log stays for later, to copy or export."""
 
+import re
 import sys
 from pathlib import Path
 
@@ -182,7 +183,8 @@ def test_a_solve_shows_the_monitor_not_press_solve_and_cancel_stops_it(qtbot, pa
     widget.monitor.strip.cancel_button.click()
     assert _WaitingWorker.made[-1].stop
     qtbot.waitUntil(lambda: widget._worker is None, timeout=10000)
-    assert widget.monitor.outcome == "Cancelled after 0 of 4 cases (0:00)."
+    # The clock is the solve's wall time: under 10 s, not 0 s (a loaded Windows runner took 1 s).
+    assert re.fullmatch(r"Cancelled after 0 of 4 cases \(0:0\d\)\.", widget.monitor.outcome), widget.monitor.outcome
     assert widget.status_label.text() == widget.monitor.outcome
     assert [widget.monitor.table.cell(r, 1) for r in range(4)] == ["Cancelled"] * 4
     assert states[-1] == ("cancelled", "Thermal: cancelled")

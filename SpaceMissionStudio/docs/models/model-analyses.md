@@ -157,6 +157,31 @@ Wheels and magnetorquers that are smaller than the need are findings
 (`design.wheel_capacity`, `design.dipole_capacity`). There is no margin
 (decision D-18).
 
+### Actuator sizing
+
+The budget also sizes the wheels and the torque rods (42 review I42-04,
+`DisturbanceBudget.sizing`). The split is the classic one. Over the
+whole orbits of the run (or the run, when it is shorter than an orbit):
+
+- the **secular torque** is the mean torque,
+  `T_sec = (H(t_1) - H(t_0)) / (t_1 - t_0)`;
+- the **cyclic momentum** is the rest,
+  `H_cyc(t) = H(t) - H(t_0) - T_sec (t - t_0)`. Its amplitude per axis is
+  `(max H_cyc - min H_cyc) / 2`, the swing about the wheel's mean.
+
+The wheels must hold the cyclic amplitude times one plus a margin. You
+set the margin on the page (default 0 %). What the wheels hold beyond
+that fills with the secular torque. The time between dumps is
+`(H_w - H_need) / |T_sec|` per axis. It is 0 when the wheels cannot hold
+the cyclic momentum.
+
+The torque rods must cancel the secular torque at the weakest field of
+the run: at least `|T_sec| / B_min`. This is a lower bound, with the
+field always perpendicular to the dipole.
+
+The sizing adds no finding. The record (`model_analyses.json`) gives it
+under `disturbances.sizing`, at a margin of 0.
+
 ## After the run
 
 | Analysis | Series | Method |
@@ -187,6 +212,11 @@ its index.
   largest over any whole orbit, with `H` the running integral of the
   total torque; over the run when it is shorter than an orbit.
 - **Momentum the wheels hold:** `H_w = sum h_j |g_j . e|`.
+- **Secular torque about an axis:** `T_sec = (H(t_1) - H(t_0)) / (t_1 - t_0)`
+  over the whole orbits, or over the run.
+- **Cyclic momentum about an axis:** `H_cyc = (H_hi - H_lo) / 2`, the
+  largest and the smallest of `H(t) - H(t_0) - T_sec (t - t_0)`.
+- **Torque-rod dipole:** `m_sec = |T_sec| / B_min`.
 - **Blinding, obstruction, passes and visibility:** the share of the
   samples on, `p = 100 n_on / n`, and the time on, `T = T_on / 60`.
   `T_on` is the sum of the sample intervals while on. The last sample

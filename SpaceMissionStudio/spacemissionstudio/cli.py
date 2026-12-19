@@ -84,7 +84,7 @@ from .schema.migrations import RETIRED_STEP
 from .schema.scenario import PHASING_CONTROL_LAWS, ROE_CONTROL_LAWS
 # The command groups (audit CQ-08); the parser below names their commands,
 # and tests and scripts reach them here.
-from .commands.analyses import cmd_budget, cmd_lifetime, cmd_link_budget, cmd_reentry
+from .commands.analyses import cmd_budget, cmd_control_margins, cmd_lifetime, cmd_link_budget, cmd_reentry
 from .commands.design import cmd_budgets, cmd_check_design, cmd_model, cmd_model_analyses, cmd_thermal, cmd_wheel_jitter
 from .commands.generators import cmd_generate_constellation, cmd_generate_phasing_formation, cmd_generate_roe_formation
 from .commands.monte_carlo import _monte_carlo_processes_arg, _monte_carlo_runs_arg, cmd_monte_carlo
@@ -1441,6 +1441,8 @@ def _add_design_commands(subparsers) -> None:
     p_analyses.add_argument("--spacecraft", help="spacecraft name (default: every one with model_analyses)")
     p_analyses.add_argument("--out", type=Path, metavar="JSON", help="write the record (one spacecraft)")
     p_analyses.add_argument("--tables", type=Path, metavar="DIR", help="write each table as CSV, with its provenance")
+    p_analyses.add_argument("--wheel-margin", type=float, default=0.0, metavar="PERCENT",
+                            help="margin on the cyclic momentum in the wheel sizing [%%] (default 0)")
     p_analyses.set_defaults(func=cmd_model_analyses)
 
     p_thermal = subparsers.add_parser("thermal", help="run the scenario and solve each spacecraft's thermal model "
@@ -1535,7 +1537,7 @@ def _add_plan_command(subparsers) -> None:
 
 
 def _add_analysis_commands(subparsers) -> None:
-    """``reentry``, ``budget``, ``link-budget``."""
+    """``reentry``, ``budget``, ``link-budget``, ``control-margins``."""
     p_reentry = subparsers.add_parser("reentry", help="a preliminary re-entry casualty estimate from the 3D model "
                                       "(DAS-like, simplified)")
     p_reentry.add_argument("scenario", type=Path)
@@ -1584,6 +1586,22 @@ def _add_analysis_commands(subparsers) -> None:
     p_link.add_argument("--out", type=Path, metavar="FILE.json", default=None,
                         help="also write the budget as JSON: inputs, figures, traces, the provenance")
     p_link.set_defaults(func=cmd_link_budget)
+
+    p_margins = subparsers.add_parser("control-margins", help="the attitude loop of a spacecraft: natural frequency, "
+                                      "damping and settling time of its gains, then its gain and delay margins, "
+                                      "found by running the scenario again with a gain and a delay in the loop")
+    p_margins.add_argument("scenario", type=Path)
+    p_margins.add_argument("--spacecraft", help="spacecraft name (default: the first with an attitude controller)")
+    p_margins.add_argument("--gains-only", action="store_true",
+                           help="only what the gains give and the predicted margins, with no runs (no Basilisk "
+                                "needed)")
+    p_margins.add_argument("--max-gain", type=_finite_float_arg, default=10.0,
+                           help="the largest loop gain to try, above 1 (default: 10, that is 20 dB)")
+    p_margins.add_argument("--min-gain", type=_finite_float_arg, default=0.25,
+                           help="the smallest loop gain to try, between 0 and 1 (default: 0.25, that is -12 dB)")
+    p_margins.add_argument("--out", type=Path, metavar="FILE.json", default=None,
+                           help="also write the record: the read-out, every run, the margins, the provenance")
+    p_margins.set_defaults(func=cmd_control_margins)
 
 
 def _add_data_commands(subparsers) -> None:
