@@ -20,6 +20,7 @@ figures, the Power modes page, and the Budgets area's Power page shown
 here and back (decisions PWR-1 to PWR-4)."""
 
 import copy
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -76,6 +77,18 @@ def _shown(window, qtbot):
     window.resize(1440, 900)  # [px]
     window.show()
     qtbot.waitExposed(window)
+
+
+def _activate(window) -> None:
+    """Qt's own active window, which the shortcut map checks: activateWindow
+    is only a request to the window system, which other test workers'
+    windows can refuse on Windows (as in test_keyboard_cursor.py)."""
+    from PySide6.QtWidgets import QApplication
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        QApplication.setActiveWindow(window)
+    assert QApplication.activeWindow() is window
 
 
 # -- the figures --------------------------------------------------------------------------------------------------
@@ -175,8 +188,7 @@ def test_the_power_area_is_on_the_rail_with_its_key_and_its_pages(window, qtbot)
     workspace = window.power_workspace
     assert [workspace.tree.topLevelItem(i).text(0) for i in range(workspace.tree.topLevelItemCount())] == list(PAGES)
     _shown(window, qtbot)
-    window.activateWindow()  # its shortcuts take key presses
-    qtbot.waitUntil(window.isActiveWindow)
+    _activate(window)  # its shortcuts take key presses
     assert window.open_path(_TEMPLATES / "26_earth_observation_data_downlink.json")
     qtbot.keyClick(window, Qt.Key.Key_4, Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)
     assert window.shell.current_area() == "power"
