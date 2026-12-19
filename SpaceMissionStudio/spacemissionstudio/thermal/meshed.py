@@ -55,6 +55,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from ..schema import thermal as thermal_schema
 from . import conductors, library, mesh as mesh_module, network as network_module
 from . import geometry as geometry_module
 from .network import ZERO_C_K, FacetOptics, HeatPipe, Heater, Link, Network, ThermalModelError
@@ -71,18 +72,34 @@ def sizes_of(thermal) -> dict:
     that owns a box's face; the smallest size where several meet)."""
     sizes = {}
 
-    def cut(part, size):
-        sizes[part] = min(size, sizes.get(part, size))
+    def cut(part, node):
+        sizes[part] = mesh_module.combine(sizes.get(part), _cut_of(node, part))
 
-    meshed = {node.name: float(node.mesh.element_size_m) for node in thermal.nodes if node.mesh is not None}
-    for node in thermal.nodes:
-        if node.mesh is not None:
-            for part in node.parts:
-                cut(part, meshed[node.name])
+    meshed = {node.name: node for node in thermal.nodes if node.mesh is not None}
+    for node in meshed.values():
+        for part in node.parts:
+            cut(part, node)
     for entry in thermal.faces:
         if entry.node in meshed and entry.part:
             cut(entry.part, meshed[entry.node])
     return sizes
+
+
+def _cut_of(node, part: str):
+    """How ``node``'s mesh cuts ``part``: its element size (a number, as
+    version 5), or a ``thermal.mesh.Cut`` with the element type and the
+    sizes of the part's faces (version 6, MW-02/03)."""
+    mesh = node.mesh
+    size = float(mesh.element_size_m)
+    faces = []
+    for key, value in (mesh.face_sizes_m or {}).items():
+        owner, face = thermal_schema.split_face_key(key, {part})
+        if owner == part:
+            faces.append((face, float(value)))
+    kind = getattr(mesh, "element_type", "quad") or "quad"
+    if kind == "quad" and not faces:
+        return size
+    return mesh_module.Cut(size, kind, tuple(sorted(faces)))
 
 
 def build_geometry(spacecraft, thermal, base_dir=None, derived=None) -> geometry_module.Geometry:

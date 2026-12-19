@@ -244,7 +244,7 @@ def test_version_5_holds_the_mesh_and_lumped_sections_keep_their_version():
     saved = compact(dataclasses.asdict(meshed_section))
     assert saved["version"] == 5 and saved["nodes"][0]["mesh"] == {"element_size_m": 0.05}
     assert required_version(dataclasses.asdict(lumped_section)) == 1
-    assert thermal_schema.THERMAL_VERSION == 5
+    assert thermal_schema.THERMAL_VERSION >= 5  # version 6 (MW-01) reads it too
     with pytest.raises(ValueError, match="element_size_m"):
         ThermalMeshConfig(element_size_m=0.0).validate("thermal")
 
