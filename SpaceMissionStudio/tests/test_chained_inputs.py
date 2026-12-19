@@ -139,7 +139,9 @@ def test_the_end_of_life_page_shows_the_chain_and_takes_the_edited_propellant(qt
     widget.set_scenario(edited)
     assert "changed since that run (1 value: spacecraft[sat-1].dry_mass_kg)" in widget.chain_panel.caution.text()
     started = []
-    monkeypatch.setattr(lifetime_widget._LifetimeWorker, "start", lambda worker: started.append(worker._args))
+    # Not started, and not kept by gui.background_threads either: a worker held there that never runs stays
+    # "running" for every later test of the process (test_detached_workers waits for none to run).
+    monkeypatch.setattr(lifetime_widget, "start_detached", lambda worker: started.append(worker._args))
     widget.propellant_check.setChecked(True)
     widget.propellant_spin.setValue(2.5)
     widget.compute()

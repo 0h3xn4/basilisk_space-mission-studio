@@ -88,14 +88,15 @@ def test_the_rail_table_is_in_the_order_of_the_work_with_one_shortcut_each():
 def test_the_window_shows_the_rail_in_the_table_order_without_the_workspaces_to_come(window):
     """The window's rail and Go menu follow RAIL_AREAS; the workspaces
     still to come have no button and no registered Go command yet, but
-    their place in MENUS."""
+    their place in MENUS. Spacecraft model is on the rail already (slice
+    M-2)."""
     from spacemissionstudio.gui.menu_bar import command_ids
     from spacemissionstudio.gui.shell import RAIL_AREAS
 
-    built = {"comms"}  # the subject workspaces whose slice has added them (C-1: Comms)
+    built = {"model", "comms"}  # the subject workspaces whose slice has added them (M-2, C-1)
     shown = [slot.id for slot in RAIL_AREAS if not slot.later or slot.id in built]
-    assert shown == ["home", "scenario", "run", "results", "budgets", "comms", "thermal", "software", "timeline",
-                     "reports"]
+    assert shown == ["home", "scenario", "run", "results", "budgets", "model", "comms", "thermal", "software",
+                     "timeline", "reports"]
     assert [area.id for area in window.shell.page_areas()] == shown + ["settings"]
     rail = window.shell.rail
     top = [rail._top.itemAt(i).widget() for i in range(rail._top.count())]
@@ -103,7 +104,7 @@ def test_the_window_shows_the_rail_in_the_table_order_without_the_workspaces_to_
     go = [action.objectName() for action in window.menus["Go"].actions() if action.objectName().startswith("go.")]
     assert go == [f"go.{a}" for a in shown]
     assert all(f"go.{slot.id}" in command_ids() for slot in RAIL_AREAS)
-    assert "go.model" not in window.commands
+    assert not any(f"go.{slot.id}" in window.commands for slot in RAIL_AREAS if slot.later and slot.id not in built)
 
 
 def test_a_workspace_added_later_takes_its_place_on_the_rail_the_go_menu_and_the_palette(window, qtbot):
@@ -114,10 +115,10 @@ def test_a_workspace_added_later_takes_its_place_on_the_rail_the_go_menu_and_the
     the tooltip and the Go command the full name."""
     from PySide6.QtCore import Qt
 
-    power, model = _content(), _content()
+    power = _content()
     window.add_workspace_area("power", power)
-    page = window.add_workspace_area("model", model)
-    assert page.content is model and page.title_label.text() == "Spacecraft model"
+    page = window.shell.page("model")  # added by the window itself (slice M-2)
+    assert page.content is window.model_workspace and page.title_label.text() == "Spacecraft model"
     with pytest.raises(ValueError):
         window.add_workspace_area("thermal", _content())  # on the rail from the start
     order = [area.id for area in window.shell.page_areas()]

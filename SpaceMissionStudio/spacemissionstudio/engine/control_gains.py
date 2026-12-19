@@ -35,6 +35,9 @@ default, not just the templates it was manually applied to).
 
 from __future__ import annotations
 
+import math
+from dataclasses import dataclass
+
 DEFAULT_MRP_GAINS: dict[str, float] = {"K": 3.5, "P": 30.0}
 MRP_GAIN_REFERENCE_INERTIA_KG_M2 = 900.0  # [kg*m^2] BskSim's I_sc, for which DEFAULT_MRP_GAINS were tuned
 
@@ -91,3 +94,140 @@ def default_gains_rows(inertia_kg_m2: list[float] | None) -> list[tuple[str, str
         rows += [("Mean inertia", f"{mean:.4g}", "kg*m^2"),
                  ("Reference inertia", f"{MRP_GAIN_REFERENCE_INERTIA_KG_M2:g}", "kg*m^2")]
     return rows
+
+
+# -- What the gains give: natural frequency, damping, settling (42 review I42-02) --
+#
+# Near zero error the MRP is a quarter of the rotation angle (sigma = e tan(theta / 4)), so about one body axis
+# mrpFeedback's law L = -K sigma - P omega gives I theta'' = -(K / 4) theta - P theta': a second-order loop with
+#     w_n = sqrt(K / (4 I)),   zeta = P / (2 I w_n) = P / sqrt(I K).
+# The read-out is that small-angle, continuous-time loop: no actuator limits, no sampling, no gyroscopic terms.
+
+#: Settling band of the settling time: the error stays within this fraction of the initial error.
+SETTLING_BAND = 0.02  # [-]
+#: The loop's natural frequency should stay below this fraction of the flight software rate (a sampled loop
+#: loses phase as the two come close; the usual rule asks for at least ten samples per period of the loop).
+FSW_RATE_FRACTION = 0.1  # [-]
+
+
+def applied_gains(control_params: dict | None, inertia_kg_m2: list[float] | None) -> dict[str, float]:
+    """K [N*m] and P [N*m*s] as the engine applies them: the scenario's
+    own, else the reference gains scaled to the inertia
+    (:func:`default_mrp_gains_for_inertia`), as ``engine.fsw.build_mrp_feedback``
+    does."""
+    defaults = default_mrp_gains_for_inertia(inertia_kg_m2)
+    params = control_params or {}
+    return {key: float(params.get(key, defaults[key])) for key in ("K", "P")}
+
+
+def free_response(t_s, natural_frequency_rad_s: float, damping: float):
+    """The error of the small-angle loop released from a unit error at
+    rest, at the times ``t_s`` (a NumPy array) [-]."""
+    import numpy as np
+
+    t = np.asarray(t_s, dtype=float)
+    w, z = natural_frequency_rad_s, damping
+    if z < 1.0:
+        wd = w * math.sqrt(1.0 - z * z)  # [rad/s] damped frequency
+        return np.exp(-z * w * t) * (np.cos(wd * t) + z * w / wd * np.sin(wd * t))
+    if z == 1.0:
+        return np.exp(-w * t) * (1.0 + w * t)
+    root = math.sqrt(z * z - 1.0)
+    p1, p2 = -w * (z - root), -w * (z + root)  # [1/s] the slow and the fast pole
+    return (p2 * np.exp(p1 * t) - p1 * np.exp(p2 * t)) / (p2 - p1)
+
+
+def _settling_time_s(natural_frequency_rad_s: float, damping: float) -> float:
+    """The last time the free response leaves the settling band [s]."""
+    import numpy as np
+
+    w, z = natural_frequency_rad_s, damping
+    slowest = w * (z - math.sqrt(z * z - 1.0)) if z > 1.0 else z * w  # [1/s] decay rate of the slowest mode
+    span = 8.0 / slowest  # [s] exp(-8) is far inside the band
+    t = np.linspace(0.0, span, 20001)
+    outside = np.flatnonzero(np.abs(free_response(t, w, z)) > SETTLING_BAND)
+    if not len(outside):
+        return 0.0
+    k = int(outside[-1])
+    lo, hi = float(t[k]), float(t[min(k + 1, len(t) - 1)])
+    for _ in range(40):  # bisect the crossing
+        mid = 0.5 * (lo + hi)
+        if abs(float(free_response(np.array([mid]), w, z)[0])) > SETTLING_BAND:
+            lo = mid
+        else:
+            hi = mid
+    return hi
+
+
+@dataclass(frozen=True)
+class AxisResponse:
+    """The small-angle response of the attitude loop about one body axis."""
+
+    axis: str
+    inertia_kg_m2: float  # [kg*m^2]
+    natural_frequency_rad_s: float  # [rad/s]
+    damping: float  # [-]
+    settling_time_s: float  # [s] to within SETTLING_BAND of the initial error
+    overshoot: float  # [-] largest overshoot as a fraction of the initial error
+
+    @property
+    def natural_frequency_hz(self) -> float:
+        return self.natural_frequency_rad_s / (2.0 * math.pi)
+
+    @property
+    def period_s(self) -> float:
+        """The natural period 2 pi / w_n [s]."""
+        return 2.0 * math.pi / self.natural_frequency_rad_s
+
+
+def axis_response(axis: str, gain_k: float, gain_p: float, inertia_kg_m2: float) -> AxisResponse | None:
+    """:class:`AxisResponse` of the loop with gains ``K`` [N*m] and ``P``
+    [N*m*s] about an axis of moment of inertia ``I`` [kg*m^2]; None
+    unless all three are positive."""
+    if not (gain_k > 0.0 and gain_p > 0.0 and inertia_kg_m2 > 0.0):
+        return None
+    w = math.sqrt(gain_k / (4.0 * inertia_kg_m2))  # [rad/s]
+    z = gain_p / math.sqrt(inertia_kg_m2 * gain_k)  # [-]
+    overshoot = math.exp(-math.pi * z / math.sqrt(1.0 - z * z)) if z < 1.0 else 0.0  # [-]
+    return AxisResponse(axis, inertia_kg_m2, w, z, _settling_time_s(w, z), overshoot)
+
+
+def gain_response(control_params: dict | None, inertia_kg_m2: list[float] | None) -> list[AxisResponse]:
+    """:class:`AxisResponse` per body axis x, y, z, from the gains the
+    engine applies and the diagonal of the inertia (the products of
+    inertia are left out). Empty without an inertia or with a gain that is
+    not positive."""
+    if not inertia_kg_m2:
+        return []
+    gains = applied_gains(control_params, inertia_kg_m2)
+    responses = [axis_response(axis, gains["K"], gains["P"], float(inertia_kg_m2[k]))
+                 for axis, k in (("x", 0), ("y", 4), ("z", 8))]
+    return [r for r in responses if r is not None]
+
+
+def gain_warnings(responses: list[AxisResponse], fsw_step_s: float | None) -> list[str]:
+    """What the read-out cannot promise, one sentence each: a natural
+    frequency above :data:`FSW_RATE_FRACTION` of the flight software rate
+    ``1 / fsw_step_s``, and a loop with no damping to speak of."""
+    notes = []
+    if fsw_step_s and fsw_step_s > 0.0:
+        limit_hz = FSW_RATE_FRACTION / fsw_step_s  # [Hz]
+        fast = [r for r in responses if r.natural_frequency_hz > limit_hz]
+        if fast:
+            worst = max(fast, key=lambda r: r.natural_frequency_hz)
+            notes.append(f"About body {', '.join(r.axis for r in fast)} the loop's natural frequency "
+                         f"({worst.natural_frequency_hz:.3g} Hz) is above a tenth of the flight software rate "
+                         f"({1.0 / fsw_step_s:.3g} Hz): the sampled loop loses phase, so the read-out is optimistic "
+                         "and the loop can go unstable. Lower K and P, or shorten the integration time step.")
+    weak = [r for r in responses if r.damping < 0.3]
+    if weak:
+        notes.append(f"About body {', '.join(r.axis for r in weak)} the damping ratio is below 0.3: the error "
+                     "overshoots by more than a third and rings. Raise P.")
+    return notes
+
+
+def response_rows(responses: list[AxisResponse]) -> list[list[str]]:
+    """The read-out as rows of a table: axis, natural frequency [Hz],
+    damping ratio [-], settling time [s], overshoot [%]."""
+    return [[r.axis, f"{r.natural_frequency_hz:.3g}", f"{r.damping:.3g}", f"{r.settling_time_s:.4g}",
+             f"{100.0 * r.overshoot:.3g}"] for r in responses]

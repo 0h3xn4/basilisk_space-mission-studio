@@ -90,6 +90,7 @@ from .sky_view_widget import SkyViewWidget
 from .fsw_workbench_widget import FlightSoftwareWidget
 from .lifetime_widget import LifetimeWidget
 from .shared_tab import SharedTab
+from .model_workspace import ModelWorkspace
 from .software_workspace import SoftwareWorkspace
 from .thermal_widget import ThermalWidget
 from .thermal_workspace import ThermalWorkspace
@@ -472,6 +473,12 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # was Exports › Flight Software; Exports › All exports still names where each of its exports is made.
         self.software_workspace = SoftwareWorkspace(self.flight_software_widget)
         self.software_workspace.sil_runs_page.setup_requested.connect(self._prepare_sil_run)
+        # The Spacecraft model area (workspaces review slice M-2): the 3D model editor as pages. The spacecraft
+        # list still owns the editors; Tools › 3D Model... still opens one in a window of its own.
+        self.model_workspace = ModelWorkspace()
+        self.model_workspace.set_spacecraft_list(self.scenario_editor.spacecraft_list)
+        self.model_workspace.editor_page.shown_requested.connect(self._show_model_workspace)
+        self.model_workspace.editor_page.add_spacecraft_requested.connect(self._add_spacecraft_from_thermal)
         # Exports (M8; the area was "Reports" until audit 2026-12 UX-12): every export in one table.
         self.exports_page = ExportsPage()
         self.exports_page.open_requested.connect(self._on_export_open_requested)
@@ -1305,17 +1312,25 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.scenario_editor.mode_changed.connect(self._refresh_breadcrumbs)
         for tabs in (self.results_views, self.run_views, self.budgets_views, self.reports_views):
             connect_while_alive(tabs.currentChanged, self._refresh_breadcrumbs)
-        for workspace in (self.thermal_workspace, self.software_workspace):
+        for workspace in (self.thermal_workspace, self.software_workspace, self.model_workspace):
             workspace.tree.currentItemChanged.connect(self._refresh_breadcrumbs)
         # The thermal page's own tab bar: hidden in the Thermal area (the list names its tabs), shown elsewhere.
         self.breakouts.changed.connect(self.thermal_workspace.refresh_tab_bars)
         self.load_scenario_widget.learn_hidden.connect(self.settings_page.refresh_home_choices)
         self.settings_page.learn_shown_changed.connect(self.load_scenario_widget.show_learn)
+        # The Spacecraft model area (workspaces review slice M-2): the 3D model editor's pages.
+        self.add_workspace_area("model", self.model_workspace)
         self._refresh_breadcrumbs()
         self._on_run_mode_changed()  # the Run area's mode button has its text too
         from .main_window_comms import add_comms_area  # the Comms area (workspaces review 2026-12, slice C-1)
 
         add_comms_area(self)
+
+    def _show_model_workspace(self) -> None:
+        """An editor of the Spacecraft model area was asked to show (Tools ›
+        3D Model..., a Problems entry): the area, at Parts."""
+        self.shell.show_area("model")
+        self.model_workspace.show_parts()
 
     def _fill_commands(self) -> None:
         """The commands that are views' own actions, or that act on a view,
@@ -2466,6 +2481,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             scenario, self._current_path.parent if self._current_path else None)
         self.flight_software_widget.set_base_dir(self._current_path.parent if self._current_path else None)
         self.flight_software_widget.set_scenario(scenario)
+        self.software_workspace.control_margins_page.set_scenario(scenario)
         # Thermal › Overview's table, Model's spacecraft and the workflow strip (thermal coherence S2).
         self.thermal_workspace.set_scenario(scenario, problems=scenario is None and self._scenario_open)
         self._thermal_strip_later()
@@ -2644,6 +2660,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             self.thermal_widget.wait_for_worker()
             self.plan_widget.wait_for_worker()
             self.flight_software_widget.wait_for_worker()
+            self.software_workspace.control_margins_page.cancel()  # ends after the run under way
+            self.software_workspace.control_margins_page.wait_for_worker()
             self.settings_page.stop_compiler_search()  # a compiler search: cancelled, ends after its step
             self.data_panel_widget.wait_for_reader()  # the start-up read of the reference data files
             self.results_widget.wait_for_export()  # an export's files are finished, not cut off

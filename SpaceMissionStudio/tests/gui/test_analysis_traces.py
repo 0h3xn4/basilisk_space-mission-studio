@@ -299,6 +299,8 @@ NOT_TRACED = {
                                             "headroom's trace names it",
     ("Design checks", "6 line(s) without a maturity category carry no growth allowance: bus, panel +y, panel -y, "
                       "dish, star tracker, battery"): "a note, not a number: it starts with a count of lines",
+    ("Model analyses", "Weakest field of the run"): "read from the run (the magnetic field in the body frame), "
+                                                    "not computed: the dipole's trace names it",
     ("Re-entry", "Population density"): "an input of the page, not computed: the risk's trace names it",
     ("Re-entry", "Limit"): "a parameter (reentry.casualty_risk_limit), not computed: the verdict's trace names it",
 }
