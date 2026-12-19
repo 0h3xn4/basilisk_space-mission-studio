@@ -14060,3 +14060,988 @@ see when the app runs a Monte Carlo batch or other programs.
   model). The job running at the close ends unseen. Rationale: nothing
   starts in a closed dialog; no result, file format or simulation
   changes.
+
+## Attitude control sizing and margin tools (42 review I42-02 to I42-04, 2026-12-18)
+
+The ideas came from NASA's 42 simulator (review
+`reviews/42-inspiration-2026-12.md`). 42 is under NOSA 1.3, so only the
+published methods are used; no 42 code or data is in the app.
+
+- **ACT-1. The gains read-out is the small-angle, continuous loop.**
+  `w_n = sqrt(K / (4 I))` and `zeta = P / sqrt(I K)`, because the MRP is a
+  quarter of the angle near zero error. The settling time is computed
+  from the exact free response (2 % band), not from the 4 / (zeta w_n)
+  rule, which is 30 % off near zeta = 1. Rationale: the formulas are
+  textbook and need no run.
+- **ACT-2. The read-out uses the diagonal moments.** The products of
+  inertia are left out. The spacecraft page uses the form's moments (as
+  its "Applied while unticked" legend does); Control margins uses the
+  flight software's inertia, with the arrays. Rationale: the axes that
+  the user sees.
+- **ACT-3. Two warnings, no finding.** A natural frequency above a tenth
+  of the flight software rate (the usual ten samples per period), and a
+  damping ratio below 0.3. Rationale: the read-out is advice; no rule
+  could be sourced that would make it a design finding.
+- **ACT-4. The margin stage is a Python module given to the builders in
+  the controller's place.** `engine.loop_margin.LoopMargin` has the
+  attributes that `engine.fsw` reads from `mrpFeedback` (`ModelTag`,
+  `cmdTorqueOutMsg`), so `engine.fsw` does not change. It is added to
+  the task between the controller and the actuators. With gain 1 and no
+  delay every series is identical to the run without it (tested for
+  ideal torque, wheels and thrusters). It is built only for the test.
+  Rationale: no change to any other run.
+- **ACT-5. A run is judged by its error's envelope.** Four windows after
+  the baseline has settled; stable when the last window's largest error
+  is below half of the first's, or below the noise floor (three times
+  the baseline's final level plus 1 µrad). Each run gets a small extra
+  initial body rate (1 deg times w_n), so a run that starts on its
+  reference is still excited. Rationale: simple, and it found the delay
+  margin within one step of the closed form.
+- **ACT-6. The search.** Gain by 3 dB steps from 1 to 10 (20 dB) and down
+  to 0.25 (-12 dB), then halving to 0.5 dB. Delay in whole steps, from
+  half the predicted margin, doubling, then bisecting to one step or 2 %.
+  The margins are the largest stable values found. Rationale: about 20
+  runs; a "> 20 dB" upper gain margin is the honest answer for a rigid
+  body under PD control.
+- **ACT-7. The test's settings live on the page and on the command line,
+  not in the scenario.** Rationale: no format change.
+- **ACT-8. The page is Software › Control margins.** The attitude loop is
+  flight software. Rationale: the area already holds the flight
+  software's projects and SIL runs.
+- **ACT-9. The sizing splits the momentum over whole orbits.** The secular
+  torque is the momentum change over the whole orbits divided by their
+  time; the cyclic amplitude is half the peak-to-peak of the rest. The
+  wheels need the cyclic amplitude times one plus the margin; the time
+  between dumps is what is left over the secular torque, from a dump to
+  zero. The rods need `|T_sec| / B_min`. Rationale: the classic method;
+  a wheel kept at the centre of its swing. Each sizing figure has a trace;
+  the run's report holds the needed momentum and the time between dumps
+  at margin 0, and Results › Model analyses makes their traces again at
+  the margin it shows.
+- **ACT-10. The sizing margin is 0 % by default and adds no finding.**
+  Rationale: decision D-18 found no margin to source; existing findings
+  and results do not change. The record gains the key
+  `disturbances.sizing` (a new output; no value already there changes).
+
+## Attitude timeline (AT-1 to AT-8, 2026-12-18)
+
+Idea I42-01 of the review of NASA's 42 simulator
+(`/mnt/project-files/reviews/42-inspiration-2026-12.md`); the owner chose
+"Big features first" on 2026-12-18, which approves the schema step. 42 is
+under NOSA 1.3, which is not compatible with the EUPL: the app takes the
+idea and published methods only, no 42 code.
+
+- **AT-1: a new `fsw_mode` `"attitudeTimeline"` with a new list
+  `SpacecraftConfig.attitude_timeline`, schema version 13.** The list is
+  written only when it is set, and the 12 to 13 step only sets the
+  version. **Why:** a mode keeps the existing modes and files as they
+  are; a separate list, not `fsw_params`, gets typed records, validation
+  and field help like every other section.
+- **AT-2: each entry is a primary axis on a target and a secondary axis
+  toward a second target (TRIAD).** **Why:** two vectors fix every
+  pointing that operators ask for (nadir with yaw steering, Sun with a
+  roll target, a station with the arrays toward the Sun) and need no
+  quaternions in the file. The axes must be at least 1 deg apart.
+- **AT-3: starts are a time (once) or an event edge (each time): eclipse
+  entry/exit, pass start/end of a station, periapsis, apoapsis. The
+  entry that started last is in force; in one step, the lower entry in
+  the list wins; one entry must start at 0 s.** **Why:** a rule an
+  operator can predict from the table alone. The eclipse rule is the
+  Events tab's (sunlight below 1), so the two always agree.
+- **AT-4: the app's own Python `SysModel` writes Basilisk's `AttRefMsg`,
+  followed by `attTrackingError` and `mrpFeedback` as for `hillPoint`.**
+  **Why:** Basilisk has no module that switches references by events;
+  the existing controller, gains and actuators stay as they are.
+- **AT-5: the reference rate is a central difference of [RN] over 0.5 s
+  on each side, with the positions propagated over that span; the
+  angular acceleration is zero.** **Why:** no lag of one step and no
+  analytic rate for each pair of targets. Nadir with the orbit normal
+  matches `hillPoint` to 2e-7 (MRP) on template 06. Cost: about 0.3 ms
+  for each dynamics step.
+- **AT-6: pass events read the access messages of the step before.**
+  **Why:** the access modules are built after every spacecraft; the
+  reference runs in the spacecraft's flight software. A pass event can
+  come one dynamics step late.
+- **AT-7: parallel targets (|P x S| < 1e-6) keep the secondary direction
+  of the step before and are counted in
+  `<sc>.attitude_timeline.degenerate`.** **Why:** the attitude stays
+  continuous; the count shows the user where it happened.
+- **AT-8: the run records `<sc>.attitude_timeline.entry` (1 for the
+  first entry, 0 none), `.primary_error_deg`, `.secondary_error_deg` and
+  `.degenerate`; the Events tab shows "attitude entry N" mode events.**
+  **Why:** the events read the result only, which holds numbers, not
+  names; the number is the entry's row in the table. No new template:
+  the 42 threads for Sun-tracking arrays and crosslinks also add schema
+  steps, and an example template follows when they are in.
+
+## Results › Sky View, the body-frame sky (idea I42-18, 2026-12-18)
+
+- **SKY-1. The view computes its directions when it is shown and keeps
+  nothing.** `analyses/sky_view.py` builds the sky from the run's
+  geometry (`run_geometry`) and the blinding rule of
+  `analyses/blinding.py`; it adds no series to a run and writes no file.
+  Rationale: the 42 review said "no format or results change"; the
+  series it needs (position, attitude) are in every run with attitude.
+- **SKY-2. A Sun or Moon the run did not record is computed with ERFA**
+  (already a dependency): `epv00` for the Sun from the Earth, `plan94`
+  from Mercury, Venus, Mars and Jupiter, `moon98` for the Moon about the
+  Earth. Against the SPICE states of template 32 the computed Sun is
+  0.000001° and the Moon 0.0003° off. A note says which bodies were
+  computed. Rationale: a run records the Sun and the Moon only for a
+  model or thermal analysis; without them the view would be empty for
+  most runs.
+- **SKY-3. Hammer's equal-area projection of the body sphere, seen from
+  inside (a sky chart), with a chosen body axis in the middle.** At
+  first the axis nearest the first item with exclusion angles, so the
+  map's back edge does not cut it. Rationale: equal area keeps the share
+  of the sky a cone covers honest; a sky chart is how a sensor's view
+  is read; a line across the back edge is cut there.
+- **SKY-4. Drawn with QPainter, not Plotly.** The map is a widget of its
+  own (`gui/sky_view_widget.py`), with no web view. The fields of view
+  and the Earth's disc are rasters of the map's directions; the lines,
+  the paths and the labels are painted. A full redraw takes about 40 ms
+  and a time cursor move about 8 ms (1280 x 900, template 32). Rationale:
+  no `QWebEngineView` to create lazily, and the 3D View's files
+  (`model_view_widget.py`, `mission_view_widget.py`) stay untouched.
+- **SKY-5. The sky is drawn as the 3D View draws space: black in every
+  theme**, with the depicted colours of the Sun, the atmosphere and a
+  plain body (the Moon), and the items in the categorical palette's dark
+  steps (`theme/sky_view_style.py`). Paths are faint at the start of the
+  run and full at its end instead of a colour scale, so each body keeps
+  its own colour; the Sun's path is dotted in umbra. Exclusion cones are
+  dashed (Sun), dotted (central body) or dash-dot (Moon). With more than
+  two fields of view each fill is fainter, so the sky under eight
+  overlapping sun-sensor cones still shows.
+- **SKY-6. The tab is there only for a run with a sky to show**: a
+  spacecraft with a recorded attitude and an item that looks at the sky
+  (a star tracker, sun sensor, camera or antenna, or any item with
+  exclusion angles). It sits after the 3D View and comes and goes as
+  Model Analyses does. Rationale: the Results tabs already fill a
+  typical window; a run without such an item has nothing to compare the
+  paths against.
+- **SKY-7. The shares are of the samples, as Results › Model Analyses
+  gives them**, and for an item without exclusion angles but with a
+  field of view, the share with the lit Sun inside it (coarse sun
+  sensors). Rationale: the two views give the same numbers for the
+  same run.
+- **SKY-8. Template 32's star tracker has exclusion angles, and the
+  template runs the sensor blinding analysis** (Burki, 2026-12-19: "Add
+  them to 32"): Sun 30°, the Earth's limb 20° with 100 km of atmosphere,
+  the Moon 10°, common values for a small-satellite star tracker. Only
+  new outputs: the blinding series and events (`docs/changes.md`).
+  Rationale: the Sky View and the blinding analysis need an example
+  with exclusion cones; no template had one.
+
+## Basilisk's Canary build turned off (CI-6, 2026-12-18)
+
+- **Decision CI-6: "Canary Build" is turned off in the repository
+  settings; its file does not change.** The owner chose it on
+  2026-12-18. `canary.yml` builds the Basilisk framework from source
+  with the newest dependencies and its documentation, on every pull
+  request to `develop`. SpaceMissionStudio installs `bsk==2.12.0` from
+  PyPI and does not use that build. "Enable workflow" on the workflow's
+  Actions page (Actions > Canary Build > ... > Enable workflow) turns it
+  on again. **Why:** after CI-5 the SpaceMissionStudio checks take about
+  30 minutes, and Canary, at 37 to 55 minutes, set the pace of every
+  pull request. As with "Pull Request" (CI-2), the file stays as
+  upstream has it, so a sync with Basilisk stays clean.
+
+## CI test shards by measured time (CI-5, 2026-12-18)
+
+- **Decision CI-5: the test shards are made from measured test times.**
+  `--shard K/N` (`tests/shards.py`) no longer puts a test in shard
+  `crc32(node ID) mod N + 1` (CI-3). It reads
+  `tests/shard_durations.json`: per platform, the seconds of each test
+  that took 1 s or more in CI; any other test counts as 0.3 s. Longest
+  first, each test goes to the shard with the least time so far (ties:
+  the lower shard). Every process computes the same split from the same
+  collected tests, so the shards stay disjoint and complete. The
+  `timing` tests, which CI runs in a step of their own, are shared out
+  on their own, so each shard has some (a step with no test fails with
+  pytest's exit status 5). In each
+  shard the tests of 30 s or more start first, and CI runs xdist with
+  `--dist worksteal`, so an idle worker takes queued tests from a busy
+  one. The Linux `test` job has 4 shards (was 2) and the Windows
+  `platforms` job 5 (was 3). `pytest --record-durations PATH` writes each
+  test's time; the "Test times" step prints the slowest tests and a
+  `DURATION` line per test of a second or more, and warns about a test
+  of a minute or more that the file does not know.
+  `scripts/test_durations.py update` refreshes the file from those logs.
+  **Why:** each push waited about 70 minutes for CI. The hash put a few
+  long tests together: in December 2026 one Windows shard took 41 to 73
+  minutes while another took 17, and Linux 50 to 69 against 25 to 29.
+  The job set-up is 2 to 3 minutes, so caching would gain little.
+- **One BLAS thread per test process in CI.** The `test` and
+  `platforms` jobs set `OPENBLAS_NUM_THREADS=1` and `OMP_NUM_THREADS=1`.
+  **Why:** the xdist workers already keep every processor busy. With the
+  long tests started first, the meshed thermal goldens (33, 34, 48) ran
+  side by side and took about twice as long on Linux (template 34's
+  golden 349 s alone, 658 s together): numpy's OpenBLAS starts a thread
+  per processor in each worker, and the threads wait on one another
+  (TM-10 found the same in the solver). The users' runs keep numpy's
+  default.
+- **Template 34's claim test is two tests, and repeats 2 Monte Carlo
+  runs, not all 20.**
+  `test_34_the_wings_turn_with_the_run_and_the_monte_carlo_keeps_the_battery_in_range`
+  is now `test_34_the_wings_turn_with_the_run_and_every_case_keeps_the_battery_in_range`
+  (the run and the three cases) and
+  `test_34_the_hot_case_monte_carlo_keeps_the_battery_under_its_limit_and_repeats_by_seed`
+  (the 20-run Monte Carlo), with the same checks. The old test showed
+  that the same seed gives the same temperatures by solving the 20 runs
+  a second time. The new one solves the first two runs again (the draws
+  are made in run order from the seed, so they are the same draws) and
+  compares them with the first two rows. The full reproducibility check
+  stays in `tests/test_thermal_studies.py`. **Why:** the one test took
+  23 minutes on a Linux runner and 43 on Windows, more than a whole
+  shard's share. Measured locally: 25 minutes before; 11 and 5 minutes
+  after, and the two run side by side. No simulation result changes.
+- **The tests before a failure are in the log.** With
+  `SMS_CRASH_EVIDENCE_DIR` set (CI), the controller prints, for each
+  failed test, the tests its process started before it (section "tests
+  before each failure", at most 40). **Why:** with new shards and work
+  stealing, a test can share a process with other tests than before; a
+  failure that depends on an earlier test is found from that list.
+- **The theme puts its own style back under a style sheet.**
+  `apply_theme` now checks that the app style it set is still in place
+  even while a style sheet is set (Qt then reports the sheet's style,
+  not ours). If something else replaced the style, for example a test
+  teardown that calls `setStyle("Fusion")` with the sheet still on, the
+  theme sets its style again. **Why:** without it, the dialog fit
+  filter in that style stopped running, and later dialog tests in the
+  same process found dialogs taller than the screen. The new shards
+  put tests in a different order, which showed it on Windows (#502).
+
+## A closed window does not wait for its worker's job (SRelD K-44, K44-15, 2026-12-18)
+
+- **K44-15. The jobs of every `model_worker.SerialWorker` run in one pool
+  of the module, which no window owns.** Before, each worker had its own
+  `QThreadPool`, a Qt child of the worker and so of its window. Qt's
+  deletion of a pool waits for its running job, on the GUI thread: the
+  3D model editor closed during a long file read (a STEP export, review
+  ME-10) froze the whole window until the read ended (follow-up of
+  K44-14, PR #499). Now the window is deleted at once, the job ends
+  later, and its result goes nowhere: the module calls the worker only
+  while its Qt object lives. A worker still runs one job at a time, as
+  before. Rationale: design rule 6 (never freeze); no result, file
+  format or simulation changes.
+- **The module keeps each job, what it refers to and its result (or its
+  exception) until the GUI thread has seen the job end.** The worker
+  thread lets go of its own references before it reports the end, so
+  the last reference always goes on the GUI thread. Before, the pool let
+  the job go in its thread: a widget that only a job still held would
+  have been freed there, the crash class of K-44. Rationale: K-44's rule
+  (Qt objects are freed on the GUI thread) also holds for a job whose
+  window went.
+- **The application waits for the jobs still running when it quits**
+  (`aboutToQuit` -> `model_worker.wait_for_all`), so no worker thread
+  runs Python while the interpreter shuts down. A quit during a long
+  read waits for it, as the closed editor did before. The pool runs at
+  most `MAX_THREADS` (64) jobs at once, more than the open windows'
+  workers need; it makes a thread only when a job needs one. Rationale:
+  the simplest safe end; a cancellable read is a larger change.
+
+## Links between two terminals (XL-1 to XL-6, 2026-12-18)
+
+- **Decision XL-1: a link is a scenario-level list `links` of
+  `LinkConfig` (schema 12), evaluated after the run by
+  `engine/links.py` from the recorded states, not by a Basilisk
+  module.** Each link has a transmitter and a receiver (spacecraft or
+  ground station, at least one spacecraft) and its own radio settings.
+  The idea comes from NASA's 42 simulator (review idea I42-17); 42's
+  code is NOSA 1.3, so only the idea and public equations are used, no
+  code and no data. **Why:** a link needs both ends' states, which the
+  run already records; a post-run computation runs in milliseconds,
+  changes no simulation result, and works the same for a long run's
+  segments.
+- **Decision XL-2: light time by fixed-point iteration, the transmitter
+  backdated by a second-order Taylor step; Doppler from the classical
+  one-way equation; relativistic terms left out.** **Why:** four steps
+  converge to well under 1 ns for any Solar System link; the Taylor step
+  avoids interpolating between samples 30 s apart; the left-out terms
+  are about 1 Hz at S band in low Earth orbit, below what the app's other
+  models resolve.
+- **Decision XL-3: in view between two spacecraft means the segment
+  clears the central body's equatorial radius plus
+  `grazing_altitude_km`, and each of `occulting_bodies` (spheres at
+  their recorded ephemeris); a ground end uses its station's pass.**
+  **Why:** the station's pass already applies the geodetic elevation
+  mask (audit SIM-05), so a downlink is in view exactly when the
+  existing access says so; a sphere is enough for the blocking test.
+- **Decision XL-4: the margin uses the existing link equation
+  (`link_budget.margin_at_one_metre_db`) with fixed gains, and a link
+  closes at `link.required_margin_db`.** **Why:** one link equation in the
+  app; antenna patterns and pointing on a link are left for later (the
+  manual lists them as not modelled).
+- **Decision XL-5: data volume counts each link's own data; a relay
+  does not store and forward.** **Why:** the simplest correct reading of
+  "data-volume accounting for relays": the volume each hop could carry.
+  A store-and-forward model would need a memory on the relay and a rule
+  for what it sends first.
+- **Decision XL-6: template 49 flies orbit only, degree-10 gravity, one
+  day at 30 s.** **Why:** the links need only trajectories; the run takes
+  about 3 s, so the golden test stays fast.
+
+## Documentation screenshots for 2.29.0 (2026-12-18)
+
+- **DS-1. The capture script gives Qt an offscreen screen of at least
+  1920 x 1080 px.** The offscreen platform's own screen is 800 x 800 px,
+  and Qt cuts a wider dialog to it. So the pictures showed the 3D model
+  editor, the IDM-CIC import and the Customize dialog cramped. The
+  script writes a screen configuration to a temporary folder and points
+  `QT_QPA_PLATFORM` at it, only on the plain `offscreen` platform.
+  Rationale: the dialogs open at the sizes users see; no app code
+  changes.
+- **DS-2. The thermal map shows template 33 as it opens: the hottest
+  temperatures over the run, 12 bands, Plasma, auto range.** Template 48
+  takes about 10 minutes to solve offscreen against 4 for template 33,
+  and its picture is not clearer. Rationale: the default view is the
+  one a user sees first.
+- **DS-3. The Help menu is drawn on the main window's picture.** The
+  menu is a window of its own, so `window.grab()` leaves it out; the
+  script paints `menu.grab()` where the menu opened. Rationale: one
+  picture shows where **Template files** is.
+- **DS-4. The new pictures go in the how-to pages, and only the Help
+  menu goes in the user manual.** The manual's images are copied into
+  the package (`scripts/sync_help.py`). Rationale: the installers stay
+  small.
+
+## Libration-point orbits (LP-1 to LP-9, 2026-12-18)
+
+The owner picked "Halo and Lyapunov orbits" on 2026-12-18 (42 review idea
+I42-12): Sun-Earth and Earth-Moon L1 and L2, halo and planar Lyapunov,
+rotating-frame results, one template, no station keeping yet.
+
+- **LP-1: published methods only, own code.** The libration points solve
+  the collinear quintic, the first guess is Richardson's (1980)
+  third-order halo solution or the series' planar orbit, and Howell's
+  (1984) differential correction with the state transition matrix makes
+  the orbit periodic (two perpendicular crossings of the x-z plane). No
+  code or data of NASA's 42 (NOSA) and no GMAT code. **Why:** the licence
+  rule of the 42 review; the methods are textbook material.
+- **LP-2: numpy only, own Dormand-Prince 5(4) integrator.** SciPy is not a
+  dependency; a fixed-tolerance (1e-12) adaptive integrator with Newton
+  refinement of the plane crossings is about 150 lines. **Why:** no new
+  dependency (hard rule).
+- **LP-3: the amplitude is the corrected orbit's.** A halo's amplitude is
+  its largest out-of-plane distance from the point, a Lyapunov orbit's its
+  largest distance along x, both measured on the corrected orbit (at its
+  extremes, not on samples), and a secant iteration with natural-parameter
+  continuation from 0.1 gamma reaches it. **Why:** the user gets the size
+  they typed, not Richardson's linear amplitude, which differs by up to
+  tens of percent for large orbits; continuation finds large orbits a
+  direct correction misses.
+- **LP-4: the instantaneous pulsating rotating frame.** The normalised
+  state goes into EME2000 with the primaries' relative position, velocity,
+  distance and its rate at the epoch (DE430 through Basilisk's SPICE), and
+  the Sun-Earth system's smaller primary is the Earth-Moon barycentre.
+  The amplitude is at the mean distance and scales with the real one.
+  **Why:** the standard way to start a CR3BP orbit in the real ephemeris;
+  the run then starts on the orbit's real geometry.
+- **LP-5: no ephemeris-model correction and no station keeping.** The run
+  propagates the CR3BP start state with real gravity, so the spacecraft
+  leaves the orbit, typically within one revolution. The run says so: a
+  `libration.departed` warning at 1.5 times the orbit's largest distance
+  from the point. **Why:** the owner's choice of scope; station keeping is
+  the follow-up.
+- **LP-6: six flat `orbit.libration_*` fields, written only for the new
+  type.** As the other types, the orbit stays one flat record; to_dict
+  drops the six fields for the other types. **Why:** every existing file
+  and hash stays as it was; only the schema version line changes.
+- **LP-7: the run needs the Earth as central body and the system's other
+  body as a third body** (validation). **Why:** the start state is
+  Earth-centred, and without the Sun (Moon) the orbit has no libration
+  point.
+- **LP-8: the rotating-frame results are made after the run**
+  (`engine.libration_series`), from `position_N` and the DE430 states at
+  each sample, cached between chunks of a live run; a long run makes them
+  again over the whole run. Frame R is added to the frame definitions.
+  **Why:** no Basilisk module needed; the same ephemeris as the run.
+- **LP-9: the editor does not convert to or from the type and has no
+  live preview.** The three-body solution takes 0.3 to 5 s, more than the
+  50 ms the GUI thread may take; the run gives the start state, the note
+  the period. A trajectory view (x-y, x-z, y-z projections) is a
+  follow-up; the plots show x, y and z in the rotating frame against time.
+- **LP-10: template 50, a Sun-Earth L2 halo orbit for 120 days.** A
+  500 kg observatory on a 300,000 km northern halo, with the Sun and the
+  Moon, orbit only, a 600 s step and hourly records (about 5 s for the two
+  segments). In "Deep space and navigation", first. The distance from L2
+  stays between 340,000 and 730,000 km for 90 days and reaches about
+  970,000 km at day 120; a 150-day run gets the departure warning at day
+  130. **Why:** 120 days shows the halo and its drift without a warning in
+  the shipped template; the description tells the user how to see the
+  warning. Its whole 120 days is a long golden case
+  (`tests/golden/long/`). It is numbered 50 because PR 510 adds template
+  49; if this merges first it keeps 50 and 49 follows.
+- **LP-11: a 600 s step limit when every spacecraft flies a Sun-Earth
+  libration-point orbit** (`checks.long_step_libration_s`, in place of
+  `checks.long_step_s` for `step.long`). Measured over ten days on a
+  300,000 km Sun-Earth L2 halo against a 10 s step: 0.1 m at 60 s, 14 m at
+  600 s, 479 m at 1800 s and 7.0 km at 3600 s. Earth-Moon orbits keep
+  60 s: a 15,000 km Earth-Moon L2 halo was 125 m off at 60 s and 13 km at
+  600 s (the Moon's position is held over each step). **Why:** at a 60 s
+  step a 120-day Sun-Earth run takes about 50 s instead of 5 s for no
+  accuracy that matters 1.5 million km out. Checks of every other
+  scenario are unchanged.
+- **LP-12: the orbit type control's TLE button says "TLE"**; its tooltip,
+  the type list and every message keep "Two-Line Element (TLE)". The
+  libration page's frame line wraps. **Why:** with a fourth button the
+  control was the widest thing on the spacecraft page and seven
+  templates' pages scrolled sideways at 1280 x 720
+  (`tests/gui/test_forms.py`).
+- **LP-13: a run records frame R and "N -> R" in its provenance only
+  when a spacecraft flies a libration-point orbit**
+  (`engine.frames.for_run`). **Why:** every other run's record, and so
+  every other golden fingerprint, stays as it was.
+- **LP-14: schema version 14** (`_migrate_13_to_14` only sets the
+  version). PRs 508, 510 and 509 took 11, 12 and 13 first; the templates
+  change only on their version line. **Why:** a file with a libration-point orbit must not
+  open in a version that does not know the type.
+
+## One Thermal workspace (thermal coherence review S2, TCW-1 to TCW-7, 2026-12-18)
+
+The owner chose "All four, triangles opt-in" on 2026-12-18, which
+includes slice S2 (`reviews/thermal-coherence-2026-12.md`, section 5).
+
+- **TCW-1: the list follows the work: Overview, Model, Cases, Solve,
+  Results, Studies.** Model and Cases are the thermal editor's tabs
+  (Cases and Solver make Cases, named "Cases and Monte Carlo" and
+  "Margins and solver"); Results is the thermal page's tabs but Studies,
+  which is its own node (TC-11). A tab the editor gains later (the mesh
+  workbench of slice S3) becomes a node of Model by itself. **Why:** the
+  review found the job spread over nine places (TC-07). Run › Thermal
+  and Results › Thermal stay as places of the same page: nothing that
+  users reach today goes away.
+- **TCW-2: Model shows the Scenario Editor's own Thermal model section,
+  moved, not a second editor.** `SharedTab` takes a view that is already
+  a tab of its first place, and `forget()` ends a sharing.
+  `ScenarioEditorWidget.thermal_form(name)` builds the spacecraft's form
+  through that section. The section goes back to its form when another
+  area shows, so the Scenario Editor and the Problems panel find it
+  there. A form built again (an edit made outside it, Undo) deletes its
+  section; Model then borrows the new form's. **Why:** one set of
+  widgets: edits, validation, Undo and problem marks work as they did,
+  and nothing is built twice. The first open builds the form (about
+  0.35 s for template 33, as the Scenario area takes).
+- **TCW-3: Edit thermal model opens Thermal › Model; Thermal Results opens
+  Thermal › Results.** The Scenario tree's Thermal model node is
+  unchanged. **Why:** TC-07, the editor left the area.
+- **TCW-4: the workflow strip has four steps and one next step.** Each
+  step is a button with its status icon and words (never the colour
+  alone); a click opens its page. The next-step button is secondary: the
+  top bar's Run stays the one accent (UI-03). Run and solve remembers the
+  run it started ("Run 5") and solves when that run is on the thermal
+  page; a later run ends the wait (that run failed, or was another
+  mode). The strip reads the page through `ThermalWidget.page_state()`
+  and follows its Solve button's state, its analysis and its findings.
+- **TCW-5: kept solves are for the session only.** One per run (its
+  result) and spacecraft, at most 8 (each holds its temperature
+  series), and only those of the scenario opened. A thermal page cleared
+  on a run and spacecraft with a kept solve shows it again by itself.
+  Nothing is written. **Why:** TC-09 without a file change; storing a
+  solve with its run is slice S6.
+- **TCW-6: one name for each page.** User texts say Thermal › Solve,
+  Results or Studies; "Run › Thermal" stays only as the tab's name in
+  Run.
+- **TCW-7: the Solve node asks the page for its Solve monitor** (slice S1,
+  `show_monitor`) and the Results and Studies nodes for its results
+  (`show_results`), when the page has them. Before the first solve the
+  monitor is empty. The Solve node then leaves the page as it is, with
+  its Solve button or its results.
+- **TCW-8: a window that Qt enlarges at show is centred again**
+  (`breakout.Breakouts.detach`). The minimum size read before show can
+  be smaller than the one Qt applies at show (Windows fonts). Polishing
+  first did not change the size read on Linux. So the window is centred
+  again after show when its size changed. This applies only to a window
+  that was centred: not a saved rectangle, Wayland or a maximised window.
+
+## Proximity operations: relative motion of two spacecraft (I42-13, 2026-12-18)
+
+- **PX-1. The relative states are worked out after the run, from its
+  `position_N` and `velocity_N` series, and never added to the run's
+  results** (`engine/relative_motion.py`). Rationale: the review asked
+  for no format change; adding series for every pair would change the
+  golden files of the templates with two spacecraft or more, the Plots
+  list and every export. The page and its CSV give the same numbers.
+- **PX-2. The frame is the chief's Hill frame H of `engine.frames`**
+  (x radial out, y along-track, z orbit normal; Basilisk's `hillFrame`
+  and `rv2hill` convention, Schaub and Junkins section 14.3), labelled
+  with the proximity-operations names R-bar, V-bar and H-bar. The
+  velocity is seen in the turning frame, with the frame's rate
+  `|h| / |r|^2` about the orbit normal only, as `rv2hill`. R-bar is
+  drawn up, away from the central body. Rationale: one frame name in the
+  whole app; a test checks the states against `rv2hill` and against the
+  Clohessy-Wiltshire solution of two independently integrated orbits.
+- **PX-3. The keep-out sphere's radius is a view setting**, kept in the
+  app's `settings.ini` (`relative_motion/keep_out_m`, 200 m to start),
+  not in the scenario. Rationale: the review asked for "a view setting
+  only"; a scenario field would be a schema step for a display choice.
+- **PX-4. A separate page, Results › Relative Motion, not a mode of the
+  3D View.** The chief-centred view is a Plotly 3D figure (the
+  `InsightPlot` web view the Monte Carlo and SIL pages use), shown after
+  the 3D View tab only while the run has two spacecraft or more.
+  Rationale: the 3D View's files belong to the thermal 3D readouts work
+  (thermal coherence S4); Plotly gives the grid, axis titles with units
+  and true-to-scale axes (`aspectmode: data`) without new code.
+- **PX-5. The page starts with a formation follower and its chief**
+  (an ROE formation's or phasing keeping's `chief_spacecraft`), else the
+  first two spacecraft in the scenario's order. Rationale: the pair a
+  formation scenario is about.
+- **PX-6. Lengths show in metres up to a greatest range of 10 km, in km
+  from there.** Rationale: proximity operations are read in metres; a
+  phasing pair tens of km apart reads better in km.
+- **PX-7. A deputy recorded at other times than the chief is
+  interpolated linearly onto the chief's samples where both exist, and
+  the page says so in a note.** Rationale: the usual run records every
+  spacecraft at the same times, so this is only a fallback; a note keeps
+  it from being silent.
+- **PX-8. Written from published methods only** (Clohessy and Wiltshire
+  1960; Schaub and Junkins), not from NASA 42's code, whose NOSA 1.3
+  licence is not compatible with the EUPL (42 review, section 6).
+
+## Sun-tracking solar arrays (42 review I42-05, SAD-1 to SAD-7, 2026-12-18)
+
+- **SAD-1. A drive is three flat fields of `SolarArrayConfig`
+  (`drive`, `drive_max_rate_deg_s`, `drive_initial_angle_deg`), each
+  written only when it differs from its default (`fixed`, 0.5 deg/s,
+  0 deg); schema version 11, a migration that only sets the version.**
+  The owner approved the schema step on the 42 card ("Big features
+  first", 2026-12-18). Rationale: flat fields fit the array table and
+  the wizard; leaving defaults out keeps every template's text and
+  scenario hash apart from the version line, as at the steps to 6-10.
+  With the step, 2.29.0 refuses a drive file by its version instead of
+  by an unknown field.
+- **SAD-2. The drive turns about the deploy direction (the boom axis)
+  toward the true Sun direction in the body frame, from the ephemeris
+  and the attitude, also in eclipse and whatever the attitude control
+  does.** Its target is the angle about the axis from the cell normal to
+  the Sun with its part along the axis removed (Basilisk
+  `solarArrayReference`'s maximum power mode; 42's
+  `PointGimbalToTarget` as an idea only, no code: 42 is NOSA 1.3). A
+  Sun-tracking array needs `sun` in the third bodies. Rationale: the
+  simplest model that a real one-axis drive matches; it does not depend
+  on an FSW mode, and SMS's navigation has no error by default.
+- **SAD-3. The drive turns without end stops (a slip ring) and the short
+  way round, at no more than its maximum rate; within 0.5 deg of the
+  axis it stops.** Rationale: most one-axis array drives on Earth
+  orbiters turn continuously; 0.5 deg/s is a typical slew limit, and a
+  rate of 0.06 deg/s (one turn an orbit) is what tracking needs in low
+  Earth orbit. End stops and two-axis drives are later work.
+- **SAD-4. A rate loop, not an angle servo: the effector's axis-1 damper
+  acts on the rate less the commanded rate (`k1 = 0`,
+  `c1 = J 2 pi 0.2 Hz`, `J = m w^2 / 12`), and the Python module
+  `engine.array_drive.SolarArrayDrive` commands the target's rate plus
+  0.2 /s (at most 0.5 / step) times the angle still to go, limited to the
+  maximum rate.** A first trial with a spring-damper servo toward a
+  rate-limited angle overshot the rate by 38 % at the start of a slew.
+  The rate loop approaches the command from below, so the drive never
+  turns faster than its maximum (tested to 0.1 %), and with the target's
+  rate fed forward it holds the best angle within 0.05 deg.
+- **SAD-5. An array with a drive is Basilisk's
+  `spinningBodyTwoDOFStateEffector`: body 1 the drive, without mass;
+  body 2 the panel, on the same hinge spring and damper as before; its
+  flexing is recorded from `spinningBodyOutMsgs[1]` under the same
+  series names.** A "fixed" drive with an angle is locked
+  (`motorLockInMsg`). An array without a drive stays the
+  `hingedRigidBodyStateEffector`, so no result of an existing scenario
+  changes. The flight software's inertia stays that of the arrays at
+  drive angle 0 (the nominal one; the panel's own inertia about its long
+  axis is all that turns). Rationale: Basilisk's own two-axis body, no
+  framework change; the panels' mass and inertia move with them and act
+  on the hub.
+- **SAD-6. The thermal model turns a driven array's faces by the
+  recorded drive angle, then tips them by the deflection about the
+  turned hinge; before a run, and in the meshed model, the array starts
+  at its initial drive angle.** Rationale: the faces follow the panel as
+  the power does (T-37's rule).
+- **SAD-7. The 3D view does not turn the model's parts with the
+  drive.** Model parts are not linked to arrays (the view does not show
+  the hinge's flexing either); the manual says so. Rationale: a link
+  between parts and arrays is a schema change of its own.
+
+## The thermal 3D viewer with readouts (thermal coherence review S4, TV-01..08, 2026-12-18)
+
+- **TV-01. One scale, the case's whole range, shared by both views.**
+  Auto range spans the coldest to the hottest drawn element of the case
+  over every time (`thermal_map.CaseField.low_c`/`high_c`), in every
+  colour mode, and Results › 3D View takes the viewer's bands, palette
+  and fixed range through one application object
+  (`thermal_readouts.scale_settings`), not through the main window.
+  Rationale: review TC-06 (the same bus in two colours); a colour must
+  mean one temperature while the view plays. Before, auto range spanned
+  the values shown (the hottest map's own range); a fixed range still
+  gives that view.
+- **TV-02. Results › 3D View draws a meshed case's thermal elements
+  instead of the model while it shows temperatures.** The elements'
+  triangles go to the page once, in the body frame; per frame the page
+  takes the nearest of at most 400 case samples and paints each element
+  in its band (`mission_view_widget.element_field`, bands as bytes:
+  about 1.6 MB for 4000 elements). No interpolation between samples: a
+  thermal sample is 10 to 60 s apart, finer than a band. Rationale: per
+  element on the same scale as the viewer, at a size the page loads in
+  a second. A lumped case keeps colouring the model's parts.
+- **TV-03. `temperature_frames` without a choice keeps its T-42
+  gradient.** The GUI always passes the viewer's choice; the function's
+  old table stays for its callers and tests. Rationale: no public
+  behaviour of the function changes.
+- **TV-04. The readouts always read the time bar; moving it or Play
+  switches Colour by to At a time.** Rationale: a time chosen means its
+  temperatures; the colours over the run stay one click away. A pinned
+  label gives the temperature at the time bar in every mode.
+- **TV-05. Labels are Plotly scene annotations.** The hottest and
+  coldest marks and the pinned labels do not add traces, so the figure's
+  traces stay the mesh, the edges and the legend. In a mode over the run
+  the marks name what they mark ("Highest maximum", "Lowest mean").
+  Rationale: the existing figure contract; annotations follow the
+  camera in Plotly.
+- **TV-06. A node's status is a word with a Lucide icon; its margin is
+  to the nearer operating limit now** (survival without operating
+  limits; negative outside), as `thermal.results.limit_status` words a
+  range. Rationale: CLAUDE.md design rule 1 (colour never alone).
+- **TV-07. Pinning is on Run › Thermal › 3D model only.** Results › 3D
+  View has the readouts without the Label column. Rationale: the 3D
+  View draws in three.js with its own labels; one place to pin keeps
+  the views simple.
+- **TV-08. Choosing temperatures on the 3D View from Whole orbit
+  switches to Follow that spacecraft.** Rationale: review TC-05 (the
+  spacecraft was a dot); any other view the user chose is kept.
+
+## Thermal mesh workbench (MW-01 to MW-05, 2026-12-18)
+
+Thermal coherence review slice S3 (TC-03, TC-04). The owner chose "All
+four, triangles opt-in" on 2026-12-18, which approves the format change.
+
+- **Decision MW-01: thermal section version 6, opt-in; the Generate
+  dialog's choices are kept as the section's `generation`.** Version 6
+  adds `mesh.element_type`, `mesh.face_sizes_m` and `generation`; each is
+  written only when used (`element_type` "quad" and empty face sizes are
+  not written), so a version 5 model saves byte for byte as before and
+  the templates stay byte-identical. **Keep these choices for the next
+  Generate** is on by default, so Generate again starts from the user's
+  choices (TC-03's likely error: losing them). Its tooltip says that the
+  file then needs version 6. A kept choice for a part no longer in the 3D
+  model is passed over and named in the dialog, not refused, so deleting
+  a part never makes a scenario invalid. A part's node named as the
+  part's own is kept as "" (the default). Generate again keeps the face
+  sizes of a node that keeps its name, on its parts. **Why:** the
+  simplest form that remembers the choices; opt-in keeps older files
+  and results as they are.
+- **Decision MW-02: triangles split each element from its first corner;
+  a sphere's and an imported mesh's triangles are cut into n x n
+  triangles, n = ceil(longest edge / size).** Each skin keeps its face
+  name, so face entries, coatings and materials apply as before. A
+  triangle cut from a curved face takes its own normal, wound like the
+  face's outward normal. With quadrilaterals an imported mesh stays one
+  element per face (its note now says triangles cut it to size), so no
+  version 5 result changes. A node in triangles has about twice the
+  elements at the same size and slightly different temperatures (a test
+  holds them within a quarter of the spread of the quadrilaterals' on a
+  box heated on one side). **Why:** uniform subdivision keeps the
+  elements of one face corner to corner; a mesher (Delaunay, advancing
+  front) is a dependency and a larger change (S5 later).
+- **Decision MW-03: `face_sizes_m` keys are "part:face" (a face or a face
+  group such as "sides") or "part"; elements of faces cut to different
+  sizes are joined along the length their edges share.** A face takes its
+  own size, else its group's, else the part's, else the node's. A panel
+  and a flexible array take the finer of their two sides (their elements
+  have both). `meshed.sizes_of` gives a plain size for a version 5 mesh
+  and a `thermal.mesh.Cut` otherwise; `edges` runs the shared-length pass
+  only for the parts in `MeshModel.irregular` (face sizes or triangles),
+  so a version 5 model is cut and joined bit for bit as before. **Why:**
+  without the pass, a finer face would be cut off from its neighbours
+  (their edges no longer meet corner to corner).
+- **Decision MW-04: the Mesh tab is the second tab, after Nodes, and
+  edits the Nodes table's cells.** Its node table mirrors the Nodes
+  table's mesh cells (one model, two views), so the section has one
+  source. The face sizes are a hidden, read-only Nodes column of a new
+  kind "H" (JSON edited elsewhere), edited in the Mesh tab's own table.
+  The first meshed node is selected when the tab fills, so its face sizes
+  show at once. A problem on `nodes[...].mesh...` opens the Mesh tab on
+  that node. **Why:** the 3D view is a `QWebEngineView`, made when the
+  tab is first shown (CLAUDE.md rule 6); as the first tab it would be
+  made each time the thermal page opens.
+- **Decision MW-05: an element's size is its longest edge, its aspect
+  ratio the longest over the shortest edge.** The table shows the
+  smallest and largest element and the worst aspect per node. **Why:**
+  the longest edge is what the element size bounds; the edge ratio is the
+  simplest measure that is 1 for a square and grows for slivers.
+
+## The thermal Solve monitor (thermal coherence review S1, TSM-1..6, 2026-12-18)
+
+- **TSM-1. The engine reports to a monitor held in a context variable
+  (`thermal.progress`), not through new solver arguments.** The solver
+  is called from the analysis, sweeps, sizing and the Monte Carlo; a
+  context variable reaches every orbit and sizing step without changing
+  one signature, and each thread (the GUI's worker) sees only its own.
+  Without a monitor a report returns at once. Rationale: the smallest
+  change; results are bit-identical with and without a monitor (test).
+- **TSM-2. A report is also the Cancel checkpoint.** Cancel takes effect
+  at the next orbit, sizing step or stage (well under a second on the
+  templates), and raises `SolveCancelled` out of the analysis; the cases
+  solved before it are kept. The integration loop itself has no
+  checkpoint. Rationale: cooperative, no thread killed, no half-solved
+  case shown.
+- **TSM-3. Heater sizing runs its many nested solves quietly.** Their
+  orbits and stages are not reported one by one (thousands of lines);
+  each sizing step is, with the power tried and its margin to the
+  setpoint. Rationale: sizing is about 80 % of a solve's time on
+  template 33 (226 s with, 47 s without), so its steps must show, but
+  not its inner orbits.
+- **TSM-4. `analysis.analyse` gains `on_case` and `on_failure`.**
+  `on_case` gets the analysis of the cases solved so far after each
+  case; with `on_failure` a case that cannot be solved is reported and
+  the others are still solved. Without them, `analyse` behaves as
+  before (the command line and `api.thermal` still stop at the first
+  failing case). Rationale: public behaviour unchanged.
+- **TSM-5. The monitor is a page of the thermal page's stack, not a new
+  tab.** It shows while a solve runs and stays reachable from **Solve
+  log** after it; the tab list, the Thermal area's sections and every
+  file Save... writes stay as they were. The log is exported with its
+  own **Export log...** (one Save... per page, UI-44), as a text file
+  with the spacecraft, the run and the start time at its top. Rationale:
+  no output or format change.
+- **TSM-6. The time left is estimated from the cases already solved**
+  (their mean time), not at all before the first case ends, and not
+  while the running case is past 95 % of that mean: then the bar turns
+  busy and shows only the time elapsed. Rationale: the orbits a
+  periodic start needs, and the sizing steps, are not known in advance
+  (cold safe mode on template 33 takes 50 orbits, the other cases 11),
+  and a guess from nothing, or a "99 %, 0:01 left" for minutes, would
+  mislead.
+
+## Wheel imbalance jitter in the pointing budget (2026-12-18)
+
+Review idea I42-06 (`reviews/42-inspiration-2026-12.md`). The idea only:
+no code or data of NASA's 42. The model is Basilisk's `JitterSimple`.
+
+- **WJ-1. The imbalance is the wheel's params `U_s` [kg·m] and `U_d`
+  [kg·m²], with Basilisk's names; no schema step.** `engine.fsw` sets
+  them on the wheel that `rwFactory.create()` returns, because
+  `create()` takes no argument for them. A params key was accepted
+  before and ignored, so every file opens and runs as before. Without
+  them, a named wheel model keeps its factory values; a `custom` wheel
+  has none. Rationale: the params map is open, and no template sets
+  either key (a test checks it).
+- **WJ-2. The estimate is the rigid-hub swing `a_k = |I^-1 (u, v)|_k`,
+  which does not depend on the speed.** The torque grows with
+  `Omega^2` and the hub's response falls with `Omega^2`. The speed gives
+  only the period. Rationale: closed form, no run, no Basilisk in the
+  GUI.
+- **WJ-3. The attitude loop is left out of the estimate; a wheel below
+  10 times the loop's natural frequency gets a note.** The loop runs at
+  the flight software rate and has a bandwidth far below a wheel's
+  frequency. Below it, the loop makes the jitter smaller. Rationale: the
+  value stays on the safe side, and the note tells when it is coarse.
+- **WJ-4. The speed is the magnetic momentum management's bias speed
+  when it is set and not zero, else the start speed `Omega`, else TBD.**
+  Rationale: the bias speed is where the wheel stays in operation; a TBD
+  period follows the budget's rule (PE-8).
+- **WJ-5. One periodic, sinusoidal performance contributor per wheel,
+  named "WHEEL imbalance jitter", with no mean.** The spread per axis is
+  `a_k` [arcsec] with its source; the period is `60 / rpm` with its
+  source. Add Wheel Jitter adds a wheel once, by name. Wheels at one
+  speed stay independent (root-sum-square), because their phases are
+  not known. Rationale: the budget's own window rules (PE-7) then apply,
+  with no new field in the format.
+- **WJ-6. The check run (`wheel-jitter --run`) is for the command line
+  only.** It runs the hub and its `JitterSimple` wheels with no gravity
+  and no flight software. It takes 64 steps per period of the fastest
+  wheel and lasts 60 periods of the slowest, at least 1 s. A least-squares fit of a
+  quadratic plus each wheel tone gives the measured amplitude.
+  Rationale: it checks the estimate on the real dynamics; on template
+  12 the two agree to 1.3 % or better.
+- **WJ-7. Mission runs and the templates do not change.** A run's step
+  is too long for a wheel tone, so nothing turns `JitterSimple` on. The
+  golden files stay byte-identical. Rationale: results change only when
+  a user asks for it.
+- **WJ-8. No catalog imbalance values.** The catalog's wheel data sheets
+  give no imbalance. Rationale: the app guesses no number; the factory
+  values of the Honeywell models have their source, and Basilisk marks
+  its BCT and NanoAvionics values as estimates, which the source text
+  says.
+
+## The 3D model editor as workspace pages (MWS-1 to MWS-7, 2026-12-19)
+
+Slice M-2 of the workspaces review
+(`/mnt/project-files/reviews/workspaces-2026-12.md`, §5.5 and §7). The
+owner chose "All five, Budgets folded in" on 2026-12-19. No file format,
+no simulation result and no existing workflow changes.
+
+- **MWS-1: the pages embed the window's editor, not a copy of its
+  parts.** `ModelEditorDialog.embed` takes away the window frame;
+  `model_editor_dialog.shown_in(host)` sends an editor that shows into the
+  host page. The spacecraft list still opens, applies, renames and closes
+  every editor (`open_model_editor`). **Why:** one editor per spacecraft
+  wherever it shows, and the file of the spacecraft list (owned by
+  another slice) stays as it is.
+- **MWS-2: the pages keep the editor's copy and its explicit apply.**
+  OK is **Apply to** *spacecraft* and Cancel is **Discard changes**; both
+  emit `accepted` and `finished` as before, so the owner applies the
+  model as it did. After either, the page opens a fresh editor of the
+  scenario's model. **Why:** live edits into the scenario would change
+  what OK means in the window, and need changes in the spacecraft list.
+- **MWS-3: an editor open in a window is not moved by itself.** The page
+  says so and offers **Move it here**; **Open in own window** goes the
+  other way. **Why:** the user opened the window; the app does not take
+  it away without a click.
+- **MWS-4: Parts is a page; each bottom tab is a page of its own, named
+  as the tab** (`TAB_TITLES`). On Parts the tabs give their height to the
+  parts, the form and the view; on a tab's page the tab shows under the
+  view, without its tab bar. **Why:** the review lists them as pages;
+  the view stays in sight while a pose, a mount or a measurement changes.
+- **MWS-5: embedded, the editor's own shortcuts are off, and it takes the
+  same keys only while the focus is in it** (a `ShortcutOverride` on the
+  editor). **Why:** Ctrl+Z, Ctrl+Y and Ctrl+N are the main window's too,
+  and a key bound twice fires neither. Esc and Enter do not discard or
+  apply on a page.
+- **MWS-6: Apply is not in the accent, and the page has no default
+  button.** **Why:** the top bar's Run is the one accent of a view (UI
+  audit UI-03), and Enter in a field must not apply the model.
+- **MWS-7: the area joins the rail through the workspace kit
+  (`MainWindow.add_workspace_area("model", ...)`, slice W0-2) at the end
+  of `_fill_areas`**: its place after Budgets, its label "Model", its
+  title "Spacecraft model", Go › Go to Spacecraft model with Ctrl+Shift+1
+  and the empty state while no scenario is open all come from the kit's
+  rail table. An editor on the pages whose spacecraft is removed is
+  discarded: its model has nowhere to go. **Why:** one table owns the
+  rail; the slice adds only its content.
+
+## Workspace kit and rail order (WSK-1 to WSK-6, 2026-12-19)
+
+Slice W0-2 of the workspaces review
+(`/mnt/project-files/reviews/workspaces-2026-12.md`, §5.0 and §6). The
+owner chose "All five, Budgets folded in" on 2026-12-19, which approves
+D-2 (one rail area per workspace, 15 areas), D-3 and D-4.
+
+- **WSK-1: one table of the rail's areas, `gui.shell.RAIL_AREAS`.** Each
+  entry has the area's id, icon, rail label, shortcut, full name and
+  palette words. The window, the Go menu and the tests read it.
+  **Why:** the order lived in `MainWindow._AREAS`, the palette words in a
+  second dict and the Go menu in a third list; one table keeps them in
+  step.
+- **WSK-2: Ctrl+1 to Ctrl+9 keep their areas; the five subject
+  workspaces take Ctrl+Shift+1 (Spacecraft model) to Ctrl+Shift+5
+  (Comms), in rail order.** So Timeline (Ctrl+6) and Exports (Ctrl+7)
+  sit below Thermal (Ctrl+8) and Software (Ctrl+9). **Why:** people
+  have learned the keys; slice X-1 decides Ctrl+5 when Budgets goes.
+- **WSK-3: a subject workspace joins the rail when its slice builds it
+  (`RailSlot.later`, `MainWindow.add_workspace_area`).** Its Go command
+  goes into its place in the Go menu then (`menu_bar.place_command`).
+  **Why:** no empty area on the rail meanwhile, and each wave 2 slice
+  adds one line to `main_window.py` instead of editing a shared list
+  that five threads change at once.
+- **WSK-4: short rail labels, full names in the header, the tooltip and
+  the Go command** ("Model" and "Spacecraft model", "Comms" and
+  "Communications"). **Why:** the rail is as wide as its longest
+  label, and "Spacecraft model" would make it wider for every area.
+- **WSK-5: the kit (`gui/workspace_kit.py`) is the Thermal area's parts,
+  taken out of it; Thermal now uses them.** Overview table, spacecraft
+  picker, borrowed form section, the Plots view with a group filter
+  (`share_plots`, `PlotCatalog.set_groups`), the Timeline of some event
+  kinds (`EventTimelineWidget(kinds=...)`). **Why:** one implementation
+  that the Thermal tests already cover; the five workspaces add pages,
+  not copies. The icons rotate-3d, zap and satellite-dish are bundled
+  now for Attitude, Power and Comms.
+- **WSK-6: every workspace list is flush with the area's edge, its pages
+  at the page inset (`Workspace.inset_pages`), and its rows laid out
+  again when it shows or the style changes (WK-14).** A row above the
+  pages (`Workspace.add_header`) holds the thermal workflow strip or a
+  workspace's spacecraft picker. **Why:** the lists were filled before
+  the style sheet reached them, so their rows kept the bare font's
+  16 px; and the Scenario tree, the model for the lists, is flush.
+
+## PDF editions: no break points in fixed-width tables (PDF-30, 2026-12-19)
+
+The 2.30.0 release pull request found the SUITP edition at 10,073 KiB
+after compression, over the limit of decision PDF-20 (10,000 KiB, the
+repository's `check-added-large-files` hook). It has 5439 test cases.
+
+- **Decision PDF-30: a code span in a table with fixed column widths
+  (`COLUMN_WIDTHS`) gets no `<wbr>` break points.** Such a table already
+  lets its code break anywhere (`table.fixed code`), so the break points
+  only chose where. Each break point split the span into its own tagged
+  piece: about 76,000 `NonStruct` elements of the SUITP's 115,000. Without
+  them the SUITP is about 9,050 KiB instead of 10,073 KiB, and it stays
+  tagged. Tables that the browser sizes keep the break points, as they
+  need them to size their columns. **Why:** the smallest change that
+  keeps the tags (PDF-20) and the content. The other choices were worse:
+  a higher limit changes the hook, a file outside `SpaceMissionStudio/`;
+  a split SUITP changes the number of PDFs that the release check and
+  the installers count (PDF-26, PDF-29). The SUITP grows by about
+  200 KiB a release, so a split may still be needed in some releases.
+
+## Comms workspace (CW-1 to CW-6, 2026-12-19)
+
+Slice C-1 of the workspaces review
+(`/mnt/project-files/reviews/workspaces-2026-12.md`, §5.3 and §7). The
+owner chose "All five, Budgets folded in" on 2026-12-19. No file format
+and no result changes.
+
+- **CW-1: Ground stations and Links are borrowed, not copied
+  (`comms_workspace.BorrowedScenarioPage`).** The content of the Scenario
+  tree's page moves into the Comms page while the Comms area shows
+  (`QScrollArea.takeWidget`/`setWidget`) and goes back when another area
+  shows. **Why:** one editor, so Undo, the Problems panel and the field
+  paths work as in the Scenario area; the Scenario page is empty only
+  while no one can see it.
+- **CW-2: a station's Edit (and Add) on Comms › Ground stations shows
+  the Scenario area at the station's form.** **Why:** a station's form is
+  a node of the Scenario tree; borrowing every station node too is work
+  for slice C-2.
+- **CW-3: the Overview's state words are Downlink and data, Downlink,
+  Data, no downlink (caution icon: the memory only fills), Links only,
+  No radio.** The figures come from the scenario only: the run's margins,
+  passes and data come with slice C-3. **Why:** the scenario is all the
+  workspace can read before C-3, and "Data, no downlink" is the mistake
+  WK-01 describes (a setting that is off, and nothing says so).
+- **CW-4: Tools › Link budget at a geometry... and What if... open the
+  page Comms › Link budget; the window is gone.** The review lists the
+  page as "the Tools window as a page". **Why:** one place for the
+  budget; the command, its keywords and the What if... button stay, so no
+  path that people use is lost.
+- **CW-5: the area reads the scenario only while it shows** (when it
+  shows, and 250 ms after `ScenarioEditorWidget.problems_changed` while
+  it shows). **Why:** no cost for an area no one looks at, and no line in
+  the window's per-keystroke refresh that the other wave 2 slices also
+  edit.
+- **CW-6: the wiring is in `gui/main_window_comms.py`
+  (`add_comms_area`), called once at the end of `_fill_areas`.** The
+  breadcrumbs read any workspace's list (`Workspace.current_path`).
+  **Why:** the four wave 2 slices change `main_window.py` at the same
+  time; one call each keeps their merges small.
+
+## Attitude area (AW-1 to AW-6, 2026-12-19)
+
+Slice A-1 of the workspaces review
+(`/mnt/project-files/reviews/workspaces-2026-12.md`). The owner chose
+"All five, Budgets folded in" on 2026-12-19, which approves the pages
+that move. No file format, command line or result changes.
+
+- **AW-1: the pointing budget page moves; it does not show in two
+  places.** Budgets › Pointing is gone and Attitude › Pointing budget is
+  the same `PointingPage` with a spacecraft picker above it. **Why:** the
+  review folds Budgets into the workspaces (D-4); one place is easier to
+  find than two, and X-1 removes the rest of the Budgets area later.
+- **AW-2: the command ids stay `budgets.pointing.*`; their area and
+  palette group become Attitude.** **Why:** the ids are in saved keyboard
+  settings and in the docs; only where the commands lead changes.
+- **AW-3: the Overview's button opens the pointing budget in the area; a
+  second button, Edit attitude control, opens the scenario form's
+  attitude control.** **Why:** the area has no form section of its own
+  until slice A-2 borrows it; until then the Scenario area is where the
+  guidance mode and gains are edited. In Orbit only the second button is
+  off and says why.
+- **AW-4: the Overview's pointing budget column has the badge's words**
+  ("All met", "Not met: N", "TBD values", "No
+  requirement", "None"), with the status icon. **Why:** one vocabulary
+  for one status.
+- **AW-5: the pages fill from the scenario only while the area is shown**
+  (as the Budgets area, B-23). **Why:** the Overview computes each
+  spacecraft's pointing budget; an edit elsewhere should cost nothing.
+- **AW-6: Control margins move from Software to Attitude** (they came
+  with PR 515 as Software › Control margins, ACT-8; this changes ACT-8).
+  The page itself is unchanged; it reads the scenario as the other
+  Attitude pages do, and Close still cancels and waits for its test.
+  **Why:** the gains and the margins are attitude control work, the
+  subject of this area (WK-02); Software keeps the flight software
+  projects and the SIL runs. The Overview has no gains columns: the
+  Control margins page shows the read-out per axis.

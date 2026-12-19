@@ -1285,6 +1285,17 @@ attempt, attached the 11 files and published the release at 16:37:01.
 The record of the publication sets the front-page `README.md` to
 2.29.0.
 
+2.30.0 was prepared on 2026-12-19 by this checklist, on the release
+pull request's branch from `develop` at `3c31c87`: the work since the
+2.29.0 tag, #500 to #519 and the Comms and Attitude areas, #521 and
+#523 (the thermal coherence slices, ideas from the review of NASA's 42,
+the workspace kit and the Model area, and CI shards by measured time). It is a minor release because it adds
+features. The scenario file goes from schema version 10 to 14; the
+thermal section goes up to its own version 6. The golden files of the
+existing templates are unchanged, apart from new outputs in template 32
+(`docs/changes.md`); templates 49 and 50 are new. The space weather is
+not refreshed: no package carries it since #440.
+
 <!-- check-writing: on -->
 
 ---

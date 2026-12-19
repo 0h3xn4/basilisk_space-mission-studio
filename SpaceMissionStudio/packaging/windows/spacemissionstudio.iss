@@ -35,7 +35,7 @@
 ; a real Windows 10/11 machine.
 
 #define MyAppName "SpaceMissionStudio"
-#define MyAppVersion "2.29.0"
+#define MyAppVersion "2.30.0"
 #define MyAppPublisher "SpaceMissionStudio contributors"
 ; This app's own repository: its issues are where users get support
 ; (audit 2026-12 BLD-11; it pointed at upstream Basilisk, which does not

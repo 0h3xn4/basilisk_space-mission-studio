@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 221 |
+| OK | 223 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 240 |
+| All | 242 |
 
 The audit fixed these items:
 
@@ -144,6 +144,8 @@ targets from a CSV or GeoJSON file.
 | Walker constellation | Tools › Scenario › Generate Walker constellation... (`scenario.generate_constellation`) | [Orbit keeping and formations](../user-manual/orbit-keeping-and-formations.md) | `tests/gui/test_constellation_dialog.py` | Fixed (FA-3) |
 | Phasing formation | Tools › Scenario › Generate phasing formation... (`scenario.generate_phasing_formation`) | [§13](../../USER_MANUAL.md#formation-control-laws) | `tests/gui/test_phasing_formation_dialog.py` | Fixed (FA-3) |
 | ROE formation | Tools › Scenario › Generate ROE formation... (`scenario.generate_roe_formation`) | [§13](../../USER_MANUAL.md#formations-in-relative-orbital-elements) | `tests/gui/test_roe_formation_dialog.py` | Fixed (FA-3) |
+| The orbit area: each spacecraft's orbit, period, lifetime and delta-V | Go › Go to Orbit and lifetime (`go.orbit`, `Ctrl+Shift+2`) › Overview: Edit orbit, Open End of Life, Open propellant budget, Open Monte Carlo | [Orbit keeping and formations](../user-manual/orbit-keeping-and-formations.md) | `tests/gui/test_orbit_workspace.py` | OK |
+| The three generators on one page | **Orbit › Constellations and formations**: Generate Walker constellation..., Generate phasing formation..., Generate ROE formation... | [Orbit keeping and formations](../user-manual/orbit-keeping-and-formations.md) | `tests/gui/test_orbit_workspace.py` | OK |
 | Orbit (Keplerian, Cartesian, TLE, mean elements, halo or Lyapunov orbit around L1 or L2) | **Scenario › Spacecraft › (name) › Orbit / mass** | [§12](../../USER_MANUAL.md#spacecraft) | `tests/gui/test_orbit_ic_widget.py` | OK |
 | Orbit from a CCSDS OPM or OMM | **Orbit / mass** › Import CCSDS OPM/OMM... | [Orbit files](../user-manual/orbit-files.md) | `tests/gui/test_ccsds_gui.py::test_an_import_on_a_spacecraft_page_reaches_the_scenario` | OK |
 | Sensors and actuators, faults | **Sensors / actuators** | [Attitude and hardware](../user-manual/attitude-and-hardware.md) | `tests/gui/test_sensor_actuator_editor.py` | OK |

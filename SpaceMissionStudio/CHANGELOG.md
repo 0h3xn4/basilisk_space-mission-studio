@@ -12,6 +12,408 @@ fixes bugs.
 
 The entries of the next release are files in [`changes/changelog/`](changes/changelog/), one per change ([`changes/README.md`](changes/README.md)). The release puts them here.
 
+## 2.30.0 (2026-12-19)
+
+SpaceMissionStudio 2.30.0 brings thermal analysis you can follow and
+trust, and new spacecraft and mission features from a review of NASA's
+42 simulator. A thermal solve now shows its progress live, can be
+cancelled and keeps the cases it has solved. The Thermal area holds the
+whole job in order, from the model to the results, with a workflow
+strip, a mesh workbench with triangle elements and face sizes, and 3D
+views that read out temperatures. New in the simulation: Sun-tracking
+solar arrays, links between two terminals with Doppler, an attitude
+timeline that changes the pointing during a run, halo and Lyapunov
+orbits around L1 and L2, Results › Sky View, Results › Relative Motion,
+wheel imbalance jitter in the pointing budget, and attitude control
+margins and actuator sizing. New Model, Comms and Attitude areas on the
+navigation rail gather each subject's work in one place.
+
+A scenario saved with 2.30.0 uses schema version 14 (2.29.0 used
+version 10), and 2.29.0 and earlier cannot open it. Every older file
+still opens. The results of
+every existing template are unchanged; template 32 adds the blinding
+outputs of its star tracker, and templates 49 and 50 are new.
+
+### Added
+
+- **What the attitude gains give.** The **Attitude control** page of a
+  spacecraft shows, under **Control gains**, the natural frequency, the
+  damping ratio, the settling time and the overshoot that K and P give
+  about each body axis. A warning shows when the loop is too fast for the
+  integration time step, or barely damped (42 review I42-02).
+- **Control margins.** **Attitude › Control margins** and the new command
+  `control-margins` find the gain margin and the delay margin of a
+  spacecraft's attitude loop. The test runs the scenario again with a
+  gain and a delay between the controller and the actuators, and shows
+  each run and the predicted delay margin of the small-angle loop.
+  `--gains-only` gives the read-out without a run (42 review I42-03).
+- **Actuator sizing from the disturbance momentum.** **Results › Model
+  Analyses** shows the secular torque, the cyclic momentum, the wheel
+  momentum needed with a margin that you set, the time between dumps and
+  the torque-rod dipole that cancels the secular torque. The record
+  `model_analyses.json` gives them under `disturbances.sizing`, and
+  `model-analyses --wheel-margin` sets the margin (42 review I42-04).
+- **Attitude timeline: change the pointing during a run.** A new FSW
+  mode, **Attitude timeline**, flies a list of pointing entries. Each
+  entry points a primary body axis exactly at a target and turns the
+  spacecraft until a secondary axis is as near as possible to a second
+  target. Targets: the Sun, nadir, the velocity, the orbit normal, a
+  ground station, a tracked body, another spacecraft or a fixed J2000
+  direction. An entry starts at a time, or each time an event occurs:
+  eclipse entry or exit, a pass start or end over a station, periapsis
+  or apoapsis. The entry that started last is in force. The spacecraft
+  editor's **Attitude control** page has a table of the entries and a
+  form for each. The run records the entry in force and the pointing
+  error of each axis, and the Events tab shows each entry's spans as
+  mode events. The idea comes from NASA's 42 simulator; the app uses its
+  own code. **Scenario schema version 13**: the migration from version
+  12 only sets the version, so every older file opens as it was. A file
+  saved with version 13 does not open in 2.29.0 or earlier. No template
+  changes its results.
+- **Results › Sky View: the Sun, the Earth and the Moon in the body
+  frame** (idea I42-18, review of NASA's 42). After a run with attitude
+  whose spacecraft has a sensor, camera or antenna, a new tab after the
+  3D View shows an equal-area map of the sky around the spacecraft, seen
+  from inside in its body frame: the paths of the Sun, the central body
+  and the Moon over the run, each item's boresight, field of view and
+  exclusion cones (Sun, Earth, Moon), the bodies and the Earth's disc at
+  the time cursor, and a table with the share of the run that each body
+  blinds each item (the sensor blinding analysis's rule), the share with
+  the lit Sun in each field of view, and whether each item is blinded at
+  the time shown. A click on a path moves the time cursor. When the run
+  did not record the Sun or the Moon, the view computes them (ERFA). No
+  file format or simulation changes.
+- **Links between two terminals: crosslinks, downlinks and uplinks with
+  Doppler.** A new **Links** page in the **Scenario** area joins two
+  spacecraft, or a spacecraft and a ground station, with a radio of its
+  own (frequency, power, antenna gains, noise temperature, data rate).
+  After the run, each link has range, range rate, light time, Doppler
+  shift and rate, in view, margin, link closed and data volume, as
+  `link.<name>.*` series in the Plots catalog. The Earth blocks a
+  crosslink below a grazing altitude that you set, and the Moon or
+  another third body can block it too. Scenario files go to schema
+  version 12; every older file still opens.
+- **Template 49 "Relay crosslinks and Doppler".** An imager sends its
+  data through a relay in geostationary orbit to Berlin, talks to a twin
+  on an S-band crosslink, and Berlin commands it directly.
+- **Libration-point orbits (42 review idea I42-12).** The orbit form has a
+  fourth type, **Libration point**: a halo (northern or southern) or a
+  planar Lyapunov orbit near L1 or L2 of the Sun-Earth or Earth-Moon
+  system, given by its amplitude in km and a start phase. The app finds
+  the periodic orbit in the circular restricted three-body problem
+  (Richardson's third-order guess, then Howell's differential
+  correction, with continuation to large amplitudes) and starts it on the
+  real Sun and Moon (DE430) at the scenario epoch; the run propagates it
+  with real gravity. The results add the position from the point along
+  the rotating axes (`<name>.libration.position_R`, frame R) and the
+  distance from the point, with their plots; a note gives the periodic
+  orbit's period and a warning the time the spacecraft left the orbit
+  (there is no station keeping yet). The scenario file gets six
+  `orbit.libration_*` fields, written only for this type, and moves to
+  schema version 14; files of version 14 do not open in earlier versions.
+- **Template 50: a halo orbit around the Sun-Earth L2 point.** A 500 kg
+  observatory on a 300,000 km halo for 120 days, seen in the rotating
+  frame: it holds the orbit for about three months, then drifts away
+  without station keeping.
+- **A 600 s step limit for Sun-Earth libration-point orbits**
+  (`checks.long_step_libration_s`): when every spacecraft flies one, the
+  long-step warning starts above 600 s instead of 60 s.
+- **A workflow strip above the Thermal pages** (TC-08): Model, Run, Solve
+  and Results, each with its status icon and words ("Solve: 4 cases, the
+  model changed since"), and one button for the next step: Run and solve,
+  Solve, Solve again (model changed) or Show results. Run and solve runs
+  the scenario, then solves on that run.
+- **Kept solves** (TC-09): a new run no longer discards a thermal solve.
+  The solve of each run and spacecraft is kept for the session (at most
+  eight, not saved), and Kept solves shows one again with its run,
+  without a new solve.
+- **Results › Relative Motion: proximity operations for any two spacecraft** (42 review I42-13). After a run with two spacecraft or more, pick a chief and a deputy. The page shows the deputy in the chief's Hill frame: R-bar radial, V-bar along-track, H-bar cross-track. The views are a chief-centred 3D view with a keep-out sphere, the V-bar / R-bar and V-bar / H-bar planes, and the range over time. A sheet gives the closest approach and its UTC time, the greatest and final range and the span on each axis. It also counts the entries into the keep-out sphere and the time inside it.
+- **Save the relative motion as CSV** (I42-13). **Save CSV...** writes the relative position, velocity, range and range rate, with the run's provenance beside the file. The time cursor moves the deputy's marker. The states come from the run's own positions and velocities. There is no scenario setting and no new result series, so every run gives the results it gave before.
+- **Sun-tracking solar arrays.** A flexible solar array can sit on a
+  drive (**Drive** in the solar array table): **Sun tracking** turns it
+  about the direction it extends toward, so that its cell side faces the
+  Sun as well as one axis allows, never faster than its **Drive max
+  rate** (0.5 deg/s by default), and it still bends on its hinge. A
+  **fixed** drive with an initial angle holds the array turned. The run
+  records each array's drive angle and, when it tracks, its angle to
+  the Sun; the power and the thermal model's array faces follow the
+  turned panel. The scenario file moves to schema version 11; files
+  without a drive save as before apart from their version line, and
+  every older file opens (idea I42-05 of the review of NASA's 42).
+- **Numbers in the thermal 3D views** (thermal coherence review TC-05,
+  slice S4). The 3D views of a thermal result showed colours but no
+  numbers. Now the tab **3D model** of the **Thermal** page has:
+  - a time bar with **Play** and **Pause** (Space), tied to the time
+    cursor of the plots, the **Timeline** and **Results › 3D View**;
+  - readouts beside the view: the time, sunlit or eclipse, the heaters'
+    power, the hottest and coldest element, and each node's temperature
+    now, its range over the run, its margin to the nearer limit, its
+    status in words and its heaters;
+  - labels in the view for the hottest and the coldest element, and
+    labels you pin on a node (click an element) with its temperature
+    now and its status;
+  - each element's range over the run and its margin in its hover text.
+- **Results › 3D View reads out the temperatures too**: the same
+  readouts under the colour bar, at the time shown.
+- **A Mesh tab in the thermal model editor.** It shows the mesh that the
+  solver uses in 3D, each node in its own colour. Click a node's elements
+  to select it. Its table gives each node's element type, element size,
+  shell thickness and conductivity (the same cells as the Nodes tab) and
+  what the cut gives: the element count, the smallest and largest element
+  and the worst aspect ratio. Each edit cuts the model again after a
+  moment (thermal coherence review TC-03).
+- **Triangle elements.** A meshed node can use triangles instead of
+  quadrilaterals. Triangles also cut a sphere and an imported mesh to the
+  element size, so an imported part gets a temperature gradient
+  (TC-04). Quadrilaterals stay the default, and their results do not
+  change.
+- **Element sizes per face.** On the Mesh tab, **Add face size** gives a
+  face of the selected node its own element size, for example a finer
+  mesh on a radiator or a mounting face.
+- **The Generate dialog keeps its choices.** With **Keep these choices
+  for the next Generate** (on by default), the choices are saved with the
+  thermal model and the dialog opens with them again. The dialog also
+  has an element type for the model and for each part. Generate again
+  keeps the face sizes of a node that keeps its name.
+- **Follow a thermal solve as it runs** (thermal coherence review
+  TC-01, TC-02, TC-10). Solve used to give one line of text for
+  minutes. Meanwhile the page said "No thermal result. Press Solve".
+  Now the page shows the Solve monitor while it solves:
+  - the case and step now, a bar, the time elapsed and about how long
+    is left;
+  - a table of the cases: their state, orbits, what was left to go,
+    heater-sizing steps and time;
+  - a chart of each periodic start converging against the tolerance;
+  - a log of every step, to copy or export.
+
+  **Cancel** stops the solve at its next step and keeps the cases
+  already solved. Each case shows in the tabs as soon as it is solved.
+  A case that cannot be solved no longer drops the others. **All
+  cases** beside **Solve** picks the cases to solve. The status bar
+  shows the solve from any area. **Solve log** shows the monitor again
+  after it. The temperatures do not change.
+- **Wheel imbalance jitter in the pointing budget.** **Attitude ›
+  Pointing budget › Add Wheel Jitter** adds the jitter of each reaction wheel
+  with an imbalance as a periodic, sinusoidal performance contributor.
+  Its spread about each body axis is the swing that the imbalance gives
+  the hub, above the attitude loop. Its period comes from the wheel
+  speed (the bias speed, or else the start speed). Each value has its
+  source. Also in **Tools › Pointing Budget** and the command palette.
+- **Static and dynamic imbalance of a reaction wheel.** The actuator
+  form has **Static imbalance** [kg·m] and **Dynamic imbalance** [kg·m²]
+  (params `U_s` and `U_d`). Without them, a named Basilisk wheel model
+  gives its own values. The run uses them only with `RWModel`
+  `JitterSimple`; before, they were ignored.
+- **`spacemissionstudio wheel-jitter`.** It prints the jitter of each
+  wheel. With `--run`, it also measures the jitter in a short Basilisk
+  run of the hub and its `JitterSimple` wheels, beside the estimate
+  (`--speed WHEEL=RPM`, `--spectrum FILE.csv`). The method is in
+  `docs/models/wheel-jitter.md`.
+- **The 3D model editor as pages of the main window** (workspaces review
+  2026-12, slice M-2, WK-06). A new **Model** area on the navigation rail (Go › Go to Spacecraft
+  model, Ctrl+Shift+1) lists **Parts** and one page for each tab
+  of the editor, from **Mass properties** to **Use**, with a spacecraft
+  picker at the top. On a tab's page the 3D view stays above the tab. It
+  is the same editor as the window of Tools › 3D Model...: **Apply to**
+  *spacecraft* does what OK does, **Discard changes** goes back to the
+  scenario's model, and **Open in own window** and **Move it here** move
+  the editor, with its changes, between a window and the pages. Each
+  spacecraft still has one editor. While the focus is in it, the editor
+  keeps its own keys (Ctrl+Z, Ctrl+Y, Ctrl+N, Ctrl+D, Delete). Tools ›
+  3D Model... still opens a window for a spacecraft whose editor is not
+  on the pages.
+- **A Comms area on the navigation rail (Ctrl+Shift+5)** (workspaces
+  review 2026-12, slice C-1, WK-04). It holds the communications work in
+  one place, between Budgets and Thermal. Its **Overview** shows the
+  network (ground stations, and links by kind) and a row for each
+  spacecraft: its radio (Downlink and data, Downlink, Data with no
+  downlink, Links only or No radio), the downlink frequency, rate and
+  transmit power, the data its instruments make, its storage and its
+  links. **Edit radio and data** opens the spacecraft's RF link in its
+  form. **Ground stations** and **Links** are the Scenario area's own
+  pages, shown here, so an edit is an edit of the scenario (Undo, the
+  Problems panel). **Link budget** is the downlink budget at a geometry.
+- **An Attitude area on the rail** (workspaces review 2026-12, slice A-1,
+  WK-02; `Ctrl+Shift+3`, Go › Go to Attitude and pointing). Its
+  **Overview** has a row for each spacecraft. The row gives its state
+  ("Controlled", "No controller" or "Needs Full attitude") and guidance
+  mode. It counts the actuators and sensors by kind and gives the pointing
+  budget status. **Open pointing budget** opens the budget of the spacecraft
+  that you pick. **Edit attitude control** opens its attitude control in
+  the Scenario area.
+
+### Changed
+
+- **Template 32 checks its star tracker for blinding** (decision
+  SKY-8). The star tracker has exclusion angles (Sun 30°, Earth limb 20°
+  with 100 km of atmosphere, Moon 10°) and the template runs the sensor
+  blinding analysis: the tracker is blinded by the Earth for 48.3 % of
+  the orbit. Only new outputs; `docs/changes.md` has the entry.
+- **Blinding series have plot titles and a lineage.** Results › Plots
+  lists `<spacecraft>.blinding.<item>` and
+  `<spacecraft>.blinding.all_star_trackers` under Sensors › Blinding,
+  with each body's column named, and Results › Lineage says which
+  analysis computes them.
+- **The Thermal area holds the whole thermal job, in the order of the
+  work** (thermal coherence review S2, TC-07, TC-11). Its list is
+  **Overview**, **Model** (Nodes, Faces, Couplings, Heat loads),
+  **Cases** (Cases and Monte Carlo, Margins and solver), **Solve**,
+  **Results** (Temperatures to Notes) and **Studies**. Model and Cases
+  show the thermal model editor in the area. It is the same editor as
+  Scenario › Spacecraft › name › Thermal model, so edits, Undo and the
+  Problems panel work as before. **Edit thermal model** (Overview, the
+  empty thermal page, the command palette) opens it under Model, and no
+  longer leaves for the Scenario area. Studies is a step of its own, not
+  a tab among the results. Run › Thermal and Results › Thermal stay: they
+  show the same page.
+- **One name for each page.** The texts that said "Run › Thermal" now say
+  Thermal › Solve, Results or Studies.
+- **One colour scale for both 3D temperature views** (TC-06). Results ›
+  3D View used another scale and painted each part in its node's mean,
+  so the same bus had two colours. Now it takes the bands, the palette
+  and the range of the tab **3D model**, and draws each element of a
+  meshed node in its own colour. **Auto range** now spans the case's
+  coldest to hottest element over the whole run in every colour mode,
+  so a colour means the same temperature at every time.
+- **Show on 3D View** (and choosing a case's temperatures there) moves
+  the camera from **Whole orbit**, where the spacecraft is a dot, to
+  **Follow** the spacecraft.
+- **Thermal section version 6.** The element type, the face sizes and the
+  kept Generate choices make a file use thermal section version 6, which
+  SpaceMissionStudio 2.29 and earlier cannot open. A model that uses none
+  of them saves as before. The templates do not change.
+- **The navigation rail follows the order of the work** (workspaces
+  review 2026-12, slice W0-2, decision D-2). Thermal and Software now sit
+  after Budgets and before Timeline and Exports, where the subject
+  workspaces (Spacecraft model, Orbit, Attitude, Power, Comms) will join
+  them one slice at a time. Every shortcut stays as it was: Ctrl+6
+  Timeline, Ctrl+7 Exports, Ctrl+8 Thermal, Ctrl+9 Software. The Go menu
+  lists the areas in the same order.
+- **The Thermal and Software lists look like the Scenario tree.** They
+  are flush with the area's edge, no longer inset in a box, and their
+  rows have the Scenario tree's height.
+- **Tools › Link budget at a geometry... opens Comms › Link budget**, a
+  page of the Comms area, not a window of its own. Results › Dashboard's
+  **What if...** opens the same page. The figures and Show calculation
+  are as before; an input's source in the calculation now reads
+  "option: Comms › Link budget, Range".
+- **The pointing error budget moved from Budgets › Pointing to Attitude ›
+  Pointing budget.** The page, its commands (Tools › Pointing Budget,
+  `Ctrl+Shift+E`, `Ctrl+Shift+T`), its Copy as CSV and its "Measured
+  from Run N" are the same. A problem or a trace that names a field of the
+  pointing budget opens it there. The Budgets area keeps Equipment,
+  Power, Mass and Propellant.
+
+### Fixed
+
+- **Closing the 3D model editor during a long import no longer freezes
+  the window.** The editor waited for the file read (a large STEP or
+  OBJ file can take seconds) before it closed, and the whole window
+  stopped answering until the read ended. Now the editor closes at once,
+  and the read ends in the background without effect. The same applies
+  to the editor's other slow steps and to the thermal Generate dialog.
+- **A view opened in its own window stays centred when Qt enlarges it as
+  it shows.** On Windows, the Thermal window opened 59 px right of the
+  main window's centre. Its fonts made it wider than the size it was
+  centred with. It is now centred again after it shows.
+- **Results › Overview shows no orbit cards for the Sun, the Earth or the
+  Moon.** Some runs record a body's position: template 32's sensor
+  blinding analysis, a thermal model, a link's occultation. Their
+  Overview showed cards such as "ephemeris.earth: Altitude above
+  equatorial radius −6378.1 km", and named the one spacecraft's cards.
+  The orbit figures now skip the bodies, as the other figures did.
+- **The Thermal and Software lists had rows 16 px apart instead of
+  24 px** (WK-14). They were filled at start-up, before the style sheet
+  reached them, and nothing laid them out again. They are now laid out
+  again when they show and when the style or font changes.
+- **Software › SIL runs starts at the top of the page.** Before the
+  first SIL run, its text and list sat in the middle of the page's
+  height.
+- **The link budget no longer sends you to an empty Dashboard** (WK-05).
+  Its text said that a run's link margin is on Results › Dashboard, which
+  shows only a spacecraft with Comms pointing. It now points to
+  Results › Plots, group Link.
+
+### Documentation
+
+- **Screenshots for 2.29.0.** The screenshots in `docs/images/` are
+  captured again from 2.29.0. Four are new. They show the Generate
+  dialog of the thermal model, the banded temperature map on
+  Run › Thermal › 3D model, Lifetime against altitude and
+  **Help › Template files**. The 3D model editor, the IDM-CIC import and
+  the Customize dialog are now shown at their full size; before, the
+  offscreen screen cut them to 800 px wide.
+  `scripts/capture_screenshots.py` captures the new views, and gives Qt
+  a screen of at least 1920 x 1080 px on the offscreen platform.
+- **A smaller test plan PDF.** The tables of the unit and integration
+  test cases in `SMS-SUITP.pdf` no longer split each test's name into
+  tagged pieces at its break points, so the edition stays under the
+  repository's 10,000 KiB limit (decision PDF-30). The text is the same.
+
+### Who should update
+
+- **Everyone who works on thermal design:** the Solve monitor shows a
+  solve as it runs, Cancel keeps the cases already solved, and the
+  Thermal area takes you from the model to the results in order. The
+  Mesh tab, triangle elements and face sizes control the mesh, and the
+  3D views read out the temperatures with one colour scale. The
+  temperatures of every template are unchanged.
+- **Everyone who designs attitude control:** the attitude timeline
+  changes the pointing by time or event, the Attitude control page shows
+  what the gains give, `control-margins` measures the gain and delay
+  margins, Model Analyses sizes the wheels and torque rods, and the
+  pointing budget takes the wheels' imbalance jitter.
+- **Everyone who plans power, links or orbits:** solar arrays can track
+  the Sun, the Links page gives crosslinks, downlinks and uplinks with
+  Doppler and occultation, and the orbit form has halo and Lyapunov
+  orbits around L1 and L2.
+- **Everyone who checks sensors or formations:** Results › Sky View
+  shows the Sun, the Earth and the Moon against each sensor's field of
+  view, and Results › Relative Motion shows one spacecraft from another
+  with a keep-out sphere.
+- **Compatibility:** the scenario file goes from schema version 10 to
+  14 (11 solar array drives, 12 links, 13 the attitude timeline, 14
+  libration-point orbits). A file saved with 2.30.0 is at version 14
+  and does not open in 2.29.0 or earlier. A thermal model that uses
+  triangles, face sizes or the kept Generate choices is saved at thermal
+  section version 6, which 2.29.0 cannot open. Every file saved with
+  an earlier version opens, and the results of every existing template
+  are unchanged; template 32 adds outputs only.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.30.0_amd64.deb` replaces 2.29.0; on Windows, run
+  the 2.30.0 setup over 2.29.0. Check each file against `SHA256SUMS-linux`
+  or `SHA256SUMS-windows`, or its signed provenance with `gh attestation
+  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`.
+
+### Known limits
+
+- **Libration-point orbits have no station keeping.** A halo or
+  Lyapunov orbit holds for some months, then the spacecraft drifts away;
+  the run warns when it leaves the orbit.
+- **The subject workspaces are coming one at a time.** The Model, Comms
+  and Attitude areas are in this release. The Orbit and Power areas are
+  not yet.
+- **Firmware in the loop is not finished.** The app builds the exported
+  flight software for this computer, but nothing builds or runs your
+  firmware on hardware yet. Software in the loop (SIL) works.
+- **Meshed thermal solves take longer.** Template 33 with heater sizing
+  takes about 2 minutes (lumped: 17 s), and template 48 about 7 minutes
+  (lumped: about 4.5 minutes).
+- **Ray-traced radiation does not trace everything.** Flexible arrays,
+  albedo and planetary infrared are not traced, and the radiation
+  exchange refuses a meshed model.
+- **STEP import needs the optional reader:** `pip install
+  "spacemissionstudio[step]"`. The installers do not carry it.
+- **Two audit findings are fixed in part.** Some import cycles are left
+  (CQ-04) and some GUI tests still call handlers directly (CQ-10). These
+  do not change what the app does.
+- **The coarse sun sensors and the thermal sensor read the eclipse of
+  the step before.** Their output differs only in the one step at a
+  shadow entry or exit (decision SIM6-1).
+- **Not yet done from the audit's decisions:** a signature (HMAC) on
+  Monte Carlo batches (BLD-01) and an element frame on the central
+  body's equator (SIM-07).
+
 ## 2.29.0 (2026-12-18)
 
 SpaceMissionStudio 2.29.0 brings meshed thermal models, a much richer

@@ -1069,6 +1069,7 @@ writing check does not read the table.
 | Go > Go to Results | Ctrl+4 | - |
 | Go > Go to Budgets | Ctrl+5 | - |
 | Go > Go to Spacecraft model | Ctrl+Shift+1 | - |
+| Go > Go to Orbit and lifetime | Ctrl+Shift+2 | - |
 | Go > Go to Attitude and pointing | Ctrl+Shift+3 | - |
 | Go > Go to Power | Ctrl+Shift+4 | - |
 | Go > Go to Communications | Ctrl+Shift+5 | - |

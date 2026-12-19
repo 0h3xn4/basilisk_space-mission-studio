@@ -92,6 +92,7 @@ from .fsw_workbench_widget import FlightSoftwareWidget
 from .lifetime_widget import LifetimeWidget
 from .shared_tab import SharedTab
 from .model_workspace import ModelWorkspace
+from .orbit_workspace import install_orbit_area
 from .software_workspace import SoftwareWorkspace
 from .thermal_widget import ThermalWidget
 from .thermal_workspace import ThermalWorkspace
@@ -1336,6 +1337,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         add_power_area(self)  # the Power area on the rail (workspaces review P-1)
         self._refresh_breadcrumbs()
         self._on_run_mode_changed()  # the Run area's mode button has its text too
+        install_orbit_area(self)  # the Orbit area (workspaces review O-1): Ctrl+Shift+2
         from .main_window_comms import add_comms_area  # the Comms area (workspaces review 2026-12, slice C-1)
 
         add_comms_area(self)
@@ -2523,6 +2525,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.thermal_workspace.set_scenario(scenario, problems=scenario is None and self._scenario_open)
         self._thermal_strip_later()
         self.power_workspace.set_scenario(scenario, draft)  # filled when shown (P-1)
+        if hasattr(self, "orbit_workspace"):  # Orbit › Overview, once the areas are built (O-1)
+            self.orbit_workspace.set_scenario(scenario, len(self.scenario_editor.spacecraft_list.to_list()))
         # Run > Pipeline builds it without a run when the page shows (TR-R2-17).
         self.pipeline_view.set_scenario(scenario, str(self._current_path.parent) if self._current_path else None)
         self._update_monte_carlo_tab(scenario)
