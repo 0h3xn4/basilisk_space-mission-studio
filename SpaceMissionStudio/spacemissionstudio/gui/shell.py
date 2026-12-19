@@ -29,6 +29,9 @@ left and the area shown beside it.
 * :class:`Shell`: the rail and the stack. :meth:`Shell.register` adds an
   area, so a later area (Operations) is one more call, with no change to
   the shell.
+* :data:`RAIL_AREAS`: the rail's areas in the order of the work, each with
+  its icon, name and shortcut (workspaces review 2026-12, slice W0-2): one
+  table, which the window, the Go menu and the tests read.
 
 The shell only shows and switches; the window decides what each area
 holds (``MainWindow``).
@@ -92,6 +95,69 @@ def inset_stack(stack: QStackedWidget) -> None:
     stack.widgetAdded.connect(lambda index, stack=stack: inset_page(stack.widget(index)))
 
 
+@dataclass(frozen=True)
+class RailSlot:
+    """One area of :data:`RAIL_AREAS`: what the rail, the Go menu and the
+    command palette show for it."""
+
+    id: str
+    icon: str  # a bundled Lucide icon
+    label: str  # the rail's name, short (the rail is as wide as its longest name)
+    keys: str  # the shortcut of its Go command
+    title: str = ""  # the area's header and Go command, when longer than ``label``
+    keywords: tuple[str, ...] = ()  # the palette's other words for it (Go to > ...)
+    # Registered by its workspace once that is built (MainWindow.add_workspace_area), not with the
+    # other areas: the five subject workspaces of the workspaces review come one slice at a time.
+    later: bool = False
+
+    @property
+    def name(self) -> str:
+        """The area's full name: its header, "Go to <name>"."""
+        return self.title or self.label
+
+
+# The top of the rail in the order of the work (workspaces review 2026-12, §6, decision D-2): the run
+# itself, then the subject workspaces, then the cross-cutting views. Settings and Help sit at the
+# bottom (MainWindow). Ctrl+1 to Ctrl+9 keep the areas they had (decision WSK-2); the five subject
+# workspaces take Ctrl+Shift+1 to Ctrl+Shift+5, in rail order. Budgets stays after Results until its
+# pages have moved into the workspaces (slice X-1), which also gives Ctrl+5 to Spacecraft model.
+# "Exports", not "Reports": the area lists where each export is made (audit 2026-12 UX-12); its id stays.
+RAIL_AREAS: tuple[RailSlot, ...] = (
+    RailSlot("home", "house", "Home", "Ctrl+1"),
+    RailSlot("scenario", "file-text", "Scenario", "Ctrl+2"),
+    RailSlot("run", "play", "Run", "Ctrl+3"),
+    RailSlot("results", "chart-line", "Results", "Ctrl+4"),
+    RailSlot("budgets", "calculator", "Budgets", "Ctrl+5",
+             keywords=("equipment list", "power budget", "mass budget", "propellant")),
+    RailSlot("model", "box", "Model", "Ctrl+Shift+1", title="Spacecraft model",
+             keywords=("3D model", "mass properties", "parts", "equipment"), later=True),
+    RailSlot("orbit", "orbit", "Orbit", "Ctrl+Shift+2", title="Orbit and lifetime",
+             keywords=("lifetime", "deorbit", "constellation", "formation", "delta-v"), later=True),
+    RailSlot("attitude", "rotate-3d", "Attitude", "Ctrl+Shift+3", title="Attitude and pointing",
+             keywords=("pointing", "ADCS", "control gains", "actuators", "sensors"), later=True),
+    RailSlot("power", "zap", "Power", "Ctrl+Shift+4",
+             keywords=("solar arrays", "battery", "energy balance", "power modes"), later=True),
+    RailSlot("comms", "satellite-dish", "Comms", "Ctrl+Shift+5", title="Communications",
+             keywords=("link budget", "ground stations", "links", "data volume", "RF"), later=True),
+    RailSlot("thermal", "thermometer", "Thermal", "Ctrl+8",
+             keywords=("temperatures", "heaters", "radiators", "thermal model")),
+    RailSlot("software", "cpu", "Software", "Ctrl+9",
+             keywords=("flight software", "FSW", "SIL", "firmware", "software in the loop")),
+    RailSlot("timeline", "chart-gantt", "Timeline", "Ctrl+6", keywords=("events",)),
+    RailSlot("reports", "file-output", "Exports", "Ctrl+7"),
+)
+
+
+def rail_slot(area_id: str) -> RailSlot:
+    """The :data:`RAIL_AREAS` entry of ``area_id``."""
+    return next(slot for slot in RAIL_AREAS if slot.id == area_id)
+
+
+def rail_order(area_id: str) -> int:
+    """``area_id``'s place on the rail (its index in :data:`RAIL_AREAS`)."""
+    return next(index for index, slot in enumerate(RAIL_AREAS) if slot.id == area_id)
+
+
 @dataclass
 class Area:
     """One area of the rail."""
@@ -103,6 +169,12 @@ class Area:
     page: AreaPage | None  # None: a button that runs ``action`` instead of showing a page (Help)
     bottom: bool = False  # pinned at the rail's bottom (Settings, Help)
     action: QAction | None = None
+    title: str = ""  # the full name, when longer than ``label`` ("Spacecraft model" for "Model")
+
+    @property
+    def name(self) -> str:
+        """The area's full name: its header, its breadcrumb, "Go to <name>"."""
+        return self.title or self.label
 
 
 class AreaPage(QWidget):
@@ -133,6 +205,7 @@ class AreaPage(QWidget):
     def __init__(self, area_id: str, title: str, content: QWidget | None, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.area_id = area_id
+        self.title = title
         self.content: QWidget | None = None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -365,6 +438,7 @@ class NavRail(QFrame):
         self.group.setExclusive(True)
         self.buttons: dict[str, QToolButton] = {}
         self._labels: dict[str, str] = {}
+        self._titles: dict[str, str] = {}  # the full name, for the tooltip ("Spacecraft model" for "Model")
         self._keys: dict[str, str] = {}
         self.collapse_button = QToolButton()
         self.collapse_button.setObjectName("railCollapseButton")
@@ -379,15 +453,17 @@ class NavRail(QFrame):
         self._named_height = 0  # [px] the rail's height with the names, when it was squeezed
         self._show_collapse_state()
 
-    def add_area(self, area: Area, keys: str = "", index: int = -1) -> QToolButton:
+    def add_area(self, area: Area, keys: str = "", index: int = -1, title: str = "") -> QToolButton:
         """A button for ``area`` at ``index`` of its group (top or bottom;
-        last when -1)."""
+        last when -1); ``title``: its full name for the tooltip, when longer
+        than its label."""
         button = QToolButton()
         button.setObjectName("railButton")
         button.setIcon(icon(area.icon, "text.secondary"))
         button.setIconSize(QSize(ICON_SIZE["rail"], ICON_SIZE["rail"]))
         button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._labels[area.id] = area.label
+        self._titles[area.id] = title or area.label
         self._keys[area.id] = keys
         if area.page is not None:
             button.setCheckable(True)
@@ -460,11 +536,12 @@ class NavRail(QFrame):
 
     def _show_label(self, area_id: str) -> None:
         button, label, keys = self.buttons[area_id], self._labels[area_id], self._keys[area_id]
+        title = self._titles[area_id]
         button.setText(label)
         button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly if self.collapsed or self.squeezed
                                   else Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
-        button.setToolTip(f"{label} ({keys})" if keys else label)
-        button.setAccessibleName(label)
+        button.setToolTip(f"{title} ({keys})" if keys else title)
+        button.setAccessibleName(title)
 
     def _show_collapse_state(self) -> None:
         name = "panel-left-open" if self.collapsed else "panel-left-close"
@@ -541,25 +618,27 @@ class Shell(QWidget):
 
     def register(self, area_id: str, icon_name: str, label: str, content: QWidget | None, order: int,
                  bottom: bool = False, action: QAction | None = None, keys: str = "",
-                 content_later: bool = False) -> Area:
+                 content_later: bool = False, title: str = "") -> Area:
         """Add an area: ``content`` is the screen it hosts (None for a
         button that triggers ``action``); ``order`` places it on the rail;
         ``keys`` is the shortcut shown in its tooltip. ``content_later``:
         the area has a page, and its screen comes later
-        (:meth:`AreaPage.set_content`)."""
+        (:meth:`AreaPage.set_content`). ``title``: the page header's title
+        when longer than the rail's ``label`` ("Spacecraft model" for
+        "Model"); the rail button's tooltip says it too."""
         if area_id in self.areas:
             raise ValueError(f"area {area_id!r} is registered twice")
         # The page made in the stack, before its content is put in it (HOME-9: one reparent of the content).
-        page = (AreaPage(area_id, label, content, parent=self.stack) if content is not None or content_later
+        page = (AreaPage(area_id, title or label, content, parent=self.stack) if content is not None or content_later
                 else None)
-        area = Area(area_id, label, icon_name, order, page, bottom, action)
+        area = Area(area_id, label, icon_name, order, page, bottom, action, title)
         self.areas[area_id] = area
         if page is not None:
             self.stack.addWidget(page)
         # In its place among the areas of its group: a later area slots in.
         index = sum(1 for other in self.areas.values()
                     if other.bottom == bottom and other.order < order)
-        self.rail.add_area(area, keys, index)
+        self.rail.add_area(area, keys, index, title)
         return area
 
     def page(self, area_id: str) -> AreaPage:

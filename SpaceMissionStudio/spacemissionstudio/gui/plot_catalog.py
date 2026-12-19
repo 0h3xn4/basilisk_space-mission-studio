@@ -58,6 +58,7 @@ def _leaf_count(item: QTreeWidgetItem) -> int:
 
 ACCESS_TIMELINE = "@access_timeline"  # the catalog entry of the ground-station access timeline
 _NAME_ROLE = Qt.ItemDataRole.UserRole
+_TOPIC_ROLE = Qt.ItemDataRole.UserRole + 1  # a topic node's group (PLOT_GROUPS)
 
 
 class PlotCatalog(QWidget):
@@ -92,6 +93,7 @@ class PlotCatalog(QWidget):
         self.stack = EmptyStack(self.tree, self.empty_state)
         layout.addWidget(self.stack, 1)
         self._items: dict[str, QTreeWidgetItem] = {}
+        self._groups: tuple[str, ...] | None = None  # set_groups: the topics shown, None for all
         self._filling = False
         self._just_toggled: QTreeWidgetItem | None = None  # the tick box this click changed
 
@@ -127,6 +129,8 @@ class PlotCatalog(QWidget):
                 if item is None:
                     item = QTreeWidgetItem(parent if parent is not None else self.tree, [text])
                     item.setFlags(Qt.ItemFlag.ItemIsEnabled)
+                    if parent is None:
+                        item.setData(0, _TOPIC_ROLE, text)
                     nodes[key] = item
                 return item
 
@@ -187,6 +191,16 @@ class PlotCatalog(QWidget):
             self.tree.setCurrentItem(item)
             self.tree.scrollToItem(item)
 
+    def set_groups(self, groups=None) -> None:
+        """List only the plots of ``groups`` (of ``PLOT_GROUPS``: a
+        workspace's Results page, gui.workspace_kit.GroupPlotsPage); None,
+        every group."""
+        self._groups = tuple(groups) if groups is not None else None
+        self._filter(self.search.text())
+
+    def groups(self) -> tuple[str, ...] | None:
+        return self._groups
+
     # -- search ------------------------------------------------------------
 
     def _filter(self, text: str) -> None:
@@ -206,9 +220,19 @@ class PlotCatalog(QWidget):
             return shown
 
         for index in range(self.tree.topLevelItemCount()):
-            visit(self.tree.topLevelItem(index), "")
+            topic = self.tree.topLevelItem(index)
+            if self._groups is not None and topic.data(0, _TOPIC_ROLE) not in self._groups:
+                topic.setHidden(True)  # another workspace's plots
+                continue
+            visit(topic, "")
         if not self._items:
             self.empty_state.set_text(*_NO_PLOTS)
+        elif self._groups is not None and not any(
+                self.tree.topLevelItem(i).data(0, _TOPIC_ROLE) in self._groups
+                for i in range(self.tree.topLevelItemCount())):
+            names = " or ".join(group.lower() for group in self._groups)
+            self.empty_state.set_text(f"No {names} plots in this run", "The run recorded no series of this kind. "
+                                      "Results › Plots lists every plot of the run.")
         elif not self.visible_names():
             self.empty_state.set_text("No plot matches the search", "Every word must be in the plot's name, its "
                                       "code name or its group.", "Clear search")

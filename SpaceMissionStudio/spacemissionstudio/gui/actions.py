@@ -38,10 +38,13 @@ from collections.abc import Callable, Iterable, Iterator, Sequence
 from PySide6.QtGui import QAction, QIcon, QKeySequence
 from PySide6.QtWidgets import QWidget
 
-# The areas of the navigation rail (gui.shell), and "global" for commands
-# that belong to the whole window (the palette, undo, the panels).
-AREAS = ("home", "scenario", "run", "results", "budgets", "timeline", "reports", "thermal", "software", "settings", "help",
-         "global")
+# The areas of the navigation rail (gui.shell.RAIL_AREAS, then Settings and
+# Help), and "global" for commands that belong to the whole window (the
+# palette, undo, the panels). The five subject workspaces (model to comms,
+# workspaces review 2026-12) are areas already, so their commands have an
+# area before their workspace is on the rail.
+AREAS = ("home", "scenario", "run", "results", "budgets", "model", "orbit", "attitude", "power", "comms", "thermal",
+         "software", "timeline", "reports", "settings", "help", "global")
 
 Keys = Union[str, QKeySequence, QKeySequence.StandardKey]
 
