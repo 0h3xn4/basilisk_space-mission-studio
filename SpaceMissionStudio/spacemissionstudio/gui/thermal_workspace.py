@@ -40,21 +40,18 @@ solves** menu shows a solve of an earlier run again (:mod:`gui.thermal_solves`).
 
 from __future__ import annotations
 
-import weakref
 from collections.abc import Callable
 from dataclasses import dataclass
 
-import shiboken6
 from PySide6.QtCore import QTimer, Signal
-from PySide6.QtWidgets import (QHBoxLayout, QLabel, QMenu, QPushButton, QSizePolicy, QStackedWidget, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QMenu, QPushButton, QSizePolicy, QWidget
 
 from .badges import STATUS_ICONS
-from .data_table import DataTable, Row
-from .shared_tab import SharedTab
+from .data_table import Row
 from .theme import ICON_SIZE, SPACE, icon, set_role
-from .widgets import ComboBox, EmptyState, TabWidget, set_off_reason
+from .widgets import TabWidget, set_off_reason
 from .workspace_area import Workspace
+from .workspace_kit import NEEDS_FULL_ATTITUDE, BorrowedSectionPage, OverviewPage, orbit_only, state_row
 
 OVERVIEW_PAGE = "Overview"
 MODEL_PAGE = "Model"
@@ -73,7 +70,7 @@ THERMAL_TAB = "Thermal model"  # spacecraft_editor.THERMAL_TAB, the form's secti
 _HEADERS = ("Spacecraft", "State", "Nodes", "Conductors", "Radiative links", "Heaters", "Cases")
 _NUMERIC = (2, 3, 4, 5, 6)
 # The states of a spacecraft's thermal model, as the table says them.
-MODELLED, NO_MODEL, NEEDS_ATTITUDE = "Modelled", "No model", "Needs Full attitude"
+MODELLED, NO_MODEL, NEEDS_ATTITUDE = "Modelled", "No model", NEEDS_FULL_ATTITUDE
 
 
 
@@ -84,17 +81,16 @@ def model_rows(scenario) -> list[Row]:
     from ..thermal.cases import cases_of
 
     rows = []
-    orbit_only = getattr(scenario, "simulation_mode", "") == "orbit_only"
+    no_attitude = orbit_only(scenario)
     for spacecraft in scenario.spacecraft if scenario is not None else []:
         thermal = getattr(spacecraft, "thermal", None)
-        if orbit_only:
-            rows.append(Row([spacecraft.name, NEEDS_ATTITUDE, "", "", "", "", ""],
-                            tooltips={1: "Orbit only simulates no attitude, which the thermal cases are solved on. "
-                                         "Edit thermal model says how to switch."}, muted=frozenset({1})))
+        if no_attitude:
+            rows.append(state_row(spacecraft.name, NEEDS_ATTITUDE, len(_HEADERS),
+                                  "Orbit only simulates no attitude, which the thermal cases are solved on. "
+                                  "Edit thermal model says how to switch."))
             continue
         if thermal is None:
-            rows.append(Row([spacecraft.name, NO_MODEL, "", "", "", "", ""],
-                            tooltips={1: "Edit thermal model adds one."}, muted=frozenset({1})))
+            rows.append(state_row(spacecraft.name, NO_MODEL, len(_HEADERS), "Edit thermal model adds one."))
             continue
         cases = cases_of(thermal)
         rows.append(Row([spacecraft.name, MODELLED, str(len(thermal.nodes)),
@@ -106,147 +102,36 @@ def model_rows(scenario) -> list[Row]:
     return rows
 
 
-class ThermalModelsPage(QWidget):
-    """Each spacecraft's thermal model, and the way to edit it."""
-
-    edit_requested = Signal(str)  # a spacecraft's name
+class ThermalModelsPage(OverviewPage):
+    """Each spacecraft's thermal model, and the way to edit it (the kit's
+    Overview page: :class:`.workspace_kit.OverviewPage`)."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self._names: list[str] = []
-        layout = QVBoxLayout(self)
-        intro = QLabel("The thermal model of each spacecraft. Edit thermal model opens it under Model, then go "
-                       "down the list: Cases, Solve, Results, Studies.")
-        intro.setWordWrap(True)
-        set_role(intro, tone="secondary")
-        layout.addWidget(intro)
-        commands = QHBoxLayout()
-        self.edit_button = QPushButton("Edit thermal model")
-        self.edit_button.clicked.connect(self._on_edit)
-        commands.addWidget(self.edit_button)
-        commands.addStretch(1)
-        layout.addLayout(commands)
-        self.table = DataTable("The scenario has no spacecraft. Add one in Scenario › Spacecraft.")
-        self.table.set_single_pick()
-        self.table.row_chosen.connect(self._refresh_edit)
-        self.table.view.doubleClicked.connect(self._on_edit)
-        layout.addWidget(self.table, 1)
-        self.set_scenario(None)
+        super().__init__("The thermal model of each spacecraft. Edit thermal model opens it under Model, then go "
+                         "down the list: Cases, Solve, Results, Studies.", "Edit thermal model", _HEADERS, model_rows,
+                         _NUMERIC, open_tip=lambda name: f"Open the thermal model of {name} under Thermal › Model.",
+                         parent=parent)
+        self.edit_button = self.open_button
 
-    def set_scenario(self, scenario) -> None:
-        """The scenario shown (None: none, or one that does not validate)."""
-        picked = self.picked()
-        self._names = [sc.name for sc in scenario.spacecraft] if scenario is not None else []
-        self.table.set_table(_HEADERS, model_rows(scenario), numeric=_NUMERIC)
-        if self._names:
-            self.pick(picked if picked in self._names else self._names[0])
-        self._refresh_edit()
-
-    def picked(self) -> str | None:
-        row = self.table.chosen_row()
-        return self._names[row] if row is not None and row < len(self._names) else None
-
-    def pick(self, name: str) -> None:
-        if name in self._names:
-            self.table.view.selectRow(self._names.index(name))
-
-    def _refresh_edit(self, *_args) -> None:
-        set_off_reason(self.edit_button, self.picked() is not None,
-                       "Off: pick a spacecraft in the table." if self._names else "Off: the scenario has no spacecraft.")
-        if self.edit_button.isEnabled():
-            self.edit_button.setToolTip(f"Open the thermal model of {self.picked()} under Thermal › Model.")
-
-    def _on_edit(self, *_args) -> None:
-        name = self.picked()
-        if name is not None:
-            self.edit_requested.emit(name)
+    @property
+    def edit_requested(self):
+        """A spacecraft's name: open its thermal model (``open_requested``)."""
+        return self.open_requested
 
 
-def _alive(widget) -> bool:
-    """A Qt object whose C++ side still exists."""
-    return widget is not None and shiboken6.isValid(widget)
-
-
-class ThermalModelPage(QWidget):
+class ThermalModelPage(BorrowedSectionPage):
     """Thermal › Model and Cases: the picked spacecraft's thermal model
-    editor. ``holder`` is the place, without a tab bar, where the Scenario
-    Editor's Thermal model section shows here (:class:`ThermalWorkspace`
-    moves it in and out)."""
-
-    spacecraft_picked = Signal(str)
+    editor, the Scenario Editor's Thermal model section borrowed
+    (:class:`.workspace_kit.BorrowedSectionPage`). ``holder`` is the place,
+    without a tab bar, where it shows here."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self._names: list[str] = []
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(SPACE["sm"])
-        header = QHBoxLayout()
-        header.setSpacing(SPACE["sm"])
-        self.spacecraft_label = QLabel("Spacecraft")
-        header.addWidget(self.spacecraft_label)
-        self.spacecraft_combo = ComboBox()
-        self.spacecraft_combo.setSizeAdjustPolicy(ComboBox.SizeAdjustPolicy.AdjustToContents)
-        self.spacecraft_combo.setToolTip("The spacecraft whose thermal model Model and Cases edit")
-        self.spacecraft_label.setBuddy(self.spacecraft_combo)
-        self.spacecraft_combo.currentTextChanged.connect(self._on_picked)
-        header.addWidget(self.spacecraft_combo)
-        header.addStretch(1)
-        layout.addLayout(header)
-        self.stack = QStackedWidget()
-        self.empty_state = EmptyState("No spacecraft", "Add a spacecraft in Scenario › Spacecraft, then give it a "
-                                      "thermal model here.", "Add a spacecraft")
-        self.empty_state.button.setToolTip("Scenario › Spacecraft: add one there")
-        self.stack.addWidget(self.empty_state)
-        self.holder = TabWidget()
+        super().__init__(THERMAL_TAB, tip="The spacecraft whose thermal model Model and Cases edit", parent=parent)
+        self.spacecraft_label, self.spacecraft_combo = self.picker.label, self.picker.combo
         self.holder.setObjectName("thermalEditorHolder")
-        self.holder.tabBar().hide()  # one page: the list names its tabs
-        self.holder.setDocumentMode(True)
-        self.stack.addWidget(self.holder)
-        layout.addWidget(self.stack, 1)
-        self.set_names([])
+        self.empty_state.set_text("No spacecraft", "Add a spacecraft in Scenario › Spacecraft, then give it a "
+                                  "thermal model here.", "Add a spacecraft")
 
-    def set_names(self, names: list[str]) -> None:
-        """The scenario's spacecraft; the one picked stays when it is there
-        (renamed: the one at its place)."""
-        picked, old = self.picked(), self._names
-        if names == old:
-            return
-        if picked not in names and picked in old and len(names) == len(old):
-            picked = names[old.index(picked)]
-        self._names = list(names)
-        combo = self.spacecraft_combo
-        combo.blockSignals(True)
-        combo.clear()
-        combo.addItems(names)
-        if names:
-            combo.setCurrentIndex(names.index(picked) if picked in names else 0)
-        combo.blockSignals(False)
-        set_off_reason(combo, len(names) > 1, "The scenario has one spacecraft." if names else
-                       "Off: the scenario has no spacecraft.")
-        self.show_editor(bool(names) and self.stack.currentWidget() is self.holder)
-        if self.picked() != picked or not old:
-            self.spacecraft_picked.emit(self.picked())
-
-    def names(self) -> list[str]:
-        return list(self._names)
-
-    def picked(self) -> str:
-        return self.spacecraft_combo.currentText()
-
-    def pick(self, name: str) -> None:
-        if name in self._names:
-            self.spacecraft_combo.setCurrentIndex(self._names.index(name))
-
-    def show_editor(self, shown: bool) -> None:
-        """The editor, or the empty state that says there is no spacecraft."""
-        self.stack.setCurrentWidget(self.holder if shown and self._names else self.empty_state)
-
-    def _on_picked(self, name: str) -> None:
-        self.spacecraft_picked.emit(name)
-
-
-# -- the workflow strip (TC-08) ---------------------------------------------------------------------------------
 
 @dataclass(frozen=True)
 class Step:
@@ -470,19 +355,12 @@ class ThermalWorkspace(Workspace):
                                              titles=CASE_TAB_TITLES)
         # The strip sits above the pages, beside the list.
         self.strip = WorkflowStrip()
-        right = QWidget()
-        column = QVBoxLayout(right)
-        column.setContentsMargins(0, 0, 0, 0)
-        column.setSpacing(SPACE["sm"])
-        column.addWidget(self.strip)
-        column.addWidget(self.stack, 1)  # out of the splitter, into the column: the splitter drops it
-        self.splitter.insertWidget(1, right)
-        self.splitter.setStretchFactor(1, 1)
+        self.add_header(self.strip)
         self.strip.step_clicked.connect(self.show_step)
-        self._form_provider: Callable[[str], object] | None = None
-        self._editor_share: SharedTab | None = None
-        self._bound_form = None
-        self._bind_token = 0  # counts the bindings: a form deleted after its binding ended is not ours
+        self.model_page.bound.connect(self._on_editor_bound)
+        self.model_page.released.connect(self._on_editor_released)
+        self.model_page.form_gone.connect(self._on_editor_form_gone)
+        self.model_page.moved.connect(self.refresh_tab_bars)
         self._scenario = None
         self._problems = False
         self.models_page.edit_requested.connect(self.show_model)
@@ -505,7 +383,7 @@ class ThermalWorkspace(Workspace):
     def set_form_provider(self, provider: Callable[[str], object] | None) -> None:
         """``provider(name)``: spacecraft ``name``'s live form, built through
         its Thermal model section (ScenarioEditorWidget.thermal_form)."""
-        self._form_provider = provider
+        self.model_page.set_form_provider(provider)
 
     def set_scenario(self, scenario, problems: bool = False) -> None:
         """The scenario in the editor (None: none open, or with ``problems``
@@ -569,7 +447,7 @@ class ThermalWorkspace(Workspace):
     def _on_spacecraft_picked(self, name: str) -> None:
         if self.current_page() is self.model_page and self.isVisible():
             self._bind_editor()
-        elif self._bound_form is not None:
+        elif self.model_page.form() is not None:
             self.release_editor(forget=True)
         self.spacecraft_picked.emit(name)
 
@@ -577,32 +455,15 @@ class ThermalWorkspace(Workspace):
 
     def editor_form(self):
         """The spacecraft form whose Thermal model section Model shows, or None."""
-        return self._bound_form if self._editor_share is not None else None
+        return self.model_page.form()
 
     def _bind_editor(self) -> None:
         """Show the picked spacecraft's Thermal model section here."""
-        name = self.model_page.picked()
-        form = self._form_provider(name) if self._form_provider is not None and name else None
-        holder = self.model_page.holder
-        if form is not None and form is self._bound_form and self._editor_share is not None:
-            self._editor_share.move_to(holder)
-            self.model_page.show_editor(True)
-            self.refresh_tab_bars()
-            return
-        self.release_editor(forget=True)
-        tabs = getattr(form, "tabs", None)
-        index = next((i for i in range(tabs.count()) if tabs.tabText(i) == THERMAL_TAB), -1) if tabs else -1
-        if index < 0:
-            self.model_page.show_editor(False)
-            return
-        share = SharedTab(tabs.widget(index), THERMAL_TAB, [(tabs, index), (holder, 0)], parent=self)
-        share.moved.connect(self.refresh_tab_bars)
-        self._bind_token += 1
-        token, me = self._bind_token, weakref.ref(self)
-        form.destroyed.connect(lambda *_args: _alive(me()) and me()._form_gone(token))
-        self._bound_form, self._editor_share = form, share
-        share.move_to(holder)
-        self.model_page.show_editor(True)
+        self.model_page.bind()
+        self.refresh_tab_bars()
+
+    def _on_editor_bound(self, form) -> None:
+        """A new form's section shows here: Model's nodes show its tabs."""
         group_tabs = getattr(getattr(form, "thermal_group", None), "tabs", None)
         if group_tabs is not None:
             for i in range(group_tabs.count()):  # a tab the editor gained (the mesh workbench): a node of Model
@@ -619,35 +480,15 @@ class ThermalWorkspace(Workspace):
         """The Thermal model section back in its spacecraft form (another
         area is shown: the Scenario Editor and the Problems panel find it
         there). ``forget``: and end the binding."""
-        share, form = self._editor_share, self._bound_form
-        if share is None:
-            return
-        if form is not None and shiboken6.isValid(form):
-            share.move_to(form.tabs)
-        if forget:
-            share.forget()
-            share.deleteLater()
-            self._editor_share = self._bound_form = None
-            self._bind_token += 1
-            self.set_tabs(self.model_page, None)
+        self.model_page.release(forget)
         self.refresh_tab_bars()
 
-    def _form_gone(self, token: int) -> None:
+    def _on_editor_released(self) -> None:
+        self.set_tabs(self.model_page, None)
+
+    def _on_editor_form_gone(self) -> None:
         """The bound form is being deleted (built again after an edit made
-        outside it, Undo): the section here was its own and goes too; the
-        new form's comes when Model shows."""
-        if token != self._bind_token or not _alive(self.model_page):
-            return  # not ours, or the window is being deleted
-        share, holder = self._editor_share, self.model_page.holder
-        self._editor_share = self._bound_form = None
-        self._bind_token += 1
-        if _alive(share):
-            page = share.widget
-            share.forget(only=holder)
-            if shiboken6.isValid(page) and holder.indexOf(page) >= 0:
-                holder.removeTab(holder.indexOf(page))
-                page.deleteLater()
-            share.deleteLater()
+        outside it, Undo): the new form's section comes when Model shows."""
         self.set_tabs(self.model_page, None)
         if self.current_page() is self.model_page and self.isVisible():
             QTimer.singleShot(0, self, self._bind_editor)

@@ -104,8 +104,8 @@ def test_the_budgets_area_follows_results_with_its_four_pages(window):
     """Budgets is after Results in the rail, Ctrl+5 (B-11), with Equipment,
     Power, Mass and Propellant; the propellant budget moved there from
     Run › Budget (Q3) and Analyses › Budget shows it there."""
-    assert [area_id for area_id, _icon, _label in window._AREAS] == [
-        "home", "scenario", "run", "results", "budgets", "timeline", "reports", "thermal", "software"]
+    assert [area.id for area in window.shell.page_areas()] == [
+        "home", "scenario", "run", "results", "budgets", "thermal", "software", "timeline", "reports", "settings"]
     action = window.commands.action("go.budgets")
     assert action.shortcut().toString() == "Ctrl+5"
     assert window.shell.rail.buttons["budgets"].toolTip() == "Budgets (Ctrl+5)"
