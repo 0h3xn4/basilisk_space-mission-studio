@@ -85,7 +85,7 @@ def test_the_areas_and_what_they_hold(window):
     Help opens the manual; Explain is the
     Scenario tree's first node, Overview (M4b)."""
     assert [area.label for area in window.shell.page_areas()] == [
-        "Home", "Scenario", "Run", "Results", "Budgets", "Model", "Comms", "Thermal", "Software", "Timeline",
+        "Home", "Scenario", "Run", "Results", "Budgets", "Model", "Attitude", "Comms", "Thermal", "Software", "Timeline",
         "Exports", "Settings"]
     assert window.shell.page("comms").content is window.comms_workspace
     assert window.shell.areas["help"].page is None and window.shell.areas["help"].action is window.manual_action

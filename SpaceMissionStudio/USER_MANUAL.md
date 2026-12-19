@@ -465,9 +465,10 @@ top to bottom:
 | **Run** | Start a run and see the runs of the scenario ([chapter 6](#6-run-a-simulation)) | `Ctrl+3` |
 | **Results** | Read the results of a run ([chapter 7](#7-read-the-results)) | `Ctrl+4` |
 | **Budgets** | The budgets of a spacecraft, without a run ([The budgets of a spacecraft](#the-budgets-of-a-spacecraft)) | `Ctrl+5` |
+| **Attitude** | Each spacecraft's attitude, the pointing budget and the control margins ([The pointing error budget](#the-pointing-error-budget), [Control margins](#control-margins)) | `Ctrl+Shift+3` |
 | **Comms** | Communications: the radio of each spacecraft, the ground stations, the links and the link budget ([The Comms area](#the-comms-area)) | `Ctrl+Shift+5` |
 | **Thermal** | The thermal model of each spacecraft and the thermal analysis ([Thermal analysis](#thermal-analysis)) | `Ctrl+8` |
-| **Software** | The flight software: its export, the SIL runs and the control margins ([chapter 16](#16-flight-software-and-software-in-the-loop)) | `Ctrl+9` |
+| **Software** | The flight software: its export and the SIL runs ([chapter 16](#16-flight-software-and-software-in-the-loop)) | `Ctrl+9` |
 | **Timeline** | The passes, eclipses, burns and mode changes of a run ([The Timeline](#the-timeline)) | `Ctrl+6` |
 | **Exports** | Where each export is made | `Ctrl+7` |
 | **Settings** | The look of the app, the reference data, the network, the layout and the keys ([Settings](#settings)) | `Ctrl+,` |
@@ -3836,17 +3837,23 @@ With more than one spacecraft, choose one at the top.
 | **Equipment** | Tables of the equipment list and, in tabs below it, the power modes, the system modes and the power settings, which you edit |
 | **Power** | The power budget for each system mode |
 | **Mass** | The mass budget |
-| **Pointing** | The pointing error budget ([The pointing error budget](#the-pointing-error-budget)) |
 | **Propellant** | The delta-V and propellant budget ([The delta-V and propellant budget](#the-delta-v-and-propellant-budget)) |
 
 ### The pointing error budget
 
-**Budgets › Pointing** (the tab after **Mass**) holds the pointing error
-budget of a spacecraft. It tells how far the spacecraft can point from
-its target and with what probability:
+**Attitude › Pointing budget** holds the pointing error budget of a
+spacecraft (it was **Budgets › Pointing** before). The budget tells how
+far the spacecraft can point from its target and with what probability:
 
 - from where it must point (performance);
 - from where it believes that it points (knowledge).
+
+The **Overview** of the **Attitude** area (`Ctrl+Shift+3`) shows each
+spacecraft's guidance mode, actuators, sensors and pointing budget status. **Open pointing budget**
+opens the budget of the spacecraft that you pick. **Edit attitude
+control** opens its attitude control in the **Scenario** area. **Control
+margins** shows what the attitude gains give and the gain and delay
+margins of the loop ([Control margins](#control-margins)).
 
 It needs no run. The ideas are the public ideas of the ECSS control
 performance standard (ECSS-E-ST-60-10C), in the words of this app. Each
@@ -4086,13 +4093,12 @@ does the same sweep in Python.
 ### Exporting the flight software
 
 The **Software** area on the navigation rail (`Ctrl+9`) holds the
-flight software. Its list at the left has three pages:
+flight software. Its list at the left has two pages:
 
 | Page | What it holds |
 |---|---|
 | **Projects** | A card for each spacecraft: the export of its flight software and its state |
 | **SIL runs** | The SIL runs of this session, newest first, and the comparison of the run that you pick |
-| **Control margins** | What the attitude gains give, and the gain and delay margins of the loop ([Control margins](#control-margins)) |
 
 The **Projects** page writes
 the attitude flight software of a spacecraft as a standalone C project.
@@ -4368,7 +4374,7 @@ or barely damped.
 
 To find the gain margin and the delay margin of the loop, do these steps:
 
-1. Go to **Software › Control margins** (`Ctrl+9`).
+1. Go to **Attitude › Control margins** (`Ctrl+Shift+3`).
 2. Pick the spacecraft. The read-out and the predicted margins show at
    once.
 3. Optionally, change the range of the gains to try (**Gains from** and

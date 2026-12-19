@@ -25,9 +25,6 @@ features in one place, with the side list of :mod:`gui.workspace_area`
   comparison of the one picked (:class:`.sil_comparison_widget.SilComparisonWidget`).
   A SIL run still starts from Run in SIL mode (one Run, ux-audit U-18):
   **Prepare a SIL run** opens it.
-* **Control margins**: what a spacecraft's attitude gains give and the
-  gain and delay margins of its loop (:class:`.control_margins_page.ControlMarginsPage`,
-  42 review I42-02, I42-03).
 
 Build, Tests and Report (the firmware-in-the-loop plan, decision FIL-6)
 come as further pages.
@@ -47,7 +44,6 @@ from .workspace_area import Workspace
 
 PROJECTS_PAGE = "Projects"
 SIL_RUNS_PAGE = "SIL runs"
-CONTROL_MARGINS_PAGE = "Control margins"
 _HEADERS = ("Finished (UTC)", "Spacecraft", "Outcome", "Steps", "Dropped steps")
 _NUMERIC = (3, 4)
 _LISTED_ROWS = 6  # the run list's height in rows before it scrolls
@@ -171,7 +167,8 @@ class SilRunsPage(QWidget):
 
 
 class SoftwareWorkspace(Workspace):
-    """The Software area's pages: Projects, SIL runs and Control margins."""
+    """The Software area's pages: Projects and SIL runs (Control margins are
+    in the Attitude area, decision AW-6)."""
 
     def __init__(self, flight_software_widget, parent: QWidget | None = None) -> None:
         super().__init__("Software", parent)
@@ -180,7 +177,3 @@ class SoftwareWorkspace(Workspace):
         flight_software_widget.sil_result.connect(self.sil_runs_page.add_run)
         self.projects_item = self.add_page(PROJECTS_PAGE, flight_software_widget)
         self.sil_runs_item = self.add_page(SIL_RUNS_PAGE, self.sil_runs_page)
-        from .control_margins_page import ControlMarginsPage
-
-        self.control_margins_page = ControlMarginsPage()
-        self.control_margins_item = self.add_page(CONTROL_MARGINS_PAGE, self.control_margins_page)

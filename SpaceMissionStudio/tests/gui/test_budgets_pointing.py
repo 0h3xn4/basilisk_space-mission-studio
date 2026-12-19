@@ -110,12 +110,12 @@ def _with_pointing(pointing=None, template=fx.STARTER) -> dict:
 def window(unopened, tmp_path):
     """The window with the budgets fixture and :data:`POINTING` open, on Budgets › Pointing."""
     _open(unopened, tmp_path, _with_pointing())
-    unopened.show_view(unopened.budgets_views.pointing_page)
+    unopened.show_view(unopened.attitude_workspace.pointing_page)
     return unopened
 
 
 def _page(window):
-    return window.budgets_views.pointing_page
+    return window.attitude_workspace.pointing_page
 
 
 def _pointing(window):
@@ -142,10 +142,9 @@ def test_the_pointing_tab_follows_mass_and_offers_to_add_a_budget(unopened, tmp_
     without a pointing budget says so, with its one action; added, each
     table shows its own empty state with its primary action."""
     _open(unopened, tmp_path, fx.scenario_data())
-    views = unopened.budgets_views
-    assert [views.tabText(i) for i in range(4)] == ["Equipment", "Power", "Mass", "Pointing"]
+    views = unopened.attitude_workspace  # Attitude › Pointing budget since slice A-1 (was Budgets › Pointing)
     unopened.show_view(views.pointing_page)
-    assert unopened.top_bar.breadcrumb_label.text() == "Budgets › Pointing"
+    assert unopened.top_bar.breadcrumb_label.text() == "Attitude and pointing › Pointing budget"
     page = _page(unopened)
     assert page.stack.currentWidget() is page.empty_state
     assert page.empty_state.title_label.text() == "No pointing budget"
@@ -173,7 +172,7 @@ def test_a_spacecraft_without_a_budgets_section_gets_only_a_pointing_budget(unop
     data = fx.scenario_data()
     del data["spacecraft"][0]["budgets"]
     _open(unopened, tmp_path, data)
-    unopened.show_view(unopened.budgets_views.pointing_page)
+    unopened.show_view(unopened.attitude_workspace.pointing_page)
     _page(unopened).empty_state.button.click()
     section = unopened.scenario_editor.draft_scenario().spacecraft[0].budgets
     assert section.pointing is not None and section.buses == [] and section.distribution_loss is None
@@ -363,7 +362,7 @@ def test_add_scenario_sensors_adds_each_sensor_s_noise_with_its_source(unopened,
     nothing."""
     data = _with_pointing({}, template=fx.MODEL_TEMPLATE)
     _open(unopened, tmp_path, data)
-    unopened.show_view(unopened.budgets_views.pointing_page)
+    unopened.show_view(unopened.attitude_workspace.pointing_page)
     page = _page(unopened)
     assert page.contributors_table.empty.text().count("Add Scenario Sensors") == 0  # the second button, not text
     sensors_button = next(b for b in page.contributors_table.buttons if b.defaultAction() is page.add_sensors_action)
@@ -384,7 +383,7 @@ def test_add_scenario_sensors_adds_each_sensor_s_noise_with_its_source(unopened,
 
 def test_the_empty_contributor_list_offers_the_scenario_sensors_too(unopened, tmp_path):
     _open(unopened, tmp_path, _with_pointing({}, template=fx.MODEL_TEMPLATE))
-    unopened.show_view(unopened.budgets_views.pointing_page)
+    unopened.show_view(unopened.attitude_workspace.pointing_page)
     from PySide6.QtWidgets import QPushButton
 
     empty = _page(unopened).contributors_table.empty
@@ -400,7 +399,7 @@ def test_add_wheel_jitter_adds_each_wheel_s_imbalance_jitter_once(unopened, tmp_
     from spacemissionstudio.engine import wheel_jitter
 
     _open(unopened, tmp_path, _with_pointing({}, template=fx.MODEL_TEMPLATE))
-    unopened.show_view(unopened.budgets_views.pointing_page)
+    unopened.show_view(unopened.attitude_workspace.pointing_page)
     page = _page(unopened)
     button = next(b for b in page.contributors_table.buttons if b.defaultAction() is page.add_wheel_jitter_action)
     button.click()
@@ -531,7 +530,7 @@ def test_the_time_between_attitude_fixes_goes_into_the_scenario_and_gives_a_gyro
     about each axis, and the source names the rule."""
     data = _with_pointing({}, template=fx.MODEL_TEMPLATE)
     _open(unopened, tmp_path, data)
-    unopened.show_view(unopened.budgets_views.pointing_page)
+    unopened.show_view(unopened.attitude_workspace.pointing_page)
     page = _page(unopened)
     assert page.fix_interval_edit.text() == "" and page.fix_interval_edit.placeholderText() == "TBD"
     assert page.fix_interval_edit.accessibleName() == "Time between attitude fixes [s]"

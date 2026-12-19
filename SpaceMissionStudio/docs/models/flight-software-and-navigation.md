@@ -55,7 +55,7 @@ as its header says (`[1/s]`). The app shows it as
 ## What the gains give: frequency, damping and settling
 
 K and P alone do not say how fast or how damped the loop is. The
-spacecraft's page (**Attitude control** › Control gains) and **Software ›
+spacecraft's page (**Attitude control** › Control gains) and **Attitude ›
 Control margins** show what they give about each body axis (42 review
 I42-02, `engine.control_gains`).
 
@@ -87,7 +87,7 @@ the settling time within 5 %.
 
 ## Control margins: gain and delay
 
-**Software › Control margins** › Run the test finds the gain margin and
+**Attitude › Control margins** › Run the test finds the gain margin and
 the delay margin of a spacecraft's attitude loop. The command
 `control-margins` does the same (42 review I42-03,
 `analyses.control_margins`). The method is the classic one: make the loop
