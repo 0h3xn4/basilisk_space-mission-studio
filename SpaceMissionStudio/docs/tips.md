@@ -96,8 +96,8 @@ keys. **Exports › All exports** lists each export and where you make it.
 | File | Format | Where in the app, and the command |
 |---|---|---|
 | Scenario | JSON (`.json`) | **File › Open...** (`Ctrl+O`); every command |
-| TLE | Two lines of text, pasted | The spacecraft dialog, **Orbit / mass** |
-| Orbit messages | CCSDS OPM, OMM (KVN text) | The spacecraft dialog, **Orbit / mass › Import CCSDS OPM/OMM...**; `ccsds-import` |
+| TLE | Two lines of text, pasted | The spacecraft dialog, **Orbit** |
+| Orbit messages | CCSDS OPM, OMM (KVN text) | The spacecraft dialog, **Orbit › Import CCSDS OPM/OMM...**; `ccsds-import` |
 | Orbit messages to check | CCSDS OPM, OMM, OEM (KVN text) | **Tools › Check a CCSDS file...**; `ccsds-validate` |
 | Space weather | CelesTrak CSV or TXT | **Reference data** window, **Import file...**; **Scenario › Environment** |
 | Solar activity prediction | NASA MSFC table (`.txt`) | **Scenario › Environment** |

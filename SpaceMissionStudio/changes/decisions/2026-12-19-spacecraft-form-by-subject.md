@@ -1,0 +1,44 @@
+## The spacecraft form cut by subject (workspaces review W0-1, 2026-12-19)
+
+Burki approved the cut with the workspaces review's card ("All five,
+Budgets folded in", decision D-3). The sections and their groups are the
+review's table (`reviews/workspaces-2026-12.md` §5.0).
+
+- **SF-1. One build step per section, in an order of their own.** The
+  sections are built Orbit, Mass and drag, Sensors and actuators,
+  Attitude, Navigation, Power, Communications, Orbit control and
+  propulsion, 3D model, Thermal model; the tabs show the review's order.
+  Showing a section builds the ones before it in the build order.
+  Rationale: Attitude reads the inertia (Mass and drag) and the wheels
+  (Sensors and actuators), and each page stays complete when it is built,
+  so `section_built` still comes once per page.
+- **SF-2. Comms pointing refreshes the Attitude hint.** It is built after
+  Attitude; until then the hint takes it as off, and it refreshes the
+  hint when it is built and when it is ticked. The hint now names
+  "Comms pointing (Communications section)". Rationale: comms pointing
+  is a subject of Communications in the review, and the hint keeps the
+  link to the FSW mode it replaces.
+- **SF-3. Name stays on Orbit, the first section.** Dry mass goes to Mass
+  and drag. Rationale: the page opens on Orbit, and a problem with the
+  name opens the first section as before.
+- **SF-4. Orbit only hides comms pointing and the navigation errors.**
+  They were on the hidden Attitude control section; their sections are
+  shown in Orbit only now, so the groups are hidden (and stay off) there.
+  Power shows "Power needs the attitude" with **Switch to Full attitude**,
+  as Thermal model does (TH-03). Rationale: no section is a blank page,
+  and nothing that Orbit only cannot run becomes visible.
+- **SF-5. Magnetic momentum management goes with momentum dumping to
+  Attitude.** The review's table names only momentum dumping; the two are
+  the alternatives for unloading the wheels. The gravity-gradient tick
+  stays in the inertia group (Mass and drag). Rationale: one place for
+  wheel unloading; the inertia group is where the torque's input is.
+- **SF-6. The places in texts follow the sections.** Tooltips, messages,
+  the flight-software export's TRACEABILITY.md, the bundled templates'
+  descriptions (07, 23, 26, 27) and the user manual name the new
+  sections. `tests/test_place_names.py` now also rejects the old section
+  names. The golden files do not change (the descriptions are not in
+  them).
+- **SF-7. The spacecraft dialog is at most 90 % of the screen wide.** Ten
+  tabs make the tab bar about 1020 px; past that width the bar scrolls.
+  Rationale: the dialog still opens with every tab label in view on a
+  1280 px screen, and never wider than the screen.

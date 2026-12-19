@@ -55,7 +55,7 @@ as its header says (`[1/s]`). The app shows it as
 ## What the gains give: frequency, damping and settling
 
 K and P alone do not say how fast or how damped the loop is. The
-spacecraft's page (**Attitude control** › Control gains) and **Software ›
+spacecraft's page (**Attitude** › Control gains) and **Software ›
 Control margins** show what they give about each body axis (42 review
 I42-02, `engine.control_gains`).
 

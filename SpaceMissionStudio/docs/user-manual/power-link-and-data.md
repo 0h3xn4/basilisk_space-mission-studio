@@ -3,8 +3,9 @@
 Add a solar panel and a battery, a downlink to a ground station, and
 instruments that fill an onboard memory.
 
-All three are groups on the spacecraft's
-**Power / propulsion / link budget** page. The power budget needs
+The power budget is a group on the spacecraft's **Power** page; the
+radio link and the data handling are groups on its **Communications**
+page. The power budget needs
 **Full attitude**, because the power depends on where the spacecraft
 points. An antenna pattern other than **Fixed gain** needs it too.
 
@@ -66,7 +67,7 @@ sources and flight data to choose a rate from are in
 
 1. Add a ground station: click **Ground stations** in the scenario tree,
    then **Add**.
-2. On the spacecraft's **Power / propulsion / link budget** page, tick
+2. On the spacecraft's **Communications** page, tick
    **Downlink RF link budget**.
 3. Set **TX power [W]**, **Carrier frequency [GHz]**,
    **Data rate [Mbit/s]** and **TX antenna gain [dBi]**.
@@ -104,7 +105,7 @@ Add `--explain` to see how each value was computed
 ([Use the command line](command-line.md)).
 
 To point the antenna at the station during the passes, use the
-**Attitude control** page. Tick
+**Communications** page. Tick
 **Comms pointing: Sun-pointing, ground station when in view** there
 (template **19**).
 
@@ -128,7 +129,7 @@ Berlin.
 
 ## Thermal sensor
 
-A `thermal` sensor on the **Sensors / actuators** page models a
+A `thermal` sensor on the **Sensors and actuators** page models a
 component on an outer face. It becomes warm in sunlight and cool in
 eclipse (template **20**). For a full thermal model, see
 [Thermal analysis](thermal.md).

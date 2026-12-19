@@ -5,12 +5,12 @@ add the torques that disturb it.
 
 **Before you start:** set **Simulation mode** to **Full attitude** on
 the **General** page. In **Orbit only**, a spacecraft has a position but
-no orientation, and the pages **Sensors / actuators** and
-**Attitude control** are not shown.
+no orientation, and the pages **Attitude** and **Sensors and
+actuators** are not shown.
 
 ## Choose where it points
 
-1. Open the spacecraft's **Attitude control** page in the scenario tree.
+1. Open the spacecraft's **Attitude** page in the scenario tree.
 2. Choose the **FSW mode**:
 
    | FSW mode | Code | Points |
@@ -35,11 +35,11 @@ the app calculated them. A gain that you tick is used as you type it.
 For a spacecraft that points at the Sun and turns to a ground station
 during each pass, do not choose an FSW mode. Tick
 **Comms pointing: Sun-pointing, ground station when in view** on the
-same page (template **19**).
+**Communications** page (template **19**).
 
 ## Add sensors and actuators
 
-1. Open the spacecraft's **Sensors / actuators** page.
+1. Open the spacecraft's **Sensors and actuators** page.
 2. Click **Add** and choose the kind of device:
 
    | Kind | Devices |
@@ -95,7 +95,7 @@ state, so there the faults change the readings only.
 ## Unload the wheels
 
 The momentum of the wheels slowly increases. Two groups on the
-**Power / propulsion / link budget** page unload them. Use one or the
+**Attitude** page unload them. Use one or the
 other, not both:
 
 | Group | How | Template |
@@ -107,15 +107,15 @@ other, not both:
 
 | Disturbance | Where | Template |
 |---|---|---|
-| **Enable gravity gradient torque** | **Orbit / mass** page | **10** |
-| **Surface facets (attitude-dependent drag / SRP)**: drag and solar pressure that depend on the attitude and can turn the spacecraft | **Orbit / mass** page. A 3D model of the spacecraft can make them, with its mass properties ([`model`](command-line.md#3d-models)) | **21** |
-| **Flexible solar arrays** that swing when the spacecraft turns | **Orbit / mass** page | **27** |
+| **Enable gravity gradient torque** | **Mass and drag** page | **10** |
+| **Surface facets (attitude-dependent drag / SRP)**: drag and solar pressure that depend on the attitude and can turn the spacecraft | **Mass and drag** page. A 3D model of the spacecraft can make them, with its mass properties ([`model`](command-line.md#3d-models)) | **21** |
+| **Flexible solar arrays** that swing when the spacecraft turns | **Power** page | **27** |
 
 ## Make the navigation imperfect
 
 By default, the flight software gets the true state.
 
-1. On the **Attitude control** page, tick
+1. On the **Navigation** page, tick
    **Navigation error (what the flight software is told)**.
 2. Set the errors: a bounded random-walk error on the attitude, the
    rate, the Sun heading, the position and the velocity.

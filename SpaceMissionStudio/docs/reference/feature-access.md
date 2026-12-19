@@ -144,18 +144,18 @@ targets from a CSV or GeoJSON file.
 | Walker constellation | Tools › Scenario › Generate Walker constellation... (`scenario.generate_constellation`) | [Orbit keeping and formations](../user-manual/orbit-keeping-and-formations.md) | `tests/gui/test_constellation_dialog.py` | Fixed (FA-3) |
 | Phasing formation | Tools › Scenario › Generate phasing formation... (`scenario.generate_phasing_formation`) | [§13](../../USER_MANUAL.md#formation-control-laws) | `tests/gui/test_phasing_formation_dialog.py` | Fixed (FA-3) |
 | ROE formation | Tools › Scenario › Generate ROE formation... (`scenario.generate_roe_formation`) | [§13](../../USER_MANUAL.md#formations-in-relative-orbital-elements) | `tests/gui/test_roe_formation_dialog.py` | Fixed (FA-3) |
-| Orbit (Keplerian, Cartesian, TLE, mean elements, halo or Lyapunov orbit around L1 or L2) | **Scenario › Spacecraft › (name) › Orbit / mass** | [§12](../../USER_MANUAL.md#spacecraft) | `tests/gui/test_orbit_ic_widget.py` | OK |
-| Orbit from a CCSDS OPM or OMM | **Orbit / mass** › Import CCSDS OPM/OMM... | [Orbit files](../user-manual/orbit-files.md) | `tests/gui/test_ccsds_gui.py::test_an_import_on_a_spacecraft_page_reaches_the_scenario` | OK |
-| Sensors and actuators, faults | **Sensors / actuators** | [Attitude and hardware](../user-manual/attitude-and-hardware.md) | `tests/gui/test_sensor_actuator_editor.py` | OK |
-| Attitude control and the flight software mode | **Attitude control** | [Attitude and hardware](../user-manual/attitude-and-hardware.md) | `tests/gui/test_spacecraft_editor.py` | OK |
-| Navigation error | **Attitude control** › Navigation error | [§12](../../USER_MANUAL.md#navigation-error) | `tests/gui/test_spacecraft_editor.py` | OK |
-| Power, propulsion, RF link, antenna pattern | **Power / propulsion / link budget** | [Power, link and data](../user-manual/power-link-and-data.md) | `tests/gui/test_spacecraft_editor.py` | OK |
-| Data handling and downlink | **Power / propulsion / link budget** › Data handling | [§14](../../USER_MANUAL.md#data-handling-and-the-downlink) | `tests/gui/test_data_handling_editor.py` | OK |
-| Flexible solar arrays | **Orbit / mass** › Flexible solar arrays | [§12](../../USER_MANUAL.md#flexible-solar-arrays) | `tests/gui/test_solar_array_editor.py` | OK |
-| Station keeping and formation control | **Power / propulsion / link budget** (optional groups) | [§13](../../USER_MANUAL.md#formation-control-laws) | `tests/gui/test_roe_formation_editor.py` | OK |
-| Optical navigation | **Power / propulsion / link budget** › Optical navigation | [§13](../../USER_MANUAL.md#optical-navigation) | `tests/gui/test_optical_navigation_editor.py` | OK |
-| Small bodies and landmarks | **Scenario › Environment**; **Power / propulsion / link budget** › Landmark navigation | [§13](../../USER_MANUAL.md#small-bodies-and-landmark-navigation) | `tests/gui/test_small_body_editors.py` | OK |
-| AD10 budget inputs | **Budget (AD10)** | [Lifetime and budget](../user-manual/lifetime-and-budget.md) | `tests/gui/test_budget_widget.py` | OK |
+| Orbit (Keplerian, Cartesian, TLE, mean elements, halo or Lyapunov orbit around L1 or L2) | **Scenario › Spacecraft › (name) › Orbit** | [§12](../../USER_MANUAL.md#spacecraft) | `tests/gui/test_orbit_ic_widget.py` | OK |
+| Orbit from a CCSDS OPM or OMM | **Orbit** › Import CCSDS OPM/OMM... | [Orbit files](../user-manual/orbit-files.md) | `tests/gui/test_ccsds_gui.py::test_an_import_on_a_spacecraft_page_reaches_the_scenario` | OK |
+| Sensors and actuators, faults | **Sensors and actuators** | [Attitude and hardware](../user-manual/attitude-and-hardware.md) | `tests/gui/test_sensor_actuator_editor.py` | OK |
+| Attitude control and the flight software mode | **Attitude** | [Attitude and hardware](../user-manual/attitude-and-hardware.md) | `tests/gui/test_spacecraft_editor.py` | OK |
+| Navigation error | **Navigation** › Navigation error | [§12](../../USER_MANUAL.md#navigation-error) | `tests/gui/test_spacecraft_editor.py` | OK |
+| Power, propulsion, RF link, antenna pattern | **Power** (power system); **Orbit control and propulsion**; **Communications** (RF link, antenna pattern) | [Power, link and data](../user-manual/power-link-and-data.md) | `tests/gui/test_spacecraft_editor.py` | OK |
+| Data handling and downlink | **Communications** › Data handling | [§14](../../USER_MANUAL.md#data-handling-and-the-downlink) | `tests/gui/test_data_handling_editor.py` | OK |
+| Flexible solar arrays | **Power** › Flexible solar arrays | [§12](../../USER_MANUAL.md#flexible-solar-arrays) | `tests/gui/test_solar_array_editor.py` | OK |
+| Station keeping and formation control | **Orbit control and propulsion** (optional groups) | [§13](../../USER_MANUAL.md#formation-control-laws) | `tests/gui/test_roe_formation_editor.py` | OK |
+| Optical navigation | **Navigation** › Optical navigation | [§13](../../USER_MANUAL.md#optical-navigation) | `tests/gui/test_optical_navigation_editor.py` | OK |
+| Small bodies and landmarks | **Scenario › Environment**; **Navigation** › Landmark navigation | [§13](../../USER_MANUAL.md#small-bodies-and-landmark-navigation) | `tests/gui/test_small_body_editors.py` | OK |
+| AD10 budget inputs | **Orbit control and propulsion** › Delta-V and propellant budget inputs | [Lifetime and budget](../user-manual/lifetime-and-budget.md) | `tests/gui/test_budget_widget.py` | OK |
 
 ## 3D model
 
@@ -396,7 +396,7 @@ result in another way. No command is CLI only (FA-15).
 | `gaseous-attenuation` | `--fetch` `--import` | Tools › Reference Data... › Download..., Import... | `tests/test_gaseous_attenuation.py` | OK |
 | `ccsds-validate` | none | Tools › Check a CCSDS file... | `tests/test_ccsds_files.py` | OK |
 | `ccsds-export` | `--out` | File › Export orbits as CCSDS... | `tests/test_ccsds_files.py` | OK |
-| `ccsds-import` | `--spacecraft` `--set-epoch` `--out` | **Orbit / mass** › Import CCSDS OPM/OMM... (asks before it moves the scenario epoch) | `tests/gui/test_ccsds_gui.py` | OK |
+| `ccsds-import` | `--spacecraft` `--set-epoch` `--out` | **Orbit** › Import CCSDS OPM/OMM... (asks before it moves the scenario epoch) | `tests/gui/test_ccsds_gui.py` | OK |
 | `idm-info` | `--configuration` `--body-element` | 3D Model... › Import IDM-CIC model... (the dialog lists the elements and configurations) | `tests/test_idm_import.py` | OK |
 | `idm-import` | `--spacecraft` `--configuration` `--stowed-configuration` `--body-element` `--apply-facets` `--origin` `--devices` `--bus-load` `--solar-panels` `--property-map` `--battery` `--budgets` `--out` | 3D Model... › Import IDM-CIC model...: each option in the dialog | `tests/gui/test_idm_import_dialog.py` | OK |
 | `export-fsw` | `--spacecraft` `--out` `--steps` `--overwrite` `--record` | **Software › Projects** › Export... (recorded in the scenario) | `tests/gui/test_fsw_workbench_widget.py` | OK |
