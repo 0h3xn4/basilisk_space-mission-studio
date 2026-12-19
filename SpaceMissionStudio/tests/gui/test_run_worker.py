@@ -537,26 +537,31 @@ def _written_runs(archive) -> int:
     the file is there (and ``monte_carlo_results.finished_cases`` counts
     it) while it is
     still being written. A file is complete when its whole gzip stream,
-    end marker and checksum included, reads back. Nothing is unpickled."""
+    end marker and checksum included, reads back, and holds something. Just
+    after the controller opens it, the file is still empty (the gzip header
+    waits in the writer's buffer), and Python's gzip reads an empty file as
+    an empty stream without an error: counted as complete, a cancel then left
+    no run and no summary (CI, Windows, 2026-12-19). Nothing is unpickled."""
     import gzip
     import zlib
 
     complete = 0
     for path in archive.glob("run*.data"):
+        size = 0
         try:
             with gzip.open(path) as stream:
-                while stream.read(1 << 20):
-                    pass
+                while chunk := stream.read(1 << 20):
+                    size += len(chunk)
         except (OSError, EOFError, zlib.error):  # not complete yet
             continue
-        complete += 1
+        complete += size > 0
     return complete
 
 
 def test_a_run_file_still_being_written_is_not_counted_as_written(tmp_path):
-    """The cause of the cancel test's flake, without a batch: a run file
-    whose gzip stream is not closed yet is there for ``finished_cases``
-    but not complete; once closed it is both."""
+    """The causes of the cancel test's flakes, without a batch: a run file
+    just opened (still empty) or whose gzip stream is not closed yet is
+    there for ``finished_cases`` but not complete; once closed it is both."""
     import gzip
     import os
 
@@ -564,6 +569,9 @@ def test_a_run_file_still_being_written_is_not_counted_as_written(tmp_path):
 
     with open(tmp_path / "run0.data", "wb") as raw:
         stream = gzip.GzipFile(fileobj=raw, mode="wb")
+        assert (tmp_path / "run0.data").stat().st_size == 0  # the header waits in the buffer
+        assert monte_carlo_results.finished_cases(tmp_path) == 1
+        assert _written_runs(tmp_path) == 0  # an empty file reads as an empty gzip stream
         stream.write(os.urandom(200_000))  # incompressible: most of it reaches the file before the close
         stream.flush()
         assert monte_carlo_results.finished_cases(tmp_path) == 1
