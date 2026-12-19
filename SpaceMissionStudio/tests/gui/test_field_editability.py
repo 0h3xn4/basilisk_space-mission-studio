@@ -228,18 +228,20 @@ class ModelPage(EditorPage):
 
 
 class BudgetsPage(EditorPage):
-    """A tab of the Budgets area ("where": 1 Pointing), or "equipment": Spacecraft model › Equipment
-    list (it was the Budgets area's tab 0 until the workspaces review's slice M-1), wired to a Scenario
-    editor as the window wires it (``MainWindow._on_budgets_edited``)."""
+    """"equipment": Spacecraft model › Equipment list (the Budgets area's tab 0 until the workspaces
+    review's slice M-1) or "pointing": Attitude › Pointing budget (its tab 3 until slice A-1), wired to a
+    Scenario editor as the window wires it (``MainWindow._on_budgets_edited``)."""
 
-    def __init__(self, name: str, scenario, tab) -> None:
-        from spacemissionstudio.gui.budgets_area import BudgetsViews
+    def __init__(self, name: str, scenario, tab: str) -> None:
+        from spacemissionstudio.gui.attitude_workspace import PointingBudgetPage
         from spacemissionstudio.gui.model_workspace import EquipmentListPage
         from spacemissionstudio.gui.scenario_editor import ScenarioEditorWidget
 
         self.name, self.scenario, self.tab = name, scenario, tab
         self.editor = ScenarioEditorWidget()
-        self.views = EquipmentListPage() if tab == "equipment" else BudgetsViews()
+        # Spacecraft model › Equipment list (slice M-1) and Attitude › Pointing budget (slice A-1): pages of
+        # their own, with the same signals.
+        self.views = EquipmentListPage() if tab == "equipment" else PointingBudgetPage()
         self.views.resize(1400, 900)  # [px]
         self.views.show()
         self.views.budgets_edited.connect(self.editor.set_budgets)
@@ -248,11 +250,9 @@ class BudgetsPage(EditorPage):
     def load(self) -> None:
         self.editor.from_scenario(copy.deepcopy(self.scenario))
         self.views.set_scenario(None, self.editor.draft_scenario())
-        if self.tab != "equipment":
-            self.views.setCurrentIndex(self.tab)
 
     def root(self):
-        return self.views.page if self.tab == "equipment" else self.views.widget(self.tab)
+        return self.views.page
 
     def read(self):
         return self.editor.draft_scenario()
@@ -516,8 +516,8 @@ def _no_pointing_budget(scenario) -> None:
 
 
 # name: (kind, template, where, mutate, claims). The kind is "editor" (the Scenario editor: "where" lists
-# its pages), "model" (the 3D model editor of spacecraft "where") or "budgets" (the Budgets area's tab
-# "where": 1 Pointing; "equipment": Spacecraft model › Equipment list, slice M-1). A claim is "Record" (each field of it) or "Record.field".
+# its pages), "model" (the 3D model editor of spacecraft "where") or "budgets" ("where": "equipment",
+# Spacecraft model › Equipment list, slice M-1; "pointing", Attitude › Pointing budget, slice A-1). A claim is "Record" (each field of it) or "Record.field".
 PAGES: dict[str, tuple] = {
     "general": ("editor", "23", ("general", "environment", "spacecraft", "stations", "station 0"), None,
          ("Scenario.name", "Scenario.epoch_utc", "Scenario.simulation_mode", "Scenario.spacecraft",
@@ -653,7 +653,7 @@ PAGES: dict[str, tuple] = {
          ("BudgetBusConfig", "SourcedValue", "BudgetsConfig.equipment", "BudgetsConfig.modes",
           "BudgetEquipmentConfig", "BudgetPowerModeConfig", "BudgetModeConfig",
           "PointingRequirementConfig.modes", "PointingContributorConfig.equipment")),
-    "budgets_pointing": ("budgets", "38", 1, None,
+    "budgets_pointing": ("budgets", "38", "pointing", None,
          ("PointingConfig", "PointingRequirementConfig.name", "PointingRequirementConfig.index",
           "PointingRequirementConfig.kind", "PointingRequirementConfig.axis",
           "PointingRequirementConfig.interpretation", "PointingContributorConfig.name",
@@ -662,7 +662,7 @@ PAGES: dict[str, tuple] = {
           "PointingContributorConfig.spread_arcsec", "PointingContributorConfig.group")),
     "budgets_add": ("budgets", "22", "equipment", None,
          ("SpacecraftConfig.budgets",)),
-    "budgets_add_pointing": ("budgets", "38", 1, _no_pointing_budget,
+    "budgets_add_pointing": ("budgets", "38", "pointing", _no_pointing_budget,
          ("BudgetsConfig.pointing",)),
 }
 

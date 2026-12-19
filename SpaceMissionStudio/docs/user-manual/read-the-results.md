@@ -26,7 +26,7 @@ cursor and the exported files.
 | **Spacecraft model › Equipment list** | The equipment list, the power modes, the system modes and the power settings, as tables that you edit ([Equipment list and power budget](budgets.md)) | No |
 | **Budgets › Power** | The power budget of each system mode: by item, subsystem and bus, with margins and losses | No |
 | **Spacecraft model › Mass budget** | The mass budget with the equipment list and the AIAA S-120 growth allowances | No |
-| **Budgets › Pointing** | The pointing error budget | No |
+| **Attitude › Pointing budget** | The pointing error budget | No |
 | **Budgets › Propellant** | The delta-V and propellant budget | No (better after a run) |
 | **Exports › All exports** | Every export of the app, where the app makes it, and when this computer last wrote one | No |
 | **Software › Projects** | Export the flight software | No |

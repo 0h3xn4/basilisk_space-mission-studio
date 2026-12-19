@@ -114,7 +114,7 @@ Every other feature has a template.
 | Design checks: fields of view, plume, mass budget, launcher envelope | Spacecraft model › Design checks | 32 |
 | Model analyses in a run: disturbance torques, shading | Results › Model Analyses | 32 |
 | Thermal analysis | Run › Thermal | 33, 34 |
-| Pointing error budget | Budgets › Pointing, `budgets --pointing` | 38 |
+| Pointing error budget | Attitude › Pointing budget, `budgets --pointing` | 38 |
 
 ## Navigation
 
