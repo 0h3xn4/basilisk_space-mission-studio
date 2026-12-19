@@ -673,6 +673,7 @@ class ScenarioEditorWidget(QWidget):
                 imports_provider=lambda: self._imports)
             form.import_recorded.connect(self._on_import_recorded)
             form.model_editor_opener = lambda node=node: self._open_model_editor_of(node)
+            form.set_fsw_step_provider(lambda: self._sim_settings.dynamics_task_rate_s)
             kind = "spacecraft"
         else:
             from .ground_station_editor import GroundStationEditorDialog

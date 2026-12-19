@@ -103,7 +103,7 @@ def test_software_holds_the_projects_and_exports_no_longer_does(qtbot, monkeypat
 
     window = _window(qtbot, monkeypatch)
     workspace = window.software_workspace
-    assert _titles(workspace) == ["Projects", "SIL runs"]
+    assert _titles(workspace) == ["Projects", "SIL runs", "Control margins"]
     assert [window.reports_views.tabText(i) for i in range(window.reports_views.count())] == ["All exports"]
     assert window.reports_views.indexOf(window.flight_software_widget) < 0
     where = {export.key: export.made_in for export in EXPORTS}
