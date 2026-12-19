@@ -214,15 +214,15 @@ def test_the_feature_access_page_names_every_command_with_its_keys(window):
 
 def test_the_pointing_commands_show_the_page_and_act(window, qapp, quiet_dialogs):
     """Tools › Pointing Budget › Add pointing requirement (Ctrl+Shift+E) and Add
-    Pointing Contributor (Ctrl+Shift+T) show Budgets › Pointing and add a
+    Pointing Contributor (Ctrl+Shift+T) show Attitude › Pointing budget and add a
     row; with no pointing budget they say so and change nothing, and Add
     Pointing Budget makes one (FA-2). The page's buttons show the keys."""
     _open(window, qapp, _TEMPLATE_38)
-    page = window.budgets_views.pointing_page
+    page = window.attitude_workspace.pointing_page
     window.show_view(window.scenario_editor)
     window.commands.action("budgets.pointing.add_requirement").trigger()
     qapp.processEvents()
-    assert window.current_view() is page
+    assert window.current_view() is window.attitude_workspace.pointing_budget_page  # its page (slice A-1)
     requirements, contributors = len(page.pointing.requirements), len(page.pointing.contributors)
     window.commands.action("budgets.pointing.add_requirement").trigger()
     window.commands.action("budgets.pointing.add_contributor").trigger()
@@ -236,7 +236,7 @@ def test_the_pointing_commands_show_the_page_and_act(window, qapp, quiet_dialogs
     _open(window, qapp, _TEMPLATE_23)  # no budgets section
     window.commands.action("budgets.pointing.add_requirement").trigger()
     qapp.processEvents()
-    assert window.current_view() is page and page.pointing is None
+    assert window.current_view() is window.attitude_workspace.pointing_budget_page and page.pointing is None
     window.commands.action("budgets.pointing.add_budget").trigger()
     qapp.processEvents()
     assert page.pointing is not None

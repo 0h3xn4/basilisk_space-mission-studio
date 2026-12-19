@@ -233,7 +233,7 @@ correction.
 
 ## Pointing errors measured from a run
 
-**Budgets › Pointing** and `budgets --pointing --run N` measure the
+**Attitude › Pointing budget** and `budgets --pointing --run N` measure the
 performance errors of a pointing requirement from a run
 (`engine.pointing_budget.measured_indices`; decisions PE-27 to PE-37).
 The value stands beside the budget's value; it does not change the
