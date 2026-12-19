@@ -36,7 +36,10 @@ and ``attitude`` (R6, decision TW-06) and version 4 ``radiation``, the
 opt-in ray-traced shading and exchange between faces (R8, decision
 TW-10) and version 5 a node's ``mesh``, which cuts its parts into
 elements of their own temperature (meshed thermal models, decision
-TM-01), so a model without them saves, and
+TM-01), and version 6 a mesh's ``element_type`` (triangles) and
+``face_sizes_m`` (a finer or coarser size on chosen faces) and the
+section's ``generation``, the Generate dialog's choices kept for the next
+Generate (mesh workbench, decision MW-01), so a model without them saves, and
 hashes, as version 1 did, and an older app refuses only a file that uses
 what it cannot read. Without numpy, Basilisk
 or the GUI, like the rest of the schema.
@@ -48,10 +51,13 @@ import math
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-THERMAL_VERSION = 5
+THERMAL_VERSION = 6
 #: What each section version added (:func:`required_version`).
 VERSION_FEATURES = {2: "margins", 3: "a case's epoch_utc, beta_extreme, beta_target_deg or attitude",
-                    4: "radiation (ray-traced shading and exchange)", 5: "a node's mesh (meshed thermal model)"}
+                    4: "radiation (ray-traced shading and exchange)", 5: "a node's mesh (meshed thermal model)",
+                    6: "a mesh's element_type or face_sizes_m, or the saved generation choices"}
+#: The shapes of a mesh's elements (version 6, decision MW-02): quadrilaterals (version 5's) or triangles.
+ELEMENT_TYPES = ("quad", "triangle")
 #: A case's fields of version 3 (R6): where and how its orbit and attitude are flown.
 CASE_FLIGHT_FIELDS = ("epoch_utc", "beta_extreme", "beta_target_deg", "attitude")
 #: A case's beta angle: the epoch of the year's highest or lowest |beta| (R6).
@@ -117,11 +123,20 @@ class ThermalMeshConfig:
     every element a node of its own. The elements are thin shells of
     ``thickness_m`` (None: the part's mass over its material's density and
     its surface) conducting through ``conductivity_w_m_k`` (None: the
-    node's or part's material's, else aluminium 6061-T6's)."""
+    node's or part's material's, else aluminium 6061-T6's).
+
+    Version 6 (mesh workbench, decisions MW-01 to MW-03):
+    ``element_type`` "triangle" cuts each element in two triangles (and an
+    imported mesh's or a sphere's triangles to size); ``face_sizes_m``
+    gives chosen faces their own element size, keyed ``"part:face"`` (a
+    face or a face group such as ``"sides"``) or ``"part"`` (all of the
+    part's faces)."""
 
     element_size_m: float = 0.1  # [m] about this along each edge of an element
     thickness_m: float | None = None  # [m] of the conducting shell; None: mass over density and area
     conductivity_w_m_k: float | None = None  # [W/(m*K)] of the shell; None: the material's, else Al 6061-T6
+    element_type: str = "quad"  # "quad" or "triangle" (version 6)
+    face_sizes_m: dict = field(default_factory=dict)  # [m] "part:face" or "part" -> its element size (version 6)
 
     def validate(self, where: str) -> None:
         where = f"{where}: mesh"
@@ -129,6 +144,23 @@ class ThermalMeshConfig:
                  f"{where}: element_size_m must be between 0.001 and 100 m")
         _optional_range(self.thickness_m, where, "thickness_m", 0.0, 1.0, closed_low=False)
         _optional_range(self.conductivity_w_m_k, where, "conductivity_w_m_k", 0.0, 1.0e5, closed_low=False)
+        _require(self.element_type in ELEMENT_TYPES, f"{where}: element_type must be one of {list(ELEMENT_TYPES)}")
+        _require(isinstance(self.face_sizes_m, dict), f"{where}: face_sizes_m must map faces to sizes")
+        for key, size in self.face_sizes_m.items():
+            _require(isinstance(key, str) and bool(key.strip()), f"{where}: face_sizes_m: a key must name a "
+                                                                   "part or a \"part:face\"")
+            _require(_number(size) and 1.0e-3 <= size <= 100.0,
+                     f"{where}: face_sizes_m[{key!r}] must be between 0.001 and 100 m")
+
+
+def split_face_key(key: str, parts) -> tuple[str, str]:
+    """``(part, face)`` of a :attr:`ThermalMeshConfig.face_sizes_m` key:
+    a part's name alone (face ""), else the part before the last ``:``.
+    A part name holding ``:`` is matched whole first."""
+    if key in parts:
+        return key, ""
+    part, _sep, face = key.rpartition(":")
+    return (part, face) if part else (key, "")
 
 
 @dataclass
@@ -569,6 +601,70 @@ class ThermalRadiationConfig:
 
 
 @dataclass
+class ThermalGenerationPartConfig:
+    """What the Generate dialog chose for one part (version 6, decision
+    MW-01), as ``thermal.generate.PartChoice``: every field left at its
+    default keeps what the generator would do. A part no longer in the
+    3D model is passed over (the dialog says so), not refused."""
+
+    part: str
+    include: bool = True
+    node: str = ""  # the node's name; parts given one name share it ("": the part's own)
+    element_size_m: float | None = None  # [m] None: the model's size
+    element_type: str = ""  # "quad" or "triangle"; "": the model's
+    thickness_m: float | None = None  # [m] the shell's; None: from the part's mass
+    conductivity_w_m_k: float | None = None  # [W/(m*K)] the shell's; None: the material's
+    material: str = ""  # the node's material ("": the part's)
+    coating: str = ""  # a coating for every face of the part ("": its material's optics)
+
+    def validate(self, where: str) -> None:
+        _require(isinstance(self.part, str) and bool(self.part), f"{where}: a part choice needs a part")
+        where = f"{where}: part {self.part!r}"
+        _require(isinstance(self.include, bool), f"{where}: include must be true or false")
+        _require(isinstance(self.node, str) and self.node.strip() == self.node and "]" not in self.node
+                 and "." not in self.node, f"{where}: node must be a node name without '.' or ']', or \"\"")
+        _require(self.element_type in ("", *ELEMENT_TYPES),
+                 f"{where}: element_type must be \"\" or one of {list(ELEMENT_TYPES)}")
+        _optional_range(self.element_size_m, where, "element_size_m", 1.0e-3, 100.0)
+        _optional_range(self.thickness_m, where, "thickness_m", 0.0, 1.0, closed_low=False)
+        _optional_range(self.conductivity_w_m_k, where, "conductivity_w_m_k", 0.0, 1.0e5, closed_low=False)
+        _require(isinstance(self.material, str) and isinstance(self.coating, str),
+                 f"{where}: material and coating must be names or \"\"")
+
+
+@dataclass
+class ThermalGenerationConfig:
+    """The Generate dialog's choices, kept with the model so the next
+    Generate starts from them (version 6, decision MW-01; the dialog's
+    "Keep these choices"): the model's element size (None: suggested from
+    the model's size) and element type, the contact coefficient (None:
+    the bare bolted joint's, T-26), whether touching and enclosed parts
+    get contact conductors, and each part's own choices."""
+
+    element_size_m: float | None = None  # [m] None: suggested (about 4000 elements, TM-09)
+    element_type: str = "quad"  # "quad" or "triangle"
+    contact_coefficient_w_m2_k: float | None = None  # [W/(m^2*K)] None: the bare bolted joint's
+    contacts: bool = True  # a contact conductor where two parts touch
+    mounts: bool = True  # a contact conductor from each enclosed part to its holder
+    parts: list = field(default_factory=list)  # list[ThermalGenerationPartConfig]
+
+    def validate(self, where: str) -> None:
+        where = f"{where}: generation"
+        _optional_range(self.element_size_m, where, "element_size_m", 1.0e-3, 100.0)
+        _require(self.element_type in ELEMENT_TYPES, f"{where}: element_type must be one of {list(ELEMENT_TYPES)}")
+        _optional_range(self.contact_coefficient_w_m2_k, where, "contact_coefficient_w_m2_k", 0.0, 1.0e6)
+        for name in ("contacts", "mounts"):
+            _require(isinstance(getattr(self, name), bool), f"{where}: {name} must be true or false")
+        _require(isinstance(self.parts, list), f"{where}: parts must be a list")
+        for item in self.parts:
+            _require(isinstance(item, ThermalGenerationPartConfig), f"{where}: each part choice must be an object")
+            item.validate(where)
+        names = [item.part for item in self.parts]
+        repeated = sorted({n for n in names if names.count(n) > 1})
+        _require(not repeated, f"{where}: parts {', '.join(repeated)} are given more than once")
+
+
+@dataclass
 class ThermalConfig:
     """A spacecraft's thermal model (module docstring)."""
 
@@ -586,6 +682,7 @@ class ThermalConfig:
     monte_carlo: ThermalMonteCarloConfig | None = None  # Phase 2 (T-36)
     margins: ThermalMarginsConfig | None = None  # the worst case's uncertainty, acceptance and qualification margins
     radiation: ThermalRadiationConfig | None = None  # opt-in ray-traced shading and face exchange (R8)
+    generation: ThermalGenerationConfig | None = None  # the Generate dialog's kept choices (version 6, MW-01)
 
     def ray_traced(self) -> ThermalRadiationConfig:
         """The radiation options (all off without them)."""
@@ -630,6 +727,7 @@ class ThermalConfig:
                 owner[part] = node.name
             _require(not node.material or node.material in context.materials,
                      f"{where}: node {node.name!r}: material {node.material!r} is not in the library or the model")
+        self._validate_face_sizes(where, context)
         keys = []
         for entry in self.faces:
             entry.validate(where)
@@ -666,12 +764,29 @@ class ThermalConfig:
             _require(item.node in nodes, f"{where}: heater {item.name!r}: {item.node!r} is not a node")
         self.environment.validate(where)
         self.solver.validate(where)
-        if self.margins is not None:
-            _require(isinstance(self.margins, ThermalMarginsConfig), f"{where}: margins must be an object")
-            self.margins.validate(where)
-        if self.radiation is not None:
-            _require(isinstance(self.radiation, ThermalRadiationConfig), f"{where}: radiation must be an object")
-            self.radiation.validate(where)
+        for key, cls in (("margins", ThermalMarginsConfig), ("radiation", ThermalRadiationConfig),
+                         ("generation", ThermalGenerationConfig)):
+            value = getattr(self, key)
+            if value is not None:
+                _require(isinstance(value, cls), f"{where}: {key} must be an object")
+                value.validate(where)
+
+    def _validate_face_sizes(self, where: str, context: ThermalContext) -> None:
+        """Each mesh ``face_sizes_m`` key names a face (or a part) of the
+        node's own parts, or of a part a face entry moves a face of to it."""
+        moved: dict[str, set[str]] = {}  # meshed node -> the parts a face entry moves a face of to it (they are cut at its size)
+        for entry in self.faces:
+            if entry.node:
+                moved.setdefault(entry.node, set()).add(entry.part)
+        for node in self.nodes:
+            for key in (node.mesh.face_sizes_m if node.mesh is not None else {}):
+                part, face = split_face_key(key, context.parts)
+                _require(part in node.parts or part in moved.get(node.name, ()),
+                         f"{where}: node {node.name!r}: mesh face_sizes_m: {key!r} is not a face of the node's parts")
+                allowed = context.parts.get(part)
+                _require(face == "" or allowed is None or face in allowed,
+                         f"{where}: node {node.name!r}: mesh face_sizes_m: {face!r} is not a face of {part!r}"
+                         + (f" ({_shown(allowed)})" if allowed else ""))
 
 
 def _shown(names) -> str:
@@ -764,6 +879,10 @@ def from_dict(data, where: str, record, records, fields_of) -> ThermalConfig:
         data["margins"] = record(ThermalMarginsConfig, data["margins"], f"{where}.margins")
     if data.get("radiation") is not None:
         data["radiation"] = record(ThermalRadiationConfig, data["radiation"], f"{where}.radiation")
+    if data.get("generation") is not None:
+        section = fields_of(data["generation"], f"{where}.generation")
+        section["parts"] = records(ThermalGenerationPartConfig, section.pop("parts", []), f"{where}.generation.parts")
+        data["generation"] = record(ThermalGenerationConfig, section, f"{where}.generation")
     version = data.get("version", 1)
     if isinstance(version, int) and not isinstance(version, bool) and 1 <= version <= THERMAL_VERSION:
         # Every version this app reads is read as the current one; the save writes the lowest that holds it.
@@ -780,7 +899,10 @@ def _flies_cases(section: dict) -> bool:
 #: Whether a section (its saved form) uses what each version added.
 _USES = {2: lambda section: section.get("margins") not in (None, {}), 3: _flies_cases,
          4: lambda section: section.get("radiation") not in (None, {}),
-         5: lambda section: any(node.get("mesh") is not None for node in section.get("nodes") or [])}
+         5: lambda section: any(node.get("mesh") is not None for node in section.get("nodes") or []),
+         6: lambda section: section.get("generation") is not None or any(
+             (node.get("mesh") or {}).get("element_type", "quad") != "quad" or (node.get("mesh") or {}).get(
+                 "face_sizes_m") for node in section.get("nodes") or [])}
 
 
 def required_version(section: dict) -> int:
@@ -802,7 +924,7 @@ def compact(section: dict) -> dict:
     section = dict(section, margins=margins, radiation=radiation)
     out: dict = {"version": required_version(section)}
     for name, _cls in _LISTS:
-        items = [{k: ({m: n for m, n in v.items() if n is not None} if k == "mesh" else v)
+        items = [{k: (_compact_mesh(v) if k == "mesh" else v)
                   for k, v in item.items() if v is not None and v != "" and v != {}}
                  for item in section.get(name, [])]
         if items:
@@ -821,4 +943,20 @@ def compact(section: dict) -> dict:
     if radiation is not None:
         defaults = ThermalRadiationConfig().__dict__
         out["radiation"] = {k: v for k, v in radiation.items() if k in ("shading", "exchange") or v != defaults[k]}
+    generation = section.get("generation")
+    if generation is not None:
+        defaults = ThermalGenerationConfig().__dict__
+        out["generation"] = {k: v for k, v in generation.items() if k != "parts" and v != defaults[k]}
+        part_defaults = ThermalGenerationPartConfig("").__dict__
+        parts = [{k: v for k, v in item.items() if k == "part" or v != part_defaults[k]}
+                 for item in generation.get("parts") or []]
+        if parts:
+            out["generation"]["parts"] = parts
     return out
+
+
+def _compact_mesh(mesh: dict) -> dict:
+    """A mesh's saved form: None values, the default element type and no
+    face sizes left out, so a version 5 mesh saves as before."""
+    return {k: v for k, v in mesh.items() if v is not None and not (k == "element_type" and v == "quad")
+            and not (k == "face_sizes_m" and not v)}
