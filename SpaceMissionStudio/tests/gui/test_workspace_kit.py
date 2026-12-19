@@ -86,6 +86,9 @@ def test_the_rail_table_is_in_the_order_of_the_work_with_one_shortcut_each():
 
 
 def test_the_window_shows_the_rail_in_the_table_order_without_the_workspaces_to_come(window):
+    """The window's rail and Go menu follow RAIL_AREAS; the workspaces
+    still to come have no button and no registered Go command yet, but
+    their place in MENUS."""
     from spacemissionstudio.gui.menu_bar import command_ids
     from spacemissionstudio.gui.shell import RAIL_AREAS
 
@@ -144,6 +147,8 @@ def test_a_workspace_added_later_takes_its_place_on_the_rail_the_go_menu_and_the
 
 
 def test_place_command_puts_a_late_command_before_the_next_entry_of_its_menu(qapp):
+    """Go commands registered after the menu bar was built land in their
+    MENUS order, once each; a command MENUS does not place is refused."""
     from PySide6.QtWidgets import QMenuBar, QWidget
 
     from spacemissionstudio.gui.actions import ActionRegistry
@@ -223,6 +228,8 @@ def _rows(scenario):
 
 
 def test_the_overview_page_lists_each_spacecraft_and_opens_the_one_picked(qtbot):
+    """A row per spacecraft with its state word, the pick kept across a new
+    scenario, the button opening the one picked, off with a reason."""
     from spacemissionstudio.gui.workspace_kit import NO_SPACECRAFT, OverviewPage
 
     page = OverviewPage("Each spacecraft's power system.", "Edit power system", ("Spacecraft", "State", "Array [m²]"),
@@ -246,6 +253,8 @@ def test_the_overview_page_lists_each_spacecraft_and_opens_the_one_picked(qtbot)
 
 
 def test_the_spacecraft_picker_keeps_the_pick_and_follows_a_rename(qtbot):
+    """The picker says which spacecraft is picked, keeps it, follows a
+    rename at the same place, and is off with the reason for one."""
     from spacemissionstudio.gui.workspace_kit import SpacecraftPicker
 
     picker = SpacecraftPicker("The spacecraft this page edits")
@@ -309,6 +318,8 @@ def test_a_borrowed_section_moves_in_goes_back_and_goes_with_its_form(qtbot):
 
 
 def test_a_page_without_a_picker_has_its_own_and_no_section_shows_the_empty_state(qtbot):
+    """Without a shared picker the page has its own in its header; a form
+    without the section leaves the empty state, which names the section."""
     from spacemissionstudio.gui.workspace_kit import BorrowedSectionPage
 
     page = BorrowedSectionPage("Communications")
@@ -359,6 +370,8 @@ def test_the_plots_view_shows_a_workspaces_groups_while_on_its_page(qtbot):
 
 
 def test_the_plot_catalog_lists_the_groups_asked_for_only(qtbot):
+    """set_groups hides the other topics, works with the search, says when
+    the run has no plot of the groups, and None lists every plot again."""
     from spacemissionstudio.gui.plot_catalog import PlotCatalog
 
     catalog = PlotCatalog()
@@ -379,6 +392,8 @@ def test_the_plot_catalog_lists_the_groups_asked_for_only(qtbot):
 
 
 def test_the_events_page_makes_its_timeline_when_shown_with_its_kinds_only(qtbot):
+    """The page makes its Timeline only once shown; that Timeline lists the
+    page's kinds only and hides the other kinds' boxes."""
     from spacemissionstudio.engine import events as event_model
     from spacemissionstudio.gui.workspace_kit import EventsPage
 

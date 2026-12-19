@@ -1239,14 +1239,15 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         place_command(self.menus, self.commands, f"go.{area_id}")
         page = self.shell.page(area_id)
         page.set_content(content)
-        if area_id in self._SCENARIO_AREAS:
-            self._add_no_scenario_state(area_id)
-            page.show_empty(not self._scenario_open)
+        self._add_no_scenario_state(area_id)
+        page.show_empty(not self._scenario_open)
         return page
 
     def _scenario_areas(self) -> list[str]:
-        """The areas of ``_SCENARIO_AREAS`` that are on the rail now."""
-        return [area_id for area_id in self._SCENARIO_AREAS if area_id in self.shell.areas]
+        """The areas that work on an open scenario: ``_SCENARIO_AREAS`` and
+        the subject workspaces on the rail now."""
+        return [*self._SCENARIO_AREAS,
+                *(slot.id for slot in RAIL_AREAS if slot.later and slot.id in self.shell.areas)]
 
     def _fill_areas(self) -> None:
         """The areas' screens, their header commands and their signals,
@@ -1370,8 +1371,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self._update_window_title()
 
     # The areas that work on an open scenario: an empty state while none is.
-    _SCENARIO_AREAS = ("scenario", "run", "results", "budgets", "model", "orbit", "attitude", "power", "comms",
-                       "thermal", "software", "timeline", "reports")
+    # The subject workspaces that join later (RailSlot.later) work on an open scenario too (_scenario_areas).
+    _SCENARIO_AREAS = ("scenario", "run", "results", "budgets", "timeline", "reports", "thermal", "software")
     # The commands that need an open scenario: disabled while none is (Settings, Help, New and Open stay).
     # Run and Clear time cursor have their own rules too (_refresh_run_command, _refresh_clear_cursor).
     _SCENARIO_COMMANDS = ("file.save", "file.save_as", "file.change_history", "run.run", "run.mode.single",
@@ -1535,7 +1536,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         if area_id is None:
             return
         parts = [self.shell.areas[area_id].name]
-        if not self._scenario_open and area_id in self._SCENARIO_AREAS:
+        if not self._scenario_open and area_id in self._scenario_areas():
             pass  # its empty state: nothing below the area
         elif area_id == "scenario" and self.scenario_editor.json_mode:
             parts.append("JSON")

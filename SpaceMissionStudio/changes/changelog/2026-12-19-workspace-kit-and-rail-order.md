@@ -17,3 +17,6 @@
   24 px** (WK-14). They were filled at start-up, before the style sheet
   reached them, and nothing laid them out again. They are now laid out
   again when they show and when the style or font changes.
+- **Software › SIL runs starts at the top of the page.** Before the
+  first SIL run, its text and list sat in the middle of the page's
+  height.

@@ -19,3 +19,10 @@ before.
 - `test_menu_bar.py::test_every_command_is_in_exactly_one_menu`: the Go
   commands of the workspaces still to come are placed in `MENUS` before
   they are registered; every registered command is still placed once.
+- `test_workspace.py::test_the_areas_and_what_they_hold`: the rail's
+  areas in the new order.
+- `test_form_grid.py::test_every_page_of_every_area_starts_its_content_at_one_inset`:
+  a workspace's list is flush now, as the Scenario tree, so the test
+  measures each page of the list (as it does the Scenario tree's pages),
+  not the whole area. This found Software › SIL runs 96 px too low,
+  fixed in this change.
