@@ -19,6 +19,7 @@ W0-2): the rail table and its shortcuts, a subject workspace added to the
 rail later in its place, the side lists' rows (WK-14), and the kit's pages:
 Overview, spacecraft picker, borrowed form section, group plots, events."""
 
+import warnings
 from pathlib import Path
 
 import pytest
@@ -150,8 +151,15 @@ def test_a_workspace_added_later_takes_its_place_on_the_rail_the_go_menu_and_the
     window.resize(1400, 900)  # [px]
     window.show()
     qtbot.waitExposed(window)
-    window.activateWindow()  # its shortcuts take key presses
-    qtbot.waitUntil(window.isActiveWindow)
+    # Its shortcuts take key presses. Qt's own active window is what the shortcut map checks:
+    # activateWindow is only a request to the window system, which other test workers' windows can
+    # refuse on Windows (as in test_keyboard_cursor.py and test_power_workspace.py).
+    from PySide6.QtWidgets import QApplication
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        QApplication.setActiveWindow(window)
+    assert QApplication.activeWindow() is window
     qtbot.keyClick(window, Qt.Key.Key_4, Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)
     assert window.shell.current_area() == "power"
     assert window.open_path(_TEMPLATES / "33_microsat_thermal.json")

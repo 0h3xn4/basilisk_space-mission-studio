@@ -45,6 +45,15 @@ jobs:
   # test reads Markdown except tests/gui/test_help.py, which it runs. Any
   # other file, a new branch, a force push or a manual run takes the full
   # path. A pull request is classified by its whole diff.
+  #
+  # A push to develop always takes the full path (decision CI-7). Its
+  # "before" commit may never have been tested: a merge minutes after
+  # another cancels the earlier run (concurrency below), and a run can
+  # fail. A docs-only merge on top then skipped every test and showed
+  # develop green with the earlier merge untested (#520 under #528,
+  # 2026-12-19). The release check takes any successful run on develop's
+  # head, so that run must have run the tests. The "before" commit is
+  # still the base of the pre-commit job.
   changes:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -62,13 +71,14 @@ jobs:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
         run: |
+          # Only a pull request may skip the tests (decision CI-7).
           case "$EVENT" in
-            pull_request) base="$PR_BASE" ;;
-            push) base="$PUSH_BEFORE" ;;
-            *) base="" ;;
+            pull_request) base="$PR_BASE"; classify=true ;;
+            push) base="$PUSH_BEFORE"; classify=false ;;
+            *) base=""; classify=false ;;
           esac
           code=true
-          if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
+          if [ "$classify" = true ] && [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
             changed=$(git diff --name-only "$base" HEAD)
             if [ -n "$changed" ] && ! printf '%s\n' "$changed" | grep -qv '\.md$'; then
               code=false
