@@ -36,4 +36,9 @@ decisions FIL-1 to FIL-12).
   ICD; :mod:`.device_build` builds a device firmware.
 * :mod:`.plants` -- plant models Basilisk does not have: the wheel's motor
   drive (slice FIL-14).
+* :mod:`.device_bridge` -- one session with one device firmware;
+  :mod:`.bench` -- the wheel bench (slice FIL-15).
+* :mod:`.metrics` -- the metric library; :mod:`.cases` -- profiles,
+  criteria and verdicts (slice FIL-16); :mod:`.library` -- the standard
+  cases of each interface (slice FIL-17).
 """

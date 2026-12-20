@@ -232,7 +232,7 @@ DOCUMENTS = {
             "reading-results", "dynamics-run-control",
             "environment-and-data", "orbit-control", "roe-formation", "flight-software-and-navigation",
             "pre-run-checks", "explain", "monte-carlo-statistics", "model-analyses", "wheel-jitter", "reentry", "thermal",
-            "operations", "materials", "scenario-limits", "value-marks", "constants")),
+            "firmware-in-the-loop", "operations", "materials", "scenario-limits", "value-marks", "constants")),
     ),
     "reference": Document(
         key="reference",
