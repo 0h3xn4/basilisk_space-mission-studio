@@ -57,7 +57,11 @@ the attitude from the orbit was rejected and is not built.
   tesseral terms' frozen orientation, eclipse edges inside a step and
   the Kepler shift grow fast. `checks.long_step_prince_dormand_s`
   = 600 s. Ten years of that orbit (four runs at once on 4 CPUs):
-  13.5 min at 300 s, 9.0 min at 600 s, rkf78 at 60 s 29 min.
+  13.5 min at 300 s, 9.0 min at 600 s, rkf78 at 60 s 29 min. Against
+  dp87 at 60 s over the ten years (the semi-major axis decays 33.5 km):
+  dp87 at 300 s was 4.4 km off along the orbit after one year and
+  ended with the semi-major axis 0.2 km off; at 600 s 8.0 km and
+  0.8 km; rkf78 at 60 s was already 499 km off after one year.
 - **LRI-6 Scenario schema 15.** The integrator lives in the scenario's
   simulation settings, so the new value is a schema step, as steps 5 to
   14 were for their new options (Burki, decision card, 2026-12-20).

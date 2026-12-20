@@ -99,7 +99,11 @@ position difference from dp87 at a 10 s step:
 
 Ten years of the same orbit (four runs at once on a 4-CPU container):
 dp87 at 300 s took 13.5 min, at 600 s 9.0 min; rkf78 at 60 s took
-29 min. The pre-run checks flag dp87 above
+29 min. Against dp87 at 60 s over those ten years (the semi-major axis
+decays 33.5 km), dp87 at 300 s was 4.4 km off along the orbit after one
+year and ended with the semi-major axis 0.2 km off (at 600 s: 8.0 km
+and 0.8 km). rkf78 at 60 s was 499 km off along the orbit after one
+year: the half-step lag of its eclipse and density adds up. The pre-run checks flag dp87 above
 `checks.long_step_prince_dormand_s` (600 s). rkf45 and rkf78 keep the
 one-step orientation and the start-of-step environment, so their
 results do not change.
