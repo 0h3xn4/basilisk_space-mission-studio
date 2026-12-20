@@ -112,6 +112,10 @@ class BuildSpec:
     options: FlagOptions = field(default_factory=FlagOptions)
     generated: tuple[str, ...] = ()
     interface: dict = field(default_factory=dict)
+    # Files the app writes into the snapshot next to the user's: ((relative path, text), ...) (slice FIL-12: the
+    # interface header, the glue, the host and the harness). Hashed and keyed like the user's files; a user file of
+    # the same path is refused.
+    extra_files: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass
@@ -176,6 +180,20 @@ def snapshot(source_folder: Path, destination: Path, cancelled: Callable[[], boo
         shutil.copyfile(path, target)
         hashes[relative.as_posix()] = file_sha256(target)
     return hashes
+
+
+def _add_files(destination: Path, files: Sequence[tuple[str, str]], hashes: dict[str, str]) -> None:
+    """Write the app's own ``files`` into the snapshot and hash them."""
+    for relative, text in files:
+        if relative in hashes:
+            raise BuildError(f"{relative} is in the source folder, but the app writes a file of that name: rename "
+                             "or remove yours")
+        target = destination / relative
+        if not target.resolve().is_relative_to(destination.resolve()):
+            raise BuildError(f"{relative} leaves the snapshot")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(text.encode("utf-8"))
+        hashes[relative] = file_sha256(target)
 
 
 # ---- the key ------------------------------------------------------------------------------------------------
@@ -314,6 +332,7 @@ def build(spec: BuildSpec, compiler: Compiler, builds_root: Path, *,
     try:
         say("Copying the sources into a snapshot", 0.0)
         hashes = snapshot(root, incoming / "src", cancelled)
+        _add_files(incoming / "src", spec.extra_files, hashes)
         for target in spec.targets:
             for source in target.sources:
                 if source not in hashes:
