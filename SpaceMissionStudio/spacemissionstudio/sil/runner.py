@@ -139,7 +139,8 @@ class SilRunError(SilError):
 _SIGNAL_WORDS = {"SIGSEGV": "segmentation fault", "SIGHUP": "hang-up", "SIGQUIT": "quit", "SIGALRM": "alarm", "SIGABRT": "abort (a failed assert or abort())",
                  "SIGFPE": "arithmetic exception", "SIGILL": "illegal instruction", "SIGBUS": "bus error",
                  "SIGKILL": "killed", "SIGTERM": "terminated", "SIGTRAP": "trace or breakpoint trap",
-                 "SIGINT": "interrupted", "SIGPIPE": "broken pipe", "SIGSYS": "bad system call"}
+                 "SIGINT": "interrupted", "SIGPIPE": "broken pipe", "SIGSYS": "bad system call",
+                 "SIGXCPU": "processor time limit exceeded", "SIGXFSZ": "file size limit exceeded"}
 # Signal numbers that Linux and macOS share (POSIX); others are read from this system's signal module.
 _POSIX_SIGNALS = {1: "SIGHUP", 2: "SIGINT", 3: "SIGQUIT", 4: "SIGILL", 5: "SIGTRAP", 6: "SIGABRT", 8: "SIGFPE",
                   9: "SIGKILL", 11: "SIGSEGV", 13: "SIGPIPE", 14: "SIGALRM", 15: "SIGTERM"}
@@ -163,7 +164,9 @@ _WINDOWS_STATUS = {0xC0000005: "access violation", 0xC00000FD: "stack overflow",
                    0xC0000374: "heap corruption", 0xC000008E: "floating-point division by zero",
                    0xC0000096: "privileged instruction", 0x80000003: "breakpoint",
                    0xC0000135: "a DLL was not found", 0xC0000139: "an entry point was not found in a DLL",
-                   0xC000013A: "stopped by Ctrl+C"}
+                   0xC000013A: "stopped by Ctrl+C", 0xC0000017: "out of memory",
+                   # ERROR_NOT_ENOUGH_QUOTA: the exit status of a process past its Job Object's time limit (FIL-07)
+                   0x00000718: "processor time limit exceeded (the Job Object's limit)"}
 
 
 def describe_exit_status(code: int | None, platform: str = sys.platform) -> str:

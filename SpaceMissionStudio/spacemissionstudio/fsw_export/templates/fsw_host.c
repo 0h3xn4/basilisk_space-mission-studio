@@ -28,13 +28,15 @@
  *   fsw_host sil <address>
  *       runs the flight software software-in-the-loop: connects to the simulation at
  *       <address> (unix:<path>, tcp:127.0.0.1:<port> or pipe:<read>,<write>) and serves the SIL contract
- *       (SIL_CONTRACT.md) with the session token from the SMS_SIL_TOKEN environment variable
+ *       (SIL_CONTRACT.md) with the session token from the SMS_SIL_TOKEN environment variable;
+ *       the limits in SMS_FIL_LIMITS, if set, are in force before (fsw_guard.h)
  */
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "fsw_guard.h"
 #include "fsw_ports.h"
 #include "fsw_scheduler.h"
 #include "fsw_sil.h"
@@ -217,6 +219,11 @@ static int sil(const char *address)
     FswTransport transport;
     char error[512];
     int status;
+    /* The limits of the firmware-in-the-loop guard (SMS_FIL_LIMITS), before any flight-software code runs. */
+    if (fsw_guard_apply(error, sizeof error) != 0) {
+        fprintf(stderr, "fsw_host: %s\n", error);
+        return FSW_SIL_LINK_FAILED;
+    }
     if (fsw_transport_connect(&transport, address, error, sizeof error) != 0) {
         fprintf(stderr, "fsw_host: %s\n", error);
         return FSW_SIL_LINK_FAILED;

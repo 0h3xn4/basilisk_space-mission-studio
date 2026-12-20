@@ -53,7 +53,7 @@ from .model import leaves as _leaves
 _TEMPLATES = Path(__file__).resolve().parent / "templates"
 _STATIC_GENERATED = ("fsw_log.c", "fsw_log.h", "fsw_ports.h", "fsw_compare.c", "fsw_trace.c", "fsw_trace.h",
                      "fsw_scheduler.h", "fsw_sil.c", "fsw_sil.h", "fsw_transport.h", "fsw_transport_socket.c",
-                     "fsw_transport_pipe.c")
+                     "fsw_transport_pipe.c", "fsw_guard.h")
 _STATIC_DOCUMENTS = ("SIL_CONTRACT.md", "ADAPTER_GUIDE.md")
 _INCLUDE = re.compile(r'^\s*#\s*include\s+"([^"]+)"', re.M)
 _STANDARD_HEADERS = {"math.h", "string.h", "stdio.h", "stdlib.h", "stdint.h", "stddef.h", "float.h", "limits.h"}
