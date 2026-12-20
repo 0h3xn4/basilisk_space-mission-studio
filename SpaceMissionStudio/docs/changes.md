@@ -17,6 +17,23 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-20: schema version 19, propellant slosh (42 review I42-10; decisions SL-1 to SL-6)
+
+**No number changes for an existing scenario** (the golden files of
+templates 01 to 50 are byte for byte the same). Schema version 19 adds
+the spacecraft list `slosh`. It is new and opt-in: a scenario without it
+builds the same modules as before, with the same hub mass and inertia.
+
+- The templates change only on their `schema_version` line, which
+  changes each template's saved text and `scenario_sha256`
+  (`tests/data/scenario_hashes.json` is recorded again, 100 values).
+- Template 32 (300 kg) got a 4 kg spring-mass mode at 0.2 Hz, undamped,
+  started 2 cm off. The mass oscillates at 0.2015 Hz, a little above the
+  held-hub frequency, as the free hub moves too. Its amplitude stays
+  within 20.14 mm over 120 s.
+- Checked with `tests/test_slosh.py`, `tests/gui/test_slosh_editor.py`,
+  `tests/test_golden_outputs.py` and the full suite.
+
 ## 2026-12-20: schema version 18, spin-stabilised and momentum-bias modes and control moment gyros (42 review I42-09, I42-11; decisions ATM-1 to ATM-8)
 
 **No number changes for an existing scenario** (the golden files of
@@ -28,9 +45,9 @@ without them builds the same modules as before.
 - The templates change only on their `schema_version` line, which
   changes each template's saved text and `scenario_sha256`
   (`tests/data/scenario_hashes.json` is recorded again, 100 values).
-- Template 32 flown as a spinner (5 rpm about x, started at 3.8 rpm with
-  the axis 90 deg from its target) reaches 4.97 rpm with the axis 2.4 deg
-  from the target in 1.7 h. As a momentum-bias spacecraft started 10 deg
+- Template 32 was flown as a spinner: 5 rpm about x, started at 3.8 rpm
+  with the axis 90 deg from its target. It reaches 4.97 rpm with the axis
+  2.4 deg from the target in 1.7 h. As a momentum-bias spacecraft started 10 deg
   off in roll, its roll and yaw error falls to 0.03 deg in 3.6 h. With
   four CMGs it slews 23 deg and holds within 1e-3 of the commanded MRP.
 - Checked with `tests/test_attitude_modes.py`, `tests/test_golden_outputs.py`

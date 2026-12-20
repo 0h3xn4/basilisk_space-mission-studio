@@ -1857,6 +1857,54 @@ def attitude_timeline_reference_errors(scenario, spacecraft) -> list[str]:
     return errors
 
 
+SLOSH_MODELS = ("spring_mass", "pendulum")
+
+
+@dataclass
+class SloshConfig:
+    """One propellant slosh mode (schema 19, ``engine.slosh``; 42 review
+    I42-10, decisions SL-1 to SL-6): the part of a tank's liquid that moves,
+    as an equivalent mechanical model coupled to the hub. ``"spring_mass"``
+    (Basilisk's ``linearSpringMassDamper``) moves along ``axis_b`` from
+    ``position_b_m`` with ``frequency_hz`` and ``damping_ratio``;
+    ``"pendulum"`` (``sphericalPendulum``) swings on a rod of ``length_m``
+    from the tank centre ``position_b_m``, resting along ``axis_b``, with a
+    viscous ``damping_n_s_m``. ``mass_kg`` is part of
+    ``SpacecraftConfig.dry_mass_kg``."""
+
+    name: str
+    model: str = "spring_mass"  # one of SLOSH_MODELS
+    mass_kg: float = 1.0  # [kg] the liquid that sloshes
+    position_b_m: list = field(default_factory=lambda: [0.0, 0.0, 0.0])  # [m] rest point (spring) or tank centre
+    axis_b: list = field(default_factory=lambda: [1.0, 0.0, 0.0])  # [-] spring axis, or the pendulum's rest direction
+    frequency_hz: float = 0.1  # [Hz] spring-mass: the frequency with the hub held
+    damping_ratio: float = 0.001  # [-] spring-mass: the damping ratio with the hub held
+    initial_displacement_m: float = 0.0  # [m] spring-mass: the offset at the start
+    length_m: float = 0.1  # [m] pendulum: from the tank centre to the mass
+    damping_n_s_m: float = 0.0  # [N*s/m] pendulum: viscous damping of the mass's motion
+
+    def validate(self, spacecraft_name: str) -> None:
+        where = f"{spacecraft_name}: slosh {self.name!r}"
+        _require(name_error("slosh mode", self.name) is None, _prefixed(spacecraft_name,
+                 name_error("slosh mode", self.name)))
+        _require(self.model in SLOSH_MODELS, f"{where}: model {self.model!r} must be one of {SLOSH_MODELS}")
+        _require(_is_finite_number(self.mass_kg) and self.mass_kg > 0, f"{where}: mass_kg must be > 0")
+        _require(_finite_vector(self.position_b_m), f"{where}: position_b_m must be a finite [x, y, z] in m")
+        _require(_is_direction_vector(self.axis_b), f"{where}: axis_b must be a non-zero [x, y, z]")
+        if self.model == "spring_mass":
+            _require(_is_finite_number(self.frequency_hz) and 0 < self.frequency_hz <= 100,
+                     f"{where}: frequency_hz must be in (0, 100] Hz")
+            _require(_is_finite_number(self.damping_ratio) and 0 <= self.damping_ratio <= 10,
+                     f"{where}: damping_ratio must be in [0, 10]")
+            _require(_is_finite_number(self.initial_displacement_m) and abs(self.initial_displacement_m) <= 10,
+                     f"{where}: initial_displacement_m must be within 10 m")
+        else:
+            _require(_is_finite_number(self.length_m) and 0 < self.length_m <= 50, f"{where}: length_m must be in "
+                     "(0, 50] m")
+            _require(_is_finite_number(self.damping_n_s_m) and 0 <= self.damping_n_s_m <= 1.0e6,
+                     f"{where}: damping_n_s_m must be in [0, 1e6] N*s/m")
+
+
 @dataclass
 class SpacecraftConfig:
     name: str
@@ -1936,6 +1984,7 @@ class SpacecraftConfig:
     comms_pointing: CommsPointingConfig | None = None
     data_handling: DataHandlingConfig | None = None
     solar_arrays: list = field(default_factory=list)  # SolarArrayConfig: flexible, hinged arrays
+    slosh: list = field(default_factory=list)  # SloshConfig: propellant slosh modes (schema 19); written only when set
     station_keeping: StationKeepingConfig | None = None
     geo_station_keeping: GeoStationKeepingConfig | None = None
     phasing_keeping: PhasingKeepingConfig | None = None
@@ -2302,6 +2351,14 @@ class SpacecraftConfig:
         _require(sum(array.mass_kg for array in self.solar_arrays) < self.dry_mass_kg,
                   f"{self.name}: the solar arrays weigh as much as dry_mass_kg or more -- dry_mass_kg is the "
                   "whole dry spacecraft, arrays included")
+        for mode in self.slosh:
+            mode.validate(self.name)
+        slosh_names = [mode.name for mode in self.slosh]
+        _require(len(set(slosh_names)) == len(slosh_names), f"{self.name}: slosh mode names must be unique")
+        _require(sum(array.mass_kg for array in self.solar_arrays) + sum(mode.mass_kg for mode in self.slosh)
+                 < self.dry_mass_kg,
+                 f"{self.name}: the solar arrays and slosh masses weigh as much as dry_mass_kg or more -- "
+                 "dry_mass_kg is the whole spacecraft, those included")
         if self.data_handling is not None:
             self.data_handling.validate(self.name)
             _require(self.power is not None or not self.data_handling.needs_power,
@@ -3248,12 +3305,12 @@ class Scenario:
         _require(len(imported) == len(set(imported)), f"imports records a value more than once: {imported}")
         preset_for = [record.spacecraft for record in self.presets]
         _require(len(preset_for) == len(set(preset_for)), f"presets names a spacecraft more than once: {preset_for}")
-        flexible = [sc.name for sc in self.spacecraft if sc.solar_arrays]
+        flexible = [sc.name for sc in self.spacecraft if sc.solar_arrays or sc.slosh]
         _require(self.simulation_mode == "orbit_only" or self.sim_settings.integrator not in ORBIT_ONLY_INTEGRATORS,
                   f"sim_settings.integrator {self.sim_settings.integrator!r} is for orbit-only runs: its long steps "
                   "would skip the attitude control -- set simulation_mode to orbit_only, or use rkf78")
         _require(not flexible or self.sim_settings.integrator in ("rkf45", "rkf78"),
-                  f"{flexible[0] if flexible else ''}: flexible solar arrays need an adaptive integrator "
+                  f"{flexible[0] if flexible else ''}: flexible solar arrays and slosh need an adaptive integrator "
                   f"(rkf45 or rkf78) -- with {self.sim_settings.integrator!r} a hinge oscillating faster than the "
                   "step diverges")
         if self.simulation_mode == "orbit_only":
@@ -3275,6 +3332,9 @@ class Scenario:
                 _require(not sc.actuators,
                           f"{sc.name}: actuators are set but scenario.simulation_mode is 'orbit_only' -- "
                           "actuators need 'full_attitude' mode, or remove them from this spacecraft")
+                _require(not sc.slosh,
+                         f"{sc.name}: slosh is set but scenario.simulation_mode is 'orbit_only' -- the liquid moves "
+                         "with the attitude 'full_attitude' mode simulates, or remove the slosh modes")
                 _require(not sc.facets,
                           f"{sc.name}: facets are set but scenario.simulation_mode is 'orbit_only' -- their "
                           "drag and SRP depend on the attitude 'full_attitude' mode simulates, or remove them")
@@ -3708,7 +3768,7 @@ class Scenario:
                 raise _StructureError(f"{where}: missing field 'orbit'")
             sc["orbit"] = _record(OrbitIC, sc["orbit"], f"{where}.orbit")
             for name, cls in (("sensors", SensorConfig), ("facets", FacetConfig), ("actuators", ActuatorConfig),
-                              ("solar_arrays", SolarArrayConfig)):
+                              ("solar_arrays", SolarArrayConfig), ("slosh", SloshConfig)):
                 sc[name] = _records(cls, sc.pop(name, []), f"{where}.{name}")
             sc["attitude_timeline"] = _attitude_timeline(sc.pop("attitude_timeline", []), f"{where}.attitude_timeline")
             for name in ("sensors", "actuators"):
@@ -3856,6 +3916,8 @@ def _compact_spacecraft(sc: dict) -> None:
     and the sections the helpers below name."""
     _drop_unset_libration_fields(sc["orbit"])
     _compact_solar_arrays(sc)
+    if not sc.get("slosh"):  # written only when set (schema 19)
+        sc.pop("slosh", None)
     mass = (sc.get("model") or {}).get("mass_properties")
     if mass is not None and not mass.get("source_path"):
         mass.pop("source_path", None)

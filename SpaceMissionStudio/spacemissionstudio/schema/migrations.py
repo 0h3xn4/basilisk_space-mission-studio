@@ -257,6 +257,16 @@ def _migrate_17_to_18(data: dict) -> dict:
     return data
 
 
+def _migrate_18_to_19(data: dict) -> dict:
+    """v18 -> v19: a spacecraft's optional ``slosh``, propellant slosh
+    modes as spring-mass or pendulum models (42 review I42-10; decisions
+    SL-1 to SL-6). A version 18 file has none, and nothing else changes:
+    the step only sets the version. Version 19 marks the files that the
+    versions before it cannot read."""
+    data["schema_version"] = 19
+    return data
+
+
 #: Fields this version no longer has, dropped on load whatever the file's
 #: version (step "retired fields"): a spacecraft's and its 3D model's.
 #: Files without them also open in versions that still had them (they had
@@ -309,6 +319,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {
     15: _migrate_15_to_16,
     16: _migrate_16_to_17,
     17: _migrate_17_to_18,
+    18: _migrate_18_to_19,
 }
 
 

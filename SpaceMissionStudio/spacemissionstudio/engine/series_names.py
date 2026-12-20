@@ -34,7 +34,7 @@ import re
 
 
 from ..schema.scenario import SMALL_BODY_CENTRAL_BODIES, Scenario
-from . import attitude_modes, cmg, libration_series, link_budget
+from . import attitude_modes, cmg, libration_series, link_budget, slosh
 
 _ELEMENTS = ("semi_major_axis", "eccentricity", "inclination", "raan", "arg_periapsis", "true_anomaly")
 
@@ -177,6 +177,7 @@ def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
         if array.generates_power and sc.power is not None:
             names.append(f"{name}.solar_array.{array.name}.power")
         names += _array_drive_series(name, array)
+    names += slosh.series_names(name, sc)  # propellant slosh (engine.slosh)
     if sc.data_handling is not None:
         names += [f"{name}.data_handling.{part}"
                   for part in ("stored", "downlink_rate", "data_generated", "data_downlinked", "data_lost")]

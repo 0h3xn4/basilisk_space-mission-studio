@@ -108,6 +108,7 @@ from .data_handling_editor import GainTableWidget, InstrumentTableWidget
 from .roe_formation_editor import RoeTargetTableWidget
 from .facet_editor import FacetTableWidget
 from .gain_design import GainDesignGroup
+from .slosh_editor import SloshTableWidget
 from .solar_array_editor import SolarArrayTableWidget
 from .field_text import field_title, labelled, mode_label
 from .field_paths import tag, tag_fields
@@ -329,7 +330,7 @@ _SECTION_PREFIXES = {"station_keeping": "sk_", "geo_station_keeping": "geo_", "c
                      "data_handling": "dh_", "budgets": "budgets_", "control_design": "gd_"}
 _FIELD_WIDGETS = {"name": "name_edit", "attitude_timeline": "timeline_editor", "propellant_budget": "budget_group", "inertia_kg_m2": "ixx", "center_of_mass_b_m": "com_x", "sigma_bn_init": "sigma1",
                   "omega_bn_b_init_rad_s": "omega1", "enable_gravity_gradient": "gravity_gradient_check",
-                  "facets": "facet_table", "solar_arrays": "solar_array_table", "sensors": "sensor_list",
+                  "facets": "facet_table", "solar_arrays": "solar_array_table", "slosh": "slosh_table", "sensors": "sensor_list",
                   "actuators": "actuator_list", "model": "open_model_button", "fsw_params": "fsw_param_form",
                   "control_params": "control_param_form",
                   "power.panel_normal_b": "panel_normal_x", "rf_link.frequency_hz": "frequency_ghz",
@@ -435,6 +436,7 @@ _FIELD_PATHS = {
     "facet_table": "facets",
     "remove_model_button": "model",
     "solar_array_table": "solar_arrays",
+    "slosh_table": "slosh",
     "dry_mass_kg": "dry_mass_kg",
     "com_x": "center_of_mass_b_m[0]",
     "com_y": "center_of_mass_b_m[1]",
@@ -1291,6 +1293,19 @@ class SpacecraftEditorDialog(QDialog):
         self.solar_array_table.from_list(config.solar_arrays if config else [])
         array_layout.addWidget(self.solar_array_table)
         layout.addWidget(array_group)
+
+        slosh_group = self.slosh_group = QGroupBox("Propellant slosh")
+        slosh_group.setToolTip("Liquid that moves in a tank: a spring-mass or pendulum mode on the body. Needs "
+                               "full-attitude mode and an rkf45/rkf78 integrator.")
+        slosh_layout = QVBoxLayout(slosh_group)
+        slosh_hint = QLabel("Optional: thrust, slews and spin make the liquid move and push back on the body. "
+                            "See the model page Flight software and navigation, Propellant slosh.")
+        slosh_hint.setWordWrap(True)
+        slosh_layout.addWidget(slosh_hint)
+        self.slosh_table = SloshTableWidget()
+        self.slosh_table.from_list(config.slosh if config else [])
+        slosh_layout.addWidget(self.slosh_table)
+        layout.addWidget(slosh_group)
 
         self._build_budgets_summary(layout, config)
         layout.addStretch(1)
@@ -2159,7 +2174,7 @@ class SpacecraftEditorDialog(QDialog):
     _ORBIT_ONLY_GROUPS = (("power_group", True, True), ("momentum_dumping_group", True, True),
                           ("magnetic_momentum_management_group", True, True), ("fuel_tank_group", True, True),
                           ("comms_pointing_group", True, True), ("navigation_error_group", True, True),
-                          ("solar_array_group", False, True),
+                          ("solar_array_group", False, True), ("slosh_group", False, True),
                           ("facet_group", False, True), ("model_analyses_group", True, True),
                           ("thermal_group", True, True))
 
@@ -2566,6 +2581,7 @@ class SpacecraftEditorDialog(QDialog):
             srp_area_m2=self.srp_area_m2.value(),
             facets=[] if self._orbit_only else self.facet_table.to_list(),
             solar_arrays=[] if self._orbit_only else self.solar_array_table.to_list(),
+            slosh=[] if self._orbit_only else self.slosh_table.to_list(),
             enable_gravity_gradient=self.gravity_gradient_check.isChecked(),
         )
         config.validate()  # raises ScenarioValidationError with a specific message on anything bad
@@ -2853,6 +2869,7 @@ class SpacecraftEditorDialog(QDialog):
             self.actuator_list.from_list(config.actuators)
             self.facet_table.from_list(config.facets)
             self.solar_array_table.from_list(config.solar_arrays)
+            self.slosh_table.from_list(config.slosh)
         if config.fuel_tank is not None:
             for box, value in zip((self.ft_tank_pos_x, self.ft_tank_pos_y, self.ft_tank_pos_z),
                                   config.fuel_tank.tank_position_b_m, strict=True):

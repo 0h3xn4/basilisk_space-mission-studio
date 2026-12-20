@@ -157,6 +157,10 @@ Each array is a panel on a spring-damper hinge
 Its cells feed the power budget at the deflected attitude of the panel.
 See template 27 and the User Manual, chapter 12.
 
+Propellant can slosh (`SpacecraftConfig.slosh`, schema 19). Each mode is
+a spring-mass (`linearSpringMassDamper`) or a pendulum
+(`sphericalPendulum`) on the hub. Its motion acts back on the attitude.
+
 ### 3D spacecraft models
 
 A spacecraft can have a 3D model (`SpacecraftConfig.model`). You build

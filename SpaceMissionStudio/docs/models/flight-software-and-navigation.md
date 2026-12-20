@@ -419,6 +419,33 @@ Series: `<sc>.cmg_gimbal_angles` [deg], `.cmg_gimbal_rates` [deg/s],
 det(D1 D1^T) / h_bar^6, the measure that the steering law watches: it
 is near 0 close to a singular gimbal set.
 
+## Propellant slosh
+
+Liquid that moves in a tank pushes back on the body (schema 19, I42-10,
+decisions SL-1 to SL-6). A spacecraft's `slosh` list adds one equivalent
+mechanical model per mode, as Basilisk's own state effectors (Abramson,
+NASA SP-106; Dodge 2000):
+
+- `spring_mass` builds `linearSpringMassDamper`. A mass moves along
+  `axis_b` from its rest point `position_b_m`. Its stiffness and damping
+  come from `frequency_hz` and `damping_ratio` (hub held):
+  k = m (2 pi f)^2 and c = 2 zeta m (2 pi f).
+- `pendulum` builds `sphericalPendulum`. A mass hangs on a rod of
+  `length_m` from the tank centre `position_b_m` and rests along
+  `axis_b`, the way thrust settles the liquid. Its damping is
+  `damping_n_s_m`. Its frequency follows the acceleration,
+  sqrt(a / L). Without thrust it has no restoring force, as liquid in
+  free fall.
+
+A spring-mass mode holds for one settling acceleration: a real slosh
+frequency grows with it. The slosh mass is part of `dry_mass_kg`; the
+hub gets the rest, as for flexible arrays. The flight software's inertia
+counts each mass at its rest point. Slosh needs full-attitude dynamics
+and an `rkf45` or `rkf78` integrator.
+
+Series: `<sc>.slosh.<name>.displacement` [m] (spring-mass) or
+`<sc>.slosh.<name>.angles` [deg] (the pendulum's two angles from rest).
+
 ## Rules and parameters
 
 Each rule is a named parameter: `flight_software.<name>` or

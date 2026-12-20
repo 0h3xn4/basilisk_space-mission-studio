@@ -92,7 +92,7 @@ from . import (atmosphere_tables, attitude_timeline, build_journal, data_handlin
                gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, integrators, kernels, landmark_navigation, libration_series, lineage, link_budget, links, long_run,
                mid_step,
                optical_navigation, orbit_maintenance, pipeline, pipeline_export, planet_rotation, polyhedron, roe_formation, seeds,
-               shadows, small_bodies, solar_arrays, solar_degradation, time_system, tle)
+               shadows, slosh, small_bodies, solar_arrays, solar_degradation, time_system, tle)
 from .attitude_timeline import AttitudeTimelineReference
 from .findings import Finding
 from .initial_orbit import orbit_ic_to_rv as _orbit_ic_to_rv
@@ -331,9 +331,10 @@ def _journal_hub(sc_object, index: int, sc_config, mass_kg: float, inertia, r_N,
     propellant = [f"{at}.{block}.propellant_kg" for block in _PROPELLANT_BLOCKS
                   if getattr(sc_config, block, None) is not None]
     arrays = [f"{at}.solar_arrays[{k}].mass_kg" for k in range(len(sc_config.solar_arrays))]
+    arrays += [f"{at}.slosh[{k}].mass_kg" for k in range(len(sc_config.slosh))]
     mass_fields = [f"{at}.dry_mass_kg", *propellant, *arrays]
     mass_note = " and ".join(part for part, used in (("plus propellant", propellant),
-                                                     ("less the flexible arrays", arrays)) if used)
+                                                     ("less the flexible arrays and slosh masses", arrays)) if used)
     mass_note = f" (dry mass {mass_note})" if mass_note else ""
     build_journal.record(sc_object, "hub.mHub", mass_kg, field_kind, ", ".join(mass_fields) + mass_note, unit="kg")
     build_journal.record(sc_object, "hub.IHubPntBc_B", inertia, field_kind, f"{at}.inertia_kg_m2", unit="kg*m^2")
@@ -705,6 +706,8 @@ def _fsw_links(sc_config, index: int, body_names, eclipse_link: str | None) -> d
     inertia = f"spacecraft[{index}].inertia_kg_m2"
     if sc_config.solar_arrays:
         inertia += f", spacecraft[{index}].solar_arrays"
+    if sc_config.slosh:
+        inertia += f", spacecraft[{index}].slosh"
     links = {"inertia": inertia, "eclipse": eclipse_link}
     if "sun" in body_names:
         links["sun"] = _spice_link(body_names, "sun")
@@ -1021,6 +1024,8 @@ class _SpacecraftHandle:
     link_gate: object | None = None
     data_handling: object | None = None  # data_handling.DataHandlingHandle
     solar_arrays: object | None = None  # solar_arrays.SolarArrayHandle, only with flexible arrays
+    slosh_effectors: list = field(default_factory=list)  # engine.slosh: the modes' state effectors (kept alive)
+    slosh_logger: object | None = None  # engine.slosh's logger, only with slosh modes
     solar_panels: list = field(default_factory=list)  # every simpleSolarPanel (the body's, the arrays'), in order
     panel_degradation: object | None = None  # solar_degradation.PanelDegradation, with power.degradation chosen
     disturbance_recorder: object | None = None  # disturbance_recorder.DisturbanceRecorder (model analyses)
@@ -2267,6 +2272,16 @@ class SimulationService:
             )
             handle.solar_panels += [module for module in handle.solar_arrays.effectors
                                     if hasattr(module, "panelEfficiency")]
+        # Propellant slosh (engine.slosh): state effectors on the hub, and a
+        # logger of their motion.
+        if sc_config.slosh:
+            handle.slosh_effectors, handle.slosh_logger = slosh.build(
+                self.scSim, dyn_task_name, sc_config.name, sc_config, sc_object,
+                scenario.sim_settings.record_interval_s)
+            if build_journal.enabled():
+                for k, (mode, effector) in enumerate(zip(sc_config.slosh, handle.slosh_effectors)):
+                    build_journal.record(effector, "massInit", float(mode.mass_kg), build_journal.FIELD,
+                                         f"spacecraft[{sc_index}].slosh[{k}].mass_kg", unit="kg")
         # Solar-array degradation (power.degradation, engine.solar_degradation): each panel's efficiency,
         # set every step before the panels (50) read it.
         if degradation is not None and handle.solar_panels:
@@ -4222,6 +4237,10 @@ class SimulationService:
 
         if handle.solar_arrays is not None:
             self._add_solar_array_results(result, name, handle.solar_arrays)
+
+        if handle.slosh_logger is not None:
+            for series in slosh.series(name, handle.slosh_logger):
+                result.add(series)
 
         if handle.link_gate is not None:
             gate = handle.link_gate
