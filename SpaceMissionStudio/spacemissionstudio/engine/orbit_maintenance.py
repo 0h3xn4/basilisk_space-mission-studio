@@ -454,6 +454,7 @@ class StationKeepingController(sysModel.SysModel):
         # Python-side telemetry (cheap; avoids extra BSK messages/recorders
         # for what is ultimately just a handful of scalars per tick).
         self.logThinner = LogThinner()  # see sim_settings.record_interval_s
+        self.decisionLog = None  # a debug run's engine.decision_log.DecisionLog (TR-R5-17); None otherwise
         self._burnedSinceLog = False
         self.tLog: list = []
         self.altLog: list = []
@@ -588,17 +589,34 @@ class StationKeepingController(sysModel.SysModel):
         # genuinely full orbital period of real ticks had elapsed).
         windowFull = (t - self._historyStartT) >= self.smoothingWindowS
         self.lastSmoothAlt = smoothAlt
+        wasOn = self.burnOn
         if self.formationFollower:
             self.burnOn = self._formation_follower_burn_on(smoothAlt, windowFull)
         elif not self.burnOn and windowFull and smoothAlt < (self.nominalAlt - self.deadband):
             self.burnOn = True
         elif self.burnOn and smoothAlt >= self.nominalAlt:
             self.burnOn = False
+        if self.decisionLog is not None and self.burnOn != wasOn:  # a debug run only (TR-4)
+            compared = (("smoothed altitude", smoothAlt, "m"), ("target altitude", self.nominalAlt, "m"),
+                        ("deadband", self.deadband, "m"))
+            if self.formationFollower:
+                self.decisionLog.record(t, "the formation follower's rule (it follows the chief's burns)",
+                                        "reboost starts" if self.burnOn else "reboost ends", *compared)
+            elif self.burnOn:
+                self.decisionLog.record(t, "the smoothed altitude fell below the target altitude less the "
+                                           "deadband, over a full smoothing window", "reboost starts", *compared)
+            else:
+                self.decisionLog.record(t, "the smoothed altitude is back at the target altitude", "reboost ends",
+                                        *compared)
 
         inSun = True
         if self.eclipseInMsg.isLinked():
             illum = _eclipse_illumination_fraction(self.eclipseInMsg())
             inSun = illum > self.sunlitThreshold
+            if self.decisionLog is not None and self.burnOn and self._lastInSun is not None and inSun != self._lastInSun:
+                self.decisionLog.record(t, "reboosts fire only in sunlight (illumination above the threshold)",
+                                        "reboost resumes in sunlight" if inSun else "reboost held in eclipse",
+                                        ("illumination", illum, "-"), ("threshold", self.sunlitThreshold, "-"))
             self._lastInSun = _log_sunlit_transition(self.ModelTag, t, illum, inSun, self._lastInSun)
 
         if self.burnOn and not self._burnWasOn:
@@ -609,6 +627,9 @@ class StationKeepingController(sysModel.SysModel):
             if self.depletedAtS is None:
                 self.depletedAtS = t
                 self.bskLogger.warning(f"{self.ModelTag}: propellant depleted, reboosts inhibited from now on")
+                if self.decisionLog is not None:
+                    self.decisionLog.record(t, "the propellant is used up", "reboosts inhibited from now on",
+                                            ("propellant", self.propellant, "kg"))
         elif self.burnOn or self.thruster.firing_owned_by(self):
             massEstimate = (self.scObject.scMassOutMsg.read().massSC if self.scObject is not None
                             else (self.dryMass + self.propellant))  # [kg]
@@ -924,6 +945,7 @@ class PhasingKeepingController(sysModel.SysModel):
         self.suspendedDueToNonConvergence = False
 
         self.logThinner = LogThinner()  # see sim_settings.record_interval_s
+        self.decisionLog = None  # a debug run's engine.decision_log.DecisionLog (TR-R5-17); None otherwise
         self.tLog: list = []
         self.errorDegLog: list = []
         self.stateLog: list = []
@@ -962,6 +984,30 @@ class PhasingKeepingController(sysModel.SysModel):
         self._pendingLegDv = 0.0
         if self.extForceEffectorB is not None:
             self.extForceEffectorB.extForce_N = [0.0, 0.0, 0.0]
+
+    # Why the state changed, for the debug run's decision log (TR-R5-17): (before, after) -> (rule, outcome).
+    _DECISIONS = {
+        (0, 1): ("the phase error is outside the tolerance band of the scheduled target", "phasing burn starts"),
+        (0, 3): ("the two orbits' semi-major axes differ by more than the trim tolerance", "trim burn starts"),
+        (1, 2): ("the out burn delivered its delta-V", "drift starts"),
+        (2, 3): ("the phase error reached the restore band, overshot, or the drift took its longest time",
+                 "restore burn starts"),
+        (2, 1): ("a disturbance moved the relative semi-major axis away from the plan mid-drift",
+                 "steering burn starts"),
+        (3, 0): ("the restore or trim burn delivered its delta-V", "correction ends"),
+    }
+
+    def _record_decision(self, t: float, stateBefore: int, suspendedBefore: bool, error: float, relA: float) -> None:
+        compared = (("phase error", float(error), "rad"),
+                    ("tolerance", float(self.toleranceFraction * abs(self._activeTargetRad)), "rad"),
+                    ("relative semi-major axis", float(relA), "m"),
+                    ("planned semi-major axis change", float(self._plannedDeltaA), "m"))
+        if self.state != stateBefore:
+            rule, outcome = self._DECISIONS.get((stateBefore, self.state), ("its state machine", "state changes"))
+            self.decisionLog.record(t, rule, outcome, *compared)
+        if self.suspendedDueToNonConvergence and not suspendedBefore:
+            self.decisionLog.record(t, f"{self._consecutiveNonConvergentCycles} correction cycles in a row left the "
+                                       "phase error outside its band", "automatic corrections suspended", *compared)
 
     def _burn_complete(self) -> bool:
         # Relative slack: partial-tick thrust (see UpdateState) lands the
@@ -1213,6 +1259,7 @@ class PhasingKeepingController(sysModel.SysModel):
             self._consecutiveNonConvergentCycles = 0
             self._lastScheduledTargetRad = scheduledTargetRad
 
+        stateBefore, suspendedBefore = self.state, self.suspendedDueToNonConvergence
         if self.state == self.IDLE:
             # Tolerance scales with the CURRENT target, not a fixed angle.
             tolRad = self.toleranceFraction * abs(scheduledTargetRad)
@@ -1341,6 +1388,10 @@ class PhasingKeepingController(sysModel.SysModel):
                         self.ModelTag, self._consecutiveNonConvergentCycles,
                         np.degrees(self._errorAtCycleStartRad), np.degrees(error),
                     )
+
+        if self.decisionLog is not None and (self.state != stateBefore
+                                             or self.suspendedDueToNonConvergence != suspendedBefore):
+            self._record_decision(t, stateBefore, suspendedBefore, error, relA if relASettled else float("nan"))
 
         tracker = self._propellant_tracker()
         # Achieved acceleration/delta-v needs the spacecraft's TRUE total

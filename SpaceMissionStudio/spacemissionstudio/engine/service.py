@@ -3670,6 +3670,10 @@ class SimulationService:
         result.lineage = lineage.for_result(result, self.scenario, self.pipeline_snapshot(), self.journal)
         # The modules, tasks and connections of this run, for pipeline.json (slice TR-R2-12).
         result.pipeline = pipeline_export.build(self.pipeline_snapshot(), self.scenario, self.journal)
+        if self.debug is not None:  # the controllers' decisions, a debug run only (TR-R5-17)
+            from . import decision_log
+
+            result.decisions = decision_log.records(self.debug.decision_logs)
         return result
 
     def _add_orbit_results(self, result: ResultSet, name: str, handle, spacecraft_by_name: dict) -> np.ndarray:

@@ -71,7 +71,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Any
 
-from . import watch_probe
+from . import decision_log, watch_probe
 from .watch_probe import WatchError, WatchField, WatchSamples
 
 _logger = logging.getLogger(__name__)
@@ -359,6 +359,7 @@ class DebugSession:
         self._breakpoints: list[Breakpoint] = []
         self._watches: list[WatchField] = []
         self.refused: dict[str, str] = {}  # field key -> why it is not watched
+        self.decision_logs: list = []  # the controllers' engine.decision_log.DecisionLog, every segment's (R5-17)
         self.edits: list[dict] = []  # the values set by hand while paused (R5-19): the run's provenance keeps them
         self.fields_version = 0
         self._last_values: dict[str, float] = {}  # the fields at the step before
@@ -383,6 +384,7 @@ class DebugSession:
 
         self.service = service
         self.probe = watch_probe.attach(service, self)
+        decision_log.attach(service, self.decision_logs)
         if self.epoch is None:  # the first segment's: a long run's later segments start later
             self.epoch = parse_epoch_utc(service.scenario.epoch_utc)
         self._events = None

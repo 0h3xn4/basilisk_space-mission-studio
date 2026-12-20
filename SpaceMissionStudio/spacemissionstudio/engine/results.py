@@ -362,6 +362,9 @@ class ResultSet:
     # SimulationService._extract_results; empty for a hand-built ResultSet
     # and for a simulation without a connection graph.
     pipeline: dict = field(default_factory=dict)
+    # The controllers' decisions in a debug run (engine.decision_log, slice TR-R5-17), in time order;
+    # empty in every other run. Point traces of a logged series show them (TR-R5-18).
+    decisions: list = field(default_factory=list)
     # Whether the app's editor holds the scenario this run was made from
     # (audit HF-05 (b)): set by the GUI while it shows the run, so an export
     # of a run older than the editor says so; None (the command line, the

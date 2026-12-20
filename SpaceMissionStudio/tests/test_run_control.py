@@ -433,3 +433,37 @@ def test_a_message_field_set_while_paused_holds_until_its_producer_writes():
     run.session.continue_()
     assert run.next_stop() is None
     assert run.result().provenance.debug_edits == [edit]
+
+
+@pytest.mark.requires_basilisk
+def test_a_debug_run_keeps_the_controllers_decisions_and_traces_show_them():
+    """TR-R5-17, -18: the downlink gate and the data ledger record why a
+    link closes and when the transmitter switches, in a debug run only;
+    the trace of a logged link sample names the decision."""
+    from spacemissionstudio.engine import point_trace
+    from spacemissionstudio.engine.service import SimulationService
+
+    scenario = _template("26_earth_observation_data_downlink", 0.01)
+    normal_service = SimulationService(scenario)
+    normal = normal_service.run()
+    assert normal.decisions == []
+    assert all(handle.data_handling.gate.decisionLog is None for handle in normal_service.spacecraft_handles.values())
+    run = _Run(scenario, stop_at_start=False)
+    assert run.next_stop() is None
+    result = run.result()
+    closes = [d for d in result.decisions if d["family"] == "link" and d["outcome"].startswith("link closes")]
+    assert closes, result.decisions[:5]
+    first = closes[0]
+    assert "reaches the required margin" in first["rule"]
+    values = {v["name"]: v["value"] for v in first["values"]}
+    assert values["link margin"] >= values["required margin"]
+    assert any(d["family"] == "data_handling" and d["outcome"] == "transmitter on" for d in result.decisions)
+    station = first["outcome"].rsplit(" to ", 1)[1]
+    name = f"{station}.access_to_{first['spacecraft']}.link_closed"
+    series = result.series[name]
+    index = int(np.searchsorted(series.time_s, first["t_s"]))
+    trace = point_trace.at(result, name, index=index)
+    assert any("link closes to" in note and "Decision of" in note for note in trace.notes)
+    for decision, before in zip(result.decisions[1:], result.decisions):
+        assert decision["t_s"] >= before["t_s"]
+
