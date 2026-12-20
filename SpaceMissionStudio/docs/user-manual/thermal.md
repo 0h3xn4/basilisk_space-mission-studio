@@ -207,6 +207,23 @@ A path names each record by its name: `faces[bus:+x].absorptance`,
 `nodes[battery].capacitance_j_k`, `heaters[battery heater A].on_c`,
 `environment.albedo`.
 
+### Name a value that sets several fields
+
+Under **Parameters** on the tab **Cases**, a parameter has a name, a
+value, a unit and the fields that it **Sets**. A parameter
+`radiator_eps` that sets `faces[radiator:+x].emissivity` and
+`faces[radiator:-x].emissivity` gives both faces one emissivity. A case,
+a sweep or a goal seek changes it by its path,
+`parameters[radiator_eps].value`. The Studies list offers the named
+parameters first, and leaves out the fields that they set.
+
+On the tab **Faces**, **Area ×** scales the radiating area of a face.
+Use it for a radiator that is larger or smaller than the 3D model. It
+is 1 by default.
+
+Parameters and an area scale make the file use thermal section version
+9. SpaceMissionStudio 2.30 and earlier cannot open such a file.
+
 ### Fly a case at its own epoch, beta angle or attitude
 
 The orbit and the epoch of the run set the beta angle, the angle of the
@@ -259,7 +276,7 @@ list:
 | **Cases** | The cases, the Monte Carlo, the margins and the solver settings |
 | **Solve** | Solve the last run and follow the solve |
 | **Results** | The temperatures, findings, plots and the 3D model |
-| **Studies** | Sweeps, sensitivity and Monte Carlo |
+| **Studies** | Sweeps, goal seek, sensitivity and Monte Carlo |
 
 A strip over the pages shows the four steps: **Model**, **Run**,
 **Solve** and **Results**. Each step shows its state by an icon and a
@@ -293,7 +310,7 @@ next step, for example **Run and solve**.
 | **Summary** | **Worst case per node** first: the coldest and the hottest temperature of each node over every case, with the case that gives each, the margins to the operating range and the **Status** ([Margins for a review](#margins-for-a-review)). Then **Summary per case**: the minimum, maximum and mean of each node in each case, its operating range, its margins to that range, and its **Status**: **Within limits**, **Below operating**, **Above operating**, **Below survival**, **Above survival** or **No limits**, each with an icon. The pointer on a status gives the operating and survival ranges |
 | **Heaters and radiators** | The duty, energy, orbit-average and sized power of the heaters, and the heat that the radiators reject |
 | **3D model** | The parts in the colour of their temperatures ([Colour the 3D model by temperature](#colour-the-3d-model-by-temperature)) |
-| **Studies** | Sweeps, sensitivity and Monte Carlo ([Study the case](#study-the-case-sweeps-sensitivity-monte-carlo)) |
+| **Studies** | Sweeps, goal seek, sensitivity and Monte Carlo ([Study the case](#study-the-case-sweeps-goal-seek-sensitivity-monte-carlo)) |
 | **Notes** | The table **Solution per case**: how each case started, the orbits that it needed to repeat itself, the residual and throughput of the energy balance, and how much half the time step changes the temperatures. Also the beta angle over the run, and the notes: the source of the environment of each case, and the values that a case overrides. A note for several cases shows once, with their names |
 
 **Sized power** is the smallest constant heater power that holds the
@@ -487,7 +504,7 @@ The list offers the cases only when the thermal result belongs to the
 run that the 3D View shows. A run shown while it runs has no
 temperatures: the thermal analysis runs after the run.
 
-## Study the case: sweeps, sensitivity, Monte Carlo
+## Study the case: sweeps, goal seek, sensitivity, Monte Carlo
 
 On the tab **Studies**, each study solves the case shown again, on the
 same run. Basilisk does not run again, so a study takes seconds.
@@ -511,6 +528,25 @@ that it was made on an earlier solve; run it again to update it.
 **Export table as CSV...**, beside the study buttons, writes it (with
 its provenance; it is off until you run a study). **Save... ›
 Everything to a folder...** puts it in `thermal.json` and in a CSV file.
+
+### Goal seek
+
+**Goal** finds the value of a parameter at which a node reaches a
+temperature. For example: the radiator emissivity that holds the
+battery at 30 degC at most in the hot case.
+
+1. Choose the **Parameter** in the list, as for a sweep.
+2. Choose the node, and its highest, lowest or mean temperature.
+3. Type the target in degC.
+4. Type the lowest and the highest value of the parameter to try.
+   The target must lie between the temperatures at these two values.
+   If not, the study stops and says so, with both temperatures.
+5. Click **Seek**.
+   The line above the table gives the value found and the temperature
+   that it gives. The table gives each solve: the value tried and the
+   temperature that it gave.
+
+The search stops within 0.1 K of the target or after 16 solves.
 
 ### Sensitivity
 
@@ -558,6 +594,7 @@ On the command line:
 spacemissionstudio thermal scenario.json --case hot --sweep "faces[radiator].absorptance=0.1,0.2,0.3"
 spacemissionstudio thermal scenario.json --sensitivity --relative 0.2
 spacemissionstudio thermal scenario.json --monte-carlo mc_folder/
+spacemissionstudio thermal scenario.json --case hot --seek "faces[radiator].emissivity=0.2,0.9" --goal "battery:max=30"
 ```
 
 With `--monte-carlo`, the command also prints the node limits table.

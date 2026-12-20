@@ -103,7 +103,7 @@ _NODE = (("name", "Name", "s"), ("parts", "Parts", "L"), ("capacitance_j_k", "C 
 _FACE = (("part", "Part", "s"), ("face", "Face", "s"), ("node", "Node", "s"), ("coating", "Coating", "s"),
          ("absorptance", "Absorptance", "f?"), ("emissivity", "Emissivity", "f?"),
          ("mli_effective_emittance", "MLI e*", "f?"), ("=absorptance", "α used", "c"),
-         ("=emissivity", "ε used", "c"), ("radiator", "Radiator", "b"))
+         ("=emissivity", "ε used", "c"), ("radiator", "Radiator", "b"), ("area_scale", "Area ×", "f?"))
 _CONDUCTOR = (("name", "Name", "s"), ("a", "Node a", "s"), ("b", "Node b", "s"), ("kind", "Kind", "s"),
               ("=conductance", "G used [W/K]", "c"), ("conductance_w_k", "G [W/K]", "f?"), ("material", "Material", "s"),
               ("conductivity_w_m_k", "k [W/(m·K)]", "f?"), ("length_m", "L [m]", "f?"),
@@ -113,6 +113,8 @@ _CONDUCTOR = (("name", "Name", "s"), ("a", "Node a", "s"), ("b", "Node b", "s"),
 _HEAT_PIPE = (("name", "Name", "s"), ("a", "Node a", "s"), ("b", "Node b", "s"),
               ("conductance_w_k", "G [W/K]", "f"), ("operating_c", "Operating [°C]", "R"),
               ("off_conductance_w_k", "G off [W/K]", "f"))
+# A named value that sets fields by path (version 9, R12); a study varies it as parameters[<name>].value.
+_PARAMETER = (("name", "Name", "s"), ("value", "Value", "f"), ("unit", "Unit", "s"), ("targets", "Sets", "L"))
 _LINK = (("name", "Name", "s"), ("a", "Node a", "s"), ("b", "Node b", "s"),
          ("effective_area_m2", "ε·A·F [m²]", "f"))
 _DISSIPATION = (("name", "Name", "s"), ("node", "Node", "s"), ("power_w", "Power [W]", "f?"),
@@ -197,6 +199,9 @@ _HEADING_TIPS = {
 }
 
 _HEADING_TIPS.update({  # R7
+    "Area ×": ("Area ×: the faces' radiating and absorbing area times this, for a radiator sized beyond the 3D "
+               "model (blank: 1; the mass does not change)"),
+    "Sets": "Sets: the paths the parameter sets, 'faces[radiator].emissivity, ...'",
     "Profile": ("Profile: how the power changes over time: table, eclipse, modes (the flown plan's pointing mode) "
                 "or contacts (any ground station's access); blank: constant"),
     "Factors": ("Factors: the power's factor per key, 'key=value, ...': eclipse 'sunlight', 'eclipse'; modes "
@@ -218,18 +223,19 @@ _HEADING_TIPS["Face sizes"] = "Face sizes: faces with their own element size, as
 # What Add puts in a new row (decision FA-28): a row that validates, with a free name, the first nodes, and a
 # value for each number its kind needs. The values are small and plain; the user types the real ones.
 _NEW_NAMES = {"nodes": "node", "conductors": "conductor", "heat_pipes": "heat pipe", "radiative_links": "link",
-              "dissipations": "dissipation", "heaters": "heater", "cases": "case"}
+              "dissipations": "dissipation", "heaters": "heater", "cases": "case", "parameters": "parameter"}
 _NEW_CAPACITANCE_J_K = 1000.0  # [J/K] about 1 kg of aluminium
 _NEW_CONDUCTANCE_W_K = 0.1  # [W/K] a bolted joint of a small unit
 _NEW_HEAT_PIPE_W_K = 1.0  # [W/K] while operating (the schema's off value and operating range)
 _NEW_LINK_M2 = 0.01  # [m^2] effective area
+_NEW_PARAMETER = ("environment.albedo", 0.3)  # [-] a path every model has, at a plain albedo
 _NEW_HEATER_C = (0.0, 5.0)  # [degC] on below, off above; 0 W until the power is typed
 _NEW_DISPERSION_SIGMA = 0.1  # [-] relative, normal
 _NEW_DISPERSION_PATHS = ("environment.solar_flux_w_m2", "environment.planet_ir_w_m2")
 # A row's noun on its Add and Remove buttons ("Add heat pipe"): a tab holds several tables.
 _ROW_NOUNS = {"nodes": "node", "faces": "face", "conductors": "conductor", "heat_pipes": "heat pipe",
               "radiative_links": "radiative link", "dissipations": "dissipation", "heaters": "heater",
-              "sensors": "sensor", "cases": "case", "monte_carlo": "dispersion"}
+              "sensors": "sensor", "cases": "case", "monte_carlo": "dispersion", "parameters": "parameter"}
 _ADD_TIPS = {
     "nodes": "Add a node with a free name, no part and a capacitance of 1000 J/K.",
     "faces": "Add a face entry: the first part and face of the 3D model that has none, on the part's node.",
@@ -241,6 +247,8 @@ _ADD_TIPS = {
     "sensors": "Add the first thermal sensor of the spacecraft not yet on a node, on the first node.",
     "cases": "Add a case: a preset not yet used (nominal, hot, cold), else a nominal case with a free name.",
     "monte_carlo": "Add a dispersion of 10 % (normal) of a parameter not yet drawn.",
+    "parameters": "Add a parameter with a free name that sets the environment's albedo to 0.3; give it its own "
+                  "targets.",
 }
 
 #: How Generate from the 3D model makes the nodes: meshed (the default, TM-06) or one per part.
@@ -253,10 +261,12 @@ TABLES = (("nodes", "Nodes", thermal_schema.ThermalNodeConfig, _NODE),
           ("dissipations", "Dissipation", thermal_schema.ThermalDissipationConfig, _DISSIPATION),
           ("heaters", "Heaters", thermal_schema.ThermalHeaterConfig, _HEATER),
           ("sensors", "Thermal sensors", thermal_schema.ThermalSensorConfig, _SENSOR),
-          ("cases", "Cases", thermal_schema.ThermalCaseConfig, _CASE))
+          ("cases", "Cases", thermal_schema.ThermalCaseConfig, _CASE),
+          ("parameters", "Parameters", thermal_schema.ThermalParameterConfig, _PARAMETER))
 # The tabs (UI audit UI-13): six that fit the page at 1280 x 720, not one per kind of record (ten, cut).
 TAB_OF = {"nodes": "Nodes", "faces": "Faces", "conductors": "Couplings", "heat_pipes": "Couplings",
           "radiative_links": "Couplings", "dissipations": "Heat loads", "heaters": "Heat loads", "sensors": "Heat loads", "cases": "Cases",
+          "parameters": "Cases",
           "monte_carlo": "Cases", "environment": "Solver", "solver": "Solver", "margins": "Solver",
           "radiation": "Solver"}
 TAB_TITLES = ("Nodes", "Mesh", "Faces", "Couplings", "Heat loads", "Cases", "Solver")
@@ -277,6 +287,8 @@ _TIPS = {
                "reading in the run.",
     "heaters": "Thermostatic heaters: on below 'on', off above 'off'. Thermal › Solve sizes them for the cold case. "
                "The control columns move the thermostat, add a backup, set a failure, a duty or set points by mode.",
+    "parameters": "Named values: each sets the fields of its paths ('Sets', as a case's overrides name them) to its "
+                  "value. A case, a study or a goal seek varies it as parameters[<name>].value.",
     "cases": "Cases with a preset (nominal, hot, cold) and overrides: select a case to edit its overrides below. "
              "None: nominal, hot and cold.",
 }
@@ -1435,6 +1447,8 @@ class ThermalGroup(QGroupBox):
             preset = name if name in thermal_schema.CASE_PRESETS else "nominal"
             return thermal_schema.ThermalCaseConfig(name, preset)
         name = self._free_name(key)
+        if key == "parameters":
+            return thermal_schema.ThermalParameterConfig(name, _NEW_PARAMETER[1], [_NEW_PARAMETER[0]])
         if key == "nodes":
             return thermal_schema.ThermalNodeConfig(name, capacitance_j_k=_NEW_CAPACITANCE_J_K)
         if key in ("dissipations", "heaters"):

@@ -119,14 +119,14 @@ def _two_lines(text: str) -> str:
 
 #: A record kind of the thermal model (``kind[name]`` in a path) and its label.
 _RECORD_KINDS = {"faces": "Face", "nodes": "Node", "conductors": "Conductor", "heat_pipes": "Heat pipe",
-                 "dissipations": "Dissipation", "heaters": "Heater"}
+                 "dissipations": "Dissipation", "heaters": "Heater", "parameters": "Parameter"}
 #: A field and its label and unit (the code's spelling; ``units.label`` shows it).
 _FIELDS = {"absorptance": ("absorptance", "-"), "emissivity": ("emissivity", "-"),
            "mli_effective_emittance": ("MLI effective emittance", "-"),
            "conductance_w_k": ("conductance", "W/K"), "contact_coefficient_w_m2_k": ("contact coefficient", "W/(m²·K)"),
            "power_w": ("power", "W"), "capacitance_j_k": ("heat capacity", "J/K"),
            "solar_flux_w_m2": ("solar flux", "W/m²"), "planet_ir_w_m2": ("planetary infrared", "W/m²"),
-           "albedo": ("albedo", "-")}
+           "albedo": ("albedo", "-"), "area_scale": ("area scale", "-"), "value": ("value", "")}
 _PATH = re.compile(r"^(?P<kind>\w+)(?:\[(?P<name>[^\]]*)\])?\.(?P<field>\w+)$")
 
 
@@ -1041,6 +1041,7 @@ class ThermalWidget(QWidget):
         row.addWidget(self.sweep_button)
         row.addStretch(1)
         studies.addLayout(row)
+        studies.addLayout(self._goal_seek_row())
         row = QHBoxLayout()
         row.setSpacing(SPACE["sm"])
         self.sensitivity_button = QPushButton("Sensitivity")
@@ -1076,6 +1077,91 @@ class ThermalWidget(QWidget):
         layout.addWidget(self.studies_group, 1)
         self.studies_page = page
         self.tabs.addTab(page, TABS[5])
+
+    def _goal_seek_row(self) -> QHBoxLayout:
+        """Goal seek (thermal review R12): the value of the parameter
+        chosen above, between two values, at which a node's highest,
+        lowest or mean temperature reaches a target (thermal.goal_seek)."""
+        row = QHBoxLayout()
+        row.setSpacing(SPACE["sm"])
+        goal_label = QLabel("Goal")
+        row.addWidget(goal_label)
+        self.seek_node = ComboBox()
+        self.seek_node.setAccessibleName("Goal node")
+        self.seek_node.setToolTip("The node whose temperature the goal seek holds at the target")
+        self.seek_node.setMinimumContentsLength(10)
+        goal_label.setBuddy(self.seek_node)
+        row.addWidget(self.seek_node)
+        self.seek_quantity = ComboBox()
+        self.seek_quantity.setAccessibleName("Goal temperature")
+        for key, text in (("max", "highest"), ("min", "lowest"), ("mean", "mean")):
+            self.seek_quantity.addItem(text, key)
+        self.seek_quantity.setToolTip("The node's highest, lowest or mean temperature in the case")
+        row.addWidget(self.seek_quantity)
+        at_label = QLabel("at")
+        row.addWidget(at_label)
+        self.seek_target = QLineEdit()
+        self.seek_target.setPlaceholderText("30")
+        self.seek_target.setToolTip("The temperature to reach [°C]")
+        self.seek_target.setMaximumWidth(FIELD_WIDTH["number"])
+        at_label.setBuddy(self.seek_target)
+        row.addWidget(self.seek_target)
+        row.addWidget(set_role(QLabel("°C, parameter from"), tone="secondary"))
+        self.seek_low = QLineEdit()
+        self.seek_low.setAccessibleName("Lowest value to try")
+        self.seek_low.setPlaceholderText("0.2")
+        self.seek_low.setToolTip("The lowest value of the parameter chosen above to try, in its unit")
+        self.seek_low.setMaximumWidth(FIELD_WIDTH["number"])
+        row.addWidget(self.seek_low)
+        row.addWidget(set_role(QLabel("to"), tone="secondary"))
+        self.seek_high = QLineEdit()
+        self.seek_high.setAccessibleName("Highest value to try")
+        self.seek_high.setPlaceholderText("0.9")
+        self.seek_high.setToolTip("The highest value of the parameter chosen above to try, in its unit")
+        self.seek_high.setMaximumWidth(FIELD_WIDTH["number"])
+        row.addWidget(self.seek_high)
+        self.seek_button = QPushButton("Seek")
+        self.seek_button.setToolTip("Find the value of the parameter chosen above at which the node reaches the "
+                                    "target: the case is solved a few times, no new run")
+        self.seek_button.clicked.connect(self.run_goal_seek)
+        row.addWidget(self.seek_button)
+        row.addStretch(1)
+        return row
+
+    def run_goal_seek(self) -> None:
+        from ..thermal import goal_seek
+
+        path = self.sweep_parameter_path()
+        try:
+            target, low, high = (float(field.text()) for field in (self.seek_target, self.seek_low, self.seek_high))
+        except ValueError:
+            self.study_label.setText("Goal seek: give the target and the two values to try as numbers.")
+            return
+        node, quantity = self.seek_node.currentText(), self.seek_quantity.currentData()
+        if not path or not node:
+            self.study_label.setText("Goal seek: choose a parameter above and a node.")
+            return
+        prepared, case = self.analysis.prepared, self._case_config()
+        self._study(f"Seeking {parameter_label(path)[0]} for {node} at {target:g} °C...",
+                    lambda: goal_seek.seek(prepared, case, path, node, quantity, target, low, high),
+                    lambda found: self._show_goal_seek(case.name, found))
+
+    def _show_goal_seek(self, case: str, found) -> None:
+        label, unit = parameter_label(found.path)
+        words = {"max": "highest", "min": "lowest", "mean": "mean"}[found.quantity]
+        headers = ["Solve", units.label(f"Value [{unit}]") if unit else "Value", f"{found.node}\n{words}\n[°C]"]
+        rows = [Row((str(k + 1), _text(value), _text(reached))) for k, (value, reached) in enumerate(found.solves)]
+        self.study_table.set_table(headers, rows, numeric=range(len(headers)), stretch=-1)
+        self._show_study_table(True)
+        outcome = (f"{label} = {found.value:.4g} gives {found.achieved_c:.2f} °C" if found.converged else
+                   f"not found within {len(found.solves)} solves; the closest, {label} = {found.value:.4g}, gives "
+                   f"{found.achieved_c:.2f} °C")
+        title = (f"Goal seek in the {case} case: {found.node}'s {words} temperature at {found.target_c:g} °C. "
+                 f"{outcome}.")
+        self.study_label.setText(title)
+        columns = ["solve", f"value [{unit}]" if unit else "value", f"{found.node} {found.quantity} [degC]"]
+        values = [[k + 1, value, reached] for k, (value, reached) in enumerate(found.solves)]
+        self._set_study("goal seek", case, title, found.path, columns, values)
 
     _OTHER_PARAMETER = "Other parameter, by its path"
 
@@ -1484,7 +1570,7 @@ class ThermalWidget(QWidget):
         if self._study_worker is not None or self.analysis is None:
             return
         self.study_label.setText(text)
-        for button in (self.sweep_button, self.sensitivity_button, self.monte_carlo_button):
+        for button in (self.sweep_button, self.seek_button, self.sensitivity_button, self.monte_carlo_button):
             set_off_reason(button, False, "Off: a study is running. It ends by itself.")
         self._study_worker = worker = _StudyWorker(job)
         self._study_result = done
@@ -1506,7 +1592,7 @@ class ThermalWidget(QWidget):
     def _enable_studies(self) -> None:
         """The study buttons on, or off with why (UI audit UI-30)."""
         solved = self.analysis is not None
-        for button in (self.sweep_button, self.sensitivity_button):
+        for button in (self.sweep_button, self.seek_button, self.sensitivity_button):
             set_off_reason(button, solved, "Off: nothing is solved yet. Press Solve first.")
         monte_carlo = solved and self.analysis.prepared.spacecraft.thermal.monte_carlo is not None
         set_off_reason(self.monte_carlo_button, monte_carlo,
@@ -1713,6 +1799,11 @@ class ThermalWidget(QWidget):
         from ..thermal import sweeps
 
         self._set_parameters(sweeps.default_parameters(analysis.prepared.spacecraft.thermal))
+        kept = self.seek_node.currentText()
+        self.seek_node.clear()
+        self.seek_node.addItems(analysis.prepared.spacecraft.thermal.node_names())
+        if kept:
+            self.seek_node.setCurrentText(kept)
         self._enable_studies()
         set_off_reason(self.save_button, True, "")
         self._show_case()

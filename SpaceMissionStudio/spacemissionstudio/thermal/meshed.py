@@ -291,6 +291,8 @@ def _facets(spacecraft, geometry, entries, parts, materials, index_of_element):
         area = facet.area_m2 - geometry.covered_m2(index)
         if area <= 1.0e-12:
             continue
+        if entry is not None and entry.area_scale is not None:  # a radiator sized beyond the 3D model (R12)
+            area *= float(entry.area_scale)
         facets.append(FacetOptics(index, node, area, float(alpha), float(eps),
                                   bool(entry.radiator) if entry is not None else False, source))
     if missing:

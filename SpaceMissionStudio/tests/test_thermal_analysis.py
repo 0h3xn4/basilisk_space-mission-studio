@@ -219,6 +219,47 @@ def test_the_exported_conductors_solve_as_the_model_s_own(solved, tmp_path):
     assert again.solution.temperature_c == pytest.approx(case.solution.temperature_c, abs=1e-3)
 
 
+def _battery(analysis, power_w: float):
+    """The battery's summary row in the cold case at a battery loss of ``power_w`` [W]."""
+    from spacemissionstudio.schema.thermal import ThermalCaseConfig
+    from spacemissionstudio.thermal import sweeps
+
+    summary = sweeps._solve(analysis.prepared, ThermalCaseConfig("cold", "cold"),
+                            {"dissipations[battery-loss].power_w": power_w}).summary
+    return next(n for n in summary if n.name == "battery")
+
+
+def test_goal_seek_finds_the_battery_heat_for_a_temperature(solved):
+    """Goal seek on the run (thermal review R12): the battery dissipation
+    at which the battery's mean temperature in the cold case is 2 K above
+    its mean at 5 W, found within 0.1 K, and the case solved at that value
+    gives it."""
+    from spacemissionstudio.schema.thermal import ThermalCaseConfig
+    from spacemissionstudio.thermal import goal_seek
+
+    analysis = solved[2]
+    target = _battery(analysis, 5.0).mean_c + 2.0
+    found = goal_seek.seek(analysis.prepared, ThermalCaseConfig("cold", "cold"), "dissipations[battery-loss].power_w",
+                           "battery", "mean", target, 0.0, 40.0)
+    assert found.converged and abs(found.error_k) <= 0.1 and 5.0 < found.value < 40.0
+    assert _battery(analysis, found.value).mean_c == pytest.approx(found.achieved_c, abs=1e-9)
+
+
+def test_the_cli_seeks_a_goal(solved, tmp_path, capsys):
+    """``thermal --seek PATH=LOW,HIGH --goal NODE:QUANTITY=DEGC`` prints
+    each solve and the value found; a goal without a seek is refused."""
+    target = 0.5 * (_battery(solved[2], 0.0).max_c + _battery(solved[2], 40.0).max_c)
+    full = tmp_path / "full.json"
+    full.write_text(scenario_text(_scenario()), encoding="utf-8")
+    assert cli.main(["thermal", str(full), "--case", "cold", "--no-sizing", "--seek",
+                     "dissipations[battery-loss].power_w=0,40", "--goal", f"battery:max={target:.3f}"]) == 0
+    printed = capsys.readouterr().out
+    assert f"goal seek in case cold: battery max {float(f'{target:.3f}'):g} degC" in printed
+    assert "    found: dissipations[battery-loss].power_w = " in printed
+    assert cli.main(["thermal", str(full), "--goal", "battery:max=0"]) == 2
+    assert "--seek and --goal go together" in capsys.readouterr().err
+
+
 # -- the traces (TR-R1b-05) ---------------------------------------------------------------------------------------
 
 def _thermal_recomputed(trace):

@@ -620,10 +620,36 @@ def cmd_thermal(args: argparse.Namespace) -> int:
     return 0
 
 
+def _goal_seek(args: argparse.Namespace, prepared, case) -> None:
+    """``thermal --seek PATH=LOW,HIGH --goal NODE:QUANTITY=DEGC``
+    (thermal.goal_seek, R12). Raises ValueError for a flag that does not
+    read, ``sweeps.SweepError`` for a goal that cannot be sought."""
+    from ..thermal import goal_seek
+
+    path, _sep, bracket = args.seek.partition("=")
+    goal, _sep, target = args.goal.partition("=")
+    node, _sep, quantity = goal.rpartition(":")
+    try:
+        low, high = (float(v) for v in bracket.split(","))
+        target_c = float(target)
+    except ValueError as exc:
+        raise ValueError("--seek takes PATH=LOW,HIGH and --goal NODE:max|min|mean=DEGC") from exc
+    found = goal_seek.seek(prepared, case, path.strip(), node.strip(), quantity.strip(), target_c, low, high)
+    state = "found" if found.converged else f"not converged in {len(found.solves)} solves; the closest"
+    print(f"  goal seek in case {case.name}: {found.node} {found.quantity} {found.target_c:g} degC")
+    for value, reached in found.solves:
+        print(f"    {path.strip()} = {value:.6g}: {reached:.2f} degC")
+    print(f"    {state}: {path.strip()} = {found.value:.6g} gives {found.achieved_c:.2f} degC "
+          f"({found.error_k:+.2f} K)")
+
+
 def _thermal_studies(args: argparse.Namespace, done, sc_name: str) -> int:
     """``thermal --sweep / --sensitivity / --monte-carlo`` on the prepared
     fluxes of ``done`` (thermal.sweeps): nothing is rerun in Basilisk."""
-    if not (args.sweep or args.sensitivity is not None or args.monte_carlo is not None):
+    if (args.seek is None) != (args.goal is None):
+        print("ERROR: --seek and --goal go together", file=sys.stderr)
+        return 2
+    if not (args.sweep or args.sensitivity is not None or args.monte_carlo is not None or args.seek is not None):
         return 0
     from ..engine import monte_carlo_results
     from ..thermal import cases as thermal_cases
@@ -654,6 +680,8 @@ def _thermal_studies(args: argparse.Namespace, done, sc_name: str) -> int:
                       f"({worst}: min {d_min:+.2f} K, max {d_max:+.2f} K)")
             for note in notes:
                 print(f"    left out: {note}")
+        if args.seek is not None:
+            _goal_seek(args, prepared, case)
         if args.monte_carlo is not None:
             config = prepared.spacecraft.thermal.monte_carlo
             if config is None:

@@ -671,6 +671,7 @@
   "margins": "the worst case's uncertainty, acceptance and qualification margins",
   "monte_carlo": "Phase 2 (T-36)",
   "nodes": "list[ThermalNodeConfig]",
+  "parameters": "list[ThermalParameterConfig]: named values (version 9, R12)",
   "radiation": "opt-in ray-traced shading and face exchange (R8)",
   "radiative_links": "list[ThermalRadiativeLinkConfig]",
   "sensors": "list[ThermalSensorConfig]: thermal sensors on nodes (version 7, R14)"
@@ -688,6 +689,7 @@
  },
  "ThermalFaceConfig": {
   "absorptance": "[-] solar",
+  "area_scale": "[-] the faces' radiating area times this (version 9, R12); None: 1",
   "coating": "a library or model material giving absorptance and emissivity",
   "emissivity": "[-] infrared, hemispherical",
   "mli_effective_emittance": "[-] e* of an MLI blanket on the face (T-09)",
@@ -754,6 +756,10 @@
   "specific_heat_j_kg_k": "[J/(kg*K)]",
   "specific_heat_table": "[[degC, J/(kg*K)], ...] temperature-dependent (Phase 2)",
   "survival_c": "[degC] [lowest, highest]"
+ },
+ "ThermalParameterConfig": {
+  "targets": "paths in the thermal section",
+  "unit": "shown beside the value; the targets' fields keep their own units"
  },
  "ThermalProfileConfig": {
   "factors": "{key: factor [-]} (PROFILE_KEYS)",

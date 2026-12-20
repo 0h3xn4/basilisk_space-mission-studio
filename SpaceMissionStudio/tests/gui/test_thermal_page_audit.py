@@ -265,6 +265,34 @@ def test_studies_choose_a_parameter_by_its_label(qtbot, solved):
 
 
 @pytest.mark.requires_basilisk
+def test_goal_seek_finds_the_radiator_emissivity_for_a_temperature(qtbot, solved):
+    """Studies › Goal (thermal review R12): the radiator emissivity at
+    which the bus's mean temperature in the case shown is 1 K below its
+    mean at 0.8; the table lists each solve and the line says the value
+    found; a target out of reach says so."""
+    widget = _page(qtbot, solved)
+    case = widget.analysis.case(widget.case_combo.currentText())
+    assert [widget.seek_node.itemText(i) for i in range(widget.seek_node.count())] == [n.name for n in case.summary]
+    widget.choose_parameter("faces[radiator].emissivity")
+    widget.seek_node.setCurrentText("bus")
+    widget.seek_quantity.setCurrentIndex(widget.seek_quantity.findData("mean"))
+    widget.seek_low.setText("0.8")
+    widget.seek_high.setText("0.95")
+    widget.seek_target.setText("500")
+    widget.seek_button.click()
+    qtbot.waitUntil(lambda: widget._study_worker is None, timeout=120000)
+    assert "500 degC is not between them" in widget.study_label.text()
+    bus = next(n for n in case.summary if n.name == "bus")
+    widget.seek_target.setText(f"{bus.mean_c - 1.0:.3f}")
+    widget.seek_button.click()
+    qtbot.waitUntil(lambda: widget._study_worker is None and not widget.study_table.isHidden(), timeout=180000)
+    text = widget.study_label.text()
+    assert text.startswith("Goal seek in the nominal case: bus's mean temperature at") and "emissivity =" in text
+    assert widget.study_table.row_count() >= 3 and widget.study_table.header_text(2) == "bus\nmean\n[°C]"
+    assert widget.study["kind"] == "goal seek" and widget.study["parameter"] == "faces[radiator].emissivity"
+
+
+@pytest.mark.requires_basilisk
 def test_monte_carlo_says_why_it_is_off_and_what_turns_it_on(qtbot, solved, monkeypatch):
     """Monte Carlo... was off with no reason. Off, its tooltip starts
     "Off:", says the thermal model has no Monte Carlo section and where to

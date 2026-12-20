@@ -3817,6 +3817,15 @@ budget. When they take more than its surplus, the case has a finding.
 A profile or a control makes the file use thermal section version 8.
 SpaceMissionStudio 2.30 and earlier cannot open such a file.
 
+On the **Cases** tab, **Parameters** names values that set several
+fields at once. A parameter `radiator_eps` with **Sets**
+`faces[radiator:+x].emissivity, faces[radiator:-x].emissivity` gives
+both faces one emissivity. A case, a sweep or a goal seek changes it as
+`parameters[radiator_eps].value`. On the **Faces** tab, **Area ×**
+scales a face's radiating area, for a radiator larger or smaller than
+the 3D model. Parameters and an area scale make the file use thermal
+section version 9.
+
 Each table has an Add button that names its row, for example
 **Add node** or **Add heat pipe**. A new row is valid at once. It has a
 free name, the first nodes and a small value for each number. For
@@ -3904,7 +3913,11 @@ On the same run, without a new Basilisk run, you can do these analyses:
 - a sweep of any parameter;
 - a ranking of the parameters by their effect (a one-at-a-time
   sensitivity);
-- a seeded thermal Monte Carlo, which opens in the **Monte Carlo** view.
+- a seeded thermal Monte Carlo, which opens in the **Monte Carlo** view;
+- a goal seek: **Goal** finds the value of the sweep's parameter at
+  which a node's highest, lowest or mean temperature reaches a target.
+  Give the two values to try; the target must lie between their
+  temperatures.
 
 In the **Monte Carlo** view, the **Node limits** tab gives this for
 each node with an operating or survival range:

@@ -46,8 +46,10 @@ decision TT-01), and version 8 a dissipation's ``profile`` (its power
 over time: a table, sunlight and eclipse, the plan's pointing mode, ground
 contacts) and a heater's ``control`` (thermostat on another node, a backup
 thermostat in series, a failed thermostat, a duty cycle, set points per
-pointing mode; thermal review R7, decision TL-01), so a model without them
-saves, and
+pointing mode; thermal review R7, decision TL-01), and version 9
+``parameters``, named values that set fields by path, and a face entry's
+``area_scale`` (thermal review R12, decision GS-01), so a model without
+them saves, and
 hashes, as version 1 did, and an older app refuses only a file that uses
 what it cannot read. Without numpy, Basilisk
 or the GUI, like the rest of the schema.
@@ -59,13 +61,14 @@ import math
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-THERMAL_VERSION = 8
+THERMAL_VERSION = 9
 #: What each section version added (:func:`required_version`).
 VERSION_FEATURES = {2: "margins", 3: "a case's epoch_utc, beta_extreme, beta_target_deg or attitude",
                     4: "radiation (ray-traced shading and exchange)", 5: "a node's mesh (meshed thermal model)",
                     6: "a mesh's element_type or face_sizes_m, or the saved generation choices",
                     7: "a dissipation from a wheel motor (source wheel:<name>) or a thermal sensor on a node",
-                    8: "a dissipation's profile or a heater's control"}
+                    8: "a dissipation's profile or a heater's control",
+                    9: "named parameters or a face's area_scale"}
 #: The shapes of a mesh's elements (version 6, decision MW-02): quadrilaterals (version 5's) or triangles.
 ELEMENT_TYPES = ("quad", "triangle")
 #: A case's fields of version 3 (R6): where and how its orbit and attitude are flown.
@@ -98,6 +101,7 @@ PROFILE_KEYS = {"eclipse": ("sunlight", "eclipse"), "modes": PLAN_MODES + ("othe
 #: stuck open (never on).
 THERMOSTAT_FAILURES = ("", "stuck_closed", "stuck_open")
 _MAX_FACTOR = 100.0  # [-] a plausibility ceiling for a profile's factor
+_MAX_AREA_SCALE = 100.0  # [-] a plausibility ceiling for a face's area scale
 
 _ABSOLUTE_ZERO_C = -273.15  # [degC]
 _MAX_TEMPERATURE_C = 2000.0  # [degC] a plausibility ceiling for limits and setpoints
@@ -252,6 +256,7 @@ class ThermalFaceConfig:
     emissivity: float | None = None  # [-] infrared, hemispherical
     mli_effective_emittance: float | None = None  # [-] e* of an MLI blanket on the face (T-09)
     radiator: bool = False
+    area_scale: float | None = None  # [-] the faces' radiating area times this (version 9, R12); None: 1
 
     @property
     def name(self) -> str:
@@ -267,6 +272,7 @@ class ThermalFaceConfig:
         _optional_range(self.emissivity, where, "emissivity", 0.0, 1.0)
         _optional_range(self.mli_effective_emittance, where, "mli_effective_emittance", 0.0, 1.0, closed_low=False)
         _require(isinstance(self.radiator, bool), f"{where}: radiator must be true or false")
+        _optional_range(self.area_scale, where, "area_scale", 0.0, _MAX_AREA_SCALE, closed_low=False)
         _require(not (self.radiator and self.mli_effective_emittance is not None),
                  f"{where}: a radiator face cannot be covered with MLI")
 
@@ -444,6 +450,33 @@ class ThermalDissipationConfig:
             _require(not self.source.startswith(WHEEL_SOURCE),
                      f"{where}: a wheel motor's heat already follows the run; it takes no profile")
             self.profile.validate(where)
+
+
+@dataclass
+class ThermalParameterConfig:
+    """A named value of the thermal model (version 9, thermal review R12):
+    it sets every field of ``targets`` (paths, as a case's overrides name
+    them, such as ``faces[radiator].emissivity``) to ``value``. A case, a
+    sweep, a sensitivity, a Monte Carlo or a goal seek varies it by the
+    path ``parameters[<name>].value``, which moves all its targets at
+    once."""
+
+    name: str
+    value: float
+    targets: list = field(default_factory=list)  # paths in the thermal section
+    unit: str = ""  # shown beside the value; the targets' fields keep their own units
+
+    def validate(self, where: str) -> None:
+        _name(self.name, where, "parameter")
+        where = f"{where}: parameter {self.name!r}"
+        _require(_number(self.value), f"{where}: value must be a number")
+        _require(isinstance(self.targets, list) and bool(self.targets) and all(
+            isinstance(t, str) and t for t in self.targets), f"{where}: give its targets, paths such as "
+                                                             "faces[radiator].emissivity")
+        _require(not any(t.startswith("parameters[") for t in self.targets),
+                 f"{where}: a parameter cannot set another parameter")
+        _require(len(set(self.targets)) == len(self.targets), f"{where}: a target is given twice")
+        _require(isinstance(self.unit, str), f"{where}: unit must be text")
 
 
 @dataclass
@@ -831,6 +864,7 @@ class ThermalConfig:
     radiation: ThermalRadiationConfig | None = None  # opt-in ray-traced shading and face exchange (R8)
     generation: ThermalGenerationConfig | None = None  # the Generate dialog's kept choices (version 6, MW-01)
     sensors: list = field(default_factory=list)  # list[ThermalSensorConfig]: thermal sensors on nodes (version 7, R14)
+    parameters: list = field(default_factory=list)  # list[ThermalParameterConfig]: named values (version 9, R12)
 
     def ray_traced(self) -> ThermalRadiationConfig:
         """The radiation options (all off without them)."""
@@ -853,7 +887,7 @@ class ThermalConfig:
                  f"{THERMAL_VERSION}; a newer SpaceMissionStudio wrote it)")
         _require(bool(self.nodes), f"{where}: a thermal model needs at least one node")
         for group in ("nodes", "conductors", "heat_pipes", "radiative_links", "dissipations", "heaters", "cases",
-                      "sensors"):
+                      "sensors", "parameters"):
             items = getattr(self, group)
             for item in items:
                 item.validate(where)
@@ -1021,7 +1055,7 @@ def context_for(spacecraft) -> ThermalContext:
 _LISTS = (("nodes", ThermalNodeConfig), ("faces", ThermalFaceConfig), ("conductors", ThermalConductorConfig),
           ("heat_pipes", ThermalHeatPipeConfig), ("radiative_links", ThermalRadiativeLinkConfig),
           ("dissipations", ThermalDissipationConfig), ("heaters", ThermalHeaterConfig),
-          ("cases", ThermalCaseConfig), ("sensors", ThermalSensorConfig))
+          ("cases", ThermalCaseConfig), ("sensors", ThermalSensorConfig), ("parameters", ThermalParameterConfig))
 
 
 def from_dict(data, where: str, record, records, fields_of) -> ThermalConfig:
@@ -1081,7 +1115,9 @@ _USES = {2: lambda section: section.get("margins") not in (None, {}), 3: _flies_
              str(item.get("source") or "").startswith(WHEEL_SOURCE) for item in section.get("dissipations") or []),
          8: lambda section: any(item.get("profile") is not None for item in section.get("dissipations") or [])
          or any(item.get("control") not in (None, {}) and ThermalHeaterControlConfig(**item["control"]) !=
-                ThermalHeaterControlConfig() for item in section.get("heaters") or [])}
+                ThermalHeaterControlConfig() for item in section.get("heaters") or []),
+         9: lambda section: bool(section.get("parameters")) or any(
+             item.get("area_scale") is not None for item in section.get("faces") or [])}
 
 
 def required_version(section: dict) -> int:

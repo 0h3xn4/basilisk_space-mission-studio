@@ -200,6 +200,8 @@ run the scenario and solve each spacecraft's thermal model (nominal, hot and col
 | `--sweep` | solve the first --case (default nominal) at each value of a parameter (e.g. faces[radiator].absorptance=0.1,0.2,0.3); repeatable |
 | `--sensitivity` | one-at-a-time sensitivity of the first --case: each parameter (comma-separated paths; default: every face's optics, conductances, dissipation, heaters, sunlight and infrared) up and down by --relative |
 | `--relative` | the sensitivity's step, a fraction of each value (default 0.1) |
+| `--seek` | goal seek in the first --case: the value of a parameter between LOW and HIGH at which --goal is met (e.g. faces[radiator].emissivity=0.2,0.9) |
+| `--goal` | with --seek: a node's highest, lowest or mean temperature to reach (e.g. battery:max=30) |
 | `--monte-carlo` | run the thermal model's monte_carlo section and save the batch in DIR (the Monte Carlo view opens it) |
 
 ## `plan`

@@ -1473,6 +1473,12 @@ def _add_design_commands(subparsers) -> None:
                            "infrared) up and down by --relative")
     p_thermal.add_argument("--relative", type=float, default=0.1, help="the sensitivity's step, a fraction of each "
                            "value (default 0.1)")
+    p_thermal.add_argument("--seek", metavar="PATH=LOW,HIGH",
+                           help="goal seek in the first --case: the value of a parameter between LOW and HIGH at "
+                           "which --goal is met (e.g. faces[radiator].emissivity=0.2,0.9)")
+    p_thermal.add_argument("--goal", metavar="NODE:max|min|mean=DEGC",
+                           help="with --seek: a node's highest, lowest or mean temperature to reach (e.g. "
+                           "battery:max=30)")
     p_thermal.add_argument("--monte-carlo", type=Path, metavar="DIR",
                            help="run the thermal model's monte_carlo section and save the batch in DIR (the Monte "
                            "Carlo view opens it)")

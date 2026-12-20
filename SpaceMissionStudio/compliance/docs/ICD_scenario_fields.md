@@ -1007,7 +1007,7 @@ A spacecraft's thermal model (module docstring).
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `version` | int | `8` |  |
+| `version` | int | `9` |  |
 | `nodes` | list | `[]` | list[ThermalNodeConfig] |
 | `faces` | list | `[]` | list[ThermalFaceConfig] |
 | `conductors` | list | `[]` | list[ThermalConductorConfig] |
@@ -1023,6 +1023,7 @@ A spacecraft's thermal model (module docstring).
 | `radiation` | ThermalRadiationConfig / None | `None` | opt-in ray-traced shading and face exchange (R8) |
 | `generation` | ThermalGenerationConfig / None | `None` | the Generate dialog's kept choices (version 6, MW-01) |
 | `sensors` | list | `[]` | list[ThermalSensorConfig]: thermal sensors on nodes (version 7, R14) |
+| `parameters` | list | `[]` | list[ThermalParameterConfig]: named values (version 9, R12) |
 
 ## ThermalDispersionConfig
 
@@ -1072,6 +1073,7 @@ A face of a part (``face`` "" for every face of the part, or a face group such a
 | `emissivity` | float / None | `None` | [-] infrared, hemispherical |
 | `mli_effective_emittance` | float / None | `None` | [-] e* of an MLI blanket on the face (T-09) |
 | `radiator` | bool | `False` |  |
+| `area_scale` | float / None | `None` | [-] the faces' radiating area times this (version 9, R12); None: 1 |
 
 ## ThermalGenerationConfig
 
@@ -1192,6 +1194,17 @@ A node: one temperature with a heat capacity. It owns the external faces of ``pa
 | `survival_c` | list / None | `None` | [degC] [lowest, highest] |
 | `initial_c` | float / None | `None` | [degC] for start "fixed" |
 | `mesh` | ThermalMeshConfig / None | `None` | cut into elements (TM-01); None: lumped |
+
+## ThermalParameterConfig
+
+A named value of the thermal model (version 9, thermal review R12): it sets every field of ``targets`` (paths, as a case's overrides name them, such as ``faces[radiator].emissivity``) to ``value``. A case, a sweep, a sensitivity, a Monte Carlo or a goal seek varies it by the path ``parameters[<name>].value``, which moves all its targets at once.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `value` | float | `required` |  |
+| `targets` | list | `[]` | paths in the thermal section |
+| `unit` | str | `''` | shown beside the value; the targets' fields keep their own units |
 
 ## ThermalProfileConfig
 
