@@ -14,16 +14,6 @@ of the owner. A slice runs only when each slice in its "After:" is in
 
 About 170 hours. The script shows the Basilisk calls (TR-2), reproduces the run within 1e-6 (TR-3), and refuses custom code outside its marked blocks (TR-5).
 
-- **TR-R3-06: Basilisk calls: process, task, integrator.** About 8
-  hours. After: TR-R3-01. Goal: The script's build part, from the
-  journal: create the process and task, the integrator and its
-  tolerances. Values read from `SCENARIO` or `PARAMETERS` where the
-  journal knows the source, else a literal with a comment. Files:
-  `engine/script_export.py`. Tests: `tests/test_script_export.py`: the
-  generated code compiles. Done when: the tests above pass; the checks
-  of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-
 - **TR-R3-07: Basilisk calls: spacecraft and gravity.** About 8 hours.
   After: TR-R3-06. Goal: Hub, mass properties, gravity bodies and
   fields, SPICE. Files: `engine/script_export.py`. Tests:
@@ -921,6 +911,15 @@ owner has answered the plan's open questions.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **TR-R3-06: Basilisk calls: process, task, integrator.** Done on
+  `claude/project-thread-fo118a` (2026-12-20, decisions TR-115 to
+  TR-119). `engine/script_calls.py` writes the script's
+  `build_basilisk()` from the build journal and the simulation's
+  processes and tasks; the script checks the calls against the app's
+  build before the app runs it (exit code 4 on a difference). Tests:
+  `tests/test_script_export.py` (the calls of every template compile and
+  match the app's build).
 
 - **TR-R3-05: In the app.** Done on `claude/project-thread-fo118a`
   (2026-12-20, decisions TR-112 to TR-114). File › Export script... and

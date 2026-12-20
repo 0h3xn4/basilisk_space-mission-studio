@@ -43,7 +43,8 @@ block (TR-5). :func:`import_values` validates the values against the
 scenario they go into and lists the differences
 (``engine.scenario_diff``).
 
-Without Basilisk.
+Reading a script back runs without Basilisk; writing one builds the scenario
+(``engine.script_calls``).
 """
 
 from __future__ import annotations
@@ -232,20 +233,39 @@ def parameters_of(scenario) -> dict:
 # -- export -------------------------------------------------------------------------
 
 
-def export(scenario, base_dir=None, source: str = "") -> str:
+def export(scenario, base_dir=None, source: str = "", service=None, warnings: list | None = None) -> str:
     """The script of ``scenario`` (a ``schema.scenario.Scenario``) as text.
     ``base_dir``: the scenario file's folder, where its relative paths
     (configuration, model meshes, tables) are read when the script runs;
-    ``source``: the file's name for the header. The text ends with the
-    footer that :func:`read_values` checks."""
+    ``source``: the file's name for the header; ``service``: the app's
+    build of ``scenario`` with its journal (``engine.script_calls.app_build``,
+    made here when ``None``; needs Basilisk), from which the script's
+    Basilisk calls are written. The text ends with the footer that
+    :func:`read_values` checks.
+
+    A build that fails still gives the script, with its values: its
+    ``build_basilisk()`` then raises ``script_calls.CallsUnavailable`` with
+    the reason, and the reason is added to ``warnings`` (decision TR-118)."""
+    from . import script_calls
+
     data = scenario.to_dict()
+    parameters = parameters_of(scenario)
+    try:
+        if service is None:
+            service = script_calls.app_build(scenario, base_dir)
+        build = script_calls.calls(service.journal.entries, script_calls.layout(service.scSim), data, parameters)
+    except Exception as error:  # noqa: BLE001 -- any build failure is reported with its message
+        reason = f"the build failed when the script was written: {error or type(error).__name__}"
+        build = script_calls.unavailable(reason)
+        if warnings is not None:
+            warnings.append(f"the script has no Basilisk calls ({reason})")
     blocks = script_blocks(data.get("mission_sequence") or [])
     data["mission_sequence"] = _with_placeholders(data.get("mission_sequence") or [])
-    parameters = parameters_of(scenario)
-    return _assemble(data, parameters, blocks, base_dir, source, scenario)
+    return _assemble(data, parameters, blocks, base_dir, source, build)
 
 
-def _assemble(data: dict, parameters: dict, blocks: list[ScriptBlock], base_dir, source: str, scenario) -> str:
+def _assemble(data: dict, parameters: dict, blocks: list[ScriptBlock], base_dir, source: str,
+              build: list[str]) -> str:
     from .. import __version__
 
     folder = None if base_dir is None else str(Path(base_dir).resolve())
@@ -279,15 +299,28 @@ def _assemble(data: dict, parameters: dict, blocks: list[ScriptBlock], base_dir,
                   f"SCRIPT_BLOCKS[{_text(block.name)}] = {_code_literal(block.code)}",
                   BLOCK_END.format(name=block.name)]
     lines += ["", f"SCENARIO_FOLDER = {literal(folder)}  # where the scenario's relative paths are read", ""]
-    lines += _run_part(scenario)
+    lines += _run_part(build)
     body = "\n".join(lines) + "\n"
     return body + FOOTER + frame_sha256(body) + "\n"
 
 
-def _run_part(scenario) -> list[str]:
-    """The code that runs the values (until the Basilisk build of TR-R3-06
-    on): the scenario from the values, the run, the results."""
+def _run_part(build: list[str]) -> list[str]:
+    """The code that builds and runs the values: ``parameter()``, the
+    Basilisk calls ``build`` (``engine.script_calls.calls``), the scenario
+    from the values, and ``main()``, which checks the calls against the
+    app's build and then runs the values with the app's runner (decision
+    TR-115)."""
     return [
+        "",
+        "def parameter(name):",
+        '    """The value of the parameter name in effect with the changes of PARAMETERS."""',
+        "    from spacemissionstudio.config import registry",
+        "",
+        "    return registry.effective(name, PARAMETERS)",
+        "",
+        "",
+        *build,
+        "",
         "",
         "def scenario_from_values():",
         '    """The scenario of the values above, validated."""',
@@ -298,13 +331,32 @@ def _run_part(scenario) -> list[str]:
         "",
         "def main(argv=None):",
         "    import argparse",
+        "    import sys",
         "",
         "    from spacemissionstudio import api",
+        "    from spacemissionstudio.engine import script_calls",
         "",
         '    parser = argparse.ArgumentParser(description="Run the scenario of this SpaceMissionStudio script.")',
         '    parser.add_argument("out_dir", help="the folder for the results")',
+        '    parser.add_argument("--skip-check", action="store_true",',
+        '                        help="run without comparing the Basilisk calls above with the app\'s build")',
         "    args = parser.parse_args(argv)",
-        "    result = api.run(scenario_from_values(), args.out_dir, allow_scripts=True)",
+        "    scenario = scenario_from_values()",
+        "    if not args.skip_check:",
+        "        try:",
+        "            built = build_basilisk()",
+        "        except script_calls.CallsUnavailable as error:",
+        '            print(f"{error}. Export the script again, or run it with --skip-check.", file=sys.stderr)',
+        "            return 4",
+        "        report = script_calls.check_build(built, scenario, SCENARIO_FOLDER)",
+        "        print(report.summary)",
+        "        if not report.ok:",
+        "            for difference in report.differences:",
+        '                print(f"  {difference}", file=sys.stderr)',
+        '            print("The calls above are not the app\'s build: export the script again, "',
+        '                  "or run it with --skip-check.", file=sys.stderr)',
+        "            return 4",
+        "    result = api.run(scenario, args.out_dir, allow_scripts=True)",
         '    print(f"{len(result.series)} series written to {args.out_dir}")',
         "    return 0",
         "",

@@ -307,3 +307,142 @@ def test_a_script_block_holds_only_its_code():
     line = f'SCRIPT_BLOCKS["{name}"] = '
     with pytest.raises(se.ScriptError, match="must set SCRIPT_BLOCKS"):
         se.read_values(text.replace(line, f'SCRIPT_BLOCKS["other"] = 1\n{line}', 1))
+
+
+# -- TR-R3-06: the Basilisk calls: process, task, integrator ------------------------
+
+
+def _namespace(text: str) -> dict:
+    """The script's names, its main part not run."""
+    namespace: dict = {}
+    exec(compile(text.replace('if __name__ == "__main__":', "if False:"), "script.py", "exec"), namespace)
+    return namespace
+
+
+def _check(text: str, base_dir=None):
+    from spacemissionstudio.engine import script_calls
+
+    namespace = _namespace(text)
+    return script_calls.check_build(namespace["build_basilisk"](), namespace["scenario_from_values"](), base_dir)
+
+
+@pytest.mark.parametrize("path", TEMPLATES, ids=lambda p: p.stem)
+def test_the_basilisk_calls_compile_and_match_the_app_build(path, eros_files_if_installed):
+    """Each template's script holds build_basilisk(), which compiles, and
+    what it builds matches the app's build: the processes, the tasks with
+    their periods, the spacecraft in their tasks, the integrators and their
+    tolerances. (The Eros template builds only with the Eros files.)"""
+    if path.stem.startswith("31_") and not eros_files_if_installed:
+        pytest.skip("the Eros ephemeris and shape are not installed")
+    scenario = load_scenario(path)
+    text = se.export(scenario, path.parent, path.name)
+    compile(text, "script.py", "exec")
+    assert "def build_basilisk():" in text
+    assert "sim.CreateNewProcess(\"dynProcess\", 100)" in text
+    report = _check(text, path.parent)
+    assert report.ok, report.differences
+    assert report.checked >= 1 + 3 * len(scenario.spacecraft)
+    assert "match the app's build" in report.summary
+
+
+def test_the_task_period_and_tolerances_are_read_from_the_values():
+    """The task's period is macros.sec2nano of the scenario field and the
+    tolerances are parameter() calls: a changed value goes into the calls."""
+    scenario, text = _script()
+    assert 'macros.sec2nano(SCENARIO["sim_settings"]["dynamics_task_rate_s"])' in text
+    assert 'setRelativeTolerance(parameter("dynamics.integrator_relative_tolerance"))' in text
+    rate = scenario.sim_settings.dynamics_task_rate_s
+    changed = text.replace(f'"dynamics_task_rate_s": {rate!r}', '"dynamics_task_rate_s": 7.5', 1)
+    changed = changed.replace("PARAMETERS = {}", 'PARAMETERS = {"dynamics.integrator_relative_tolerance": 1e-09}', 1)
+    namespace = _namespace(changed)
+    built = namespace["build_basilisk"]()
+    assert [task.TaskData.TaskPeriod for task in built.sim.TaskList] == [7_500_000_000]
+    assert built.integrators["sat-1"].getRelativeTolerance() == 1e-09
+    report = _check(changed)
+    assert report.ok, report.differences
+
+
+def test_a_call_that_is_no_longer_the_app_build_is_reported():
+    """A value changed so that a literal call no longer matches (here the
+    integrator) is a difference, and main() stops before it runs."""
+    _scenario, text = _script()
+    changed = text.replace('"integrator": "rkf78"', '"integrator": "rkf45"', 1)
+    report = _check(changed)
+    assert not report.ok
+    assert any("integrator" in line and "svIntegratorRKF45" in line for line in report.differences)
+    assert "differ from the app's build" in report.summary
+    namespace = _namespace(changed)
+    assert namespace["main"](["unused-folder"]) == 4
+
+
+def test_the_dp87_integrator_is_made_by_the_app_helper():
+    """The Prince-Dormand 8(7) integrator is integrators.prince_dormand_87
+    in the calls, and the check knows it."""
+    scenario, text = _script()
+    data = scenario.to_dict()
+    data["sim_settings"]["integrator"] = "dp87"
+    from spacemissionstudio.schema.scenario import Scenario
+
+    changed = Scenario.from_dict(data)
+    text = se.export(changed)
+    assert "integrators.prince_dormand_87(sat_1)" in text
+    report = _check(text)
+    assert report.ok, report.differences
+
+
+def test_a_value_is_live_where_the_journal_names_its_source_else_a_literal_with_a_comment():
+    from spacemissionstudio.engine import build_journal as bj
+    from spacemissionstudio.engine import script_calls as sc
+
+    data = {"sim_settings": {"dynamics_task_rate_s": 30.0}, "spacecraft": [{"dry_mass_kg": 12.5}]}
+    field = sc.value_of(bj.Entry("sat", "Spacecraft", "hub.mHub", 12.5, bj.FIELD, "spacecraft[0].dry_mass_kg", "kg"),
+                        data, {})
+    assert (field.code, field.comment, field.live) == ('SCENARIO["spacecraft"][0]["dry_mass_kg"]', "[kg]", True)
+    nanos = sc.value_of(bj.Entry("dynTask", "", "TaskData.TaskPeriod", 30_000_000_000, bj.FIELD,
+                                 "sim_settings.dynamics_task_rate_s (s to ns)", "ns"), data, {})
+    assert (nanos.code, nanos.comment) == ('macros.sec2nano(SCENARIO["sim_settings"]["dynamics_task_rate_s"])',
+                                           "[ns] s to ns")
+    parameter = sc.value_of(bj.Entry("sat", "Spacecraft", "integrator.relTol", 1e-10, bj.PARAMETER,
+                                     "dynamics.integrator_relative_tolerance"), data, {})
+    assert parameter.code == 'parameter("dynamics.integrator_relative_tolerance")'
+    changed = sc.value_of(bj.Entry("sat", "Spacecraft", "hub.mHub", 10.0, bj.FIELD,
+                                   "spacecraft[0].dry_mass_kg (less the arrays)", "kg"), data, {})
+    assert (changed.code, changed.live) == ("10.0", False)
+    assert changed.comment == "field: [kg] spacecraft[0].dry_mass_kg (less the arrays)"
+    default = sc.value_of(bj.Entry("m", "X", "a", [1, 2], bj.BASILISK_DEFAULT, "x: its default"), data, {})
+    assert (default.code, default.comment) == ("[1, 2]", "basilisk_default: x: its default")
+
+
+def test_module_names_are_python_names():
+    from spacemissionstudio.engine import script_calls as sc
+
+    taken: set[str] = set()
+    assert sc.identifier("sat-1", taken) == "sat_1"
+    assert sc.identifier("sat 1", taken) == "sat_1_2"
+    assert sc.identifier("dynProcess", taken) == "dyn_process"
+    assert sc.identifier("1st", taken) == "m_1st"
+    assert sc.identifier("sim", taken) == "sim_2"
+    assert sc.identifier("", taken) == "module"
+
+
+def test_a_build_that_fails_still_gives_the_values_and_says_why(monkeypatch, tmp_path):
+    """Without a build there are no calls: the script still has its values
+    (they come back), the warning gives the reason, and main() stops with
+    it unless --skip-check is given."""
+    from spacemissionstudio.engine import script_calls
+
+    def fail(*_args, **_kwargs):
+        raise RuntimeError("no such mesh")
+
+    monkeypatch.setattr(script_calls, "app_build", fail)
+    scenario = load_scenario(api.template("01_two_body_circular_orbit"))
+    warnings: list[str] = []
+    text = se.export(scenario, warnings=warnings)
+    assert warnings == ["the script has no Basilisk calls (the build failed when the script was written: "
+                        "no such mesh)"]
+    assert not se.import_values(text, scenario).changes_anything
+    namespace = _namespace(text)
+    with pytest.raises(script_calls.CallsUnavailable, match="no such mesh"):
+        namespace["build_basilisk"]()
+    assert namespace["main"]([str(tmp_path / "out")]) == 4
+    assert not (tmp_path / "out").exists()

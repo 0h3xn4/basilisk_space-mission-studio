@@ -498,12 +498,16 @@ def cmd_export_script(args: argparse.Namespace) -> int:
     block (release R3, slice TR-R3-04; engine.script_export)."""
     from .engine import script_export
 
+    warnings: list[str] = []
     try:
         scenario = load_scenario(args.scenario)
-        text = script_export.export(scenario, Path(args.scenario).resolve().parent, Path(args.scenario).name)
+        text = script_export.export(scenario, Path(args.scenario).resolve().parent, Path(args.scenario).name,
+                                    warnings=warnings)
     except (ScenarioValidationError, ValueError) as exc:
         print(f"INVALID: {exc}", file=sys.stderr)
         return 1
+    for warning in warnings:  # the build failed: the script has its values, not its Basilisk calls (TR-118)
+        print(f"WARNING: {warning}", file=sys.stderr)
     try:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(text, encoding="utf-8", newline="\n")

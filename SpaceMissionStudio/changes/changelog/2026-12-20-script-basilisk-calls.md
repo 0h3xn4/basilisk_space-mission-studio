@@ -1,0 +1,17 @@
+### Added
+
+- **The exported script shows the Basilisk calls of the build** (transparency
+  release R3, slice TR-R3-06). The script made by `export-script` or
+  **File › Export script...** has a new function `build_basilisk()`: the
+  calls that the app makes to build the simulation. This first slice
+  shows the process, the tasks, the spacecraft objects and their
+  integrators with their tolerances; the next slices add the rest. A
+  value comes from `SCENARIO` or `PARAMETERS` where the build journal
+  names its source, else it is a literal with a comment that names the
+  source. Before the run, the script builds with these calls and
+  compares the result with the app's build of the same values: the
+  processes, the tasks, the order of the modules in each task, and each
+  value that the calls set. On a difference it lists each one and stops
+  with exit code 4 (`--skip-check` runs without the comparison). When
+  the app cannot build the scenario as it writes the script, the script
+  still has its values, and the app says that it has no Basilisk calls.

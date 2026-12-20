@@ -65,6 +65,7 @@ class ScriptJob(QThread):
         super().__init__(parent)
         self.kind = kind
         self.kwargs = kwargs
+        self.warnings: list[str] = []  # an export whose build failed: no Basilisk calls (TR-118)
 
     def run(self) -> None:
         try:
@@ -79,7 +80,7 @@ class ScriptJob(QThread):
         from ..engine import script_export
 
         text = script_export.export(self.kwargs["scenario"], self.kwargs.get("base_dir"),
-                                    self.kwargs.get("source", ""))
+                                    self.kwargs.get("source", ""), warnings=self.warnings)
         out = Path(self.kwargs["out"])
         try:
             out.write_text(text, encoding="utf-8", newline="\n")
@@ -247,6 +248,10 @@ class ScriptExportMixin:
         if job is None:
             return
         if job.kind == "export":
+            if job.warnings:
+                show_toast(self, f"Script written without its Basilisk calls: {Path(value).name}. "
+                           + "; ".join(job.warnings), kind="warning")
+                return
             self.statusBar().showMessage(f"Script written: {value}")
             show_toast(self, f"Script written: {Path(value).name}")
             return

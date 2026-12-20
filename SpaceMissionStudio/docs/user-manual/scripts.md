@@ -15,6 +15,12 @@ The script has these parts:
   `# <<< SCRIPT BLOCK <name> <<<`, with the step's code as written. The
   name is the step's place in the sequence, for example
   `mission_sequence[7]`;
+- the **Basilisk calls** in the function `build_basilisk()`: the calls
+  that the app makes to build the simulation. A value comes from
+  `SCENARIO` or `PARAMETERS` where the app knows its source; else the
+  value is written out, with a comment that names its source. The calls
+  show more of the build with each release: today the process, the
+  tasks, the spacecraft objects and their integrators;
 - the code that runs the values;
 - the last line: the SHA-256 of the text outside the marked blocks.
 
@@ -31,9 +37,22 @@ Python that has SpaceMissionStudio and Basilisk:
 python mission.py results/
 ```
 
-It writes one CSV file per series and `provenance.json` into
-`results/`, as `spacemissionstudio run --out-dir` does. It also runs the
-scenario's script blocks: they are Python code.
+First it builds the simulation with its Basilisk calls and compares the
+result with the app's build of the same values. It prints how many
+values it checked. Then it runs the values with the app and writes one
+CSV file per series and `provenance.json` into `results/`, as
+`spacemissionstudio run --out-dir` does. It also runs the scenario's
+script blocks: they are Python code.
+
+When a call no longer gives what the app builds, the script lists each
+difference and stops with exit code 4. This occurs when you change a
+value that a call has written out, for example the integrator: export
+the script again. `--skip-check` runs the values without the check.
+
+When the app cannot build the scenario as it writes the script (for
+example, a reference file is not installed), the script has its values
+but no Basilisk calls. The app tells you so. Export the script again
+when the build works.
 
 ## Bring the values back
 
@@ -69,7 +88,7 @@ another file. The ICD gives the format of the script (section 5.3.3.13
 of `compliance/docs/ICD.md`).
 
 Code: `spacemissionstudio/engine/script_export.py`,
-`gui/script_export_dialog.py`.
+`engine/script_calls.py`, `gui/script_export_dialog.py`.
 
 ---
 
