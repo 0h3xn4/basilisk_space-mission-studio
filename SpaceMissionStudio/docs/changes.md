@@ -17,6 +17,24 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-20: schema version 15, the Prince-Dormand 8(7) integrator (decisions LRI-1 to LRI-6)
+
+**No number changes for a run with euler, rk2, rkf45 or rkf78** (the
+golden files of templates 01 to 50 are byte for byte the same: the
+mid-step environment and the exact orientation are built for dp87
+only, decision LRI-2). Schema version 15 adds the value `dp87` of
+`sim_settings.integrator`, for orbit-only runs.
+
+- The templates change only on their `schema_version` line. As at
+  every schema step, that line changes each template's saved text and
+  `scenario_sha256` (`tests/data/scenario_hashes.json` is recorded
+  again, 100 values).
+- New parameters: `dynamics.prince_dormand_relative_tolerance` (1e-12),
+  `dynamics.prince_dormand_absolute_tolerance` (1e-8),
+  `checks.long_step_prince_dormand_s` (600 s).
+- Checked with `tests/test_prince_dormand.py`, `tests/test_config.py`,
+  `tests/test_golden_outputs.py` and the full suite.
+
 ## 2026-12-19: template 32 checks its star tracker for blinding (42 review I42-18, PR #513, decision SKY-8)
 
 **Only template 32 changes, and only by new outputs: no number it gave

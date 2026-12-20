@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `14` |  |
+| `schema_version` | int | `15` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -824,7 +824,7 @@ One sensor instance. ``kind`` is one of :data:`SUPPORTED_SENSOR_KINDS` (see the 
 |---|---|---|---|
 | `duration_days` | float | `1.0` |  |
 | `dynamics_task_rate_s` | float | `10.0` |  |
-| `integrator` | str | `'rkf78'` | see SUPPORTED_INTEGRATORS |
+| `integrator` | str | `'rkf78'` | see SUPPORTED_INTEGRATORS; "dp87" since schema 15 |
 | `record_interval_s` | float | `0.0` |  |
 | `seed` | int | `0` |  |
 

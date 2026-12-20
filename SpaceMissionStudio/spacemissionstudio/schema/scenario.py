@@ -2744,15 +2744,27 @@ class MonteCarloConfig:
 # checkout has no svIntegratorRK4 (only Euler/RK2 fixed-step and the
 # RKF45/RKF78 adaptive pair), and fabricating one here would violate the
 # "map every feature to a module Basilisk actually provides" requirement
-# this whole project is built around.
-SUPPORTED_INTEGRATORS = ("euler", "rk2", "rkf45", "rkf78")
+# this whole project is built around. "dp87" (schema 15) is the
+# Prince-Dormand 8(7) table on Basilisk's own generic embedded Runge-Kutta
+# class, svIntegratorAdaptiveRungeKutta (engine.integrators, decision
+# LRI-1), for orbit-only runs only (LRI-4).
+SUPPORTED_INTEGRATORS = ("euler", "rk2", "rkf45", "rkf78", "dp87")
+ORBIT_ONLY_INTEGRATORS = ("dp87",)
+# The dynamics.* parameters (config.parameters) holding each adaptive
+# integrator's (relative, absolute) error tolerance: dp87 has its own pair,
+# so tuning it for long runs leaves rkf45 and rkf78 runs as they were.
+INTEGRATOR_TOLERANCE_PARAMETERS = {
+    "rkf45": ("integrator_relative_tolerance", "integrator_absolute_tolerance"),
+    "rkf78": ("integrator_relative_tolerance", "integrator_absolute_tolerance"),
+    "dp87": ("prince_dormand_relative_tolerance", "prince_dormand_absolute_tolerance"),
+}
 
 
 @dataclass
 class SimSettings:
     duration_days: float = 1.0
     dynamics_task_rate_s: float = 10.0
-    integrator: str = "rkf78"  # see SUPPORTED_INTEGRATORS
+    integrator: str = "rkf78"  # see SUPPORTED_INTEGRATORS; "dp87" since schema 15
     # [s] How often results are recorded; 0 = every dynamics step. Long
     # runs need this: a 5-year run at a 30 s step is ~5 million samples per
     # series. Controller burn flags record "fired since the last sample", so
@@ -3033,6 +3045,9 @@ class Scenario:
         preset_for = [record.spacecraft for record in self.presets]
         _require(len(preset_for) == len(set(preset_for)), f"presets names a spacecraft more than once: {preset_for}")
         flexible = [sc.name for sc in self.spacecraft if sc.solar_arrays]
+        _require(self.simulation_mode == "orbit_only" or self.sim_settings.integrator not in ORBIT_ONLY_INTEGRATORS,
+                  f"sim_settings.integrator {self.sim_settings.integrator!r} is for orbit-only runs: its long steps "
+                  "would skip the attitude control -- set simulation_mode to orbit_only, or use rkf78")
         _require(not flexible or self.sim_settings.integrator in ("rkf45", "rkf78"),
                   f"{flexible[0] if flexible else ''}: flexible solar arrays need an adaptive integrator "
                   f"(rkf45 or rkf78) -- with {self.sim_settings.integrator!r} a hinge oscillating faster than the "

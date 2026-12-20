@@ -276,6 +276,15 @@ register(
     Parameter("dynamics.integrator_absolute_tolerance", 1e-8, "[m, m/s, rad]",
               "The absolute error tolerance of the adaptive integrators, one value for every state.",
               "Basilisk's default", minimum=1e-14, maximum=1e-2),
+    Parameter("dynamics.prince_dormand_relative_tolerance", 1e-12, "[-]",
+              "The relative error tolerance of the Prince-Dormand 8(7) integrator (dp87).",
+              "SpaceMissionStudio's measurement (decision LRI-3, 2026-12-19)",
+              "Ten days of two-body flight at 7000 km with a 600 s dynamics step, against Kepler's solution: "
+              "24 m off at 1e-10, 0.40 m at 1e-12, for about 1.5 times the work.",
+              minimum=1e-14, maximum=1e-3),
+    Parameter("dynamics.prince_dormand_absolute_tolerance", 1e-8, "[m, m/s]",
+              "The absolute error tolerance of the Prince-Dormand 8(7) integrator (dp87), one value for every "
+              "state.", "Basilisk's default", minimum=1e-14, maximum=1e-2),
     Parameter("dynamics.reentry_altitude_km", 100.0, "[km]",
               "A run stops (or, without drag, warns) once a spacecraft's altitude is below this: the run's re-entry.",
               "SpaceMissionStudio's own choice",
@@ -531,6 +540,13 @@ register(
               "step, the position was 0.1 m off at 60 s, 14 m at 600 s, 479 m at 1800 s and 7.0 km at 3600 s. "
               "Earth-Moon orbits keep checks.long_step_s: a 15,000 km Earth-Moon L2 halo was 125 m off at 60 s "
               "and 13 km at 600 s.", minimum=1.0, maximum=3600.0),
+    Parameter("checks.long_step_prince_dormand_s", 600.0, "[s]",
+              "With the Prince-Dormand 8(7) integrator (dp87), a dynamics step longer than this is flagged in "
+              "place of checks.long_step_s.",
+              "SpaceMissionStudio's measurement (decision LRI-5, 2026-12-19)",
+              "Thirty days in a 700 km Sun-synchronous orbit (degree 8, drag, SRP, Sun and Moon) against dp87 at "
+              "10 s: dp87 was 58 m off at 120 s, 479 m at 300 s, 1.4 km at 600 s and 10.9 km at 900 s; rkf78 was "
+              "585 m off at 10 s and 3.5 km at 60 s.", minimum=1.0, maximum=3600.0),
     Parameter("checks.long_step_rk2_s", 0.03, "[s]",
               "With the rk2 integrator, a dynamics step longer than this is flagged: the fixed-step, second-order "
               "method loses far more per step than rkf45 or rkf78.",

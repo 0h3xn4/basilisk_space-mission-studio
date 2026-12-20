@@ -2698,6 +2698,10 @@ condition stops"). **Overview** shows the same.
   relative error of 1e-10. The run's provenance records this value. A
   project configuration can change it
   (`dynamics.integrator_relative_tolerance`).
+* Prince-Dormand 8(7) (dp87, orbit-only runs) also adapts its steps,
+  to a relative error of 1e-12
+  (`dynamics.prince_dormand_relative_tolerance`). It is the integrator
+  for long runs, of months to ten years (see below).
 * Euler and RK2 use fixed steps. They are much less accurate for an
   orbit (see below).
 
@@ -2710,6 +2714,19 @@ The limit is 600 s when every spacecraft flies a Sun-Earth
 libration-point orbit (`checks.long_step_libration_s`). Ten days on an
 L2 halo orbit were 14 m wrong at 600 s. Earth-Moon libration-point
 orbits keep the 60 s limit: the Moon moves too far in a long step.
+
+**Long runs: dp87.** For an orbit-only run of months or years, choose
+dp87 and a dynamics step of 300 s. The step can go up to 600 s before
+**Problems** warns (`checks.long_step_prince_dormand_s`). With dp87 the
+eclipse and the air density are taken at the middle of each step, so
+a long step does not move the orbit in one direction. A test ran
+thirty days in a 700 km Sun-synchronous orbit with degree-8 gravity,
+drag, solar radiation pressure, the Sun and the Moon. Against dp87 at
+10 s, dp87 was 479 m wrong at 300 s and 1.4 km at 600 s. rkf78 was
+585 m wrong at 10 s and 3.5 km at 60 s. Ten years of that orbit took
+13.5 min with dp87 at 300 s, 9 min at 600 s, and 29 min with rkf78 at
+60 s. dp87 is for orbit-only runs only: in a run with attitude, the
+attitude control needs short steps.
 
 RK2 and Euler need a far shorter step. In the same test, RK2 was 130 km
 wrong at 10 s (the default step). It was 1 km wrong at 1 s and 0.9 m at

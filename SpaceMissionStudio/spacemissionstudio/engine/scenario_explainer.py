@@ -62,7 +62,7 @@ from .. import constants
 from ..config import registry
 from ..durations import duration_text
 from ..schema.epochs import parse_epoch_utc
-from ..schema.scenario import preset_records
+from ..schema.scenario import INTEGRATOR_TOLERANCE_PARAMETERS, preset_records
 from . import earth_orientation, landmarks, opnav, small_bodies
 from .orbit_design import sun_synchronous_inclination_deg
 from .roe import min_radial_normal_separation
@@ -752,8 +752,8 @@ TASK_NUMERIC = (2, 3, 4, 5)  # the columns of TASK_HEADERS that hold numbers
 MODULE_HEADERS = ["Spacecraft", "Modules", "Flight software"]
 MODULE_NUMERIC = (1, 2)
 SHARED_OWNER = "shared"  # the owner of a module of no spacecraft, as engine.pipeline_export.summary_line names it
-_INTEGRATOR_NAMES = {"euler": "Euler", "rk2": "RK2", "rkf45": "RKF45", "rkf78": "RKF78"}
-_ADAPTIVE = ("rkf45", "rkf78")  # the integrators with error tolerances (engine.service.integrator_tolerances)
+_INTEGRATOR_NAMES = {"euler": "Euler", "rk2": "RK2", "rkf45": "RKF45", "rkf78": "RKF78",
+                     "dp87": "Prince-Dormand 8(7)"}
 
 
 def _simulation_settings(scenario) -> list[tuple[str, str, str]]:
@@ -763,11 +763,10 @@ def _simulation_settings(scenario) -> list[tuple[str, str, str]]:
     integrator = settings.integrator
     rows = [("Integrator", _INTEGRATOR_NAMES.get(integrator, integrator), ""),
             ("Integration step", f"{settings.dynamics_task_rate_s:g}", "s")]
-    if integrator in _ADAPTIVE:
-        rows += [("Relative tolerance", f"{registry.value('dynamics.integrator_relative_tolerance', scenario):g}",
-                  "-"),
-                 ("Absolute tolerance", f"{registry.value('dynamics.integrator_absolute_tolerance', scenario):g}",
-                  "-")]
+    tolerances = INTEGRATOR_TOLERANCE_PARAMETERS.get(integrator)  # the adaptive ones only
+    if tolerances is not None:
+        rows += [("Relative tolerance", f"{registry.value(f'dynamics.{tolerances[0]}', scenario):g}", "-"),
+                 ("Absolute tolerance", f"{registry.value(f'dynamics.{tolerances[1]}', scenario):g}", "-")]
     if settings.record_interval_s > 0:
         rows.append(("Recording interval", f"{settings.record_interval_s:g}", "s"))
     else:
