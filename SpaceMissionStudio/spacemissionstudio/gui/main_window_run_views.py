@@ -75,7 +75,7 @@ class RunViewsMixin:
         """The stale-results banner (U-20) and the run-problems banner
         (audit 2026-12 HF-01) show over every view of a run: the Results,
         Timeline and Exports areas (audit 2026-12 HF-05; until 2.24 not over
-        Results › Overview, the 3D View, Model Analyses or Exports), not
+        Results › Overview, the 3D View or Exports), not
         above the editor the change is being made in. Neither shows while a
         run goes: its views fill live from the scenario as it is now, and
         Re-run would start a second run under it (UX-01, UX-05)."""
@@ -133,7 +133,7 @@ class RunViewsMixin:
             return True
         return self.current_view() in (self.results_widget, self.results_overview, self.mission_view_widget,
                                        self.mission_dashboard_widget, self.mission_output_widget,
-                                       self.monte_carlo_results_widget, self.model_analyses_widget,
+                                       self.monte_carlo_results_widget,
                                        self.sky_view_widget, self.event_timeline_widget, self.compare_widget,
                                        self.exports_page,
                                        self.thermal_widget)  # Run › Thermal is solved on the last run (HF-02)

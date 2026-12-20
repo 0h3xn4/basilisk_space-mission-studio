@@ -105,14 +105,14 @@ def test_the_radio_column_says_what_each_spacecraft_can_send():
 # -- the area ------------------------------------------------------------------------------------------------------
 
 def test_the_comms_area_is_on_the_rail_with_its_pages(window, qtbot):
-    """Comms sits between Budgets and Thermal (the five workspaces' place),
+    """Comms sits between Power and Thermal (the five workspaces' place),
     with its Go command (Ctrl+Shift+5) in the Go menu and the palette, the
     header "Communications", the list in the order of the work, and the
     empty state while no scenario is open."""
     from spacemissionstudio.gui.comms_workspace import PAGES
 
     order = [area.id for area in window.shell.page_areas()]
-    assert order.index("comms") == order.index("thermal") - 1 and order.index("comms") > order.index("budgets")
+    assert order.index("comms") == order.index("thermal") - 1 and order.index("comms") > order.index("results")
     action = window.commands.action("go.comms")
     assert action.text() == "Go to Communications" and action.shortcut().toString() == "Ctrl+Shift+5"
     assert action in window.menus["Go"].actions()
@@ -288,7 +288,7 @@ def test_the_comms_results_show_its_plots_events_and_obstruction(window, qtbot):
     """Comms › Results: the Plots view on the Link and Data groups, a
     Timeline of passes, downlinks and antenna obstructions, Link margins,
     and the model analyses' antenna obstruction table, fed with the run
-    as Results › Model Analyses is."""
+    as the other model analyses views are."""
     from spacemissionstudio.engine import events as event_model
 
     assert window.open_path(_T26)

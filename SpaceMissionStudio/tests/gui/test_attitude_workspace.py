@@ -60,16 +60,17 @@ def _rows(table) -> list[list[str]]:
     return [[table.cell(r, c) for c in range(len(table.model.headers))] for r in range(table.row_count())]
 
 
-def test_the_attitude_area_is_on_the_rail_with_its_pages_and_budgets_has_no_pointing_tab(window, qtbot):
-    """Attitude sits after Budgets and Model in the rail order, with
-    Ctrl+Shift+3, its full name in the header, the Go menu and the tooltip;
-    its list is Overview, Pointing budget, Control margins; Budgets keeps Equipment, Power, Mass and
-    Propellant. With nothing open it shows the empty state."""
+def test_the_attitude_area_is_on_the_rail_with_its_pages(window, qtbot):
+    """Attitude sits after Model and Orbit in the rail order, with
+    Ctrl+Shift+3, its full name in the header, the Go menu and the tooltip,
+    and its list of pages; the Budgets area is gone (X-1). With nothing
+    open it shows the empty state."""
     from PySide6.QtCore import Qt
 
     workspace = window.attitude_workspace
     order = [area.id for area in window.shell.page_areas()]
-    assert order[order.index("budgets") + 1:order.index("budgets") + 4] == ["model", "orbit", "attitude"]
+    assert order[order.index("results") + 1:order.index("results") + 4] == ["model", "orbit", "attitude"]
+    assert "budgets" not in order
     page = window.shell.page("attitude")
     assert page.content is workspace and page.title_label.text() == "Attitude and pointing"
     assert page.showing_empty
@@ -79,9 +80,6 @@ def test_the_attitude_area_is_on_the_rail_with_its_pages_and_budgets_has_no_poin
     assert "go.attitude" in [a.objectName() for a in window.menus["Go"].actions()]
     assert _titles(workspace) == ["Overview", "Attitude", "Sensors and actuators", "Navigation", "Pointing budget",
                                   "Control margins", "Actuator sizing", "Results"]  # wave 3: A-2 to A-4
-    views = window.budgets_views
-    # Equipment and Mass moved to the Spacecraft model area (slice M-1), Propellant to Orbit (O-2, ORB-6).
-    assert [views.tabText(i) for i in range(views.count())] == ["Power"]
     assert all(command.area == "attitude" for command in window.commands if command.id.startswith("budgets.pointing."))
 
     window.resize(1400, 900)  # [px]
@@ -250,8 +248,8 @@ def test_an_orbit_only_scenario_offers_full_attitude_on_the_attitude_sections(wi
 
 def test_actuator_sizing_and_blinding_take_the_runs_model_analyses(window, monkeypatch):
     """Actuator sizing and Results › Sensor blinding are the model analyses'
-    disturbance torques and blinding parts, fed with the run as Results ›
-    Model Analyses is."""
+    disturbance torques and blinding parts, fed with the run as the other model analyses
+    views are."""
     workspace = window.attitude_workspace
     assert set(workspace.sizing_view.groups) == {"disturbance_torques"}
     assert set(workspace.blinding_view.groups) == {"blinding"}

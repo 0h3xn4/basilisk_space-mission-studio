@@ -87,7 +87,7 @@ one, and the templates that show it best:
 | Power | The solar panel and battery, flexible solar arrays | ... › **Power** | 07, 19, 27 |
 | Radio, instruments, downlink | The RF link, the data handling, comms pointing | ... › **Communications** | 19, 26 |
 | 3D model (optional) | Parts, mass properties, equipment, stowed configuration, design checks | ... › **3D model**, or **3D Model** at the top of the **Scenario** area | 28, 32, 43 |
-| Budgets | The equipment list, the system modes, the power, mass and pointing budgets | The **Budgets** area (`Ctrl+5`) | 38 |
+| Budgets | The equipment list and the mass budget, the power budget, the pointing budget, the delta-V and propellant budget | **Spacecraft model**, **Power**, **Attitude** and **Orbit** on the rail | 38 |
 | Ground stations | Where on Earth, the lowest usable elevation, the receiver | Scenario tree › **Ground stations** › its name | 19, 22 |
 | Mission sequence (optional) | Coast, burn, report, step by step | Scenario tree › **Mission sequence** | 08, 16, 23, 46 |
 | Monte Carlo (optional) | Which values vary between runs, and by how much | Scenario tree › **Monte Carlo** | 09, 25, 37, 44 |
@@ -467,8 +467,10 @@ top to bottom:
 | **Scenario** | Edit the scenario: its tree of pages ([chapter 5](#5-build-and-edit-a-scenario)) | `Ctrl+2` |
 | **Run** | Start a run and see the runs of the scenario ([chapter 6](#6-run-a-simulation)) | `Ctrl+3` |
 | **Results** | Read the results of a run ([chapter 7](#7-read-the-results)) | `Ctrl+4` |
-| **Budgets** | The budgets of a spacecraft, without a run ([The budgets of a spacecraft](#the-budgets-of-a-spacecraft)) | `Ctrl+5` |
+| **Model** | The spacecraft model: the 3D model, the mass and drag, the equipment list, the mass budget and the design checks ([The Spacecraft model area](#the-spacecraft-model-area)) | `Ctrl+5` |
+| **Orbit** | Each spacecraft's orbit, orbit control and propellant, its lifetime and disposal, and the orbit results ([The budgets of a spacecraft](#the-budgets-of-a-spacecraft)) | `Ctrl+Shift+2` |
 | **Attitude** | Each spacecraft's attitude: its sections of the spacecraft form, the pointing budget, the control margins, the actuator sizing and the attitude results ([The pointing error budget](#the-pointing-error-budget), [Control margins](#control-margins)) | `Ctrl+Shift+3` |
+| **Power** | Each spacecraft's power system, power modes and power budget, the energy balance of the run and the power results ([Equipment list and power budget](docs/user-manual/budgets.md)) | `Ctrl+Shift+4` |
 | **Comms** | Communications: the radio of each spacecraft, the ground stations, the links, the link budget and the margin of each link in the run ([The Comms area](#the-comms-area)) | `Ctrl+Shift+5` |
 | **Thermal** | The thermal model of each spacecraft and the thermal analysis ([Thermal analysis](#thermal-analysis)) | `Ctrl+8` |
 | **Software** | The flight software: its export and the SIL runs ([chapter 16](#16-flight-software-and-software-in-the-loop)) | `Ctrl+9` |
@@ -480,7 +482,7 @@ top to bottom:
 The last button of the rail shows the areas as icons only, or with
 their names.
 
-In this manual, a path such as **Budgets › Propellant** is an area of
+In this manual, a path such as **Orbit › Delta-V and propellant** is an area of
 the rail and its page. When the window is too short for the area
 names, the rail shows only the icons. Hold the pointer on an icon to
 see its name.
@@ -518,16 +520,9 @@ The **Results** area shows the results of a run
 | **Compare** | Your saved runs side by side. These are the runs of the open scenario, from this session and from earlier sessions. It shows a summary with the differences, the inputs that are different, the events and the plots on top of each other |
 | **Monte Carlo** | Last, when the scenario has Monte Carlo on or a batch is open ([chapter 11](#11-monte-carlo-running-many-variations-at-once)) |
 
-### The Budgets area
-
-The **Budgets** area (`Ctrl+5`) holds the budgets of a spacecraft,
-without a run. With more than one spacecraft, choose one at the top.
-Its tabs are in
-[The budgets of a spacecraft](#the-budgets-of-a-spacecraft).
-
 ### The Spacecraft model area
 
-The **Model** area (`Ctrl+Shift+1`) holds the 3D model of each
+The **Model** area (`Ctrl+5`) holds the 3D model of each
 spacecraft, and the budgets and checks that come from it. Its list has
 these pages:
 
@@ -3714,7 +3709,7 @@ With them, the app gives these analyses:
 | Where | What it does |
 |---|---|
 | **Spacecraft model › Design checks** | Checks without a run: the parts in each field of view, the torque arms and authority of the thrusters, plume impingement (geometry only), the mass budget with AIAA S-120-2006 growth allowances, and the stowed spacecraft against the launcher envelope. Its findings also show in the **Problems** panel |
-| The **3D model** page of the spacecraft, group **Model analyses** | Chooses what a run computes: the disturbance torques (drag and sunlight as Basilisk computes them, gravity gradient, residual dipole) with the momentum and the wheel and magnetorquer sizing; sensor blinding by the Sun, Earth and Moon; antenna obstruction during passes; array shading and its power; atomic oxygen and sun hours on each face; the brightness seen from the ground. After the run, they are in **Results › Model Analyses**, the plots and the **Timeline** |
+| The **3D model** page of the spacecraft, group **Model analyses** | Chooses what a run computes: the disturbance torques (drag and sunlight as Basilisk computes them, gravity gradient, residual dipole) with the momentum and the wheel and magnetorquer sizing; sensor blinding by the Sun, Earth and Moon; antenna obstruction during passes; array shading and its power; atomic oxygen and sun hours on each face; the brightness seen from the ground. After the run, they are on the **Results** pages of the **Attitude**, **Power**, **Comms** and **Model** areas, and on the **Timeline** |
 | **Orbit › Lifetime and disposal › Re-entry casualty (preliminary)** | Estimates which parts survive re-entry, and the casualty risk, with the **Population density** that you give or the default. **Save...** writes the estimate. It is a preliminary estimate, not a replacement for DAS, DRAMA or SESAM |
 
 Each number comes with its method and source
@@ -3935,18 +3930,19 @@ Templates 33 and 34 show it. See
 
 ### The budgets of a spacecraft
 
-The **Budgets** area (`Ctrl+5`) holds the budgets of a spacecraft,
-without a run ([Equipment list and power budget](docs/user-manual/budgets.md)).
-With more than one spacecraft, choose one at the top. The equipment
-list and the mass budget are in the **Model** area: **Spacecraft model ›
-Equipment list** and **Mass budget**
-([The Spacecraft model area](#the-spacecraft-model-area)). The pointing
-error budget is in the **Attitude** area.
+Each budget of a spacecraft is in the area of its subject, and needs no
+run ([Equipment list and power budget](docs/user-manual/budgets.md)).
+With more than one spacecraft, choose one at the top of the page.
 
-| Tab | What it holds |
+| Budget | Where it is |
 |---|---|
-| **Power** | The power budget for each system mode |
-| **Propellant** | The delta-V and propellant budget ([The delta-V and propellant budget](#the-delta-v-and-propellant-budget)) |
+| Equipment list and mass budget | **Spacecraft model › Equipment list** and **Mass budget** ([The Spacecraft model area](#the-spacecraft-model-area)) |
+| Power budget | **Power › Power budget**, for each system mode |
+| Pointing error budget | **Attitude › Pointing budget** ([The pointing error budget](#the-pointing-error-budget)) |
+| Delta-V and propellant | **Orbit › Delta-V and propellant** ([The delta-V and propellant budget](#the-delta-v-and-propellant-budget)) |
+
+Version 2.31.0 and earlier had a **Budgets** area for them. Its pages
+moved into these areas.
 
 ### The pointing error budget
 

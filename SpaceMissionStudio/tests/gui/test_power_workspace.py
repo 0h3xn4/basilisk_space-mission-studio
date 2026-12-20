@@ -171,8 +171,8 @@ def test_the_power_modes_rows_list_each_powered_item_and_its_system_modes():
 
 def test_the_power_area_is_on_the_rail_with_its_key_and_its_pages(window, qtbot):
     """Power sits after Attitude and before Comms (the review's rail order),
-    Ctrl+Shift+4 shows it, its list is Overview,
-    Power modes, Power budget, and the breadcrumbs name the page."""
+    Ctrl+Shift+4 shows it, its list is PAGES, and the breadcrumbs name the
+    page."""
     from PySide6.QtCore import Qt
 
     from spacemissionstudio.gui.power_workspace import PAGES
@@ -221,32 +221,36 @@ def test_the_overview_fills_only_while_the_area_shows_and_takes_the_run(window, 
     assert workspace.overview_page.table.cell(0, 7) == ""
 
 
-def test_power_budget_shows_the_budgets_power_page_here_and_back(window, qtbot):
-    """One page in two places (PWR-1): picked here it moves in and shows the
-    spacecraft picked here, with this area's Copy as CSV; Go to > Budgets >
-    Power takes it back, with the Budgets area's Copy."""
+def test_power_budget_is_the_areas_own_page_with_the_windows_copy(window, qtbot):
+    """Power budget is the Power page itself, the area's own since the
+    Budgets area went (X-1): it shows the spacecraft picked here, and
+    Copy as CSV (Ctrl+Shift+C, the window's budgets.copy_csv) copies it;
+    from another area the command shows the page."""
     from PySide6.QtGui import QGuiApplication
+
+    from spacemissionstudio.gui.budgets_area import PowerPage
 
     _shown(window, qtbot)
     assert window.open_path(_TEMPLATES / "26_earth_observation_data_downlink.json")
-    workspace, views = window.power_workspace, window.budgets_views
-    page = views.power_page
+    workspace = window.power_workspace
+    page = workspace.budget_page
+    assert isinstance(page, PowerPage) and not hasattr(window, "budgets_views")
     window.shell.show_area("power")
     qtbot.waitUntil(lambda: workspace.overview_page.open_button.isEnabled())  # filled once shown
     workspace.overview_page.open_button.click()  # Open power budget
     qtbot.waitUntil(workspace.holds_budget)
     assert window.top_bar.breadcrumb_label.text() == "Power › Power budget"
-    assert page.title_label.text() == "Power budget of eo-sat"
-    assert workspace._copy_button.isVisibleTo(page) and not page.copy_button.isVisibleTo(page)
-    text = workspace.copy_csv()
-    assert text.startswith("mode,duty_cycle,") and QGuiApplication.clipboard().text() == text
-    labels = {entry.label: entry for entry in window.palette_entries()}
-    labels["Go to > Budgets > Power"].run()
-    qtbot.waitUntil(lambda: views.indexOf(page) >= 0)
-    assert window.shell.current_area() == "budgets" and window.current_view() is page
-    assert not workspace.holds_budget()
-    assert page.copy_button.isVisibleTo(page) and not workspace._copy_button.isVisibleTo(page)
-    assert page.title_label.text() == "Power budget of eo-sat"
+    qtbot.waitUntil(lambda: page.title_label.text() == "Power budget of eo-sat")
+    assert page.copy_button.isVisibleTo(page)
+    command = window.commands.action("budgets.copy_csv")
+    assert command is workspace.copy_action and command.shortcut().toString() == "Ctrl+Shift+C"
+    QGuiApplication.clipboard().clear()
+    command.trigger()
+    text = QGuiApplication.clipboard().text()
+    assert text.startswith("mode,duty_cycle,")
+    window.shell.show_area("results")
+    command.trigger()
+    assert window.shell.current_area() == "power" and workspace.holds_budget()
 
 
 def test_the_buttons_lead_to_the_power_system_and_the_equipment_list(window, qtbot):
@@ -351,7 +355,7 @@ def test_energy_balance_sets_the_run_against_the_budget(window, qtbot):
 def test_the_power_results_show_its_plots_eclipses_and_array_shading(window, qtbot):
     """Power › Results: the Plots view on the Power group, a Timeline of
     eclipses, and the model analyses' array shading table, fed with the run
-    as Results › Model Analyses is."""
+    as the other model analyses views are."""
     from spacemissionstudio.engine import events as event_model
 
     _shown(window, qtbot)

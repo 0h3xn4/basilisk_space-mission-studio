@@ -16,8 +16,10 @@
 #
 #
 """The model analyses' GUI pages: End of Life's preliminary re-entry
-section and Results › Model Analyses, each computed and shown from the
-3D model or the run, saved with its provenance and logged as an export."""
+section and the model analyses widget (Results › Model Analyses until
+slice X-1, now each subject area's part of it), each computed and shown
+from the 3D model or the run, saved with its provenance and logged as an
+export."""
 
 import json
 from pathlib import Path

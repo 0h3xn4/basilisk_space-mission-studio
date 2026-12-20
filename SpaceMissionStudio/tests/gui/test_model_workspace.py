@@ -86,7 +86,7 @@ def _titles(workspace) -> list[str]:
 
 
 def test_the_area_lists_parts_and_each_tab_of_the_editor(qtbot, window):
-    """The area is on the rail after Budgets, Ctrl+Shift+1; its list has Parts and one
+    """The area is on the rail after Results, Ctrl+5 (Budgets' key until X-1); its list has Parts and one
     page per tab of the editor, named as the tabs are; showing it opens
     the spacecraft's editor in the page, owned by the spacecraft list like
     the window's, and the breadcrumbs name the page."""
@@ -94,8 +94,8 @@ def test_the_area_lists_parts_and_each_tab_of_the_editor(qtbot, window):
 
     rail = window.shell.rail
     order = [area.id for area in window.shell.page_areas()]  # rail order
-    assert order.index("model") == order.index("budgets") + 1 and "model" in rail.buttons
-    assert window.commands["go.model"].action.shortcut().toString() == "Ctrl+Shift+1"
+    assert order.index("model") == order.index("results") + 1 and "model" in rail.buttons
+    assert window.commands["go.model"].action.shortcut().toString() == "Ctrl+5"
     workspace, editor = _open_area(qtbot, window)
     assert window.shell.current_area() == "model"
     assert _titles(workspace) == ["Overview", "Parts", *TAB_TITLES, "Mass and drag", "Equipment list", "Mass budget",
@@ -315,7 +315,7 @@ def test_mass_and_drag_is_the_scenario_forms_own_section(qtbot, window):
 
 def test_the_model_results_are_the_exposure_and_brightness_tables(qtbot, window, monkeypatch):
     """Results: the model analyses' surface exposure and brightness tables,
-    fed with the run as Results › Model Analyses is."""
+    fed with the run as the other model analyses views are."""
     workspace = window.model_workspace
     view = workspace.results_view
     assert set(view.groups) == {"surface_exposure", "brightness"}

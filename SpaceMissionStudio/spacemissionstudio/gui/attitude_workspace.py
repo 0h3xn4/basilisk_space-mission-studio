@@ -230,7 +230,7 @@ class PointingBudgetPage(QWidget):
         self.page.edited.connect(self._on_edited)
         self.page.calculation_requested.connect(self.calculation_requested)
         layout.addWidget(self.page, 1)
-        # Copy as CSV: the page's own (the window's Ctrl+Shift+C copies the Budgets page shown).
+        # Copy as CSV: the page's own (the window's Ctrl+Shift+C copies the budget shown).
         self.copy_action = QAction(icon("file-output", "text.secondary"), "Copy as CSV", self)
         self.copy_action.setToolTip("Copy the pointing budget's result as CSV, with the scenario's provenance")
         self.copy_action.triggered.connect(self.copy_csv)

@@ -168,6 +168,7 @@ class SpacecraftPicker(QWidget):
         row.addWidget(self.label)
         self.combo = ComboBox()
         self.combo.setSizeAdjustPolicy(ComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.combo.setAccessibleName("Spacecraft")  # what a screen reader says (X-1: the Budgets picker had one)
         if tip:
             self.combo.setToolTip(tip)
         self.label.setBuddy(self.combo)

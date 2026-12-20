@@ -187,8 +187,7 @@ def test_equipment_list_mass_budget_and_design_checks_moved_in(qtbot, make_windo
     workspace = window.model_workspace
     titles = [workspace.tree.topLevelItem(i).text(0) for i in range(workspace.tree.topLevelItemCount())]
     assert titles[-5:] == ["Mass and drag", "Equipment list", "Mass budget", "Design checks", "Results"]
-    budgets = [window.budgets_views.tabText(i) for i in range(window.budgets_views.count())]
-    assert "Equipment" not in budgets and "Mass" not in budgets
+    assert "budgets" not in window.shell.areas  # the Budgets area went (X-1)
     assert "Design Checks" not in [window.run_views.tabText(i) for i in range(window.run_views.count())]
     labels = {entry.label: entry for entry in window.palette_entries()}
     labels["Go to > Spacecraft model > Mass budget"].run()
