@@ -2,26 +2,13 @@
 
 ## Next release
 
-### Monte Carlo phase C
-
-More dispersions and outcomes (`docs/developer/monte-carlo-plan.md` section 6; about 47 hours with the spikes), in the owner's order (MC-36). Each slice starts with its spike; the atmospheric density is done.
+Monte Carlo phase C is done (MC-C1a to MC-C5b in "Done"), and so are
+the transparency releases R1a, R1b and R2 (their slices are in "Done").
 
 The transparency slices below come after every item above. They
 follow `docs/developer/transparency-design.md`; no slice needs a choice
 of the owner. A slice runs only when each slice in its "After:" is in
 "Done".
-
-### Transparency R1a: trace every number, core
-
-Design `docs/developer/transparency-design.md` sections 5 and 6 (decisions TR-1 to TR-8). About 208 hours.
-
-### Transparency R1b: trace coverage and the deep trace
-
-About 128 hours. The deep trace reproduces a sample within 1e-6 of its scale (TR-3).
-
-### Transparency R2: see the pipeline
-
-About 192 hours. Before R3 (TR-2).
 
 ### Transparency R3: the exact script export, values back
 
@@ -632,23 +619,6 @@ in review.
   design and in a decisions entry, with the owner's answer to Q2 and
   Q3.
 
-- **FIL-04: Build pipeline core.** About 8 hours. After: FIL-02. Goal:
-  Snapshot with hashes and limits, the command lines for GCC, Clang,
-  MSVC and zig, the flag profiles, the refused flags, parallel
-  compiles with time limits and cancel, the build key and the cache.
-  Files: `fil/build.py`, `fil/flags.py`. Tests:
-  `tests/test_fil_build.py`: a build with the system compiler, a refused
-  flag, a cancel, a reused build, a path that leaves the folder. Done
-  when: the tests above pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **FIL-05: Findings and the build record.** About 6 hours. After:
-  FIL-04. Goal: Read the GCC, Clang and MSVC diagnostics into findings;
-  write `build.json`. Files: `fil/diagnostics.py`, `fil/build.py`.
-  Tests: `tests/test_fil_diagnostics.py` with recorded compiler output
-  of each kind. Done when: the tests above pass; the ICD describes
-  `build.json`.
-
 - **FIL-06: The pipe transport.** About 8 hours. After: FIL-01. Goal:
   The address `pipe:` on both sides; the harness moves the frame
   handles away from standard input and output before user code;
@@ -862,6 +832,54 @@ in review.
 
 ## Later
 
+### From the December 2026 reviews: not built yet
+
+The reviews of December 2026 proposed these slices. The owner approved
+the workspace slices (2026-12-19). The others need a pull request each,
+and a decision where they change a file format or results. The
+project's backlog inventory of 2026-12-20 lists every item with its
+size and source.
+
+- **Workspaces, wave 3.** Lifetime and delta-V pages move into Orbit
+  (O-2). Each workspace borrows its design sections (A-2, P-2, C-2, O-3,
+  M-3). An actuator sizing page (A-3) and an energy balance page (P-3).
+  Results pages per workspace (A-4, P-4, C-3, O-4, M-4). Then the
+  Budgets area and Results › Model Analyses go (X-1).
+- **Thermal.** Interactive plots (TH-10). Time-varying loads and heater
+  control (R7). A project material library (R10). Network exchange with
+  other thermal tools (R11). Named parameters and goal seek (R12).
+  Correlation with measured temperatures (R13). Sensors and wheel
+  motors tied to nodes (R14). Element editing and FE mesh import (S5).
+  The solve kept with the run (S6). Ray tracing for arrays, albedo and
+  inner faces.
+- **3D model editor.** Joints and deployment (S13). Optical properties
+  per face, shared with thermal (S14). glTF export with STK metadata
+  (S15). Part labels, section planes, a grid and move handles in the
+  view. Default masses of new parts.
+- **Flight software and SIL.** Requirement criteria for SIL runs
+  (SW-11), debug telemetry (SW-12), a Python test API (SW-13) and faults
+  at the SIL boundary (SW-14). Later ideas: SW-16 to SW-25.
+- **Ideas from 42.** More sensor types (I42-07). Star tracker blinding
+  in the loop (I42-08). Spin and momentum-bias attitude (I42-09).
+  Propellant slosh (I42-10). Control moment gyros (I42-11). The
+  Jacchia-Roberts atmosphere from GMAT (I42-14). Trapped radiation
+  (I42-15). Drag and SRP with self-shadowing (I42-16). True and on-board
+  vectors in the 3D view (I42-19). Frames from the 3D view (I42-20). A
+  heliocentric view (I42-21). An external trajectory shown as a run
+  (I42-22). Real-time pacing for SIL (I42-23).
+- **Follow-ups of finished features.** Station keeping, Lissajous orbits
+  and L3 to L5 for libration orbits. Keep-out corridors and a rendezvous
+  planner for proximity operations. Antenna patterns and
+  store-and-forward for links. End stops, two axes and drive power for
+  array drives. Flexible modes for wheel jitter.
+- **Audit remnants.** The last import cycles (CQ-04) and private-slot
+  test calls (CQ-10), both held by ratchet tests. An element frame on
+  the central body's equator (SIM-07). A signature for Monte Carlo
+  batches (BLD-01; see "Known limits" in
+  `docs/reference/limitations.md`).
+
+### Earlier items
+
 - **Monte Carlo: an envelope for an orbit batch.** MC-C4 (decision
   MC-50) gives the thermal and operations batches an envelope. The same
   for an orbit batch's altitude and offsets.
@@ -934,7 +952,14 @@ owner has answered the plan's open questions.
   footer; each of the 50 templates reads back to the same scenario; the
   script runs (through `api.run` until TR-R3-06) and gives the series
   of `run` within 1e-6. Golden files unchanged.
-
+- **FIL-04: Build pipeline core** and **FIL-05: Findings and the build
+  record.** Done in pull request #484, in `develop` at `0a2323e`
+  (2026-12-17, decisions FB-1 to FB-11), brought forward for the export's
+  **Build** button (SW-06). `fil/build.py`, `fil/flags.py`,
+  `fil/diagnostics.py`, `fil/export_build.py`; the build record
+  `build.json` is ICD-09. Tests: `tests/test_fil_build.py`,
+  `tests/test_fil_diagnostics.py`. The generate step stays with FIL-08.
+  Golden files are unchanged.
 - **FIL-02: Compiler finder.** Done on `claude/project-thread-qieer6`,
   pull request #424 (2026-12-11, decisions FIL-13 to FIL-18).
   `fil/compilers.py` finds, identifies and probes the compilers in the
