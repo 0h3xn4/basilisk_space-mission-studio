@@ -498,7 +498,6 @@ names the mode. Under them are these tabs:
 | Tab | What it holds |
 |---|---|
 | **Run** | What the next run uses, for the mode that you chose. A single run has **Live plot**, and **Show in 3D View while running** with its pace. A Monte Carlo batch has the archive folder. A SIL run has the spacecraft and the program. Each change applies at once |
-| **End of Life** | The lifetime and re-entry estimates ([The orbital lifetime](#the-orbital-lifetime)) |
 | **Thermal** | The thermal analysis ([Thermal analysis](#thermal-analysis)) |
 | **Plan** | The operations plan ([Operations planning](#operations-planning)) |
 | **Pipeline** | The Basilisk modules that the scenario builds, in the order that they run ([The pipeline of a run](#the-pipeline-of-a-run)) |
@@ -3121,7 +3120,7 @@ held values. Set the **Duration** to cover the full sequence.
 
 A `maneuver` or `lambert_transfer` burn is an instantaneous change of
 velocity only. It uses no propellant, and the mass does not change.
-For propellant, use the page **Budgets › Propellant**
+For propellant, use the page **Orbit › Delta-V and propellant**
 ([The delta-V and propellant budget](#the-delta-v-and-propellant-budget)). Or use a fuel tank
 with station keeping or constant thrust (continuous low thrust in the
 orbit frame; template 40).
@@ -3667,7 +3666,7 @@ With them, the app gives these analyses:
 |---|---|
 | **Spacecraft model › Design checks** | Checks without a run: the parts in each field of view, the torque arms and authority of the thrusters, plume impingement (geometry only), the mass budget with AIAA S-120-2006 growth allowances, and the stowed spacecraft against the launcher envelope. Its findings also show in the **Problems** panel |
 | The **3D model** page of the spacecraft, group **Model analyses** | Chooses what a run computes: the disturbance torques (drag and sunlight as Basilisk computes them, gravity gradient, residual dipole) with the momentum and the wheel and magnetorquer sizing; sensor blinding by the Sun, Earth and Moon; antenna obstruction during passes; array shading and its power; atomic oxygen and sun hours on each face; the brightness seen from the ground. After the run, they are in **Results › Model Analyses**, the plots and the **Timeline** |
-| **Run › End of Life › Re-entry casualty (preliminary)** | Estimates which parts survive re-entry, and the casualty risk, with the **Population density** that you give or the default. **Save...** writes the estimate. It is a preliminary estimate, not a replacement for DAS, DRAMA or SESAM |
+| **Orbit › Lifetime and disposal › Re-entry casualty (preliminary)** | Estimates which parts survive re-entry, and the casualty risk, with the **Population density** that you give or the default. **Save...** writes the estimate. It is a preliminary estimate, not a replacement for DAS, DRAMA or SESAM |
 
 Each number comes with its method and source
 (`docs/models/model-analyses.md`, `docs/models/reentry.md`). Ray-cast
@@ -4006,7 +4005,7 @@ saved run N. The rules are in `docs/models/reading-results.md` and
 
 ### The delta-V and propellant budget
 
-**Budgets › Propellant** gives the delta-V and propellant budget of a
+**Orbit › Delta-V and propellant** gives the delta-V and propellant budget of a
 spacecraft, as the ESA guideline AD10 asks:
 
 1. Complete the delta-V and propellant budget inputs on the **Orbit
@@ -4014,7 +4013,7 @@ spacecraft, as the ESA guideline AD10 asks:
 2. Run the mission, if possible for its full length.
    An ESA AD10 budget needs Cd 3.0 and the **Solar activity**
    **Conservative: MSFC 95th percentile (AD10 operations)**.
-3. On the **Propellant** page (**Budgets › Propellant**), press **Compute
+3. On the page **Orbit › Delta-V and propellant**, press **Compute
    budget**.
    It lists each contributor for each mission phase with its margin, the
    total, and notes on what does not agree with the guideline.
@@ -4065,7 +4064,7 @@ From the command line: `spacemissionstudio budget <scenario>
 
 The **End of Life** page tells when the spacecraft comes down:
 
-1. Open the **End of Life** page (**Run › End of Life**).
+1. Open the **End of Life** page (**Orbit › Lifetime and disposal**).
 2. Choose the spacecraft.
 3. Press **Estimate lifetime**.
    The page gives the re-entry date. It also tells if the orbit meets
