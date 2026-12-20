@@ -878,7 +878,20 @@ class ForceTerm:
 
 
 _ATMOSPHERE_NAMES = {"nrlmsise00": "NRLMSISE-00", "exponential": "exponential atmosphere",
-                     "tabular": "tabular atmosphere"}
+                     "tabular": "tabular atmosphere", "constant": "constant atmosphere"}
+
+
+def _atmosphere_name(space_weather) -> str:
+    """The atmosphere model drag uses, as set: the table of the tabular
+    one, the density of the constant one (decisions AT-1, AT-2)."""
+    model = space_weather.atmosphere_model
+    name = _ATMOSPHERE_NAMES.get(model, model)
+    if model == "constant" and space_weather.constant_density_kg_m3 is not None:
+        return f"{name} {space_weather.constant_density_kg_m3:g} kg/m³"
+    if model == "tabular" and space_weather.atmosphere_table == "user":
+        file = str(space_weather.atmosphere_table_file or "").replace("\\", "/").rsplit("/", 1)[-1]
+        return f"{name}, your table {file}" if file else name
+    return name
 
 
 def _gravity_model(gravity) -> str:
@@ -889,6 +902,9 @@ def _gravity_model(gravity) -> str:
         return "Polyhedron of the shape model" if gravity.polyhedral_gravity else "Point mass"
     if gravity.central_body_degree and gravity.central_body in GRAVITY_FIELDS:
         name = GRAVITY_FIELDS[gravity.central_body][0]
+        order = getattr(gravity, "central_body_order", None)
+        if order is not None and order < gravity.central_body_degree:  # decision GO-1
+            return f"{name}, degree {gravity.central_body_degree}, order {order}"
         return f"{name}, degree and order {gravity.central_body_degree}"
     return "Point mass"
 
@@ -907,8 +923,7 @@ def force_model(scenario) -> list[ForceTerm]:
                        "gravity.polyhedral_gravity" if body is not None else "gravity.central_body_degree"),
              ForceTerm(EVERY_SPACECRAFT, "Third-body gravity", f"{third}: point masses" if third else "Off",
                        "gravity.third_body_perturbers")]
-    atmosphere = _ATMOSPHERE_NAMES.get(scenario.space_weather.atmosphere_model,
-                                       scenario.space_weather.atmosphere_model)
+    atmosphere = _atmosphere_name(scenario.space_weather)
     attitude = scenario.simulation_mode == "full_attitude"
     shadow = ("shadow of the central body" if registry.value("dynamics.shadowing_bodies", scenario) == "central_body"
               else "shadows of the tracked bodies")

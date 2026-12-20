@@ -592,7 +592,9 @@ _LABELS = {"semi_major_axis_km": "Semi-major axis", "arg_periapsis_deg": "Argume
            "true_anomaly_deg": "True anomaly", "epoch_utc": "Epoch (UTC)", "dry_mass_kg": "Dry mass",
            "duration_days": "Duration", "dynamics_task_rate_s": "Dynamics step",
            "record_interval_s": "Record every", "central_body": "Central body",
-           "environment_task_rate_s": "Environment every", "fsw_task_rate_s": "Flight software every"}
+           "environment_task_rate_s": "Environment every", "fsw_task_rate_s": "Flight software every",
+           "central_body_order": "Order", "atmosphere_table_file": "Table file",
+           "constant_density_kg_m3": "Constant density"}
 
 
 def _words(name: str) -> str:

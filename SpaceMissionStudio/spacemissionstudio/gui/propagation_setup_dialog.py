@@ -104,6 +104,7 @@ from ..schema.scenario import (
     ATMOSPHERE_TABLES,
     GRAVITY_FIELDS,
     INTEGRATOR_TOLERANCE_PARAMETERS,
+    MAX_CONSTANT_DENSITY_KG_M3,
     MAX_GRAVITY_DEGREE,
     SMALL_BODY_CENTRAL_BODIES,
     SUPPORTED_CENTRAL_BODIES,
@@ -121,7 +122,8 @@ from .problem_location import PROPAGATION, locate
 from .space_weather_file import SpaceWeatherFileView
 from .theme import PAGE_INSET, ROW_HEIGHT, set_role
 from .value_sheet import NoteList, ValueTable
-from .widgets import ComboBox, PreciseDoubleSpinBox, RowHeightDelegate, SpinBox, finish_form, own_tooltip, set_off_reason
+from .widgets import (ComboBox, NumberField, PreciseDoubleSpinBox, RowHeightDelegate, SpinBox, finish_form, own_tooltip,
+                      set_off_reason)
 
 # The Source choices as the form shows them; the scenario file keeps the values (audit 2026-12 UX-15).
 SPACE_WEATHER_SOURCE_LABELS = {"bundled": "Bundled with the app", "local_file": "Your own file"}
@@ -289,6 +291,19 @@ class PropagationSetupDialog(QDialog):
             "Explain (Scenario › Overview) notes when the degree leaves out more than the SRP acceleration (4.2.1b)."
         )
         form.addRow("Degree/order", self.central_body_degree_spin)
+        # The order below the degree (slice TR-R4-11, decision GO-1): "Same as degree" (-1, stored as empty) is a
+        # full field, as before; 0 keeps the zonal terms only.
+        self.central_body_order_spin = SpinBox()
+        self.central_body_order_spin.setRange(-1, self.central_body_degree_spin.value())
+        self.central_body_order_spin.setSpecialValueText("Same as degree")
+        self.central_body_order_spin.setValue(-1 if gravity.central_body_order is None else gravity.central_body_order)
+        self.central_body_order_spin.setToolTip(
+            "The highest order of the field's terms, from 0 to the degree. 0 keeps the zonal terms only "
+            "(J2, J3, ...), which depend on latitude alone; a higher order adds the terms that depend on longitude "
+            "too. Same as degree is the full field.")
+        self.central_body_degree_spin.valueChanged.connect(
+            lambda degree: self.central_body_order_spin.setMaximum(max(degree, 0)))
+        form.addRow("Order", self.central_body_order_spin)
 
         self.polyhedral_gravity_check = QCheckBox("Gravity from the shape model (small bodies)")
         self.polyhedral_gravity_check.setChecked(gravity.polyhedral_gravity)
@@ -377,8 +392,9 @@ class PropagationSetupDialog(QDialog):
                       "Choose one of them as the central body, then tick Enable spherical-harmonics gravity.")
         else:
             reason = "Off: the central body is a point mass. Tick Enable spherical-harmonics gravity to set it."
-        set_off_reason(self.central_body_degree_spin, self.enable_harmonics_check.isEnabledTo(self)
-                       and self.enable_harmonics_check.isChecked(), reason)
+        for spin in (self.central_body_degree_spin, self.central_body_order_spin):
+            set_off_reason(spin, self.enable_harmonics_check.isEnabledTo(self)
+                           and self.enable_harmonics_check.isChecked(), reason)
 
     def _on_harmonics_toggled(self, checked: bool) -> None:
         self._show_degree()
@@ -730,7 +746,8 @@ class PropagationSetupDialog(QDialog):
         # (Basilisk has no such model at all).
         self._atmosphere_model_items = [("NRLMSISE-00 (real space weather)", "nrlmsise00"),
                                          ("Exponential (simple, no space weather)", "exponential"),
-                                         ("Tabular (a published profile, no space weather)", "tabular")]
+                                         ("Tabular (a published profile, no space weather)", "tabular"),
+                                         ("Constant (one density everywhere)", "constant")]
         for label, _value in self._atmosphere_model_items:
             self.atmosphere_model_combo.addItem(label)
         self.atmosphere_model_combo.setCurrentIndex(
@@ -751,6 +768,13 @@ class PropagationSetupDialog(QDialog):
         self.atmosphere_table_combo = ComboBox()
         self._atmosphere_table_items = list(ATMOSPHERE_TABLES)
         for name in self._atmosphere_table_items:
+            if name == atmosphere_tables.USER:  # a table of your own (decision AT-1)
+                self.atmosphere_table_combo.addItem("Your own table (a file)")
+                self.atmosphere_table_combo.setItemData(
+                    self.atmosphere_table_combo.count() - 1,
+                    "A CSV or text file: altitude [km], density [kg/m^3] and optionally temperature [K] per row.",
+                    Qt.ItemDataRole.ToolTipRole)
+                continue
             table = atmosphere_tables.table(name)
             self.atmosphere_table_combo.addItem(f"{table.title} ({table.bottom_km:g} to {table.top_km:g} km)")
             self.atmosphere_table_combo.setItemData(self.atmosphere_table_combo.count() - 1,
@@ -762,7 +786,30 @@ class PropagationSetupDialog(QDialog):
         self.atmosphere_table_combo.setToolTip(
             "The profile the tabular model interpolates: density by altitude only, the same everywhere and at "
             "every time, and 0 above its top. Basilisk ships these tables; hover an item for its source.")
+        self.atmosphere_table_combo.currentIndexChanged.connect(self._on_atmosphere_table_changed)
         form.addRow("Atmosphere table", self.atmosphere_table_combo)
+
+        table_file_row = QHBoxLayout()
+        self.atmosphere_table_file_edit = QLineEdit(space_weather.atmosphere_table_file or "")
+        self.atmosphere_table_file_edit.setPlaceholderText("only used with Your own table")
+        self.atmosphere_table_file_edit.setToolTip(
+            "Your atmosphere table: a CSV or text file with one row per altitude -- the altitude [km], the "
+            "density [kg/m^3] and optionally the temperature [K]. Altitudes rise from row to row; a header line "
+            "and lines starting with # are skipped. Drag is 0 outside the table. A relative path is read from "
+            "the scenario file's folder.")
+        self.atmosphere_table_file_browse_button = QPushButton("Browse...")
+        self.atmosphere_table_file_browse_button.clicked.connect(self._on_browse_atmosphere_table_file)
+        table_file_row.addWidget(self.atmosphere_table_file_edit)
+        table_file_row.addWidget(self.atmosphere_table_file_browse_button)
+        form.addRow("Table file", table_file_row)
+
+        # The constant atmosphere's density (decision AT-2): 0 leaves it unset.
+        self.constant_density_spin = NumberField("kg/m^3", 0.0, MAX_CONSTANT_DENSITY_KG_M3, decimals=0,
+                                                 value=space_weather.constant_density_kg_m3 or 0.0)
+        self.constant_density_spin.setToolTip(
+            "The density the constant atmosphere gives at every altitude and time [kg/m^3], e.g. 1e-12 near "
+            "400 km. For checks and teaching: drag with no altitude or solar dependence.")
+        form.addRow("Constant density", self.constant_density_spin)
 
         # Display labels; the scenario file keeps "bundled" and "local_file" (audit 2026-12 UX-15).
         self.space_weather_source_combo = ComboBox()
@@ -869,6 +916,22 @@ class PropagationSetupDialog(QDialog):
         set_off_reason(self.atmosphere_table_combo, self._selected_atmosphere_model() == "tabular",
                        "Off: the atmosphere model is not the tabular one. Choose Tabular as the Atmosphere model "
                        "to pick a table.")
+        set_off_reason(self.constant_density_spin, self._selected_atmosphere_model() == "constant",
+                       "Off: the atmosphere model is not the constant one. Choose Constant as the Atmosphere model "
+                       "to give a density.")
+        self._on_atmosphere_table_changed(self.atmosphere_table_combo.currentIndex())
+
+    def _selected_atmosphere_table(self) -> str:
+        return self._atmosphere_table_items[self.atmosphere_table_combo.currentIndex()]
+
+    def _on_atmosphere_table_changed(self, _index: int) -> None:
+        """The table file and its Browse...: on for the tabular model with Your own table."""
+        tabular = self._selected_atmosphere_model() == "tabular"
+        reason = ("Off: the atmosphere model is not the tabular one. Choose Tabular as the Atmosphere model and "
+                  "Your own table as the Atmosphere table to give a file." if not tabular else
+                  "Off: the Atmosphere table is a published one. Choose Your own table to give a file.")
+        for widget in (self.atmosphere_table_file_edit, self.atmosphere_table_file_browse_button):
+            set_off_reason(widget, tabular and self._selected_atmosphere_table() == atmosphere_tables.USER, reason)
 
     def _show_local_file(self, source: str) -> None:
         """The local file and its Browse...: on for NRLMSISE-00 with the local_file source."""
@@ -917,6 +980,12 @@ class PropagationSetupDialog(QDialog):
         if path:
             self.msfc_file_edit.setText(path)
 
+    def _on_browse_atmosphere_table_file(self) -> None:
+        path, _filter = QFileDialog.getOpenFileName(self, "Select an atmosphere table", "",
+                                                    "Tables (*.csv *.txt *.dat);;All files (*)")
+        if path:
+            self.atmosphere_table_file_edit.setText(path)
+
     def _on_browse_local_file(self) -> None:
         path, _filter = QFileDialog.getOpenFileName(self, "Select a CelesTrak space-weather file", "",
                                                     "Space weather (*.txt *.csv)")
@@ -929,6 +998,10 @@ class PropagationSetupDialog(QDialog):
             central_body=self.central_body(),
             central_body_degree=(
                 self.central_body_degree_spin.value() if self.enable_harmonics_check.isChecked() else 0
+            ),
+            central_body_order=(
+                self.central_body_order_spin.value()
+                if self.enable_harmonics_check.isChecked() and self.central_body_order_spin.value() >= 0 else None
             ),
             third_body_perturbers=self._checked_third_bodies(),
             polyhedral_gravity=self.polyhedral_gravity_check.isChecked(),
@@ -962,7 +1035,9 @@ class PropagationSetupDialog(QDialog):
             local_file_path=self.local_file_edit.text().strip() or None,
             cache_dir=self.cache_dir_edit.text().strip() or None,
             atmosphere_model=self._selected_atmosphere_model(),
-            atmosphere_table=self._atmosphere_table_items[self.atmosphere_table_combo.currentIndex()],
+            atmosphere_table=self._selected_atmosphere_table(),
+            atmosphere_table_file=self.atmosphere_table_file_edit.text().strip() or None,
+            constant_density_kg_m3=self.constant_density_spin.value() or None,
             forecast_percentile=self._forecast_items[self.forecast_percentile_combo.currentIndex()][1],
             msfc_file_path=self.msfc_file_edit.text().strip() or None,
         )
@@ -982,6 +1057,7 @@ class PropagationSetupDialog(QDialog):
     # Where a propagation field's widget is (docs/ux-audit.md U-12).
     _FIELD_WIDGETS = {"gravity.central_body": "central_body_combo",
                       "gravity.central_body_degree": "central_body_degree_spin",
+                      "gravity.central_body_order": "central_body_order_spin",
                       "gravity.third_body_perturbers": "third_body_list",
                       "sim_settings.duration_days": "duration_days_spin",
                       "sim_settings.dynamics_task_rate_s": "task_rate_spin",
@@ -995,6 +1071,8 @@ class PropagationSetupDialog(QDialog):
                       "space_weather.cache_dir": "cache_dir_edit",
                       "space_weather.atmosphere_model": "atmosphere_model_combo",
                       "space_weather.atmosphere_table": "atmosphere_table_combo",
+                      "space_weather.atmosphere_table_file": "atmosphere_table_file_edit",
+                      "space_weather.constant_density_kg_m3": "constant_density_spin",
                       "space_weather.forecast_percentile": "forecast_percentile_combo",
                       "space_weather.msfc_file_path": "msfc_file_edit"}
 

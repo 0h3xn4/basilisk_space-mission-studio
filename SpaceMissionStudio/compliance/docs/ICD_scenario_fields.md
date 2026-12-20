@@ -11,7 +11,7 @@ Top-level scenario object (the JSON file's root).
 | `name` | str | `required` |  |
 | `epoch_utc` | str | `required` | ISO 8601, e.g. "2030-01-01T00:00:00" -- single source of |
 | `simulation_mode` | str | `'full_attitude'` |  |
-| `gravity` | GravityConfig | `GravityConfig(central_body='earth', central_body_degree=0, t` |  |
+| `gravity` | GravityConfig | `GravityConfig(central_body='earth', central_body_degree=0, c` |  |
 | `spacecraft` | list | `[]` | list[SpacecraftConfig], >= 1 required |
 | `ground_stations` | list | `[]` | list[GroundStationConfig] |
 | `space_weather` | SpaceWeatherConfig | `SpaceWeatherConfig(source='bundled', local_file_path=None, c` |  |
@@ -267,6 +267,7 @@ GEO station-keeping (``engine.geo_station_keeping``): east-west control holds th
 |---|---|---|---|
 | `central_body` | str | `'earth'` |  |
 | `central_body_degree` | int | `0` | 0 == point-mass only |
+| `central_body_order` | int / None | `None` |  |
 | `third_body_perturbers` | list | `[]` | e.g. ["sun", "moon"] |
 | `polyhedral_gravity` | bool | `False` |  |
 | `albedo` | bool | `False` |  |
@@ -880,10 +881,12 @@ See engine/spaceweather.py and engine/service.py. Real data only (user requireme
 | `source` | str | `'bundled'` | "bundled" / "local_file" |
 | `local_file_path` | str / None | `None` |  |
 | `cache_dir` | str / None | `None` | defaults to engine.spaceweather's own cache dir when None |
-| `atmosphere_model` | str | `'nrlmsise00'` | "nrlmsise00" / "exponential" / "tabular" |
+| `atmosphere_model` | str | `'nrlmsise00'` | "nrlmsise00" / "exponential" / "tabular" / "constant" |
 | `atmosphere_table` | str | `'us_standard_1976'` |  |
 | `forecast_percentile` | float | `50.0` |  |
 | `msfc_file_path` | str / None | `None` | your own MSFC prediction table; None = the one shipped with the app |
+| `atmosphere_table_file` | str / None | `None` |  |
+| `constant_density_kg_m3` | float / None | `None` |  |
 
 ## SpacecraftConfig
 

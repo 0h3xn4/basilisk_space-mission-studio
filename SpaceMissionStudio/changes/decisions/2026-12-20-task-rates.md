@@ -54,3 +54,35 @@
   Scenario › Environment, "Every step" at 0; a note under them names a
   rate that is not a whole number of steps while it is typed. Explain's
   settings sheet lists a rate only when it makes a task of its own.
+- **GO-1 (gravity order):** `gravity.central_body_order`, empty by
+  default (the degree, a full field) and written only when set, in the
+  same schema step 17; from 0 to the degree, and only with a degree above
+  0 (rule `schema.gravity_order`). The field model sets every
+  coefficient of a higher order to 0 in memory, after the reference
+  radius scaling; no truncated copy of the coefficient file is written,
+  so the provenance keeps the hash of the one file read. The build
+  journal names the order. Empty takes the same code path as before, so
+  every template is bit-identical; an order equal to the degree is too.
+  The field sits beside `central_body_degree`, so it is
+  `central_body_order`, not the `gravity_order` of the design note.
+- **AT-1 (your own atmosphere table):** the `space_weather.atmosphere_table`
+  value `user` reads `space_weather.atmosphere_table_file`, written only
+  with that table (schema step 17). The file is a CSV or whitespace text
+  of altitude [km], density [kg/m^3] and an optional temperature [K]
+  (0 when left out: drag does not read it), altitudes strictly rising,
+  at least two rows, densities finite and not below 0; a header and `#`
+  lines are skipped. A bad file stops the build naming its line. It goes
+  to Basilisk's TabularAtmosphere as the published tables do, so a
+  published table written out as your own gives the same run to the bit.
+  A relative path is read from the scenario file's folder (the run's
+  model folder); the provenance records the file and its SHA-256 under
+  `atmosphere_table`, as for a published table. The drag warning above
+  the table names "your atmosphere table" and its top row.
+- **AT-2 (constant atmosphere):** the `space_weather.atmosphere_model`
+  value `constant` with `space_weather.constant_density_kg_m3`, above 0
+  and at most 10 kg/m^3 (rule `schema.constant_density`), written only
+  with that model. The run builds a TabularAtmosphere of two rows of that
+  density from -1000 km to 1,000,000 km, so no new Basilisk module and no
+  "above the table" case; the lifetime estimate uses the density
+  everywhere and warns (rule `lifetime.constant_atmosphere`). The
+  Monte Carlo density scale applies to it as to the other models.

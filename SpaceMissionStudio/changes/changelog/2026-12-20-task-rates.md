@@ -15,3 +15,15 @@
   Explain lists a rate that is set (backlog slices TR-R4-04 to
   TR-R4-09). A scenario without rates saves, runs and exports exactly
   as before.
+- **The gravity field can stop at an order below its degree.** Scenario
+  › Environment has **Order** under **Degree/order**, "Same as degree"
+  by default; order 0 keeps the zonal terms only (J2, J3, ...). Explain
+  and the force table name it ("GGM03S, degree 10, order 0") (backlog
+  slices TR-R4-10 and TR-R4-11).
+- **Drag can use an atmosphere table of your own, or one constant
+  density.** Scenario › Environment has **Your own table (a file)**
+  under **Atmosphere table**, read from **Table file** (altitude [km],
+  density [kg/m^3], optionally temperature [K]; the run records the
+  file's hash), and the **Constant** atmosphere model with **Constant
+  density**. The run, the lifetime estimate, Explain and the analysis
+  records use them (backlog slices TR-R4-12 and TR-R4-13).

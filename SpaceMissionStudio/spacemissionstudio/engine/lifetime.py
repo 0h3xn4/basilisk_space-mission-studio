@@ -54,6 +54,7 @@ from __future__ import annotations
 
 import dataclasses
 import math
+from pathlib import Path
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, UTC
 from collections.abc import Callable
@@ -281,15 +282,26 @@ class TabularDensity:
     linearly as Basilisk's TabularAtmosphere does; 0 outside the table.
     ``data_files``: the table's record, for the provenance."""
 
-    def __init__(self, table_name: str):
+    def __init__(self, table_name: str, user_path=None):
         from .. import dependencies
         from . import atmosphere_tables, kernels
 
-        path = kernels.cached_path(atmosphere_tables.data_file(table_name))
-        altitudes_m, densities, _temperatures = atmosphere_tables.load(table_name, path)
-        self.table = atmosphere_tables.table(table_name)
+        if table_name == atmosphere_tables.USER:  # a table of your own (decision AT-1)
+            try:
+                altitudes_m, densities, _temperatures = atmosphere_tables.load_user(user_path)
+            except atmosphere_tables.UserTableError as exc:
+                raise LifetimeError(str(exc)) from None
+            path = user_path
+            self.table = None
+            self.title = f"your table {Path(str(user_path)).name}"
+        else:
+            path = kernels.cached_path(atmosphere_tables.data_file(table_name))
+            altitudes_m, densities, _temperatures = atmosphere_tables.load(table_name, path)
+            self.table = atmosphere_tables.table(table_name)
+            self.title = self.table.title
         self.altitudes_m = np.asarray(altitudes_m, dtype=float)  # [m]
         self.densities = np.asarray(densities, dtype=float)  # [kg/m^3]
+        self.top_km = float(self.altitudes_m[-1]) / 1000.0  # [km]
         self.data_files = {"atmosphere_table": dependencies.file_record(path)}
 
     def __call__(self, t_s: float, r_m: np.ndarray) -> np.ndarray:
@@ -449,11 +461,24 @@ def density_for_scenario(scenario, start_utc: datetime, max_years: float, points
             "the exponential atmosphere (8.5 km scale height from sea level) is far too thin above ~150 km: "
             "the lifetime is overstated -- use NRLMSISE-00"]
     if sw_config.atmosphere_model == "tabular":
-        density = TabularDensity(sw_config.atmosphere_table)
+        from . import atmosphere_tables
+
+        user_path = (atmosphere_tables.user_table_path(sw_config, getattr(scenario, "_base_dir", None))
+                     if sw_config.atmosphere_table == atmosphere_tables.USER else None)
+        density = TabularDensity(sw_config.atmosphere_table, user_path)
         return density, max_years, [Finding(
-            f"the tabular atmosphere ({density.table.title}) is one profile with no solar activity, and 0 above "
-            f"{density.table.top_km:g} km: an orbit above it never decays -- use NRLMSISE-00 for a lifetime",
-            "lifetime.tabular_atmosphere", limit=f"{density.table.top_km:g} km")]
+            f"the tabular atmosphere ({density.title}) is one profile with no solar activity, and 0 above "
+            f"{density.top_km:g} km: an orbit above it never decays -- use NRLMSISE-00 for a lifetime",
+            "lifetime.tabular_atmosphere", limit=f"{density.top_km:g} km")]
+    if sw_config.atmosphere_model == "constant":  # decision AT-2
+        value = float(sw_config.constant_density_kg_m3)  # [kg/m^3]
+
+        def constant_density(t_s: float, r_m: np.ndarray) -> np.ndarray:
+            return np.full(len(np.atleast_2d(r_m)), value)  # [kg/m^3]
+
+        return constant_density, max_years, [Finding(
+            f"the constant atmosphere ({value:g} kg/m^3 everywhere) has no altitude or solar dependence: the "
+            "lifetime only shows the scale -- use NRLMSISE-00 for a lifetime", "lifetime.constant_atmosphere")]
     from . import spaceweather
 
     try:

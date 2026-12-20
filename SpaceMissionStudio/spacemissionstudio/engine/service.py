@@ -498,7 +498,17 @@ def _journal_atmosphere(scenario, atmo_module, wind_model, sw_module, resolved_s
                "epoch_utc (the epoch message of gravBodyFactory.createSpiceInterface)")
         record(atmo_module, "swDataInMsgs", [f"{sw_module.ModelTag}.swDataOutMsgs[{k}]" for k in range(23)],
                build_journal.ENGINE_DEFAULT, "engine.service: the 23 space-weather messages that msisAtmosphere reads")
-    if table is not None:
+    if table is not None and table[1] is None:  # the constant atmosphere (decision AT-2)
+        record(atmo_module, "planetRadius", atmo_module.planetRadius, build_journal.ENGINE_DEFAULT,
+               "spacemissionstudio.constants.EARTH_EQUATORIAL_RADIUS_M (altitudes above the equator, as MSIS)",
+               unit="m")
+        record(atmo_module, "altList", list(atmo_module.altList), build_journal.ENGINE_DEFAULT,
+               "engine.atmosphere_tables.CONSTANT_SPAN_KM (below any orbit to beyond the Moon)", unit="m")
+        record(atmo_module, "rhoList", list(atmo_module.rhoList), build_journal.FIELD,
+               "space_weather.constant_density_kg_m3 (both rows)", unit="kg/m^3")
+        record(atmo_module, "tempList", list(atmo_module.tempList), build_journal.ENGINE_DEFAULT,
+               "engine.atmosphere_tables.constant: 0, drag does not use it", unit="K")
+    elif table is not None:
         name, path, rows = table
         record(atmo_module, "planetRadius", atmo_module.planetRadius, build_journal.ENGINE_DEFAULT,
                "spacemissionstudio.constants.EARTH_EQUATORIAL_RADIUS_M (altitudes above the equator, as MSIS)",
@@ -1480,7 +1490,7 @@ class SimulationService:
                 )
             # The field keeps its own reference radius (engine.gravity_field, SRelD K-04).
             self.gravity_field = gravity_field.attach(central_body, gravity.central_body,
-                                                      gravity.central_body_degree)
+                                                      gravity.central_body_degree, gravity.central_body_order)
             self._data_files["gravity_field"] = dependencies.file_record(self.gravity_field.path)
         mu = central_body.mu
         self.mu = mu
@@ -1878,7 +1888,8 @@ class SimulationService:
         needs_drag = any(sc.enable_drag for sc in scenario.spacecraft)
         atmo_module = None
         wind_model = None
-        sw_module = resolved_sw = atmosphere_table = None  # for the build journal
+        sw_module = resolved_sw = None  # for the build journal
+        atmosphere_table: tuple | None = None  # (name, path, rows) of a tabular atmosphere, for the journal
         self.atmosphere_module = None  # the atmosphere drag reads, after build (its envOutMsgs: one per drag spacecraft)
         if needs_drag:
             if gravity.central_body != "earth":
@@ -1961,23 +1972,38 @@ class SimulationService:
                 for msg_index in range(23):  # fixed count of space-weather sub-messages msisAtmosphere reads
                     atmo_module.swDataInMsgs[msg_index].subscribeTo(sw_module.swDataOutMsgs[msg_index])
                 self.scSim.AddModelToTask(ctx.env_task_name, atmo_module, 390)
-            elif scenario.space_weather.atmosphere_model == "tabular":
-                # One of the published profiles Basilisk ships (engine.atmosphere_tables), interpolated in
-                # altitude by its TabularAtmosphere; no space weather, 0 above the table's top.
+            elif scenario.space_weather.atmosphere_model in ("tabular", "constant"):
+                # One of the published profiles Basilisk ships (engine.atmosphere_tables), a table of your own
+                # (decision AT-1) or one density everywhere (decision AT-2), interpolated in altitude by
+                # Basilisk's TabularAtmosphere; no space weather, 0 outside the table.
                 from Basilisk.simulation import tabularAtmosphere
 
                 table_name = scenario.space_weather.atmosphere_table
-                try:
-                    table_path = kernels.cached_path(atmosphere_tables.data_file(table_name))
-                except Exception as exc:  # noqa: BLE001 -- name the file, never a bare fetch traceback
-                    raise SimulationServiceError(
-                        f"the atmosphere table {table_name!r} is not installed ({exc}): run the installer again "
-                        "to fetch Basilisk's support data") from exc
-                self._data_files["atmosphere_table"] = dependencies.file_record(table_path)
-                altitudes_m, densities, temperatures = atmosphere_tables.load(table_name, table_path)
-                atmosphere_table = (table_name, table_path, len(altitudes_m))
+                if scenario.space_weather.atmosphere_model == "constant":  # two rows of one density (AT-2)
+                    altitudes_m, densities, temperatures = atmosphere_tables.constant(
+                        float(scenario.space_weather.constant_density_kg_m3 or 0.0))
+                    atmosphere_table = ("constant", None, len(altitudes_m))
+                elif table_name == atmosphere_tables.USER:  # a table of your own, read and hashed (decision AT-1)
+                    table_path = atmosphere_tables.user_table_path(scenario.space_weather, self._model_base_dir())
+                    try:
+                        altitudes_m, densities, temperatures = atmosphere_tables.load_user(table_path)
+                    except atmosphere_tables.UserTableError as exc:
+                        raise SimulationServiceError(str(exc)) from None
+                    self._data_files["atmosphere_table"] = dependencies.file_record(table_path)
+                    atmosphere_table = (table_name, table_path, len(altitudes_m))
+                else:
+                    try:
+                        table_path = kernels.cached_path(atmosphere_tables.data_file(table_name))
+                    except Exception as exc:  # noqa: BLE001 -- name the file, never a bare fetch traceback
+                        raise SimulationServiceError(
+                            f"the atmosphere table {table_name!r} is not installed ({exc}): run the installer "
+                            "again to fetch Basilisk's support data") from exc
+                    self._data_files["atmosphere_table"] = dependencies.file_record(table_path)
+                    altitudes_m, densities, temperatures = atmosphere_tables.load(table_name, table_path)
+                    atmosphere_table = (table_name, table_path, len(altitudes_m))
                 atmo_module = tabularAtmosphere.TabularAtmosphere()
-                atmo_module.ModelTag = "tabularAtmosphere"
+                atmo_module.ModelTag = ("constantAtmosphere" if scenario.space_weather.atmosphere_model == "constant"
+                                        else "tabularAtmosphere")
                 # Altitudes above the equatorial radius, as MSIS's (AtmosphereBase's own default is 0)
                 atmo_module.planetRadius = constants.EARTH_EQUATORIAL_RADIUS_M  # [m]
                 atmo_module.altList = tabularAtmosphere.DoubleVector(altitudes_m)
@@ -2404,16 +2430,21 @@ class SimulationService:
         v_N = craft.v_N
         if sc_config.enable_drag:
             if scenario.space_weather.atmosphere_model == "tabular":
-                table = atmosphere_tables.table(scenario.space_weather.atmosphere_table)
+                table_name = scenario.space_weather.atmosphere_table
+                if table_name == atmosphere_tables.USER:
+                    title, top_km = "your atmosphere table", float(atmo_module.altList[-1]) / 1e3  # [km]
+                else:
+                    table = atmosphere_tables.table(table_name)
+                    title, top_km = f"the {table.title} table", table.top_km
                 perigee_km = (orbitalMotion.rv2elem(mu, np.asarray(r_N, float).reshape(3),
                                                       np.asarray(v_N, float).reshape(3)).rPeriap
                               - atmo_module.planetRadius) / 1e3  # [km]
-                if atmosphere_tables.above_the_table(table.name, {sc_config.name: perigee_km}):
+                if atmosphere_tables.above_the_table(table_name, {sc_config.name: perigee_km}, top_km):
                     self._model_warnings.append(Finding(
-                        f"{sc_config.name}: its perigee ({perigee_km:.0f} km) is above the top of the "
-                        f"{table.title} table ({table.top_km:g} km): no drag acts on it while it stays above "
+                        f"{sc_config.name}: its perigee ({perigee_km:.0f} km) is above the top of "
+                        f"{title} ({top_km:g} km): no drag acts on it while it stays above "
                         "(space_weather.atmosphere_table)", "run.above_atmosphere_table",
-                        actual=f"{perigee_km:.0f} km", limit=f"{table.top_km:g} km"))
+                        actual=f"{perigee_km:.0f} km", limit=f"{top_km:g} km"))
             if sc_config.facets:
                 # Attitude-dependent drag and its torque: each facet
                 # facing the flow pushes at its own centre of pressure.

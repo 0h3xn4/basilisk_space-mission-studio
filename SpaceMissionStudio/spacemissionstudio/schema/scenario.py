@@ -398,7 +398,7 @@ PERCENT_ERROR_QUANTITIES = ("burn_magnitude_error", "thruster_force_error")
 ATMOSPHERE_DISPERSION_QUANTITIES = ("density_scale",)
 # The atmosphere models a density scale applies to (decision MC-37): it scales the density each model
 # gives, so it applies to every model a run with drag can use. A model not listed here is refused.
-DENSITY_SCALE_ATMOSPHERE_MODELS = ("nrlmsise00", "exponential", "tabular")
+DENSITY_SCALE_ATMOSPHERE_MODELS = ("nrlmsise00", "exponential", "tabular", "constant")
 # DispersionConfig.element_spread keys ("orbit_elements"), each a 1-sigma
 # ("normal") or half-width ("uniform") around the nominal element.
 ORBIT_ELEMENT_SPREAD_KEYS = ("semi_major_axis_km", "eccentricity", "inclination_deg", "raan_deg",
@@ -2214,6 +2214,10 @@ class SpacecraftConfig:
 class GravityConfig:
     central_body: str = "earth"
     central_body_degree: int = 0  # 0 == point-mass only
+    # The highest order of the field's terms, 0 to the degree: 0 keeps the
+    # zonal terms only (J2, J3, ...). Empty (the default) = the degree, a
+    # full field. Written only when set (schema 17, decision GO-1).
+    central_body_order: int | None = None
     third_body_perturbers: list = field(default_factory=list)  # e.g. ["sun", "moon"]
     # A small body's gravity from its shape model at constant density
     # (Basilisk's polyhedralGravityModel) instead of a point mass.
@@ -2244,6 +2248,13 @@ class GravityConfig:
         if field is not None:
             _require(self.central_body_degree <= field[1],
                      f"gravity.central_body_degree must be <= {field[1]} (the {field[0]} field's maximum)")
+        if self.central_body_order is not None:
+            order = self.central_body_order
+            _require(isinstance(order, int) and not isinstance(order, bool) and 0 <= order <= self.central_body_degree
+                     and self.central_body_degree > 0,
+                     f"gravity.central_body_order must be a whole number from 0 to the degree "
+                     f"({self.central_body_degree}), or empty for the degree; it needs a degree above 0",
+                     "schema.gravity_order", actual=str(order), limit=str(self.central_body_degree))
         for name in self.third_body_perturbers:
             _require(name in SUPPORTED_CENTRAL_BODIES,
                       _body_problem("gravity.third_body_perturbers entry", name))
@@ -2284,8 +2295,12 @@ SUPPORTED_FORECAST_PERCENTILES = (95.0, 50.0, 5.0)  # [%] MSFC's published colum
 
 # The atmosphere models a run with drag can use (SpaceWeatherConfig.atmosphere_model), and the published
 # profiles "tabular" interpolates (atmosphere_table; engine.atmosphere_tables has their sources and ranges).
-ATMOSPHERE_MODELS = ("nrlmsise00", "exponential", "tabular")
-ATMOSPHERE_TABLES = ("us_standard_1976", "earthgram_2016_nominal", "nrlmsise00_nominal")
+# "constant" (schema 17, decision AT-2) is one density everywhere; "user" (schema 17, decision AT-1) is a
+# table of your own (atmosphere_table_file).
+ATMOSPHERE_MODELS = ("nrlmsise00", "exponential", "tabular", "constant")
+ATMOSPHERE_TABLES = ("us_standard_1976", "earthgram_2016_nominal", "nrlmsise00_nominal", "user")
+#: [kg/m^3] The largest constant density: above sea level's (about 1.2), a mistyped value.
+MAX_CONSTANT_DENSITY_KG_M3 = 10.0
 
 
 @dataclass
@@ -2346,7 +2361,7 @@ class SpaceWeatherConfig:
     source: str = "bundled"  # "bundled" | "local_file"
     local_file_path: str | None = None
     cache_dir: str | None = None  # defaults to engine.spaceweather's own cache dir when None
-    atmosphere_model: str = "nrlmsise00"  # "nrlmsise00" | "exponential" | "tabular"
+    atmosphere_model: str = "nrlmsise00"  # "nrlmsise00" | "exponential" | "tabular" | "constant"
     # The profile "tabular" interpolates (ATMOSPHERE_TABLES); written only
     # with "tabular": a scenario without it saves, and hashes, as before.
     atmosphere_table: str = "us_standard_1976"
@@ -2355,6 +2370,14 @@ class SpaceWeatherConfig:
     # nominal (AD10, end of life), 5 low
     forecast_percentile: float = 50.0
     msfc_file_path: str | None = None  # your own MSFC prediction table; None = the one shipped with the app
+    # Your own table of density against altitude for atmosphere_table
+    # "user": a CSV file of altitude [km], density [kg/m^3] and optionally
+    # temperature [K], absolute or relative to the scenario file. Written
+    # only with that table (schema 17, decision AT-1).
+    atmosphere_table_file: str | None = None
+    # [kg/m^3] The density everywhere for atmosphere_model "constant".
+    # Written only with that model (schema 17, decision AT-2).
+    constant_density_kg_m3: float | None = None
 
     def validate(self) -> None:
         _require(self.source in SUPPORTED_SPACE_WEATHER_SOURCES,
@@ -2368,6 +2391,16 @@ class SpaceWeatherConfig:
         _require(self.atmosphere_table in ATMOSPHERE_TABLES,
                   f"space_weather.atmosphere_table {self.atmosphere_table!r} must be one of "
                   f"{', '.join(repr(t) for t in ATMOSPHERE_TABLES)}")
+        if self.atmosphere_model == "tabular" and self.atmosphere_table == "user":
+            _require(isinstance(self.atmosphere_table_file, str) and bool(self.atmosphere_table_file.strip()),
+                     "space_weather.atmosphere_table is 'user' but atmosphere_table_file was not set",
+                     "schema.atmosphere_table_file")
+        if self.atmosphere_model == "constant":
+            density = self.constant_density_kg_m3
+            _require(_is_finite_number(density) and 0.0 < float(density or 0.0) <= MAX_CONSTANT_DENSITY_KG_M3,
+                     f"space_weather.constant_density_kg_m3 must be above 0 and at most "
+                     f"{MAX_CONSTANT_DENSITY_KG_M3:g} kg/m^3 for the 'constant' atmosphere",
+                     "schema.constant_density", actual=f"{density}", limit=f"{MAX_CONSTANT_DENSITY_KG_M3:g} kg/m^3")
         # Text such as "95" gave a bare ValueError (audit L29).
         _require(_is_finite_number(self.forecast_percentile)
                   and float(self.forecast_percentile) in SUPPORTED_FORECAST_PERCENTILES,
@@ -3506,8 +3539,14 @@ class Scenario:
         for key in ("environment_task_rate_s", "fsw_task_rate_s"):  # the same (schema 17, decision TRATE-1)
             if data["sim_settings"][key] is None:
                 del data["sim_settings"][key]
+        if data["gravity"]["central_body_order"] is None:  # the same (schema 17, decision GO-1)
+            del data["gravity"]["central_body_order"]
         if data["space_weather"]["atmosphere_model"] != "tabular":  # the same: only a tabular run names a table
             del data["space_weather"]["atmosphere_table"]
+        if data["space_weather"].get("atmosphere_table") != "user":  # the same (schema 17, decision AT-1)
+            del data["space_weather"]["atmosphere_table_file"]
+        if data["space_weather"]["atmosphere_model"] != "constant":  # the same (schema 17, decision AT-2)
+            del data["space_weather"]["constant_density_kg_m3"]
         if not data["monte_carlo"]["requirements"]:  # the same (schema 6, decision MC-4)
             del data["monte_carlo"]["requirements"]
         if data["monte_carlo"]["seed"] is None:  # the same (schema 7, decision MC-20)

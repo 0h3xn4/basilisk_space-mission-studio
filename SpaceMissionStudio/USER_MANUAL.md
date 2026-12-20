@@ -2694,7 +2694,7 @@ The **Environment** page holds these settings:
 degree 180. That of Mars goes up to degree 80.
 
 **Atmosphere model**: NRLMSISE-00 with real space weather, the simple
-exponential model, or **Tabular**. **Tabular** uses one of the
+exponential model, **Tabular** or **Constant**. **Tabular** uses one of the
 published profiles that Basilisk contains (**Atmosphere table**).
 There is no drag above the top of the profile:
 
@@ -2703,6 +2703,20 @@ There is no drag above the top of the profile:
 | US Standard Atmosphere 1976 | 86 km |
 | Earth-GRAM 2016 | 200 km |
 | NRLMSISE-00 | 499.5 km |
+
+**Your own table** (the last **Atmosphere table**) reads a file of
+yours, named under **Table file**: a CSV or text file with one row per
+altitude, giving the altitude [km], the density [kg/m^3] and, if you
+like, the temperature [K]. The altitudes must rise from row to row. A
+header line and lines that start with `#` are skipped. As with the
+published profiles, there is no drag outside the table. A relative path
+is read from the folder of the scenario file. The run records the
+file's hash in its provenance.
+
+**Constant** gives one density, **Constant density** [kg/m^3], at every
+altitude and time, for example 1e-12 near 400 km. Use it to check a
+result by hand or to teach: drag then has no altitude or solar
+dependence. A lifetime estimate with it only shows the scale.
 
 See [Environment data](docs/models/environment-and-data.md).
 Template 42 flies the tabular model and compares it with the others.
@@ -2798,6 +2812,11 @@ any other interval up to whole steps: 45 s at a 30 s step records every
 60 s. **Problems** and a note under the field
 say so. The provenance of the run gives both values
 (`record_interval_s` and `effective_record_interval_s`).
+
+**Order** (under **Degree/order**, "Same as degree" by default) stops
+the gravity field at a lower order than its degree: order 0 keeps the
+zonal terms only (J2, J3, ...), which depend on latitude alone. Explain
+and the force table name it, for example "GGM03S, degree 10, order 0".
 
 **Environment every [s]** and **Flight software every [s]** (both
 "Every step" by default) let two groups of models run less often than

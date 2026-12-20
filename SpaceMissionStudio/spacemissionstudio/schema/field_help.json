@@ -151,6 +151,7 @@
  "GravityConfig": {
   "albedo": "Sunlight the central body reflects onto the coarse sun sensors (Basilisk's albedo module with the body's measured albedo map).",
   "central_body_degree": "0 == point-mass only",
+  "central_body_order": "The highest order of the field's terms, 0 to the degree: 0 keeps the zonal terms only (J2, J3, ...). Empty (the default) = the degree, a full field. Written only when set (schema 17, decision GO-1).",
   "polyhedral_gravity": "A small body's gravity from its shape model at constant density (Basilisk's polyhedralGravityModel) instead of a point mass.",
   "third_body_perturbers": "e.g. [\"sun\", \"moon\"]"
  },
@@ -561,9 +562,11 @@
   "value": "the number, in the unit of the field that holds it; null for a placeholder"
  },
  "SpaceWeatherConfig": {
-  "atmosphere_model": "\"nrlmsise00\" | \"exponential\" | \"tabular\"",
+  "atmosphere_model": "\"nrlmsise00\" | \"exponential\" | \"tabular\" | \"constant\"",
   "atmosphere_table": "The profile \"tabular\" interpolates (ATMOSPHERE_TABLES); written only with \"tabular\": a scenario without it saves, and hashes, as before.",
+  "atmosphere_table_file": "Your own table of density against altitude for atmosphere_table \"user\": a CSV file of altitude [km], density [kg/m^3] and optionally temperature [K], absolute or relative to the scenario file. Written only with that table (schema 17, decision AT-1).",
   "cache_dir": "defaults to engine.spaceweather's own cache dir when None",
+  "constant_density_kg_m3": "[kg/m^3] The density everywhere for atmosphere_model \"constant\". Written only with that model (schema 17, decision AT-2).",
   "forecast_percentile": "[%] which of MSFC's predicted percentiles drives the days past the observations: 95 conservative (ESA AD10 Sec. 5.9, operations), 50 nominal (AD10, end of life), 5 low",
   "msfc_file_path": "your own MSFC prediction table; None = the one shipped with the app",
   "source": "\"bundled\" | \"local_file\""
