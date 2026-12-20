@@ -21,15 +21,17 @@ spacecraft's equipment list, its static power budget per system mode, its
 mass budget and, moved from Run › Budget, the delta-V and propellant
 budget.
 
-* :class:`BudgetsViews` -- the area's tabs (Equipment, Power, Mass and,
-  added by the window, Propellant) and the spacecraft picker of the
-  area's header;
+* :class:`BudgetsViews` -- the area's tabs (Power and, added by the
+  window, Propellant) and the spacecraft picker of the area's header;
 * :class:`EquipmentPage` -- the ``budgets`` section as editable tables:
   the items, the power modes of the item picked, the system modes and the
-  power settings (buses, distribution loss, margins);
+  power settings (buses, distribution loss, margins). It is a page of the
+  Spacecraft model area now (``gui.model_workspace``, workspaces review
+  2026-12, slice M-1);
 * :class:`PowerPage` -- ``analyses.power_budget`` of the spacecraft;
 * :class:`MassPage` -- ``analyses.mass_budget`` of the spacecraft (the
-  Mass budget group of Run › Design Checks, with the equipment list);
+  Mass budget group of Spacecraft model › Design checks, with the
+  equipment list). A page of the Spacecraft model area too (slice M-1);
 * :class:`PointingPage` -- the ``budgets.pointing`` subsection as editable
   tables (requirements, contributors) and ``engine.pointing_budget`` of
   it, each margin's status an icon and a word
@@ -73,7 +75,7 @@ from . import trace_affordance
 from .badges import DANGER, SUCCESS, WARNING, set_badge
 from .data_table import DataTable, Row, fit_widths, text_elided
 from .feedback import show_toast
-from .field_paths import own_tag, scope, tag, tag_fields
+from .field_paths import scope
 from .theme import SPACE, icon, numeric_font, set_role
 from .value_sheet import NoteList, ValueSheet
 from .widgets import ComboBox, EmptyState, TabWidget, connect_while_alive, exact_number_text, set_table_look
@@ -1227,7 +1229,7 @@ class PowerPage(QWidget):
         layout.addLayout(self.top_row)
         self.findings = NoteList("finding")
         layout.addWidget(self.findings)
-        self.totals_table = _fitted(DataTable("No system mode: add one on the Equipment page."))
+        self.totals_table = _fitted(DataTable("No system mode: add one in Spacecraft model › Equipment list."))
         self.totals_table.view.setAccessibleName("Power per system mode")
         layout.addWidget(set_role(QLabel("Per system mode"), role="heading"))
         layout.addWidget(self.totals_table)
@@ -1317,7 +1319,8 @@ class PowerPage(QWidget):
 
     def set_copy_action(self, action: QAction) -> None:
         self.copy_action = action
-        self.top_row.addWidget(_text_button(action))
+        self.copy_button = _text_button(action)  # hidden while the Power area shows the page (power_workspace)
+        self.top_row.addWidget(self.copy_button)
 
     def set_spacecraft(self, sc, scenario=None, invalid: bool = False) -> None:
         """Show ``sc``'s power budget; ``invalid``: the scenario does not
@@ -1338,8 +1341,8 @@ class PowerPage(QWidget):
         elif sc is None:
             self.empty_state.set_text("No spacecraft", "The scenario has no spacecraft.")
         elif sc.budgets is None:
-            self.empty_state.set_text("No power budget", f"{sc.name} has no budgets section. Add one on the "
-                                                         "Equipment page.")
+            self.empty_state.set_text("No power budget", f"{sc.name} has no budgets section. Add one in "
+                                                         "Spacecraft model › Equipment list.")
         else:
             self.budget = power_budget(sc)
         if self.budget is None:
@@ -1435,7 +1438,7 @@ def _kg(value) -> str:
 
 class MassPage(QWidget):
     """The mass budget of one spacecraft (``analyses.mass_budget``): the
-    lines of Run › Design Checks' Mass budget group, with the equipment
+    lines of Spacecraft model › Design checks' Mass budget group, with the equipment
     list's lines; a placeholder mass is "unknown" and the totals leave it
     out. Each figure has "How was this computed?" (TR-R1b-04)."""
 
@@ -2305,9 +2308,10 @@ def _two_lines(header: str) -> str:
 class BudgetsViews(TabWidget):
     """The Budgets area's tabs and the spacecraft picker of its header.
     :attr:`budgets_edited` carries (spacecraft name, section) after an edit
-    on the Equipment page; :attr:`spacecraft_changed` the spacecraft
-    picked. The Pointing page moved to the Attitude area (workspaces review
-    2026-12, slice A-1: ``gui.attitude_workspace``)."""
+    on a page; :attr:`spacecraft_changed` the spacecraft picked. The
+    Equipment and Mass pages moved to the Spacecraft model area (workspaces
+    review 2026-12, slice M-1: ``gui.model_workspace``), the Pointing page to
+    the Attitude area (slice A-1: ``gui.attitude_workspace``)."""
 
     budgets_edited = Signal(str, object)
     spacecraft_changed = Signal(str)
@@ -2335,30 +2339,14 @@ class BudgetsViews(TabWidget):
         self.selector.setVisible(False)
         self.spacecraft_combo.currentTextChanged.connect(self._on_spacecraft_picked)
 
-        self.equipment_page = EquipmentPage()
-        self.equipment_page.edited.connect(self._on_edited)
-        self.equipment_page.section_added.connect(self.add_section)
         self.power_page = PowerPage()
-        self.mass_page = MassPage()
-        self.addTab(self.equipment_page, "Equipment")
         self.addTab(self.power_page, "Power")
-        self.addTab(self.mass_page, "Mass")
-        for page in (self.power_page, self.mass_page):
-            page.calculation_requested.connect(self.calculation_requested)
-        # Each table and field's place in the spacecraft's budgets (gui.field_paths, TR-R1a-19b); the area is the
-        # scope spacecraft[i].budgets of the spacecraft it shows (refresh). The power settings mix the section's
-        # own fields: they are the section itself.
-        tag_fields(self.equipment_page, {"items_table": "equipment", "modes_table": "equipment",
-                                         "system_modes_table": "modes", "settings_table": ""})
-        tag(self.equipment_page.empty_state.button, "")  # Add Budgets Section
-        for table in self.equipment_page.findChildren(EditableTable):  # a table's empty state adds to its table
-            if own_tag(table) is not None:
-                tag(table.empty.button, own_tag(table))
+        self.power_page.calculation_requested.connect(self.calculation_requested)
         # Copy as CSV: the table of the page shown (the window's Budgets › Copy Budget as CSV).
         self.copy_action = QAction(icon("file-output", "text.secondary"), "Copy as CSV", self)
         self.copy_action.setShortcut(QKeySequence("Ctrl+Shift+C"))  # the window's (Budgets › Copy as CSV)
         self.copy_action.triggered.connect(self.copy_csv)
-        for page in (self.equipment_page, self.power_page, self.mass_page):
+        for page in (self.power_page,):
             page.set_copy_action(self.copy_action)
         self.propellant_widget = None  # BudgetWidget, given by add_propellant
         connect_while_alive(self.currentChanged, self._apply_pending)  # sent when a page is deleted (K-44)
@@ -2382,7 +2370,7 @@ class BudgetsViews(TabWidget):
     # -- the scenario ---------------------------------------------------------------------------------------------
     def set_scenario(self, scenario, draft=None) -> None:
         """``scenario``: the edited scenario when it validates, else None;
-        ``draft``: the scenario as edited, valid or not (the Equipment page
+        ``draft``: the scenario as edited, valid or not (the Pointing page
         edits it either way)."""
         self._scenario = scenario
         self._draft = draft if draft is not None else scenario
@@ -2432,9 +2420,7 @@ class BudgetsViews(TabWidget):
         draft_sc = self._named(self._draft, name)
         valid_sc = self._named(self._scenario, name)
         invalid = self._scenario is None and self._draft is not None and draft_sc is not None
-        self._pending = {self.equipment_page: (draft_sc, self._scenario),
-                         self.power_page: (valid_sc, self._scenario, invalid),
-                         self.mass_page: (valid_sc, self._scenario, invalid)}
+        self._pending = {self.power_page: (valid_sc, self._scenario, invalid)}
         self._apply_pending()
 
     def refresh_if_stale(self, *_args) -> None:
@@ -2458,18 +2444,10 @@ class BudgetsViews(TabWidget):
     def _on_edited(self, section) -> None:
         self.budgets_edited.emit(self.spacecraft_name(), section)
 
-    def add_section(self) -> None:
-        """Add budgets section: a new section on the spacecraft shown."""
-        name = self.spacecraft_name()
-        if not name or self.equipment_page.section is not None:
-            return
-        self.budgets_edited.emit(name, new_section())
-        show_toast(self.window(), f"Added a budgets section to {name}.")
-
     # -- copy -------------------------------------------------------------------------------------------------------
     def _current_csv_page(self):
         page = self.currentWidget()
-        return page if page in (self.equipment_page, self.power_page, self.mass_page) else None
+        return page if page is self.power_page else None
 
     def copy_csv(self) -> str:
         """The table of the page shown, as CSV, to the clipboard (Propellant:

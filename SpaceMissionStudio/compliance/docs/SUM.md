@@ -24,7 +24,7 @@ Document: SMS-SUM, issue 1 (draft), 2026-10-08; menu and window names updated 20
 ## 1 Introduction (H.2.1<1>)
 
 This SUM is the entry point to the user documentation of SpaceMissionStudio
-2.29.0. Users should read the UM; this document points to it section by
+2.30.0. Users should read the UM; this document points to it section by
 section and holds the information ECSS-E-ST-40C asks for that the UM does
 not.
 
@@ -155,9 +155,10 @@ The tool lets a mission analyst do the following without writing code:
   |---|---|
   | **Home** | Templates, recent scenarios |
   | **Scenario** | The scenario tree, with **Overview**, the former Explain |
-  | **Run** | **Run**, **End of Life**, **Design Checks**, **History**, **Log** |
+  | **Run** | **Run**, **End of Life**, **History**, **Log** |
   | **Results** | **Overview**, **Plots**, **Dashboard**, **Output**, **Compare**; **Relative Motion** when the run has two spacecraft or more; **Model Analyses** when the run asked for some; **Monte Carlo** when there is a batch |
-  | **Budgets** | **Equipment**, **Power**, **Mass**, **Propellant** (the former Run › Budget); since 2.11.0 |
+  | **Budgets** | **Power**, **Pointing**, **Propellant** (the former Run › Budget); since 2.11.0; **Equipment** and **Mass** moved to **Model** (**Equipment list**, **Mass budget**) |
+  | **Model** | **Overview**, a page for each part of the 3D model editor (**Parts** to **Use**), **Equipment list**, **Mass budget**, **Design checks** (the former Run › Design Checks) |
   | **Timeline** | The former Events |
   | **Reports** | **Exports**, **Flight Software** |
   | **Settings**, **Help** | – |
@@ -306,13 +307,13 @@ application. It is reported as follows:
 | Cancel | **Cancel Run** (`Esc`) | Ctrl+C |
 | Lifetime | **Run › End of Life** | `spacemissionstudio lifetime FILE` |
 | Budget | **Budgets › Propellant** | `spacemissionstudio budget FILE` |
-| Equipment list, power budget | **Budgets › Equipment**, **Budgets › Power** | `spacemissionstudio budgets FILE` |
+| Equipment list, power budget | **Spacecraft model › Equipment list**, **Budgets › Power** | `spacemissionstudio budgets FILE` |
 | Earth orientation files | the reference-data card on Home; **Settings › Reference data** | `spacemissionstudio earth-orientation [--fetch \| --import FILES \| --rollback]` |
-| CCSDS | **Import CCSDS OPM/OMM...** (a spacecraft's Orbit / mass page); **Export Orbits as CCSDS...** and **Check a CCSDS File...** (`Ctrl+K`); **Results › Plots › Export all... › CCSDS ephemeris (OEM)...** | `ccsds-validate`, `ccsds-export`, `ccsds-import`, `run --oem` |
+| CCSDS | **Import CCSDS OPM/OMM...** (a spacecraft's Orbit page); **Export Orbits as CCSDS...** and **Check a CCSDS File...** (`Ctrl+K`); **Results › Plots › Export all... › CCSDS ephemeris (OEM)...** | `ccsds-validate`, `ccsds-export`, `ccsds-import`, `run --oem` |
 | IDM-CIC model | **3D Model... › Import IDM-CIC model...** | `idm-info FILE.idm`, `idm-import FILE.idm SCENARIO --spacecraft NAME` |
 | Edit the scenario as text | **Form · JSON** (Scenario area): `Ctrl+Space` completion, `Ctrl+Shift+Space` a key's help, `F8` the next problem, `F2` rename, `F12` definition, `Ctrl+.` quick fixes, `Shift+Alt+F` format | any text editor; `spacemissionstudio validate FILE` |
 | Offline mode | **Settings › Network › Work offline** | `spacemissionstudio network --offline on` |
-| Design checks | **Run › Design Checks** | `spacemissionstudio check-design FILE` |
+| Design checks | **Spacecraft model › Design checks** | `spacemissionstudio check-design FILE` |
 | Model analyses | **Results › Model Analyses** | `spacemissionstudio model-analyses FILE` |
 | Re-entry casualty estimate | **Run › End of Life** | `spacemissionstudio reentry FILE` |
 

@@ -940,6 +940,20 @@ def grid_forms(root: QWidget) -> list:
     return top
 
 
+def _other_label_widgets(form: QFormLayout) -> list:
+    """``form``'s shown widgets in the label column that are no label (the
+    orbit's "True anomaly / Mean anomaly" choice): the grid cannot widen
+    them, so the column is at least as wide as they need. Hidden by a
+    longer label elsewhere on the page until the spacecraft form was cut
+    by subject (W0-1), and the Orbit page then had its fields at two x."""
+    others = []
+    for roles in form_rows(form).values():
+        widget = roles.get(QFormLayout.ItemRole.LabelRole)
+        if isinstance(widget, QWidget) and not isinstance(widget, (QLabel, QCheckBox)) and not widget.isHidden():
+            others.append(widget)
+    return others
+
+
 def grid_labels(form: QFormLayout) -> list:
     """``form``'s shown row labels: the labels and the check boxes (a
     parameter's "include" box) in its label column."""
@@ -1004,7 +1018,7 @@ class FormGrid(QObject):
             if not labels:
                 continue
             left = _form_left(form, self.root)
-            widest = max(self._natural(label) for label in labels)
+            widest = max(self._natural(label) for label in [*labels, *_other_label_widgets(form)])
             x = left + widest + max(form.horizontalSpacing(), 0)
             needed = x if needed is None else max(needed, x)
         return needed

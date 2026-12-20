@@ -15,7 +15,7 @@
 #
 #
 """Tests for gui.attitude_timeline_editor and its place in the spacecraft
-editor's Attitude control section (decisions AT-1 to AT-8)."""
+editor's Attitude section (decisions AT-1 to AT-8)."""
 
 import pytest
 

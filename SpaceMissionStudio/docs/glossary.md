@@ -26,9 +26,9 @@ end, a pointing mode and the devices that it switches on
 ([Operations planning](user-manual/operations.md)).
 
 **AD10:** ESA's guideline for delta-V and propellant budgets (document
-EOP-FM/2024-07-177). The **Budget (AD10)** page follows its structure:
-margins, residual propellant, and solar activity at the 95th percentile
-for operations.
+EOP-FM/2024-07-177). The AD10 budget group (**Orbit control and
+propulsion** section) follows its structure: margins, residual
+propellant, and solar activity at the 95th percentile for operations.
 
 **ADCS:** Attitude Determination and Control System. The sensors,
 actuators and software that find the direction of a spacecraft and turn
@@ -144,7 +144,7 @@ usual way to give the propellant cost of a maneuver, independently of
 the spacecraft.
 
 **Design checks:** checks of the 3D model of a spacecraft that need no
-run (**Run › Design Checks**, `spacemissionstudio check-design`). They
+run (**Spacecraft model › Design checks**, `spacemissionstudio check-design`). They
 find parts in a field of view or in a thruster plume. They also check
 the thruster authority, the mass budget with growth allowances, and the
 fit in a launcher.

@@ -85,7 +85,8 @@ does the same sweep from Python, with the same numbers.
 
 ## Propellant budget
 
-1. Open the spacecraft's **Budget (AD10)** page in the scenario tree.
+1. Open the spacecraft's **Orbit control and propulsion** page in the scenario
+   tree. The inputs are its last group.
 2. Set the inputs: the mission duration, the dry-mass margin, the tank
    capacity, the specific impulse and the injection errors.
 3. Set the delta-V of each manoeuvre class: orbit acquisition, orbit

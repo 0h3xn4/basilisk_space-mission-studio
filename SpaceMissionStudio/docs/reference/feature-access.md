@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 220 |
+| OK | 224 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 239 |
+| All | 243 |
 
 The audit fixed these items:
 
@@ -144,18 +144,20 @@ targets from a CSV or GeoJSON file.
 | Walker constellation | Tools › Scenario › Generate Walker constellation... (`scenario.generate_constellation`) | [Orbit keeping and formations](../user-manual/orbit-keeping-and-formations.md) | `tests/gui/test_constellation_dialog.py` | Fixed (FA-3) |
 | Phasing formation | Tools › Scenario › Generate phasing formation... (`scenario.generate_phasing_formation`) | [§13](../../USER_MANUAL.md#formation-control-laws) | `tests/gui/test_phasing_formation_dialog.py` | Fixed (FA-3) |
 | ROE formation | Tools › Scenario › Generate ROE formation... (`scenario.generate_roe_formation`) | [§13](../../USER_MANUAL.md#formations-in-relative-orbital-elements) | `tests/gui/test_roe_formation_dialog.py` | Fixed (FA-3) |
-| Orbit (Keplerian, Cartesian, TLE, mean elements, halo or Lyapunov orbit around L1 or L2) | **Scenario › Spacecraft › (name) › Orbit / mass** | [§12](../../USER_MANUAL.md#spacecraft) | `tests/gui/test_orbit_ic_widget.py` | OK |
-| Orbit from a CCSDS OPM or OMM | **Orbit / mass** › Import CCSDS OPM/OMM... | [Orbit files](../user-manual/orbit-files.md) | `tests/gui/test_ccsds_gui.py::test_an_import_on_a_spacecraft_page_reaches_the_scenario` | OK |
-| Sensors and actuators, faults | **Sensors / actuators** | [Attitude and hardware](../user-manual/attitude-and-hardware.md) | `tests/gui/test_sensor_actuator_editor.py` | OK |
-| Attitude control and the flight software mode | **Attitude control** | [Attitude and hardware](../user-manual/attitude-and-hardware.md) | `tests/gui/test_spacecraft_editor.py` | OK |
-| Navigation error | **Attitude control** › Navigation error | [§12](../../USER_MANUAL.md#navigation-error) | `tests/gui/test_spacecraft_editor.py` | OK |
-| Power, propulsion, RF link, antenna pattern | **Power / propulsion / link budget** | [Power, link and data](../user-manual/power-link-and-data.md) | `tests/gui/test_spacecraft_editor.py` | OK |
-| Data handling and downlink | **Power / propulsion / link budget** › Data handling | [§14](../../USER_MANUAL.md#data-handling-and-the-downlink) | `tests/gui/test_data_handling_editor.py` | OK |
-| Flexible solar arrays | **Orbit / mass** › Flexible solar arrays | [§12](../../USER_MANUAL.md#flexible-solar-arrays) | `tests/gui/test_solar_array_editor.py` | OK |
-| Station keeping and formation control | **Power / propulsion / link budget** (optional groups) | [§13](../../USER_MANUAL.md#formation-control-laws) | `tests/gui/test_roe_formation_editor.py` | OK |
-| Optical navigation | **Power / propulsion / link budget** › Optical navigation | [§13](../../USER_MANUAL.md#optical-navigation) | `tests/gui/test_optical_navigation_editor.py` | OK |
-| Small bodies and landmarks | **Scenario › Environment**; **Power / propulsion / link budget** › Landmark navigation | [§13](../../USER_MANUAL.md#small-bodies-and-landmark-navigation) | `tests/gui/test_small_body_editors.py` | OK |
-| AD10 budget inputs | **Budget (AD10)** | [Lifetime and budget](../user-manual/lifetime-and-budget.md) | `tests/gui/test_budget_widget.py` | OK |
+| The orbit area: each spacecraft's orbit, period, lifetime and delta-V | Go › Go to Orbit and lifetime (`go.orbit`, `Ctrl+Shift+2`) › Overview: Edit orbit, Open End of Life, Open propellant budget, Open Monte Carlo | [Orbit keeping and formations](../user-manual/orbit-keeping-and-formations.md) | `tests/gui/test_orbit_workspace.py` | OK |
+| The three generators on one page | **Orbit › Constellations and formations**: Generate Walker constellation..., Generate phasing formation..., Generate ROE formation... | [Orbit keeping and formations](../user-manual/orbit-keeping-and-formations.md) | `tests/gui/test_orbit_workspace.py` | OK |
+| Orbit (Keplerian, Cartesian, TLE, mean elements, halo or Lyapunov orbit around L1 or L2) | **Scenario › Spacecraft › (name) › Orbit** | [§12](../../USER_MANUAL.md#spacecraft) | `tests/gui/test_orbit_ic_widget.py` | OK |
+| Orbit from a CCSDS OPM or OMM | **Orbit** › Import CCSDS OPM/OMM... | [Orbit files](../user-manual/orbit-files.md) | `tests/gui/test_ccsds_gui.py::test_an_import_on_a_spacecraft_page_reaches_the_scenario` | OK |
+| Sensors and actuators, faults | **Sensors and actuators** | [Attitude and hardware](../user-manual/attitude-and-hardware.md) | `tests/gui/test_sensor_actuator_editor.py` | OK |
+| Attitude control and the flight software mode | **Attitude** | [Attitude and hardware](../user-manual/attitude-and-hardware.md) | `tests/gui/test_spacecraft_editor.py` | OK |
+| Navigation error | **Navigation** › Navigation error | [§12](../../USER_MANUAL.md#navigation-error) | `tests/gui/test_spacecraft_editor.py` | OK |
+| Power, propulsion, RF link, antenna pattern | **Power** (power system); **Orbit control and propulsion**; **Communications** (RF link, antenna pattern) | [Power, link and data](../user-manual/power-link-and-data.md) | `tests/gui/test_spacecraft_editor.py` | OK |
+| Data handling and downlink | **Communications** › Data handling | [§14](../../USER_MANUAL.md#data-handling-and-the-downlink) | `tests/gui/test_data_handling_editor.py` | OK |
+| Flexible solar arrays | **Power** › Flexible solar arrays | [§12](../../USER_MANUAL.md#flexible-solar-arrays) | `tests/gui/test_solar_array_editor.py` | OK |
+| Station keeping and formation control | **Orbit control and propulsion** (optional groups) | [§13](../../USER_MANUAL.md#formation-control-laws) | `tests/gui/test_roe_formation_editor.py` | OK |
+| Optical navigation | **Navigation** › Optical navigation | [§13](../../USER_MANUAL.md#optical-navigation) | `tests/gui/test_optical_navigation_editor.py` | OK |
+| Small bodies and landmarks | **Scenario › Environment**; **Navigation** › Landmark navigation | [§13](../../USER_MANUAL.md#small-bodies-and-landmark-navigation) | `tests/gui/test_small_body_editors.py` | OK |
+| AD10 budget inputs | **Orbit control and propulsion** › Delta-V and propellant budget inputs | [Lifetime and budget](../user-manual/lifetime-and-budget.md) | `tests/gui/test_budget_widget.py` | OK |
 
 ## 3D model
 
@@ -163,12 +165,13 @@ targets from a CSV or GeoJSON file.
 |---|---|---|---|---|
 | The 3D model editor | Tools › 3D Model... (`tools.model_3d`); **Scenario** header › 3D Model... | [§15](../../USER_MANUAL.md#a-3d-model-of-the-spacecraft) | `tests/gui/test_model_editor.py` | OK |
 | The 3D model editor as pages of the main window | Go › Go to Spacecraft model (`go.model`, `Ctrl+Shift+1`) › Parts, Mass properties, ..., Use; the rail's **Model** | [3D model](../user-manual/3d-model.md) | `tests/gui/test_model_workspace.py` | OK |
+| Each spacecraft's model at a glance (parts, mass, facets, values applied, launcher fit) | Go › Go to Spacecraft model (`go.model`, `Ctrl+Shift+1`) › Overview; Open 3D model | [§4](../../USER_MANUAL.md#the-spacecraft-model-area) | `tests/gui/test_model_workspace_overview.py` | OK |
 | Parts, meshes (.obj), materials, faces | 3D Model... › its tabs | [3D model](../user-manual/3d-model.md) | `tests/gui/test_model_editor_window.py` | OK |
 | Mounted equipment | 3D Model... › Equipment | [Model analyses](../user-manual/model-analyses.md) | `tests/gui/test_model_analyses_pages.py` | OK |
 | Apply the model's mass properties | **3D model** › Apply the model | [§15](../../USER_MANUAL.md#a-3d-model-of-the-spacecraft) | `tests/gui/test_model_editor.py` | OK |
 | Export the model as .obj or glTF | 3D Model... › Export mesh...; palette "Export › 3D model" | [3D model](../user-manual/3d-model.md) | `tests/gui/test_export_files.py` | OK |
 | IDM-CIC import | 3D Model... › Import IDM-CIC model... | [IDM-CIC](../user-manual/idm-cic.md) | `tests/gui/test_idm_import_dialog.py` | OK |
-| Design checks | Run › Design Checks (`analyses.design_checks`) | [§15](../../USER_MANUAL.md#analyses-built-on-the-3d-model) | `tests/gui/test_design_checks_page.py` | OK |
+| Design checks | Analyses › Design Checks (`analyses.design_checks`); **Spacecraft model › Design checks** | [§15](../../USER_MANUAL.md#analyses-built-on-the-3d-model) | `tests/gui/test_design_checks_page.py` | OK |
 | Model analyses (shading, exposure, brightness, ...) | **3D model** › Model analyses; **Results › Model Analyses** after a run | [Model analyses](../user-manual/model-analyses.md) | `tests/gui/test_model_analyses_pages.py` | OK |
 
 ## Budgets
@@ -177,11 +180,12 @@ targets from a CSV or GeoJSON file.
 |---|---|---|---|---|
 | The Budgets area | Go › Go to Budgets (`go.budgets`, `Ctrl+5`) | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
 | The attitude area: each spacecraft's attitude, the pointing budget, the control margins | Go › Go to Attitude and pointing (`go.attitude`, `Ctrl+Shift+3`) › Overview, Pointing budget, Control margins | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_attitude_workspace.py` | OK |
-| Add an equipment item | Tools › Budgets › Add equipment item (`budgets.add_item`, `Ctrl+Shift+N`) | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
+| Add an equipment item | Tools › Budgets › Add equipment item (`budgets.add_item`, `Ctrl+Shift+N`); **Spacecraft model › Equipment list** | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
 | Remove an equipment item | Tools › Budgets › Remove equipment item (`budgets.remove_item`, `Ctrl+Del`) | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
 | Copy a budget as CSV | Tools › Budgets › Copy as CSV (`budgets.copy_csv`, `Ctrl+Shift+C`) | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
 | Power budget per system mode | **Budgets › Power** | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
-| Mass budget | **Budgets › Mass** | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
+| The power area: each spacecraft's power, the power modes, the power budget | Go › Go to Power (`go.power`, `Ctrl+Shift+4`) › Overview, Power modes, Power budget | [Budgets](../user-manual/budgets.md#the-power-area) | `tests/gui/test_power_workspace.py` | OK |
+| Mass budget | **Spacecraft model › Mass budget** | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
 | Add a pointing budget | Tools › Pointing Budget › Add pointing budget (`budgets.pointing.add_budget`) | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_feature_access_gui.py::test_the_pointing_commands_show_the_page_and_act` | Fixed (FA-2) |
 | Add a pointing requirement | Tools › Pointing Budget › Add pointing requirement (`budgets.pointing.add_requirement`, `Ctrl+Shift+E`) | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_feature_access_gui.py::test_the_pointing_commands_show_the_page_and_act` | Fixed (FA-2) |
 | Remove a pointing requirement | Tools › Pointing Budget › Remove pointing requirement (`budgets.pointing.remove_requirement`) | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_feature_access_gui.py::test_every_command_is_in_the_palette_and_runs_from_it` | Fixed (FA-2) |
@@ -371,8 +375,8 @@ result in another way. No command is CLI only (FA-15).
 | `monte-carlo` | `--archive-dir` `--overwrite` `--allow-scripts` `--case` `--out-dir` `--runs` `--processes` `--add-cases` `--summarize` `--csv` `--report` | Run Mode › Monte Carlo (archive folder on **Run › Run**, runs and processes in **Scenario › Monte Carlo**); Run this case; Open Monte Carlo results...; Export table CSV..., Export report...; `--add-cases` is for the command line only (decision MC-49) | `tests/test_monte_carlo_report.py` | OK |
 | `lifetime` | `--spacecraft` `--deorbit-perigee-km` `--max-years` `--forecast-percentile` `--drag-coeff` `--out` `--explain` | **Run › End of Life**: its fields, Export JSON..., Show calculation | `tests/test_lifetime.py` | OK |
 | `model` | `--spacecraft` `--apply` `--export-obj` `--export-gltf` | Tools › 3D Model...; Apply the model; Export mesh... | `tests/test_model3d.py` | OK |
-| `check-design` | `--spacecraft` `--samples` `--explain` `--out` `--tables` | **Run › Design Checks**: Check, Save...; each finding's rule; the samples are the parameter in **Scenario › Assumptions** | `tests/test_design_checks.py` | OK |
-| `budgets` | `--spacecraft` `--csv` `--explain` `--pointing` `--run` `--store` | **Budgets › Power**, **Mass**; **Attitude › Pointing budget**; Copy as CSV; the findings with their rules; **Measured from Run N** (the last run; `--run` reads a saved run, `--store` the run store) | `tests/test_budgets_import_and_cli.py` | OK |
+| `check-design` | `--spacecraft` `--samples` `--explain` `--out` `--tables` | **Spacecraft model › Design checks**: Check, Save...; each finding's rule; the samples are the parameter in **Scenario › Assumptions** | `tests/test_design_checks.py` | OK |
+| `budgets` | `--spacecraft` `--csv` `--explain` `--pointing` `--run` `--store` | **Budgets › Power**; **Spacecraft model › Mass budget**; **Attitude › Pointing budget**; Copy as CSV; the findings with their rules; **Measured from Run N** (the last run; `--run` reads a saved run, `--store` the run store) | `tests/test_budgets_import_and_cli.py` | OK |
 | `wheel-jitter` | `--spacecraft` `--run` `--speed` `--spectrum` | **Attitude › Pointing budget › Add Wheel Jitter** (the estimate per wheel; the check run is for the command line, its result is the same within a few per cent) | `tests/test_wheel_jitter.py` | OK |
 | `model-analyses` | `--spacecraft` `--out` `--tables` `--wheel-margin` | **Results › Model Analyses** › Save...; Margin on the cyclic momentum (`--wheel-margin`) | `tests/test_run_analyses.py` | OK |
 | `thermal` | `--spacecraft` `--case` `--no-sizing` `--out` `--tables` `--generate` `--replace` `--element-size` `--sweep` `--sensitivity` `--relative` `--monte-carlo` | **Run › Thermal**: the case, Size the heaters, Save..., Studies; Thermal model › Generate from the 3D model | `tests/test_thermal_studies.py` | OK |
@@ -398,7 +402,7 @@ result in another way. No command is CLI only (FA-15).
 | `gaseous-attenuation` | `--fetch` `--import` | Tools › Reference Data... › Download..., Import... | `tests/test_gaseous_attenuation.py` | OK |
 | `ccsds-validate` | none | Tools › Check a CCSDS file... | `tests/test_ccsds_files.py` | OK |
 | `ccsds-export` | `--out` | File › Export orbits as CCSDS... | `tests/test_ccsds_files.py` | OK |
-| `ccsds-import` | `--spacecraft` `--set-epoch` `--out` | **Orbit / mass** › Import CCSDS OPM/OMM... (asks before it moves the scenario epoch) | `tests/gui/test_ccsds_gui.py` | OK |
+| `ccsds-import` | `--spacecraft` `--set-epoch` `--out` | **Orbit** › Import CCSDS OPM/OMM... (asks before it moves the scenario epoch) | `tests/gui/test_ccsds_gui.py` | OK |
 | `idm-info` | `--configuration` `--body-element` | 3D Model... › Import IDM-CIC model... (the dialog lists the elements and configurations) | `tests/test_idm_import.py` | OK |
 | `idm-import` | `--spacecraft` `--configuration` `--stowed-configuration` `--body-element` `--apply-facets` `--origin` `--devices` `--bus-load` `--solar-panels` `--property-map` `--battery` `--budgets` `--out` | 3D Model... › Import IDM-CIC model...: each option in the dialog | `tests/gui/test_idm_import_dialog.py` | OK |
 | `export-fsw` | `--spacecraft` `--out` `--steps` `--overwrite` `--record` | **Software › Projects** › Export... (recorded in the scenario) | `tests/gui/test_fsw_workbench_widget.py` | OK |

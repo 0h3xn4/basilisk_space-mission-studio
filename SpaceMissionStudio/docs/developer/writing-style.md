@@ -94,10 +94,11 @@ here and in every document of the list in `tests/test_writing_style.py`.
 | Area | Pages and main buttons |
 |---|---|
 | **Home** | The template cards in nine categories; in a card's details **Open template** and **Customize and open...**; **New blank scenario**; **Open a scenario file...**; the card **Fetch or update reference data?** with **Fetch now** and **Not now** |
-| **Scenario** | **Form** and **JSON** (the JSON page); **3D Model**; **Change History**. The tree: **Overview** (Explain), **General**, **Environment**, **Spacecraft** (each spacecraft: **Orbit / mass**, **Sensors / actuators** and **Attitude control** in full attitude, **Power / propulsion / link budget**, **3D model**, **Budget (AD10)**), **Ground stations**, **Mission sequence**, **Operations** (while the scenario has an operations section: **Activity types**, **Targets**, **Requests**, **Station planning**, **Spacecraft planning**, **Scheduler**, **What-if events**, **Verification**), **Monte Carlo**, **Assumptions** |
-| **Run** | Tabs **Run**, **End of Life**, **Design Checks**, **Thermal**, **Plan**, **History**, **Log**; buttons **Run**, **Cancel Run**, **Check Reference Data** |
+| **Scenario** | **Form** and **JSON** (the JSON page); **3D Model**; **Change History**. The tree: **Overview** (Explain), **General**, **Environment**, **Spacecraft** (each spacecraft: **Orbit**, **Orbit control and propulsion**, **Mass and drag**, **Attitude** and **Sensors and actuators** in full attitude, **Navigation**, **Power**, **Communications**, **3D model**, **Thermal model**), **Ground stations**, **Mission sequence**, **Operations** (while the scenario has an operations section: **Activity types**, **Targets**, **Requests**, **Station planning**, **Spacecraft planning**, **Scheduler**, **What-if events**, **Verification**), **Monte Carlo**, **Assumptions** |
+| **Run** | Tabs **Run**, **End of Life**, **Thermal**, **Plan**, **History**, **Log**; buttons **Run**, **Cancel Run**, **Check Reference Data** |
 | **Results** | Tabs **Overview**, **Plots**, **3D View**, **Dashboard**, **Output**, **Compare**, and **Model Analyses** and **Monte Carlo** when the run has them |
-| **Budgets** | Tabs **Equipment**, **Power**, **Mass**, **Pointing**, **Propellant** |
+| **Budgets** | Tabs **Power**, **Pointing**, **Propellant** |
+| **Model** (Spacecraft model) | List **Overview**, **Parts**, the 3D model editor's tabs, **Equipment list**, **Mass budget**, **Design checks**; buttons **Open 3D model**, **Apply to** *spacecraft*, **Discard changes** |
 | **Timeline** | The events of the run: passes, eclipses, burns, modes |
 | **Reports** | Tabs **Exports** and **Flight Software**; button **Reproduce a Bundle...** |
 | **Settings** | Sections **Appearance**, **Reference data**, **Network**, **Change history**, **Layout**, **Keyboard**, **About** |

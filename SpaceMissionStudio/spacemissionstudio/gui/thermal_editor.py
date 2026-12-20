@@ -235,8 +235,8 @@ _NUMERIC_KINDS = ("f", "f?", "i")
 _TIPS = {
     "nodes": "One isothermal node per row: its parts and capacitance (or mass and specific heat). C used is what "
              "the solver takes; double-click cp(T) for a table.",
-    "faces": "Optics per face ('part', face blank for all of the part's faces): a coating from the library or the "
-             "model, or absorptance and emissivity; MLI e* puts a blanket on it; a radiator is reported.",
+    "faces": "Optics per face (face blank: every face of the part): a coating, or absorptance and emissivity; MLI e* "
+             "adds a blanket; a radiator is reported.",
     "conductors": "Kind 'value' (a conductance), 'material' (k·A/L) or 'contact' (area × coefficient). Select a row "
                   "to give its inputs below; G used is what the solver takes.",
     "heat_pipes": "High conductance within its operating range, the small one outside it.",
@@ -1120,9 +1120,8 @@ class ThermalGroup(QGroupBox):
         self.pages["Cases"].layout().addWidget(self.case_editor)
         cases = self.pages["Cases"].layout()
         cases.addWidget(_section("Monte Carlo"))
-        cases.addWidget(_note("Thermal Monte Carlo (Thermal › Studies › Monte Carlo...): the runs, the seed (the "
-                              "same seed, the same draws), the case, and the parameters it draws by path. "
-                              "No dispersion: no Monte Carlo."))
+        cases.addWidget(_note("Thermal › Studies › Monte Carlo... runs it: the runs, the seed (same seed, same "
+                              "draws), the case and the parameters it draws. No dispersion: no Monte Carlo."))
         mc = c.monte_carlo or thermal_schema.ThermalMonteCarloConfig()
         self.monte_carlo_table = RecordTable(thermal_schema.ThermalMonteCarloConfig, _MONTE_CARLO, [mc],
                                              fixed_rows=True)
@@ -1157,18 +1156,20 @@ class ThermalGroup(QGroupBox):
         tag(self.solver_table, "solver")
         solver.addWidget(self.solver_table)
         solver.addWidget(_section("Margins"))
-        solver.addWidget(_note("Thermal › Results › Summary holds the worst case per node against the limits with the "
-                               "uncertainty margin added (ECSS-E-ST-31C); 0 uses the computed temperatures. The "
-                               "acceptance and qualification margins give the test ranges."))
+        # Notes of at most 160 characters each (tests/gui/test_label_text.py).
+        solver.addWidget(_note("Thermal › Results › Summary holds each node's worst case against its limits, with "
+                               "the uncertainty margin added (ECSS-E-ST-31C); 0 adds none."))
+        solver.addWidget(_note("The acceptance and qualification margins give the test ranges."))
         self.margins_table = RecordTable(thermal_schema.ThermalMarginsConfig, _MARGINS,
                                          [c.margins or thermal_schema.ThermalMarginsConfig()], fixed_rows=True)
         tag(self.margins_table, "margins")
         solver.addWidget(self.margins_table)
         solver.addWidget(_section("Ray-traced radiation"))
-        solver.addWidget(_note("Off by default. Shading lowers each face's sunlight by what other parts block; "
-                               "exchange finds the view factors between the outer faces by ray tracing, so faces "
-                               "that see one another exchange heat and see less of space. Both change the results "
-                               "and take longer to solve; flexing solar arrays are left out."))
+        solver.addWidget(_note("Off by default. Shading lowers each face's sunlight by what other parts block."))
+        solver.addWidget(_note("Exchange finds the view factors between the outer faces by ray tracing: faces that "
+                               "see one another exchange heat and see less of space."))
+        solver.addWidget(_note("Both change the results and take longer to solve; flexing solar arrays are left "
+                               "out."))
         self.radiation_table = RecordTable(thermal_schema.ThermalRadiationConfig, _RADIATION,
                                            [c.ray_traced()], fixed_rows=True)
         tag(self.radiation_table, "radiation")

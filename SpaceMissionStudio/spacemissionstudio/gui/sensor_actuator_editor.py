@@ -417,8 +417,8 @@ _UNIMPLEMENTED_ACTUATOR_KINDS = ()
 # above the normal param hint, not a warning that it's unsimulated.
 _CONDITIONAL_ACTUATOR_NOTES = {
     "magnetic_torque_rod": (
-        "Used only to unload reaction wheels: turn on Magnetic momentum management (Power / propulsion "
-        "tab) and add a reaction wheel."
+        "Used only to unload reaction wheels: turn on Magnetic momentum management (Attitude "
+        "section) and add a reaction wheel."
     ),
 }
 

@@ -78,11 +78,14 @@ one, and the templates that show it best:
 |---|---|---|---|
 | Epoch and simulation mode | When it starts; orbit only, or orbit and attitude | Scenario tree › **General** | 01 (orbit only), 06 (attitude) |
 | Environment | The planet, the gravity detail, the Sun and the Moon, the atmosphere, the duration | Scenario tree › **Environment** | 02, 18, 42, 45 |
-| Orbit and mass of a spacecraft | Where it starts (orbital elements, position and velocity, a TLE, or a libration-point orbit); its mass, inertia, drag and sunlight areas (or flat plates) | Scenario tree › **Spacecraft** › its name › **Orbit / mass** | 01, 22, 39 |
-| Sensors and actuators | Sensors, wheels, torque rods, thrusters | ... › **Sensors / actuators** | 07, 12, 13, 14, 41, 47 |
-| Pointing | The pointing mode | ... › **Attitude control** | 06, 15, 19, 41 |
-| Power, thrusters and radio | The tank, the battery, the radio; station keeping and formation keeping | ... › **Power / propulsion / link budget** | 07, 17, 18, 19, 40 |
-| Instruments, memory, downlink | The data handling | ... › **Power / propulsion / link budget** › Data handling | 26 |
+| Orbit of a spacecraft | Where it starts (orbital elements, position and velocity, a TLE, or a libration-point orbit) | Scenario tree › **Spacecraft** › its name › **Orbit** | 01, 22, 39 |
+| Orbit control and propulsion | Station keeping, formation keeping, constant thrust, the tank, the delta-V budget inputs | ... › **Orbit control and propulsion** | 17, 18, 29, 40 |
+| Mass and drag | Its mass, inertia, drag and sunlight areas (or flat plates) | ... › **Mass and drag** | 01, 21, 22 |
+| Pointing | The pointing mode, the gains, the initial attitude, momentum dumping | ... › **Attitude** | 06, 12, 15, 41 |
+| Sensors and actuators | Sensors, wheels, torque rods, thrusters | ... › **Sensors and actuators** | 07, 12, 13, 14, 41, 47 |
+| Navigation | Navigation errors, optical and landmark navigation | ... › **Navigation** | 30, 31, 41 |
+| Power | The solar panel and battery, flexible solar arrays | ... › **Power** | 07, 19, 27 |
+| Radio, instruments, downlink | The RF link, the data handling, comms pointing | ... › **Communications** | 19, 26 |
 | 3D model (optional) | Parts, mass properties, equipment, stowed configuration, design checks | ... › **3D model**, or **3D Model** at the top of the **Scenario** area | 28, 32, 43 |
 | Budgets | The equipment list, the system modes, the power, mass and pointing budgets | The **Budgets** area (`Ctrl+5`) | 38 |
 | Ground stations | Where on Earth, the lowest usable elevation, the receiver | Scenario tree › **Ground stations** › its name | 19, 22 |
@@ -496,7 +499,6 @@ names the mode. Under them are these tabs:
 |---|---|
 | **Run** | What the next run uses, for the mode that you chose. A single run has **Live plot**, and **Show in 3D View while running** with its pace. A Monte Carlo batch has the archive folder. A SIL run has the spacecraft and the program. Each change applies at once |
 | **End of Life** | The lifetime and re-entry estimates ([The orbital lifetime](#the-orbital-lifetime)) |
-| **Design Checks** | The checks of the 3D model ([Analyses built on the 3D model](#analyses-built-on-the-3d-model)) |
 | **Thermal** | The thermal analysis ([Thermal analysis](#thermal-analysis)) |
 | **Plan** | The operations plan ([Operations planning](#operations-planning)) |
 | **Pipeline** | The Basilisk modules that the scenario builds, in the order that they run ([The pipeline of a run](#the-pipeline-of-a-run)) |
@@ -523,6 +525,22 @@ The **Budgets** area (`Ctrl+5`) holds the budgets of a spacecraft,
 without a run. With more than one spacecraft, choose one at the top.
 Its tabs are in
 [The budgets of a spacecraft](#the-budgets-of-a-spacecraft).
+
+### The Spacecraft model area
+
+The **Model** area (`Ctrl+Shift+1`) holds the 3D model of each
+spacecraft, and the budgets and checks that come from it. Its list has
+these pages:
+
+| Page | What it holds |
+|---|---|
+| **Overview** | A row for each spacecraft: the state of its 3D model, its parts, the mass and the centre of mass that the model gives, and its facets. Two columns say if the values of the spacecraft are the values of its model, and if the stowed spacecraft fits its launcher. **Open 3D model** opens the model of the spacecraft that you pick, on **Parts** |
+| **Parts** to **Use** | The 3D model editor, one page for each of its tabs ([A 3D model of the spacecraft](#a-3d-model-of-the-spacecraft)) |
+| **Equipment list** | Tables of the equipment list and, in tabs below it, the power modes, the system modes and the power settings, which you edit |
+| **Mass budget** | The mass budget |
+| **Design checks** | The checks of the 3D model ([Analyses built on the 3D model](#analyses-built-on-the-3d-model)) |
+
+When you pick a spacecraft on one page, the other pages show it too.
 
 ### The Comms area
 
@@ -940,10 +958,9 @@ page of the node that you select beside it. The nodes are these:
   [chapter 8](#explain-what-the-scenario-does));
 - **General** and **Environment**;
 - **Spacecraft**, with one node for each spacecraft. Each part of its
-  page has a node: **Orbit / mass**, **Sensors
-  / actuators**, **Attitude control**, **Power / propulsion / link
-  budget**, **3D model** and **Budget (AD10)**. A
-  scenario in orbit only has no sensor or attitude control nodes;
+  page has a node, one for each subject (see [Spacecraft](#spacecraft)).
+  A scenario in orbit only has no **Attitude** or **Sensors and
+  actuators** node;
 - **Ground stations**, with one node for each station;
 - **Mission sequence**, **Monte Carlo** and **Assumptions**
   ([chapter 12](#12-the-scenario-pages-one-by-one)).
@@ -1001,7 +1018,7 @@ The quickest way to a mission of your own is a starter template (22 or
    hardware. The page of a spacecraft made from a preset tells how many
    values of the preset it still has. Hold the pointer on the note to
    see the changed values.
-9. On its **Orbit / mass** page, set the semi-major axis.
+9. On its **Orbit** page, set the semi-major axis.
    It is the radius of Earth (6378 km) plus the altitude: 6928 km for
    550 km.
 10. For an Earth-observation orbit, press **Compute Sun-sync
@@ -1028,10 +1045,10 @@ The quickest way to a mission of your own is a starter template (22 or
 18. Click **File › Save as...** (`Ctrl+Shift+S`).
 19. Click **Run** (`Ctrl+R`).
 20. Add to the scenario one step at a time, and run after each step:
-    - change to *Full attitude* and select a pointing mode on **Attitude
-      control**;
+    - change to *Full attitude* and select a pointing mode on
+      **Attitude**;
     - add sensors and actuators;
-    - add station keeping on **Power / propulsion / link budget**;
+    - add station keeping on **Orbit control and propulsion**;
     - add a Mission Sequence.
 
     When a result changes, you know which step changed it. Template 23
@@ -2747,11 +2764,20 @@ The **Spacecraft** node holds the list of the spacecraft in the
 mission, and under it one node for each spacecraft. Each part of the page of a spacecraft
 has a node:
 
-* **Orbit / mass**;
-* **Sensors / actuators** and **Attitude control**;
-* **Power / propulsion / link budget**;
-* **3D model**;
-* **Budget (AD10)** ([The delta-V and propellant budget](#the-delta-v-and-propellant-budget)).
+* **Orbit**: the orbit's initial condition;
+* **Orbit control and propulsion**: station keeping, formation and
+  constellation keeping, constant thrust, the fuel tank and the delta-V
+  budget inputs ([The delta-V and propellant budget](#the-delta-v-and-propellant-budget));
+* **Mass and drag**: the mass, the centre of mass, the inertia, drag,
+  solar pressure and the surface facets;
+* **Attitude** and **Sensors and actuators**: the pointing mode, the
+  gains, the initial attitude and rate, momentum dumping, and the
+  devices;
+* **Navigation**: navigation errors, optical and landmark navigation;
+* **Power**: the power system, the flexible solar arrays and the
+  equipment summary;
+* **Communications**: the RF link, data handling and comms pointing;
+* **3D model** and **Thermal model**.
 
 In the list:
 
@@ -2764,7 +2790,7 @@ In the list:
   formation...** make a set of satellites in one step. A Walker
   constellation can hold its spacing (**Hold each plane's spacing**).
 
-**Devices.** On **Sensors / actuators**, select a device in a list to edit it in
+**Devices.** On **Sensors and actuators**, select a device in a list to edit it in
 the form under the list. **Add** adds a device of the first kind, with
 the values of its template. When you change its **Kind**, the form
 shows the parameters of that kind.
@@ -2853,7 +2879,7 @@ and z along their orbit's angular momentum. A note gives the periodic orbit's
 period. A warning gives the time when the spacecraft went farther than
 1.5 times the orbit's largest distance from the point.
 
-**Flat plates.** On the **Orbit / mass** page, **Surface facets** describes the
+**Flat plates.** On the **Mass and drag** page, **Surface facets** describes the
 spacecraft as flat plates. **Box + solar array...** adds a bus and an
 array. Drag and solar pressure then follow the attitude. A plate that
 is not on the centre adds a torque that the wheels must absorb
@@ -2861,7 +2887,7 @@ is not on the centre adds a torque that the wheels must absorb
 
 ### Flexible solar arrays
 
-**Flexible solar arrays** (on the **Orbit / mass** page of the
+**Flexible solar arrays** (on the **Power** page of the
 spacecraft) lists deployed arrays that bend. Each array is a flat panel
 on a hinge with a spring and a damper (Basilisk's
 `hingedRigidBodyStateEffector`). When the spacecraft turns, the panel
@@ -2949,7 +2975,7 @@ One pointing mode holds for the whole run. To change the pointing during
 the run, use the attitude timeline: a list of pointing entries, each
 started at a time or by an event.
 
-1. Open the **Attitude control** page of the spacecraft.
+1. Open the **Attitude** page of the spacecraft.
 2. Set **FSW mode** to **Attitude timeline**. The table gets a first
    entry: -X at nadir, +Z toward the orbit normal, from 0 s. This is the
    attitude of orbit-frame pointing.
@@ -2993,7 +3019,7 @@ The idea of a pointing timeline with two-vector targets comes from NASA's
 By default, the flight software gets the true state. To see how it
 works with navigation that is not perfect, do these steps:
 
-1. Open the **Attitude control** page of the spacecraft.
+1. Open the **Navigation** page of the spacecraft.
 2. Tick **Navigation error**.
    The navigation model of Basilisk (`simpleNav`) then adds an error to
    what the flight software gets.
@@ -3116,7 +3142,7 @@ load show there too. See
 ### Formation control laws
 
 **Phasing keeping** holds a follower at its distance ahead of the
-chief. It is on the **Power / propulsion / link budget** page of the
+chief. It is on the **Orbit control and propulsion** page of the
 follower. **Control law** sets one of three laws. All three use the
 station-keeping thruster and tank of the follower, and no law fires in
 eclipse.
@@ -3153,8 +3179,8 @@ The two Basilisk laws were not designed for a thrust limit:
 ### Formations in relative orbital elements
 
 An **ROE formation (relative orbital elements)** holds a follower in a
-formation around a chief. It is on the **Power / propulsion / link
-budget** page of the follower. The formation is six numbers in metres:
+formation around a chief. It is on the **Orbit control and
+propulsion** page of the follower. The formation is six numbers in metres:
 the semi-major axis of the chief times each quasi-nonsingular relative
 orbital element (D'Amico).
 
@@ -3253,8 +3279,8 @@ keep-out sphere, the follower never enters it.
 ### Optical navigation
 
 **Optical navigation (camera on the central body)** gives a spacecraft
-a camera that sees the disk of the central body. It is on the **Power /
-propulsion / link budget** page of the spacecraft.
+a camera that sees the disk of the central body. It is on the
+**Navigation** page of the spacecraft.
 
 1. The app reduces each image to the position of the centre of the disk
    and its size. It computes them from the true geometry, with pixel
@@ -3311,7 +3337,7 @@ percent.
 - A run around Eros is one simulation of 100 days at most.
 
 **Landmark navigation** places landmarks on the shape. It is on the
-**Power / propulsion / link budget** page of the spacecraft.
+**Navigation** page of the spacecraft.
 
 - Basilisk's `pinholeCamera` reports the full pixel of each landmark
   that it sees: lit, facing the camera, and on the detector.
@@ -3333,7 +3359,7 @@ immediately after the night-side parts of the orbit. See
 **Data handling** gives a spacecraft instruments, an onboard memory and
 a transmitter, all Basilisk modules (`simpleInstrument`,
 `partitionedStorageUnit`, `spaceToGroundTransmitter`). It is on the
-**Power / propulsion / link budget** page of the spacecraft.
+**Communications** page of the spacecraft.
 
 * Each instrument writes at a constant rate into its own part of the
   memory. For an instrument that does not run all the time, give its
@@ -3619,7 +3645,7 @@ With them, the app gives these analyses:
 
 | Where | What it does |
 |---|---|
-| **Run › Design Checks** | Checks without a run: the parts in each field of view, the torque arms and authority of the thrusters, plume impingement (geometry only), the mass budget with AIAA S-120-2006 growth allowances, and the stowed spacecraft against the launcher envelope. Its findings also show in the **Problems** panel |
+| **Spacecraft model › Design checks** | Checks without a run: the parts in each field of view, the torque arms and authority of the thrusters, plume impingement (geometry only), the mass budget with AIAA S-120-2006 growth allowances, and the stowed spacecraft against the launcher envelope. Its findings also show in the **Problems** panel |
 | The **3D model** page of the spacecraft, group **Model analyses** | Chooses what a run computes: the disturbance torques (drag and sunlight as Basilisk computes them, gravity gradient, residual dipole) with the momentum and the wheel and magnetorquer sizing; sensor blinding by the Sun, Earth and Moon; antenna obstruction during passes; array shading and its power; atomic oxygen and sun hours on each face; the brightness seen from the ground. After the run, they are in **Results › Model Analyses**, the plots and the **Timeline** |
 | **Run › End of Life › Re-entry casualty (preliminary)** | Estimates which parts survive re-entry, and the casualty risk, with the **Population density** that you give or the default. **Save...** writes the estimate. It is a preliminary estimate, not a replacement for DAS, DRAMA or SESAM |
 
@@ -3830,13 +3856,15 @@ Templates 33 and 34 show it. See
 
 The **Budgets** area (`Ctrl+5`) holds the budgets of a spacecraft,
 without a run ([Equipment list and power budget](docs/user-manual/budgets.md)).
-With more than one spacecraft, choose one at the top.
+With more than one spacecraft, choose one at the top. The equipment
+list and the mass budget are in the **Model** area: **Spacecraft model ›
+Equipment list** and **Mass budget**
+([The Spacecraft model area](#the-spacecraft-model-area)). The pointing
+error budget is in the **Attitude** area.
 
 | Tab | What it holds |
 |---|---|
-| **Equipment** | Tables of the equipment list and, in tabs below it, the power modes, the system modes and the power settings, which you edit |
 | **Power** | The power budget for each system mode |
-| **Mass** | The mass budget |
 | **Propellant** | The delta-V and propellant budget ([The delta-V and propellant budget](#the-delta-v-and-propellant-budget)) |
 
 ### The pointing error budget
@@ -3961,7 +3989,8 @@ saved run N. The rules are in `docs/models/reading-results.md` and
 **Budgets › Propellant** gives the delta-V and propellant budget of a
 spacecraft, as the ESA guideline AD10 asks:
 
-1. Complete the **Budget (AD10)** page of the spacecraft.
+1. Complete the delta-V and propellant budget inputs on the **Orbit
+   control and propulsion** page of the spacecraft.
 2. Run the mission, if possible for its full length.
    An ESA AD10 budget needs Cd 3.0 and the **Solar activity**
    **Conservative: MSFC 95th percentile (AD10 operations)**.
@@ -4045,7 +4074,7 @@ the estimate as current. A bar above it says that it was computed for an
 earlier version of the scenario, the two rules show **not current**, and
 **Export JSON...** is off. Press **Estimate lifetime** on the bar to
 compute it again. When you undo back to the scenario of the estimate,
-the bar goes. The re-entry casualty estimate below, **Design Checks** and
+the bar goes. The re-entry casualty estimate below, **Design checks** and
 the propellant budget do the same.
 
 **Show calculation** opens how the app computed the lifetime in the
@@ -4366,7 +4395,7 @@ The limits:
 ### Control margins
 
 K and P do not say how fast or how damped the attitude loop is. The
-**Attitude control** page of the spacecraft shows what the gains give
+**Attitude** page of the spacecraft shows what the gains give
 about each body axis, under **Control gains**. It shows the natural
 frequency, the damping ratio, the settling time and the overshoot. A
 warning shows when the loop is too fast for the integration time step,
