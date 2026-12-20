@@ -14,13 +14,6 @@ of the owner. A slice runs only when each slice in its "After:" is in
 
 About 170 hours. The script shows the Basilisk calls (TR-2), reproduces the run within 1e-6 (TR-3), and refuses custom code outside its marked blocks (TR-5).
 
-- **TR-R3-08: Basilisk calls: environment and forces.** About 8 hours.
-  After: TR-R3-07. Goal: Drag, SRP, eclipse, atmosphere, space weather,
-  Earth orientation. Files: `engine/script_export.py`. Tests:
-  `tests/test_script_export.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
 - **TR-R3-09: Basilisk calls: power, data, comms.** About 8 hours.
   After: TR-R3-08. Goal: Batteries, arrays, loads, data handling, link
   gate. Files: `engine/script_export.py`. Tests:
@@ -904,6 +897,14 @@ owner has answered the plan's open questions.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **TR-R3-08: Basilisk calls: environment and forces.** Done on
+  `claude/project-thread-fo118a` (2026-12-20, decisions TR-122 and
+  TR-123). Drag (with facets), SRP (with facets), gravity gradient,
+  eclipse, MSIS, exponential and tabular atmospheres, wind, space
+  weather, the Earth orientation files and the mid-step modules; the
+  check compares the message connections too. Tests:
+  `tests/test_script_export.py`.
 
 - **TR-R3-07: Basilisk calls: spacecraft and gravity.** Done on
   `claude/project-thread-fo118a` (2026-12-20, decisions TR-120 and

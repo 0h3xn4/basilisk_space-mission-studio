@@ -524,3 +524,45 @@ def test_unit_conversions_and_columns_are_compared_as_the_app_sets_them():
     assert matrix.code == 'simHelpers.np2EigenMatrix3d(SCENARIO["a"]["inertia"])'
     assert sc._flat([[1.0], [2.0], [3.0]], [1.0, 2.0, 3.0]) == [1.0, 2.0, 3.0]
     assert sc._flat([[1.0, 0.0], [0.0, 1.0]], [[1.0, 0.0], [0.0, 1.0]]) == [[1.0, 0.0], [0.0, 1.0]]
+
+
+# -- TR-R3-08: the Basilisk calls: environment and forces ---------------------------
+
+
+@pytest.mark.parametrize("name, calls", [
+    ("04_walker_constellation", ["leo_01_01.addDynamicEffector(leo_01_01_drag)", "mid_step.attach(sim",
+                                 "geodetic_atmosphere.attach(sim", "for k in range(23):",
+                                 "msis_atmosphere.addSpacecraftToModel(geodetic_proxy_leo_01_01.scStateOutMsg)",
+                                 "space_weather_data.loadSpaceWeatherFile(", "planet_rotation.attach(sim"]),
+    ("42_tabular_atmosphere_and_lifetime", ["atmosphere_tables.load(", "tabular_atmosphere.altList = "]),
+    ("07_attitude_pointing_with_adcs_hardware", ["for facet in scenario.spacecraft[0].facets:",
+                                                 "sat_1_srp.setNumArticulatedFacets(0)"]),
+    ("01_two_body_circular_orbit", ["eop_kernels = script_calls.earth_orientation_kernels(scenario)",
+                                    "spice.planetFrames = [earth_orientation.EARTH_FIXED_FRAME"]),
+])
+def test_the_environment_calls_are_shown_and_their_messages_match(name, calls):
+    """Drag, SRP, eclipse, atmosphere, wind, space weather and Earth
+    orientation have their calls; the check compares the message
+    connections between the script's modules with the app's."""
+    path = api.template(name)
+    text = se.export(load_scenario(path), path.parent, path.name)
+    for call in calls:
+        assert call in text, call
+    report = _check(text, path.parent)
+    assert report.ok, report.differences
+    assert report.connections >= (0 if name.startswith("01_") else 1)
+    assert "message connections checked" in report.summary
+
+
+def test_a_wrong_message_connection_is_a_difference():
+    """The Sun's state given to the eclipse model as the planet that casts
+    the shadow is not the app's build: the check names the connection."""
+    path = api.template("04_walker_constellation")
+    text = se.export(load_scenario(path), path.parent, path.name)
+    right = "eclipse.addPlanetToModel(spice.planetStateOutMsgs[0])"
+    assert right in text
+    report = _check(text.replace(right, "eclipse.addPlanetToModel(spice.planetStateOutMsgs[1])", 1), path.parent)
+    assert any(line.startswith("message SpiceInterfaceData.planetStateOutMsgs[0] -> eclipse.")
+               and "the app connects it" in line for line in report.differences), report.differences
+    assert any(line.startswith("message SpiceInterfaceData.planetStateOutMsgs[1] -> eclipse.planetInMsgs[0]")
+               and "the script connects it" in line for line in report.differences)

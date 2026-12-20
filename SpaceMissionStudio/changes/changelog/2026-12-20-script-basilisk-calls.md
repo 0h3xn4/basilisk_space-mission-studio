@@ -8,13 +8,17 @@
   integrators with their tolerances (TR-R3-06), and the hub's mass
   properties and initial state, the gravity bodies with a
   spherical-harmonics field or a polyhedron, and the SPICE interface
-  (TR-R3-07); the next slices add the rest. A
+  (TR-R3-07), and the environment and forces: drag, solar radiation
+  pressure, gravity gradient, eclipse, the atmosphere and wind models,
+  space weather and the Earth orientation files (TR-R3-08); the next
+  slices add the rest. A
   value comes from `SCENARIO` or `PARAMETERS` where the build journal
   names its source, else it is a literal with a comment that names the
   source. Before the run, the script builds with these calls and
   compares the result with the app's build of the same values: the
-  processes, the tasks, the order of the modules in each task, and each
-  value that the calls set. On a difference it lists each one and stops
+  processes, the tasks, the order of the modules in each task, each
+  value that the calls set, and the message connections between
+  Basilisk's compiled modules. On a difference it lists each one and stops
   with exit code 4 (`--skip-check` runs without the comparison). When
   the app cannot build the scenario as it writes the script, the script
   still has its values, and the app says that it has no Basilisk calls.

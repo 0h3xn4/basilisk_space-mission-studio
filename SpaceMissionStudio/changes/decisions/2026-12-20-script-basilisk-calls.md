@@ -57,3 +57,19 @@
   `usePolyhedralGravityModel`), a coefficient file read into a matrix
   and the SPICE planet names have no read-back. The check counts them
   ("calls cannot be read back") and compares the rest.
+- **Decision TR-122: the check compares the message connections between
+  compiled modules.** The calls subscribe each message that the build
+  journal names, in a messages part after the modules: first the calls
+  that add an input (a spacecraft or a planet to a shared module), in the
+  order of the build, then the subscriptions. The check compares
+  Basilisk's connection graph of the script's modules with the app's.
+  Basilisk's graph does not always list a connection from or to a
+  Python module (in 1 of 15 builds of template 07 the connection from
+  the geodetic proxy to the atmosphere was missing, in the app's graph
+  or the script's), so connections of SpaceMissionStudio's own Python
+  modules are not compared.
+- **Decision TR-123: the environment reads the mid-step state where the
+  app gives it.** With dp87 and rkf78 the eclipse and the wind model read
+  each spacecraft's mid-step copy (`engine.mid_step`), although the
+  journal names the spacecraft's own state for them; the calls give them
+  the mid-step copy, and the connection check confirms it.

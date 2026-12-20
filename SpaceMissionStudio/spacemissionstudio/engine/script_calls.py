@@ -65,6 +65,7 @@ class Model:
     tag: str
     class_name: str
     priority: int
+    module: str = ""  # the Python module of the class, e.g. "Basilisk.simulation.eclipse"
 
 
 @dataclass(frozen=True)
@@ -100,7 +101,8 @@ def layout(sim) -> tuple[Process, ...]:
             task = tasks.get(name)
             models = ()
             if task is not None:
-                models = tuple(Model(str(getattr(model, "ModelTag", "")), type(model).__name__, int(priority))
+                models = tuple(Model(str(getattr(model, "ModelTag", "")), type(model).__name__, int(priority),
+                                     type(model).__module__)
                                for model, priority in zip(task.TaskModels, task.TaskModelPriorities, strict=False))
             process_tasks.append(Task(name, int(pair.TaskPtr.TaskPeriod), int(pair.taskPriority), models))
         found.append(Process(str(process.Name), int(data.processPriority), tuple(process_tasks)))
@@ -312,6 +314,10 @@ class _Writer:
         self.needs_scenario = False
         self.by_module: dict[str, dict[str, object]] = {}
         self.all_by_module: dict[str, list] = {}
+        self.spacecraft_by_index: dict[int, str] = {}
+        self.spacecraft_tags: dict[str, str] = {}
+        self.classes = {model.tag: model.class_name for process in processes for task in process.tasks
+                        for model in task.models}
         self.shown: set[int] = set()  # id() of each entry the calls show
         self.unread: set[int] = set()  # ... of those that the check cannot read back
         for entry in self.entries:
@@ -319,6 +325,23 @@ class _Writer:
             self.all_by_module.setdefault(entry.module, []).append(entry)
 
     # -- helpers --
+
+    def central_name(self) -> str | None:
+        """The name of the central gravity body."""
+        for tag, entries in self.by_module.items():
+            if tag.startswith(_GRAVITY_PREFIX) and getattr(entries.get("isCentralBody"), "value", False) is True:
+                return tag.removeprefix(_GRAVITY_PREFIX)
+        return None
+
+    def central_body(self) -> str:
+        """The Python name of the central gravity body."""
+        return self.modules.get(_GRAVITY_PREFIX + (self.central_name() or ""), "None")
+
+    def body_index(self, name: str) -> int:
+        """The index of the body ``name`` in SPICE's planet states (the order
+        of the factory's bodies)."""
+        bodies = [tag.removeprefix(_GRAVITY_PREFIX) for tag in self.by_module if tag.startswith(_GRAVITY_PREFIX)]
+        return bodies.index(name)
 
     def show(self, entry, read: bool = True) -> None:
         """Mark ``entry`` as shown by the calls; ``read``: the check reads
@@ -375,6 +398,7 @@ class _Writer:
                     writer = _MODULE_WRITERS.get(model.class_name)
                     if writer is not None:
                         writer(self, model, task)
+        _messages(self)
         return self._head() + self.body + self._tail()
 
     def _processes(self) -> None:
@@ -480,12 +504,15 @@ def _spacecraft(writer: _Writer, model: Model, task: Task) -> None:
     initial state, the integrator, the gravity bodies."""
     name = identifier(model.tag, writer.taken)
     writer.modules[model.tag] = name
+    writer.spacecraft_tags[model.tag] = name
     writer.imports.add("from Basilisk.simulation import spacecraft")
     entries = writer.by_module.get(model.tag, {})
     writer.body += ["", _line(f"# The spacecraft {model.tag!r}.")]
     writer.emit(f"{name} = spacecraft.Spacecraft()")
     writer.emit(f"{name}.ModelTag = {_text(model.tag)}")
     index = _spacecraft_index(entries)
+    if index is not None:
+        writer.spacecraft_by_index[index] = name
     for attribute in _HUB:
         entry = entries.get(attribute)
         if entry is None:
@@ -563,6 +590,24 @@ def _spice(writer: _Writer, model: Model, task: Task) -> None:
             writer.emit(f"{name}.loadSpiceKernel(small_body_spk.name, str(small_body_spk.parent) + os.sep)")
             writer.imports.add("from pathlib import Path")
             writer.imports.add("import os")
+    bodies = [tag.removeprefix(_GRAVITY_PREFIX) for tag in writer.by_module if tag.startswith(_GRAVITY_PREFIX)]
+    if "earth" in bodies:
+        # As engine.service: ITRF93 from the installed IERS files that cover the run, else the IAU frame.
+        writer.needs_scenario = True
+        writer.imports |= {"from pathlib import Path", "import os",
+                           "from spacemissionstudio.engine import earth_orientation"}
+        writer.emit("eop_kernels = script_calls.earth_orientation_kernels(scenario)",
+                    "engine.earth_orientation: the installed IERS Earth PCKs that cover the run")
+        writer.emit("for eop in eop_kernels:")
+        writer.emit(f"    {name}.loadSpiceKernel(Path(eop.path).name, str(Path(eop.path).parent) + os.sep)")
+        writer.emit("if eop_kernels:")
+        writer.emit(f"    {name}.planetFrames = [earth_orientation.EARTH_FIXED_FRAME if body == \"earth\" else \"\" "
+                    f"for body in {_list(bodies)}]")
+        for entry in writer.all_by_module.get(model.tag, []):
+            if entry.attribute == "loadSpiceKernel" and "engine.earth_orientation" in entry.detail:
+                writer.show(entry, read=False)
+        if "planetFrames" in entries:
+            writer.show(entries["planetFrames"])
     zero = entries.get("zeroBase")
     if zero is not None:
         writer.assign(name, zero)
@@ -570,10 +615,6 @@ def _spice(writer: _Writer, model: Model, task: Task) -> None:
     writer.emit(f"sim.AddModelToTask({_text(task.name)}, {name}, {model.priority})")
 
 
-_MODULE_WRITERS = {
-    "Spacecraft": _spacecraft,
-    "SpiceInterface": _spice,
-}
 
 
 def _import_lines(imports) -> list[str]:
@@ -639,6 +680,352 @@ def unavailable(reason: str) -> list[str]:
     ]
 
 
+# -- TR-R3-08: environment and forces ----------------------------------------
+
+_LINK = re.compile(r"^(?P<tag>.+)\.(?P<member>[A-Za-z_]\w*(?:\[\d+\])?(?:\(\))?)$")
+
+# Sources that are not modules: the epoch message of the factory.
+_SOURCES = {"gravBodyFactory": "grav_factory"}
+
+
+def _source(writer: _Writer, value) -> str | None:
+    """The code of the message that the journal names as ``value``
+    (``"tag.member[i]"``), or ``None`` when its module is not in the calls."""
+    if not isinstance(value, str):
+        return None
+    match = _LINK.match(value)
+    if match is None:
+        return None
+    tag = match.group("tag")
+    owner = writer.modules.get(tag) or _SOURCES.get(tag)
+    if owner is None:
+        return None
+    return f"{owner}.{match.group('member')}"
+
+
+def _environment_state(writer: _Writer, spacecraft_tag: str) -> str:
+    """The state message the once-per-step environment reads for the
+    spacecraft: its mid-step copy when the build made one (engine.mid_step)."""
+    mid = writer.modules.get(f"midStepState_{spacecraft_tag}")
+    return f"{mid}.scStateOutMsg" if mid else f"{writer.modules[spacecraft_tag]}.scStateOutMsg"
+
+
+def _create(writer: _Writer, model: Model, comment: str = "") -> str:
+    """``name = module.Class()`` and its ModelTag; returns the name."""
+    name = identifier(model.tag, writer.taken)
+    writer.modules[model.tag] = name
+    package, _, module = model.module.rpartition(".")
+    writer.imports.add(f"from {package} import {module}")
+    writer.body.append("")
+    if comment:
+        writer.emit(f"# {comment}")
+    writer.emit(f"{name} = {module}.{model.class_name}()")
+    writer.emit(f"{name}.ModelTag = {_text(model.tag)}")
+    return name
+
+
+def _plain(writer: _Writer, name: str, tag: str, skip: tuple[str, ...] = ()) -> None:
+    """Assign each plain journal entry of ``tag`` that the build set (not a
+    Basilisk default, a message or a method); show the Basilisk defaults."""
+    for attribute, entry in writer.by_module.get(tag, {}).items():
+        if attribute in skip or attribute.startswith("_"):
+            continue
+        if entry.source == build_journal.BASILISK_DEFAULT:
+            if _readable(entry):
+                writer.show(entry)
+            continue
+        if _is_link(entry) or "[" in attribute or not _readable(entry):
+            continue
+        writer.assign(name, entry)
+        writer.show(entry)
+
+
+def _is_link(entry) -> bool:
+    value = entry.value
+    if isinstance(value, list):
+        return bool(value) and all(isinstance(item, str) and _LINK.match(item) for item in value) \
+            and entry.attribute.endswith("Msgs")
+    return isinstance(value, str) and (entry.attribute.endswith("Msg") or "Msgs[" in entry.attribute) \
+        and _LINK.match(value) is not None
+
+
+def _readable(entry) -> bool:
+    """A value the calls can set and the check can read: a number, a
+    flag, a text or a list of them; not a method."""
+    if re.match(r"(add|set|load|use|create)[A-Z]", entry.attribute.rsplit(".", 1)[-1]):
+        return False
+    return _plain_value(entry.value)
+
+
+def _plain_value(value) -> bool:
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return True
+    return isinstance(value, list) and all(_plain_value(item) for item in value)
+
+
+def _effector_of(writer: _Writer, model: Model) -> str | None:
+    """The spacecraft (its Python name) that a dynamic effector acts on:
+    the one whose index its journal's field paths name, else the one whose
+    tag starts its tag."""
+    index = _spacecraft_index(writer.by_module.get(model.tag, {}))
+    if index is not None and index in writer.spacecraft_by_index:
+        return writer.spacecraft_by_index[index]
+    for tag, name in writer.spacecraft_tags.items():
+        if model.tag.startswith(tag):
+            return name
+    return None
+
+
+def _effector(writer: _Writer, model: Model, task: Task) -> None:
+    """A dynamic effector (drag, SRP, gravity gradient): its parameters,
+    facets, and the spacecraft it acts on."""
+    owner = _effector_of(writer, model)
+    if owner is None:
+        return
+    name = _create(writer, model)
+    entries = writer.by_module.get(model.tag, {})
+    index = _spacecraft_index(entries)
+    if model.class_name == "FacetDragDynamicEffector":
+        writer.needs_scenario = True
+        writer.emit(f"for facet in scenario.spacecraft[{index}].facets:", "spacecraft[i].facets")
+        writer.emit(f"    {name}.addFacet(float(facet.area_m2), float(facet.drag_coeff), "
+                    "script_calls.unit_vector(facet.normal_b), [float(v) for v in facet.location_b])")
+        writer.show_all(model.tag, skip=_LINKS_OF_EFFECTORS, unread=tuple(writer.by_module.get(model.tag, {})))
+    elif model.class_name == "FacetSRPDynamicEffector":
+        writer.needs_scenario = True
+        writer.imports.add("import numpy as np")
+        writer.emit(f"{name}.setNumFacets(len(scenario.spacecraft[{index}].facets))", "spacecraft[i].facets")
+        writer.emit(f"{name}.setNumArticulatedFacets(0)", "fixed facets")
+        writer.emit(f"for facet in scenario.spacecraft[{index}].facets:")
+        writer.emit(f"    {name}.addFacet(float(facet.area_m2), np.eye(3), script_calls.unit_vector(facet.normal_b), "
+                    "[0.0, 0.0, 0.0],")
+        writer.emit("                    [float(v) for v in facet.location_b], float(facet.diffuse_coeff), "
+                    "float(facet.specular_coeff))")
+        # Basilisk keeps the facets in a private struct: the check cannot read them back.
+        writer.show_all(model.tag, skip=_LINKS_OF_EFFECTORS, unread=tuple(writer.by_module.get(model.tag, {})))
+    elif model.class_name == "GravityGradientEffector":
+        central = writer.central_body()
+        writer.emit(f"{name}.addPlanetName({central}.planetName)", "the central body")
+    else:
+        _plain(writer, name, model.tag)
+    writer.emit(f"{owner}.addDynamicEffector({name})")
+    writer.emit(f"sim.AddModelToTask({_text(task.name)}, {name}, {model.priority})")
+
+
+_LINKS_OF_EFFECTORS = ("atmoDensInMsg", "windVelInMsg", "sunInMsg", "sunEclipseInMsg", "sunEphmInMsg")
+
+
+def _environment(writer: _Writer, model: Model, task: Task) -> None:
+    """A shared environment module (eclipse, atmosphere, wind, space
+    weather): its parameters; its messages and spacecraft come in the
+    messages part."""
+    name = _create(writer, model)
+    tag = model.tag
+    entries = writer.by_module.get(tag, {})
+    if model.class_name == "ExponentialAtmosphere":
+        writer.imports.add("from Basilisk.utilities import simSetPlanetEnvironment")
+        writer.emit(f'simSetPlanetEnvironment.exponentialAtmosphere({name}, "earth")',
+                    "Basilisk's Earth values of the exponential model")
+        writer.show_all(tag, skip=tuple(a for a, e in entries.items() if _is_link(e) or "[" in a))
+    elif model.class_name == "TabularAtmosphere":
+        writer.imports.add("from spacemissionstudio.engine import atmosphere_tables")
+        table = 'SCENARIO["space_weather"]["atmosphere_table"]'
+        writer.emit(f"altitudes_m, densities, temperatures = atmosphere_tables.load({table}, kernels.cached_path(",
+                    "space_weather.atmosphere_table")
+        writer.emit(f"    atmosphere_tables.data_file({table})))")
+        writer.imports.add("from spacemissionstudio.engine import kernels")
+        writer.emit(f"{name}.altList = {model.module.rpartition('.')[2]}.DoubleVector(altitudes_m)")
+        writer.emit(f"{name}.rhoList = {model.module.rpartition('.')[2]}.DoubleVector(densities)")
+        writer.emit(f"{name}.tempList = {model.module.rpartition('.')[2]}.DoubleVector(temperatures)")
+        for attribute in ("altList", "rhoList", "tempList"):
+            if attribute in entries:
+                writer.show(entries[attribute], read=False)
+        _plain(writer, name, tag, skip=("altList", "rhoList", "tempList"))
+    elif model.class_name == "SpaceWeatherData":
+        load = entries.get("loadSpaceWeatherFile")
+        if load is not None:
+            writer.emit(f"{name}.loadSpaceWeatherFile({literal_text(load.value)})", load.detail)
+            writer.show(load, read=False)
+        _plain(writer, name, tag)
+    elif model.class_name == "Eclipse":
+        custom = entries.get("rEqCustom")
+        if custom is not None:
+            writer.assign(name, custom)
+            writer.show(custom)
+        _plain(writer, name, tag, skip=("rEqCustom",))
+    else:
+        _plain(writer, name, tag)
+    writer.emit(f"sim.AddModelToTask({_text(task.name)}, {name}, {model.priority})")
+
+
+def literal_text(value) -> str:
+    return _text(str(value))
+
+
+def _sms_helper(writer: _Writer, model: Model, task: Task) -> None:
+    """SpaceMissionStudio's own modules that the environment needs, made
+    with the app's helpers, which add them to their task (TR-120)."""
+    tag = model.tag
+    rate = 'SCENARIO["sim_settings"]["dynamics_task_rate_s"]'
+    if model.class_name == "MidStepPlanetOrientation":
+        orientations = [m for m in task.models if m.class_name == "MidStepPlanetOrientation"]
+        names = [m.tag.removeprefix("midStepOrientation_") for m in orientations]
+        bodies = [tag.removeprefix(_GRAVITY_PREFIX) for tag in writer.by_module if tag.startswith(_GRAVITY_PREFIX)]
+        if "spice" not in writer.modules.values() or not set(names) <= set(bodies):
+            return
+        writer.imports.add("from spacemissionstudio.engine import planet_rotation")
+        writer.body += ["", _line("# The planet orientation at mid-step for the gravity model "
+                                  "(engine.planet_rotation).")]
+        writer.emit(f"orientations = planet_rotation.attach(sim, {_text(task.name)}, spice, grav_bodies, "
+                    f"{_list(bodies)}, {rate},")
+        writer.emit('                                     exact=SCENARIO["sim_settings"]["integrator"] == "dp87")')
+        for position, other in enumerate(orientations):
+            variable = identifier(other.tag, writer.taken)
+            writer.modules[other.tag] = variable
+            writer.emit(f"{variable} = orientations[{position}]")
+            writer.show_all(other.tag, unread=("planetInMsg",))
+        for name in names:
+            planet = writer.by_module.get(_GRAVITY_PREFIX + name, {}).get("planetBodyInMsg")
+            if planet is not None:
+                writer.show(planet, read=False)
+    elif model.class_name == "MidStepState":
+        spacecraft_tag = tag.removeprefix("midStepState_")
+        if spacecraft_tag not in writer.modules:
+            return
+        writer.imports.add("from spacemissionstudio.engine import mid_step")
+        variable = identifier(tag, writer.taken)
+        writer.modules[tag] = variable
+        writer.body.append("")
+        writer.emit(f"{variable} = mid_step.attach(sim, {_text(task.name)}, {_text(spacecraft_tag)}, "
+                    f"{writer.modules[spacecraft_tag]}.scStateOutMsg, {rate}, {writer.central_body()}.mu)",
+                    "engine.mid_step: the state at mid-step for the environment")
+        writer.show_all(tag, unread=("scStateInMsg",))
+    elif model.class_name == "GeodeticProxy":
+        spacecraft_tag = tag.removeprefix("geodeticProxy_")
+        atmosphere = next((t for t, m in writer.classes.items() if m in _ATMOSPHERES and t in writer.modules), None)
+        if spacecraft_tag not in writer.modules or atmosphere is None:
+            return
+        writer.imports.add("from spacemissionstudio.engine import geodetic_atmosphere")
+        central = writer.central_name()
+        orientation = writer.modules.get(f"midStepOrientation_{central}")
+        planet = (f"{orientation}.planetOutMsg" if orientation
+                  else f"spice.planetStateOutMsgs[{writer.body_index(central)}]")
+        variable = identifier(tag, writer.taken)
+        writer.modules[tag] = variable
+        writer.body.append("")
+        writer.emit(f"{variable} = geodetic_atmosphere.attach(sim, {_text(task.name)}, {_text(spacecraft_tag)}, "
+                    f"{_environment_state(writer, spacecraft_tag)},",
+                    "engine.geodetic_atmosphere: the density at the WGS-84 altitude")
+        writer.emit(f"    {planet}, {writer.modules[atmosphere]}.planetRadius)")
+        writer.show_all(tag)
+
+
+_ATMOSPHERES = ("MsisAtmosphere", "ExponentialAtmosphere", "TabularAtmosphere")
+
+
+def earth_orientation_kernels(scenario) -> list:
+    """The installed IERS Earth orientation kernels that cover the run of
+    ``scenario``, combined file first, as the app's build loads them
+    (``engine.earth_orientation``)."""
+    from datetime import UTC, timedelta
+
+    from ..schema.epochs import parse_epoch_utc
+    from . import earth_orientation
+
+    start = parse_epoch_utc(scenario.epoch_utc)
+    if start.tzinfo is not None:
+        start = start.astimezone(UTC).replace(tzinfo=None)
+    end = start + timedelta(days=scenario.sim_settings.duration_days)
+    return list(earth_orientation.covering(earth_orientation.installed(), start, end))
+
+
+def unit_vector(values) -> list[float]:
+    """``values`` as a unit vector, as the app's build gives a facet its
+    normal (``engine.service._unit_vector``)."""
+    from .service import _unit_vector
+
+    return _unit_vector(values)
+
+
+def _messages(writer: _Writer) -> None:
+    """The messages between the modules of the calls, from the journal:
+    first each call that adds an input (a spacecraft or a planet given to
+    a shared module), in the order of the build, then each subscription."""
+    adds, subscriptions = [], []
+    for entry in writer.entries:
+        target = writer.modules.get(entry.module)
+        if target is None or entry.module.startswith(_GRAVITY_PREFIX) or id(entry) in writer.shown:
+            continue
+        if not _is_link(entry) and entry.attribute != "addPlanetToModel":
+            continue
+        match = re.match(r"^(\w+)\[(?:i|\d+)\]$", entry.attribute)
+        if match or isinstance(entry.value, list) or entry.attribute == "addPlanetToModel":
+            adds.append((entry, target, match))
+        else:
+            subscriptions.append((entry, target))
+    lines = []
+    for entry, target, match in adds:
+        if entry.attribute == "addPlanetToModel":
+            writer.show(entry, read=False)  # the planetInMsgs entry of the same module gives the messages
+            continue
+        if match:
+            method = _ADD_METHODS.get(match.group(1))
+            source = _source(writer, entry.value)
+            if method is None or source is None:
+                continue
+            if match.group(1) in ("scStateInMsgs", "positionInMsgs") and entry.value.endswith(".scStateOutMsg"):
+                spacecraft_tag = entry.value.rsplit(".", 1)[0]
+                if spacecraft_tag in writer.spacecraft_tags and entry.module_class in _ENVIRONMENT_READERS:
+                    source = _environment_state(writer, spacecraft_tag)
+            lines.append(_line(f"{target}.{method}({source})", entry.detail))
+            writer.show(entry, read=False)
+        else:
+            sources = [_source(writer, item) for item in entry.value]
+            if any(source is None for source in sources):
+                continue
+            if entry.attribute == "planetInMsgs":
+                lines += [_line(f"{target}.addPlanetToModel({source})") for source in sources]
+            elif len(sources) > 3 and all(source.endswith(f"[{k}]") and source[:-len(f"[{k}]")] ==
+                                          sources[0][:-3] for k, source in enumerate(sources)):
+                lines.append(_line(f"for k in range({len(sources)}):", entry.detail))
+                lines.append(_line(f"    {target}.{entry.attribute}[k].subscribeTo({sources[0][:-3]}[k])"))
+            else:
+                lines += [_line(f"{target}.{entry.attribute}[{k}].subscribeTo({source})")
+                          for k, source in enumerate(sources)]
+            writer.show(entry, read=False)
+    for entry, target in subscriptions:
+        source = _source(writer, entry.value)
+        if source is None:
+            continue
+        lines.append(_line(f"{target}.{entry.attribute}.subscribeTo({source})", entry.detail))
+        writer.show(entry, read=False)
+    if lines:
+        writer.body += ["", _line("# The messages between the modules (each one is in the build journal).")]
+        writer.body += lines
+
+
+# The methods that add a spacecraft to a shared module, by the input they fill.
+_ADD_METHODS = {"scStateInMsgs": "addSpacecraftToModel", "positionInMsgs": "addSpacecraftToModel"}
+
+# The modules that read a spacecraft's environment state (at mid-step with dp87 and rkf78).
+_ENVIRONMENT_READERS = ("Eclipse", "ZeroWindModel")
+
+_EFFECTORS = ("DragDynamicEffector", "FacetDragDynamicEffector", "RadiationPressure", "FacetSRPDynamicEffector",
+              "GravityGradientEffector")
+_ENVIRONMENT = ("Eclipse", "ZeroWindModel", "MsisAtmosphere", "ExponentialAtmosphere", "TabularAtmosphere",
+                "SpaceWeatherData")
+_SMS_HELPERS = ("MidStepPlanetOrientation", "MidStepState", "GeodeticProxy")
+
+
+_MODULE_WRITERS = {
+    "Spacecraft": _spacecraft,
+    "SpiceInterface": _spice,
+    **{name: _effector for name in _EFFECTORS},
+    **{name: _environment for name in _ENVIRONMENT},
+    **{name: _sms_helper for name in _SMS_HELPERS},
+}
+
+
 # -- the check ---------------------------------------------------------------
 
 
@@ -661,6 +1048,7 @@ class CheckReport:
 
     checked: int = 0
     unread: int = 0
+    connections: int = 0
     differences: list[str] = field(default_factory=list)
     not_shown: int = 0
     modules_not_shown: list[str] = field(default_factory=list)
@@ -675,7 +1063,8 @@ class CheckReport:
             head = (f"The Basilisk calls of the script differ from the app's build in "
                     f"{len(self.differences)} place(s).")
         else:
-            head = f"The Basilisk calls of the script match the app's build: {self.checked} values checked."
+            head = (f"The Basilisk calls of the script match the app's build: {self.checked} values and "
+                    f"{self.connections} message connections checked.")
             if self.unread:
                 head += f" {self.unread} calls cannot be read back and were not compared."
         if self.not_shown:
@@ -735,6 +1124,13 @@ def check_build(built: Built, scenario, base_dir=None, service=None) -> CheckRep
         report.checked += 1
         try:
             found = _read(entry, built, script_tasks)
+        except AttributeError:
+            if entry.source == build_journal.BASILISK_DEFAULT:  # a default the module does not give back
+                report.checked -= 1
+                report.unread += 1
+                continue
+            report.differences.append(f"{entry.module} {entry.attribute}: the script's module has no such attribute")
+            continue
         except LookupError as error:
             report.differences.append(f"{entry.module} {entry.attribute}: {error}")
             continue
@@ -742,7 +1138,42 @@ def check_build(built: Built, scenario, base_dir=None, service=None) -> CheckRep
             report.differences.append(f"{entry.module} {entry.attribute}: the script sets {found!r}, "
                                       f"the app {entry.value!r} ({entry.detail})")
     report.modules_not_shown = list(not_shown)
+    _compare_connections(service.scSim, built, report)
     return report
+
+
+def _compare_connections(app_sim, built: Built, report: CheckReport) -> None:
+    """Compare the message connections between the script's modules with
+    the app's (Basilisk's connection graph, ``engine.pipeline``)."""
+    from . import pipeline
+
+    try:
+        app, script = pipeline.snapshot(app_sim), pipeline.snapshot(built.sim)
+    except Exception:  # noqa: BLE001 -- a Basilisk without the graph: nothing to compare
+        return
+    tags = {_path(module, "ModelTag") for module in built.modules.values() if hasattr(module, "ModelTag")}
+
+    def edges(found: dict) -> set[tuple]:
+        modules = found.get("modules", {})
+        result = set()
+        for connection in found.get("connections", ()):
+            (source, out), (target, into) = connection["source"], connection["target"]
+            source_tag, target_tag = modules[source]["tag"], modules[target]["tag"]
+            # Basilisk's graph does not always list a connection from or to a Python module (decision
+            # TR-122): only connections between compiled modules are compared.
+            if any(modules[key].get("class_module", "").startswith("spacemissionstudio")
+                   for key in (source, target)):
+                continue
+            if source_tag in tags and target_tag in tags:
+                result.add((source_tag, out, target_tag, into))
+        return result
+
+    app_edges, script_edges = edges(app), edges(script)
+    for source, out, target, into in sorted(app_edges - script_edges):
+        report.differences.append(f"message {source}.{out} -> {target}.{into}: the app connects it, the script not")
+    for source, out, target, into in sorted(script_edges - app_edges):
+        report.differences.append(f"message {source}.{out} -> {target}.{into}: the script connects it, the app not")
+    report.connections = len(script_edges & app_edges)
 
 
 def _compare_layout(app: tuple[Process, ...], script: tuple[Process, ...], tags: set[str],
