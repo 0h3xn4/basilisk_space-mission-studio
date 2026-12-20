@@ -105,8 +105,8 @@ def earth_fixed_dcm(epoch_utc: str, times_s, end_s: float | None = None) -> np.n
     grid = np.arange(first, last + _C2I_GRID_S, _C2I_GRID_S)  # [s]
     if grid[-1] < last:
         grid = np.append(grid, last)
-    c2i = np.asarray(erfa.c2i06a(np.full(len(grid), 2451545.0), grid / 86400.0), dtype=float).reshape(-1, 9)
-    c2i = np.column_stack([np.interp(tt_s, grid, c2i[:, k]) for k in range(9)]).reshape(-1, 3, 3)
+    c2i_grid = np.asarray(erfa.c2i06a(np.full(len(grid), 2451545.0), grid / 86400.0), dtype=float).reshape(-1, 9)
+    c2i = np.column_stack([np.interp(tt_s, grid, c2i_grid[:, k]) for k in range(9)]).reshape(-1, 3, 3)
     era = np.asarray(erfa.era00(np.full(len(ut1_s), 2451545.0), ut1_s / 86400.0), dtype=float)  # [rad]
     cos, sin = np.cos(era), np.sin(era)
     r3 = np.zeros((len(era), 3, 3))
