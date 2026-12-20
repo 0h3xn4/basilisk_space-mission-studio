@@ -559,10 +559,11 @@ def test_setting_a_results_parameter_changes_how_a_run_is_read(name):
 
 # -- every dynamics parameter changes what it says it changes ---------------------------------
 
-def _orbit_run(configuration, drag=True, altitude_km=400.0, **settings):
-    """Half a day of a circular orbit (400 km), orbit only, 60 s steps: the
-    chunks the run executes in (its re-entry checks), its last position [m]
-    and its warnings."""
+def _orbit_run(configuration, drag=True, altitude_km=400.0, integrator="rkf45", step_s=60.0, **settings):
+    """Half a day of a circular orbit (400 km), orbit only, 60 s steps
+    (``integrator`` and ``step_s`` change them): the chunks the run
+    executes in (its re-entry checks), its last position [m] and its
+    warnings."""
     from spacemissionstudio.engine.service import SimulationService
     from spacemissionstudio.schema.scenario import SimSettings, SpaceWeatherConfig
 
@@ -573,8 +574,8 @@ def _orbit_run(configuration, drag=True, altitude_km=400.0, **settings):
     scenario = Scenario(name="d", epoch_utc="2030-01-01T00:00:00", simulation_mode="orbit_only",
                         spacecraft=[spacecraft], gravity=GravityConfig(central_body="earth"),
                         space_weather=SpaceWeatherConfig(atmosphere_model="exponential"),
-                        sim_settings=SimSettings(duration_days=0.5, dynamics_task_rate_s=60.0,  # [day], [s]
-                                                 integrator="rkf45", **settings))
+                        sim_settings=SimSettings(duration_days=0.5, dynamics_task_rate_s=step_s,  # [day], [s]
+                                                 integrator=integrator, **settings))
     scenario.validate()
     scenario.configuration = configuration
     service = SimulationService(scenario)
@@ -598,6 +599,11 @@ _NEAR = {"dynamics.reentry_near_perigee_km": 500.0}  # [km] above the 400 km orb
 _DYNAMICS_CASES = {
     "dynamics.integrator_relative_tolerance": (1e-4, lambda c: _orbit_run(c)[1]),
     "dynamics.integrator_absolute_tolerance": (1e-2, lambda c: _orbit_run(c)[1]),
+    # dp87 at a 600 s step, where its error control splits the step (at 60 s one substep meets either tolerance).
+    "dynamics.prince_dormand_relative_tolerance": (1e-4, lambda c: _orbit_run(c, integrator="dp87",
+                                                                              step_s=600.0)[1]),  # [s]
+    "dynamics.prince_dormand_absolute_tolerance": (1e-2, lambda c: _orbit_run(c, integrator="dp87",
+                                                                              step_s=600.0)[1]),  # [s]
     "dynamics.reentry_check_s": (3600.0, lambda c: _orbit_run(c)[0]),
     "dynamics.reentry_altitude_km": (290.0, lambda c: [w for w in _orbit_run(c, altitude_km=280.0)[2]
                                                        if "re-entered" in w]),
@@ -1390,6 +1396,11 @@ def _rk2_step(scenario):
     scenario.sim_settings.dynamics_task_rate_s = 0.05  # [s] above the 0.03 s default limit
 
 
+def _dp87_step(scenario):
+    scenario.sim_settings.integrator = "dp87"
+    scenario.sim_settings.dynamics_task_rate_s = 300.0  # [s] below the 600 s default limit
+
+
 def _sun_sensor_off_axis(scenario):
     import math
 
@@ -1419,6 +1430,7 @@ _CHECK_CASES = {
     "checks.long_step_s": (200.0, lambda c: _check_warnings(c, "01", _long_step)),
     "checks.long_step_libration_s": (300.0, lambda c: _check_warnings(c, "50")),
     "checks.long_step_rk2_s": (0.1, lambda c: _check_warnings(c, "01", _rk2_step)),
+    "checks.long_step_prince_dormand_s": (200.0, lambda c: _check_warnings(c, "01", _dp87_step)),
     "checks.late_first_pass_fraction": (0.9, lambda c: _check_warnings(c, "19", _late_pass)),
     "checks.css_facing_min_cosine": (0.3, lambda c: _check_warnings(c, "07", _sun_sensor_off_axis)),
 }

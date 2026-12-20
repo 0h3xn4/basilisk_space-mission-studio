@@ -535,7 +535,7 @@
   "mount": "where it sits on the 3D model; written only when set"
  },
  "SimSettings": {
-  "integrator": "see SUPPORTED_INTEGRATORS",
+  "integrator": "see SUPPORTED_INTEGRATORS; \"dp87\" since schema 16",
   "record_interval_s": "[s] How often results are recorded; 0 = every dynamics step. Long runs need this: a 5-year run at a 30 s step is ~5 million samples per series. Controller burn flags record \"fired since the last sample\", so short burns still show; positions, angles and access flags are snapshots, so anything shorter than this (e.g. a ground-station pass) can fall between two samples.",
   "seed": "The run's random seed. Every model with a random generator (sensor noise, navigation error, faults) gets its own seed derived from this one and its name (engine.seeds.assign_rng_seeds), so two sensors never draw the same noise, and the same scenario gives the same run. Change it for another realisation of the noise."
  },

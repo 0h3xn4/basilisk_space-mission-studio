@@ -456,7 +456,9 @@ class PropagationSetupDialog(QDialog):
             "simple, lower-order fixed-step methods: a one-day LEO orbit was 130 km off with rk2 at a "
             "10 s step and 1 km at 1 s, and thousands of km off with euler at any step. 'rkf45'/'rkf78' "
             "are higher-order Runge-Kutta-Fehlberg methods – accurate to centimetres at 10 s, the right "
-            "choice for an orbit (rkf78 is this app's own default)."
+            "choice for an orbit (rkf78 is this app's own default). 'dp87' (Prince-Dormand 8(7), orbit-only "
+            "runs) keeps the orbit at a 300 s step, for runs of months to years: thirty days in a 700 km "
+            "orbit were 479 m off at 300 s, against 3.5 km with rkf78 at 60 s."
         )
         form.addRow("Integrator", self.integrator_combo)
         # The fixed-step integrators' accuracy at this step (audit SIM-01), as in Problems.

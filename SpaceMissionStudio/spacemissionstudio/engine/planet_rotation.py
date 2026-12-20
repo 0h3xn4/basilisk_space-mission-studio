@@ -48,6 +48,8 @@ unmodified SPICE message.
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 from Basilisk.architecture import messaging, sysModel
 
@@ -61,16 +63,45 @@ def _nearest_rotation(matrix: np.ndarray) -> np.ndarray:
     return 1.5 * matrix - 0.5 * matrix @ matrix.T @ matrix
 
 
+def rotated(matrix: np.ndarray, rate: np.ndarray, shift_s: float) -> np.ndarray:
+    """The orientation ``matrix`` (a J2000-to-fixed DCM) moved by
+    ``shift_s`` along its rate ``rate`` (its time derivative): an exact
+    rotation about the spin axis by the angle ``omega * shift_s``, with the
+    rate taken as constant over the shift.
+
+    The one-step :func:`_nearest_rotation` of the linear extrapolation is
+    exact to the square of the step's angle only: at a 1800 s step it left
+    a stretch of about 1e-5, which a two-body day turned into 8.6 km. A
+    long step (the Prince-Dormand integrator, decision LRI-2) needs this
+    one instead."""
+    # dcm_dot = -[omega x] dcm, so [omega x] = -dcm_dot dcm^T (omega in the fixed frame).
+    skew = -rate @ matrix.T
+    omega = 0.5 * np.array([skew[2, 1] - skew[1, 2], skew[0, 2] - skew[2, 0], skew[1, 0] - skew[0, 1]])
+    speed = float(np.linalg.norm(omega))  # [rad/s]
+    if speed == 0.0:
+        return matrix
+    axis = omega / speed
+    angle = -speed * shift_s  # [rad] the frame turns by -omega t about its axis
+    cross = np.array([[0.0, -axis[2], axis[1]], [axis[2], 0.0, -axis[0]], [-axis[1], axis[0], 0.0]])
+    turn = np.eye(3) + math.sin(angle) * cross + (1.0 - math.cos(angle)) * (cross @ cross)
+    return turn @ matrix
+
+
 class MidStepPlanetOrientation(sysModel.SysModel):
     """Copies a ``SpicePlanetStateMsg`` with ``J20002Pfix`` moved to the
-    middle of the integration step and ``J20002Pfix_dot`` set to zero."""
+    middle of the integration step and ``J20002Pfix_dot`` set to zero.
+    ``exact`` turns the orientation by its rate (:func:`rotated`) instead
+    of re-orthonormalising its linear extrapolation once; the dp87
+    integrator uses it, the others keep the one step, so their results do
+    not change (decision LRI-2)."""
 
-    def __init__(self, name: str, step_s: float):
+    def __init__(self, name: str, step_s: float, exact: bool = False):
         super().__init__()
         self.ModelTag = name
         self.planetInMsg = messaging.SpicePlanetStateMsgReader()
         self.planetOutMsg = messaging.SpicePlanetStateMsg()
         self.shift_s = -0.5 * step_s  # [s] middle of the step that ends at the message time
+        self.exact = exact
 
     def Reset(self, CurrentSimNanos):
         if self.planetInMsg.isWritten():
@@ -85,7 +116,7 @@ class MidStepPlanetOrientation(sysModel.SysModel):
         dcm = np.array(source.J20002Pfix)
         dcm_dot = np.array(source.J20002Pfix_dot)
         if dcm_dot.any():
-            dcm = _nearest_rotation(dcm + dcm_dot * self.shift_s)
+            dcm = rotated(dcm, dcm_dot, self.shift_s) if self.exact else _nearest_rotation(dcm + dcm_dot * self.shift_s)
         payload.J20002Pfix = dcm.tolist()
         payload.J20002Pfix_dot = np.zeros((3, 3)).tolist()
         self.planetOutMsg.write(payload, CurrentSimNanos, self.moduleID)
@@ -113,14 +144,16 @@ class RenamedPlanetState(sysModel.SysModel):
         self.planetOutMsg.write(payload, CurrentSimNanos, self.moduleID)
 
 
-def attach(sim, task_name: str, spice_object, grav_bodies: dict, body_names, step_s: float) -> list:
+def attach(sim, task_name: str, spice_object, grav_bodies: dict, body_names, step_s: float,
+           exact: bool = False) -> list:
     """Insert one :class:`MidStepPlanetOrientation` per gravity body and
-    subscribe the body to it. Returns the modules (kept alive by the caller)."""
+    subscribe the body to it (``exact``: see the class). Returns the
+    modules (kept alive by the caller)."""
     modules = []
     for index, name in enumerate(body_names):
         if name not in grav_bodies:
             continue
-        module = MidStepPlanetOrientation(f"midStepOrientation_{name}", step_s)
+        module = MidStepPlanetOrientation(f"midStepOrientation_{name}", step_s, exact)
         module.planetInMsg.subscribeTo(spice_object.planetStateOutMsgs[index])
         sim.AddModelToTask(task_name, module, PRIORITY)
         grav_bodies[name].planetBodyInMsg.subscribeTo(module.planetOutMsg)

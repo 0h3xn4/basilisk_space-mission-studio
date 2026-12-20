@@ -11,7 +11,8 @@ runs:
   and the build journal of their settings.
 
 **Code:** `spacemissionstudio/engine/service.py`, `engine/results.py`,
-`engine/shadows.py`.
+`engine/shadows.py`, `engine/integrators.py`, `engine/mid_step.py`,
+`engine/planet_rotation.py`.
 
 **How to set the integrator and the step:** the User Manual, chapter 12
 (the scenario pages), **Environment**.
@@ -48,6 +49,76 @@ Basilisk's:
   `integrator_absolute_tolerance` (1e-8, in the state's own unit: m, m/s,
   rad, ...).
 
+- **Prince-Dormand 8(7) (`dp87`, orbit-only runs, schema 16)** is the
+  integrator for long runs. It is the 13-stage embedded pair RK8(7)13M
+  of Prince and Dormand (Journal of Computational and Applied
+  Mathematics 7(1), 1981). It keeps an 8th-order solution, and a 7th-order one estimates the
+  error.
+
+  Basilisk 2.12 runs it with its own generic class,
+  `svIntegratorAdaptiveRungeKutta`. The app gives it only the table
+  (`engine/integrators.py`, decision LRI-1). Its tolerances are its own
+  parameters: `prince_dormand_relative_tolerance` (1e-12) and
+  `prince_dormand_absolute_tolerance` (1e-8).
+
+  RKF78 is also an 8(7) pair, but its error estimate belongs to the
+  7th-order solution. A test ran ten two-body days at 7000 km with a
+  600 s step and a relative tolerance of 1e-12. Against Kepler's
+  solution, RKF78 was 20 m off and Prince-Dormand 0.40 m off, in the
+  same time.
+
+**Long steps with dp87 (decision LRI-2).** The dynamics task runs at
+`t`, and Basilisk then integrates from `t - h` to `t`. The models
+before the spacecraft on the task hold their output for the step. With
+a long step, three of them move the orbit:
+
+- *The planet orientation.* The gravity model reads the orientation at
+  mid-step (`engine/planet_rotation.py`). For rkf45 and rkf78 it is a
+  linear extrapolation, made orthonormal by one Newton step. This
+  leaves a small stretch, about `(omega h / 2)^4`. At an 1800 s step
+  it made a two-body day 8.6 km wrong.
+
+  For dp87 the orientation turns
+  exactly about the spin axis (`planet_rotation.rotated`). A two-body
+  day is then within 0.5 m at 600 s and at 1800 s.
+- *The eclipse and the air density.* They come from the state of
+  `t - h`, so they lag the orbit by half a step. The lag is a bias: the
+  eclipse arc moves along the orbit, and the work of SRP and drag
+  changes in one direction. For dp87, three models read the state moved
+  half a step forward on a Kepler orbit (`engine/mid_step.py`). They are
+  the eclipse model, the atmosphere's geodetic proxy and the wind model.
+  The held value then belongs to the middle of the step.
+
+A test ran thirty days in a 700 km Sun-synchronous orbit. It had
+degree-8 gravity, drag at the 95th percentile, SRP, the Sun and the
+Moon. The table gives the largest position difference from dp87 at a
+10 s step:
+
+| Integrator | Step | Off after 30 days | Run time per simulated day |
+|---|---|---|---|
+| rkf78 | 10 s | 585 m | 2.7 s |
+| rkf78 | 60 s | 3.5 km | 0.46 s |
+| dp87 | 120 s | 58 m | 0.32 s |
+| dp87 | 300 s | 479 m | 0.19 s |
+| dp87 | 600 s | 1.4 km | 0.12 s |
+| dp87 | 900 s | 10.9 km | 0.10 s |
+
+Ten years of the same orbit ran four at once on a 4-CPU container.
+dp87 took 13.5 min at 300 s and 9.0 min at 600 s; rkf78 at 60 s took
+29 min. The reference was dp87 at 60 s; its semi-major axis decays
+33.5 km in the ten years. dp87 at 300 s was 4.4 km off along the orbit
+after one year. At the end its semi-major axis was 0.2 km off (at
+600 s: 8.0 km and 0.8 km). rkf78 at 60 s was 499 km off along the orbit
+after one year: the half-step lag of its eclipse and density adds up.
+
+The pre-run checks flag dp87 above `checks.long_step_prince_dormand_s`
+(600 s). rkf45 and rkf78 keep the one-step orientation and the
+start-of-step environment, so their results do not change.
+
+dp87 is refused for full-attitude runs (decision LRI-4). The attitude
+controllers and sensors run once per dynamics step, so a long step
+would skip them.
+
 **Why 1e-10:**
 
 - Basilisk's own default relative tolerance, 1e-4, lets a long step pass
@@ -65,7 +136,8 @@ Basilisk's:
   drains about 14 g, not 0.3 g.
 
 The run's `provenance.json` records the tolerances that it used
-(`integrator_relative_tolerance`, `integrator_absolute_tolerance`).
+(`integrator_relative_tolerance`, `integrator_absolute_tolerance`; with
+dp87 the values of its own two parameters).
 
 **Recording.** Results are recorded on dynamics steps only. So the
 run rounds `sim_settings.record_interval_s` up to whole steps: 45 s at
@@ -296,6 +368,8 @@ Each rule is a named parameter, `dynamics.<name>`.
 |---|---|---|---|---|
 | `integrator_relative_tolerance` | 1e-10 | [-] | The adaptive integrators' relative tolerance | SpaceMissionStudio's own choice (audit E3) |
 | `integrator_absolute_tolerance` | 1e-8 | [m, m/s, rad] | Their absolute tolerance, one value for every state | Basilisk's default |
+| `prince_dormand_relative_tolerance` | 1e-12 | [-] | The relative tolerance of dp87 (Prince-Dormand 8(7)) | SpaceMissionStudio's measurement (decision LRI-3): ten two-body days at a 600 s step were 24 m off Kepler at 1e-10 and 0.40 m at 1e-12, for about 1.5 times the work |
+| `prince_dormand_absolute_tolerance` | 1e-8 | [m, m/s] | Its absolute tolerance, one value for every state | Basilisk's default |
 | `reentry_altitude_km` | 100 | [km] | The altitude below which a run counts a spacecraft as re-entered | SpaceMissionStudio's own choice |
 | `shadowing_bodies` | `central_body` | [-] | The bodies that shadow a spacecraft from the Sun (above) | SpaceMissionStudio's own choice |
 | `reentry_check_s` | 21 600 | [s] | The re-entry check's interval while perigees are high | SpaceMissionStudio's own choice |

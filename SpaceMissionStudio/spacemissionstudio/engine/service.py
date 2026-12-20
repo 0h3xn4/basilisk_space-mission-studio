@@ -85,10 +85,11 @@ from ..schema.epochs import parse_epoch_utc
 from .. import __version__ as _SPACEMISSIONSTUDIO_VERSION
 from .. import constants, dependencies, output_provenance, plugins
 from ..config import models as model_registry, registry
-from ..schema.scenario import (ALBEDO_MAPS, PLANETARY_EPHEMERIS_SPAN, SMALL_BODY_EPHEMERIS_SPAN, Scenario,
+from ..schema.scenario import (ALBEDO_MAPS, INTEGRATOR_TOLERANCE_PARAMETERS, PLANETARY_EPHEMERIS_SPAN, SMALL_BODY_EPHEMERIS_SPAN, Scenario,
                                import_records, preset_records)
 from . import (atmosphere_tables, attitude_timeline, build_journal, data_handling, disturbance_recorder, earth_orientation, effective_config, environment_models, formation_control, frames, fsw,
-               gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, kernels, landmark_navigation, libration_series, lineage, link_budget, links, long_run,
+               gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, integrators, kernels, landmark_navigation, libration_series, lineage, link_budget, links, long_run,
+               mid_step,
                optical_navigation, orbit_maintenance, pipeline, pipeline_export, planet_rotation, polyhedron, roe_formation, seeds,
                shadows, small_bodies, solar_arrays, solar_degradation, time_system, tle)
 from .attitude_timeline import AttitudeTimelineReference
@@ -109,6 +110,9 @@ _INTEGRATORS = {
     "rk2": svIntegrators.svIntegratorRK2,
     "rkf45": svIntegrators.svIntegratorRKF45,
     "rkf78": svIntegrators.svIntegratorRKF78,
+    # Prince-Dormand 8(7): Basilisk's generic embedded Runge-Kutta class with
+    # the Prince-Dormand table (engine.integrators, decision LRI-1).
+    integrators.NAME: integrators.prince_dormand_87,
 }
 
 # Error tolerances of the adaptive integrators (rkf45, rkf78). Basilisk's
@@ -137,25 +141,30 @@ def _integrator(integrator_cls, sc_object, scenario=None):
     The build journal gets the class on ``sc_object`` as ``integrator``,
     and the tolerances as ``integrator.relTol`` and ``integrator.absTol``."""
     integrator = integrator_cls(sc_object)
-    build_journal.record(sc_object, "integrator", integrator_cls.__name__, build_journal.FIELD,
-                         "sim_settings.integrator")
+    dp87 = integrator_cls is integrators.prince_dormand_87
+    build_journal.record(sc_object, "integrator", integrators.JOURNAL_NAME if dp87 else integrator_cls.__name__,
+                         build_journal.FIELD, "sim_settings.integrator")
     if hasattr(integrator, "setRelativeTolerance"):
-        relative, absolute = integrator_tolerances("rkf78", scenario)
+        name = integrators.NAME if dp87 else "rkf78"
+        relative, absolute = integrator_tolerances(name, scenario)
+        parameters = INTEGRATOR_TOLERANCE_PARAMETERS[name]
         integrator.setRelativeTolerance(relative)
         integrator.setAbsoluteTolerance(absolute)
         build_journal.record(sc_object, "integrator.relTol", relative, build_journal.PARAMETER,
-                             "dynamics.integrator_relative_tolerance")
+                             f"dynamics.{parameters[0]}")
         build_journal.record(sc_object, "integrator.absTol", absolute, build_journal.PARAMETER,
-                             "dynamics.integrator_absolute_tolerance")
+                             f"dynamics.{parameters[1]}")
     return integrator
 
 
 def integrator_tolerances(integrator: str, scenario=None) -> tuple[float | None, float | None]:
     """``(relative, absolute)`` tolerance a run of ``scenario`` with
     ``integrator`` uses; ``(None, None)`` for the fixed-step ones."""
-    if integrator in ("rkf45", "rkf78"):
-        return rule("integrator_relative_tolerance", scenario), rule("integrator_absolute_tolerance", scenario)
-    return None, None
+    parameters = INTEGRATOR_TOLERANCE_PARAMETERS.get(integrator)
+    if parameters is None:
+        return None, None
+    return rule(parameters[0], scenario), rule(parameters[1], scenario)
+
 
 
 # SimulationService.run_live()'s default chunk count when live_step_s isn't
@@ -1132,6 +1141,7 @@ class SimulationService:
         self._rng_seeds: dict[str, int] = {}  # each model's derived RNGSeed, for RunProvenance
         self._earth_orientation_notes: list[str] = []
         self._geodetic_proxies: list = []
+        self._mid_step_states: dict = {}  # {spacecraft name: engine.mid_step.MidStepState}, dp87 only
         self.earth_frame = "IAU_EARTH"
         self._run_started_utc: str | None = None  # set by build() -- see RunProvenance
         # Set below, during gravity setup, only when a real J2 term is
@@ -1543,7 +1553,7 @@ class SimulationService:
         # Basilisk's linear extrapolation of it (engine.planet_rotation).
         self._planet_orientation_modules = planet_rotation.attach(
             self.scSim, dyn_task_name, self.spice_object, grav_factory.gravBodies, body_names,
-            sim_settings.dynamics_task_rate_s)
+            sim_settings.dynamics_task_rate_s, exact=sim_settings.integrator == integrators.NAME)
         if build_journal.enabled():
             for orientation in self._planet_orientation_modules:
                 name = orientation.ModelTag.removeprefix("midStepOrientation_")
@@ -2014,6 +2024,38 @@ class SimulationService:
         craft.v_N = v_N
         craft.fsw_inertia = fsw_inertia
 
+    def _environment_state_msg(self, ctx: _BuildContext, sc_config, sc_object):
+        """The spacecraft state message the once-per-step environment
+        (eclipse, atmosphere density and wind) reads: the spacecraft's own,
+        or with the dp87 integrator its state at mid-step
+        (engine.mid_step, decision LRI-2), one copy per spacecraft."""
+        if ctx.sim_settings.integrator != integrators.NAME:
+            return sc_object.scStateOutMsg
+        module = self._mid_step_states.get(sc_config.name)
+        if module is None:
+            if self.mu is None:
+                raise RuntimeError("the mid-step state needs the central body's gravity parameter")
+            module = mid_step.attach(self.scSim, ctx.dyn_task_name, sc_config.name, sc_object.scStateOutMsg,
+                                     ctx.sim_settings.dynamics_task_rate_s, self.mu)
+            self._mid_step_states[sc_config.name] = module
+            if build_journal.enabled():
+                build_journal.record(module, "scStateInMsg", f"{sc_object.ModelTag}.scStateOutMsg",
+                                     build_journal.ENGINE_DEFAULT, "engine.mid_step: the spacecraft state")
+                build_journal.record(module, "shift_s", module.shift_s, build_journal.FIELD,
+                                     "sim_settings.dynamics_task_rate_s (half the step: the state at mid-step)",
+                                     unit="s")
+        return module.scStateOutMsg
+
+    def _mid_step_planet_msg(self, ctx: _BuildContext, central_body_state_out_msg):
+        """The central body's SPICE message for the geodetic proxy: as
+        SPICE writes it, or with dp87 the mid-step copy the gravity model
+        reads (engine.planet_rotation), to match the mid-step state."""
+        if ctx.sim_settings.integrator == integrators.NAME:
+            for module in self._planet_orientation_modules:
+                if module.ModelTag == f"midStepOrientation_{ctx.gravity.central_body}":
+                    return module.planetOutMsg
+        return central_body_state_out_msg
+
     def _build_spacecraft_eclipse(self, ctx: _BuildContext, craft: _SpacecraftBuild) -> None:
         """Add the spacecraft to the eclipse model."""
         dyn_task_name, eclipse_index, eclipse_links = ctx.dyn_task_name, ctx.eclipse_index, ctx.eclipse_links
@@ -2025,14 +2067,15 @@ class SimulationService:
             or any(sensor.kind in ("thermal", "coarse_sun_sensor") for sensor in sc_config.sensors)
         )
         if (needs_eclipse_for_this_sc or self._record_eclipses) and self._eclipse_object is not None:
-            self._eclipse_object.addSpacecraftToModel(sc_object.scStateOutMsg)
+            environment_state_msg = self._environment_state_msg(ctx, sc_config, sc_object)
+            self._eclipse_object.addSpacecraftToModel(environment_state_msg)
             sc_eclipse_out_msg = self._eclipse_object.eclipseOutMsgs[eclipse_index]
             eclipse_link = f"eclipse.eclipseOutMsgs[{eclipse_index}]"
             if self._own_eclipses:  # dynamics.shadowing_bodies: every body's shadow, combined
                 combined = shadows.CombinedEclipse(f"combinedEclipse_{sc_config.name}")
                 combined.add(sc_eclipse_out_msg)
                 for own in self._own_eclipses:
-                    own.addSpacecraftToModel(sc_object.scStateOutMsg)
+                    own.addSpacecraftToModel(environment_state_msg)
                     combined.add(own.eclipseOutMsgs[eclipse_index])
                 self.scSim.AddModelToTask(dyn_task_name, combined, shadows.PRIORITY)
                 self._combined_eclipses.append(combined)
@@ -2294,11 +2337,14 @@ class SimulationService:
             handle.drag_effector = drag_effector  # engine.monte_carlo disperses its coefficient
             # Density at the WGS-84 geodetic altitude and latitude (engine.geodetic_atmosphere);
             # the wind and the drag force use the real state.
-            proxy = geodetic_atmosphere.attach(self.scSim, dyn_task_name, sc_config.name, sc_object.scStateOutMsg,
-                                               central_body_state_out_msg, atmo_module.planetRadius)
+            # With dp87 both read the state and the planet orientation at mid-step (engine.mid_step).
+            environment_state_msg = self._environment_state_msg(ctx, sc_config, sc_object)
+            proxy = geodetic_atmosphere.attach(self.scSim, dyn_task_name, sc_config.name, environment_state_msg,
+                                               self._mid_step_planet_msg(ctx, central_body_state_out_msg),
+                                               atmo_module.planetRadius)
             self._geodetic_proxies.append(proxy)
             atmo_module.addSpacecraftToModel(proxy.scStateOutMsg)
-            wind_model.addSpacecraftToModel(sc_object.scStateOutMsg)
+            wind_model.addSpacecraftToModel(environment_state_msg)
             density_msg = atmo_module.envOutMsgs[drag_index]
             if self.density_scale is not None:  # the density drag reads, scaled (decision MC-37)
                 density_msg = self.density_scale.add(density_msg)
