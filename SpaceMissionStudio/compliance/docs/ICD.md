@@ -148,7 +148,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 17 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 18 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -187,7 +187,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 17,
+  "schema_version": 18,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -227,6 +227,7 @@ The scenario file's `schema_version` is currently 15.
 | 15 | A spacecraft's optional `control_design`: the bandwidth `natural_frequency_hz` [Hz], the `damping_ratio` [-] and the `inertia_axis` (`largest`, `mean` or `smallest` moment of inertia) that its attitude gains `control_params` `K` and `P` were worked out from (K = 4 I w_n^2, P = 2 zeta I w_n). The run applies `K` and `P`, which a file with a design must hold; written only when set (decision GD-1) | 2.30.0 or earlier |
 | 16 | The `sim_settings.integrator` value `dp87`: the Prince-Dormand 8(7) embedded Runge-Kutta integrator (Basilisk's `svIntegratorAdaptiveRungeKutta` with 13 stages), for `simulation_mode` `orbit_only` only; with it the eclipse model and the atmosphere read the spacecraft state at mid-step (decisions LRI-1 to LRI-6) | 2.30.0 or earlier |
 | 17 | The sensor kinds `gnss_receiver` (a fix of the position [m] and velocity [m/s] with noise, held for `update_interval_s`, none above `max_altitude_km` or with the antenna `nHat_B` too far from the zenith), `fine_sun_sensor` (two Sun angles [deg] in its field of view) and `accelerometer` (the acceleration that is not gravity [m/s^2]), and a navigation error's optional `blinded_drift_deg_h` [deg/h], the attitude drift while every star tracker is blinded; written only when set (decisions SEN-1 to SEN-8) | 2.30.0 or earlier |
+| 18 | The `fsw_mode` values `spinStabilised` (spins about `fsw_params['spin_axis_b']` at `spin_rate_rpm` and turns that axis toward an inertial direction or the Sun, with thrusters or an ideal torque) and `momentumBias` (one reaction wheel with a bias speed `Omega` holds pitch on a nadir-pointing spacecraft; magnetic torque rods, if any, steady roll and yaw), and the actuator kind `control_moment_gyro` (Basilisk's VSCMG with velocity steering; at least two, with no other control actuators) (decisions ATM-1 to ATM-8) | 2.30.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 3.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1 or 2

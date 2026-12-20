@@ -568,6 +568,54 @@ CATALOG: list[DeviceCatalogEntry] = [
         procurement_status="RFI - confirm ITAR in writing",
     ),
 
+    # Control moment gyros (schema 18, engine.cmg). Airbus publishes momentum, torque and mass, not the
+    # wheel speed or the gimbal inertia: 6,000 RPM and 0.02 kg*m^2 are ASSUMED (the published momentum stays
+    # exact; the largest gimbal rate is torque / momentum).
+    DeviceCatalogEntry(
+        kind="control_moment_gyro",
+        manufacturer="Airbus Defence and Space",
+        product_name="CMG 15-45S",
+        country="France",
+        source_url="https://www.airbus.com/en/products-services/space/space-equipment/avionics-agile-actuators",
+        itar_free_note="No ITAR statement found; verify the export classification with the manufacturer.",
+        description=(
+            "Control moment gyro for agile medium satellites: 15 N*m*s, 45 N*m, 18.4 kg, 270 x 350 mm, "
+            "25 W at 15 N*m*s, 10 years in LEO; one electronics box drives four."
+        ),
+        params={"gimbal_axis_b": [0.8165, 0.0, 0.5774], "spin_axis_b": [0.0, 1.0, 0.0],
+                "wheel_inertia_kg_m2": 0.0239, "gimbal_inertia_kg_m2": 0.02, "wheel_speed_rpm": 6000.0,
+                "mass_kg": 18.4, "max_gimbal_rate_deg_s": 171.9},
+        notes=(
+            "Published: 15 N*m*s, 45 N*m, 18.4 kg (satnow product page). Assumed: 6,000 RPM, so the wheel "
+            "inertia is 15 / 628.3 = 0.0239 kg*m^2; gimbal inertia 0.02 kg*m^2; largest gimbal rate 45 / 15 "
+            "= 3 rad/s. The axes are a mounting placeholder (one CMG of a pyramid at 54.7 deg)."
+        ),
+        heritage="Flown on Pleiades-class agile Earth observation satellites (manufacturer).",
+        procurement_status="Candidate - ITAR status unknown",
+    ),
+    DeviceCatalogEntry(
+        kind="control_moment_gyro",
+        manufacturer="Airbus Defence and Space",
+        product_name="CMG 40-60S",
+        country="France",
+        source_url="https://www.airbus.com/sites/g/files/jlcbta136/files/2022-10/AVIONICS-CMG40-60S-v6_2022.pdf",
+        itar_free_note="No ITAR statement in the datasheet; verify the export classification with the manufacturer.",
+        description=(
+            "Control moment gyro for large agile satellites: 30 to 40 N*m*s, 60 N*m, 38 kg with its "
+            "electronics (mechanism 32 kg), unlimited gimbal angle, 55 W quasi-static, 10 years in LEO."
+        ),
+        params={"gimbal_axis_b": [0.8165, 0.0, 0.5774], "spin_axis_b": [0.0, 1.0, 0.0],
+                "wheel_inertia_kg_m2": 0.0637, "gimbal_inertia_kg_m2": 0.05, "wheel_speed_rpm": 6000.0,
+                "mass_kg": 32.0, "max_gimbal_rate_deg_s": 85.9},
+        notes=(
+            "Published: 40 N*m*s, 60 N*m, mechanism 32 kg (datasheet v6 2022). Assumed: 6,000 RPM, so the wheel "
+            "inertia is 40 / 628.3 = 0.0637 kg*m^2; gimbal inertia 0.05 kg*m^2; largest gimbal rate 60 / 40 "
+            "= 1.5 rad/s. The axes are a mounting placeholder."
+        ),
+        heritage="Airbus agile-satellite CMG range (manufacturer).",
+        procurement_status="Candidate - ITAR status unknown",
+    ),
+
     # Magnetorquers.
     DeviceCatalogEntry(
         kind="magnetic_torque_rod",

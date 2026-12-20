@@ -1037,6 +1037,19 @@ def _spacecraft_warnings(sc, scenario=None) -> list[str]:
         if not trackers_of(sc):  # engine.blinded_navigation: no tracker can be blinded, so the drift never starts
             warnings.append(Finding(f"{sc.name}: the drift while blinded has no effect -- no star tracker has a "
                                     "mount boresight and an exclusion angle", "navigation.blinding_no_tracker"))
+    gyros = [a.params for a in sc.actuators if a.kind == "control_moment_gyro"]
+    if gyros and scenario is not None:  # engine.cmg: the run refuses a longer step (decision ATM-7)
+        from .cmg import largest_step
+        from .solar_arrays import fsw_inertia_kg_m2
+
+        try:
+            largest = largest_step(gyros, fsw_inertia_kg_m2(sc))
+        except (KeyError, TypeError, ValueError):
+            largest = float("inf")
+        step = float(scenario.sim_settings.dynamics_task_rate_s)
+        if step > largest:
+            warnings.append(Finding(f"{sc.name}: the control moment gyros need a dynamics step of at most "
+                                    f"{largest:.3g} s (it is {step:g} s)", "attitude.cmg_step_too_large"))
     sk = sc.station_keeping
     if sk is not None and not sc.enable_drag and sc.phasing_keeping is None:
         warnings.append(Finding(f"{sc.name}: with drag off its average altitude barely drifts, so the "

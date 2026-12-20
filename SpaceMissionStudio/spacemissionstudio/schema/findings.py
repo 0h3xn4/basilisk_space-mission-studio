@@ -357,6 +357,9 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
          "Without a star tracker with a mount boresight and an exclusion angle the drift never starts.",
          "Give a star tracker a mount with a boresight and Sun, Earth or Moon exclusion angles, or set the drift to "
          "Off."),
+    Rule("attitude.cmg_step_too_large", "Control moment gyros need a short dynamics step.",
+         "The gimbals and the body exchange momentum faster than a longer step can follow; the run stops.",
+         "Set the dynamics step at or below the size the message gives."),
     Rule("sensors.sun_sensor_facing", "A Sun-pointing spacecraft needs a sun sensor facing the Sun-pointing axis.",
          "Otherwise none sees the Sun once pointed.", "Turn a sun sensor's normal toward the axis.",
          parameter="checks.css_facing_min_cosine"),

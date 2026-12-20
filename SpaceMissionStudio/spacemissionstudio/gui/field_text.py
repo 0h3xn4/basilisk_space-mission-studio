@@ -47,7 +47,8 @@ from .workspace_panels import field_label
 #: Device kinds (``SensorConfig.kind``, ``ActuatorConfig.kind``) as the
 #: forms name them: the IDM-CIC import's names, and the thermal sensor.
 DEVICE_KIND_LABELS = {**KIND_LABELS, "thermal": "Thermal sensor", "gnss_receiver": "GNSS receiver",
-                      "fine_sun_sensor": "Fine sun sensor", "accelerometer": "Accelerometer"}
+                      "fine_sun_sensor": "Fine sun sensor", "accelerometer": "Accelerometer",
+                      "control_moment_gyro": "Control moment gyro"}
 #: Guidance modes (``SpacecraftConfig.fsw_mode``): the names the
 #: Overview and the run summaries use.
 GUIDANCE_MODE_LABELS = dict(FSW_MODE_NAMES)

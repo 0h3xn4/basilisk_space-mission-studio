@@ -34,7 +34,7 @@ import re
 
 
 from ..schema.scenario import SMALL_BODY_CENTRAL_BODIES, Scenario
-from . import libration_series, link_budget
+from . import attitude_modes, cmg, libration_series, link_budget
 
 _ELEMENTS = ("semi_major_axis", "eccentricity", "inclination", "raan", "arg_periapsis", "true_anomaly")
 
@@ -82,6 +82,11 @@ def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
             names.append(f"{name}.sun_heading_body_estimated")
         wheels = [a for a in sc.actuators if a.kind == "reaction_wheel"]
         thrusters = [a for a in sc.actuators if a.kind == "thruster"]
+        names += attitude_modes.series_names(name, sc.fsw_mode)  # spinStabilised, momentumBias
+        if sc.fsw_mode == "momentumBias" and any(a.kind == "magnetic_torque_rod" for a in sc.actuators):
+            names.append(f"{name}.mtb_dipole_commanded")
+        if any(a.kind == cmg.KIND for a in sc.actuators):
+            names += [f"{name}.{suffix}" for suffix in cmg.SERIES_SUFFIXES]
         if wheels:
             names.append(f"{name}.rw_speeds")
             names += [f"{name}.actuator.{wheel.name}.motor_temperature" for wheel in wheels
@@ -312,6 +317,11 @@ def device_column_labels(scenario: Scenario | dict) -> dict[str, dict[str, str]]
         named = {f"wheel_{index}": str(wheel) for index, wheel in enumerate(wheels) if wheel}
         if named and _field(sc, "name"):
             labels[f"{_field(sc, 'name')}.rw_speeds"] = named
+        gyros = [_field(a, "name") for a in _field(sc, "actuators") or [] if _field(a, "kind") == "control_moment_gyro"]
+        named = {f"cmg_{index}": str(gyro) for index, gyro in enumerate(gyros) if gyro}
+        if named and _field(sc, "name"):
+            for suffix in ("cmg_gimbal_angles", "cmg_gimbal_rates", "cmg_wheel_speeds"):
+                labels[f"{_field(sc, 'name')}.{suffix}"] = named
     return labels
 
 

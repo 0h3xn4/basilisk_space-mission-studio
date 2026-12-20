@@ -116,8 +116,12 @@ constant.
 ### Attitude, sensors & actuators
 
 - **Flight software:** each `fsw_mode` maps to a real Basilisk FSW module
-  chain (attitude navigation, guidance and control).
-- **Actuation:** idealized or real reaction-wheel actuation.
+  chain (attitude navigation, guidance and control). Two modes have SMS's
+  own controllers. `spinStabilised` holds a spin rate, damps nutation and
+  turns the spin axis. `momentumBias` holds nadir with a biased pitch
+  wheel, and torque rods steady roll and yaw.
+- **Actuation:** idealized, reaction wheels, thrusters or control moment
+  gyros (Basilisk's VSCMG with its velocity steering law).
 - **Sensors:** star tracker, IMU, coarse sun sensor, magnetometer, GNSS
   receiver, fine sun sensor and accelerometer. The magnetometer and the
   GNSS receiver are for Earth only.

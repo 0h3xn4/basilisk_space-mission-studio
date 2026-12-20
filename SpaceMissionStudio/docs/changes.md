@@ -17,6 +17,25 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-20: schema version 18, spin-stabilised and momentum-bias modes and control moment gyros (42 review I42-09, I42-11; decisions ATM-1 to ATM-8)
+
+**No number changes for an existing scenario** (the golden files of
+templates 01 to 50 are byte for byte the same). Schema version 18 adds
+the `fsw_mode` values `spinStabilised` and `momentumBias` and the
+actuator kind `control_moment_gyro`. Each is new and opt-in: a scenario
+without them builds the same modules as before.
+
+- The templates change only on their `schema_version` line, which
+  changes each template's saved text and `scenario_sha256`
+  (`tests/data/scenario_hashes.json` is recorded again, 100 values).
+- Template 32 flown as a spinner (5 rpm about x, started at 3.8 rpm with
+  the axis 90 deg from its target) reaches 4.97 rpm with the axis 2.4 deg
+  from the target in 1.7 h. As a momentum-bias spacecraft started 10 deg
+  off in roll, its roll and yaw error falls to 0.03 deg in 3.6 h. With
+  four CMGs it slews 23 deg and holds within 1e-3 of the commanded MRP.
+- Checked with `tests/test_attitude_modes.py`, `tests/test_golden_outputs.py`
+  and the full suite.
+
 ## 2026-12-20: schema version 17, three more sensors and star tracker blinding in the loop (42 review I42-07, I42-08; decisions SEN-1 to SEN-8)
 
 **No number changes for an existing scenario** (the golden files of

@@ -347,6 +347,78 @@ the true pointing error grows while the trackers are blinded. Series:
 A drift without a star tracker that can be blinded has no effect, and the
 pre-run checks say so (`navigation.blinding_no_tracker`).
 
+## Spin-stabilised and momentum-bias modes
+
+Two `fsw_mode` values have SMS's own controllers instead of
+`mrpFeedback` (schema 18, 42 review I42-09, decisions ATM-1 to ATM-4).
+Their laws are textbook ones (Wertz, chapters 17 and 19; Sidi,
+chapter 7). The control gains do not apply to them.
+
+**`spinStabilised`** (`engine.attitude_modes.SpinController`). The body
+spins about `spin_axis_b` at `spin_rate_rpm`. The commanded torque has
+three parts:
+
+- the spin rate error times the spin-axis inertia, over
+  `spin_rate_time_constant_s`;
+- the rate across the spin axis times the mean transverse inertia, over
+  `nutation_time_constant_s` (nutation damping);
+- the momentum's size over `precession_time_constant_s`, pushing the
+  momentum toward the target: `spin_axis_target_n` or, with
+  `point_spin_axis_at_sun`, the Sun.
+
+Thrusters give the torque through `thrForceMapping`; without actuators
+it is applied ideally. `max_torque_nm` limits its size. Series:
+`<sc>.spin.rate` [rpm], `.axis_error` [deg] (spin axis to target) and
+`.nutation` [deg] (spin axis to momentum).
+
+**`momentumBias`** (`engine.attitude_modes.MomentumBiasController`).
+One reaction wheel holds a bias momentum. Its speed `Omega` [rpm] is the
+bias, and its momentum is kept on the negative orbit normal. The body
+axis `nadir_axis_b` points at the central body.
+
+- **Pitch** (about the wheel axis) is a PD loop on the wheel's motor
+  torque. Its frequency is 1 / `pitch_time_constant_s`, with damping
+  ratio 0.707.
+- **Roll and yaw** are stiff from the bias momentum alone.
+- **With magnetic torque rods,** a wanted torque turns a tilted momentum
+  back (over `roll_yaw_time_constant_s`) and damps nutation (over
+  `nutation_time_constant_s`). It also brings the wheel back to its bias
+  speed (over `wheel_speed_time_constant_s`). The dipole is
+  B x torque / |B|^2, spread over the rods by least squares. All dipoles
+  are scaled down together so that none passes its largest value.
+
+The field is the field model's at the spacecraft, with no magnetometer
+error. Series: `<sc>.momentum_bias.pitch_error` and `.roll_yaw_error`
+[deg], the wheel speed and, with rods, their dipoles.
+
+Checked: on template 32 started 10 deg off in roll, the roll and yaw
+error falls to 0.03 deg in 3.6 h. Pitch stays within 0.5 deg, and the
+wheel returns to its bias speed (`tests/test_attitude_modes.py`).
+
+## Control moment gyros
+
+The actuator kind `control_moment_gyro` builds Basilisk's own chain,
+unchanged (schema 18, I42-11, decisions ATM-5 to ATM-8):
+
+1. `mrpFeedback`, as for reaction wheels, gives the wanted torque.
+2. `vscmgVelocitySteering` turns it into gimbal rates and wheel
+   accelerations (Schaub and Junkins, section 8.8.2). Its weights are
+   the module's documented ones (`W0_s` 200, `W_g` 1, `mu` 1e-9).
+3. `vscmgGimbalRateServo` (gain 1 /s) turns those into motor torques.
+4. `vscmgStateEffector` integrates the balanced wheels in their gimbals.
+
+The gimbals and the body exchange momentum quickly. The coupled mode's
+frequency is about h / sqrt(J_g I_min). A run refuses a dynamics step
+longer than half a radian of it (ATM-7), and the pre-run checks warn
+first (`attitude.cmg_step_too_large`). At two to four radians per step
+the run goes unstable, and near one radian the gimbals drift away from
+their short-step path.
+
+Series: `<sc>.cmg_gimbal_angles` [deg], `.cmg_gimbal_rates` [deg/s],
+`.cmg_wheel_speeds` [rpm] and `.cmg_singularity` [-]. The last is
+det(D1 D1^T) / h_bar^6, the measure that the steering law watches: it
+is near 0 close to a singular gimbal set.
+
 ## Rules and parameters
 
 Each rule is a named parameter: `flight_software.<name>` or

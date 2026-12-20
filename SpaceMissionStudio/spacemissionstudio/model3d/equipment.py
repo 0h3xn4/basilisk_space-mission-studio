@@ -170,6 +170,8 @@ def mounted_items(sc, configuration: str = "deployed") -> list[MountedItem]:
             position, boresight = params.get("rWB_B"), params.get("gsHat_B")
         elif actuator.kind == "magnetic_torque_rod":
             boresight = params.get("gtHat_B")
+        elif actuator.kind == "control_moment_gyro":
+            position, boresight = params.get("position_b"), params.get("gimbal_axis_b")
         if mount is None and actuator.kind != "thruster":
             continue
         placed_position, direction = _place(model, mount, position, boresight, configuration)

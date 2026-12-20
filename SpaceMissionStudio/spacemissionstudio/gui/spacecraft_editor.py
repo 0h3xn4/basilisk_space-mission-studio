@@ -181,6 +181,36 @@ _FSW_MODE_PARAM_SPECS: dict[str, list[_FswParamSpec]] = {
                       label="Pointing axis"),
     ],
     "attitudeTimeline": [],  # its entries are attitude_timeline, edited in gui.attitude_timeline_editor
+    # Schema 18 (engine.attitude_modes): every key optional, its default the example.
+    "spinStabilised": [
+        _FswParamSpec("spin_axis_b", False, [0.0, 0.0, 1.0], "body axis the spacecraft spins about, unit vector "
+                      "[-] – best the axis of largest inertia", label="Spin axis"),
+        _FswParamSpec("spin_rate_rpm", False, 5.0, "spin rate held about the spin axis [rpm]", label="Spin rate"),
+        _FswParamSpec("point_spin_axis_at_sun", False, False, "true: turn the spin axis toward the Sun instead of "
+                      "the inertial target", label="Point the spin axis at the Sun"),
+        _FswParamSpec("spin_axis_target_n", False, [0.0, 0.0, 1.0], "inertial direction for the spin axis, unit "
+                      "vector [-]", label="Spin axis target (inertial)"),
+        _FswParamSpec("precession_time_constant_s", False, 600.0, "time constant of turning the spin axis [s]",
+                      label="Precession time constant"),
+        _FswParamSpec("nutation_time_constant_s", False, 60.0, "time constant of nutation damping [s]",
+                      label="Nutation damping time constant"),
+        _FswParamSpec("spin_rate_time_constant_s", False, 300.0, "time constant of the spin rate control [s]",
+                      label="Spin rate time constant"),
+        _FswParamSpec("max_torque_nm", False, 0.0, "largest commanded torque [N*m] – 0: no limit",
+                      label="Max torque"),
+    ],
+    "momentumBias": [
+        _FswParamSpec("nadir_axis_b", False, [0.0, 0.0, 1.0], "body axis kept toward the central body, unit "
+                      "vector [-] – at right angles to the bias wheel's axis", label="Nadir axis"),
+        _FswParamSpec("pitch_time_constant_s", False, 60.0, "time constant of the wheel's pitch control [s]",
+                      label="Pitch time constant"),
+        _FswParamSpec("roll_yaw_time_constant_s", False, 600.0, "time constant of the torque rods' roll and yaw "
+                      "control [s]", label="Roll/yaw time constant"),
+        _FswParamSpec("nutation_time_constant_s", False, 120.0, "time constant of the torque rods' nutation damping "
+                      "[s]", label="Nutation damping time constant"),
+        _FswParamSpec("wheel_speed_time_constant_s", False, 3000.0, "time constant of the torque rods' hold on the "
+                      "wheel's bias speed [s]", label="Wheel speed hold time constant"),
+    ],
 }
 
 # One line per mode, shown under the mode combo.
@@ -193,6 +223,8 @@ _FSW_MODE_SUMMARIES: dict = {
     "locationPointing": "Points a body axis at a ground station or a celestial body.",
     "attitudeTimeline": "Follows a list of pointing entries, each started at a time or by an event "
                         "(eclipse, a pass, periapsis, apoapsis).",
+    "spinStabilised": "Spins about one axis and turns that axis toward a target, with thrusters or an ideal torque.",
+    "momentumBias": "Holds nadir with one biased wheel for pitch; torque rods, if fitted, steady roll and yaw.",
 }
 
 _TARGET_BODY_CHOICES = ["moon", "sun", "earth", "mars barycenter", "venus", "jupiter barycenter"]
@@ -222,8 +254,9 @@ _CONTROL_PARAM_SPECS: list[_FswParamSpec] = [
 # The modes in the FSW mode field: the single-target modes, then the attitude timeline, which
 # combines them, then target pointing with its own target fields (as SUPPORTED_FSW_MODES, but the
 # timeline before locationPointing).
-_FSW_MODE_ORDER = [m for m in SUPPORTED_FSW_MODES if m not in ("attitudeTimeline", "locationPointing")] + [
-    "attitudeTimeline", "locationPointing"]
+_FSW_MODE_ORDER = [m for m in SUPPORTED_FSW_MODES
+                   if m not in ("attitudeTimeline", "locationPointing", "spinStabilised", "momentumBias")] + [
+    "attitudeTimeline", "locationPointing", "spinStabilised", "momentumBias"]
 
 
 def _fsw_template_params(fsw_mode: str | None) -> dict:

@@ -217,7 +217,7 @@ SUPPORTED_SENSOR_KINDS = ("star_tracker", "imu", "coarse_sun_sensor", "magnetome
                           "fine_sun_sensor", "accelerometer")
 #: The sensor kinds schema 17 added: a file with one is written as version 17 or later.
 SCHEMA_17_SENSOR_KINDS = ("gnss_receiver", "fine_sun_sensor", "accelerometer")
-SUPPORTED_ACTUATOR_KINDS = ("reaction_wheel", "thruster", "magnetic_torque_rod")
+SUPPORTED_ACTUATOR_KINDS = ("reaction_wheel", "thruster", "magnetic_torque_rod", "control_moment_gyro")
 
 # The only maxMomentum values [N*m*s] simIncludeRW.rwFactory accepts for
 # these named wheels; any other value, or none, makes rwFactory.create()
@@ -332,7 +332,10 @@ def thruster_param_errors(where: str, params: dict) -> list:
 # losses/friction generate real heat, independent of whether this
 # spacecraft has any "thermal" sensor configured at all.
 SUPPORTED_FSW_MODES = ("inertial3D", "hillPoint", "velocityPoint", "sunSafePoint", "locationPointing",
-                       "attitudeTimeline")
+                       "attitudeTimeline", "spinStabilised", "momentumBias")
+# Schema 18 (42 review I42-09, engine.attitude_modes): the two modes whose
+# controller is SMS's own instead of mrpFeedback.
+SCHEMA_18_FSW_MODES = ("spinStabilised", "momentumBias")
 SUPPORTED_ANTENNA_PATTERNS = ("fixed", "cosine", "table")
 _MIN_COSINE_GAIN_DBI = 10.0 * math.log10(2.0) - 1e-9  # [dBi] cos^0 over a hemisphere, the least a "cosine" pattern can have
 
@@ -658,6 +661,82 @@ def _validate_schema_17_sensor(spacecraft: str, sensor) -> None:
         _require(_number_in(params, "saturation_m_s2", 0.0, 1.0e7, low_open=True),
                  f"{where}: params['saturation_m_s2'] must be in (0, 1e7] m/s^2")
         _require(_number_in(params, "lsb_m_s2", 0.0, 1.0e3), f"{where}: params['lsb_m_s2'] must be in [0, 1e3] m/s^2")
+
+
+def _validate_cmg(spacecraft: str, actuator) -> None:
+    """The params of a ``control_moment_gyro`` (schema 18, ``engine.cmg``)."""
+    params, where = actuator.params, f"{spacecraft}: control_moment_gyro {actuator.name!r}"
+    gimbal, spin = params.get("gimbal_axis_b"), params.get("spin_axis_b")
+    _require(_is_direction_vector(gimbal), f"{where} needs params['gimbal_axis_b'] as a non-zero [x, y, z]")
+    _require(_is_direction_vector(spin), f"{where} needs params['spin_axis_b'] as a non-zero [x, y, z] (the wheel's "
+             "spin axis at gimbal angle 0)")
+    g = [float(v) for v in gimbal]
+    w = [float(v) for v in spin]
+    cos = abs(sum(a * b for a, b in zip(g, w))) / (math.sqrt(sum(a * a for a in g)) * math.sqrt(sum(b * b for b in w)))
+    _require(cos < 0.01, f"{where}: params['spin_axis_b'] must be at right angles to params['gimbal_axis_b']")
+    for key, high in (("wheel_inertia_kg_m2", 100.0), ("gimbal_inertia_kg_m2", 100.0)):
+        _require(params.get(key) is not None and _number_in(params, key, 0.0, high, low_open=True),
+                 f"{where} needs params['{key}'] in (0, {high:g}] kg*m^2")
+    speed = params.get("wheel_speed_rpm")
+    _require(_is_finite_number(speed) and speed != 0 and abs(speed) <= 1.0e5,
+             f"{where} needs params['wheel_speed_rpm'], the wheel's nominal speed, non-zero and at most 1e5 rpm")
+    _require(_number_in(params, "mass_kg", 0.0, 1.0e4), f"{where}: params['mass_kg'] must be in [0, 1e4] kg")
+    _require(_number_in(params, "max_gimbal_rate_deg_s", 0.0, 3600.0),
+             f"{where}: params['max_gimbal_rate_deg_s'] must be in [0, 3600] deg/s (0: no limit)")
+    _require(_number_in(params, "initial_gimbal_angle_deg", -360.0, 360.0),
+             f"{where}: params['initial_gimbal_angle_deg'] must be in [-360, 360] deg")
+    _require(params.get("position_b") is None or _finite_vector(params["position_b"]),
+             f"{where}: params['position_b'] must be a finite [x, y, z] in m")
+
+
+_TIME_CONSTANT_KEYS = {
+    "spinStabilised": ("precession_time_constant_s", "nutation_time_constant_s", "spin_rate_time_constant_s"),
+    "momentumBias": ("pitch_time_constant_s", "roll_yaw_time_constant_s", "nutation_time_constant_s",
+                     "wheel_speed_time_constant_s"),
+}
+
+
+def _validate_schema_18_mode(sc) -> None:
+    """``fsw_mode`` ``spinStabilised`` or ``momentumBias`` (schema 18,
+    ``engine.attitude_modes``, decisions ATM-1 to ATM-4): its
+    ``fsw_params`` and the actuators it drives."""
+    params, where = sc.fsw_params, f"{sc.name}: fsw_mode {sc.fsw_mode!r}"
+    kinds = [a.kind for a in sc.actuators]
+    for key in _TIME_CONSTANT_KEYS[sc.fsw_mode]:
+        _require(_number_in(params, key, 0.0, 1.0e7, low_open=True), f"{where}: fsw_params['{key}'] must be in "
+                 "(0, 1e7] s")
+    if sc.fsw_mode == "spinStabilised":
+        _require(params.get("spin_axis_b") is None or _is_direction_vector(params["spin_axis_b"]),
+                 f"{where}: fsw_params['spin_axis_b'] must be a non-zero [x, y, z]")
+        _require(params.get("spin_axis_target_n") is None or _is_direction_vector(params["spin_axis_target_n"]),
+                 f"{where}: fsw_params['spin_axis_target_n'] must be a non-zero [x, y, z]")
+        _require(_number_in(params, "spin_rate_rpm", -600.0, 600.0), f"{where}: fsw_params['spin_rate_rpm'] must be "
+                 "in [-600, 600] rpm")
+        _require(_number_in(params, "max_torque_nm", 0.0, 1.0e4), f"{where}: fsw_params['max_torque_nm'] must be in "
+                 "[0, 1e4] N*m (0: no limit)")
+        _require(isinstance(params.get("point_spin_axis_at_sun", False), bool),
+                 f"{where}: fsw_params['point_spin_axis_at_sun'] must be true or false")
+        _require(all(kind == "thruster" for kind in kinds),
+                 f"{where} drives thrusters or, without actuators, an ideal torque; remove its "
+                 f"{', '.join(sorted({k for k in kinds if k != 'thruster'}))} actuators")
+        return
+    wheels = [a for a in sc.actuators if a.kind == "reaction_wheel"]
+    _require(len(wheels) == 1, f"{where} needs exactly one reaction_wheel, the bias wheel (got {len(wheels)})")
+    _require(all(kind in ("reaction_wheel", "magnetic_torque_rod") for kind in kinds),
+             f"{where} drives one reaction wheel and, optionally, magnetic torque rods; remove the other actuators")
+    _require(sc.momentum_dumping is None and sc.magnetic_momentum_management is None,
+             f"{where} holds its wheel's speed itself (with torque rods); remove momentum_dumping and "
+             "magnetic_momentum_management")
+    speed = wheels[0].params.get("Omega")
+    _require(_is_finite_number(speed) and speed != 0,
+             f"{where}: the bias wheel {wheels[0].name!r} needs params['Omega'], its bias speed in rpm, non-zero")
+    nadir = params.get("nadir_axis_b", [0.0, 0.0, 1.0])
+    _require(_is_direction_vector(nadir), f"{where}: fsw_params['nadir_axis_b'] must be a non-zero [x, y, z]")
+    g = [float(v) for v in wheels[0].params["gsHat_B"]]
+    n = [float(v) for v in nadir]
+    cos = abs(sum(a * b for a, b in zip(g, n))) / (math.sqrt(sum(a * a for a in g)) * math.sqrt(sum(b * b for b in n)))
+    _require(cos < 0.01, f"{where}: fsw_params['nadir_axis_b'] must be at right angles to the bias wheel's axis "
+             "(gsHat_B)")
 
 
 @dataclass
@@ -2148,6 +2227,8 @@ class SpacecraftConfig:
                           "requires it explicitly rather than silently falling back to it")
                 thruster_errors = thruster_param_errors(f"{self.name}: thruster {actuator.name!r}", actuator.params)
                 _require(not thruster_errors, "; ".join(thruster_errors))
+            if actuator.kind == "control_moment_gyro":
+                _validate_cmg(self.name, actuator)
             if actuator.kind == "magnetic_torque_rod":
                 gtHat_B = actuator.params.get("gtHat_B")
                 _require(gtHat_B is not None and _is_direction_vector(gtHat_B),
@@ -2179,7 +2260,19 @@ class SpacecraftConfig:
         # magnetic_momentum_management's continuous RW desaturation, so a
         # magnetic_torque_rod actuator with that config unset would simply
         # never receive a command.
-        if "magnetic_torque_rod" in actuator_kinds_present:
+        if "control_moment_gyro" in actuator_kinds_present:
+            cmgs = sum(1 for a in self.actuators if a.kind == "control_moment_gyro")
+            _require(cmgs >= 2, f"{self.name}: control moment gyros come at least in pairs (got {cmgs}); the "
+                     "steering law needs two or more")
+            _require(not actuator_kinds_present & {"reaction_wheel", "thruster", "magnetic_torque_rod"},
+                     f"{self.name}: control moment gyros are the only control-torque actuators simulated on a "
+                     "spacecraft; remove its reaction wheels, thrusters and torque rods")
+            _require(self.fsw_mode not in SCHEMA_18_FSW_MODES,
+                     f"{self.name}: fsw_mode {self.fsw_mode!r} has its own actuators; control moment gyros follow "
+                     "the pointing modes (mrpFeedback)")
+        if self.fsw_mode in SCHEMA_18_FSW_MODES:
+            _validate_schema_18_mode(self)
+        if "magnetic_torque_rod" in actuator_kinds_present and self.fsw_mode != "momentumBias":
             _require(self.magnetic_momentum_management is not None,
                       f"{self.name}: 'magnetic_torque_rod' actuators need magnetic_momentum_management set "
                       "(no other role for them is simulated); set it, or remove the magnetic_torque_rod "
@@ -3336,6 +3429,7 @@ class Scenario:
                       f"{sc.name}: gnss_receiver {gnss[0] if gnss else ''!r} needs the Earth as the central body "
                       "(the GNSS satellites orbit the Earth)")
         _require_sun_for_tracking(self.spacecraft, sun_tracked)
+        self._validate_schema_18_modes(sun_tracked)
         # Same mirroring reasoning as needs_sun just above:
         # engine.fsw.attach_sensors() raises an FswError for a
         # "magnetometer" sensor the moment gravity.central_body != "earth"
@@ -3508,6 +3602,26 @@ class Scenario:
         _require(total_days <= limit_days,
                  f"mission_sequence: its fixed-duration propagates add up to {total_days:.1f} days; a Mission "
                  f"Sequence runs at most {limit_days:g} days (one Basilisk run)")
+
+    def _validate_schema_18_modes(self, sun_tracked: bool) -> None:
+        """The scenario-wide needs of ``spinStabilised`` and ``momentumBias``
+        (schema 18): no operations plan (its guidance arbitration needs
+        mrpFeedback), the Sun for a spin axis pointed at it, and the Earth's
+        field for momentum-bias torque rods."""
+        operations = getattr(self, "operations", None)
+        for sc in self.spacecraft:
+            if sc.fsw_mode not in SCHEMA_18_FSW_MODES:
+                continue
+            _require(operations is None or operations.planned(sc.name) is None,
+                     f"{sc.name}: fsw_mode {sc.fsw_mode!r} cannot fly an operations plan; plans switch between "
+                     "the pointing modes")
+            if sc.fsw_mode == "spinStabilised" and sc.fsw_params.get("point_spin_axis_at_sun"):
+                _require(sun_tracked, f"{sc.name}: fsw_params['point_spin_axis_at_sun'] needs the Sun's position "
+                         "-- add 'sun' to gravity.third_body_perturbers")
+            if sc.fsw_mode == "momentumBias" and any(a.kind == "magnetic_torque_rod" for a in sc.actuators):
+                _require(self.gravity.central_body == "earth",
+                         f"{sc.name}: momentum-bias torque rods need the Earth's magnetic field (WMM): the Earth "
+                         "as the central body")
 
     def _validate_libration_orbits(self) -> None:
         """A libration-point orbit starts on the real Sun's and Moon's geometry around the Earth and needs the

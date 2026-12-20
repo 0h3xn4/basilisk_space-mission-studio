@@ -21,6 +21,8 @@ actuators** are not shown.
    | **Velocity pointing** | `velocityPoint` | Body y along the velocity, z along the orbit normal (template **41**) |
    | **Sun pointing** | `sunSafePoint` | A body axis at the Sun |
    | **Target pointing** | `locationPointing` | A body axis (**Pointing axis**) at a ground station or a celestial body |
+   | **Spin-stabilised** | `spinStabilised` | Spins about **Spin axis** and turns that axis to an inertial direction or the Sun |
+   | **Momentum bias (nadir)** | `momentumBias` | **Nadir axis** at the central body, with one biased wheel along the negative orbit normal |
 
 3. Set the settings of the mode under **Pointing parameters**.
 4. Set how the spacecraft starts under **Initial attitude / body rate**.
@@ -31,6 +33,17 @@ is the Basilisk reference (K 3.5 and P 30, for a 900 kg·m² spacecraft),
 scaled by the mean moment of inertia of this spacecraft. For
 10 kg·m², that is K 0.039 and P 0.33. The line above the gains tells how
 the app calculated them. A gain that you tick is used as you type it.
+
+The two last modes have their own controllers, and the control gains do
+not apply to them:
+
+- **Spin-stabilised** needs thrusters or no actuators (an ideal torque).
+  Spin about the axis of largest inertia. Set **Initial attitude / body
+  rate** to start it spinning, or let the controller spin it up.
+- **Momentum bias (nadir)** needs exactly one reaction wheel. Give the
+  wheel a **Start wheel speed**: that is its bias speed. The wheel holds
+  pitch. Magnetic torque rods, if you add them, steady roll and yaw and
+  keep the wheel at its bias speed (Earth only).
 
 For a spacecraft that points at the Sun and turns to a ground station
 during each pass, do not choose an FSW mode. Tick
@@ -45,7 +58,7 @@ during each pass, do not choose an FSW mode. Tick
    | Kind | Devices |
    |---|---|
    | Sensors | Star tracker, IMU, coarse sun sensor, magnetometer, thermal, GNSS receiver, fine sun sensor, accelerometer |
-   | Actuators | Reaction wheel, thruster, magnetic torque rod |
+   | Actuators | Reaction wheel, thruster, magnetic torque rod, control moment gyro |
 
 3. To use a real device, choose it under **Start from a real device**
    in the form of the device.
@@ -56,6 +69,11 @@ during each pass, do not choose an FSW mode. Tick
 
 Without actuators, the controller's torque is applied directly (an ideal
 actuator).
+
+Control moment gyros come in sets of two or more, without other control
+actuators. They follow any pointing mode with the same controller as
+reaction wheels. They need a short **Dynamics step**: the run, and
+**Scenario checks**, tell you the largest step that they accept.
 
 **New from template...** under the **Spacecraft** list gives a complete
 150, 300 or 500 kg spacecraft, with sensors, wheels and torque rods.

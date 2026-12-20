@@ -76,7 +76,8 @@ from typing import Any
 import numpy as np
 
 import Basilisk
-from Basilisk.simulation import spacecraft, svIntegrators
+from Basilisk.architecture import messaging
+from Basilisk.simulation import MtbEffector, spacecraft, svIntegrators
 from Basilisk.utilities import SimulationBaseClass, macros, orbitalMotion, simHelpers, simIncludeGravBody
 from Basilisk.utilities.supportDataTools.dataFetcher import DataFile
 
@@ -100,7 +101,7 @@ from .value_consequences import value_mark_records
 from .results import ResultSet, RunProvenance, TimeSeries, conservation_drift_warnings
 from .seeds import RNG_SEED_NOTE, assign_rng_seeds, link_seeds
 from .sensor_models import SMS_SENSOR_KINDS
-from . import blinded_navigation
+from . import attitude_modes, blinded_navigation, cmg
 from .sensor_models import series as sensor_series
 from .service_errors import SimulationCancelled, SimulationServiceError  # noqa: F401 -- re-exported
 
@@ -947,6 +948,14 @@ class _SpacecraftHandle:
     truth_trans_recorder: object | None = None
     nav_trans_recorder: object | None = None
     blinded_nav: object | None = None  # engine.blinded_navigation, with navigation_error.blinded_drift_deg_h
+    attitude_mode: object | None = None  # engine.attitude_modes' controller (fsw_mode spinStabilised/momentumBias)
+    attitude_mode_veh_config: object | None = None
+    attitude_mode_mtb_config: object | None = None
+    attitude_mode_mtb: object | None = None
+    cmg_modules: tuple | None = None  # engine.cmg: (effector, steering, servo, config message)
+    cmg_recorder: object | None = None  # the CMG effector's speedOutMsg
+    cmg_actuators: list = field(default_factory=list)
+    attitude_mode_kind: str = ""
     control_torque_recorder: object | None = None
     rw_speed_recorder: object | None = None
     rw_speed_out_msg: object | None = None  # the wheels' own speed message, read for segmented runs
@@ -1716,7 +1725,9 @@ class SimulationService:
         needs_magnetometer = any(
             sensor.kind == "magnetometer" for sc in scenario.spacecraft for sensor in sc.sensors
         ) or any(sc.magnetic_momentum_management is not None for sc in scenario.spacecraft) or any(
-            _residual_dipole(sc) for sc in scenario.spacecraft)  # model analyses' disturbance torques
+            _residual_dipole(sc) for sc in scenario.spacecraft) or any(  # model analyses' disturbance torques
+            sc.fsw_mode == "momentumBias" and any(a.kind == "magnetic_torque_rod" for a in sc.actuators)
+            for sc in scenario.spacecraft)  # engine.attitude_modes
         if needs_magnetometer and gravity.central_body == "earth":
             self._mag_field_model = fsw.build_magnetic_field_wmm(
                 self.scSim, dyn_task_name, central_body_state_out_msg, central_body.radEquator,
@@ -2591,6 +2602,8 @@ class SimulationService:
 
         if sc_config.fsw_mode == "attitudeTimeline":
             guid_msg = self._build_attitude_timeline(ctx, craft, nav)
+        elif sc_config.fsw_mode in attitude_modes.SMS_ATTITUDE_MODES:
+            guid_msg = None  # the controller writes it (engine.attitude_modes), built with the actuators
         else:
             try:
                 guid_msg = fsw.build_guidance(
@@ -2611,7 +2624,10 @@ class SimulationService:
             if fsw_links is not None:
                 fsw_links["guid"] = f"{handle.plan_executor.arbitrator.ModelTag}.attGuidOutMsg"
 
-        mrp = self._build_actuators(ctx, craft, guid_msg, veh_config_msg)
+        if sc_config.fsw_mode in attitude_modes.SMS_ATTITUDE_MODES:
+            mrp = self._build_attitude_mode(ctx, craft, nav)
+        else:
+            mrp = self._build_actuators(ctx, craft, guid_msg, veh_config_msg, nav)
 
         handle.nav_recorder = self._record(nav.attOutMsg)
         handle.attitude_msg = nav.attOutMsg
@@ -2654,7 +2670,113 @@ class SimulationService:
             attitude_timeline.link_spacecraft(handle.attitude_timeline, state_msgs)
             attitude_timeline.link_access(handle.attitude_timeline, self._access_out_msgs, name)
 
-    def _build_actuators(self, ctx: _BuildContext, craft: _SpacecraftBuild, guid_msg, veh_config_msg):
+    def _build_attitude_mode(self, ctx: _BuildContext, craft: _SpacecraftBuild, nav):
+        """``fsw_mode`` ``spinStabilised`` or ``momentumBias``: SMS's own
+        controller (engine.attitude_modes) and the actuators it drives.
+        Returns the controller, whose ``cmdTorqueOutMsg`` is recorded as for
+        mrpFeedback."""
+        scenario, dyn_task_name = ctx.scenario, ctx.dyn_task_name
+        sc_index, sc_config, sc_object, handle = craft.sc_index, craft.sc_config, craft.sc_object, craft.handle
+        record_interval = float(scenario.sim_settings.record_interval_s or 0.0)
+        at = f"spacecraft[{sc_index}]"
+        handle.attitude_mode_kind = sc_config.fsw_mode
+        if sc_config.fsw_mode == "spinStabilised":
+            module = attitude_modes.SpinController(f"{sc_config.name}_spinControl", craft.fsw_inertia,
+                                                   sc_config.fsw_params, record_interval)
+            module.navAttInMsg.subscribeTo(nav.attOutMsg)
+            self.scSim.AddModelToTask(dyn_task_name, module)
+            self._journal_attitude_mode(module, nav, at)
+            handle.attitude_mode = module
+            thrusters = [a for a in sc_config.actuators if a.kind == "thruster"]
+            command = self._command_of(dyn_task_name, module, module.attGuidOutMsg, sc_config.name, handle)
+            if thrusters:
+                veh_config_msg = fsw.build_vehicle_config_msg(craft.fsw_inertia)
+                handle.attitude_mode_veh_config = veh_config_msg  # must outlive build()
+                thr_factory, thruster_effector, thr_config_msg = fsw.build_thrusters(
+                    self.scSim, dyn_task_name, sc_config.name, sc_object, thrusters, sc_index=sc_index,
+                    indices=_indices(sc_config.actuators, "thruster") if craft.fsw_links is not None else None)
+                self._device_parameters.update(effective_config.factory_devices(
+                    thr_factory.thrusterList, thrusters, f"spacecraft[{sc_config.name}].actuators",
+                    effective_config.THRUSTER_ATTRIBUTES))
+                handle.num_thrusters = len(thrusters)
+                handle.thruster_effector = thruster_effector
+                _, firing_logic = fsw.build_thruster_force_mapping(
+                    self.scSim, dyn_task_name, sc_config.name, command, thr_config_msg, veh_config_msg,
+                    thruster_effector, scenario=scenario)
+                handle.thruster_on_time_recorder = self._record(firing_logic.onTimeOutMsg)
+                self.scSim.AddModelToTask(dyn_task_name, handle.thruster_on_time_recorder)
+                if sc_config.fuel_tank is not None:
+                    handle.fuel_tank_effector = fsw.build_fuel_tank(
+                        self.scSim, dyn_task_name, sc_config.name, sc_object, thruster_effector,
+                        sc_config.fuel_tank, models=handle.fuel_tank_models, sc_index=sc_index)
+                    handle.fuel_tank_recorder = self._record(handle.fuel_tank_effector.fuelTankOutMsg)
+                    self.scSim.AddModelToTask(dyn_task_name, handle.fuel_tank_recorder)
+            else:
+                fsw.build_idealized_actuation(self.scSim, dyn_task_name, sc_config.name, sc_object, command)
+            return module
+
+        wheels = [a for a in sc_config.actuators if a.kind == "reaction_wheel"]
+        rods = [a for a in sc_config.actuators if a.kind == "magnetic_torque_rod"]
+        rw_factory, rw_state_effector, _ = fsw.build_reaction_wheels(
+            self.scSim, dyn_task_name, sc_config.name, sc_object, wheels, sc_index=sc_index,
+            indices=_indices(sc_config.actuators, "reaction_wheel") if craft.fsw_links is not None else None)
+        self._device_parameters.update(effective_config.factory_devices(
+            rw_factory.rwList, wheels, f"spacecraft[{sc_config.name}].actuators", effective_config.RW_ATTRIBUTES))
+        wheel = next(iter(rw_factory.rwList.values()))
+        module = attitude_modes.MomentumBiasController(
+            f"{sc_config.name}_momentumBias", craft.fsw_inertia, sc_config.fsw_params,
+            [float(v[0]) if isinstance(v, (list, tuple)) else float(v) for v in wheel.gsHat_B], float(wheel.Js),
+            float(wheel.Omega), [a.params["gtHat_B"] for a in rods], [a.params["max_dipole_a_m2"] for a in rods],
+            record_interval)
+        module.navAttInMsg.subscribeTo(nav.attOutMsg)
+        module.navTransInMsg.subscribeTo(nav.transOutMsg)
+        module.rwSpeedsInMsg.subscribeTo(rw_state_effector.rwSpeedOutMsg)
+        rw_state_effector.rwMotorCmdInMsg.subscribeTo(module.rwMotorTorqueOutMsg)
+        if rods:
+            if self._mag_field_model is None:  # unreachable if Scenario.validate() passed
+                raise SimulationServiceError(f"{sc_config.name}: momentum-bias torque rods need the Earth's field")
+            env_index = len(self._mag_field_model.scStateInMsgs)
+            self._mag_field_model.addSpacecraftToModel(sc_object.scStateOutMsg)
+            module.magInMsg.subscribeTo(self._mag_field_model.envOutMsgs[env_index])
+            config = messaging.MTBArrayConfigMsgPayload()
+            axes = [[float(v) for v in a.params["gtHat_B"]] for a in rods]
+            config.numMTB = len(rods)
+            config.GtMatrix_B = [g[0] for g in axes] + [g[1] for g in axes] + [g[2] for g in axes]
+            config.maxMtbDipoles = [float(a.params["max_dipole_a_m2"]) for a in rods]
+            handle.attitude_mode_mtb_config = messaging.MTBArrayConfigMsg().write(config)  # must outlive build()
+            mtb_effector = MtbEffector.MtbEffector()
+            mtb_effector.ModelTag = f"{sc_config.name}_mtbEffector"
+            mtb_effector.mtbCmdInMsg.subscribeTo(module.mtbCmdOutMsg)
+            mtb_effector.mtbParamsInMsg.subscribeTo(handle.attitude_mode_mtb_config)
+            mtb_effector.magInMsg.subscribeTo(self._mag_field_model.envOutMsgs[env_index])
+            sc_object.addDynamicEffector(mtb_effector)
+            self.scSim.AddModelToTask(dyn_task_name, mtb_effector)
+            handle.attitude_mode_mtb = mtb_effector
+            handle.num_mtb = len(rods)
+            handle.mtb_dipole_recorder = self._record(module.mtbCmdOutMsg)
+            self.scSim.AddModelToTask(dyn_task_name, handle.mtb_dipole_recorder)
+        self.scSim.AddModelToTask(dyn_task_name, module)
+        self._journal_attitude_mode(module, nav, at)
+        handle.attitude_mode = module
+        handle.num_rw = 1
+        handle.rw_state_effector = rw_state_effector
+        handle.rw_speed_recorder = self._record(rw_state_effector.rwSpeedOutMsg)
+        handle.rw_speed_out_msg = rw_state_effector.rwSpeedOutMsg
+        self.scSim.AddModelToTask(dyn_task_name, handle.rw_speed_recorder)
+        return module
+
+    @staticmethod
+    def _journal_attitude_mode(module, nav, at: str) -> None:
+        """The build journal's entries for an engine.attitude_modes controller."""
+        if not build_journal.enabled():
+            return
+        build_journal.record(module, "navAttInMsg", f"{nav.ModelTag}.attOutMsg", build_journal.ENGINE_DEFAULT,
+                             "engine.attitude_modes: the navigation's attitude")
+        for key, value in module.settings.items():
+            build_journal.record(module, key, value, build_journal.FIELD, f"{at}.fsw_params.{key} (or its default, "
+                                 "engine.attitude_modes)")
+
+    def _build_actuators(self, ctx: _BuildContext, craft: _SpacecraftBuild, guid_msg, veh_config_msg, nav=None):
         """Build the spacecraft's control and actuators (reaction wheels, thrusters, magnetic torque
         bars, or ideal actuation) that follow the guidance ``guid_msg``. Returns the attitude
         controller (mrpFeedback), whose torque command is recorded."""
@@ -2662,7 +2784,38 @@ class SimulationService:
         sc_index, sc_config, sc_object, handle = craft.sc_index, craft.sc_config, craft.sc_object, craft.handle
         fsw_inertia, sensor_models, fsw_links = craft.fsw_inertia, craft.sensor_models, craft.fsw_links
         rw_actuators = [a for a in sc_config.actuators if a.kind == "reaction_wheel"]
-        if rw_actuators:
+        cmg_actuators = [a for a in sc_config.actuators if a.kind == cmg.KIND]
+        if cmg_actuators:
+            largest = cmg.largest_step([a.params for a in cmg_actuators], fsw_inertia)
+            step = float(scenario.sim_settings.dynamics_task_rate_s)
+            if step > largest:
+                raise SimulationServiceError(
+                    f"{sc_config.name}: the control moment gyros need a dynamics step of at most {largest:.3g} s "
+                    f"(sim_settings.dynamics_task_rate_s is {step:g} s): the gimbals and the body exchange momentum "
+                    "faster than a larger step can follow (engine.cmg)")
+            mrp = fsw.build_mrp_feedback(
+                self.scSim, dyn_task_name, sc_config.name, guid_msg, veh_config_msg, sc_config.control_params,
+                inertia_kg_m2=fsw_inertia, sc_index=sc_index, links=fsw_links,
+            )
+            command = self._command_of(dyn_task_name, mrp, guid_msg, sc_config.name, handle)
+            effector, steering, servo, config_msg = cmg.build(self.scSim, dyn_task_name, sc_config.name, sc_object,
+                                                              cmg_actuators, command, nav, guid_msg)
+            handle.cmg_modules = (effector, steering, servo, config_msg)  # the config message must outlive build()
+            handle.cmg_actuators = list(cmg_actuators)
+            handle.cmg_recorder = self._record(effector.speedOutMsg)
+            self.scSim.AddModelToTask(dyn_task_name, handle.cmg_recorder)
+            if build_journal.enabled():
+                build_journal.record(steering, "W0_s", cmg.W0_S, build_journal.ENGINE_DEFAULT,
+                                     "engine.cmg: vscmgVelocitySteering's documented weight")
+                build_journal.record(steering, "W_g", cmg.W_G, build_journal.ENGINE_DEFAULT,
+                                     "engine.cmg: vscmgVelocitySteering's documented weight")
+                build_journal.record(steering, "mu", cmg.MU, build_journal.ENGINE_DEFAULT,
+                                     "engine.cmg: vscmgVelocitySteering's documented value")
+                build_journal.record(servo, "K_gammaDot", cmg.K_GAMMA_DOT, build_journal.ENGINE_DEFAULT,
+                                     "engine.cmg: vscmgGimbalRateServo's documented gain", unit="1/s")
+                build_journal.record(effector, "VSCMGs", [a.name for a in cmg_actuators], build_journal.FIELD,
+                                     f"spacecraft[{sc_index}].actuators (the control_moment_gyro entries)")
+        elif rw_actuators:
             rw_indices = _indices(sc_config.actuators, "reaction_wheel") if fsw_links is not None else None
             rw_factory, rw_state_effector, rw_config_msg = fsw.build_reaction_wheels(
                 self.scSim, dyn_task_name, sc_config.name, sc_object, rw_actuators, sc_index=sc_index,
@@ -3836,6 +3989,12 @@ class SimulationService:
             fuel_t_s = handle.fuel_tank_recorder.times() * macros.NANO2SEC
             result.add(TimeSeries(f"{name}.fuel_mass_remaining", fuel_t_s, ("fuel_mass_remaining",),
                                    handle.fuel_tank_recorder.fuelMass, units="kg"))
+        if handle.cmg_recorder is not None:
+            for series in cmg.series(name, handle.cmg_actuators, handle.cmg_recorder):
+                result.add(series)
+        if handle.attitude_mode is not None:
+            for series in attitude_modes.series(name, handle.attitude_mode_kind, handle.attitude_mode):
+                result.add(series)
         if handle.mtb_dipole_recorder is not None:
             mtb_t_s = handle.mtb_dipole_recorder.times() * macros.NANO2SEC
             dipoles = np.asarray(handle.mtb_dipole_recorder.mtbDipoleCmds)[:, :handle.num_mtb]

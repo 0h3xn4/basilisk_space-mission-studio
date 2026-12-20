@@ -317,6 +317,19 @@ _KIND_PARAM_SPECS: dict[str, list[_ParamSpec]] = {
         _ParamSpec("gtHat_B", True, [1.0, 0.0, 0.0], "dipole-axis direction, body frame, unit vector [-]"),
         _ParamSpec("max_dipole_a_m2", True, 0.1, "maximum commandable dipole magnitude [A*m^2]"),
     ],
+    # Schema 18 (engine.cmg): Basilisk's vscmgStateEffector with velocity steering.
+    "control_moment_gyro": [
+        _ParamSpec("gimbal_axis_b", True, [0.8165, 0.0, 0.5774], "gimbal axis, body frame, unit vector [-]"),
+        _ParamSpec("spin_axis_b", True, [0.0, 1.0, 0.0], "wheel spin axis at gimbal angle 0, body frame, unit "
+                    "vector [-] – at right angles to the gimbal axis"),
+        _ParamSpec("wheel_inertia_kg_m2", True, 0.024, "wheel inertia about its spin axis [kg*m^2]"),
+        _ParamSpec("gimbal_inertia_kg_m2", True, 0.02, "gimbal inertia about its axis [kg*m^2]"),
+        _ParamSpec("wheel_speed_rpm", True, 6000.0, "nominal wheel speed [rpm]"),
+        _ParamSpec("mass_kg", False, 18.4, "mass of wheel and gimbal [kg]"),
+        _ParamSpec("max_gimbal_rate_deg_s", False, 0.0, "largest gimbal rate [deg/s] – 0: no limit"),
+        _ParamSpec("initial_gimbal_angle_deg", False, 0.0, "gimbal angle at the start [deg]"),
+        _ParamSpec("position_b", False, [0.0, 0.0, 0.0], "position, body frame [m]", normalizable=False),
+    ],
     # Thermal simulation: models the temperature of ANY flat-plate
     # component (not a specific physical device the way the other kinds
     # above are -- see SUPPORTED_SENSOR_KINDS's own comment), via
@@ -426,6 +439,15 @@ _PARAM_LABELS: dict[tuple[str, str], str] = {
     ("thruster", "thrusterMagDisp"): "Thrust dispersion",
     ("magnetic_torque_rod", "gtHat_B"): "Dipole axis",
     ("magnetic_torque_rod", "max_dipole_a_m2"): "Max dipole",
+    ("control_moment_gyro", "gimbal_axis_b"): "Gimbal axis",
+    ("control_moment_gyro", "spin_axis_b"): "Spin axis at gimbal 0",
+    ("control_moment_gyro", "wheel_inertia_kg_m2"): "Wheel inertia (spin axis)",
+    ("control_moment_gyro", "gimbal_inertia_kg_m2"): "Gimbal inertia",
+    ("control_moment_gyro", "wheel_speed_rpm"): "Wheel speed",
+    ("control_moment_gyro", "mass_kg"): "Mass",
+    ("control_moment_gyro", "max_gimbal_rate_deg_s"): "Max gimbal rate",
+    ("control_moment_gyro", "initial_gimbal_angle_deg"): "Start gimbal angle",
+    ("control_moment_gyro", "position_b"): "Position",
     ("thermal", "nHat_B"): "Face normal",
     ("thermal", "area_m2"): "Radiating area",
     ("thermal", "absorptivity"): "Absorptivity (0-1)",
@@ -463,8 +485,12 @@ _UNIMPLEMENTED_ACTUATOR_KINDS = ()
 # above the normal param hint, not a warning that it's unsimulated.
 _CONDITIONAL_ACTUATOR_NOTES = {
     "magnetic_torque_rod": (
-        "Used only to unload reaction wheels: turn on Magnetic momentum management (Attitude "
-        "section) and add a reaction wheel."
+        "Used to unload reaction wheels (turn on Magnetic momentum management in the Attitude section) or, "
+        "with FSW mode Momentum bias, to steady roll and yaw."
+    ),
+    "control_moment_gyro": (
+        "Fit two or more, and no reaction wheels, thrusters or torque rods. They need a short dynamics step "
+        "(the run says how short)."
     ),
 }
 
