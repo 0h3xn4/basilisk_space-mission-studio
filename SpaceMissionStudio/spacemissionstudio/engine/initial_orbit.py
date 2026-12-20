@@ -93,7 +93,9 @@ def orbit_ic_to_rv(mu: float, orbit: OrbitIC, epoch_utc: str | None = None):
         try:
             return libration.initial_state(str(orbit.libration_system), str(orbit.libration_point),
                                            str(orbit.libration_family), float(orbit.libration_amplitude_km or 0.0),
-                                           orbit.libration_branch, orbit.libration_phase_deg, epoch_utc)
+                                           orbit.libration_branch, orbit.libration_phase_deg, epoch_utc,
+                                           y_amplitude_km=orbit.libration_y_amplitude_km,
+                                           z_phase_deg=orbit.libration_z_phase_deg)
         except libration.LibrationError as exc:
             raise SimulationServiceError(f"libration-point orbit: {exc}") from exc
 

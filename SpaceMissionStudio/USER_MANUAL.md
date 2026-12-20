@@ -2870,8 +2870,9 @@ used), and the form tells why.
 * Cartesian position and velocity;
 * a TLE, the format in which the orbits of tracked satellites are
   published;
-* a libration-point orbit: a halo or planar Lyapunov orbit near L1 or
-  L2 of the Sun-Earth or Earth-Moon system (see below).
+* a libration-point orbit near L1 to L5 of the Sun-Earth or Earth-Moon
+  system: a halo, planar Lyapunov, Lissajous or short-period orbit (see
+  below).
 
 **The frame of the elements.** The classical elements and the
 Cartesian state are in EME2000 (SPICE J2000): Earth's mean equator and
@@ -2905,28 +2906,45 @@ form. Then set:
 
 * **System:** Sun-Earth or Earth-Moon. The Sun-Earth system uses the
   Earth-Moon barycentre as its smaller body.
-* **Point:** L1 (between the two bodies) or L2 (beyond the smaller
-  body). The Sun-Earth points are about 1.5 million km from the Earth;
-  the Earth-Moon points about 58,000 km (L1) and 64,000 km (L2) from
-  the Moon.
+* **Point:** L1 lies between the two bodies, L2 beyond the smaller
+  body and L3 beyond the larger body. L4 is 60° ahead of the smaller
+  body on its orbit, L5 60° behind it. The Sun-Earth L1 and L2 are about 1.5
+  million km from the Earth. The Earth-Moon L1 and L2 are about
+  58,000 km and 64,000 km from the Moon.
 * **Orbit family:** **Halo** (a three-dimensional orbit, as SOHO, Gaia
-  and JWST fly) or **Planar Lyapunov** (an orbit in the plane of the
-  two bodies' orbit).
+  and JWST fly; L1 and L2), **Planar Lyapunov** (an orbit in the plane
+  of the two bodies' orbit; L1, L2 and L3), **Lissajous** (a
+  three-dimensional orbit that never quite repeats, as WMAP and Planck
+  flew; L1 and L2) or **Short-period planar** (L4 and L5). A point
+  offers only the families it has.
 * **Halo branch:** **Northern** puts the largest out-of-plane distance
   above that plane, **Southern** below it.
-* **Amplitude [km]:** for a halo, its largest distance from the point
-  out of that plane. For a Lyapunov orbit, its largest distance from the
-  point along the line through the two bodies.
+* **Amplitude [km]:** for a halo or a Lissajous orbit, its largest
+  distance from the point out of that plane. For a Lyapunov orbit, its
+  largest distance from the point along the line through the two
+  bodies. For a short-period orbit, its largest distance from the point.
+* **In-plane amplitude [km]** (Lissajous only): its largest distance
+  from the point in that plane, across the line through the bodies.
 * **Start phase [deg]:** where the run starts on the orbit, as a part of
   one period. 0° is where the orbit crosses the plane through the two
-  bodies at right angles, on the side away from the smaller body.
+  bodies at right angles, on the side away from the smaller body. Around
+  L4 and L5, 0° is where the orbit is farthest from the point. For a
+  Lissajous orbit, it is the phase of the in-plane motion.
+* **Out-of-plane phase [deg]** (Lissajous only): the phase of the
+  motion out of the plane. 0° starts at the largest distance above it.
 
 The app finds the periodic orbit in the circular restricted three-body
 problem with published methods. Richardson's third-order solution
 (1980) is the first guess, then Howell's differential correction
-(1984) makes it periodic. It then puts the orbit on the real Sun's and Moon's positions
-(DE430) at the scenario epoch, and the run propagates it with real
-gravity. The run needs the Earth as central body and the Sun (Sun-Earth)
+(1984) makes it periodic. Around L4 and L5, the linear solution is the
+first guess. A Lissajous orbit starts from the linear solution, and a
+multiple-shooting correction makes four revolutions of it continuous
+(Howell and Pernicka, 1988). L3 has no halo orbits near it, and the
+long-period orbits around L4 and L5 take centuries, so the app does not
+offer them.
+
+The app then puts the orbit on the real Sun's and Moon's positions
+(DE430) at the scenario epoch. The run propagates it with real gravity. The run needs the Earth as central body and the Sun (Sun-Earth)
 or the Moon (Earth-Moon) in **Third bodies**; add both for the most
 realistic run. The amplitude is at the two bodies' mean distance, and
 the start state scales with their real distance at the epoch.
@@ -2934,7 +2952,9 @@ the start state scales with their real distance at the epoch.
 These orbits are unstable. Without station keeping a spacecraft leaves
 its orbit, typically within one revolution. That is about half a year
 for the Sun-Earth points, and about two weeks for the Earth-Moon points. The app
-does not plan station keeping yet.
+does not plan station keeping yet. Orbits around the Sun-Earth L4 and
+L5 are stable. Around the Earth-Moon L4 and L5, the Sun's pull moves
+the spacecraft far from the small orbit that it starts on.
 
 The results add `<name>.libration.position_R` and
 `<name>.libration.distance`. The first is the position from the point
@@ -2942,6 +2962,12 @@ on the rotating axes. Its x runs from the larger body to the smaller,
 and z along their orbit's angular momentum. A note gives the periodic orbit's
 period. A warning gives the time when the spacecraft went farther than
 1.5 times the orbit's largest distance from the point.
+
+**Results › Libration Orbit** shows the run in the frame that turns with
+the two bodies, with the three-body orbit that it started on. It shows
+in 3D or on one of the planes x-y, x-z and y-z. Beside it are the
+orbit's period and size, and the run's closest and farthest distance
+from the point. The time cursor marks the spacecraft's place.
 
 **Flat plates.** On the **Mass and drag** page, **Surface facets** describes the
 spacecraft as flat plates. **Box + solar array...** adds a bus and an

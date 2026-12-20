@@ -80,8 +80,8 @@ def test_the_step_from_13_to_14_only_sets_the_version():
 
 @pytest.mark.parametrize("changes, message", [
     ({"libration_system": "earth_mars"}, "libration_system"),
-    ({"libration_point": "L3"}, "libration_point"),
-    ({"libration_family": "lissajous"}, "libration_family"),
+    ({"libration_point": "L6"}, "libration_point"),
+    ({"libration_family": "vertical"}, "libration_family"),
     ({"libration_branch": "up"}, "libration_branch"),
     ({"libration_amplitude_km": 0.0}, "libration_amplitude_km must be > 0"),
     ({"libration_amplitude_km": 70000.0}, "<= 58,000 km"),
@@ -169,3 +169,49 @@ def test_a_run_stays_near_l2_for_its_first_days_and_has_its_results():
     assert len(notes) == 1 and "Earth-Moon L2 northern halo orbit, period 14." in notes[0]
     assert not any(getattr(w, "rule_id", None) == "libration.departed" for w in result.warnings)
     assert result.provenance.series_frames["sat-1.libration.position_R"] == "R"
+
+
+@pytest.mark.requires_basilisk
+@pytest.mark.parametrize("orbit", [
+    {"libration_family": "lissajous", "libration_amplitude_km": 8000.0, "libration_y_amplitude_km": 15000.0,
+     "libration_z_phase_deg": 90.0},
+    {"libration_point": "L4", "libration_family": "short_period", "libration_amplitude_km": 10000.0},
+])
+def test_a_lissajous_or_l4_run_starts_on_its_three_body_orbit(orbit):
+    """FU-LP (LP-16, LP-17): the run starts on the CR3BP orbit, scaled by the real Earth-Moon distance, and
+    notes the orbit; the rotating offset of an L4 orbit is measured from L4."""
+    from spacemissionstudio.engine import libration
+    from spacemissionstudio.engine.service import SimulationService
+
+    scenario = _scenario(days=1.0, **orbit)
+    scenario.validate()
+    result = SimulationService(scenario).run()
+    cr3bp = libration.orbit_of(scenario.spacecraft[0].orbit)
+    start = np.array(cr3bp.state0[:3])
+    xl, yl = libration.point_position(cr3bp.mu, scenario.spacecraft[0].orbit.libration_point)
+    states = libration.spice_states(scenario.epoch_utc, [0.0])
+    larger, smaller = libration.system_primaries("earth_moon", states["sun"], states["moon"])
+    real = np.linalg.norm(smaller[0, :3] - larger[0, :3])  # [m] the Earth-Moon distance at the epoch
+    expected = np.linalg.norm(start - [xl, yl, 0.0]) * real
+    distance = result.series["sat-1.libration.distance"].data[:, 0]
+    assert distance[0] == pytest.approx(expected, rel=1e-6)
+    assert distance.max() < 3.0 * expected
+    notes = [w for w in result.warnings if getattr(w, "rule_id", None) == "libration.orbit"]
+    assert len(notes) == 1 and libration.FAMILY_LABELS[orbit["libration_family"]].split()[0].lower() in \
+        notes[0].lower()
+
+
+def test_the_step_from_17_to_18_only_sets_the_version():
+    """A version 17 file opens as it was; the new points, families and Lissajous fields need version 18
+    (FU-LP)."""
+    from spacemissionstudio.schema import migrations
+    from spacemissionstudio.schema.base import CURRENT_SCHEMA_VERSION
+
+    data = json.loads(_TEMPLATE.read_text(encoding="utf-8"))
+    data["schema_version"] = 17
+    assert migrations.MIGRATIONS[17](json.loads(json.dumps(data))) == {**data, "schema_version": 18}
+    changes: list = []
+    migrated = migrations.migrate(json.loads(json.dumps(data)), changes)
+    assert changes == [] and migrated["schema_version"] == CURRENT_SCHEMA_VERSION >= 18
+    assert {k: v for k, v in migrated.items() if k != "schema_version"} == \
+        {k: v for k, v in data.items() if k != "schema_version"}

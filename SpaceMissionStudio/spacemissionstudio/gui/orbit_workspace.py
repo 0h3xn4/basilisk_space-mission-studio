@@ -175,8 +175,7 @@ def _libration_period_s(orbit) -> float:
     (cached by ``engine.libration``)."""
     from ..engine import libration
 
-    periodic = libration.periodic_orbit(orbit.libration_system, orbit.libration_point, orbit.libration_family,
-                                        orbit.libration_amplitude_km, orbit.libration_branch)
+    periodic = libration.orbit_of(orbit)
     return periodic.period * periodic.time_unit_s()
 
 

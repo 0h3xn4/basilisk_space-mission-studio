@@ -34,7 +34,24 @@ with published methods only:
   at right angles twice per period;
 * an outer secant iteration matches the amplitude the user typed: the
   largest out-of-plane distance from the libration point (halo) or the
-  largest in-plane distance along x (Lyapunov) of the corrected orbit.
+  largest in-plane distance along x (Lyapunov) of the corrected orbit;
+* L3 has the planar Lyapunov family only: its halo family branches off
+  far from the point (in-plane amplitudes near a third of the primaries'
+  distance), where Richardson's series is no guide (decision LP-15);
+* around L4 and L5, the short-period planar family starts from the
+  linear mode of the larger frequency (Szebehely, section 5.8) and a
+  Gauss-Newton correction of the periodicity with the state transition
+  matrix; the amplitude is the largest distance from the point. The
+  long-period family takes centuries in the Sun-Earth system and is not
+  offered (LP-16);
+* a Lissajous orbit (quasi-periodic, L1 and L2) starts from the linear
+  solution on the centre manifold, in-plane and out-of-plane amplitudes
+  and phases chosen apart (Farquhar and Kamel, "Quasi-periodic orbits
+  about the translunar libration point", Celestial Mechanics 7, 1973),
+  and a minimum-norm multiple-shooting correction over four in-plane
+  revolutions makes it continuous in the CR3BP (Howell and Pernicka,
+  "Numerical determination of Lissajous trajectories in the restricted
+  three-body problem", Celestial Mechanics 41, 1988) (LP-17).
 
 The CR3BP state is put into the Earth-centred EME2000 frame at the
 scenario epoch with the real primaries' states from the ephemeris
@@ -65,12 +82,18 @@ GM_EARTH = 0.3986004415e15
 GM_MOON = 4.902799e12
 
 SYSTEMS = ("sun_earth", "earth_moon")
-POINTS = ("L1", "L2")
-FAMILIES = ("halo", "lyapunov")
+POINTS = ("L1", "L2", "L3", "L4", "L5")
+COLLINEAR_POINTS = ("L1", "L2", "L3")
+TRIANGULAR_POINTS = ("L4", "L5")
+FAMILIES = ("halo", "lyapunov", "lissajous", "short_period")
+#: The points each family exists at here (LP-15 to LP-17).
+FAMILY_POINTS = {"halo": ("L1", "L2"), "lyapunov": ("L1", "L2", "L3"), "lissajous": ("L1", "L2"),
+                 "short_period": ("L4", "L5")}
 BRANCHES = ("north", "south")
 
 SYSTEM_LABELS = {"sun_earth": "Sun-Earth", "earth_moon": "Earth-Moon"}
-FAMILY_LABELS = {"halo": "Halo", "lyapunov": "Planar Lyapunov"}
+FAMILY_LABELS = {"halo": "Halo", "lyapunov": "Planar Lyapunov", "lissajous": "Lissajous",
+                 "short_period": "Short-period planar"}
 BRANCH_LABELS = {"north": "Northern", "south": "Southern"}
 # The bodies each system's real dynamics needs as gravity bodies besides the Earth.
 SYSTEM_BODIES = {"sun_earth": ("sun",), "earth_moon": ("moon",)}
@@ -92,12 +115,18 @@ def mass_ratio(system: str) -> float:
 
 
 def gamma(mu: float, point: str) -> float:
-    """Distance from the smaller primary to L1 or L2, in primaries' distances (the collinear quintic)."""
+    """Distance from the smaller primary to L1 or L2, or from the larger primary to L3, in primaries'
+    distances (the collinear quintics); 1 for L4 and L5 (an equilateral triangle with the primaries)."""
     if point not in POINTS:
         raise LibrationError(f"unknown libration point {point!r}, use one of {POINTS}")
-    g = (mu / 3.0) ** (1.0 / 3.0)  # Hill's approximation
+    if point in TRIANGULAR_POINTS:
+        return 1.0
+    g = 1.0 - 7.0 * mu / 12.0 if point == "L3" else (mu / 3.0) ** (1.0 / 3.0)  # Szebehely's or Hill's guess
     for _ in range(50):
-        if point == "L1":
+        if point == "L3":
+            f = g**5 + (2 + mu) * g**4 + (1 + 2 * mu) * g**3 - (1 - mu) * g**2 - 2 * (1 - mu) * g - (1 - mu)
+            df = 5 * g**4 + 4 * (2 + mu) * g**3 + 3 * (1 + 2 * mu) * g**2 - 2 * (1 - mu) * g - 2 * (1 - mu)
+        elif point == "L1":
             f = g**5 - (3 - mu) * g**4 + (3 - 2 * mu) * g**3 - mu * g**2 + 2 * mu * g - mu
             df = 5 * g**4 - 4 * (3 - mu) * g**3 + 3 * (3 - 2 * mu) * g**2 - 2 * mu * g + 2 * mu
         else:
@@ -112,8 +141,16 @@ def gamma(mu: float, point: str) -> float:
 
 def point_x(mu: float, point: str) -> float:
     """The libration point's x in the normalised barycentric rotating frame."""
+    return point_position(mu, point)[0]
+
+
+def point_position(mu: float, point: str) -> tuple[float, float]:
+    """The libration point's (x, y) in the normalised barycentric rotating frame: L4 leads the smaller
+    primary by 60 deg, L5 trails it."""
+    if point in TRIANGULAR_POINTS:
+        return 0.5 - mu, (1.0 if point == "L4" else -1.0) * math.sqrt(3.0) / 2.0
     g = gamma(mu, point)
-    return 1.0 - mu - g if point == "L1" else 1.0 - mu + g
+    return {"L1": 1.0 - mu - g, "L2": 1.0 - mu + g, "L3": -mu - g}[point], 0.0
 
 
 # ---------------------------------------------------------------- CR3BP dynamics
@@ -256,6 +293,8 @@ def _richardson_coefficients(mu: float, point: str) -> dict:
     def c(n):
         if point == "L1":
             return (mu + (-1) ** n * (1 - mu) * g ** (n + 1) / (1 - g) ** (n + 1)) / g**3
+        if point == "L3":
+            return (1 - mu + mu * g ** (n + 1) / (1 + g) ** (n + 1)) / g**3
         return ((-1) ** n * (mu + (1 - mu) * g ** (n + 1) / (1 + g) ** (n + 1))) / g**3
 
     c2, c3, c4 = c(2), c(3), c(4)
@@ -459,8 +498,22 @@ def _periodic_orbit(system, point, family, amplitude_km, branch):
     if key not in _CACHE:
         if len(_CACHE) > 64:
             _CACHE.clear()
-        _CACHE[key] = _Family(system, point, family).orbit(amplitude_km, branch)
+        _check_family(point, family)
+        if family == "lissajous":
+            raise LibrationError("a Lissajous orbit is not periodic: use lissajous_orbit()")
+        maker = _Triangular(system, point) if family == "short_period" else _Family(system, point, family)
+        _CACHE[key] = maker.orbit(amplitude_km, branch)
     return _CACHE[key]
+
+
+def _check_family(point: str, family: str) -> None:
+    if family not in FAMILIES:
+        raise LibrationError(f"unknown orbit family {family!r}, use one of {FAMILIES}")
+    if point not in POINTS:
+        raise LibrationError(f"unknown libration point {point!r}, use one of {POINTS}")
+    if point not in FAMILY_POINTS[family]:
+        raise LibrationError(f"{point} has no {FAMILY_LABELS[family].lower()} orbits here; use "
+                             f"{' or '.join(f for f in FAMILIES if point in FAMILY_POINTS[f])}")
 
 
 class _Family:
@@ -584,6 +637,229 @@ class _Family:
             z_amplitude=extents[2], jacobi=jacobi_constant(start, mu), stability_index=0.5 * (largest + 1.0 / largest))
 
 
+class _Triangular:
+    """The short-period planar family around L4 or L5 (LP-16): the linear mode of the larger frequency,
+    then a Gauss-Newton correction of the periodicity; a secant iteration on the mode's size matches
+    the amplitude, the largest distance from the point."""
+
+    def __init__(self, system: str, point: str):
+        self.system, self.point = system, point
+        self.mu = mass_ratio(system)
+        self.xl, self.yl = point_position(self.mu, point)
+        sign = 1.0 if point == "L4" else -1.0
+        uxy = sign * 3.0 * math.sqrt(3.0) / 4.0 * (1.0 - 2.0 * self.mu)
+        linear = np.array([[0, 0, 1, 0], [0, 0, 0, 1], [0.75, uxy, 0, 2], [uxy, 2.25, -2, 0]], dtype=float)
+        values, vectors = np.linalg.eig(linear)
+        index = max((i for i in range(4) if values[i].imag > 0), key=lambda i: values[i].imag)
+        mode = vectors[:, index]
+        mode = mode * np.exp(-1j * np.angle(mode[0]))  # x real: the start is the mode's real part
+        self.mode = (mode / np.linalg.norm(mode[:2])).real
+        self.frequency = float(values[index].imag)
+
+    def _start(self, size: float) -> np.ndarray:
+        m = self.mode
+        return np.array([self.xl + size * m[0], self.yl + size * m[1], 0.0, size * m[2], size * m[3], 0.0])
+
+    def _correct(self, state, period):
+        """(state, period) with the start position kept and its velocity and the period changed so that
+        the orbit closes (least squares: the Jacobi constant makes one condition redundant)."""
+        s = np.array(state, dtype=float)
+        rows = [0, 1, 3, 4]
+        for _ in range(_MAX_ITERATIONS):
+            _, end = propagate(s, period, self.mu, with_stm=True)
+            sf, phi = end[:6], end[6:].reshape(6, 6)
+            miss = sf[rows] - s[rows]
+            if np.max(np.abs(miss)) < _TOLERANCE:
+                return s, period
+            ax, ay, _, _, _ = _accel(sf[0], sf[1], sf[2], sf[3], sf[4], self.mu)
+            jac = np.column_stack([phi[rows, 3] - (0, 0, 1, 0), phi[rows, 4] - (0, 0, 0, 1),
+                                   (sf[3], sf[4], ax, ay)])
+            d_vx, d_vy, d_t = np.linalg.lstsq(jac, -miss, rcond=None)[0]
+            s[3] += d_vx
+            s[4] += d_vy
+            period += d_t
+            if not (np.all(np.isfinite(s)) and 0.5 < period * self.frequency / (2 * math.pi) < 2.0):
+                break
+        raise LibrationError("the correction did not converge: no short-period orbit found for this amplitude; "
+                             "try a smaller one")
+
+    def _solve(self, size, period_guess):
+        s0, period = self._correct(self._start(size), period_guess)
+        samples = _samples(s0, period, self.mu, 181)
+        distance = np.hypot(samples[:, 0] - self.xl, samples[:, 1] - self.yl)
+        return s0, period, samples, float(distance.max())
+
+    def orbit(self, amplitude_km: float, branch: str = "north") -> PeriodicOrbit:
+        if not (math.isfinite(amplitude_km) and amplitude_km > 0.0):
+            raise LibrationError("the amplitude must be a number greater than 0 km")
+        target = amplitude_km * 1000.0 / MEAN_DISTANCE_M[self.system]  # [-]
+        if target > TRIANGULAR_MAX_AMPLITUDE:
+            raise LibrationError(f"the amplitude must be at most "
+                                 f"{TRIANGULAR_MAX_AMPLITUDE * MEAN_DISTANCE_M[self.system] / 1e3:,.0f} km")
+        period = 2.0 * math.pi / self.frequency
+        size, (s0, period, samples, amplitude) = target, self._solve(target, period)
+        previous = None
+        for _ in range(30):
+            if abs(amplitude - target) <= 1e-9:
+                break
+            new_size = size * target / amplitude if previous is None else \
+                size + (target - amplitude) * (size - previous[0]) / (amplitude - previous[1])
+            previous = (size, amplitude)
+            size = new_size
+            s0, period, samples, amplitude = self._solve(size, period)
+        else:
+            raise LibrationError("no short-period orbit found for this amplitude")
+        far = int(np.argmax(np.hypot(samples[:, 0] - self.xl, samples[:, 1] - self.yl)))
+        start = propagate(s0, far * period / (len(samples) - 1), self.mu)[1][:6] if far else s0
+        _, end = propagate(start, period, self.mu, with_stm=True)
+        largest = float(np.max(np.abs(np.linalg.eigvals(end[6:].reshape(6, 6)))))
+        return PeriodicOrbit(
+            system=self.system, point=self.point, family="short_period", branch="north", mu=self.mu,
+            state0=tuple(float(v) for v in start), period=period,
+            x_amplitude=float(np.max(np.abs(samples[:, 0] - self.xl))),
+            y_amplitude=float(np.max(np.abs(samples[:, 1] - self.yl))), z_amplitude=0.0,
+            jacobi=jacobi_constant(start, self.mu), stability_index=0.5 * (largest + 1.0 / largest))
+
+
+#: [-] the largest short-period amplitude around L4 and L5, in primaries' distances (LP-16).
+TRIANGULAR_MAX_AMPLITUDE = 0.05
+
+
+def _samples(s0, duration, mu, n):
+    """``n`` states over ``duration`` from ``s0`` (n x 6)."""
+    out = [np.array(s0[:6], dtype=float)]
+    state = out[0]
+    dt = duration / (n - 1)
+    for _ in range(n - 1):
+        state = propagate(state, dt, mu)[1][:6]
+        out.append(state)
+    return np.array(out)
+
+
+LISSAJOUS_REVOLUTIONS = 4  # in-plane revolutions the multiple shooting makes continuous (LP-17)
+_PATCHES_PER_REVOLUTION = 4
+
+
+@dataclass(frozen=True)
+class LissajousOrbit:
+    """A Lissajous orbit of the CR3BP (normalised units), continuous over :data:`LISSAJOUS_REVOLUTIONS`
+    in-plane revolutions (LP-17)."""
+
+    system: str
+    point: str
+    mu: float
+    state0: tuple  # at the phases asked for
+    period: float  # the in-plane period of the linear solution
+    vertical_period: float  # the out-of-plane period of the linear solution
+    span: float  # the corrected duration
+    x_amplitude: float  # largest |x - x_L| over the span
+    y_amplitude: float  # largest |y|
+    z_amplitude: float  # largest |z|
+    patches: tuple = ()  # the corrected states, one every quarter in-plane period
+    family: str = "lissajous"
+
+    def sample(self, per_patch: int = 9) -> np.ndarray:
+        """States over the corrected span (n x 6), for plots."""
+        step = self.period / _PATCHES_PER_REVOLUTION
+        rows = [_samples(np.array(state), step, self.mu, per_patch)[:-1] for state in self.patches[:-1]]
+        return np.vstack([*rows, np.array(self.patches[-1:])])
+
+    def length_unit_m(self) -> float:
+        return MEAN_DISTANCE_M[self.system]
+
+    def time_unit_s(self) -> float:
+        gm = (GM_SUN + GM_EARTH + GM_MOON) if self.system == "sun_earth" else (GM_EARTH + GM_MOON)
+        return math.sqrt(MEAN_DISTANCE_M[self.system] ** 3 / gm)
+
+    def state_at(self, phase_deg: float = 0.0) -> np.ndarray:
+        """The start state (the phases are the orbit's own: ``phase_deg`` is not used)."""
+        return np.array(self.state0)
+
+
+_LISSAJOUS_CACHE: dict = {}
+
+
+def lissajous_orbit(system: str, point: str, y_amplitude_km: float, z_amplitude_km: float,
+                    phase_deg: float = 0.0, z_phase_deg: float = 0.0) -> LissajousOrbit:
+    """The Lissajous orbit around ``point`` with in-plane amplitude ``y_amplitude_km`` (along y) and
+    out-of-plane amplitude ``z_amplitude_km``, at in-plane phase ``phase_deg`` and out-of-plane phase
+    ``z_phase_deg`` of the linear solution at the start (LP-17). Cached."""
+    key = (system, point, round(float(y_amplitude_km), 6), round(float(z_amplitude_km), 6),
+           round(float(phase_deg) % 360.0, 9), round(float(z_phase_deg) % 360.0, 9))
+    if key not in _LISSAJOUS_CACHE:
+        if len(_LISSAJOUS_CACHE) > 32:
+            _LISSAJOUS_CACHE.clear()
+        _LISSAJOUS_CACHE[key] = _lissajous(system, point, *key[2:])
+    return _LISSAJOUS_CACHE[key]
+
+
+def _lissajous(system, point, ay_km, az_km, phase_deg, z_phase_deg) -> LissajousOrbit:
+    _check_family(point, "lissajous")
+    mu = mass_ratio(system)
+    q = _richardson_coefficients(mu, point)
+    xl, unit = point_x(mu, point), MEAN_DISTANCE_M[system]
+    for name, value in (("in-plane", ay_km), ("out-of-plane", az_km)):
+        if not (math.isfinite(value) and value > 0.0):
+            raise LibrationError(f"the {name} amplitude must be a number greater than 0 km")
+        if value * 1000.0 / unit > 0.9 * q["gamma"]:
+            raise LibrationError(f"the {name} amplitude must be less than {0.9 * q['gamma'] * unit / 1e3:,.0f} km")
+    lam, k, nu = q["lam"], q["k"], math.sqrt(q["c2"])
+    ay, az = ay_km * 1000.0 / unit, az_km * 1000.0 / unit
+    ax = ay / k
+    phi, psi = math.radians(phase_deg), math.radians(z_phase_deg)
+
+    def linear(t):
+        a, b = lam * t + phi, nu * t + psi
+        return np.array([xl - ax * math.cos(a), k * ax * math.sin(a), az * math.cos(b),
+                         ax * lam * math.sin(a), k * ax * lam * math.cos(a), -az * nu * math.sin(b)])
+
+    period = 2.0 * math.pi / lam
+    step = period / _PATCHES_PER_REVOLUTION
+    count = LISSAJOUS_REVOLUTIONS * _PATCHES_PER_REVOLUTION + 1
+    patches = np.array([linear(i * step) for i in range(count)])
+    converged = False
+    for _ in range(_MAX_ITERATIONS):
+        misses, blocks = [], []
+        for i in range(count - 1):
+            _, end = propagate(patches[i], step, mu, with_stm=True)
+            misses.append(end[:6] - patches[i + 1])
+            blocks.append(end[6:].reshape(6, 6))
+        miss = np.concatenate(misses)
+        if np.max(np.abs(miss)) < 1e-10:
+            converged = True
+            break
+        jac = np.zeros((6 * (count - 1), 6 * count))
+        for i, block in enumerate(blocks):
+            jac[6 * i:6 * i + 6, 6 * i:6 * i + 6] = block
+            jac[6 * i:6 * i + 6, 6 * i + 6:6 * i + 12] = -np.eye(6)
+        patches = patches + np.linalg.lstsq(jac, -miss, rcond=None)[0].reshape(count, 6)
+        if not np.all(np.isfinite(patches)):
+            break
+    if not converged:
+        raise LibrationError("the multiple shooting did not converge: no Lissajous orbit found for these "
+                             "amplitudes; try smaller ones")
+    samples = np.vstack([_samples(patches[i], step, mu, 9) for i in range(count - 1)])
+    return LissajousOrbit(system=system, point=point, mu=mu, state0=tuple(float(v) for v in patches[0]),
+                          period=period, vertical_period=2.0 * math.pi / nu, span=step * (count - 1),
+                          x_amplitude=float(np.max(np.abs(samples[:, 0] - xl))),
+                          y_amplitude=float(np.max(np.abs(samples[:, 1]))),
+                          z_amplitude=float(np.max(np.abs(samples[:, 2]))),
+                          patches=tuple(tuple(float(v) for v in row) for row in patches))
+
+
+def orbit_of(orbit_ic):
+    """The CR3BP orbit of an OrbitIC of type libration_point: a :class:`PeriodicOrbit`, or a
+    :class:`LissajousOrbit` (whose ``libration_amplitude_km`` is the out-of-plane amplitude)."""
+    if orbit_ic.libration_family == "lissajous":
+        return lissajous_orbit(str(orbit_ic.libration_system), str(orbit_ic.libration_point),
+                               float(orbit_ic.libration_y_amplitude_km or 0.0),
+                               float(orbit_ic.libration_amplitude_km or 0.0), orbit_ic.libration_phase_deg,
+                               orbit_ic.libration_z_phase_deg)
+    return periodic_orbit(str(orbit_ic.libration_system), str(orbit_ic.libration_point),
+                          str(orbit_ic.libration_family), float(orbit_ic.libration_amplitude_km or 0.0),
+                          orbit_ic.libration_branch)
+
+
 # ---------------------------------------------------------------- the real ephemeris
 
 def system_primaries(system: str, sun_state, moon_state):
@@ -637,7 +913,9 @@ def rotating_offset_m(r_m, mu: float, point: str, larger, smaller) -> np.ndarray
     c, dist, _, _ = _frame(larger, smaller)
     bary = larger[:, :3] + mu * (smaller[:, :3] - larger[:, :3])
     rho = np.einsum("nji,nj->ni", c, r_m - bary)  # C^T (r - B), still in metres
-    rho[:, 0] -= point_x(mu, point) * dist
+    xl, yl = point_position(mu, point)
+    rho[:, 0] -= xl * dist
+    rho[:, 1] -= yl * dist
     return rho
 
 
@@ -684,12 +962,19 @@ def _str2et(pyswice, text: str) -> float:
 
 
 def initial_state(system: str, point: str, family: str, amplitude_km: float, branch: str, phase_deg: float,
-                  epoch_utc: str, states: dict | None = None) -> tuple[np.ndarray, np.ndarray]:
+                  epoch_utc: str, states: dict | None = None, y_amplitude_km: float | None = None,
+                  z_phase_deg: float = 0.0) -> tuple[np.ndarray, np.ndarray]:
     """The start state (r, v) [m, m/s] relative to the Earth in EME2000 at ``epoch_utc`` on the periodic
-    orbit, ``phase_deg`` after phase 0. ``states``: the Sun's and the Moon's states at the epoch
-    (``{"sun": 6 values, "moon": 6 values}``); read from the ephemeris when not given. The orbit is sized
-    at the primaries' mean distance and scales with their real distance at the epoch."""
-    orbit = periodic_orbit(system, point, family, amplitude_km, branch)
+    orbit, ``phase_deg`` after phase 0 (a Lissajous orbit: in-plane amplitude ``y_amplitude_km``,
+    out-of-plane ``amplitude_km``, phases ``phase_deg`` and ``z_phase_deg``). ``states``: the Sun's and
+    the Moon's states at the epoch (``{"sun": 6 values, "moon": 6 values}``); read from the ephemeris
+    when not given. The orbit is sized at the primaries' mean distance and scales with their real
+    distance at the epoch."""
+    orbit: PeriodicOrbit | LissajousOrbit
+    if family == "lissajous":
+        orbit = lissajous_orbit(system, point, float(y_amplitude_km or 0.0), amplitude_km, phase_deg, z_phase_deg)
+    else:
+        orbit = periodic_orbit(system, point, family, amplitude_km, branch)
     rotating = orbit.state_at(phase_deg)
     if states is None:
         read = spice_states(epoch_utc, [0.0], ("sun", "moon"))

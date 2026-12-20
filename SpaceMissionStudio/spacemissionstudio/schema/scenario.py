@@ -167,22 +167,32 @@ def _body_problem(where: str, name: str, small_bodies: bool = False) -> str:
 ORBIT_IC_TYPES = ("classical_elements", "cartesian", "tle", "libration_point")
 
 # libration_point only (engine.libration, idea I42-12): the three-body
-# system, the collinear point, the orbit family and the halo's branch.
+# system, the point, the orbit family and the halo's branch.
 LIBRATION_SYSTEMS = ("sun_earth", "earth_moon")
-LIBRATION_POINTS = ("L1", "L2")
-LIBRATION_FAMILIES = ("halo", "lyapunov")
+LIBRATION_POINTS = ("L1", "L2", "L3", "L4", "L5")
+LIBRATION_FAMILIES = ("halo", "lyapunov", "lissajous", "short_period")
+# The points each family exists at (engine.libration.FAMILY_POINTS, LP-15 to LP-17).
+LIBRATION_FAMILY_POINTS = {"halo": ("L1", "L2"), "lyapunov": ("L1", "L2", "L3"), "lissajous": ("L1", "L2"),
+                           "short_period": ("L4", "L5")}
 LIBRATION_BRANCHES = ("north", "south")
 # The bodies each system's run needs as gravity.third_body_perturbers (the
 # Earth is the central body).
 LIBRATION_SYSTEM_BODIES = {"sun_earth": ("sun",), "earth_moon": ("moon",)}
 # The largest amplitude [km]: 0.9 x the distance from the smaller primary to
-# the point at the primaries' mean distance (engine.libration checks the same).
+# the point at the primaries' mean distance (engine.libration checks the same);
+# a quarter of the primaries' distance at L3, and 0.05 of it around L4 and L5
+# (engine.libration.TRIANGULAR_MAX_AMPLITUDE).
 LIBRATION_MAX_AMPLITUDE_KM = {("sun_earth", "L1"): 1_340_000.0, ("sun_earth", "L2"): 1_350_000.0,
-                              ("earth_moon", "L1"): 52_000.0, ("earth_moon", "L2"): 58_000.0}
+                              ("earth_moon", "L1"): 52_000.0, ("earth_moon", "L2"): 58_000.0,
+                              ("sun_earth", "L3"): 37_000_000.0, ("earth_moon", "L3"): 96_000.0,
+                              ("sun_earth", "L4"): 7_400_000.0, ("sun_earth", "L5"): 7_400_000.0,
+                              ("earth_moon", "L4"): 19_000.0, ("earth_moon", "L5"): 19_000.0}
 #: The libration_point fields, written only for that type (older files and
-#: their hashes stay as they were).
+#: their hashes stay as they were); the last two only for a Lissajous orbit.
 LIBRATION_FIELDS = ("libration_system", "libration_point", "libration_family", "libration_branch",
-                    "libration_amplitude_km", "libration_phase_deg")
+                    "libration_amplitude_km", "libration_phase_deg", "libration_y_amplitude_km",
+                    "libration_z_phase_deg")
+LISSAJOUS_FIELDS = ("libration_y_amplitude_km", "libration_z_phase_deg")
 
 # classical_elements only: which anomaly field the user supplied (they're
 # not interchangeable inputs -- mean anomaly needs Kepler's equation solved
@@ -492,13 +502,21 @@ class OrbitIC:
     # distance along the Sun-Earth (Earth-Moon) line, at the primaries'
     # mean distance. The phase is where on the orbit the run starts, from
     # the x-z plane crossing farther from the Earth (Moon), in the
-    # direction of motion.
+    # direction of motion. Around L4 and L5 (short-period family) the
+    # amplitude is the largest distance from the point, and phase 0 is
+    # where the orbit is farthest from it. A Lissajous orbit (L1, L2) has
+    # two amplitudes: libration_amplitude_km out of the plane and
+    # libration_y_amplitude_km in it (largest |y|), and two phases of its
+    # linear solution at the start: libration_phase_deg in the plane and
+    # libration_z_phase_deg out of it (LP-17).
     libration_system: str | None = None  # one of LIBRATION_SYSTEMS
     libration_point: str | None = None  # one of LIBRATION_POINTS
     libration_family: str | None = None  # one of LIBRATION_FAMILIES
     libration_branch: str = "north"  # halo only: one of LIBRATION_BRANCHES
     libration_amplitude_km: float | None = None  # [km]
     libration_phase_deg: float = 0.0  # [deg]
+    libration_y_amplitude_km: float | None = None  # [km] Lissajous only
+    libration_z_phase_deg: float = 0.0  # [deg] Lissajous only
 
     def validate(self) -> None:
         _require(self.type in ORBIT_IC_TYPES,
@@ -556,10 +574,20 @@ class OrbitIC:
                 value = getattr(self, name)
                 _require(_is_finite_number(value), f"libration_point orbit: {name} must be a finite number, "
                          f"got {value!r}")
+            _require(self.libration_point in LIBRATION_FAMILY_POINTS[str(self.libration_family)],
+                     f"libration_point orbit: {self.libration_point} has no {self.libration_family} orbits; use "
+                     f"one of {tuple(f for f, p in LIBRATION_FAMILY_POINTS.items() if self.libration_point in p)}")
             limit = LIBRATION_MAX_AMPLITUDE_KM[(str(self.libration_system), str(self.libration_point))]
-            _require(0.0 < float(self.libration_amplitude_km or 0.0) <= limit,
-                     f"libration_point orbit: libration_amplitude_km must be > 0 and <= {limit:,.0f} km for "
-                     f"{self.libration_system} {self.libration_point}")
+            names = ("libration_amplitude_km", "libration_y_amplitude_km") if self.libration_family == "lissajous" \
+                else ("libration_amplitude_km",)
+            for name in names:
+                value = getattr(self, name)
+                _require(_is_finite_number(value) and 0.0 < float(value) <= limit,
+                         f"libration_point orbit: {name} must be > 0 and <= {limit:,.0f} km for "
+                         f"{self.libration_system} {self.libration_point}, got {value!r}")
+            _require(_is_finite_number(self.libration_z_phase_deg),
+                     f"libration_point orbit: libration_z_phase_deg must be a finite number, got "
+                     f"{self.libration_z_phase_deg!r}")
 
 
 @dataclass
@@ -3668,9 +3696,13 @@ def _compact(record: dict) -> dict:
 
 def _drop_unset_libration_fields(orbit: dict) -> None:
     """An orbit's ``libration_*`` fields are written only for a libration-point orbit (schema 14): every
-    other orbit saves, and hashes, as before."""
+    other orbit saves, and hashes, as before. The Lissajous fields are written only for a Lissajous orbit
+    (LP-17), so every other libration-point orbit saves as before too."""
     if orbit.get("type") != "libration_point":
         for name in LIBRATION_FIELDS:
+            orbit.pop(name, None)
+    elif orbit.get("libration_family") != "lissajous":
+        for name in LISSAJOUS_FIELDS:
             orbit.pop(name, None)
 
 

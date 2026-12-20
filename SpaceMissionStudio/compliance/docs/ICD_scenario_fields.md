@@ -645,6 +645,8 @@ One spacecraft's orbit initial condition, in exactly one of four forms. Only the
 | `libration_branch` | str | `'north'` | halo only: one of LIBRATION_BRANCHES |
 | `libration_amplitude_km` | float / None | `None` | [km] |
 | `libration_phase_deg` | float | `0.0` | [deg] |
+| `libration_y_amplitude_km` | float / None | `None` | [km] Lissajous only |
+| `libration_z_phase_deg` | float | `0.0` | [deg] Lissajous only |
 
 ## PartPoseConfig
 

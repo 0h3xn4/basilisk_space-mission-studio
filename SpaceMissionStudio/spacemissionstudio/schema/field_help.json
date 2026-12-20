@@ -393,6 +393,8 @@
   "libration_phase_deg": "[deg]",
   "libration_point": "one of LIBRATION_POINTS",
   "libration_system": "one of LIBRATION_SYSTEMS",
+  "libration_y_amplitude_km": "[km] Lissajous only",
+  "libration_z_phase_deg": "[deg] Lissajous only",
   "position_km": "[x, y, z]",
   "semi_major_axis_km": "type == \"classical_elements\" (angles in degrees, matching the rest of this codebase's convention -- see mission_config.py in ../missionAnalysis). Exactly one of true_anomaly_deg/mean_anomaly_deg is used, chosen by anomaly_type -- mean anomaly is the natural input for a mission design spec (e.g. \"M0 at epoch\"), true anomaly for a specific geometric snapshot; engine.service converts mean -> true via Kepler's equation before calling elem2rv (which only accepts true anomaly).",
   "tle_line1": "type == \"tle\"",

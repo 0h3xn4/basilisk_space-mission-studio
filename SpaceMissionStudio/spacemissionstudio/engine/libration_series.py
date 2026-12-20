@@ -125,18 +125,18 @@ DEPARTURE_FACTOR = 1.5  # [-] times the orbit's largest distance from the point
 
 def describe(orbit_ic) -> str:
     """"Sun-Earth L2 northern halo orbit" for an OrbitIC of type libration_point."""
-    family = "halo" if orbit_ic.libration_family == "halo" else "planar Lyapunov"
+    family = libration.FAMILY_LABELS.get(orbit_ic.libration_family, str(orbit_ic.libration_family))
+    family = family if family == "Lissajous" else family[0].lower() + family[1:]  # Lissajous, Lyapunov: names
     branch = f"{orbit_ic.libration_branch}ern " if orbit_ic.libration_family == "halo" else ""
     return f"{libration.SYSTEM_LABELS[orbit_ic.libration_system]} {orbit_ic.libration_point} {branch}{family} orbit"
 
 
 def _findings(name: str, orbit_ic, time_s, distance) -> list:
-    periodic = libration.periodic_orbit(orbit_ic.libration_system, orbit_ic.libration_point,
-                                        orbit_ic.libration_family, orbit_ic.libration_amplitude_km,
-                                        orbit_ic.libration_branch)
+    periodic = libration.orbit_of(orbit_ic)
     period_days = periodic.period * periodic.time_unit_s() / 86400.0  # [day]
-    out = [Finding(f"{name}: {describe(orbit_ic)}, period {period_days:.1f} days in the three-body problem; the run "
-                   "uses the real Sun, Earth and Moon", "libration.orbit", actual=f"{period_days:.1f} days")]
+    which = "in-plane period" if orbit_ic.libration_family == "lissajous" else "period"
+    out = [Finding(f"{name}: {describe(orbit_ic)}, {which} {period_days:.1f} days in the three-body problem; the "
+                   "run uses the real Sun, Earth and Moon", "libration.orbit", actual=f"{period_days:.1f} days")]
     extent_m = max(periodic.x_amplitude, periodic.y_amplitude, periodic.z_amplitude) * periodic.length_unit_m()
     limit_m = DEPARTURE_FACTOR * extent_m  # [m]
     beyond = np.nonzero(np.asarray(distance) > limit_m)[0]

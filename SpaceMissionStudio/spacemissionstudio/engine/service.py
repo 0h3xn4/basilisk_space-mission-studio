@@ -350,6 +350,12 @@ def _journal_hub(sc_object, index: int, sc_config, mass_kg: float, inertia, r_N,
     elif orbit.type == "tle":
         r_detail = v_detail = (f"{at}.orbit.tle_line1, {at}.orbit.tle_line2, epoch_utc "
                                "(SGP4 to the epoch, TEME to EME2000)")
+    elif orbit.type == "libration_point" and orbit.libration_family == "lissajous":
+        r_detail = v_detail = (f"{at}.orbit.libration_system, {at}.orbit.libration_point, "
+                               f"{at}.orbit.libration_family, {at}.orbit.libration_amplitude_km, "
+                               f"{at}.orbit.libration_y_amplitude_km, {at}.orbit.libration_phase_deg, "
+                               f"{at}.orbit.libration_z_phase_deg, epoch_utc (engine.libration: Lissajous "
+                               "three-body orbit, rotating frame to EME2000 on the DE430 Sun and Moon)")
     elif orbit.type == "libration_point":
         r_detail = v_detail = (f"{at}.orbit.libration_system, {at}.orbit.libration_point, "
                                f"{at}.orbit.libration_family, {at}.orbit.libration_branch, "
