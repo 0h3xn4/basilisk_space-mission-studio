@@ -93,7 +93,8 @@ EXPORTS = (
     Export("relative_motion_csv", "Relative motion", "CSV", "Results › Relative Motion › Save CSV...",
            "File chosen", "<file>.provenance.json", "<file>.provenance.json beside it; the frame and t0 in the "
            "file's first lines"),
-    Export("design_checks", "Design checks", "JSON, a CSV a table", "Run › Design Checks › Save...", "Folder chosen",
+    Export("design_checks", "Design checks", "JSON, a CSV a table", "Spacecraft model › Design checks › Save...",
+           "Folder chosen",
            "In the record; <file>.provenance.json", "In design_checks.json, and <file>.provenance.json beside each "
            "table"),
     Export("model_analyses", "Model analyses", "JSON, a CSV a table", "Results › Model Analyses › Save...",

@@ -71,9 +71,11 @@ def window(qtbot, asked):
 
 
 def _open_area(qtbot, window):
-    """Show the Spacecraft model area and wait for its editor."""
+    """Show the Spacecraft model area at Parts (it opens at its Overview,
+    slice M-1) and wait for its editor."""
     window.shell.rail.buttons["model"].click()
     workspace = window.model_workspace
+    workspace.show_parts()
     qtbot.waitUntil(lambda: workspace.editor() is not None)
     return workspace, workspace.editor()
 
@@ -96,7 +98,7 @@ def test_the_area_lists_parts_and_each_tab_of_the_editor(qtbot, window):
     assert window.commands["go.model"].action.shortcut().toString() == "Ctrl+Shift+1"
     workspace, editor = _open_area(qtbot, window)
     assert window.shell.current_area() == "model"
-    assert _titles(workspace) == ["Parts", *TAB_TITLES]
+    assert _titles(workspace) == ["Overview", "Parts", *TAB_TITLES, "Equipment list", "Mass budget", "Design checks"]
     tabs = editor.bottom_tabs
     assert [tabs.tabText(i) for i in range(tabs.count())] == list(TAB_TITLES)
     assert not editor.isWindow() and workspace.editor_page.isAncestorOf(editor)
@@ -218,6 +220,7 @@ def test_an_editor_moves_between_its_window_and_the_pages_with_its_edits(qtbot, 
     editor.add_part("box")
     assert editor.isWindow()
     window.shell.rail.buttons["model"].click()
+    window.model_workspace.show_parts()
     page = window.model_workspace.editor_page
     qtbot.waitUntil(lambda: page.stack.currentWidget() is page.window_state)
     assert "open in a window of its own" in page.window_state.text_label.text()

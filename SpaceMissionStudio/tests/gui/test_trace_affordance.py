@@ -798,18 +798,28 @@ def test_a_budget_cell_opens_the_trace_of_its_figure(qtbot):
 
 def test_the_budgets_area_sends_its_pages_explanations(qtbot):
     """BudgetsViews passes a page's explanation on (the window connects
-    it to the Calculation panel, as the other pages')."""
+    it to the Calculation panel, as the other pages'). The Mass page moved
+    to the Spacecraft model area (slice M-1), which passes it on the same
+    way."""
     from spacemissionstudio.gui import trace_affordance
     from spacemissionstudio.gui.budgets_area import BudgetsViews
+    from spacemissionstudio.gui.model_workspace import ModelWorkspace
 
     import budgets_fixtures as fx
 
     views = BudgetsViews()
     qtbot.addWidget(views)
     scenario = fx.scenario()
-    views.mass_page.set_spacecraft(scenario.spacecraft[0], scenario)
+    views.power_page.set_spacecraft(scenario.spacecraft[0], scenario)
+    _at(views.power_page.totals_table, 0, 2)
     with qtbot.waitSignal(views.calculation_requested, timeout=2000) as sent:
-        assert trace_affordance.request(views.mass_page.totals_sheet.value_label("= Launch mass"))
+        assert trace_affordance.request(views.power_page.totals_table.view)
+    assert sent.args[0].traces
+    workspace = ModelWorkspace()
+    qtbot.addWidget(workspace)
+    workspace.mass_page.set_spacecraft(scenario.spacecraft[0], scenario)
+    with qtbot.waitSignal(workspace.calculation_requested, timeout=2000) as sent:
+        assert trace_affordance.request(workspace.mass_page.totals_sheet.value_label("= Launch mass"))
     assert sent.args[0].traces[0].id.endswith("/launch_mass")
     assert sent.args[0].title == f"Mass budget: {scenario.spacecraft[0].name}"
 

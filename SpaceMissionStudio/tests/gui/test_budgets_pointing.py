@@ -265,7 +265,7 @@ def test_a_renamed_or_removed_system_mode_or_item_follows_into_the_pointing_budg
     mode and a contributor's equipment item follow a rename and go with a
     removal."""
     window.show_budgets()
-    equipment = window.budgets_views.equipment_page
+    equipment = window.model_workspace.equipment_page  # Spacecraft model › Equipment list (M-1)
     assert equipment.system_modes_table.edit_cell(1, 0, "science")
     assert _pointing(window).requirement("APE cone").modes == ["science"]
     assert equipment.items_table.edit_cell(1, 0, "imager")

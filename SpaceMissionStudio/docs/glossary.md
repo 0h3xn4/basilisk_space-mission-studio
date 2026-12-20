@@ -144,7 +144,7 @@ usual way to give the propellant cost of a maneuver, independently of
 the spacecraft.
 
 **Design checks:** checks of the 3D model of a spacecraft that need no
-run (**Run › Design Checks**, `spacemissionstudio check-design`). They
+run (**Spacecraft model › Design checks**, `spacemissionstudio check-design`). They
 find parts in a field of view or in a thruster plume. They also check
 the thruster authority, the mass budget with growth allowances, and the
 fit in a launcher.

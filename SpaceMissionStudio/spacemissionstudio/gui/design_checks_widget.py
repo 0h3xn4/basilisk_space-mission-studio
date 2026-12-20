@@ -15,8 +15,9 @@
 #
 #
 #
-"""Run › Design checks: the static checks of a spacecraft's 3D model
-(``analyses.design_checks``) on one page.
+"""Spacecraft model › Design checks (it was Run › Design Checks until the
+workspaces review 2026-12, slice M-1): the static checks of a spacecraft's
+3D model (``analyses.design_checks``) on one page.
 
 The checks run in a worker thread when Check is pressed (a mesh model can
 take seconds): fields of view, thrusters and plumes, the mass budget with

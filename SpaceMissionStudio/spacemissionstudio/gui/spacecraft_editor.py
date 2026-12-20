@@ -2075,7 +2075,7 @@ class SpacecraftEditorDialog(QDialog):
         """A read-only summary of the spacecraft's ``budgets`` section (the
         equipment list, the system modes; schema.budgets), shown only when
         it has one: the place a problem in the section opens (decision
-        B-15). Budgets › Equipment edits the section."""
+        B-15). Spacecraft model › Equipment list edits the section."""
         budgets = config.budgets if config is not None else None
         self.budgets_group = QGroupBox("Equipment list and power modes")
         form = QFormLayout(self.budgets_group)
