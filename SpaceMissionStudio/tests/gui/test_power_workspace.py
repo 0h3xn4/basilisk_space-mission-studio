@@ -249,19 +249,21 @@ def test_power_budget_shows_the_budgets_power_page_here_and_back(window, qtbot):
     assert page.title_label.text() == "Power budget of eo-sat"
 
 
-def test_the_buttons_lead_to_the_power_fields_and_the_equipment_list(window, qtbot):
-    """Edit power system opens the spacecraft's power fields in the Scenario
-    area; Edit equipment list opens Spacecraft model › Equipment list of
-    that spacecraft (it was Budgets › Equipment until slice M-1)."""
+def test_the_buttons_lead_to_the_power_system_and_the_equipment_list(window, qtbot):
+    """Edit power system opens the spacecraft's Power system page in the
+    area (it opened the Scenario area until slice P-2); Edit equipment list
+    opens Spacecraft model › Equipment list of that spacecraft (it was
+    Budgets › Equipment until slice M-1)."""
     _shown(window, qtbot)
     assert window.open_path(_TEMPLATES / "26_earth_observation_data_downlink.json")
     workspace = window.power_workspace
     window.shell.show_area("power")
     qtbot.waitUntil(lambda: workspace.overview_page.edit_button.isEnabled())
     workspace.overview_page.edit_button.click()
-    assert window.shell.current_area() == "scenario"
-    assert window.top_bar.breadcrumb_label.text().endswith("› eo-sat (1) › Power")
-    window.shell.show_area("power")
+    assert window.shell.current_area() == "power"
+    assert workspace.current_page() is workspace.system_page
+    qtbot.waitUntil(lambda: workspace.system_page.form() is not None)
+    assert window.top_bar.breadcrumb_label.text().endswith("Power › Power system")
     workspace.show_modes()
     workspace.modes_page.edit_button.click()
     assert window.shell.current_area() == "model"
@@ -281,3 +283,102 @@ def test_power_modes_says_when_there_is_no_equipment_list(window, qtbot):
     assert workspace.modes_page.stack.currentWidget() is workspace.modes_page.empty_state
     workspace.modes_page.empty_state.button.click()
     assert window.current_view() is window.model_workspace.equipment_list_page  # was Budgets › Equipment (M-1)
+
+
+# -- wave 3: Power system, Energy balance, Results (P-2 to P-4) ---------------------------------------------------
+
+def test_power_system_is_the_scenario_forms_own_power_section(window, qtbot):
+    """Power system shows the spacecraft form's own Power section, for the
+    header's spacecraft: an edit there is an edit of the scenario, and the
+    section goes back to the form when another area shows."""
+    _shown(window, qtbot)
+    assert window.open_path(_TEMPLATES / "26_earth_observation_data_downlink.json")
+    workspace = window.power_workspace
+    window.shell.show_area("power")
+    workspace.show_system("eo-sat")
+    page = workspace.system_page
+    qtbot.waitUntil(lambda: page.form() is not None)
+    form = page.form()
+    assert form is window.scenario_editor.section_form("eo-sat", "Power")
+    assert page.holder.indexOf(page.share().widget) >= 0
+    assert page.picker is workspace.picker  # the header's picker, not one of its own
+    window.shell.show_area("scenario")
+    assert form.tabs.indexOf(page.share().widget) >= 0
+
+
+def test_power_system_without_a_spacecraft_offers_to_add_one(window, qtbot):
+    """No spacecraft: Power system's empty state, whose button opens
+    Scenario › Spacecraft."""
+    _shown(window, qtbot)
+    workspace = window.power_workspace
+    workspace.set_scenario(None, None)
+    window.shell.show_area("power")
+    workspace.show_system()
+    page = workspace.system_page
+    qtbot.waitUntil(lambda: page.stack.currentWidget() is page.empty_state)
+    page.empty_state.button.click()
+    assert window.shell.current_area() == "scenario"
+    assert window.scenario_editor.page_tree.current_page() is window.scenario_editor.spacecraft_page
+
+
+def test_energy_balance_sets_the_run_against_the_budget(window, qtbot):
+    """Energy balance, after a run of template 26: the orbits of the run,
+    the budget's three system modes, and the finding that the simulated
+    load (60 W) is not the budget's (50.70 W); before a run, the budget
+    alone."""
+    _shown(window, qtbot)
+    assert window.open_path(_TEMPLATES / "26_earth_observation_data_downlink.json")
+    workspace = window.power_workspace
+    window.shell.show_area("power")
+    workspace.show_page(workspace.balance_page)
+    page = workspace.balance_page
+    qtbot.waitUntil(lambda: page.balance is not None)
+    assert page.orbit_table.row_count() == 0 and page.mode_table.row_count() == 3
+    assert page.summary_label.text().startswith("No run yet")
+    scenario = _scenario("26")
+    time_s = np.linspace(0.0, 3 * 5740.0, 400)  # [s] three orbits of eo-sat (5738.8 s each) and a little
+    result = _result("eo-sat", time_s, charge=np.linspace(280.0, 250.0, time_s.size))
+    from spacemissionstudio.engine.results import TimeSeries
+
+    result.add(TimeSeries("eo-sat.battery_net_power", time_s, ("net_power",), np.full((time_s.size, 1), 12.0), "W"))
+    workspace.set_run(scenario, result, "Run 1")
+    qtbot.waitUntil(lambda: page.orbit_table.row_count() == 4)  # three orbits and their mean
+    assert page.orbit_table.cell(3, 0) == "Mean" and page.orbit_table.cell(0, 2) == "72.00"
+    assert page.summary_label.text().startswith("Run 1: 72.00 W generated")
+    assert any("by +18 %" in text for text in page.balance.findings)
+
+
+def test_the_power_results_show_its_plots_eclipses_and_array_shading(window, qtbot):
+    """Power › Results: the Plots view on the Power group, a Timeline of
+    eclipses, and the model analyses' array shading table, fed with the run
+    as Results › Model Analyses is."""
+    from spacemissionstudio.engine import events as event_model
+
+    _shown(window, qtbot)
+    assert window.open_path(_TEMPLATES / "26_earth_observation_data_downlink.json")
+    workspace = window.power_workspace
+    page = workspace.results_page
+    assert page.keys() == ["Plots", "Events", "Array shading"]
+    results = workspace.results_item
+    assert [results.child(i).text(0) for i in range(results.childCount())] == page.keys()
+    assert set(workspace.shading_view.groups) == {"array_shading"}
+    assert workspace.shading_view in window.model_analyses_views
+    window.shell.show_area("power")
+    workspace.tree.setCurrentItem(workspace.node_of(page, "Plots"))
+    qtbot.waitUntil(lambda: page.plots_page.holds(window.results_widget))
+    assert window.results_widget.catalog.groups() == ("Power",)
+    workspace.tree.setCurrentItem(workspace.node_of(page, "Events"))
+    qtbot.waitUntil(lambda: page.events_page.timeline is not None)
+    assert set(page.events_page.timeline.kinds) == {event_model.ECLIPSE}
+
+
+def test_the_palette_goes_to_each_page_of_the_power_area(window, qtbot):
+    """Go to > Power > <page> for each page and Results tab of the area."""
+    _shown(window, qtbot)
+    assert window.open_path(_TEMPLATES / "26_earth_observation_data_downlink.json")
+    workspace = window.power_workspace
+    labels = {entry.label: entry for entry in window.palette_entries()}
+    for title in ("Overview", "Power system", "Energy balance", "Results > Array shading"):
+        assert f"Go to > Power > {title}" in labels
+    labels["Go to > Power > Energy balance"].run()
+    assert window.shell.current_area() == "power" and workspace.current_page() is workspace.balance_page

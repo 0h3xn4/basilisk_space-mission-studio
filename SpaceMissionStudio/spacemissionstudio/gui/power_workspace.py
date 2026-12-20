@@ -24,7 +24,8 @@ the workspace kit's pieces (:mod:`gui.workspace_kit`).
   simulated bus load, the power budget's duty-cycle average, and from the
   last run the lowest battery charge and the time in eclipse. **Open power
   budget** opens the picked spacecraft's budget here; **Edit power system**
-  opens its power fields in the Scenario area.
+  opens its Power system page here (it opened the Scenario area until
+  slice P-2).
 * **Power modes**: the power side of the picked spacecraft's equipment
   list, read only: each powered item's power modes and the system modes
   that use each one. The list is edited on Spacecraft model › Equipment
@@ -34,8 +35,17 @@ the workspace kit's pieces (:mod:`gui.workspace_kit`).
   Run, Results and Thermal), so it is in both places until the Budgets area
   is folded in (slice X-1, decision PWR-1).
 
-The workspace's spacecraft picker, in its header, is the one Power modes
-and Power budget show; the Overview's table follows it and moves it.
+* **Power system** (slice P-2): the spacecraft form's Power section,
+  borrowed (:class:`.workspace_kit.SectionBorrower`), so an edit there is
+  an edit of the scenario.
+* **Energy balance** (slice P-3, WK-03): the last run's power orbit by
+  orbit against the power budget per system mode, the differences said
+  (:mod:`analyses.energy_balance`).
+* **Results** (slice P-4): the run's power plots (the Results Plots view,
+  moved in), its eclipses, and the array shading table.
+
+The workspace's spacecraft picker, in its header, is the one every page
+but the Overview shows; the Overview's table follows it and moves it.
 
 Nothing here computes anything new: the figures are the scenario's own
 fields, ``analyses.power_budget`` (the budget page's) and the recorded
@@ -51,7 +61,16 @@ import numpy as np
 import shiboken6
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QGuiApplication
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QStackedWidget, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QScrollArea,
+    QStackedWidget,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ..schema.budgets import powered
 from .budgets_area import PLACEHOLDER_TEXT, UNKNOWN_TEXT
@@ -59,15 +78,34 @@ from .data_table import DataTable, Row
 from .feedback import show_toast
 from .shared_tab import SharedTab
 from .theme import SPACE, icon, set_role
+from .value_sheet import NoteList
 from .widgets import EmptyState, TabWidget, set_off_reason
 from .workspace_area import Workspace
-from .workspace_kit import NEEDS_FULL_ATTITUDE, OverviewPage, SpacecraftPicker, orbit_only
+from .workspace_kit import (
+    NEEDS_FULL_ATTITUDE,
+    BorrowedSectionPage,
+    OverviewPage,
+    SectionBorrower,
+    SpacecraftPicker,
+    SubjectResultsPage,
+    orbit_only,
+)
 
+AREA_ID = "power"
 OVERVIEW_PAGE = "Overview"
+SYSTEM_PAGE = "Power system"
+SYSTEM_SECTION = "Power"  # the spacecraft form's section (W0-1) that Power system borrows
 MODES_PAGE = "Power modes"
 BUDGET_PAGE = "Power budget"
+BALANCE_PAGE = "Energy balance"
+RESULTS_PAGE = "Results"
 #: The page titles in the list's order: the order of the work.
-PAGES = (OVERVIEW_PAGE, MODES_PAGE, BUDGET_PAGE)
+PAGES = (OVERVIEW_PAGE, SYSTEM_PAGE, MODES_PAGE, BUDGET_PAGE, BALANCE_PAGE, RESULTS_PAGE)
+RESULT_GROUPS = ("Power",)
+RESULT_KINDS = ("eclipse",)
+SHADING_TAB = "Array shading"
+ORBIT_HEADERS = ("Orbit", "Start", "Generation [W]", "Load [W]", "Net [W]", "Energy [W*h]", "Lowest charge [%]")
+MODE_HEADERS = ("System mode", "Duty cycle", "Budget need [W]", "Generation [W]", "Balance [W]")
 BUDGET_TAB = "Power"  # the Budgets area's tab whose page Power budget shows
 
 # The states of a spacecraft's power, as the Overview says them.
@@ -238,7 +276,7 @@ def modes_rows(spacecraft) -> list[Row]:
 class PowerOverviewPage(OverviewPage):
     """Each spacecraft's power at a glance (the kit's Overview page)."""
 
-    edit_requested = Signal(str)  # Edit power system: the spacecraft's power fields in the Scenario area
+    edit_requested = Signal(str)  # Edit power system: the spacecraft's Power system page
 
     def __init__(self, parent: QWidget | None = None) -> None:
         self._run = None
@@ -345,13 +383,107 @@ class PowerModesPage(QWidget):
         return self._name
 
 
-class PowerWorkspace(Workspace):
-    """The Power area's pages: Overview, Power modes and Power budget, with
-    the spacecraft picker of the header. :meth:`share_budget` makes Power
-    budget show the Budgets area's Power page."""
+def _start_text(seconds: float) -> str:
+    hours = seconds / 3600.0
+    return f"{hours:.2f} h" if hours < 48.0 else f"{hours / 24.0:.2f} days"
 
-    edit_requested = Signal(str)  # Edit power system for a spacecraft
+
+def orbit_rows(balance) -> list[Row]:
+    """A row per orbit of an ``analyses.energy_balance.EnergyBalance``, then
+    the mean over them; a negative net or energy is marked."""
+    rows = []
+    whole = balance.whole_run()
+    entries = list(balance.orbits) + ([whole] if whole is not None and len(balance.orbits) > 1 else [])
+    for number, orbit in enumerate(entries):
+        label = (f"{orbit.number}" if orbit.number else "The run") if number < len(balance.orbits) else "Mean"
+        cells = [label, _start_text(orbit.start_s), f"{orbit.generation_w:.2f}", f"{orbit.load_w:.2f}",
+                 f"{orbit.net_w:.2f}", f"{orbit.energy_wh:.2f}", _number(orbit.lowest_charge_percent, 1)]
+        marks = {}
+        if orbit.net_w < 0.0:
+            marks = {4: ("triangle-alert", "status.caution", "status.caution.text"),
+                     5: ("triangle-alert", "status.caution", "status.caution.text")}
+        rows.append(Row(cells, marks=marks))
+    return rows
+
+
+def mode_rows(balance) -> list[Row]:
+    """A row per system mode of the budget: its need against the generation."""
+    rows = []
+    for mode in balance.modes:
+        marks = {4: ("octagon-alert", "status.critical", "status.critical.text")} \
+            if mode.balance_w is not None and mode.balance_w < 0.0 else {}
+        rows.append(Row([mode.mode, "" if mode.duty_cycle is None else f"{mode.duty_cycle:g}",
+                         PLACEHOLDER_TEXT if mode.budget_w is None else f"{mode.budget_w:.2f}",
+                         "" if mode.generation_w is None else f"{mode.generation_w:.2f}",
+                         "" if mode.balance_w is None else f"{mode.balance_w:+.2f}"],
+                        tooltips={2: "A value the budget needs is TBD: Power budget says which."}
+                        if mode.budget_w is None else {}, marks=marks))
+    return rows
+
+
+class EnergyBalancePage(QWidget):
+    """Power › Energy balance (P-3, WK-03): the last run's power of the
+    picked spacecraft, orbit by orbit, against its power budget per system
+    mode, and what does not agree. Filled by :meth:`show_balance`."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        layout = QVBoxLayout(self)
+        layout.setSpacing(SPACE["sm"])
+        intro = QLabel("The simulated power of the last run against the power budget of the equipment list. "
+                       "Nothing is computed again: the run's recorded net power, the power system's load and the "
+                       "budget.")
+        intro.setWordWrap(True)
+        set_role(intro, tone="secondary")
+        layout.addWidget(intro)
+        self.summary_label = QLabel()
+        self.summary_label.setWordWrap(True)
+        layout.addWidget(self.summary_label)
+        self.findings = NoteList("finding", empty="The run and the budget agree.")
+        layout.addWidget(self.findings)
+        self.orbit_table = DataTable("Run the scenario with a power system to see its orbits here.")
+        layout.addWidget(self.orbit_table, 2)
+        self.mode_table = DataTable("The equipment list has no system modes: add them on Spacecraft model › "
+                                    "Equipment list to compare.")
+        layout.addWidget(self.mode_table, 1)
+        self.notes = NoteList("note")
+        layout.addWidget(self.notes)
+        self.balance = None
+        self.show_balance(None, "")
+
+    def show_balance(self, balance, label: str) -> None:
+        """``balance`` (``EnergyBalance``) of the run named ``label``; None: no spacecraft."""
+        self.balance = balance
+        if balance is None:
+            self.summary_label.setText("No spacecraft.")
+            self.findings.set_notes([])
+            self.orbit_table.set_table(ORBIT_HEADERS, [])
+            self.mode_table.set_table(MODE_HEADERS, [])
+            self.notes.set_notes([])
+            return
+        whole = balance.whole_run()
+        if whole is not None:
+            self.summary_label.setText(f"{label or 'The last run'}: {whole.generation_w:.2f} W generated and "
+                                       f"{whole.load_w:.2f} W loaded on average, {whole.net_w:+.2f} W into the "
+                                       "battery.")
+        elif label:
+            self.summary_label.setText(f"{label} has no simulated power for {balance.spacecraft}.")
+        else:
+            self.summary_label.setText("No run yet: run the scenario to compare it with the budget.")
+        self.findings.set_notes(balance.findings)
+        self.orbit_table.set_table(ORBIT_HEADERS, orbit_rows(balance), numeric=range(2, 7))
+        self.mode_table.set_table(MODE_HEADERS, mode_rows(balance), numeric=range(1, 5))
+        self.notes.set_notes(balance.notes)
+
+
+class PowerWorkspace(Workspace):
+    """The Power area's pages (:data:`PAGES`), with the spacecraft picker of
+    the header. :meth:`share_budget` makes Power budget show the Budgets
+    area's Power page; the window gives :attr:`borrower` its forms and the
+    Results page its plots and events (``main_window_power``)."""
+
     equipment_requested = Signal(str)  # Edit equipment list for a spacecraft
+    add_spacecraft_requested = Signal()  # Power system's empty state
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__("Power", parent)
@@ -364,17 +496,34 @@ class PowerWorkspace(Workspace):
         self._budgets = None
         self._budget_copy_button: QToolButton | None = None  # the Budgets area's Copy on the shared page
         self._copy_button: QToolButton | None = None  # this area's Copy on the shared page
-        self.picker = SpacecraftPicker("The spacecraft whose power modes and power budget the pages show")
+        self.picker = SpacecraftPicker("The spacecraft whose power the pages show")
         self.add_header(self.picker)
+        # Every page before the first add_page: it shows its page, and the borrower hears of it.
         self.overview_page = PowerOverviewPage()
-        self.overview_item = self.add_page(OVERVIEW_PAGE, self.overview_page)
+        self.system_page = BorrowedSectionPage(SYSTEM_SECTION, picker=self.picker)
         self.modes_page = PowerModesPage()
-        self.modes_item = self.add_page(MODES_PAGE, self.modes_page)
         self.budget_holder = TabWidget()  # the place of the shared Power page here, without a tab bar
         self.budget_holder.setObjectName("powerBudgetHolder")
         self.budget_holder.tabBar().hide()  # one page: the list names it
         self.budget_holder.setDocumentMode(True)
+        self.balance_page = EnergyBalancePage()
+        from .model_analyses_widget import ModelAnalysesWidget
+
+        self.results_page = SubjectResultsPage(RESULT_GROUPS, RESULT_KINDS, "The power plots (battery charge, "
+                                               "array power, drive angles) and the eclipses of the run shown.")
+        self.shading_view = ModelAnalysesWidget(tables=("array_shading",), sizing=False, lazy=True)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(self.shading_view)
+        self.results_page.add_tab(scroll, SHADING_TAB)
+        self.borrower = SectionBorrower(self, AREA_ID)
+        self.overview_item = self.add_page(OVERVIEW_PAGE, self.overview_page)
+        self.system_item = self.add_page(SYSTEM_PAGE, self.borrower.add(self.system_page))
+        self.modes_item = self.add_page(MODES_PAGE, self.modes_page)
         self.budget_item = self.add_page(BUDGET_PAGE, self.budget_holder)
+        self.balance_item = self.add_page(BALANCE_PAGE, self.balance_page)
+        self.results_item = self.add_tabs_page(RESULTS_PAGE, self.results_page, self.results_page.tabs,
+                                               keys=self.results_page.keys())
         # Copy as CSV of the page while it is here: the Budgets area's own copies the page shown there.
         self.copy_action = QAction(icon("file-output", "text.secondary"), "Copy as CSV", self)
         self.copy_action.setToolTip("Copy the power budget of the spacecraft shown as CSV")
@@ -382,8 +531,10 @@ class PowerWorkspace(Workspace):
         self.picker.picked_changed.connect(self._on_picked)
         self.overview_page.table.row_chosen.connect(self._on_overview_row)
         self.overview_page.open_requested.connect(self.show_budget)
-        self.overview_page.edit_requested.connect(self.edit_requested)
+        self.overview_page.edit_requested.connect(self.show_system)  # in the area since P-2
         self.modes_page.equipment_requested.connect(self._on_equipment_requested)
+        self.system_page.empty_state.button.clicked.connect(self.add_spacecraft_requested)
+        self.page_shown.connect(self._on_power_page_shown)
 
     # -- building ------------------------------------------------------------------------------------------------
 
@@ -416,7 +567,7 @@ class PowerWorkspace(Workspace):
         self._scenario = scenario
         self._draft = draft if draft is not None else scenario
         names = [sc.name for sc in self._draft.spacecraft] if self._draft is not None else []
-        self.picker.update_names(names)
+        self.system_page.set_names(names)  # the header's picker, and Power system's empty state
         self.refresh()
 
     def set_run(self, scenario, result, label: str = "") -> None:
@@ -442,6 +593,7 @@ class PowerWorkspace(Workspace):
         self.overview_page.pick(self.picker.picked())
         self.modes_page.set_spacecraft(self._named(self._draft, self.picker.picked()))
         self._fill_budget()
+        self._fill_balance()
 
     def showEvent(self, event) -> None:  # noqa: N802 -- Qt API name
         super().showEvent(event)
@@ -466,6 +618,7 @@ class PowerWorkspace(Workspace):
         if self.isVisible():
             self.modes_page.set_spacecraft(self._named(self._draft, name))
             self._fill_budget()
+            self._fill_balance()
         else:
             self._stale = True
 
@@ -487,6 +640,33 @@ class PowerWorkspace(Workspace):
 
     def _on_equipment_requested(self, name: str) -> None:
         self.equipment_requested.emit(name or self.picker.picked())
+
+    def show_system(self, name: str = "") -> None:
+        """Power system for spacecraft ``name`` (the one picked when empty)."""
+        self.borrower.show(self.system_page, name)
+
+    def _on_power_page_shown(self, page) -> None:
+        if page is self.balance_page:
+            self._fill_balance()
+
+    def _fill_balance(self) -> None:
+        """Energy balance for the picked spacecraft, while it is the page shown."""
+        if self.current_page() is not self.balance_page:
+            return
+        from ..analyses.energy_balance import energy_balance
+        from .orbit_workspace import orbit_period_s
+
+        name = self.picker.picked()
+        run_scenario, result, label = self._run if self._run is not None else (None, None, "")
+        ran = self._named(run_scenario, name)
+        if ran is not None:
+            body = getattr(run_scenario.gravity, "central_body", "earth")
+            balance = energy_balance(result, ran, orbit_period_s(ran, body, run_scenario.epoch_utc))
+        else:
+            spacecraft = self._named(self._scenario if self._scenario is not None else self._draft, name)
+            balance = energy_balance(None, spacecraft) if spacecraft is not None else None
+            label = "" if balance is not None else label
+        self.balance_page.show_balance(balance, label)
 
     # -- the shared Power page ---------------------------------------------------------------------------------------
 

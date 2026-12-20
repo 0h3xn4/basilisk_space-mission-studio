@@ -128,24 +128,35 @@ The **Power** area shows the power work of each spacecraft in one place.
 
 1. Click **Power** on the navigation rail, or press `Ctrl+Shift+4`
    (**Go › Go to Power**).
-   You should see three pages in the list: **Overview**,
-   **Power modes** and **Power budget**.
+   You should see six pages in the list: **Overview**, **Power system**,
+   **Power modes**, **Power budget**, **Energy balance** and **Results**.
 2. If the scenario has more than one spacecraft, choose one in
-   **Spacecraft** at the top. **Power modes** and **Power budget** show
-   that spacecraft.
+   **Spacecraft** at the top. Every page except **Overview** shows that
+   spacecraft.
 
 | Page | What it shows |
 |---|---|
 | **Overview** | One row for each spacecraft: what describes its power (**Simulated**, **Budget only**, **No power model** or **Needs Full attitude**), the area of the body-fixed panel, the flexible arrays that make power and their drive, the battery capacity, the bus load that the run simulates, and the duty-cycle average of the power budget. The last two columns come from the last run: the lowest battery charge as a percentage of the capacity, and the percentage of the run time in eclipse |
+| **Power system** | The **Power** section of the spacecraft's form in the Scenario area. It is the same section: an edit here is an edit of the scenario, and **Edit › Undo** undoes it |
 | **Power modes** | The power modes of each item of the equipment list that has power modes, and the system modes that use each power mode. You cannot edit it here: **Edit equipment list** opens **Spacecraft model › Equipment list** |
 | **Power budget** | The page **Budgets › Power**. It is the same page: it moves here when you open **Power budget**, and back when you open the tab **Power** of the Budgets area |
+| **Energy balance** | The power of the last run, one row for each whole orbit and a mean: the generation, the load, the net power into the battery, the energy and the lowest charge. Under it, each system mode of the power budget against the mean generation. The list above the tables says what does not agree (see below) |
+| **Results** | **Plots** (the plots of the **Power** group: battery charge, array power, drive angles), **Events** (the eclipses on a timeline) and **Array shading** (from the model analyses of the run) |
 
 On **Overview**, pick a spacecraft. **Open power budget** opens its
-power budget. **Edit power system** opens its power fields in the
-Scenario area.
+power budget. **Edit power system** opens its **Power system** page.
 
 The run uses only the power system of the spacecraft. It does not use
-the equipment list or the power budget.
+the equipment list or the power budget. **Energy balance** puts the two
+side by side, so you can see when they describe different spacecraft.
+It computes nothing new: the generation is the net power that the run
+recorded plus the housekeeping load of the power system. It says when:
+
+- the battery loses energy over the whole orbits,
+- the generation is below the duty-cycle average of the power budget
+  with its margins, or below the need of a system mode,
+- the load of the run differs from the duty-cycle average load of the
+  power budget by more than 10 %.
 
 ## The budgets section
 

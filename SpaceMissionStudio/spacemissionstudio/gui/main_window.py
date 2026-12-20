@@ -2350,6 +2350,10 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                         for path, item in self.model_workspace.paths()]
             entries += [PaletteEntry(f"Go to > Attitude > {path}", lambda item=item: self._show_workspace_item(self.attitude_workspace, item))
                         for path, item in self.attitude_workspace.paths()]
+            # The Power area's pages (P-2 to P-4: Power system, Energy balance, Results and its tabs).
+            entries += [PaletteEntry(f"Go to > Power > {path}",
+                                     lambda item=item: self._show_workspace_item(self.power_workspace, item))
+                        for path, item in self.power_workspace.paths()]
             if hasattr(self, "orbit_workspace"):  # its pages (O-2: Lifetime and disposal, Delta-V and propellant)
                 entries += [PaletteEntry(f"Go to > Orbit > {path}",
                                          lambda item=item: self._show_workspace_item(self.orbit_workspace, item))
