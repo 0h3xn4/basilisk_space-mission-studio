@@ -775,6 +775,11 @@ def _simulation_settings(scenario) -> list[tuple[str, str, str]]:
         rows.append(("Recording interval", f"{settings.record_interval_s:g}", "s"))
     else:
         rows.append(("Recording interval", "every step", ""))
+    # The task rates (decision TRATE-1): shown only when they make a task of their own.
+    for title, rate in (("Environment every", settings.environment_task_rate_s),
+                        ("Flight software every", settings.fsw_task_rate_s)):
+        if settings.separate_task(rate):
+            rows.append((title, f"{rate:g}", "s"))
     rows.append(("Random seed", str(settings.seed), ""))
     return rows
 

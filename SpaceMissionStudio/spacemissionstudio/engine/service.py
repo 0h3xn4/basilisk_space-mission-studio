@@ -115,6 +115,16 @@ _INTEGRATORS = {
     integrators.NAME: integrators.prince_dormand_87,
 }
 
+# The tasks that the environment and the attitude flight software get when
+# sim_settings gives them a rate longer than the dynamics step, and their
+# priorities in the dynamics process: after the dynamics task (priority -1,
+# Basilisk's default) on a shared tick, the environment first (decisions
+# TRATE-1 to TRATE-3).
+ENVIRONMENT_TASK = "envTask"
+FSW_TASK = "fswTask"
+ENVIRONMENT_TASK_PRIORITY = -2
+FSW_TASK_PRIORITY = -3
+
 # The integrators whose once-per-step environment (eclipse, atmosphere
 # density, wind) reads the spacecraft state at mid-step, not at the start of
 # the step (engine.mid_step): dp87 since it was added (decision LRI-2),
@@ -1052,6 +1062,11 @@ class _BuildContext:
     integrator_cls: type
     dyn_process: Any = None
     dyn_task_name: str = ""
+    # The tasks of the environment and of the attitude flight software: the
+    # dynamics task's name unless sim_settings gives them a rate of their own
+    # (decisions TRATE-1 to TRATE-3).
+    env_task_name: str = ""
+    fsw_task_name: str = ""
     body_names: list = field(default_factory=list)  # the SPICE-tracked bodies, the central body first
     small_body: Any = None  # small_bodies.SmallBody when one is central
     grav_factory: Any = None
@@ -1158,6 +1173,7 @@ class SimulationService:
         self._earth_orientation_notes: list[str] = []
         self._geodetic_proxies: list = []
         self._mid_step_states: dict = {}  # {spacecraft name: engine.mid_step.MidStepState}, dp87 only
+        self._env_planet_orientation: Any = None  # the proxy's planet orientation in an environment task of its own
         self.earth_frame = "IAU_EARTH"
         self._run_started_utc: str | None = None  # set by build() -- see RunProvenance
         # Set below, during gravity setup, only when a real J2 term is
@@ -1227,6 +1243,21 @@ class SimulationService:
         sim_settings = self.scenario.sim_settings
         return state_sample_times(times_ns, macros.sec2nano(sim_settings.dynamics_task_rate_s),
                                   mid_step=sim_settings.integrator in MID_STEP_INTEGRATORS)
+
+    def _environment_times(self, times_ns) -> tuple[np.ndarray, np.ndarray]:
+        """``(t [s], kept)`` of a recorder of the environment (the eclipse,
+        the atmosphere's density). In the dynamics task: :meth:`_state_times`.
+        In an environment task of its own the recorder runs after the
+        environment, which read the state of its own tick: each sample keeps
+        that time, or with dp87 and rkf78 that time plus half the
+        environment's step, the state it read (decision TRATE-2)."""
+        sim_settings = self.scenario.sim_settings
+        if not sim_settings.separate_task(sim_settings.environment_task_rate_s):
+            return self._state_times(times_ns)
+        times_ns = np.asarray(times_ns, dtype=np.int64).reshape(-1)
+        shift_ns = (macros.sec2nano(sim_settings.environment_rate_s()) // 2
+                    if sim_settings.integrator in MID_STEP_INTEGRATORS else 0)
+        return (times_ns + shift_ns) * 1e-9, np.ones(times_ns.size, dtype=bool)
 
     def record_impulsive_burn(self, spacecraft: str, r_m, v_before_m_s, delta_v_m_s) -> None:
         """Keeps an impulsive burn that ``engine.mission_engine`` applied now:
@@ -1351,6 +1382,8 @@ class SimulationService:
                                              unit="s")
 
         self.dyn_task_name = ctx.dyn_task_name
+        self.env_task_name = ctx.env_task_name
+        self.fsw_task_name = ctx.fsw_task_name
         if initialize:
             self.initialize()
 
@@ -1378,6 +1411,26 @@ class SimulationService:
         build_journal.record(dyn_task_name, "TaskData.TaskPeriod", dyn_period_ns, build_journal.FIELD,
                              "sim_settings.dynamics_task_rate_s (s to ns)", unit="ns")
         ctx.dyn_process, ctx.dyn_task_name = dyn_process, dyn_task_name
+        # The environment and the attitude flight software run in the
+        # dynamics task unless they have a longer rate of their own. Then each
+        # gets a task in the same process that runs after the dynamics task on
+        # the ticks they share (a lower priority): the environment reads the
+        # state the step has just reached and holds its output until its next
+        # run; the flight software reads the sensors of that state, and the
+        # actuators read its commands at the next dynamics step, as in the one
+        # task (decisions TRATE-1 to TRATE-3).
+        ctx.env_task_name = ctx.fsw_task_name = dyn_task_name
+        for attribute, task_name, rate_s, priority, source in (
+                ("env_task_name", ENVIRONMENT_TASK, sim_settings.environment_task_rate_s, ENVIRONMENT_TASK_PRIORITY,
+                 "sim_settings.environment_task_rate_s (s to ns)"),
+                ("fsw_task_name", FSW_TASK, sim_settings.fsw_task_rate_s, FSW_TASK_PRIORITY,
+                 "sim_settings.fsw_task_rate_s (s to ns)")):
+            if not sim_settings.separate_task(rate_s):
+                continue
+            period_ns = macros.sec2nano(rate_s)
+            dyn_process.addTask(self.scSim.CreateNewTask(task_name, period_ns), priority)
+            build_journal.record(task_name, "TaskData.TaskPeriod", period_ns, build_journal.FIELD, source, unit="ns")
+            setattr(ctx, attribute, task_name)
 
     def _build_gravity(self, ctx: _BuildContext) -> None:
         """Create the gravity bodies: the central body (a small body, a polyhedron, a spherical-harmonics
@@ -1704,7 +1757,6 @@ class SimulationService:
         scenario = ctx.scenario
         gravity = ctx.gravity
         sim_settings = ctx.sim_settings
-        dyn_task_name = ctx.dyn_task_name
         body_names = ctx.body_names
         grav_factory = ctx.grav_factory
         central_body = ctx.central_body
@@ -1715,7 +1767,7 @@ class SimulationService:
             _residual_dipole(sc) for sc in scenario.spacecraft)  # model analyses' disturbance torques
         if needs_magnetometer and gravity.central_body == "earth":
             self._mag_field_model = fsw.build_magnetic_field_wmm(
-                self.scSim, dyn_task_name, central_body_state_out_msg, central_body.radEquator,
+                self.scSim, ctx.env_task_name, central_body_state_out_msg, central_body.radEquator,
                 epoch_in_msg=grav_factory.epochMsg,
             )
             self._data_files["magnetic_field"] = dependencies.file_record(kernels.cached_path(DataFile.MagneticFieldData.WMM))
@@ -1728,7 +1780,6 @@ class SimulationService:
         """Build the shared eclipse model and the bodies that can shadow the Sun."""
         scenario = ctx.scenario
         gravity = ctx.gravity
-        dyn_task_name = ctx.dyn_task_name
         body_names = ctx.body_names
         small_body = ctx.small_body
         # Phase 4: power budget (schema.scenario.PowerConfig),
@@ -1787,18 +1838,18 @@ class SimulationService:
                     # eclipse knows only planets by name (planet_rotation.RenamedPlanetState).
                     self._shadow_copy = planet_rotation.RenamedPlanetState(f"shadow_{name}", "custom")
                     self._shadow_copy.planetInMsg.subscribeTo(self._planet_state_out_msgs[name])
-                    self.scSim.AddModelToTask(dyn_task_name, self._shadow_copy, 460)
+                    self.scSim.AddModelToTask(ctx.env_task_name, self._shadow_copy, 460)
                     self._eclipse_object.rEqCustom = small_body.mean_radius_m  # [m]
                     self._eclipse_object.addPlanetToModel(self._shadow_copy.planetOutMsg)
                     continue
                 self._eclipse_object.addPlanetToModel(self._planet_state_out_msgs[name])
-            self.scSim.AddModelToTask(dyn_task_name, self._eclipse_object, 370)
+            self.scSim.AddModelToTask(ctx.env_task_name, self._eclipse_object, 370)
             for name in own_names:
                 own = eclipse.Eclipse()
                 own.ModelTag = f"eclipse_{name.replace(' ', '_')}"
                 own.sunInMsg.subscribeTo(self._sun_state_out_msg)
                 own.addPlanetToModel(self._planet_state_out_msgs[name])
-                self.scSim.AddModelToTask(dyn_task_name, own, 370)
+                self.scSim.AddModelToTask(ctx.env_task_name, own, 370)
                 self._own_eclipses.append(own)
             if build_journal.enabled():
                 _journal_eclipse(self._eclipse_object, self._own_eclipses, occulter_names, own_names, shadow_model,
@@ -1809,7 +1860,6 @@ class SimulationService:
         scenario = ctx.scenario
         gravity = ctx.gravity
         sim_settings = ctx.sim_settings
-        dyn_task_name = ctx.dyn_task_name
         body_names = ctx.body_names
         grav_factory = ctx.grav_factory
         central_body_state_out_msg = ctx.central_body_state_out_msg
@@ -1842,7 +1892,7 @@ class SimulationService:
             wind_model = zeroWindModel.ZeroWindModel()
             wind_model.ModelTag = "zeroWind"
             wind_model.planetPosInMsg.subscribeTo(central_body_state_out_msg)
-            self.scSim.AddModelToTask(dyn_task_name, wind_model, 380)
+            self.scSim.AddModelToTask(ctx.env_task_name, wind_model, 380)
 
             # Two atmosphere models, per schema.scenario.SpaceWeatherConfig's
             # own docstring on why exactly these two (Basilisk has no
@@ -1874,7 +1924,7 @@ class SimulationService:
                 # this project's central body always sitting exactly at
                 # the inertial origin.
                 atmo_module.planetPosInMsg.subscribeTo(central_body_state_out_msg)
-                self.scSim.AddModelToTask(dyn_task_name, atmo_module, 390)
+                self.scSim.AddModelToTask(ctx.env_task_name, atmo_module, 390)
             elif scenario.space_weather.atmosphere_model == "nrlmsise00":
                 from Basilisk.simulation import msisAtmosphere, spaceWeatherData
 
@@ -1902,7 +1952,7 @@ class SimulationService:
                 sw_module.ModelTag = "spaceWeatherData"
                 sw_module.loadSpaceWeatherFile(str(resolved_sw.path))
                 sw_module.epochInMsg.subscribeTo(grav_factory.epochMsg)
-                self.scSim.AddModelToTask(dyn_task_name, sw_module, 400)
+                self.scSim.AddModelToTask(ctx.env_task_name, sw_module, 400)
 
                 atmo_module = msisAtmosphere.MsisAtmosphere()
                 atmo_module.ModelTag = "msisAtmosphere"
@@ -1910,7 +1960,7 @@ class SimulationService:
                 atmo_module.planetPosInMsg.subscribeTo(central_body_state_out_msg)
                 for msg_index in range(23):  # fixed count of space-weather sub-messages msisAtmosphere reads
                     atmo_module.swDataInMsgs[msg_index].subscribeTo(sw_module.swDataOutMsgs[msg_index])
-                self.scSim.AddModelToTask(dyn_task_name, atmo_module, 390)
+                self.scSim.AddModelToTask(ctx.env_task_name, atmo_module, 390)
             elif scenario.space_weather.atmosphere_model == "tabular":
                 # One of the published profiles Basilisk ships (engine.atmosphere_tables), interpolated in
                 # altitude by its TabularAtmosphere; no space weather, 0 above the table's top.
@@ -1934,7 +1984,7 @@ class SimulationService:
                 atmo_module.rhoList = tabularAtmosphere.DoubleVector(densities)
                 atmo_module.tempList = tabularAtmosphere.DoubleVector(temperatures)
                 atmo_module.planetPosInMsg.subscribeTo(central_body_state_out_msg)
-                self.scSim.AddModelToTask(dyn_task_name, atmo_module, 390)
+                self.scSim.AddModelToTask(ctx.env_task_name, atmo_module, 390)
             else:
                 raise SimulationServiceError(
                     f"unknown space_weather.atmosphere_model {scenario.space_weather.atmosphere_model!r}"
@@ -1947,7 +1997,7 @@ class SimulationService:
         if atmo_module is not None and self.density_scale_requested:
             from . import density_scale
 
-            self.density_scale = density_scale.attach(self.scSim, dyn_task_name)
+            self.density_scale = density_scale.attach(self.scSim, ctx.env_task_name)
         ctx.atmo_module, ctx.wind_model = atmo_module, wind_model
 
     def _build_spacecraft(self, ctx: _BuildContext, sc_index: int, sc_config) -> None:
@@ -2056,13 +2106,16 @@ class SimulationService:
         if module is None:
             if self.mu is None:
                 raise RuntimeError("the mid-step state needs the central body's gravity parameter")
-            module = mid_step.attach(self.scSim, ctx.dyn_task_name, sc_config.name, sc_object.scStateOutMsg,
-                                     ctx.sim_settings.dynamics_task_rate_s, self.mu)
+            separate = ctx.env_task_name != ctx.dyn_task_name
+            module = mid_step.attach(self.scSim, ctx.env_task_name, sc_config.name, sc_object.scStateOutMsg,
+                                     ctx.sim_settings.environment_rate_s(), self.mu, shift_at_start=separate)
             self._mid_step_states[sc_config.name] = module
             if build_journal.enabled():
                 build_journal.record(module, "scStateInMsg", f"{sc_object.ModelTag}.scStateOutMsg",
                                      build_journal.ENGINE_DEFAULT, "engine.mid_step: the spacecraft state")
                 build_journal.record(module, "shift_s", module.shift_s, build_journal.FIELD,
+                                     "sim_settings.environment_task_rate_s (half the environment's step: the state "
+                                     "in the middle of the steps that hold its values)" if separate else
                                      "sim_settings.dynamics_task_rate_s (half the step: the state at mid-step)",
                                      unit="s")
                 build_journal.record(module, "mu_m3_s2", module.mu_m3_s2, build_journal.ENGINE_DEFAULT,
@@ -2075,15 +2128,34 @@ class SimulationService:
         SPICE writes it, or with dp87 and rkf78 the mid-step copy the
         gravity model reads (engine.planet_rotation), to match the mid-step
         state."""
-        if ctx.sim_settings.integrator in MID_STEP_INTEGRATORS:
-            for module in self._planet_orientation_modules:
-                if module.ModelTag == f"midStepOrientation_{ctx.gravity.central_body}":
-                    return module.planetOutMsg
+        if ctx.sim_settings.integrator not in MID_STEP_INTEGRATORS:
+            return central_body_state_out_msg
+        if ctx.env_task_name != ctx.dyn_task_name:
+            # The environment's own task runs after the dynamics at t, where
+            # SPICE has just written the orientation of t; its values hold
+            # until t + its step, so the proxy takes the orientation half its
+            # step on (decision TRATE-2). One copy for every spacecraft.
+            if self._env_planet_orientation is None:
+                module = planet_rotation.MidStepPlanetOrientation(
+                    f"envOrientation_{ctx.gravity.central_body}", ctx.sim_settings.environment_rate_s(), exact=True)
+                module.shift_s = 0.5 * ctx.sim_settings.environment_rate_s()  # [s] forward to the hold's middle
+                module.planetInMsg.subscribeTo(central_body_state_out_msg)
+                simulation: Any = self.scSim
+                simulation.AddModelToTask(ctx.env_task_name, module, planet_rotation.PRIORITY)
+                self._env_planet_orientation = module
+                if build_journal.enabled():
+                    build_journal.record(module, "shift_s", module.shift_s, build_journal.FIELD,
+                                         "sim_settings.environment_task_rate_s (half the environment's step)",
+                                         unit="s")
+            return self._env_planet_orientation.planetOutMsg
+        for module in self._planet_orientation_modules:
+            if module.ModelTag == f"midStepOrientation_{ctx.gravity.central_body}":
+                return module.planetOutMsg
         return central_body_state_out_msg
 
     def _build_spacecraft_eclipse(self, ctx: _BuildContext, craft: _SpacecraftBuild) -> None:
         """Add the spacecraft to the eclipse model."""
-        dyn_task_name, eclipse_index, eclipse_links = ctx.dyn_task_name, ctx.eclipse_index, ctx.eclipse_links
+        eclipse_index, eclipse_links = ctx.eclipse_index, ctx.eclipse_links
         sc_config, sc_object, handle = craft.sc_config, craft.sc_object, craft.handle
         sc_eclipse_out_msg = None
         eclipse_link = None  # the journal's name of sc_eclipse_out_msg
@@ -2102,7 +2174,7 @@ class SimulationService:
                 for own in self._own_eclipses:
                     own.addSpacecraftToModel(environment_state_msg)
                     combined.add(own.eclipseOutMsgs[eclipse_index])
-                self.scSim.AddModelToTask(dyn_task_name, combined, shadows.PRIORITY)
+                self.scSim.AddModelToTask(ctx.env_task_name, combined, shadows.PRIORITY)
                 self._combined_eclipses.append(combined)
                 sc_eclipse_out_msg = combined.eclipseOutMsg
                 eclipse_link = f"{combined.ModelTag}.eclipseOutMsg"
@@ -2113,7 +2185,7 @@ class SimulationService:
             handle.eclipse_out_msg = sc_eclipse_out_msg
             eclipse_links[sc_config.name] = eclipse_link
             handle.eclipse_recorder = self._record(sc_eclipse_out_msg)
-            self.scSim.AddModelToTask(dyn_task_name, handle.eclipse_recorder)
+            self.scSim.AddModelToTask(ctx.env_task_name, handle.eclipse_recorder)
 
         # -- Phase 2: sensors are independent of fsw_mode (they read
         # truth spacecraft state / SPICE / the magnetic-field model
@@ -2149,13 +2221,13 @@ class SimulationService:
                 albedo_map = kernels.cached_path(getattr(DataFile.AlbedoData, ALBEDO_MAPS[gravity.central_body]))
                 self._data_files["albedo_map"] = dependencies.file_record(albedo_map)
                 handle.albedo_msgs = fsw.build_albedo(
-                    self.scSim, dyn_task_name, sc_config.name, sc_object, css_configs, self._sun_state_out_msg,
+                    self.scSim, ctx.env_task_name, sc_config.name, sc_object, css_configs, self._sun_state_out_msg,
                     central_body_state_out_msg, str(albedo_map), sc_index=sc_index,
                     indices=_indices(sc_config.sensors, "coarse_sun_sensor") if sensor_links else None,
                     links=sensor_links)
                 for css_name, albedo_msg in handle.albedo_msgs.items():
                     handle.albedo_recorders[css_name] = self._record(albedo_msg)
-                    self.scSim.AddModelToTask(dyn_task_name, handle.albedo_recorders[css_name])
+                    self.scSim.AddModelToTask(ctx.env_task_name, handle.albedo_recorders[css_name])
             try:
                 sensor_out_msgs = fsw.attach_sensors(
                     self.scSim, dyn_task_name, sc_config.name, sc_object, sc_config.sensors,
@@ -2364,7 +2436,7 @@ class SimulationService:
             # the wind and the drag force use the real state.
             # With dp87 both read the state and the planet orientation at mid-step (engine.mid_step).
             environment_state_msg = self._environment_state_msg(ctx, sc_config, sc_object)
-            proxy = geodetic_atmosphere.attach(self.scSim, dyn_task_name, sc_config.name, environment_state_msg,
+            proxy = geodetic_atmosphere.attach(self.scSim, ctx.env_task_name, sc_config.name, environment_state_msg,
                                                self._mid_step_planet_msg(ctx, central_body_state_out_msg),
                                                atmo_module.planetRadius)
             self._geodetic_proxies.append(proxy)
@@ -2376,7 +2448,7 @@ class SimulationService:
             drag_effector.atmoDensInMsg.subscribeTo(density_msg)
             if sc_config.model_analyses is not None and sc_config.model_analyses.surface_exposure:
                 handle.density_recorder = self._record(density_msg)
-                self.scSim.AddModelToTask(dyn_task_name, handle.density_recorder)
+                self.scSim.AddModelToTask(ctx.env_task_name, handle.density_recorder)
             drag_effector.windVelInMsg.subscribeTo(wind_model.envOutMsgs[drag_index])
             if build_journal.enabled():
                 density_link = (f"{self.density_scale.ModelTag}.atmoOutMsgs[{drag_index}]"
@@ -2513,8 +2585,10 @@ class SimulationService:
             )
 
     def _build_flight_software(self, ctx: _BuildContext, craft: _SpacecraftBuild) -> None:
-        """Build the spacecraft's flight software (fsw_mode): navigation, guidance, control and actuators."""
-        dyn_task_name, body_names, mu = ctx.dyn_task_name, ctx.body_names, ctx.mu
+        """Build the spacecraft's flight software (fsw_mode): navigation, guidance, control and actuators.
+        The navigation sensor and the actuators are in the dynamics task; guidance, the controller and the
+        commands in the flight software's task (decision TRATE-3)."""
+        dyn_task_name, fsw_task_name, body_names, mu = ctx.dyn_task_name, ctx.fsw_task_name, ctx.body_names, ctx.mu
         sc_index = craft.sc_index
         sc_config = craft.sc_config
         sc_object = craft.sc_object
@@ -2560,13 +2634,13 @@ class SimulationService:
                 sun_eclipse_in_msg=sc_eclipse_out_msg, albedo_msgs=handle.albedo_msgs,
                 sensor_models=sensor_models, seed_links=self._seed_links, sc_index=sc_index,
                 indices=_indices(sc_config.sensors, "coarse_sun_sensor") if fsw_links is not None else None,
-                links=fsw_links,
+                links=fsw_links, fsw_task_name=fsw_task_name,
             )
             # Must outlive build() -- see engine.fsw.build_css_sun_estimation's
             # docstring and self._css_estimation_devices's own comment.
             self._css_estimation_devices.append(css_devices)
             handle.css_sun_estimate_recorder = self._record(sun_direction_override_msg)
-            self.scSim.AddModelToTask(dyn_task_name, handle.css_sun_estimate_recorder)
+            self.scSim.AddModelToTask(fsw_task_name, handle.css_sun_estimate_recorder)
 
         target_body_eph_msg = None
         target_body_name = sc_config.fsw_params.get("target_body")
@@ -2575,7 +2649,7 @@ class SimulationService:
             # is one of self._planet_state_out_msgs's keys (gravity
             # .central_body or a third_body_perturbers entry).
             target_body_eph_msg = fsw.build_ephemeris_converter(
-                self.scSim, dyn_task_name, sc_config.name, target_body_name,
+                self.scSim, fsw_task_name, sc_config.name, target_body_name,
                 self._planet_state_out_msgs[target_body_name], sc_index=sc_index,
                 links={"planet": _spice_link(body_names, target_body_name)} if fsw_links is not None else None,
             )
@@ -2585,7 +2659,7 @@ class SimulationService:
         else:
             try:
                 guid_msg = fsw.build_guidance(
-                    self.scSim, dyn_task_name, sc_config.name, sc_config.fsw_mode, sc_config.fsw_params,
+                    self.scSim, fsw_task_name, sc_config.name, sc_config.fsw_mode, sc_config.fsw_params,
                     nav, mu, self._ground_locations,
                     sun_direction_override_msg=sun_direction_override_msg,
                     target_body_eph_msg=target_body_eph_msg, sc_index=sc_index,
@@ -2608,7 +2682,7 @@ class SimulationService:
         handle.attitude_msg = nav.attOutMsg
         handle.control_torque_recorder = self._record(mrp.cmdTorqueOutMsg)
         self.scSim.AddModelToTask(dyn_task_name, handle.nav_recorder)
-        self.scSim.AddModelToTask(dyn_task_name, handle.control_torque_recorder)
+        self.scSim.AddModelToTask(fsw_task_name, handle.control_torque_recorder)
 
     def _build_attitude_timeline(self, ctx: _BuildContext, craft: _SpacecraftBuild, nav):
         """The attitude timeline's reference (engine.attitude_timeline) and its attTrackingError; returns
@@ -2616,7 +2690,7 @@ class SimulationService:
         and access message exists (:meth:`_connect_attitude_timelines`)."""
         sc_config, handle = craft.sc_config, craft.handle
         module = attitude_timeline.build(
-            self.scSim, ctx.dyn_task_name, sc_config.name, sc_config.attitude_timeline, nav, ctx.mu,
+            self.scSim, ctx.fsw_task_name, sc_config.name, sc_config.attitude_timeline, nav, ctx.mu,
             central_state_msg=ctx.central_body_state_out_msg, sun_state_msg=self._sun_state_out_msg,
             eclipse_msg=craft.sc_eclipse_out_msg, body_state_msgs=self._planet_state_out_msgs,
             station_positions=self._ground_station_positions)
@@ -2629,7 +2703,7 @@ class SimulationService:
                                  "gravity.central_body (the gravity body's mu)", unit="m^3/s^2")
             build_journal.record(module, "transInMsg", f"{nav.ModelTag}.transOutMsg", build_journal.ENGINE_DEFAULT,
                                  "engine.attitude_timeline: the navigation's position and velocity")
-        return fsw._wrap_with_att_tracking_error(self.scSim, ctx.dyn_task_name, sc_config.name,
+        return fsw._wrap_with_att_tracking_error(self.scSim, ctx.fsw_task_name, sc_config.name,
                                                  module.attRefOutMsg, nav, module)
 
     def _connect_attitude_timelines(self, ctx: _BuildContext) -> None:
@@ -2649,7 +2723,7 @@ class SimulationService:
         """Build the spacecraft's control and actuators (reaction wheels, thrusters, magnetic torque
         bars, or ideal actuation) that follow the guidance ``guid_msg``. Returns the attitude
         controller (mrpFeedback), whose torque command is recorded."""
-        scenario, dyn_task_name = ctx.scenario, ctx.dyn_task_name
+        scenario, dyn_task_name, fsw_task_name = ctx.scenario, ctx.dyn_task_name, ctx.fsw_task_name
         sc_index, sc_config, sc_object, handle = craft.sc_index, craft.sc_config, craft.sc_object, craft.handle
         fsw_inertia, sensor_models, fsw_links = craft.fsw_inertia, craft.sensor_models, craft.fsw_links
         rw_actuators = [a for a in sc_config.actuators if a.kind == "reaction_wheel"]
@@ -2665,13 +2739,13 @@ class SimulationService:
             handle.num_rw = len(rw_actuators)
             handle.rw_state_effector = rw_state_effector
             mrp = fsw.build_mrp_feedback(
-                self.scSim, dyn_task_name, sc_config.name, guid_msg, veh_config_msg, sc_config.control_params,
+                self.scSim, fsw_task_name, sc_config.name, guid_msg, veh_config_msg, sc_config.control_params,
                 rw_config_msg=rw_config_msg, rw_speed_out_msg=rw_state_effector.rwSpeedOutMsg,
                 inertia_kg_m2=fsw_inertia, sc_index=sc_index, links=fsw_links,
             )
-            command = self._command_of(dyn_task_name, mrp, guid_msg, sc_config.name, handle)
+            command = self._command_of(fsw_task_name, mrp, guid_msg, sc_config.name, handle)
             rw_motor_torque_mod = fsw.build_rw_motor_torque(
-                self.scSim, dyn_task_name, sc_config.name, command, rw_config_msg, rw_state_effector
+                self.scSim, fsw_task_name, sc_config.name, command, rw_config_msg, rw_state_effector
             )
             handle.rw_speed_recorder = self._record(rw_state_effector.rwSpeedOutMsg)
             handle.rw_speed_out_msg = rw_state_effector.rwSpeedOutMsg
@@ -2712,7 +2786,7 @@ class SimulationService:
                     desat_factory.thrusterList, desat_thruster_actuators,
                     f"spacecraft[{sc_config.name}].actuators", effective_config.THRUSTER_ATTRIBUTES))
                 desat_control, _, desat_dumping = fsw.build_momentum_dumping(
-                    self.scSim, dyn_task_name, sc_config.name, rw_config_msg,
+                    self.scSim, fsw_task_name, sc_config.name, rw_config_msg,
                     rw_state_effector.rwSpeedOutMsg, desat_thr_config_msg, veh_config_msg,
                     desat_thruster_effector, sc_config.momentum_dumping, sc_index=sc_index,
                 )
@@ -2720,7 +2794,7 @@ class SimulationService:
                 handle.num_thrusters = len(desat_thruster_actuators)
                 handle.thruster_effector = desat_thruster_effector
                 handle.thruster_on_time_recorder = self._record(desat_dumping.thrusterOnTimeOutMsg)
-                self.scSim.AddModelToTask(dyn_task_name, handle.thruster_on_time_recorder)
+                self.scSim.AddModelToTask(fsw_task_name, handle.thruster_on_time_recorder)
                 if sc_config.fuel_tank is not None:
                     fuel_tank_effector = fsw.build_fuel_tank(
                         self.scSim, dyn_task_name, sc_config.name, sc_object, desat_thruster_effector,
@@ -2746,11 +2820,11 @@ class SimulationService:
                     rw_motor_torque_mod, rw_config_msg, rw_state_effector, self._mag_field_model,
                     sc_config.magnetic_momentum_management, sensor_configs=sc_config.sensors,
                     sensor_models=sensor_models, seed_links=self._seed_links, sc_index=sc_index,
-                    indices=rod_indices,
+                    indices=rod_indices, fsw_task_name=fsw_task_name,
                 )
                 handle.num_mtb = len(mtb_actuators)
                 handle.mtb_dipole_recorder = self._record(mtb_management.mtbCmdOutMsg)
-                self.scSim.AddModelToTask(dyn_task_name, handle.mtb_dipole_recorder)
+                self.scSim.AddModelToTask(fsw_task_name, handle.mtb_dipole_recorder)
             if sc_config.name in self.wheel_torque_bias_requested:  # decision MC-46
                 from . import wheel_torque_bias
 
@@ -2764,7 +2838,7 @@ class SimulationService:
             thruster_actuators = [a for a in sc_config.actuators if a.kind == "thruster"]
             if thruster_actuators:
                 mrp = fsw.build_mrp_feedback(
-                    self.scSim, dyn_task_name, sc_config.name, guid_msg, veh_config_msg,
+                    self.scSim, fsw_task_name, sc_config.name, guid_msg, veh_config_msg,
                     sc_config.control_params, inertia_kg_m2=fsw_inertia, sc_index=sc_index, links=fsw_links,
                 )
                 thruster_indices = _indices(sc_config.actuators, "thruster") if fsw_links is not None else None
@@ -2777,13 +2851,13 @@ class SimulationService:
                     effective_config.THRUSTER_ATTRIBUTES))
                 handle.num_thrusters = len(thruster_actuators)
                 handle.thruster_effector = thruster_effector
-                command = self._command_of(dyn_task_name, mrp, guid_msg, sc_config.name, handle)
+                command = self._command_of(fsw_task_name, mrp, guid_msg, sc_config.name, handle)
                 _, firing_logic = fsw.build_thruster_force_mapping(
-                    self.scSim, dyn_task_name, sc_config.name, command, thr_config_msg, veh_config_msg,
+                    self.scSim, fsw_task_name, sc_config.name, command, thr_config_msg, veh_config_msg,
                     thruster_effector, scenario=scenario,
                 )
                 handle.thruster_on_time_recorder = self._record(firing_logic.onTimeOutMsg)
-                self.scSim.AddModelToTask(dyn_task_name, handle.thruster_on_time_recorder)
+                self.scSim.AddModelToTask(fsw_task_name, handle.thruster_on_time_recorder)
                 if sc_config.fuel_tank is not None:
                     fuel_tank_effector = fsw.build_fuel_tank(
                         self.scSim, dyn_task_name, sc_config.name, sc_object, thruster_effector,
@@ -2794,10 +2868,10 @@ class SimulationService:
                     self.scSim.AddModelToTask(dyn_task_name, handle.fuel_tank_recorder)
             else:
                 mrp = fsw.build_mrp_feedback(
-                    self.scSim, dyn_task_name, sc_config.name, guid_msg, veh_config_msg,
+                    self.scSim, fsw_task_name, sc_config.name, guid_msg, veh_config_msg,
                     sc_config.control_params, inertia_kg_m2=fsw_inertia, sc_index=sc_index, links=fsw_links,
                 )
-                command = self._command_of(dyn_task_name, mrp, guid_msg, sc_config.name, handle)
+                command = self._command_of(fsw_task_name, mrp, guid_msg, sc_config.name, handle)
                 fsw.build_idealized_actuation(self.scSim, dyn_task_name, sc_config.name, sc_object, command)
         return mrp
 
@@ -2818,7 +2892,7 @@ class SimulationService:
 
     def _build_comms_pointing_chains(self, ctx: _BuildContext, craft: _SpacecraftBuild) -> None:
         """Build the two guidance chains and the power sink of comms pointing (no fsw_mode)."""
-        dyn_task_name, mu = ctx.dyn_task_name, ctx.mu
+        dyn_task_name, fsw_task_name, mu = ctx.dyn_task_name, ctx.fsw_task_name, ctx.mu
         sc_index = craft.sc_index
         sc_config = craft.sc_config
         sc_object = craft.sc_object
@@ -2862,13 +2936,13 @@ class SimulationService:
 
         try:
             sun_guid_msg = fsw.build_guidance(
-                self.scSim, dyn_task_name, f"{sc_config.name}_sun", "sunSafePoint",
+                self.scSim, fsw_task_name, f"{sc_config.name}_sun", "sunSafePoint",
                 {"sHatBdyCmd": sun_axis_b}, nav, mu, self._ground_locations,
                 sc_index=sc_index,
                 param_paths=_comms_sun_paths(sc_config, sc_index) if fsw_links is not None else None,
             )
             station_guid_msg = fsw.build_guidance(
-                self.scSim, dyn_task_name, f"{sc_config.name}_comms", "locationPointing",
+                self.scSim, fsw_task_name, f"{sc_config.name}_comms", "locationPointing",
                 {"target_ground_station": comms_config.target_ground_station,
                  "pHat_B": comms_config.antenna_boresight_b},
                 nav, mu, self._ground_locations, sc_index=sc_index,
@@ -3081,7 +3155,7 @@ class SimulationService:
                 fsw_links["guid"] = f"{sc_config.name}_commsPointing.attGuidOutMsg"
 
             arbitrator = fsw.build_comms_pointing(
-                self.scSim, dyn_task_name, sc_config.name, comms_config,
+                self.scSim, ctx.fsw_task_name, sc_config.name, comms_config,
                 sun_guid_msg=handle.comms_sun_guid_msg, comms_guid_msg=handle.comms_station_guid_msg,
                 access_out_msg=access_out_msg, comms_power_sink=handle.comms_power_sink,
                 sc_index=sc_index, links=fsw_links,
@@ -3089,14 +3163,14 @@ class SimulationService:
             handle.comms_pointing_arbitrator = arbitrator
 
             mrp = fsw.build_mrp_feedback(
-                self.scSim, dyn_task_name, sc_config.name, arbitrator.attGuidOutMsg, handle.comms_veh_config_msg,
+                self.scSim, ctx.fsw_task_name, sc_config.name, arbitrator.attGuidOutMsg, handle.comms_veh_config_msg,
                 sc_config.control_params, inertia_kg_m2=solar_arrays.fsw_inertia_kg_m2(sc_config),
                 sc_index=sc_index, links=fsw_links,
             )
-            command = self._command_of(dyn_task_name, mrp, arbitrator.attGuidOutMsg, sc_config.name, handle)
+            command = self._command_of(ctx.fsw_task_name, mrp, arbitrator.attGuidOutMsg, sc_config.name, handle)
             fsw.build_idealized_actuation(self.scSim, dyn_task_name, sc_config.name, handle.sc_object, command)
             handle.control_torque_recorder = self._record(mrp.cmdTorqueOutMsg)
-            self.scSim.AddModelToTask(dyn_task_name, handle.control_torque_recorder)
+            self.scSim.AddModelToTask(ctx.fsw_task_name, handle.control_torque_recorder)
 
     def _build_data_handling(self, ctx: _BuildContext) -> None:
         """Build data handling and the live link gate."""
@@ -3199,7 +3273,9 @@ class SimulationService:
             # rather than a thing every scenario author has to know to
             # do -- see engine.fsw.build_momentum_dumping's docstring
             # for the actual numbers this was confirmed against.
-            priming_time_s = min(sim_settings.dynamics_task_rate_s, stop_time_s)
+            # One flight-software step: the dynamics step unless the flight software has its own rate
+            # (decision TRATE-4), so the export's recorded priming matches.
+            priming_time_s = min(sim_settings.fsw_rate_s(), stop_time_s)
             priming_time_ns = macros.sec2nano(priming_time_s)
             self.check_stop_time(priming_time_ns)
             self.scSim.ConfigureStopTime(priming_time_ns)
@@ -3835,14 +3911,14 @@ class SimulationService:
             # illuminationFactor (see orbit_maintenance._eclipse_illumination_fraction)
             sunlight = getattr(recorder, "illuminationFactor", None)
             # The eclipse runs before the spacecraft: stamped with the time of the state it read (SIM-06).
-            eclipse_t_s, kept = self._state_times(recorder.times())
+            eclipse_t_s, kept = self._environment_times(recorder.times())
             result.add(TimeSeries(f"{name}.eclipse.illumination_factor", eclipse_t_s, ("illumination_factor",),
                                    np.asarray(recorder.shadowFactor if sunlight is None else sunlight,
                                               dtype=float).reshape(-1)[kept], units="-"))
 
         if handle.density_recorder is not None:
             # The atmosphere runs before the spacecraft: stamped with the time of the state it read (SIM-06).
-            density_t_s, kept = self._state_times(handle.density_recorder.times())
+            density_t_s, kept = self._environment_times(handle.density_recorder.times())
             result.add(TimeSeries(f"{name}.atmosphere.density", density_t_s, ("density",),
                                    np.asarray(handle.density_recorder.neutralDensity,
                                               dtype=float).reshape(-1, 1)[kept], units="kg/m^3"))

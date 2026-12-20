@@ -445,6 +445,14 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
     Rule("schema.step_min", "The dynamics step is at least 0.001 s, the editor's least.",
          "A smaller step was accepted and asked for 86 400 billion steps a day (audit R9).",
          "Use a step of 0.001 s or more.", override=_REFUSED),
+    Rule("schema.task_rate_range", "The environment and flight software rates are from the dynamics step to "
+         "86 400 s, or empty for every dynamics step.",
+         "A model cannot run more often than the dynamics task that moves the spacecraft (decision TRATE-1).",
+         "Clear the rate, or set it to the dynamics step or longer.", override=_REFUSED),
+    Rule("schema.task_rate_multiple", "The environment and flight software rates are whole numbers of "
+         "dynamics steps.",
+         "The tasks then run on the same ticks as the dynamics, so a held value always covers whole steps "
+         "(decision TRATE-1).", "Set the rate to a multiple of the dynamics step.", override=_REFUSED),
     Rule("schema.ephemeris_span", "A run with bodies other than the central one stays inside the planetary "
          "ephemeris (DE430): 1550-01-01 to 2650-01-24.",
          "Outside it SPICE stops the whole process, the window with it, and unsaved work is lost (audit SIM-02).",

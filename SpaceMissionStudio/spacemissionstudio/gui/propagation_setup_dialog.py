@@ -466,6 +466,33 @@ class PropagationSetupDialog(QDialog):
         self.record_note.hide()
         form.addRow("", self.record_note)
 
+        # The rates of the environment and of the attitude flight software (slice TR-R4-08): empty (shown
+        # as "Every step") runs them at every dynamics step, in the dynamics task (decision TRATE-1).
+        self.environment_rate_spin = PreciseDoubleSpinBox()
+        self.fsw_rate_spin = PreciseDoubleSpinBox()
+        for spin, value in ((self.environment_rate_spin, sim_settings.environment_task_rate_s),
+                            (self.fsw_rate_spin, sim_settings.fsw_task_rate_s)):
+            spin.setRange(0.0, 86400.0)
+            spin.setDecimals(3)
+            spin.setSingleStep(10.0)
+            spin.setSpecialValueText("Every step")
+            spin.setValue(value or 0.0)
+        self.environment_rate_spin.setToolTip(
+            "How often the eclipse, the atmosphere, the space weather, the wind, the magnetic field and the "
+            "albedo are worked out: a whole number of dynamics steps. In between they keep their last value, "
+            "so a run is faster and an eclipse edge or a density change shows later. Every step is the default.")
+        self.fsw_rate_spin.setToolTip(
+            "How often the attitude flight software runs (guidance, the controller, the wheel and thruster "
+            "commands, momentum management, the Sun estimator): a whole number of dynamics steps. The "
+            "actuators keep its last command in between, as on a real computer. Every step is the default.")
+        form.addRow("Environment every [s]", self.environment_rate_spin)
+        form.addRow("Flight software every [s]", self.fsw_rate_spin)
+        self.task_rate_note = QLabel("")
+        self.task_rate_note.setWordWrap(True)
+        set_role(self.task_rate_note, tone="caution")
+        self.task_rate_note.hide()
+        form.addRow("", self.task_rate_note)
+
         self.integrator_combo = ComboBox()
         self.integrator_combo.addItems(SUPPORTED_INTEGRATORS)
         self.integrator_combo.setCurrentText(sim_settings.integrator)
@@ -517,7 +544,8 @@ class PropagationSetupDialog(QDialog):
         form.addRow("Random seed", self.seed_spin)
 
         for signal in (self.task_rate_spin.valueChanged, self.record_interval_spin.valueChanged,
-                       self.integrator_combo.currentTextChanged):
+                       self.integrator_combo.currentTextChanged, self.environment_rate_spin.valueChanged,
+                       self.fsw_rate_spin.valueChanged):
             signal.connect(self._update_step_notes)
         self._update_step_notes()
         return group
@@ -648,6 +676,16 @@ class PropagationSetupDialog(QDialog):
                                 (self.record_note, scenario_checks.recording_rounded_warnings(settings))):
             label.setVisible(bool(warnings))
             label.setText(_sentence(warnings[0]) if warnings else "")
+        # A rate must be a whole number of dynamics steps (decision TRATE-1): said here, as the fields
+        # are edited, before OK refuses it.
+        step_ns = max(1, round(settings.dynamics_task_rate_s * 1e9))  # [ns]
+        wrong = [title for title, rate in (("environment", settings.environment_task_rate_s),
+                                           ("flight software", settings.fsw_task_rate_s))
+                 if rate is not None and (round(rate * 1e9) < step_ns or round(rate * 1e9) % step_ns)]
+        self.task_rate_note.setVisible(bool(wrong))
+        self.task_rate_note.setText(
+            f"The {' and '.join(wrong)} rate must be a whole number of dynamics steps "
+            f"({settings.dynamics_task_rate_s:g} s, {2 * settings.dynamics_task_rate_s:g} s, ...)." if wrong else "")
 
     def _build_space_weather_group(self, space_weather: SpaceWeatherConfig) -> QGroupBox:
         # "&&", not "&": Qt treats a single "&" in a QGroupBox title as a
@@ -914,6 +952,8 @@ class PropagationSetupDialog(QDialog):
             integrator=self.integrator_combo.currentText(),
             record_interval_s=self.record_interval_spin.value(),
             seed=self.seed_spin.value(),
+            environment_task_rate_s=self.environment_rate_spin.value() or None,
+            fsw_task_rate_s=self.fsw_rate_spin.value() or None,
         )
 
     def to_space_weather(self) -> SpaceWeatherConfig:
@@ -946,6 +986,8 @@ class PropagationSetupDialog(QDialog):
                       "sim_settings.duration_days": "duration_days_spin",
                       "sim_settings.dynamics_task_rate_s": "task_rate_spin",
                       "sim_settings.record_interval_s": "record_interval_spin",
+                      "sim_settings.environment_task_rate_s": "environment_rate_spin",
+                      "sim_settings.fsw_task_rate_s": "fsw_rate_spin",
                       "sim_settings.integrator": "integrator_combo",
                       "sim_settings.seed": "seed_spin",
                       "space_weather.source": "space_weather_source_combo",

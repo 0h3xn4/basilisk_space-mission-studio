@@ -2799,6 +2799,25 @@ any other interval up to whole steps: 45 s at a 30 s step records every
 say so. The provenance of the run gives both values
 (`record_interval_s` and `effective_record_interval_s`).
 
+**Environment every [s]** and **Flight software every [s]** (both
+"Every step" by default) let two groups of models run less often than
+the dynamics. The environment is the eclipse, the atmosphere, the space
+weather, the wind, the magnetic field and the albedo. The flight
+software is the guidance, the attitude controller, the wheel and
+thruster commands, momentum management and the Sun estimator. Each rate
+must be a whole number of dynamics steps; a note under the fields says
+so while you type. Between its runs a group keeps its last values: an
+eclipse edge or a change of density shows up to one rate later, and the
+actuators keep the last command, as on a real flight computer. The
+sensors, the actuators, the orbit controllers and the gravity stay at
+the dynamics step. The plots of the group (sunlight, density, albedo,
+commanded torques and dipoles) have one sample per run of the group.
+The flight-software export and SIL use the flight software's rate, and
+the control margins analysis takes it as the sample time. A test ran
+ten minutes of template 23 at a 1 s step with the environment every 6 s
+and the flight software every 3 s: it took two thirds of the time, and
+the orbit moved less than 1 mm.
+
 **The epoch and the ephemeris.** The positions of the Sun, the Moon and
 the planets come from the planetary ephemeris DE430. A run with any of
 them as third bodies must stay from 1550-01-01 to 2650-01-24. Outside

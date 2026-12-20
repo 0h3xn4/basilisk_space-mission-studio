@@ -2815,6 +2815,19 @@ class SimSettings:
     # never draw the same noise, and the same scenario gives the same run.
     # Change it for another realisation of the noise.
     seed: int = 0
+    # [s] How often the environment is refreshed: the eclipse, the
+    # atmosphere, the space weather, the wind, the magnetic field and the
+    # albedo; a whole number of dynamics steps. Empty (the default) = every
+    # dynamics step, in the dynamics task; longer, they run in a task of
+    # their own and hold their values in between (decision TRATE-2).
+    # Written only when set (schema 17).
+    environment_task_rate_s: float | None = None
+    # [s] How often the attitude flight software runs: guidance, the
+    # attitude controller, the wheel and thruster commands, momentum
+    # management and the Sun estimator; a whole number of dynamics steps.
+    # Empty (the default) = every dynamics step; longer, its commands are
+    # held between its runs (decision TRATE-3). Written only when set.
+    fsw_task_rate_s: float | None = None
 
     # NOTE: gravity-field degree/order lives on GravityConfig.central_body_degree,
     # not here -- an earlier draft of this schema had a second,
@@ -2851,6 +2864,23 @@ class SimSettings:
         interval_ns = round(self.record_interval_s * 1e9)
         return -(-interval_ns // step_ns) * step_ns / 1e9
 
+    def environment_rate_s(self) -> float:
+        """[s] How often the environment runs: ``environment_task_rate_s``,
+        or the dynamics step when it is empty."""
+        return float(self.environment_task_rate_s or self.dynamics_task_rate_s)
+
+    def fsw_rate_s(self) -> float:
+        """[s] How often the attitude flight software runs:
+        ``fsw_task_rate_s``, or the dynamics step when it is empty."""
+        return float(self.fsw_task_rate_s or self.dynamics_task_rate_s)
+
+    def separate_task(self, rate_s: float | None) -> bool:
+        """True when ``rate_s`` (one of the two task rates) asks for a task
+        of its own: set and longer than the dynamics step. Empty or equal
+        keeps the models in the dynamics task, as before the rates existed
+        (decision TRATE-1)."""
+        return rate_s is not None and round(rate_s * 1e9) > round(self.dynamics_task_rate_s * 1e9)
+
     def validate(self) -> None:
         _require(self.duration_days > 0, "sim_settings.duration_days must be > 0")
         _require(self.duration_days <= self._MAX_DURATION_DAYS,
@@ -2864,6 +2894,21 @@ class SimSettings:
                   limit=f"{MIN_DYNAMICS_TASK_RATE_S:g} s")
         _require(0.0 <= self.record_interval_s <= 86400.0,
                   "sim_settings.record_interval_s must be in [0, 86400] s (0 = every dynamics step)")
+        step_ns = max(1, round(self.dynamics_task_rate_s * 1e9))
+        for name in ("environment_task_rate_s", "fsw_task_rate_s"):
+            rate = getattr(self, name)
+            if rate is None:
+                continue
+            _require(isinstance(rate, (int, float)) and not isinstance(rate, bool) and math.isfinite(rate),
+                     f"sim_settings.{name} must be a number of seconds or empty")
+            _require(self.dynamics_task_rate_s <= rate <= 86400.0,
+                     f"sim_settings.{name} must be from the dynamics step ({self.dynamics_task_rate_s:g} s) "
+                     "to 86400 s, or empty for every dynamics step",
+                     "schema.task_rate_range", actual=f"{rate:g} s", limit=f"{self.dynamics_task_rate_s:g} s")
+            _require(round(rate * 1e9) % step_ns == 0,
+                     f"sim_settings.{name} must be a whole number of dynamics steps "
+                     f"({self.dynamics_task_rate_s:g} s): {rate:g} s is not",
+                     "schema.task_rate_multiple", actual=f"{rate:g} s", limit=f"{self.dynamics_task_rate_s:g} s")
         _require(self.integrator in SUPPORTED_INTEGRATORS,
                   f"sim_settings.integrator {self.integrator!r} must be one of {SUPPORTED_INTEGRATORS}")
         _require(isinstance(self.seed, int) and not isinstance(self.seed, bool) and 0 <= self.seed < 2 ** 31,
@@ -3458,6 +3503,9 @@ class Scenario:
             del data["scenario_id"]
         if data["config_file"] is None:  # written only when set: a scenario without one saves, and hashes, as before
             del data["config_file"]
+        for key in ("environment_task_rate_s", "fsw_task_rate_s"):  # the same (schema 17, decision TRATE-1)
+            if data["sim_settings"][key] is None:
+                del data["sim_settings"][key]
         if data["space_weather"]["atmosphere_model"] != "tabular":  # the same: only a tabular run names a table
             del data["space_weather"]["atmosphere_table"]
         if not data["monte_carlo"]["requirements"]:  # the same (schema 6, decision MC-4)

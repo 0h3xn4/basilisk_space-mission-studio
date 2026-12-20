@@ -591,7 +591,8 @@ _WORDS = {"raan": "RAAN", "ltan": "LTAN", "tle": "TLE", "fsw": "FSW", "rw": "RW"
 _LABELS = {"semi_major_axis_km": "Semi-major axis", "arg_periapsis_deg": "Argument of periapsis",
            "true_anomaly_deg": "True anomaly", "epoch_utc": "Epoch (UTC)", "dry_mass_kg": "Dry mass",
            "duration_days": "Duration", "dynamics_task_rate_s": "Dynamics step",
-           "record_interval_s": "Record every", "central_body": "Central body"}
+           "record_interval_s": "Record every", "central_body": "Central body",
+           "environment_task_rate_s": "Environment every", "fsw_task_rate_s": "Flight software every"}
 
 
 def _words(name: str) -> str:
