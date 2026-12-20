@@ -37,7 +37,7 @@ from an empty scenario.
 6. Click **Spacecraft** in the scenario tree, then **Add**.
    To start from a 150, 300 or 500 kg preset, click
    **New from template...** instead.
-7. On the spacecraft's **Orbit / mass** page, set the orbit. Use one of
+7. On the spacecraft's **Orbit** page, set the orbit. Use one of
    these:
 
    | Orbit input | How |

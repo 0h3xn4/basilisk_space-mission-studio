@@ -64,10 +64,10 @@ def _counts_an_error(window) -> bool:
 
 
 def _name_field(window, qtbot):
-    """The first spacecraft's Name field on its Orbit / mass page, focused."""
+    """The first spacecraft's Name field on its Orbit page, focused."""
     editor = window.scenario_editor
     tree = editor.page_tree
-    item = next(item for path, item in tree.paths() if path.endswith("Orbit / mass"))
+    item = next(item for path, item in tree.paths() if path.endswith(" > Orbit"))
     window.show_view(editor)
     tree.tree.setCurrentItem(item)
     node = editor._spacecraft_nodes[0]

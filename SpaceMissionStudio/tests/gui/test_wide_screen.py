@@ -145,7 +145,7 @@ def test_list_buttons_keep_their_own_width(qtbot, window):
     editor.show_spacecraft(0)
     qtbot.waitUntil(lambda: editor._spacecraft_nodes[0].form is not None)
     form = editor._spacecraft_nodes[0].form
-    form.show_tab("Sensors / actuators")
+    form.show_tab("Sensors and actuators")
     qtbot.waitUntil(lambda: form.sensor_list.isVisible())
     assert 0 < form.sensor_list.add_button.width() < 200  # [px]
 

@@ -124,7 +124,7 @@ With the default, the centre of gravity is usually somewhere else. The
 summary tells where, for example "the centre of gravity is [0.35,
 -0.013, -0.006] m from it". The simulation is correct in both cases. It
 takes the centre of gravity from the origin (**Center of mass** on the
-**Orbit / mass** page). So drag, solar pressure and thrust push about the
+**Mass and drag** page). So drag, solar pressure and thrust push about the
 true centre of gravity.
 
 With **The centre of gravity**:
@@ -287,7 +287,7 @@ The import sets nothing that you do not tick.
   the panel efficiency and the battery of the spacecraft editor (the
   capacity from the file, if you set it). The file does not give them,
   and the pre-run checks tell so until you set them on the
-  **Power / propulsion / link budget** page (`import.power_defaults`).
+  **Power** page (`import.power_defaults`).
 - A bus load alone needs a power budget to go in.
 - The import sets the values when you click **OK** in the 3D model
   editor. An orbit-only scenario simulates no power budget, so the

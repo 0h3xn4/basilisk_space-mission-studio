@@ -139,7 +139,7 @@ gyro, six sun sensors, magnetometer, four wheels in a pyramid, cells, battery). 
 sees the sensors' errors, not the truth. Sun-safe pointing, full perturbations and Earth's albedo.
 
 What to look at:
-- Spacecraft > Edit > Sensors / actuators: the ASTRO APS, ARIETIS-NS, SS200, MM200 and VRW-D-6 values.
+- Spacecraft > Edit > Sensors and actuators: the ASTRO APS, ARIETIS-NS, SS200, MM200 and VRW-D-6 values.
 - sat-1.rw_speeds: up to about 250 RPM as the four wheels absorb the turn to the Sun.
 - sat-1.sun_heading_body: +Z within about 1.2 deg of the Sun after 5 min. The rest is the sun \
 sensors' error that the flight software is given (sat-1.navigation_error.sun_heading).
@@ -402,7 +402,7 @@ near zero.
 
 Try changing:
 - Pointing mode locationPointing at berlin-gs, to aim at the station.
-- The transmitter power or data rate (Power/propulsion tab).
+- The transmitter power or data rate (Communications section).
 - Add a station-keeping thruster (template 18 shows how).""",
 
     "24": """\
@@ -457,7 +457,7 @@ Berlin is 65 deg off the patch's boresight (.antenna_off_boresight).
 radiators), the battery at 18 to 21 degC.
 
 Try changing:
-- Memory capacity 8 Gbit (Data handling, Power/propulsion tab): nothing is lost.
+- Memory capacity 8 Gbit (Data handling, Communications section): nothing is lost.
 - Add a ground station on Svalbard (78.23 N, 15.39 E): everything generated is downlinked.
 - Data rate 10 Mbit/s: the edge margin falls to 0.6 dB.
 - Antenna pattern: a gain table from your patch's datasheet (cos^n is broader than most real \
@@ -478,7 +478,7 @@ Free of the hub's mass, the wing rings faster than its hub-fixed 0.2 Hz.
 - flex-sat.solar_array.wing-1.power: up to 980 W per wing in sunlight, 0 in each eclipse (the first from 23 to 58 min).
 
 Try changing:
-- First mode 0.05 Hz (Flexible solar arrays, Orbit / mass tab): the wings swing 0.94 deg and ring at \
+- First mode 0.05 Hz (Flexible solar arrays, Power section): the wings swing 0.94 deg and ring at \
 0.065 Hz, and the pointing still settles as before.
 - Damping 5%: the ringing dies only slightly sooner, since the control already damps most of it.
 - Recording interval 5 s: Explain warns that the samples are too far apart to show the flexing.

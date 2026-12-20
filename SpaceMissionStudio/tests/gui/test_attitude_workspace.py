@@ -151,7 +151,7 @@ def test_open_pointing_budget_and_edit_attitude_control_go_where_they_say(window
     workspace.overview_page.attitude_button.click()
     assert window.shell.current_area() == "scenario"
     crumbs = window.top_bar.breadcrumb_label.text()  # a node's title may carry its problem count: "eo-micro (1)"
-    assert "eo-micro" in crumbs and crumbs.endswith("› Attitude control")
+    assert "eo-micro" in crumbs and crumbs.endswith("› Attitude")
 
 
 def test_a_pointing_budget_field_leads_to_attitude_and_other_budgets_fields_to_budgets(window):

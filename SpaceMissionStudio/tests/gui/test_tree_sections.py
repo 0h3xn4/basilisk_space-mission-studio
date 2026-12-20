@@ -27,7 +27,8 @@ import pytest
 pytestmark = pytest.mark.requires_gui
 
 _TEMPLATES = Path(__file__).resolve().parents[2] / "spacemissionstudio" / "scenarios" / "templates"
-_ORBIT_ONLY_TABS = ["Orbit / mass", "Power / propulsion / link budget", "3D model", "Thermal model", "Budget (AD10)"]
+_ORBIT_ONLY_TABS = ["Orbit", "Orbit control and propulsion", "Mass and drag", "Navigation", "Power", "Communications",
+                    "3D model", "Thermal model"]
 
 
 @pytest.fixture(autouse=True)
@@ -62,8 +63,8 @@ def _titles(editor, row=0):
 
 
 def test_a_spacecraft_has_a_node_per_tab_of_its_mode(window):
-    """Orbit only: the five tabs without attitude, in the editor's order;
-    full attitude adds Sensors / actuators and Attitude control. The
+    """Orbit only: the eight tabs without attitude, in the editor's order;
+    full attitude adds Attitude and Sensors and actuators. The
     nodes are there before the form is built."""
     from spacemissionstudio.gui.spacecraft_editor import TAB_TITLES
 
@@ -86,16 +87,16 @@ def test_the_tree_lists_the_tabs_the_editor_shows(qtbot):
 
 
 def test_a_tab_node_shows_its_tab_without_a_tab_bar(window):
-    """Opening the spacecraft goes to Orbit / mass; another node shows
+    """Opening the spacecraft goes to Orbit; another node shows
     its tab; the form has no tab bar of its own in the tree."""
     editor = window.scenario_editor
     tree = editor.page_tree
     tree.tree.setCurrentItem(editor._spacecraft_nodes[0].item)
     form = editor._spacecraft_nodes[0].form
-    assert tree.tree.currentItem() is _sections(editor)[0] and form.tabs.tabText(form.tabs.currentIndex()) == "Orbit / mass"
+    assert tree.tree.currentItem() is _sections(editor)[0] and form.tabs.tabText(form.tabs.currentIndex()) == "Orbit"
     assert not form.tabs.tabBar().isVisibleTo(form)
-    tree.show_section(editor._spacecraft_nodes[0].item, "Budget (AD10)")
-    assert form.tabs.tabText(form.tabs.currentIndex()) == "Budget (AD10)"
+    tree.show_section(editor._spacecraft_nodes[0].item, "Orbit control and propulsion")
+    assert form.tabs.tabText(form.tabs.currentIndex()) == "Orbit control and propulsion"
     assert tree.current_page() is editor._spacecraft_nodes[0].holder
 
 
@@ -105,12 +106,12 @@ def test_a_problem_in_another_tab_moves_the_tree_there(window):
     editor = window.scenario_editor
     editor.show_spacecraft_problem("my-sat", "propellant_budget", "propellant_budget: not finite")
     form = editor._spacecraft_nodes[0].form
-    assert form.tabs.tabText(form.tabs.currentIndex()) == "Budget (AD10)"
-    assert editor.page_tree.section_key(editor.page_tree.tree.currentItem()) == "Budget (AD10)"
+    assert form.tabs.tabText(form.tabs.currentIndex()) == "Orbit control and propulsion"
+    assert editor.page_tree.section_key(editor.page_tree.tree.currentItem()) == "Orbit control and propulsion"
 
 
 def test_a_tab_counts_the_problems_about_its_fields(window):
-    """An empty name counts on the spacecraft and on Orbit / mass, where
+    """An empty name counts on the spacecraft and on Orbit, where
     the name is, in the error colour."""
     from spacemissionstudio.gui.theme import PALETTE
 
@@ -120,12 +121,12 @@ def test_a_tab_counts_the_problems_about_its_fields(window):
     form.name_edit.setText("")
     editor.flush_forms()
     orbit = _sections(editor)[0]
-    assert orbit.text(0) == "Orbit / mass (1)" and editor._spacecraft_nodes[0].item.text(0) == "my-sat (1)"
+    assert orbit.text(0) == "Orbit (1)" and editor._spacecraft_nodes[0].item.text(0) == "my-sat (1)"
     assert orbit.foreground(0).color().name().upper() == PALETTE["danger_text"]
     assert all(item.text(0) == editor.page_tree.section_key(item) for item in _sections(editor)[1:])
     form.name_edit.setText("my-sat")
     editor.flush_forms()
-    assert orbit.text(0) == "Orbit / mass"
+    assert orbit.text(0) == "Orbit"
 
 
 def test_renaming_keeps_the_tab_shown(window):
@@ -141,13 +142,13 @@ def test_renaming_keeps_the_tab_shown(window):
 def test_the_palette_goes_to_a_tab(window):
     """The command palette lists each tab of a spacecraft and goes there."""
     entry = next(e for e in window.palette_entries()
-                 if e.label == "Go to > Scenario > Spacecraft > my-sat > Budget (AD10)")
+                 if e.label == "Go to > Scenario > Spacecraft > my-sat > Orbit control and propulsion")
     window.show_view(window.lifetime_widget)
     entry.run()
     editor = window.scenario_editor
     form = editor._spacecraft_nodes[0].form
     assert window.shell.current_area() == "scenario" and window.current_view() is editor
-    assert form.tabs.tabText(form.tabs.currentIndex()) == "Budget (AD10)"
+    assert form.tabs.tabText(form.tabs.currentIndex()) == "Orbit control and propulsion"
 
 
 def test_a_warning_only_count_is_yellow(window):
@@ -169,15 +170,15 @@ def test_a_warning_only_count_is_yellow(window):
 
 
 def test_a_spacecraft_page_builds_its_first_section_then_the_rest(window, qtbot):
-    """The spacecraft's page builds Orbit / mass when first shown and the
+    """The spacecraft's page builds Orbit when first shown and the
     other sections one per event-loop turn after it; orbit-only still hides
     the groups it has no use for, in the sections built later."""
     editor = window.scenario_editor
     editor.page_tree.tree.setCurrentItem(editor._spacecraft_nodes[0].item)
     form = editor._spacecraft_nodes[0].form
-    assert [title for title, _build in form._pending_sections][0] == "Sensors / actuators"
-    assert form.tab_page("Orbit / mass").widget().layout() is not None
-    assert form.tab_page("Budget (AD10)").widget().layout() is None
+    assert [title for title, _build in form._pending_sections][0] == "Mass and drag"
+    assert form.tab_page("Orbit").widget().layout() is not None
+    assert form.tab_page("Orbit control and propulsion").widget().layout() is None
     qtbot.waitUntil(lambda: not form._pending_sections, timeout=5000)
     assert form.power_group.isHidden() and form.facet_group.isHidden()  # orbit only (template 22)
 
@@ -200,7 +201,7 @@ def test_an_edit_in_a_section_built_later_reaches_the_scenario(window, qtbot):
     editor.page_tree.tree.setCurrentItem(editor._spacecraft_nodes[0].item)
     form = editor._spacecraft_nodes[0].form
     qtbot.waitUntil(lambda: not form._pending_sections, timeout=5000)
-    form.budget_group.setChecked(True)  # the Budget (AD10) section, built after Orbit / mass
+    form.budget_group.setChecked(True)  # the Orbit control and propulsion section, built after Orbit
     form.budget_group.mission_years.setValue(7.5)  # [year]
     qtbot.waitUntil(lambda: getattr(editor.spacecraft_list.to_list()[0].propellant_budget, "mission_years", None)
                     == 7.5, timeout=5000)

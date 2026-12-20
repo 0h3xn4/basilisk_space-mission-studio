@@ -213,9 +213,8 @@ class MeshWorkbench(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(SPACE["sm"])
-        intro = set_role(QLabel("The mesh the solver uses: each node in its own colour. Give a node an element "
-                                "size to cut it into elements, pick quad or triangle, and refine chosen faces "
-                                "below. The view and the numbers follow each edit."), tone="secondary")
+        intro = set_role(QLabel("The mesh the solver uses, each node in its own colour. Give a node an element "
+                                "size, pick quad or triangle and refine faces below; the view follows each edit."), tone="secondary")
         intro.setWordWrap(True)
         layout.addWidget(intro)
         self.view_box = QWidget()
