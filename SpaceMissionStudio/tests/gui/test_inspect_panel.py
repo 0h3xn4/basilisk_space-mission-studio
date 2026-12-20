@@ -60,6 +60,7 @@ def test_breakpoints_are_kept_per_scenario_file(tmp_path):
 
 
 def test_payload_rows_one_row_per_value():
+    """Payload fields become rows: one for each array element or nested field, with the unit."""
     from spacemissionstudio.gui.inspect_panel import payload_rows, value_text
 
     rows = payload_rows([{"name": "r_BN_N", "value": [1.0, 2.5, 3.0], "unit": "m"},
@@ -131,6 +132,7 @@ def test_the_watch_plot_draws_its_series(qtbot):
 
 
 def test_stop_text_says_where_and_why():
+    """The stop line gives the mission time, the UTC and the reason of the stop."""
     from spacemissionstudio.engine import run_control as rc
     from spacemissionstudio.gui.inspect_panel import stop_text
 

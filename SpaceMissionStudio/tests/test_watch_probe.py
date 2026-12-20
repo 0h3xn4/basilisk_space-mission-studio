@@ -32,6 +32,7 @@ from spacemissionstudio.engine.watch_probe import WatchError, WatchField, WatchS
 
 
 def test_a_watched_field_goes_to_text_and_back():
+    """A watched field's key reads back as the same field, with and without an element."""
     for watch in (WatchField("sat-1", "scStateOutMsg", "r_BN_N", 2),
                   WatchField("eclipse", "eclipseOutMsgs[0]", "shadowFactor")):
         assert WatchField.from_key(watch.key) == watch
@@ -71,6 +72,7 @@ def test_samples_are_kept_each_step_then_thinned_to_their_limit():
 
 
 def test_samples_are_appended_on_one_thread_and_copied_on_another():
+    """Samples appended by the run's thread can be copied at the same time by another thread."""
     samples = WatchSamples()
 
     def push():

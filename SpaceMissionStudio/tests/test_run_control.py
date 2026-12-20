@@ -54,6 +54,7 @@ def test_each_kind_of_breakpoint_goes_to_plain_data_and_back():
                                   {"kind": "condition", "field": "a/b", "value": 1.0},
                                   {"kind": "teleport"}, {"time_s": 3.0}])
 def test_a_breakpoint_that_is_not_complete_is_refused(data):
+    """A stored breakpoint with a missing or wrong kind, time, event or condition is refused."""
     with pytest.raises(ValueError):
         Breakpoint.from_dict(data)
 
