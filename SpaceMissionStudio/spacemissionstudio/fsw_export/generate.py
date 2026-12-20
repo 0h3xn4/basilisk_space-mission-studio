@@ -52,7 +52,8 @@ from .model import leaves as _leaves
 
 _TEMPLATES = Path(__file__).resolve().parent / "templates"
 _STATIC_GENERATED = ("fsw_log.c", "fsw_log.h", "fsw_ports.h", "fsw_compare.c", "fsw_trace.c", "fsw_trace.h",
-                     "fsw_scheduler.h", "fsw_sil.c", "fsw_sil.h", "fsw_transport.h", "fsw_transport_socket.c")
+                     "fsw_scheduler.h", "fsw_sil.c", "fsw_sil.h", "fsw_transport.h", "fsw_transport_socket.c",
+                     "fsw_transport_pipe.c")
 _STATIC_DOCUMENTS = ("SIL_CONTRACT.md", "ADAPTER_GUIDE.md")
 _INCLUDE = re.compile(r'^\s*#\s*include\s+"([^"]+)"', re.M)
 _STANDARD_HEADERS = {"math.h", "string.h", "stdio.h", "stdlib.h", "stdint.h", "stddef.h", "float.h", "limits.h"}
@@ -725,7 +726,7 @@ def _generate_cmake(ctx: _Context, basilisk_sources: list[str], types: list[str]
           "set(CMAKE_C_STANDARD 99)", "set(CMAKE_C_STANDARD_REQUIRED ON)", "set(CMAKE_C_EXTENSIONS ON)", "",
           "# Comparing payloads, trace files and the SIL link: shared by the exported flight software and the adapter.",
           "add_library(fsw_support STATIC generated/fsw_compare.c generated/fsw_trace.c generated/fsw_leaves.c",
-          "    generated/fsw_transport_socket.c)",
+          "    generated/fsw_transport_socket.c generated/fsw_transport_pipe.c)",
           "target_include_directories(fsw_support PUBLIC basilisk generated)",
           "if(MSVC)", "    target_compile_definitions(fsw_support PUBLIC _USE_MATH_DEFINES _CRT_SECURE_NO_WARNINGS)",
           "else()", "    target_link_libraries(fsw_support PUBLIC m)", "endif()",

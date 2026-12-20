@@ -8,8 +8,8 @@ software-in-the-loop, one step at a time against the Basilisk dynamics.
 This document is the contract. Two implementations follow it and are
 tested against each other: `spacemissionstudio/sil/contract.py` and
 `spacemissionstudio/sil/session.py` (simulation side), and
-`generated/fsw_sil.c` with `generated/fsw_transport_socket.c` (flight
-software side).
+`generated/fsw_sil.c` with `generated/fsw_transport_socket.c` and
+`generated/fsw_transport_pipe.c` (flight software side).
 
 ## 1 Roles and start-up
 
@@ -33,12 +33,23 @@ arguments, in the folder that holds it.
 |---|---|---|
 | `unix:<path>` | Unix-domain stream socket at `<path>` | Linux, macOS |
 | `tcp:127.0.0.1:<port>` | TCP on the loopback interface | every platform (the default on Windows) |
+| `pipe:<read>,<write>` | Two pipes that the program inherits: it reads the simulation's frames from the handle `<read>` and writes its own to `<write>` (decimal numbers: file descriptors on Linux and macOS, `HANDLE` values on Windows; never 0, 1 or 2) | every platform; programs whose export has `generated/fsw_transport_pipe.c` |
 
 The simulation creates a Unix-domain socket in a new folder only its own
 user can open (mode 0700; the socket itself mode 0600) and removes both at
 the end. A TCP endpoint listens on 127.0.0.1 only; there, as everywhere,
 the session token in `HELLO` is what tells the simulation that the
 program it started is the one that connected.
+
+With `pipe:` the program opens no socket, so the link needs no network.
+The two handles are not standard input or output, so what the program
+prints goes to its log and never into the frames. The program marks both
+handles close-on-exec, so a program that it starts does not inherit the
+link. On Linux and macOS it ignores `SIGPIPE`: a write after the
+simulation has gone fails, and does not end the program. Only the
+simulation chooses `pipe:`, for programs it knows can use it. A program
+that it does not know (for example an export from an older version)
+keeps `unix:` or `tcp:`.
 
 The protocol needs a reliable, ordered byte stream and nothing else. A
 serial line or a UDP link with its own framing can replace the socket:

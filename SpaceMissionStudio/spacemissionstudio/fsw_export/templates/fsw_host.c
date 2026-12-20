@@ -27,7 +27,7 @@
  *       them with a recorded run (exit status 1 if any value is out of tolerance)
  *   fsw_host sil <address>
  *       runs the flight software software-in-the-loop: connects to the simulation at
- *       <address> (unix:<path> or tcp:127.0.0.1:<port>) and serves the SIL contract
+ *       <address> (unix:<path>, tcp:127.0.0.1:<port> or pipe:<read>,<write>) and serves the SIL contract
  *       (SIL_CONTRACT.md) with the session token from the SMS_SIL_TOKEN environment variable
  */
 

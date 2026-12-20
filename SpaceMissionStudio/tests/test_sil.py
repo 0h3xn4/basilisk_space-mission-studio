@@ -71,13 +71,13 @@ def built_07(tmp_path_factory):
     return _export_and_build(_template("07", 2), "sat-1", folder)
 
 
-@pytest.mark.parametrize("prefix, transport", [("06", "tcp"), ("12", _UNIX), ("13", "tcp")])
+@pytest.mark.parametrize("prefix, transport", [("06", "tcp"), ("12", _UNIX), ("13", "tcp"), ("06", "pipe")])
 def test_the_exported_flight_software_in_the_loop_reproduces_the_simulation_exactly(tmp_path, prefix, transport):
     """06 (the command is applied by a model right after the modules, in
     the same step), 12 (momentum dumping: the priming re-Reset) and 13
     (torque rods: models between the modules): flown by the exported
     fsw_host, every residual is zero and every result series equals the
-    normal run's, bit for bit."""
+    normal run's, bit for bit. 06 also over the pipe link (slice FIL-06)."""
     from spacemissionstudio.engine.service import SimulationService
     from spacemissionstudio.sil.runner import SilOptions, run_sil
 

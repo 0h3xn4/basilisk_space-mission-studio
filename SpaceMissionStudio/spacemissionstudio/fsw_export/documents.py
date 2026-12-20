@@ -257,7 +257,7 @@ def readme_markdown(cap: FswCapture) -> str:
         "| `generated/fsw_ports.c` | The port tables (`fsw_ports.h`) |",
         "| `generated/fsw_log.c` | Basilisk's C logging API, without Basilisk |",
         "| `generated/fsw_layout_check.c` | Compile-time payload layout checks |",
-        "| `generated/fsw_sil.c`, `fsw_transport*` | The SIL harness and its socket link |",
+        "| `generated/fsw_sil.c`, `fsw_transport*` | The SIL harness and its links (socket, pipe) |",
         "| `host/fsw_host.c` | `info`, `replay` and `sil` |",
         "| `adapter/` | The SIL adapter template for flight software of your own |",
         "| `SIL_CONTRACT.md`, `ADAPTER_GUIDE.md` | The SIL transport contract, and how to use the adapter |",

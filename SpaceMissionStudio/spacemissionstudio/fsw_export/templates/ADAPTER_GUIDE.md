@@ -74,7 +74,7 @@ provided. That shows the link works before any of your code is in.
 ## Another language or another link
 
 Any program that follows `SIL_CONTRACT.md` can be run in the loop: it
-does not have to be built from this folder. To use a serial line or a UDP
-link instead of the socket, replace `generated/fsw_transport_socket.c`
-with your own implementation of `generated/fsw_transport.h`. The protocol
-code does not change.
+does not have to be built from this folder. For a serial line or a UDP
+link, write your own implementation of `generated/fsw_transport.h`. It
+replaces `generated/fsw_transport_socket.c` and
+`generated/fsw_transport_pipe.c`. The protocol code does not change.

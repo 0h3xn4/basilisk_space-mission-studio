@@ -63,7 +63,7 @@ from .contract import CONTRACT_VERSION, SESSION_VARIABLE, UNKNOWN_DIGEST, PortSp
 from .report import Comparator, SilFailure, SilReport, payload_values, timing_histogram, timing_summary
 from .session import Expected, SimulationSide, Timeouts
 from .trace import NoRecorder, recorder, with_trace_log
-from .transport import Listener
+from .transport import Listener, PipeLink
 
 _LOG_TAIL = 4000  # characters of the program's output kept in the report
 
@@ -72,7 +72,7 @@ _LOG_TAIL = 4000  # characters of the program's output kept in the report
 class SilOptions:
     binary: str
     timeouts: Timeouts = field(default_factory=Timeouts)
-    transport: str = "auto"  # "auto", "unix" or "tcp"
+    transport: str = "auto"  # "auto", "unix", "tcp" or "pipe" (slice FIL-06: exports with fsw_transport_pipe.c)
     expected_sha256: str | None = None  # what the user agreed to run; checked again before launch
     # Debug mode (FSW-UX-16): no handshake or step time limit and no deadline (``timeouts`` is not used),
     # and the program's process id and an attach command are given to ``on_started``.
@@ -372,7 +372,7 @@ class _Program:
     with a wrapper, which gets this process's terminal."""
 
     def __init__(self, binary: Path, address: str, token: str, wrapper: list[str] | None = None,
-                 log_path: str | None = None):
+                 log_path: str | None = None, popen_options: dict | None = None):
         self.wrapper = list(wrapper or [])
         self.stopped_by_us = False  # killed at the end: its exit status is ours, not the program's
         self._temporary = None
@@ -391,7 +391,7 @@ class _Program:
         output = {} if self.wrapper else {"stdin": subprocess.DEVNULL, "stdout": self._log, "stderr": subprocess.STDOUT}
         # No shell; the path the user confirmed with two fixed arguments, after the wrapper the user typed.
         self.process = subprocess.Popen(self.wrapper + [str(binary), "sil", address],  # noqa: S603
-                                        cwd=str(binary.parent), env=env, **output)
+                                        cwd=str(binary.parent), env=env, **output, **(popen_options or {}))
 
     @property
     def pid(self) -> int:
@@ -506,7 +506,7 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
     service.scSim.AddModelToTask(service.dyn_task_name, reset_tap, -10**6)
 
     try:
-        listener = Listener(options.transport)
+        listener = PipeLink() if options.transport == "pipe" else Listener(options.transport)
     except OSError as exc:  # no socket could be opened: a SilError like the rest, not a raw OSError (L23)
         raise SilError(f"could not open the link for the flight software ({options.transport}): {exc}") from exc
     report.address_kind = listener.kind
@@ -617,15 +617,17 @@ def _with_live(on_progress, on_live, spacecraft: str, comparator: Comparator, re
     return progress
 
 
-def _start(binary: Path, listener: Listener, token: str, options: SilOptions,
+def _start(binary: Path, listener, token: str, options: SilOptions,
            on_started: Callable[[int, str], None] | None) -> _Program:
     """The program started (through the wrapper, if any); ``on_started``
     told its process id, with the attach command in debug mode."""
     try:
-        program = _Program(binary, listener.address, token, options.wrapper, options.log_path)
+        program = _Program(binary, listener.address, token, options.wrapper, options.log_path,
+                           listener.popen_options())
     except OSError as exc:
         listener.close()
         raise SilError(f"could not start {binary.name}: {exc}") from None
+    listener.started()
     if on_started is not None:
         on_started(program.pid, attach_hint(program.pid, options.wrapper) if options.debugging else "")
     return program

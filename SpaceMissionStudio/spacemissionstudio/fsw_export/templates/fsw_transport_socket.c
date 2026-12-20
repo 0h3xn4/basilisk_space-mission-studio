@@ -205,6 +205,10 @@ int fsw_transport_connect(FswTransport *transport, const char *address, char *er
 {
     FswSocket s = FSW_BAD_SOCKET;
     int status;
+    if (strncmp(address, "pipe:", 5) == 0) {
+        /* Two inherited handles, no socket (fsw_transport_pipe.c). */
+        return fsw_transport_pipe_connect(transport, address + 5, error, errorSize);
+    }
 #ifdef _WIN32
     WSADATA wsa;
     if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
@@ -222,7 +226,7 @@ int fsw_transport_connect(FswTransport *transport, const char *address, char *er
         status = connectUnix(address + 5, &s, error, errorSize);
 #endif
     } else {
-        snprintf(error, errorSize, "address \"%s\" is neither unix:<path> nor tcp:127.0.0.1:<port>", address);
+        snprintf(error, errorSize, "address \"%s\" is not unix:<path>, tcp:127.0.0.1:<port> or pipe:<read>,<write>", address);
         status = -1;
     }
     if (status != 0) {

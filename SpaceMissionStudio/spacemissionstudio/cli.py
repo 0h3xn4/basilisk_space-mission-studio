@@ -1766,7 +1766,9 @@ def _add_exchange_commands(subparsers) -> None:
     p_sil.add_argument("--binary", type=Path, required=True,
                        help="the program: an export's fsw_host or fsw_adapter_host, or any program following "
                             "SIL_CONTRACT.md; it is run as <binary> sil <address>")
-    p_sil.add_argument("--transport", choices=("auto", "unix", "tcp"), default="auto")
+    p_sil.add_argument("--transport", choices=("auto", "unix", "tcp", "pipe"), default="auto",
+                       help="the link: auto (a Unix socket, TCP on Windows), unix, tcp, or pipe (two inherited "
+                            "pipes, no socket; programs exported or built by this version and later)")
     p_sil.add_argument("--deadline-ms", type=_finite_float_arg, default=None,
                        help="an answer later than this counts as a dropped step (default: none, pure lock-step)")
     p_sil.add_argument("--step-timeout", type=_finite_float_arg, default=10.0, help="seconds without any answer before failing")

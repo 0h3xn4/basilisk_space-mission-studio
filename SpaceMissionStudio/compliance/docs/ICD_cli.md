@@ -421,7 +421,7 @@ run a spacecraft's flight software as an external program in the loop and compar
 | `scenario` |  |
 | `--spacecraft` |  |
 | `--binary` | the program: an export's fsw_host or fsw_adapter_host, or any program following SIL_CONTRACT.md; it is run as <binary> sil <address> |
-| `--transport {auto,unix,tcp}` |  |
+| `--transport {auto,unix,tcp,pipe}` | the link: auto (a Unix socket, TCP on Windows), unix, tcp, or pipe (two inherited pipes, no socket; programs exported or built by this version and later) |
 | `--deadline-ms` | an answer later than this counts as a dropped step (default: none, pure lock-step) |
 | `--step-timeout` | seconds without any answer before failing |
 | `--handshake-timeout` | seconds to connect and say HELLO |

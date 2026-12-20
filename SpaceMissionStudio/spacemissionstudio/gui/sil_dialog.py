@@ -64,7 +64,7 @@ _MANUAL_SECTION = 'User Manual, "Running the flight software in the loop"'
 _TICK_REASON = "Tick \"I trust this program\" under the program to run it."
 
 _TRANSPORTS = (("Automatic (Unix socket, TCP on Windows)", "auto"), ("Unix-domain socket", "unix"),
-               ("TCP on 127.0.0.1", "tcp"))
+               ("TCP on 127.0.0.1", "tcp"), ("Pipe, no socket (new exports and app builds)", "pipe"))
 
 
 def default_program(export_folder: Path | None) -> Path | None:
