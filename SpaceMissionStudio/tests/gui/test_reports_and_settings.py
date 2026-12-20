@@ -92,10 +92,13 @@ def test_an_export_is_logged_and_shown_with_its_time_and_path(qtbot, tmp_path, m
     qtbot.addWidget(timeline)
     result = ResultSet("run")
     result.add(TimeSeries("sat-1.position_N", np.array([0.0, 60.0]), ("x", "y", "z"), np.zeros((2, 3)), "m"))
+    # A shadow entry, so there is an event to export (Export is off without one).
+    result.add(TimeSeries("sat-1.eclipse.illumination_factor", np.array([0.0, 60.0]), ("illumination_factor",),
+                          np.array([1.0, 0.0])))
     timeline.set_result(result, "2030-01-01T00:00:00Z")
     target = tmp_path / "events.csv"
     monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: (str(target), "")))
-    timeline._on_export()
+    timeline.export_button.click()
     assert target.is_file()
     page.show()
     qtbot.waitExposed(page)
@@ -128,7 +131,7 @@ def test_the_ui_scale_is_kept_for_the_next_start(window, monkeypatch):
     """Settings › Appearance › UI scale: remembered, says it applies at the
     next start, and becomes QT_SCALE_FACTOR then, unless the environment
     sets one."""
-    from spacemissionstudio.gui import app, restart
+    from spacemissionstudio.gui import app
     from spacemissionstudio.gui.theme import ui_scale_setting
 
     settings = window.settings_page

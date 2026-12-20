@@ -68,8 +68,10 @@ def _finish_a_run(window, name=None):
 
     if name is not None:
         window.scenario_editor.name_edit.setText(name)
-    window._last_run_scenario = window.scenario_editor.to_scenario()
-    window._on_run_finished(ResultSet(scenario_name=window._last_run_scenario.name))
+    from run_driver import start_run
+
+    worker = start_run(window)  # Run, without its thread (audit CQ-10)
+    worker.finished_ok.emit(ResultSet(scenario_name=window._last_run_scenario.name), None)
     window.finish_run_end()  # M6b: the end of a run is shown in steps; take them
 
 
@@ -194,8 +196,9 @@ def test_a_failed_run_opens_the_log(window, monkeypatch):
     from PySide6.QtWidgets import QMessageBox
 
     monkeypatch.setattr(QMessageBox, "critical", staticmethod(lambda *a, **k: QMessageBox.StandardButton.Ok))
-    window._start_busy("Running")
-    window._on_run_failed("boom")
+    from run_driver import start_run
+
+    start_run(window).failed.emit("boom")  # Run, without its thread (audit CQ-10)
     assert window.current_view() is window.log_widget
     assert window.log_widget.level_combo.currentData() == logging.WARNING
 

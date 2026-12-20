@@ -313,14 +313,14 @@ def test_a_problem_shows_in_the_problems_panel_not_a_dialog(window):
     window.show_view(window.budgets_views.power_page)  # a page is computed when shown
     assert window.budgets_views.power_page.empty_state.title_label.text() == "The scenario has problems"
     window.shell.show_area("home")
-    window._on_problem_activated(problem)
+    window.problems_widget.activated.emit(problem)  # as a click on the Problems row
     assert window.current_view() is window.model_workspace.equipment_list_page
 
 
 def test_a_budget_finding_opens_the_budgets_area_of_its_spacecraft(window):
     texts = [window.problems_widget.problem_at(r).text for r in range(window.problems_widget.model.rowCount())]
     finding = next(text for text in texts if "the mass of harness is a placeholder" in text)
-    window._on_problem_activated(finding)
+    window.problems_widget.activated.emit(finding)
     assert window.shell.current_area() == "model"  # the equipment list is there since M-1
     assert window.model_workspace.current_page() is window.model_workspace.equipment_list_page
 
