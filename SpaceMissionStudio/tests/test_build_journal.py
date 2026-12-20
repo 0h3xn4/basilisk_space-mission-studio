@@ -1381,7 +1381,9 @@ def _coverage_child() -> None:
             reads.append([_value_leaves(model, guard) for model, guard in zip(models, guards)])
         service.initialize()  # sets the seeds (TR-95)
         modules = [{"tag": model.ModelTag, "class": [type(model).__module__, type(model).__name__],
-                    "noisy": type(model).__name__ in seeds.NOISY_CLASSES, "rng_seed": int(model.RNGSeed),
+                    "noisy": type(model).__name__ in seeds.NOISY_CLASSES,
+                    # None for a model without a seed (engine.mid_step, decision MSE-3)
+                    "rng_seed": None if getattr(model, "RNGSeed", None) is None else int(model.RNGSeed),
                     "values": reads[1][n][0], "other_build": reads[0][n][0], "objects": reads[1][n][1]}
                    for n, model in enumerate(models)]
         journal = [[entry.module, entry.attribute, entry.source, entry.as_dict()["value"], entry.detail]

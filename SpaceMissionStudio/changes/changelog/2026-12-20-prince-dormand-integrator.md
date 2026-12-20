@@ -6,8 +6,8 @@
   Basilisk's own generic embedded Runge-Kutta class with the
   Prince-Dormand table, takes steps of 300 s to 600 s and keeps the
   orbit: thirty days in a 700 km Sun-synchronous orbit with degree-8
-  gravity, drag, SRP, the Sun and the Moon were 479 m off a 10 s
-  reference at a 300 s step, where rkf78 was 3.5 km off at 60 s. Ten
+  gravity, drag, SRP, the Sun and the Moon were 380 m off a 10 s
+  reference at a 300 s step (rkf78 at 60 s: 8.6 m, see below). Ten
   years of that orbit took 13.5 min at 300 s (rkf78 at 60 s: 29 min).
   With dp87 the gravity model turns the planet orientation exactly to
   mid-step, and the eclipse and the air density are taken at mid-step,

@@ -256,29 +256,30 @@ def _leo_run(integrator, step_s, days):
 
 
 @pytest.mark.requires_basilisk
-def test_dp87_at_300_s_stays_closer_to_a_short_step_than_rkf78_at_60_s():
-    """Two days of a perturbed LEO orbit against dp87 at a 10 s step: dp87
-    at 300 s is closer than rkf78 at 60 s, the step today's long runs use.
-    Without the mid-step eclipse and density (engine.mid_step) dp87 at
-    300 s drifted further than rkf78 at 60 s (decision LRI-2)."""
+def test_dp87_and_rkf78_at_long_steps_stay_close_to_a_short_step():
+    """Two days of a perturbed LEO orbit against dp87 at a 10 s step. With
+    the mid-step eclipse and density (engine.mid_step), rkf78 at 60 s, the
+    step today's long runs use, is within 1 m (measured 0.16 m; 13.9 m with
+    the start-of-step state, decision MSE-1), and dp87 at 300 s within 20 m
+    (measured 7.3 m; it drifted further than rkf78 at 60 s without the
+    mid-step state, decision LRI-2)."""
     days = 2.0  # [day]
     reference = _leo_run("dp87", 10.0, days)
-    dp87 = _leo_run("dp87", 300.0, days)
-    rkf78 = _leo_run("rkf78", 60.0, days)
-    dp87_off = float(np.linalg.norm(dp87 - reference, axis=1).max())  # [m]
-    rkf78_off = float(np.linalg.norm(rkf78 - reference, axis=1).max())  # [m]
-    assert dp87_off < rkf78_off, (dp87_off, rkf78_off)
+    dp87_off = float(np.linalg.norm(_leo_run("dp87", 300.0, days) - reference, axis=1).max())  # [m]
+    rkf78_off = float(np.linalg.norm(_leo_run("rkf78", 60.0, days) - reference, axis=1).max())  # [m]
+    assert rkf78_off < 1.0, rkf78_off
+    assert dp87_off < 20.0, dp87_off
 
 
 @pytest.mark.requires_basilisk
-def test_only_dp87_builds_the_mid_step_environment():
-    """dp87 gives the eclipse model and the atmosphere the mid-step state
-    and the exact mid-step orientation; rkf78 builds exactly as before
-    (no mid-step state, the one-step orientation), so its results do not
-    change (decision LRI-2)."""
+def test_dp87_and_rkf78_build_the_mid_step_environment():
+    """dp87 and rkf78 give the eclipse model and the atmosphere the
+    mid-step state (decisions LRI-2, MSE-1); only dp87 has the exact
+    mid-step orientation. rkf45 builds as before (no mid-step state, the
+    one-step orientation), so its results do not change."""
     from spacemissionstudio.engine.service import SimulationService
 
-    for integrator, exact in (("rkf78", False), ("dp87", True)):
+    for integrator, mid_step, exact in (("rkf45", False, False), ("rkf78", True, False), ("dp87", True, True)):
         scenario = _template("42")  # orbit only, drag
         scenario.gravity.third_body_perturbers = ["sun"]
         scenario.spacecraft[0].enable_srp = True
@@ -288,7 +289,7 @@ def test_only_dp87_builds_the_mid_step_environment():
         service.build()
         assert [module.exact for module in service._planet_orientation_modules] == \
             [exact] * len(service._planet_orientation_modules)
-        assert sorted(service._mid_step_states) == ([scenario.spacecraft[0].name] if exact else [])
+        assert sorted(service._mid_step_states) == ([scenario.spacecraft[0].name] if mid_step else [])
 
 
 @pytest.mark.requires_basilisk

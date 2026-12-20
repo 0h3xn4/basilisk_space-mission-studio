@@ -350,7 +350,7 @@
   "events": [
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 3435.0,
+    "end_s": 3450.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -362,7 +362,7 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1275.0
+    "start_s": 1290.0
    },
    {
     "detail": "delta-V 0.529 m/s",
@@ -382,7 +382,7 @@
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 8985.0,
+    "end_s": 8970.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -394,10 +394,10 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 6825.0
+    "start_s": 6840.0
    },
    {
-    "detail": "delta-V 1.389 m/s",
+    "detail": "delta-V 1.402 m/s",
     "end_s": 12405.0,
     "kind": "burn",
     "label": "station-keeping burn",
@@ -406,15 +406,15 @@
     "quantities": [
      [
       "delta_v",
-      1.3894592375550898
+      1.4017559228863896
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 9015.0
+    "start_s": 8985.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 14535.0,
+    "end_s": 14550.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -426,11 +426,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 12375.0
+    "start_s": 12390.0
    },
    {
-    "detail": "delta-V 1.402 m/s",
-    "end_s": 17985.0,
+    "detail": "delta-V 1.390 m/s",
+    "end_s": 17955.0,
     "kind": "burn",
     "label": "station-keeping burn",
     "note": "",
@@ -438,7 +438,7 @@
     "quantities": [
      [
       "delta_v",
-      1.4018883410258465
+      1.3895916556945465
      ]
     ],
     "spacecraft": "leo-sat-1",
@@ -446,7 +446,7 @@
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 20085.0,
+    "end_s": 20100.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -458,11 +458,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 17955.0
+    "start_s": 17940.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 25635.0,
+    "end_s": 25650.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -474,11 +474,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 23505.0
+    "start_s": 23490.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 31215.000000000004,
+    "end_s": 31200.000000000004,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -490,11 +490,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 29055.0
+    "start_s": 29070.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 36765.0,
+    "end_s": 36750.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -506,11 +506,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 34605.0
+    "start_s": 34620.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 42315.0,
+    "end_s": 42330.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -522,11 +522,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 40155.0
+    "start_s": 40170.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 47865.0,
+    "end_s": 47880.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -538,11 +538,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 45735.0
+    "start_s": 45720.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 53415.0,
+    "end_s": 53430.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -554,11 +554,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 51285.0
+    "start_s": 51270.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 58995.00000000001,
+    "end_s": 58980.00000000001,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -570,11 +570,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 56835.0
+    "start_s": 56850.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 64545.00000000001,
+    "end_s": 64530.00000000001,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -586,11 +586,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 62385.00000000001
+    "start_s": 62400.00000000001
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 70095.0,
+    "end_s": 70110.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -602,11 +602,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 67965.0
+    "start_s": 67950.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 75645.0,
+    "end_s": 75660.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -618,11 +618,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 73515.0
+    "start_s": 73500.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 81195.0,
+    "end_s": 81210.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -634,11 +634,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 79065.0
+    "start_s": 79050.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 86775.0,
+    "end_s": 86760.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -650,11 +650,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 84615.0
+    "start_s": 84630.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 92325.0,
+    "end_s": 92310.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -666,11 +666,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 90165.0
+    "start_s": 90180.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 97875.0,
+    "end_s": 97890.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -682,11 +682,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 95745.0
+    "start_s": 95730.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 103425.0,
+    "end_s": 103440.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -698,11 +698,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 101295.0
+    "start_s": 101280.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 108975.0,
+    "end_s": 108990.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -714,11 +714,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 106845.0
+    "start_s": 106830.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 114555.0,
+    "end_s": 114540.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -730,11 +730,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 112395.0
+    "start_s": 112410.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 120105.00000000001,
+    "end_s": 120090.00000000001,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -746,11 +746,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 117945.00000000001
+    "start_s": 117960.00000000001
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 125655.00000000001,
+    "end_s": 125670.00000000001,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -762,11 +762,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 123525.00000000001
+    "start_s": 123510.00000000001
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 131205.0,
+    "end_s": 131220.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -778,11 +778,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 129075.00000000001
+    "start_s": 129060.00000000001
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 136755.0,
+    "end_s": 136770.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -794,11 +794,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 134625.0
+    "start_s": 134610.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 142335.0,
+    "end_s": 142320.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -810,11 +810,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 140175.0
+    "start_s": 140190.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 147885.0,
+    "end_s": 147870.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -826,11 +826,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 145725.0
+    "start_s": 145740.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 153435.0,
+    "end_s": 153450.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -842,11 +842,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 151305.0
+    "start_s": 151290.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 158985.0,
+    "end_s": 159000.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -858,11 +858,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 156855.0
+    "start_s": 156840.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 164565.0,
+    "end_s": 164550.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -874,11 +874,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 162405.0
+    "start_s": 162390.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 170115.0,
+    "end_s": 170100.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -890,11 +890,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 167955.0
+    "start_s": 167970.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 175665.0,
+    "end_s": 175650.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -906,11 +906,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 173505.0
+    "start_s": 173520.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 181215.0,
+    "end_s": 181230.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -922,11 +922,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 179085.0
+    "start_s": 179070.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 186765.0,
+    "end_s": 186780.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -938,11 +938,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 184635.0
+    "start_s": 184620.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 192345.0,
+    "end_s": 192330.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -954,11 +954,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 190185.0
+    "start_s": 190170.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 197895.0,
+    "end_s": 197880.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -970,11 +970,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 195735.0
+    "start_s": 195750.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 203445.0,
+    "end_s": 203430.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -986,11 +986,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 201285.0
+    "start_s": 201300.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 208995.0,
+    "end_s": 209010.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1002,11 +1002,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 206865.0
+    "start_s": 206850.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 214545.0,
+    "end_s": 214560.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1018,11 +1018,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 212415.0
+    "start_s": 212400.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 220095.0,
+    "end_s": 220110.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1034,11 +1034,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 217965.0
+    "start_s": 217950.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 225675.0,
+    "end_s": 225660.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1050,11 +1050,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 223515.0
+    "start_s": 223530.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 231225.0,
+    "end_s": 231210.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1066,11 +1066,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 229065.0
+    "start_s": 229080.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 236775.00000000003,
+    "end_s": 236790.00000000003,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1082,11 +1082,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 234645.00000000003
+    "start_s": 234630.00000000003
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 242325.00000000003,
+    "end_s": 242340.00000000003,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1098,11 +1098,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 240195.00000000003
+    "start_s": 240180.00000000003
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 247875.00000000003,
+    "end_s": 247890.00000000003,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1114,11 +1114,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 245745.00000000003
+    "start_s": 245730.00000000003
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 253455.00000000003,
+    "end_s": 253440.00000000003,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1130,11 +1130,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 251295.00000000003
+    "start_s": 251310.00000000003
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 259005.00000000003,
+    "end_s": 258990.00000000003,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1146,11 +1146,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 256845.00000000003
+    "start_s": 256860.00000000003
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 264555.0,
+    "end_s": 264570.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1162,11 +1162,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 262425.0
+    "start_s": 262410.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 270105.0,
+    "end_s": 270120.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1178,11 +1178,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 267975.0
+    "start_s": 267960.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 275655.0,
+    "end_s": 275670.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1194,11 +1194,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 273525.0
+    "start_s": 273510.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 281235.0,
+    "end_s": 281220.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1210,11 +1210,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 279075.0
+    "start_s": 279090.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 286785.0,
+    "end_s": 286770.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1226,11 +1226,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 284625.0
+    "start_s": 284640.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 292335.0,
+    "end_s": 292350.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1242,11 +1242,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 290205.0
+    "start_s": 290190.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 297885.0,
+    "end_s": 297900.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1258,11 +1258,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 295755.0
+    "start_s": 295740.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 303435.0,
+    "end_s": 303450.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1274,11 +1274,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 301305.0
+    "start_s": 301290.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 309015.0,
+    "end_s": 309000.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1290,11 +1290,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 306855.0
+    "start_s": 306870.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 314565.0,
+    "end_s": 314550.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1306,11 +1306,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 312405.0
+    "start_s": 312420.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 320115.0,
+    "end_s": 320130.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1322,11 +1322,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 317985.0
+    "start_s": 317970.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 325665.0,
+    "end_s": 325680.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1338,11 +1338,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 323535.0
+    "start_s": 323520.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 331215.0,
+    "end_s": 331230.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1354,11 +1354,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 329085.0
+    "start_s": 329070.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 336795.0,
+    "end_s": 336780.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1370,11 +1370,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 334635.0
+    "start_s": 334650.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 342345.0,
+    "end_s": 342330.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1386,11 +1386,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 340185.0
+    "start_s": 340200.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 347895.0,
+    "end_s": 347880.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1402,11 +1402,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 345735.0
+    "start_s": 345750.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 353445.0,
+    "end_s": 353460.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1418,11 +1418,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 351315.0
+    "start_s": 351300.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 358995.0,
+    "end_s": 359010.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1434,11 +1434,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 356865.0
+    "start_s": 356850.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 364575.0,
+    "end_s": 364560.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1450,11 +1450,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 362415.0
+    "start_s": 362430.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 370125.0,
+    "end_s": 370110.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1466,11 +1466,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 367965.0
+    "start_s": 367980.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 375675.0,
+    "end_s": 375660.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1482,11 +1482,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 373515.0
+    "start_s": 373530.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 381225.0,
+    "end_s": 381240.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1498,11 +1498,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 379095.0
+    "start_s": 379080.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 386775.0,
+    "end_s": 386790.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1514,11 +1514,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 384645.0
+    "start_s": 384630.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 392325.0,
+    "end_s": 392340.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1530,11 +1530,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 390195.0
+    "start_s": 390180.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 397905.0,
+    "end_s": 397890.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1546,11 +1546,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 395745.0
+    "start_s": 395760.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 403455.0,
+    "end_s": 403440.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1562,11 +1562,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 401295.0
+    "start_s": 401310.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 409005.0,
+    "end_s": 409020.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1578,11 +1578,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 406875.0
+    "start_s": 406860.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 414555.0,
+    "end_s": 414570.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1594,11 +1594,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 412425.0
+    "start_s": 412410.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 420105.0,
+    "end_s": 420120.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1610,11 +1610,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 417975.0
+    "start_s": 417960.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 425685.0,
+    "end_s": 425670.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1626,11 +1626,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 423525.0
+    "start_s": 423540.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 431235.0,
+    "end_s": 431220.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1642,11 +1642,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 429075.0
+    "start_s": 429090.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 436785.0,
+    "end_s": 436770.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1658,11 +1658,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 434625.0
+    "start_s": 434640.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 442335.0,
+    "end_s": 442350.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1674,11 +1674,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 440205.0
+    "start_s": 440190.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 447885.0,
+    "end_s": 447900.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1690,11 +1690,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 445755.0
+    "start_s": 445740.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 453465.0,
+    "end_s": 453450.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1706,11 +1706,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 451305.0
+    "start_s": 451320.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 459015.0,
+    "end_s": 459000.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1722,11 +1722,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 456855.0
+    "start_s": 456870.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 464565.0,
+    "end_s": 464550.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1738,11 +1738,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 462405.0
+    "start_s": 462420.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 470115.00000000006,
+    "end_s": 470130.00000000006,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1754,11 +1754,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 467985.00000000006
+    "start_s": 467970.00000000006
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 475665.00000000006,
+    "end_s": 475680.00000000006,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1770,11 +1770,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 473535.00000000006
+    "start_s": 473520.00000000006
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 481215.00000000006,
+    "end_s": 481230.00000000006,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1786,11 +1786,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 479085.00000000006
+    "start_s": 479070.00000000006
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 486795.00000000006,
+    "end_s": 486780.00000000006,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1802,11 +1802,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 484635.00000000006
+    "start_s": 484650.00000000006
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 492345.00000000006,
+    "end_s": 492330.00000000006,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1818,11 +1818,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 490185.00000000006
+    "start_s": 490200.00000000006
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 497895.00000000006,
+    "end_s": 497880.00000000006,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1834,11 +1834,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 495765.00000000006
+    "start_s": 495750.00000000006
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 503445.00000000006,
+    "end_s": 503460.00000000006,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1850,11 +1850,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 501315.00000000006
+    "start_s": 501300.00000000006
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 508995.00000000006,
+    "end_s": 509010.00000000006,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1866,11 +1866,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 506865.00000000006
+    "start_s": 506850.00000000006
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 514575.00000000006,
+    "end_s": 514560.00000000006,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1882,11 +1882,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 512415.00000000006
+    "start_s": 512430.00000000006
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 520125.00000000006,
+    "end_s": 520110.00000000006,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1898,11 +1898,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 517965.00000000006
+    "start_s": 517980.00000000006
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 525675.0,
+    "end_s": 525660.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1914,11 +1914,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 523515.00000000006
+    "start_s": 523530.00000000006
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 531225.0,
+    "end_s": 531240.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1930,11 +1930,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 529095.0
+    "start_s": 529080.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 536775.0,
+    "end_s": 536790.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1946,11 +1946,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 534645.0
+    "start_s": 534630.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 542325.0,
+    "end_s": 542340.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1962,11 +1962,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 540195.0
+    "start_s": 540180.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 547905.0,
+    "end_s": 547890.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1978,11 +1978,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 545745.0
+    "start_s": 545760.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 553455.0,
+    "end_s": 553440.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -1994,11 +1994,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 551295.0
+    "start_s": 551310.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 559005.0,
+    "end_s": 558990.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2010,11 +2010,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 556875.0
+    "start_s": 556860.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 564555.0,
+    "end_s": 564570.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2026,11 +2026,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 562425.0
+    "start_s": 562410.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 570105.0,
+    "end_s": 570120.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2042,11 +2042,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 567975.0
+    "start_s": 567960.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 575655.0,
+    "end_s": 575670.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2058,11 +2058,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 573525.0
+    "start_s": 573540.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 581235.0,
+    "end_s": 581220.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2074,11 +2074,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 579075.0
+    "start_s": 579090.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 586785.0,
+    "end_s": 586770.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2090,11 +2090,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 584625.0
+    "start_s": 584640.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 592335.0,
+    "end_s": 592350.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2106,11 +2106,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 590205.0
+    "start_s": 590190.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 597885.0,
+    "end_s": 597900.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2122,11 +2122,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 595755.0
+    "start_s": 595740.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 603435.0,
+    "end_s": 603450.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2138,11 +2138,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 601305.0
+    "start_s": 601290.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 609015.0,
+    "end_s": 609000.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2154,11 +2154,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 606855.0
+    "start_s": 606870.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 614565.0,
+    "end_s": 614550.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2170,11 +2170,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 612405.0
+    "start_s": 612420.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 620115.0,
+    "end_s": 620100.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2186,11 +2186,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 617955.0
+    "start_s": 617970.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 625665.0,
+    "end_s": 625680.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2202,11 +2202,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 623535.0
+    "start_s": 623520.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 631215.0,
+    "end_s": 631230.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2218,11 +2218,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 629085.0
+    "start_s": 629070.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 636765.0,
+    "end_s": 636780.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2234,11 +2234,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 634635.0
+    "start_s": 634650.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 642345.0,
+    "end_s": 642330.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2250,11 +2250,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 640185.0
+    "start_s": 640200.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 647895.0,
+    "end_s": 647880.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2266,11 +2266,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 645735.0
+    "start_s": 645750.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 653445.0,
+    "end_s": 653430.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2282,11 +2282,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 651315.0
+    "start_s": 651300.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 658995.0,
+    "end_s": 659010.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2298,11 +2298,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 656865.0
+    "start_s": 656850.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 664545.0,
+    "end_s": 664560.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2314,11 +2314,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 662415.0
+    "start_s": 662400.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 670095.0,
+    "end_s": 670110.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2330,11 +2330,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 667965.0
+    "start_s": 667980.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 675675.0,
+    "end_s": 675660.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2346,11 +2346,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 673515.0
+    "start_s": 673530.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 681225.0,
+    "end_s": 681210.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2362,11 +2362,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 679065.0
+    "start_s": 679080.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 686775.0,
+    "end_s": 686760.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2378,11 +2378,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 684645.0
+    "start_s": 684630.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 692325.0,
+    "end_s": 692340.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2394,11 +2394,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 690195.0
+    "start_s": 690180.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 697875.0,
+    "end_s": 697890.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2410,11 +2410,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 695745.0
+    "start_s": 695730.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 703425.0,
+    "end_s": 703440.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2426,11 +2426,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 701295.0
+    "start_s": 701310.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 709005.0,
+    "end_s": 708990.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2442,11 +2442,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 706845.0
+    "start_s": 706860.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 714555.0,
+    "end_s": 714540.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2458,11 +2458,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 712395.0
+    "start_s": 712410.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 720105.0,
+    "end_s": 720120.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2474,11 +2474,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 717975.0
+    "start_s": 717960.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 725655.0,
+    "end_s": 725670.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2490,11 +2490,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 723525.0
+    "start_s": 723510.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 731205.0,
+    "end_s": 731220.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2506,11 +2506,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 729075.0
+    "start_s": 729060.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 736785.0,
+    "end_s": 736770.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2522,11 +2522,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 734625.0
+    "start_s": 734640.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 742335.0,
+    "end_s": 742320.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2538,11 +2538,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 740175.0
+    "start_s": 740190.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 747885.0,
+    "end_s": 747870.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2554,11 +2554,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 745725.0
+    "start_s": 745740.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 753435.0,
+    "end_s": 753450.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2570,11 +2570,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 751305.0
+    "start_s": 751290.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 758985.0,
+    "end_s": 759000.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2586,11 +2586,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 756855.0
+    "start_s": 756840.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 764535.0,
+    "end_s": 764550.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2602,11 +2602,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 762405.0
+    "start_s": 762390.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 770115.0,
+    "end_s": 770100.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2618,11 +2618,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 767955.0
+    "start_s": 767970.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 775665.0,
+    "end_s": 775650.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2634,11 +2634,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 773505.0
+    "start_s": 773520.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 781215.0,
+    "end_s": 781200.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2650,11 +2650,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 779055.0
+    "start_s": 779070.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 786765.0,
+    "end_s": 786780.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2666,11 +2666,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 784635.0
+    "start_s": 784620.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 792315.0,
+    "end_s": 792330.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2682,11 +2682,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 790185.0
+    "start_s": 790170.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 797865.0,
+    "end_s": 797880.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2698,11 +2698,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 795735.0
+    "start_s": 795720.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 803445.0,
+    "end_s": 803430.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2714,11 +2714,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 801285.0
+    "start_s": 801300.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 808995.0,
+    "end_s": 808980.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2730,11 +2730,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 806835.0
+    "start_s": 806850.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 814545.0,
+    "end_s": 814530.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2746,11 +2746,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 812385.0
+    "start_s": 812400.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 820095.0,
+    "end_s": 820110.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2762,11 +2762,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 817965.0
+    "start_s": 817950.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 825645.0,
+    "end_s": 825660.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2778,11 +2778,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 823515.0
+    "start_s": 823500.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 831195.0,
+    "end_s": 831210.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2794,11 +2794,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 829065.0
+    "start_s": 829050.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 836745.0,
+    "end_s": 836760.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2810,11 +2810,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 834615.0
+    "start_s": 834630.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 842325.0,
+    "end_s": 842310.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2826,11 +2826,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 840165.0
+    "start_s": 840180.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 847875.0,
+    "end_s": 847860.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2842,11 +2842,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 845715.0
+    "start_s": 845730.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 853425.0,
+    "end_s": 853410.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2858,11 +2858,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 851295.0
+    "start_s": 851280.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 858975.0,
+    "end_s": 858990.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2874,11 +2874,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 856845.0
+    "start_s": 856830.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 864525.0,
+    "end_s": 864540.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2890,11 +2890,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 862395.0
+    "start_s": 862380.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 870075.0,
+    "end_s": 870090.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2906,11 +2906,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 867945.0
+    "start_s": 867960.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 875655.0,
+    "end_s": 875640.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2922,11 +2922,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 873495.0
+    "start_s": 873510.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 881205.0,
+    "end_s": 881190.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2938,11 +2938,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 879045.0
+    "start_s": 879060.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 886755.0,
+    "end_s": 886740.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2954,11 +2954,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 884625.0
+    "start_s": 884610.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 892305.0,
+    "end_s": 892320.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2970,11 +2970,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 890175.0
+    "start_s": 890160.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 897855.0,
+    "end_s": 897870.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -2986,11 +2986,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 895725.0
+    "start_s": 895710.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 903405.0,
+    "end_s": 903420.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3002,11 +3002,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 901275.0
+    "start_s": 901290.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 908985.0,
+    "end_s": 908970.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3018,11 +3018,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 906825.0
+    "start_s": 906840.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 914535.0,
+    "end_s": 914520.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3034,11 +3034,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 912375.0
+    "start_s": 912390.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 920085.0,
+    "end_s": 920070.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3050,11 +3050,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 917955.0
+    "start_s": 917940.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 925635.0,
+    "end_s": 925650.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3066,11 +3066,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 923505.0
+    "start_s": 923490.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 931185.0,
+    "end_s": 931200.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3082,11 +3082,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 929055.0
+    "start_s": 929040.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 936735.0000000001,
+    "end_s": 936750.0000000001,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3098,11 +3098,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 934605.0000000001
+    "start_s": 934620.0000000001
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 942315.0000000001,
+    "end_s": 942300.0000000001,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3114,11 +3114,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 940155.0000000001
+    "start_s": 940170.0000000001
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 947865.0000000001,
+    "end_s": 947850.0000000001,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3130,11 +3130,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 945705.0000000001
+    "start_s": 945720.0000000001
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 953415.0000000001,
+    "end_s": 953400.0000000001,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3146,11 +3146,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 951255.0000000001
+    "start_s": 951270.0000000001
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 958965.0000000001,
+    "end_s": 958980.0000000001,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3162,11 +3162,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 956835.0000000001
+    "start_s": 956820.0000000001
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 964515.0000000001,
+    "end_s": 964530.0000000001,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3178,11 +3178,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 962385.0000000001
+    "start_s": 962370.0000000001
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 970065.0000000001,
+    "end_s": 970080.0000000001,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3194,11 +3194,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 967935.0000000001
+    "start_s": 967920.0000000001
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 975615.0000000001,
+    "end_s": 975630.0000000001,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3210,11 +3210,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 973485.0000000001
+    "start_s": 973500.0000000001
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 981195.0000000001,
+    "end_s": 981180.0000000001,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3226,11 +3226,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 979035.0000000001
+    "start_s": 979050.0000000001
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 986745.0000000001,
+    "end_s": 986730.0000000001,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3242,11 +3242,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 984585.0000000001
+    "start_s": 984600.0000000001
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 992295.0000000001,
+    "end_s": 992280.0000000001,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3258,11 +3258,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 990165.0000000001
+    "start_s": 990150.0000000001
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 997845.0000000001,
+    "end_s": 997860.0000000001,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3274,11 +3274,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 995715.0000000001
+    "start_s": 995700.0000000001
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1003395.0000000001,
+    "end_s": 1003410.0000000001,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3290,11 +3290,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1001265.0000000001
+    "start_s": 1001250.0000000001
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1008945.0000000001,
+    "end_s": 1008960.0000000001,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3306,11 +3306,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1006815.0000000001
+    "start_s": 1006830.0000000001
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1014525.0000000001,
+    "end_s": 1014510.0000000001,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3322,11 +3322,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1012365.0000000001
+    "start_s": 1012380.0000000001
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1020075.0000000001,
+    "end_s": 1020060.0000000001,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3338,11 +3338,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1017915.0000000001
+    "start_s": 1017930.0000000001
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1025625.0000000001,
+    "end_s": 1025610.0000000001,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3354,11 +3354,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1023495.0000000001
+    "start_s": 1023480.0000000001
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1031175.0000000001,
+    "end_s": 1031190.0000000001,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3370,11 +3370,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1029045.0000000001
+    "start_s": 1029030.0000000001
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1036725.0000000001,
+    "end_s": 1036740.0000000001,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3386,11 +3386,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1034595.0000000001
+    "start_s": 1034580.0000000001
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1042275.0000000001,
+    "end_s": 1042290.0000000001,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3402,11 +3402,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1040145.0000000001
+    "start_s": 1040130.0000000001
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1047825.0000000001,
+    "end_s": 1047840.0000000001,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3418,11 +3418,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1045695.0000000001
+    "start_s": 1045710.0000000001
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1053405.0,
+    "end_s": 1053390.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3434,11 +3434,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1051245.0
+    "start_s": 1051260.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1058955.0,
+    "end_s": 1058940.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3450,11 +3450,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1056795.0
+    "start_s": 1056810.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1064505.0,
+    "end_s": 1064490.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3466,11 +3466,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1062375.0
+    "start_s": 1062360.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1070055.0,
+    "end_s": 1070070.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3482,11 +3482,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1067925.0
+    "start_s": 1067910.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1075605.0,
+    "end_s": 1075620.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3498,11 +3498,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1073475.0
+    "start_s": 1073460.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1081155.0,
+    "end_s": 1081170.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3514,11 +3514,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1079025.0
+    "start_s": 1079040.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1086735.0,
+    "end_s": 1086720.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3530,11 +3530,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1084575.0
+    "start_s": 1084590.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1092285.0,
+    "end_s": 1092270.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3546,11 +3546,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1090125.0
+    "start_s": 1090140.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1097835.0,
+    "end_s": 1097820.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3562,11 +3562,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1095675.0
+    "start_s": 1095690.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1103385.0,
+    "end_s": 1103370.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3578,11 +3578,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1101255.0
+    "start_s": 1101240.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1108935.0,
+    "end_s": 1108950.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3594,11 +3594,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1106805.0
+    "start_s": 1106790.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1114485.0,
+    "end_s": 1114500.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3610,11 +3610,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1112355.0
+    "start_s": 1112340.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1120035.0,
+    "end_s": 1120050.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3626,11 +3626,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1117905.0
+    "start_s": 1117920.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1125615.0,
+    "end_s": 1125600.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3642,11 +3642,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1123455.0
+    "start_s": 1123470.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1131165.0,
+    "end_s": 1131150.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3658,11 +3658,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1129005.0
+    "start_s": 1129020.0
    },
    {
     "detail": "delta-V 1.402 m/s",
-    "end_s": 1134615.0,
+    "end_s": 1134585.0,
     "kind": "burn",
     "label": "station-keeping burn",
     "note": "",
@@ -3674,11 +3674,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1131195.0
+    "start_s": 1131165.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1136715.0,
+    "end_s": 1136700.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3690,11 +3690,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1134585.0
+    "start_s": 1134570.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1142265.0,
+    "end_s": 1142280.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3706,11 +3706,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1140135.0
+    "start_s": 1140120.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1147815.0,
+    "end_s": 1147830.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3722,11 +3722,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1145685.0
+    "start_s": 1145700.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1153395.0,
+    "end_s": 1153380.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3738,11 +3738,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1151235.0
+    "start_s": 1151250.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1158945.0,
+    "end_s": 1158930.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3754,11 +3754,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1156815.0
+    "start_s": 1156800.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1164495.0,
+    "end_s": 1164510.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3770,11 +3770,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1162365.0
+    "start_s": 1162350.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1170045.0,
+    "end_s": 1170060.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3786,11 +3786,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1167915.0
+    "start_s": 1167930.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1175625.0,
+    "end_s": 1175610.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3802,11 +3802,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1173465.0
+    "start_s": 1173480.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1181175.0,
+    "end_s": 1181160.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3818,11 +3818,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1179045.0
+    "start_s": 1179030.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1186725.0,
+    "end_s": 1186740.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3834,11 +3834,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1184595.0
+    "start_s": 1184580.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1192275.0,
+    "end_s": 1192290.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3850,11 +3850,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1190145.0
+    "start_s": 1190160.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1197855.0,
+    "end_s": 1197840.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3866,11 +3866,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1195695.0
+    "start_s": 1195710.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1203405.0,
+    "end_s": 1203390.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3882,11 +3882,11 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1201275.0
+    "start_s": 1201260.0
    },
    {
     "detail": "lowest sunlight 0%",
-    "end_s": 1208955.0,
+    "end_s": 1208970.0,
     "kind": "eclipse",
     "label": "eclipse (umbra)",
     "note": "",
@@ -3898,7 +3898,7 @@
      ]
     ],
     "spacecraft": "leo-sat-1",
-    "start_s": 1206825.0
+    "start_s": 1206810.0
    }
   ],
   "provenance": {
@@ -4040,7 +4040,7 @@
       "first": 1.0,
       "last": 1.0,
       "max": 1.0,
-      "mean": 0.615380146992275,
+      "mean": 0.6153847804398608,
       "min": 0.0,
       "non_finite": 0,
       "samples": [
@@ -4060,23 +4060,23 @@
     ],
     "time_s": {
      "first": 0.0,
-     "last": 1209570.0,
-     "max": 1209570.0,
-     "mean": 604785.0,
+     "last": 1209585.0,
+     "max": 1209585.0,
+     "mean": 604785.0003720146,
      "min": 0.0,
      "non_finite": 0,
      "samples": [
       0.0,
-      120960.00000000001,
-      241920.00000000003,
-      362880.0,
-      483840.00000000006,
-      604800.0,
-      725730.0,
-      846690.0,
-      967650.0000000001,
-      1088610.0,
-      1209570.0
+      120945.00000000001,
+      241905.00000000003,
+      362865.0,
+      483825.00000000006,
+      604785.0,
+      725745.0,
+      846705.0,
+      967665.0000000001,
+      1088625.0,
+      1209585.0
      ]
     },
     "units": "-"
@@ -4088,23 +4088,23 @@
     "data": [
      {
       "first": 0.0,
-      "last": 1.8796425729157058,
-      "max": 6.283100491516212,
-      "mean": 2.976532482154513,
+      "last": 1.8833347237359588,
+      "max": 6.279787056455759,
+      "mean": 2.9812654959087843,
       "min": 0.0,
       "non_finite": 0,
       "samples": [
        0.0,
-       1.9322673516911246,
-       3.639263755944131,
-       5.05670467203089,
-       2.803052092239493,
-       2.8457490207823177,
-       1.4029908266127882,
-       2.2909078438504706,
-       3.601760472992718,
-       2.820305736858671,
-       1.8796425729157058
+       1.9346168376671034,
+       3.6433141994783926,
+       5.052747508301595,
+       2.807673223668939,
+       2.848476469570136,
+       1.4091094838782656,
+       2.2972015642115045,
+       3.601654321816402,
+       2.824383497918549,
+       1.8833347237359588
       ]
      }
     ],
@@ -4138,23 +4138,23 @@
     "data": [
      {
       "first": 3.5882585692153605e-16,
-      "last": 0.0024844410778102764,
-      "max": 0.002768254437809036,
-      "mean": 0.0012168460797110758,
+      "last": 0.0024803480105827615,
+      "max": 0.0027698628566629356,
+      "mean": 0.0012185907884992957,
       "min": 3.5882585692153605e-16,
       "non_finite": 0,
       "samples": [
        3.5882585692153605e-16,
-       0.0018653859895733206,
-       0.0006384526985460716,
-       0.0012558219383352045,
-       0.0010843135121864425,
-       0.0016797643612552807,
-       0.0006265365888662443,
-       0.0008248763688167536,
-       0.0020941923198938275,
-       0.000806819556431185,
-       0.0024844410778102764
+       0.001861612636031365,
+       0.0006436696210105216,
+       0.0012589256906776329,
+       0.0010865557973801611,
+       0.0016827628373333179,
+       0.0006225328460140428,
+       0.00082572964812767,
+       0.0020994502029710507,
+       0.0008109145751187931,
+       0.0024803480105827615
       ]
      }
     ],
@@ -4188,23 +4188,23 @@
     "data": [
      {
       "first": 1.693492973210098,
-      "last": 1.69360111045382,
-      "max": 1.6936814186604012,
-      "mean": 1.6934965989470805,
-      "min": 1.6933310389715237,
+      "last": 1.6936011132592943,
+      "max": 1.6936814187642972,
+      "mean": 1.6934966008742995,
+      "min": 1.693331041186171,
       "non_finite": 0,
       "samples": [
        1.693492973210098,
-       1.6936553265692442,
-       1.6934391757343459,
-       1.693523424758109,
-       1.6934728929186638,
-       1.6935257436101545,
-       1.6935194695905704,
-       1.69340709363258,
-       1.6934891644961918,
-       1.6934020452131853,
-       1.69360111045382
+       1.6936553303815995,
+       1.6934391714008397,
+       1.693523434203541,
+       1.6934728877143768,
+       1.6935257526156826,
+       1.6935194637035536,
+       1.6934071042337064,
+       1.693489160625742,
+       1.6934020508243262,
+       1.6936011132592943
       ]
      }
     ],
@@ -4238,23 +4238,23 @@
     "data": [
      {
       "first": 4.520926361440911,
-      "last": 4.76717370688749,
-      "max": 4.76717370688749,
-      "mean": 4.644059991339194,
+      "last": 4.76717376640839,
+      "max": 4.76717376640839,
+      "mean": 4.644060016233814,
       "min": 4.520926361440911,
       "non_finite": 0,
       "samples": [
        4.520926361440911,
-       4.545564565671935,
-       4.570152668136482,
-       4.594860835600763,
-       4.619335844166219,
-       4.644145216424736,
-       4.66858181407838,
-       4.693421757358671,
-       4.717863169416399,
-       4.742597880550435,
-       4.76717370688749
+       4.545564547695358,
+       4.570152672163964,
+       4.594860831238495,
+       4.619335865178288,
+       4.644145243722784,
+       4.6685818462249005,
+       4.693421804107333,
+       4.717863213508494,
+       4.742597950775819,
+       4.76717376640839
       ]
      }
     ],
@@ -4288,23 +4288,23 @@
     "data": [
      {
       "first": 6778000.000000004,
-      "last": 6765439.78162319,
-      "max": 6784703.187899786,
-      "mean": 6773419.272181982,
-      "min": 6758670.837188671,
+      "last": 6765439.608787978,
+      "max": 6784703.248947822,
+      "mean": 6773419.477724402,
+      "min": 6758670.842172968,
       "non_finite": 0,
       "samples": [
        6778000.000000004,
-       6764846.606630654,
-       6781939.671665807,
-       6767261.968526132,
-       6777513.954833273,
-       6771925.722668414,
-       6771451.003139126,
-       6777435.16862027,
-       6765858.105501729,
-       6781396.365207661,
-       6765439.78162319
+       6764846.202067934,
+       6781940.319394542,
+       6767261.212843284,
+       6777514.730357429,
+       6771924.959462382,
+       6771451.766873428,
+       6777434.188754834,
+       6765858.877872895,
+       6781395.945181815,
+       6765439.608787978
       ]
      }
     ],
@@ -4338,23 +4338,23 @@
     "data": [
      {
       "first": 1.4901161193847656e-08,
-      "last": 2.7580042832700666,
-      "max": 6.28298963658015,
-      "mean": 2.785774090638367,
+      "last": 2.75426417824624,
+      "max": 6.283099717404035,
+      "mean": 2.7878488996465594,
       "min": 1.4901161193847656e-08,
       "non_finite": 0,
       "samples": [
        1.4901161193847656e-08,
-       2.9272219971687767,
-       6.066430574239049,
-       3.2162819102707556,
-       4.043985946112302,
-       2.5816808892763365,
-       2.60949330529724,
-       0.30897024059265493,
-       3.874358460607404,
-       3.257292954662483,
-       2.7580042832700666
+       2.924830256120329,
+       6.062322844733727,
+       3.220179107112521,
+       4.039318030753117,
+       2.5789155662361107,
+       2.6033290394483655,
+       0.3026197981934313,
+       3.8744113980677164,
+       3.2531759450073934,
+       2.75426417824624
       ]
      }
     ],
@@ -4388,23 +4388,23 @@
     "data": [
      {
       "first": 3.141592696961659,
-      "last": 2.642538251575928,
-      "max": 3.794631562071938,
-      "mean": 2.9402433140451025,
-      "min": 2.616320370601617,
+      "last": 2.6511794523765726,
+      "max": 3.7963318739323846,
+      "mean": 2.9489662112532224,
+      "min": 2.6252098671698185,
       "non_finite": 0,
       "samples": [
        3.141592696961659,
-       3.2646141906800903,
-       3.0705178860605233,
-       3.0942271162732418,
-       2.9918932758628003,
-       2.9253229437122954,
-       2.858810526779836,
-       2.7798104274438042,
-       2.7724995794000336,
-       2.7049577225540578,
-       2.642538251575928
+       3.2826943698139743,
+       3.0855792047671997,
+       3.1033824417362332,
+       2.9989138917204077,
+       2.931527091067304,
+       2.8637947258035723,
+       2.7842785564361385,
+       2.776053611968413,
+       2.7079593181781405,
+       2.6511794523765726
       ]
      }
     ],
@@ -4438,23 +4438,23 @@
     "data": [
      {
       "first": 0.0004936834015647809,
-      "last": 0.0010986779965919814,
-      "max": 0.0012518964595477796,
-      "mean": 0.0007191934655658835,
-      "min": 0.00014799704722990312,
+      "last": 0.0011022029439488243,
+      "max": 0.0012555656351835149,
+      "mean": 0.0007225251629062507,
+      "min": 0.00015140809946832766,
       "non_finite": 0,
       "samples": [
        0.0004936834015647809,
-       0.00025982828917552986,
-       0.0003310082012527536,
-       0.0004994009020537502,
-       0.000649111052187525,
-       0.000711721357110482,
-       0.000858135674814906,
-       0.0009344747242497572,
-       0.0010770442348488761,
-       0.0012277655513411776,
-       0.0010986779965919814
+       0.0002633447936291311,
+       0.00033392724464694336,
+       0.0005027857208921068,
+       0.0006523614198068962,
+       0.0007150162842866313,
+       0.000861469586073467,
+       0.0009378019916099144,
+       0.0010806543151459698,
+       0.0012314114748018764,
+       0.0011022029439488243
       ]
      }
     ],
@@ -4488,23 +4488,23 @@
     "data": [
      {
       "first": 1.693580309779211,
-      "last": 1.693514630042167,
-      "max": 1.693593718560182,
-      "mean": 1.6934964999789694,
-      "min": 1.6934179276411616,
+      "last": 1.6935146333185942,
+      "max": 1.693593718659388,
+      "mean": 1.693496501909283,
+      "min": 1.693417930558608,
       "non_finite": 0,
       "samples": [
        1.693580309779211,
-       1.6935715100343465,
-       1.6935130287398783,
-       1.6934649107682975,
-       1.6935102648932854,
-       1.6935134501105922,
-       1.6935046148691302,
-       1.6934480085386554,
-       1.6934254594222669,
-       1.6934818823359012,
-       1.693514630042167
+       1.6935715111123453,
+       1.6935130300473216,
+       1.6934649128299193,
+       1.6935102668615956,
+       1.6935134522435031,
+       1.6935046168139458,
+       1.6934480107697618,
+       1.6934254621261335,
+       1.6934818846898936,
+       1.6935146333185942
       ]
      }
     ],
@@ -4538,23 +4538,23 @@
     "data": [
      {
       "first": 4.520926361443533,
-      "last": 4.767186393172602,
-      "max": 4.767186393172602,
-      "mean": 4.644060055345393,
+      "last": 4.76718645784387,
+      "max": 4.76718645784387,
+      "mean": 4.644060080241801,
       "min": 4.520926361443533,
       "non_finite": 0,
       "samples": [
        4.520926361443533,
-       4.54553878900162,
-       4.57019958860255,
-       4.594795356864258,
-       4.61941573942392,
-       4.644057610529662,
-       4.668668486305029,
-       4.693343828823673,
-       4.7179242924896885,
-       4.7425628638668655,
-       4.767186393172602
+       4.54553877631775,
+       4.5701995865108955,
+       4.594795362305398,
+       4.619415755553696,
+       4.6440576358622465,
+       4.668668519760692,
+       4.693343873250862,
+       4.717924344845092,
+       4.742562926327923,
+       4.76718645784387
       ]
      }
     ],
@@ -4588,23 +4588,23 @@
     "data": [
      {
       "first": 6768399.425420792,
-      "last": 6774863.845938146,
-      "max": 6775117.885706324,
-      "mean": 6773403.135288898,
-      "min": 6768194.902141438,
+      "last": 6774863.810661772,
+      "max": 6775117.849783172,
+      "mean": 6773403.340567577,
+      "min": 6768194.902503461,
       "non_finite": 0,
       "samples": [
        6768399.425420792,
-       6773985.081252553,
-       6773810.105767668,
-       6773658.592667391,
-       6773399.579879549,
-       6773254.4424083745,
-       6773078.4837767985,
-       6772935.444931367,
-       6772810.682555327,
-       6772613.85102329,
-       6774863.845938146
+       6773985.081948525,
+       6773810.099268168,
+       6773658.614194843,
+       6773399.562156313,
+       6773254.396198441,
+       6773078.461687803,
+       6772935.4191331025,
+       6772810.640031957,
+       6772613.806525326,
+       6774863.810661772
       ]
      }
     ],
@@ -4638,23 +4638,23 @@
     "data": [
      {
       "first": 3.141592625115875,
-      "last": 1.9950934884458689,
-      "max": 6.28315640352689,
-      "mean": 3.140889529274087,
-      "min": 0.0003974272966067871,
+      "last": 1.9864043268111822,
+      "max": 6.2830276647677525,
+      "mean": 3.1403769167544024,
+      "min": 6.127650318017179e-05,
       "non_finite": 0,
       "samples": [
        3.141592625115875,
-       1.594905801275965,
-       0.351933390569942,
-       5.178837768117157,
-       3.85504639770951,
-       2.50221324336225,
-       1.1535693728671685,
-       6.103348404309565,
-       4.703545975503729,
-       3.372683635240214,
-       1.9950934884458689
+       1.576783360936425,
+       0.336814785791848,
+       5.169622462076528,
+       3.847979006581215,
+       2.4959712287189144,
+       1.1485395637048357,
+       6.098823549139714,
+       4.699938718759792,
+       3.369642805865333,
+       1.9864043268111822
       ]
      }
     ],
@@ -4690,65 +4690,65 @@
     "data": [
      {
       "first": -1289819.4452904286,
-      "last": 799361.7199434304,
-      "max": 1520665.7861897845,
-      "mean": -934.3019509239848,
-      "min": -1525009.0072183004,
+      "last": 799335.139239753,
+      "max": 1520665.7917626908,
+      "mean": -941.2051952862225,
+      "min": -1525009.0074382648,
       "non_finite": 0,
       "samples": [
        -1289819.4452904286,
-       645223.6501718789,
-       1150678.6441136631,
-       -429251.7469769685,
-       -974257.4224991238,
-       322205.721971025,
-       824904.4959395071,
-       -316925.0177317362,
-       -757126.6169206242,
-       370039.104698744,
-       799361.7199434304
+       645272.7370205863,
+       1150643.5946432636,
+       -429316.5295973375,
+       -974245.7009934358,
+       322239.66322499735,
+       824885.9682544743,
+       -316968.5249087569,
+       -757111.3420675236,
+       370071.43362641893,
+       799335.139239753
       ]
      },
      {
       "first": -6654145.309395542,
-      "last": 550953.6480983114,
-      "max": 6772496.310938583,
-      "mean": -1925.5619643033585,
-      "min": -6785759.681328824,
+      "last": 551273.2899151722,
+      "max": 6772463.19854975,
+      "mean": -1967.3009379946905,
+      "min": -6785792.099735662,
       "non_finite": 0,
       "samples": [
        -6654145.309395542,
-       -1115967.001045042,
-       6413688.709538935,
-       2826551.890598707,
-       -5666202.555354113,
-       -4478714.087579009,
-       4332181.278894898,
-       5809574.128794379,
-       -2504223.380529494,
-       -6635760.749434682,
-       550953.6480983114
+       -1115683.288849031,
+       6413773.320615191,
+       2826193.0145737077,
+       -5666405.491382261,
+       -4478521.735601266,
+       4332395.571138328,
+       5809362.115542927,
+       -2504568.32225369,
+       -6635734.474421067,
+       551273.2899151722
       ]
      },
      {
       "first": 0.0,
-      "last": -6711163.341140913,
-      "max": 6726337.8011355605,
-      "mean": 3163.907888081772,
-      "min": -6730531.913082355,
+      "last": -6711090.203718113,
+      "max": 6726372.967978355,
+      "mean": 3202.77658032488,
+      "min": -6730485.243842927,
       "non_finite": 0,
       "samples": [
        0.0,
-       -6653451.373332393,
-       -1864913.1450390837,
-       6143041.1901379125,
-       3597409.5533060264,
-       -5082011.459741112,
-       -5143326.121303753,
-       3465525.3944795826,
-       6250992.721192642,
-       -1375073.2954891887,
-       -6711163.341140913
+       -6653461.792654796,
+       -1864534.6381164752,
+       6143221.233698942,
+       3597163.0894593177,
+       -5082178.284916319,
+       -5143101.354521182,
+       3465843.256109309,
+       6250885.257808616,
+       -1375338.1258068245,
+       -6711090.203718113
       ]
      }
     ],
@@ -4783,44 +4783,44 @@
     "data": [
      {
       "first": 399863.4000000013,
-      "last": 402884.15451310016,
-      "max": 410319.04962107446,
-      "mean": 399915.6519209683,
-      "min": 391115.43629016075,
+      "last": 402834.61564739887,
+      "max": 410355.0047072517,
+      "mean": 399915.8380332212,
+      "min": 391101.41797491536,
       "non_finite": 0,
       "samples": [
        399863.4000000013,
-       399039.14535744954,
-       399574.3147134641,
-       397600.09177462384,
-       403926.8336323919,
-       403421.9880009573,
-       396969.72025167197,
-       393972.32444916945,
-       398240.41534113605,
-       408694.4890069803,
-       402884.15451310016
+       399007.336237167,
+       399544.29444058426,
+       397617.7317611715,
+       403963.9721560739,
+       403421.5879449593,
+       396933.86371620744,
+       393955.1530115176,
+       398267.0606014738,
+       408724.2237759214,
+       402834.61564739887
       ]
      },
      {
       "first": 399863.4000000013,
-      "last": 401408.1799643953,
-      "max": 401634.4888389013,
-      "mean": 399909.8179351144,
-      "min": 394023.20792093984,
+      "last": 401407.92914068745,
+      "max": 401634.617767324,
+      "mean": 399910.03970522946,
+      "min": 394023.2234633201,
       "non_finite": 0,
       "samples": [
        399863.4000000013,
-       400478.19929947105,
-       400380.2522146648,
-       400226.6616715994,
-       399991.28103243886,
-       399794.07584712823,
-       399599.9267017967,
-       399480.89742009144,
-       399361.237138363,
-       399151.21708307153,
-       401408.1799643953
+       400478.07144422526,
+       400380.11198419094,
+       400226.75108747894,
+       399991.46718032064,
+       399794.0710165624,
+       399599.734439678,
+       399480.7907306156,
+       399361.3603282691,
+       399151.3632161731,
+       401407.92914068745
       ]
      }
     ],
@@ -4906,7 +4906,7 @@
       "first": 0.0,
       "last": 4.722067339552803,
       "max": 4.722067339552803,
-      "mean": 3.375095245365358,
+      "mean": 3.3752212028286843,
       "min": 0.0,
       "non_finite": 0,
       "samples": [
@@ -4956,7 +4956,7 @@
       "first": 2.0,
       "last": 1.9608428974216565,
       "max": 2.0,
-      "mean": 1.9720112595177168,
+      "mean": 1.972010215042639,
       "min": 1.9608428974216565,
       "non_finite": 0,
       "samples": [
@@ -5006,65 +5006,65 @@
     "data": [
      {
       "first": -921.4065285178738,
-      "last": 488.9514651867807,
-      "max": 1723.670912836732,
-      "mean": 1.7215959616706757,
-      "min": -1719.0022554085501,
+      "last": 489.0051456049051,
+      "max": 1723.6709098070278,
+      "mean": 1.7215746538381473,
+      "min": -1719.002252356083,
       "non_finite": 0,
       "samples": [
        -921.4065285178738,
-       -1393.9935319547735,
-       590.9100569443967,
-       1200.2271986154713,
-       -407.686625487457,
-       -1007.6331581218664,
-       347.513262410497,
-       879.104193893084,
-       -383.8130567334095,
-       -869.5351478525363,
-       488.9514651867807
+       -1393.9667414174148,
+       590.9824708927442,
+       1200.1974380315,
+       -407.7375193748063,
+       -1007.617206239908,
+       347.5590437550116,
+       879.0875583127115,
+       -383.85436940001813,
+       -869.5136589038171,
+       489.0051456049051
       ]
      },
      {
       "first": 178.60266078377256,
-      "last": -7620.836799554374,
-      "max": 7665.779448967625,
-      "mean": 5.863588979894188,
-      "min": -7659.712711887889,
+      "last": -7620.857833609645,
+      "max": 7665.7639595830615,
+      "mean": 5.8638529407092586,
+      "min": -7659.7308821534825,
       "non_finite": 0,
       "samples": [
        178.60266078377256,
-       -7451.784832208622,
-       -2234.0695428231083,
-       6908.666545185035,
-       4157.253860422658,
-       -5733.8116696513935,
-       -5884.727999246402,
-       3942.950861358509,
-       7124.929488412281,
-       -1590.1307392094502,
-       -7620.836799554374
+       -7451.877272222433,
+       -2233.690552854633,
+       6908.823509714375,
+       4156.923029619296,
+       -5734.031140482979,
+       -5884.529534366845,
+       3943.3028207479574,
+       7124.76182738037,
+       -1590.4390752145925,
+       -7620.857833609645
       ]
      },
      {
       "first": 7610.984388498645,
-      "last": -574.6059855390475,
+      "last": -575.0272259213734,
       "max": 7610.984388498645,
-      "mean": -5.460327512378768,
-      "min": -7620.693641463888,
+      "mean": -5.460272267605039,
+      "min": -7620.728685340691,
       "non_finite": 0,
       "samples": [
        7610.984388498645,
-       1111.583154078013,
-       -7314.841718386193,
-       -3095.7594671106976,
-       6425.287381634347,
-       4980.1188260608,
-       -4904.135139533898,
-       -6525.7719812516425,
-       2796.1891115728445,
-       7443.1025298213335,
-       -574.6059855390475
+       1111.2437575921156,
+       -7314.987601205352,
+       -3095.37015228339,
+       6425.44862849404,
+       4979.8693871186815,
+       -4904.434198568839,
+       -6525.58377038457,
+       2796.529115228857,
+       7443.004345254013,
+       -575.0272259213734
       ]
      }
     ],
@@ -5123,7 +5123,7 @@
     "label": "Mean semi-major axis change",
     "note": "",
     "unit": "km",
-    "value": 6.6159176145493985
+    "value": 6.615865913668648
    },
    {
     "decimals": 0,
@@ -5139,7 +5139,7 @@
     "label": "Eclipse time",
     "note": "each eclipse edge \u00b115 s",
     "unit": "min",
-    "value": 7784.999999999999
+    "value": 7788.999999999999
    }
   ],
   "warnings": [

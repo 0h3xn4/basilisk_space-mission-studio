@@ -41,12 +41,27 @@ def test_state_sample_times_shift_one_step_and_keep_the_initial_state():
     assert sparse.tolist() == [0.0, 50.0, 110.0] and kept.all()
 
 
+@pytest.mark.requires_basilisk
+def test_mid_step_samples_shift_half_a_step_and_keep_the_initial_state():
+    """With dp87 and rkf78 the modules before the spacecraft read the state
+    at mid-step (decisions MSE-1, MSE-2): every sample after the first moves
+    half a step earlier; the first tick's read the initial state unmoved, so
+    it stays at 0 and, recording every step, is kept."""
+    from spacemissionstudio.engine.service import state_sample_times
+
+    every_step, kept = state_sample_times(np.array([0, 10, 20, 30]) * 10 ** 9, 10 * 10 ** 9, mid_step=True)
+    assert every_step.tolist() == pytest.approx([0.0, 5.0, 15.0, 25.0]) and kept.all()
+    sparse, kept = state_sample_times(np.array([0, 60, 120]) * 10 ** 9, 10 * 10 ** 9, mid_step=True)
+    assert sparse.tolist() == pytest.approx([0.0, 55.0, 115.0]) and kept.all()
+
+
 def _illumination(step_s: float):
     from spacemissionstudio.engine.service import SimulationService
     from spacemissionstudio.schema import load_scenario
 
     scenario = load_scenario(_TEMPLATES / "06_attitude_pointing_basic.json")
-    scenario.sim_settings.duration_days = 0.05  # [day] past the first eclipse entry and exit
+    # [day] two eclipse entries and exits: at a 10 s step one edge can fall with no sample in penumbra
+    scenario.sim_settings.duration_days = 0.12
     scenario.sim_settings.dynamics_task_rate_s = step_s  # [s]
     scenario.sim_settings.record_interval_s = 0.0  # every step
     result = SimulationService(scenario).run()
@@ -59,10 +74,13 @@ def test_the_recorded_sunlight_is_that_of_the_recorded_position_at_the_same_time
     """Template 06 at a 10 s step against the same run at 1 s: in penumbra,
     where the sunlight changes fastest, the coarse run's sunlight at t equals
     the fine run's at t. Before the fix it equalled the fine run's at
-    t - 10 s (0.82 against 0 in the audit's example)."""
+    t - 10 s (0.82 against 0 in the audit's example). Template 06 runs
+    rkf78, whose eclipse reads the state at mid-step, so the samples are
+    stamped half a step earlier than their tick (decision MSE-2)."""
     coarse, coarse_position = _illumination(10.0)
     fine, _fine_position = _illumination(1.0)
-    assert coarse.time_s[0] == 0.0 and coarse.time_s[-1] == coarse_position.time_s[-1] - 10.0  # [s]
+    assert coarse.time_s[0] == 0.0
+    assert coarse.time_s[-1] == pytest.approx(coarse_position.time_s[-1] - 5.0)  # [s]
     fine_at = np.interp(coarse.time_s, fine.time_s, fine.data[:, 0])
     shifted = np.interp(coarse.time_s - 10.0, fine.time_s, fine.data[:, 0])
     penumbra = (coarse.data[:, 0] > 0.0) & (coarse.data[:, 0] < 1.0)
@@ -96,10 +114,13 @@ def test_the_recorded_density_is_that_of_the_recorded_position_at_the_same_time(
     """Template 28 on an eccentric orbit at a 30 s step against the same run
     at 2 s: the coarse run's density at t equals the fine run's at t. Before
     the fix it equalled the fine run's at t - 30 s (9.6 % off at the same
-    time, release check 2026-12-15)."""
+    time, release check 2026-12-15). Template 28 runs rkf78, whose
+    atmosphere reads the state at mid-step, so the samples are stamped half
+    a step earlier than their tick (decision MSE-2)."""
     coarse, coarse_position = _density(30.0)
     fine, _fine_position = _density(2.0)
-    assert coarse.time_s[0] == 0.0 and coarse.time_s[-1] == coarse_position.time_s[-1] - 30.0  # [s]
+    assert coarse.time_s[0] == 0.0
+    assert coarse.time_s[-1] == pytest.approx(coarse_position.time_s[-1] - 15.0)  # [s]
     later = coarse.time_s > 0.0
     fine_at = np.interp(coarse.time_s, fine.time_s, fine.data[:, 0])
     shifted = np.interp(coarse.time_s - 30.0, fine.time_s, fine.data[:, 0])
