@@ -4374,8 +4374,8 @@ or barely damped.
 
 #### Gains from bandwidth and damping
 
-You can also go the other way: give the bandwidth and the damping that
-you want, and the app works out K and P from the inertia of the
+You can also go the other way. Give the bandwidth and the damping that
+you want. The app then works out K and P from the inertia of the
 spacecraft. Do these steps:
 
 1. Open the spacecraft's **Attitude control** page.
@@ -4385,19 +4385,19 @@ spacecraft. Do these steps:
    the **Damping ratio**. 1 settles without overshoot; 0.7 overshoots by
    about 5 % and settles sooner.
 4. Pick the moment of inertia to design on in **Design on**. K and P are
-   the same about every axis. On the **Largest moment of inertia** (the
-   default), every axis gets at least the bandwidth and the damping that
-   you typed; the axes with a smaller moment are faster and better damped.
+   the same about every axis. The default is the **Largest moment of
+   inertia**. Then every axis gets at least your bandwidth and damping.
+   The axes with a smaller moment are faster and better damped.
 
 K and P below then follow the design and cannot be typed. They follow
 the inertia too: when you change a moment of inertia on the page, K and
 P change with it. The scenario keeps the design and K and P. The run
-applies K and P (K = 4 I w_n², P = 2 ζ I w_n, with w_n the bandwidth in
-rad/s), so a design changes no result by itself.
+applies K and P, so a design changes no result by itself. The gains are
+K = 4 I w_n² and P = 2 ζ I w_n, with w_n the bandwidth in rad/s.
 
-When the gains no longer match the design (the inertia changed in the 3D
-model, or the file was edited), the page keeps the stored gains and
-shows a warning with **Apply design**. The checks while you edit show
+The gains can stop matching the design, for example when the 3D model
+changes the inertia. Then the page keeps the stored gains and shows a
+warning with **Apply design**. The checks while you edit show
 the same warning (rule `attitude.design_stale`). Turn the design off to
 type K and P again; the file then keeps no design. **Attitude › Control
 margins** shows the design under **Gains designed for**.

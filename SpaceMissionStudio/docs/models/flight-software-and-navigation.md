@@ -95,12 +95,12 @@ loop, solved for the gains, gives
 - `P = 2 zeta I w_n` [N·m·s],
 
 with `w_n = 2 pi f` and `f` the bandwidth (natural frequency) in Hz. K and
-P are scalars, the same about every axis, so one moment of inertia `I` is
-chosen: the largest, the mean (trace / 3, as the reference gains are
-scaled) or the smallest of the hub's diagonal. On the largest, every
-axis has at least the bandwidth and the damping asked for: a smaller
-moment gives a larger `w_n` and a larger `zeta`. The gains keep six
-significant figures.
+P are scalars, the same about every axis. So the design uses one moment
+of inertia `I` of the hub's diagonal: the largest, the mean or the
+smallest. The mean (trace / 3) is how the reference gains are scaled. On
+the largest, every axis gets at least the bandwidth and damping asked
+for, as a smaller moment gives a larger `w_n` and `zeta`. The gains keep
+six significant figures.
 
 The design uses the hub's moments, as the page's read-out does. The
 flight software's inertia adds the solar arrays, so on **Attitude ›
@@ -110,9 +110,9 @@ design; the page says so.
 The scenario keeps the design in the spacecraft's `control_design`
 (`natural_frequency_hz`, `damping_ratio`, `inertia_axis`; schema 15) and
 K and P in `control_params`. The run applies K and P; the design changes
-no computed value. When K or P differs from what the design gives for the
-inertia by more than 1 part in 10,000, the checks while editing warn
-(`attitude.design_stale`) and Control margins adds a note.
+no computed value. K or P can differ from what the design gives for the
+inertia by more than 1 part in 10,000. Then the checks while editing warn
+(`attitude.design_stale`), and Control margins adds a note.
 `tests/test_control_design.py` checks that the gains give the design back
 through the read-out.
 
