@@ -809,16 +809,20 @@ back into a scenario file and never runs it. The parts, in this order:
 | Footer | The last line, `# SHA-256 of the generated text outside the marked blocks: ` and 64 lower-case hex digits: the SHA-256 of the UTF-8 text without the lines inside the marked blocks (the marker lines kept), without the footer, with `\r\n` read as `\n`. |
 
 `import-script` reads each marked block with Python's `ast` module and
-`ast.literal_eval`. It refuses (exit status 1, nothing written) a file
-without the format line, with another format, without one footer, with
-markers that do not pair, with a block that holds anything other than
-the assignments above, or whose text outside the marked blocks gives
-another SHA-256 ("move custom code into a plugin or a script block").
+`ast.literal_eval`, and never runs the file. It refuses these files with
+exit status 1 and writes nothing:
+
+- a file without the format line, or with another format;
+- a file without exactly one footer, or with markers that do not pair;
+- a block that holds anything other than the assignments above;
+- a file whose text outside the marked blocks gives another SHA-256
+  ("move custom code into a plugin or a script block").
+
 The values are migrated and validated as a scenario file. A
 `<SCRIPT BLOCK name>` takes the code of its block; other text in `code`
 is kept as code. The scenario keeps the `scenario_id` of the file that
-the values go into. A changed `PARAMETERS` value is written into the
-scenario's project configuration file; a scenario without one is
+the values go into. A changed `PARAMETERS` value goes into the
+scenario's project configuration file. A scenario without that file is
 refused. `--dry-run` prints the differences and writes nothing.
 
 #### 5.3.4 CCSDS orbit data messages (ICD-04)
