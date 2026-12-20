@@ -169,8 +169,8 @@ number per run. Under the dispersions on the **Monte Carlo** page,
 2. Set the name, the spacecraft, the series, the reduction and, if
    necessary, the column. The **Series** list gives the series that a
    run of the scenario records for that spacecraft. You can also type
-   a name. If the app does not expect the spacecraft to record it, a
-   note under the field says so: a run without it gives no value.
+   a name. A note says when the app does not expect that series. A
+   run without it gives no value.
 
 In the scenario file (the **JSON** page), the outcomes are under
 `monte_carlo`:
@@ -235,14 +235,15 @@ says "not a probability bound".
 
 Too few runs to show a requirement met? Click **Add cases...** (beside
 **Export report...**). The app first offers the number of runs that the
-requirements still need, if no more runs fail, and runs the cases as a
+requirements still need, if no more runs fail. It runs the cases as a
 batch runs: the progress bar counts them and **Cancel** stops them. Each
 new case draws what a bigger batch draws for it, as `--add-cases` does
-(below). The open scenario must be the scenario of the batch,
-unchanged, or the **Problems** panel says why no case was added. A
-thermal or operations batch and a Latin hypercube batch cannot take
-cases. If you cancel, the batch stays as it was. **Run this case** also
-runs an added case.
+(below).
+
+The open scenario must be the scenario of the batch, unchanged, or the
+**Problems** panel says why no case was added. A thermal or operations
+batch and a Latin hypercube batch cannot take cases. If you cancel, the
+batch stays as it was. **Run this case** also runs an added case.
 
 To open a batch that you ran before, click
 **Run › Open Monte Carlo results...**. If the open scenario is not the

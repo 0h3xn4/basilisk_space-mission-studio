@@ -2433,11 +2433,12 @@ probability of a value. For a probability, use the **Statistics** tab, a
 requirement or the **Node limits** tab.
 
 The **envelope** plot of a node or a profile gives the percentiles of
-the runs at each step. An orbit batch has envelopes too: of the
-altitude (**altitude envelope**) and of the radial, along-track and
-cross-track offsets from the mean of the runs (for example **along
-track offset envelope**). The plots of each run show at most 100 runs;
-an envelope always uses all of them. These are the percentiles of the **Statistics**
+the runs at each step. An orbit batch has envelopes too. They are of
+the altitude (**altitude envelope**) and of the offsets from the mean
+of the runs (for example **along track offset envelope**). The plots of each run show at most 100 runs;
+an envelope always uses all of them.
+
+These are the percentiles of the **Statistics**
 tab: P1, P5, P50, P95 and P99 by default. P5 at a time is the value
 that 5 % of the runs were at or below then. The envelope tells what
 these runs did, not what another run will do.
@@ -2497,9 +2498,10 @@ only that the probability of failure is below 0.139. More runs make the
 bound lower. **Meets all requirements** in the **Runs** table says, for
 each run, yes, no or not evaluated.
 
-Select a requirement in the **Requirements** tab to plot its estimate
-and upper bound after each case, and its allowed probability. **Add
-cases...** (beside **Export report...**) adds cases to an orbit batch of
+Select a requirement in the **Requirements** tab. A plot shows its
+estimate and upper bound after each case, and its allowed probability.
+
+**Add cases...** (beside **Export report...**) adds cases to an orbit batch of
 the open scenario, as `--add-cases` does. It first offers the number of
 runs that the requirements still need, if no more runs fail. **Cancel**
 stops it, and the batch stays as it was.
