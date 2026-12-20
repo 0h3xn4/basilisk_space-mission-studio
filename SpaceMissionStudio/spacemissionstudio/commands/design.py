@@ -53,6 +53,22 @@ def _export_model(derived, obj_path, gltf_path) -> bool:
     return True
 
 
+def _export_stk(sc, path, base_dir) -> bool:
+    """``model --export-stk-gltf``: the model as glTF for STK (review slice
+    S15, ``model3d.gltf_stk``); False (and the reason on stderr) when it
+    has no part to draw."""
+    from ..model3d.gltf_stk import write_stk_gltf
+
+    try:
+        written = write_stk_gltf(path, sc, base_dir)
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return False
+    print(f"  wrote {written} (glTF 2.0 for STK: {len(sc.model.joints)} joint(s) as articulations, mounted equipment "
+          "as attach points)")
+    return True
+
+
 def cmd_model(args: argparse.Namespace) -> int:
     """Report a spacecraft's 3D model: its parts, the mass properties and
     facets it gives, and whether the spacecraft's stored values match;
@@ -74,8 +90,9 @@ def cmd_model(args: argparse.Namespace) -> int:
         print("No spacecraft in this scenario has a 3D model.")
         return 0
     export_gltf = getattr(args, "export_gltf", None)
-    if (args.export_obj or export_gltf) and len(with_model) > 1:
-        option = "--export-obj" if args.export_obj else "--export-gltf"
+    export_stk = getattr(args, "export_stk_gltf", None)
+    if (args.export_obj or export_gltf or export_stk) and len(with_model) > 1:
+        option = "--export-obj" if args.export_obj else "--export-gltf" if export_gltf else "--export-stk-gltf"
         print(f"ERROR: {option} writes one model; name it with --spacecraft", file=sys.stderr)
         return 1
     base_dir = args.scenario.resolve().parent
@@ -108,6 +125,8 @@ def cmd_model(args: argparse.Namespace) -> int:
             stale = model3d.stale_fields(sc, derived, orbit_only=orbit_only)
             print(f"  stored values: {'differ in ' + ', '.join(stale) if stale else 'match the model'}")
         if (args.export_obj or export_gltf) and not _export_model(derived, args.export_obj, export_gltf):
+            return 1
+        if export_stk and not _export_stk(sc, export_stk, base_dir):
             return 1
     if args.apply:
         try:

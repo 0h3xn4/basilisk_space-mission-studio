@@ -401,6 +401,9 @@ def _part_reference_sites(sc):
             sites.append((f"model.stowed {pose.part!r}", pose, "part"))
         for face in model.face_properties:
             sites.append((f"model.face_properties {face.part!r}: {face.face}", face, "part"))
+        for joint in getattr(model, "joints", []):  # slice S13
+            for k, _part in enumerate(joint.parts):
+                sites.append((f"model.joints {joint.name!r}.parts", _ListSlot(joint.parts, k), "value"))
     thermal = getattr(sc, "thermal", None)  # the model editor passes a stand-in with the model only
     if thermal is not None:
         for node in thermal.nodes:
@@ -436,7 +439,7 @@ def find_part_references(sc, part_name: str) -> list[Reference]:
 
 def rename_part(sc, old_name: str, new_name: str) -> int:
     """Rename a part of ``sc``'s 3D model and every reference to it
-    (mounts, stowed poses, face properties), atomically; returns the
+    (mounts, stowed poses, face properties, joints), atomically; returns the
     number of references updated. Raises :class:`ReferenceError` when the
     part is not there or the new name is taken."""
     model = sc.model

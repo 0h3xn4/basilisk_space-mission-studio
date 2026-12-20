@@ -251,6 +251,17 @@
   "position_b_m": "[m] in the parent's frame",
   "rotation_deg": "[deg] roll, pitch, yaw (3-2-1)"
  },
+ "ModelJointConfig": {
+  "angle_deg": "[deg] the deployed model's angle",
+  "axis_b": "[-] the hinge's direction (normalised when used)",
+  "groups": "names of the groups it carries (their parts and subgroups)",
+  "max_deg": "[deg]",
+  "min_deg": "[deg]",
+  "origin_b_m": "[m] a point on the hinge line",
+  "parts": "names of the parts it carries",
+  "solar_array": "the SolarArrayConfig it is, or \"\"",
+  "stowed_angle_deg": "[deg] the stowed configuration's angle; None: as deployed"
+ },
  "ModelMassPropertiesConfig": {
   "center_of_mass_b_m": "[m] from body point B",
   "inertia_kg_m2": "about it",
@@ -594,6 +605,7 @@
   "equipment": "list[MountedEquipmentConfig]",
   "face_properties": "list[FacePropertyConfig]",
   "groups": "list[ModelGroupConfig]: assemblies (slice S12); written only when set",
+  "joints": "list[ModelJointConfig]: hinges (slice S13); written only when set",
   "mass_properties": "for \"typed\" and \"imported\"",
   "mass_properties_source": "one of MASS_PROPERTIES_SOURCES",
   "materials": "list[MaterialConfig]: the model's own",
