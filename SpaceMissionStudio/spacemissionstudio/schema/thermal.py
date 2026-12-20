@@ -39,7 +39,10 @@ elements of their own temperature (meshed thermal models, decision
 TM-01), and version 6 a mesh's ``element_type`` (triangles) and
 ``face_sizes_m`` (a finer or coarser size on chosen faces) and the
 section's ``generation``, the Generate dialog's choices kept for the next
-Generate (mesh workbench, decision MW-01), so a model without them saves, and
+Generate (mesh workbench, decision MW-01), and version 7 a dissipation
+that follows a reaction wheel's motor heat (``source`` ``wheel:<name>``)
+and ``sensors``, the thermal sensors that read a node (thermal review R14,
+decision TT-01), so a model without them saves, and
 hashes, as version 1 did, and an older app refuses only a file that uses
 what it cannot read. Without numpy, Basilisk
 or the GUI, like the rest of the schema.
@@ -51,11 +54,12 @@ import math
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-THERMAL_VERSION = 6
+THERMAL_VERSION = 7
 #: What each section version added (:func:`required_version`).
 VERSION_FEATURES = {2: "margins", 3: "a case's epoch_utc, beta_extreme, beta_target_deg or attitude",
                     4: "radiation (ray-traced shading and exchange)", 5: "a node's mesh (meshed thermal model)",
-                    6: "a mesh's element_type or face_sizes_m, or the saved generation choices"}
+                    6: "a mesh's element_type or face_sizes_m, or the saved generation choices",
+                    7: "a dissipation from a wheel motor (source wheel:<name>) or a thermal sensor on a node"}
 #: The shapes of a mesh's elements (version 6, decision MW-02): quadrilaterals (version 5's) or triangles.
 ELEMENT_TYPES = ("quad", "triangle")
 #: A case's fields of version 3 (R6): where and how its orbit and attitude are flown.
@@ -73,6 +77,9 @@ THERMAL_CENTRAL_BODIES = ("earth", "mars barycenter")
 #: The power-budget loads a dissipation can follow (T-11); instruments are
 #: ``instrument:<name>``.
 POWER_LOADS = ("bus", "comms", "transmitter")
+#: A dissipation's source that follows the heat a reaction wheel's motor gives its mount over the run (version 7,
+#: R14): ``wheel:<actuator name>``, for a wheel with a motor-thermal model.
+WHEEL_SOURCE = "wheel:"
 
 _ABSOLUTE_ZERO_C = -273.15  # [degC]
 _MAX_TEMPERATURE_C = 2000.0  # [degC] a plausibility ceiling for limits and setpoints
@@ -362,6 +369,21 @@ class ThermalDissipationConfig:
         _require((self.power_w is None) != (self.source == ""),
                  f"{where}: give either power_w or source (a power-budget load), not both")
         _optional_range(self.power_w, where, "power_w", 0.0, _MAX_POWER_W)
+
+
+@dataclass
+class ThermalSensorConfig:
+    """A thermal sensor of the spacecraft (``kind`` "thermal") that reads
+    a node (version 7, thermal review R14): the solve reports the node's
+    temperature beside the sensor's own reading over the run."""
+
+    name: str  # the sensor's name
+    node: str
+
+    def validate(self, where: str) -> None:
+        _require(isinstance(self.name, str) and bool(self.name.strip()),
+                 f"{where}: a thermal sensor entry needs the sensor's name")
+        _require(isinstance(self.node, str) and bool(self.node), f"{where}: thermal sensor {self.name!r} needs a node")
 
 
 @dataclass
@@ -683,6 +705,7 @@ class ThermalConfig:
     margins: ThermalMarginsConfig | None = None  # the worst case's uncertainty, acceptance and qualification margins
     radiation: ThermalRadiationConfig | None = None  # opt-in ray-traced shading and face exchange (R8)
     generation: ThermalGenerationConfig | None = None  # the Generate dialog's kept choices (version 6, MW-01)
+    sensors: list = field(default_factory=list)  # list[ThermalSensorConfig]: thermal sensors on nodes (version 7, R14)
 
     def ray_traced(self) -> ThermalRadiationConfig:
         """The radiation options (all off without them)."""
@@ -704,7 +727,8 @@ class ThermalConfig:
                  f"{where}: version {self.version!r} is not one this version reads (it reads 1 to "
                  f"{THERMAL_VERSION}; a newer SpaceMissionStudio wrote it)")
         _require(bool(self.nodes), f"{where}: a thermal model needs at least one node")
-        for group in ("nodes", "conductors", "heat_pipes", "radiative_links", "dissipations", "heaters", "cases"):
+        for group in ("nodes", "conductors", "heat_pipes", "radiative_links", "dissipations", "heaters", "cases",
+                      "sensors"):
             items = getattr(self, group)
             for item in items:
                 item.validate(where)
@@ -758,8 +782,13 @@ class ThermalConfig:
         for item in self.dissipations:
             _require(item.node in nodes, f"{where}: dissipation {item.name!r}: {item.node!r} is not a node")
             _require(item.source == "" or item.source in context.power_loads,
-                     f"{where}: dissipation {item.name!r}: {item.source!r} is not a power-budget load of this "
-                     f"spacecraft ({_shown(context.power_loads) or 'it has none'})")
+                     f"{where}: dissipation {item.name!r}: {item.source!r} is not a power-budget load or a wheel "
+                     f"motor of this spacecraft ({_shown(context.power_loads) or 'it has none'})")
+        for item in self.sensors:
+            _require(item.name in context.thermal_sensors,
+                     f"{where}: sensor {item.name!r} is not a thermal sensor of this spacecraft "
+                     f"({_shown(context.thermal_sensors) or 'it has none'})")
+            _require(item.node in nodes, f"{where}: sensor {item.name!r}: {item.node!r} is not a node")
         for item in self.heaters:
             _require(item.node in nodes, f"{where}: heater {item.name!r}: {item.node!r} is not a node")
         self.environment.validate(where)
@@ -797,11 +826,13 @@ def _shown(names) -> str:
 class ThermalContext(NamedTuple):
     """What a thermal section is checked against: each part's face names
     (None for an imported mesh, which takes optics per part), the material
-    names and the power-budget loads."""
+    names, the power-budget loads (and wheel motors, R14) a dissipation can
+    follow, and the thermal sensors."""
 
     parts: dict  # part name -> tuple of face and face-group names, or None
     materials: set
     power_loads: tuple
+    thermal_sensors: tuple = ()
 
 
 def shape_face_names(part) -> tuple | None:
@@ -825,7 +856,8 @@ def shape_face_names(part) -> tuple | None:
 
 
 def power_loads(spacecraft) -> tuple:
-    """The power-budget loads of ``spacecraft`` a dissipation can follow."""
+    """The power-budget loads of ``spacecraft`` a dissipation can follow,
+    then its wheel motors with a motor-thermal model (:data:`WHEEL_SOURCE`)."""
     loads = []
     if spacecraft.power is not None:
         loads.append("bus")
@@ -836,7 +868,14 @@ def power_loads(spacecraft) -> tuple:
         if handling.transmitter_power_w > 0:
             loads.append("transmitter")
         loads += [f"instrument:{i.name}" for i in handling.instruments if i.power_w > 0]
+    loads += [f"{WHEEL_SOURCE}{a.name}" for a in getattr(spacecraft, "actuators", None) or []
+              if a.kind == "reaction_wheel" and "motor_thermal_initial_temp_c" in (a.params or {})]
     return tuple(loads)
+
+
+def thermal_sensors(spacecraft) -> tuple:
+    """The names of the thermal sensors (``kind`` "thermal") of ``spacecraft``."""
+    return tuple(s.name for s in getattr(spacecraft, "sensors", None) or [] if s.kind == "thermal")
 
 
 def context_for(spacecraft) -> ThermalContext:
@@ -848,13 +887,13 @@ def context_for(spacecraft) -> ThermalContext:
     for array in getattr(spacecraft, "solar_arrays", None) or []:  # flexible arrays: a panel each (T-37)
         parts[f"solar array {array.name}"] = ("cells", "back")
     materials = set(MATERIALS) | ({m.name for m in model.materials} if model is not None else set())
-    return ThermalContext(parts, materials, power_loads(spacecraft))
+    return ThermalContext(parts, materials, power_loads(spacecraft), thermal_sensors(spacecraft))
 
 
 _LISTS = (("nodes", ThermalNodeConfig), ("faces", ThermalFaceConfig), ("conductors", ThermalConductorConfig),
           ("heat_pipes", ThermalHeatPipeConfig), ("radiative_links", ThermalRadiativeLinkConfig),
           ("dissipations", ThermalDissipationConfig), ("heaters", ThermalHeaterConfig),
-          ("cases", ThermalCaseConfig))
+          ("cases", ThermalCaseConfig), ("sensors", ThermalSensorConfig))
 
 
 def from_dict(data, where: str, record, records, fields_of) -> ThermalConfig:
@@ -902,7 +941,9 @@ _USES = {2: lambda section: section.get("margins") not in (None, {}), 3: _flies_
          5: lambda section: any(node.get("mesh") is not None for node in section.get("nodes") or []),
          6: lambda section: section.get("generation") is not None or any(
              (node.get("mesh") or {}).get("element_type", "quad") != "quad" or (node.get("mesh") or {}).get(
-                 "face_sizes_m") for node in section.get("nodes") or [])}
+                 "face_sizes_m") for node in section.get("nodes") or []),
+         7: lambda section: bool(section.get("sensors")) or any(
+             str(item.get("source") or "").startswith(WHEEL_SOURCE) for item in section.get("dissipations") or [])}
 
 
 def required_version(section: dict) -> int:

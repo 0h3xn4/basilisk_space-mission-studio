@@ -3779,6 +3779,20 @@ The element type, the face sizes and the kept Generate choices make the
 file use thermal section version 6. SpaceMissionStudio 2.29 and earlier
 cannot open such a file. A model that uses none of them saves as before.
 
+The model can also use two small thermal models of the run:
+
+- A dissipation with the source `wheel:<name>` puts the heat of that
+  reaction wheel's motor into the node, as it changes during the run.
+  The wheel needs a motor-thermal model (the `motor_thermal_*` settings
+  of the wheel, as in template 20).
+- **Heat loads › Thermal sensors** ties a thermal sensor of the
+  spacecraft to a node. **Summary** then shows, for each case, the
+  node's temperature beside the sensor's own reading in the run, over
+  the last orbit, and the difference.
+
+These make the file use thermal section version 7. SpaceMissionStudio
+2.30 and earlier cannot open such a file.
+
 Each table has an Add button that names its row, for example
 **Add node** or **Add heat pipe**. A new row is valid at once. It has a
 free name, the first nodes and a small value for each number. For

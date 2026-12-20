@@ -170,6 +170,8 @@ class CaseResult:
     #: eclipse factor (n,))`` of the run or the case's own pass, and its orbit period [s]. None when not known.
     sunlight: tuple | None = field(default=None, compare=False, repr=False)
     period_s: float | None = field(default=None, compare=False, repr=False)
+    #: The thermal sensors that read a node (R14): ``thermal.tie_ins.SensorReading`` each, over the last orbit.
+    sensors: list = field(default_factory=list, compare=False, repr=False)
 
     @property
     def time_s(self) -> np.ndarray:
@@ -203,6 +205,7 @@ def flows(network: Network, loads_: Loads, solution: Solution) -> dict:
     run = solution.integration
     t = run.temperature_k
     absorbed = {kind: loads_.at(run.time_s, kind) for kind in ("solar", "albedo", "infrared")}
+    internal = loads_.at(run.time_s, "internal")  # heat that follows the run (R14), with the dissipation
     out = {}
     m = len(network.names)
     heater_w = np.array([_heater_power(network, on, None) for on in run.heater_on]).reshape(len(t), m)
@@ -241,7 +244,7 @@ def flows(network: Network, loads_: Loads, solution: Solution) -> dict:
                 node_flows[f"link {link.name}"] = flow
                 radiation += flow
         node_flows["radiation"] = radiation
-        node_flows["dissipation"] = np.full(len(t), network.dissipation_w[i])
+        node_flows["dissipation"] = np.full(len(t), network.dissipation_w[i]) + internal[:, i]
         node_flows["heater"] = heater_w[:, i]
         out[node] = node_flows
     return out
@@ -395,6 +398,7 @@ def summarise_meshed(name: str, notes: list[str], network: Network, groups, load
         if gi != gj:
             add("radiation", f"link {link.name}", gi, gj, SIGMA * link.value * (t[:, link.j] ** 4 - t[:, link.i] ** 4))
     dissipation = np.add.reduceat(network.dissipation_w, starts)
+    internal = _by_group(loads_.at(run.time_s, "internal"), starts)  # heat that follows the run (R14)
     node_flows = {}
     for g, node in enumerate(named):
         own = per_node[g]
@@ -406,7 +410,7 @@ def summarise_meshed(name: str, notes: list[str], network: Network, groups, load
         flows_g.update({k: v for k, v in own.items() if k.startswith("heat pipe ")})
         flows_g.update({k: v for k, v in own.items() if k.startswith("link ")})
         flows_g["radiation"] = totals["radiation"][:, g]
-        flows_g["dissipation"] = np.full(k_count, dissipation[g])
+        flows_g["dissipation"] = np.full(k_count, dissipation[g]) + internal[:, g]
         flows_g["heater"] = heater_w[:, g]
         node_flows[node] = flows_g
 
@@ -434,7 +438,7 @@ def summarise_meshed(name: str, notes: list[str], network: Network, groups, load
                     np.array([network.initial_k[int(g[0])] for g in groups.members]), list(network.unassigned))
     shown_loads = Loads(loads_.time_s, _by_group(loads_.solar_w, starts), _by_group(loads_.albedo_w, starts),
                         _by_group(loads_.infrared_w, starts), np.add.reduceat(loads_.emission_w_k4, starts),
-                        loads_.breaks_s)
+                        loads_.breaks_s, None if loads_.internal_w is None else _by_group(loads_.internal_w, starts))
     integration = Integration(run.time_s, mean_k, run.heater_on,
                               np.column_stack(pipe_rows) if pipe_rows else np.zeros((k_count, 0), bool))
     shown_solution = Solution(integration, solution.start, solution.periodic, solution.energy_residual_j,

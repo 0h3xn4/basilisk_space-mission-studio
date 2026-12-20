@@ -899,6 +899,15 @@ class ThermalWidget(QWidget):
         self.summary_table.set_fit_width()
         self.summary_group = _section("Summary per case", self.summary_table)
         layout.addWidget(self.summary_group, 1)
+        # Thermal sensors that read a node (thermal review R14): shown only when the model ties one.
+        table = DataTable("No thermal sensor reads a node in this case.")
+        table.set_fit_width()
+        self.tables["sensors"] = (_section("Thermal sensors on nodes, last orbit", table), table)
+        self.tables["sensors"][0].title_label.setToolTip(
+            "Each thermal sensor that the thermal model ties to a node: the node's temperature beside the sensor's "
+            "own reading in the run, over the same time; the difference is node minus sensor")
+        self.tables["sensors"][0].setVisible(False)
+        layout.addWidget(self.tables["sensors"][0], 0)
         self.summary_page = page
         self.tabs.addTab(page, TABS[2])
 
@@ -1734,7 +1743,7 @@ class ThermalWidget(QWidget):
         self.node_combo.blockSignals(False)
         tables = records.tables(self.analysis)
         for key, name in (("flows", "thermal_heat_flows"), ("heaters", "thermal_heaters"),
-                          ("radiators", "thermal_radiators")):
+                          ("radiators", "thermal_radiators"), ("sensors", "thermal_sensors")):
             rows = [r for r in tables.get(name, []) if r["case"] == case.name]
             group, table = self.tables[key]
             group.setVisible(bool(rows))

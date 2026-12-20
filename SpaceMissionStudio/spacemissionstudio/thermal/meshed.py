@@ -207,7 +207,7 @@ def build_network(spacecraft, thermal, geometry) -> tuple[Network, Groups]:
         for i, j, w in attach.spread(named.index(r.a), named.index(r.b)):
             radiative.append(Link(r.name, i, j, float(r.effective_area_m2) * w))
 
-    dissipation, dissipations = _dissipations(spacecraft, thermal, named, members, attach, m)
+    dissipation, dissipations, profiles = _dissipations(spacecraft, thermal, named, members, attach, m)
     heaters = _heaters(thermal, named, members, attach, weights)
 
     operating = [_limits_k(thermal.nodes[g].operating_c) for g in group_of]
@@ -216,7 +216,7 @@ def build_network(spacecraft, thermal, geometry) -> tuple[Network, Groups]:
                         for g in group_of])
     net = Network(names, capacitance, how, facets, links, pipes, radiative, dissipation, dissipations, heaters,
                   operating, survival, initial, list(dict.fromkeys(unassigned)), tables, cp_tables, sparse=True,
-                  table_weights=table_weights, group_of=group_of)
+                  table_weights=table_weights, group_of=group_of, profiles=profiles)
     node_of_element = np.full(len(cut.elements), -1, dtype=np.int64)
     for k, n in index_of_element.items():
         node_of_element[k] = n
@@ -365,14 +365,18 @@ def _typed_links(thermal, materials, named, attach, links: list[Link]):
 def _dissipations(spacecraft, thermal, named, members, attach, m: int):
     """Each dissipation spread over its node's elements by area."""
     dissipation = np.zeros(m)
-    dissipations = []
+    dissipations, profiles = [], []
     for item in thermal.dissipations:
         power = float(item.power_w) if item.power_w is not None else network_module._load_power(spacecraft, item.source)
         g = named.index(item.node)
         area = attach.area_shares(g)
         dissipation[members[g]] += power * area
         dissipations.append((item.name, members[g][0], power, item.source or "given"))
-    return dissipation, dissipations
+        if item.source.startswith(thermal_schema.WHEEL_SOURCE):  # heat that follows the run (R14), spread as the constant part
+            share = np.zeros(m)
+            share[members[g]] += area
+            profiles.append((item.source, share))
+    return dissipation, dissipations, profiles
 
 
 def _heaters(thermal, named, members, attach, weights) -> list[Heater]:

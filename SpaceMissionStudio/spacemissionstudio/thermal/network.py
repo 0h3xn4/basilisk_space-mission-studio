@@ -39,6 +39,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from ..schema import thermal as thermal_schema
 from . import conductors, library
 from . import geometry as geometry_module
 
@@ -137,6 +138,10 @@ class Network:
     #: A meshed network's named node of each network node (TM-03; None: each node its own). The periodic start
     #: judges an orbit by the named nodes' capacity-weighted means, as the results report them.
     group_of: np.ndarray | None = None
+    #: Heat that follows the run (R14): ``(source, share (m,))`` per dissipation whose source is a wheel motor
+    #: (``schema.thermal.WHEEL_SOURCE``); its power over time (``thermal.tie_ins``) goes into ``Loads.internal_w``
+    #: by these shares, and its constant ``dissipation_w`` part is 0.
+    profiles: list = field(default_factory=list)
     _arrays: dict = field(default_factory=dict, repr=False, compare=False)
 
     def link_arrays(self, which: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -279,6 +284,10 @@ def _model_material(model, part, face_group: str) -> str:
 
 
 def _load_power(spacecraft, source: str) -> float:
+    """The constant power of a power-budget load; 0 for a wheel motor,
+    whose heat follows the run (``Network.profiles``)."""
+    if source.startswith(thermal_schema.WHEEL_SOURCE):
+        return 0.0
     if source == "bus":
         return float(spacecraft.power.bus_idle_power_w)
     if source == "comms":
@@ -410,11 +419,15 @@ def build(spacecraft, thermal, geometry) -> Network:
     radiative = [Link(r.name, names.index(r.a), names.index(r.b), float(r.effective_area_m2))
                  for r in thermal.radiative_links]
     dissipation = np.zeros(len(names))
-    dissipations = []
+    dissipations, profiles = [], []
     for item in thermal.dissipations:
         power = float(item.power_w) if item.power_w is not None else _load_power(spacecraft, item.source)
         dissipation[names.index(item.node)] += power
         dissipations.append((item.name, names.index(item.node), power, item.source or "given"))
+        if item.source.startswith(thermal_schema.WHEEL_SOURCE):
+            share = np.zeros(len(names))
+            share[names.index(item.node)] = 1.0
+            profiles.append((item.source, share))
     heaters = [Heater(h.name, names.index(h.node), float(h.power_w), h.on_c + ZERO_C_K, h.off_c + ZERO_C_K)
                for h in thermal.heaters if h.enabled]
 
@@ -424,4 +437,5 @@ def build(spacecraft, thermal, geometry) -> Network:
     initial = np.array([np.nan if n.initial_c is None else n.initial_c + ZERO_C_K for n in thermal.nodes])
     return Network(names, np.array(capacitance), how, facets, links, pipes, radiative, dissipation, dissipations,
                    heaters, [limits(n.operating_c) for n in thermal.nodes],
-                   [limits(n.survival_c) for n in thermal.nodes], initial, unassigned, tables, cp_tables)
+                   [limits(n.survival_c) for n in thermal.nodes], initial, unassigned, tables, cp_tables,
+                   profiles=profiles)

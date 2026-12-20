@@ -672,7 +672,8 @@
   "monte_carlo": "Phase 2 (T-36)",
   "nodes": "list[ThermalNodeConfig]",
   "radiation": "opt-in ray-traced shading and face exchange (R8)",
-  "radiative_links": "list[ThermalRadiativeLinkConfig]"
+  "radiative_links": "list[ThermalRadiativeLinkConfig]",
+  "sensors": "list[ThermalSensorConfig]: thermal sensors on nodes (version 7, R14)"
  },
  "ThermalDispersionConfig": {},
  "ThermalDissipationConfig": {
@@ -752,6 +753,9 @@
  },
  "ThermalRadiativeLinkConfig": {
   "effective_area_m2": "[m^2] emittance times area, view factor included"
+ },
+ "ThermalSensorConfig": {
+  "name": "the sensor's name"
  },
  "ThermalSolverConfig": {
   "initial_c": "[degC]",

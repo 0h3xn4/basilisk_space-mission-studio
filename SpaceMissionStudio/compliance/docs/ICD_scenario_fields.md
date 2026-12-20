@@ -1007,7 +1007,7 @@ A spacecraft's thermal model (module docstring).
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `version` | int | `6` |  |
+| `version` | int | `7` |  |
 | `nodes` | list | `[]` | list[ThermalNodeConfig] |
 | `faces` | list | `[]` | list[ThermalFaceConfig] |
 | `conductors` | list | `[]` | list[ThermalConductorConfig] |
@@ -1022,6 +1022,7 @@ A spacecraft's thermal model (module docstring).
 | `margins` | ThermalMarginsConfig / None | `None` | the worst case's uncertainty, acceptance and qualification margins |
 | `radiation` | ThermalRadiationConfig / None | `None` | opt-in ray-traced shading and face exchange (R8) |
 | `generation` | ThermalGenerationConfig / None | `None` | the Generate dialog's kept choices (version 6, MW-01) |
+| `sensors` | list | `[]` | list[ThermalSensorConfig]: thermal sensors on nodes (version 7, R14) |
 
 ## ThermalDispersionConfig
 
@@ -1199,6 +1200,15 @@ Radiation between two nodes, ``sigma * eA * (Ta^4 - Tb^4)`` with ``effective_are
 | `a` | str | `required` |  |
 | `b` | str | `required` |  |
 | `effective_area_m2` | float | `required` | [m^2] emittance times area, view factor included |
+
+## ThermalSensorConfig
+
+A thermal sensor of the spacecraft (``kind`` "thermal") that reads a node (version 7, thermal review R14): the solve reports the node's temperature beside the sensor's own reading over the run.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` | the sensor's name |
+| `node` | str | `required` |  |
 
 ## ThermalSolverConfig
 

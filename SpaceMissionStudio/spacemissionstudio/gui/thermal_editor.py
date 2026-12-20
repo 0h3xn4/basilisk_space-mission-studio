@@ -114,6 +114,7 @@ _LINK = (("name", "Name", "s"), ("a", "Node a", "s"), ("b", "Node b", "s"),
          ("effective_area_m2", "ε·A·F [m²]", "f"))
 _DISSIPATION = (("name", "Name", "s"), ("node", "Node", "s"), ("power_w", "Power [W]", "f?"),
                 ("source", "Power-budget load", "s"))
+_SENSOR = (("name", "Sensor", "s"), ("node", "Node", "s"))  # a thermal sensor that reads a node (R14)
 _HEATER = (("name", "Name", "s"), ("node", "Node", "s"), ("power_w", "Power [W]", "f"), ("on_c", "On below [°C]", "f"),
            ("off_c", "Off above [°C]", "f"), ("enabled", "Enabled", "b"))
 _CASE = (("name", "Name", "s"), ("preset", "Preset", "s"), ("epoch_utc", "Epoch (UTC)", "s"),
@@ -202,7 +203,7 @@ _NEW_DISPERSION_PATHS = ("environment.solar_flux_w_m2", "environment.planet_ir_w
 # A row's noun on its Add and Remove buttons ("Add heat pipe"): a tab holds several tables.
 _ROW_NOUNS = {"nodes": "node", "faces": "face", "conductors": "conductor", "heat_pipes": "heat pipe",
               "radiative_links": "radiative link", "dissipations": "dissipation", "heaters": "heater",
-              "cases": "case", "monte_carlo": "dispersion"}
+              "sensors": "sensor", "cases": "case", "monte_carlo": "dispersion"}
 _ADD_TIPS = {
     "nodes": "Add a node with a free name, no part and a capacitance of 1000 J/K.",
     "faces": "Add a face entry: the first part and face of the 3D model that has none, on the part's node.",
@@ -211,6 +212,7 @@ _ADD_TIPS = {
     "radiative_links": "Add a radiative link of 0.01 m² between the first two nodes.",
     "dissipations": "Add a dissipation of 0 W on the first node.",
     "heaters": "Add a heater of 0 W on the first node, on below 0 °C and off above 5 °C.",
+    "sensors": "Add the first thermal sensor of the spacecraft not yet on a node, on the first node.",
     "cases": "Add a case: a preset not yet used (nominal, hot, cold), else a nominal case with a free name.",
     "monte_carlo": "Add a dispersion of 10 % (normal) of a parameter not yet drawn.",
 }
@@ -224,10 +226,11 @@ TABLES = (("nodes", "Nodes", thermal_schema.ThermalNodeConfig, _NODE),
           ("radiative_links", "Radiative links", thermal_schema.ThermalRadiativeLinkConfig, _LINK),
           ("dissipations", "Dissipation", thermal_schema.ThermalDissipationConfig, _DISSIPATION),
           ("heaters", "Heaters", thermal_schema.ThermalHeaterConfig, _HEATER),
+          ("sensors", "Thermal sensors", thermal_schema.ThermalSensorConfig, _SENSOR),
           ("cases", "Cases", thermal_schema.ThermalCaseConfig, _CASE))
 # The tabs (UI audit UI-13): six that fit the page at 1280 x 720, not one per kind of record (ten, cut).
 TAB_OF = {"nodes": "Nodes", "faces": "Faces", "conductors": "Couplings", "heat_pipes": "Couplings",
-          "radiative_links": "Couplings", "dissipations": "Heat loads", "heaters": "Heat loads", "cases": "Cases",
+          "radiative_links": "Couplings", "dissipations": "Heat loads", "heaters": "Heat loads", "sensors": "Heat loads", "cases": "Cases",
           "monte_carlo": "Cases", "environment": "Solver", "solver": "Solver", "margins": "Solver",
           "radiation": "Solver"}
 TAB_TITLES = ("Nodes", "Mesh", "Faces", "Couplings", "Heat loads", "Cases", "Solver")
@@ -241,7 +244,10 @@ _TIPS = {
                   "to give its inputs below; G used is what the solver takes.",
     "heat_pipes": "High conductance within its operating range, the small one outside it.",
     "radiative_links": "An optional radiative exchange between two nodes (effective area, view factor included).",
-    "dissipations": "Heat a node dissipates: a constant power, or a load of the power budget by name.",
+    "dissipations": "Heat a node dissipates: a constant power, a load of the power budget by name, or a wheel "
+                    "motor's heat over the run (wheel:<name>, a wheel with a motor-thermal model).",
+    "sensors": "A thermal sensor of the spacecraft that reads a node: Solve reports the node beside the sensor's own "
+               "reading in the run.",
     "heaters": "Thermostatic heaters: on below 'on', off above 'off'. Thermal › Solve sizes them for the cold case.",
     "cases": "Cases with a preset (nominal, hot, cold) and overrides: select a case to edit its overrides below. "
              "None: nominal, hot and cold.",
@@ -1306,6 +1312,9 @@ class ThermalGroup(QGroupBox):
         tables["conductors"].set_choices("material", materials)
         tables["conductors"].set_choices("kind", lambda _row: list(thermal_schema.CONDUCTOR_KINDS))
         tables["dissipations"].set_choices("source", loads)
+        tables["sensors"].set_choices("node", nodes())
+        tables["sensors"].set_choices("name", lambda _row: list(context().thermal_sensors if context() is not None
+                                                                else ()))
         tables["cases"].set_choices("preset", lambda _row: list(thermal_schema.CASE_PRESETS))
         self.environment_table.set_choices("albedo_model", lambda _row: list(thermal_schema.ALBEDO_MODELS))
         self.solver_table.set_choices("start", lambda _row: list(thermal_schema.START_MODES))
@@ -1341,6 +1350,8 @@ class ThermalGroup(QGroupBox):
                                                           "normal", True)
         if key == "faces":
             return self._new_face(nodes)
+        if key == "sensors":
+            return self._new_sensor(nodes)
         if key == "cases":
             name = self._free_case_name()
             preset = name if name in thermal_schema.CASE_PRESETS else "nominal"
@@ -1362,6 +1373,19 @@ class ThermalGroup(QGroupBox):
         if key == "heat_pipes":
             return thermal_schema.ThermalHeatPipeConfig(name, a, b, _NEW_HEAT_PIPE_W_K)
         return thermal_schema.ThermalRadiativeLinkConfig(name, a, b, _NEW_LINK_M2)
+
+    def _new_sensor(self, nodes: list[str]):
+        """A thermal sensor not yet on a node, on the first node (R14)."""
+        if not nodes:
+            raise ValueError("Add a node first: a thermal sensor reads a node.")
+        found = self._context()
+        sensors = list(found.thermal_sensors) if found is not None else []
+        taken = set(self.tables["sensors"].column_texts("name"))
+        free = [name for name in sensors if name not in taken]
+        if not free:
+            raise ValueError("No thermal sensor left: give the spacecraft a thermal sensor (Sensors) first."
+                             if not sensors else "Every thermal sensor of the spacecraft already reads a node.")
+        return thermal_schema.ThermalSensorConfig(free[0], nodes[0])
 
     def _free_name(self, key: str) -> str:
         """"node 7": the kind's word and the first number from the row count on that no row has."""
@@ -1446,7 +1470,7 @@ class ThermalGroup(QGroupBox):
             from types import SimpleNamespace
 
             full = SimpleNamespace(**{"power": None, "comms_pointing": None, "data_handling": None,
-                                      "solar_arrays": [], **vars(spacecraft)})
+                                      "solar_arrays": [], "actuators": [], "sensors": [], **vars(spacecraft)})
             return thermal_schema.context_for(full)
 
     def _context_parts(self) -> dict:

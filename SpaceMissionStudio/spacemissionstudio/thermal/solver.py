@@ -72,12 +72,18 @@ class Loads:
     infrared_w: np.ndarray  # (n, m)
     emission_w_k4: np.ndarray  # (m,) E_i = sum eps sigma A
     breaks_s: np.ndarray = field(default_factory=lambda: np.zeros(0))  # [s] where the loads jump (eclipse)
+    #: (n, m) [W] heat dissipated inside the nodes that follows the run (R14: wheel motors), or None.
+    internal_w: np.ndarray | None = None
 
     def total(self) -> np.ndarray:
-        return self.solar_w + self.albedo_w + self.infrared_w
+        total = self.solar_w + self.albedo_w + self.infrared_w
+        return total if self.internal_w is None else total + self.internal_w
 
     def at(self, t: np.ndarray, which: str = "total") -> np.ndarray:
-        """Loads interpolated linearly at times ``t`` (k,) -> (k, m)."""
+        """Loads interpolated linearly at times ``t`` (k,) -> (k, m);
+        ``which`` "internal" is zero without :attr:`internal_w`."""
+        if which == "internal" and self.internal_w is None:
+            return np.zeros((len(np.atleast_1d(t)), self.solar_w.shape[1]))
         values = self.total() if which == "total" else getattr(self, f"{which}_w")
         return np.column_stack([np.interp(t, self.time_s, values[:, i]) for i in range(values.shape[1])])
 

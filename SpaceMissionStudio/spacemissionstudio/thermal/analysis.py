@@ -37,7 +37,7 @@ import numpy as np
 
 from ..schema import thermal as thermal_schema
 from . import cases as cases_module
-from . import checks, environment, geometry, margins, meshed, network, radiation, results, solver
+from . import checks, environment, geometry, margins, meshed, network, radiation, results, solver, tie_ins
 from . import progress as monitoring
 
 
@@ -307,6 +307,8 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
                                          environment_config.planet_ir_w_m2, environment_config.albedo_model,
                                          shading=lit)
     loads = solver.loads(net, env.time_s, solar, albedo, infrared)
+    loads.internal_w, tie_notes = tie_ins.internal_loads(net, sc, prepared.result, env.time_s,
+                                                         own_pass=flown is not None)
     config = resolved.thermal.solver
     solution = solver.solve(net, loads, config, env.period_s, step_check=step_check)
     sized = {}
@@ -322,6 +324,7 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
     if beta_note is not None:
         notes.append(beta_note)
     notes.extend(ray_notes)
+    notes.extend(tie_notes)
     if net.unassigned:
         notes.append(f"faces in no node, left out: {', '.join(net.unassigned[:8])}")
     if groups is not None:
@@ -339,6 +342,9 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
                      "beta_min_deg": float(np.min(env.beta_deg)), "beta_max_deg": float(np.max(env.beta_deg))}
     solved.radiation = ray_record
     solved.sunlight, solved.period_s = (env.time_s, env.illumination), float(env.period_s)
+    solved.sensors = tie_ins.sensor_readings(solved, resolved.thermal, sc, prepared.result,
+                                             results.orbit_window(solved.time_s, env.period_s),
+                                             own_pass=flown is not None)
     return solved
 
 
