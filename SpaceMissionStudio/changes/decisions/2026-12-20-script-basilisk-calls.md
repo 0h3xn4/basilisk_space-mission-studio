@@ -89,3 +89,34 @@
   constellations, fuel tanks, albedo) and the recorders have their own
   slices. A fixed-size C array that Basilisk gives back with zeros after
   the journal's values compares equal to them.
+- **Decision TR-125: the wheels and thrusters come from Basilisk's
+  factories, as the app calls them.** The calls create each wheel and
+  thruster with `rwFactory` or `thrusterFactory` and the keyword
+  arguments that `engine.fsw` passes: each one read from the device's
+  parameters in `SCENARIO`, as a float where the app makes one, so the
+  factory's own defaults and checks apply. The factory fills the
+  effector with `addToSpacecraft`; each device's values are compared.
+  The script keeps the factories with the build (`Built.keep`), as the
+  app does.
+- **Decision TR-126: a configuration message is compared by the payload
+  that its reader gets.** The flight software reads configuration
+  messages that no module writes: the factories' wheel and thruster
+  configurations, and stand-alone messages (the vehicle's inertia, the
+  torque rods, the coarse sun sensors). The calls make each one once per
+  spacecraft and subscribe each module that reads it, as the app does.
+  The check reads the payload at the module's input in the script's
+  build and in the app's and compares them field by field. SWIG gives an
+  array of structures in a payload as its first structure only: the
+  rest of such an array (the thrusters after the first, the sun sensors
+  after the first) is compared through the devices themselves.
+- **Decision TR-127: devices in no task are written where the app makes
+  them.** The flight software's copies of the coarse sun sensors (their
+  constellation updates them), the flexible solar arrays (hinged panels
+  of the spacecraft) and the fuel tank's model are in no task. The calls
+  make them with the app's own helpers where it uses them
+  (`solar_arrays.plate_inertia_kg_m2`, `hinge_stiffness_damping`,
+  `dcm_hb`) and add them to their owner. Values that Basilisk gives
+  back only through a method (`getR_TB_B`, `getUseSpiceOmegaFlag`,
+  `getFaultState`) are read with it; a tank model's values are compared
+  through the thrusters' propellant mass; albedo's map and instruments
+  have no read-back.

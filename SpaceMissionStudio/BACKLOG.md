@@ -14,26 +14,6 @@ of the owner. A slice runs only when each slice in its "After:" is in
 
 About 170 hours. The script shows the Basilisk calls (TR-2), reproduces the run within 1e-6 (TR-3), and refuses custom code outside its marked blocks (TR-5).
 
-- **TR-R3-10: Basilisk calls: sensors and actuators.** About 8 hours.
-  After: TR-R3-09. Goal: Sensors, wheels, thrusters, torque rods. Files:
-  `engine/script_export.py`. Tests: `tests/test_script_export.py`. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated.
-
-- **TR-R3-11: Basilisk calls: flight software, part 1.** About 8 hours.
-  After: TR-R3-10. Goal: Navigation, guidance and attitude control
-  modules and their messages. Files: `engine/script_export.py`. Tests:
-  `tests/test_script_export.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R3-12: Basilisk calls: flight software, part 2.** About 8 hours.
-  After: TR-R3-11. Goal: Momentum management, mode switching, the comms
-  pointing arbiter. Files: `engine/script_export.py`. Tests:
-  `tests/test_script_export.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
 - **TR-R3-13: SpaceMissionStudio's own modules.** About 8 hours. After:
   TR-R3-12. Goal: Orbit and formation control and the other Python
   `SysModel`s, imported from `spacemissionstudio.engine`. Files:
@@ -890,6 +870,29 @@ owner has answered the plan's open questions.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **TR-R3-10: Basilisk calls: sensors and actuators.** Done on
+  `claude/project-thread-fo118a` (2026-12-20, decisions TR-125 and
+  TR-127). The wheels and thrusters from Basilisk's factories with the
+  app's keyword arguments, the fuel tank, the torque rods, the sensors
+  (with the flight software's copies of the sun sensors in their
+  constellation, albedo, and the sensors' faults) and the flexible solar
+  arrays. Tests: `tests/test_script_export.py`.
+
+- **TR-R3-11: Basilisk calls: flight software, part 1.** Done on
+  `claude/project-thread-fo118a` (2026-12-20, decision TR-126).
+  Navigation, guidance and attitude control through the compiled-module
+  writer (TR-124), with the configuration messages they read (vehicle
+  inertia, wheel and thruster configurations, sun sensors); the check
+  compares each payload at the reader's input. Tests:
+  `tests/test_script_export.py`.
+
+- **TR-R3-12: Basilisk calls: flight software, part 2.** Done on
+  `claude/project-thread-fo118a` (2026-12-20). Momentum management with
+  wheels, thrusters or torque rods and its configuration messages. Mode
+  switching and the comms pointing arbiter are SpaceMissionStudio's
+  Python modules and come with TR-R3-13. Tests:
+  `tests/test_script_export.py`.
 
 - **TR-R3-09: Basilisk calls: power, data, comms.** Done on
   `claude/project-thread-fo118a` (2026-12-20, decision TR-124). One

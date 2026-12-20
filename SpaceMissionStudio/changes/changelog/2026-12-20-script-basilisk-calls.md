@@ -11,15 +11,19 @@
   (TR-R3-07), and the environment and forces: drag, solar radiation
   pressure, gravity gradient, eclipse, the atmosphere and wind models,
   space weather and the Earth orientation files (TR-R3-08), and the
-  power, data and comms modules with their add methods (TR-R3-09); the
-  next slices add the rest. A
+  power, data and comms modules with their add methods (TR-R3-09), the
+  wheels, thrusters and fuel tank, the sensors with the sun sensors'
+  constellation, albedo and sensor faults, the flexible solar arrays,
+  and the flight software with its configuration messages (TR-R3-10 to
+  TR-R3-12); the next slices add SpaceMissionStudio's own modules. A
   value comes from `SCENARIO` or `PARAMETERS` where the build journal
   names its source, else it is a literal with a comment that names the
   source. Before the run, the script builds with these calls and
   compares the result with the app's build of the same values: the
   processes, the tasks, the order of the modules in each task, each
-  value that the calls set, and the message connections between
-  Basilisk's compiled modules. On a difference it lists each one and stops
+  value that the calls set, the payload of each configuration message
+  that a module reads, and the message connections between Basilisk's
+  compiled modules. On a difference it lists each one and stops
   with exit code 4 (`--skip-check` runs without the comparison). When
   the app cannot build the scenario as it writes the script, the script
   still has its values, and the app says that it has no Basilisk calls.

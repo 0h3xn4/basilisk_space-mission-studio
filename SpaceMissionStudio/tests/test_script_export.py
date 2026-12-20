@@ -597,3 +597,88 @@ def test_a_changed_battery_value_in_the_calls_is_a_difference():
     report = _check(changed, path.parent)
     assert not report.ok
     assert any("storageCapacity" in difference for difference in report.differences), report.differences
+
+
+def test_the_wheel_and_thruster_factories_and_configuration_messages_match():
+    """Basilisk's wheel and thruster factories create each device from
+    the scenario's parameters, the flight software reads the factories'
+    and the stand-alone configuration messages; every value matches and
+    nothing of this template is left to the app."""
+    path = api.template("12_reaction_wheel_momentum_dumping")
+    text = se.export(load_scenario(path), path.parent, path.name)
+    for call in ("sat_1_rw_factory = simIncludeRW.rwFactory()",
+                 'sat_1_rw_factory.create(params["rw_type"], [float(v) for v in params["gsHat_B"]]',
+                 "sat_1_rw_factory.addToSpacecraft(sat_1_reaction_wheels.ModelTag, sat_1_reaction_wheels, sat_1)",
+                 "sat_1_thruster_factory = simIncludeThruster.thrusterFactory()",
+                 "sat_1_rw_config = sat_1_rw_factory.getConfigMessage()",
+                 "sat_1_vehicle_config_payload = messaging.VehicleConfigMsgPayload()",
+                 "sat_1_mrp_feedback.rwParamsInMsg.subscribeTo(sat_1_rw_config)"):
+        assert call in text, call
+    report = _check(text, path.parent)
+    assert report.ok, report.differences
+    assert report.not_shown == 0
+
+
+def test_a_changed_wheel_or_configuration_message_is_a_difference():
+    """A wheel created on another axis differs in its axis and in the
+    wheel message of the flight software; a vehicle configuration with
+    another inertia differs in the payload that mrpFeedback reads."""
+    path = api.template("12_reaction_wheel_momentum_dumping")
+    text = se.export(load_scenario(path), path.parent, path.name)
+    axis = '[float(v) for v in params["gsHat_B"]]'
+    report = _check(text.replace(axis, "[0.0, 0.0, 1.0]", 1), path.parent)
+    assert any(d.startswith("sat-1_reactionWheels ReactionWheelData[0].gsHat_B:") for d in report.differences), \
+        report.differences
+    assert any(d.startswith("sat-1_mrpFeedback rwParamsInMsg.GsMatrix_B:") for d in report.differences)
+    inertia = 'sat_1_vehicle_config_payload.ISCPntB_B = SCENARIO["spacecraft"][0]["inertia_kg_m2"]'
+    assert inertia in text
+    report = _check(text.replace(inertia, "sat_1_vehicle_config_payload.ISCPntB_B = [1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0]",
+                                 1), path.parent)
+    assert any(d.startswith("sat-1_mrpFeedback vehConfigInMsg.ISCPntB_B:") for d in report.differences), \
+        report.differences
+
+
+@pytest.mark.parametrize("name, calls", [
+    ("14_css_sun_heading_estimation", ["sat_1_css_constellation_est.sensorList = coarseSunSensor.CSSVector([",
+                                       "messaging.CSSConfigMsg().write(messaging.CSSConfigMsgPayload(",
+                                       "messaging.CSSUnitConfigMsgPayload(CBias=1.0, nHat_B=[float(v) for v in "
+                                       'SCENARIO["spacecraft"][0]["sensors"][0]["params"]["nHat_B"]]),']),
+    ("26_earth_observation_data_downlink", ["eo_sat_albedo.addPlanetandAlbedoDataModel(spice.planetStateOutMsgs[0], "
+                                            "str(albedo_map.parent), albedo_map.name)",
+                                            "eo_sat_albedo.addInstrumentConfig(config)"]),
+    ("17_fuel_tank_depletion", ["sat_1_fuel_tank.setTankModel(sat_1_fuel_tank_model)",
+                                "sat_1_fuel_tank.addThrusterSet(sat_1_thrusters)",
+                                "sat_1.addStateEffector(sat_1_fuel_tank)"]),
+    ("27_flexible_solar_arrays", ["flex_sat_array_wing_1.k, flex_sat_array_wing_1.c = "
+                                  "solar_arrays.hinge_stiffness_damping(array)",
+                                  "flex_sat.addStateEffector(flex_sat_array_wing_1)"]),
+    ("47_sensor_faults", ["faulty_sat_mag_1.setFaultState(2, magnetometer.MAG_FAULT_SPIKING)"]),
+])
+def test_the_sensor_tank_and_array_calls_are_shown_and_match(name, calls):
+    """The sun sensors' constellation and the configuration that the
+    estimator reads, albedo, the fuel tank, the flexible arrays and a
+    magnetometer's fault have their calls, and the check finds no
+    difference."""
+    path = api.template(name)
+    text = se.export(load_scenario(path), path.parent, path.name)
+    for call in calls:
+        assert call in text, call
+    report = _check(text, path.parent)
+    assert report.ok, report.differences
+
+
+def test_a_changed_sun_sensor_configuration_or_tank_is_a_difference():
+    """The configuration that cssWlsEst reads is compared as a payload,
+    and the tank's propellant through the thrusters' propellant mass."""
+    path = api.template("14_css_sun_heading_estimation")
+    text = se.export(load_scenario(path), path.parent, path.name)
+    report = _check(text.replace("CSSUnitConfigMsgPayload(CBias=1.0,", "CSSUnitConfigMsgPayload(CBias=0.5,", 1),
+                    path.parent)
+    assert any(d.startswith("sat-1_cssWlsEst cssConfigInMsg.cssVals:") for d in report.differences), \
+        report.differences
+    path = api.template("17_fuel_tank_depletion")
+    text = se.export(load_scenario(path), path.parent, path.name)
+    line = 'sat_1_fuel_tank_model.propMassInit = float(SCENARIO["spacecraft"][0]["fuel_tank"]["propellant_mass_kg"])'
+    assert line in text
+    report = _check(text.replace(line, "sat_1_fuel_tank_model.propMassInit = 1.0", 1), path.parent)
+    assert any(d.startswith("sat-1_thrusters fuelMass:") for d in report.differences), report.differences
