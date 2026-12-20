@@ -415,11 +415,10 @@ class _OrbitLinks(QObject):
         editor.show_spacecraft(names.index(name))
         tree = editor.page_tree
         item = tree.tree.currentItem()
-        # "Orbit / mass" until the form is re-cut (slice W0-1), "Orbit" after.
-        key = next((tree.section_key(section) for section in tree.sections(item)
-                    if str(tree.section_key(section)).startswith("Orbit")), None) if item is not None else None
-        if key is not None:
-            tree.show_section(item, key)
+        if item is not None and not tree.sections(item) and item.parent() is not None:
+            item = item.parent()  # the tree passed the spacecraft on to its first section
+        if item is not None:
+            tree.show_section(item, "Orbit")  # the form's Orbit section (W0-1)
 
     def _open_page(self, page_name: str, name: str) -> None:
         window = self._window()

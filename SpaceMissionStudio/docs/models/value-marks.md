@@ -125,8 +125,8 @@ scenario without marks has no `value_marks`.
 
 ## In the Scenario area
 
-- **What marks itself:** the orbit of a spacecraft, on its **Orbit /
-  mass** page.
+- **What marks itself:** the orbit of a spacecraft, on its **Orbit**
+  page.
   - **Compute Sun-sync inclination for this altitude** marks the
     inclination as computed.
   - **Compute RAAN for LTAN...** marks the RAAN as computed.
@@ -205,7 +205,7 @@ see a later change of the file, or of the value (the transparency plan,
 Phase 8c).
 
 - **An orbit from a CCSDS message** (`spacemissionstudio ccsds-import`,
-  or **Import CCSDS OPM/OMM...** on the **Orbit / mass** page of a
+  or **Import CCSDS OPM/OMM...** on the **Orbit** page of a
   spacecraft). The `imports` of the scenario (`ImportRecord`) keeps:
   - the spacecraft, and what was set (`orbit`);
   - the format (`ccsds_opm` or `ccsds_omm`);

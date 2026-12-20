@@ -32,7 +32,7 @@ Every other feature has a template.
 | Drag, tabular atmosphere (a published profile) | Scenario › Environment | 42 |
 | Drag, exponential atmosphere | Scenario › Environment | 42 ("Try changing" only) |
 | Solar activity at the 95th or 5th percentile, or a local space-weather file | Scenario › Environment | 45 (the 95th percentile; the 5th and a local file in its "Try changing") |
-| Solar radiation pressure | Orbit / mass | 03-05, 07, 08, 21-24, 26-29, 32-36, 43, 44 |
+| Solar radiation pressure | Mass and drag | 03-05, 07, 08, 21-24, 26-29, 32-36, 43, 44 |
 | Sunlight that Earth reflects onto the sun sensors (albedo) | Scenario › Environment | 07, 23, 26; 14 in its "Try changing" |
 | Ground stations and passes | Ground stations | 04, 19, 22, 23, 26, 35, 36 |
 | Random seed of the noise | Scenario › Environment | 41 (navigation error seed), 47 (seed 47: the magnetometer's spikes); the other templates with sensors use the default |
@@ -42,13 +42,13 @@ Every other feature has a template.
 
 | Feature | Where | Templates |
 |---|---|---|
-| Orbit as classical elements, true anomaly | Orbit / mass | all but 39's first two spacecraft |
-| Orbit as classical elements, mean anomaly | Orbit / mass | 04, 05, 24 |
-| Orbit as a Cartesian state vector | Orbit / mass | 39 |
-| Orbit as a TLE | Orbit / mass | 39 |
+| Orbit as classical elements, true anomaly | Orbit | all but 39's first two spacecraft |
+| Orbit as classical elements, mean anomaly | Orbit | 04, 05, 24 |
+| Orbit as a Cartesian state vector | Orbit | 39 |
+| Orbit as a TLE | Orbit | 39 |
 | Orbit from a CCSDS OPM or OMM | Import CCSDS OPM/OMM..., `ccsds-import` | 39 (its description points to it) |
 | Orbits written as CCSDS OPM, OMM and OEM | Export orbits as CCSDS..., `ccsds-export`, `run --oem` | any template |
-| A Sun-synchronous orbit | Orbit / mass, Compute inclination | 01, 05-10, 12, 15, 18-29, 32-37, 39-45 |
+| A Sun-synchronous orbit | Orbit, Compute inclination | 01, 05-10, 12, 15, 18-29, 32-37, 39-45 |
 | Walker constellation generator | Generate Walker constellation... | 04 |
 | Phasing formation generator | Generate phasing formation... | 05 |
 
@@ -56,12 +56,12 @@ Every other feature has a template.
 
 | Feature | Where | Templates |
 |---|---|---|
-| Altitude station keeping | Power / propulsion / link budget | 05, 18, 24, 29, 32 |
-| GEO station keeping | Power / propulsion / link budget | 03 |
-| Phasing keeping (drift orbit, mean elements) | Power / propulsion / link budget | 05, 24 |
-| Formation in relative orbital elements | Power / propulsion / link budget | 29 |
-| Continuous low thrust (`constant_thrust`) | Power / propulsion / link budget | 40, 46 |
-| Thrusters and a fuel tank | Sensors / actuators | 11, 12, 17 |
+| Altitude station keeping | Orbit control and propulsion | 05, 18, 24, 29, 32 |
+| GEO station keeping | Orbit control and propulsion | 03 |
+| Phasing keeping (drift orbit, mean elements) | Orbit control and propulsion | 05, 24 |
+| Formation in relative orbital elements | Orbit control and propulsion | 29 |
+| Continuous low thrust (`constant_thrust`) | Orbit control and propulsion | 40, 46 |
+| Thrusters and a fuel tank | Sensors and actuators (thrusters), Orbit control and propulsion (tank) | 11, 12, 17 |
 | Mission Sequence: propagate, maneuver, report | Mission sequence | 08, 16, 23, 46 (propagate and report) |
 | Mission Sequence: Lambert transfer | Mission sequence | 16 |
 | Mission Sequence: stop at a pass | Mission sequence | 23 |
@@ -71,34 +71,34 @@ Every other feature has a template.
 
 | Feature | Where | Templates |
 |---|---|---|
-| `inertial3D` pointing | Attitude control | 11, 12, 13, 17 |
-| `hillPoint` pointing | Attitude control | 06, 26, 35, 36 |
-| `velocityPoint` pointing | Attitude control | 41 |
-| `sunSafePoint` pointing | Attitude control | 07, 14, 20, 21, 23, 27, 28, 32-34, 44, 47 |
-| `locationPointing` at a body | Attitude control | 15 |
-| Sun pointing that turns to a ground station in a pass | Attitude control, Comms pointing | 19 |
-| Control gains set by hand | Attitude control | 35, 36 |
-| Navigation error | Attitude control | 07, 23, 26, 35, 36, 41 |
-| Star tracker | Sensors / actuators | 07, 20, 23, 26-28, 32-36, 41 |
-| IMU | Sensors / actuators | 07, 20, 23, 26-28, 32-36, 41 |
-| Coarse sun sensors, and the Sun heading estimated from them | Sensors / actuators | 07, 14, 20, 21, 23, 26-28, 32-36, 47 (the sensors) |
-| Magnetometer | Sensors / actuators | 07, 23, 26, 27, 35, 36, 41, 47 |
-| Thermal sensor | Sensors / actuators | 20, 47 |
-| Sensor faults | Sensors / actuators | 47 (a sun sensor stuck at its largest output, a spiking magnetometer axis, a thermal reading stuck at a value) |
-| Reaction wheels | Sensors / actuators | 07, 12-14, 20, 21, 23, 26-28, 32-36, 41, 44, 47 |
-| Wheel motor temperature | Sensors / actuators | 20 |
-| Magnetic torque rods and momentum management | Sensors / actuators | 13, 21, 23, 26, 27, 33-36 |
-| Momentum dumping with thrusters | Attitude control | 12 |
-| Gravity-gradient torque | Orbit / mass | 10 |
-| Surface facets (drag and sunlight torques) | Orbit / mass | 21, 23, 26-28, 32-36, 43 |
-| Flexible solar arrays | Power / propulsion / link budget | 27, 34 |
+| `inertial3D` pointing | Attitude | 11, 12, 13, 17 |
+| `hillPoint` pointing | Attitude | 06, 26, 35, 36 |
+| `velocityPoint` pointing | Attitude | 41 |
+| `sunSafePoint` pointing | Attitude | 07, 14, 20, 21, 23, 27, 28, 32-34, 44, 47 |
+| `locationPointing` at a body | Attitude | 15 |
+| Sun pointing that turns to a ground station in a pass | Communications, Comms pointing | 19 |
+| Control gains set by hand | Attitude | 35, 36 |
+| Navigation error | Navigation | 07, 23, 26, 35, 36, 41 |
+| Star tracker | Sensors and actuators | 07, 20, 23, 26-28, 32-36, 41 |
+| IMU | Sensors and actuators | 07, 20, 23, 26-28, 32-36, 41 |
+| Coarse sun sensors, and the Sun heading estimated from them | Sensors and actuators | 07, 14, 20, 21, 23, 26-28, 32-36, 47 (the sensors) |
+| Magnetometer | Sensors and actuators | 07, 23, 26, 27, 35, 36, 41, 47 |
+| Thermal sensor | Sensors and actuators | 20, 47 |
+| Sensor faults | Sensors and actuators | 47 (a sun sensor stuck at its largest output, a spiking magnetometer axis, a thermal reading stuck at a value) |
+| Reaction wheels | Sensors and actuators | 07, 12-14, 20, 21, 23, 26-28, 32-36, 41, 44, 47 |
+| Wheel motor temperature | Sensors and actuators | 20 |
+| Magnetic torque rods and momentum management | Sensors and actuators; Attitude (momentum management) | 13, 21, 23, 26, 27, 33-36 |
+| Momentum dumping with thrusters | Attitude | 12 |
+| Gravity-gradient torque | Mass and drag | 10 |
+| Surface facets (drag and sunlight torques) | Mass and drag | 21, 23, 26-28, 32-36, 43 |
+| Flexible solar arrays | Power | 27, 34 |
 
 ## Power, link, data and operations
 
 | Feature | Where | Templates |
 |---|---|---|
-| Power: panels, battery, eclipses | Power / propulsion / link budget | 07, 19, 20, 23, 26-28, 32-36 |
-| Radio link margin | Power / propulsion / link budget | 19, 23, 26, 35, 36 |
+| Power: panels, battery, eclipses | Power | 07, 19, 20, 23, 26-28, 32-36 |
+| Radio link margin | Communications | 19, 23, 26, 35, 36 |
 | Instruments, memory and downlink | Data handling | 26, 35, 36 |
 | Operations planning (targets, passes, scheduler, flying the plan) | Run › Plan | 35, 36 |
 | Equipment list and power budget (the Budgets area) | Budgets | 23, 26, 38 |
@@ -120,8 +120,8 @@ Every other feature has a template.
 
 | Feature | Where | Templates |
 |---|---|---|
-| Optical navigation from a planet's disk | Power / propulsion / link budget | 30 |
-| Landmark navigation around a small body | Power / propulsion / link budget | 31 |
+| Optical navigation from a planet's disk | Navigation | 30 |
+| Landmark navigation around a small body | Navigation | 31 |
 
 ## Uncertainty
 

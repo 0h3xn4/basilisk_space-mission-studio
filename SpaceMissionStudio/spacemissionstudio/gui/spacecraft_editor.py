@@ -142,7 +142,7 @@ class _FswParamSpec(NamedTuple):
     label: str = ""  # short form-row label (gui.param_form.ParamForm)
 
 
-# One spec per fsw_params key -- drives the Attitude control tab's form
+# One spec per fsw_params key -- drives the Attitude section's form
 # (gui.param_form.ParamForm), "Reset to template" and the required-key
 # check. Keep in sync with engine.fsw.build_guidance()'s actual
 # fsw_params.get()/[...] usage.
@@ -256,9 +256,9 @@ def _scrollable(content: QWidget) -> QScrollArea:
     QTabWidget sizes EVERY tab to fit whichever tab page is tallest (a
     well-known Qt behavior -- its internal QStackedWidget's size hint is
     the max across all pages, not just the current one), so one busy tab
-    (e.g. "Power / propulsion / link budget", with five stacked group
-    boxes) forced every other tab -- including "Orbit / mass", whose own
-    content is a third the height -- to render with a huge dead-space gap
+    (the old "Power / propulsion / link budget", with five stacked group
+    boxes) forced every other tab -- including the old "Orbit / mass",
+    whose own content was a third the height -- to render with a huge dead-space gap
     at the bottom of its group box. Each tab scrolling independently
     fixes that and keeps the dialog itself from growing unreasonably
     tall, same reasoning as ``gui.scenario_editor.ScenarioEditorWidget``'s
@@ -315,13 +315,15 @@ _FIELD_WIDGETS = {"name": "name_edit", "attitude_timeline": "timeline_editor", "
 _TOP_FIELDS = frozenset(f.name for f in dataclasses.fields(SpacecraftConfig))  # what a code may start with
 
 
-# The editor's tabs, in order. The Scenario Editor's tree shows each as a
-# node under the spacecraft (its sections) before the form is built.
-TAB_TITLES = ("Orbit / mass", "Sensors / actuators", "Attitude control", "Power / propulsion / link budget",
-              "3D model", "Thermal model", "Budget (AD10)")
+# The editor's tabs, in order: one subject each (workspaces review W0-1,
+# WK-01), so a workspace can borrow a subject's section whole. The Scenario
+# Editor's tree shows each as a node under the spacecraft (its sections)
+# before the form is built.
+TAB_TITLES = ("Orbit", "Orbit control and propulsion", "Mass and drag", "Attitude", "Sensors and actuators",
+              "Navigation", "Power", "Communications", "3D model", "Thermal model")
 THERMAL_TAB = "Thermal model"  # the thermal model's own section (thermal review TH-02): a node of the tree too
 SWITCH_TO_ATTITUDE = "Switch to Full attitude"
-_ATTITUDE_TABS = ("Sensors / actuators", "Attitude control")  # hidden in orbit_only mode
+_ATTITUDE_TABS = ("Attitude", "Sensors and actuators")  # hidden in orbit_only mode
 
 
 def tab_titles(simulation_mode: str | None) -> list[str]:
@@ -618,9 +620,9 @@ class SpacecraftEditorDialog(QDialog):
         # convention as _other_spacecraft_names/pk_chief_combo.
         self._ground_station_names = ground_station_names or []
         # See Scenario.simulation_mode's docstring: "orbit_only" hides the
-        # Sensors/actuators and FSW tabs and the Power budget group below
-        # (RF link/station-keeping/constant-thrust stay -- none need
-        # attitude). Only affects what's SHOWN here; the actual enforcement
+        # Sensors and actuators and Attitude sections and the Power budget
+        # group below (RF link/station-keeping/constant-thrust stay -- none
+        # need attitude). Only affects what's SHOWN here; the actual enforcement
         # is schema-level (Scenario.validate()), so a scenario file that
         # already has these set still round-trips correctly if the mode is
         # later switched back to "full_attitude".
@@ -642,24 +644,28 @@ class SpacecraftEditorDialog(QDialog):
             outer_layout.addWidget(self.problem_banner)
 
         # The sections, a page each, in their tab order. A page's form (the
-        # Scenario Editor's) builds them a section at a time: Orbit / mass
-        # now, the others one per event-loop turn after it, or as soon as a
+        # Scenario Editor's) builds them a section at a time: Orbit now, the
+        # others one per event-loop turn after it, or as soon as a
         # section is shown or one of its fields is read (__getattr__). The
         # whole form at once took 0.35-0.45 s (K-23).
         self._init_config = config
         self._init_providers = (epoch_provider, central_body_provider, epoch_setter)
         self._section_pages = {title: _tab_page(tabs, title) for title in TAB_TITLES}
-        self._sensors_tab_index = TAB_TITLES.index("Sensors / actuators")
-        self._fsw_tab_index = TAB_TITLES.index("Attitude control")
         self._orbit_only_done: set = set()
         self._finish_each_section = embedded
         self._building_section = False
-        self._pending_sections = [  # the order the form was always built in: each may use the ones before
-            ("Orbit / mass", self._build_orbit_section), ("Sensors / actuators", self._build_sensors_section),
-            ("Attitude control", self._build_attitude_section),
-            ("Power / propulsion / link budget", self._build_power_section),
-            ("3D model", self._build_model_tab), (THERMAL_TAB, self._build_thermal_section),
-            ("Budget (AD10)", self._build_budget_section)]
+        # The order the sections are built in, which is not their tab order: each may use the ones before
+        # (Attitude's gains read the inertia of Mass and drag, its wheel biases the actuators; Communications'
+        # comms pointing refreshes Attitude's hint). Showing a section builds the ones before it too.
+        self._pending_sections = [
+            ("Orbit", self._build_orbit_section), ("Mass and drag", self._build_mass_section),
+            ("Sensors and actuators", self._build_sensors_section), ("Attitude", self._build_attitude_section),
+            ("Navigation", self._build_navigation_section), ("Power", self._build_power_section),
+            ("Communications", self._build_comms_section),
+            ("Orbit control and propulsion", self._build_propulsion_section),
+            ("3D model", self._build_model_tab), (THERMAL_TAB, self._build_thermal_section)]
+        self._sensors_tab_index = TAB_TITLES.index("Sensors and actuators")
+        self._fsw_tab_index = TAB_TITLES.index("Attitude")
         if self._orbit_only:
             tabs.setTabVisible(self._sensors_tab_index, False)
             tabs.setTabVisible(self._fsw_tab_index, False)
@@ -680,8 +686,8 @@ class SpacecraftEditorDialog(QDialog):
         # real size -- so QDialog's own sizeHint() stays tiny regardless
         # of how much is actually in each tab (confirmed directly: this
         # dialog's sizeHint() measured 530x416 while its own "Orbit /
-        # mass" tab content alone needs 572x789, and the widest tab
-        # ("Power / propulsion / link budget") needs 715).
+        # mass" tab content alone needed 572x789, and the widest tab
+        # ("Power / propulsion / link budget", before W0-1) needed 715).
         #
         # Picks a width wide enough for every tab's content (so nothing
         # wraps/clips horizontally) and a fixed, generous height -- NOT
@@ -692,7 +698,7 @@ class SpacecraftEditorDialog(QDialog):
         # dialog that tall (see _scrollable()'s own docstring).
         self._tag_fields()  # the widgets built before the sections
         if embedded:  # a page's form takes the page's size: measuring every tab took 90 ms (M9)
-            self.build_sections("Orbit / mass")
+            self.build_sections("Orbit")
             connect_while_alive(tabs.currentChanged, self._on_section_shown)  # sent when a page is deleted (K-44)
             QTimer.singleShot(0, self, self._build_next_section)
             return
@@ -713,10 +719,16 @@ class SpacecraftEditorDialog(QDialog):
         self._attitude_form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
         for box in (self.omega1, self.omega2, self.omega3):
             box.setMaximumWidth(NUMBER_FIELD_MAX_WIDTH_PX)
-        self.resize(max(650, widest_tab_content + 40, tab_bar_width + 40), 700)
+        width = max(650, widest_tab_content + 40, tab_bar_width + 40)
+        # Ten sections make a wide tab bar (W0-1): never wider than the screen, where the bar scrolls instead.
+        screen = self.screen()
+        if screen is not None:
+            width = min(width, int(screen.availableGeometry().width() * 0.9))
+        self.resize(width, 700)
 
     def _build_orbit_section(self, orbit_tab: QWidget) -> None:
-        """The Orbit / mass section, on ``orbit_tab``."""
+        """The Orbit section, on ``orbit_tab``: the spacecraft's name and
+        its orbit's initial condition."""
         config = self._init_config
         epoch_provider, central_body_provider, epoch_setter = self._init_providers
         layout = QVBoxLayout(orbit_tab)
@@ -725,13 +737,6 @@ class SpacecraftEditorDialog(QDialog):
         self.name_edit = QLineEdit(config.name if config else "sat-1")
         self.name_edit.textChanged.connect(self._on_name_changed)
         top_form.addRow("Name", self.name_edit)
-        self.dry_mass_kg = _spin(0.001, 1.0e6, decimals=3, step=10.0, value=config.dry_mass_kg if config else self._fresh["dry_mass_kg"])
-        self.dry_mass_kg.setToolTip(
-            "Spacecraft mass WITHOUT propellant (propellant for any thruster below is tracked "
-            "separately). Affects acceleration from any force (thrust, drag, SRP) – a heavier "
-            "spacecraft responds less to the same force."
-        )
-        top_form.addRow("Dry mass [kg]", self.dry_mass_kg)
         layout.addLayout(top_form)
         # "From preset X: n of m values as it gave them" (Phase 5b); hidden for a spacecraft not made from one.
         self.preset_label = set_role(QLabel(), tone="secondary")
@@ -754,6 +759,25 @@ class SpacecraftEditorDialog(QDialog):
         self.orbit_widget.value_computed.connect(
             lambda field, value, source: self.value_computed.emit(f"orbit.{field}", value, source))
         self.orbit_widget.reason_requested.connect(lambda field: self.reason_requested.emit(f"orbit.{field}"))
+
+        if config is not None:
+            self.orbit_widget.from_dataclass(config.orbit)
+        layout.addStretch(1)
+
+    def _build_mass_section(self, mass_tab: QWidget) -> None:
+        """The Mass and drag section: mass, centre of mass, inertia, drag
+        and solar radiation pressure, and the surface facets."""
+        config = self._init_config
+        layout = QVBoxLayout(mass_tab)
+        mass_form = QFormLayout()
+        self.dry_mass_kg = _spin(0.001, 1.0e6, decimals=3, step=10.0, value=config.dry_mass_kg if config else self._fresh["dry_mass_kg"])
+        self.dry_mass_kg.setToolTip(
+            "Spacecraft mass WITHOUT propellant (the thrusters' propellant, in Orbit control and propulsion, is "
+            "tracked separately). Affects acceleration from any force (thrust, drag, SRP) – a heavier "
+            "spacecraft responds less to the same force."
+        )
+        mass_form.addRow("Dry mass [kg]", self.dry_mass_kg)
+        layout.addLayout(mass_form)
 
         inertia_group = QGroupBox("Center of mass and moments of inertia [kg*m^2] (about the center of mass)")
         inertia_group.setToolTip(
@@ -861,19 +885,124 @@ class SpacecraftEditorDialog(QDialog):
         self.facet_table.from_list(config.facets if config else self._fresh.get("facets", []))
         facet_layout.addWidget(self.facet_table)
         layout.addWidget(facet_group)
+        layout.addStretch(1)
 
-        array_group = self.solar_array_group = QGroupBox("Flexible solar arrays")
-        array_group.setToolTip("Deployed arrays that flex: their mass and inertia move on a spring-damper hinge "
-                               "and act on the body. Needs full-attitude mode and an rkf45/rkf78 integrator.")
-        array_layout = QVBoxLayout(array_group)
-        array_hint = QLabel("Optional: slews and torques make them flex, and with a power budget each generates "
-                            "power facing its own cell-side normal. See User Manual, chapter 12.")
-        array_hint.setWordWrap(True)
-        array_layout.addWidget(array_hint)
-        self.solar_array_table = SolarArrayTableWidget()
-        self.solar_array_table.from_list(config.solar_arrays if config else [])
-        array_layout.addWidget(self.solar_array_table)
-        layout.addWidget(array_group)
+    def _build_sensors_section(self, sensors_tab: QWidget) -> None:
+        """The Sensors and actuators section."""
+        config = self._init_config
+        sensors_layout = QVBoxLayout(sensors_tab)
+        sensors_layout.addWidget(QLabel("Sensors"))
+        self.sensor_list = SensorActuatorListWidget(SensorConfig, SUPPORTED_SENSOR_KINDS)
+        sensors_layout.addWidget(self.sensor_list)
+        sensors_layout.addWidget(QLabel("Actuators"))
+        self.actuator_list = SensorActuatorListWidget(ActuatorConfig, SUPPORTED_ACTUATOR_KINDS)
+        sensors_layout.addWidget(self.actuator_list)
+        if config is not None:
+            self.sensor_list.from_list(config.sensors)
+            self.actuator_list.from_list(config.actuators)
+
+    def _build_attitude_section(self, fsw_tab: QWidget) -> None:
+        """The Attitude section: the flight software's mode, pointing,
+        timeline and gains, the initial attitude and rate, and the
+        momentum management."""
+        config = self._init_config
+        layout = QVBoxLayout(fsw_tab)
+        fsw_form = QFormLayout()
+        self.fsw_mode_combo = ComboBox()
+        self.fsw_mode_combo.setToolTip(
+            "Which attitude-control GUIDANCE law this spacecraft runs – what direction it "
+            "tries to point, computed fresh every tick from the real simulated state (never a "
+            "fixed, pre-scripted attitude). 'None' means no active control: the spacecraft "
+            "coasts under whatever torques are actually turned on (e.g. gravity gradient) with "
+            "no corrective response. The hint text below updates with what the selected mode "
+            "needs in 'FSW params' underneath."
+        )
+        self.fsw_mode_combo.addItem(_FSW_MODE_NONE_LABEL, userData=None)
+        for mode in _FSW_MODE_ORDER:  # its label shown, its code kept (UI-08)
+            self.fsw_mode_combo.addItem(mode_label(mode), userData=mode)
+            self.fsw_mode_combo.setItemData(self.fsw_mode_combo.count() - 1, f"fsw_mode: {mode}",
+                                            Qt.ItemDataRole.ToolTipRole)
+        if config is not None and config.fsw_mode is not None:
+            index = self.fsw_mode_combo.findData(config.fsw_mode)
+            if index >= 0:
+                self.fsw_mode_combo.setCurrentIndex(index)
+        self.fsw_mode_combo.currentIndexChanged.connect(self._on_fsw_mode_changed)
+        fsw_form.addRow("FSW mode", self.fsw_mode_combo)
+        layout.addLayout(fsw_form)
+
+        self.fsw_hint_label = QLabel(_fsw_hint_text(self.fsw_mode_combo.currentData()))
+        self.fsw_hint_label.setWordWrap(True)
+        set_role(self.fsw_hint_label, tone="secondary")
+        fsw_form.addRow("", self.fsw_hint_label)
+
+        # Guidance parameters for the selected mode: one labelled row each
+        # (real user feedback: the old bullet list over a raw JSON box was
+        # "bad UI/UX").
+        self.fsw_params_group = QGroupBox("Pointing parameters")
+        fsw_params_layout = QVBoxLayout(self.fsw_params_group)
+        fsw_params_header = QHBoxLayout()
+        fsw_params_legend = QLabel("Unticked parameters use the default. Hover a name for details.")
+        set_role(fsw_params_legend, tone="secondary")
+        # It wraps: on one line beside the button it held the Attitude page wider than the room left
+        # by the Inspector at 1280 x 720, and the page scrolled sideways (Windows fonts, audit 2026-12 VC-01).
+        fsw_params_legend.setWordWrap(True)
+        fsw_params_header.addWidget(fsw_params_legend, 1)
+        self.fsw_reset_template_button = QPushButton("Reset to template")
+        self.fsw_reset_template_button.setToolTip("Put this mode's parameters back to a working example.")
+        self.fsw_reset_template_button.clicked.connect(self._on_fsw_reset_template)
+        fsw_params_header.addWidget(self.fsw_reset_template_button)
+        fsw_params_layout.addLayout(fsw_params_header)
+        self.fsw_param_form = ParamForm(path="fsw_params")
+        fsw_params_layout.addWidget(self.fsw_param_form)
+        layout.addWidget(self.fsw_params_group)
+        self._current_fsw_mode = self.fsw_mode_combo.currentData()
+        self._fsw_mode_params: dict = {}
+        initial_fsw_params = (dict(config.fsw_params) if config
+                              else self._fsw_default_params(self._current_fsw_mode))
+        self._build_fsw_form(self._current_fsw_mode, initial_fsw_params)
+        self.timeline_editor = AttitudeTimelineEditor()
+        self.timeline_editor.set_ground_station_names(self._ground_station_names)
+        self.timeline_editor.set_spacecraft_names(self._other_spacecraft_names)
+        self.timeline_editor.set_entries(list(config.attitude_timeline) if config else [])
+        layout.addWidget(self.timeline_editor)
+
+        self.control_group = QGroupBox("Control gains (MRP feedback)")
+        control_layout = QVBoxLayout(self.control_group)
+        # The gains applied while K or P is unticked, a value per row (UI audit UI-14).
+        self.control_legend = ValueSheet("Applied while unticked")
+        reference = control_gains.MRP_GAIN_REFERENCE_INERTIA_KG_M2  # [kg*m^2]
+        self.control_legend.setToolTip(
+            f"The reference gains (K {control_gains.DEFAULT_MRP_GAINS['K']:g}, P {control_gains.DEFAULT_MRP_GAINS['P']:g}"
+            f", tuned for a {reference:g} kg·m² spacecraft) times this spacecraft's mean inertia / {reference:g} kg·m².")
+        control_layout.addWidget(self.control_legend)
+        self.control_param_form = ParamForm(path="control_params")
+        self.control_param_form.set_specs(_CONTROL_PARAM_SPECS, dict(config.control_params) if config else {})
+        control_layout.addWidget(self.control_param_form)
+        # What the applied gains give about each body axis (42 review I42-02): the small-angle loop's natural
+        # frequency, damping and settling, never K and P alone.
+        self.gain_response_table = ValueTable(
+            "What the gains give", ["Axis", "Frequency [Hz]", "Damping", "Settling [s]", "Overshoot [%]"],
+            numeric=(1, 2, 3, 4),
+            note="Small turns about each body axis, settling to 2 % of the first error. Actuator limits and the "
+                 "flight software step are left out.")
+        self.gain_response_table.note_label.setWordWrap(True)  # the form's width, never wider
+        control_layout.addWidget(self.gain_response_table)
+        self.gain_response_notes = NoteList("warning")
+        control_layout.addWidget(self.gain_response_notes)
+        self.control_param_form.changed.connect(self._show_gain_response)
+        for box in (self.ixx, self.iyy, self.izz):
+            box.valueChanged.connect(self._show_default_gains)
+        self._show_default_gains()
+        # K and P from a bandwidth and a damping ratio (42 review I42-02 step 2, decision GD-1), above the gains.
+        self.control_design_group = GainDesignGroup(config.control_design if config else None,
+                                                    self.control_param_form, self._inertia_from_form)
+        self.gd_natural_frequency_hz = self.control_design_group.frequency_spin
+        self.gd_damping_ratio = self.control_design_group.damping_spin
+        self.gd_inertia_axis_combo = self.control_design_group.axis_combo
+        for box in (self.ixx, self.iyy, self.izz):
+            box.valueChanged.connect(self.control_design_group.inertia_changed)
+        layout.addWidget(self.control_design_group)
+        layout.addWidget(self.control_group)
 
         attitude_group = QGroupBox("Initial attitude / body rate")
         attitude_group.setToolTip(
@@ -919,136 +1048,402 @@ class SpacecraftEditorDialog(QDialog):
                               _hbox(self.omega1, self.omega2, self.omega3))
         layout.addWidget(attitude_group)
 
-        if config is not None:
-            self.orbit_widget.from_dataclass(config.orbit)
-
-    def _build_sensors_section(self, sensors_tab: QWidget) -> None:
-        """The Sensors / actuators section."""
-        config = self._init_config
-        # -- Sensors / actuators tab (Phase 2) --------------------------------
-        sensors_layout = QVBoxLayout(sensors_tab)
-        sensors_layout.addWidget(QLabel("Sensors"))
-        self.sensor_list = SensorActuatorListWidget(SensorConfig, SUPPORTED_SENSOR_KINDS)
-        sensors_layout.addWidget(self.sensor_list)
-        sensors_layout.addWidget(QLabel("Actuators"))
-        self.actuator_list = SensorActuatorListWidget(ActuatorConfig, SUPPORTED_ACTUATOR_KINDS)
-        sensors_layout.addWidget(self.actuator_list)
-        if config is not None:
-            self.sensor_list.from_list(config.sensors)
-            self.actuator_list.from_list(config.actuators)
-
-    def _build_attitude_section(self, fsw_tab: QWidget) -> None:
-        """The Attitude control section."""
-        config = self._init_config
-        # -- Attitude control (FSW) tab (Phase 2) -----------------------------
-        fsw_layout = QVBoxLayout(fsw_tab)
-        fsw_form = QFormLayout()
-        self.fsw_mode_combo = ComboBox()
-        self.fsw_mode_combo.setToolTip(
-            "Which attitude-control GUIDANCE law this spacecraft runs – what direction it "
-            "tries to point, computed fresh every tick from the real simulated state (never a "
-            "fixed, pre-scripted attitude). 'None' means no active control: the spacecraft "
-            "coasts under whatever torques are actually turned on (e.g. gravity gradient) with "
-            "no corrective response. The hint text below updates with what the selected mode "
-            "needs in 'FSW params' underneath."
+        # Requires BOTH a "reaction_wheel" AND a "thruster" actuator on this
+        # spacecraft (see schema.scenario.MomentumDumpingConfig's docstring
+        # for why mixing those two kinds is otherwise rejected) -- not
+        # cross-checked here against the Sensors and actuators section's current
+        # contents, same as every other config on this tab (e.g. phasing
+        # -keeping's chief dropdown): SpacecraftConfig.validate() is the
+        # single source of truth, surfaced to the user via this dialog's
+        # live validity indicator rather than duplicated here.
+        md0 = config.momentum_dumping if config else None
+        self.momentum_dumping_group = QGroupBox("Momentum dumping (RW desaturation via thrusters)")
+        self.momentum_dumping_group.setCheckable(True)
+        self.momentum_dumping_group.setToolTip(
+            "Checking this ON fires thrusters in short pulses to bleed off reaction-wheel "
+            "momentum whenever it builds up too far – wheels alone can't shed momentum they've "
+            "absorbed from persistent external torques (e.g. gravity gradient), so without this "
+            "they'd eventually saturate and lose control authority. Thrusters here are used ONLY "
+            "for desaturation, never for primary pointing (that stays on the reaction wheels). "
+            "REQUIRES both 'reaction_wheel' and 'thruster' actuators configured on this "
+            "spacecraft's Sensors and actuators section."
         )
-        self.fsw_mode_combo.addItem(_FSW_MODE_NONE_LABEL, userData=None)
-        for mode in _FSW_MODE_ORDER:  # its label shown, its code kept (UI-08)
-            self.fsw_mode_combo.addItem(mode_label(mode), userData=mode)
-            self.fsw_mode_combo.setItemData(self.fsw_mode_combo.count() - 1, f"fsw_mode: {mode}",
-                                            Qt.ItemDataRole.ToolTipRole)
-        if config is not None and config.fsw_mode is not None:
-            index = self.fsw_mode_combo.findData(config.fsw_mode)
-            if index >= 0:
-                self.fsw_mode_combo.setCurrentIndex(index)
-        self.fsw_mode_combo.currentIndexChanged.connect(self._on_fsw_mode_changed)
-        fsw_form.addRow("FSW mode", self.fsw_mode_combo)
-        fsw_layout.addLayout(fsw_form)
+        self.momentum_dumping_group.setChecked(md0 is not None)
+        md_form = QFormLayout(self.momentum_dumping_group)
+        self.md_hs_max = _spin(1.0e-6, 1.0e6, decimals=3, step=1.0, value=md0.hs_max if md0 else 50.0)
+        self.md_hs_max.setToolTip(
+            "Total reaction-wheel angular momentum magnitude that triggers a desaturation "
+            "burn. Set this somewhat BELOW the sum of the wheels' own momentum capacities "
+            "(their maxMomentum params in the Sensors and actuators section), so desaturation fires "
+            "before any wheel actually saturates, not after."
+        )
+        md_form.addRow("Momentum threshold [N*m*s]", self.md_hs_max)
+        self.md_thr_min_fire_time = _spin(1.0e-4, 100.0, decimals=4, step=0.01,
+                                           value=md0.thr_min_fire_time if md0 else 0.02)
+        self.md_thr_min_fire_time.setToolTip(
+            "Shortest thruster pulse this controller will command – a real thruster valve "
+            "can't open for an arbitrarily short time, so a commanded pulse shorter than this "
+            "gets rounded up (or skipped)."
+        )
+        md_form.addRow("Thruster firing resolution [s]", self.md_thr_min_fire_time)
+        self.md_max_counter_value = _spin(1, 100000, decimals=0, step=10,
+                                           value=md0.max_counter_value if md0 else 100)
+        self.md_max_counter_value.setToolTip(
+            "Minimum number of attitude-control cycles to wait between desaturation firings, "
+            "even if the momentum threshold is already crossed – avoids firing thrusters so "
+            "often that they fight the reaction wheels' own control authority."
+        )
+        md_form.addRow("Control periods between firings [-]", self.md_max_counter_value)
+        layout.addWidget(self.momentum_dumping_group)
 
-        self.fsw_hint_label = QLabel(_fsw_hint_text(self.fsw_mode_combo.currentData()))
-        self.fsw_hint_label.setWordWrap(True)
-        set_role(self.fsw_hint_label, tone="secondary")
-        fsw_form.addRow("", self.fsw_hint_label)
+        # The alternative desaturation strategy to momentum_dumping above --
+        # requires "reaction_wheel" AND "magnetic_torque_rod" actuators
+        # instead of "thruster" (see MagneticMomentumManagementConfig's
+        # docstring for why the two strategies are mutually exclusive).
+        # wheel_speed_biases_rad_s is one labelled box per reaction_wheel
+        # actuator (gui.number_list.NumberListEditor), rebuilt whenever the
+        # actuator list changes.
+        mmm0 = config.magnetic_momentum_management if config else None
+        self.magnetic_momentum_management_group = QGroupBox(
+            "Magnetic momentum management (RW desaturation via torque rods)"
+        )
+        self.magnetic_momentum_management_group.setCheckable(True)
+        self.magnetic_momentum_management_group.setToolTip(
+            "Checking this ON continuously (not in discrete bursts, unlike 'Momentum dumping' "
+            "above) biases the reaction wheels' commanded motor torque to drive each wheel's "
+            "speed toward a target bias, using whatever magnetic torque Earth's real geomagnetic "
+            "field (the WMM model) allows at the spacecraft's current position. The alternative "
+            "desaturation strategy to 'Momentum dumping' – use ONE or the other, never both. "
+            "REQUIRES both 'reaction_wheel' and 'magnetic_torque_rod' actuators on this "
+            "spacecraft, and an Earth-centered scenario (the WMM field model is Earth-only)."
+        )
+        self.magnetic_momentum_management_group.setChecked(mmm0 is not None)
+        mmm_form = QFormLayout(self.magnetic_momentum_management_group)
+        # One labelled box per reaction wheel (real user feedback: the old
+        # comma-separated list had to match the wheels' order by position,
+        # with nothing on screen showing which number was which wheel).
+        self.mmm_wheel_speed_biases = NumberListEditor(
+            unit="rad/s", minimum=-1.0e4, maximum=1.0e4, decimals=1,
+            empty_text="Add reaction wheels in the Sensors and actuators section first.",
+        )
+        self.mmm_wheel_speed_biases.setToolTip(
+            "The speed this controller pulls each reaction wheel toward. One row per "
+            "'reaction_wheel' actuator in the Sensors and actuators section."
+        )
+        self._mmm_initial_biases = list(mmm0.wheel_speed_biases_rad_s) if mmm0 else []
+        self._refresh_wheel_bias_rows()
+        self.actuator_list.changed.connect(self._refresh_wheel_bias_rows)
+        mmm_form.addRow("Wheel speed biases", self.mmm_wheel_speed_biases)
+        self.mmm_c_gain = _spin(1.0e-9, 1.0e6, decimals=6, step=0.001, value=mmm0.c_gain if mmm0 else 0.003)
+        self.mmm_c_gain.setToolTip(
+            "Control gain mapping each wheel's speed error (from its bias above) to a desired "
+            "magnetic torque: the torque is -cGain times the wheels' momentum error (Basilisk's "
+            "mtbMomentumManagement), so the gain is in 1/s. Higher = more aggressively pulls wheel "
+            "speed toward the bias, at the cost of a more aggressive torque-rod command."
+        )
+        mmm_form.addRow("Control gain [1/s]", self.mmm_c_gain)
+        layout.addWidget(self.magnetic_momentum_management_group)
+        self._refresh_fsw_hint()
+        layout.addStretch(1)
 
-        # Guidance parameters for the selected mode: one labelled row each
-        # (real user feedback: the old bullet list over a raw JSON box was
-        # "bad UI/UX").
-        self.fsw_params_group = QGroupBox("Pointing parameters")
-        fsw_params_layout = QVBoxLayout(self.fsw_params_group)
-        fsw_params_header = QHBoxLayout()
-        fsw_params_legend = QLabel("Unticked parameters use the default. Hover a name for details.")
-        set_role(fsw_params_legend, tone="secondary")
-        # It wraps: on one line beside the button it held the Attitude control page wider than the room left
-        # by the Inspector at 1280 x 720, and the page scrolled sideways (Windows fonts, audit 2026-12 VC-01).
-        fsw_params_legend.setWordWrap(True)
-        fsw_params_header.addWidget(fsw_params_legend, 1)
-        self.fsw_reset_template_button = QPushButton("Reset to template")
-        self.fsw_reset_template_button.setToolTip("Put this mode's parameters back to a working example.")
-        self.fsw_reset_template_button.clicked.connect(self._on_fsw_reset_template)
-        fsw_params_header.addWidget(self.fsw_reset_template_button)
-        fsw_params_layout.addLayout(fsw_params_header)
-        self.fsw_param_form = ParamForm(path="fsw_params")
-        fsw_params_layout.addWidget(self.fsw_param_form)
-        fsw_layout.addWidget(self.fsw_params_group)
-        self._current_fsw_mode = self.fsw_mode_combo.currentData()
-        self._fsw_mode_params: dict = {}
-        initial_fsw_params = (dict(config.fsw_params) if config
-                              else self._fsw_default_params(self._current_fsw_mode))
-        self._build_fsw_form(self._current_fsw_mode, initial_fsw_params)
-        self.timeline_editor = AttitudeTimelineEditor()
-        self.timeline_editor.set_ground_station_names(self._ground_station_names)
-        self.timeline_editor.set_spacecraft_names(self._other_spacecraft_names)
-        self.timeline_editor.set_entries(list(config.attitude_timeline) if config else [])
-        fsw_layout.addWidget(self.timeline_editor)
-
-        self.control_group = QGroupBox("Control gains (MRP feedback)")
-        control_layout = QVBoxLayout(self.control_group)
-        # The gains applied while K or P is unticked, a value per row (UI audit UI-14).
-        self.control_legend = ValueSheet("Applied while unticked")
-        reference = control_gains.MRP_GAIN_REFERENCE_INERTIA_KG_M2  # [kg*m^2]
-        self.control_legend.setToolTip(
-            f"The reference gains (K {control_gains.DEFAULT_MRP_GAINS['K']:g}, P {control_gains.DEFAULT_MRP_GAINS['P']:g}"
-            f", tuned for a {reference:g} kg·m² spacecraft) times this spacecraft's mean inertia / {reference:g} kg·m².")
-        control_layout.addWidget(self.control_legend)
-        self.control_param_form = ParamForm(path="control_params")
-        self.control_param_form.set_specs(_CONTROL_PARAM_SPECS, dict(config.control_params) if config else {})
-        control_layout.addWidget(self.control_param_form)
-        # What the applied gains give about each body axis (42 review I42-02): the small-angle loop's natural
-        # frequency, damping and settling, never K and P alone.
-        self.gain_response_table = ValueTable(
-            "What the gains give", ["Axis", "Frequency [Hz]", "Damping", "Settling [s]", "Overshoot [%]"],
-            numeric=(1, 2, 3, 4),
-            note="Small turns about each body axis, settling to 2 % of the first error. Actuator limits and the "
-                 "flight software step are left out.")
-        self.gain_response_table.note_label.setWordWrap(True)  # the form's width, never wider
-        control_layout.addWidget(self.gain_response_table)
-        self.gain_response_notes = NoteList("warning")
-        control_layout.addWidget(self.gain_response_notes)
-        self.control_param_form.changed.connect(self._show_gain_response)
-        for box in (self.ixx, self.iyy, self.izz):
-            box.valueChanged.connect(self._show_default_gains)
-        self._show_default_gains()
-        # K and P from a bandwidth and a damping ratio (42 review I42-02 step 2, decision GD-1), above the gains.
-        self.control_design_group = GainDesignGroup(config.control_design if config else None,
-                                                    self.control_param_form, self._inertia_from_form)
-        self.gd_natural_frequency_hz = self.control_design_group.frequency_spin
-        self.gd_damping_ratio = self.control_design_group.damping_spin
-        self.gd_inertia_axis_combo = self.control_design_group.axis_combo
-        for box in (self.ixx, self.iyy, self.izz):
-            box.valueChanged.connect(self.control_design_group.inertia_changed)
-        fsw_layout.addWidget(self.control_design_group)
-        fsw_layout.addWidget(self.control_group)
+    def _build_navigation_section(self, nav_tab: QWidget) -> None:
+        """The Navigation section: the navigation errors the flight
+        software sees, and optical and landmark navigation."""
+        config = self._init_config
+        layout = QVBoxLayout(nav_tab)
         self._build_navigation_error_group(config.navigation_error if config else None)
-        fsw_layout.addWidget(self.navigation_error_group)
-        fsw_layout.addStretch(1)
+        layout.addWidget(self.navigation_error_group)
+        self._build_optical_navigation_group(config.optical_navigation if config else None, layout)
+        self._build_landmark_navigation_group(config.landmark_navigation if config else None, layout)
+        layout.addStretch(1)
+
+    def _build_power_section(self, power_tab: QWidget) -> None:
+        """The Power section: the simulated power system, the flexible solar
+        arrays and the equipment list's summary."""
+        config = self._init_config
+        # The power system is OFF by default (unchecked group box) -- turning it
+        # on is the only input needed beyond the numbers themselves;
+        # engine.service does the rest. See PowerConfig's docstring for
+        # exactly what it does and doesn't affect.
+        layout = QVBoxLayout(power_tab)
+
+        # Orbit only simulates no attitude, so no Sun angle on the panel: the power system and the flexible
+        # arrays are off and hidden there (_ORBIT_ONLY_GROUPS), and the section says why, as Thermal model does.
+        self.power_needs_attitude = EmptyState(
+            "Power needs the attitude",
+            "The power system is simulated on the panel's angle to the Sun, which Orbit only does not simulate. "
+            "Switch the scenario's simulation mode to Full attitude to add a power system or solar arrays.",
+            action=SWITCH_TO_ATTITUDE if self._embedded else None, compact=True)
+        self.power_needs_attitude.button.setToolTip(
+            "Set Scenario › General › Simulation mode to Full attitude (Undo brings Orbit only back).")
+        self.power_needs_attitude.button.clicked.connect(self.attitude_mode_requested)
+        self.power_needs_attitude.setVisible(self._orbit_only)
+        layout.addWidget(self.power_needs_attitude)
+
+        power0 = config.power if config else None
+        self.power_group = QGroupBox("Power budget (solar panel + battery)")
+        self.power_group.setCheckable(True)
+        self.power_group.setToolTip(
+            "Checking this ON simulates a real power system for this spacecraft: a solar panel "
+            "whose generation depends on the ACTUAL simulated panel-to-Sun angle and eclipse "
+            "state each tick (not an estimate), feeding a battery that other loads (bus power, "
+            "and comms power if comms_pointing is configured) draw down. Needed for the "
+            "Mission Dashboard's and Results' battery-charge series to mean anything."
+        )
+        self.power_group.setChecked(power0 is not None)
+        power_form = QFormLayout(self.power_group)
+        self.panel_area_m2 = _spin(0.001, 1.0e4, decimals=3, step=0.1,
+                                    value=power0.panel_area_m2 if power0 else 1.2)
+        self.panel_area_m2.setToolTip("Total deployed solar panel area. Bigger = more generated power.")
+        self.panel_efficiency = _spin(0.001, 1.0, decimals=4, step=0.01,
+                                       value=power0.panel_efficiency if power0 else DEFAULT_PANEL_EFFICIENCY)
+        self.panel_efficiency.setToolTip(
+            "Fraction of incident sunlight actually converted to electrical power (0-1). "
+            "~0.28-0.30 is typical for real triple-junction space-grade solar cells."
+        )
+        panel_normal0 = power0.panel_normal_b if power0 else [0.0, 0.0, 1.0]
+        self.panel_normal_x = _spin(-1.0, 1.0, decimals=4, step=0.1, value=panel_normal0[0])
+        self.panel_normal_y = _spin(-1.0, 1.0, decimals=4, step=0.1, value=panel_normal0[1])
+        self.panel_normal_z = _spin(-1.0, 1.0, decimals=4, step=0.1, value=panel_normal0[2])
+        _panel_normal_tip = (
+            "Unit vector (in the spacecraft BODY frame) the panel's flat face points along. "
+            "Generated power depends on the real angle between this axis and the actual Sun "
+            "direction each tick – straight at the Sun generates the most power, edge-on "
+            "generates none. This is also the natural axis for Sun-pointing/Sun-safe FSW modes "
+            "to aim at the Sun."
+        )
+        for box in (self.panel_normal_x, self.panel_normal_y, self.panel_normal_z):
+            box.setToolTip(_panel_normal_tip)
+        self.bus_idle_power_w = _spin(0.0, 1.0e5, decimals=2, step=1.0,
+                                       value=power0.bus_idle_power_w if power0 else PowerConfig.bus_idle_power_w)
+        self.bus_idle_power_w.setToolTip(
+            "A constant always-on load (avionics/thermal/ADCS housekeeping) that drains the "
+            "battery continuously, day and night, regardless of what the panel is generating."
+        )
+        self.battery_capacity_wh = _spin(0.001, 1.0e6, decimals=2, step=10.0,
+                                          value=power0.battery_capacity_wh if power0
+                                          else PowerConfig.battery_capacity_wh)
+        self.battery_capacity_wh.setToolTip(
+            "Total energy the battery can hold. A smaller capacity means the state-of-charge "
+            "swings faster and further during each eclipse – watch for it hitting 0% in the "
+            "Results if this is set too small for the load."
+        )
+        self.battery_initial_soc = _spin(0.0, 1.0, decimals=4, step=0.05,
+                                          value=power0.battery_initial_soc if power0
+                                          else PowerConfig.battery_initial_soc)
+        self.battery_initial_soc.setToolTip(
+            "Battery charge level at the epoch, as a fraction of capacity above (1.0 = fully "
+            "charged, 0.0 = fully depleted). Only affects the starting point – the simulated "
+            "charge/discharge cycle afterward is entirely real generation minus real loads."
+        )
+        power_form.addRow("Panel area [m^2]", self.panel_area_m2)
+        power_form.addRow("Panel efficiency [-]", self.panel_efficiency)
+        power_form.addRow("Panel normal (body frame, 3 components)",
+                           _hbox(self.panel_normal_x, self.panel_normal_y, self.panel_normal_z))
+        power_form.addRow("Bus idle power [W]", self.bus_idle_power_w)
+        power_form.addRow("Battery capacity [W*hr]", self.battery_capacity_wh)
+        power_form.addRow("Battery initial state of charge [-]", self.battery_initial_soc)
+        layout.addWidget(self.power_group)
+
+        array_group = self.solar_array_group = QGroupBox("Flexible solar arrays")
+        array_group.setToolTip("Deployed arrays that flex: their mass and inertia move on a spring-damper hinge "
+                               "and act on the body. Needs full-attitude mode and an rkf45/rkf78 integrator.")
+        array_layout = QVBoxLayout(array_group)
+        array_hint = QLabel("Optional: slews and torques make them flex, and with a power budget each generates "
+                            "power facing its own cell-side normal. See User Manual, chapter 12.")
+        array_hint.setWordWrap(True)
+        array_layout.addWidget(array_hint)
+        self.solar_array_table = SolarArrayTableWidget()
+        self.solar_array_table.from_list(config.solar_arrays if config else [])
+        array_layout.addWidget(self.solar_array_table)
+        layout.addWidget(array_group)
+
+        self._build_budgets_summary(layout, config)
+        layout.addStretch(1)
+
+    def _build_comms_section(self, comms_tab: QWidget) -> None:
+        """The Communications section: the downlink RF link budget, data
+        handling and comms pointing."""
+        config = self._init_config
+        layout = QVBoxLayout(comms_tab)
+        rf_link0 = config.rf_link if config else None
+        # Where the antenna sits on the 3D model: edited in the 3D model editor's Equipment tab.
+        self._rf_antenna_mount = copy.deepcopy(rf_link0.antenna_mount) if rf_link0 is not None else None
+        self.rf_link_group = QGroupBox("Downlink RF link budget")
+        self.rf_link_group.setCheckable(True)
+        self.rf_link_group.setToolTip(
+            "Checking this ON computes the downlink Eb/N0 margin (a free-space-path-loss budget, "
+            "evaluated against the real simulated slant range to each configured ground station). "
+            "A positive margin means the link closes with that much headroom; negative means it "
+            "doesn't close at that range with these numbers. With 'Data handling' below ON, the "
+            "transmitter sends data only while the margin is at least the required margin: 0 dB, "
+            "or the project configuration's link.required_margin_db."
+        )
+        self.rf_link_group.setChecked(rf_link0 is not None)
+        rf_form = QFormLayout(self.rf_link_group)
+        self.tx_power_w = _spin(0.001, 1.0e4, decimals=3, step=1.0, value=rf_link0.tx_power_w if rf_link0 else 15.0)
+        self.tx_power_w.setToolTip("Downlink transmitter's RF output power. Higher = more margin, longer range.")
+        self.frequency_ghz = _spin(0.001, 1.0e3, decimals=6, step=0.1,
+                                    value=(rf_link0.frequency_hz / 1.0e9) if rf_link0 else 8.2)
+        self.frequency_ghz.setToolTip(
+            "Downlink carrier frequency. Higher frequencies suffer more free-space path loss "
+            "for the same distance, but typically allow a higher-gain antenna in the same "
+            "physical size (common bands: ~2.2 GHz S-band, ~8.2 GHz X-band). Shown in GHz, saved in "
+            "the scenario in Hz (rf_link.frequency_hz)."
+        )
+        self.data_rate_mbps = _spin(1.0e-6, 1.0e6, decimals=6, step=1.0,
+                                     value=(rf_link0.data_rate_bps / 1.0e6) if rf_link0 else 1.0)
+        self.data_rate_mbps.setToolTip(
+            "Downlink data rate. Higher data rate spreads the same received power over more "
+            "bits per second, which REDUCES the margin – there's a direct trade between "
+            "downlink speed and link robustness. Shown in Mbit/s, saved in the scenario in bit/s "
+            "(rf_link.data_rate_bps)."
+        )
+        self.tx_antenna_gain_dbi = _spin(-50.0, 100.0, decimals=2, step=1.0,
+                                          value=rf_link0.tx_antenna_gain_dbi if rf_link0
+                                          else RFLinkConfig.tx_antenna_gain_dbi)
+        self.tx_antenna_gain_dbi.setToolTip(
+            "Spacecraft downlink antenna's gain – how much it concentrates its RF power toward "
+            "the ground station rather than radiating it evenly in all directions. 0 dBi is an "
+            "idealized unity-gain (omnidirectional) antenna."
+        )
+        self.rf_implementation_loss_db = _spin(0.0, 50.0, decimals=2, step=0.5,
+                                                 value=rf_link0.implementation_loss_db if rf_link0 else 2.0)
+        self.rf_implementation_loss_db.setToolTip(
+            "A lumped catch-all loss (pointing error, polarization mismatch, hardware "
+            "imperfection, etc.) subtracted from the link budget as a fixed penalty – ~2 dB is "
+            "a common rough default when these aren't modeled individually."
+        )
+        self.required_ebno_db = _spin(-50.0, 50.0, decimals=2, step=0.5,
+                                       value=rf_link0.required_ebno_db if rf_link0 else 6.0)
+        self.required_ebno_db.setToolTip(
+            "The minimum Eb/N0 (energy per bit over noise density) the ground receiver's "
+            "modulation and coding scheme needs to decode the signal reliably. The reported "
+            "margin is the ACTUAL computed Eb/N0 minus this number – a more robust "
+            "modulation/coding scheme needs a lower number here and is easier to close."
+        )
+        # antenna_beamwidth_deg (Optional[float]): None (the checkbox below
+        # UNCHECKED) keeps the pre-existing behavior of every scenario that
+        # predates this field -- no pointing-loss term at all. Checking it
+        # ON adds a real pointing-loss term to the link margin, driven by
+        # this spacecraft's own ACTUAL achieved comms_pointing error (see
+        # RFLinkConfig.antenna_beamwidth_deg's own docstring for the
+        # parabolic-pattern falloff this applies) -- pairs naturally with
+        # the 'Comms pointing' group of this section, though nothing here
+        # enforces that pairing (same not-cross-checked-here convention).
+        self.rf_beamwidth_check = QCheckBox("Model antenna pointing loss")
+        self.rf_beamwidth_check.setChecked(rf_link0.antenna_beamwidth_deg is not None if rf_link0 else False)
+        self.rf_beamwidth_check.toggled.connect(lambda checked: self.rf_beamwidth_deg.setEnabled(checked))
+        rf_form.addRow(self.rf_beamwidth_check)
+        self.rf_beamwidth_deg = _spin(
+            0.001, 180.0, decimals=3, step=1.0,
+            value=(rf_link0.antenna_beamwidth_deg if rf_link0 and rf_link0.antenna_beamwidth_deg else 10.0),
+        )
+        self.rf_beamwidth_deg.setEnabled(self.rf_beamwidth_check.isChecked())
+        self.rf_beamwidth_deg.setToolTip(
+            "Half-power beamwidth of this spacecraft's downlink antenna pattern – narrower "
+            "(smaller) beamwidths need more precise pointing (via 'Comms pointing' below) "
+            "to avoid a real link-margin penalty. Only used while the checkbox above is ON."
+        )
+        rf_form.addRow("Antenna beamwidth [deg]", self.rf_beamwidth_deg)
+        rf_form.addRow("TX power [W]", self.tx_power_w)
+        rf_form.addRow("Carrier frequency [GHz]", self.frequency_ghz)
+        rf_form.addRow("Data rate [Mbit/s]", self.data_rate_mbps)
+        rf_form.addRow("TX antenna gain [dBi]", self.tx_antenna_gain_dbi)
+        rf_form.addRow("Implementation/pointing loss [dB]", self.rf_implementation_loss_db)
+        rf_form.addRow("Required Eb/N0 [dB]", self.required_ebno_db)
+
+        # Antenna pattern: how the gain falls off away from boresight,
+        # evaluated against the real attitude (RFLinkConfig.antenna_pattern).
+        self.rf_pattern_combo = ComboBox()
+        for label, value in (("Fixed gain", "fixed"), ("Patch antenna (cos^n from the peak gain)", "cosine"),
+                             ("Gain table from the datasheet", "table")):
+            self.rf_pattern_combo.addItem(label, value)
+        self.rf_pattern_combo.setCurrentIndex(
+            max(0, self.rf_pattern_combo.findData(rf_link0.antenna_pattern if rf_link0 else "fixed")))
+        self.rf_pattern_combo.setToolTip(
+            "Fixed gain: the TX antenna gain toward every station. Patch: the gain falls off as "
+            "cos^n of the angle off boresight (n from the peak gain), and behind the ground plane "
+            "it is the front-to-back ratio below the peak. Table: the gain against angle from "
+            "the antenna's datasheet. Patch and table use the simulated attitude."
+        )
+        rf_form.addRow("Antenna pattern", self.rf_pattern_combo)
+        self.rf_front_to_back_db = _spin(0.0, 60.0, decimals=1, step=1.0,
+                                         value=rf_link0.antenna_front_to_back_db if rf_link0 else 15.0)
+        self.rf_front_to_back_db.setToolTip(
+            "Patch only: how far below the peak the gain is behind the ground plane. Take it from "
+            "the datasheet; 15 dB is only a starting value."
+        )
+        rf_form.addRow("Front-to-back ratio [dB]", self.rf_front_to_back_db)
+        self.rf_gain_table = GainTableWidget()
+        self.rf_gain_table.from_list(rf_link0.antenna_gain_table if rf_link0 and rf_link0.antenna_gain_table
+                                     else [[0.0, 6.0], [30.0, 5.0], [60.0, 2.0], [90.0, -5.0], [180.0, -20.0]])
+        rf_form.addRow("Gain table", self.rf_gain_table)
+        boresight0 = rf_link0.antenna_boresight_b if rf_link0 else None
+        self.rf_boresight_check = QCheckBox("Antenna boresight (body frame)")
+        self.rf_boresight_check.setChecked(boresight0 is not None)
+        self.rf_boresight_check.setToolTip(
+            "The body axis the antenna points along. Unticked: the comms-pointing boresight is used "
+            "if comms pointing is on. Patch and table patterns need one."
+        )
+        boresight0 = boresight0 or [0.0, 0.0, 1.0]
+        self.rf_boresight_x = _spin(-1.0, 1.0, decimals=4, step=0.1, value=boresight0[0])
+        self.rf_boresight_y = _spin(-1.0, 1.0, decimals=4, step=0.1, value=boresight0[1])
+        self.rf_boresight_z = _spin(-1.0, 1.0, decimals=4, step=0.1, value=boresight0[2])
+        self._rf_boresight_row = _hbox(self.rf_boresight_x, self.rf_boresight_y, self.rf_boresight_z)
+        rf_form.addRow(self.rf_boresight_check, self._rf_boresight_row)
+        self.rf_pattern_hint = QLabel()
+        self.rf_pattern_hint.setWordWrap(True)
+        set_role(self.rf_pattern_hint, tone="secondary")
+        rf_form.addRow(self.rf_pattern_hint)
+        self._rf_form = rf_form
+        self.rf_pattern_combo.currentIndexChanged.connect(self._refresh_rf_pattern)
+        self.tx_antenna_gain_dbi.valueChanged.connect(self._refresh_rf_pattern)
+        self.rf_boresight_check.toggled.connect(self._rf_boresight_row.setEnabled)
+        self._rf_boresight_row.setEnabled(self.rf_boresight_check.isChecked())
+        self._refresh_rf_pattern()
+        layout.addWidget(self.rf_link_group)
+
+        data_handling0 = config.data_handling if config else None
+        self.data_handling_group = QGroupBox("Data handling: instruments, memory and downlink")
+        self.data_handling_group.setCheckable(True)
+        self.data_handling_group.setChecked(data_handling0 is not None)
+        self.data_handling_group.setToolTip(
+            "Instruments write data into an onboard memory (Basilisk's simpleInstrument and "
+            "partitionedStorageUnit); data a full memory cannot take is lost. With the RF link above "
+            "ON, a transmitter (spaceToGroundTransmitter) sends it down at the link's data rate "
+            "whenever the link to a ground station closes."
+        )
+        dh_form = QFormLayout(self.data_handling_group)
+        self.dh_capacity_gbit = _spin(0.001, 1.0e6, decimals=3, step=1.0,
+                                      value=data_handling0.storage_capacity_gbit if data_handling0 else 8.0)
+        self.dh_capacity_gbit.setToolTip("Onboard memory for instrument data. 8 Gbit = 1 GB.")
+        dh_form.addRow("Memory capacity [Gbit]", self.dh_capacity_gbit)
+        self.dh_transmitter_power_w = _spin(0.0, 1.0e4, decimals=2, step=1.0,
+                                            value=data_handling0.transmitter_power_w if data_handling0 else 0.0)
+        self.dh_transmitter_power_w.setToolTip(
+            "Electrical power the transmitter draws while it sends (needs the power budget). "
+            "This is DC input power, not the RF output power above."
+        )
+        dh_form.addRow("Transmitter power draw [W]", self.dh_transmitter_power_w)
+        self.dh_instruments = InstrumentTableWidget()
+        self.dh_instruments.from_list(data_handling0.instruments if data_handling0
+                                      else [InstrumentConfig("housekeeping", 4.0e3)])
+        dh_form.addRow("Instruments", self.dh_instruments)
+        dh_hint = QLabel("Rates are constant: for an instrument that does not run all the time, give its "
+                         "orbit-average rate. See User Manual, chapter 14, data handling.")
+        dh_hint.setWordWrap(True)
+        set_role(dh_hint, tone="secondary")
+        dh_form.addRow(dh_hint)
+        layout.addWidget(self.data_handling_group)
 
         # comms_pointing (Phase 6 audit fix): previously had NO editor
         # anywhere in this dialog -- opening then OK'ing a spacecraft that
         # already had it set (e.g. template 19's "leo-comms-1") silently
         # DELETED it, since to_dataclass() below always rebuilds a fresh
-        # SpacecraftConfig from widget state alone. Placed on this tab
-        # (not Power) because its real conflict is with fsw_mode above --
-        # comms_pointing OWNS attitude control via its own internal
+        # SpacecraftConfig from widget state alone. In Communications since
+        # the sections were cut by subject (W0-1); its real conflict is with
+        # fsw_mode (Attitude) -- comms_pointing OWNS attitude control via its own internal
         # Sun-pointing/ground-station-pointing arbitrator, so the two are
         # mutually exclusive (Scenario.validate() enforces this with a
         # specific error message, surfaced as-is by to_dataclass()'s own
@@ -1062,9 +1457,9 @@ class SpacecraftEditorDialog(QDialog):
             "Checking this ON makes this spacecraft automatically switch its attitude between "
             "Sun-pointing (normal operations) and ground-station-pointing (whenever it's in "
             "real, simulated access to the ground station below) – it builds and owns its own "
-            "guidance internally, so 'FSW mode' above must be left at '(none)'. If 'Comms "
-            "power' below is > 0, this spacecraft's 'Power budget' (Power / propulsion / link "
-            "budget tab) must also be configured."
+            "guidance internally, so 'FSW mode' (Attitude section) must be left at '(none)'. If "
+            "'Extra power while pointing' below is > 0, this spacecraft's 'Power budget' (Power "
+            "section) must also be configured."
         )
         self.comms_pointing_group.setChecked(cp0 is not None)
         # Collapsed to its title while unticked, so an unused group doesn't
@@ -1160,91 +1555,83 @@ class SpacecraftEditorDialog(QDialog):
         )
         self.cp_comms_power_w.setSuffix(" W")
         cp_form.addRow("Extra power while pointing", self.cp_comms_power_w)
-        # Directly under the FSW mode row, not after the two JSON editors:
-        # comms_pointing is the ALTERNATIVE to an FSW mode, and at the
-        # bottom of the tab it sat below the fold even when it was the
-        # spacecraft's actual, active attitude control (e.g. template 19).
-        fsw_layout.insertWidget(fsw_layout.indexOf(self.fsw_params_group), self.comms_pointing_group)
+        # comms_pointing is the ALTERNATIVE to an FSW mode: the Attitude
+        # section's hint says so whenever it is on (_refresh_fsw_hint).
+        layout.addWidget(self.comms_pointing_group)
         self.comms_pointing_group.toggled.connect(self._refresh_fsw_hint)
         self._refresh_fsw_hint()
+        layout.addStretch(1)
 
-    def _build_power_section(self, power_tab: QWidget) -> None:
-        """The Power / propulsion / link budget section."""
+    def _build_propulsion_section(self, propulsion_tab: QWidget) -> None:
+        """The Orbit control and propulsion section: station keeping, the
+        formation and constellation controllers, constant thrust, the fuel
+        tank and the delta-V and propellant budget inputs (ESA AD10)."""
         config = self._init_config
-        # -- Power budget / RF link budget tab (Phase 4) ----------------------
-        # Both are OFF by default (unchecked group box) -- turning one on is
-        # the only input needed beyond the numbers themselves; engine.service
-        # (power) / engine.link_budget (RF) do the rest. See PowerConfig's
-        # and RFLinkConfig's docstrings for exactly what each does and
-        # doesn't affect.
-        power_layout = QVBoxLayout(power_tab)
+        layout = QVBoxLayout(propulsion_tab)
+        self._build_keeping_groups(layout, config)
+        self._build_formation_groups(layout, config)
 
-        power0 = config.power if config else None
-        self.power_group = QGroupBox("Power budget (solar panel + battery)")
-        self.power_group.setCheckable(True)
-        self.power_group.setToolTip(
-            "Checking this ON simulates a real power system for this spacecraft: a solar panel "
-            "whose generation depends on the ACTUAL simulated panel-to-Sun angle and eclipse "
-            "state each tick (not an estimate), feeding a battery that other loads (bus power, "
-            "and comms power if comms_pointing is configured) draw down. Needed for the "
-            "Mission Dashboard's and Results' battery-charge series to mean anything."
+        # Requires a "thruster" actuator on this spacecraft (see
+        # schema.scenario.FuelTankConfig's docstring) -- same
+        # not-cross-checked-here convention as momentum_dumping/
+        # magnetic_momentum_management above.
+        ft0 = config.fuel_tank if config else None
+        self.fuel_tank_group = QGroupBox("Fuel tank (real propellant depletion for thrusters)")
+        self.fuel_tank_group.setCheckable(True)
+        self.fuel_tank_group.setToolTip(
+            "Checking this ON adds a real Basilisk fuel-tank state effector: any 'thruster' "
+            "actuator on this spacecraft draws propellant from it as it fires, and the "
+            "spacecraft's own simulated mass (and center of mass, since the tank has a "
+            "position) decreases as the tank drains – unlike station-keeping/constant-thrust's "
+            "own simplified propellant bookkeeping above, this feeds back into the real "
+            "simulated dynamics. REQUIRES a 'thruster' actuator configured in the "
+            "Sensors and actuators section."
         )
-        self.power_group.setChecked(power0 is not None)
-        power_form = QFormLayout(self.power_group)
-        self.panel_area_m2 = _spin(0.001, 1.0e4, decimals=3, step=0.1,
-                                    value=power0.panel_area_m2 if power0 else 1.2)
-        self.panel_area_m2.setToolTip("Total deployed solar panel area. Bigger = more generated power.")
-        self.panel_efficiency = _spin(0.001, 1.0, decimals=4, step=0.01,
-                                       value=power0.panel_efficiency if power0 else DEFAULT_PANEL_EFFICIENCY)
-        self.panel_efficiency.setToolTip(
-            "Fraction of incident sunlight actually converted to electrical power (0-1). "
-            "~0.28-0.30 is typical for real triple-junction space-grade solar cells."
+        self.fuel_tank_group.setChecked(ft0 is not None)
+        ft_form = QFormLayout(self.fuel_tank_group)
+        self.ft_propellant_mass = _spin(0.0, 1.0e6, decimals=3, step=1.0,
+                                          value=ft0.propellant_mass_kg if ft0 else 10.0)
+        self.ft_propellant_mass.setToolTip("Propellant mass actually loaded in the tank at the epoch.")
+        ft_form.addRow("Propellant mass [kg]", self.ft_propellant_mass)
+        self.ft_max_propellant_mass = _spin(1.0e-6, 1.0e6, decimals=3, step=1.0,
+                                              value=ft0.max_propellant_mass_kg if ft0 else 20.0)
+        self.ft_max_propellant_mass.setToolTip(
+            "The tank's physical capacity – must be at least as large as the propellant mass "
+            "above (you can load a partially-full tank, never more than it can hold)."
         )
-        panel_normal0 = power0.panel_normal_b if power0 else [0.0, 0.0, 1.0]
-        self.panel_normal_x = _spin(-1.0, 1.0, decimals=4, step=0.1, value=panel_normal0[0])
-        self.panel_normal_y = _spin(-1.0, 1.0, decimals=4, step=0.1, value=panel_normal0[1])
-        self.panel_normal_z = _spin(-1.0, 1.0, decimals=4, step=0.1, value=panel_normal0[2])
-        _panel_normal_tip = (
-            "Unit vector (in the spacecraft BODY frame) the panel's flat face points along. "
-            "Generated power depends on the real angle between this axis and the actual Sun "
-            "direction each tick – straight at the Sun generates the most power, edge-on "
-            "generates none. This is also the natural axis for Sun-pointing/Sun-safe FSW modes "
-            "to aim at the Sun."
+        ft_form.addRow("Tank capacity [kg]", self.ft_max_propellant_mass)
+        tank_pos = ft0.tank_position_b_m if ft0 else [0.0, 0.0, 0.0]
+        tank_pos_row = QHBoxLayout()
+        self.ft_tank_pos_x = _spin(-1.0e3, 1.0e3, decimals=3, step=0.1, value=tank_pos[0])
+        self.ft_tank_pos_y = _spin(-1.0e3, 1.0e3, decimals=3, step=0.1, value=tank_pos[1])
+        self.ft_tank_pos_z = _spin(-1.0e3, 1.0e3, decimals=3, step=0.1, value=tank_pos[2])
+        _ft_tank_pos_tip = (
+            "Where the tank physically sits, in the spacecraft body frame (origin at the body "
+            "reference point). As the tank drains, the spacecraft's real center of mass shifts "
+            "slightly toward or away from this position – usually a small effect, more "
+            "noticeable for a large tank far from the body's own center."
         )
-        for box in (self.panel_normal_x, self.panel_normal_y, self.panel_normal_z):
-            box.setToolTip(_panel_normal_tip)
-        self.bus_idle_power_w = _spin(0.0, 1.0e5, decimals=2, step=1.0,
-                                       value=power0.bus_idle_power_w if power0 else PowerConfig.bus_idle_power_w)
-        self.bus_idle_power_w.setToolTip(
-            "A constant always-on load (avionics/thermal/ADCS housekeeping) that drains the "
-            "battery continuously, day and night, regardless of what the panel is generating."
-        )
-        self.battery_capacity_wh = _spin(0.001, 1.0e6, decimals=2, step=10.0,
-                                          value=power0.battery_capacity_wh if power0
-                                          else PowerConfig.battery_capacity_wh)
-        self.battery_capacity_wh.setToolTip(
-            "Total energy the battery can hold. A smaller capacity means the state-of-charge "
-            "swings faster and further during each eclipse – watch for it hitting 0% in the "
-            "Results if this is set too small for the load."
-        )
-        self.battery_initial_soc = _spin(0.0, 1.0, decimals=4, step=0.05,
-                                          value=power0.battery_initial_soc if power0
-                                          else PowerConfig.battery_initial_soc)
-        self.battery_initial_soc.setToolTip(
-            "Battery charge level at the epoch, as a fraction of capacity above (1.0 = fully "
-            "charged, 0.0 = fully depleted). Only affects the starting point – the simulated "
-            "charge/discharge cycle afterward is entirely real generation minus real loads."
-        )
-        power_form.addRow("Panel area [m^2]", self.panel_area_m2)
-        power_form.addRow("Panel efficiency [-]", self.panel_efficiency)
-        power_form.addRow("Panel normal (body frame, 3 components)",
-                           _hbox(self.panel_normal_x, self.panel_normal_y, self.panel_normal_z))
-        power_form.addRow("Bus idle power [W]", self.bus_idle_power_w)
-        power_form.addRow("Battery capacity [W*hr]", self.battery_capacity_wh)
-        power_form.addRow("Battery initial state of charge [-]", self.battery_initial_soc)
-        power_layout.addWidget(self.power_group)
-        self._build_budgets_summary(power_layout, config)
+        for box in (self.ft_tank_pos_x, self.ft_tank_pos_y, self.ft_tank_pos_z):
+            box.setToolTip(_ft_tank_pos_tip)
+        tank_pos_row.addWidget(self.ft_tank_pos_x)
+        tank_pos_row.addWidget(self.ft_tank_pos_y)
+        tank_pos_row.addWidget(self.ft_tank_pos_z)
+        tank_pos_row_widget = QWidget()
+        tank_pos_row_widget.setLayout(tank_pos_row)
+        ft_form.addRow("Tank position r_TB_B [m] (body frame B)", tank_pos_row_widget)
+        layout.addWidget(self.fuel_tank_group)
 
+        # -- Delta-V and propellant budget inputs (ESA AD10) --------------------
+        from .budget_widget import BudgetInputsGroup
+
+        self.budget_group = BudgetInputsGroup(config.propellant_budget if config else None)
+        layout.addWidget(self.budget_group)
+        layout.addStretch(1)
+
+    def _build_keeping_groups(self, layout, config) -> None:
+        """Orbit control and propulsion: station keeping, GEO station
+        keeping and constant thrust (split from the section's builder for
+        the complexity limit, C-7)."""
         sk0 = config.station_keeping if config else None
         self.station_keeping_group = QGroupBox("Station keeping (altitude maintenance, delta-V + fuel tracking)")
         self.station_keeping_group.setCheckable(True)
@@ -1320,7 +1707,7 @@ class SpacecraftEditorDialog(QDialog):
         sk_form.addRow("Eclipse sunlit threshold [-]", self.sk_eclipse_sunlit_threshold)
         sk_form.addRow("Minimum thruster on-time [s]", self.sk_min_on_time_s)
         sk_form.addRow(self.sk_eccentricity_neutral_check)
-        power_layout.addWidget(self.station_keeping_group)
+        layout.addWidget(self.station_keeping_group)
 
         geo0 = config.geo_station_keeping if config else None
         self.geo_station_keeping_group = QGroupBox("GEO station keeping (east-west and north-south boxes)")
@@ -1351,7 +1738,7 @@ class SpacecraftEditorDialog(QDialog):
         geo_form.addRow("Thrust [N]", self.geo_thrust_n)
         geo_form.addRow("Thruster Isp [s]", self.geo_isp_s)
         geo_form.addRow("Propellant available [kg]", self.geo_propellant_kg)
-        power_layout.addWidget(self.geo_station_keeping_group)
+        layout.addWidget(self.geo_station_keeping_group)
 
         # Independent of station keeping above -- its own propellant
         # budget/tank (see ConstantThrustConfig's docstring). Available in
@@ -1413,8 +1800,11 @@ class SpacecraftEditorDialog(QDialog):
             "tracked every tick), this thruster stops firing on its own."
         )
         ct_form.addRow("Propellant available [kg]", self.ct_propellant_kg)
-        power_layout.addWidget(self.constant_thrust_group)
+        layout.addWidget(self.constant_thrust_group)
 
+    def _build_formation_groups(self, layout, config) -> None:
+        """Orbit control and propulsion: phasing keeping and the ROE
+        formation, which fire the station-keeping thruster."""
         # Requires station keeping above -- shares one physical thruster/tank
         # (see schema.scenario.PhasingKeepingConfig's docstring), so this has
         # no thrust/Isp/propellant fields of its own.
@@ -1577,7 +1967,7 @@ class SpacecraftEditorDialog(QDialog):
                 self.pk_chief_combo.addItem(f"{pk0.chief_spacecraft} (not found in this scenario)",
                                              userData=pk0.chief_spacecraft)
                 self.pk_chief_combo.setCurrentIndex(self.pk_chief_combo.count() - 1)
-        power_layout.addWidget(self.phasing_keeping_group)
+        layout.addWidget(self.phasing_keeping_group)
 
         # schema.scenario.RoeFormationConfig: like phasing keeping, it fires
         # the station-keeping thruster and has no thruster fields of its own.
@@ -1693,327 +2083,7 @@ class SpacecraftEditorDialog(QDialog):
         self.roe_control_law_combo.setCurrentIndex(max(law_index, 0))
         self.roe_control_law_combo.currentIndexChanged.connect(self._show_roe_law_fields)
         self._show_roe_law_fields()
-        power_layout.addWidget(self.roe_formation_group)
-        self._build_optical_navigation_group(config.optical_navigation if config else None, power_layout)
-        self._build_landmark_navigation_group(config.landmark_navigation if config else None, power_layout)
-
-        # Requires BOTH a "reaction_wheel" AND a "thruster" actuator on this
-        # spacecraft (see schema.scenario.MomentumDumpingConfig's docstring
-        # for why mixing those two kinds is otherwise rejected) -- not
-        # cross-checked here against the Sensors/actuators tab's current
-        # contents, same as every other config on this tab (e.g. phasing
-        # -keeping's chief dropdown): SpacecraftConfig.validate() is the
-        # single source of truth, surfaced to the user via this dialog's
-        # live validity indicator rather than duplicated here.
-        md0 = config.momentum_dumping if config else None
-        self.momentum_dumping_group = QGroupBox("Momentum dumping (RW desaturation via thrusters)")
-        self.momentum_dumping_group.setCheckable(True)
-        self.momentum_dumping_group.setToolTip(
-            "Checking this ON fires thrusters in short pulses to bleed off reaction-wheel "
-            "momentum whenever it builds up too far – wheels alone can't shed momentum they've "
-            "absorbed from persistent external torques (e.g. gravity gradient), so without this "
-            "they'd eventually saturate and lose control authority. Thrusters here are used ONLY "
-            "for desaturation, never for primary pointing (that stays on the reaction wheels). "
-            "REQUIRES both 'reaction_wheel' and 'thruster' actuators configured on this "
-            "spacecraft's Sensors/actuators tab."
-        )
-        self.momentum_dumping_group.setChecked(md0 is not None)
-        md_form = QFormLayout(self.momentum_dumping_group)
-        self.md_hs_max = _spin(1.0e-6, 1.0e6, decimals=3, step=1.0, value=md0.hs_max if md0 else 50.0)
-        self.md_hs_max.setToolTip(
-            "Total reaction-wheel angular momentum magnitude that triggers a desaturation "
-            "burn. Set this somewhat BELOW the sum of the wheels' own momentum capacities "
-            "(their maxMomentum params on the Sensors/actuators tab), so desaturation fires "
-            "before any wheel actually saturates, not after."
-        )
-        md_form.addRow("Momentum threshold [N*m*s]", self.md_hs_max)
-        self.md_thr_min_fire_time = _spin(1.0e-4, 100.0, decimals=4, step=0.01,
-                                           value=md0.thr_min_fire_time if md0 else 0.02)
-        self.md_thr_min_fire_time.setToolTip(
-            "Shortest thruster pulse this controller will command – a real thruster valve "
-            "can't open for an arbitrarily short time, so a commanded pulse shorter than this "
-            "gets rounded up (or skipped)."
-        )
-        md_form.addRow("Thruster firing resolution [s]", self.md_thr_min_fire_time)
-        self.md_max_counter_value = _spin(1, 100000, decimals=0, step=10,
-                                           value=md0.max_counter_value if md0 else 100)
-        self.md_max_counter_value.setToolTip(
-            "Minimum number of attitude-control cycles to wait between desaturation firings, "
-            "even if the momentum threshold is already crossed – avoids firing thrusters so "
-            "often that they fight the reaction wheels' own control authority."
-        )
-        md_form.addRow("Control periods between firings [-]", self.md_max_counter_value)
-        power_layout.addWidget(self.momentum_dumping_group)
-
-        # The alternative desaturation strategy to momentum_dumping above --
-        # requires "reaction_wheel" AND "magnetic_torque_rod" actuators
-        # instead of "thruster" (see MagneticMomentumManagementConfig's
-        # docstring for why the two strategies are mutually exclusive).
-        # wheel_speed_biases_rad_s is one labelled box per reaction_wheel
-        # actuator (gui.number_list.NumberListEditor), rebuilt whenever the
-        # actuator list changes.
-        mmm0 = config.magnetic_momentum_management if config else None
-        self.magnetic_momentum_management_group = QGroupBox(
-            "Magnetic momentum management (RW desaturation via torque rods)"
-        )
-        self.magnetic_momentum_management_group.setCheckable(True)
-        self.magnetic_momentum_management_group.setToolTip(
-            "Checking this ON continuously (not in discrete bursts, unlike 'Momentum dumping' "
-            "above) biases the reaction wheels' commanded motor torque to drive each wheel's "
-            "speed toward a target bias, using whatever magnetic torque Earth's real geomagnetic "
-            "field (the WMM model) allows at the spacecraft's current position. The alternative "
-            "desaturation strategy to 'Momentum dumping' – use ONE or the other, never both. "
-            "REQUIRES both 'reaction_wheel' and 'magnetic_torque_rod' actuators on this "
-            "spacecraft, and an Earth-centered scenario (the WMM field model is Earth-only)."
-        )
-        self.magnetic_momentum_management_group.setChecked(mmm0 is not None)
-        mmm_form = QFormLayout(self.magnetic_momentum_management_group)
-        # One labelled box per reaction wheel (real user feedback: the old
-        # comma-separated list had to match the wheels' order by position,
-        # with nothing on screen showing which number was which wheel).
-        self.mmm_wheel_speed_biases = NumberListEditor(
-            unit="rad/s", minimum=-1.0e4, maximum=1.0e4, decimals=1,
-            empty_text="Add reaction wheels on the Sensors/actuators tab first.",
-        )
-        self.mmm_wheel_speed_biases.setToolTip(
-            "The speed this controller pulls each reaction wheel toward. One row per "
-            "'reaction_wheel' actuator on the Sensors/actuators tab."
-        )
-        self._mmm_initial_biases = list(mmm0.wheel_speed_biases_rad_s) if mmm0 else []
-        self._refresh_wheel_bias_rows()
-        self.actuator_list.changed.connect(self._refresh_wheel_bias_rows)
-        mmm_form.addRow("Wheel speed biases", self.mmm_wheel_speed_biases)
-        self.mmm_c_gain = _spin(1.0e-9, 1.0e6, decimals=6, step=0.001, value=mmm0.c_gain if mmm0 else 0.003)
-        self.mmm_c_gain.setToolTip(
-            "Control gain mapping each wheel's speed error (from its bias above) to a desired "
-            "magnetic torque: the torque is -cGain times the wheels' momentum error (Basilisk's "
-            "mtbMomentumManagement), so the gain is in 1/s. Higher = more aggressively pulls wheel "
-            "speed toward the bias, at the cost of a more aggressive torque-rod command."
-        )
-        mmm_form.addRow("Control gain [1/s]", self.mmm_c_gain)
-        power_layout.addWidget(self.magnetic_momentum_management_group)
-
-        # Requires a "thruster" actuator on this spacecraft (see
-        # schema.scenario.FuelTankConfig's docstring) -- same
-        # not-cross-checked-here convention as momentum_dumping/
-        # magnetic_momentum_management above.
-        ft0 = config.fuel_tank if config else None
-        self.fuel_tank_group = QGroupBox("Fuel tank (real propellant depletion for thrusters)")
-        self.fuel_tank_group.setCheckable(True)
-        self.fuel_tank_group.setToolTip(
-            "Checking this ON adds a real Basilisk fuel-tank state effector: any 'thruster' "
-            "actuator on this spacecraft draws propellant from it as it fires, and the "
-            "spacecraft's own simulated mass (and center of mass, since the tank has a "
-            "position) decreases as the tank drains – unlike station-keeping/constant-thrust's "
-            "own simplified propellant bookkeeping above, this feeds back into the real "
-            "simulated dynamics. REQUIRES a 'thruster' actuator configured on the "
-            "Sensors/actuators tab."
-        )
-        self.fuel_tank_group.setChecked(ft0 is not None)
-        ft_form = QFormLayout(self.fuel_tank_group)
-        self.ft_propellant_mass = _spin(0.0, 1.0e6, decimals=3, step=1.0,
-                                          value=ft0.propellant_mass_kg if ft0 else 10.0)
-        self.ft_propellant_mass.setToolTip("Propellant mass actually loaded in the tank at the epoch.")
-        ft_form.addRow("Propellant mass [kg]", self.ft_propellant_mass)
-        self.ft_max_propellant_mass = _spin(1.0e-6, 1.0e6, decimals=3, step=1.0,
-                                              value=ft0.max_propellant_mass_kg if ft0 else 20.0)
-        self.ft_max_propellant_mass.setToolTip(
-            "The tank's physical capacity – must be at least as large as the propellant mass "
-            "above (you can load a partially-full tank, never more than it can hold)."
-        )
-        ft_form.addRow("Tank capacity [kg]", self.ft_max_propellant_mass)
-        tank_pos = ft0.tank_position_b_m if ft0 else [0.0, 0.0, 0.0]
-        tank_pos_row = QHBoxLayout()
-        self.ft_tank_pos_x = _spin(-1.0e3, 1.0e3, decimals=3, step=0.1, value=tank_pos[0])
-        self.ft_tank_pos_y = _spin(-1.0e3, 1.0e3, decimals=3, step=0.1, value=tank_pos[1])
-        self.ft_tank_pos_z = _spin(-1.0e3, 1.0e3, decimals=3, step=0.1, value=tank_pos[2])
-        _ft_tank_pos_tip = (
-            "Where the tank physically sits, in the spacecraft body frame (origin at the body "
-            "reference point). As the tank drains, the spacecraft's real center of mass shifts "
-            "slightly toward or away from this position – usually a small effect, more "
-            "noticeable for a large tank far from the body's own center."
-        )
-        for box in (self.ft_tank_pos_x, self.ft_tank_pos_y, self.ft_tank_pos_z):
-            box.setToolTip(_ft_tank_pos_tip)
-        tank_pos_row.addWidget(self.ft_tank_pos_x)
-        tank_pos_row.addWidget(self.ft_tank_pos_y)
-        tank_pos_row.addWidget(self.ft_tank_pos_z)
-        tank_pos_row_widget = QWidget()
-        tank_pos_row_widget.setLayout(tank_pos_row)
-        ft_form.addRow("Tank position r_TB_B [m] (body frame B)", tank_pos_row_widget)
-        power_layout.addWidget(self.fuel_tank_group)
-
-        rf_link0 = config.rf_link if config else None
-        # Where the antenna sits on the 3D model: edited in the 3D model editor's Equipment tab.
-        self._rf_antenna_mount = copy.deepcopy(rf_link0.antenna_mount) if rf_link0 is not None else None
-        self.rf_link_group = QGroupBox("Downlink RF link budget")
-        self.rf_link_group.setCheckable(True)
-        self.rf_link_group.setToolTip(
-            "Checking this ON computes the downlink Eb/N0 margin (a free-space-path-loss budget, "
-            "evaluated against the real simulated slant range to each configured ground station). "
-            "A positive margin means the link closes with that much headroom; negative means it "
-            "doesn't close at that range with these numbers. With 'Data handling' below ON, the "
-            "transmitter sends data only while the margin is at least the required margin: 0 dB, "
-            "or the project configuration's link.required_margin_db."
-        )
-        self.rf_link_group.setChecked(rf_link0 is not None)
-        rf_form = QFormLayout(self.rf_link_group)
-        self.tx_power_w = _spin(0.001, 1.0e4, decimals=3, step=1.0, value=rf_link0.tx_power_w if rf_link0 else 15.0)
-        self.tx_power_w.setToolTip("Downlink transmitter's RF output power. Higher = more margin, longer range.")
-        self.frequency_ghz = _spin(0.001, 1.0e3, decimals=6, step=0.1,
-                                    value=(rf_link0.frequency_hz / 1.0e9) if rf_link0 else 8.2)
-        self.frequency_ghz.setToolTip(
-            "Downlink carrier frequency. Higher frequencies suffer more free-space path loss "
-            "for the same distance, but typically allow a higher-gain antenna in the same "
-            "physical size (common bands: ~2.2 GHz S-band, ~8.2 GHz X-band). Shown in GHz, saved in "
-            "the scenario in Hz (rf_link.frequency_hz)."
-        )
-        self.data_rate_mbps = _spin(1.0e-6, 1.0e6, decimals=6, step=1.0,
-                                     value=(rf_link0.data_rate_bps / 1.0e6) if rf_link0 else 1.0)
-        self.data_rate_mbps.setToolTip(
-            "Downlink data rate. Higher data rate spreads the same received power over more "
-            "bits per second, which REDUCES the margin – there's a direct trade between "
-            "downlink speed and link robustness. Shown in Mbit/s, saved in the scenario in bit/s "
-            "(rf_link.data_rate_bps)."
-        )
-        self.tx_antenna_gain_dbi = _spin(-50.0, 100.0, decimals=2, step=1.0,
-                                          value=rf_link0.tx_antenna_gain_dbi if rf_link0
-                                          else RFLinkConfig.tx_antenna_gain_dbi)
-        self.tx_antenna_gain_dbi.setToolTip(
-            "Spacecraft downlink antenna's gain – how much it concentrates its RF power toward "
-            "the ground station rather than radiating it evenly in all directions. 0 dBi is an "
-            "idealized unity-gain (omnidirectional) antenna."
-        )
-        self.rf_implementation_loss_db = _spin(0.0, 50.0, decimals=2, step=0.5,
-                                                 value=rf_link0.implementation_loss_db if rf_link0 else 2.0)
-        self.rf_implementation_loss_db.setToolTip(
-            "A lumped catch-all loss (pointing error, polarization mismatch, hardware "
-            "imperfection, etc.) subtracted from the link budget as a fixed penalty – ~2 dB is "
-            "a common rough default when these aren't modeled individually."
-        )
-        self.required_ebno_db = _spin(-50.0, 50.0, decimals=2, step=0.5,
-                                       value=rf_link0.required_ebno_db if rf_link0 else 6.0)
-        self.required_ebno_db.setToolTip(
-            "The minimum Eb/N0 (energy per bit over noise density) the ground receiver's "
-            "modulation and coding scheme needs to decode the signal reliably. The reported "
-            "margin is the ACTUAL computed Eb/N0 minus this number – a more robust "
-            "modulation/coding scheme needs a lower number here and is easier to close."
-        )
-        # antenna_beamwidth_deg (Optional[float]): None (the checkbox below
-        # UNCHECKED) keeps the pre-existing behavior of every scenario that
-        # predates this field -- no pointing-loss term at all. Checking it
-        # ON adds a real pointing-loss term to the link margin, driven by
-        # this spacecraft's own ACTUAL achieved comms_pointing error (see
-        # RFLinkConfig.antenna_beamwidth_deg's own docstring for the
-        # parabolic-pattern falloff this applies) -- pairs naturally with
-        # the 'Comms pointing' group on the FSW tab, though nothing here
-        # enforces that pairing (same not-cross-checked-here convention).
-        self.rf_beamwidth_check = QCheckBox("Model antenna pointing loss")
-        self.rf_beamwidth_check.setChecked(rf_link0.antenna_beamwidth_deg is not None if rf_link0 else False)
-        self.rf_beamwidth_check.toggled.connect(lambda checked: self.rf_beamwidth_deg.setEnabled(checked))
-        rf_form.addRow(self.rf_beamwidth_check)
-        self.rf_beamwidth_deg = _spin(
-            0.001, 180.0, decimals=3, step=1.0,
-            value=(rf_link0.antenna_beamwidth_deg if rf_link0 and rf_link0.antenna_beamwidth_deg else 10.0),
-        )
-        self.rf_beamwidth_deg.setEnabled(self.rf_beamwidth_check.isChecked())
-        self.rf_beamwidth_deg.setToolTip(
-            "Half-power beamwidth of this spacecraft's downlink antenna pattern – narrower "
-            "(smaller) beamwidths need more precise pointing (via 'Comms pointing' on the FSW "
-            "tab) to avoid a real link-margin penalty. Only used while the checkbox above is ON."
-        )
-        rf_form.addRow("Antenna beamwidth [deg]", self.rf_beamwidth_deg)
-        rf_form.addRow("TX power [W]", self.tx_power_w)
-        rf_form.addRow("Carrier frequency [GHz]", self.frequency_ghz)
-        rf_form.addRow("Data rate [Mbit/s]", self.data_rate_mbps)
-        rf_form.addRow("TX antenna gain [dBi]", self.tx_antenna_gain_dbi)
-        rf_form.addRow("Implementation/pointing loss [dB]", self.rf_implementation_loss_db)
-        rf_form.addRow("Required Eb/N0 [dB]", self.required_ebno_db)
-
-        # Antenna pattern: how the gain falls off away from boresight,
-        # evaluated against the real attitude (RFLinkConfig.antenna_pattern).
-        self.rf_pattern_combo = ComboBox()
-        for label, value in (("Fixed gain", "fixed"), ("Patch antenna (cos^n from the peak gain)", "cosine"),
-                             ("Gain table from the datasheet", "table")):
-            self.rf_pattern_combo.addItem(label, value)
-        self.rf_pattern_combo.setCurrentIndex(
-            max(0, self.rf_pattern_combo.findData(rf_link0.antenna_pattern if rf_link0 else "fixed")))
-        self.rf_pattern_combo.setToolTip(
-            "Fixed gain: the TX antenna gain toward every station. Patch: the gain falls off as "
-            "cos^n of the angle off boresight (n from the peak gain), and behind the ground plane "
-            "it is the front-to-back ratio below the peak. Table: the gain against angle from "
-            "the antenna's datasheet. Patch and table use the simulated attitude."
-        )
-        rf_form.addRow("Antenna pattern", self.rf_pattern_combo)
-        self.rf_front_to_back_db = _spin(0.0, 60.0, decimals=1, step=1.0,
-                                         value=rf_link0.antenna_front_to_back_db if rf_link0 else 15.0)
-        self.rf_front_to_back_db.setToolTip(
-            "Patch only: how far below the peak the gain is behind the ground plane. Take it from "
-            "the datasheet; 15 dB is only a starting value."
-        )
-        rf_form.addRow("Front-to-back ratio [dB]", self.rf_front_to_back_db)
-        self.rf_gain_table = GainTableWidget()
-        self.rf_gain_table.from_list(rf_link0.antenna_gain_table if rf_link0 and rf_link0.antenna_gain_table
-                                     else [[0.0, 6.0], [30.0, 5.0], [60.0, 2.0], [90.0, -5.0], [180.0, -20.0]])
-        rf_form.addRow("Gain table", self.rf_gain_table)
-        boresight0 = rf_link0.antenna_boresight_b if rf_link0 else None
-        self.rf_boresight_check = QCheckBox("Antenna boresight (body frame)")
-        self.rf_boresight_check.setChecked(boresight0 is not None)
-        self.rf_boresight_check.setToolTip(
-            "The body axis the antenna points along. Unticked: the comms-pointing boresight is used "
-            "if comms pointing is on. Patch and table patterns need one."
-        )
-        boresight0 = boresight0 or [0.0, 0.0, 1.0]
-        self.rf_boresight_x = _spin(-1.0, 1.0, decimals=4, step=0.1, value=boresight0[0])
-        self.rf_boresight_y = _spin(-1.0, 1.0, decimals=4, step=0.1, value=boresight0[1])
-        self.rf_boresight_z = _spin(-1.0, 1.0, decimals=4, step=0.1, value=boresight0[2])
-        self._rf_boresight_row = _hbox(self.rf_boresight_x, self.rf_boresight_y, self.rf_boresight_z)
-        rf_form.addRow(self.rf_boresight_check, self._rf_boresight_row)
-        self.rf_pattern_hint = QLabel()
-        self.rf_pattern_hint.setWordWrap(True)
-        set_role(self.rf_pattern_hint, tone="secondary")
-        rf_form.addRow(self.rf_pattern_hint)
-        self._rf_form = rf_form
-        self.rf_pattern_combo.currentIndexChanged.connect(self._refresh_rf_pattern)
-        self.tx_antenna_gain_dbi.valueChanged.connect(self._refresh_rf_pattern)
-        self.rf_boresight_check.toggled.connect(self._rf_boresight_row.setEnabled)
-        self._rf_boresight_row.setEnabled(self.rf_boresight_check.isChecked())
-        self._refresh_rf_pattern()
-        power_layout.addWidget(self.rf_link_group)
-
-        data_handling0 = config.data_handling if config else None
-        self.data_handling_group = QGroupBox("Data handling: instruments, memory and downlink")
-        self.data_handling_group.setCheckable(True)
-        self.data_handling_group.setChecked(data_handling0 is not None)
-        self.data_handling_group.setToolTip(
-            "Instruments write data into an onboard memory (Basilisk's simpleInstrument and "
-            "partitionedStorageUnit); data a full memory cannot take is lost. With the RF link above "
-            "ON, a transmitter (spaceToGroundTransmitter) sends it down at the link's data rate "
-            "whenever the link to a ground station closes."
-        )
-        dh_form = QFormLayout(self.data_handling_group)
-        self.dh_capacity_gbit = _spin(0.001, 1.0e6, decimals=3, step=1.0,
-                                      value=data_handling0.storage_capacity_gbit if data_handling0 else 8.0)
-        self.dh_capacity_gbit.setToolTip("Onboard memory for instrument data. 8 Gbit = 1 GB.")
-        dh_form.addRow("Memory capacity [Gbit]", self.dh_capacity_gbit)
-        self.dh_transmitter_power_w = _spin(0.0, 1.0e4, decimals=2, step=1.0,
-                                            value=data_handling0.transmitter_power_w if data_handling0 else 0.0)
-        self.dh_transmitter_power_w.setToolTip(
-            "Electrical power the transmitter draws while it sends (needs the power budget). "
-            "This is DC input power, not the RF output power above."
-        )
-        dh_form.addRow("Transmitter power draw [W]", self.dh_transmitter_power_w)
-        self.dh_instruments = InstrumentTableWidget()
-        self.dh_instruments.from_list(data_handling0.instruments if data_handling0
-                                      else [InstrumentConfig("housekeeping", 4.0e3)])
-        dh_form.addRow("Instruments", self.dh_instruments)
-        dh_hint = QLabel("Rates are constant: for an instrument that does not run all the time, give its "
-                         "orbit-average rate. See User Manual, chapter 14, data handling.")
-        dh_hint.setWordWrap(True)
-        set_role(dh_hint, tone="secondary")
-        dh_form.addRow(dh_hint)
-        power_layout.addWidget(self.data_handling_group)
-        power_layout.addStretch(1)
+        layout.addWidget(self.roe_formation_group)
 
     def _build_budgets_summary(self, layout, config) -> None:
         """A read-only summary of the spacecraft's ``budgets`` section (the
@@ -2036,34 +2106,25 @@ class SpacecraftEditorDialog(QDialog):
         self.budgets_group.setVisible(budgets is not None)
         layout.addWidget(self.budgets_group)
 
-    def _build_budget_section(self, budget_tab: QWidget) -> None:
-        """The Budget (AD10) section."""
-        config = self._init_config
-        # -- Delta-V and propellant budget inputs (ESA AD10) --------------------
-        from .budget_widget import BudgetInputsGroup
-
-        budget_layout = QVBoxLayout(budget_tab)
-        self.budget_group = BudgetInputsGroup(config.propellant_budget if config else None)
-        budget_layout.addWidget(self.budget_group)
-        budget_layout.addStretch(1)
-
     # Groups orbit_only turns off and hides, each once its section is built:
     # (attribute, turn off, hide). momentum_dumping, magnetic_momentum_
     # management and fuel_tank all require actuator kinds that can only be
-    # added on the hidden Sensors/actuators tab -- leaving them checkable
-    # would be a dead end (OK always fails validation with no way back to
-    # fix it here), as for power_group. comms_pointing lives on the hidden
-    # FSW tab and needs attitude control to mean anything (to_dataclass()
-    # also force-clears it to None in the _orbit_only branch). Solar array
+    # added in the hidden Sensors and actuators section -- leaving them
+    # checkable would be a dead end (OK always fails validation with no way
+    # back to fix it here), as for power_group. comms_pointing needs
+    # attitude control to mean anything (to_dataclass() also force-clears
+    # it to None in the _orbit_only branch); it is hidden since it moved
+    # from the hidden Attitude section to Communications (W0-1). Solar array
     # flexing moves the attitude, which orbit_only does not simulate;
     # facets follow the attitude too (Scenario.validate() rejects them),
     # and a spacecraft preset (New from template...) brings a facet model
-    # along. Navigation errors also live on the FSW tab and perturb only
-    # attitude flight software; the presets bring them along since the
-    # template detail wave 1 (decision TD-W1-1).
+    # along. Navigation errors perturb only attitude flight software, so
+    # they are hidden in Navigation as they were in the hidden attitude
+    # section; the presets bring them along since the template detail wave
+    # 1 (decision TD-W1-1).
     _ORBIT_ONLY_GROUPS = (("power_group", True, True), ("momentum_dumping_group", True, True),
                           ("magnetic_momentum_management_group", True, True), ("fuel_tank_group", True, True),
-                          ("comms_pointing_group", True, False), ("navigation_error_group", True, False),
+                          ("comms_pointing_group", True, True), ("navigation_error_group", True, True),
                           ("solar_array_group", False, True),
                           ("facet_group", False, True), ("model_analyses_group", True, True),
                           ("thermal_group", True, True))
@@ -2342,14 +2403,17 @@ class SpacecraftEditorDialog(QDialog):
         # hint ("...coasts...") was flatly wrong for a comms_pointing
         # spacecraft such as template 19's.
         mode = self.fsw_mode_combo.currentData()
-        comms = self.comms_pointing_group.isChecked() and mode is None
+        # Comms pointing is built with Communications, after Attitude: until then it is off, and it
+        # refreshes this hint once it exists.
+        comms_pointing = self.__dict__.get("comms_pointing_group")
+        comms = comms_pointing is not None and comms_pointing.isChecked() and mode is None
         self.fsw_params_group.setVisible(mode is not None and mode != "attitudeTimeline")
         # Shown in every mode, so the page keeps its layout; it edits only in its own mode (AT-1).
         set_off_reason(self.timeline_editor, mode == "attitudeTimeline",
                        "Off: set FSW mode to Attitude timeline to edit its entries.")
         if comms:
-            self.fsw_hint_label.setText("Attitude is controlled by Comms pointing below; the control gains "
-                                        "still apply.")
+            self.fsw_hint_label.setText("Attitude is controlled by Comms pointing (Communications section); "
+                                        "the control gains still apply.")
             return
         self.fsw_hint_label.setText(_fsw_hint_text(mode))
 
@@ -2987,8 +3051,8 @@ class SpacecraftEditorDialog(QDialog):
         wheel_speed_biases_rad_s = self.mmm_wheel_speed_biases.values()
         if not wheel_speed_biases_rad_s:
             raise ScenarioValidationError(
-                "Magnetic momentum management needs at least one reaction wheel – add one on the "
-                "Sensors/actuators tab"
+                "Magnetic momentum management needs at least one reaction wheel – add one in the "
+                "Sensors and actuators section"
             )
         return MagneticMomentumManagementConfig(
             wheel_speed_biases_rad_s=wheel_speed_biases_rad_s,

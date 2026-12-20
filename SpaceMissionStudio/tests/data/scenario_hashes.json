@@ -24,8 +24,8 @@
   "scenario_sha256": "288037ced68aa5cb88ef32a8583500421330e5fe73dcd48c4bcb7a2da2c6057e"
  },
  "07_attitude_pointing_with_adcs_hardware": {
-  "saved_text_sha256": "818179a657749b653faa9f9b10373eb7bd5ec44ac8a537757a2bf4f16182ce06",
-  "scenario_sha256": "5d841e2bcf48089f575070f8a4beeaaaea6dd633db62e34660a0cc231ec37b23"
+  "saved_text_sha256": "63adce713834c593ddc3ce283d110b21f3153f48a6e48e64758ac7ed993a7355",
+  "scenario_sha256": "b3cedd26cb316c77b5d4fe96340e3906fdef296dca8b986677a0c5c65b6d1d97"
  },
  "08_mission_sequence_orbit_raise": {
   "saved_text_sha256": "98086d172f6033b6cc1ffc280f4a5b42b7ec5827ef93494e083b1abdab072ce8",
@@ -88,8 +88,8 @@
   "scenario_sha256": "d09e44d8cccddaac0215af7cb0536e1e98e4c68cbff5aa57e23079031615dfe5"
  },
  "23_starter_complete_small_satellite": {
-  "saved_text_sha256": "ba4f3c1b78cd93f6059c44accc20d0be6e332b1ec72ce1d27bb8d26c8006e696",
-  "scenario_sha256": "c4c71a58225eb48f6eedcebc39b76d739ad5d7b747fb1462ee1092591afbc8fa"
+  "saved_text_sha256": "3594d896f0840c4f4652ab21fb73cc14c0995691422a1c0c4139b8339a9573f8",
+  "scenario_sha256": "6be86dd77e896927c51438f90759ee0d59e3f54895b8559b867ec94f238617d5"
  },
  "24_formation_mean_element_control": {
   "saved_text_sha256": "469432b781d6e6abb07f52836ae1626cf9864dbd67e5e05220e45d578aec169b",
@@ -100,12 +100,12 @@
   "scenario_sha256": "f8323dab245af2d94780074a6fd37b8cc13e6a00218c77d9be42485c04d458a3"
  },
  "26_earth_observation_data_downlink": {
-  "saved_text_sha256": "7ef76108e06bdff161f5c9e485e13fb2ffd396d65156cecb778551a906b6fa00",
-  "scenario_sha256": "28a6a53ecac409cadfe6030fb927fe948956a6bcc37d66bde2bed76f3185f45d"
+  "saved_text_sha256": "43370633e52dadf5fe832ad58e933374a288989e143d0790db57a5b81dc859da",
+  "scenario_sha256": "698d64a19f16522c5269f031e6e17518b67900f4d090cf5d95ac53d7ef5e8d4c"
  },
  "27_flexible_solar_arrays": {
-  "saved_text_sha256": "67d62a4f2898178d97a25f60cc178563ad0f4e78aa64d3b5b0fa7d15de320bbf",
-  "scenario_sha256": "454482494ef5bffcd9418a7e71f337d6109c3c4d05a5e5424f9e61b2a7636a5b"
+  "saved_text_sha256": "198f6a203bd1717b3aeb7ce0962a79fb7d92a3cabb4651ad6d223ff6e6cf1840",
+  "scenario_sha256": "dadd5353e5d7960ca318295e1a92e5880c6e81810b14896c532a5f18346911c8"
  },
  "28_octagonal_bus_3d_model": {
   "saved_text_sha256": "cfdeb01263c4d01f1a778894e2fd554249fcd5e0db2c6ff7afe846a05fcf2d5f",

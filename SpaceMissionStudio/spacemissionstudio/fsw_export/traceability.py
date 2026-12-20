@@ -31,10 +31,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 _EDITOR = "Scenario > Spacecraft > (name)"  # the spacecraft's page, as the window names it
-_POINTING = f"{_EDITOR} > Attitude control > Pointing parameters"
-_GAINS = f"{_EDITOR} > Attitude control > Control gains (MRP feedback)"
-_DUMPING = f"{_EDITOR} > Power / propulsion / link budget > Momentum dumping"
-_MTB = f"{_EDITOR} > Power / propulsion / link budget > Magnetic momentum management"
+_POINTING = f"{_EDITOR} > Attitude > Pointing parameters"
+_GAINS = f"{_EDITOR} > Attitude > Control gains (MRP feedback)"
+_DUMPING = f"{_EDITOR} > Attitude > Momentum dumping"
+_MTB = f"{_EDITOR} > Attitude > Magnetic momentum management"
 
 
 @dataclass(frozen=True)
@@ -79,14 +79,14 @@ MODULE_FIELDS: dict[tuple[str, str], Source] = {
 
 # The fixed configuration messages, by payload type.
 CONSTANT_MESSAGES: dict[str, Source] = {
-    "VehicleConfig": Source("inertia_kg_m2", f"{_EDITOR} > Orbit / mass > Center of mass and moments of inertia",
+    "VehicleConfig": Source("inertia_kg_m2", f"{_EDITOR} > Mass and drag > Center of mass and moments of inertia",
                             "plus each flexible solar array's undeflected inertia (engine.solar_arrays)"),
-    "RWArrayConfig": Source("actuators[kind=reaction_wheel].params", f"{_EDITOR} > Sensors / actuators",
+    "RWArrayConfig": Source("actuators[kind=reaction_wheel].params", f"{_EDITOR} > Sensors and actuators",
                             "through Basilisk's simIncludeRW.rwFactory"),
-    "THRArrayConfig": Source("actuators[kind=thruster].params", f"{_EDITOR} > Sensors / actuators",
+    "THRArrayConfig": Source("actuators[kind=thruster].params", f"{_EDITOR} > Sensors and actuators",
                              "through Basilisk's simIncludeThruster.thrusterFactory"),
-    "MTBArrayConfig": Source("actuators[kind=magnetic_torque_rod].params", f"{_EDITOR} > Sensors / actuators"),
-    "CSSConfig": Source("sensors[kind=coarse_sun_sensor].params.nHat_B", f"{_EDITOR} > Sensors / actuators"),
+    "MTBArrayConfig": Source("actuators[kind=magnetic_torque_rod].params", f"{_EDITOR} > Sensors and actuators"),
+    "CSSConfig": Source("sensors[kind=coarse_sun_sensor].params.nHat_B", f"{_EDITOR} > Sensors and actuators"),
 }
 
 

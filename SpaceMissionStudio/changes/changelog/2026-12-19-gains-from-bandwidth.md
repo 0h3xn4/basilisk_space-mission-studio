@@ -1,7 +1,7 @@
 ### Added
 
 - **Attitude gains from a bandwidth and a damping ratio** (42 review
-  I42-02 step 2). The spacecraft's **Attitude control** page has
+  I42-02 step 2). The spacecraft's **Attitude** page has
   **Gains from bandwidth and damping**: type the loop's natural
   frequency (Hz) and damping ratio, pick the moment of inertia to design
   on (largest, the default, mean or smallest), and K and P are worked out

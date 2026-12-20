@@ -30,7 +30,7 @@ a complete section to try:
 example, and its source says so.
 
 The group **Equipment list and power modes** on the spacecraft's
-**Power / propulsion / link budget** page shows a summary of the section.
+**Power** page shows a summary of the section.
 **Spacecraft model › Design checks** shows its masses in the mass budget.
 
 ## The Budgets area and the Model area

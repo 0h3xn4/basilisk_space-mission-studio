@@ -5,7 +5,7 @@ to other tools as standard CCSDS files.
 
 ## Start from a TLE
 
-1. Open the spacecraft's **Orbit / mass** page.
+1. Open the spacecraft's **Orbit** page.
 2. Choose the orbit type **TLE** (Two-Line Element).
 3. Paste the two lines into **TLE line 1** and **TLE line 2**, for
    example from [CelesTrak](https://celestrak.org).
@@ -37,7 +37,7 @@ The app and the command line write and read the same files.
 
 | To | Do this |
 |---|---|
-| Set the orbit of a spacecraft from an OPM or OMM | On its **Orbit / mass** page, click **Import CCSDS OPM/OMM...** |
+| Set the orbit of a spacecraft from an OPM or OMM | On its **Orbit** page, click **Import CCSDS OPM/OMM...** |
 | Write the start orbit of each spacecraft | Click **File › Export orbits as CCSDS...**: one OPM for each spacecraft, an OMM for a TLE spacecraft |
 | Write the trajectory of a run | Click **File › Export ephemeris as CCSDS OEM...**, or **Results › Plots › Export... › Export all › CCSDS ephemeris (OEM)...** |
 | Check an OPM, OMM or OEM | Click **Tools › Check a CCSDS file...** |

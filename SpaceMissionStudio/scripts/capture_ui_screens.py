@@ -315,7 +315,7 @@ def capture(out: Path, theme: str) -> int:
     save(window, "scenario_overview")
     window.open_path(TEMPLATES_DIR / "07_attitude_pointing_with_adcs_hardware.json")
     spin(1.0)  # [s]
-    item = next(item for path, item in editor.page_tree.paths() if path.endswith("Sensors / actuators"))
+    item = next(item for path, item in editor.page_tree.paths() if path.endswith("Sensors and actuators"))
     window._show_tree_item(item)
     editor._spacecraft_nodes[0].form.sensor_list.list_widget.setCurrentRow(0)
     spin(1.0)  # [s]

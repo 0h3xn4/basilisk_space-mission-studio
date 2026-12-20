@@ -7,7 +7,7 @@ numbers below are AD10's.
 
 - **Code:** `spacemissionstudio/engine/propellant_budget.py`.
 - **In the app:** the inputs are on **Scenario › Spacecraft ›
-  Budget (AD10)**. The budget is on **Budgets › Propellant**.
+  Orbit control and propulsion**. The budget is on **Budgets › Propellant**.
 - **How to use it:** [Lifetime and propellant budget](../user-manual/lifetime-and-budget.md).
 
 ## What it computes
