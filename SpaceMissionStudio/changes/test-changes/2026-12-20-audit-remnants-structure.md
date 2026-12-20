@@ -14,6 +14,8 @@ is now 0.
   state it used had no fraction. `test_results_are_drawn_once_at_the_end_of_a_run` counts redraws after
   Run starts (Run clears the views). `test_re_run_on_the_banner_starts_a_run` counts the run the button
   starts instead of replacing `on_run`.
+- The window fixtures of `test_thermal_workspace` and `test_thermal_solve_current_model` count Run.
+  Each run gets a worker whose thread never starts (`run_driver.unstarted_runs`).
 - Dialog OK (`_on_accept`, `_on_ok`): `controls.press_ok`.
 - Buttons and actions: Reset to template, Apply catalogue entry, the generators, Edit, New from
   template, Move up/down, Duplicate, Clear report, Remove stage, Compute SSO inclination/RAAN (the
