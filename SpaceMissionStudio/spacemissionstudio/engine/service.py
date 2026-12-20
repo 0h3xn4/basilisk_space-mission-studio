@@ -115,6 +115,13 @@ _INTEGRATORS = {
     integrators.NAME: integrators.prince_dormand_87,
 }
 
+# The integrators whose once-per-step environment (eclipse, atmosphere
+# density, wind) reads the spacecraft state at mid-step, not at the start of
+# the step (engine.mid_step): dp87 since it was added (decision LRI-2),
+# rkf78 since Burki's yes of 2026-12-20 (decision MSE-1). The others keep the
+# start-of-step state, so their results do not move.
+MID_STEP_INTEGRATORS = (integrators.NAME, "rkf78")
+
 # Error tolerances of the adaptive integrators (rkf45, rkf78). Basilisk's
 # defaults (relative 1e-4, absolute 1e-8) let a long dynamics step pass in
 # one step: a one-day two-body run was 384 m off Kepler's solution at a
@@ -1007,7 +1014,7 @@ class _SpacecraftHandle:
     density_recorder: object | None = None  # the drag's density, for the atomic oxygen (model analyses)
 
 
-def state_sample_times(times_ns, step_ns: int) -> tuple[np.ndarray, np.ndarray]:
+def state_sample_times(times_ns, step_ns: int, mid_step: bool = False) -> tuple[np.ndarray, np.ndarray]:
     """``(t [s], kept)`` for the samples of a module that runs before the
     spacecraft in the dynamics task: at tick t it reads the state the
     spacecraft wrote at the previous tick, t - step, so each sample is
@@ -1015,9 +1022,18 @@ def state_sample_times(times_ns, step_ns: int) -> tuple[np.ndarray, np.ndarray]:
     tick (t = 0) read the initial state, which the spacecraft writes when it
     is reset, so it stays at 0; when the next sample then also falls on 0
     (recording every step), the first is dropped: both came from the initial
-    state. ``kept`` selects the rows kept."""
+    state. ``kept`` selects the rows kept.
+
+    With ``mid_step`` (the integrators of :data:`MID_STEP_INTEGRATORS`) the
+    module read that state moved half a step on (engine.mid_step), so each
+    sample after the first is stamped half a step earlier (decision MSE-2).
+    The first tick's read the initial state unmoved, so it stays at 0, and
+    recording every step no two samples fall together."""
     times_ns = np.asarray(times_ns, dtype=np.int64).reshape(-1)
-    shifted = np.where(times_ns > 0, times_ns - int(step_ns), times_ns)
+    if mid_step:
+        shifted = np.where(times_ns > 0, times_ns - int(step_ns) // 2, times_ns)
+    else:
+        shifted = np.where(times_ns > 0, times_ns - int(step_ns), times_ns)
     kept = np.ones(times_ns.size, dtype=bool)
     kept[:-1] = shifted[:-1] < shifted[1:]
     return shifted[kept] * 1e-9, kept
@@ -1204,8 +1220,13 @@ class SimulationService:
         """``(t [s], kept)`` of a recorder of a module that runs before the
         spacecraft in the dynamics task (the eclipse, the solar panels, the
         battery's power, the atmosphere's density): :func:`state_sample_times`
-        with this run's step."""
-        return state_sample_times(times_ns, macros.sec2nano(self.scenario.sim_settings.dynamics_task_rate_s))
+        with this run's step and integrator. The panels read the eclipse at
+        mid-step with dp87 and rkf78, so their power takes its stamp; their
+        Sun angle comes from the start-of-step attitude, which changes slowly
+        (decision MSE-2)."""
+        sim_settings = self.scenario.sim_settings
+        return state_sample_times(times_ns, macros.sec2nano(sim_settings.dynamics_task_rate_s),
+                                  mid_step=sim_settings.integrator in MID_STEP_INTEGRATORS)
 
     def record_impulsive_burn(self, spacecraft: str, r_m, v_before_m_s, delta_v_m_s) -> None:
         """Keeps an impulsive burn that ``engine.mission_engine`` applied now:
@@ -2027,9 +2048,9 @@ class SimulationService:
     def _environment_state_msg(self, ctx: _BuildContext, sc_config, sc_object):
         """The spacecraft state message the once-per-step environment
         (eclipse, atmosphere density and wind) reads: the spacecraft's own,
-        or with the dp87 integrator its state at mid-step
-        (engine.mid_step, decision LRI-2), one copy per spacecraft."""
-        if ctx.sim_settings.integrator != integrators.NAME:
+        or with dp87 and rkf78 its state at mid-step (engine.mid_step,
+        decisions LRI-2 and MSE-1), one copy per spacecraft."""
+        if ctx.sim_settings.integrator not in MID_STEP_INTEGRATORS:
             return sc_object.scStateOutMsg
         module = self._mid_step_states.get(sc_config.name)
         if module is None:
@@ -2048,9 +2069,10 @@ class SimulationService:
 
     def _mid_step_planet_msg(self, ctx: _BuildContext, central_body_state_out_msg):
         """The central body's SPICE message for the geodetic proxy: as
-        SPICE writes it, or with dp87 the mid-step copy the gravity model
-        reads (engine.planet_rotation), to match the mid-step state."""
-        if ctx.sim_settings.integrator == integrators.NAME:
+        SPICE writes it, or with dp87 and rkf78 the mid-step copy the
+        gravity model reads (engine.planet_rotation), to match the mid-step
+        state."""
+        if ctx.sim_settings.integrator in MID_STEP_INTEGRATORS:
             for module in self._planet_orientation_modules:
                 if module.ModelTag == f"midStepOrientation_{ctx.gravity.central_body}":
                     return module.planetOutMsg

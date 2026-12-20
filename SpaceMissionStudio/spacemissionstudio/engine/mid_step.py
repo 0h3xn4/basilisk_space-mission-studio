@@ -102,7 +102,9 @@ class MidStepState(sysModel.SysModel):
     dynamics step forward on the Kepler orbit about the central body (the
     state relative to it: ``r_BN_N`` is central-body-centred, as
     ``spice_object.zeroBase`` makes it). Attitude and the rest are copied
-    unchanged."""
+    unchanged. At t = 0 the state is copied as it is: no step integrates
+    with what the models read then, and the series recorded then (the
+    sunlight, the density) keep the initial state's time (decision MSE-2)."""
 
     def __init__(self, name: str, step_s: float, mu_m3_s2: float):
         super().__init__()
@@ -122,7 +124,8 @@ class MidStepState(sysModel.SysModel):
         for name in ("r_CN_N", "v_CN_N", "sigma_BN", "omega_BN_B", "TotalAccumDVBdy", "TotalAccumDV_BN_B",
                      "nonConservativeAccelpntB_B", "omegaDot_BN_B", "MRPSwitchCount"):
             setattr(payload, name, getattr(source, name))
-        r_m, v_m_s = kepler_shift(np.array(source.r_BN_N), np.array(source.v_BN_N), self.mu_m3_s2, self.shift_s)
+        shift_s = self.shift_s if CurrentSimNanos > 0 else 0.0  # [s]
+        r_m, v_m_s = kepler_shift(np.array(source.r_BN_N), np.array(source.v_BN_N), self.mu_m3_s2, shift_s)
         payload.r_BN_N = r_m.tolist()
         payload.v_BN_N = v_m_s.tolist()
         self.scStateOutMsg.write(payload, CurrentSimNanos, self.moduleID)

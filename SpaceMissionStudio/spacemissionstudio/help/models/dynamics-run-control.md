@@ -67,7 +67,7 @@ Basilisk's:
   solution, RKF78 was 20 m off and Prince-Dormand 0.40 m off, in the
   same time.
 
-**Long steps with dp87 (decision LRI-2).** The dynamics task runs at
+**Long steps with dp87 and rkf78 (decisions LRI-2 and MSE-1).** The dynamics task runs at
 `t`, and Basilisk then integrates from `t - h` to `t`. The models
 before the spacecraft on the task hold their output for the step. With
 a long step, three of them move the orbit:
@@ -84,24 +84,26 @@ a long step, three of them move the orbit:
 - *The eclipse and the air density.* They come from the state of
   `t - h`, so they lag the orbit by half a step. The lag is a bias: the
   eclipse arc moves along the orbit, and the work of SRP and drag
-  changes in one direction. For dp87, three models read the state moved
-  half a step forward on a Kepler orbit (`engine/mid_step.py`). They are
+  changes in one direction. For dp87 and rkf78, three models read the
+  state moved half a step forward on a Kepler orbit (`engine/mid_step.py`). They are
   the eclipse model, the atmosphere's geodetic proxy and the wind model.
   The held value then belongs to the middle of the step.
 
 A test ran thirty days in a 700 km Sun-synchronous orbit. It had
 degree-8 gravity, drag at the 95th percentile, SRP, the Sun and the
 Moon. The table gives the largest position difference from dp87 at a
-10 s step:
+10 s step. It was measured again after rkf78 took the mid-step
+environment (decision MSE-1); before, rkf78 was 585 m off at 10 s and
+3.5 km at 60 s.
 
 | Integrator | Step | Off after 30 days | Run time per simulated day |
 |---|---|---|---|
-| rkf78 | 10 s | 585 m | 2.7 s |
-| rkf78 | 60 s | 3.5 km | 0.46 s |
-| dp87 | 120 s | 58 m | 0.32 s |
-| dp87 | 300 s | 479 m | 0.19 s |
+| rkf78 | 10 s | under 0.1 m | 3.4 s |
+| rkf78 | 60 s | 8.6 m | 0.63 s |
+| dp87 | 120 s | 53 m | 0.36 s |
+| dp87 | 300 s | 380 m | 0.22 s |
 | dp87 | 600 s | 1.4 km | 0.12 s |
-| dp87 | 900 s | 10.9 km | 0.10 s |
+| dp87 | 900 s | 14.5 km | 0.10 s |
 
 Ten years of the same orbit ran four at once on a 4-CPU container.
 dp87 took 13.5 min at 300 s and 9.0 min at 600 s; rkf78 at 60 s took
@@ -109,11 +111,17 @@ dp87 took 13.5 min at 300 s and 9.0 min at 600 s; rkf78 at 60 s took
 33.5 km in the ten years. dp87 at 300 s was 4.4 km off along the orbit
 after one year. At the end its semi-major axis was 0.2 km off (at
 600 s: 8.0 km and 0.8 km). rkf78 at 60 s was 499 km off along the orbit
-after one year: the half-step lag of its eclipse and density adds up.
+after one year, from the half-step lag of its eclipse and density.
+
+With the mid-step environment, rkf78 at 60 s was 0.7 km off after one
+year.
 
 The pre-run checks flag dp87 above `checks.long_step_prince_dormand_s`
-(600 s). rkf45 and rkf78 keep the one-step orientation and the
-start-of-step environment, so their results do not change.
+(600 s). rkf78 took the mid-step environment on 2026-12-20, when Burki
+agreed that its results may move (decision MSE-1). Ten days of a 700 km
+orbit at a 60 s step were then 0.5 m from dp87 at 10 s, against 338 m
+before. rkf78 keeps the one-step orientation. rkf45, RK2 and Euler keep
+the start-of-step environment, so their results do not change.
 
 dp87 is refused for full-attitude runs (decision LRI-4). The attitude
 controllers and sensors run once per dynamics step, so a long step
@@ -220,6 +228,13 @@ computed it. So the sunlight at a time is that of the position recorded
 at that time, and an eclipse starts and ends with the position. The
 series ends one step before the end of the run. The forces, the solar
 radiation pressure and the power use the same sunlight as before.
+
+With dp87 and rkf78 the eclipse reads the state moved half a step on
+(see "Long steps" above). So the run stamps the series half a step
+before the step that computed it (decision MSE-2). The first sample
+stays at the start: at t = 0 the state is not moved. The density and the power series
+take the same stamps. The panels' Sun angle comes from the attitude at
+the start of the step, which changes slowly.
 
 **Assumptions and limits of every tracked body:**
 

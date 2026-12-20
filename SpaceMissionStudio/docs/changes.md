@@ -17,6 +17,39 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-20: rkf78 takes the eclipse and the air density at mid-step (decisions MSE-1, MSE-2)
+
+**Every rkf78 template with an eclipse or drag changes slightly; rkf45,
+RK2 and Euler do not.** The eclipse model and the atmosphere ran on the
+state of the start of the step, half a step behind the orbit they act
+on. For rkf78 that was a bias on SRP and drag (found in the dp87 work,
+decision LRI-2). Burki agreed on 2026-12-20 that rkf78 results may move.
+
+- **The physics** (MSE-1). With rkf78, as with dp87, the eclipse, the
+  atmosphere's geodetic proxy and the wind model read the state moved
+  half a step on a Kepler orbit (`engine/mid_step.py`). Ten days of a
+  700 km Sun-synchronous orbit with drag, SRP and the Sun, against dp87
+  at 10 s: rkf78 at 60 s was 338 m off before and 0.5 m after; at 10 s,
+  56 m before and 0.0 m after.
+- **The stamps** (MSE-2). The sunlight, density and power series are
+  stamped half a step before their step instead of a full step. The
+  first sample stays at 0. Eclipse events move with them. Template 08's
+  first eclipse, 1285 to 3435 s before, is 1290 to 3440 s after (10 s
+  step). Template 42 (30 s step): 1575 to 3735 s before, 1590 to 3720 s
+  after; its Eclipse time 143.0 min before, 143.5 min after. dp87 runs
+  were stamped a full step early since dp87 was added; they are now
+  stamped half a step early, like rkf78.
+- **Other values.** Template 18 over 14 days: Mean semi-major axis
+  change 6.61592 km before, 6.61587 km after; Eclipse time 7785.0 min
+  before, 7789.0 min after. Template 26: Eclipse
+  time 140.8 min before, 140.7 min after; its thermal hot margins move
+  by less than 0.001 K. The run's `provenance.rng_seeds` lists the new
+  `midStepState_<spacecraft>` model.
+
+Checked with `tests/test_prince_dormand.py`, `tests/test_state_timing.py`,
+`tests/test_golden_outputs.py` (every rkf78 template recorded again) and
+the full suite.
+
 ## 2026-12-20: schema version 16, the Prince-Dormand 8(7) integrator (decisions LRI-1 to LRI-6)
 
 **No number changes for a run with euler, rk2, rkf45 or rkf78** (the

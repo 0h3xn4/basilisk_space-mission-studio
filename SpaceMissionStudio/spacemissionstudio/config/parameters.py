@@ -543,10 +543,10 @@ register(
     Parameter("checks.long_step_prince_dormand_s", 600.0, "[s]",
               "With the Prince-Dormand 8(7) integrator (dp87), a dynamics step longer than this is flagged in "
               "place of checks.long_step_s.",
-              "SpaceMissionStudio's measurement (decision LRI-5, 2026-12-19)",
+              "SpaceMissionStudio's measurement (decision LRI-5, 2026-12-19; measured again 2026-12-20, MSE-1)",
               "Thirty days in a 700 km Sun-synchronous orbit (degree 8, drag, SRP, Sun and Moon) against dp87 at "
-              "10 s: dp87 was 58 m off at 120 s, 479 m at 300 s, 1.4 km at 600 s and 10.9 km at 900 s; rkf78 was "
-              "585 m off at 10 s and 3.5 km at 60 s.", minimum=1.0, maximum=3600.0),
+              "10 s: dp87 was 53 m off at 120 s, 380 m at 300 s, 1.4 km at 600 s and 14.5 km at 900 s; rkf78, "
+              "with the mid-step environment, was 8.6 m off at 60 s.", minimum=1.0, maximum=3600.0),
     Parameter("checks.long_step_rk2_s", 0.03, "[s]",
               "With the rk2 integrator, a dynamics step longer than this is flagged: the fixed-step, second-order "
               "method loses far more per step than rkf45 or rkf78.",
