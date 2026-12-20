@@ -468,7 +468,7 @@ top to bottom:
 | **Run** | Start a run and see the runs of the scenario ([chapter 6](#6-run-a-simulation)) | `Ctrl+3` |
 | **Results** | Read the results of a run ([chapter 7](#7-read-the-results)) | `Ctrl+4` |
 | **Budgets** | The budgets of a spacecraft, without a run ([The budgets of a spacecraft](#the-budgets-of-a-spacecraft)) | `Ctrl+5` |
-| **Attitude** | Each spacecraft's attitude, the pointing budget and the control margins ([The pointing error budget](#the-pointing-error-budget), [Control margins](#control-margins)) | `Ctrl+Shift+3` |
+| **Attitude** | Each spacecraft's attitude: its sections of the spacecraft form, the pointing budget, the control margins, the actuator sizing and the attitude results ([The pointing error budget](#the-pointing-error-budget), [Control margins](#control-margins)) | `Ctrl+Shift+3` |
 | **Comms** | Communications: the radio of each spacecraft, the ground stations, the links and the link budget ([The Comms area](#the-comms-area)) | `Ctrl+Shift+5` |
 | **Thermal** | The thermal model of each spacecraft and the thermal analysis ([Thermal analysis](#thermal-analysis)) | `Ctrl+8` |
 | **Software** | The flight software: its export and the SIL runs ([chapter 16](#16-flight-software-and-software-in-the-loop)) | `Ctrl+9` |
@@ -3943,9 +3943,17 @@ far the spacecraft can point from its target and with what probability:
 The **Overview** of the **Attitude** area (`Ctrl+Shift+3`) shows each
 spacecraft's guidance mode, actuators, sensors and pointing budget status. **Open pointing budget**
 opens the budget of the spacecraft that you pick. **Edit attitude
-control** opens its attitude control in the **Scenario** area. **Control
+control** opens its **Attitude** page in the area. **Control
 margins** shows what the attitude gains give and the gain and delay
 margins of the loop ([Control margins](#control-margins)).
+
+The pages **Attitude**, **Sensors and actuators** and **Navigation** are
+the pages of the spacecraft form of the same names. An edit there is an
+edit of the scenario. In **Orbit only** mode, the first two pages offer
+**Switch to Full attitude**. **Actuator sizing** shows the disturbance
+torques of the last run and the momentum that they build up. It also
+sizes the wheels and torque rods for them. **Results** shows the attitude and
+sensor plots, the mode changes, and the sensor blinding of the run.
 
 It needs no run. The ideas are the public ideas of the ECSS control
 performance standard (ECSS-E-ST-60-10C), in the words of this app. Each

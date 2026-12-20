@@ -173,14 +173,14 @@ targets from a CSV or GeoJSON file.
 | Export the model as .obj or glTF | 3D Model... › Export mesh...; palette "Export › 3D model" | [3D model](../user-manual/3d-model.md) | `tests/gui/test_export_files.py` | OK |
 | IDM-CIC import | 3D Model... › Import IDM-CIC model... | [IDM-CIC](../user-manual/idm-cic.md) | `tests/gui/test_idm_import_dialog.py` | OK |
 | Design checks | Analyses › Design Checks (`analyses.design_checks`); **Spacecraft model › Design checks** | [§15](../../USER_MANUAL.md#analyses-built-on-the-3d-model) | `tests/gui/test_design_checks_page.py` | OK |
-| Model analyses (shading, exposure, brightness, ...) | **3D model** › Model analyses; **Results › Model Analyses** after a run | [Model analyses](../user-manual/model-analyses.md) | `tests/gui/test_model_analyses_pages.py` | OK |
+| Model analyses (shading, exposure, brightness, ...) | **3D model** › Model analyses; **Results › Model Analyses** after a run; the disturbance torques and the actuator sizing in **Attitude › Actuator sizing**, the sensor blinding in **Attitude › Results** | [Model analyses](../user-manual/model-analyses.md) | `tests/gui/test_model_analyses_pages.py` | OK |
 
 ## Budgets
 
 | Feature | GUI path | Manual | Test | Status |
 |---|---|---|---|---|
 | The Budgets area | Go › Go to Budgets (`go.budgets`, `Ctrl+5`) | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
-| The attitude area: each spacecraft's attitude, the pointing budget, the control margins | Go › Go to Attitude and pointing (`go.attitude`, `Ctrl+Shift+3`) › Overview, Pointing budget, Control margins | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_attitude_workspace.py` | OK |
+| The attitude area: each spacecraft's attitude, the pointing budget, the control margins | Go › Go to Attitude and pointing (`go.attitude`, `Ctrl+Shift+3`) › Overview, Attitude, Sensors and actuators, Navigation, Pointing budget, Control margins, Actuator sizing, Results | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_attitude_workspace.py` | OK |
 | Add an equipment item | Tools › Budgets › Add equipment item (`budgets.add_item`, `Ctrl+Shift+N`); **Spacecraft model › Equipment list** | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
 | Remove an equipment item | Tools › Budgets › Remove equipment item (`budgets.remove_item`, `Ctrl+Del`) | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
 | Copy a budget as CSV | Tools › Budgets › Copy as CSV (`budgets.copy_csv`, `Ctrl+Shift+C`) | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
@@ -384,7 +384,7 @@ result in another way. No command is CLI only (FA-15).
 | `check-design` | `--spacecraft` `--samples` `--explain` `--out` `--tables` | **Spacecraft model › Design checks**: Check, Save...; each finding's rule; the samples are the parameter in **Scenario › Assumptions** | `tests/test_design_checks.py` | OK |
 | `budgets` | `--spacecraft` `--csv` `--explain` `--pointing` `--run` `--store` | **Budgets › Power**; **Spacecraft model › Mass budget**; **Attitude › Pointing budget**; Copy as CSV; the findings with their rules; **Measured from Run N** (the last run; `--run` reads a saved run, `--store` the run store) | `tests/test_budgets_import_and_cli.py` | OK |
 | `wheel-jitter` | `--spacecraft` `--run` `--speed` `--spectrum` | **Attitude › Pointing budget › Add Wheel Jitter** (the estimate per wheel; the check run is for the command line, its result is the same within a few per cent) | `tests/test_wheel_jitter.py` | OK |
-| `model-analyses` | `--spacecraft` `--out` `--tables` `--wheel-margin` | **Results › Model Analyses** › Save...; Margin on the cyclic momentum (`--wheel-margin`) | `tests/test_run_analyses.py` | OK |
+| `model-analyses` | `--spacecraft` `--out` `--tables` `--wheel-margin` | **Results › Model Analyses** › Save...; Margin on the cyclic momentum (`--wheel-margin`, also on **Attitude › Actuator sizing**) | `tests/test_run_analyses.py` | OK |
 | `thermal` | `--spacecraft` `--case` `--no-sizing` `--out` `--tables` `--generate` `--replace` `--element-size` `--sweep` `--sensitivity` `--relative` `--monte-carlo` | **Run › Thermal**: the case, Size the heaters, Save..., Studies; Thermal model › Generate from the 3D model | `tests/test_thermal_studies.py` | OK |
 | `plan opportunities` | `--geometry` `--from-run` `--csv` | **Run › Plan** › Plan (Geometry from the last run); the windows on the Timeline and in Export... | `tests/test_operations_opportunities.py` | OK |
 | `plan schedule` | `--geometry` `--from-run` `--seed` `--iterations` `--plan-out` `--out` | **Run › Plan** › Plan, Save plan..., Export...; the seed and iterations are on **Scenario › Operations › Scheduler** | `tests/test_operations_scheduler.py` | OK |

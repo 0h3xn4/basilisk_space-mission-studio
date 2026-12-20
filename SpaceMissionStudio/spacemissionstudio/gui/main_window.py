@@ -82,7 +82,7 @@ from .problem_location import (GROUND_STATION, JSON_VIEW, MISSION_SEQUENCE, OPER
 from .run_worker import MonteCarloWorker, RunWorker
 from .scenario_editor import ScenarioEditorWidget
 from .budget_widget import BudgetWidget
-from .attitude_workspace import AttitudeWorkspace
+from .attitude_workspace import AttitudeWorkspace, install_attitude_wave3
 from .budgets_area import BudgetsViews
 from .design_checks_widget import DesignChecksWidget
 from .model_analyses_widget import ModelAnalysesWidget
@@ -586,6 +586,9 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.model_analyses_scroll.setWidgetResizable(True)
         self.model_analyses_scroll.setWidget(self.model_analyses_widget)
         self.model_analyses_scroll.hide()
+        # The subject workspaces' parts of the model analyses (workspaces review wave 3: Attitude › Actuator
+        # sizing, ...): each a ModelAnalysesWidget of its own tables, fed the same run (_set_model_analyses_tab).
+        self.model_analyses_views: list = []
         # Added after a run with two or more spacecraft, removed otherwise (proximity operations, I42-13).
         self.relative_motion_widget = RelativeMotionWidget(self)
         self.relative_motion_widget.set_time_cursor(self.time_cursor)
@@ -1369,6 +1372,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.add_workspace_area("model", self.model_workspace)
         self.shell.area_changed.connect(self.model_workspace.refresh_if_stale)  # its pages filled when shown (M-1)
         self.add_workspace_area("attitude", self.attitude_workspace)  # slice A-1
+        install_attitude_wave3(self)  # its borrowed sections, Actuator sizing and Results (A-2 to A-4)
         self.attitude_workspace.tree.currentItemChanged.connect(self._refresh_breadcrumbs)
         self.shell.area_changed.connect(self.attitude_workspace.refresh_if_stale)  # filled when shown
         add_power_area(self)  # the Power area on the rail (workspaces review P-1)
@@ -2054,8 +2058,9 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
 
     def _open_attitude_control(self, name: str) -> None:
         """Attitude › Overview's Edit attitude control: spacecraft ``name``'s
-        guidance mode in the Scenario area, its section shown."""
-        self._open_field(f"spacecraft[{name}].fsw_mode")
+        Attitude section, borrowed under Attitude › Attitude (slice A-2)."""
+        self.shell.show_area("attitude")
+        self.attitude_workspace.show_attitude(name)
 
     def _on_budgets_edited(self, spacecraft: str, section) -> None:
         """An edit on an equipment list or a pointing budget: into the
@@ -2621,6 +2626,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         """Results › Model Analyses, while the run shown asked for some."""
         wanted = ModelAnalysesWidget.has_analyses(scenario) and result is not None
         index = self.results_views.indexOf(self.model_analyses_scroll)
+        for view in self.model_analyses_views:  # each computes its part when it shows
+            view.set_run(scenario if wanted else None, result if wanted else None, self._scenario_dir())
         if wanted:
             self.model_analyses_widget.set_run(scenario, result, self._scenario_dir())
             if index < 0:

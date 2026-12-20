@@ -119,3 +119,34 @@ def test_the_spacecraft_editor_keeps_the_model_analyses(qtbot):
     empty = ModelAnalysesGroup(None)
     qtbot.addWidget(empty)
     assert not empty.isChecked() and not empty.switches["array_shading"].isChecked()
+
+
+@pytest.mark.slow
+def test_a_workspace_shows_its_part_of_the_analyses_once_shown(qtbot):
+    """Workspaces review wave 3: Attitude › Actuator sizing shows the
+    disturbance torques with the momentum and the sizing only, Attitude ›
+    Results › Sensor blinding the blinding table only; a lazy part computes
+    nothing until it shows."""
+    from spacemissionstudio.engine.service import SimulationService
+
+    scenario = _scenario()
+    scenario.sim_settings.duration_days = 0.01  # [day]
+    sc = scenario.spacecraft[0]
+    sc.sensors[0].mount = MountConfig(part="star tracker", position_m=[0.0, 0.0, 0.125], boresight=[0.0, 0.0, 1.0],
+                                      field_of_view_deg=20.0, exclusion_sun_deg=30.0)
+    sc.model_analyses = ModelAnalysesConfig(disturbance_torques=True, sensor_blinding=True)
+    result = SimulationService(scenario).run()
+    sizing = ModelAnalysesWidget(tables=("disturbance_torques",), sizing=True, lazy=True)
+    blinding = ModelAnalysesWidget(tables=("blinding",), sizing=False, lazy=True)
+    for page in (sizing, blinding):
+        qtbot.addWidget(page)
+        page.set_run(scenario, result)
+        assert page.report is None  # hidden: nothing computed yet
+    assert set(sizing.groups) == {"disturbance_torques"} and set(blinding.groups) == {"blinding"}
+    sizing.show()
+    blinding.show()
+    assert sizing.report is not None and blinding.report is not None
+    assert sizing.tables["disturbance_torques"].row_count() == 5
+    assert sizing.momentum_table.isVisibleTo(sizing) and sizing.sizing_group.isVisibleTo(sizing)
+    assert blinding.groups["blinding"].isVisibleTo(blinding)
+    assert not blinding.momentum_table.isVisibleTo(blinding) and not blinding.sizing_group.isVisibleTo(blinding)
