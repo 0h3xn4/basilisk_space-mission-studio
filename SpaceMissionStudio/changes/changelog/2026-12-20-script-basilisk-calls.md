@@ -5,7 +5,10 @@
   **File › Export script...** has a new function `build_basilisk()`: the
   calls that the app makes to build the simulation. This first slice
   shows the process, the tasks, the spacecraft objects and their
-  integrators with their tolerances; the next slices add the rest. A
+  integrators with their tolerances (TR-R3-06), and the hub's mass
+  properties and initial state, the gravity bodies with a
+  spherical-harmonics field or a polyhedron, and the SPICE interface
+  (TR-R3-07); the next slices add the rest. A
   value comes from `SCENARIO` or `PARAMETERS` where the build journal
   names its source, else it is a literal with a comment that names the
   source. Before the run, the script builds with these calls and

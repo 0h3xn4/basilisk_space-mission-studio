@@ -51,14 +51,54 @@ from dataclasses import dataclass, field
 
 from . import build_journal
 
-# The journal entries that the calls show, as (module class, attribute);
-# a task is the class "". The check compares each of them (TR-R3-06 on).
-SHOWN = frozenset({
-    ("", "TaskData.TaskPeriod"),
-    ("Spacecraft", "integrator"),
-    ("Spacecraft", "integrator.relTol"),
-    ("Spacecraft", "integrator.absTol"),
-})
+# The journal entries that the calls show, by module class (a task and a
+# gravity body have the class ""): each attribute, or ``ALL`` for every
+# entry of the class. The check compares each of them (TR-R3-06 on).
+ALL = "*"
+SHOWN = {
+    "": frozenset({"TaskData.TaskPeriod", "planetName", "mu", "radEquator", "displayName", "isCentralBody",
+                   "gravityModel", "gravityModel.maxDeg", "gravityModel.cBar", "gravityModel.sBar",
+                   "gravityModel.radEquator", "gravityModel.muBody", "usePolyhedralGravityModel"}),
+    "Spacecraft": frozenset({"integrator", "integrator.relTol", "integrator.absTol", "hub.mHub",
+                             "hub.IHubPntBc_B", "hub.r_BcB_B", "hub.sigma_BNInit", "hub.omega_BN_BInit",
+                             "hub.r_CN_NInit", "hub.v_CN_NInit", "gravField.gravBodies"}),
+    "SpiceInterface": frozenset({"UTCCalInit", "planetNames", "SPICEDataPath", "SPICELoaded", "epochInMsg",
+                                 "zeroBase", "loadSpiceKernel"}),
+}
+
+# Entries that the calls show but whose value Basilisk cannot give back
+# (a method that loads, a file read into a matrix): the check counts them
+# as shown and compares nothing. Each is (class, attribute, a text the
+# detail holds or "").
+UNREAD = (
+    ("", "gravityModel.cBar", ""),
+    ("", "gravityModel.sBar", ""),
+    ("", "usePolyhedralGravityModel", ""),
+    ("SpiceInterface", "epochInMsg", ""),
+    ("SpiceInterface", "planetNames", ""),
+    ("SpiceInterface", "loadSpiceKernel", ""),
+)
+
+# The SPICE kernels that the calls load: the default ones (with the
+# interface) and a small body's. The installed Earth orientation files
+# come with TR-R3-08.
+_SHOWN_KERNELS = ("engine.kernels.DEFAULT_KERNELS", "engine.small_bodies")
+
+
+def is_shown(entry) -> bool:
+    """Whether the calls show the journal ``entry`` (:data:`SHOWN`)."""
+    attributes = SHOWN.get(entry.module_class)
+    if attributes is None:
+        return False
+    if entry.module_class == "SpiceInterface" and entry.attribute == "loadSpiceKernel":
+        return any(text in entry.detail for text in _SHOWN_KERNELS)
+    return attributes is ALL or entry.attribute in attributes
+
+
+def _unread(entry) -> bool:
+    return any(entry.module_class == cls and entry.attribute == attribute and text in entry.detail
+               for cls, attribute, text in UNREAD)
+
 
 # The integrator class names of ``svIntegrators`` the calls can create.
 _BASILISK_INTEGRATORS = ("svIntegratorEuler", "svIntegratorRK2", "svIntegratorRKF45", "svIntegratorRKF78")
@@ -171,6 +211,41 @@ def _sec2nano(seconds) -> int | None:
     return int(seconds * 1e9 + 0.5)
 
 
+def _is_matrix_of(flat, matrix) -> bool:
+    """``matrix`` is the 3 x 3 rows of the 9 numbers ``flat``, as
+    Basilisk's ``simHelpers.np2EigenMatrix3d`` makes them."""
+    return (isinstance(flat, list) and len(flat) == 9 and not any(isinstance(x, list) for x in flat)
+            and isinstance(matrix, list) and len(matrix) == 3
+            and _same([list(flat[0:3]), list(flat[3:6]), list(flat[6:9])], matrix))
+
+
+# Unit conversions the app makes from a field to the value it sets: the
+# code (``{code}`` is the field) and the same conversion in Python. A
+# conversion is used only where it gives the journal's value exactly.
+_CONVERSIONS = (
+    ("{x} * 1000.0", lambda value: value * 1000.0),
+    ("math.radians({x})", math.radians),
+    ("{x} * 86400.0", lambda value: value * 86400.0),
+    ("{x} / 1000.0", lambda value: value / 1000.0),
+)
+
+
+def _converts(found, expected, convert) -> bool:
+    """``convert`` of ``found`` (a number, or each number of a list) is
+    exactly ``expected``."""
+    try:
+        if isinstance(found, list):
+            if not isinstance(expected, list) or len(found) != len(expected) or not found:
+                return False
+            return all(not isinstance(x, bool) and isinstance(x, (int, float)) and convert(x) == y
+                       for x, y in zip(found, expected, strict=True))
+        if isinstance(found, bool) or not isinstance(found, (int, float)) or isinstance(expected, bool):
+            return False
+        return isinstance(expected, (int, float)) and convert(found) == expected
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
 @dataclass(frozen=True)
 class Value:
     """The code of a value in the calls and its comment."""
@@ -210,6 +285,13 @@ def value_of(entry, data: dict, parameters: dict) -> Value:
                     return Value(code, live_comment, live=True)
                 if entry.unit == "ns" and _sec2nano(found) == entry.value:
                     return Value(f"macros.sec2nano({code})", live_comment, live=True)
+                if _is_matrix_of(found, entry.value):
+                    return Value(f"simHelpers.np2EigenMatrix3d({code})", live_comment, live=True)
+                for template, convert in _CONVERSIONS:
+                    if _converts(found, entry.value, convert):
+                        converted = (f"[{template.format(x='x')} for x in {code}]" if isinstance(found, list)
+                                     else template.format(x=code))
+                        return Value(converted, live_comment, live=True)
     elif entry.source == build_journal.PARAMETER:
         name = _paths(entry.detail)[0] if _paths(entry.detail) else ""
         if name and _parameter_value(name, parameters) is not _MISSING \
@@ -258,76 +340,259 @@ def calls(entries, processes: tuple[Process, ...], data: dict, parameters: dict)
     Basilisk calls of the build (TR-2), from the journal ``entries``, the
     ``processes`` (:func:`layout`) and the values ``data`` (``SCENARIO``)
     and ``parameters`` (``PARAMETERS``). Runs without Basilisk."""
-    imports = {"from Basilisk.utilities import SimulationBaseClass, macros"}
-    body: list[str] = []
-    taken: set[str] = set()
-    modules: dict[str, str] = {}
-    integrators: dict[str, str] = {}
-    task_entries = {entry.module: entry for entry in entries
-                    if entry.module_class == "" and entry.attribute == "TaskData.TaskPeriod"}
+    return _Writer(entries, processes, data, parameters).lines()
 
-    body.append(_line("sim = SimulationBaseClass.SimBaseClass()"))
-    for process in processes:
-        process_name = identifier(process.name, taken)
-        priority = "" if process.priority == -1 else f", {process.priority}"
-        body.append(_line(f"{process_name} = sim.CreateNewProcess({_text(process.name)}{priority})"))
-        for task in process.tasks:
-            entry = task_entries.get(task.name)
-            if entry is not None and entry.value == task.period_ns:
-                value = value_of(entry, data, parameters)
-            else:
-                value = Value(str(task.period_ns), "[ns] the task's period, not in the build journal")
-            task_priority = "" if task.priority == -1 else f", {task.priority}"
-            body.append(_line(f"{process_name}.addTask(sim.CreateNewTask({_text(task.name)}, {value.code})"
-                              f"{task_priority})", value.comment))
 
-    by_module: dict[str, list] = {}
-    for entry in entries:
-        by_module.setdefault(entry.module, []).append(entry)
-    for process in processes:
-        for task in process.tasks:
-            for model in task.models:
-                if model.class_name != "Spacecraft" or model.tag in modules:
-                    continue
-                name = identifier(model.tag, taken)
-                modules[model.tag] = name
-                imports.add("from Basilisk.simulation import spacecraft")
-                body += ["", _line(f"# The spacecraft {model.tag!r}."),
-                         _line(f"{name} = spacecraft.Spacecraft()"),
-                         _line(f"{name}.ModelTag = {_text(model.tag)}")]
-                lines, imported = _integrator_calls(name, by_module.get(model.tag, []), data, parameters)
-                if lines:
-                    integrators[model.tag] = f"{name}_integrator"
-                body += lines
-                imports |= imported
-                body.append(_line(f"sim.AddModelToTask({_text(task.name)}, {name}, {model.priority})"))
+class _Writer:
+    """Writes ``build_basilisk()``: the processes and tasks, the gravity
+    bodies, then each module that the calls show, in the order the app
+    adds them to their tasks."""
 
-    body += ["",
-             _line("return script_calls.Built(sim, modules={" + ", ".join(
-                 f"{_text(tag)}: {name}" for tag, name in modules.items()) + "},"),
-             _line("                          integrators={" + ", ".join(
-                 f"{_text(tag)}: {name}" for tag, name in integrators.items()) + "})")]
-    head = [
-        "def build_basilisk():",
-        '    """The Basilisk simulation of the values above, in the calls that the app\'s',
-        "    build makes (TR-2). A value comes from SCENARIO or PARAMETERS where the",
-        "    build journal names its source; a literal has a comment with its source.",
-        "    The parts that these calls do not show yet are left to the app:",
-        '    script_calls.check_build lists them."""',
-    ]
-    imports.add("from spacemissionstudio.engine import script_calls")
-    basilisk = _import_lines(name for name in imports if name.startswith("from Basilisk"))
-    own = _import_lines(name for name in imports if not name.startswith("from Basilisk"))
-    return head + ["    " + line for line in basilisk] + [""] + ["    " + line for line in own] + [""] + body
+    def __init__(self, entries, processes, data: dict, parameters: dict):
+        self.entries = list(entries)
+        self.processes = processes
+        self.data = data
+        self.parameters = parameters
+        self.imports: set[str] = {"from Basilisk.utilities import SimulationBaseClass, macros"}
+        self.body: list[str] = []
+        self.taken: set[str] = set()
+        self.modules: dict[str, str] = {}  # tag -> Python name
+        self.integrators: dict[str, str] = {}
+        self.needs_scenario = False
+        self.by_module: dict[str, dict[str, object]] = {}
+        self.all_by_module: dict[str, list] = {}
+        for entry in self.entries:
+            self.by_module.setdefault(entry.module, {})[entry.attribute] = entry  # the last one holds
+            self.all_by_module.setdefault(entry.module, []).append(entry)
+
+    # -- helpers --
+
+    def value(self, entry) -> Value:
+        """The code of ``entry``'s value, with the imports it needs."""
+        value = value_of(entry, self.data, self.parameters)
+        if "simHelpers." in value.code:
+            self.imports.add("from Basilisk.utilities import simHelpers")
+        if "math." in value.code:
+            self.imports.add("import math")
+        if "macros." in value.code:
+            self.imports.add("from Basilisk.utilities import macros")
+        return value
+
+    def emit(self, code: str, comment: str = "") -> None:
+        self.body.append(_line(code, comment))
+
+    def assign(self, name: str, entry) -> None:
+        """``name.<attribute> = <value>`` for a plain journal entry."""
+        value = self.value(entry)
+        self.emit(f"{name}.{entry.attribute} = {value.code}", value.comment)
+
+    # -- the parts --
+
+    def lines(self) -> list[str]:
+        self.emit("sim = SimulationBaseClass.SimBaseClass()")
+        self._processes()
+        self._gravity()
+        for process in self.processes:
+            for task in process.tasks:
+                for model in task.models:
+                    if model.tag in self.modules:
+                        continue
+                    writer = _MODULE_WRITERS.get(model.class_name)
+                    if writer is not None:
+                        writer(self, model, task)
+        return self._head() + self.body + self._tail()
+
+    def _processes(self) -> None:
+        task_entries = {entry.module: entry for entry in self.entries
+                        if entry.module_class == "" and entry.attribute == "TaskData.TaskPeriod"}
+        for process in self.processes:
+            process_name = identifier(process.name, self.taken)
+            priority = "" if process.priority == -1 else f", {process.priority}"
+            self.emit(f"{process_name} = sim.CreateNewProcess({_text(process.name)}{priority})")
+            for task in process.tasks:
+                entry = task_entries.get(task.name)
+                if entry is not None and entry.value == task.period_ns:
+                    value = self.value(entry)
+                else:
+                    value = Value(str(task.period_ns), "[ns] the task's period, not in the build journal")
+                task_priority = "" if task.priority == -1 else f", {task.priority}"
+                self.emit(f"{process_name}.addTask(sim.CreateNewTask({_text(task.name)}, {value.code})"
+                          f"{task_priority})", value.comment)
+
+    def _gravity(self) -> None:
+        """The gravity bodies of ``gravBodyFactory`` (TR-R3-07): a small body
+        as a custom body, the others by name; the central body; its
+        spherical-harmonics field or polyhedron."""
+        bodies = [tag for tag in self.by_module if tag.startswith(_GRAVITY_PREFIX)]
+        if not bodies:
+            return
+        self.imports.add("from Basilisk.utilities import simIncludeGravBody")
+        names = [tag.removeprefix(_GRAVITY_PREFIX) for tag in bodies]
+        self.body += ["", _line("# The gravity bodies (Basilisk's gravBodyFactory).")]
+        self.emit("grav_factory = simIncludeGravBody.gravBodyFactory()")
+        small = [name for name in names if self.by_module[_GRAVITY_PREFIX + name]["mu"].source
+                 == build_journal.ENGINE_DEFAULT]
+        if small:
+            name = small[0]
+            self.imports.add("from spacemissionstudio.engine import small_bodies")
+            self.emit(f"small_body = small_bodies.body({_text(name)})", "engine.small_bodies: GM, radius, frame")
+            self.emit("grav_bodies = {small_body.name: grav_factory.createCustomGravObject(")
+            self.emit("    small_body.name, mu=small_body.gm_m3_s2, radEquator=small_body.mean_radius_m,")
+            self.emit("    planetFrame=small_body.frame)}")
+            rest = [other for other in names if other != name]
+            if rest:
+                self.emit(f"grav_bodies.update(grav_factory.createBodies({_list(rest)}))")
+        else:
+            self.emit(f"grav_bodies = grav_factory.createBodies({_list(names)})",
+                      "gravity.central_body, gravity.third_body_perturbers")
+        for name in names:
+            tag = _GRAVITY_PREFIX + name
+            entries = self.by_module[tag]
+            variable = identifier(f"{name}_body", self.taken)
+            self.modules[tag] = variable
+            self.emit(f"{variable} = grav_bodies[{_text(name)}]")
+            central = entries.get("isCentralBody")
+            if central is not None and central.source == build_journal.FIELD:
+                self.emit(f"{variable}.isCentralBody = True", central.detail)
+            polyhedron = entries.get("usePolyhedralGravityModel")
+            if polyhedron is not None:
+                self.emit(f"{variable}.usePolyhedralGravityModel(str(small_bodies.shape_path(small_body)))",
+                          "gravity.polyhedral_gravity: the shape model of engine.small_bodies")
+            degree = entries.get("gravityModel.maxDeg")
+            if degree is not None:
+                self.imports.add("from spacemissionstudio.engine import gravity_field")
+                value = self.value(degree)
+                self.emit(f"gravity_field.attach({variable}, {_text(name)}, {value.code})",
+                          "engine.gravity_field: the spherical-harmonics model and its coefficients")
+
+    def _head(self) -> list[str]:
+        head = [
+            "def build_basilisk():",
+            '    """The Basilisk simulation of the values above, in the calls that the app\'s',
+            "    build makes (TR-2). A value comes from SCENARIO or PARAMETERS where the",
+            "    build journal names its source; a literal has a comment with its source.",
+            "    The parts that these calls do not show yet are left to the app:",
+            '    script_calls.check_build lists them."""',
+        ]
+        self.imports.add("from spacemissionstudio.engine import script_calls")
+        basilisk = _import_lines(line for line in self.imports if line.startswith("from Basilisk"))
+        own = _import_lines(line for line in self.imports if not line.startswith("from Basilisk"))
+        lines = head + ["    " + line for line in basilisk] + [""] + ["    " + line for line in own] + [""]
+        if self.needs_scenario:
+            lines += [_line("scenario = scenario_from_values()", "the values as the app reads them"), ""]
+        return lines
+
+    def _tail(self) -> list[str]:
+        return ["",
+                _line("return script_calls.Built(sim, modules={" + ", ".join(
+                    f"{_text(tag)}: {name}" for tag, name in self.modules.items()) + "},"),
+                _line("                          integrators={" + ", ".join(
+                    f"{_text(tag)}: {name}" for tag, name in self.integrators.items()) + "})")]
+
+
+_GRAVITY_PREFIX = "gravBody."
+
+
+def _list(names: list[str]) -> str:
+    return "[" + ", ".join(_text(name) for name in names) + "]"
+
+
+def _spacecraft(writer: _Writer, model: Model, task: Task) -> None:
+    """A spacecraft (TR-R3-06, TR-R3-07): the hub's mass properties and
+    initial state, the integrator, the gravity bodies."""
+    name = identifier(model.tag, writer.taken)
+    writer.modules[model.tag] = name
+    writer.imports.add("from Basilisk.simulation import spacecraft")
+    entries = writer.by_module.get(model.tag, {})
+    writer.body += ["", _line(f"# The spacecraft {model.tag!r}.")]
+    writer.emit(f"{name} = spacecraft.Spacecraft()")
+    writer.emit(f"{name}.ModelTag = {_text(model.tag)}")
+    index = _spacecraft_index(entries)
+    for attribute in _HUB:
+        entry = entries.get(attribute)
+        if entry is None:
+            continue
+        value = writer.value(entry)
+        if not value.live and attribute == "hub.mHub" and index is not None:
+            writer.imports.add("from spacemissionstudio.engine import solar_arrays")
+            writer.needs_scenario = True
+            value = Value(f"solar_arrays.hub_mass_kg(scenario.spacecraft[{index}])", f"[kg] {entry.detail}", True)
+        writer.emit(f"{name}.{attribute} = {value.code}", value.comment)
+    if "hub.r_CN_NInit" in entries and index is not None:
+        writer.needs_scenario = True
+        central = next((tag for tag, body in writer.by_module.items() if tag.startswith(_GRAVITY_PREFIX)
+                        and getattr(body.get("isCentralBody"), "value", False) is True), None)
+        mu = f"{writer.modules[central]}.mu" if central in writer.modules else "None"
+        writer.emit(f"r_N, v_N = script_calls.initial_state(scenario, {index}, {mu})",
+                    entries["hub.r_CN_NInit"].detail)
+        writer.emit(f"{name}.hub.r_CN_NInit = r_N", "[m]")
+        writer.emit(f"{name}.hub.v_CN_NInit = v_N", "[m/s]")
+    lines, imported = _integrator_calls(name, list(entries.values()), writer.data, writer.parameters)
+    if lines:
+        writer.integrators[model.tag] = f"{name}_integrator"
+    writer.body += lines
+    writer.imports |= imported
+    if "gravField.gravBodies" in entries:
+        writer.emit(f"grav_factory.addBodiesTo({name})", entries["gravField.gravBodies"].detail)
+    writer.emit(f"sim.AddModelToTask({_text(task.name)}, {name}, {model.priority})")
+
+
+# The hub attributes, in the order the app sets them.
+_HUB = ("hub.mHub", "hub.IHubPntBc_B", "hub.r_BcB_B", "hub.sigma_BNInit", "hub.omega_BN_BInit")
+
+
+def _spacecraft_index(entries: dict) -> int | None:
+    """The spacecraft's index in ``SCENARIO["spacecraft"]``, from its
+    journal's field paths."""
+    for entry in entries.values():
+        match = re.match(r"spacecraft\[(\d+)\]", entry.detail or "")
+        if match:
+            return int(match.group(1))
+    return None
+
+
+def _spice(writer: _Writer, model: Model, task: Task) -> None:
+    """The SPICE interface (TR-R3-07): made by the factory with the cached
+    kernels, an epoch string from the scenario epoch, a small body's
+    ephemeris, the central body as the origin."""
+    name = identifier("spice", writer.taken)
+    writer.modules[model.tag] = name
+    entries = writer.by_module.get(model.tag, {})
+    writer.imports.add("from spacemissionstudio.engine import kernels, time_system")
+    writer.body += ["", _line("# The SPICE interface: the planet states and the epoch.")]
+    writer.emit(f"{name} = kernels.build_spice_interface(", "gravBodyFactory.createSpiceInterface with the "
+                "cached kernels")
+    writer.emit('    grav_factory, time_system.utc_iso_to_spice_string(SCENARIO["epoch_utc"]), epoch_in_msg=True)')
+    for entry in writer.all_by_module.get(model.tag, []):
+        if entry.attribute == "loadSpiceKernel" and "engine.small_bodies" in entry.detail:
+            writer.emit("small_body_spk = Path(small_bodies.installed(small_body.name).path)", entry.detail)
+            writer.emit(f"{name}.loadSpiceKernel(small_body_spk.name, str(small_body_spk.parent) + os.sep)")
+            writer.imports.add("from pathlib import Path")
+            writer.imports.add("import os")
+    zero = entries.get("zeroBase")
+    if zero is not None:
+        writer.assign(name, zero)
+    writer.emit(f"sim.AddModelToTask({_text(task.name)}, {name}, {model.priority})")
+
+
+_MODULE_WRITERS = {
+    "Spacecraft": _spacecraft,
+    "SpiceInterface": _spice,
+}
 
 
 def _import_lines(imports) -> list[str]:
-    """``from X import a`` lines joined per module, sorted."""
+    """``from X import a`` lines joined per module, sorted; ``import X``
+    lines first."""
+    imports = list(imports)
+    plain = sorted(line for line in imports if line.startswith("import "))
     names: dict[str, set[str]] = {}
     for line in imports:
+        if line.startswith("import "):
+            continue
         module, _, imported = line.removeprefix("from ").partition(" import ")
         names.setdefault(module, set()).update(part.strip() for part in imported.split(","))
-    return [f"from {module} import {', '.join(sorted(names[module]))}" for module in sorted(names)]
+    return plain + [f"from {module} import {', '.join(sorted(names[module]))}" for module in sorted(names)]
 
 
 def _integrator_calls(name: str, entries, data: dict, parameters: dict) -> tuple[list[str], set[str]]:
@@ -400,6 +665,7 @@ class CheckReport:
     calls do not show yet, with their modules."""
 
     checked: int = 0
+    unread: int = 0
     differences: list[str] = field(default_factory=list)
     not_shown: int = 0
     modules_not_shown: list[str] = field(default_factory=list)
@@ -415,10 +681,24 @@ class CheckReport:
                     f"{len(self.differences)} place(s).")
         else:
             head = f"The Basilisk calls of the script match the app's build: {self.checked} values checked."
+            if self.unread:
+                head += f" {self.unread} calls cannot be read back and were not compared."
         if self.not_shown:
             head += (f" The app builds {self.not_shown} more values of {len(self.modules_not_shown)} module(s) "
                      "that the calls do not show yet.")
         return head
+
+
+def initial_state(scenario, index: int, mu) -> tuple[list, list]:
+    """The initial position and velocity [m, m/s] of the ``index``-th
+    spacecraft of ``scenario``, as the app's build gives them from its
+    orbit (``engine.service``): classical or equinoctial elements with the
+    central body's ``mu`` [m^3/s^2], a state vector, a TLE propagated to
+    the epoch, a libration-point orbit."""
+    from .service import _orbit_ic_to_rv
+
+    r_N, v_N = _orbit_ic_to_rv(mu, scenario.spacecraft[index].orbit, scenario.epoch_utc)
+    return r_N, v_N
 
 
 def app_build(scenario, base_dir=None):
@@ -444,9 +724,12 @@ def check_build(built: Built, scenario, base_dir=None, service=None) -> CheckRep
     script_tasks = {task.Name: task for task in built.sim.TaskList}
     not_shown: dict[str, None] = {}
     for entry in service.journal.entries:
-        if (entry.module_class, entry.attribute) not in SHOWN:
+        if not is_shown(entry):
             report.not_shown += 1
             not_shown[entry.module] = None
+            continue
+        if _unread(entry):
+            report.unread += 1
             continue
         report.checked += 1
         try:
@@ -454,7 +737,7 @@ def check_build(built: Built, scenario, base_dir=None, service=None) -> CheckRep
         except LookupError as error:
             report.differences.append(f"{entry.module} {entry.attribute}: {error}")
             continue
-        if not _same(build_journal._plain(found), entry.value):
+        if not _same(_flat(build_journal._plain(found), entry.value), entry.value):
             report.differences.append(f"{entry.module} {entry.attribute}: the script sets {found!r}, "
                                       f"the app {entry.value!r} ({entry.detail})")
     report.modules_not_shown = list(not_shown)
@@ -485,7 +768,7 @@ def _compare_layout(app: tuple[Process, ...], script: tuple[Process, ...], tags:
 
 def _read(entry, built: Built, tasks: dict):
     """The value of ``entry``'s attribute in the script's build."""
-    if entry.module_class == "":
+    if entry.module_class == "" and not entry.module.startswith(_GRAVITY_PREFIX):
         task = tasks.get(entry.module)
         if task is None:
             raise LookupError("the script makes no such task")
@@ -507,7 +790,24 @@ def _read(entry, built: Built, tasks: dict):
     module = built.modules.get(entry.module)
     if module is None:
         raise LookupError("the script makes no such module")
+    if entry.attribute == "gravField.gravBodies":
+        tags = {_path(body, "planetName"): tag for tag, body in built.modules.items()
+                if tag.startswith(_GRAVITY_PREFIX)}
+        return [tags.get(body.planetName, body.planetName) for body in module.gravField.gravBodies]
+    if entry.attribute == "gravityModel":
+        return type(module.gravityModel).__name__
     return _path(module, entry.attribute)
+
+
+def _flat(found, expected):
+    """``found`` as a flat list when it is a column (``[[x], [y], [z]]``)
+    and the journal holds a flat list (the build sets vectors as
+    columns); else ``found``."""
+    if (isinstance(found, list) and isinstance(expected, list) and found
+            and all(isinstance(item, list) and len(item) == 1 for item in found)
+            and not any(isinstance(item, list) for item in expected)):
+        return [item[0] for item in found]
+    return found
 
 
 def _path(obj, attribute: str):

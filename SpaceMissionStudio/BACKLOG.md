@@ -14,13 +14,6 @@ of the owner. A slice runs only when each slice in its "After:" is in
 
 About 170 hours. The script shows the Basilisk calls (TR-2), reproduces the run within 1e-6 (TR-3), and refuses custom code outside its marked blocks (TR-5).
 
-- **TR-R3-07: Basilisk calls: spacecraft and gravity.** About 8 hours.
-  After: TR-R3-06. Goal: Hub, mass properties, gravity bodies and
-  fields, SPICE. Files: `engine/script_export.py`. Tests:
-  `tests/test_script_export.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
 - **TR-R3-08: Basilisk calls: environment and forces.** About 8 hours.
   After: TR-R3-07. Goal: Drag, SRP, eclipse, atmosphere, space weather,
   Earth orientation. Files: `engine/script_export.py`. Tests:
@@ -911,6 +904,13 @@ owner has answered the plan's open questions.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **TR-R3-07: Basilisk calls: spacecraft and gravity.** Done on
+  `claude/project-thread-fo118a` (2026-12-20, decisions TR-120 and
+  TR-121). The hub's mass properties and initial state (through the
+  app's own conversion), the gravity bodies of `gravBodyFactory` with a
+  spherical-harmonics field or a small body's polyhedron, the SPICE
+  interface and a small body's SPK. Tests: `tests/test_script_export.py`.
 
 - **TR-R3-06: Basilisk calls: process, task, integrator.** Done on
   `claude/project-thread-fo118a` (2026-12-20, decisions TR-115 to

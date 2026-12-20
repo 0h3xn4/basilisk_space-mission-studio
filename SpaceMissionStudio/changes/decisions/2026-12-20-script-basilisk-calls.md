@@ -38,3 +38,20 @@
   build journal; their periods are literals with the comment "not in
   the build journal". The check still compares them with the app's
   tasks.
+- **Decision TR-120: the calls use the app's own helpers where the app
+  does.** Where the build calls a SpaceMissionStudio function that
+  wraps Basilisk (`kernels.build_spice_interface`,
+  `gravity_field.attach`, `small_bodies.body`), the calls call the same
+  function, with a comment that names the Basilisk call inside it. A
+  value that the app computes from several fields (the initial state
+  from the orbit, the hub mass from the dry mass, the propellant and
+  the arrays) comes from the app's function on the scenario of the
+  values (`script_calls.initial_state`, `solar_arrays.hub_mass_kg`), so
+  a changed orbit or mass still matches. A unit conversion (km to m,
+  degrees to radians, days to seconds, nine numbers to a matrix) is
+  written out where it gives the journal's value exactly.
+- **Decision TR-121: a value that Basilisk cannot give back is shown,
+  not compared.** A method that loads (`loadSpiceKernel`,
+  `usePolyhedralGravityModel`), a coefficient file read into a matrix
+  and the SPICE planet names have no read-back. The check counts them
+  ("calls cannot be read back") and compares the rest.

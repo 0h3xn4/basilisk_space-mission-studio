@@ -446,3 +446,81 @@ def test_a_build_that_fails_still_gives_the_values_and_says_why(monkeypatch, tmp
         namespace["build_basilisk"]()
     assert namespace["main"]([str(tmp_path / "out")]) == 4
     assert not (tmp_path / "out").exists()
+
+
+# -- TR-R3-07: the Basilisk calls: spacecraft, gravity, SPICE -----------------------
+
+
+def test_the_hub_gravity_and_spice_calls_read_the_values():
+    """The hub's mass properties and attitude are read from SCENARIO, the
+    initial state from the orbit through the app's conversion, the
+    gravity bodies come from Basilisk's gravBodyFactory and the SPICE
+    interface from the factory with the scenario's epoch."""
+    _scenario, text = _script()
+    for call in ('sat_1.hub.mHub = SCENARIO["spacecraft"][0]["dry_mass_kg"]',
+                 'simHelpers.np2EigenMatrix3d(SCENARIO["spacecraft"][0]["inertia_kg_m2"])',
+                 'r_N, v_N = script_calls.initial_state(scenario, 0, earth_body.mu)',
+                 'grav_bodies = grav_factory.createBodies(["earth"])',
+                 "earth_body.isCentralBody = True",
+                 "grav_factory.addBodiesTo(sat_1)",
+                 'time_system.utc_iso_to_spice_string(SCENARIO["epoch_utc"])',
+                 'spice.zeroBase = SCENARIO["gravity"]["central_body"]',
+                 'sim.AddModelToTask("dynTask", spice, 500)'):
+        assert call in text, call
+
+
+def test_a_changed_orbit_mass_and_epoch_go_into_the_calls_and_still_match():
+    """The values that users change most (the orbit, the mass, the epoch)
+    are live in the calls: changed in SCENARIO, the calls still match the
+    app's build of the changed values."""
+    scenario, text = _script()
+    orbit = scenario.to_dict()["spacecraft"][0]["orbit"]
+    sma = orbit["semi_major_axis_km"]
+    changed = text.replace(f'"semi_major_axis_km": {sma!r}', f'"semi_major_axis_km": {sma + 100.0!r}', 1)
+    changed = changed.replace('"dry_mass_kg": 500.0', '"dry_mass_kg": 420.0', 1)
+    changed = changed.replace(f'"epoch_utc": "{scenario.epoch_utc}"', '"epoch_utc": "2031-03-01T00:00:00Z"', 1)
+    assert changed.count("420.0") >= 1 and "2031-03-01" in changed
+    built = _namespace(changed)["build_basilisk"]()
+    assert built.modules["sat-1"].hub.mHub == 420.0
+    report = _check(changed)
+    assert report.ok, report.differences
+
+
+@pytest.mark.parametrize("name, calls", [
+    ("02_elliptical_orbit_with_perturbations", ["gravity_field.attach(earth_body, \"earth\", "]),
+    ("31_eros_landmark_navigation", ["grav_factory.createCustomGravObject(",
+                                     "usePolyhedralGravityModel(str(small_bodies.shape_path(small_body)))",
+                                     "loadSpiceKernel(small_body_spk.name"]),
+])
+def test_a_gravity_field_and_a_small_body_have_their_calls(name, calls, eros_files_if_installed):
+    """A spherical-harmonics field is attached with the app's helper; a
+    small body is a custom gravity body with its polyhedron and its SPK
+    kernel. The check counts the calls it cannot read back."""
+    if name.startswith("31_") and not eros_files_if_installed:
+        pytest.skip("the Eros ephemeris and shape are not installed")
+    path = api.template(name)
+    text = se.export(load_scenario(path), path.parent, path.name)
+    for call in calls:
+        assert call in text, call
+    report = _check(text, path.parent)
+    assert report.ok, report.differences
+    assert report.unread >= 2
+    assert "cannot be read back" in report.summary
+
+
+def test_unit_conversions_and_columns_are_compared_as_the_app_sets_them():
+    """A field in km set in m, in degrees set in radians, a 9-number
+    inertia set as a matrix are live in the calls; a vector that Basilisk
+    gives back as a column compares equal to the journal's flat list."""
+    from spacemissionstudio.engine import build_journal as bj
+    from spacemissionstudio.engine import script_calls as sc
+
+    data = {"a": {"km": [1.5, 2.0], "deg": 30.0, "inertia": [1, 0, 0, 0, 2, 0, 0, 0, 3]}}
+    metres = sc.value_of(bj.Entry("m", "X", "r", [1500.0, 2000.0], bj.FIELD, "a.km (km to m)", "m"), data, {})
+    assert metres.code == '[x * 1000.0 for x in SCENARIO["a"]["km"]]'
+    radians = sc.value_of(bj.Entry("m", "X", "i", math.radians(30.0), bj.FIELD, "a.deg (deg to rad)"), data, {})
+    assert radians.code == 'math.radians(SCENARIO["a"]["deg"])'
+    matrix = sc.value_of(bj.Entry("m", "X", "I", [[1, 0, 0], [0, 2, 0], [0, 0, 3]], bj.FIELD, "a.inertia"), data, {})
+    assert matrix.code == 'simHelpers.np2EigenMatrix3d(SCENARIO["a"]["inertia"])'
+    assert sc._flat([[1.0], [2.0], [3.0]], [1.0, 2.0, 3.0]) == [1.0, 2.0, 3.0]
+    assert sc._flat([[1.0, 0.0], [0.0, 1.0]], [[1.0, 0.0], [0.0, 1.0]]) == [[1.0, 0.0], [0.0, 1.0]]
