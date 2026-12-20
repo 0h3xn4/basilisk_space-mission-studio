@@ -238,10 +238,13 @@ def _migrate_16_to_17(data: dict) -> dict:
     """v16 -> v17: ``sim_settings`` can hold ``environment_task_rate_s``
     and ``fsw_task_rate_s``, the rates of the environment and of the
     attitude flight software (transparency R4, decisions TRATE-1 to
-    TRATE-7), and ``gravity`` can hold ``central_body_order``, the field's
-    order below its degree (decision GO-1). They are new, optional and
-    written only when set; empty means every dynamics step and a full
-    field, as before. A version 16 file has none, and
+    TRATE-7), ``gravity`` can hold ``central_body_order``, the field's
+    order below its degree (decision GO-1), and ``space_weather`` can hold
+    ``atmosphere_table_file`` for the table ``user`` (decision AT-1) and
+    ``constant_density_kg_m3`` for the model ``constant`` (decision AT-2).
+    They are new, optional and written only when set; empty means every
+    dynamics step, a full field and the atmospheres as before. A version
+    16 file has none, and
     nothing else changes: the step only sets the version, as the steps to
     6 to 16 did. Version 17 marks the files that the versions before it
     cannot read."""
