@@ -107,6 +107,7 @@ from .attitude_timeline_editor import AttitudeTimelineEditor
 from .data_handling_editor import GainTableWidget, InstrumentTableWidget
 from .roe_formation_editor import RoeTargetTableWidget
 from .facet_editor import FacetTableWidget
+from .gain_design import GainDesignGroup
 from .solar_array_editor import SolarArrayTableWidget
 from .field_text import field_title, labelled, mode_label
 from .field_paths import tag, tag_fields
@@ -292,7 +293,7 @@ _SECTION_PREFIXES = {"station_keeping": "sk_", "geo_station_keeping": "geo_", "c
                      "constant_thrust": "ct_", "phasing_keeping": "pk_", "roe_formation": "roe_", "momentum_dumping": "md_",
                      "optical_navigation": "on_", "landmark_navigation": "ln_",
                      "magnetic_momentum_management": "mmm_", "fuel_tank": "ft_", "rf_link": "rf_",
-                     "data_handling": "dh_", "budgets": "budgets_"}
+                     "data_handling": "dh_", "budgets": "budgets_", "control_design": "gd_"}
 _FIELD_WIDGETS = {"name": "name_edit", "attitude_timeline": "timeline_editor", "propellant_budget": "budget_group", "inertia_kg_m2": "ixx", "center_of_mass_b_m": "com_x", "sigma_bn_init": "sigma1",
                   "omega_bn_b_init_rad_s": "omega1", "enable_gravity_gradient": "gravity_gradient_check",
                   "facets": "facet_table", "solar_arrays": "solar_array_table", "sensors": "sensor_list",
@@ -494,6 +495,10 @@ _FIELD_PATHS = {
     "magnetic_momentum_management_group": "magnetic_momentum_management",
     "mmm_c_gain": "magnetic_momentum_management.c_gain",
     "navigation_error_group": "navigation_error",
+    "control_design_group": "control_design",
+    "gd_natural_frequency_hz": "control_design.natural_frequency_hz",
+    "gd_damping_ratio": "control_design.damping_ratio",
+    "gd_inertia_axis_combo": "control_design.inertia_axis",
     "fuel_tank_group": "fuel_tank",
     "ft_propellant_mass": "fuel_tank.propellant_mass_kg",
     "ft_max_propellant_mass": "fuel_tank.max_propellant_mass_kg",
@@ -988,6 +993,15 @@ class SpacecraftEditorDialog(QDialog):
         for box in (self.ixx, self.iyy, self.izz):
             box.valueChanged.connect(self._show_default_gains)
         self._show_default_gains()
+        # K and P from a bandwidth and a damping ratio (42 review I42-02 step 2, decision GD-1), above the gains.
+        self.control_design_group = GainDesignGroup(config.control_design if config else None,
+                                                    self.control_param_form, self._inertia_from_form)
+        self.gd_natural_frequency_hz = self.control_design_group.frequency_spin
+        self.gd_damping_ratio = self.control_design_group.damping_spin
+        self.gd_inertia_axis_combo = self.control_design_group.axis_combo
+        for box in (self.ixx, self.iyy, self.izz):
+            box.valueChanged.connect(self.control_design_group.inertia_changed)
+        layout.addWidget(self.control_design_group)
         layout.addWidget(self.control_group)
 
         attitude_group = QGroupBox("Initial attitude / body rate")
@@ -2488,6 +2502,7 @@ class SpacecraftEditorDialog(QDialog):
             fsw_params=fsw_params,
             attitude_timeline=attitude_timeline,
             control_params=self._form_params(self.control_param_form, "Control gains"),
+            control_design=self.control_design_group.to_config(),
             power=power,
             comms_pointing=comms_pointing,
             rf_link=self._rf_link_to_dataclass(),

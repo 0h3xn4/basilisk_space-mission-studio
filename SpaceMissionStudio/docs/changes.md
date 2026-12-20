@@ -17,12 +17,12 @@ case; and how it was checked.
 
 Newest first.
 
-## 2026-12-20: schema version 15, the Prince-Dormand 8(7) integrator (decisions LRI-1 to LRI-6)
+## 2026-12-20: schema version 16, the Prince-Dormand 8(7) integrator (decisions LRI-1 to LRI-6)
 
 **No number changes for a run with euler, rk2, rkf45 or rkf78** (the
 golden files of templates 01 to 50 are byte for byte the same: the
 mid-step environment and the exact orientation are built for dp87
-only, decision LRI-2). Schema version 15 adds the value `dp87` of
+only, decision LRI-2). Schema version 16 adds the value `dp87` of
 `sim_settings.integrator`, for orbit-only runs.
 
 - The templates change only on their `schema_version` line. As at
@@ -33,6 +33,23 @@ only, decision LRI-2). Schema version 15 adds the value `dp87` of
   `dynamics.prince_dormand_absolute_tolerance` (1e-8),
   `checks.long_step_prince_dormand_s` (600 s).
 - Checked with `tests/test_prince_dormand.py`, `tests/test_config.py`,
+  `tests/test_golden_outputs.py` and the full suite.
+
+## 2026-12-19: schema version 15, attitude gains from bandwidth and damping (42 review I42-02 step 2, decisions GD-1 to GD-6)
+
+**No number changes.** Schema version 15 adds a spacecraft's optional
+`control_design`, the bandwidth and damping that its gains K and P were
+worked out from, written only when set. The run applies K and P as
+before; no template has a design.
+
+- The templates change only on their `schema_version` line. As at every
+  schema step, that line changes each template's saved text and
+  `scenario_sha256` (`tests/data/scenario_hashes.json` is recorded
+  again, 100 values). The golden files are byte for byte the same.
+- `control_margins.json` adds `design` for a spacecraft with one; a
+  record without a design is as before.
+- Checked with `tests/test_control_design.py`,
+  `tests/gui/test_gain_design.py`, `tests/test_scenario_hashes.py`,
   `tests/test_golden_outputs.py` and the full suite.
 
 ## 2026-12-19: template 32 checks its star tracker for blinding (42 review I42-18, PR #513, decision SKY-8)

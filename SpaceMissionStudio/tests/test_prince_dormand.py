@@ -15,7 +15,7 @@
 #
 #
 """The Prince-Dormand 8(7) integrator for long orbit-only runs
-(``sim_settings.integrator = "dp87"``, schema 15, decisions LRI-1 to
+(``sim_settings.integrator = "dp87"``, schema 16, decisions LRI-1 to
 LRI-6): its table, the scenario rules, its accuracy at long steps against
 Kepler's solution and against a short step, the mid-step environment it
 reads, and that the other integrators build as before."""
@@ -58,17 +58,17 @@ def test_dp87_is_an_integrator_for_orbit_only_runs():
         attitude.validate()
 
 
-def test_the_step_from_14_to_15_only_sets_the_version():
-    """A version 14 file opens as it was; dp87 needs version 15 (LRI-6)."""
+def test_the_step_from_15_to_16_only_sets_the_version():
+    """A version 15 file opens as it was; dp87 needs version 16 (LRI-6)."""
     from spacemissionstudio.schema import migrations
     from spacemissionstudio.schema.base import CURRENT_SCHEMA_VERSION
 
     data = json.loads(scenario_text(_template("01")))
-    data["schema_version"] = 14
-    assert migrations.MIGRATIONS[14](json.loads(json.dumps(data))) == {**data, "schema_version": 15}
+    data["schema_version"] = 15
+    assert migrations.MIGRATIONS[15](json.loads(json.dumps(data))) == {**data, "schema_version": 16}
     changes: list = []
     migrated = migrations.migrate(json.loads(json.dumps(data)), changes)
-    assert changes == [] and migrated["schema_version"] == CURRENT_SCHEMA_VERSION >= 15
+    assert changes == [] and migrated["schema_version"] == CURRENT_SCHEMA_VERSION >= 16
     assert {k: v for k, v in migrated.items() if k != "schema_version"} == \
         {k: v for k, v in data.items() if k != "schema_version"}
 
@@ -79,7 +79,7 @@ def test_a_dp87_scenario_saves_and_opens_with_its_integrator(tmp_path):
     scenario.sim_settings.integrator = "dp87"
     path = tmp_path / "dp87.json"
     path.write_text(scenario_text(scenario), encoding="utf-8")
-    assert json.loads(path.read_text(encoding="utf-8"))["schema_version"] == 15
+    assert json.loads(path.read_text(encoding="utf-8"))["schema_version"] == 16
     assert load_scenario(path).sim_settings.integrator == "dp87"
 
 

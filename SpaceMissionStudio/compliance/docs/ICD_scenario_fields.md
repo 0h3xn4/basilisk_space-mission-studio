@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `15` |  |
+| `schema_version` | int | `16` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -161,6 +161,16 @@ Continuous (always-on), constant-magnitude thrust with a fixed DIRECTION IN A RO
 | `thrust_n` | float | `0.01` | [N] |
 | `isp_s` | float | `1500.0` | [s] |
 | `propellant_kg` | float | `2.0` | [kg] initial propellant mass available |
+
+## ControlDesignConfig
+
+The bandwidth and damping ratio that a spacecraft's attitude gains ``control_params`` K and P were worked out from (42 review I42-02 step 2; schema 15, decision GD-1). K and P stay what the simulation applies: this says where they came from, so the app can show the design and say when the gains no longer match it (the inertia changed, or a gain was typed over). The small-angle loop gives K = 4 I w_n^2 and P = 2 zeta I w_n (``engine.control_gains``), with I the moment of inertia of ``inertia_axis``: the largest, the mean or the smallest of the hub's diagonal. Written only when set.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `natural_frequency_hz` | float | `0.05` | [Hz] the loop's natural frequency (its bandwidth) |
+| `damping_ratio` | float | `0.7` | [-] 1: no overshoot; 0.7: about 5 % overshoot |
+| `inertia_axis` | str | `'largest'` | the "largest", "mean" or "smallest" moment of inertia to design on |
 
 ## DataHandlingConfig
 
@@ -824,7 +834,7 @@ One sensor instance. ``kind`` is one of :data:`SUPPORTED_SENSOR_KINDS` (see the 
 |---|---|---|---|
 | `duration_days` | float | `1.0` |  |
 | `dynamics_task_rate_s` | float | `10.0` |  |
-| `integrator` | str | `'rkf78'` | see SUPPORTED_INTEGRATORS; "dp87" since schema 15 |
+| `integrator` | str | `'rkf78'` | see SUPPORTED_INTEGRATORS; "dp87" since schema 16 |
 | `record_interval_s` | float | `0.0` |  |
 | `seed` | int | `0` |  |
 
@@ -899,6 +909,7 @@ See engine/spaceweather.py and engine/service.py. Real data only (user requireme
 | `fsw_mode` | str / None | `None` |  |
 | `fsw_params` | dict | `{}` |  |
 | `control_params` | dict | `{}` |  |
+| `control_design` | ControlDesignConfig / None | `None` |  |
 | `attitude_timeline` | list | `[]` |  |
 | `power` | PowerConfig / None | `None` |  |
 | `rf_link` | RFLinkConfig / None | `None` |  |

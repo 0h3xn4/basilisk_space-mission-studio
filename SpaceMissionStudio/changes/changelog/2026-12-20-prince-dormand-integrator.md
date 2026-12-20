@@ -1,7 +1,7 @@
 ### Added
 
 - **A Prince-Dormand 8(7) integrator for long orbit-only runs**
-  (`sim_settings.integrator` `dp87`, scenario schema 15). Choose it in
+  (`sim_settings.integrator` `dp87`, scenario schema 16). Choose it in
   Propagation setup for runs of months to ten years. It runs on
   Basilisk's own generic embedded Runge-Kutta class with the
   Prince-Dormand table, takes steps of 300 s to 600 s and keeps the

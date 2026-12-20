@@ -155,6 +155,9 @@ class ControlMargins:
     delay_unstable_steps: int | None = None  # [-] the smallest unstable delay found, or None
     trials: list = field(default_factory=list)
     notes: list = field(default_factory=list)
+    # The bandwidth and damping K and P were worked out from (control_design, decision GD-1), or None.
+    design: object = None
+    design_rows: list = field(default_factory=list)  # control_gains.design_rows: (label, value, unit)
 
     @property
     def predicted_delay_margin_s(self) -> float | None:
@@ -211,7 +214,10 @@ class ControlMargins:
             "low_gain_unstable": self.low_gain_unstable,
             "delay_margin_s": self.delay_margin_s, "delay_unstable_s": self.delay_unstable_s,
             "predicted_delay_margin_s": self.predicted_delay_margin_s,
-            "trials": [t.row() for t in self.trials], "notes": list(self.notes)}
+            "trials": [t.row() for t in self.trials], "notes": list(self.notes),
+            **({"design": {"natural_frequency_hz": self.design.natural_frequency_hz,
+                           "damping_ratio": self.design.damping_ratio, "inertia_axis": self.design.inertia_axis}}
+               if self.design is not None else {})}
 
 
 def predicted_delay_margin(axis: str, gain_k: float, gain_p: float, inertia_kg_m2: float) -> AxisPrediction | None:
@@ -257,6 +263,15 @@ def prepare(scenario, name: str) -> ControlMargins:
     if float(sc.control_params.get("Ki", -1.0)) >= 0.0:
         result.notes.append("integral feedback is on: the predicted delay margin leaves it out")
     result.notes += control_gains.gain_warnings(result.responses, result.step_s)
+    if sc.control_design is not None:  # the design is on the hub's inertia, as the spacecraft form works it out
+        result.design = sc.control_design
+        result.design_rows = control_gains.design_rows(sc.control_design, sc.inertia_kg_m2)
+        stale = control_gains.design_mismatch(sc.control_design, sc.control_params, sc.inertia_kg_m2)
+        if stale:
+            result.notes.append(stale)
+        if sc.solar_arrays:
+            result.notes.append("the design uses the hub's inertia; the solar arrays add to the inertia the flight "
+                                "software sees, so the read-out above, which includes them, is a little slower")
     return result
 
 

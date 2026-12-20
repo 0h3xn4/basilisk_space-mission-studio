@@ -1,4 +1,4 @@
-## Prince-Dormand 8(7) integrator, schema 15 (LRI-1 to LRI-6, 2026-12-20)
+## Prince-Dormand 8(7) integrator, schema 16 (LRI-1 to LRI-6, 2026-12-20)
 
 No test checks less than before.
 

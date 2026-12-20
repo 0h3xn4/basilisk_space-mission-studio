@@ -208,6 +208,11 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
          "The run uses the stored values, not the model's.",
          "Open the model (3D Model... in the app) and press OK to apply it again, run "
          "'spacemissionstudio model --apply', or turn off applying it."),
+    Rule("attitude.design_stale", "A spacecraft's attitude gains K and P must match the bandwidth and damping "
+         "they were worked out from.", "The run applies the stored K and P, so the loop no longer has the bandwidth "
+         "and damping the design shows.",
+         "Open Attitude in the spacecraft's form and press Apply design again, or untick the design to keep the "
+         "gains as they are."),
     Rule("design.fov_obstructed", "A sensor's, camera's or antenna's field of view is clear of the spacecraft's "
          "own parts.", "A part in the field of view blinds a sensor, hides a target or blocks a link in that "
          "direction.", "Move or turn the item or the part, narrow the field of view if the item allows, or accept "

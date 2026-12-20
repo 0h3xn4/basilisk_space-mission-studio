@@ -213,12 +213,24 @@ def _migrate_13_to_14(data: dict) -> dict:
 
 
 def _migrate_14_to_15(data: dict) -> dict:
-    """v14 -> v15: ``sim_settings.integrator`` can be "dp87", the
-    Prince-Dormand 8(7) integrator for long orbit-only runs (decisions
-    LRI-1 to LRI-6). A version 14 file never holds it, and nothing else
-    changes: the step only sets the version, as the steps to 6 to 14 did.
-    Version 15 marks the files that the versions before it cannot read."""
+    """v14 -> v15: a spacecraft can hold ``control_design``, the bandwidth
+    (``natural_frequency_hz``), ``damping_ratio`` and ``inertia_axis``
+    that its attitude gains K and P were worked out from (42 review
+    I42-02 step 2, decision GD-1). It is new, optional and written only
+    when set, so a version 14 file has none, and nothing else changes: the
+    step only sets the version, as the steps to 6 to 14 did. Version 15
+    marks the files that the versions before it cannot read."""
     data["schema_version"] = 15
+    return data
+
+
+def _migrate_15_to_16(data: dict) -> dict:
+    """v15 -> v16: ``sim_settings.integrator`` can be "dp87", the
+    Prince-Dormand 8(7) integrator for long orbit-only runs (decisions
+    LRI-1 to LRI-6). A version 15 file never holds it, and nothing else
+    changes: the step only sets the version, as the steps to 6 to 15 did.
+    Version 16 marks the files that the versions before it cannot read."""
+    data["schema_version"] = 16
     return data
 
 
@@ -271,6 +283,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {
     12: _migrate_12_to_13,
     13: _migrate_13_to_14,
     14: _migrate_14_to_15,
+    15: _migrate_15_to_16,
 }
 
 

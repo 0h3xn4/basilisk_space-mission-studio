@@ -62,8 +62,9 @@ the attitude from the orbit was rejected and is not built.
   dp87 at 300 s was 4.4 km off along the orbit after one year and
   ended with the semi-major axis 0.2 km off; at 600 s 8.0 km and
   0.8 km; rkf78 at 60 s was already 499 km off after one year.
-- **LRI-6 Scenario schema 15.** The integrator lives in the scenario's
+- **LRI-6 Scenario schema 16.** The integrator lives in the scenario's
   simulation settings, so the new value is a schema step, as steps 5 to
-  14 were for their new options (Burki, decision card, 2026-12-20).
-  `_migrate_14_to_15` only sets the version; the templates change only
+  15 were for their new options (Burki, decision card, 2026-12-20, which
+  said 15; the gains-from-bandwidth step took 15 first, so this one is
+  16). `_migrate_15_to_16` only sets the version; the templates change only
   on their `schema_version` line.

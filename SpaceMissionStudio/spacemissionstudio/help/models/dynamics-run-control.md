@@ -49,7 +49,7 @@ Basilisk's:
   `integrator_absolute_tolerance` (1e-8, in the state's own unit: m, m/s,
   rad, ...).
 
-- **Prince-Dormand 8(7) (`dp87`, orbit-only runs, schema 15)** is the
+- **Prince-Dormand 8(7) (`dp87`, orbit-only runs, schema 16)** is the
   integrator for long runs. It is the 13-stage embedded pair RK8(7)13M
   of Prince and Dormand (Journal of Computational and Applied
   Mathematics 7(1), 1981). It keeps an 8th-order solution, and a 7th-order one estimates the

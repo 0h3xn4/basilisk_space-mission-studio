@@ -1218,6 +1218,39 @@ class MagneticMomentumManagementConfig:
         _require(self.c_gain > 0, f"{spacecraft_name}: magnetic_momentum_management.c_gain must be > 0")
 
 
+#: The moments of inertia a control design can use (engine.control_gains.DESIGN_AXES).
+CONTROL_DESIGN_AXES = ("largest", "mean", "smallest")
+MAX_CONTROL_DESIGN_FREQUENCY_HZ = 1000.0  # [Hz] above this, a units mix-up (rad/s or a period) is likelier
+MAX_CONTROL_DESIGN_DAMPING = 10.0  # [-]
+
+
+@dataclass
+class ControlDesignConfig:
+    """The bandwidth and damping ratio that a spacecraft's attitude gains
+    ``control_params`` K and P were worked out from (42 review I42-02
+    step 2; schema 15, decision GD-1). K and P stay what the simulation
+    applies: this says where they came from, so the app can show the
+    design and say when the gains no longer match it (the inertia changed,
+    or a gain was typed over). The small-angle loop gives
+    K = 4 I w_n^2 and P = 2 zeta I w_n (``engine.control_gains``), with I
+    the moment of inertia of ``inertia_axis``: the largest, the mean or the
+    smallest of the hub's diagonal. Written only when set."""
+
+    natural_frequency_hz: float = 0.05  # [Hz] the loop's natural frequency (its bandwidth)
+    damping_ratio: float = 0.7  # [-] 1: no overshoot; 0.7: about 5 % overshoot
+    inertia_axis: str = "largest"  # the "largest", "mean" or "smallest" moment of inertia to design on
+
+    def validate(self, spacecraft_name: str) -> None:
+        where = f"{spacecraft_name}: control_design"
+        for value, label, upper, unit in (
+                (self.natural_frequency_hz, "natural_frequency_hz", MAX_CONTROL_DESIGN_FREQUENCY_HZ, " [Hz]"),
+                (self.damping_ratio, "damping_ratio", MAX_CONTROL_DESIGN_DAMPING, "")):
+            _require(isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+                     and 0.0 < value <= upper, f"{where} {label} must be a number above 0 and at most {upper:g}{unit}")
+        _require(self.inertia_axis in CONTROL_DESIGN_AXES,
+                 f"{where} inertia_axis {self.inertia_axis!r} must be one of {list(CONTROL_DESIGN_AXES)}")
+
+
 _NAV_CHANNELS = (  # (field prefix, unit, what it perturbs)
     ("attitude", "deg", "attitude"),
     ("rate", "deg/s", "body rate"),
@@ -1679,6 +1712,9 @@ class SpacecraftConfig:
     # {"K": ..., "P": ...} MRP feedback control gains; see
     # engine.fsw.DEFAULT_MRP_GAINS for the defaults used when a key is absent.
     control_params: dict = field(default_factory=dict)
+    # The bandwidth and damping that K and P above were worked out from
+    # (ControlDesignConfig; schema 15, decision GD-1). Written only when set.
+    control_design: ControlDesignConfig | None = None
     # With fsw_mode "attitudeTimeline": the pointing entries, in force from
     # their start time or event (list[AttitudeEntryConfig]; schema 13,
     # decision AT-1). Written only when set.
@@ -2159,6 +2195,7 @@ class SpacecraftConfig:
                       "actuator (desaturation hardware) on this spacecraft")
             num_reaction_wheels = sum(1 for a in self.actuators if a.kind == "reaction_wheel")
             self.magnetic_momentum_management.validate(self.name, num_reaction_wheels)
+        _validate_control_design(self)
         if self.navigation_error is not None:
             _require(self.fsw_mode is not None or self.comms_pointing is not None,
                      f"{self.name}: navigation_error needs attitude flight software (a pointing mode or comms "
@@ -2744,7 +2781,7 @@ class MonteCarloConfig:
 # checkout has no svIntegratorRK4 (only Euler/RK2 fixed-step and the
 # RKF45/RKF78 adaptive pair), and fabricating one here would violate the
 # "map every feature to a module Basilisk actually provides" requirement
-# this whole project is built around. "dp87" (schema 15) is the
+# this whole project is built around. "dp87" (schema 16) is the
 # Prince-Dormand 8(7) table on Basilisk's own generic embedded Runge-Kutta
 # class, svIntegratorAdaptiveRungeKutta (engine.integrators, decision
 # LRI-1), for orbit-only runs only (LRI-4).
@@ -2764,7 +2801,7 @@ INTEGRATOR_TOLERANCE_PARAMETERS = {
 class SimSettings:
     duration_days: float = 1.0
     dynamics_task_rate_s: float = 10.0
-    integrator: str = "rkf78"  # see SUPPORTED_INTEGRATORS; "dp87" since schema 15
+    integrator: str = "rkf78"  # see SUPPORTED_INTEGRATORS; "dp87" since schema 16
     # [s] How often results are recorded; 0 = every dynamics step. Long
     # runs need this: a 5-year run at a 30 s step is ~5 million samples per
     # series. Controller burn flags record "fired since the last sample", so
@@ -3449,6 +3486,7 @@ class Scenario:
                 mass.pop("source_path", None)
             _drop_unset_model_analyses(sc)
             _drop_unset_timeline(sc)
+            _drop_unset_control_design(sc)
         return data
 
     @staticmethod
@@ -3631,6 +3669,25 @@ def _drop_unset_timeline(sc: dict) -> None:
         sc.pop("attitude_timeline", None)
 
 
+def _validate_control_design(sc) -> None:
+    """A spacecraft's ``control_design`` (decision GD-1): its own fields, and
+    K and P in ``control_params``, which the run applies."""
+    if sc.control_design is None:
+        return
+    sc.control_design.validate(sc.name)
+    _require(all(key in sc.control_params for key in ("K", "P")),
+             f"{sc.name}: control_design needs control_params K and P, the gains it gave: the run applies K and P, "
+             "never the design itself")
+
+
+def _drop_unset_control_design(sc: dict) -> None:
+    """Leave an unset ``control_design`` out of a saved spacecraft: it is
+    written only when set (schema 15, decision GD-1), so a scenario without
+    it saves, and hashes, as before."""
+    if sc.get("control_design") is None:
+        sc.pop("control_design", None)
+
+
 def _require_sun_for_tracking(spacecraft: list, sun_tracked: bool) -> None:
     """A Sun-tracking array turns toward the Sun's position
     (engine.array_drive, decision SAD-2): refused without a tracked Sun."""
@@ -3750,14 +3807,15 @@ def _records(cls, data, where: str) -> list:
 
 
 #: The spacecraft's optional single records, as (field, class).
-_SPACECRAFT_RECORDS = (
+_SPACECRAFT_RECORDS: tuple[tuple[str, type], ...] = (
     ("power", PowerConfig), ("rf_link", RFLinkConfig), ("comms_pointing", CommsPointingConfig),
     ("station_keeping", StationKeepingConfig), ("geo_station_keeping", GeoStationKeepingConfig),
     ("phasing_keeping", PhasingKeepingConfig), ("optical_navigation", OpticalNavigationConfig),
     ("landmark_navigation", LandmarkNavigationConfig), ("constant_thrust", ConstantThrustConfig),
     ("momentum_dumping", MomentumDumpingConfig),
     ("magnetic_momentum_management", MagneticMomentumManagementConfig),
-    ("navigation_error", NavigationErrorConfig), ("fuel_tank", FuelTankConfig),
+    ("navigation_error", NavigationErrorConfig), ("control_design", ControlDesignConfig),
+    ("fuel_tank", FuelTankConfig),
     ("propellant_budget", PropellantBudgetConfig),
 )
 
