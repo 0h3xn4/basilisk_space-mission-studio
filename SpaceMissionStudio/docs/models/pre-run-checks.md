@@ -77,6 +77,8 @@ Other checks have no threshold. Each has its rule:
     `earth_orientation.none`, `earth_orientation.not_covered`,
     `earth_orientation.predicted`;
   - the 3D model: `model.problem`, `model.stale`;
+  - attitude gains that no longer match the bandwidth and damping they
+    were worked out from: `attitude.design_stale`;
   - the design checks: `design.fov_obstructed`,
     `design.plume_impingement`, `design.mass_over_limit`,
     `design.envelope_protrusion`, `design.launcher_limit`

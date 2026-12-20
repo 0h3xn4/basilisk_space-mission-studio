@@ -1084,5 +1084,5 @@
   "mission_sequence": [],
   "fsw_exports": [],
   "description": "The realistic counterpart to 06: a 150 kg microsatellite with catalog flight hardware (star tracker, gyro, six sun sensors, magnetometer, four wheels in a pyramid, cells, battery). The flight software sees the sensors' errors, not the truth. Sun-safe pointing, full perturbations and Earth's albedo.\n\nWhat to look at:\n- Spacecraft > Edit > Sensors and actuators: the ASTRO APS, ARIETIS-NS, SS200, MM200 and VRW-D-6 values.\n- sat-1.rw_speeds: up to about 250 RPM as the four wheels absorb the turn to the Sun.\n- sat-1.sun_heading_body: +Z within about 1.2 deg of the Sun after 5 min. The rest is the sun sensors' error that the flight software is given (sat-1.navigation_error.sun_heading).\n- sat-1.battery_charge and sat-1.battery_net_power: charging to full in sunlight, then about 20 Wh used at the 35 W bus load in the 35 min eclipse.\n\nTry changing:\n- Untick Navigation error: the pointing becomes exact, which no real spacecraft is.\n- Remove one wheel: the other three still control all three axes.\n- Pointing mode locationPointing at a ground station (add a station first).",
-  "schema_version": 14
+  "schema_version": 15
 }

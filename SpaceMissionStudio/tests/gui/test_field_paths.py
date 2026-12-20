@@ -232,6 +232,10 @@ COUPLED: dict[str, tuple] = {
                                       "a renamed group is renamed where a part or a group names it"),
     r"^model\.parts\[\d+\]\.group$": (r"^model\.stowed\[\d+\]\.(position_b_m|rotation_deg)(\[\d\])?$",
                                       "a part put in a group keeps its stowed pose where it is, in the group's frame"),
+    r"\.control_design(\.\w+)?$": (r"\.control_params\.(K|P)$",
+                                    "a gain design works K and P out from the bandwidth and damping (GD-1)"),
+    r"\.inertia_kg_m2(\[\d\])?$": (r"\.control_params\.(K|P)$",
+                                    "with a gain design on, K and P follow the inertia (GD-1)"),
 }
 
 

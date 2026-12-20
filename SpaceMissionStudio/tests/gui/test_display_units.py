@@ -33,6 +33,7 @@ pytestmark = pytest.mark.requires_gui
 # The number fields with no unit, each dimensionless or a count, by its label (a row labelled by a
 # checkbox or a choice is named "<checkbox>" with its text, or "(anomaly)" for the orbit's).
 _NO_UNIT = {
+    "Damping ratio": "a damping ratio [-] (decision GD-1)",
     "Plume / modulation efficiency": "two efficiencies [-]",
     "Injection error: e vector": "an eccentricity [-]",
     "Collision avoidances": "a count",

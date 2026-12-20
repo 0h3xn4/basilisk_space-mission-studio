@@ -574,8 +574,24 @@ def plausibility_warnings(scenario, base_dir=None) -> list[str]:
                         ("3D models", lambda s: _model_warnings(s, base_dir)),
                         ("design checks", lambda s: _design_warnings(s, base_dir)),
                         ("thermal models", lambda s: _thermal_warnings(s, base_dir)),
-                        ("budgets", _budget_warnings), ("Monte Carlo dispersions", _dispersion_warnings)):
+                        ("budgets", _budget_warnings), ("Monte Carlo dispersions", _dispersion_warnings),
+                        ("attitude gain designs", _control_design_warnings)):
         warnings += _checked(name, check, scenario)
+    return warnings
+
+
+def _control_design_warnings(scenario) -> list[str]:
+    """A spacecraft whose attitude gains K and P no longer match the
+    bandwidth and damping they were worked out from (``control_design``,
+    decision GD-1): its inertia changed, or a gain was typed over. The run
+    applies the stored gains. Nothing for a spacecraft without a design."""
+    from . import control_gains
+
+    warnings: list[str] = []
+    for sc in scenario.spacecraft:
+        message = control_gains.design_mismatch(sc.control_design, sc.control_params, sc.inertia_kg_m2)
+        if message:
+            warnings.append(Finding(f"{sc.name}: {message}", "attitude.design_stale"))
     return warnings
 
 

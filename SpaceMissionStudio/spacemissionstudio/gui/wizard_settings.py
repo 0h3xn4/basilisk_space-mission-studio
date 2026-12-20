@@ -219,7 +219,7 @@ _BLOCK_TITLES = {
     "rf_link": "RF link",
     "data_handling": "data handling",
 }
-_ATTITUDE_KEYS = {"fsw_params", "control_params", "sigma_bn_init", "omega_bn_b_init_rad_s"}
+_ATTITUDE_KEYS = {"fsw_params", "control_params", "control_design", "sigma_bn_init", "omega_bn_b_init_rad_s"}
 _SKIPPED_TOP_LEVEL = {"schema_version"}
 
 
