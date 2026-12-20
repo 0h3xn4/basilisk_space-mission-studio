@@ -46,7 +46,7 @@ from .feedback import report
 from .feedback import show_toast
 from .run_worker import MonteCarloWorker
 from .run_worker import RunWorker
-from .main_window_support import (_NO_RUN_GOING, _NO_SCENARIO_OPEN, _RUN_CANCELLING, _RUN_END_STEP_MS,
+from .main_window_support import (_DEBUG_PAUSED, _DEBUG_RUNNING, _NO_DEBUG_RUN, _NO_RUN_GOING, _NO_SCENARIO_OPEN, _RUN_CANCELLING, _RUN_END_STEP_MS,
                                  _RUN_GOING, _duration_text, _logger, _retire_worker, _run_logger,
                                  _with_log_file_hint, events_summary)
 
@@ -257,8 +257,9 @@ class RunMixin:
         self.run_page.set_archive_dir(str(_settings().value(self._archive_key(), "") or ""))
 
     def _refresh_run_page(self, *_args) -> None:
-        """The SIL spacecraft, when the Run page is shown in SIL mode."""
-        if self.run_mode != "sil" or not self.run_page.isVisibleTo(self):
+        """The SIL spacecraft, when the Run page is shown in SIL mode; the
+        scenario's breakpoints and spacecraft in debug-run mode."""
+        if self.run_mode not in ("sil", "debug") or not self.run_page.isVisibleTo(self):
             return
         from .fsw_workbench_widget import exportable_reason
 
@@ -266,10 +267,18 @@ class RunMixin:
             scenario = self.scenario_editor.to_scenario()
         except ScenarioValidationError:
             return
+        if self.run_mode == "debug":
+            self.run_page.inspect_panel.set_scenario(self._debug_key(scenario), [sc.name for sc in scenario.spacecraft])
+            return
         names = [sc.name for sc in scenario.spacecraft if exportable_reason(scenario, sc) is None]
         # The scenario's identity keys the choices remembered from its last SIL run (review FSW-UX-14, SW-09).
         key = getattr(scenario, "scenario_id", "") or (str(self._current_path.resolve()) if self._current_path else "")
         self.run_page.set_sil_spacecraft(names, self.flight_software_widget._folder_of, scenario_key=key)
+
+    def _debug_key(self, scenario) -> str:
+        """The scenario's identity: its breakpoints are kept for it (R5-13)."""
+        return getattr(scenario, "scenario_id", "") or (str(self._current_path.resolve()) if self._current_path
+                                                         else scenario.name)
 
     def _confirm_not_flyable(self) -> bool:
         """Ask "Run anyway?" when an initial state cannot be flown: below
@@ -365,6 +374,8 @@ class RunMixin:
             self.on_run_monte_carlo()
         elif mode == "sil":
             self._run_sil_mode()
+        elif mode == "debug":
+            self._launch_run(debug=True)
         else:
             self._launch_run()
 
@@ -432,7 +443,11 @@ class RunMixin:
             self._refuse_case(refusal)
             return
         self.monte_carlo_results_widget.set_case_problem("")
-        self._launch_run(case=(folder, int(case)))
+        # In debug-run mode the case runs in a debug run: stopped at its start (R5-20).
+        if self.run_mode == "debug":
+            self._launch_run(case=(folder, int(case)), debug=True)
+        else:
+            self._launch_run(case=(folder, int(case)))
 
     def _refuse_case(self, message: str) -> None:
         """A case not run again: the Problems panel says why and what to do;
@@ -444,10 +459,11 @@ class RunMixin:
     def _on_case_refused(self, message: str) -> None:
         """The worker refused the case (a backstop: :meth:`on_run_monte_carlo_case`
         checks first). The run's busy state ends; :meth:`_refuse_case`."""
+        self._end_debug()
         self._stop_busy("Case not run.", "failed", "Not run")
         self._refuse_case(message)
 
-    def _launch_run(self, sil=None, case=None) -> None:
+    def _launch_run(self, sil=None, case=None, debug: bool = False) -> None:
         if self._refuse_while_running():
             return
         try:
@@ -472,9 +488,10 @@ class RunMixin:
         # Not for a Monte Carlo case either: it is built as the batch built it (engine.monte_carlo.prepare_case).
         self._live_feed = (LiveFeed(pacing=self.run_page.pacing(),
                                     duration_s=scenario.sim_settings.duration_days * 86400.0)  # [s]
-                           if sil is None and case is None and self.run_page.live_view() else None)
+                           if sil is None and case is None and not debug and self.run_page.live_view() else None)
         doing = (f" with {sil[0]}'s flight software in the loop..." if sil is not None
-                 else f": Monte Carlo case {case[1]} again..." if case is not None else "...")
+                 else f": Monte Carlo case {case[1]} again{' in a debug run' if debug else ''}..." if case is not None
+                 else " in a debug run..." if debug else "...")
         self._start_busy(f"Running {scenario.name}{doing}", determinate=live)
         self._show_run_going(f"Run {self.run_history.next_number}")
         # Always clear the PREVIOUS run's results before this one starts --
@@ -512,14 +529,20 @@ class RunMixin:
             extra["case"] = case
         if self._live_feed is not None:
             extra["live_feed"] = self._live_feed
+        session = None
+        if debug:  # a debug run (transparency R5): the Inspect panel's breakpoints and watches
+            self._refresh_run_page()
+            self.run_page.inspect_panel.set_scenario(self._debug_key(scenario), [sc.name for sc in scenario.spacecraft])
+            session = self.run_page.inspect_panel.new_session()
+            extra["debug"] = session
         # A 3D model's relative mesh paths are relative to the scenario file.
         model_base_dir = str(self._current_path.parent) if self._current_path is not None else None
         self._run_worker = RunWorker(scenario, model_base_dir=model_base_dir, live=live,
                                      allow_scripts=bool(blocks), **extra)
         self._last_run_sil = sil is not None
         self._last_run_case = case
-        _run_logger.info("Run %d started: %s (%s)", self.run_history.next_number, scenario.name,
-                         "SIL" if sil is not None else f"Monte Carlo case {case[1]}" if case is not None else "Single")
+        self._last_run_debug = debug
+        _run_logger.info("Run %d started: %s (%s)", self.run_history.next_number, scenario.name, self._run_mode_label())
         self._sil_reported = None  # SIL: the spacecraft until its report comes (a failure without one: a refusal)
         if sil is not None:
             self._sil_reported = sil[0]
@@ -539,6 +562,8 @@ class RunMixin:
         if self._live_feed is not None:
             self.mission_view_widget.start_live(scenario, self._live_feed, self._scenario_dir())
             self.show_view(self.mission_view_widget)
+        if session is not None:
+            self._start_debug(session)
         self._run_worker.start()
         # Only RunWorker has a request_cancel() to call (see on_abort_run
         # and this action's own construction comment) -- enabled here,
@@ -546,6 +571,94 @@ class RunMixin:
         # since on_run_monte_carlo()'s _start_busy() call must NOT enable
         # it.
         self.commands.set_available("run.cancel")
+
+    def _run_mode_label(self) -> str:
+        """The last run's mode, as Run › History says it."""
+        case = getattr(self, "_last_run_case", None)
+        debug = " (debug run)" if getattr(self, "_last_run_debug", False) else ""
+        if getattr(self, "_last_run_sil", False):
+            return "SIL"
+        if case is not None:
+            return f"Monte Carlo case {case[1]}{debug}"
+        return "Debug run" if debug else "Single"
+
+    # -- the debug run (transparency R5) -------------------------------------------------------
+    def _start_debug(self, session) -> None:
+        """A debug run starts: the Inspect panel follows it, and its
+        controls work as its state allows."""
+        from .run_worker import DebugRequests
+
+        self._debug_session = session
+        self._debug_requests = DebugRequests(session, self)
+        self.run_page.inspect_panel.attach(session, self._debug_requests)
+        self._run_worker.debug_stopped.connect(self._on_debug_stopped)
+        self._run_worker.debug_resumed.connect(self._on_debug_resumed)
+        self._refresh_debug_commands()
+        self.show_view(self.run_page)
+
+    def _end_debug(self) -> None:
+        """The debug run ended (finished, failed or cancelled)."""
+        if getattr(self, "_debug_session", None) is None:
+            return
+        self.run_page.inspect_panel.detach()
+        self._debug_session = None
+        self._debug_requests = None
+        self._refresh_debug_commands()
+
+    def _refresh_debug_commands(self) -> None:
+        session = getattr(self, "_debug_session", None)
+        paused = session is not None and session.state == "paused"
+        for command_id in ("run.debug.continue", "run.debug.step", "run.debug.run_to"):
+            self.commands.set_available(command_id, _NO_DEBUG_RUN if session is None else
+                                        "" if paused else _DEBUG_RUNNING)
+        self.commands.set_available("run.debug.pause", _NO_DEBUG_RUN if session is None else
+                                    _DEBUG_PAUSED if paused else "")
+
+    def _on_debug_stopped(self, stop) -> None:
+        if getattr(self, "_debug_session", None) is None:
+            return
+        self.run_page.inspect_panel.on_stop(stop)
+        self._refresh_debug_commands()
+        self.run_progress.set_phase(f"Paused at t = {stop.t_s:,.3f} s")
+
+    def _on_debug_resumed(self) -> None:
+        if getattr(self, "_debug_session", None) is None:
+            return
+        self.run_page.inspect_panel.on_resume()
+        self._refresh_debug_commands()
+        self.run_progress.set_phase("Running (debug run)")
+
+    def _debug_control(self, control) -> None:
+        """``control(session)``, with its refusal said."""
+        from ..engine.run_control import DebugError
+
+        session = getattr(self, "_debug_session", None)
+        if session is None:
+            self._report_run_problem(_NO_DEBUG_RUN, level=logging.INFO)
+            return
+        try:
+            control(session)
+        except DebugError as exc:
+            self._report_run_problem(str(exc), level=logging.INFO)
+        self._refresh_debug_commands()
+
+    def on_debug_continue(self) -> None:
+        self._debug_control(lambda session: session.continue_())
+
+    def on_debug_pause(self) -> None:
+        self._debug_control(lambda session: session.pause())
+
+    def on_debug_step(self) -> None:
+        self._debug_control(lambda session: session.step())
+
+    def on_debug_run_to(self) -> None:
+        kind, t_s = self.run_page.run_to_choice()
+        if kind == "time":
+            self._debug_control(lambda session: session.run_to_time(t_s))
+        elif kind == "event":
+            self._debug_control(lambda session: session.run_to_event())
+        else:
+            self._debug_control(lambda session: session.run_to_command())
 
     def on_abort_run(self) -> None:
         if self._run_worker is not None and self._run_worker.isRunning():
@@ -631,6 +744,7 @@ class RunMixin:
             self._live_feed.set_pacing(pacing)
 
     def _on_run_finished(self, result, command_summary=None) -> None:
+        self._end_debug()
         stay_in_3d = self._ending_live_view()
         file_record = self._last_run_file
         if file_record is not None and result.provenance is not None:
@@ -714,13 +828,12 @@ class RunMixin:
     def _on_run_failed(self, message: str) -> None:
         """A failed run: the Log opens at its error (SIL: Software › SIL
         runs, with its report), and a toast says what failed (U-23)."""
+        self._end_debug()
         self._stop_busy("Run failed.", "failed", "Failed")
         self._ending_live_view()
         self.mission_view_widget.end_live()
         self._report_run_problem(_with_log_file_hint(f"Run failed: {message}"))
-        case = getattr(self, "_last_run_case", None)
-        self._add_history_extra("failed", "SIL" if getattr(self, "_last_run_sil", False)
-                                else f"Monte Carlo case {case[1]}" if case is not None else "Single", message)
+        self._add_history_extra("failed", self._run_mode_label(), message)
         if getattr(self, "_last_run_sil", False):
             refused = getattr(self, "_sil_reported", None)
             if refused:  # stopped before a report: the comparison panel says why, not "No SIL run yet" (FSW-UX-09)
@@ -743,6 +856,7 @@ class RunMixin:
         normal finish would show it, just with "cancelled" messaging
         instead of "complete".
         """
+        self._end_debug()
         stay_in_3d = self._ending_live_view()
         number = self.run_history.next_number
         self._stop_busy(f"Run {number} cancelled.", "cancelled", "Cancelled", run_name=f"Run {number}")

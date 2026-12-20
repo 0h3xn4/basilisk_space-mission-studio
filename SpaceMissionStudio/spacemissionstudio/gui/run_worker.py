@@ -86,7 +86,7 @@ import logging
 import threading
 from pathlib import Path
 
-from PySide6.QtCore import QThread, Signal
+from PySide6.QtCore import QObject, QThread, QTimer, Signal
 
 from ..schema.command import runs_sequence
 from .background_threads import FIRST_IMPORTS, import_pandas
@@ -94,6 +94,45 @@ from .monte_carlo_process import BatchCancelled, failure_text, run_batch
 from ..schema.scenario import MonteCarloConfig, Scenario
 
 _logger = logging.getLogger(__name__)
+
+
+class DebugRequests(QObject):
+    """The request queue between the GUI and a debug run's worker (slice
+    TR-R5-07, decision DR-13). :meth:`ask` hands a read of the paused run
+    (``engine.run_control.messages``, ``read_message``, ...) to the
+    session, which runs it on the worker thread (Basilisk is not
+    thread-safe); the answer comes back on the GUI thread as
+    ``answered(number, result, error)``, the error text empty when it
+    worked. A request made while the run is not paused is answered at
+    once with the reason. Nothing here waits on the GUI thread."""
+
+    answered = Signal(int, object, str)  # the request's number, its result (None on an error), the error text
+
+    def __init__(self, session, parent=None):
+        super().__init__(parent)
+        self.session = session
+        self._numbers = 0
+
+    def ask(self, call) -> int:
+        """Send ``call(session)`` to the paused run; returns its number."""
+        from ..engine.run_control import DebugError
+
+        self._numbers += 1
+        number = self._numbers
+        try:
+            future = self.session.submit(call)
+        except DebugError as error:
+            reason = str(error)
+            QTimer.singleShot(0, self, lambda: self.answered.emit(number, None, reason))
+            return number
+
+        def done(future, number=number) -> None:  # on the worker thread: the signal is queued to the GUI thread
+            error = future.exception()
+            self.answered.emit(number, None if error is not None else future.result(),
+                               "" if error is None else (str(error) or type(error).__name__))
+
+        future.add_done_callback(done)
+        return number
 
 
 class RunWorker(QThread):
@@ -110,12 +149,21 @@ class RunWorker(QThread):
     # sent for every run, with Live plot on or off, for the progress strip (docs/ux-audit.md U-19).
     phase = Signal(str)
     fraction = Signal(float)
+    # A debug run (engine.run_control, release R5): where and why it stopped; it goes on again; it ended.
+    debug_stopped = Signal(object)  # engine.run_control.Stop
+    debug_resumed = Signal()
 
     def __init__(self, scenario: Scenario, model_base_dir: str | None = None, live: bool = False,
                  parent=None, allow_scripts: bool = False, sil: tuple | None = None, live_feed=None,
-                 case: tuple | None = None):
+                 case: tuple | None = None, debug=None):
         super().__init__(parent)
         self.scenario = scenario
+        # An engine.run_control.DebugSession: a debug run (decision TR-4). The run is built and run as a plain
+        # run with the session's parts added; its stops come as debug_stopped, on the GUI thread.
+        self.debug = debug
+        if debug is not None:
+            debug.on_stop = self.debug_stopped.emit
+            debug.on_resume = self.debug_resumed.emit
         # (batch folder, case number): run that case of a Monte Carlo batch again, as a plain run with
         # its draws and seeds (engine.monte_carlo.prepare_case, plan A3), built as the batch built it.
         self.case = case
@@ -150,11 +198,20 @@ class RunWorker(QThread):
         forced kill was never an option here).
         """
         self._cancel_requested.set()
+        if self.debug is not None:
+            self.debug.cancel()  # a paused debug run goes on to its end at once (TR-R5-04)
 
     def _should_cancel(self) -> bool:
-        return self._cancel_requested.is_set()
+        return self._cancel_requested.is_set() or (self.debug is not None and self.debug.should_cancel())
 
     def run(self) -> None:
+        try:
+            self._run()
+        finally:
+            if self.debug is not None:
+                self.debug.ended()
+
+    def _run(self) -> None:
         if self.case is not None:
             # A case needs Basilisk's Monte Carlo controller, which imports pandas: here, not on the GUI
             # thread, and with FIRST_IMPORTS held (background_threads.import_pandas; the plots wait for it).
@@ -180,7 +237,7 @@ class RunWorker(QThread):
                 from ..engine.monte_carlo import MonteCarloCaseRefused, prepare_case
 
                 try:
-                    service, case_record = prepare_case(self.scenario, *self.case)
+                    service, case_record = prepare_case(self.scenario, *self.case, debug=self.debug)
                 except MonteCarloCaseRefused as exc:
                     self.refused.emit(str(exc))
                     return
@@ -190,6 +247,7 @@ class RunWorker(QThread):
                 # lineage takes configured_by from it (decision TR-99).
                 service.journal = build_journal.BuildJournal()
                 service.live_feed = self.live_feed
+                service.debug = self.debug  # None: a normal run, with no debug part (TR-4)
             if runs_sequence(self.scenario.mission_sequence):
                 from ..engine.mission_engine import MissionEngine, MissionEngineCancelled
 
@@ -240,11 +298,14 @@ class RunWorker(QThread):
         self.fraction.emit(float(fraction))
 
     def _on_step(self, number: int, total: int, command) -> None:
-        """A Mission Sequence step starts: "Step 2 of 5: Burn 5 m/s on sat-1"."""
+        """A Mission Sequence step starts: "Step 2 of 5: Burn 5 m/s on sat-1".
+        A debug run can pause here (Run to next command)."""
         from .mission_sequence_editor import step_sentence
 
         self.phase.emit(f"Step {number} of {total}: {step_sentence(command)}")
         self.fraction.emit((number - 1) / total if total else 0.0)
+        if self.debug is not None:
+            self.debug.at_command(number, total, command)
 
     def _run_sil(self) -> None:
         from ..sil.contract import SilError

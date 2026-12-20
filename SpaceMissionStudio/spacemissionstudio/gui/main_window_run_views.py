@@ -207,9 +207,7 @@ class RunViewsMixin:
         self.exports_page.set_run(result, record.name)  # its calculation report (TR-R1a-25)
         self._offer_trace_tip()
         self._refresh_compare_tab()
-        case = getattr(self, "_last_run_case", None)
-        mode = ("SIL" if getattr(self, "_last_run_sil", False) else f"Monte Carlo case {case[1]}" if case is not None
-                else "Single")
+        mode = self._run_mode_label()
         self._run_modes[record.number], self._run_seconds[record.number] = mode, self.last_run_seconds
         took = f" in {_duration_text(self.last_run_seconds)}" if self.last_run_seconds is not None else ""
         _run_logger.info("Run %d %s%s: %s, %d series", record.number, "cancelled" if cancelled else "done", took,
