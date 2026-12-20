@@ -188,6 +188,17 @@ LIBRATION_FIELDS = ("libration_system", "libration_point", "libration_family", "
 # to get true anomaly, see engine.service._orbit_ic_to_rv).
 ANOMALY_TYPES = ("true", "mean")
 
+# classical_elements only (schema 17, audit 2026-12 SIM-07, decision EF-1):
+# the plane the elements are referred to. "eme2000": the Earth's mean equator
+# of J2000 (frame N), whatever the central body, as before; "body_equator":
+# the central body's equator at the scenario epoch (IAU pole, node on the
+# EME2000 equator; engine.body_frames). Written only when not "eme2000", so
+# older files and their hashes stay as they were.
+ELEMENT_FRAMES = ("eme2000", "body_equator")
+# The central bodies that offer "body_equator": every one but the Earth, whose
+# IAU pole at J2000 is N's own z axis (engine.body_frames.POLE_FRAMES).
+BODY_EQUATOR_CENTRAL_BODIES = ("sun", "mercury", "venus", "moon", "mars barycenter", "jupiter barycenter", "eros")
+
 # Sensor/actuator/FSW-mode kinds engine.service.SimulationService actually
 # wires up -- see that module's docstring for the exact Basilisk module
 # each one maps to and for engine.fsw's guidance-chain construction.
@@ -499,9 +510,18 @@ class OrbitIC:
     libration_amplitude_km: float | None = None  # [km]
     libration_phase_deg: float = 0.0  # [deg]
 
+    # type == "classical_elements": the plane of the elements, one of
+    # ELEMENT_FRAMES (schema 17). Written only when not "eme2000".
+    element_frame: str = "eme2000"  # one of ELEMENT_FRAMES: "eme2000" or "body_equator" (schema 17)
+
     def validate(self) -> None:
         _require(self.type in ORBIT_IC_TYPES,
                   f"orbit.type {self.type!r} must be one of {ORBIT_IC_TYPES}")
+        _require(self.element_frame in ELEMENT_FRAMES,
+                 f"orbit.element_frame {self.element_frame!r} must be one of {ELEMENT_FRAMES}")
+        _require(self.element_frame == "eme2000" or self.type == "classical_elements",
+                 f"orbit.element_frame {self.element_frame!r} applies to classical_elements only; "
+                 f"a {self.type} orbit has no elements")
         if self.type == "classical_elements":
             # NaN and Infinity pass the comparisons below unnoticed (NaN) or
             # look valid (Infinity), and Basilisk then misbehaves (audit M16).
@@ -3061,6 +3081,11 @@ class Scenario:
             folded[key] = name
         for sc in self.spacecraft:
             sc.validate()
+            _require(sc.orbit.element_frame != "body_equator"
+                     or self.gravity.central_body in BODY_EQUATOR_CENTRAL_BODIES,
+                     f"spacecraft {sc.name!r}: orbit.element_frame 'body_equator' needs a central body other than "
+                     f"the Earth (the Earth's equator is EME2000's); the central body is "
+                     f"{self.gravity.central_body!r}")
         for record in self.fsw_exports:
             record.validate()
         exported = [record.spacecraft for record in self.fsw_exports]
@@ -3480,6 +3505,8 @@ class Scenario:
             data["operations"] = operations_schema.compact(data["operations"])
         for sc in data["spacecraft"]:  # a mass properties file's path: written only when recorded (Phase 8c)
             _drop_unset_libration_fields(sc["orbit"])
+            if sc["orbit"].get("element_frame") == "eme2000":  # written only when set (schema 17)
+                sc["orbit"].pop("element_frame")
             _compact_solar_arrays(sc)
             mass = (sc.get("model") or {}).get("mass_properties")
             if mass is not None and not mass.get("source_path"):

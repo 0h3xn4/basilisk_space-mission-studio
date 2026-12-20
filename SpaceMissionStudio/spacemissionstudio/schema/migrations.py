@@ -234,6 +234,17 @@ def _migrate_15_to_16(data: dict) -> dict:
     return data
 
 
+def _migrate_16_to_17(data: dict) -> dict:
+    """v16 -> v17: a classical_elements orbit can have ``element_frame``
+    "body_equator", elements referred to the central body's equator
+    (audit 2026-12 SIM-07, decision EF-1). A version 16 file never holds
+    it: without the key the elements are EME2000 elements, as before, and
+    nothing else changes. Version 17 marks the files that the versions
+    before it cannot read."""
+    data["schema_version"] = 17
+    return data
+
+
 #: Fields this version no longer has, dropped on load whatever the file's
 #: version (step "retired fields"): a spacecraft's and its 3D model's.
 #: Files without them also open in versions that still had them (they had
@@ -284,6 +295,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {
     13: _migrate_13_to_14,
     14: _migrate_14_to_15,
     15: _migrate_15_to_16,
+    16: _migrate_16_to_17,
 }
 
 

@@ -376,6 +376,7 @@
  },
  "OrbitIC": {
   "anomaly_type": "one of ANOMALY_TYPES",
+  "element_frame": "one of ELEMENT_FRAMES: \"eme2000\" or \"body_equator\" (schema 17)",
   "libration_amplitude_km": "[km]",
   "libration_branch": "halo only: one of LIBRATION_BRANCHES",
   "libration_family": "one of LIBRATION_FAMILIES",

@@ -127,7 +127,7 @@ def initial_state_messages(scenario) -> list[tuple[str, str]]:
             continue
         from .engine.service import _orbit_ic_to_rv
 
-        r, v = _orbit_ic_to_rv(_central_mu(central_body), sc.orbit, scenario.epoch_utc)
+        r, v = _orbit_ic_to_rv(_central_mu(central_body), sc.orbit, scenario.epoch_utc, central_body)
         text = ccsds_odm.write_opm(
             object_name=sc.name, object_id="UNKNOWN", center_name=central_body, ref_frame="EME2000",
             time_system="UTC", epoch=epoch, r_km=[x / 1e3 for x in r], v_km_s=[x / 1e3 for x in v],

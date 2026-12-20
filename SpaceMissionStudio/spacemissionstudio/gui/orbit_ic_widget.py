@@ -86,11 +86,22 @@ def _spin(minimum: float, maximum: float, decimals: int = 6, step: float = 1.0, 
 def _frame_label(kind: str) -> QLabel:
     """Frame and time scale of an orbit input (ECSS-E-ST-10-09C 5.4.1)."""
     label = QLabel("EME2000 (SPICE J2000), central body, at the scenario epoch (UTC)")
+    if kind == "position and velocity":
+        tip = ("This is so for every central body: around Mars, the Moon or Eros the axes are Earth's "
+               "equator and equinox, not the body's own.")
+    else:
+        tip = ("Around another central body than the Earth, Element plane can refer the angles to the "
+               "body's own equator instead.")
     label.setToolTip(f"The {kind} are given in the inertial frame N: Earth mean equator and equinox of "
                      "J2000 (SPICE J2000), centred on the scenario's central body, at the scenario epoch. "
-                     "This is so for every central body: around Mars, the Moon or Eros the angles are "
-                     "measured from Earth's equator, not the body's own.")
+                     + tip)
     return label
+
+
+def element_frame_labels(central_body: str) -> dict[str, str]:
+    """The Element plane choices for ``central_body`` (audit 2026-12 SIM-07)."""
+    name = body_label((central_body or "earth").lower()).removesuffix(" barycentre")
+    return {"eme2000": "Earth's equator (EME2000)", "body_equator": f"{name}'s equator at the epoch"}
 
 
 def body_frame_note_text(central_body: str) -> str:
@@ -100,9 +111,8 @@ def body_frame_note_text(central_body: str) -> str:
     if (central_body or "earth").lower() == "earth":
         return ""
     name = body_label(central_body.lower()).removesuffix(" barycentre")
-    return (f"Around {name}, these elements are measured from Earth's equator (EME2000), not from "
-            f"{name}'s own equator. An inclination of 90° is not polar to {name}: turn the plane to its "
-            "pole with the RAAN and inclination, as template 31 does for Eros.")
+    return (f"Around {name}, Element plane says what the angles are measured from. On Earth's equator "
+            f"(EME2000) an inclination of 90° is not polar to {name}; on {name}'s equator it is.")
 
 
 # The field of the orbit (OrbitIC) each widget edits (gui.field_paths,
@@ -110,6 +120,7 @@ def body_frame_note_text(central_body: str) -> str:
 _FIELD_PATHS = {
     "type_combo": "type",
     "anomaly_type_combo": "anomaly_type",
+    "element_frame_combo": "element_frame",
     "tle_line1": "tle_line1",
     "tle_line2": "tle_line2",
     "sma_km": "semi_major_axis_km",
@@ -256,6 +267,36 @@ class OrbitIcWidget(QWidget):
         text = body_frame_note_text(body or "earth")
         self.body_frame_note.setText(text)
         self.body_frame_note.setVisible(bool(text))
+        other_body = bool(text)
+        labels = element_frame_labels(body or "earth")
+        for index in range(self.element_frame_combo.count()):
+            self.element_frame_combo.setItemText(index, labels[self.element_frame_combo.itemData(index)])
+        framed = self.element_frame_combo.currentData() == "body_equator"
+        # A body-equator orbit stays visible around the Earth too, so the problem it gives can be fixed here.
+        self.element_frame_combo.setVisible(other_body or framed)
+        self.element_frame_row_label.setVisible(other_body or framed)
+
+    def _on_element_frame_changed(self, *_args) -> None:
+        """The user picked the other element plane: the same orbit, its
+        elements measured from that plane (audit 2026-12 SIM-07). Without an
+        epoch or a pole the numbers stay and the line under the box says so."""
+        new_frame = self.element_frame_combo.currentData()
+        old_frame = "body_equator" if new_frame == "eme2000" else "eme2000"
+        current = self.to_dataclass("classical_elements")
+        current.element_frame = old_frame
+        try:
+            central_body = self._central_body_provider() if self._central_body_provider else "earth"
+            epoch = self._epoch_provider() if self._epoch_provider else None
+            converted = orbit_conversion.reframe(current, new_frame, central_body, epoch)
+        except (orbit_conversion.OrbitConversionError, ValueError, TypeError) as exc:
+            self.element_frame_status.setText(f"The numbers were kept, so the orbit moved: {exc}")
+        else:
+            self.from_dataclass(converted)
+            label = self.element_frame_combo.currentText()
+            self.element_frame_status.setText(f"The elements were converted to {label}; the orbit did not move.")
+        self.element_frame_status.setVisible(True)
+        self.refresh_frame_note()
+        self.changed.emit()
 
     def showEvent(self, event) -> None:  # noqa: N802 -- Qt's name
         self.refresh_frame_note()
@@ -280,7 +321,8 @@ class OrbitIcWidget(QWidget):
             central_body = self._central_body_provider() if self._central_body_provider else "earth"
             epoch = self._epoch_provider() if self._epoch_provider else None
             converted = orbit_conversion.convert(current, new_type, central_body, epoch,
-                                                 anomaly_type=self.anomaly_type_combo.currentData())
+                                                 anomaly_type=self.anomaly_type_combo.currentData(),
+                                                 element_frame=self.element_frame_combo.currentData() or "eme2000")
         except (orbit_conversion.OrbitConversionError, ValueError, TypeError) as exc:
             reason = str(exc)
         choice = ask_orbit_switch(self, _TYPE_LABELS[old_type], _TYPE_LABELS[new_type], current, converted,
@@ -391,8 +433,8 @@ class OrbitIcWidget(QWidget):
             "so this field is capped below 1."
         )
         self.inc_deg.setToolTip(
-            "Tilt of the orbit plane relative to Earth's mean equator of J2000 (EME2000), whatever the "
-            "central body: around Mars, the Moon or Eros it is not the angle to that body's equator. "
+            "Tilt of the orbit plane relative to Earth's mean equator of J2000 (EME2000), or, around "
+            "another body with Element plane set to its equator, to that body's equator. "
             "0° = equatorial (orbits "
             "directly above the equator); 90° = polar (passes over both poles); around "
             "97-98° at low altitude gives a Sun-synchronous orbit (see the RAAN field below) "
@@ -417,6 +459,24 @@ class OrbitIcWidget(QWidget):
         set_role(self.body_frame_note, tone="caution")
         self.body_frame_note.setVisible(False)
         form.addRow(self.body_frame_note)
+        # The plane the elements are measured from (schema 17, audit 2026-12 SIM-07): shown only around
+        # another body than the Earth. A switch converts the elements, so the orbit stays where it was.
+        self.element_frame_combo = ComboBox()
+        for frame, text in element_frame_labels("earth").items():
+            self.element_frame_combo.addItem(text, userData=frame)
+        self.element_frame_combo.setToolTip(
+            "The plane the inclination, RAAN and argument of periapsis are measured from. Earth's equator "
+            "(EME2000) is the default for every central body. The body's equator takes its IAU rotation pole "
+            "at the scenario epoch, with the RAAN counted from where that equator crosses Earth's. Switching "
+            "converts the elements, so the orbit itself does not move.")
+        self.element_frame_status = QLabel()
+        self.element_frame_status.setWordWrap(True)
+        set_role(self.element_frame_status, tone="secondary")
+        self.element_frame_status.setVisible(False)
+        self.element_frame_row_label = QLabel("Element plane")
+        form.addRow(self.element_frame_row_label, self.element_frame_combo)
+        form.addRow(self.element_frame_status)
+        self.element_frame_combo.currentIndexChanged.connect(self._on_element_frame_changed)
         form.addRow("Semi-major axis [km]", self.sma_km)
         form.addRow("Eccentricity [-]", self.ecc)
         form.addRow("Inclination [deg]", self.inc_deg)
@@ -718,6 +778,7 @@ class OrbitIcWidget(QWidget):
                 anomaly_type=anomaly_type,
                 true_anomaly_deg=self.anomaly_deg.value() if anomaly_type == "true" else None,
                 mean_anomaly_deg=self.anomaly_deg.value() if anomaly_type == "mean" else None,
+                element_frame=self.element_frame_combo.currentData() or "eme2000",
             )
         if orbit_type == "cartesian":
             return OrbitIC(
@@ -755,6 +816,11 @@ class OrbitIcWidget(QWidget):
             self.anomaly_type_combo.setCurrentIndex(anomaly_index if anomaly_index >= 0 else 0)
             anomaly_value = orbit.mean_anomaly_deg if anomaly_type == "mean" else orbit.true_anomaly_deg
             self.anomaly_deg.setValue(anomaly_value or 0.0)
+            frame_index = self.element_frame_combo.findData(getattr(orbit, "element_frame", "eme2000"))
+            blocked = self.element_frame_combo.blockSignals(True)  # loading values is no switch to convert
+            self.element_frame_combo.setCurrentIndex(frame_index if frame_index >= 0 else 0)
+            self.element_frame_combo.blockSignals(blocked)
+            self.refresh_frame_note()
         elif orbit.type == "cartesian":
             pos = orbit.position_km or [0.0, 0.0, 0.0]
             vel = orbit.velocity_km_s or [0.0, 0.0, 0.0]

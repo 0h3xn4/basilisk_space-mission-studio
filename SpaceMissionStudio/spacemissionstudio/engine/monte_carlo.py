@@ -686,8 +686,39 @@ def nominal_elements(scenario: Scenario, sc_config):
     simulation frame, from the same position and velocity the service
     gives the run (so any orbit type, frame or anomaly works)."""
     mu = _central_body_mu(scenario)
-    r_n, v_n = _orbit_ic_to_rv(mu, sc_config.orbit, scenario.epoch_utc)
-    return orbitalMotion.rv2elem(mu, np.asarray(r_n, dtype=float), np.asarray(v_n, dtype=float))
+    r_n, v_n = _orbit_ic_to_rv(mu, sc_config.orbit, scenario.epoch_utc, scenario.gravity.central_body)
+    r_e, v_e = _to_element_frame(scenario, sc_config, np.asarray(r_n, dtype=float), np.asarray(v_n, dtype=float))
+    return orbitalMotion.rv2elem(mu, r_e, v_e)
+
+
+def _element_frame_dcm(scenario: Scenario, sc_config):
+    """``dcm_NE`` when the spacecraft's elements are on the central body's
+    equator (audit 2026-12 SIM-07, decision EF-1), else None."""
+    from . import body_frames
+
+    return body_frames.element_dcm(sc_config.orbit, scenario.gravity.central_body, scenario.epoch_utc)
+
+
+def _to_element_frame(scenario: Scenario, sc_config, r_n: np.ndarray, v_n: np.ndarray):
+    """``(r, v)`` in the frame of the spacecraft's elements: N as given, or E."""
+    dcm = _element_frame_dcm(scenario, sc_config)
+    return (r_n, v_n) if dcm is None else (dcm.T @ r_n, dcm.T @ v_n)
+
+
+class _ElementFrameOrbitDispersion(OrbitalElementDispersion):
+    """``OrbitalElementDispersion`` whose elements are in frame E (the central
+    body's equator, SIM-07): the same draws, the state turned into N before
+    the Controller writes it. ``dcm_ne`` is a nested list, so it pickles."""
+
+    def __init__(self, var_name_1: str, var_name_2: str, table: dict, dcm_ne) -> None:
+        super().__init__(var_name_1, var_name_2, table)
+        self.dcm_ne = [list(map(float, row)) for row in np.asarray(dcm_ne, dtype=float)]
+
+    def generate(self, sim=None):
+        super().generate(sim)
+        dcm = np.asarray(self.dcm_ne, dtype=float)
+        self.dispR = dcm @ np.asarray(self.dispR, dtype=float).reshape(3)
+        self.dispV = dcm @ np.asarray(self.dispV, dtype=float).reshape(3)
 
 
 def _orbit_dispersion(dispersion: DispersionConfig, scenario: Scenario, sc_config, accessor: str):
@@ -705,6 +736,10 @@ def _orbit_dispersion(dispersion: DispersionConfig, scenario: Scenario, sc_confi
             table[element] = ["normal", nominal, width]
         else:
             table[element] = ["uniform", nominal - width, nominal + width]
+    dcm = _element_frame_dcm(scenario, sc_config)
+    if dcm is not None:  # drawn around the elements the user gave, on the body's equator (SIM-07)
+        return _ElementFrameOrbitDispersion(f"{accessor}().hub.r_CN_NInit", f"{accessor}().hub.v_CN_NInit",
+                                            table, dcm)
     return OrbitalElementDispersion(f"{accessor}().hub.r_CN_NInit", f"{accessor}().hub.v_CN_NInit", table)
 
 
@@ -1668,8 +1703,8 @@ def _drawn_values(params: dict[str, str], scenario: Scenario, mu: float) -> dict
             velocity = params.get(key.replace("r_CN_NInit", "v_CN_NInit"))
             if velocity is None:
                 continue
-            elements = _elements_deg(orbitalMotion.rv2elem(
-                mu, value.ravel(), np.asarray(json.loads(velocity), dtype=float).ravel()))
+            elements = _elements_deg(orbitalMotion.rv2elem(mu, *_to_element_frame(
+                scenario, sc, value.ravel(), np.asarray(json.loads(velocity), dtype=float).ravel())))
             nominal = _elements_deg(nominal_elements(scenario, sc))
             for element in spread_keys.get(sc.name) or list(elements):
                 drawn_value = elements[element]

@@ -2000,7 +2000,7 @@ class SimulationService:
         sc_object.hub.sigma_BNInit = [[v] for v in sc_config.sigma_bn_init]
         sc_object.hub.omega_BN_BInit = [[v] for v in sc_config.omega_bn_b_init_rad_s]
 
-        r_N, v_N = _orbit_ic_to_rv(mu, sc_config.orbit, scenario.epoch_utc)
+        r_N, v_N = _orbit_ic_to_rv(mu, sc_config.orbit, scenario.epoch_utc, scenario.gravity.central_body)
         if sc_config.orbit.type == "tle":
             age_days = tle.state_at(sc_config.orbit.tle_line1, sc_config.orbit.tle_line2,
                                     scenario.epoch_utc).age_days
@@ -3494,6 +3494,17 @@ class SimulationService:
         sc_config = next((sc for sc in self.scenario.spacecraft if sc.name == name), None)
         return sc_config is not None and sc_config.enable_drag
 
+    def _element_frame_dcm(self, name: str) -> np.ndarray | None:
+        """``dcm_NE`` when spacecraft ``name``'s elements are on the central
+        body's equator (``orbit.element_frame`` "body_equator", audit 2026-12
+        SIM-07), else None: its element series are then in E, as its inputs."""
+        sc_config = next((sc for sc in self.scenario.spacecraft if sc.name == name), None)
+        if sc_config is None:
+            return None
+        from . import body_frames
+
+        return body_frames.element_dcm(sc_config.orbit, self.scenario.gravity.central_body, self.scenario.epoch_utc)
+
     def _orbit_elements(self, name: str, r_bn_n: np.ndarray, v_bn_n: np.ndarray):
         """Osculating (and, when enabled, mean) elements for every recorded
         sample, computed only for samples not already computed by an
@@ -3505,6 +3516,9 @@ class SimulationService:
         the last progress steps took ~22 s each against ~3 s at the start.
         Both mappings are pointwise, so extending is exact.
         """
+        dcm = self._element_frame_dcm(name)
+        if dcm is not None:  # elements on the central body's equator (SIM-07): rows r_E = r_N dcm_NE
+            r_bn_n, v_bn_n = r_bn_n @ dcm, v_bn_n @ dcm
         count, oe, mean_oe = self._element_cache.get(name, (0, None, None))
         n = r_bn_n.shape[0]
         if n < count:  # fewer samples than before (a recorder was reset): start over
@@ -3659,7 +3673,8 @@ class SimulationService:
             run_analyses.add_to(result, self.scenario, self._model_base_dir())
         if result.provenance is not None:
             result.provenance = dataclasses.replace(result.provenance,
-                                                    series_frames=frames.series_frames(result.series))
+                                                    series_frames=frames.series_frames(
+                                                        result.series, frames.body_equator_spacecraft(self.scenario)))
         result.lineage = lineage.for_result(result, self.scenario, self.pipeline_snapshot(), self.journal)
         # The modules, tasks and connections of this run, for pipeline.json (slice TR-R2-12).
         result.pipeline = pipeline_export.build(self.pipeline_snapshot(), self.scenario, self.journal)

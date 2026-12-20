@@ -519,9 +519,12 @@ integrators, and more Monte Carlo data for each run.
   batch that you received. A key of your own (HMAC) would not show that
   either, because the sender's key is not yours; it would need signed
   batches with keys you exchange, which the app does not have.
-* **The orbit elements around Mars, the Moon or Eros are Earth-equator
-  (EME2000) elements** (SIM-07). The Orbit page says so. An element
-  frame on the equator of the central body is not done yet.
+* **The element plane of the central body is its equator at the
+  epoch, not of date** (SIM-07, decision EF-1). With **Element plane**
+  set to the body's equator, the pole is read once, at the scenario
+  epoch, and kept for the whole run. The Moon's pole moves by a few
+  degrees over the years. In a long Moon run the elements drift a
+  little from the equator of the day.
 * **The coarse sun sensors and the thermal sensor read the eclipse a
   little behind their own time** (decisions SIM6-1, AR-8). With rkf78
   and dp87 the eclipse they read is the one of the middle of the last

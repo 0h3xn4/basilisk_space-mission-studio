@@ -349,6 +349,7 @@ def generate_phasing_follower(request: PhasingFormationRequest, chief: Spacecraf
         arg_periapsis_deg=float(np.degrees(follower_oe.omega) % 360.0),
         anomaly_type="true",
         true_anomaly_deg=float(np.degrees(follower_oe.f) % 360.0),
+        element_frame=chief.orbit.element_frame,  # worked out in the chief's plane of reference (SIM-07)
     )
 
     target_altitude_km = request.station_keeping_target_altitude_km
