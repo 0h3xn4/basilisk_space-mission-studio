@@ -268,6 +268,8 @@ import statistics
 from pathlib import Path
 
 import math
+import os
+import stat
 
 import numpy as np
 
@@ -1708,6 +1710,25 @@ def _run_params(archive_dir: Path, run: int) -> dict:
     return params if isinstance(params, dict) else {}
 
 
+def unpickle_allowed(path: Path) -> bool:
+    """Whether :func:`collect_batch` may unpickle the run file ``path``
+    (audit 2026-12 BLD-01, decision AR-7): a regular file, not a link, owned
+    by this account and not writable by every account. Basilisk's data
+    writer, run by this account, writes exactly such files; a file another
+    account put or swapped into a shared batch folder while the batch ran is
+    owned by that account and is refused. Windows has no POSIX owner, so
+    there only the link check applies (security analysis S-04 residual)."""
+    try:
+        info = path.lstat()
+    except OSError:
+        return False
+    if not stat.S_ISREG(info.st_mode):
+        return False
+    if os.name != "posix":
+        return True
+    return info.st_uid == os.getuid() and not info.st_mode & stat.S_IWOTH
+
+
 def collect_batch(scenario: Scenario, archive_dir: str | Path, num_runs: int,
                   failures: list[int], seed: int | None = None, first_case: int = 0,
                   grid_s: np.ndarray | None = None) -> monte_carlo_results.MonteCarloBatch:
@@ -1716,7 +1737,8 @@ def collect_batch(scenario: Scenario, archive_dir: str | Path, num_runs: int,
     -- read back from the files the calling :func:`run_monte_carlo` or
     :func:`add_cases` has just had the Controller write into ``archive_dir``.
     Only ever called on that call's own output: the run files are pickles
-    (security analysis S-04). Each such run also keeps its data files
+    (security analysis S-04), and one that :func:`unpickle_allowed` refuses
+    counts as not finished. Each such run also keeps its data files
     (:func:`data_file_hashes`, decision MC-19).
 
     It reads cases ``first_case`` to ``num_runs`` - 1. With ``grid_s`` (the
@@ -1735,6 +1757,10 @@ def collect_batch(scenario: Scenario, archive_dir: str | Path, num_runs: int,
     for run in range(first_case, num_runs):
         data_path = archive_dir / f"run{run}.data"
         if run in failures or not data_path.is_file():
+            continue
+        if not unpickle_allowed(data_path):
+            _logger.warning("Monte Carlo case %d: %s was not written by this account or others may change it, "
+                            "so it is not read and the case counts as not finished", run, data_path.name)
             continue
         try:
             with gzip.open(data_path) as handle:
