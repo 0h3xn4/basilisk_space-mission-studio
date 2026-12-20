@@ -756,6 +756,12 @@ class RequirementListWidget(QWidget):
         if self.inline.form is not None:
             self.inline.show_row(self.inline.row)
 
+    def set_series_names_provider(self, provider) -> None:
+        """``provider()`` gives the series names a run of the scenario
+        records (``engine.series_names.expected_series_names``): the
+        outcome form's Series list offers its spacecraft's."""
+        self._series_names_provider = provider
+
     def _refresh_list(self) -> None:
         blocked = self.list_widget.blockSignals(True)
         try:
@@ -843,8 +849,11 @@ _REDUCTION_TITLES = {"minimum": "Minimum", "maximum": "Maximum", "mean": "Mean",
 class _OutcomeEditorDialog(QDialog):
     """One custom outcome's form (shown under the list, :class:`InlineForm`)."""
 
-    def __init__(self, spacecraft_names: list, item: MonteCarloOutcomeConfig, parent: QWidget | None = None):
+    def __init__(self, spacecraft_names: list, item: MonteCarloOutcomeConfig, parent: QWidget | None = None,
+                 series_names=None):
         super().__init__(parent)
+        # The series a run of the scenario records, by their full names (engine.series_names; MC-L3, decision MC-57).
+        self._series_names = list(series_names or ())
         self.setWindowTitle("Edit outcome")
         layout = QVBoxLayout(self)
         form = QFormLayout()
@@ -864,11 +873,23 @@ class _OutcomeEditorDialog(QDialog):
         self.spacecraft_combo.setCurrentIndex(index)
         form.addRow("Spacecraft", self.spacecraft_combo)
 
-        self.series_edit = QLineEdit(item.series)
-        self.series_edit.setToolTip("The recorded series, by its name after the spacecraft's name in Results: "
-                                    "for example rw_speeds, attitude_sigma_BN or body_rate_omega_BN_B. A run "
-                                    "that does not record it has no value.")
-        form.addRow("Series", self.series_edit)
+        # Picked from the series a run of the scenario records for this spacecraft, or typed (backlog item
+        # MC-L3, decision MC-57): the list is a prediction, so a name not in it is kept, with a note.
+        self.series_combo = ComboBox()
+        self.series_combo.setEditable(True)
+        self.series_combo.setInsertPolicy(ComboBox.InsertPolicy.NoInsert)
+        self.series_combo.setToolTip("The recorded series, by its name after the spacecraft's name in Results: "
+                                     "pick one that a run of this scenario records, or type a name. A run that "
+                                     "does not record it has no value.")
+        self.series_note = QLabel()
+        self.series_note.setWordWrap(True)
+        set_role(self.series_note, tone="caution")
+        self.series_note.hide()
+        self._fill_series(item.series)
+        self.series_combo.currentTextChanged.connect(self._show_series_note)
+        self.spacecraft_combo.currentIndexChanged.connect(lambda _index: self._fill_series(self.series_text()))
+        form.addRow("Series", self.series_combo)
+        form.addRow("", self.series_note)
 
         self.reduction_combo = ComboBox()
         for key in MONTE_CARLO_REDUCTIONS:
@@ -887,6 +908,43 @@ class _OutcomeEditorDialog(QDialog):
         finish_form(self)
         self.resize(self.sizeHint())
 
+    def series_offered(self) -> list:
+        """The series the list offers: those of the spacecraft picked, by
+        their names after ``"<spacecraft>."``, in the prediction's order."""
+        prefix = f"{self.spacecraft_combo.currentData()}."
+        return [name.removeprefix(prefix) for name in self._series_names if name.startswith(prefix)]
+
+    def series_text(self) -> str:
+        return self.series_combo.currentText().strip()
+
+    def _fill_series(self, text: str) -> None:
+        """The list for the spacecraft picked, with ``text`` kept in the field."""
+        blocked = self.series_combo.blockSignals(True)
+        try:
+            self.series_combo.clear()
+            self.series_combo.addItems(self.series_offered())
+            found = self.series_combo.findText(text)
+            if found >= 0:
+                self.series_combo.setCurrentIndex(found)
+            else:
+                self.series_combo.setCurrentIndex(-1)
+                self.series_combo.setEditText(text)
+        finally:
+            self.series_combo.blockSignals(blocked)
+        self._show_series_note()
+
+    def _show_series_note(self, *_args) -> None:
+        """A name the prediction does not list: kept, with a note (the run gives no value)."""
+        text = self.series_text()
+        offered = self.series_offered()
+        if not text or text in offered or not self._series_names:
+            self.series_note.hide()
+            return
+        self.series_note.setText(f"{self.spacecraft_combo.currentData()} does not record \"{text}\" in this "
+                                 "scenario, as far as the app can tell before a run: a run without it gives no "
+                                 "value for this outcome.")
+        self.series_note.show()
+
     def to_dataclass(self) -> MonteCarloOutcomeConfig:
         """The outcome in the form. The scenario's check refuses a name or
         a column that does not fit, naming the field."""
@@ -895,7 +953,7 @@ class _OutcomeEditorDialog(QDialog):
             raise ValueError("an outcome needs a name")
         column = self.column_edit.text().strip()
         return MonteCarloOutcomeConfig(name=name, spacecraft=self.spacecraft_combo.currentData(),
-                                       series=self.series_edit.text().strip(),
+                                       series=self.series_text(),
                                        reduction=self.reduction_combo.currentData(), column=column or None)
 
 
@@ -918,6 +976,7 @@ class OutcomeListWidget(QWidget):
         super().__init__(parent)
         self._items: list = []
         self._spacecraft_names: list = []
+        self._series_names_provider = None  # () -> the series a run records (set_series_names_provider)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -955,6 +1014,12 @@ class OutcomeListWidget(QWidget):
         if self.inline.form is not None:
             self.inline.show_row(self.inline.row)
 
+    def set_series_names_provider(self, provider) -> None:
+        """``provider()`` gives the series names a run of the scenario
+        records (``engine.series_names.expected_series_names``): the
+        outcome form's Series list offers its spacecraft's."""
+        self._series_names_provider = provider
+
     def _refresh_list(self) -> None:
         blocked = self.list_widget.blockSignals(True)
         try:
@@ -983,11 +1048,12 @@ class OutcomeListWidget(QWidget):
         show_toast(self.window(), f"Added outcome {item.name}: set its series and reduction")
         self.changed.emit()
         if self.inline.form is not None:
-            self.inline.form.series_edit.setFocus()
+            self.inline.form.series_combo.setFocus()
 
     def _form_for(self, row: int) -> _OutcomeEditorDialog:
-        form = _OutcomeEditorDialog(self._spacecraft_names, self._items[row], parent=self)
-        tag_fields(form, {"name_edit": "name", "spacecraft_combo": "spacecraft", "series_edit": "series",
+        series = self._series_names_provider() if self._series_names_provider is not None else []
+        form = _OutcomeEditorDialog(self._spacecraft_names, self._items[row], parent=self, series_names=series)
+        tag_fields(form, {"name_edit": "name", "spacecraft_combo": "spacecraft", "series_combo": "series",
                           "reduction_combo": "reduction", "column_edit": "column"})
         return form
 
@@ -1146,6 +1212,11 @@ class MonteCarloGroupWidget(QGroupBox):
     def problem_text(self, message: str) -> str:
         """``message`` with its field codes as this form's titles."""
         return labelled(message, self.field_title)
+    def set_series_names_provider(self, provider) -> None:
+        """For the Custom outcomes form's Series list
+        (:meth:`OutcomeListWidget.set_series_names_provider`)."""
+        self.outcome_list.set_series_names_provider(provider)
+
     def set_spacecraft_names(self, names: list, nominals: dict | None = None) -> None:
         self.dispersion_list.set_spacecraft_names(names, nominals)
         self.outcome_list.set_spacecraft_names(names)
