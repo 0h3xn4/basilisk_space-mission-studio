@@ -18,7 +18,7 @@
 """The Basilisk calls of an exported script and their check against the
 app's build (release R3, ``docs/developer/transparency-design.md`` "R3:
 Exact script export, values back"; slices TR-R3-06 on, decisions TR-115
-to TR-120).
+on).
 
 The script that :func:`engine.script_export.export` writes shows the
 Basilisk calls of the build (TR-2) in its function ``build_basilisk()``.
@@ -32,7 +32,7 @@ a comment that names the source (decision TR-117).
 When the script runs, it builds with these calls, then
 :func:`check_build` builds the same values with the app and compares:
 the processes, the tasks, the order of the modules in each task, and
-each journal entry that the calls show (:data:`SHOWN`). Then the app's
+each journal entry that the calls show (the writer marks them). Then the app's
 runner makes the series from the same values (decision TR-115: "checked
 build, app runs it"). The parts of the build that the calls do not show
 yet are left to the app; the check counts them.
@@ -50,55 +50,6 @@ import re
 from dataclasses import dataclass, field
 
 from . import build_journal
-
-# The journal entries that the calls show, by module class (a task and a
-# gravity body have the class ""): each attribute, or ``ALL`` for every
-# entry of the class. The check compares each of them (TR-R3-06 on).
-ALL = "*"
-SHOWN = {
-    "": frozenset({"TaskData.TaskPeriod", "planetName", "mu", "radEquator", "displayName", "isCentralBody",
-                   "gravityModel", "gravityModel.maxDeg", "gravityModel.cBar", "gravityModel.sBar",
-                   "gravityModel.radEquator", "gravityModel.muBody", "usePolyhedralGravityModel"}),
-    "Spacecraft": frozenset({"integrator", "integrator.relTol", "integrator.absTol", "hub.mHub",
-                             "hub.IHubPntBc_B", "hub.r_BcB_B", "hub.sigma_BNInit", "hub.omega_BN_BInit",
-                             "hub.r_CN_NInit", "hub.v_CN_NInit", "gravField.gravBodies"}),
-    "SpiceInterface": frozenset({"UTCCalInit", "planetNames", "SPICEDataPath", "SPICELoaded", "epochInMsg",
-                                 "zeroBase", "loadSpiceKernel"}),
-}
-
-# Entries that the calls show but whose value Basilisk cannot give back
-# (a method that loads, a file read into a matrix): the check counts them
-# as shown and compares nothing. Each is (class, attribute, a text the
-# detail holds or "").
-UNREAD = (
-    ("", "gravityModel.cBar", ""),
-    ("", "gravityModel.sBar", ""),
-    ("", "usePolyhedralGravityModel", ""),
-    ("SpiceInterface", "epochInMsg", ""),
-    ("SpiceInterface", "planetNames", ""),
-    ("SpiceInterface", "loadSpiceKernel", ""),
-)
-
-# The SPICE kernels that the calls load: the default ones (with the
-# interface) and a small body's. The installed Earth orientation files
-# come with TR-R3-08.
-_SHOWN_KERNELS = ("engine.kernels.DEFAULT_KERNELS", "engine.small_bodies")
-
-
-def is_shown(entry) -> bool:
-    """Whether the calls show the journal ``entry`` (:data:`SHOWN`)."""
-    attributes = SHOWN.get(entry.module_class)
-    if attributes is None:
-        return False
-    if entry.module_class == "SpiceInterface" and entry.attribute == "loadSpiceKernel":
-        return any(text in entry.detail for text in _SHOWN_KERNELS)
-    return attributes is ALL or entry.attribute in attributes
-
-
-def _unread(entry) -> bool:
-    return any(entry.module_class == cls and entry.attribute == attribute and text in entry.detail
-               for cls, attribute, text in UNREAD)
-
 
 # The integrator class names of ``svIntegrators`` the calls can create.
 _BASILISK_INTEGRATORS = ("svIntegratorEuler", "svIntegratorRK2", "svIntegratorRKF45", "svIntegratorRKF78")
@@ -361,11 +312,35 @@ class _Writer:
         self.needs_scenario = False
         self.by_module: dict[str, dict[str, object]] = {}
         self.all_by_module: dict[str, list] = {}
+        self.shown: set[int] = set()  # id() of each entry the calls show
+        self.unread: set[int] = set()  # ... of those that the check cannot read back
         for entry in self.entries:
             self.by_module.setdefault(entry.module, {})[entry.attribute] = entry  # the last one holds
             self.all_by_module.setdefault(entry.module, []).append(entry)
 
     # -- helpers --
+
+    def show(self, entry, read: bool = True) -> None:
+        """Mark ``entry`` as shown by the calls; ``read``: the check reads
+        it back. An earlier entry of the same attribute is shown too, not
+        read (the last one holds)."""
+        self.shown.add(id(entry))
+        if not read:
+            self.unread.add(id(entry))
+            return
+        for other in self.all_by_module.get(entry.module, ()):
+            if other is entry:
+                break
+            if other.attribute == entry.attribute:
+                self.shown.add(id(other))
+                self.unread.add(id(other))
+
+    def show_all(self, tag: str, unread: tuple[str, ...] = (), skip: tuple[str, ...] = ()) -> None:
+        """Mark each entry of the module ``tag`` as shown, except the
+        attributes in ``skip``; those in ``unread`` are not read back."""
+        for entry in self.all_by_module.get(tag, ()):
+            if entry.attribute not in skip:
+                self.show(entry, read=entry.attribute not in unread)
 
     def value(self, entry) -> Value:
         """The code of ``entry``'s value, with the imports it needs."""
@@ -413,6 +388,7 @@ class _Writer:
                 entry = task_entries.get(task.name)
                 if entry is not None and entry.value == task.period_ns:
                     value = self.value(entry)
+                    self.show(entry)
                 else:
                     value = Value(str(task.period_ns), "[ns] the task's period, not in the build journal")
                 task_priority = "" if task.priority == -1 else f", {task.priority}"
@@ -450,6 +426,8 @@ class _Writer:
             entries = self.by_module[tag]
             variable = identifier(f"{name}_body", self.taken)
             self.modules[tag] = variable
+            self.show_all(tag, unread=("gravityModel.cBar", "gravityModel.sBar", "usePolyhedralGravityModel"),
+                          skip=("planetBodyInMsg",))
             self.emit(f"{variable} = grav_bodies[{_text(name)}]")
             central = entries.get("isCentralBody")
             if central is not None and central.source == build_journal.FIELD:
@@ -518,7 +496,10 @@ def _spacecraft(writer: _Writer, model: Model, task: Task) -> None:
             writer.needs_scenario = True
             value = Value(f"solar_arrays.hub_mass_kg(scenario.spacecraft[{index}])", f"[kg] {entry.detail}", True)
         writer.emit(f"{name}.{attribute} = {value.code}", value.comment)
+        writer.show(entry)
     if "hub.r_CN_NInit" in entries and index is not None:
+        writer.show(entries["hub.r_CN_NInit"])
+        writer.show(entries["hub.v_CN_NInit"])
         writer.needs_scenario = True
         central = next((tag for tag, body in writer.by_module.items() if tag.startswith(_GRAVITY_PREFIX)
                         and getattr(body.get("isCentralBody"), "value", False) is True), None)
@@ -532,7 +513,11 @@ def _spacecraft(writer: _Writer, model: Model, task: Task) -> None:
         writer.integrators[model.tag] = f"{name}_integrator"
     writer.body += lines
     writer.imports |= imported
+    for attribute in ("integrator", "integrator.relTol", "integrator.absTol"):
+        if lines and attribute in entries:
+            writer.show(entries[attribute])
     if "gravField.gravBodies" in entries:
+        writer.show(entries["gravField.gravBodies"])
         writer.emit(f"grav_factory.addBodiesTo({name})", entries["gravField.gravBodies"].detail)
     writer.emit(f"sim.AddModelToTask({_text(task.name)}, {name}, {model.priority})")
 
@@ -563,8 +548,17 @@ def _spice(writer: _Writer, model: Model, task: Task) -> None:
     writer.emit(f"{name} = kernels.build_spice_interface(", "gravBodyFactory.createSpiceInterface with the "
                 "cached kernels")
     writer.emit('    grav_factory, time_system.utc_iso_to_spice_string(SCENARIO["epoch_utc"]), epoch_in_msg=True)')
+    for attribute in ("UTCCalInit", "SPICEDataPath", "SPICELoaded"):
+        if attribute in entries:
+            writer.show(entries[attribute])
+    for attribute in ("planetNames", "epochInMsg"):
+        if attribute in entries:
+            writer.show(entries[attribute], read=False)
     for entry in writer.all_by_module.get(model.tag, []):
+        if entry.attribute == "loadSpiceKernel" and "DEFAULT_KERNELS" in entry.detail:
+            writer.show(entry, read=False)
         if entry.attribute == "loadSpiceKernel" and "engine.small_bodies" in entry.detail:
+            writer.show(entry, read=False)
             writer.emit("small_body_spk = Path(small_bodies.installed(small_body.name).path)", entry.detail)
             writer.emit(f"{name}.loadSpiceKernel(small_body_spk.name, str(small_body_spk.parent) + os.sep)")
             writer.imports.add("from pathlib import Path")
@@ -572,6 +566,7 @@ def _spice(writer: _Writer, model: Model, task: Task) -> None:
     zero = entries.get("zeroBase")
     if zero is not None:
         writer.assign(name, zero)
+        writer.show(zero)
     writer.emit(f"sim.AddModelToTask({_text(task.name)}, {name}, {model.priority})")
 
 
@@ -716,19 +711,25 @@ def check_build(built: Built, scenario, base_dir=None, service=None) -> CheckRep
     """Compare what the script built (``built``) with the app's build of
     ``scenario`` (``service``, else :func:`app_build`): the processes and
     tasks, the order and priority of the script's modules in each task,
-    and each journal entry in :data:`SHOWN`."""
+    and each journal entry that the calls show: the calls are written
+    again from the app's build, which marks them."""
     service = service if service is not None else app_build(scenario, base_dir)
     report = CheckReport()
     app_layout, script_layout = layout(service.scSim), layout(built.sim)
     _compare_layout(app_layout, script_layout, set(built.modules), report)
     script_tasks = {task.Name: task for task in built.sim.TaskList}
     not_shown: dict[str, None] = {}
-    for entry in service.journal.entries:
-        if not is_shown(entry):
+    entries = service.journal.entries
+    from .script_export import parameters_of
+
+    writer = _Writer(entries, app_layout, scenario.to_dict(), parameters_of(scenario))
+    writer.lines()
+    for entry in entries:
+        if id(entry) not in writer.shown:
             report.not_shown += 1
             not_shown[entry.module] = None
             continue
-        if _unread(entry):
+        if id(entry) in writer.unread:
             report.unread += 1
             continue
         report.checked += 1
