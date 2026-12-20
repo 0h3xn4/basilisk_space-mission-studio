@@ -435,7 +435,10 @@ class ModelEditorDialog(QDialog):
         self._form_area.setWidgetResizable(True)
         self._form_area.setMinimumWidth(460)
         splitter.addWidget(self._form_area)
-        self.view = ModelViewWidget(editing=True)
+        self.view = ModelViewWidget()
+        editing = getattr(self.view, "enable_editing", None)  # handles and Larger view (S4); a stand-in has none
+        if editing is not None:
+            editing()
         splitter.addWidget(self.view)
         splitter.setStretchFactor(2, 1)
         # The view has the most room (review S4: a larger default view share); the form scrolls.

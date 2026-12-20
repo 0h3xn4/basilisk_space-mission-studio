@@ -406,42 +406,13 @@ def temperature_color(value_c: float, low_c: float, high_c: float) -> str:
     return sample_colorscale(TEMPERATURE_SCALE, [fraction])[0]
 
 
-def model_figure(derived, selected: str | None = None, items=(), highlight: str | None = None,
-                 temperatures: dict | None = None, *, camera: dict | None = None, orthographic: bool = False,
-                 wireframe: bool = False, normals: bool = False, revision: int = 0,
-                 measurement=None, labels: bool = False, grid: bool = False, section: tuple | None = None,
-                 handles: bool = False) -> go.Figure:
-    """The figure for a :class:`~spacemissionstudio.model3d.model.DerivedModel`:
-    one ``Mesh3d`` per visible part (named after it), the body axes at B and
-    the center of mass. With a part ``selected``, the others are faded.
-    ``items`` (``model3d.equipment.MountedItem``) adds the mounted
-    equipment, the one named ``highlight`` drawn stronger. ``temperatures``
-    (``{part: degC}``, thermal Phase 2) colours each part by its
-    temperature on :data:`TEMPERATURE_SCALE`, with a colour bar; a part
-    without one is grey.
-
-    The view (review ME-05, ME-08): ``camera`` (a Plotly camera: the view
-    shown), ``orthographic`` projection, ``wireframe`` (each part's
-    edges, :func:`feature_edges`, over faint faces) and ``normals`` (the
-    facets' outward normals, :func:`_normal_traces`). ``revision`` is
-    Plotly's ``uirevision``: the same one keeps the camera the user
-    turned to, a new one shows ``camera``. Each part's mesh carries
-    ``meta = {"part": name}``, which a click reports. A hidden part that
-    is ``selected`` is outlined by its bounding box.
-
-    ``measurement`` (a :class:`~spacemissionstudio.model3d.measure.Distance`,
-    review slice S6) draws the shortest distance as a dashed line between
-    its two closest points, labelled with the distance.
-
-    The Tools menu (the rest of S4): ``labels`` names each shown part,
-    ``grid`` draws :func:`_grid_traces`, ``section`` (``(axis, offset_m,
-    keep_above)``, :func:`model3d.section.clip`) cuts every part at the
-    plane and outlines the cut, and ``handles`` puts the move and turn
-    handles on the ``selected`` part when it is shown."""
-    wait_for_pandas()  # plotly reads pandas; a batch's worker may be importing it (SRelD K-44)
+def _part_traces(derived, selected: str | None, temperatures: dict | None, scale: tuple, wireframe: bool,
+                 section: tuple | None) -> list:
+    """The parts of :func:`model_figure`: each shown part's mesh (cut at
+    ``section`` with its outline), its edges in ``wireframe``, and the
+    dashed box of a hidden part that is ``selected``."""
+    low, high = scale
     traces = []
-    low = min(temperatures.values()) if temperatures else 0.0
-    high = max(temperatures.values()) if temperatures else 0.0
     for part in derived.parts:
         if part.mesh is None or len(part.mesh.triangles) == 0:
             continue
@@ -478,6 +449,45 @@ def model_figure(derived, selected: str | None = None, items=(), highlight: str 
             traces.append(go.Scatter3d(x=x, y=y, z=z, mode="lines", name=f"{part.name} edges", opacity=opacity,
                                        line={"color": color, "width": 4 if selected == part.name else 2},
                                        hoverinfo="skip"))
+    return traces
+
+
+def model_figure(derived, selected: str | None = None, items=(), highlight: str | None = None,
+                 temperatures: dict | None = None, *, camera: dict | None = None, orthographic: bool = False,
+                 wireframe: bool = False, normals: bool = False, revision: int = 0,
+                 measurement=None, labels: bool = False, grid: bool = False, section: tuple | None = None,
+                 handles: bool = False) -> go.Figure:
+    """The figure for a :class:`~spacemissionstudio.model3d.model.DerivedModel`:
+    one ``Mesh3d`` per visible part (named after it), the body axes at B and
+    the center of mass. With a part ``selected``, the others are faded.
+    ``items`` (``model3d.equipment.MountedItem``) adds the mounted
+    equipment, the one named ``highlight`` drawn stronger. ``temperatures``
+    (``{part: degC}``, thermal Phase 2) colours each part by its
+    temperature on :data:`TEMPERATURE_SCALE`, with a colour bar; a part
+    without one is grey.
+
+    The view (review ME-05, ME-08): ``camera`` (a Plotly camera: the view
+    shown), ``orthographic`` projection, ``wireframe`` (each part's
+    edges, :func:`feature_edges`, over faint faces) and ``normals`` (the
+    facets' outward normals, :func:`_normal_traces`). ``revision`` is
+    Plotly's ``uirevision``: the same one keeps the camera the user
+    turned to, a new one shows ``camera``. Each part's mesh carries
+    ``meta = {"part": name}``, which a click reports. A hidden part that
+    is ``selected`` is outlined by its bounding box.
+
+    ``measurement`` (a :class:`~spacemissionstudio.model3d.measure.Distance`,
+    review slice S6) draws the shortest distance as a dashed line between
+    its two closest points, labelled with the distance.
+
+    The Tools menu (the rest of S4): ``labels`` names each shown part,
+    ``grid`` draws :func:`_grid_traces`, ``section`` (``(axis, offset_m,
+    keep_above)``, :func:`model3d.section.clip`) cuts every part at the
+    plane and outlines the cut, and ``handles`` puts the move and turn
+    handles on the ``selected`` part when it is shown."""
+    wait_for_pandas()  # plotly reads pandas; a batch's worker may be importing it (SRelD K-44)
+    low = min(temperatures.values()) if temperatures else 0.0
+    high = max(temperatures.values()) if temperatures else 0.0
+    traces = _part_traces(derived, selected, temperatures, (low, high), wireframe, section)
     if temperatures:
         traces.append(go.Scatter3d(x=[0.0], y=[0.0], z=[0.0], mode="markers", hoverinfo="skip", name="temperature",
                                    marker={"size": 0.1, "opacity": 0.0, "color": [low], "cmin": low,
@@ -577,11 +587,9 @@ class ModelViewWidget(QWidget):
     # A figure built in the worker is shown (or could not be built): :attr:`drawing` is False again.
     drawn = Signal()
 
-    def __init__(self, parent: QWidget | None = None, editing: bool = False):
-        """``editing``: the model editor's view, with the move and turn
-        handles and Larger view in its Tools menu."""
+    def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
-        self._editing = bool(editing)
+        self._editing = False  # the model editor's view (enable_editing)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(SPACE["xs"])
@@ -676,14 +684,7 @@ class ModelViewWidget(QWidget):
                                           checkable=True)
         self.grid_action = self._action("Grid", "Lines in the body x-y plane through B, spaced 1, 2 or 5 times a "
                                         "power of ten", self.set_grid, "G", checkable=True)
-        self.handles_action = self.larger_view_action = None
-        if self._editing:
-            self.handles_action = self._action("Move and turn handles", "Arrows and rings on the selected part: a "
-                                               "click moves or turns it by the step below the bar", self.set_handles,
-                                               "H", checkable=True)
-            self.larger_view_action = self._action("Larger view", "The view takes the whole window; again to bring "
-                                                   "the parts, the form and the tabs back", self.set_larger_view, "M",
-                                                   checkable=True)
+        self.handles_action = self.larger_view_action = None  # the model editor's (enable_editing)
         self.section_menu = QMenu("Section", self)
         self.section_menu.setToolTipsVisible(True)
         self.section_actions: dict[str, QAction] = {}
@@ -707,18 +708,30 @@ class ModelViewWidget(QWidget):
         for action in (self.labels_action, self.grid_action):
             self.tools_menu.addAction(action)
         self.tools_menu.addMenu(self.section_menu)
-        if self._editing:
-            self.tools_menu.addAction(self.handles_action)
-            self.tools_menu.addSeparator()
-            self.tools_menu.addAction(self.larger_view_action)
         self.tools_button = QToolButton()
         self.tools_button.setText("Tools")
-        self.tools_button.setToolTip("Part labels, grid, section, move and turn handles, larger view" if self._editing
-                                     else "Part labels, grid, section")
+        self.tools_button.setToolTip("Part labels, grid, section")
         self.tools_button.setAccessibleName("View tools")
         self.tools_button.setMenu(self.tools_menu)
         self.tools_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.tools_button.setProperty("tertiary", True)
+
+    def enable_editing(self) -> None:
+        """Make this the model editor's view: the move and turn handles and
+        Larger view join the Tools menu (review slice S4). Once is enough."""
+        if self._editing:
+            return
+        self._editing = True
+        self.handles_action = self._action("Move and turn handles", "Arrows and rings on the selected part: a "
+                                           "click moves or turns it by the step below the bar", self.set_handles,
+                                           "H", checkable=True)
+        self.larger_view_action = self._action("Larger view", "The view takes the whole window; again to bring "
+                                               "the parts, the form and the tabs back", self.set_larger_view, "M",
+                                               checkable=True)
+        self.tools_menu.addAction(self.handles_action)
+        self.tools_menu.addSeparator()
+        self.tools_menu.addAction(self.larger_view_action)
+        self.tools_button.setToolTip("Part labels, grid, section, move and turn handles, larger view")
 
     def _build_tool_row(self) -> QWidget:
         """The fields the Tools menu needs, under the bar while they are in

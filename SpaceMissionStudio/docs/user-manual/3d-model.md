@@ -191,7 +191,7 @@ The keys work after you click in the view. A hidden part that you select
 shows as a dashed box. The handles show only on the deployed model: while
 the **Stowed** tab shows the stowed model, they do not show.
 
-A new part starts at 0 kg, and its row in the parts list shows **needs a
+A new part starts at 0 kg. Its row in the parts list shows **needs a
 mass** until you give it a mass or untick **Counts toward the
 spacecraft's mass**.
 
