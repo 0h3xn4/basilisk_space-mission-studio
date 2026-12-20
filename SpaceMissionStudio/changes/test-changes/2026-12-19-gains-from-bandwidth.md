@@ -15,3 +15,5 @@ None checks less than before.
   out), and with a design on, the inertia changes them too.
 - `tests/data/scenario_hashes.json`: recorded again (100 values), as at
   every schema step: each template's `schema_version` line changed.
+- `test_display_units.py`: `_NO_UNIT` names the design's **Damping
+  ratio**, a value without a unit, with its reason.
