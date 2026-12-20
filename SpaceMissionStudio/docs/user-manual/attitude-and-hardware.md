@@ -44,7 +44,7 @@ during each pass, do not choose an FSW mode. Tick
 
    | Kind | Devices |
    |---|---|
-   | Sensors | Star tracker, IMU, coarse sun sensor, magnetometer, thermal |
+   | Sensors | Star tracker, IMU, coarse sun sensor, magnetometer, thermal, GNSS receiver, fine sun sensor, accelerometer |
    | Actuators | Reaction wheel, thruster, magnetic torque rod |
 
 3. To use a real device, choose it under **Start from a real device**

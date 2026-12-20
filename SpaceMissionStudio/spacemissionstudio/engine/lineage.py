@@ -208,6 +208,9 @@ RULES: tuple[Rule, ...] = (
          derived_from=("{sc}.attitude_sigma_BN",), function="engine.service._navigation_error_series",
          configured_from=("{sc}_simpleNav/PMatrix", "{sc}_simpleNav/walkBounds"), docs=_DOCS_FSW,
          note="the navigation module's output less the true state"),
+    Rule(rf"^{_SC}\.navigation_error\.(?:all_trackers_blinded|blinding_drift)$", "sms_module",
+         "blinded_navigation.BlindedNavigationModule", "{sc}_blindedNav", function="engine.blinded_navigation",
+         docs=_DOCS_FSW, note="1 while every star tracker is blinded; the attitude error added at the gyros' drift"),
     Rule(rf"^{_SC}\.control_torque$", "basilisk_message", "mrpFeedback.mrpFeedbackConfig", "{sc}_mrpFeedback",
          "cmdTorqueOutMsg", "torqueRequestBody", docs=_DOCS_FSW),
     Rule(rf"^{_SC}\.rw_speeds$", "basilisk_message", "reactionWheelStateEffector.ReactionWheelStateEffector",
@@ -224,6 +227,13 @@ RULES: tuple[Rule, ...] = (
     Rule(rf"^{_SC}\.sensor\.(?P<name>[^.]+)\.albedo$", "basilisk_message", "albedo.Albedo", "{sc}_albedo",
          "albOutMsgs", "albedoAtInstrument",
          docs=_DOCS_ENV),
+    # Schema 17 (engine.sensor_models): a GNSS receiver's fix and validity, a fine sun sensor's validity.
+    Rule(rf"^{_SC}\.sensor\.(?P<name>[^.]+)\.(?:position|velocity)$", "sms_module",
+         "sensor_models.GnssReceiverModule", "{sc}_{name}", function="engine.sensor_models", docs=_DOCS_FSW,
+         note="the true state plus noise, held between fixes; NaN without a fix"),
+    Rule(rf"^{_SC}\.sensor\.(?P<name>[^.]+)\.valid$", "sms_module", "", "{sc}_{name}",
+         function="engine.sensor_models", docs=_DOCS_FSW,
+         note="1 when the GNSS receiver has a fix or the fine sun sensor sees the Sun"),
     Rule(rf"^{_SC}\.sensor\.(?P<name>[^.]+)\.accel$", "basilisk_message", "imuSensor.ImuSensor", "{sc}_{name}",
          "sensorOutMsg", "AccelPlatform", docs=_DOCS_FSW),
     Rule(rf"^{_SC}\.sensor\.(?P<name>[^.]+)\.gyro$", "basilisk_message", "imuSensor.ImuSensor", "{sc}_{name}",
@@ -321,7 +331,10 @@ SENSOR_KINDS = {
     "coarse_sun_sensor": ("coarseSunSensor.CoarseSunSensor", "cssDataOutMsg", "OutputData"),
     "magnetometer": ("magnetometer.Magnetometer", "tamDataOutMsg", "tam_S"),
     "thermal": ("sensorThermal.SensorThermal", "temperatureOutMsg", "temperature"),
+    "fine_sun_sensor": ("sensor_models.FineSunSensorModule", "", "alpha, beta"),  # an SMS module (schema 17)
 }
+#: Sensor kinds whose series an SMS module logs (engine.sensor_models), not a Basilisk message.
+SMS_MODULE_SENSOR_KINDS = ("fine_sun_sensor",)
 
 _ACCESS_FIELDS = {"has_access": "hasAccess", "slant_range": "slantRange", "elevation": "elevation",
                   "azimuth": "azimuth"}
@@ -505,24 +518,28 @@ def lineage_of(name: str, scenario=None, units: str = "", frame: str = "", journ
         central = getattr(getattr(scenario, "gravity", None), "central_body", "") or ""
         fill = lambda text: text.format(central=central, **groups)  # noqa: E731
         module_class, message, field_name = rule.module_class, rule.message, rule.field
+        producer, function = rule.producer, rule.function
         if rule.pattern.endswith(r"\.sensor\.(?P<name>[^.]+)$"):
-            found = SENSOR_KINDS.get(_sensor_kind(scenario, groups.get("sc", ""), groups.get("name", "")))
+            kind = _sensor_kind(scenario, groups.get("sc", ""), groups.get("name", ""))
+            found = SENSOR_KINDS.get(kind)
             if found is not None:
                 module_class, message, field_name = found
+            if kind in SMS_MODULE_SENSOR_KINDS:
+                producer, function = "sms_module", "engine.sensor_models"
         if ".access_to_" in name and rule.producer == "basilisk_message":
             field_name = _ACCESS_FIELDS[name.rsplit(".", 1)[1]]
         refs = configured_by(journal, _journal_tags(rule, journal, fill, task), scenario, groups.get("sc", ""),
                              groups.get("gs", ""))
         interval = None
-        if rule.producer == "basilisk_message" and scenario is not None:
+        if producer == "basilisk_message" and scenario is not None:
             interval = float(scenario.sim_settings.record_interval_s or 0.0)  # [s]
         derived = tuple(fill(d) for d in rule.derived_from)
         if name.startswith("link.") and rule.function == "engine.links.add_to":
             derived = _link_sources(scenario, groups.get("name", ""))
-        return SeriesLineage(rule.producer, module_class, fill(rule.model_tag), message, field_name,
+        return SeriesLineage(producer, module_class, fill(rule.model_tag), message, field_name,
                              recorder_interval_s=interval, frame=frame, units=units, configured_by=refs,
                              derived_from=derived,
-                             function=("spacemissionstudio." + rule.function) if rule.function else "",
+                             function=("spacemissionstudio." + function) if function else "",
                              docs=rule.docs, note=rule.note)
     return None
 

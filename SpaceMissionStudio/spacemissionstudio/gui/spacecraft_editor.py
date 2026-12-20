@@ -398,6 +398,7 @@ _FIELD_PATHS = {
     "dh_instruments": "data_handling.instruments",
     "mmm_wheel_speed_biases": "magnetic_momentum_management.wheel_speed_biases_rad_s",
     "nav_seed": "navigation_error.seed",
+    "nav_blinded_drift": "navigation_error.blinded_drift_deg_h",
     "facet_table": "facets",
     "remove_model_button": "model",
     "solar_array_table": "solar_arrays",
@@ -3032,6 +3033,18 @@ class SpacecraftEditorDialog(QDialog):
         self.nav_seed.setAccessibleName("Random seed")
         grid.addWidget(QLabel("Random seed"), len(self._NAV_ROWS) + 1, 0)
         grid.addWidget(self.nav_seed, len(self._NAV_ROWS) + 1, 1)
+        # Star tracker blinding in the loop (schema 17, 42 review I42-08, engine.blinded_navigation).
+        self.nav_blinded_drift = _spin(0.0, 3600.0, decimals=3, step=0.1,
+                                       value=nav0.blinded_drift_deg_h if nav0 is not None else 0.0)
+        self.nav_blinded_drift.setSuffix(units.suffix("deg/h"))
+        self.nav_blinded_drift.setSpecialValueText("Off")
+        self.nav_blinded_drift.setToolTip(
+            "While every star tracker with exclusion angles is blinded, the attitude the flight software "
+            "reads turns away from the truth at this rate (the gyros' drift); it is corrected when a tracker "
+            "sees stars again. Off (0): blinding does not change the navigation.")
+        self.nav_blinded_drift.setAccessibleName("Drift while blinded")
+        grid.addWidget(QLabel("Drift while blinded"), len(self._NAV_ROWS) + 2, 0)
+        grid.addWidget(self.nav_blinded_drift, len(self._NAV_ROWS) + 2, 1)
 
     def _navigation_error_to_dataclass(self) -> NavigationErrorConfig | None:
         if not self.navigation_error_group.isChecked():
@@ -3043,7 +3056,8 @@ class SpacecraftEditorDialog(QDialog):
             values[f"{channel}_step_{suffix}"] = step.value()
             values[f"{channel}_bound_{suffix}"] = bound.value()
         seed = self.nav_seed.value()
-        return NavigationErrorConfig(seed=None if seed < 0 else seed, **values)
+        return NavigationErrorConfig(seed=None if seed < 0 else seed, blinded_drift_deg_h=self.nav_blinded_drift.value(),
+                                     **values)
 
     def _magnetic_momentum_management_to_dataclass(self) -> MagneticMomentumManagementConfig | None:
         if not self.magnetic_momentum_management_group.isChecked():

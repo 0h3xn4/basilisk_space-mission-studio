@@ -17,6 +17,24 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-20: schema version 17, three more sensors and star tracker blinding in the loop (42 review I42-07, I42-08; decisions SEN-1 to SEN-8)
+
+**No number changes for an existing scenario** (the golden files of
+templates 01 to 50 are byte for byte the same). Schema version 17 adds
+the sensor kinds `gnss_receiver`, `fine_sun_sensor` and `accelerometer`
+and the optional `navigation_error.blinded_drift_deg_h`. Each is new
+and opt-in: a scenario without them builds the same modules as before.
+
+- The templates change only on their `schema_version` line, which
+  changes each template's saved text and `scenario_sha256`
+  (`tests/data/scenario_hashes.json` is recorded again, 100 values).
+- A run with `blinded_drift_deg_h` set changes its attitude while every
+  star tracker is blinded: on template 32 with a drift of 10 deg/h, the
+  added navigation error reaches 7.6 deg over a 45.6 min blinded period
+  (`engine.blinded_navigation`).
+- Checked with `tests/test_sensor_models.py`, `tests/test_golden_outputs.py`
+  and the full suite.
+
 ## 2026-12-20: rkf78 takes the eclipse and the air density at mid-step (decisions MSE-1, MSE-2)
 
 **Every rkf78 template with an eclipse or drag changes slightly; rkf45,

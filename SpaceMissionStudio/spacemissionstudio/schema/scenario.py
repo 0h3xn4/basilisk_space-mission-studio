@@ -211,7 +211,12 @@ ANOMALY_TYPES = ("true", "mean")
 # ``drive_initial_angle_deg`` (0 by default: as configured), or "sun_tracking", turned by a solar array drive
 # toward the Sun at no more than ``drive_max_rate_deg_s`` (engine.array_drive, decision SAD-1).
 SOLAR_ARRAY_DRIVES = ("fixed", "sun_tracking")
-SUPPORTED_SENSOR_KINDS = ("star_tracker", "imu", "coarse_sun_sensor", "magnetometer", "thermal")
+# "gnss_receiver" and "fine_sun_sensor" are SMS modules (engine.sensor_models), "accelerometer" Basilisk's imuSensor
+# with only its accelerometer read (schema 17; 42 review I42-07, decisions SEN-1 to SEN-8).
+SUPPORTED_SENSOR_KINDS = ("star_tracker", "imu", "coarse_sun_sensor", "magnetometer", "thermal", "gnss_receiver",
+                          "fine_sun_sensor", "accelerometer")
+#: The sensor kinds schema 17 added: a file with one is written as version 17 or later.
+SCHEMA_17_SENSOR_KINDS = ("gnss_receiver", "fine_sun_sensor", "accelerometer")
 SUPPORTED_ACTUATOR_KINDS = ("reaction_wheel", "thruster", "magnetic_torque_rod")
 
 # The only maxMomentum values [N*m*s] simIncludeRW.rwFactory accepts for
@@ -559,6 +564,53 @@ class OrbitIC:
             _require(0.0 < float(self.libration_amplitude_km or 0.0) <= limit,
                      f"libration_point orbit: libration_amplitude_km must be > 0 and <= {limit:,.0f} km for "
                      f"{self.libration_system} {self.libration_point}")
+
+
+def _number_in(params: dict, key: str, low: float, high: float, low_open: bool = False) -> bool:
+    """True when ``params[key]`` is unset or a finite number in ``[low, high]``
+    (``(low, high]`` with ``low_open``)."""
+    value = params.get(key)
+    if value is None:
+        return True
+    if not _is_finite_number(value):
+        return False
+    return (low < value if low_open else low <= value) and value <= high
+
+
+def _validate_schema_17_sensor(spacecraft: str, sensor) -> None:
+    """The params of a ``gnss_receiver``, ``fine_sun_sensor`` or
+    ``accelerometer`` (schema 17, ``engine.sensor_models``)."""
+    params, where = sensor.params, f"{spacecraft}: {sensor.kind} {sensor.name!r}"
+    if sensor.kind == "fine_sun_sensor":
+        _require(_is_direction_vector(params.get("nHat_B")),
+                 f"{where} needs params['nHat_B'] as a non-zero [x, y, z] boresight")
+        _require(params.get("x_axis_B") is None or _is_direction_vector(params["x_axis_B"]),
+                 f"{where}: params['x_axis_B'] must be a non-zero [x, y, z]")
+        _require(_number_in(params, "fov_deg", 0.0, 180.0, low_open=True),
+                 f"{where}: params['fov_deg'] must be in (0, 180] deg (the full cone)")
+        for key in ("noise_arcsec", "lsb_arcsec"):
+            _require(_number_in(params, key, 0.0, 36000.0), f"{where}: params['{key}'] must be in [0, 36000] arcsec")
+    elif sensor.kind == "gnss_receiver":
+        _require(params.get("nHat_B") is None or _is_direction_vector(params["nHat_B"]),
+                 f"{where}: params['nHat_B'] (the antenna's direction) must be a non-zero [x, y, z]")
+        _require(_number_in(params, "position_noise_m", 0.0, 1.0e5), f"{where}: params['position_noise_m'] must be "
+                 "in [0, 1e5] m")
+        _require(_number_in(params, "velocity_noise_m_s", 0.0, 1.0e3), f"{where}: params['velocity_noise_m_s'] must "
+                 "be in [0, 1e3] m/s")
+        _require(_number_in(params, "update_interval_s", 0.0, 86400.0, low_open=True),
+                 f"{where}: params['update_interval_s'] must be in (0, 86400] s")
+        _require(_number_in(params, "max_altitude_km", 0.0, 1.0e6, low_open=True),
+                 f"{where}: params['max_altitude_km'] must be in (0, 1e6] km")
+        _require(_number_in(params, "max_zenith_angle_deg", 0.0, 180.0, low_open=True),
+                 f"{where}: params['max_zenith_angle_deg'] must be in (0, 180] deg")
+    else:  # accelerometer
+        _require(_number_in(params, "noise_m_s2", 0.0, 1.0e3), f"{where}: params['noise_m_s2'] must be in [0, 1e3] "
+                 "m/s^2")
+        _require(params.get("bias_m_s2") is None or _finite_vector(params["bias_m_s2"]),
+                 f"{where}: params['bias_m_s2'] must be a finite [x, y, z] in m/s^2")
+        _require(_number_in(params, "saturation_m_s2", 0.0, 1.0e7, low_open=True),
+                 f"{where}: params['saturation_m_s2'] must be in (0, 1e7] m/s^2")
+        _require(_number_in(params, "lsb_m_s2", 0.0, 1.0e3), f"{where}: params['lsb_m_s2'] must be in [0, 1e3] m/s^2")
 
 
 @dataclass
@@ -1289,6 +1341,9 @@ class NavigationErrorConfig:
     velocity_step_m_s: float = 0.0  # [m/s]
     velocity_bound_m_s: float = 0.0  # [m/s]
     seed: int | None = None
+    # While every star tracker is blinded the attitude the flight software reads turns away from the truth at
+    # this rate (engine.blinded_navigation, schema 17, 42 review I42-08). Written only when set.
+    blinded_drift_deg_h: float = 0.0  # [deg/h] the gyros' drift while blinded; 0: off
 
     def channel(self, prefix: str) -> tuple:
         """``(step, bound)`` of one channel, in this config's units."""
@@ -1310,10 +1365,14 @@ class NavigationErrorConfig:
         _require(self.seed is None or (isinstance(self.seed, int) and not isinstance(self.seed, bool)
                                        and 0 <= self.seed < 2 ** 32),
                  f"{spacecraft_name}: navigation_error seed must be an integer from 0 to 2^32 - 1")
+        _require(_is_finite_number(self.blinded_drift_deg_h) and 0.0 <= self.blinded_drift_deg_h <= 3600.0,
+                 f"{spacecraft_name}: navigation_error blinded_drift_deg_h must be in [0, 3600] deg/h")
 
     @property
     def any_error(self) -> bool:
-        return any(self.channel(prefix)[0] > 0.0 for prefix, _, _ in _NAV_CHANNELS)
+        """True when the flight software is told something other than the
+        truth: a channel with a step, or the drift while blinded."""
+        return self.blinded_drift_deg_h > 0.0 or any(self.channel(prefix)[0] > 0.0 for prefix, _, _ in _NAV_CHANNELS)
 
 
 @dataclass
@@ -1946,6 +2005,8 @@ class SpacecraftConfig:
                           f"{self.name}: thermal sensor {sensor.name!r} has an unrecognized "
                           f"params['measurement_fault_mode'] {measurement_fault_mode!r} -- must be one of "
                           f"{_THERMAL_FAULT_MODES}")
+            if sensor.kind in SCHEMA_17_SENSOR_KINDS:
+                _validate_schema_17_sensor(self.name, sensor)
 
         if self.geo_station_keeping is not None:
             self.geo_station_keeping.validate(self.name)
@@ -3261,6 +3322,14 @@ class Scenario:
             _require(not thermal or sun_tracked,
                       f"{sc.name}: thermal sensor {thermal[0] if thermal else ''!r} needs the Sun's position -- add "
                       "'sun' to gravity.third_body_perturbers")
+            fine = [sensor.name for sensor in sc.sensors if sensor.kind == "fine_sun_sensor"]
+            _require(not fine or sun_tracked,
+                      f"{sc.name}: fine_sun_sensor {fine[0] if fine else ''!r} needs the Sun's position -- add "
+                      "'sun' to gravity.third_body_perturbers")
+            gnss = [sensor.name for sensor in sc.sensors if sensor.kind == "gnss_receiver"]
+            _require(not gnss or self.gravity.central_body == "earth",
+                      f"{sc.name}: gnss_receiver {gnss[0] if gnss else ''!r} needs the Earth as the central body "
+                      "(the GNSS satellites orbit the Earth)")
         _require_sun_for_tracking(self.spacecraft, sun_tracked)
         # Same mirroring reasoning as needs_sun just above:
         # engine.fsw.attach_sensors() raises an FswError for a
@@ -3487,6 +3556,8 @@ class Scenario:
             _drop_unset_model_analyses(sc)
             _drop_unset_timeline(sc)
             _drop_unset_control_design(sc)
+            if sc.get("navigation_error") is not None and not sc["navigation_error"].get("blinded_drift_deg_h"):
+                sc["navigation_error"].pop("blinded_drift_deg_h", None)  # written only when set (schema 17)
         return data
 
     @staticmethod

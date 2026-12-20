@@ -99,6 +99,9 @@ from .mean_elements import cl_mean_osc_map
 from .value_consequences import value_mark_records
 from .results import ResultSet, RunProvenance, TimeSeries, conservation_drift_warnings
 from .seeds import RNG_SEED_NOTE, assign_rng_seeds, link_seeds
+from .sensor_models import SMS_SENSOR_KINDS
+from . import blinded_navigation
+from .sensor_models import series as sensor_series
 from .service_errors import SimulationCancelled, SimulationServiceError  # noqa: F401 -- re-exported
 
 # Maps schema.SimSettings.integrator -> the svIntegrator* class it selects.
@@ -943,6 +946,7 @@ class _SpacecraftHandle:
     truth_nav_recorder: object | None = None
     truth_trans_recorder: object | None = None
     nav_trans_recorder: object | None = None
+    blinded_nav: object | None = None  # engine.blinded_navigation, with navigation_error.blinded_drift_deg_h
     control_torque_recorder: object | None = None
     rw_speed_recorder: object | None = None
     rw_speed_out_msg: object | None = None  # the wheels' own speed message, read for segmented runs
@@ -2164,10 +2168,14 @@ class SimulationService:
                     solar_flux_w_m2=environment_models.solar_flux_w_m2(scenario.epoch_utc),
                     thermal_models=thermal_models, albedo_msgs=handle.albedo_msgs,
                     sensor_models=sensor_models, sc_index=sc_index, links=sensor_links,
+                    record_interval_s=float(scenario.sim_settings.record_interval_s or 0.0),
                 )
             except fsw.FswError as exc:
                 raise SimulationServiceError(str(exc)) from exc
             for sensor in sc_config.sensors:
+                if sensor.kind in SMS_SENSOR_KINDS:  # an SMS module that logs itself (engine.sensor_models)
+                    handle.sensor_recorders[sensor.name] = (sensor.kind, sensor_out_msgs[sensor.name])
+                    continue
                 handle.sensor_recorders[sensor.name] = (sensor.kind, self._record(sensor_out_msgs[sensor.name]))
                 self.scSim.AddModelToTask(dyn_task_name, handle.sensor_recorders[sensor.name][1])
 
@@ -2535,6 +2543,7 @@ class SimulationService:
             navigation_error=sc_config.navigation_error, sc_index=sc_index, links=fsw_links,
         )
         self._build_truth_nav(handle, sc_config, sc_object, nav, dyn_task_name, fsw_links)
+        nav = self._build_blinded_nav(handle, sc_config, sc_object, nav, dyn_task_name, sc_eclipse_out_msg)
         veh_config_msg = fsw.build_vehicle_config_msg(fsw_inertia)
 
         # Real sun-heading ESTIMATION (schema.scenario's
@@ -2854,6 +2863,7 @@ class SimulationService:
             navigation_error=sc_config.navigation_error, sc_index=sc_index, links=fsw_links,
         )
         self._build_truth_nav(handle, sc_config, sc_object, nav, dyn_task_name, fsw_links)
+        nav = self._build_blinded_nav(handle, sc_config, sc_object, nav, dyn_task_name, craft.sc_eclipse_out_msg)
         veh_config_msg = fsw.build_vehicle_config_msg(fsw_inertia)
 
         sun_axis_b = comms_config.sun_pointing_axis_b
@@ -3156,6 +3166,39 @@ class SimulationService:
             recorder = self._record(msg)
             setattr(handle, attribute, recorder)
             self.scSim.AddModelToTask(dyn_task_name, recorder)
+
+    def _build_blinded_nav(self, handle, sc_config, sc_object, nav, dyn_task_name: str, eclipse_msg):
+        """With ``navigation_error.blinded_drift_deg_h`` set: the module that
+        adds the drift while every star tracker is blinded
+        (:mod:`engine.blinded_navigation`), right after ``simpleNav``; the
+        flight software reads it in place of ``nav``. Otherwise ``nav``."""
+        error = sc_config.navigation_error
+        if error is None or error.blinded_drift_deg_h <= 0.0:
+            return nav
+        module = blinded_navigation.BlindedNavigation(
+            f"{sc_config.name}_blindedNav", nav, blinded_navigation.trackers_of(sc_config), error.blinded_drift_deg_h,
+            float(self.central_radius_m), float(self.scenario.sim_settings.record_interval_s or 0.0))
+        module.navAttInMsg.subscribeTo(nav.attOutMsg)
+        module.scStateInMsg.subscribeTo(sc_object.scStateOutMsg)
+        if self._sun_state_out_msg is not None:
+            module.sunInMsg.subscribeTo(self._sun_state_out_msg)
+        if "moon" in self._planet_state_out_msgs and self.scenario.gravity.central_body != "moon":
+            module.moonInMsg.subscribeTo(self._planet_state_out_msgs["moon"])
+        if eclipse_msg is not None:
+            module.sunEclipseInMsg.subscribeTo(eclipse_msg)
+        if build_journal.enabled():
+            record = build_journal.record
+            record(module, "navAttInMsg", f"{nav.ModelTag}.attOutMsg", build_journal.ENGINE_DEFAULT,
+                   "engine.blinded_navigation: simpleNav's attitude")
+            record(module, "driftRadS", module.driftRadS, build_journal.FIELD,
+                   f"spacecraft[{[sc.name for sc in self.scenario.spacecraft].index(sc_config.name)}]"
+                   ".navigation_error.blinded_drift_deg_h "
+                   "(deg/h to rad/s)", "rad/s")
+            record(module, "trackers", [tracker.name for tracker in module.trackers], build_journal.ENGINE_DEFAULT,
+                   "engine.blinded_navigation: the star trackers with a boresight and exclusion angles")
+        self.scSim.AddModelToTask(dyn_task_name, module)
+        handle.blinded_nav = module
+        return module
 
     @build_journal.journaled
     def initialize(self) -> None:
@@ -3757,6 +3800,9 @@ class SimulationService:
             if handle.truth_nav_recorder is not None:
                 for series in _navigation_error_series(name, handle):
                     result.add(series)
+            if handle.blinded_nav is not None:  # engine.blinded_navigation
+                for series in blinded_navigation.series(name, handle.blinded_nav):
+                    result.add(series)
         elif self.scenario.simulation_mode == "full_attitude":
             # No attitude control, so no navigation recorder -- but the
             # attitude still evolves (template 10's gravity-gradient
@@ -3799,9 +3845,16 @@ class SimulationService:
     def _add_sensor_results(self, result: ResultSet, name: str, handle) -> None:
         """The spacecraft's sensors, albedo inputs and wheel motor temperatures."""
         for sensor_name, (kind, recorder) in handle.sensor_recorders.items():
-            sensor_t_s = recorder.times() * macros.NANO2SEC
             series_name = f"{name}.sensor.{sensor_name}"
-            if kind == "star_tracker":
+            if kind in SMS_SENSOR_KINDS:  # the module's own logs (engine.sensor_models)
+                for series in sensor_series(kind, series_name, recorder):
+                    result.add(series)
+                continue
+            sensor_t_s = recorder.times() * macros.NANO2SEC
+            if kind == "accelerometer":
+                result.add(TimeSeries(f"{series_name}.accel", sensor_t_s, ("x", "y", "z"),
+                                       recorder.AccelPlatform, units="m/s^2"))
+            elif kind == "star_tracker":
                 result.add(TimeSeries(series_name, sensor_t_s, ("q0", "q1", "q2", "q3"),
                                        recorder.qInrtl2Case, units="-"))
             elif kind == "imu":

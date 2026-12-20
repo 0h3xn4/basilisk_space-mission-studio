@@ -90,11 +90,19 @@ def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
             and sc.navigation_error.any_error:
         names += [f"{name}.navigation_error.{part}" for part in ("attitude", "rate", "sun_heading", "position",
                                                                  "velocity")]
+        if sc.navigation_error.blinded_drift_deg_h > 0.0:  # engine.blinded_navigation
+            names += [f"{name}.navigation_error.all_trackers_blinded", f"{name}.navigation_error.blinding_drift"]
 
     for sensor in sc.sensors:
         series = f"{name}.sensor.{sensor.name}"
         if sensor.kind == "imu":
             names += [f"{series}.accel", f"{series}.gyro"]
+        elif sensor.kind == "accelerometer":
+            names.append(f"{series}.accel")
+        elif sensor.kind == "gnss_receiver":  # engine.sensor_models
+            names += [f"{series}.position", f"{series}.velocity", f"{series}.valid"]
+        elif sensor.kind == "fine_sun_sensor":
+            names += [series, f"{series}.valid"]
         elif sensor.kind in ("star_tracker", "coarse_sun_sensor", "magnetometer", "thermal"):
             names.append(series)
         if sensor.kind == "coarse_sun_sensor" and gravity.albedo:  # validation requires the Sun then

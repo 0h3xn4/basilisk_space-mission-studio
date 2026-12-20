@@ -118,8 +118,13 @@ constant.
 - **Flight software:** each `fsw_mode` maps to a real Basilisk FSW module
   chain (attitude navigation, guidance and control).
 - **Actuation:** idealized or real reaction-wheel actuation.
-- **Sensors:** star tracker, IMU, coarse sun sensor and magnetometer.
-  The magnetometer is for Earth only.
+- **Sensors:** star tracker, IMU, coarse sun sensor, magnetometer, GNSS
+  receiver, fine sun sensor and accelerometer. The magnetometer and the
+  GNSS receiver are for Earth only.
+- **Star tracker blinding in the loop** (optional,
+  `navigation_error.blinded_drift_deg_h`): while every star tracker is
+  blinded, the attitude that the flight software reads drifts at the
+  gyros' rate.
 - **Coarse sun sensors** read zero in the shadow of a planet. With
   **Reflected sunlight on the sun sensors**, they also see the sunlight
   that Earth or Mars reflects. This uses Basilisk's `albedo` module,

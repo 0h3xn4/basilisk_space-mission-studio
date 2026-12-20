@@ -69,7 +69,7 @@ codebase -- see e.g. ``engine.formation``'s R/N-placement docstring, or
   specific hardware/mission, and nothing here should be read as one.
 * "Europe" is read geographically (as the user's own request put it), not
   strictly "EU member state": most entries are from EU members, and the
-  Norway, United Kingdom and Ukraine entries are European but not EU.
+  Norway, Switzerland, United Kingdom and Ukraine entries are European but not EU.
   Entries made outside Europe were removed in the pre-release audit (audit
   L30); ``tests/test_device_catalog.py`` keeps it that way.
 
@@ -768,6 +768,102 @@ CATALOG: list[DeviceCatalogEntry] = [
                 "thruster_type": "Blank_Thruster", "steadyIsp": 650.0},
         notes="MaxThrust = the top of the published 0.25-0.65 mN; steadyIsp = 'up to 650 s'. Source level: secondary.",
         heritage="In-orbit validation on UniSat-7 (2021); listed as space-qualified.",
+        procurement_status="Candidate - ITAR status unknown",
+    ),
+    # Schema 17 (42 review I42-07): GNSS receivers, fine sun sensors and an
+    # accelerometer, from the manufacturers' own datasheets. A datasheet's
+    # 3D (rms) figure is shared out over three axes: per axis = 3D / sqrt(3).
+    DeviceCatalogEntry(
+        kind="gnss_receiver",
+        manufacturer="Surrey Satellite Technology",
+        product_name="SGR-Axio",
+        country="United Kingdom",
+        source_url="https://www.sstl.co.uk/getmedia/28f193a8-95b2-41ab-9688-a1974bffcbb8/SGR-Axio-Datasheet-2018-V2.pdf",
+        itar_free_note=(
+            "Built in the United Kingdom by SSTL. The datasheet makes no ITAR statement and says delivery "
+            "includes an export licence; verify the export classification with the manufacturer."
+        ),
+        description="GPS/Galileo receiver for small satellites in low orbits, 1 kg.",
+        params={"position_noise_m": 2.9, "velocity_noise_m_s": 0.058, "update_interval_s": 1.0},
+        notes=(
+            "The datasheet gives a typical 5 m position and 10 cm/s velocity accuracy (680 km polar orbit, Earth "
+            "pointing) with no sigma level; they are read as 3D values: 5 / sqrt(3) = 2.9 m and "
+            "0.1 / sqrt(3) = 0.058 m/s per axis. The 1 Hz fix rate is assumed (not on the datasheet). Set the "
+            "antenna direction for your own mounting."
+        ),
+        heritage="In orbit on 4 satellites since 2018; derived from the SGR-ReSI, in orbit since 2014.",
+        procurement_status="Candidate - ITAR status unknown",
+    ),
+    DeviceCatalogEntry(
+        kind="gnss_receiver",
+        manufacturer="Beyond Gravity",
+        product_name="NavRIX PinPoint",
+        country="Austria",
+        source_url="https://www.beyondgravity.com/sites/default/files/media_document/2023-11/NavRIX-PinPoint-GNSS%20Receiver.pdf",
+        itar_free_note="No ITAR statement found on the datasheet; verify the export classification with the "
+                       "manufacturer.",
+        description="Dual-frequency GNSS receiver for precise orbit determination, 3.6 kg.",
+        params={"position_noise_m": 0.58, "velocity_noise_m_s": 0.0144, "update_interval_s": 1.0},
+        notes=(
+            "The datasheet gives a 3D rms position below 1.0 m and velocity below 25 mm/s (real time, without "
+            "precise point positioning): 1.0 / sqrt(3) = 0.58 m and 0.025 / sqrt(3) = 0.0144 m/s per axis. The "
+            "1 Hz fix rate is assumed (the datasheet says the rate is configurable)."
+        ),
+        heritage="More than 90 flight models delivered (e.g. Swarm, Sentinel-1/2/3/6, EarthCARE, ICESat-2).",
+        procurement_status="Candidate - ITAR status unknown",
+    ),
+    DeviceCatalogEntry(
+        kind="fine_sun_sensor",
+        manufacturer="Solar MEMS Technologies",
+        product_name="SSOC-D60",
+        country="Spain",
+        source_url="https://www.cubesatshop.com/wp-content/uploads/2016/06/SSOCD60-Technical-Specifications.pdf",
+        itar_free_note="Built in Spain by Solar MEMS. No ITAR statement found; verify the export classification "
+                       "with the manufacturer.",
+        description="Two-axis digital sun sensor: +/-60 deg field of view, 0.3 deg accuracy (3-sigma), 35.5 g.",
+        params={"nHat_B": [1.0, 0.0, 0.0], "fov_deg": 120.0, "noise_arcsec": 360.0},
+        notes=(
+            "fov_deg = 2 x the published +/-60 deg. noise_arcsec = the 0.3 deg (3-sigma) accuracy as 1-sigma: "
+            "0.1 deg = 360 arcsec. The boresight is a placeholder: set your own mounting."
+        ),
+        heritage="Not stated on the datasheet, which lists its qualification tests.",
+        procurement_status="Candidate - ITAR status unknown",
+    ),
+    DeviceCatalogEntry(
+        kind="fine_sun_sensor",
+        manufacturer="Jena-Optronik",
+        product_name="Fine Sun Sensor (two-axis)",
+        country="Germany",
+        source_url="https://www.satnow.com/news/details/668-jena-optronik-introduces-new-sun-sensor-for-earth-observation-and-science-satellites",
+        itar_free_note="No ITAR statement found (supplier database); verify with the manufacturer.",
+        description="Analogue, redundant (main + redundant channel) fine sun sensor, <650 g, >13-year lifetime.",
+        params={"nHat_B": [1.0, 0.0, 0.0], "fov_deg": 128.0, "noise_arcsec": 180.0},
+        notes=(
+            "The same product as the coarse sun sensor entry, as a two-axis sensor: fov_deg = the published "
+            "128 deg; noise_arcsec = the 0.15 deg (3-sigma) accuracy as 1-sigma, 0.05 deg = 180 arcsec. Source "
+            "level: secondary (directory)."
+        ),
+        heritage="Space-qualified; GSTB-V2, Radarsat-2, COSMO-SkyMed.",
+        procurement_status="Candidate - ITAR status unknown",
+    ),
+    DeviceCatalogEntry(
+        kind="accelerometer",
+        manufacturer="Safran Sensing Technologies",
+        product_name="MS1002",
+        country="Switzerland",
+        source_url="https://safran-navigation-timing.com/wp-content/uploads/2022/12/30S.MS1000.H.08.23.pdf",
+        itar_free_note=(
+            "Built in Switzerland. The datasheet says the MS1002 is a dual-use good (category 7A101) under "
+            "export control; verify the classification with the manufacturer."
+        ),
+        description="Single-axis MEMS accelerometer, +/-2 g, 7 ug/sqrt(Hz); three make a 3-axis unit.",
+        params={"noise_m_s2": 6.9e-5, "saturation_m_s2": 19.6},
+        notes=(
+            "noise_m_s2 = the published resolution at 1 Hz, 7 ug rms = 6.9e-5 m/s^2 (for a 1 s step; for another "
+            "step dt, multiply by 1/sqrt(dt)). saturation_m_s2 = the +/-2 g full scale. The residual bias "
+            "(0.14 mg) is not set: give your own calibrated value."
+        ),
+        heritage="None stated; the datasheet names satellites among its applications.",
         procurement_status="Candidate - ITAR status unknown",
     ),
 ]

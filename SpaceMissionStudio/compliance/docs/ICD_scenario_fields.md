@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `16` |  |
+| `schema_version` | int | `17` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -570,6 +570,7 @@ Errors on what the flight software is told, by Basilisk's ``simpleNav`` (its Gau
 | `velocity_step_m_s` | float | `0.0` | [m/s] |
 | `velocity_bound_m_s` | float | `0.0` | [m/s] |
 | `seed` | int / None | `None` |  |
+| `blinded_drift_deg_h` | float | `0.0` | [deg/h] the gyros' drift while blinded; 0: off |
 
 ## ObserverSiteConfig
 

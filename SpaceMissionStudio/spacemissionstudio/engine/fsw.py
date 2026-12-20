@@ -201,6 +201,7 @@ from Basilisk.utilities import macros, simIncludeRW, simIncludeThruster
 from ..config import registry
 from ..schema.scenario import SUPPORTED_FSW_MODES
 from . import build_journal, control_gains, environment_models, geodesy
+from . import sensor_models as sms_sensors
 from .orbit_maintenance import LogThinner
 
 # The default gains and their inertia scaling live in engine.control_gains,
@@ -1507,7 +1508,7 @@ def attach_sensors(scSim, task_name: str, tag: str, sc_object, sensor_configs: l
                     solar_flux_w_m2: float = environment_models.TOTAL_SOLAR_IRRADIANCE_W_M2,
                     thermal_models: list | None = None, albedo_msgs: dict | None = None,
                     sensor_models: dict | None = None, sc_index: int = 0,
-                    links: dict | None = None) -> dict[str, object]:
+                    links: dict | None = None, record_interval_s: float = 0.0) -> dict[str, object]:
     """Builds every :class:`schema.scenario.SensorConfig` entry for one
     spacecraft and returns ``{sensor.name: output_message}`` for
     :class:`~spacemissionstudio.engine.results.ResultSet` recording.
@@ -1527,6 +1528,12 @@ def attach_sensors(scSim, task_name: str, tag: str, sc_object, sensor_configs: l
     ``sensor_models`` (when given) by the sensor's name, so the flight
     software's copies of a faulted sensor can take its seed
     (:func:`build_css_sun_estimation`, :func:`build_mtb_desaturation`).
+
+    A ``gnss_receiver`` or ``fine_sun_sensor`` (schema 17,
+    :mod:`engine.sensor_models`) is an SMS module that logs its own
+    outputs every ``record_interval_s``: its entry in the returned dict is
+    the module, not a message. An ``accelerometer`` is Basilisk's
+    ``imuSensor`` with its gyro unused (decision SEN-3).
 
     Build journal: ``sc_index`` is the spacecraft's place in the
     scenario; ``links`` the names of ``sun_state_out_msg`` and
@@ -1805,6 +1812,43 @@ def attach_sensors(scSim, task_name: str, tag: str, sc_object, sensor_configs: l
                                  {**links, "eclipse": links.get("eclipse") if sun_eclipse_in_msg is not None else None},
                                  solar_flux_w_m2)
             out_msgs[sensor.name] = out_msg
+
+        elif sensor.kind == "accelerometer":
+            # Basilisk's imuSensor measures the acceleration that is not gravity (drag, thrust, solar
+            # pressure) at the body point; only its accelerometer is read (decision SEN-3).
+            mod = imuSensor.ImuSensor()
+            mod.ModelTag = f"{tag}_{sensor.name}"
+            mod.scStateInMsg.subscribeTo(sc_object.scStateOutMsg)
+            mod.PMatrixAccel = (float(params.get("noise_m_s2", 0.0)) * np.eye(3)).tolist()
+            if params.get("bias_m_s2") is not None:
+                mod.senTransBias = [[float(v)] for v in params["bias_m_s2"]]
+            if "saturation_m_s2" in params:
+                mod.senTransMax = float(params["saturation_m_s2"])
+            if float(params.get("lsb_m_s2", 0.0)):
+                mod.setLSBs(float(params["lsb_m_s2"]), 0.0)
+            if journal_on:
+                _journal_accelerometer(mod, params, at, sc_object)
+            scSim.AddModelToTask(task_name, mod)
+            out_msgs[sensor.name] = mod.sensorOutMsg
+
+        elif sensor.kind in sms_sensors.SMS_SENSOR_KINDS:
+            if sensor.kind == "fine_sun_sensor" and sun_state_out_msg is None:
+                raise FswError(
+                    f"{tag}: fine_sun_sensor {sensor.name!r} needs 'sun' to be SPICE-tracked -- add 'sun' to "
+                    "gravity.third_body_perturbers (or set it as gravity.central_body)"
+                )
+            mod = sms_sensors.build(sensor.kind, f"{tag}_{sensor.name}", params, record_interval_s)
+            mod.scStateInMsg.subscribeTo(sc_object.scStateOutMsg)
+            if sensor.kind == "fine_sun_sensor":
+                mod.sunInMsg.subscribeTo(sun_state_out_msg)
+                if sun_eclipse_in_msg is not None:
+                    mod.sunEclipseInMsg.subscribeTo(sun_eclipse_in_msg)
+            if journal_on:
+                _journal_sms_sensor(mod, sensor.kind, params, at, sc_object,
+                                    {**links, "eclipse": links.get("eclipse") if sun_eclipse_in_msg is not None
+                                     else None})
+            scSim.AddModelToTask(task_name, mod)
+            out_msgs[sensor.name] = mod
 
         else:  # unreachable if SpacecraftConfig.validate() passed
             raise FswError(f"sensor {sensor.name!r} kind {sensor.kind!r} has no engine.fsw builder")
@@ -2444,6 +2488,60 @@ def _journal_imu(mod, params: dict, at: str, sc_object) -> None:
         record(mod, "setLSBs", lsbs, build_journal.FIELD,
                ", ".join(f"{at}.params.{key}" for key in keys) + " (accelerometer, then gyro; 0: none)",
                "m/s^2, rad/s")
+
+
+def _journal_accelerometer(mod, params: dict, at: str, sc_object) -> None:
+    """Record what :func:`attach_sensors` set on an accelerometer (an
+    ``imuSensor`` whose gyro is not read)."""
+    record = build_journal.record
+    record(mod, "scStateInMsg", f"{sc_object.ModelTag}.scStateOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.fsw: the spacecraft's true state")
+    matrix = [[float(v) for v in row] for row in mod.PMatrixAccel]
+    _setting(mod, "PMatrixAccel", matrix, f"{at}.params.noise_m_s2 (on the diagonal)" if "noise_m_s2" in params
+             else None, "engine.fsw: 0, no noise", "m/s^2")
+    if params.get("bias_m_s2") is not None:
+        record(mod, "senTransBias", _column(mod.senTransBias), build_journal.FIELD, f"{at}.params.bias_m_s2", "m/s^2")
+    else:
+        record(mod, "senTransBias", _column(mod.senTransBias), build_journal.BASILISK_DEFAULT, "imuSensor: 0, no bias",
+               "m/s^2")
+    if "saturation_m_s2" in params:
+        record(mod, "senTransMax", mod.senTransMax, build_journal.FIELD, f"{at}.params.saturation_m_s2", "m/s^2")
+    else:
+        record(mod, "senTransMax", mod.senTransMax, build_journal.BASILISK_DEFAULT,
+               "imuSensor: 1e6, no limit in effect", "m/s^2")
+    if float(params.get("lsb_m_s2", 0.0)):
+        record(mod, "setLSBs", [float(params["lsb_m_s2"]), 0.0], build_journal.FIELD,
+               f"{at}.params.lsb_m_s2 (accelerometer, then gyro; 0: none)", "m/s^2, rad/s")
+
+
+def _journal_sms_sensor(mod, kind: str, params: dict, at: str, sc_object, links: dict) -> None:
+    """Record the settings of a GNSS receiver or fine sun sensor
+    (:mod:`engine.sensor_models`) and its inputs."""
+    record = build_journal.record
+    record(mod, "scStateInMsg", f"{sc_object.ModelTag}.scStateOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.sensor_models: the spacecraft's true state")
+    if kind == "gnss_receiver":
+        defaults = {"position_noise_m": (0.0, "m"), "velocity_noise_m_s": (0.0, "m/s"),
+                    "update_interval_s": (sms_sensors.DEFAULT_UPDATE_INTERVAL_S, "s"),
+                    "max_altitude_km": (None, "km"), "nHat_B": (None, "-"),
+                    "max_zenith_angle_deg": (sms_sensors.DEFAULT_MAX_ZENITH_ANGLE_DEG, "deg")}
+    else:
+        defaults = {"nHat_B": (None, "-"), "x_axis_B": (None, "-"),
+                    "fov_deg": (sms_sensors.DEFAULT_FSS_FOV_DEG, "deg"), "noise_arcsec": (0.0, "arcsec"),
+                    "lsb_arcsec": (0.0, "arcsec")}
+        if links.get("sun"):
+            record(mod, "sunInMsg", links["sun"], build_journal.ENGINE_DEFAULT, "engine.fsw: the Sun's position")
+        if links.get("eclipse"):
+            record(mod, "sunEclipseInMsg", links["eclipse"], build_journal.ENGINE_DEFAULT,
+                   "engine.fsw: the spacecraft's eclipse")
+    for key, (default, unit) in defaults.items():
+        if params.get(key) is not None:
+            value = params[key]
+            record(mod, key, [float(v) for v in value] if isinstance(value, list) else float(value),
+                   build_journal.FIELD, f"{at}.params.{key}", unit)
+        else:
+            record(mod, key, default, build_journal.ENGINE_DEFAULT,
+                   "engine.sensor_models: " + ("none" if default is None else f"{default:g}"), unit)
 
 
 def _journal_css(mod, params: dict, at: str, sc_object, links: dict, albedo_link: str | None) -> None:

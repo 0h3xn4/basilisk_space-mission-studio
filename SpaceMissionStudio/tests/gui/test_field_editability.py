@@ -583,7 +583,7 @@ PAGES: dict[str, tuple] = {
           "ConstantThrustConfig", "MagneticMomentumManagementConfig", "NavigationErrorConfig.attitude_bound_deg",
           "NavigationErrorConfig.rate_bound_deg_s", "NavigationErrorConfig.sun_bound_deg",
           "NavigationErrorConfig.position_bound_m", "NavigationErrorConfig.velocity_bound_m_s",
-          "NavigationErrorConfig.seed", "PropellantBudgetConfig", "ModelAnalysesConfig.sensor_blinding",
+          "NavigationErrorConfig.seed", "NavigationErrorConfig.blinded_drift_deg_h", "PropellantBudgetConfig", "ModelAnalysesConfig.sensor_blinding",
           "ModelAnalysesConfig.disturbance_torques", "ModelAnalysesConfig.residual_dipole_a_m2",
           "ModelAnalysesConfig.samples")),
     "spacecraft_timeline": ("editor", "23", ("spacecraft 0",), _attitude_timeline,

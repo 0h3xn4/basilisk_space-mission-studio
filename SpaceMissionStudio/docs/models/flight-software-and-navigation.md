@@ -273,7 +273,79 @@ at the same steps. The provenance gives the momentum management's
 magnetometer (`<spacecraft>_desatTAM`) the sensor's seed.
 
 A sensor without a fault does not change its copy. The other sensors
-(star tracker, IMU, thermal sensor) do not feed the flight software.
+(star tracker, IMU, thermal sensor, GNSS receiver, fine sun sensor,
+accelerometer) do not feed the flight software.
+
+## GNSS receiver, fine sun sensor and accelerometer
+
+Schema 17 adds three sensor kinds (42 review I42-07, decisions SEN-1 to
+SEN-4). They are telemetry, as the other sensors are: the flight
+software does not read them.
+
+**GNSS receiver** (`gnss_receiver`, `engine.sensor_models`). A fix is
+the true position and velocity in the run's inertial frame. That frame
+is centred on the Earth. Each axis has a normal error of
+`position_noise_m` and `velocity_noise_m_s` (1-sigma). A new fix comes
+every `update_interval_s` (1 s by default) and is held in between.
+
+- There is no fix above `max_altitude_km`, when set.
+- There is no fix while the antenna (`nHat_B`, when set) points more
+  than `max_zenith_angle_deg` (90 deg by default) from the local zenith.
+- Without a fix the position and velocity are NaN and `valid` is 0.
+- The Earth must be the central body.
+- Series: `<sc>.sensor.<name>.position` [m], `.velocity` [m/s] and
+  `.valid` [-].
+
+**Fine sun sensor** (`fine_sun_sensor`, `engine.sensor_models`). It
+gives two angles of the Sun in the sensor's frame:
+`alpha = atan2(s . x, s . n)` and `beta = atan2(s . y, s . n)`.
+
+- The boresight `n` is `nHat_B`. The first axis `x` is `x_axis_B` made
+  perpendicular to it (unset: the body axis least along the boresight).
+  The second axis `y` is the boresight crossed with the first.
+- Each angle has a normal error of `noise_arcsec` and is rounded to
+  `lsb_arcsec` when set.
+- The reading is valid only while the Sun is inside half of `fov_deg`
+  (120 deg by default) and the spacecraft is not in umbra.
+- The sensor ignores the light that the planet reflects.
+- Series: `<sc>.sensor.<name>` (`alpha`, `beta` [deg]) and `.valid` [-].
+
+**Accelerometer** (`accelerometer`). It is Basilisk's `imuSensor`, of
+which only the accelerometer is read. It measures the acceleration that
+is not gravity (drag, thrust, solar pressure) at the body point. Its
+settings are `noise_m_s2`, `bias_m_s2`, `saturation_m_s2` and
+`lsb_m_s2`. Series: `<sc>.sensor.<name>.accel` [m/s^2].
+
+Each model draws its noise from its own seed (`engine.seeds`), so the
+same scenario gives the same readings.
+
+## Star tracker blinding in the loop
+
+SMS has no attitude filter, on purpose. Set
+`navigation_error.blinded_drift_deg_h` to let blinding reach the loop
+(schema 17, 42 review I42-08, decisions SEN-5 to SEN-8). The attitude
+that the flight software reads then drifts while **every** star tracker
+with exclusion angles is blinded. An attitude kept on gyros alone does
+the same.
+
+- `engine.blinded_navigation` sits between `simpleNav` and the flight
+  software. It uses the condition of the model analyses' blinding check:
+  the same exclusion angles, the bodies' angular radii, and the Sun only
+  outside umbra.
+- A blinded period starts when the last tracker is blinded. From then
+  the attitude turns away from the truth at `blinded_drift_deg_h`. The
+  axis is drawn at random (from the module's seed) at the start of the
+  period. The Sun heading turns with the attitude. The body rate does
+  not change, because the gyros measure it.
+- When one tracker sees stars again, the added error is 0 at once
+  (reacquisition).
+
+The attitude loop then points the spacecraft by the drifted attitude, so
+the true pointing error grows while the trackers are blinded. Series:
+`<sc>.navigation_error.all_trackers_blinded` [-] and
+`.blinding_drift` [deg]; the navigation error series include the drift.
+A drift without a star tracker that can be blinded has no effect, and the
+pre-run checks say so (`navigation.blinding_no_tracker`).
 
 ## Rules and parameters
 
@@ -322,7 +394,10 @@ From the [transparency audit](../transparency_audit.md), Section 2:
 
 - **The attitude loop is closed on `simpleNav`:** truth, or truth plus
   the scenario's navigation error. The star tracker, IMU, magnetometer
-  and CSS models are telemetry. The exceptions are the CSS estimate when
+  and CSS models (and the GNSS receiver, fine sun sensor and
+  accelerometer) are telemetry. Star tracker blinding reaches the loop
+  only as the drift of `navigation_error.blinded_drift_deg_h`
+  ([above](#star-tracker-blinding-in-the-loop)). The exceptions are the CSS estimate when
   `fsw_params.use_css_estimation` is set, and the momentum management's
   magnetometer. Both read copies of the sensors, which take the
   sensors' faults ([above](#sensor-faults-in-the-flight-software)).

@@ -1030,6 +1030,13 @@ def _spacecraft_warnings(sc, scenario=None) -> list[str]:
     if sc.facets and not (sc.enable_drag or sc.enable_srp):
         warnings.append(Finding(f"{sc.name}: its facets are unused -- they only shape drag and SRP, and both are "
                                 "off", "facets.unused"))
+    error = sc.navigation_error
+    if error is not None and error.blinded_drift_deg_h > 0.0:
+        from .blinded_navigation import trackers_of
+
+        if not trackers_of(sc):  # engine.blinded_navigation: no tracker can be blinded, so the drift never starts
+            warnings.append(Finding(f"{sc.name}: the drift while blinded has no effect -- no star tracker has a "
+                                    "mount boresight and an exclusion angle", "navigation.blinding_no_tracker"))
     sk = sc.station_keeping
     if sk is not None and not sc.enable_drag and sc.phasing_keeping is None:
         warnings.append(Finding(f"{sc.name}: with drag off its average altitude barely drifts, so the "

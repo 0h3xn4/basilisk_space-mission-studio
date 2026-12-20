@@ -353,6 +353,10 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
     Rule("navigation.restart", "A long run in segments restarts each segment's navigation errors at zero.",
          "Basilisk keeps simpleNav's error state private and clears it at each reset.",
          "Accept it, or shorten the run so it needs no segments."),
+    Rule("navigation.blinding_no_tracker", "A drift while blinded needs a star tracker that can be blinded.",
+         "Without a star tracker with a mount boresight and an exclusion angle the drift never starts.",
+         "Give a star tracker a mount with a boresight and Sun, Earth or Moon exclusion angles, or set the drift to "
+         "Off."),
     Rule("sensors.sun_sensor_facing", "A Sun-pointing spacecraft needs a sun sensor facing the Sun-pointing axis.",
          "Otherwise none sees the Sun once pointed.", "Turn a sun sensor's normal toward the axis.",
          parameter="checks.css_facing_min_cosine"),

@@ -336,6 +336,7 @@
  "NavigationErrorConfig": {
   "attitude_bound_deg": "[deg] per axis",
   "attitude_step_deg": "[deg] 1-sigma change per step, per axis",
+  "blinded_drift_deg_h": "[deg/h] the gyros' drift while blinded; 0: off",
   "position_bound_m": "[m]",
   "position_step_m": "[m]",
   "rate_bound_deg_s": "[deg/s]",
