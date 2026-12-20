@@ -111,6 +111,7 @@
   "comparator": "one of COMPARATORS",
   "metric": "one of METRICS",
   "options": "the metric's own numbers, e.g. {\"band\": 0.02}",
+  "scale": "one of SCALES: the limit is a fraction of that limit of the wheel or the drive",
   "signal": "a recorded series, e.g. \"motor_torque_Nm\"; \"\" for the counts",
   "unit": "the limit's unit, as the report shows it",
   "window": "[start_s, end_s]"
@@ -140,6 +141,12 @@
   "kind": "one of DISPERSION_KINDS",
   "parameter": "a motor drive parameter or one of EXTRA_DISPERSED",
   "std_deviation": "\"normal\": 1-sigma, in the parameter's unit"
+ },
+ "DriveParameters": {
+  "current_lag_s": "[s] the current loop's lag tau_i",
+  "duty_max": "[-]",
+  "encoder_counts_per_rev": "[counts]",
+  "winding_resistance_ohm": "[ohm]"
  },
  "EntryConfig": {},
  "FacePropertyConfig": {
@@ -210,6 +217,11 @@
   "data_rate_bps": "[bit/s]",
   "initial_data_gbit": "[Gbit] already in the instrument's memory partition at the start",
   "power_w": "[W] constant electrical draw; needs SpacecraftConfig.power when > 0"
+ },
+ "InterfaceFacts": {
+  "default_rate_hz": "[Hz]",
+  "max_rate_hz": "[Hz]",
+  "min_rate_hz": "[Hz]"
  },
  "InterfaceRef": {},
  "LandmarkNavigationConfig": {
@@ -613,7 +625,7 @@
   "c_standard": "one of C_STANDARDS",
   "defines": "{NAME: value}; \"\" defines NAME alone",
   "exclude": "glob patterns in the folder",
-  "extra_flags": "each checked by fil.flags.refusal",
+  "extra_flags": "each checked by c_flags.refusal",
   "folder": "Relative to the scenario file's folder, or absolute (design section 13.2): a relative path lets the scenario and its code move together.",
   "include": "glob patterns in the folder",
   "include_dirs": "relative to the folder",

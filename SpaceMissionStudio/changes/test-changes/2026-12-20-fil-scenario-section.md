@@ -14,4 +14,5 @@ No test checks less than before.
 - New: `test_fil_schema.py` (the design example read, checked and
   saved; the compact saved form; each refused value with its place;
   the attitude flight-software project; a spacecraft rename; the
-  source folder; the step from 16 to 17).
+  source folder; the step from 16 to 17; the copied interface facts
+  and the shared `DriveParameters` class, decision FS-10).

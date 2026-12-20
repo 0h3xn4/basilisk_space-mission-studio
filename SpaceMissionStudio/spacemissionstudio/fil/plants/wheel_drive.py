@@ -49,51 +49,9 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
+from ...schema.firmware import DriveParameters  # noqa: F401 -- the plant values live with the scenario section
+
 DRIVE_OFF, DRIVE_CURRENT, DRIVE_VOLTAGE = 0, 1, 2
-
-
-@dataclass(frozen=True)
-class DriveParameters:
-    """The plant parameters of design section 8.4, with their defaults
-    (a small wheel like the templates' custom wheel)."""
-
-    kt_Nm_per_A: float = 0.02  # [N*m/A]
-    ke_V_s_per_rad: float = 0.02  # [V*s/rad]
-    winding_resistance_ohm: float = 2.0  # [ohm]
-    winding_inductance_H: float = 0.0005  # [H]
-    current_max_A: float = 2.5  # [A]
-    duty_max: float = 0.95  # [-]
-    current_lag_s: float = 0.0  # [s] the current loop's lag tau_i
-    bus_voltage_V: float = 28.0  # [V]
-    current_noise_A: float = 0.005  # [A] the current sensor's 1-sigma noise
-    current_step_A: float = 0.001  # [A] the current sensor's step size (0: none)
-    encoder_counts_per_rev: int = 1024  # [counts]
-    temperature_degC: float = 20.0  # [degC]
-
-    def check(self) -> list[str]:
-        """The values that cannot run, in words; empty when all can."""
-        problems = []
-        for name in ("kt_Nm_per_A", "winding_resistance_ohm", "current_max_A"):
-            if not getattr(self, name) > 0.0:
-                problems.append(f"{name} must be more than 0")
-        for name in ("ke_V_s_per_rad", "winding_inductance_H", "current_lag_s", "bus_voltage_V", "current_noise_A", "current_step_A"):
-            if not getattr(self, name) >= 0.0:
-                problems.append(f"{name} must be 0 or more")
-        if not 0.0 < self.duty_max <= 1.0:
-            problems.append("duty_max must be more than 0 and at most 1")
-        if not 1 <= int(self.encoder_counts_per_rev) <= 2 ** 20:
-            problems.append("encoder_counts_per_rev must be 1 to 2^20")
-        return problems
-
-    def notes(self, torque_max_Nm: float | None = None) -> list[str]:
-        """Values that run but look wrong (design section 8.4)."""
-        notes = []
-        if abs(self.kt_Nm_per_A - self.ke_V_s_per_rad) > 0.05 * self.kt_Nm_per_A:
-            notes.append("k_t and k_e differ by more than 5 %; in SI units they are equal for an ideal motor")
-        if torque_max_Nm is not None and self.kt_Nm_per_A * self.current_max_A < torque_max_Nm:
-            notes.append(f"k_t * current_max_A ({self.kt_Nm_per_A * self.current_max_A:.4g} N*m) is below the "
-                         f"wheel's u_max ({torque_max_Nm:.4g} N*m): the drive cannot reach the wheel's torque limit")
-        return notes
 
 
 @dataclass(frozen=True)
@@ -124,7 +82,8 @@ def _exponential_step(i0: float, i_inf: float, rate: float, period: float) -> tu
 class MotorDrive:
     """The drive's state (the winding current) and its step."""
 
-    def __init__(self, parameters: DriveParameters = DriveParameters()):
+    def __init__(self, parameters: DriveParameters | None = None):
+        parameters = DriveParameters() if parameters is None else parameters
         problems = parameters.check()
         if problems:
             raise ValueError("; ".join(problems))

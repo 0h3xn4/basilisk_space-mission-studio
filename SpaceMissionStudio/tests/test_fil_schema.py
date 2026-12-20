@@ -220,7 +220,7 @@ def test_the_attitude_flight_software_project_has_closed_loop_cases_only():
                    "criteria": [{"metric": "ratio_to_reference", "signal": "pointing_error_deg", "comparator": "<=",
                                  "limit": 1.1}]}]}]}
     project = _with(section).firmware.projects[0]
-    assert project.is_attitude() and project.device_interface() is None and project.rate() == 10.0
+    assert project.is_attitude() and project.interface_facts() is None and project.rate() == 10.0
     bad = copy.deepcopy(section)
     bad["projects"][0]["cases"][0]["kind"] = "bench"
     _refused(bad, "closed-loop cases only")
@@ -286,6 +286,27 @@ def test_the_source_folder_is_relative_to_the_scenario_file(tmp_path):
 def test_the_copied_build_choices_match_the_build_code():
     """The schema reads without the build code; its lists stay equal."""
     assert firmware.C_STANDARDS == flags.STANDARDS and firmware.WARNING_PROFILES == flags.PROFILES
+
+
+def test_the_copied_interface_facts_match_the_interfaces():
+    """Each device interface's rates and inputs are in the schema's copy
+    (decision FS-10), and the copy names no other interface."""
+    from spacemissionstudio.fil.interfaces import all_interfaces
+
+    known = {i.key: i for i in all_interfaces()}
+    assert set(firmware.INTERFACE_FACTS) == set(known)
+    for key, interface in known.items():
+        facts = firmware.INTERFACE_FACTS[key]
+        assert (facts.min_rate_hz, facts.max_rate_hz, facts.default_rate_hz) == (
+            interface.min_rate_hz, interface.max_rate_hz, interface.default_rate_hz)
+        assert facts.inputs == tuple(s.name for s in interface.signals("inputs"))
+
+
+def test_the_drive_parameters_are_the_motor_drives_own():
+    """The plant values the schema checks are the motor drive's class."""
+    from spacemissionstudio.fil.plants import wheel_drive
+
+    assert wheel_drive.DriveParameters is firmware.DriveParameters
 
 
 def test_the_step_from_16_to_17_only_sets_the_version():

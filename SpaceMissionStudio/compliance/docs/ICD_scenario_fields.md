@@ -204,6 +204,7 @@ One pass or fail rule (design section 9.3): ``metric(signal)`` ``comparator`` ``
 | `comparator` | str | `required` | one of COMPARATORS |
 | `limit` | float | `required` |  |
 | `unit` | str | `''` | the limit's unit, as the report shows it |
+| `scale` | str | `''` | one of SCALES: the limit is a fraction of that limit of the wheel or the drive |
 | `window` | list / None | `None` | [start_s, end_s] |
 | `options` | dict | `{}` | the metric's own numbers, e.g. {"band": 0.02} |
 
@@ -242,6 +243,25 @@ One plant value spread over the runs of a bench case (design section 9.6), about
 | `kind` | str | `required` | one of DISPERSION_KINDS |
 | `std_deviation` | float / None | `None` | "normal": 1-sigma, in the parameter's unit |
 | `bounds` | list / None | `None` | "uniform": [lo, hi] added to the value, in its unit |
+
+## DriveParameters
+
+The plant parameters of design section 8.4, with their defaults (a small wheel like the templates' custom wheel).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `kt_Nm_per_A` | float | `0.02` |  |
+| `ke_V_s_per_rad` | float | `0.02` |  |
+| `winding_resistance_ohm` | float | `2.0` | [ohm] |
+| `winding_inductance_H` | float | `0.0005` |  |
+| `current_max_A` | float | `2.5` |  |
+| `duty_max` | float | `0.95` | [-] |
+| `current_lag_s` | float | `0.0` | [s] the current loop's lag tau_i |
+| `bus_voltage_V` | float | `28.0` |  |
+| `current_noise_A` | float | `0.005` |  |
+| `current_step_A` | float | `0.001` |  |
+| `encoder_counts_per_rev` | int | `1024` | [counts] |
+| `temperature_degC` | float | `20.0` |  |
 
 ## EntryConfig
 
@@ -393,6 +413,17 @@ One source of onboard data -- a payload instrument, or the platform's housekeepi
 | `data_rate_bps` | float | `required` | [bit/s] |
 | `power_w` | float | `0.0` | [W] constant electrical draw; needs SpacecraftConfig.power when > 0 |
 | `initial_data_gbit` | float | `0.0` | [Gbit] already in the instrument's memory partition at the start |
+
+## InterfaceFacts
+
+A device interface's rates and input names (see :data:`INTERFACE_FACTS`).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `min_rate_hz` | float | `required` | [Hz] |
+| `max_rate_hz` | float | `required` | [Hz] |
+| `default_rate_hz` | float | `required` | [Hz] |
+| `inputs` | tuple[str, ...] | `required` |  |
 
 ## InterfaceRef
 
@@ -993,7 +1024,7 @@ The user's code and how to build it (design section 11).
 | `c_standard` | str | `'c11'` | one of C_STANDARDS |
 | `warnings` | str | `'embedded'` | one of WARNING_PROFILES |
 | `warnings_as_errors` | bool | `False` |  |
-| `extra_flags` | list | `[]` | each checked by fil.flags.refusal |
+| `extra_flags` | list | `[]` | each checked by c_flags.refusal |
 
 ## SourcedValue
 

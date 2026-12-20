@@ -38,16 +38,16 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
+from . import c_flags
+
 FIRMWARE_VERSION = 1
 #: The attitude flight software's own "interface": the SIL contract of the
 #: exports (fsw_export), not a device interface; closed-loop cases only.
 ATTITUDE_FSW = "attitude_fsw"
 ATTITUDE_FSW_RATE_HZ = (0.1, 1000.0)  # [Hz] the flight software's step rate
-#: The source's C standards and warning profiles (fil.flags.STANDARDS and
-#: PROFILES, copied so that reading a scenario needs no build code;
-#: tests/test_fil_schema.py keeps them equal).
-C_STANDARDS = ("c99", "c11", "c17", "gnu99", "gnu11", "gnu17")
-WARNING_PROFILES = ("embedded", "minimal", "none")
+#: The source's C standards and warning profiles (decision FS-10).
+C_STANDARDS = c_flags.STANDARDS
+WARNING_PROFILES = c_flags.PROFILES
 CASE_KINDS = ("bench", "closed_loop")
 SEGMENT_KINDS = ("hold", "step", "ramp", "sine")
 #: A profile value or a criterion's limit given as a fraction of the
@@ -110,6 +110,72 @@ def _relative(text: str, where: str, name: str) -> None:
              f"{where}: {name} {text!r} must stay inside the source folder (relative, no '..')")
 
 
+@dataclass(frozen=True)
+class InterfaceFacts:
+    """A device interface's rates and input names (see :data:`INTERFACE_FACTS`)."""
+
+    min_rate_hz: float  # [Hz]
+    max_rate_hz: float  # [Hz]
+    default_rate_hz: float  # [Hz]
+    inputs: tuple[str, ...]
+
+
+#: What checking a project needs to know of each device interface
+#: (``fil.interfaces``, keyed ``<kind>.v<version>``), copied so that
+#: reading a scenario needs no interface code (decision FS-10);
+#: tests/test_fil_schema.py keeps it equal to the interfaces.
+INTERFACE_FACTS = {
+    "reaction_wheel.v1": InterfaceFacts(
+        min_rate_hz=10.0, max_rate_hz=10000.0, default_rate_hz=100.0,
+        inputs=("time_ns", "cmd_mode", "cmd_seq", "cmd_torque_Nm", "cmd_speed_rad_s", "speed_meas_rad_s",
+                "encoder_count", "current_meas_A", "bus_voltage_V", "temperature_degC", "reserved_0")),
+}
+
+
+@dataclass(frozen=True)
+class DriveParameters:
+    """The plant parameters of design section 8.4, with their defaults
+    (a small wheel like the templates' custom wheel)."""
+
+    kt_Nm_per_A: float = 0.02  # [N*m/A]
+    ke_V_s_per_rad: float = 0.02  # [V*s/rad]
+    winding_resistance_ohm: float = 2.0  # [ohm]
+    winding_inductance_H: float = 0.0005  # [H]
+    current_max_A: float = 2.5  # [A]
+    duty_max: float = 0.95  # [-]
+    current_lag_s: float = 0.0  # [s] the current loop's lag tau_i
+    bus_voltage_V: float = 28.0  # [V]
+    current_noise_A: float = 0.005  # [A] the current sensor's 1-sigma noise
+    current_step_A: float = 0.001  # [A] the current sensor's step size (0: none)
+    encoder_counts_per_rev: int = 1024  # [counts]
+    temperature_degC: float = 20.0  # [degC]
+
+    def check(self) -> list[str]:
+        """The values that cannot run, in words; empty when all can."""
+        problems = []
+        for name in ("kt_Nm_per_A", "winding_resistance_ohm", "current_max_A"):
+            if not getattr(self, name) > 0.0:
+                problems.append(f"{name} must be more than 0")
+        for name in ("ke_V_s_per_rad", "winding_inductance_H", "current_lag_s", "bus_voltage_V", "current_noise_A", "current_step_A"):
+            if not getattr(self, name) >= 0.0:
+                problems.append(f"{name} must be 0 or more")
+        if not 0.0 < self.duty_max <= 1.0:
+            problems.append("duty_max must be more than 0 and at most 1")
+        if not 1 <= int(self.encoder_counts_per_rev) <= 2 ** 20:
+            problems.append("encoder_counts_per_rev must be 1 to 2^20")
+        return problems
+
+    def notes(self, torque_max_Nm: float | None = None) -> list[str]:
+        """Values that run but look wrong (design section 8.4)."""
+        notes = []
+        if abs(self.kt_Nm_per_A - self.ke_V_s_per_rad) > 0.05 * self.kt_Nm_per_A:
+            notes.append("k_t and k_e differ by more than 5 %; in SI units they are equal for an ideal motor")
+        if torque_max_Nm is not None and self.kt_Nm_per_A * self.current_max_A < torque_max_Nm:
+            notes.append(f"k_t * current_max_A ({self.kt_Nm_per_A * self.current_max_A:.4g} N*m) is below the "
+                         f"wheel's u_max ({torque_max_Nm:.4g} N*m): the drive cannot reach the wheel's torque limit")
+        return notes
+
+
 @dataclass
 class InterfaceRef:
     """The interface a project builds against: a device interface of
@@ -144,10 +210,9 @@ class SourceConfig:
     c_standard: str = "c11"  # one of C_STANDARDS
     warnings: str = "embedded"  # one of WARNING_PROFILES
     warnings_as_errors: bool = False
-    extra_flags: list = field(default_factory=list)  # each checked by fil.flags.refusal
+    extra_flags: list = field(default_factory=list)  # each checked by c_flags.refusal
 
     def validate(self, where: str) -> None:
-        from ..fil.flags import refusal
 
         _text(self.folder, where, "source.folder", empty=False)
         for name in ("include", "exclude", "include_dirs"):
@@ -172,7 +237,7 @@ class SourceConfig:
         _require(isinstance(self.warnings_as_errors, bool), f"{where}: source.warnings_as_errors must be true or false")
         _texts(self.extra_flags, where, "source.extra_flags")
         for flag in self.extra_flags:
-            why = refusal(flag)
+            why = c_flags.refusal(flag)
             _require(not why, f"{where}: source.extra_flags: {why}")
 
 
@@ -355,26 +420,22 @@ class FirmwareProject:
     def is_attitude(self) -> bool:
         return self.interface.kind == ATTITUDE_FSW
 
-    def device_interface(self):
-        """The ``fil.interfaces.Interface``, or None for the attitude
-        flight software."""
+    def interface_facts(self) -> InterfaceFacts | None:
+        """The device interface's :class:`InterfaceFacts`, or None for the
+        attitude flight software or an interface that is not known."""
         if self.is_attitude():
             return None
-        from ..fil.interfaces import get
-
-        return get(self.interface.kind, self.interface.version)
+        return INTERFACE_FACTS.get(f"{self.interface.kind}.v{self.interface.version}")
 
     def rate(self) -> float:
         """[Hz] The step rate the project runs at."""
         if self.rate_hz is not None:
             return float(self.rate_hz)
-        interface = self.device_interface()
-        return interface.default_rate_hz if interface is not None else 10.0
+        facts = self.interface_facts()
+        return facts.default_rate_hz if facts is not None else 10.0
 
     def drive_parameters(self):
         """The motor drive's parameters: the defaults with ``plant`` on top."""
-        from ..fil.plants.wheel_drive import DriveParameters
-
         return DriveParameters(**self.plant)
 
     def devices_on(self, spacecraft) -> list[str]:
@@ -399,7 +460,7 @@ class FirmwareProject:
                      f"{where}: rate_hz must be {low:g} to {high:g} Hz for {self.interface.kind}")
         self.source.validate(where)
         parameters = self._check_plant(where)
-        inputs = {s.name for s in interface.signals("inputs")} if interface is not None else None
+        inputs = set(interface.inputs) if interface is not None else None
         ids = []
         for k, case in enumerate(self.cases):
             _require(isinstance(case, CaseConfig), f"{where}.cases[{k}] must be an object")
@@ -415,12 +476,11 @@ class FirmwareProject:
         if self.is_attitude():
             _require(self.interface.version == 1, f"{where}: attitude_fsw has version 1 only")
             return None
-        from ..fil.interfaces import InterfaceError, get
-
-        try:
-            return get(self.interface.kind, self.interface.version)
-        except InterfaceError as error:
-            _fail(f"{where}: {error}")
+        facts = self.interface_facts()
+        if facts is None:
+            _fail(f"{where}: no interface {self.interface.kind} version {self.interface.version}; known: "
+                  f"{', '.join(sorted(INTERFACE_FACTS))}")
+        return facts
 
     def _check_devices(self, where: str, sc) -> None:
         _require(isinstance(self.devices, list) and all(isinstance(d, str) for d in self.devices),
@@ -438,8 +498,6 @@ class FirmwareProject:
     def _check_plant(self, where: str) -> set[str]:
         """The plant's values; the names a dispersion may spread."""
         from dataclasses import fields as dataclass_fields
-
-        from ..fil.plants.wheel_drive import DriveParameters
 
         _require(isinstance(self.plant, dict), f"{where}: plant must be an object")
         if self.is_attitude():
@@ -563,8 +621,6 @@ def compact(section: dict) -> dict:
     their defaults, plant values equal to the motor drive's defaults, and
     an unset last build left out (design section 13.2)."""
     from dataclasses import asdict
-
-    from ..fil.plants.wheel_drive import DriveParameters
 
     plant_defaults = asdict(DriveParameters())
     source_defaults = asdict(_DEFAULT_SOURCE)

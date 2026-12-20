@@ -48,3 +48,12 @@ Slice FIL-11 of `docs/developer/firmware-in-the-loop-design.md`
   sign of the speed change, and RW-04 the longest stop near zero. A
   bench case has an `initial_speed`, in [rad/s] or as a fraction of
   `Omega_max` (RW-04 starts at 50 rad/s, RW-08 at 80 % of `Omega_max`).
+- **FS-10: Checking the section needs no code above the schema.** The
+  bottom layer imports no layer above it (tests/test_import_layers.py).
+  So the build flag rules moved to `schema/c_flags.py`, which
+  `fil/flags.py` builds on. The motor drive's `DriveParameters` moved to
+  `schema/firmware.py`, and `fil/plants/wheel_drive.py` imports it. Each
+  device interface's rates and input names are copied into
+  `INTERFACE_FACTS`, and a test keeps the copy equal to the interfaces.
+  The interface types moved to `fil/interfaces/core.py`, so an
+  interface module no longer imports its own package.
