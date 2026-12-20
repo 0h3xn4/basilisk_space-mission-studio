@@ -469,7 +469,7 @@ top to bottom:
 | **Results** | Read the results of a run ([chapter 7](#7-read-the-results)) | `Ctrl+4` |
 | **Budgets** | The budgets of a spacecraft, without a run ([The budgets of a spacecraft](#the-budgets-of-a-spacecraft)) | `Ctrl+5` |
 | **Attitude** | Each spacecraft's attitude: its sections of the spacecraft form, the pointing budget, the control margins, the actuator sizing and the attitude results ([The pointing error budget](#the-pointing-error-budget), [Control margins](#control-margins)) | `Ctrl+Shift+3` |
-| **Comms** | Communications: the radio of each spacecraft, the ground stations, the links and the link budget ([The Comms area](#the-comms-area)) | `Ctrl+Shift+5` |
+| **Comms** | Communications: the radio of each spacecraft, the ground stations, the links, the link budget and the margin of each link in the run ([The Comms area](#the-comms-area)) | `Ctrl+Shift+5` |
 | **Thermal** | The thermal model of each spacecraft and the thermal analysis ([Thermal analysis](#thermal-analysis)) | `Ctrl+8` |
 | **Software** | The flight software: its export and the SIL runs ([chapter 16](#16-flight-software-and-software-in-the-loop)) | `Ctrl+9` |
 | **Timeline** | The passes, eclipses, burns and mode changes of a run ([The Timeline](#the-timeline)) | `Ctrl+6` |
@@ -548,14 +548,29 @@ one place. Its list has these pages:
 
 | Page | What it holds |
 |---|---|
-| **Overview** | The network (ground stations, and links by kind) and a table with a row for each spacecraft: its radio (**Downlink and data**, **Downlink**, **Data, no downlink**, **Links only** or **No radio**), the downlink frequency, rate and transmit power, the data that its instruments make, its storage and its links. **Edit radio and data** opens the RF link of the spacecraft that you chose in **Scenario › Spacecraft** |
+| **Overview** | The network (ground stations, and links by kind) and a table with a row for each spacecraft: its radio (**Downlink and data**, **Downlink**, **Data, no downlink**, **Links only** or **No radio**), the downlink frequency, rate and transmit power, the data that its instruments make, its storage and its links. **Edit radio and data** opens **Spacecraft radio and data** for the spacecraft that you chose |
 | **Ground stations** | The ground stations of the scenario, the same page as **Scenario › Ground stations**. **Add** and **Edit** open the form of the station in the Scenario area |
 | **Links** | The links between two terminals, the same page as **Scenario › Links** ([Links between two terminals](#links-between-two-terminals)) |
+| **Spacecraft radio and data** | The **Communications** section of the form of the spacecraft: the RF link, the data handling and the comms pointing |
 | **Link budget** | The downlink budget at a geometry that you choose ([The link budget at a geometry](#the-link-budget-at-a-geometry)) |
+| **Results** | **Plots** (the groups **Link** and **Data**), **Events** (the passes, downlinks and antenna obstructions on a timeline), **Link margins** and **Antenna obstruction** (from the model analyses of the run) |
 
-**Ground stations** and **Links** are the pages of the Scenario area,
-shown here. An edit on them is an edit of the scenario: **Undo** and
-the **Problems** panel work as in the Scenario area.
+**Ground stations**, **Links** and **Spacecraft radio and data** are
+pages of the Scenario area, shown here. An edit on them is an edit of
+the scenario: **Undo** and the **Problems** panel work as in the
+Scenario area.
+
+**Link margins** has a row for each RF link of the last run. These are
+the downlinks to each ground station and the links of **Links**. Each
+row gives:
+
+- the passes and the time in view,
+- the lowest and the mean margin while in view,
+- the share of that time with the link closed,
+- the largest Doppler shift and the data sent.
+
+A lowest margin below the required margin is marked. The run computes
+nothing new for it: it reads the series of the run.
 
 A spacecraft with **Data, no downlink** has data handling but no RF
 link. Its memory fills and the run sends no data. The table marks it

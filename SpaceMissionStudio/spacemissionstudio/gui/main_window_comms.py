@@ -28,6 +28,10 @@ module gets one line.
   rule 6): an area no one looks at costs nothing.
 * Tools › Link budget at a geometry... and Results › Dashboard's What
   if... open Comms › Link budget (``MainWindow.on_link_budget``).
+* Spacecraft radio and data borrows the form's Communications section
+  (slice C-2); Results takes the Results Plots view, the Timeline's
+  events, the run (Link margins) and the model analyses' antenna
+  obstruction table (slice C-3).
 """
 
 from __future__ import annotations
@@ -38,14 +42,11 @@ import shiboken6
 from PySide6.QtCore import QObject, QTimer
 
 from ..schema.scenario import ScenarioValidationError
-from .comms_workspace import CommsWorkspace
+from .comms_workspace import AREA_ID, CommsWorkspace
 from .link_budget_window import LinkBudgetPage
-from .problem_location import SPACECRAFT, ProblemLocation
+from .workspace_kit import add_plots_page
 
-AREA_ID = "comms"
 REFRESH_MS = 250  # [ms] after the last change, the area reads the scenario again (design rule 6)
-# The field Edit radio and data shows: the RF link's first one (the data handling group follows it).
-RADIO_FIELD = "rf_link.frequency_hz"
 
 
 class CommsWiring(QObject):
@@ -89,22 +90,21 @@ class CommsWiring(QObject):
         window = self.window()
         if window is None:
             return
-        scenario, problems = None, False
+        scenario, problems, names = None, False, []
         if window.scenario_open:
             try:
                 scenario = window.scenario_editor.to_scenario()
             except ScenarioValidationError:
                 problems = True
-        self.workspace.set_scenario(scenario, problems)
+            names = [config.name for config in window.scenario_editor.spacecraft_list.to_list()]
+        self.workspace.set_scenario(scenario, problems, names)
 
-    def open_radio(self, name: str) -> None:
-        """Edit radio and data: spacecraft ``name``'s RF link in its form."""
+    def add_spacecraft(self) -> None:
+        """Scenario › Spacecraft, where a spacecraft is added (the radio page's empty state)."""
         window = self.window()
-        if window is None:
-            return
-        window.show_view(window.scenario_editor)
-        if not window.scenario_editor.show_field(ProblemLocation(SPACECRAFT, name, RADIO_FIELD)):
-            window.statusBar().showMessage(f"Scenario › Spacecraft › {name}")
+        if window is not None:
+            window.shell.show_area("scenario")
+            window.scenario_editor.page_tree.show_page(window.scenario_editor.spacecraft_page)
 
     def edit_station(self, row: int) -> None:
         """A station's Edit (or Add) on the borrowed Ground stations page:
@@ -132,8 +132,17 @@ def add_comms_area(window) -> CommsWorkspace:
     window.add_workspace_area(AREA_ID, workspace)
     window.shell.area_changed.connect(wiring.on_area_changed)
     editor.problems_changed.connect(wiring.on_scenario_changed)  # after every validation: edits and opens
-    workspace.overview_page.edit_requested.connect(wiring.open_radio)
     editor.ground_station_list.set_edit_handler(wiring.edit_station)
+    workspace.borrower.set_form_provider(editor.section_form)
+    window.shell.area_changed.connect(workspace.borrower.on_area_changed)
+    workspace.add_spacecraft_requested.connect(wiring.add_spacecraft)
+    results = workspace.results_page
+    add_plots_page(window.plots_share, results.plots_page)
+    results.events_page.follow(window.event_timeline_widget)
+    results.events_page.set_time_cursor(window.time_cursor)
+    results.events_page.calculation_requested.connect(window.show_calculation)
+    results.events_page.run_requested.connect(window.on_run)
+    window.model_analyses_views.append(workspace.obstruction_view)
     workspace.tree.currentItemChanged.connect(window._refresh_breadcrumbs)
     if window.shell.current_area() == AREA_ID:
         wiring.on_area_changed(AREA_ID)
