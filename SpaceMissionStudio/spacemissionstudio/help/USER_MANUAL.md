@@ -2678,7 +2678,8 @@ The **Environment** page holds these settings:
 degree 180. That of Mars goes up to degree 80.
 
 **Atmosphere model**: NRLMSISE-00 with real space weather, the simple
-exponential model, or **Tabular**. **Tabular** uses one of the
+exponential model, **Tabular**, or **Jacchia-Roberts** (GMAT's model, with
+the same space weather as NRLMSISE-00). **Tabular** uses one of the
 published profiles that Basilisk contains (**Atmosphere table**).
 There is no drag above the top of the profile:
 

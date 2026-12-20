@@ -215,13 +215,11 @@ item was checked against Basilisk's own source.
 
 ## Environment models
 
-* **No Jacchia-Roberts atmosphere model, no Earth-albedo or IR radiation
-  pressure, no user-supplied density table.** Users asked for all three.
-  Each answer was checked against Basilisk's own source:
-  * Jacchia-Roberts is not in Basilisk. In
-    `src/simulation/environment/` there are only `ExponentialAtmosphere`,
-    `MsisAtmosphere` and `TabularAtmosphere`. `atmosphere_model` offers
-    those three (`nrlmsise00`, `exponential`, `tabular`; see
+* **No Earth-albedo or IR radiation pressure, no user-supplied density
+  table.** Users asked for both, and for Jacchia-Roberts. Each answer was
+  checked against Basilisk's own source:
+  * Jacchia-Roberts is not in Basilisk. Since schema 20 SMS has GMAT's,
+    ported (`atmosphere_model` `jacchia_roberts`; see
     [Orbital dynamics & propagation](capabilities.md#orbital-dynamics--propagation)).
   * Basilisk's `earthRadiationModel` module computes the Earth albedo
     and IR flux. Its payload comment names `facetERPDynamicEffector` as

@@ -54,7 +54,7 @@ from ..config import registry
 from ..durations import duration_text
 from ..schema.command import runs_sequence
 from ..schema.epochs import parse_epoch_utc
-from ..schema.scenario import usable_thread_count
+from ..schema.scenario import SPACE_WEATHER_ATMOSPHERE_MODELS, usable_thread_count
 from . import environment_models, geodesy, small_bodies, time_system, tle
 from .findings import Finding
 
@@ -522,7 +522,7 @@ def _data_coverage_warnings(scenario) -> list[str]:
     warnings = []
     sw = scenario.space_weather
     drag = any(sc.enable_drag for sc in scenario.spacecraft)
-    if drag and getattr(sw, "atmosphere_model", "nrlmsise00") == "nrlmsise00":
+    if drag and getattr(sw, "atmosphere_model", "nrlmsise00") in SPACE_WEATHER_ATMOSPHERE_MODELS:
         try:
             first, last = _space_weather_coverage(sw.source, sw.local_file_path, sw.msfc_file_path)
         except Exception as exc:  # noqa: BLE001 -- a missing or unreadable file is itself the warning

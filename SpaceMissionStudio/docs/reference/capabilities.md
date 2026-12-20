@@ -83,9 +83,8 @@ See [Exchange orbits with other tools](../user-manual/orbit-files.md).
   (`engine.gravity_field`).
 - **Third bodies:** point-mass perturbers.
 - **Atmospheric drag,** for Earth only. You select NRLMSISE-00, a simple
-  exponential model or a published density table. The docstring of
-  `SpaceWeatherConfig.atmosphere_model` tells why there is no
-  Jacchia-Roberts: Basilisk has no such model.
+  exponential model, a published density table or Jacchia-Roberts. Basilisk
+  has no Jacchia-Roberts, so SMS ports GMAT's (schema 20).
 - **SRP,** for each spacecraft, on its own **Mass and drag** page.
 - **The integrator:** `euler`, `rk2`, `rkf45` or `rkf78`.
 - **Osculating Keplerian elements,** computed and exported with the

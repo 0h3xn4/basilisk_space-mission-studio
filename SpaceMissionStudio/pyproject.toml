@@ -95,6 +95,8 @@ include = ["spacemissionstudio*"]
 # same reason (docs/THIRD_PARTY_ASSETS.md). gui/assets/mission_view/ is
 # the 3D View's page: three.js (MIT, THREE_LICENSE.txt), NASA's Earth and
 # star images (public domain, NASA_IMAGES.txt) and the page's own files.
+# engine/GMAT_LICENSE.txt is the Apache 2.0 licence of the Jacchia-Roberts
+# atmosphere ported from GMAT (engine/jacchia_roberts.py, decision JR-2).
 # fsw_export/ ships the Basilisk sources the flight-software export
 # packages (a zip of Basilisk's own files, ISC licence included, and the
 # manifest of their git hashes) and the C/CMake templates it fills in.
@@ -114,7 +116,7 @@ spacemissionstudio = ["scenarios/*.json", "scenarios/templates/*.json", "scenari
                       "help/models/*.md", "help/page_map.json",
                       "fsw_export/basilisk_fsw_sources.zip", "fsw_export/basilisk_fsw_sources.json",
                       "fsw_export/templates/*", "config/defaults.yaml", "schema/field_help.json",
-                      "schema/field_usage.json"]
+                      "schema/field_usage.json", "engine/GMAT_LICENSE.txt"]
 
 # The two space-weather files again (see above): a checkout's egg-info
 # lists them, so they are excluded by name too; MANIFEST.in does the same

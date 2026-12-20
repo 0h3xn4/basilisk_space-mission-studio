@@ -406,7 +406,9 @@ PERCENT_ERROR_QUANTITIES = ("burn_magnitude_error", "thruster_force_error")
 ATMOSPHERE_DISPERSION_QUANTITIES = ("density_scale",)
 # The atmosphere models a density scale applies to (decision MC-37): it scales the density each model
 # gives, so it applies to every model a run with drag can use. A model not listed here is refused.
-DENSITY_SCALE_ATMOSPHERE_MODELS = ("nrlmsise00", "exponential", "tabular")
+DENSITY_SCALE_ATMOSPHERE_MODELS = ("nrlmsise00", "exponential", "tabular", "jacchia_roberts")
+# The models that read real space weather (source, forecast_percentile and the files apply).
+SPACE_WEATHER_ATMOSPHERE_MODELS = ("nrlmsise00", "jacchia_roberts")
 # DispersionConfig.element_spread keys ("orbit_elements"), each a 1-sigma
 # ("normal") or half-width ("uniform") around the nominal element.
 ORBIT_ELEMENT_SPREAD_KEYS = ("semi_major_axis_km", "eccentricity", "inclination_deg", "raan_deg",
@@ -2514,7 +2516,7 @@ SUPPORTED_FORECAST_PERCENTILES = (95.0, 50.0, 5.0)  # [%] MSFC's published colum
 
 # The atmosphere models a run with drag can use (SpaceWeatherConfig.atmosphere_model), and the published
 # profiles "tabular" interpolates (atmosphere_table; engine.atmosphere_tables has their sources and ranges).
-ATMOSPHERE_MODELS = ("nrlmsise00", "exponential", "tabular")
+ATMOSPHERE_MODELS = ("nrlmsise00", "exponential", "tabular", "jacchia_roberts")
 ATMOSPHERE_TABLES = ("us_standard_1976", "earthgram_2016_nominal", "nrlmsise00_nominal")
 
 
@@ -2561,8 +2563,10 @@ class SpaceWeatherConfig:
     (``ATMOSPHERE_TABLES``: the US Standard Atmosphere 1976, Earth-GRAM 2016's
     and NRLMSISE-00's nominal profiles; ``engine.atmosphere_tables``), with
     no space-weather dependence and zero density above the table's top.
-    There is no Jacchia-Roberts model in Basilisk at all, so that specific
-    option genuinely cannot be offered here.
+    Basilisk has no Jacchia-Roberts model; ``"jacchia_roberts"`` (schema
+    20) is GMAT's, ported to an SMS module (``engine.jacchia_roberts``,
+    decisions JR-1 to JR-7). It reads the same real space weather as
+    NRLMSISE-00: ``source``, ``forecast_percentile`` and the files apply.
 
     ``forecast_percentile`` sets how active the predicted Sun is: past
     the observations, every day uses NASA MSFC's prediction at its 95th
@@ -2576,7 +2580,7 @@ class SpaceWeatherConfig:
     source: str = "bundled"  # "bundled" | "local_file"
     local_file_path: str | None = None
     cache_dir: str | None = None  # defaults to engine.spaceweather's own cache dir when None
-    atmosphere_model: str = "nrlmsise00"  # "nrlmsise00" | "exponential" | "tabular"
+    atmosphere_model: str = "nrlmsise00"  # "nrlmsise00" | "exponential" | "tabular" | "jacchia_roberts" (schema 20)
     # The profile "tabular" interpolates (ATMOSPHERE_TABLES); written only
     # with "tabular": a scenario without it saves, and hashes, as before.
     atmosphere_table: str = "us_standard_1976"

@@ -571,7 +571,7 @@
   "value": "the number, in the unit of the field that holds it; null for a placeholder"
  },
  "SpaceWeatherConfig": {
-  "atmosphere_model": "\"nrlmsise00\" | \"exponential\" | \"tabular\"",
+  "atmosphere_model": "\"nrlmsise00\" | \"exponential\" | \"tabular\" | \"jacchia_roberts\" (schema 20)",
   "atmosphere_table": "The profile \"tabular\" interpolates (ATMOSPHERE_TABLES); written only with \"tabular\": a scenario without it saves, and hashes, as before.",
   "cache_dir": "defaults to engine.spaceweather's own cache dir when None",
   "forecast_percentile": "[%] which of MSFC's predicted percentiles drives the days past the observations: 95 conservative (ESA AD10 Sec. 5.9, operations), 50 nominal (AD10, end of life), 5 low",

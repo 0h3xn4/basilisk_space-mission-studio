@@ -502,6 +502,17 @@ def _journal_atmosphere(scenario, atmo_module, wind_model, sw_module, resolved_s
             # The rows are not copied (as the gravity coefficients): the entry gives the file.
             record(atmo_module, attribute, Path(path).name, build_journal.FIELD,
                    f"space_weather.atmosphere_table ({name}: {rows} rows, engine.atmosphere_tables.load)", unit=unit)
+    elif weather.atmosphere_model == "jacchia_roberts":
+        record(atmo_module, "planetRadius", atmo_module.planetRadius, build_journal.ENGINE_DEFAULT,
+               "spacemissionstudio.constants.EARTH_EQUATORIAL_RADIUS_M (the sphere of the geodetic proxies)",
+               unit="m")
+        if resolved_sw is not None:
+            record(atmo_module, "weather", str(resolved_sw.path), build_journal.FIELD,
+                   "space_weather.source, space_weather.forecast_percentile (the CSV that "
+                   f"engine.spaceweather.resolve_for makes from {Path(resolved_sw.data_file).name}: F10.7 of the day "
+                   "before, its 81-day mean, Kp 6.7 h earlier)")
+        record(atmo_module, "sunPosInMsg", "SpiceInterfaceData.planetStateOutMsgs[sun]", build_journal.ENGINE_DEFAULT,
+               "engine.service: the Sun's SPICE state (engine.jacchia_roberts.sun_direction_eci without it)")
     elif sw_module is None:
         detail = "simSetPlanetEnvironment.exponentialAtmosphere: earth"
         record(atmo_module, "planetRadius", atmo_module.planetRadius, build_journal.BASILISK_DEFAULT, detail, unit="m")
@@ -1895,29 +1906,25 @@ class SimulationService:
                 # the inertial origin.
                 atmo_module.planetPosInMsg.subscribeTo(central_body_state_out_msg)
                 self.scSim.AddModelToTask(dyn_task_name, atmo_module, 390)
+            elif scenario.space_weather.atmosphere_model == "jacchia_roberts":
+                # GMAT's Jacchia-Roberts, ported (engine.jacchia_roberts): the same real space weather as
+                # NRLMSISE-00, read by SMS's own module.
+                from . import jacchia_roberts
+
+                resolved_sw = self._resolve_space_weather(scenario, sim_settings)
+                start_utc = parse_epoch_utc(scenario.epoch_utc)
+                naive_start = start_utc.astimezone(UTC).replace(tzinfo=None) if start_utc.tzinfo else start_utc
+                atmo_module = jacchia_roberts.make_module(naive_start,
+                                                          jacchia_roberts.SpaceWeather.load(resolved_sw.path),
+                                                          constants.EARTH_EQUATORIAL_RADIUS_M)
+                atmo_module.planetPosInMsg.subscribeTo(central_body_state_out_msg)
+                if self._sun_state_out_msg is not None:
+                    atmo_module.sunPosInMsg.subscribeTo(self._sun_state_out_msg)
+                self.scSim.AddModelToTask(dyn_task_name, atmo_module, 390)
             elif scenario.space_weather.atmosphere_model == "nrlmsise00":
                 from Basilisk.simulation import msisAtmosphere, spaceWeatherData
 
-                from . import spaceweather as sw
-
-                start_utc = parse_epoch_utc(scenario.epoch_utc)
-                end_utc = start_utc + timedelta(days=sim_settings.duration_days)
-                try:
-                    resolved_sw = sw.resolve_for(scenario.space_weather, start_utc, end_utc, scenario=scenario)
-                    self._space_weather_warnings = list(resolved_sw.warnings)
-                    if resolved_sw.last_day is not None:
-                        naive_start = start_utc.astimezone(UTC).replace(tzinfo=None) if start_utc.tzinfo else start_utc
-                        until = datetime(resolved_sw.last_day.year, resolved_sw.last_day.month,
-                                         resolved_sw.last_day.day) + timedelta(days=1)
-                        self._space_weather_span = (naive_start, until)
-                    self._data_files["space_weather"] = dependencies.file_record(resolved_sw.data_file)
-                    if resolved_sw.forecast_file is not None:
-                        self._data_files["space_weather_forecast"] = dependencies.file_record(
-                            resolved_sw.forecast_file)
-                except sw.SpaceWeatherError as exc:
-                    raise SimulationServiceError(
-                        f"could not resolve space weather for atmospheric drag: {exc}") from exc
-
+                resolved_sw = self._resolve_space_weather(scenario, sim_settings)
                 sw_module = spaceWeatherData.SpaceWeatherData()
                 sw_module.ModelTag = "spaceWeatherData"
                 sw_module.loadSpaceWeatherFile(str(resolved_sw.path))
@@ -1969,6 +1976,29 @@ class SimulationService:
 
             self.density_scale = density_scale.attach(self.scSim, dyn_task_name)
         ctx.atmo_module, ctx.wind_model = atmo_module, wind_model
+
+    def _resolve_space_weather(self, scenario, sim_settings):
+        """The real space weather over the run for NRLMSISE-00 or
+        Jacchia-Roberts (``engine.spaceweather.resolve_for``); records its
+        files, warnings and the span it covers."""
+        from . import spaceweather as sw
+
+        start_utc = parse_epoch_utc(scenario.epoch_utc)
+        end_utc = start_utc + timedelta(days=sim_settings.duration_days)
+        try:
+            resolved_sw = sw.resolve_for(scenario.space_weather, start_utc, end_utc, scenario=scenario)
+            self._space_weather_warnings = list(resolved_sw.warnings)
+            if resolved_sw.last_day is not None:
+                naive_start = start_utc.astimezone(UTC).replace(tzinfo=None) if start_utc.tzinfo else start_utc
+                until = datetime(resolved_sw.last_day.year, resolved_sw.last_day.month,
+                                 resolved_sw.last_day.day) + timedelta(days=1)
+                self._space_weather_span = (naive_start, until)
+            self._data_files["space_weather"] = dependencies.file_record(resolved_sw.data_file)
+            if resolved_sw.forecast_file is not None:
+                self._data_files["space_weather_forecast"] = dependencies.file_record(resolved_sw.forecast_file)
+        except sw.SpaceWeatherError as exc:
+            raise SimulationServiceError(f"could not resolve space weather for atmospheric drag: {exc}") from exc
+        return resolved_sw
 
     def _build_spacecraft(self, ctx: _BuildContext, sc_index: int, sc_config) -> None:
         """Build one spacecraft: its hub, environment, sensors, power, orbit control and flight

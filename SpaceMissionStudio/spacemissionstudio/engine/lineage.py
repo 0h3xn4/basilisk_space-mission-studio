@@ -263,8 +263,10 @@ RULES: tuple[Rule, ...] = (
          note="with every tracked body as a shadow: shadows.CombinedEclipse, illuminationFactor; stamped with the "
               "time of the state it read, one step before the tick (audit 2026-12 SIM-06)"),
     Rule(rf"^{_SC}\.atmosphere\.density$", "basilisk_message", "msisAtmosphere.MsisAtmosphere", "msisAtmosphere",
-         "envOutMsgs", "neutralDensity", alternate_tags=("exponentialAtmosphere", "tabularAtmosphere"),
-         docs=_DOCS_ENV, note="the module follows space_weather.atmosphere_model: msis, exponential or tabular"),
+         "envOutMsgs", "neutralDensity",
+         alternate_tags=("exponentialAtmosphere", "tabularAtmosphere", "jacchiaRobertsAtmosphere"), docs=_DOCS_ENV,
+         note="the module follows space_weather.atmosphere_model: msis, exponential, tabular or jacchia_roberts "
+              "(engine.jacchia_roberts, SMS's port of GMAT's)"),
     Rule(rf"^{_SC}\.disturbance\.[a-z_]+$", "sms_module", "disturbance_recorder.DisturbanceRecorder",
          "{sc}Disturbances", function="engine.disturbance_recorder.series", docs=_DOCS_ENV),
     # Power.

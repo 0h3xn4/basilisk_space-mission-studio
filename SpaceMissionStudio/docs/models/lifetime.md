@@ -49,6 +49,8 @@ orbit-averaged drag step at a time:
 - NRLMSISE-00 (Basilisk's `msisAtmosphere`). The same space-weather file
   that a simulation uses drives it, at MSFC's prediction after the
   observations (at the percentile chosen).
+- Jacchia-Roberts (`engine/jacchia_roberts.py`), from that same file. The
+  Sun's direction comes from the Astronomical Almanac's formula.
 - Basilisk's exponential model. It is far too thin above about 150 km,
   and the estimate says so.
 - The tabular model: one published profile, interpolated linearly as

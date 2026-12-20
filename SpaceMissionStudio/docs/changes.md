@@ -17,6 +17,26 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-20: schema version 20, the Jacchia-Roberts atmosphere (42 review I42-14; decisions JR-1 to JR-7)
+
+**No number changes for an existing scenario** (the golden files of
+templates 01 to 50 are byte for byte the same). Schema version 20 adds
+the `space_weather.atmosphere_model` value `jacchia_roberts`, GMAT's
+model ported. It is new and opt-in: a scenario without it builds the
+same modules as before.
+
+- The templates change only on their `schema_version` line, which
+  changes each template's saved text and `scenario_sha256`
+  (`tests/data/scenario_hashes.json` is recorded again, 100 values).
+- The density equals that of GMAT's own functions, compiled unchanged,
+  to 1e-12 on 36 cases from 80 to 2600 km
+  (`tests/data/jacchia_roberts_gmat.json`).
+- Template 18 without its station keeping, flown for one day: the
+  semi-major axis falls 3766 m with NRLMSISE-00 and 3786 m with
+  Jacchia-Roberts.
+- Checked with `tests/test_jacchia_roberts.py`,
+  `tests/test_golden_outputs.py` and the full suite.
+
 ## 2026-12-20: schema version 19, propellant slosh (42 review I42-10; decisions SL-1 to SL-6)
 
 **No number changes for an existing scenario** (the golden files of
