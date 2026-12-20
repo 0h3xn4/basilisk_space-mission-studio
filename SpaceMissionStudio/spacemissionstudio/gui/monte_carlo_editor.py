@@ -918,11 +918,14 @@ class _OutcomeEditorDialog(QDialog):
         return self.series_combo.currentText().strip()
 
     def _fill_series(self, text: str) -> None:
-        """The list for the spacecraft picked, with ``text`` kept in the field."""
+        """The list for the spacecraft picked, with ``text`` kept in the field: a name the list does not offer
+        is its first entry, so picking another series and back restores it (the note says it is not
+        recorded)."""
         blocked = self.series_combo.blockSignals(True)
         try:
             self.series_combo.clear()
-            self.series_combo.addItems(self.series_offered())
+            offered = self.series_offered()
+            self.series_combo.addItems(offered if not text or text in offered else [text, *offered])
             found = self.series_combo.findText(text)
             if found >= 0:
                 self.series_combo.setCurrentIndex(found)

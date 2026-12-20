@@ -708,7 +708,9 @@ def test_a_custom_outcome_picks_its_series_from_what_the_spacecraft_records(qtbo
     """Backlog item MC-L3 (decision MC-57): the Series field lists the
     series that a run records for the spacecraft picked (by their names
     after "<spacecraft>."), follows a change of spacecraft, and still keeps
-    a typed name, with a note when the scenario does not record it."""
+    a typed name, with a note when the scenario does not record it. A name
+    the list does not offer is its first entry, so picking another series
+    and back restores it."""
     from spacemissionstudio.gui.monte_carlo_editor import _OutcomeEditorDialog
     from spacemissionstudio.schema.scenario import MonteCarloOutcomeConfig
 
@@ -723,7 +725,7 @@ def test_a_custom_outcome_picks_its_series_from_what_the_spacecraft_records(qtbo
     assert dialog.to_dataclass() == saved
 
     dialog.spacecraft_combo.setCurrentIndex(dialog.spacecraft_combo.findData("sat-2"))
-    assert [combo.itemText(k) for k in range(combo.count())] == ["attitude_sigma_BN", "battery_charge"]
+    assert [combo.itemText(k) for k in range(combo.count())] == ["rw_speeds", "attitude_sigma_BN", "battery_charge"]
     assert combo.currentText() == "rw_speeds" and not dialog.series_note.isHidden()  # kept, flagged
     assert "sat-2 does not record \"rw_speeds\"" in dialog.series_note.text()
     combo.setCurrentIndex(combo.findText("battery_charge"))
@@ -733,7 +735,7 @@ def test_a_custom_outcome_picks_its_series_from_what_the_spacecraft_records(qtbo
 
     unknown = _OutcomeEditorDialog(["sat-1"], saved)  # no prediction: no list, no note
     qtbot.addWidget(unknown)
-    assert unknown.series_combo.count() == 0 and unknown.series_text() == "rw_speeds"
+    assert unknown.series_combo.count() == 1 and unknown.series_text() == "rw_speeds"
     assert unknown.series_note.isHidden()
 
 
