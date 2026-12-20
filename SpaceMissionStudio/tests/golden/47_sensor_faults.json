@@ -395,9 +395,7 @@
     "healthy-sat_therm-1": 4190538960,
     "magneticFieldWMM": 1181762574,
     "midStepOrientation_earth": 3929961371,
-    "midStepOrientation_sun": 4063153274,
-    "midStepState_faulty-sat": 2376137136,
-    "midStepState_healthy-sat": 4082615409
+    "midStepOrientation_sun": 4063153274
    },
    "scenario_file": "",
    "scenario_file_migrations": [],

@@ -413,9 +413,6 @@
     "midStepOrientation_earth": 2740032469,
     "midStepOrientation_moon": 3302786954,
     "midStepOrientation_sun": 896524486,
-    "midStepState_eo-sat": 1306600699,
-    "midStepState_eo-sat-b": 840561779,
-    "midStepState_relay-geo": 2099441250,
     "relay-geo": 3229081300
    },
    "scenario_file": "",

@@ -34,3 +34,10 @@ Basilisk code changes.
   slowly. This also fixes dp87: since it was added, its series were
   stamped a full step early. At a 600 s step its eclipse edges were
   300 s early.
+- **MSE-3 The mid-step model has no random seed.** Basilisk's Monte Carlo
+  Controller draws a seed for every model that has `RNGSeed`. It does so
+  before the dispersions, from the same generator. A seed for the
+  mid-step model would move every dispersion of the rkf78 Monte Carlo
+  templates, and with them their stated outcomes. The model draws no
+  random numbers, so it has no `RNGSeed`. Every Monte Carlo draw stays
+  as it was, and the provenance lists no seed for it.

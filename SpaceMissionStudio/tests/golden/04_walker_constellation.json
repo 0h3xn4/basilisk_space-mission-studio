@@ -1635,12 +1635,6 @@
     "midStepOrientation_earth": 2740032469,
     "midStepOrientation_moon": 3302786954,
     "midStepOrientation_sun": 896524486,
-    "midStepState_leo-01-01": 2575379647,
-    "midStepState_leo-01-02": 1567255715,
-    "midStepState_leo-01-03": 3597277104,
-    "midStepState_leo-02-01": 1678867698,
-    "midStepState_leo-02-02": 3798609542,
-    "midStepState_leo-02-03": 801526889,
     "msisAtmosphere": 177801070,
     "spaceWeatherData": 3328266330,
     "zeroWind": 507670478

@@ -398,9 +398,6 @@
     "midStepOrientation_earth": 2740032469,
     "midStepOrientation_moon": 3302786954,
     "midStepOrientation_sun": 896524486,
-    "midStepState_elements-sat": 3163992940,
-    "midStepState_state-sat": 4235502233,
-    "midStepState_tle-sat": 4108547941,
     "state-sat": 2790827769,
     "tle-sat": 3691980960
    },

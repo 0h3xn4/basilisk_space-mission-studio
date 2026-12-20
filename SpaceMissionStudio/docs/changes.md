@@ -43,8 +43,8 @@ decision LRI-2). Burki agreed on 2026-12-20 that rkf78 results may move.
   change 6.61592 km before, 6.61587 km after; Eclipse time 7785.0 min
   before, 7789.0 min after. Template 26: Eclipse
   time 140.8 min before, 140.7 min after; its thermal hot margins move
-  by less than 0.001 K. The run's `provenance.rng_seeds` lists the new
-  `midStepState_<spacecraft>` model.
+  by less than 0.001 K. No Monte Carlo draw moves: the mid-step model has
+  no random seed (decision MSE-3).
 
 Checked with `tests/test_prince_dormand.py`, `tests/test_state_timing.py`,
 `tests/test_golden_outputs.py` (every rkf78 template recorded again) and

@@ -114,6 +114,16 @@ class MidStepState(sysModel.SysModel):
         self.shift_s = 0.5 * step_s  # [s] from the start of the step to its middle
         self.mu_m3_s2 = mu_m3_s2  # [m^3/s^2]
 
+    @property
+    def RNGSeed(self):
+        """None: this model draws no random numbers, so it has no seed to
+        give (decision MSE-3). Basilisk's Monte Carlo Controller draws one
+        seed for every model that has ``RNGSeed`` before it draws the
+        dispersions, from the same generator; a seed for this model would
+        move every dispersion drawn after it. ``engine.seeds`` skips it too,
+        so the provenance lists no seed for it."""
+        raise AttributeError("MidStepState draws no random numbers")
+
     def Reset(self, CurrentSimNanos):
         if self.scStateInMsg.isWritten():
             self.UpdateState(CurrentSimNanos)

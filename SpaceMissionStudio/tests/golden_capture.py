@@ -196,6 +196,9 @@ CROSS_LIBRARY_TOLERANCES: dict[str, float] = {
     # switching magnetorquer controller: 7.6e-4 between two Windows commits (module docstring); 0 on PR #442
     "21_disturbance_torques": CROSS_LIBRARY_RELATIVE_TOLERANCE,
     "23_starter_complete_small_satellite": 2e-4,  # [-] 1.47e-5 measured (14 numbers beyond 1e-6)
+    # torque rods on an ill-conditioned field-rod system (svdcmp), as 23: one wheel-speed sample near
+    # 0.06 rad/s moved by 2.36e-5 of scale on Windows when rkf78 took the mid-step environment (PR 532)
+    "34_microsat_flexible_thermal": 2e-4,
     "41_velocity_pointing_with_navigation_errors": CROSS_LIBRARY_RELATIVE_TOLERANCE,  # [-] 1.35e-3 measured
 }
 

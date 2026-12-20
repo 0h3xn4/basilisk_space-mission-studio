@@ -328,8 +328,7 @@
     "leo-comms-1_sun_sunSafePoint": 1399394135,
     "midStepOrientation_earth": 2740032469,
     "midStepOrientation_moon": 3302786954,
-    "midStepOrientation_sun": 896524486,
-    "midStepState_leo-comms-1": 3876409986
+    "midStepOrientation_sun": 896524486
    },
    "scenario_file": "",
    "scenario_file_migrations": [],

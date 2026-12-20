@@ -312,8 +312,6 @@
     "geodeticProxy_sat-1 (segment 1)": 3212107103,
     "midStepOrientation_earth": 2740032469,
     "midStepOrientation_earth (segment 1)": 869559598,
-    "midStepState_sat-1": 794832679,
-    "midStepState_sat-1 (segment 1)": 746491112,
     "msisAtmosphere": 177801070,
     "msisAtmosphere (segment 1)": 1663747385,
     "sat-1": 232435509,

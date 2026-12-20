@@ -2724,9 +2724,6 @@
     "midStepOrientation_earth": 2740032469,
     "midStepOrientation_moon": 3302786954,
     "midStepOrientation_sun": 896524486,
-    "midStepState_eo-a": 1655640001,
-    "midStepState_eo-b": 4052855666,
-    "midStepState_eo-c": 3130984732,
     "msisAtmosphere": 177801070,
     "spaceWeatherData": 3328266330,
     "zeroWind": 507670478

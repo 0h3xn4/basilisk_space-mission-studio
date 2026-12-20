@@ -270,8 +270,7 @@
     "geo-sat-1Srp": 2143469415,
     "midStepOrientation_earth": 2740032469,
     "midStepOrientation_moon": 3302786954,
-    "midStepOrientation_sun": 896524486,
-    "midStepState_geo-sat-1": 1663577975
+    "midStepOrientation_sun": 896524486
    },
    "scenario_file": "",
    "scenario_file_migrations": [],

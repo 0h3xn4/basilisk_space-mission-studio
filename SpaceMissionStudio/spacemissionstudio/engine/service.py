@@ -2065,6 +2065,9 @@ class SimulationService:
                 build_journal.record(module, "shift_s", module.shift_s, build_journal.FIELD,
                                      "sim_settings.dynamics_task_rate_s (half the step: the state at mid-step)",
                                      unit="s")
+                build_journal.record(module, "mu_m3_s2", module.mu_m3_s2, build_journal.ENGINE_DEFAULT,
+                                     "the central body's gravity parameter (the Kepler orbit of the half-step shift)",
+                                     unit="m^3/s^2")
         return module.scStateOutMsg
 
     def _mid_step_planet_msg(self, ctx: _BuildContext, central_body_state_out_msg):
