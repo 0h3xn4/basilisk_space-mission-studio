@@ -24,7 +24,7 @@ Status bits of ``status_flags`` (design section 8.2): see :data:`STATUS_BITS`.
 
 from __future__ import annotations
 
-from . import Interface, Signal, register
+from .core import Interface, Signal, register
 
 #: The bits of ``status_flags`` that the test criteria read; bits 8 to 31 are the user's own.
 STATUS_BITS = {"overspeed": 0, "overcurrent": 1, "undervoltage": 2, "over_temperature": 3,
