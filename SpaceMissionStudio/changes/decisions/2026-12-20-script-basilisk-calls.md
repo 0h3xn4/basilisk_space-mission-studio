@@ -14,9 +14,11 @@
 - **Decision TR-116: the calls are in a new module,
   `engine/script_calls.py`.** The code that writes the calls and the
   check grows with each slice (TR-R3-06 to TR-R3-16); `script_export.py`
-  keeps the file format and the values. The check compares only the
-  journal entries in `script_calls.SHOWN`; it counts the others as "not
-  shown yet", so each slice adds kinds without a false difference.
+  keeps the file format and the values. The writer marks each journal
+  entry that its calls show; the check writes the calls again from the
+  app's build and compares only the marked entries. It counts the
+  others as "not shown yet", so each slice adds calls without a false
+  difference.
 - **Decision TR-117: a value is live where the journal names its
   source.** A journal entry from one scenario field whose value is the
   field's value is `SCENARIO[...]`; a field in seconds whose value in
