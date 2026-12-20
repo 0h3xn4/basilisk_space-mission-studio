@@ -232,6 +232,14 @@ class ValueTable(QWidget):
                 self.grid.addWidget(label, row_index, index)
         self.grid.setColumnStretch(len(self.headers), 1)
 
+    def wrap_column(self, index: int) -> None:
+        """Let the values of column ``index`` wrap onto more lines, so a
+        long text (a model's description) does not widen a narrow pane."""
+        for row in range(1, self.grid.rowCount()):
+            item = self.grid.itemAtPosition(row, index)
+            if item is not None and isinstance(item.widget(), QLabel):
+                item.widget().setWordWrap(True)
+
     def text(self) -> str:
         """The table as tab-separated lines, with its title."""
         lines = [self.title_label.text()] if self.title_label.text() else []

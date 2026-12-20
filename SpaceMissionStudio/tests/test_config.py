@@ -1512,3 +1512,24 @@ def test_setting_an_explain_parameter_changes_what_it_says(name):
     before = measure(None)
     assert measure(Configuration({name: registry.parameter(name).check(value)})) != before, name
     assert measure(Configuration({name: registry.default(name)})) == before, name
+
+
+def test_every_default_line_reads_back_as_its_value_once_uncommented(tmp_path):
+    """A small float is written with its point ("1.0e-10"): PyYAML reads
+    "1e-10" as text, so uncommenting the defaults file's tolerance lines, or
+    setting 1e-11 from the app, made the file unreadable (found with slice
+    TR-R4-01, decision DM-4)."""
+    import re
+
+    text = files.defaults_yaml()
+    uncommented = re.sub(r"^  # ([a-z_]+\.[a-z0-9_]+: )", r"  \1", text, flags=re.MULTILINE)
+    path = tmp_path / "all.yaml"
+    path.write_text(uncommented, encoding="utf-8")
+    overrides = files.read(path).overrides
+    assert overrides["dynamics.integrator_relative_tolerance"] == 1e-10
+    assert overrides["dynamics.prince_dormand_absolute_tolerance"] == 1e-8
+    assert files.format_value(1e-11) == "1.0e-11" and files.format_value(2.5e-12) == "2.5e-12"
+    assert files.format_value(0.25) == "0.25"
+    project = files.new_file(tmp_path / "project.yaml")
+    files.set_value(project, "dynamics.integrator_relative_tolerance", 1e-11)
+    assert files.read(project).overrides["dynamics.integrator_relative_tolerance"] == 1e-11

@@ -85,7 +85,7 @@ from .mission_sequence_editor import MissionSequenceEditorWidget
 from .monte_carlo_editor import MonteCarloGroupWidget, dispersion_nominals
 from .operations_editor import OperationsEditor, default_section
 from .problem_location import (GROUND_STATION, JSON_VIEW, MISSION_SEQUENCE, OPERATIONS, PROPAGATION, SCENARIO,
-                               SPACECRAFT, locate)
+                               SPACECRAFT, locate, locate_field)
 from .spacecraft_editor import (THERMAL_TAB, SpacecraftEditorDialog, SpacecraftLabels, SpacecraftListWidget,
                                 tab_titles)
 from .shell import INSET_INSIDE, inset_page, inset_stack
@@ -446,7 +446,46 @@ class ScenarioEditorWidget(QWidget):
         self.environment_page.layout().addWidget(form)
         self._environment_form = form
         form.space_weather_file.set_inputs(self._space_weather_inputs)  # the file the run reads (FA-12)
+        # The integrator's tolerances from the project configuration, written into it (slice TR-R4-01); the
+        # force model's Go to (TR-R4-03).
+        form.set_configuration(self.assumptions_page)
+        form.configuration_edited.connect(self._on_dynamics_configuration_edited)
+        form.field_requested.connect(self._on_force_field_requested)
         self._show_sequence_length()
+        self._show_force_model(self._draft_scenario())
+
+    def _on_dynamics_configuration_edited(self) -> None:
+        """A tolerance on the Environment page went into the configuration
+        file: the Assumptions page and the page read it again."""
+        self.assumptions_page.refresh()
+        if self._environment_form is not None:
+            self._environment_form.set_configuration(self.assumptions_page)
+        self.changed.emit()
+
+    def _on_force_field_requested(self, path: str) -> None:
+        """A force's Go to on the Environment page: the field that sets it."""
+        spacecraft, stations = self._spacecraft_and_station_names()
+        self.show_field(locate_field(path, spacecraft, stations))
+
+    def _show_force_model(self, scenario) -> None:
+        """The Environment page's force model and Not modelled list (slice
+        TR-R4-03), as Explain gives them, for the scenario as edited."""
+        form = self._environment_form
+        if form is None:
+            return
+        from ..engine import scenario_explainer
+
+        from types import SimpleNamespace
+
+        draft = copy.copy(scenario)
+        # The values the configuration file sets, as the Assumptions page read them (no file read here).
+        draft.configuration = SimpleNamespace(overrides=self.assumptions_page.overrides())
+        try:
+            terms = scenario_explainer.force_model(draft)
+            not_modelled = scenario_explainer.not_modelled_lines(draft)
+        except Exception:  # noqa: BLE001 -- a half-edited scenario: the page says it shows once it can be read
+            terms, not_modelled = None, []
+        form.set_force_model(terms, not_modelled)
 
     def _space_weather_inputs(self) -> tuple:
         """What the Environment page's space-weather file is found for: the
@@ -1184,6 +1223,8 @@ class ScenarioEditorWidget(QWidget):
     def _on_config_file_changed(self, config_file) -> None:
         """The Assumptions page named another configuration file (or none)."""
         self._config_file = config_file
+        if self._environment_form is not None:  # the tolerances it shows come from that file (TR-R4-01)
+            self._environment_form.set_configuration(self.assumptions_page)
         self.changed.emit()
 
     def set_base_dir_provider(self, provider) -> None:
@@ -1549,6 +1590,7 @@ class ScenarioEditorWidget(QWidget):
         self.flush_forms()
         errors = list(self._form_errors.values())
         scenario = self._draft_scenario()
+        self._show_force_model(scenario)
         try:
             _validate(scenario)
         except ScenarioValidationError as exc:

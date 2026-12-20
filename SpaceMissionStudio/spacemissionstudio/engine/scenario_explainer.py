@@ -165,6 +165,10 @@ class SimulationSummary:
     modules: list[list[str]] = field(default_factory=list)
     not_modelled: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    # The force model (slice TR-R4-03): rows under FORCE_HEADERS, and what no
+    # scenario of this app models (NEVER_MODELLED), one line each.
+    forces: list[list[str]] = field(default_factory=list)
+    never_modelled: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -839,6 +843,91 @@ def _not_modelled(scenario) -> list[str]:
     return lines
 
 
+FORCE_HEADERS = ["Spacecraft", "Force", "Model"]
+EVERY_SPACECRAFT = "All"  # the Spacecraft column of a force every spacecraft shares
+# What no run of this app models, whatever the scenario (slice TR-R4-03). Checked against
+# engine.service: Basilisk's albedo module feeds the coarse sun sensors only.
+NEVER_MODELLED = (
+    "General relativity (the Schwarzschild, Lense-Thirring and de Sitter terms)",
+    "Solid Earth, ocean and pole tides: the gravity field is static",
+    "Albedo and infrared radiation pressure on the orbit",
+    "Thermal re-radiation, outgassing and other small spacecraft forces",
+    "Thermospheric winds: in drag the air only turns with the planet",
+)
+
+
+@dataclass(frozen=True)
+class ForceTerm:
+    """One force of the dynamics (slice TR-R4-03): who it acts on
+    (:data:`EVERY_SPACECRAFT` for a scenario-wide one), its name, the model
+    as set, and the scenario field that sets it ("gravity.central_body_degree",
+    "spacecraft[sat-1].enable_drag") for a link to that field."""
+
+    spacecraft: str
+    force: str
+    model: str
+    path: str
+
+    def row(self) -> list[str]:
+        return [self.spacecraft, self.force, self.model]
+
+
+_ATMOSPHERE_NAMES = {"nrlmsise00": "NRLMSISE-00", "exponential": "exponential atmosphere",
+                     "tabular": "tabular atmosphere"}
+
+
+def _gravity_model(gravity) -> str:
+    """The central body's gravity model, as set."""
+    from ..schema.scenario import GRAVITY_FIELDS
+
+    if small_bodies.body(gravity.central_body) is not None:
+        return "Polyhedron of the shape model" if gravity.polyhedral_gravity else "Point mass"
+    if gravity.central_body_degree and gravity.central_body in GRAVITY_FIELDS:
+        name = GRAVITY_FIELDS[gravity.central_body][0]
+        return f"{name}, degree and order {gravity.central_body_degree}"
+    return "Point mass"
+
+
+def force_model(scenario) -> list[ForceTerm]:
+    """Each force term of ``scenario``'s dynamics, in the order a reader
+    meets them: the central body's gravity and the third bodies for every
+    spacecraft, then per spacecraft drag, solar radiation pressure and, with
+    attitude, the gravity-gradient torque. A force switched off is listed
+    as "Off" (it is also in the Not modelled list)."""
+    gravity = scenario.gravity
+    body = small_bodies.body(gravity.central_body)
+    title = body.title if body is not None else gravity.central_body.capitalize()
+    third = ", ".join(name.capitalize() for name in gravity.third_body_perturbers)
+    terms = [ForceTerm(EVERY_SPACECRAFT, f"Gravity of {title}", _gravity_model(gravity),
+                       "gravity.polyhedral_gravity" if body is not None else "gravity.central_body_degree"),
+             ForceTerm(EVERY_SPACECRAFT, "Third-body gravity", f"{third}: point masses" if third else "Off",
+                       "gravity.third_body_perturbers")]
+    atmosphere = _ATMOSPHERE_NAMES.get(scenario.space_weather.atmosphere_model,
+                                       scenario.space_weather.atmosphere_model)
+    attitude = scenario.simulation_mode == "full_attitude"
+    shadow = ("shadow of the central body" if registry.value("dynamics.shadowing_bodies", scenario) == "central_body"
+              else "shadows of the tracked bodies")
+    for sc in scenario.spacecraft:
+        faceted = attitude and bool(sc.facets)
+        shape = f"{len(sc.facets)} facets" if faceted else "cannonball"
+        drag = (f"{atmosphere}, {shape}" + ("" if faceted else f", Cd {sc.drag_coeff:g}, {sc.drag_area_m2:g} m²")
+                if sc.enable_drag else "Off")
+        srp = (f"{shape}, {shadow}"
+               + ("" if faceted else f", Cr {sc.srp_coeff:g}, {sc.srp_area_m2:g} m²") if sc.enable_srp else "Off")
+        terms += [ForceTerm(sc.name, "Atmospheric drag", drag, f"spacecraft[{sc.name}].enable_drag"),
+                  ForceTerm(sc.name, "Solar radiation pressure", srp, f"spacecraft[{sc.name}].enable_srp")]
+        if attitude:
+            terms.append(ForceTerm(sc.name, "Gravity-gradient torque", "On" if sc.enable_gravity_gradient else "Off",
+                                   f"spacecraft[{sc.name}].enable_gravity_gradient"))
+    return terms
+
+
+def not_modelled_lines(scenario) -> list[str]:
+    """What ``scenario``'s run leaves out: the forces it switches off, then
+    what no run models (:data:`NEVER_MODELLED`), one line each."""
+    return _not_modelled(scenario) + list(NEVER_MODELLED)
+
+
 def simulation_summary(scenario, pipeline: dict | None = None) -> SimulationSummary | None:
     """The Simulation section of ``scenario`` (:class:`SimulationSummary`).
     ``pipeline``: the record of ``pipeline.json`` of a build of this
@@ -857,7 +946,9 @@ def simulation_summary(scenario, pipeline: dict | None = None) -> SimulationSumm
 
 
 def _simulation_summary(scenario, pipeline: dict | None) -> SimulationSummary:
-    summary = SimulationSummary(settings=_simulation_settings(scenario), not_modelled=_not_modelled(scenario))
+    summary = SimulationSummary(settings=_simulation_settings(scenario), not_modelled=_not_modelled(scenario),
+                                forces=[term.row() for term in force_model(scenario)],
+                                never_modelled=list(NEVER_MODELLED))
     if pipeline and pipeline.get("modules") and _pipeline_matches(scenario, pipeline):
         summary.tasks = _task_rows(pipeline)
         summary.modules = _module_rows(pipeline)

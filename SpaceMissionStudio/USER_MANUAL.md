@@ -2738,6 +2738,26 @@ condition stops"). **Overview** shows the same.
 * Euler and RK2 use fixed steps. They are much less accurate for an
   orbit (see below).
 
+**Relative tolerance** and **Absolute tolerance**, under
+**Integrator**, show the tolerances of the integrator in effect. They
+are parameters of the project configuration. When the scenario names a
+configuration file (**Scenario › Assumptions**), type a value here and
+the app writes it into that file, as **Assumptions** does. Without a
+file the fields show the defaults and stay off. Euler and RK2 have no
+tolerance.
+
+**Force model.** The **Force model** part of the page lists each force
+of the run: the gravity of the central body and of the third bodies for
+all spacecraft, then for each spacecraft drag, solar radiation pressure
+and, with attitude, the gravity-gradient torque. Each row gives the
+model as you set it (for example "GGM03S, degree and order 8" or
+"NRLMSISE-00, cannonball, Cd 2.2, 1 m²"). **Go to** opens the field
+that sets it. **Not modelled** lists the forces that the scenario
+switches off, then what no run of the app models: general relativity,
+tides, albedo and infrared radiation pressure on the orbit, thermal
+re-radiation and outgassing, and thermospheric winds. **Explain** shows
+the same lists in its Simulation section.
+
 With rkf78 (the default), keep the dynamics step at 60 s or less. Above
 60 s the orbit loses accuracy, and **Problems** says so. A test ran one
 day in a 7000 km orbit. The orbit was 2 cm wrong at 60 s, 11 m at 300 s
