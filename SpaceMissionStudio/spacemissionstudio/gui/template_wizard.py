@@ -87,6 +87,7 @@ from .theme import FORM_SPACING, SPACE, set_role
 from .widgets import (PreciseDoubleSpinBox, RowHeightDelegate, layout_item_widgets, read_layout_item,
                       style_number)
 from .wizard_settings import build_all_settings_pages, setting_paths, get_setting
+from .wizard_settings import _MAX_HINT_CHARS, WizardField, WizardPageSpec  # noqa: F401 -- defined there (audit CQ-04)
 
 # SpacecraftConfig.orbit.semi_major_axis_km (OrbitIC, "classical_elements")
 # is measured from the central body's CENTER, while
@@ -107,57 +108,6 @@ from .wizard_settings import build_all_settings_pages, setting_paths, get_settin
 # zero user edits -- silently drifted it by ~137 m; a real bug, caught by
 # this module's own round-trip regression tests).
 _EARTH_RADIUS_KM = constants.EARTH_EQUATORIAL_RADIUS_M / 1000.0  # [km] the one set (spacemissionstudio.constants)
-
-
-@dataclass(frozen=True)
-class WizardField:
-    """One spin-box on one wizard page. ``get``/``set`` close over
-    whichever dataclass field(s) this knob actually represents -- some
-    are a single ``SpacecraftConfig`` attribute, others (like '18's
-    altitude, above) touch more than one field together so the Scenario
-    never passes through an inconsistent intermediate state.
-    """
-
-    label: str
-    help_text: str
-    get: Callable[[Scenario], float]
-    set: Callable[[Scenario, float], None]
-    minimum: float
-    maximum: float
-    decimals: int = 3
-    step: float = 1.0
-    suffix: str = ""
-    kind: str = "float"  # "float", "int" (whole number) or "bool" (a checkbox)
-    help_inline: bool = True  # show a one-line hint beside the field (help_text is always the tooltip)
-    group: str = ""  # sub-heading shown above this field when it differs from the previous field's
-    # Consecutive fields with the same vector_key share one row (one box
-    # per component, each prefixed by its ``component`` name).
-    vector_key: str = ""
-    component: str = ""
-    # Short inline hint (at most _MAX_HINT_CHARS). Without one, help_text
-    # itself is shown when it is that short, otherwise only the tooltip.
-    hint: str = ""
-
-    @property
-    def inline_hint(self) -> str:
-        if not self.help_inline:
-            return ""
-        if self.hint:
-            return self.hint
-        return self.help_text if len(self.help_text) <= _MAX_HINT_CHARS else ""
-
-
-# Real user feedback: two- and three-line help paragraphs in small grey
-# type beside each field were "cramped". Inline hints are one short line;
-# the full explanation is the field's tooltip.
-_MAX_HINT_CHARS = 60
-
-
-@dataclass(frozen=True)
-class WizardPageSpec:
-    title: str
-    intro: str
-    fields: list[WizardField]
 
 
 @dataclass(frozen=True)

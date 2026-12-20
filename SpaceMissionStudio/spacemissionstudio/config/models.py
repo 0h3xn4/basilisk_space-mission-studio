@@ -98,22 +98,30 @@ def model(choice: str, name: str) -> Model:
     return _MODELS[choice][name]
 
 
+#: The registry's ``value`` and ``default`` (``registry.value(name,
+#: scenario)``, ``registry.default(name)``), given by the package's
+#: ``__init__``: the registry checks the models, so this module does not
+#: import it (audit CQ-04).
+_values = {}
+
+
+def bind(value, default) -> None:
+    """The registry's lookups, which :func:`active` and :func:`set_by` use."""
+    _values.update(value=value, default=default)
+
+
 def active(choice: str, scenario=None) -> Model:
     """The model in effect for ``scenario``: the one its configuration
     selects, else the default."""
-    from . import registry
-
-    return model(choice, registry.value(choice, scenario))
+    return model(choice, _values["value"](choice, scenario))
 
 
 def set_by(name: str, chosen: dict) -> Model | None:
     """The model in effect that sets parameter ``name``, given the values
     ``chosen`` ({parameter: value}, a configuration's overrides; a choice
     not in it has its default); None when none does."""
-    from . import registry
-
     for choice in choices():
-        found = model(choice, chosen.get(choice, registry.default(choice)))
+        found = model(choice, chosen.get(choice, _values["default"](choice)))
         if name in dict(found.sets):
             return found
     return None

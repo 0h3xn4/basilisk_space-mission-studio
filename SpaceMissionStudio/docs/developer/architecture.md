@@ -25,8 +25,14 @@ Each layer uses only the layers below it.
 ```
 
 `tests/test_import_layers.py` checks this from the source: `schema/` and
-`config/` import no layer above them. It also finds every import cycle;
-only the few that it lists, each with its reason, may exist (audit CQ-04).
+`config/` import no layer above them (one exception: `config/__init__.py`
+declares the installed plugins' parameters on first use). It also finds
+every import cycle, also through an import inside a function: there is
+none (audit CQ-04, closed 2026-12-20). When two modules need each other,
+move what both need to a lower module (as `model3d/part_frames.py`,
+`gui/mission_view_payload.py` and `gui/restart.py` hold), or hand it in
+(`long_run.run_segmented` gets the service class from the service; the
+`config` package's `__init__` wires the registry and the models).
 
 Some packages are beside `engine/`, at its level: `model3d/`,
 `analyses/`, `thermal/`, `operations/`, `idm/`, the IDM-CIC mapping

@@ -128,7 +128,7 @@ def test_the_ui_scale_is_kept_for_the_next_start(window, monkeypatch):
     """Settings › Appearance › UI scale: remembered, says it applies at the
     next start, and becomes QT_SCALE_FACTOR then, unless the environment
     sets one."""
-    from spacemissionstudio.gui import app
+    from spacemissionstudio.gui import app, restart
     from spacemissionstudio.gui.theme import ui_scale_setting
 
     settings = window.settings_page
@@ -152,7 +152,7 @@ def test_the_ui_scale_goes_to_200_percent_and_restart_now_applies_it(window, mon
     the window and starts the app again (audit 2026-12 HF-18). The new app
     reads the setting again, not the scale the old one set from it; a
     scale of the user's own environment still wins."""
-    from spacemissionstudio.gui import app
+    from spacemissionstudio.gui import app, restart
     from spacemissionstudio.gui.theme import ui_scale_setting
 
     settings = window.settings_page
@@ -166,7 +166,7 @@ def test_the_ui_scale_goes_to_200_percent_and_restart_now_applies_it(window, mon
     assert environ == {"QT_SCALE_FACTOR": "2", app.SCALE_FROM_SETTING_ENV: "1"}
 
     started = []
-    monkeypatch.setattr(app, "start_again", lambda: started.append(True) or True)
+    monkeypatch.setattr(restart, "start_again", lambda: started.append(True) or True)
     monkeypatch.setattr(window, "close", lambda: False)  # the user kept the window (unsaved changes)
     settings.restart_button.click()
     assert started == []

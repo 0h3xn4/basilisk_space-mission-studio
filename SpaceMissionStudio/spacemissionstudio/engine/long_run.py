@@ -69,6 +69,7 @@ from . import libration_series, time_system
 from .findings import Finding
 from .results import ResultSet, TimeSeries
 from .seeds import derived_seed
+from .service_errors import SimulationCancelled
 from .value_consequences import value_mark_records
 
 SEGMENT_DAYS = 90.0  # [day] safely under Basilisk's ~104.25-day nanoToSec() limit
@@ -254,14 +255,15 @@ def _seed_segment(scenario: Scenario, segment: Scenario, index: int) -> None:
 
 def run_segmented(scenario: Scenario, on_progress: Callable[[ResultSet, float], None] | None = None,
                   should_cancel: Callable[[], bool] | None = None, model_base_dir: str | None = None,
-                  live_feed=None) -> ResultSet:
+                  live_feed=None, *, service_class) -> ResultSet:
     """Runs ``scenario`` as a chain of segments (see this module's
     docstring). ``on_progress(partial, fraction)`` and ``should_cancel``
     behave as for :meth:`SimulationService.run_live`, over the whole run;
     ``model_base_dir`` and ``live_feed`` (``engine.live_view``: each
     segment's probe adds the segment's start to its times) as for
-    :class:`SimulationService`."""
-    from .service import SimulationCancelled, SimulationService
+    :class:`SimulationService`. ``service_class`` is the class that runs
+    each segment, ``engine.service.SimulationService``: the service hands
+    itself in, so this module does not import it (audit CQ-04)."""
 
     check_segmentable(scenario)
     lengths = segment_lengths_s(scenario)
@@ -282,7 +284,7 @@ def run_segmented(scenario: Scenario, on_progress: Callable[[ResultSet, float], 
         segment.epoch_utc = time_system.elapsed_to_utc(epoch, [offset_s])[0].isoformat()
         segment.sim_settings.duration_days = length_s / 86400.0  # [day]
         _seed_segment(scenario, segment, index)
-        service = SimulationService(segment, model_base_dir=model_base_dir)
+        service = service_class(segment, model_base_dir=model_base_dir)
         service.mission_elapsed_offset_s = offset_s  # the solar panels' time in orbit (power.degradation)
         if live_feed is not None:
             live_feed.offset_s = offset_s
