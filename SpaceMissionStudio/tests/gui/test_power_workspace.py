@@ -251,7 +251,8 @@ def test_power_budget_shows_the_budgets_power_page_here_and_back(window, qtbot):
 
 def test_the_buttons_lead_to_the_power_fields_and_the_equipment_list(window, qtbot):
     """Edit power system opens the spacecraft's power fields in the Scenario
-    area; Edit equipment list opens Budgets › Equipment of that spacecraft."""
+    area; Edit equipment list opens Spacecraft model › Equipment list of
+    that spacecraft (it was Budgets › Equipment until slice M-1)."""
     _shown(window, qtbot)
     assert window.open_path(_TEMPLATES / "26_earth_observation_data_downlink.json")
     workspace = window.power_workspace
@@ -263,14 +264,14 @@ def test_the_buttons_lead_to_the_power_fields_and_the_equipment_list(window, qtb
     window.shell.show_area("power")
     workspace.show_modes()
     workspace.modes_page.edit_button.click()
-    assert window.shell.current_area() == "budgets"
-    assert window.current_view() is window.budgets_views.equipment_page
-    assert window.budgets_views.spacecraft_name() == "eo-sat"
+    assert window.shell.current_area() == "model"
+    assert window.current_view() is window.model_workspace.equipment_list_page
+    assert window.model_workspace.equipment_list_page.picker.picked() == "eo-sat"
 
 
 def test_power_modes_says_when_there_is_no_equipment_list(window, qtbot):
     """A spacecraft without a budgets section: the page says so and its
-    button leads to Budgets › Equipment, where one is added."""
+    button leads to Spacecraft model › Equipment list, where one is added."""
     _shown(window, qtbot)
     assert window.open_path(_TEMPLATES / "01_two_body_circular_orbit.json")
     workspace = window.power_workspace
@@ -279,4 +280,4 @@ def test_power_modes_says_when_there_is_no_equipment_list(window, qtbot):
     qtbot.waitUntil(lambda: workspace.modes_page.empty_state.title_label.text() == "No equipment list")
     assert workspace.modes_page.stack.currentWidget() is workspace.modes_page.empty_state
     workspace.modes_page.empty_state.button.click()
-    assert window.current_view() is window.budgets_views.equipment_page
+    assert window.current_view() is window.model_workspace.equipment_list_page  # was Budgets › Equipment (M-1)

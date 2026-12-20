@@ -97,10 +97,11 @@ def test_the_areas_and_what_they_hold(window):
         "Ground stations",
         "Ground stations > berlin-gs", "Links", "Mission sequence", "Monte Carlo", "Assumptions"]  # Assumptions: Phase 3d
     assert window.shell.page("scenario").header.isAncestorOf(window.scenario_editor.mode_toggle)  # Form · JSON
-    # History: M5a; Run: M5b; Design Checks: model analyses; Thermal: SRS-F-29; Plan: SRS-F-30
+    # History: M5a; Run: M5b; Thermal: SRS-F-29; Plan: SRS-F-30
     # Budget moved to the Budgets area as Propellant (owner decision Q3, 2026-11-17); Pipeline: TR-R2-13
-    assert _tab_texts(window.run_views) == ["Run", "End of Life", "Design Checks", "Thermal", "Plan", "Pipeline",
-                                            "History", "Log"]
+    # Design Checks moved to the Spacecraft model area (workspaces review 2026-12, slice M-1)
+    assert _tab_texts(window.run_views) == ["Run", "End of Life", "Thermal", "Plan", "Pipeline", "History", "Log"]
+    assert window.model_workspace.checks_page.widget() is window.design_checks_widget
     assert _tab_texts(window.results_views) == ["Overview", "Plots", "3D View", "Dashboard", "Output", "Thermal",
                                                 "Compare"]  # Overview: M6a; 3D View: SRS-F-16; Thermal: TF-3
     assert window.shell.page("timeline").content is window.event_timeline_widget

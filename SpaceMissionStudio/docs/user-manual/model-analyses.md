@@ -58,8 +58,8 @@ there.
 
 ## Check the design (no run)
 
-1. Click **Run** on the navigation rail, then the tab **Design Checks**
-   (or **Run › Design Checks**).
+1. Click **Model** on the navigation rail, then **Design checks** in its
+   list (or **Analyses › Design Checks**).
 2. Click **Check**.
    You should see these checks:
    - **Field of view obstruction**, deployed and stowed;
