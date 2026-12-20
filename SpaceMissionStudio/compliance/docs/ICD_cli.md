@@ -193,6 +193,7 @@ run the scenario and solve each spacecraft's thermal model (nominal, hot and col
 | `--no-sizing` | do not size the heaters (faster) |
 | `--out` | write the record (one spacecraft) |
 | `--tables` | write the tables and the temperature and heat-flow series as CSV and their plots as SVG, with provenance |
+| `--network` | write each case's thermal network for other tools: nodes, conductors and loads as CSV, an ESATAN-style deck (.d) and a SINDA-style deck (.sinda) |
 | `--generate` | write the scenario with a thermal model generated from each 3D model; no run |
 | `--replace` | with --generate: replace an existing thermal model |
 | `--element-size` | with --generate: cut each part into elements of about M metres (default: suggested from the model's size) |

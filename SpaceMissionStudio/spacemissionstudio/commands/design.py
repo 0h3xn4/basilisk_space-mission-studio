@@ -591,6 +591,16 @@ def cmd_thermal(args: argparse.Namespace) -> int:
         code = _thermal_studies(args, done, sc.name)
         if code:
             return code
+        if args.network is not None:
+            from ..thermal import exchange
+
+            folder = args.network / sc.name if len(chosen) > 1 else args.network
+            try:
+                paths = [p for case in done.cases for p in exchange.write_network(case, folder, spacecraft=sc.name)]
+            except OSError as exc:
+                print(f"ERROR: could not write {folder}: {exc}", file=sys.stderr)
+                return 3
+            print(f"wrote the thermal network of {len(done.cases)} case(s) as {len(paths)} file(s) to {folder}")
         if args.tables is not None or args.out is not None:
             record = records.record(scenario, done, result)
             record["provenance"].update(file_record)

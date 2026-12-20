@@ -604,8 +604,9 @@ class ThermalWidget(QWidget):
         top.addWidget(self.cases_button)
         # One entry point for every file the page writes (UI audit UI-44): it had three buttons.
         self.save_button = QPushButton("Save...")
-        self.save_button.setToolTip("Save the thermal analysis: everything to a folder, or the temperature plot "
-                                    "shown as SVG or PNG, each with its provenance")
+        self.save_button.setToolTip("Save the thermal analysis: everything to a folder, the temperature plot "
+                                    "shown as SVG or PNG, or the case's network for another thermal tool, each with "
+                                    "its provenance")
         self.save_menu = QMenu(self.save_button)
         self.save_menu.setToolTipsVisible(True)
         self.save_all_action = self.save_menu.addAction("Everything to a folder...")
@@ -621,6 +622,12 @@ class ThermalWidget(QWidget):
         self.save_png_action.setToolTip("The temperature plot of the case and node shown, 900 x 420 at twice the "
                                         "pixels, with its provenance")
         self.save_png_action.triggered.connect(lambda: self._save_plot("png"))
+        self.save_menu.addSeparator()
+        self.save_network_action = self.save_menu.addAction("Thermal network for other tools...")
+        self.save_network_action.setToolTip("The network of the case shown for another thermal tool (thermal review "
+                                            "R11): nodes, conductors and loads as CSV, an ESATAN-style and a "
+                                            "SINDA-style deck")
+        self.save_network_action.triggered.connect(self._save_network_clicked)
         self.save_button.setMenu(self.save_menu)
         top.addWidget(self.save_button)
         top.addStretch(1)
@@ -1970,6 +1977,35 @@ class ThermalWidget(QWidget):
         if self.study is not None:
             stem = f"thermal_{self.study['kind']}_{self.study['case']}".replace(" ", "_").replace("/", "_")
             written.append(records.write_study(self.study, folder / f"{stem}.csv", record))
+        export_log.record("thermal", folder)
+        return written
+
+    def _save_network_clicked(self) -> None:
+        if self._case() is None:
+            return
+        folder = QFileDialog.getExistingDirectory(self, "Save the thermal network of the case shown to a folder")
+        if folder:
+            try:
+                written = self.save_network(Path(folder))
+            except OSError as exc:
+                report(self, f"Could not write {folder}: {exc}")
+                return
+            report(self, f"Saved the {self._case().name} network as {len(written)} files to {folder}",
+                   kind="success")
+
+    def save_network(self, folder: Path) -> list[Path]:
+        """The network of the case shown (``thermal.exchange``, R11) in
+        ``folder``, each file with its provenance."""
+        from .. import output_provenance
+        from ..engine.analysis_records import _plain
+        from ..thermal import exchange
+
+        case = self._case()
+        record = self._record()
+        written = exchange.write_network(case, folder, spacecraft=record["spacecraft"], run=self._run_name)
+        for path in written:
+            output_provenance.write_sidecar(path, dict(_plain(record["provenance"]), kind=record["kind"],
+                                                       network=case.name, spacecraft=record["spacecraft"]))
         export_log.record("thermal", folder)
         return written
 

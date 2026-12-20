@@ -1455,6 +1455,9 @@ def _add_design_commands(subparsers) -> None:
     p_thermal.add_argument("--tables", type=Path, metavar="DIR",
                            help="write the tables and the temperature and heat-flow series as CSV and their plots "
                            "as SVG, with provenance")
+    p_thermal.add_argument("--network", type=Path, metavar="DIR",
+                           help="write each case's thermal network for other tools: nodes, conductors and loads as "
+                           "CSV, an ESATAN-style deck (.d) and a SINDA-style deck (.sinda)")
     p_thermal.add_argument("--generate", type=Path, metavar="OUT_JSON",
                            help="write the scenario with a thermal model generated from each 3D model; no run")
     p_thermal.add_argument("--replace", action="store_true", help="with --generate: replace an existing thermal model")

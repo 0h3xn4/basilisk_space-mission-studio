@@ -571,6 +571,7 @@ Click **Save...** in the top row. Its menu has each export of the page:
 |---|---|
 | **Everything to a folder...** | `thermal.json` (the record: the inputs, the results of each case, the findings, the provenance), the tables and each series as CSV, and the plots as SVG and PNG. Each file has a `.provenance.json` beside it. **Exports › All exports** lists it |
 | **Temperature plot as SVG...**, **Temperature plot as PNG...** | The temperature plot of the case and node shown, at 900 x 420 on white |
+| **Thermal network for other tools...** | The network of the case shown, as another thermal tool reads it: `_nodes.csv` (capacitance, internal heat, radiation to space as ε·A, initial temperature, ranges), `_conductors.csv` (`GL` in W/K, `GR` as ε·A·F in m², a `GR` to `SPACE` per node), `_loads.csv` (the absorbed and internal heat over time), an ESATAN-style deck (`.d`) and a SINDA-style deck (`.sinda`). The decks are a starting point: check them in that tool |
 
 The tables include `thermal_worst_case.csv`, the worst case per node
 with the margins.
@@ -580,6 +581,22 @@ On the command line:
 ```
 spacemissionstudio thermal scenario.json --case cold --out thermal.json --tables thermal/
 ```
+
+`--network DIR` writes the same network files for each case solved.
+
+To bring nodes and conductors from another tool, click **Import nodes
+and couplings...** beside **Generate from the 3D model** in the
+editor. Choose a nodes file, a conductors file or both, in the columns
+of the export.
+
+A node needs `node` and `capacitance_j_k`. A conductor
+needs `node_a`, `node_b` and `value`, with `type` `GL` or `GR`.
+
+A node
+with the name of a node in the model keeps its parts and takes the
+file's capacitance and ranges. A new name adds a node. A conductor with
+the name of one in the model replaces it. The faces give the radiation
+to space, so a `GR` to `SPACE` is not imported.
 
 From Python: `api.thermal(scenario, result)` returns the analysis, and
 `api.thermal_model(scenario)` makes the section

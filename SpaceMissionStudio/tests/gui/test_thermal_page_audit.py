@@ -326,7 +326,8 @@ def test_one_save_entry_point_writes_the_same_files(qtbot, solved, tmp_path, mon
     assert saves == [widget.save_button] and widget.save_button.isEnabled()
     menu = widget.save_button.menu()
     assert [a.text() for a in menu.actions() if not a.isSeparator()] == [
-        "Everything to a folder...", "Temperature plot as SVG...", "Temperature plot as PNG..."]
+        "Everything to a folder...", "Temperature plot as SVG...", "Temperature plot as PNG...",
+        "Thermal network for other tools..."]
     case = widget.analysis.case(widget.case_combo.currentText())
     for fmt, action in (("svg", widget.save_svg_action), ("png", widget.save_png_action)):
         target = tmp_path / f"menu.{fmt}"
@@ -340,6 +341,26 @@ def test_one_save_entry_point_writes_the_same_files(qtbot, solved, tmp_path, mon
     for path in direct:
         if path.suffix in (".csv", ".svg", ".png"):
             assert (tmp_path / "all" / path.name).read_bytes() == path.read_bytes(), path.name
+
+
+@pytest.mark.requires_basilisk
+def test_save_writes_the_case_network_for_other_tools(qtbot, solved, tmp_path, monkeypatch):
+    """Save... > Thermal network for other tools... writes the network of
+    the case shown (thermal review R11), each file with its provenance,
+    the files that thermal.exchange writes for that case."""
+    from PySide6.QtWidgets import QFileDialog
+
+    from spacemissionstudio.thermal import exchange
+
+    widget = _page(qtbot, solved)
+    case = widget.analysis.case(widget.case_combo.currentText())
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", staticmethod(lambda *a, **k: str(tmp_path / "menu")))
+    widget.save_network_action.trigger()
+    direct = exchange.write_network(case, tmp_path / "direct", spacecraft=widget.spacecraft_combo.currentText())
+    assert sorted(p.name for p in (tmp_path / "menu").iterdir()) == sorted(
+        [p.name for p in direct] + [p.name + ".provenance.json" for p in direct])
+    for path in direct:
+        assert (tmp_path / "menu" / path.name).read_bytes().splitlines()[1:] == path.read_bytes().splitlines()[1:]
 
 
 @pytest.mark.requires_basilisk

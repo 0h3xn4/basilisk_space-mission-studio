@@ -3866,6 +3866,15 @@ checks of each case in a table. A chip counts the findings, and **Show
 in Problems** opens the panel. Each result exports with its provenance,
 from the one **Save...** menu of the page.
 
+**Save... › Thermal network for other tools...** writes the network
+of the case shown for another thermal tool. You get CSV files for the
+nodes, the conductors and the loads, an ESATAN-style deck and a
+SINDA-style deck. The decks are a starting point: check them in that
+tool.
+
+In the editor, **Import nodes and couplings...** reads nodes and
+conductors back from CSV files in the same columns.
+
 On the same run, without a new Basilisk run, you can do these analyses:
 
 - a sweep of any parameter;

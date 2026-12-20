@@ -24,6 +24,7 @@ hold; limit violations become Timeline events and findings; heaters are
 sized; the record and the CSV tables carry their provenance; the CLI
 generates a model and solves it."""
 
+import copy
 import json
 import xml.etree.ElementTree as ET
 
@@ -182,6 +183,40 @@ def test_the_cli_generates_a_model_and_solves_a_case(tmp_path, capsys):
     assert "case cold: periodic after" in printed and "battery:" in printed
     assert json.loads(out.read_text())["results"]["cases"][0]["name"] == "cold"
     assert cli.main(["thermal", str(raw)]) == 1
+
+
+def test_the_cli_writes_each_case_s_network_for_other_tools(tmp_path, capsys):
+    """``thermal --network DIR`` writes the CSV files and both decks of
+    the case solved (thermal review R11)."""
+    full = tmp_path / "full.json"
+    full.write_text(scenario_text(_scenario()), encoding="utf-8")
+    folder = tmp_path / "network"
+    assert cli.main(["thermal", str(full), "--case", "cold", "--no-sizing", "--network", str(folder)]) == 0
+    assert f"wrote the thermal network of 1 case(s) as 5 file(s) to {folder}" in capsys.readouterr().out
+    assert sorted(p.name for p in folder.iterdir()) == [
+        "thermal_network_cold.d", "thermal_network_cold.sinda", "thermal_network_cold_conductors.csv",
+        "thermal_network_cold_loads.csv", "thermal_network_cold_nodes.csv"]
+
+
+def test_the_exported_conductors_solve_as_the_model_s_own(solved, tmp_path):
+    """The conductors written for another tool, read back as given
+    conductances in place of the model's own, solve the cold case to the
+    same temperatures: the export holds what the solver used."""
+    from spacemissionstudio.thermal import exchange
+
+    scenario, result, analysis = solved
+    case = analysis.case("cold")
+    paths = exchange.write_network(case, tmp_path, formats=("csv",))
+    found = exchange.read_network_csv(paths[0], paths[1])
+    assert {n.name: n.capacitance_j_k for n in found.nodes} == pytest.approx(
+        dict(zip(case.network.names, case.network.capacitance_j_k, strict=True)), rel=1e-5)
+    scenario = copy.deepcopy(scenario)  # the module's run stays as it was
+    sc = scenario.spacecraft[0]
+    pipes = {p.name for p in sc.thermal.heat_pipes}
+    sc.thermal.conductors = [c for c in found.conductors if c.name not in pipes]
+    assert {c.kind for c in sc.thermal.conductors} == {"value"}
+    again = api.thermal(scenario, result, size_heaters=False, cases=["cold"]).case("cold")
+    assert again.solution.temperature_c == pytest.approx(case.solution.temperature_c, abs=1e-3)
 
 
 # -- the traces (TR-R1b-05) ---------------------------------------------------------------------------------------

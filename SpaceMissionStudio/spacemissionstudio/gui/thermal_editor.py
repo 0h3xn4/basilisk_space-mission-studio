@@ -49,12 +49,14 @@ from __future__ import annotations
 import dataclasses
 import json
 from collections.abc import Callable
+from pathlib import Path
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QTimer, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
+    QFileDialog,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
@@ -1057,6 +1059,12 @@ class ThermalGroup(QGroupBox):
         self.generate_button.clicked.connect(self._on_generate)
         self.generate_dialog = None  # the Generate dialog last opened (TG-01)
         buttons.addWidget(self.generate_button)
+        self.import_button = QPushButton("Import nodes and couplings...")
+        self.import_button.setToolTip("Read nodes and conductors from CSV files, as Thermal › Save... › Thermal "
+                                      "network writes them or from another tool (thermal review R11): a node with "
+                                      "the same name takes the file's values, a new one is added")
+        self.import_button.clicked.connect(self._on_import)
+        buttons.addWidget(self.import_button)
         buttons.addStretch(1)
         layout.addLayout(buttons)
         self.tabs = TabWidget()
@@ -1568,6 +1576,73 @@ class ThermalGroup(QGroupBox):
         dialog.finished.connect(dialog.deleteLater)
         self.generate_dialog = dialog
         dialog.open()
+
+    def _on_import(self) -> None:
+        paths, _ = QFileDialog.getOpenFileNames(self, "Import nodes and couplings from CSV", "",
+                                                "CSV (*.csv);;All files (*)")
+        if paths:
+            self.import_csv([Path(p) for p in paths])
+
+    def import_csv(self, paths: list[Path]) -> bool:
+        """Merge the nodes and couplings of CSV ``paths`` into the model
+        (``thermal.exchange.read_network_csv``): a file with a
+        ``capacitance_j_k`` column gives nodes, one with ``node_a`` gives
+        conductors. A node of the same name keeps its parts and takes the
+        file's capacitance and ranges; a conductor or link of the same name
+        is replaced. The status line says what was read, or why not."""
+        from ..thermal import exchange
+
+        nodes_csv = conductors_csv = None
+        for path in paths:
+            try:
+                header = path.read_text(encoding="utf-8-sig").splitlines()[:1]
+            except (OSError, UnicodeDecodeError) as exc:
+                self.status_label.setText(f"Could not read {path.name}: {exc}")
+                return False
+            columns = {c.strip().lower() for c in (header[0].split(",") if header else [])}
+            if "capacitance_j_k" in columns:
+                nodes_csv = path
+            elif "node_a" in columns:
+                conductors_csv = path
+            else:
+                self.status_label.setText(f"{path.name}: no column capacitance_j_k (nodes) or node_a (conductors)")
+                return False
+        try:
+            found = exchange.read_network_csv(nodes_csv, conductors_csv)
+            model = self.to_config() if self.isChecked() else thermal_schema.ThermalConfig()
+        except ValueError as exc:
+            self.status_label.setText(str(exc))
+            return False
+        nodes = {node.name: node for node in model.nodes}
+        for node in found.nodes:
+            old = nodes.get(node.name)
+            nodes[node.name] = node if old is None else dataclasses.replace(
+                old, capacitance_j_k=node.capacitance_j_k, mass_kg=None, specific_heat_j_kg_k=None,
+                specific_heat_table=None, operating_c=node.operating_c, survival_c=node.survival_c,
+                initial_c=node.initial_c if node.initial_c is not None else old.initial_c)
+        known = set(nodes)
+        missing = sorted({end for item in found.conductors + found.radiative_links for end in (item.a, item.b)
+                          if end not in known})
+        if missing:
+            self.status_label.setText(f"Not imported: the couplings name nodes the model does not have "
+                                      f"({', '.join(missing[:6])}); import the nodes too")
+            return False
+
+        def merged(old: list, new: list) -> list:
+            names = {item.name for item in new}
+            return [item for item in old if item.name not in names] + new
+
+        model = dataclasses.replace(model, nodes=list(nodes.values()),
+                                    conductors=merged(model.conductors, found.conductors),
+                                    radiative_links=merged(model.radiative_links, found.radiative_links))
+        self.setChecked(True)
+        self.set_config(model)
+        text = (f"Imported {len(found.nodes)} nodes, {len(found.conductors)} conductors and "
+                f"{len(found.radiative_links)} radiative links.")
+        if found.skipped:
+            text += f" Left out {len(found.skipped)}: {found.skipped[0]}" + (" ..." if len(found.skipped) > 1 else "")
+        self.status_label.setText(text)
+        return True
 
     def _apply_generated(self, generated, has_records: bool, recipe=None) -> None:
         """Set the dialog's model; heat pipes, heaters, dissipation, cases
