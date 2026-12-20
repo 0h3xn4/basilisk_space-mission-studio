@@ -21,6 +21,7 @@ and the Constellations and formations page, whose buttons open the
 scenario's generators."""
 
 import math
+import warnings
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -151,8 +152,15 @@ def test_the_orbit_area_sits_after_budgets_with_ctrl_shift_2_and_its_two_pages(w
     window.resize(1440, 900)  # [px]
     window.show()
     qtbot.waitExposed(window)
-    window.activateWindow()  # its shortcuts take key presses
-    qtbot.waitUntil(window.isActiveWindow)
+    # Its shortcuts take key presses. Qt's own active window is what the shortcut map checks:
+    # activateWindow is only a request to the window system, which other test workers' windows can
+    # refuse on Windows (as in test_keyboard_cursor.py and test_power_workspace.py).
+    from PySide6.QtWidgets import QApplication
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        QApplication.setActiveWindow(window)
+    assert QApplication.activeWindow() is window
     assert window.open_path(_TEMPLATES / "04_walker_constellation.json")
     qtbot.keyClick(window, Qt.Key.Key_2, Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)
     assert window.shell.current_area() == "orbit" and not window.shell.page("orbit").showing_empty
