@@ -19,7 +19,6 @@ rail with Ctrl+Shift+3, its Overview of each spacecraft's attitude, and the
 pointing budget moved in from Budgets › Pointing, with its commands, its
 fields' problems and the palette leading there."""
 
-import warnings
 from pathlib import Path
 
 import pytest
@@ -80,15 +79,18 @@ def test_the_attitude_area_is_on_the_rail_with_its_pages_and_budgets_has_no_poin
     assert "go.attitude" in [a.objectName() for a in window.menus["Go"].actions()]
     assert _titles(workspace) == ["Overview", "Pointing budget", "Control margins"]
     views = window.budgets_views
-    assert [views.tabText(i) for i in range(views.count())] == ["Equipment", "Power", "Mass", "Propellant"]
+    # Equipment and Mass moved to the Spacecraft model area (slice M-1).
+    assert [views.tabText(i) for i in range(views.count())] == ["Power", "Propellant"]
     assert all(command.area == "attitude" for command in window.commands if command.id.startswith("budgets.pointing."))
 
     window.resize(1400, 900)  # [px]
     window.show()
     qtbot.waitExposed(window)
-    # Its shortcuts take key presses. Qt's own active window is what the shortcut map checks:
-    # activateWindow is only a request to the window system, which other test workers' windows can
-    # refuse on Windows (as in test_keyboard_cursor.py and test_power_workspace.py).
+    # Its shortcuts take key presses in Qt's active window. activateWindow is only a request to the window system,
+    # which other test workers' windows can keep from this one (Windows CI): Qt's own active window is set, as in
+    # tests/gui/test_keyboard_cursor.py.
+    import warnings
+
     from PySide6.QtWidgets import QApplication
 
     with warnings.catch_warnings():
@@ -155,12 +157,12 @@ def test_open_pointing_budget_and_edit_attitude_control_go_where_they_say(window
 def test_a_pointing_budget_field_leads_to_attitude_and_other_budgets_fields_to_budgets(window):
     """A field of a spacecraft's pointing budget (a problem, a trace's Go to)
     opens Attitude › Pointing budget of that spacecraft; another field of
-    its budgets section still opens Budgets › Equipment."""
+    its budgets section opens Spacecraft model › Equipment list (slice M-1)."""
     assert window.open_path(_ORBIT_ONLY)
     window._open_field("spacecraft[eo-sat].budgets.pointing.requirements[0].limit")
     assert window.current_view() is window.attitude_workspace.pointing_budget_page
     window._open_field("spacecraft[eo-sat].budgets.equipment[0].mass")
-    assert window.current_view() is window.budgets_views.equipment_page
+    assert window.current_view() is window.model_workspace.equipment_list_page  # was Budgets › Equipment (M-1)
 
 
 def test_the_palette_goes_to_each_page_of_the_area(window):

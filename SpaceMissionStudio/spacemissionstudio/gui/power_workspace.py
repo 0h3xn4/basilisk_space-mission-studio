@@ -27,8 +27,8 @@ the workspace kit's pieces (:mod:`gui.workspace_kit`).
   opens its power fields in the Scenario area.
 * **Power modes**: the power side of the picked spacecraft's equipment
   list, read only: each powered item's power modes and the system modes
-  that use each one. The list is edited on Budgets › Equipment (**Edit
-  equipment list**), so there is one editor (decision PWR-2).
+  that use each one. The list is edited on Spacecraft model › Equipment
+  list (**Edit equipment list**), so there is one editor (decision PWR-2).
 * **Power budget**: the Budgets area's Power page itself, shown here. The
   same widget moves (:mod:`gui.shared_tab`, the way the thermal page is in
   Run, Results and Thermal), so it is in both places until the Budgets area
@@ -280,7 +280,7 @@ class PowerOverviewPage(OverviewPage):
 class PowerModesPage(QWidget):
     """The power side of the picked spacecraft's equipment list, read only
     (decision PWR-2): a row per power mode of each powered item.
-    **Edit equipment list** asks for Budgets › Equipment."""
+    **Edit equipment list** asks for Spacecraft model › Equipment list."""
 
     equipment_requested = Signal(str)  # the spacecraft whose equipment list to edit
 
@@ -329,7 +329,8 @@ class PowerModesPage(QWidget):
             return
         if section is None:
             self.empty_state.set_text("No equipment list", f"{self._name} has no budgets section, so no item has a "
-                                      "power mode. Add one on Budgets › Equipment.", "Edit equipment list")
+                                      "power mode. Add one on Spacecraft model › Equipment list.",
+                                      "Edit equipment list")
             self.stack.setCurrentWidget(self.empty_state)
             self.note_label.setText("")
             return

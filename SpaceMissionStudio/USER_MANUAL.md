@@ -496,7 +496,6 @@ names the mode. Under them are these tabs:
 |---|---|
 | **Run** | What the next run uses, for the mode that you chose. A single run has **Live plot**, and **Show in 3D View while running** with its pace. A Monte Carlo batch has the archive folder. A SIL run has the spacecraft and the program. Each change applies at once |
 | **End of Life** | The lifetime and re-entry estimates ([The orbital lifetime](#the-orbital-lifetime)) |
-| **Design Checks** | The checks of the 3D model ([Analyses built on the 3D model](#analyses-built-on-the-3d-model)) |
 | **Thermal** | The thermal analysis ([Thermal analysis](#thermal-analysis)) |
 | **Plan** | The operations plan ([Operations planning](#operations-planning)) |
 | **Pipeline** | The Basilisk modules that the scenario builds, in the order that they run ([The pipeline of a run](#the-pipeline-of-a-run)) |
@@ -523,6 +522,22 @@ The **Budgets** area (`Ctrl+5`) holds the budgets of a spacecraft,
 without a run. With more than one spacecraft, choose one at the top.
 Its tabs are in
 [The budgets of a spacecraft](#the-budgets-of-a-spacecraft).
+
+### The Spacecraft model area
+
+The **Model** area (`Ctrl+Shift+1`) holds the 3D model of each
+spacecraft, and the budgets and checks that come from it. Its list has
+these pages:
+
+| Page | What it holds |
+|---|---|
+| **Overview** | A row for each spacecraft: the state of its 3D model, its parts, the mass and the centre of mass that the model gives, and its facets. Two columns say if the values of the spacecraft are the values of its model, and if the stowed spacecraft fits its launcher. **Open 3D model** opens the model of the spacecraft that you pick, on **Parts** |
+| **Parts** to **Use** | The 3D model editor, one page for each of its tabs ([A 3D model of the spacecraft](#a-3d-model-of-the-spacecraft)) |
+| **Equipment list** | Tables of the equipment list and, in tabs below it, the power modes, the system modes and the power settings, which you edit |
+| **Mass budget** | The mass budget |
+| **Design checks** | The checks of the 3D model ([Analyses built on the 3D model](#analyses-built-on-the-3d-model)) |
+
+When you pick a spacecraft on one page, the other pages show it too.
 
 ### The Comms area
 
@@ -3619,7 +3634,7 @@ With them, the app gives these analyses:
 
 | Where | What it does |
 |---|---|
-| **Run › Design Checks** | Checks without a run: the parts in each field of view, the torque arms and authority of the thrusters, plume impingement (geometry only), the mass budget with AIAA S-120-2006 growth allowances, and the stowed spacecraft against the launcher envelope. Its findings also show in the **Problems** panel |
+| **Spacecraft model › Design checks** | Checks without a run: the parts in each field of view, the torque arms and authority of the thrusters, plume impingement (geometry only), the mass budget with AIAA S-120-2006 growth allowances, and the stowed spacecraft against the launcher envelope. Its findings also show in the **Problems** panel |
 | The **3D model** page of the spacecraft, group **Model analyses** | Chooses what a run computes: the disturbance torques (drag and sunlight as Basilisk computes them, gravity gradient, residual dipole) with the momentum and the wheel and magnetorquer sizing; sensor blinding by the Sun, Earth and Moon; antenna obstruction during passes; array shading and its power; atomic oxygen and sun hours on each face; the brightness seen from the ground. After the run, they are in **Results › Model Analyses**, the plots and the **Timeline** |
 | **Run › End of Life › Re-entry casualty (preliminary)** | Estimates which parts survive re-entry, and the casualty risk, with the **Population density** that you give or the default. **Save...** writes the estimate. It is a preliminary estimate, not a replacement for DAS, DRAMA or SESAM |
 
@@ -3830,13 +3845,15 @@ Templates 33 and 34 show it. See
 
 The **Budgets** area (`Ctrl+5`) holds the budgets of a spacecraft,
 without a run ([Equipment list and power budget](docs/user-manual/budgets.md)).
-With more than one spacecraft, choose one at the top.
+With more than one spacecraft, choose one at the top. The equipment
+list and the mass budget are in the **Model** area: **Spacecraft model ›
+Equipment list** and **Mass budget**
+([The Spacecraft model area](#the-spacecraft-model-area)). The pointing
+error budget is in the **Attitude** area.
 
 | Tab | What it holds |
 |---|---|
-| **Equipment** | Tables of the equipment list and, in tabs below it, the power modes, the system modes and the power settings, which you edit |
 | **Power** | The power budget for each system mode |
-| **Mass** | The mass budget |
 | **Propellant** | The delta-V and propellant budget ([The delta-V and propellant budget](#the-delta-v-and-propellant-budget)) |
 
 ### The pointing error budget
@@ -4045,7 +4062,7 @@ the estimate as current. A bar above it says that it was computed for an
 earlier version of the scenario, the two rules show **not current**, and
 **Export JSON...** is off. Press **Estimate lifetime** on the bar to
 compute it again. When you undo back to the scenario of the estimate,
-the bar goes. The re-entry casualty estimate below, **Design Checks** and
+the bar goes. The re-entry casualty estimate below, **Design checks** and
 the propellant budget do the same.
 
 **Show calculation** opens how the app computed the lifetime in the

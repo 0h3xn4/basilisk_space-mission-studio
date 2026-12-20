@@ -91,7 +91,7 @@ from .sky_view_widget import SkyViewWidget
 from .fsw_workbench_widget import FlightSoftwareWidget
 from .lifetime_widget import LifetimeWidget
 from .shared_tab import SharedTab
-from .model_workspace import ModelWorkspace
+from .model_workspace import AREA_TITLE, ModelWorkspace
 from .orbit_workspace import install_orbit_area
 from .software_workspace import SoftwareWorkspace
 from .thermal_widget import ThermalWidget
@@ -482,6 +482,10 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.model_workspace.set_spacecraft_list(self.scenario_editor.spacecraft_list)
         self.model_workspace.editor_page.shown_requested.connect(self._show_model_workspace)
         self.model_workspace.editor_page.add_spacecraft_requested.connect(self._add_spacecraft_from_thermal)
+        # Its Overview, Equipment list and Mass budget (slice M-1): the Budgets area's Equipment and Mass pages moved
+        # in; their edits go into the scenario as any edit.
+        self.model_workspace.budgets_edited.connect(self._on_budgets_edited)
+        self.model_workspace.calculation_requested.connect(self.show_calculation)
         # Exports (M8; the area was "Reports" until audit 2026-12 UX-12): every export in one table.
         self.exports_page = ExportsPage()
         self.exports_page.open_requested.connect(self._on_export_open_requested)
@@ -507,6 +511,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         design_scroll = QScrollArea()
         design_scroll.setWidgetResizable(True)
         design_scroll.setWidget(self.design_checks_widget)
+        self.model_workspace.add_checks_page(design_scroll)  # moved from Run › Design Checks (slice M-1, WK-11)
         # Run › Thermal's tabs fit the window: no scroll area around it (T-41).
         self.thermal_widget.events_changed.connect(self.event_timeline_widget.set_extra_events)
         self.thermal_widget.monte_carlo_saved.connect(self._show_thermal_monte_carlo)
@@ -626,7 +631,6 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.run_page.enable_monte_carlo.connect(self._enable_monte_carlo)
         self.run_views.addTab(self.run_page, "Run")
         self.run_views.addTab(lifetime_scroll, "End of Life")
-        self.run_views.addTab(design_scroll, "Design Checks")
         self.run_views.addTab(self.plan_scroll, "Plan")
         self.run_views.addTab(self.pipeline_view, "Pipeline")
         self.run_views.addTab(self.history_view, "History")
@@ -827,8 +831,9 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
          "Re-entry and deorbit estimates."),
         ("analyses.budget", "Analyses", "&Budget", "budget_widget", "budgets",
          "Delta-V and propellant budgets: Budgets › Propellant."),
-        ("analyses.design_checks", "Analyses", "&Design Checks", "design_checks_widget", "run",
-         "The 3D model's fields of view, thrusters, mass budget and launcher envelope."),
+        ("analyses.design_checks", "Analyses", "&Design Checks", "design_checks_widget", "model",
+         "The 3D model's fields of view, thrusters, mass budget and launcher envelope: Spacecraft model › Design "
+         "checks."),
         ("analyses.thermal", "Analyses", "&Thermal", "thermal_widget", "run",
          "Solve the spacecraft's thermal model on the last run: temperatures, heat flows, heaters."),
         ("analyses.plan", "Analyses", "&Plan", "plan_widget", "run",
@@ -838,14 +843,15 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         ("tools.reference_data", "Tools", "&Reference Data...", "data_panel_widget", "settings",
          "The data files, downloads and imports."))
     # The Budgets area's commands that are its views' own actions: id, the text until the view is built, tip.
+    # The equipment list's two are the Spacecraft model area's (slice M-1); the ids stay (saved keyboard settings).
     _BUDGETS_COMMANDS = (
         ("budgets.add_item", "Add equipment item",
-         "Add an item to the equipment list of the spacecraft shown (Budgets › Equipment)."),
+         "Add an item to the equipment list of the spacecraft shown (Spacecraft model › Equipment list)."),
         ("budgets.remove_item", "Remove equipment item",
          "Remove the item picked from the equipment list (Undo brings it back)."),
         ("budgets.copy_csv", "Copy as CSV",
-         "Copy the table of the Budgets page shown, or the pointing budget shown, as CSV, with the scenario's "
-         "provenance."))
+         "Copy the table of the Budgets page shown, of Spacecraft model › Equipment list or Mass budget, or the "
+         "pointing budget shown, as CSV, with the scenario's provenance."))
     # The views that can open in a window of their own (gui.breakout): id and title, in their menu's order.
     _BREAKOUT_VIEWS = (("3d_view", "3D View"), ("thermal", "Thermal"), ("budgets", "Budgets"), ("map", "Map"))
     # Results › Plots › Export... › Export all's run exports in File (decision FA-4): id, the view's action.
@@ -1008,7 +1014,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # shortcuts are the window's; Remove and Copy act on the page shown, else show it.
         # Their places now, the views' actions once the Budgets area is built (START-1, _fill_commands).
         for command_id, text, tip in self._BUDGETS_COMMANDS:
-            registry.reserve(command_id, text, self._on_budgets_command, category="Budgets", area="budgets", tip=tip,
+            registry.reserve(command_id, text, self._on_budgets_command, category="Budgets",
+                             area="budgets" if command_id == "budgets.copy_csv" else "model", tip=tip,
                              keywords=("equipment list", "power budget", "mass budget"))
         # The Pointing page's commands (decision FA-2): window actions that show the page first (it is filled
         # from the scenario when shown), then do the page's own action. The page's buttons show the keys too.
@@ -1331,6 +1338,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.settings_page.learn_shown_changed.connect(self.load_scenario_widget.show_learn)
         # The Spacecraft model area (workspaces review slice M-2): the 3D model editor's pages.
         self.add_workspace_area("model", self.model_workspace)
+        self.shell.area_changed.connect(self.model_workspace.refresh_if_stale)  # its pages filled when shown (M-1)
         self.add_workspace_area("attitude", self.attitude_workspace)  # slice A-1
         self.attitude_workspace.tree.currentItemChanged.connect(self._refresh_breadcrumbs)
         self.shell.area_changed.connect(self.attitude_workspace.refresh_if_stale)  # filled when shown
@@ -1359,7 +1367,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             registry.action(command_id).setData(getattr(self, widget))
         # The Budgets area's commands: the Equipment page's and the area's own actions. Their
         # shortcuts are the window's; Remove and Copy act on the page shown, else show it.
-        equipment = self.budgets_views.equipment_page
+        equipment = self.model_workspace.equipment_page
         for (command_id, _text, _tip), action in zip(self._BUDGETS_COMMANDS, (
                 equipment.add_item_action, equipment.remove_item_action, self.budgets_views.copy_action)):
             registry.adopt(command_id, action, text=action.text())
@@ -2001,16 +2009,17 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             self.show_view(widget)
 
     def show_budgets(self, spacecraft: str = "", path: str = "") -> None:
-        """Budgets › Equipment, of the spacecraft named ``spacecraft`` when
-        given; Attitude › Pointing budget for a field ``path`` of its
-        pointing budget (slice A-1)."""
+        """Spacecraft model › Equipment list (it was Budgets › Equipment,
+        slice M-1), of the spacecraft named ``spacecraft`` when given;
+        Attitude › Pointing budget for a field ``path`` of its pointing
+        budget (slice A-1)."""
         if path == "budgets.pointing" or path.startswith(("budgets.pointing.", "budgets.pointing[")):
             self.shell.show_area("attitude")
             self.attitude_workspace.show_pointing(spacecraft)
             return
-        self.show_view(self.budgets_views.equipment_page)
+        self.show_view(self.model_workspace.equipment_list_page)
         if spacecraft:
-            self.budgets_views.show_spacecraft(spacecraft)
+            self.model_workspace.show_equipment(spacecraft)
 
     def _open_attitude_control(self, name: str) -> None:
         """Attitude › Overview's Edit attitude control: spacecraft ``name``'s
@@ -2018,8 +2027,9 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self._open_field(f"spacecraft[{name}].fsw_mode")
 
     def _on_budgets_edited(self, spacecraft: str, section) -> None:
-        """An edit on Budgets › Equipment: into the scenario, as any edit
-        (saved, undone, checked: its problems are in the Problems panel)."""
+        """An edit on an equipment list or a pointing budget: into the
+        scenario, as any edit (saved, undone, checked: its problems are in
+        the Problems panel)."""
         self.scenario_editor.set_budgets(spacecraft, section)
 
     def _on_budgets_spacecraft_changed(self, name: str) -> None:
@@ -2030,20 +2040,28 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
 
     def _on_budgets_command(self) -> None:
         """A Budgets command from the menu or the palette: its page in view
-        (Copy as CSV copies the page shown, so it keeps it)."""
-        if self.sender() is self.budgets_views.copy_action and self.shell.current_area() == "attitude":
+        (Copy as CSV copies the page shown, so it keeps it). Add and Remove
+        equipment item act on Spacecraft model › Equipment list (slice M-1)."""
+        if self.sender() is not self.budgets_views.copy_action:
+            self.show_view(self.model_workspace.equipment_list_page)
+            return
+        if self.shell.current_area() == "model":
+            # Spacecraft model › Equipment list or Mass budget shown: the window's Copy as CSV copies it there.
+            page = next((page for page in (self.model_workspace.equipment_list_page,
+                                           self.model_workspace.mass_budget_page) if page.shown()), None)
+            if page is not None:
+                page.copy_csv()
+                return
+        if self.shell.current_area() == "attitude":
             # Attitude › Pointing budget shown: the window's Copy as CSV copies it there (slice A-1).
             if self.attitude_workspace.pointing_budget_page.shown():
                 self.attitude_workspace.pointing_budget_page.copy_csv()
                 return
         if self.breakouts.is_detached("budgets"):
             # In its own window, the area is shown (B-21, Q2 of the windows design): its window comes to the front.
-            self.show_view(self.budgets_views.equipment_page if self.sender() is not self.budgets_views.copy_action
-                           else self.budgets_views)
-        elif self.sender() is self.budgets_views.copy_action:
-            self.shell.show_area("budgets")
+            self.show_view(self.budgets_views)
         else:
-            self.show_view(self.budgets_views.equipment_page)
+            self.shell.show_area("budgets")
 
     def _on_pointing_command(self) -> None:
         """An Attitude › Pointing budget command from the menu, the palette
@@ -2289,6 +2307,11 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             entries.append(PaletteEntry(f"Go to > Scenario > {path}", lambda item=item: self._show_tree_item(item)))
         if self._scenario_open:
             entries += self._thermal_palette_entries()
+            # The Spacecraft model area's pages (slice M-1: Equipment list, Mass budget, Design checks came from
+            # Budgets and Run, whose tabs the palette named).
+            entries += [PaletteEntry(f"Go to > {AREA_TITLE} > {path}",
+                                     lambda item=item: self._show_workspace_item(self.model_workspace, item))
+                        for path, item in self.model_workspace.paths()]
             entries += [PaletteEntry(f"Go to > Attitude > {path}", lambda item=item: self._show_workspace_item(self.attitude_workspace, item))
                         for path, item in self.attitude_workspace.paths()]
             entries.append(PaletteEntry("Go to > Scenario > JSON",
@@ -2517,6 +2540,10 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.budgets_views.set_scenario(scenario, draft)
         self.attitude_workspace.set_scenario(scenario, draft, problems=scenario is None and self._scenario_open)
         self.design_checks_widget.set_scenario(scenario, self._current_path.parent if self._current_path else None)
+        self.model_workspace.set_scenario(scenario, scenario if scenario is not None
+                                          else self.scenario_editor.draft_scenario(),
+                                          self._current_path.parent if self._current_path else None,
+                                          problems=scenario is None and self._scenario_open)
         self.lifetime_widget.reentry_section.set_scenario(
             scenario, self._current_path.parent if self._current_path else None)
         self.flight_software_widget.set_base_dir(self._current_path.parent if self._current_path else None)
