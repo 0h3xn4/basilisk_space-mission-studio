@@ -141,10 +141,11 @@ def _integrator(integrator_cls, sc_object, scenario=None):
     The build journal gets the class on ``sc_object`` as ``integrator``,
     and the tolerances as ``integrator.relTol`` and ``integrator.absTol``."""
     integrator = integrator_cls(sc_object)
-    build_journal.record(sc_object, "integrator", getattr(integrator_cls, "journal_name", integrator_cls.__name__),
+    dp87 = integrator_cls is integrators.prince_dormand_87
+    build_journal.record(sc_object, "integrator", integrators.JOURNAL_NAME if dp87 else integrator_cls.__name__,
                          build_journal.FIELD, "sim_settings.integrator")
     if hasattr(integrator, "setRelativeTolerance"):
-        name = integrators.NAME if integrator_cls is integrators.prince_dormand_87 else "rkf78"
+        name = integrators.NAME if dp87 else "rkf78"
         relative, absolute = integrator_tolerances(name, scenario)
         parameters = INTEGRATOR_TOLERANCE_PARAMETERS[name]
         integrator.setRelativeTolerance(relative)
@@ -2032,6 +2033,8 @@ class SimulationService:
             return sc_object.scStateOutMsg
         module = self._mid_step_states.get(sc_config.name)
         if module is None:
+            if self.mu is None:
+                raise RuntimeError("the mid-step state needs the central body's gravity parameter")
             module = mid_step.attach(self.scSim, ctx.dyn_task_name, sc_config.name, sc_object.scStateOutMsg,
                                      ctx.sim_settings.dynamics_task_rate_s, self.mu)
             self._mid_step_states[sc_config.name] = module

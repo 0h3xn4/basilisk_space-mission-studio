@@ -61,7 +61,7 @@ C = (_F(0), _F(1, 18), _F(1, 12), _F(1, 8), _F(5, 16), _F(3, 8), _F(59, 400), _F
      _F(5490023248, 9719169821), _F(13, 20), _F(1201146811, 1299019798), _F(1), _F(1))
 
 # A: the stage weights, row i holding the weights of stages 0 .. i-1 (only the non-zero ones listed).
-_A_ROWS = (
+_A_ROWS: tuple[dict[int, _F], ...] = (
     {},
     {0: _F(1, 18)},
     {0: _F(1, 48), 1: _F(1, 16)},
@@ -135,4 +135,4 @@ def prince_dormand_87(dynamic_object):
 
 
 # The name the build journal records for the integrator (engine.build_journal).
-prince_dormand_87.journal_name = "svIntegratorAdaptiveRungeKutta13 (Prince-Dormand 8(7))"
+JOURNAL_NAME = "svIntegratorAdaptiveRungeKutta13 (Prince-Dormand 8(7))"
