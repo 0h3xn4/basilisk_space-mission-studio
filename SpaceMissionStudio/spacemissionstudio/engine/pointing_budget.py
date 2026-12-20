@@ -1106,3 +1106,246 @@ def measured_csv_rows(measured: list) -> list[tuple]:
     requirement."""
     rows = measured_rows(measured)
     return [tuple(rows[0]) if rows else ("no requirement",)] + [tuple(row.values()) for row in rows]
+
+
+# -- the indices over a Monte Carlo batch (scope D) ------------------------------------------------------------------
+
+def pointing_spacecraft(scenario) -> list[str]:
+    """The spacecraft of ``scenario`` whose ``budgets.pointing`` has a
+    requirement: a Monte Carlo batch keeps their attitude error series
+    (PEB-D, decision PE-38)."""
+    return [sc.name for sc in scenario.spacecraft
+            if sc.budgets is not None and sc.budgets.pointing is not None and sc.budgets.pointing.requirements]
+
+
+def retained_errors(result, names) -> dict:
+    """What a Monte Carlo run keeps of the attitude error of each of
+    ``names`` (PE-38): ``{name: {"series", "time_s", "error_rad"}}``, every
+    k-th finite sample so that at most ``monte_carlo_results.MAX_SAMPLES``
+    stay (the same stride as the batch's orbits). A spacecraft that records
+    no error series is left out."""
+    from .monte_carlo_results import stride_for
+
+    kept = {}
+    for name in names:
+        series = error_series(result, name)
+        if series is None or not len(series.time_s):
+            continue
+        stride = stride_for(len(series.time_s))
+        kept[name] = {"series": series.name, "time_s": series.time_s[::stride].tolist(),
+                      "error_rad": series.error_rad[::stride].tolist()}
+    return kept
+
+
+#: How a batch's runs give one index for each statistical interpretation (ECSS-E-ST-60-10; PE-39).
+BATCH_RULES = {
+    "temporal": "each run's own value at the probability over its time; the batch shows the worst run",
+    "ensemble": "at each time, the value at the probability over the runs; the batch shows the largest over time",
+    "mixed": "every sample of every run together, the value at the probability",
+}
+
+
+@dataclass(frozen=True)
+class BatchMeasured:
+    """One requirement's index over a Monte Carlo batch [rad] (scope D,
+    PE-38 to PE-43). ``runs`` is N, the runs judged: the runs with the
+    series and the crashed runs (a crashed run counts as not meeting the
+    requirement, PE-40). For the temporal interpretation, ``not_met`` is k,
+    the runs whose own value exceeds the limit (crashed included), and
+    ``bound`` the exact upper bound of k/N at the requirement's probability
+    as confidence (PE-41); None otherwise."""
+
+    requirement: str
+    index: str
+    kind: str
+    axis: str
+    probability: float | None
+    interpretation: str
+    series: str
+    runs: int
+    crashed: int
+    samples: int  # [-] samples of one run the value is taken from
+    windows: int  # [-] windows of one run (0 for the absolute index)
+    value_rad: float | None
+    worst_run: int | None  # the run of the temporal value
+    not_met: int | None
+    bound: float | None
+    limit_rad: float | None
+    margin_rad: float | None
+    budget_rad: float | None
+    status: str
+    notes: tuple
+
+
+def _run_values(requirement: Requirement, series: ErrorSeries) -> tuple[np.ndarray, int]:
+    """(the values whose sample quantile is the index, the windows) of one
+    run, in time order: its samples (absolute), its window means (mean),
+    or each sample's distance from its window's mean (relative)."""
+    if requirement.index == "absolute":
+        return series.error_rad, 0
+    length = requirement.window_for(requirement.index)
+    if length is None:  # batch_measure checked it: TBD
+        return np.zeros(0), 0
+    parts = windows(series, length)
+    return (_window_values(requirement.index, parts) if parts else np.zeros(0)), len(parts)
+
+
+def batch_measure(requirement: Requirement, time_s: np.ndarray | None, errors_rad: np.ndarray | None,
+                  runs: list, crashed: int, series_name: str = "",
+                  budget_rad: float | None = None) -> BatchMeasured:
+    """The index of ``requirement`` over a batch (PE-39): ``errors_rad`` is
+    each run's angle [rad], shape (runs, samples), on ``time_s`` [s]; a
+    row of NaN is a run without the series (not judged). ``crashed`` runs
+    count as not meeting the requirement: as an error larger than any
+    limit (PE-40). The rules of :data:`BATCH_RULES`; the values within a
+    run are those of :func:`measure` (PE-30, PE-34, PE-35)."""
+    notes: list = []
+    value = worst = not_met = bound = None
+    samples = windows_ = judged = 0
+    probability = requirement.probability
+    interpretation = requirement.interpretation if requirement.interpretation in BATCH_RULES else "temporal"
+    rows = [] if errors_rad is None else [k for k in range(errors_rad.shape[0]) if np.isfinite(errors_rad[k]).any()]
+    if requirement.kind != "performance" or requirement.index not in MEASURED_INDICES:
+        notes.append(f"a run does not measure the {requirement.kind} {requirement.index} index")
+        status = NOT_MEASURED
+    elif errors_rad is None:
+        notes.append("the batch keeps no attitude error series of this spacecraft: a batch made before 2.31, or "
+                     "runs without a Mission Plan or comms pointing; run the batch again")
+        status = NOT_MEASURED
+    elif not rows and not crashed:
+        notes.append("no run of the batch recorded the attitude error series")
+        status = NOT_MEASURED
+    elif requirement.index != "absolute" and requirement.window_for(requirement.index) is None:
+        what = "stability time or observation period" if requirement.index == "relative" else "observation period"
+        notes.append(f"the {what} of {requirement.name} is TBD")
+        status = TBD
+    elif probability is None:
+        notes.append(f"the probability of {requirement.name} is TBD")
+        status = TBD
+    else:
+        assert time_s is not None, "a batch with errors has their times"  # noqa: S101 -- for the type checker
+        per_run = []
+        for k in rows:
+            finite = np.isfinite(errors_rad[k])
+            values, windows_ = _run_values(requirement, ErrorSeries(series_name, time_s[finite],
+                                                                   errors_rad[k][finite]))
+            if len(values):
+                per_run.append((k, values))
+        judged = len(per_run) + crashed
+        if not per_run:
+            notes.append(f"no run is longer than one window of {requirement.window_for(requirement.index):g} s"
+                         if rows else "every run of the batch crashed")
+            status = NOT_MEASURED if rows else NOT_MET
+        else:
+            samples = max(int(np.isfinite(errors_rad[k]).sum()) for k, _values in per_run)
+            if interpretation == "temporal":
+                own = [(sample_quantile(values, probability), runs[k]) for k, values in per_run]
+                value, worst = max(own)
+            else:
+                length = min(len(values) for _k, values in per_run)
+                table = np.vstack([values[:length] for _k, values in per_run]
+                                  + [np.full(length, np.inf)] * crashed)
+                if interpretation == "ensemble":
+                    value = max(sample_quantile(table[:, j], probability) for j in range(length))
+                else:
+                    value = sample_quantile(table.ravel(), probability)
+                if not math.isfinite(value):
+                    notes.append("the crashed runs are more than the requirement's probability allows: the value "
+                                 "at the probability is a crashed run's")
+                    value = None
+            status = TBD if value is not None else NOT_MET
+            if interpretation == "temporal" and requirement.limit_rad is not None:
+                from .monte_carlo_requirements import clopper_pearson_upper
+
+                not_met = sum(1 for v, _run in own if v > requirement.limit_rad) + crashed
+                bound = clopper_pearson_upper(not_met, judged, probability)
+    if crashed and (value is not None or status == NOT_MET):
+        notes.append(f"{crashed} crashed run(s) count as not meeting {requirement.name}")
+    if value is not None and requirement.index == "relative":
+        notes.append("the series is the angle of the error, not its direction: a change of direction at the same "
+                     "angle does not show, so the true relative error can be larger")
+    elif value is not None:
+        notes.append("the series is the angle of the whole attitude error: about one axis or across the line "
+                     "of sight the error is at most this angle")
+    if status != NOT_MEASURED and requirement.kind == "performance" and probability is not None:
+        notes.append(f"{interpretation}: {BATCH_RULES[interpretation]}")
+    if interpretation != requirement.interpretation:
+        notes.append(f"the interpretation {requirement.interpretation!r} is read as temporal")
+    limit = requirement.limit_rad
+    if value is not None and limit is None:
+        notes.append(f"the limit of {requirement.name} is TBD")
+    margin = None if value is None or limit is None else limit - value
+    if margin is not None:
+        status = MET if margin >= 0.0 and not (interpretation == "temporal" and not_met) else NOT_MET
+    return BatchMeasured(requirement.name, requirement.index, requirement.kind, requirement.axis, probability,
+                         interpretation, series_name, judged, crashed, samples, windows_, value, worst, not_met,
+                         bound, limit, margin, budget_rad, status, tuple(dict.fromkeys(notes)))
+
+
+def batch_measured_indices(sc, batch) -> list[BatchMeasured]:
+    """The indices of each requirement of ``sc``'s ``budgets.pointing`` over
+    the Monte Carlo ``batch`` (a ``monte_carlo_results.MonteCarloBatch``),
+    in the section's order, each with the budget's value beside it (empty
+    without the section; PE-38 to PE-43)."""
+    section = sc.budgets.pointing if sc.budgets is not None else None
+    if section is None:
+        return []
+    line_of_sight, requirements, contributors = inputs(section)
+    errors = batch.pointing_errors_rad.get(sc.name)
+    time_s = batch.pointing_time_s.get(sc.name)
+    name = batch.pointing_series.get(sc.name, "")
+    crashed = len(batch.failed)
+    return [batch_measure(requirement, time_s, errors, list(batch.runs), crashed, name,
+                          evaluate(requirement, contributors, line_of_sight).value_rad)
+            for requirement in requirements]
+
+
+BATCH_HEADER = ("Requirement", "Index", "Interpretation", "Axis", "Probability [-]", "Runs [-]", "Not met [-]",
+                "Upper bound [-]", "Budget [arcsec]", "Measured [arcsec]", "Worst run", "Limit [arcsec]",
+                "Margin [arcsec]", "Status")
+
+
+def batch_cells(measured: BatchMeasured) -> tuple:
+    """The cells of :data:`BATCH_HEADER`: a value that is not measured is
+    empty, a TBD value "TBD"; "Not met" and "Upper bound" are the temporal
+    interpretation's only."""
+    def value(rad):
+        return "" if measured.status == NOT_MEASURED and rad is None else number(rad_to_arcsec(rad))
+
+    return (measured.requirement, measured.index, measured.interpretation, axis_label(measured.axis),
+            number(measured.probability, 6), str(measured.runs),
+            "" if measured.not_met is None else str(measured.not_met),
+            "" if measured.bound is None else number(measured.bound), number(rad_to_arcsec(measured.budget_rad)),
+            value(measured.value_rad), "" if measured.worst_run is None else str(measured.worst_run),
+            number(rad_to_arcsec(measured.limit_rad)), value(measured.margin_rad), measured.status)
+
+
+def batch_lines(measured: list, batch_name: str) -> list[str]:
+    """The indices over a batch as text: a table, then each requirement's
+    notes. ``batch_name`` names the batch (for example its folder)."""
+    series = next((m.series for m in measured if m.series), "")
+    lines = [f"Measured over the Monte Carlo batch {batch_name}" + (f" ({series})" if series else "")
+             + f": {len(measured)} requirement(s)"]
+    table = [BATCH_HEADER] + [batch_cells(m) for m in measured]
+    widths = [max(len(row[k]) for row in table) for k in range(len(BATCH_HEADER))]
+    numeric = (4, 5, 6, 7, 8, 9, 10, 11, 12)
+    for row in table:
+        lines.append("  " + "  ".join(cell.rjust(w) if k in numeric else cell.ljust(w)
+                                      for k, (cell, w) in enumerate(zip(row, widths))).rstrip())
+    for m in measured:
+        for note in m.notes:
+            lines.append(f"  {m.requirement}: {note}")
+    return lines
+
+
+def batch_csv_rows(measured: list) -> list[tuple]:
+    """The indices over a batch as CSV rows: a header, then one row per
+    requirement, angles in arcsec."""
+    rows = [{"requirement": m.requirement, "index": m.index, "kind": m.kind, "axis": m.axis,
+             "probability": m.probability, "interpretation": m.interpretation, "series": m.series, "runs": m.runs,
+             "crashed": m.crashed, "not_met": m.not_met, "upper_bound": m.bound,
+             "budget_arcsec": rad_to_arcsec(m.budget_rad), "measured_arcsec": rad_to_arcsec(m.value_rad),
+             "worst_run": m.worst_run, "limit_arcsec": rad_to_arcsec(m.limit_rad),
+             "margin_arcsec": rad_to_arcsec(m.margin_rad), "status": m.status, "notes": "; ".join(m.notes)}
+            for m in measured]
+    return [tuple(rows[0]) if rows else ("no requirement",)] + [tuple(row.values()) for row in rows]

@@ -1422,6 +1422,9 @@ def _add_design_commands(subparsers) -> None:
                            help="with --pointing: also the absolute, mean and relative performance errors measured "
                                 "from saved run N ('runs' lists them), beside the budget's values")
     p_budgets.add_argument("--store", type=Path, default=None, help="the run store's folder (default: the app's)")
+    p_budgets.add_argument("--batch", type=Path, metavar="DIR", default=None,
+                           help="with --pointing: also the absolute, mean and relative performance errors over the "
+                                "Monte Carlo batch in DIR (its summary), by each requirement's interpretation")
     p_budgets.set_defaults(func=cmd_budgets)
 
     p_jitter = subparsers.add_parser("wheel-jitter", help="the pointing jitter of a spacecraft's reaction wheel "

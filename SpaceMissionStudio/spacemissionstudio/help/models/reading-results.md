@@ -270,8 +270,32 @@ full is left out. A run shorter than one window is "not measured".
 - The angle is the flight software's view. With navigation errors it
   differs from the true error by the knowledge error.
 - One run gives the temporal view. An ensemble or mixed requirement
-  needs the runs of a Monte Carlo batch (not yet built).
+  needs the runs of a Monte Carlo batch (below).
 - Knowledge, drift and reproducibility are not measured.
+
+### Pointing errors over a Monte Carlo batch
+
+A batch of a scenario with a pointing budget keeps each run's attitude
+error angle, per spacecraft, in its summary (decision PE-38). It keeps
+it at the stride of the position samples, at most 2000 samples a run.
+Added cases are kept at the same times. The same rules give each run's
+values (absolute, mean or relative). The requirement's statistical
+interpretation decides how the runs combine (PE-39):
+
+| Interpretation | Value over the batch |
+|---|---|
+| Temporal | each run's own value at the probability; the batch shows the worst run |
+| Ensemble | at each time, the value at the probability over the runs; the batch shows the largest over time |
+| Mixed | every sample of every run together, the value at the probability |
+
+- A crashed run counts as not meeting the requirement: as an error
+  larger than any limit (PE-40). A run without the series is not judged.
+- For a temporal requirement, k of the N runs judged exceed the limit.
+  The upper bound on that share is Clopper-Pearson at the requirement's
+  probability as confidence (PE-41).
+- For an ensemble requirement, the runs are compared sample by sample,
+  over the shortest run.
+- The limits of one run carry over (PE-29, PE-36, decision PE-43).
 
 ## Rules and parameters
 

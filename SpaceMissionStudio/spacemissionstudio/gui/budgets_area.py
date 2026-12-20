@@ -1574,6 +1574,8 @@ _POINTING_MARKS = {
 _AXIS_TEXT = {"": "not stated", "x": "x", "y": "y", "z": "z"}
 _NO_RUN_TEXT = ("No run yet. Run the scenario: a Mission Plan or comms pointing records the attitude error that the "
                 "absolute, mean and relative errors are measured from.")
+_NO_BATCH_TEXT = ("No Monte Carlo batch shown. Run one, or open its results under Results › Monte Carlo: the "
+                  "errors over its runs show here, by each requirement's interpretation.")
 _POINTING_SIZED_ROWS = 8  # [-] rows the requirement and contributor columns are measured from (15 columns each)
 
 
@@ -1623,6 +1625,9 @@ class PointingPage(QWidget):
         self._run_result = None  # engine.results.ResultSet of the last run, None before one
         self._run_label = ""  # the last run's name, for example "Run 3"
         self.measured: list = []  # engine.pointing_budget.Measured of the last run, per requirement
+        self._batch = None  # engine.monte_carlo_results.MonteCarloBatch shown in Results › Monte Carlo
+        self._batch_label = ""  # its name, for example its folder's
+        self.batch_measured: list = []  # engine.pointing_budget.BatchMeasured over it, per requirement
         self._compute_timer = QTimer(self)
         self._compute_timer.setSingleShot(True)
         self._compute_timer.setInterval(0)
@@ -1746,6 +1751,13 @@ class PointingPage(QWidget):
         self.measured_table.view.setAccessibleName("Pointing errors measured from the last run")
         self.measured_table.set_fit_width()
         results_layout.addWidget(self.measured_table, 2)
+        # Over the Monte Carlo batch shown (PEB-D, decision PE-43).
+        self.batch_label = set_role(QLabel("Measured over a Monte Carlo batch"), role="heading")
+        results_layout.addWidget(self.batch_label)
+        self.batch_table = DataTable(_NO_BATCH_TEXT)
+        self.batch_table.view.setAccessibleName("Pointing errors measured over a Monte Carlo batch")
+        self.batch_table.set_fit_width()
+        results_layout.addWidget(self.batch_table, 2)
 
         self.splitter = QSplitter(Qt.Orientation.Vertical)
         self.splitter.setChildrenCollapsible(False)
@@ -1761,7 +1773,7 @@ class PointingPage(QWidget):
             "|mean| + std max sqrt(-2 ln(1 - P)) from the two axes across it. Angles in arcsec."), role="caption")
         self.rule_label.setWordWrap(True)
         layout.addWidget(self.rule_label)
-        body.setMinimumHeight(1040)  # [px] the tables at a useful height; the page scrolls below it
+        body.setMinimumHeight(1240)  # [px] the five tables at a useful height; the page scrolls below it (PE-43)
         self.stack.addWidget(_scroll(body))
         self.body = body
         self._show_state()
@@ -1787,6 +1799,14 @@ class PointingPage(QWidget):
         it, for example "Run 3"). Computed in the next event, as the
         budget."""
         self._run_result, self._run_label = result, label
+        self._compute_timer.start()
+
+    def set_batch(self, batch, label: str) -> None:
+        """The Monte Carlo batch the indices over the runs come from
+        (``batch``, an ``engine.monte_carlo_results.MonteCarloBatch``, None
+        when none is shown; ``label`` names it). Computed in the next
+        event, as the budget (PE-43)."""
+        self._batch, self._batch_label = batch, label
         self._compute_timer.start()
 
     def set_spacecraft(self, sc, scenario=None, invalid: bool = False) -> None:
@@ -1855,6 +1875,8 @@ class PointingPage(QWidget):
             self.notes.set_notes([])
             self.measured = []
             self.measured_table.clear("")
+            self.batch_measured = []
+            self.batch_table.clear("")
             self.status_badge.setText("Not computed")
             set_badge(self.status_badge, WARNING)
             return
@@ -1890,6 +1912,31 @@ class PointingPage(QWidget):
         else:
             self._show_terms()
         self._show_measured(holder)
+        self._show_batch_measured(holder)
+
+    def _show_batch_measured(self, sc) -> None:
+        """The errors over the Monte Carlo batch shown beside the budget's
+        values (PE-43): one row per requirement, each status an icon and a
+        word, its notes in the tooltip."""
+        from ..engine.pointing_budget import BATCH_HEADER, batch_cells, batch_measured_indices
+
+        batch = self._batch
+        if batch is None or batch.kind != "orbit":
+            self.batch_measured = []
+            self.batch_label.setText("Measured over a Monte Carlo batch")
+            self.batch_table.clear(_NO_BATCH_TEXT)
+            return
+        self.batch_measured = measured = batch_measured_indices(sc, batch)
+        series = next((m.series for m in measured if m.series), "")
+        self.batch_label.setText(f"Measured over the Monte Carlo batch {self._batch_label}"
+                                 + (f" ({series})" if series else ""))
+        self.batch_table.set_empty_text("No requirement: add one above.")
+        status = len(BATCH_HEADER) - 1
+        rows = [Row(batch_cells(m), tooltips={status: "; ".join(m.notes)} if m.notes else {},
+                    plain=frozenset({0, 1, 2, 3, status}), marks={status: _POINTING_MARKS[m.status]})
+                for m in measured]
+        self.batch_table.set_table(tuple(_two_lines(h) for h in BATCH_HEADER), rows, numeric=range(4, 13),
+                                   stretch=0)
 
     def _show_measured(self, sc) -> None:
         """The errors measured from the last run beside the budget's values

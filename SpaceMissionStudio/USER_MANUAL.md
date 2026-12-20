@@ -4070,6 +4070,23 @@ of a status gives its notes. On the command line: add `--run N` for
 saved run N. The rules are in `docs/models/reading-results.md` and
 `docs/DECISIONS.md` (PE-27 to PE-37).
 
+**Measured over the Monte Carlo batch**, below, does the same over the
+runs of the batch that **Results › Monte Carlo** shows. A batch keeps the
+attitude error of each run when the scenario has a pointing budget. Each
+requirement's interpretation decides how the runs combine:
+
+- **Temporal**: each run's own value at the probability. The table shows
+  the worst run and how many runs do not meet the limit. It also gives
+  an upper bound on that share (Clopper-Pearson).
+- **Ensemble**: at each time, the value at the probability over the
+  runs. The table shows the largest over time.
+- **Mixed**: every sample of every run together.
+
+A crashed run counts as not meeting the requirement. On the command
+line: add `--batch DIR` for the batch in folder DIR. The rules are in
+`docs/models/reading-results.md` and `docs/DECISIONS.md` (PE-38 to
+PE-43).
+
 ### The delta-V and propellant budget
 
 **Orbit › Delta-V and propellant** gives the delta-V and propellant budget of a

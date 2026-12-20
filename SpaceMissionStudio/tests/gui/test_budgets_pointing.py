@@ -622,3 +622,36 @@ def test_a_finished_run_reaches_the_pointing_page(window, qtbot, monkeypatch):
     window._on_run_finished(result)
     qtbot.waitUntil(lambda: bool(seen), timeout=5000)
     assert seen[0][0] is result and seen[0][1].startswith("Run ")
+
+
+def test_the_errors_over_the_monte_carlo_batch_shown_stand_beside_the_budget(window, qtbot, tmp_path):
+    """PEB-D (PE-43): before a batch, the empty state says where one comes
+    from. A batch opened in Results › Monte Carlo reaches the page: one row
+    per requirement with its interpretation, the runs judged, the worst
+    run's value (temporal) and the status as an icon and a word."""
+    import numpy as np
+    from PySide6.QtCore import Qt
+
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+    from spacemissionstudio.engine.pointing_budget import arcsec_to_rad
+
+    page = _page(window)
+    _settled(qtbot, window)
+    table = page.batch_table
+    assert table.stack.currentWidget() is table.empty and "No Monte Carlo batch" in table.empty_label.text()
+    sc = window.scenario_editor.draft_scenario().spacecraft[0].name
+    errors = arcsec_to_rad(1.0) * np.vstack([np.arange(1.0, 101.0), np.arange(0.1, 10.1, 0.1)])
+    batch = mcr.MonteCarloBatch("B", "earth", np.linspace(0.0, 99.0, 3), [4, 9], [], {sc: np.ones((2, 3, 3))},
+                                {sc: np.ones((2, 3, 3))}, [{}, {}], pointing_time_s={sc: np.arange(100.0)},
+                                pointing_errors_rad={sc: errors},
+                                pointing_series={sc: f"{sc}.plan.pointing_error_deg"})
+    mcr.save(batch, tmp_path / "mc")
+    assert window.monte_carlo_results_widget.load_folder(tmp_path / "mc")
+    qtbot.waitUntil(lambda: table.row_count() == 2, timeout=5000)
+    assert page.batch_label.text() == f"Measured over the Monte Carlo batch mc ({sc}.plan.pointing_error_deg)"
+    texts = [[table.model.text(r, c) for c in range(table.column_count())] for r in range(table.row_count())]
+    assert [row[0] for row in texts] == ["APE x", "APE cone"]
+    assert texts[0][2:3] == ["temporal"] and texts[0][5:7] == ["2", "1"]
+    assert texts[0][9:11] == ["95", "4"] and texts[0][-1] == "not met"
+    assert table.model.index(0, 13).data(Qt.ItemDataRole.DecorationRole) is not None
+    assert "worst run" in table.model.index(0, 13).data(Qt.ItemDataRole.ToolTipRole)

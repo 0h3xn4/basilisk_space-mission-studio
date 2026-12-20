@@ -67,7 +67,13 @@ without them opens as before, and an older version ignores them):
 * ``sensitivity_measure``, ``percentile_method`` and ``percentiles``: the
   choices the batch's outcome statistics and sensitivity are read with
   (plan B2 and B3, ``engine.monte_carlo_statistics``); a summary without
-  them reads with the defaults.
+  them reads with the defaults;
+* ``pointing_spacecraft`` and ``pointing_series`` (JSON), ``et_<i>`` and
+  ``e_<i>`` (NPZ): each run's attitude error angle [rad] of the
+  spacecraft with a pointing budget, on its own time grid [s], at most
+  :data:`MAX_SAMPLES` samples (backlog item PEB-D, decision PE-38); a run
+  without the series has a row of NaN. A summary without them has no
+  pointing errors.
 """
 
 from __future__ import annotations
@@ -162,6 +168,12 @@ class MonteCarloBatch:
     sensitivity_measure: str = "spearman"
     percentile_method: str = "linear"
     percentiles: list = field(default_factory=lambda: [1.0, 5.0, 50.0, 95.0, 99.0])
+    # The attitude error angle of each spacecraft with a pointing budget (PEB-D, decision PE-38): its sample
+    # times [s], shape (samples,); each run's angle [rad], shape (runs, samples), NaN for a run without it;
+    # and the name of the recorded series it comes from. Empty for a summary without them.
+    pointing_time_s: dict = field(default_factory=dict)
+    pointing_errors_rad: dict = field(default_factory=dict)
+    pointing_series: dict = field(default_factory=dict)
 
     @property
     def spacecraft(self) -> list[str]:
@@ -192,6 +204,9 @@ def save(batch: MonteCarloBatch, folder: str | Path) -> Path:
         arrays[f"t_{index}"] = np.asarray(batch.temperatures_c[name], dtype=float)
     for index, name in enumerate(batch.profiles):
         arrays[f"p_{index}"] = np.asarray(batch.profiles[name], dtype=float)
+    for index, name in enumerate(batch.pointing_errors_rad):
+        arrays[f"et_{index}"] = np.asarray(batch.pointing_time_s[name], dtype=float)
+        arrays[f"e_{index}"] = np.asarray(batch.pointing_errors_rad[name], dtype=float)
     np.savez_compressed(folder / SUMMARY_NPZ, **arrays)
     meta = {
         "format": SUMMARY_FORMAT,
@@ -219,6 +234,9 @@ def save(batch: MonteCarloBatch, folder: str | Path) -> Path:
         meta["seed"] = int(batch.seed)
     if batch.node_limits:
         meta.update(node_limits=batch.node_limits, probability_bound=batch.probability_bound)
+    if batch.pointing_errors_rad:
+        meta.update(pointing_spacecraft=list(batch.pointing_errors_rad),
+                    pointing_series={name: str(batch.pointing_series.get(name, "")) for name in batch.pointing_errors_rad})
     if batch.kind == "thermal":
         meta.update(kind=batch.kind, nodes=list(batch.temperatures_c), case=batch.case)
     elif batch.kind == "operations":
@@ -247,6 +265,7 @@ def has_summary(folder: str | Path) -> bool:
 BATCH_FILE_PATTERNS = ("MonteCarlo.data", "archive.provenance.json", SUMMARY_JSON, SUMMARY_NPZ,
                        "run*.data", "run*.json", "*.scState.*.data", "spacemissionstudio_outcome*.data",
                        "spacemissionstudio_data_files.data", "spacemissionstudio_burn_errors.data",
+                       "spacemissionstudio_pointing_errors.data",
                        "*.added-*.data")
 
 
@@ -372,6 +391,17 @@ def load(folder: str | Path) -> MonteCarloBatch:
     _require(isinstance(percentiles, list) and all(isinstance(p, (int, float)) and not isinstance(p, bool)
                                                    and 0.0 <= p <= 100.0 for p in percentiles),
              f"{SUMMARY_JSON}: percentiles is not a list of percentiles from 0 to 100")
+    pointing_time, pointing_errors = {}, {}
+    pointing_names = meta.get("pointing_spacecraft") or []  # a summary written before PEB-D has none
+    _require(isinstance(pointing_names, list), f"{SUMMARY_JSON}: pointing_spacecraft is not a list")
+    for index, name in enumerate(pointing_names):
+        times, errors = arrays.get(f"et_{index}"), arrays.get(f"e_{index}")
+        _require(times is not None and errors is not None and times.ndim == 1
+                 and errors.shape == (len(runs), times.shape[0]),
+                 f"{SUMMARY_NPZ}: the pointing errors of {name!r} do not match {len(runs)} runs")
+        pointing_time[str(name)], pointing_errors[str(name)] = times, errors
+    pointing_series = meta.get("pointing_series") or {}
+    _require(isinstance(pointing_series, dict), f"{SUMMARY_JSON}: pointing_series is not a table")
     return MonteCarloBatch(str(meta.get("scenario_name", "")), str(meta.get("central_body", "earth")), time_s,
                            runs, [int(run) for run in meta.get("failed", [])], positions, velocities,
                            [{str(k): float(v) for k, v in row.items()} for row in drawn],
@@ -383,7 +413,8 @@ def load(folder: str | Path) -> MonteCarloBatch:
                            [dict(r) for r in requirements], bound,
                            [{str(kind): {str(k): str(v) for k, v in record.items()} for kind, record in row.items()}
                             for row in data_files], seed, [dict(row) for row in node_limits],
-                           measure, method, [float(p) for p in percentiles])
+                           measure, method, [float(p) for p in percentiles], pointing_time, pointing_errors,
+                           {str(k): str(v) for k, v in pointing_series.items()})
 
 
 def _is_node_limit(row) -> bool:

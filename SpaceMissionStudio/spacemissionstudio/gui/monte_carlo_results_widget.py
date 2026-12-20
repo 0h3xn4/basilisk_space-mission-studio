@@ -156,6 +156,9 @@ class MonteCarloResultsWidget(QWidget):
     calculation_requested = Signal(object)
     #: Add cases...: the number of cases to add to the batch shown (MC-L2, decision MC-55).
     add_cases_requested = Signal(int)
+    #: Another batch is shown (engine.monte_carlo_results.MonteCarloBatch, or None), with its name: the pointing
+    #: budget measures its errors over it (PEB-D, decision PE-43).
+    batch_shown = Signal(object, str)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -327,6 +330,8 @@ class MonteCarloResultsWidget(QWidget):
 
     def _show(self, batch: mcr.MonteCarloBatch | None) -> None:
         self.batch = batch
+        self.batch_shown.emit(batch if batch is not None and batch.runs else None,
+                              self.folder.name if self.folder is not None else "from this session")
         self.set_case_problem("")  # a refusal was about the batch shown before
         self.scenario_notes.set_notes([])  # compare_with_scenario says it for the batch shown now
         self._clear_insight()
