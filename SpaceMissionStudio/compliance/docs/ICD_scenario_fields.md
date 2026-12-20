@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `16` |  |
+| `schema_version` | int | `17` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -29,6 +29,7 @@ Top-level scenario object (the JSON file's root).
 | `imports` | list | `[]` | list[ImportRecord] |
 | `operations` | operations_schema.OperationsConfig / None | `None` |  |
 | `links` | list | `[]` | list[LinkConfig] |
+| `firmware` | firmware_schema.FirmwareConfig / None | `None` |  |
 
 ## ActuatorConfig
 
@@ -127,6 +128,26 @@ A spacecraft's equipment list, system modes and power budget numbers (module doc
 | `modes` | list | `[]` | list[BudgetModeConfig] |
 | `pointing` | PointingConfig / None | `None` | the pointing error budget (version 2 on); absent: none |
 
+## CaseConfig
+
+One test case (design section 9.1).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `id` | str | `required` |  |
+| `kind` | str | `required` | one of CASE_KINDS |
+| `duration_s` | float | `required` | [s] |
+| `criteria` | list | `[]` | list[CriterionConfig], at least one |
+| `title` | str | `''` |  |
+| `requirement` | str | `''` | the user's own requirement ID or text |
+| `profile` | list | `[]` | list[SegmentConfig]; bench cases |
+| `dispersions` | list | `[]` | list[DispersionSpec]; bench cases |
+| `initial_speed` | float | `0.0` | the wheel's speed at the start: [rad/s], or a fraction with the scale below |
+| `initial_speed_scale` | str | `''` | "" (absolute) or "speed_max" (a fraction of Omega_max) |
+| `runs` | int | `1` | [-] runs of a dispersed case |
+| `seed` | int / None | `None` | the dispersed runs' seed; None draws one at the run |
+| `between_runs` | str | `'new_process'` | one of BETWEEN_RUNS (design section 9.6) |
+
 ## Command
 
 One node in a scenario's ``mission_sequence`` tree.
@@ -172,6 +193,20 @@ The bandwidth and damping ratio that a spacecraft's attitude gains ``control_par
 | `damping_ratio` | float | `0.7` | [-] 1: no overshoot; 0.7: about 5 % overshoot |
 | `inertia_axis` | str | `'largest'` | the "largest", "mean" or "smallest" moment of inertia to design on |
 
+## CriterionConfig
+
+One pass or fail rule (design section 9.3): ``metric(signal)`` ``comparator`` ``limit``, over ``window`` (None: the whole case).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `metric` | str | `required` | one of METRICS |
+| `signal` | str | `required` | a recorded series, e.g. "motor_torque_Nm"; "" for the counts |
+| `comparator` | str | `required` | one of COMPARATORS |
+| `limit` | float | `required` |  |
+| `unit` | str | `''` | the limit's unit, as the report shows it |
+| `window` | list / None | `None` | [start_s, end_s] |
+| `options` | dict | `{}` | the metric's own numbers, e.g. {"band": 0.02} |
+
 ## DataHandlingConfig
 
 Onboard data generation, storage and downlink (``engine.data_handling``), built from Basilisk's ``simpleInstrument``, ``partitionedStorageUnit`` (one partition per instrument) and ``spaceToGroundTransmitter``.
@@ -196,6 +231,27 @@ One dispersed quantity for one spacecraft in a Monte Carlo batch, or for the atm
 | `std_deviation` | float / None | `None` | 1-sigma in the quantity's unit (User Manual chapter 11) |
 | `element_spread` | dict / None | `None` | "orbit_elements": {element key: spread} |
 | `angle_std_deg` | float / None | `None` | [deg] "inertia_kg_m2": 1-sigma rotation that mixes in off-diagonal terms |
+
+## DispersionSpec
+
+One plant value spread over the runs of a bench case (design section 9.6), about the project's value.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `parameter` | str | `required` | a motor drive parameter or one of EXTRA_DISPERSED |
+| `kind` | str | `required` | one of DISPERSION_KINDS |
+| `std_deviation` | float / None | `None` | "normal": 1-sigma, in the parameter's unit |
+| `bounds` | list / None | `None` | "uniform": [lo, hi] added to the value, in its unit |
+
+## EntryConfig
+
+The user's entry functions; "" is the interface's own name (``fil_rw_init`` and so on, design section 5.2).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `init` | str | `''` |  |
+| `reset` | str | `''` |  |
+| `step` | str | `''` |  |
 
 ## FacePropertyConfig
 
@@ -222,6 +278,32 @@ One flat plate of the spacecraft's outer surface, for attitude -dependent drag a
 | `drag_coeff` | float | `2.2` | [-] |
 | `specular_coeff` | float | `0.3` | [-] fraction of sunlight reflected mirror-like |
 | `diffuse_coeff` | float | `0.1` | [-] fraction reflected diffusely; the rest is absorbed |
+
+## FirmwareConfig
+
+The section: its version and the projects.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `version` | int | `1` |  |
+| `projects` | list | `[]` | list[FirmwareProject] |
+
+## FirmwareProject
+
+One firmware project (design section 13.2).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `id` | str | `required` |  |
+| `name` | str | `required` |  |
+| `interface` | InterfaceRef | `required` |  |
+| `spacecraft` | str | `required` |  |
+| `source` | SourceConfig | `required` |  |
+| `devices` | list | `[]` | the wheels' actuator names; empty: each wheel |
+| `rate_hz` | float / None | `None` | [Hz] the device step; None: the interface's default |
+| `plant` | dict | `{}` | motor drive values that differ from their defaults |
+| `cases` | list | `[]` | list[CaseConfig] |
+| `last_build` | LastBuild / None | `None` | written only when there is one |
 
 ## FswExportRecord
 
@@ -312,6 +394,15 @@ One source of onboard data -- a payload instrument, or the platform's housekeepi
 | `power_w` | float | `0.0` | [W] constant electrical draw; needs SpacecraftConfig.power when > 0 |
 | `initial_data_gbit` | float | `0.0` | [Gbit] already in the instrument's memory partition at the start |
 
+## InterfaceRef
+
+The interface a project builds against: a device interface of ``fil.interfaces`` or ``attitude_fsw`` version 1.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `kind` | str | `required` |  |
+| `version` | int | `1` |  |
+
 ## LandmarkNavigationConfig
 
 Navigation from surface landmarks around a small body (``engine.landmarks`` for the camera geometry and the filter, ``engine.landmark_navigation`` for the run).
@@ -329,6 +420,16 @@ Navigation from surface landmarks around a small body (``engine.landmarks`` for 
 | `initial_velocity_sigma_mps` | float | `0.05` | [m/s] 1 sigma, each axis |
 | `process_noise_mps2_per_sqrt_hz` | float | `1e-08` |  |
 | `seed` | int | `1` | landmark placement, pixel noise and the initial error |
+
+## LastBuild
+
+The project's last build (design section 13.1): the badge **Source changed** compares the source with it after a reopen.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `key` | str | `required` |  |
+| `program_sha256` | str | `required` |  |
+| `time` | str | `required` | ISO 8601 UTC |
 
 ## LauncherConfig
 
@@ -815,6 +916,23 @@ One ROE target of a :class:`RoeFormationConfig`: from ``start_day`` (days after 
 | `start_day` | float | `0.0` | [day] from the epoch |
 | `roe_m` | list | `[0.0, 0.0, 0.0, 0.0, 0.0, 0.0]` |  |
 
+## SegmentConfig
+
+One piece of a test profile for one input signal (design section 8.5): from ``start_s`` to ``end_s`` (None: to the case's end).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `signal` | str | `required` | an input signal of the interface, e.g. "cmd_torque_Nm" |
+| `kind` | str | `required` | one of SEGMENT_KINDS |
+| `start_s` | float | `0.0` | [s] from the case's start |
+| `end_s` | float / None | `None` | [s] |
+| `value` | float | `0.0` | hold and step: the value; ramp: the end value; sine: the offset |
+| `start_value` | float | `0.0` | ramp: the value at start_s |
+| `amplitude` | float | `0.0` | sine |
+| `frequency_hz` | float | `0.0` | [Hz] sine |
+| `phase_deg` | float | `0.0` | [deg] sine |
+| `scale` | str | `''` | one of SCALES: values are fractions of that limit |
+
 ## SensorConfig
 
 One sensor instance. ``kind`` is one of :data:`SUPPORTED_SENSOR_KINDS` (see the capability matrix for which Basilisk module each one maps to: ``starTracker``, ``imuSensor``, ``coarseSunSensor``, ``magnetometer``, ``sensorThermal`` -- see :data:`SUPPORTED_SENSOR_KINDS`'s own comment for ``"thermal"``'s extra ``tempMeasurement`` measurement-noise layer). ``params`` is an open dict of module-specific settings (noise std devs, mounting direction, ...) -- kept generic here rather than one dataclass per sensor type so new sensor kinds can be added without another schema migration; :meth:`SpacecraftConfig.validate` checks the kind-specific params it can check early (e.g. ``coarse_sun_sensor`` needs ``nHat_B``).
@@ -859,6 +977,23 @@ A deployed solar array that flexes: a rigid flat panel on a torsional spring-dam
 | `drive` | str | `'fixed'` | one of SOLAR_ARRAY_DRIVES: "fixed", or "sun_tracking" (turned toward the Sun) |
 | `drive_max_rate_deg_s` | float | `0.5` | [deg/s] the drive's fastest turn |
 | `drive_initial_angle_deg` | float | `0.0` | [deg] the drive's angle at the start, about deploy_direction_b |
+
+## SourceConfig
+
+The user's code and how to build it (design section 11).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `folder` | str | `required` |  |
+| `include` | list | `['**/*.c', '**/*.h']` | glob patterns in the folder |
+| `exclude` | list | `[]` | glob patterns in the folder |
+| `entry` | EntryConfig | `EntryConfig(init='', reset='', step='')` |  |
+| `include_dirs` | list | `[]` | relative to the folder |
+| `defines` | dict | `{}` | {NAME: value}; "" defines NAME alone |
+| `c_standard` | str | `'c11'` | one of C_STANDARDS |
+| `warnings` | str | `'embedded'` | one of WARNING_PROFILES |
+| `warnings_as_errors` | bool | `False` |  |
+| `extra_flags` | list | `[]` | each checked by fil.flags.refusal |
 
 ## SourcedValue
 

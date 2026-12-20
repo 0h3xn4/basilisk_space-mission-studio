@@ -1,0 +1,617 @@
+#
+#  SpaceMissionStudio
+#
+#  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+#
+#  Licensed under the EUPL
+#
+#  SPDX-License-Identifier: EUPL-1.2
+#
+#  The European Union Public Licence v. 1.2 is in the files LICENSE
+#  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+#  of every package. Third-party components, each under its own licence,
+#  are listed in THIRD_PARTY_NOTICES.
+#
+#
+#
+#
+"""The scenario's ``firmware`` section: the firmware projects that the
+firmware-in-the-loop bench builds and tests
+(docs/developer/firmware-in-the-loop-design.md, sections 9.1 and 13).
+
+A project names a device interface (``fil.interfaces``) or the attitude
+flight software, the spacecraft and the devices it runs on, the user's
+source folder and how to build it, the plant's parameters that differ
+from their defaults, the test cases with their criteria, and the last
+build. The section has its own ``version`` and is written only when the
+scenario has a project, so a scenario without one saves and hashes as
+before (schema 17, decisions FS-1 to FS-9).
+
+The compiler is not here: a path on one computer means nothing on
+another, so it is an app setting. Build folders and runs are local data.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from dataclasses import dataclass, field
+from pathlib import Path, PurePosixPath, PureWindowsPath
+
+FIRMWARE_VERSION = 1
+#: The attitude flight software's own "interface": the SIL contract of the
+#: exports (fsw_export), not a device interface; closed-loop cases only.
+ATTITUDE_FSW = "attitude_fsw"
+ATTITUDE_FSW_RATE_HZ = (0.1, 1000.0)  # [Hz] the flight software's step rate
+#: The source's C standards and warning profiles (fil.flags.STANDARDS and
+#: PROFILES, copied so that reading a scenario needs no build code;
+#: tests/test_fil_schema.py keeps them equal).
+C_STANDARDS = ("c99", "c11", "c17", "gnu99", "gnu11", "gnu17")
+WARNING_PROFILES = ("embedded", "minimal", "none")
+CASE_KINDS = ("bench", "closed_loop")
+SEGMENT_KINDS = ("hold", "step", "ramp", "sine")
+#: A profile value or a criterion's limit given as a fraction of the
+#: wheel's own limit or the drive's current limit (design section 8.7:
+#: "a command 10 % over Omega_max"); "" is absolute.
+SCALES = ("", "torque_max", "speed_max", "current_max")
+COMPARATORS = ("<=", "<", ">=", ">")
+#: The metric library of design section 9.2 (fil.metrics, slice FIL-16),
+#: with three that the standard cases need (decision FS-9): ``change``
+#: (last minus first value, case RW-03's sign), ``mean`` and
+#: ``longest_near_zero`` (the longest time inside a band about zero, case
+#: RW-04's stiction).
+METRICS = ("rise_time", "overshoot", "settling_time", "steady_state_error", "max_abs", "min", "max",
+           "rms_error", "flag_latency", "sign_changes_rate", "step_time_p99", "dropped_steps",
+           "unwritten_steps", "max_residual", "ratio_to_reference", "change", "mean", "longest_near_zero")
+DISPERSION_KINDS = ("normal", "uniform")
+#: Plant values a bench case can spread, beyond the motor drive's own
+#: parameters (design section 9.6).
+EXTRA_DISPERSED = ("initial_speed_rad_s",)
+BETWEEN_RUNS = ("new_process", "reset")
+MAX_CASE_DURATION_S = 86400.0  # [s] one bench case at most a day long
+MAX_CASE_RUNS = 10000  # [-] runs of one dispersed case
+_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+_C_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,62}")
+_SIGNAL = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}(\[[0-9]{1,3}\])?")
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+
+
+def _fail(message: str) -> None:
+    from .base import ScenarioValidationError
+
+    raise ScenarioValidationError(message)
+
+
+def _require(condition: bool, message: str) -> None:
+    if not condition:
+        _fail(message)
+
+
+def _number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _text(value, where: str, name: str, empty: bool = True) -> None:
+    _require(isinstance(value, str) and "\n" not in value and "\x00" not in value,
+             f"{where}: {name} must be text on one line")
+    _require(empty or bool(value.strip()), f"{where}: {name} must not be empty")
+
+
+def _texts(value, where: str, name: str) -> None:
+    _require(isinstance(value, list), f"{where}: {name} must be a list of texts")
+    for k, item in enumerate(value):
+        _text(item, where, f"{name}[{k}]", empty=False)
+
+
+def _relative(text: str, where: str, name: str) -> None:
+    """``text`` is a path or a pattern inside the source folder."""
+    pure = PureWindowsPath(text) if "\\" in text else PurePosixPath(text)
+    _require(not (pure.is_absolute() or pure.anchor) and ".." not in pure.parts,
+             f"{where}: {name} {text!r} must stay inside the source folder (relative, no '..')")
+
+
+@dataclass
+class InterfaceRef:
+    """The interface a project builds against: a device interface of
+    ``fil.interfaces`` or ``attitude_fsw`` version 1."""
+
+    kind: str
+    version: int = 1
+
+
+@dataclass
+class EntryConfig:
+    """The user's entry functions; "" is the interface's own name
+    (``fil_rw_init`` and so on, design section 5.2)."""
+
+    init: str = ""
+    reset: str = ""
+    step: str = ""
+
+
+@dataclass
+class SourceConfig:
+    """The user's code and how to build it (design section 11)."""
+
+    # Relative to the scenario file's folder, or absolute (design section
+    # 13.2): a relative path lets the scenario and its code move together.
+    folder: str
+    include: list = field(default_factory=lambda: ["**/*.c", "**/*.h"])  # glob patterns in the folder
+    exclude: list = field(default_factory=list)  # glob patterns in the folder
+    entry: EntryConfig = field(default_factory=EntryConfig)
+    include_dirs: list = field(default_factory=list)  # relative to the folder
+    defines: dict = field(default_factory=dict)  # {NAME: value}; "" defines NAME alone
+    c_standard: str = "c11"  # one of C_STANDARDS
+    warnings: str = "embedded"  # one of WARNING_PROFILES
+    warnings_as_errors: bool = False
+    extra_flags: list = field(default_factory=list)  # each checked by fil.flags.refusal
+
+    def validate(self, where: str) -> None:
+        from ..fil.flags import refusal
+
+        _text(self.folder, where, "source.folder", empty=False)
+        for name in ("include", "exclude", "include_dirs"):
+            _texts(getattr(self, name), where, f"source.{name}")
+            for item in getattr(self, name):
+                _relative(item, where, f"source.{name}")
+        _require(bool(self.include), f"{where}: source.include must name at least one pattern")
+        _require(isinstance(self.entry, EntryConfig), f"{where}: source.entry must be an object")
+        for which in ("init", "reset", "step"):
+            value = getattr(self.entry, which)
+            _require(isinstance(value, str) and (value == "" or _C_NAME.fullmatch(value) is not None),
+                     f"{where}: source.entry.{which} {value!r} must be a C function name, or empty for the "
+                     "interface's own")
+        _require(isinstance(self.defines, dict), f"{where}: source.defines must be an object")
+        for name, value in self.defines.items():
+            _require(_C_NAME.fullmatch(str(name)) is not None, f"{where}: source.defines: {name!r} is not a C name")
+            _text(value, where, f"source.defines[{name!r}]")
+        _require(self.c_standard in C_STANDARDS,
+                 f"{where}: source.c_standard {self.c_standard!r} must be one of {', '.join(C_STANDARDS)}")
+        _require(self.warnings in WARNING_PROFILES,
+                 f"{where}: source.warnings {self.warnings!r} must be one of {', '.join(WARNING_PROFILES)}")
+        _require(isinstance(self.warnings_as_errors, bool), f"{where}: source.warnings_as_errors must be true or false")
+        _texts(self.extra_flags, where, "source.extra_flags")
+        for flag in self.extra_flags:
+            why = refusal(flag)
+            _require(not why, f"{where}: source.extra_flags: {why}")
+
+
+@dataclass
+class SegmentConfig:
+    """One piece of a test profile for one input signal (design section
+    8.5): from ``start_s`` to ``end_s`` (None: to the case's end)."""
+
+    signal: str  # an input signal of the interface, e.g. "cmd_torque_Nm"
+    kind: str  # one of SEGMENT_KINDS
+    start_s: float = 0.0  # [s] from the case's start
+    end_s: float | None = None  # [s]
+    value: float = 0.0  # hold and step: the value; ramp: the end value; sine: the offset
+    start_value: float = 0.0  # ramp: the value at start_s
+    amplitude: float = 0.0  # sine
+    frequency_hz: float = 0.0  # [Hz] sine
+    phase_deg: float = 0.0  # [deg] sine
+    scale: str = ""  # one of SCALES: values are fractions of that limit
+
+    def validate(self, where: str, duration_s: float, inputs: set[str] | None) -> None:
+        _require(isinstance(self.signal, str) and _SIGNAL.fullmatch(self.signal) is not None,
+                 f"{where}: signal {self.signal!r} is not a signal name")
+        if inputs is not None:
+            _require(self.signal in inputs, f"{where}: signal {self.signal!r} is not an input of the interface "
+                                            f"({', '.join(sorted(inputs))})")
+        _require(self.kind in SEGMENT_KINDS, f"{where}: kind {self.kind!r} must be one of {', '.join(SEGMENT_KINDS)}")
+        _require(self.scale in SCALES, f"{where}: scale {self.scale!r} must be one of {', '.join(map(repr, SCALES))}")
+        for name in ("start_s", "value", "start_value", "amplitude", "frequency_hz", "phase_deg"):
+            _require(_number(getattr(self, name)), f"{where}: {name} must be a finite number")
+        _require(0.0 <= self.start_s < duration_s, f"{where}: start_s must be in [0, the case's duration)")
+        if self.end_s is not None:
+            _require(_number(self.end_s) and self.start_s < self.end_s <= duration_s,
+                     f"{where}: end_s must be after start_s and at most the case's duration")
+        _require(self.kind != "ramp" or self.end_s is not None, f"{where}: a ramp needs end_s")
+        _require(self.kind != "sine" or self.frequency_hz > 0.0, f"{where}: a sine needs frequency_hz above 0")
+
+
+@dataclass
+class DispersionSpec:
+    """One plant value spread over the runs of a bench case (design
+    section 9.6), about the project's value."""
+
+    parameter: str  # a motor drive parameter or one of EXTRA_DISPERSED
+    kind: str  # one of DISPERSION_KINDS
+    std_deviation: float | None = None  # "normal": 1-sigma, in the parameter's unit
+    bounds: list | None = None  # "uniform": [lo, hi] added to the value, in its unit
+
+    def validate(self, where: str, parameters: set[str]) -> None:
+        _require(self.parameter in parameters,
+                 f"{where}: parameter {self.parameter!r} must be one of {', '.join(sorted(parameters))}")
+        _require(self.kind in DISPERSION_KINDS,
+                 f"{where}: kind {self.kind!r} must be one of {', '.join(DISPERSION_KINDS)}")
+        if self.kind == "normal":
+            _require(_number(self.std_deviation) and self.std_deviation > 0.0,
+                     f"{where}: a normal spread needs std_deviation above 0")
+            _require(self.bounds is None, f"{where}: a normal spread has no bounds")
+        else:
+            ok = (isinstance(self.bounds, list) and len(self.bounds) == 2 and all(map(_number, self.bounds))
+                  and self.bounds[0] < self.bounds[1])
+            _require(ok, f"{where}: a uniform spread needs bounds [lo, hi] with lo < hi")
+            _require(self.std_deviation is None, f"{where}: a uniform spread has no std_deviation")
+
+
+@dataclass
+class CriterionConfig:
+    """One pass or fail rule (design section 9.3): ``metric(signal)``
+    ``comparator`` ``limit``, over ``window`` (None: the whole case)."""
+
+    metric: str  # one of METRICS
+    signal: str  # a recorded series, e.g. "motor_torque_Nm"; "" for the counts
+    comparator: str  # one of COMPARATORS
+    limit: float
+    unit: str = ""  # the limit's unit, as the report shows it
+    scale: str = ""  # one of SCALES: the limit is a fraction of that limit of the wheel or the drive
+    window: list | None = None  # [start_s, end_s]
+    options: dict = field(default_factory=dict)  # the metric's own numbers, e.g. {"band": 0.02}
+
+    def validate(self, where: str, duration_s: float) -> None:
+        _require(self.metric in METRICS, f"{where}: metric {self.metric!r} must be one of {', '.join(METRICS)}")
+        _require(isinstance(self.signal, str) and (self.signal == "" or _SIGNAL.fullmatch(self.signal) is not None),
+                 f"{where}: signal {self.signal!r} is not a signal name")
+        _require(self.comparator in COMPARATORS,
+                 f"{where}: comparator {self.comparator!r} must be one of {', '.join(COMPARATORS)}")
+        _require(_number(self.limit), f"{where}: limit must be a finite number")
+        _text(self.unit, where, "unit")
+        _require(self.scale in SCALES, f"{where}: scale {self.scale!r} must be one of {', '.join(map(repr, SCALES))}")
+        if self.window is not None:
+            ok = (isinstance(self.window, list) and len(self.window) == 2 and all(map(_number, self.window))
+                  and 0.0 <= self.window[0] < self.window[1] <= duration_s)
+            _require(ok, f"{where}: window must be [start_s, end_s] inside the case")
+        _require(isinstance(self.options, dict) and all(isinstance(k, str) and _number(v)
+                                                        for k, v in self.options.items()),
+                 f"{where}: options must map names to finite numbers")
+
+
+@dataclass
+class CaseConfig:
+    """One test case (design section 9.1)."""
+
+    id: str
+    kind: str  # one of CASE_KINDS
+    duration_s: float  # [s]
+    criteria: list = field(default_factory=list)  # list[CriterionConfig], at least one
+    title: str = ""
+    requirement: str = ""  # the user's own requirement ID or text
+    profile: list = field(default_factory=list)  # list[SegmentConfig]; bench cases
+    dispersions: list = field(default_factory=list)  # list[DispersionSpec]; bench cases
+    initial_speed: float = 0.0  # the wheel's speed at the start: [rad/s], or a fraction with the scale below
+    initial_speed_scale: str = ""  # "" (absolute) or "speed_max" (a fraction of Omega_max)
+    runs: int = 1  # [-] runs of a dispersed case
+    seed: int | None = None  # the dispersed runs' seed; None draws one at the run
+    between_runs: str = "new_process"  # one of BETWEEN_RUNS (design section 9.6)
+
+    def validate(self, where: str, inputs: set[str] | None, parameters: set[str]) -> None:
+        _require(isinstance(self.id, str) and _ID.fullmatch(self.id) is not None,
+                 f"{where}: id {self.id!r} must be 1 to 64 letters, digits, '.', '_' or '-'")
+        _require(self.kind in CASE_KINDS, f"{where}: kind {self.kind!r} must be one of {', '.join(CASE_KINDS)}")
+        _require(_number(self.duration_s) and 0.0 < self.duration_s <= MAX_CASE_DURATION_S,
+                 f"{where}: duration_s must be above 0 and at most {MAX_CASE_DURATION_S:g} s")
+        _text(self.title, where, "title")
+        _text(self.requirement, where, "requirement")
+        _require(bool(self.criteria), f"{where}: a case needs at least one criterion (else it would always pass)")
+        for k, criterion in enumerate(self.criteria):
+            criterion.validate(f"{where}.criteria[{k}]", self.duration_s)
+        if self.kind == "closed_loop":
+            _require(not self.profile and not self.dispersions,
+                     f"{where}: a closed-loop case takes its commands from the flight software: no profile, "
+                     "no dispersions")
+        for k, segment in enumerate(self.profile):
+            segment.validate(f"{where}.profile[{k}]", self.duration_s, inputs)
+        for k, spread in enumerate(self.dispersions):
+            spread.validate(f"{where}.dispersions[{k}]", parameters)
+        _require(_number(self.initial_speed), f"{where}: initial_speed must be a finite number")
+        _require(self.initial_speed_scale in ("", "speed_max"),
+                 f"{where}: initial_speed_scale {self.initial_speed_scale!r} must be '' or 'speed_max'")
+        _require(self.kind == "bench" or (self.initial_speed == 0.0 and not self.initial_speed_scale),
+                 f"{where}: a closed-loop case starts from the scenario's wheel speeds")
+        spread_names = [d.parameter for d in self.dispersions]
+        _require(len(spread_names) == len(set(spread_names)), f"{where}: a parameter is spread more than once")
+        _require(isinstance(self.runs, int) and not isinstance(self.runs, bool) and 1 <= self.runs <= MAX_CASE_RUNS,
+                 f"{where}: runs must be 1 to {MAX_CASE_RUNS}")
+        _require(self.runs == 1 or bool(self.dispersions), f"{where}: more than one run needs a dispersion")
+        _require(self.seed is None or (isinstance(self.seed, int) and not isinstance(self.seed, bool)
+                                       and 0 <= self.seed < 2 ** 32), f"{where}: seed must be 0 to 2^32 - 1")
+        _require(self.between_runs in BETWEEN_RUNS,
+                 f"{where}: between_runs {self.between_runs!r} must be one of {', '.join(BETWEEN_RUNS)}")
+
+
+@dataclass
+class LastBuild:
+    """The project's last build (design section 13.1): the badge
+    **Source changed** compares the source with it after a reopen."""
+
+    key: str
+    program_sha256: str
+    time: str  # ISO 8601 UTC
+
+    def validate(self, where: str) -> None:
+        _text(self.key, where, "last_build.key", empty=False)
+        _require(isinstance(self.program_sha256, str) and _SHA256.fullmatch(self.program_sha256) is not None,
+                 f"{where}: last_build.program_sha256 must be 64 lower-case hex digits")
+        _text(self.time, where, "last_build.time", empty=False)
+
+
+@dataclass
+class FirmwareProject:
+    """One firmware project (design section 13.2)."""
+
+    id: str
+    name: str
+    interface: InterfaceRef
+    spacecraft: str
+    source: SourceConfig
+    devices: list = field(default_factory=list)  # the wheels' actuator names; empty: each wheel
+    rate_hz: float | None = None  # [Hz] the device step; None: the interface's default
+    plant: dict = field(default_factory=dict)  # motor drive values that differ from their defaults
+    cases: list = field(default_factory=list)  # list[CaseConfig]
+    last_build: LastBuild | None = None  # written only when there is one
+
+    def is_attitude(self) -> bool:
+        return self.interface.kind == ATTITUDE_FSW
+
+    def device_interface(self):
+        """The ``fil.interfaces.Interface``, or None for the attitude
+        flight software."""
+        if self.is_attitude():
+            return None
+        from ..fil.interfaces import get
+
+        return get(self.interface.kind, self.interface.version)
+
+    def rate(self) -> float:
+        """[Hz] The step rate the project runs at."""
+        if self.rate_hz is not None:
+            return float(self.rate_hz)
+        interface = self.device_interface()
+        return interface.default_rate_hz if interface is not None else 10.0
+
+    def drive_parameters(self):
+        """The motor drive's parameters: the defaults with ``plant`` on top."""
+        from ..fil.plants.wheel_drive import DriveParameters
+
+        return DriveParameters(**self.plant)
+
+    def devices_on(self, spacecraft) -> list[str]:
+        """The wheel names the project runs on (``devices``, or each)."""
+        wheels = [a.name for a in spacecraft.actuators if a.kind == "reaction_wheel"]
+        return list(self.devices) if self.devices else wheels
+
+    def validate(self, where: str, spacecraft_by_name: dict) -> None:
+        _require(isinstance(self.id, str) and _ID.fullmatch(self.id) is not None,
+                 f"{where}: id {self.id!r} must be 1 to 64 letters, digits, '.', '_' or '-'")
+        _text(self.name, where, "name", empty=False)
+        _require(isinstance(self.interface, InterfaceRef), f"{where}: interface must be an object")
+        _require(isinstance(self.source, SourceConfig), f"{where}: source must be an object")
+        interface = self._check_interface(where)
+        _require(self.spacecraft in spacecraft_by_name,
+                 f"{where}: spacecraft {self.spacecraft!r} is not a spacecraft of this scenario")
+        sc = spacecraft_by_name[self.spacecraft]
+        self._check_devices(where, sc)
+        low, high = (interface.min_rate_hz, interface.max_rate_hz) if interface is not None else ATTITUDE_FSW_RATE_HZ
+        if self.rate_hz is not None:
+            _require(_number(self.rate_hz) and low <= self.rate_hz <= high,
+                     f"{where}: rate_hz must be {low:g} to {high:g} Hz for {self.interface.kind}")
+        self.source.validate(where)
+        parameters = self._check_plant(where)
+        inputs = {s.name for s in interface.signals("inputs")} if interface is not None else None
+        ids = []
+        for k, case in enumerate(self.cases):
+            _require(isinstance(case, CaseConfig), f"{where}.cases[{k}] must be an object")
+            case.validate(f"{where}.cases[{k}]", inputs, parameters)
+            _require(not self.is_attitude() or case.kind == "closed_loop",
+                     f"{where}.cases[{k}]: the attitude flight software has closed-loop cases only")
+            ids.append(case.id)
+        _require(len(ids) == len(set(ids)), f"{where}: a case id is used more than once")
+        if self.last_build is not None:
+            self.last_build.validate(where)
+
+    def _check_interface(self, where: str):
+        if self.is_attitude():
+            _require(self.interface.version == 1, f"{where}: attitude_fsw has version 1 only")
+            return None
+        from ..fil.interfaces import InterfaceError, get
+
+        try:
+            return get(self.interface.kind, self.interface.version)
+        except InterfaceError as error:
+            _fail(f"{where}: {error}")
+
+    def _check_devices(self, where: str, sc) -> None:
+        _require(isinstance(self.devices, list) and all(isinstance(d, str) for d in self.devices),
+                 f"{where}: devices must be a list of names")
+        _require(len(self.devices) == len(set(self.devices)), f"{where}: devices names a wheel more than once")
+        if self.is_attitude():
+            _require(not self.devices, f"{where}: the attitude flight software runs on the spacecraft: no devices")
+            return
+        wheels = [a.name for a in sc.actuators if a.kind == "reaction_wheel"]
+        _require(bool(wheels), f"{where}: spacecraft {sc.name!r} has no reaction wheel for the firmware")
+        for name in self.devices:
+            _require(name in wheels, f"{where}: device {name!r} is not a reaction wheel of {sc.name!r} "
+                                     f"({', '.join(wheels)})")
+
+    def _check_plant(self, where: str) -> set[str]:
+        """The plant's values; the names a dispersion may spread."""
+        from dataclasses import fields as dataclass_fields
+
+        from ..fil.plants.wheel_drive import DriveParameters
+
+        _require(isinstance(self.plant, dict), f"{where}: plant must be an object")
+        if self.is_attitude():
+            _require(not self.plant, f"{where}: the attitude flight software has no plant")
+            return set()
+        names = {f.name for f in dataclass_fields(DriveParameters)}
+        for name, value in self.plant.items():
+            _require(name in names, f"{where}: plant.{name} is not a plant parameter ({', '.join(sorted(names))})")
+            _require(_number(value), f"{where}: plant.{name} must be a finite number")
+        problems = DriveParameters(**self.plant).check()
+        _require(not problems, f"{where}: plant: {'; '.join(problems)}")
+        return names | set(EXTRA_DISPERSED)
+
+
+@dataclass
+class FirmwareConfig:
+    """The section: its version and the projects."""
+
+    version: int = FIRMWARE_VERSION
+    projects: list = field(default_factory=list)  # list[FirmwareProject]
+
+    def project(self, project_id: str) -> FirmwareProject | None:
+        return next((p for p in self.projects if p.id == project_id), None)
+
+    def validate(self, scenario) -> None:
+        _require(self.version == FIRMWARE_VERSION,
+                 f"firmware.version {self.version!r}: this version reads version {FIRMWARE_VERSION}")
+        by_name = {sc.name: sc for sc in scenario.spacecraft}
+        ids = []
+        for k, project in enumerate(self.projects):
+            _require(isinstance(project, FirmwareProject), f"firmware.projects[{k}] must be an object")
+            project.validate(f"firmware.projects[{k}] ({getattr(project, 'id', '?')})", by_name)
+            ids.append(project.id)
+        _require(len(ids) == len(set(ids)), "firmware: a project id is used more than once")
+        attitude = [p.spacecraft for p in self.projects if p.is_attitude()]
+        _require(len(attitude) == len(set(attitude)),
+                 "firmware: a spacecraft has more than one attitude flight-software project")
+
+
+def source_folder(project: FirmwareProject, scenario_path: str | Path | None) -> Path:
+    """The project's source folder on this computer: ``source.folder``
+    relative to the scenario file's folder, or as written when absolute."""
+    folder = Path(project.source.folder)
+    if folder.is_absolute() or scenario_path is None:
+        return folder
+    return (Path(scenario_path).parent / folder).resolve()
+
+
+def folder_text(folder: str | Path, scenario_path: str | Path | None) -> str:
+    """What ``source.folder`` holds for ``folder``: relative (with "/")
+    when it is inside the scenario's folder or a sibling of it, else
+    absolute (design section 13.2)."""
+    folder = Path(folder).resolve()
+    if scenario_path is None:
+        return folder.as_posix()
+    home = Path(scenario_path).resolve().parent
+    if folder.is_relative_to(home):
+        return folder.relative_to(home).as_posix() or "."
+    if home.parent != home and folder.is_relative_to(home.parent):  # a sibling of the scenario's folder
+        return PurePosixPath("..", folder.relative_to(home.parent).as_posix()).as_posix()
+    return folder.as_posix()
+
+
+# -- reading and writing ---------------------------------------------------
+
+_DEFAULT_SOURCE = SourceConfig(folder="")
+_DEFAULT_CASE = CaseConfig(id="", kind="bench", duration_s=1.0)
+_DEFAULT_SEGMENT = SegmentConfig(signal="", kind="hold")
+
+
+def from_dict(data, where: str, record, records, fields_of) -> FirmwareConfig:
+    """The section read from its JSON object, with the scenario loader's
+    record builders (so every structural error reads the same)."""
+    data = fields_of(data, where)
+    projects = []
+    items = data.pop("projects", [])
+    if not isinstance(items, list):
+        from .base import _StructureError
+
+        raise _StructureError(f"{where}.projects must be a list ([...])")
+    for k, item in enumerate(items):
+        projects.append(_project(item, f"{where}.projects[{k}]", record, records, fields_of))
+    data["projects"] = projects
+    return record(FirmwareConfig, data, where)
+
+
+def _project(item, here: str, record, records, fields_of) -> FirmwareProject:
+    from .base import _StructureError
+
+    item = fields_of(item, here)
+    for name in ("interface", "source"):
+        if name not in item:
+            raise _StructureError(f"{here}: missing field {name!r}")
+    item["interface"] = record(InterfaceRef, item["interface"], f"{here}.interface")
+    source = fields_of(item["source"], f"{here}.source")
+    source["entry"] = record(EntryConfig, source.get("entry") or {}, f"{here}.source.entry")
+    item["source"] = record(SourceConfig, source, f"{here}.source")
+    cases = []
+    case_items = item.pop("cases", [])
+    if not isinstance(case_items, list):
+        raise _StructureError(f"{here}.cases must be a list ([...])")
+    for c, case in enumerate(case_items):
+        where = f"{here}.cases[{c}]"
+        case = fields_of(case, where)
+        case["criteria"] = records(CriterionConfig, case.pop("criteria", []), f"{where}.criteria")
+        case["profile"] = records(SegmentConfig, case.pop("profile", []), f"{where}.profile")
+        case["dispersions"] = records(DispersionSpec, case.pop("dispersions", []), f"{where}.dispersions")
+        cases.append(record(CaseConfig, case, where))
+    item["cases"] = cases
+    if item.get("last_build") is not None:
+        item["last_build"] = record(LastBuild, item["last_build"], f"{here}.last_build")
+    return record(FirmwareProject, item, here)
+
+
+def _drop_defaults(item: dict, defaults: dict, keep: tuple[str, ...] = ()) -> dict:
+    return {k: v for k, v in item.items() if k in keep or k not in defaults or v != defaults[k]}
+
+
+def compact(section: dict) -> dict:
+    """The saved form of a section (``dataclasses.asdict``): values left at
+    their defaults, plant values equal to the motor drive's defaults, and
+    an unset last build left out (design section 13.2)."""
+    from dataclasses import asdict
+
+    from ..fil.plants.wheel_drive import DriveParameters
+
+    plant_defaults = asdict(DriveParameters())
+    source_defaults = asdict(_DEFAULT_SOURCE)
+    case_defaults = asdict(_DEFAULT_CASE)
+    segment_defaults = asdict(_DEFAULT_SEGMENT)
+    out_projects = []
+    for project in section["projects"]:
+        project = dict(project)
+        source = dict(project["source"])
+        entry = _drop_defaults(source.pop("entry"), {"init": "", "reset": "", "step": ""})
+        source = _drop_defaults(source, source_defaults, keep=("folder",))
+        if entry:
+            source["entry"] = entry
+        project["source"] = source
+        project["plant"] = {k: v for k, v in project["plant"].items() if plant_defaults.get(k) != v}
+        cases = []
+        for case in project["cases"]:
+            case = dict(case)
+            case["criteria"] = [_drop_defaults(c, {"unit": "", "scale": "", "window": None, "options": {}})
+                                for c in case["criteria"]]
+            case["profile"] = [_drop_defaults(s, segment_defaults, keep=("signal", "kind")) for s in case["profile"]]
+            case["dispersions"] = [_drop_defaults(d, {"std_deviation": None, "bounds": None})
+                                   for d in case["dispersions"]]
+            cases.append(_drop_defaults(case, case_defaults, keep=("id", "kind", "duration_s", "criteria")))
+        project["cases"] = cases
+        project = _drop_defaults(project, {"devices": [], "rate_hz": None, "plant": {}, "cases": [],
+                                           "last_build": None})
+        out_projects.append(project)
+    return {"version": section["version"], "projects": out_projects}
+
+
+# -- references (schema.references) -----------------------------------------
+
+def references(section: FirmwareConfig | None, name: str) -> list[str]:
+    """The paths in the section that name the spacecraft ``name``."""
+    if section is None:
+        return []
+    return [f"firmware.projects[{k}].spacecraft" for k, p in enumerate(section.projects) if p.spacecraft == name]
+
+
+def rename(section: FirmwareConfig | None, old_name: str, new_name: str) -> int:
+    """Renames the spacecraft ``old_name`` in the section; the count."""
+    if section is None:
+        return 0
+    count = 0
+    for project in section.projects:
+        if project.spacecraft == old_name:
+            project.spacecraft = new_name
+            count += 1
+    return count

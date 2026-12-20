@@ -54,6 +54,7 @@ from types import NoneType, UnionType
 
 from . import budgets as _budgets
 from . import command as _command
+from . import firmware as _firmware
 from . import operations as _operations
 from . import scenario as _scenario
 from . import thermal as _thermal
@@ -113,6 +114,11 @@ LIST_ITEMS = {
     ("OperationsConfig", "spacecraft"): "SpacecraftPlanningConfig",
     ("OperationsConfig", "locked"): "LockedActivityConfig",
     ("OperationsConfig", "what_if"): "WhatIfConfig",
+    ("FirmwareConfig", "projects"): "FirmwareProject",
+    ("FirmwareProject", "cases"): "CaseConfig",
+    ("CaseConfig", "criteria"): "CriterionConfig",
+    ("CaseConfig", "profile"): "SegmentConfig",
+    ("CaseConfig", "dispersions"): "DispersionSpec",
 }
 #: A field's fixed choices: the constant of ``schema/scenario.py`` the validation checks it against.
 CHOICES = {
@@ -201,6 +207,16 @@ REFERENCES = {
     ("LockedActivityConfig", "station"): "ground_station",
     ("WhatIfConfig", "station"): "ground_station",
     ("WhatIfConfig", "spacecraft"): "spacecraft",
+    ("FirmwareProject", "spacecraft"): "spacecraft",
+    ("SourceConfig", "c_standard"): "C_STANDARDS",
+    ("SourceConfig", "warnings"): "WARNING_PROFILES",
+    ("CaseConfig", "kind"): "CASE_KINDS",
+    ("CaseConfig", "between_runs"): "BETWEEN_RUNS",
+    ("SegmentConfig", "kind"): "SEGMENT_KINDS",
+    ("SegmentConfig", "scale"): "SCALES",
+    ("CriterionConfig", "metric"): "METRICS",
+    ("CriterionConfig", "comparator"): "COMPARATORS",
+    ("DispersionSpec", "kind"): "DISPERSION_KINDS",
 }
 
 
@@ -208,14 +224,14 @@ def record(name: str) -> type | None:
     """The record class ``name`` of ``schema/scenario.py`` (or
     ``schema/command.py``'s ``Command``), or None."""
     cls = (getattr(_scenario, name, None) or getattr(_command, name, None) or getattr(_thermal, name, None)
-           or getattr(_budgets, name, None) or getattr(_operations, name, None))
+           or getattr(_budgets, name, None) or getattr(_operations, name, None) or getattr(_firmware, name, None))
     return cls if isinstance(cls, type) and dataclasses.is_dataclass(cls) else None
 
 
 def constant(name: str):
     """The constant ``name`` of ``schema/scenario.py`` or ``schema/command.py``."""
     return (getattr(_scenario, name, None) or getattr(_command, name, None) or getattr(_thermal, name, None)
-            or getattr(_budgets, name, None) or getattr(_operations, name, ()))
+            or getattr(_budgets, name, None) or getattr(_operations, name, None) or getattr(_firmware, name, ()))
 
 
 @cache

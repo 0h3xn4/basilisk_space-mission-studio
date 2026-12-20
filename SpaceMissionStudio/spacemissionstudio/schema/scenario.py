@@ -77,6 +77,7 @@ from .base import (CURRENT_SCHEMA_VERSION, MAX_NAME_CHARS, ScenarioValidationErr
                    _prefixed, _require, name_error, problem_text)
 from .epochs import parse_epoch_utc
 from . import budgets as budgets_schema
+from . import firmware as firmware_schema
 from . import operations as operations_schema
 from . import thermal as thermal_schema
 from .budgets import BudgetsConfig
@@ -2978,6 +2979,12 @@ class Scenario:
     # Doppler, line of sight, margin and data volume, evaluated after the
     # run (engine.links). Written only when there is one.
     links: list = field(default_factory=list)  # list[LinkConfig]
+    # The firmware projects of the firmware-in-the-loop bench
+    # (schema.firmware.FirmwareConfig; schema 17, decision FS-1): device
+    # firmware and the attitude flight software with their sources,
+    # plants and test cases. None, as every scenario before it, and then
+    # not written.
+    firmware: firmware_schema.FirmwareConfig | None = None
 
     def _validate_small_body(self) -> None:
         """Checks for a run around a small body (``SMALL_BODY_CENTRAL_BODIES``)."""
@@ -3378,6 +3385,9 @@ class Scenario:
         if self.operations is not None:
             _require(isinstance(self.operations, operations_schema.OperationsConfig), "operations must be an object")
             self.operations.validate(self)
+        if self.firmware is not None:
+            _require(isinstance(self.firmware, firmware_schema.FirmwareConfig), "firmware must be an object")
+            self.firmware.validate(self)
         validate_links(self.links, [sc.name for sc in self.spacecraft], gs_names,
                        [body for body in self.gravity.third_body_perturbers if body != self.gravity.central_body],
                        SUPPORTED_CENTRAL_BODIES)  # each has a radius in constants (tests/test_links.py)
@@ -3478,6 +3488,10 @@ class Scenario:
             del data["operations"]
         else:
             data["operations"] = operations_schema.compact(data["operations"])
+        if data["firmware"] is None:  # the same (schema 17, decision FS-1)
+            del data["firmware"]
+        else:
+            data["firmware"] = firmware_schema.compact(data["firmware"])
         for sc in data["spacecraft"]:  # a mass properties file's path: written only when recorded (Phase 8c)
             _drop_unset_libration_fields(sc["orbit"])
             _compact_solar_arrays(sc)
@@ -3588,6 +3602,8 @@ class Scenario:
         if data.get("operations") is not None:
             data["operations"] = operations_schema.from_dict(data["operations"], "operations", _record, _records,
                                                              _fields_of)
+        if data.get("firmware") is not None:
+            data["firmware"] = firmware_schema.from_dict(data["firmware"], "firmware", _record, _records, _fields_of)
 
         data.update(gravity=gravity, sim_settings=sim_settings, space_weather=space_weather,
                     ground_stations=ground_stations, spacecraft=spacecraft, monte_carlo=monte_carlo,

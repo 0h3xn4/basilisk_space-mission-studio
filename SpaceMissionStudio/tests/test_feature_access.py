@@ -45,6 +45,14 @@ _WITHOUT_FORM = {
     ("NavigationErrorConfig", "sun_step_deg"), ("NavigationErrorConfig", "sun_bound_deg"),
     ("NavigationErrorConfig", "position_step_m"), ("NavigationErrorConfig", "position_bound_m"),
     ("NavigationErrorConfig", "velocity_step_m_s"), ("NavigationErrorConfig", "velocity_bound_m_s"),
+    # The firmware projects (schema 17): the Firmware tab comes with backlog item FIL-09. Only the fields whose
+    # names no GUI code uses yet are here; the page names the whole section.
+    ("FirmwareConfig", "projects"), ("FirmwareProject", "plant"), ("FirmwareProject", "last_build"),
+    ("SourceConfig", "c_standard"), ("SourceConfig", "defines"), ("SourceConfig", "exclude"),
+    ("SourceConfig", "extra_flags"), ("SourceConfig", "include_dirs"), ("SourceConfig", "warnings_as_errors"),
+    ("CaseConfig", "between_runs"), ("CaseConfig", "criteria"), ("CaseConfig", "initial_speed"),
+    ("CaseConfig", "initial_speed_scale"), ("CriterionConfig", "comparator"), ("CriterionConfig", "metric"),
+    ("SegmentConfig", "phase_deg"), ("SegmentConfig", "start_value"), ("LastBuild", "program_sha256"),
 }
 
 

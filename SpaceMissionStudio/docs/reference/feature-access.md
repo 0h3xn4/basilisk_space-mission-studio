@@ -434,8 +434,8 @@ In the app, the file dialogs do the work of the other `--out` and
 of the scenario file through its widget, as a user does. Then it reads
 the scenario back as Save does.
 
-The file has 680 fields. 577 pass the test. 27 always hold a record and
-pass through that record's fields. 76 are on this list, with their
+The file has 824 fields. 633 pass the test. 30 always hold a record and
+pass through that record's fields. 161 are on this list, with their
 reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 
 | Field | Why the strict test does not change it in a form | Status |
@@ -461,6 +461,7 @@ reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 | `momentum_dumping`, `magnetic_momentum_management` | The tick works, but the validation ties each to the actuators: no template lets the tick alone validate | OK |
 | `kind` of a thermal conductor, `source` of a dissipation, `parts` of a node | The cell offers the values, but each change needs a second cell first | OK |
 | `locked[]` of the operations section (8 fields) | A plan product: Run › Plan locks and unlocks (decision FA-19) | OK |
+| `firmware` and each field of its `projects` (schema 17): among them `plant`, `last_build` (`program_sha256`), `source` (`c_standard`, `defines`, `exclude`, `extra_flags`, `include_dirs`, `warnings_as_errors`) and `cases` (`between_runs`, `initial_speed`, `initial_speed_scale`, `criteria` with `metric` and `comparator`, `profile` with `start_value` and `phase_deg`) | The Firmware tab comes in a later slice; until then the scenario file holds the projects | Backlog: FIL-09, the Firmware tab |
 | `navigation_error.*_step_*`, `*_bound_*` | Only for the names check of `tests/test_feature_access.py`: the Navigation error group makes its fields from the channel list, so the names are not in the code. The strict test changes each one | OK |
 
 ## What the tests check
