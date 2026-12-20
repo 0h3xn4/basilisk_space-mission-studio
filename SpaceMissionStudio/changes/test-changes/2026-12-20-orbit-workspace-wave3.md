@@ -22,3 +22,9 @@ before.
   is `..._and_its_pages`: the list has the seven pages, and Results
   has its Plots and Events nodes.
 - `test_form_grid.py`: the docstrings name Orbit › Lifetime and disposal.
+- `test_workspace.py::test_the_areas_and_what_they_hold` (Run's
+  tabs) and `test_show_view_selects_every_level`: End of Life is no
+  longer a Run tab; show_view reaches the lifetime page in the Orbit
+  area.
+- `test_attitude_workspace.py::test_the_attitude_area_is_on_the_rail_with_its_pages_and_budgets_has_no_pointing_tab`:
+  Budgets has Power only (Propellant moved to Orbit, ORB-6).
