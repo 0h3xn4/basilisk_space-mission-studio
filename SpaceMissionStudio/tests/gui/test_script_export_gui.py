@@ -88,6 +88,7 @@ def test_the_script_commands_are_in_the_file_menu_and_the_palette(window):
 
 
 def test_export_script_writes_what_export_script_writes(window, qtbot, tmp_path, reported):
+    """Export script writes what export script writes."""
     path = _opened(window, tmp_path)
     out = tmp_path / "out" / "s.py"
     out.parent.mkdir()
@@ -135,6 +136,7 @@ def test_import_shows_the_differences_and_apply_is_one_undoable_edit(window, qtb
 
 
 def test_cancel_changes_nothing(window, qtbot, tmp_path):
+    """Cancel changes nothing."""
     path = _opened(window, tmp_path)
     from spacemissionstudio.schema import load_scenario
 
@@ -150,6 +152,7 @@ def test_cancel_changes_nothing(window, qtbot, tmp_path):
 
 
 def test_a_script_with_no_difference_says_so_and_opens_nothing(window, qtbot, tmp_path, reported):
+    """A script with no difference says so and opens nothing."""
     path = _opened(window, tmp_path)
     from spacemissionstudio.schema import load_scenario
 
@@ -163,6 +166,7 @@ def test_a_script_with_no_difference_says_so_and_opens_nothing(window, qtbot, tm
 
 
 def test_a_script_edited_outside_its_blocks_is_refused_with_the_reason(window, qtbot, tmp_path, reported):
+    """A script edited outside its blocks is refused with the reason."""
     path = _opened(window, tmp_path)
     from spacemissionstudio.schema import load_scenario
 
@@ -177,6 +181,7 @@ def test_a_script_edited_outside_its_blocks_is_refused_with_the_reason(window, q
 
 
 def test_parameters_without_a_configuration_file_keep_apply_off(window, qtbot, tmp_path):
+    """Parameters without a configuration file keep apply off."""
     path = _opened(window, tmp_path)
     from spacemissionstudio.schema import load_scenario
 

@@ -1845,6 +1845,7 @@ def _exported(tmp_path, capsys):
 
 
 def test_export_script_writes_a_script_that_import_script_reads_back(tmp_path, capsys):
+    """Export script writes a script that import script reads back."""
     path, script = _exported(tmp_path, capsys)
     assert "# >>> SCENARIO VALUES >>>" in script.read_text(encoding="utf-8")
     before = path.read_bytes()
@@ -1854,6 +1855,7 @@ def test_export_script_writes_a_script_that_import_script_reads_back(tmp_path, c
 
 
 def test_import_script_dry_run_prints_the_differences_and_writes_nothing(tmp_path, capsys):
+    """Import script dry run prints the differences and writes nothing."""
     path, script = _exported(tmp_path, capsys)
     text = script.read_text(encoding="utf-8")
     script.write_text(text.replace('"dry_mass_kg": 100.0', '"dry_mass_kg": 120.0', 1), encoding="utf-8")
@@ -1872,6 +1874,7 @@ def test_import_script_dry_run_prints_the_differences_and_writes_nothing(tmp_pat
 
 
 def test_import_script_refuses_a_script_edited_outside_its_marked_blocks(tmp_path, capsys):
+    """Import script refuses a script edited outside its marked blocks."""
     path, script = _exported(tmp_path, capsys)
     text = script.read_text(encoding="utf-8")
     script.write_text(text.replace("def main(argv=None):", "def main(argv=None):  # mine", 1), encoding="utf-8")
@@ -1887,6 +1890,7 @@ def test_import_script_refuses_a_script_edited_outside_its_marked_blocks(tmp_pat
 
 
 def test_import_script_writes_a_changed_parameter_into_the_configuration_file(tmp_path, capsys):
+    """Import script writes a changed parameter into the configuration file."""
     path = tmp_path / "scenario.json"
     _write_scenario(path, config_file="project.yaml")
     config = tmp_path / "project.yaml"
@@ -1904,6 +1908,7 @@ def test_import_script_writes_a_changed_parameter_into_the_configuration_file(tm
 
 
 def test_import_script_refuses_parameters_without_a_configuration_file(tmp_path, capsys):
+    """Import script refuses parameters without a configuration file."""
     path, script = _exported(tmp_path, capsys)
     text = script.read_text(encoding="utf-8")
     script.write_text(text.replace("PARAMETERS = {}", 'PARAMETERS = {"propellant_budget.cam_count_factor": 2}'),
@@ -1915,6 +1920,7 @@ def test_import_script_refuses_parameters_without_a_configuration_file(tmp_path,
 
 
 def test_export_script_refuses_an_invalid_scenario(tmp_path, capsys):
+    """Export script refuses an invalid scenario."""
     path = tmp_path / "bad.json"
     path.write_text("{}", encoding="utf-8")
     assert cli.main(["export-script", str(path), "--out", str(tmp_path / "s.py")]) == 1

@@ -107,6 +107,7 @@ def test_the_literal_writer_gives_exact_python_literals():
 
 
 def test_a_long_list_is_one_item_per_line():
+    """A long list is one item per line."""
     text = se.literal({"values": [float(i) for i in range(60)]})
     assert text.count("\n") > 60
     assert ast.literal_eval(text)["values"][59] == 59.0
@@ -140,6 +141,7 @@ def test_the_script_runs_the_values_and_writes_the_same_series(tmp_path):
 
 
 def test_a_changed_value_comes_back_with_its_difference():
+    """A changed value comes back with its difference."""
     scenario, text = _script()
     edited = text.replace('"dry_mass_kg": 500.0', '"dry_mass_kg": 450.0', 1)
     result = se.import_values(edited, scenario)
@@ -162,6 +164,7 @@ def test_an_edited_build_line_is_refused():
 
 
 def test_windows_line_ends_are_read_as_the_same_text():
+    """Windows line ends are read as the same text."""
     scenario, text = _script()
     assert se.import_values(text.replace("\n", "\r\n"), scenario).differences == []
 
@@ -184,6 +187,7 @@ def test_the_values_block_holds_only_the_two_literals(change, message):
 
 
 def test_a_file_that_is_not_such_a_script_is_refused():
+    """A file that is not such a script is refused."""
     _scenario, text = _script()
     with pytest.raises(se.ScriptError, match="not a SpaceMissionStudio script"):
         se.read_values("print('hello')\n")
@@ -199,6 +203,7 @@ def test_a_file_that_is_not_such_a_script_is_refused():
 
 
 def test_values_that_are_not_a_valid_scenario_are_refused_naming_the_field():
+    """Values that are not a valid scenario are refused naming the field."""
     scenario, text = _script()
     with pytest.raises(se.ScriptError, match="dry_mass_kg"):
         se.import_values(text.replace('"dry_mass_kg": 500.0', '"dry_mass_kg": -5.0', 1), scenario)
@@ -228,6 +233,7 @@ def test_the_parameters_come_from_the_configuration_and_go_back(tmp_path):
 
 
 def test_the_import_keeps_the_scenario_id_of_the_file_it_goes_into():
+    """The import keeps the scenario id of the file it goes into."""
     scenario, text = _script()
     scenario.scenario_id = "study-a"
     text = se.export(scenario)
@@ -242,6 +248,7 @@ def test_the_import_keeps_the_scenario_id_of_the_file_it_goes_into():
 
 
 def test_each_script_block_is_in_its_own_marked_block_and_comes_back():
+    """Each script block is in its own marked block and comes back."""
     scenario, text = _script(CONTROL_FLOW)
     blocks = se.script_blocks(scenario.to_dict()["mission_sequence"])
     assert blocks
@@ -254,6 +261,7 @@ def test_each_script_block_is_in_its_own_marked_block_and_comes_back():
 
 
 def test_an_edited_script_block_comes_back_to_its_script_block():
+    """An edited script block comes back to its script block."""
     scenario, text = _script(CONTROL_FLOW)
     block = se.script_blocks(scenario.to_dict()["mission_sequence"])[0]
     first = block.code.split("\n")[0]
@@ -275,6 +283,7 @@ def test_code_that_a_raw_string_cannot_hold_still_comes_back_exactly():
 
 
 def test_a_placeholder_without_its_block_is_refused():
+    """A placeholder without its block is refused."""
     scenario, text = _script(CONTROL_FLOW)
     name = se.script_blocks(scenario.to_dict()["mission_sequence"])[0].name
     edited = text.replace(f'"code": "{se.PLACEHOLDER.format(name=name)}"',
@@ -284,6 +293,7 @@ def test_a_placeholder_without_its_block_is_refused():
 
 
 def test_code_written_into_scenario_itself_is_kept():
+    """Code written into scenario itself is kept."""
     scenario, text = _script(CONTROL_FLOW)
     name = se.script_blocks(scenario.to_dict()["mission_sequence"])[0].name
     edited = text.replace(f'"code": "{se.PLACEHOLDER.format(name=name)}"', '"code": "x = 1"', 1)
@@ -291,6 +301,7 @@ def test_code_written_into_scenario_itself_is_kept():
 
 
 def test_a_script_block_holds_only_its_code():
+    """A script block holds only its code."""
     scenario, text = _script(CONTROL_FLOW)
     name = se.script_blocks(scenario.to_dict()["mission_sequence"])[0].name
     line = f'SCRIPT_BLOCKS["{name}"] = '
