@@ -105,8 +105,8 @@ def test_the_budgets_area_follows_results_with_its_four_pages(window):
     Power, Mass and Propellant; the propellant budget moved there from
     Run › Budget (Q3) and Analyses › Budget shows it there."""
     assert [area.id for area in window.shell.page_areas()] == [
-        "home", "scenario", "run", "results", "budgets", "model", "orbit", "attitude", "comms", "thermal", "software", "timeline",
-        "reports", "settings"]
+        "home", "scenario", "run", "results", "budgets", "model", "orbit", "attitude", "power", "comms", "thermal",
+        "software", "timeline", "reports", "settings"]  # Power: workspaces review P-1
     action = window.commands.action("go.budgets")
     assert action.shortcut().toString() == "Ctrl+5"
     assert window.shell.rail.buttons["budgets"].toolTip() == "Budgets (Ctrl+5)"

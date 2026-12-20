@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 222 |
+| OK | 223 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 241 |
+| All | 242 |
 
 The audit fixed these items:
 
@@ -183,6 +183,7 @@ targets from a CSV or GeoJSON file.
 | Remove an equipment item | Tools › Budgets › Remove equipment item (`budgets.remove_item`, `Ctrl+Del`) | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
 | Copy a budget as CSV | Tools › Budgets › Copy as CSV (`budgets.copy_csv`, `Ctrl+Shift+C`) | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
 | Power budget per system mode | **Budgets › Power** | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
+| The power area: each spacecraft's power, the power modes, the power budget | Go › Go to Power (`go.power`, `Ctrl+Shift+4`) › Overview, Power modes, Power budget | [Budgets](../user-manual/budgets.md#the-power-area) | `tests/gui/test_power_workspace.py` | OK |
 | Mass budget | **Budgets › Mass** | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
 | Add a pointing budget | Tools › Pointing Budget › Add pointing budget (`budgets.pointing.add_budget`) | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_feature_access_gui.py::test_the_pointing_commands_show_the_page_and_act` | Fixed (FA-2) |
 | Add a pointing requirement | Tools › Pointing Budget › Add pointing requirement (`budgets.pointing.add_requirement`, `Ctrl+Shift+E`) | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_feature_access_gui.py::test_the_pointing_commands_show_the_page_and_act` | Fixed (FA-2) |
