@@ -181,9 +181,19 @@ the list.
 | **Display › Orthographic** | Parallel lines stay parallel: use it to check alignment and gaps |
 | **Display › Wireframe** | Shows the edges of each part over faint faces, so you can see parts inside other parts |
 | **Display › Facet normals** | Shows an arrow out of each facet that drag and sunlight push on. An arrow that points into the spacecraft shows a part that faces the wrong way |
+| **Tools › Part labels** (key L) | Shows the name of each part above it |
+| **Tools › Grid** (key G) | Shows lines in the body x-y plane through B. The spacing (1, 2 or 5 times a power of ten) shows at a corner |
+| **Tools › Section › Cut across x, y or z** | Cuts all parts at a plane across that body axis, and outlines the cut. **Section at** under the buttons moves the plane. **Keep the other side** shows the other half. **No section** shows the full model again. The section changes only the view: the facets, the mass and the results stay those of the full model |
+| **Tools › Move and turn handles** (key H) | Shows arrows and rings on the selected part. Click an arrow to move the part along that body axis by **Move step**. Click the **+** or **−** dot on a ring to turn the part about that body axis by **Turn step**. Each click is one step that **Undo** reverses |
+| **Tools › Larger view** (key M) | The view takes the full window. Do it again to show the parts list, the form and the tabs again |
 
 The keys work after you click in the view. A hidden part that you select
-shows as a dashed box.
+shows as a dashed box. The handles show only on the deployed model: while
+the **Stowed** tab shows the stowed model, they do not show.
+
+A new part starts at 0 kg, and its row in the parts list shows **needs a
+mass** until you give it a mass or untick **Counts toward the
+spacecraft's mass**.
 
 ## Import a mesh file
 

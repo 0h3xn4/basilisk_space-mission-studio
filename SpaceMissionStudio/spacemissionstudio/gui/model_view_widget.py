@@ -29,7 +29,15 @@ standard views along the body axes and an isometric one (keys 1 to 7),
 **Fit** (key F: the whole model in view, in the same direction) and the
 **Display** menu: an orthographic projection, a wireframe of each part's
 edges and the outward normals of the facets drag and solar radiation
-pressure act on. The keys work while the view has the focus.
+pressure act on. The keys work while the view has the focus. The
+**Tools** menu (the rest of slice S4) adds part labels (key L), a grid
+in the body x-y plane (G), a section along a body axis that cuts the
+parts at a plane the user moves, and move and turn handles on the
+selected part (H): a click on a handle emits
+:attr:`ModelViewWidget.handle_clicked` with what it does ("move +x",
+"turn -z"), and the model editor moves or turns the part by the step the
+row under the bar sets. **Larger view** (M) asks the editor to give the
+view its whole window (:attr:`ModelViewWidget.larger_view_toggled`).
 A click on a part emits :attr:`ModelViewWidget.part_picked` with its
 name; the model editor selects it. On a temperature map, a click on an
 element emits :attr:`ModelViewWidget.element_picked` with its index
@@ -54,16 +62,17 @@ from pathlib import Path
 import numpy as np
 import plotly.graph_objects as go
 from PySide6.QtCore import QSignalBlocker, Qt, QUrl, Signal
-from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 
 from .. import temp_folders
 from . import webengine_setup  # sets the Chromium flags, before QtWebEngine is imported
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWidgets import QMenu, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QMenu, QToolButton, QVBoxLayout, QWidget
 
 from .background_threads import wait_for_pandas
 from .flow_layout import FlowLayout
 from .model_worker import BACKGROUND_TRIANGLES, SerialWorker, triangle_count
+from .widgets import precise_spin
 from .results_widget import _plotlyjs_path
 from .theme import SPACE, TOKENS, on_change, set_role
 from .theme.palettes import AXIS_COLOURS
@@ -90,9 +99,19 @@ _NORMAL_HEAD = 0.3  # [-] the arrow head's length, as a fraction of the arrow's
 _WIREFRAME_OPACITY = 0.12  # [-] a part's faces in the wireframe (kept, so a click still picks the part)
 _FEATURE_ANGLE_DEG = 1.0  # [deg] two triangles meeting at a smaller angle are one flat face: no edge drawn
 
+# The Tools menu (S4): handles, grid and labels.
+_HANDLE_GAP = 0.12  # [-] between a part's box and its move handle, as a fraction of the model's largest size
+_HANDLE_LENGTH = 0.1  # [-] a move handle's cone, as a fraction of the model's largest size
+_HANDLE_HALF_ANGLE_DEG = 20.0  # [deg]
+_TURN_RING_SEGMENTS = 48  # [-] around a turn handle's ring
+_GRID_LINES = 10  # [-] about this many grid lines across the model
+_LABEL_LIFT = 0.04  # [-] a part's label above its box, as a fraction of the model's largest size
+HANDLES = tuple(f"{what} {sign}{axis}" for what in ("move", "turn") for axis in "xyz" for sign in "+-")
+
 PICK_MESSAGE = "spacemissionstudio-pick:"
 CAMERA_MESSAGE = "spacemissionstudio-camera:"
 ELEMENT_MESSAGE = "spacemissionstudio-element:"  # a click on a temperature map: the vertex clicked (S4)
+HANDLE_MESSAGE = "spacemissionstudio-handle:"  # a click on a move or turn handle: one of HANDLES
 
 # The standard views: (from, up) in the body frame; the camera looks from "from" towards the model's
 # centre. The six along the body axes, then the isometric one (Plotly's own starting direction).
@@ -274,6 +293,106 @@ def _normal_traces(faces, length_m: float) -> list:
     return traces
 
 
+def nice_step(size_m: float, lines: int = _GRID_LINES) -> float:
+    """A grid spacing of 1, 2 or 5 times a power of ten that gives about
+    ``lines`` lines across ``size_m``."""
+    raw = max(float(size_m), 1e-6) / max(lines, 1)
+    power = 10.0 ** np.floor(np.log10(raw))
+    return float(next(m for m in (1.0, 2.0, 5.0, 10.0) if m * power >= raw * 0.999) * power)
+
+
+def _grid_traces(box, size_m: float) -> list:
+    """Lines every :func:`nice_step` in the body x-y plane (z = 0, through
+    point B) over the model's box and one step beyond, and the spacing as a
+    label at its corner."""
+    step = nice_step(size_m)
+    low = np.floor((box[0][:2] if box is not None else np.array([-0.5, -0.5])) / step) * step - step
+    high = np.ceil((box[1][:2] if box is not None else np.array([0.5, 0.5])) / step) * step + step
+    xs = np.arange(low[0], high[0] + 0.5 * step, step)
+    ys = np.arange(low[1], high[1] + 0.5 * step, step)
+    segments = [[[x, low[1], 0.0], [x, high[1], 0.0]] for x in xs] + [[[low[0], y, 0.0], [high[0], y, 0.0]] for y in ys]
+    x, y, z = _segments_xyz(np.asarray(segments, dtype=float))
+    color = TOKENS["text.secondary"]
+    return [go.Scatter3d(x=x, y=y, z=z, mode="lines", name="grid", line={"color": color, "width": 1},
+                         opacity=0.5, hoverinfo="skip"),
+            go.Scatter3d(x=[high[0]], y=[low[1]], z=[0.0], mode="text", name="grid spacing",
+                         text=[f"grid {step:g} m"], textposition="bottom left", textfont={"color": color},
+                         hoverinfo="skip")]
+
+
+def _label_trace(derived) -> list:
+    """Each shown part's name above the middle of its box."""
+    x, y, z, text = [], [], [], []
+    box = derived.bounds()
+    lift = _LABEL_LIFT * (float(np.max(box[1] - box[0])) if box is not None else 1.0)  # [m]
+    for part in derived.parts:
+        if not part.visible or part.mesh is None or len(part.mesh.triangles) == 0:
+            continue
+        low, high = part.mesh.vertices.min(axis=0), part.mesh.vertices.max(axis=0)
+        x.append(0.5 * (low[0] + high[0]))
+        y.append(0.5 * (low[1] + high[1]))
+        z.append(high[2] + lift)
+        text.append(part.name)
+    if not text:
+        return []
+    return [go.Scatter3d(x=x, y=y, z=z, mode="text", name="part labels", text=text, textposition="top center",
+                         textfont={"color": TOKENS["text.primary"]}, hoverinfo="skip")]
+
+
+def _handle_traces(vertices, size_m: float) -> list:
+    """Move handles (a cone along each body axis, both ways, beyond the
+    part's box) and turn handles (a ring about each body axis with a
+    marker at each end of a quarter of it) on the part whose mesh has
+    ``vertices``. Each cone carries ``meta = {"handle": "move +x"}``,
+    each ring marker ``customdata`` "turn +x" or "turn -x"; a click
+    reports it (:data:`HANDLE_MESSAGE`)."""
+    low, high = vertices.min(axis=0), vertices.max(axis=0)
+    centre = 0.5 * (low + high)
+    half = 0.5 * (high - low)
+    gap, length = _HANDLE_GAP * size_m, _HANDLE_LENGTH * size_m  # [m]
+    traces = []
+    for index, (axis, color) in enumerate(zip("xyz", _AXIS_COLORS)):
+        unit = np.zeros(3)
+        unit[index] = 1.0
+        for sign, word in ((1.0, "+"), (-1.0, "-")):
+            base = centre + sign * (half[index] + gap) * unit
+            v, t = cone_mesh(base + sign * length * unit, -sign * unit, _HANDLE_HALF_ANGLE_DEG, length, segments=12)
+            handle = f"move {word}{axis}"
+            traces.append(go.Mesh3d(x=v[:, 0], y=v[:, 1], z=v[:, 2], i=t[:, 0], j=t[:, 1], k=t[:, 2],
+                                    name=f"handle {handle}", color=color, flatshading=True,
+                                    meta={"handle": handle}, hovertemplate=f"Move along {word}{axis}<extra></extra>"))
+        others = [k for k in range(3) if k != index]
+        radius = float(np.linalg.norm(half[others])) + gap  # [m] the ring clears the part
+        angles = np.linspace(0.0, 2.0 * np.pi, _TURN_RING_SEGMENTS + 1)
+        ring = np.tile(centre, (len(angles), 1))
+        ring[:, others[0]] += radius * np.cos(angles)
+        ring[:, others[1]] += radius * np.sin(angles)
+        traces.append(go.Scatter3d(x=ring[:, 0], y=ring[:, 1], z=ring[:, 2], mode="lines", name=f"turn ring {axis}",
+                                   line={"color": color, "width": 2}, opacity=0.6, hoverinfo="skip"))
+        # A positive turn about +axis takes others[0] towards others[1]: its marker at 45 deg, the other at -45.
+        ends = np.tile(centre, (2, 1))
+        for row, angle in enumerate((np.pi / 4.0, -np.pi / 4.0)):
+            ends[row, others[0]] += radius * np.cos(angle)
+            ends[row, others[1]] += radius * np.sin(angle)
+        traces.append(go.Scatter3d(x=ends[:, 0], y=ends[:, 1], z=ends[:, 2], mode="markers+text",
+                                   name=f"handle turn {axis}", text=["+", "\u2212"], textposition="top center",
+                                   customdata=[f"turn +{axis}", f"turn -{axis}"], textfont={"color": color},
+                                   marker={"size": 5, "color": color, "symbol": "circle"},
+                                   hovertemplate=f"Turn about {axis} (%{{text}})<extra></extra>"))
+    return traces
+
+
+def _sectioned(vertices, triangles, section):
+    """``(vertices, triangles, outline)`` of a mesh cut by ``section``
+    (``(axis, offset_m, keep_above)``, or None for the whole mesh)."""
+    if section is None:
+        return vertices, triangles, None
+    from ..model3d.section import clip
+
+    cut = clip(vertices, triangles, *section)
+    return cut.vertices, cut.triangles, cut.outline
+
+
 TEMPERATURE_SCALE = "Plasma"  # cold blue to hot yellow, sequential and perceptually uniform (theme.palettes, UXP-6)
 _NO_TEMPERATURE_COLOR = "rgb(160,160,160)"  # a part in no thermal node
 
@@ -290,7 +409,8 @@ def temperature_color(value_c: float, low_c: float, high_c: float) -> str:
 def model_figure(derived, selected: str | None = None, items=(), highlight: str | None = None,
                  temperatures: dict | None = None, *, camera: dict | None = None, orthographic: bool = False,
                  wireframe: bool = False, normals: bool = False, revision: int = 0,
-                 measurement=None) -> go.Figure:
+                 measurement=None, labels: bool = False, grid: bool = False, section: tuple | None = None,
+                 handles: bool = False) -> go.Figure:
     """The figure for a :class:`~spacemissionstudio.model3d.model.DerivedModel`:
     one ``Mesh3d`` per visible part (named after it), the body axes at B and
     the center of mass. With a part ``selected``, the others are faded.
@@ -311,7 +431,13 @@ def model_figure(derived, selected: str | None = None, items=(), highlight: str 
 
     ``measurement`` (a :class:`~spacemissionstudio.model3d.measure.Distance`,
     review slice S6) draws the shortest distance as a dashed line between
-    its two closest points, labelled with the distance."""
+    its two closest points, labelled with the distance.
+
+    The Tools menu (the rest of S4): ``labels`` names each shown part,
+    ``grid`` draws :func:`_grid_traces`, ``section`` (``(axis, offset_m,
+    keep_above)``, :func:`model3d.section.clip`) cuts every part at the
+    plane and outlines the cut, and ``handles`` puts the move and turn
+    handles on the ``selected`` part when it is shown."""
     wait_for_pandas()  # plotly reads pandas; a batch's worker may be importing it (SRelD K-44)
     traces = []
     low = min(temperatures.values()) if temperatures else 0.0
@@ -320,6 +446,14 @@ def model_figure(derived, selected: str | None = None, items=(), highlight: str 
         if part.mesh is None or len(part.mesh.triangles) == 0:
             continue
         v, t = part.mesh.vertices, part.mesh.triangles
+        if part.visible and section is not None:
+            v, t, outline = _sectioned(v, t, section)
+            if len(outline):
+                x, y, z = _segments_xyz(outline)
+                traces.append(go.Scatter3d(x=x, y=y, z=z, mode="lines", name=f"{part.name} section",
+                                           line={"color": TOKENS["text.primary"], "width": 3}, hoverinfo="skip"))
+            if len(t) == 0:
+                continue
         if not part.visible:
             if part.name == selected:  # selected but hidden: its outline, so the selection shows (ME-08)
                 x, y, z = _segments_xyz(_box_edges(v.min(axis=0), v.max(axis=0)))
@@ -366,6 +500,14 @@ def model_figure(derived, selected: str | None = None, items=(), highlight: str 
                                hoverinfo="skip"))
     if normals:
         traces += _normal_traces(derived.faces, _NORMAL_LENGTH * max(size, 0.1))
+    if grid:
+        traces += _grid_traces(box, max(size, 0.1))
+    if labels:
+        traces += _label_trace(derived)
+    chosen_part = next((p for p in derived.parts if p.name == selected and p.visible and p.mesh is not None
+                        and len(p.mesh.triangles)), None) if handles else None
+    if chosen_part is not None:
+        traces += _handle_traces(chosen_part.mesh.vertices, max(size, 0.1))
     traces += _item_traces(items, highlight, _CONE_LENGTH * max(size, 0.1))
     if measurement is not None:
         a, b = measurement.point_a, measurement.point_b
@@ -410,7 +552,7 @@ def parse_message(title: str) -> tuple[str, object] | None:
     :data:`ELEMENT_MESSAGE`, JSON, ``|``, a counter), or ``None`` for any
     other title."""
     message = title.rpartition("|")[0]
-    for prefix in (PICK_MESSAGE, CAMERA_MESSAGE, ELEMENT_MESSAGE):
+    for prefix in (PICK_MESSAGE, CAMERA_MESSAGE, ELEMENT_MESSAGE, HANDLE_MESSAGE):
         if message.startswith(prefix):
             try:
                 return prefix, json.loads(message[len(prefix):])
@@ -426,25 +568,35 @@ class ModelViewWidget(QWidget):
     clicked in the view."""
 
     part_picked = Signal(str)
+    # A click on a move or turn handle of the selected part: one of HANDLES ("move +x", "turn -z"), S4.
+    handle_clicked = Signal(str)
+    # Larger view (M) switched: the editor gives the view its whole window, or takes the room back (S4).
+    larger_view_toggled = Signal(bool)
     # A click on an element of a temperature map (show_temperature_map): the element's index in its map.
     element_picked = Signal(int)
     # A figure built in the worker is shown (or could not be built): :attr:`drawing` is False again.
     drawn = Signal()
 
-    def __init__(self, parent: QWidget | None = None):
+    def __init__(self, parent: QWidget | None = None, editing: bool = False):
+        """``editing``: the model editor's view, with the move and turn
+        handles and Larger view in its Tools menu."""
         super().__init__(parent)
+        self._editing = bool(editing)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(SPACE["xs"])
         self._camera: dict | None = None  # the view shown: the last one asked for or turned to
         self._revision = 0
         self._orthographic = self._wireframe = self._normals = False
+        self._labels = self._grid = self._handles = False
+        self._section: tuple | None = None  # (axis, offset_m, keep_above) while a section is shown
         # The bar wraps onto a second line rather than hold the editor wider than the screen at UI scale
         # 150 % (audit 2026-12 VC-01: 476 px of buttons on one line).
         self.view_bar = QWidget()
         self.view_bar.setObjectName("modelViewBar")
         self._build_bar(FlowLayout(self.view_bar, spacing=SPACE["xs"]))
         layout.addWidget(self.view_bar)
+        layout.addWidget(self._build_tool_row())
         webengine_setup.guard_profile()  # the app's own pages only (network.md)
         self.web_view = QWebEngineView()
         layout.addWidget(self.web_view, 1)
@@ -466,6 +618,8 @@ class ModelViewWidget(QWidget):
         self._temperatures: dict | None = None
         self._map: tuple | None = None  # (TemperatureMap, options) while a banded temperature map is shown
         self._measurement = None  # a model3d.measure.Distance drawn in the view (S6)
+        # The handles move the deployed model's parts: the model editor turns them off while the stowed one shows.
+        self.handles_allowed = True
         on_change(self._on_theme_changed)
 
     # -- the view bar ----------------------------------------------------------------------------------------
@@ -512,6 +666,95 @@ class ModelViewWidget(QWidget):
         self.display_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.display_button.setProperty("tertiary", True)  # a secondary button with room for its arrow (theme/qss.py)
         bar.addWidget(self.display_button)
+        self._build_tools_menu()
+        bar.addWidget(self.tools_button)
+
+    def _build_tools_menu(self) -> None:
+        """The Tools menu (the rest of review slice S4): part labels, grid,
+        section, handles, larger view."""
+        self.labels_action = self._action("Part labels", "Each shown part's name above it", self.set_labels, "L",
+                                          checkable=True)
+        self.grid_action = self._action("Grid", "Lines in the body x-y plane through B, spaced 1, 2 or 5 times a "
+                                        "power of ten", self.set_grid, "G", checkable=True)
+        self.handles_action = self.larger_view_action = None
+        if self._editing:
+            self.handles_action = self._action("Move and turn handles", "Arrows and rings on the selected part: a "
+                                               "click moves or turns it by the step below the bar", self.set_handles,
+                                               "H", checkable=True)
+            self.larger_view_action = self._action("Larger view", "The view takes the whole window; again to bring "
+                                                   "the parts, the form and the tabs back", self.set_larger_view, "M",
+                                                   checkable=True)
+        self.section_menu = QMenu("Section", self)
+        self.section_menu.setToolTipsVisible(True)
+        self.section_actions: dict[str, QAction] = {}
+        group = QActionGroup(self)
+        for key, text in (("", "No section"), ("x", "Cut across x"), ("y", "Cut across y"), ("z", "Cut across z")):
+            action = QAction(text, self)
+            action.setCheckable(True)
+            action.setChecked(key == "")
+            action.setToolTip("The whole model" if not key else
+                              f"Cut every part at a plane normal to {key}_B; the row below the bar moves it")
+            action.triggered.connect(lambda _=False, k=key: self.set_section(k or None))
+            group.addAction(action)
+            self.section_menu.addAction(action)
+            self.section_actions[key] = action
+        self.section_menu.addSeparator()
+        self.flip_section_action = self._action("Keep the other side", "Show the side above the plane instead",
+                                                self._on_flip_section, checkable=True)
+        self.section_menu.addAction(self.flip_section_action)
+        self.tools_menu = QMenu("Tools", self)
+        self.tools_menu.setToolTipsVisible(True)
+        for action in (self.labels_action, self.grid_action):
+            self.tools_menu.addAction(action)
+        self.tools_menu.addMenu(self.section_menu)
+        if self._editing:
+            self.tools_menu.addAction(self.handles_action)
+            self.tools_menu.addSeparator()
+            self.tools_menu.addAction(self.larger_view_action)
+        self.tools_button = QToolButton()
+        self.tools_button.setText("Tools")
+        self.tools_button.setToolTip("Part labels, grid, section, move and turn handles, larger view" if self._editing
+                                     else "Part labels, grid, section")
+        self.tools_button.setAccessibleName("View tools")
+        self.tools_button.setMenu(self.tools_menu)
+        self.tools_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.tools_button.setProperty("tertiary", True)
+
+    def _build_tool_row(self) -> QWidget:
+        """The fields the Tools menu needs, under the bar while they are in
+        use: where the section plane is, and the handles' steps."""
+        self.tool_row = QWidget()
+        self.tool_row.setObjectName("modelViewToolRow")
+        row = QHBoxLayout(self.tool_row)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(SPACE["xs"])
+        self.section_label = QLabel("Section at")
+        self.section_offset = precise_spin(-1000.0, 1000.0, 0.0, decimals=4, step=0.01, suffix=" m")
+        self.section_offset.setAccessibleName("Section plane position")
+        self.section_offset.setToolTip("Where the plane cuts, along its body axis")
+        self.section_offset.valueChanged.connect(self._on_section_moved)
+        self.move_step_label = QLabel("Move step")
+        self.move_step = precise_spin(0.0001, 100.0, 0.05, decimals=4, step=0.01, suffix=" m")  # [m]
+        self.move_step.setAccessibleName("Handle move step")
+        self.move_step.setToolTip("How far one click on a move handle moves the part")
+        self.turn_step_label = QLabel("Turn step")
+        self.turn_step = precise_spin(0.1, 180.0, 15.0, decimals=1, step=5.0, suffix=" deg")  # [deg]
+        self.turn_step.setAccessibleName("Handle turn step")
+        self.turn_step.setToolTip("How far one click on a turn handle turns the part")
+        for widget in (self.section_label, self.section_offset, self.move_step_label, self.move_step,
+                       self.turn_step_label, self.turn_step):
+            row.addWidget(widget)
+        row.addStretch(1)
+        self._show_tool_row()
+        return self.tool_row
+
+    def _show_tool_row(self) -> None:
+        sectioned, handles = self._section is not None, self._handles
+        for widget in (self.section_label, self.section_offset):
+            widget.setVisible(sectioned)
+        for widget in (self.move_step_label, self.move_step, self.turn_step_label, self.turn_step):
+            widget.setVisible(handles)
+        self.tool_row.setVisible(sectioned or handles)
 
     @staticmethod
     def _button(action: QAction, name: str, frameless: bool = False) -> QToolButton:
@@ -553,6 +796,63 @@ class ModelViewWidget(QWidget):
         self._normals = _checked(self.normals_action, on)
         self._redraw()
 
+    def set_labels(self, on: bool) -> None:
+        """Name each shown part in the view (``on``) or not."""
+        self._labels = _checked(self.labels_action, on)
+        self._redraw()
+
+    def set_grid(self, on: bool) -> None:
+        """Draw the grid in the body x-y plane (``on``) or not."""
+        self._grid = _checked(self.grid_action, on)
+        self._redraw()
+
+    def set_handles(self, on: bool) -> None:
+        """Put the move and turn handles on the selected part (``on``) or not."""
+        self._handles = _checked(self.handles_action, on)
+        self._show_tool_row()
+        self._redraw()
+
+    def set_larger_view(self, on: bool) -> None:
+        """Ask for the whole window for the view (``on``) or give it back."""
+        self.larger_view_toggled.emit(_checked(self.larger_view_action, on))
+
+    def set_section(self, axis: str | None, offset_m: float | None = None) -> None:
+        """Cut the parts at the plane normal to body ``axis`` ("x", "y" or
+        "z") at ``offset_m`` (None: the middle of the model along it), or
+        show them whole (``axis`` None)."""
+        if axis is None:
+            self._section = None
+        else:
+            if offset_m is None:
+                box = self._derived.bounds() if self._derived is not None else None
+                index = "xyz".index(axis)
+                offset_m = 0.5 * float(box[0][index] + box[1][index]) if box is not None else 0.0
+            self._section = (axis, float(offset_m), self.flip_section_action.isChecked())
+            blocker = QSignalBlocker(self.section_offset)
+            self.section_offset.setValue(float(offset_m))
+            del blocker
+        _checked(self.section_actions[axis or ""], True)
+        self._show_tool_row()
+        self._redraw()
+
+    def section(self) -> tuple | None:
+        """``(axis, offset_m, keep_above)`` of the section shown, or None."""
+        return self._section
+
+    def handle_steps(self) -> tuple[float, float]:
+        """``(move step in m, turn step in deg)`` of one click on a handle."""
+        return float(self.move_step.value()), float(self.turn_step.value())
+
+    def _on_section_moved(self, value: float) -> None:
+        if self._section is not None:
+            self._section = (self._section[0], float(value), self._section[2])
+            self._redraw()
+
+    def _on_flip_section(self, on: bool) -> None:
+        if self._section is not None:
+            self._section = (self._section[0], self._section[1], bool(on))
+            self._redraw()
+
     def _show_camera(self, camera: dict | None) -> None:
         self._camera = camera
         self._revision += 1  # a new uirevision: Plotly shows this camera, not the one turned to
@@ -585,6 +885,11 @@ class ModelViewWidget(QWidget):
                 "  var trace = ev.points[0].data || {};"
                 "  if (trace.meta && typeof trace.meta.part === 'string') {"
                 f"   send({PICK_MESSAGE!r} + JSON.stringify(trace.meta.part)); }}"
+                "  if (trace.meta && typeof trace.meta.handle === 'string') {"
+                f"   send({HANDLE_MESSAGE!r} + JSON.stringify(trace.meta.handle)); }}"
+                "  var data = ev.points[0].customdata;"
+                "  if (typeof data === 'string' && data.indexOf('turn ') === 0) {"
+                f"   send({HANDLE_MESSAGE!r} + JSON.stringify(data)); }}"
                 "  if (trace.meta && trace.meta.elements && typeof ev.points[0].pointNumber === 'number') {"
                 f"   send({ELEMENT_MESSAGE!r} + JSON.stringify(ev.points[0].pointNumber)); }}"
                 " });"
@@ -610,6 +915,8 @@ class ModelViewWidget(QWidget):
         prefix, payload = message
         if prefix == PICK_MESSAGE and isinstance(payload, str):
             self.part_picked.emit(payload)
+        elif prefix == HANDLE_MESSAGE and payload in HANDLES:
+            self.handle_clicked.emit(payload)
         elif prefix == ELEMENT_MESSAGE and isinstance(payload, int):
             element = self.element_at(payload)
             if element is not None:
@@ -628,7 +935,9 @@ class ModelViewWidget(QWidget):
         self._map = None
         arguments = (derived, selected, self._items, highlight, temperatures)
         options = {"camera": self._camera, "orthographic": self._orthographic, "wireframe": self._wireframe,
-                   "normals": self._normals, "revision": self._revision, "measurement": measurement}
+                   "normals": self._normals, "revision": self._revision, "measurement": measurement,
+                   "labels": self._labels, "grid": self._grid, "section": self._section,
+                   "handles": self._handles and self.handles_allowed}
         if triangle_count(derived) <= BACKGROUND_TRIANGLES:
             self._figure_worker.cancel()  # a detailed model's figure still being built is not wanted now
             figure = model_figure(*arguments, **options)

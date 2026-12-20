@@ -122,13 +122,15 @@ _BACKGROUND_DERIVE_S = 0.05  # [s] design rule 6
 _BACKGROUND_FILE_BYTES = 2_000_000  # [B] about 40 000 triangles of .obj text
 
 # What "Add" puts in: a sensible size and mass to start from.
+# A new part's size and how its mass spreads. It starts at 0 kg (review ME-14: a placeholder shape added for
+# its looks brought 80 kg with it and changed the total at once); its list row and form say it needs a mass.
 _NEW_PARTS = {
-    "box": ({"x": 0.5, "y": 0.5, "z": 0.5}, 10.0, "solid"),  # [m], [kg]
-    "prism": ({"width_across_flats": 1.0, "height": 1.0}, 80.0, "solid"),  # [m], [kg]
-    "cylinder": ({"diameter": 0.3, "height": 0.5}, 5.0, "solid"),  # [m], [kg]
-    "cone": ({"base_diameter": 0.6, "height": 0.25}, 2.0, "shell"),  # [m], [kg]
-    "sphere": ({"diameter": 0.3}, 5.0, "solid"),  # [m], [kg]
-    "panel": ({"width": 1.0, "length": 2.0, "thickness": 0.03}, 6.0, "shell"),  # [m], [kg]
+    "box": ({"x": 0.5, "y": 0.5, "z": 0.5}, "solid"),  # [m]
+    "prism": ({"width_across_flats": 1.0, "height": 1.0}, "solid"),  # [m]
+    "cylinder": ({"diameter": 0.3, "height": 0.5}, "solid"),  # [m]
+    "cone": ({"base_diameter": 0.6, "height": 0.25}, "shell"),  # [m]
+    "sphere": ({"diameter": 0.3}, "solid"),  # [m]
+    "panel": ({"width": 1.0, "length": 2.0, "thickness": 0.03}, "shell"),  # [m]
 }
 _ADD_LABELS = {"box": "Box", "prism": "Prism (octagon; any number of sides)", "cylinder": "Cylinder",
                "cone": "Cone", "sphere": "Sphere", "panel": "Panel (flat plate)"}
@@ -325,9 +327,11 @@ class _ImportOptionsDialog(QDialog):
 
 
 def _part_label(part) -> str:
-    """A part's row in the parts list: its name and shape, its group, and "hidden" when it is not shown."""
+    """A part's row in the parts list: its name and shape, its group, "hidden" when it is not shown and
+    "needs a mass" when it counts toward the mass with 0 kg (review ME-14)."""
     return (f"{part.name}  ({part.shape})" + (f"  in {part.group}" if part.group else "")
-            + ("" if part.visible else "  hidden"))
+            + ("" if part.visible else "  hidden")
+            + ("  needs a mass" if part.counts_toward_mass and part.mass_kg <= 0.0 else ""))
 
 
 def apply_device_mounts(target, devices) -> bool:
@@ -431,10 +435,12 @@ class ModelEditorDialog(QDialog):
         self._form_area.setWidgetResizable(True)
         self._form_area.setMinimumWidth(460)
         splitter.addWidget(self._form_area)
-        self.view = ModelViewWidget()
+        self.view = ModelViewWidget(editing=True)
         splitter.addWidget(self.view)
         splitter.setStretchFactor(2, 1)
-        splitter.setSizes([230, 480, 570])
+        # The view has the most room (review S4: a larger default view share); the form scrolls.
+        splitter.setSizes([210, 460, 610])
+        self._parts_split = splitter
 
         vertical = QSplitter(Qt.Orientation.Vertical)
         vertical.addWidget(splitter)
@@ -445,6 +451,8 @@ class ModelEditorDialog(QDialog):
         vertical.setStretchFactor(0, 1)
         vertical.setStretchFactor(1, 0)
         outer.addWidget(vertical)
+        self._larger_view = False  # the 3D view has the whole window (S4)
+        self._tabs_wanted = True  # the bottom tabs are shown when the view gives the room back
 
         self.messages = NoteList("warning")  # each problem on its own row
         outer.addWidget(self.messages)
@@ -550,7 +558,23 @@ class ModelEditorDialog(QDialog):
     def set_tabs_shown(self, shown: bool) -> None:
         """Embedded, on the Parts page: the bottom tabs out of the way, so
         the parts, the form and the view have the height."""
-        self.bottom_tabs.setVisible(shown)
+        self._tabs_wanted = bool(shown)
+        self.bottom_tabs.setVisible(shown and not self._larger_view)
+
+    def set_larger_view(self, on: bool) -> None:
+        """The 3D view takes the whole window (``on``: the parts list, the
+        form and the bottom tabs out of the way), or gives the room back
+        (the view's Tools › Larger view, key M; review S4)."""
+        self._larger_view = bool(on)
+        self._parts_split.widget(0).setVisible(not on)
+        self._form_area.setVisible(not on)
+        self.bottom_tabs.setVisible(not on and self._tabs_wanted)
+        if self.view.larger_view_action is not None and self.view.larger_view_action.isChecked() != on:
+            self.view.set_larger_view(on)
+
+    def larger_view(self) -> bool:
+        """Whether the 3D view has the whole window (:meth:`set_larger_view`)."""
+        return self._larger_view
 
     def _build_page_buttons(self) -> QWidget:
         """OK and Cancel of the embedded editor (:meth:`embed`), and Open in
@@ -852,6 +876,12 @@ class ModelEditorDialog(QDialog):
         drawn = getattr(self.view, "drawn", None)  # a detailed model's figure, built in a worker (ME-10)
         if drawn is not None:
             drawn.connect(self._show_busy)
+        handle = getattr(self.view, "handle_clicked", None)  # the move and turn handles (S4)
+        if handle is not None:
+            handle.connect(self.use_handle)
+        larger = getattr(self.view, "larger_view_toggled", None)
+        if larger is not None:
+            larger.connect(self.set_larger_view)
 
     def selected_part(self) -> ModelPartConfig | None:
         row = self.parts_list.currentRow()
@@ -859,9 +889,9 @@ class ModelEditorDialog(QDialog):
 
     def add_part(self, shape: str) -> ModelPartConfig:
         """Add a new part of ``shape`` (a simple shape) and select it."""
-        dims, mass, distribution = _NEW_PARTS[shape]
+        dims, distribution = _NEW_PARTS[shape]
         part = ModelPartConfig(name=unique_name(shape, [p.name for p in self._model.parts]), shape=shape,
-                               dimensions_m=dict(dims), mass_kg=mass, distribution=distribution)
+                               dimensions_m=dict(dims), mass_kg=0.0, distribution=distribution)
         self._model.parts.append(part)
         self._refresh_parts_list()
         self.parts_list.setCurrentRow(len(self._model.parts) - 1)
@@ -1192,7 +1222,7 @@ class ModelEditorDialog(QDialog):
         mass_group = QGroupBox("Mass")
         mass_form = QFormLayout(mass_group)
         w["mass_kg"] = _spin(0.0, 1.0e6, float(part.mass_kg), step=1.0, suffix=" kg")
-        w["mass_kg"].valueChanged.connect(lambda v: self._set("mass_kg", float(v)))
+        w["mass_kg"].valueChanged.connect(lambda v: self._set_and_relabel("mass_kg", float(v)))
         w["mass_from_density"] = QPushButton("From density")
         own_tooltip(w["mass_from_density"], "Material density times the part's volume (a solid part with a material "
                                             "that has a density).")
@@ -1214,7 +1244,7 @@ class ModelEditorDialog(QDialog):
         w["counts_toward_mass"].setToolTip("Untick for a part whose mass is modelled elsewhere, such as a flexible "
                                            "solar array (its mass is in the array's own settings).")
         w["counts_toward_mass"].setChecked(part.counts_toward_mass)
-        w["counts_toward_mass"].toggled.connect(lambda v: self._set("counts_toward_mass", bool(v)))
+        w["counts_toward_mass"].toggled.connect(lambda v: self._set_and_relabel("counts_toward_mass", bool(v)))
         mass_form.addRow(w["counts_toward_mass"])
         form.addRow(mass_group)
 
@@ -1373,6 +1403,14 @@ class ModelEditorDialog(QDialog):
         setattr(part, field, value)
         self._edited(f"Edit {part.name}", (self.parts_list.currentRow(), field))
 
+    def _set_and_relabel(self, field: str, value) -> None:
+        """Set ``field`` of the selected part and update its list row ("needs a mass", review ME-14). Only the
+        row's text changes, as for "hidden": building the list again would build this form again."""
+        self._set(field, value)
+        part, item = self.selected_part(), self.parts_list.currentItem()
+        if part is not None and item is not None and not self._loading_form:
+            item.setText(_part_label(part))
+
     def _set_dimension(self, key: str, value: float) -> None:
         part = self.selected_part()
         if part is None or self._loading_form:
@@ -1458,6 +1496,33 @@ class ModelEditorDialog(QDialog):
             combo = self.part_widgets["place"].turn_axis
             combo.setCurrentIndex(combo.findData(axis))
         return True
+
+    def move_part(self, offset_b_m) -> bool:
+        """Move the selected part by ``offset_b_m`` (``[x, y, z]`` in m, body
+        axes); returns whether there is a part."""
+        part = self.selected_part()
+        if part is None:
+            return False
+        position, rotation = self._body_pose(part)
+        moved = [float(p) + float(d) for p, d in zip(position, offset_b_m)]
+        self._set_placement(part, moved, rotation, f"Move {part.name}")
+        return True
+
+    def use_handle(self, handle: str) -> bool:
+        """Do what a handle in the 3D view does to the selected part (review
+        S4): "move +x" moves it one move step along +x_B, "turn -z" turns it
+        one turn step about -z_B (the steps are the view's). Returns whether
+        it did."""
+        what, _, direction = handle.partition(" ")
+        if what not in ("move", "turn") or len(direction) != 2 or direction[0] not in "+-" or direction[1] not in "xyz":
+            return False
+        move_m, turn_deg = self.view.handle_steps()
+        sign = 1.0 if direction[0] == "+" else -1.0
+        if what == "turn":
+            return self.turn_part(sign * turn_deg, direction[1])
+        offset = [0.0, 0.0, 0.0]
+        offset["xyz".index(direction[1])] = sign * move_m
+        return self.move_part(offset)
 
     def place_against(self, target: str, target_face: str, own_face: str, offset_m: float = 0.0,
                       alignment: str = "centre") -> bool:
@@ -2188,6 +2253,7 @@ class ModelEditorDialog(QDialog):
         part = self.selected_part()
         # The measured line belongs to the deployed model the check measures.
         measurement = self.check_tab.measurement if self.shown is self.derived else None
+        self.view.handles_allowed = self.shown is self.derived  # the handles move the deployed placement
         self.view.show_model(self.shown, part.name if part is not None else None, self.items,
                              self.equipment_tab.selected_name(), measurement=measurement)
 
