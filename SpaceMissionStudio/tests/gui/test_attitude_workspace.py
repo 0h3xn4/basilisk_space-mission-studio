@@ -19,6 +19,7 @@ rail with Ctrl+Shift+3, its Overview of each spacecraft's attitude, and the
 pointing budget moved in from Budgets › Pointing, with its commands, its
 fields' problems and the palette leading there."""
 
+import warnings
 from pathlib import Path
 
 import pytest
@@ -85,8 +86,15 @@ def test_the_attitude_area_is_on_the_rail_with_its_pages_and_budgets_has_no_poin
     window.resize(1400, 900)  # [px]
     window.show()
     qtbot.waitExposed(window)
-    window.activateWindow()  # its shortcuts take key presses
-    qtbot.waitUntil(window.isActiveWindow)
+    # Its shortcuts take key presses. Qt's own active window is what the shortcut map checks:
+    # activateWindow is only a request to the window system, which other test workers' windows can
+    # refuse on Windows (as in test_keyboard_cursor.py and test_power_workspace.py).
+    from PySide6.QtWidgets import QApplication
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        QApplication.setActiveWindow(window)
+    assert QApplication.activeWindow() is window
     assert window.open_path(_FULL_ATTITUDE)
     qtbot.keyClick(window, Qt.Key.Key_3, Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)
     assert window.shell.current_area() == "attitude" and not page.showing_empty
