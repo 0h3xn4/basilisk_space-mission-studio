@@ -41,4 +41,6 @@ decisions FIL-1 to FIL-12).
 * :mod:`.metrics` -- the metric library; :mod:`.cases` -- profiles,
   criteria and verdicts (slice FIL-16); :mod:`.library` -- the standard
   cases of each interface (slice FIL-17).
+* :mod:`.report` -- the report, its offline HTML page and the evidence
+  folder (slice FIL-18).
 """

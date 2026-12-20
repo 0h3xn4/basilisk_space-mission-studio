@@ -360,6 +360,7 @@ A run, an analysis and a Monte Carlo batch write the files below.
 | `trace.json` | `run --out-dir`; a reproduction bundle; the app's saved runs | 5.3.3.11 |
 | Calculation report (`calculation_report.md`, `calculation_report.html`) | `run --out-dir DIR --explain`; **Reports › Exports › Calculation report...** | 5.3.3.11 |
 | `pipeline.json` | `run --out-dir`, `monte-carlo --case N --out-dir`; `pipeline --format json` prints the same record | 5.3.3.12 |
+| Firmware test evidence (`fil_report.json`, `fil_report.html`, `cases/<id>.csv`) | `spacemissionstudio.fil.report.write_evidence` | 5.3.3.13 |
 
 ##### 5.3.3.1 Series CSV files
 
@@ -793,6 +794,36 @@ not in the record. A number that JSON cannot hold (NaN, infinite) is
 `null`. A run without a connection graph writes no `pipeline.json`. An
 older run folder has none; nothing reads the file back yet.
 
+##### 5.3.3.13 Firmware test report and evidence
+
+The report of a firmware test (`fil.report`, slice FIL-18, design
+section 9.4) and the evidence folder that holds it (design section 9.5).
+`fil_report.json` is one JSON object, format `fil_report` version 1.
+Its keys:
+
+| Key | Type | Unit | Meaning |
+|---|---|---|---|
+| `format`, `version` | string, integer | - | `fil_report` and 1. A reader refuses another format and a newer version. |
+| `summary` | object | - | `project_id`, `project_name`, `scenario`, `interface` (`kind`, `version`, `title`), `spacecraft`, `device`, `rate_hz` (Hz), `build_key`, `program_sha256`, `compiler` (`name`, `kind`, `version`, `target`), `created_utc`, `counts` (`passed`, `failed`, `error`), `host` (`system`, `machine`, `processor`), `not_constant` (texts). |
+| `verdicts` | array | - | One object per criterion: `case`, `requirement`, `metric`, `signal`, `comparator`, `value`, `limit`, `margin` (positive is good), `unit`, `verdict` (`passed`, `failed`, `no value`), `note`, `time_s` (s), `trace` (a trace record of version 2 with the equation `fil.<metric>`). |
+| `cases` | array | - | One object per case: `id`, `title`, `kind`, `requirement`, `duration_s` (s), `verdict` (`passed`, `failed`, `error`), `error`, `criteria` (their count), `series_file`, `steps`, `dropped_steps`, `unwritten_steps`, `limits_applied` (steps per limit), `isolation` (texts), `program_output` (the last 4000 characters), `wheel` (`inertia_kg_m2`, `speed_max_rad_s`, `torque_max_Nm`). |
+| `findings` | array | - | `kind` (`build`, `plant limit`, `configuration`), `case` (`""` for none) and `text`. |
+
+The folder also holds these files:
+
+| File | Content |
+|---|---|
+| `fil_report.html` | The same report as one HTML page with its style sheet and inline SVG plots: no script, nothing fetched. |
+| `cases/<id>.csv` | The series of each case that ran, one row per device step. The header row names the series; a value that is not finite is empty. |
+| `build.json` | The build record of ICD-09, when the program was built by the app. |
+| `interface/` | The generated header and the interface ICD of the device interface. |
+| `provenance.json` | `cases`: by case id, a `firmware` block with `interface`, `interface_version`, `build_key`, `program_sha256`, `compiler`, `device`, `device_period_s` (s) and `isolation`. |
+| `scenario_as_run.json` | The scenario as run, when the caller gives it. |
+
+A number that JSON cannot hold (NaN, infinite) is `null`. The command
+`fil test --out` and the app's **Export Evidence...** come in later
+slices.
+
 #### 5.3.4 CCSDS orbit data messages (ICD-04)
 
 | Item | Definition |
@@ -1149,7 +1180,7 @@ When the user chooses them:
 |---|---|---|
 | ICD-01 | T | `tests/test_scenario_schema.py` (incl. `test_load_scenario_rejects_an_unknown_field_naming_it`), `tests/test_migrations.py`, `tests/test_scenario_templates.py`, `tests/test_project_file.py` (the project file: export, import, every refusal) |
 | ICD-02 | T | `tests/test_cli.py` |
-| ICD-03 | T | `tests/test_results.py`, `tests/test_frames.py`, `tests/test_cli.py` (`pipeline.json`) |
+| ICD-03 | T | `tests/test_results.py`, `tests/test_frames.py`, `tests/test_cli.py` (`pipeline.json`), `tests/test_fil_report.py` (`fil_report.json`) |
 | ICD-04 | T | `tests/test_ccsds_odm.py` (Annex G examples, every rule, every ICS keyword), `tests/validation/test_v06_ccsds_oem.py` (exchange with GMAT) |
 | ICD-05 | T | `tests/test_spaceweather.py` |
 | ICD-06 | T | `tests/test_earth_orientation.py`, `tests/test_dependencies.py` |
