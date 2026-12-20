@@ -18,3 +18,9 @@
   line holds the SHA-256 of the generated text. Put custom code into a
   plugin or a script block. The later R3 slices replace the run part
   with the Basilisk calls of the build.
+- **File › Export script... and File › Import script values...**
+  (TR-R3-05) do the same in the app, in a worker. The import shows each
+  value that differs before it changes anything; **Apply** sets them as
+  one edit that Undo takes back, and the next save writes "values from
+  the script ..." into the change history. How-to:
+  `docs/user-manual/scripts.md`.

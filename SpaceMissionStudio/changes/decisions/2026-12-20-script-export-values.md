@@ -46,3 +46,22 @@ Release R3, slices TR-R3-01 to TR-R3-04
   build of TR-R3-06 on, the script's run part runs the values through
   `api.run`; the series are those of `run --out-dir` (tested within
   1e-6, TR-3).
+- **Decision TR-112: the app's import shows the differences, then
+  Apply.** File › Import script values... reads and compares in a
+  worker, then a window lists each difference (field, now, in the
+  script). Nothing changes before **Apply**: a script can change many
+  values, and the user should see them first. A script with no
+  difference opens no window, only a message.
+- **Decision TR-113: Apply is one editor edit; the reason waits for the
+  save.** Apply sets the scenario in the editor and records one undo
+  step, so Undo takes the whole import back. The file is not written:
+  as every other edit, it is saved with Save. The change history is
+  written at a save, so the window keeps "values from the script
+  <file>" and gives it as the save's reason (`history.save`'s
+  `reason`), then forgets it; opening another scenario forgets it too.
+- **Decision TR-114: a changed parameter goes into the configuration
+  file at once.** The Assumptions page writes a parameter into the
+  project configuration file when it is set, and the scenario reads the
+  file again; the import does the same, so the two agree. The window
+  says that Undo does not take it back. Without a configuration file,
+  Apply is off with the reason, as on the command line (TR-111).

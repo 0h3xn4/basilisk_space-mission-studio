@@ -14,14 +14,6 @@ of the owner. A slice runs only when each slice in its "After:" is in
 
 About 170 hours. The script shows the Basilisk calls (TR-2), reproduces the run within 1e-6 (TR-3), and refuses custom code outside its marked blocks (TR-5).
 
-- **TR-R3-05: In the app.** About 8 hours. After: TR-R3-04. Goal: File ›
-  **Export Script...** and **Import Script Values...** in workers; the
-  differences shown; applied as one undoable edit recorded in the change
-  history. Files: `gui/main_window.py`, `history.py`. Tests:
-  `tests/gui/test_script_export_gui.py`; reachability. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
-
 - **TR-R3-06: Basilisk calls: process, task, integrator.** About 8
   hours. After: TR-R3-01. Goal: The script's build part, from the
   journal: create the process and task, the integrator and its
@@ -929,6 +921,14 @@ owner has answered the plan's open questions.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **TR-R3-05: In the app.** Done on `claude/project-thread-fo118a`
+  (2026-12-20, decisions TR-112 to TR-114). File › Export script... and
+  Import script values... in workers; the differences shown before
+  Apply; one undoable edit; the next save records "values from the
+  script ..." in the change history. Tests:
+  `tests/gui/test_script_export_gui.py`; feature access rows; how-to
+  `docs/user-manual/scripts.md`.
 
 - **TR-R3-04: Command line.** Done on `claude/project-thread-fo118a`
   (2026-12-20, decision TR-111). `export-script SCENARIO --out FILE`
