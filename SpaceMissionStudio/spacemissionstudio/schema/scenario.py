@@ -3385,9 +3385,7 @@ class Scenario:
         if self.operations is not None:
             _require(isinstance(self.operations, operations_schema.OperationsConfig), "operations must be an object")
             self.operations.validate(self)
-        if self.firmware is not None:
-            _require(isinstance(self.firmware, firmware_schema.FirmwareConfig), "firmware must be an object")
-            self.firmware.validate(self)
+        firmware_schema.validate_section(self.firmware, self)
         validate_links(self.links, [sc.name for sc in self.spacecraft], gs_names,
                        [body for body in self.gravity.third_body_perturbers if body != self.gravity.central_body],
                        SUPPORTED_CENTRAL_BODIES)  # each has a radius in constants (tests/test_links.py)
@@ -3488,10 +3486,7 @@ class Scenario:
             del data["operations"]
         else:
             data["operations"] = operations_schema.compact(data["operations"])
-        if data["firmware"] is None:  # the same (schema 17, decision FS-1)
-            del data["firmware"]
-        else:
-            data["firmware"] = firmware_schema.compact(data["firmware"])
+        firmware_schema.compact_into(data)  # the same (schema 17, decision FS-1)
         for sc in data["spacecraft"]:  # a mass properties file's path: written only when recorded (Phase 8c)
             _drop_unset_libration_fields(sc["orbit"])
             _compact_solar_arrays(sc)
@@ -3602,8 +3597,7 @@ class Scenario:
         if data.get("operations") is not None:
             data["operations"] = operations_schema.from_dict(data["operations"], "operations", _record, _records,
                                                              _fields_of)
-        if data.get("firmware") is not None:
-            data["firmware"] = firmware_schema.from_dict(data["firmware"], "firmware", _record, _records, _fields_of)
+        data["firmware"] = firmware_schema.section_from_dict(data.get("firmware"), _record, _records, _fields_of)
 
         data.update(gravity=gravity, sim_settings=sim_settings, space_weather=space_weather,
                     ground_stations=ground_stations, spacecraft=spacecraft, monte_carlo=monte_carlo,

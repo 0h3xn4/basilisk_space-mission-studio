@@ -671,3 +671,28 @@ def rename(section: FirmwareConfig | None, old_name: str, new_name: str) -> int:
             project.spacecraft = new_name
             count += 1
     return count
+
+
+# ---- the section in a scenario ---------------------------------------------------------------------------------
+
+def validate_section(section, scenario) -> None:
+    """Check the scenario's ``firmware`` section; None (no section) passes."""
+    if section is None:
+        return
+    _require(isinstance(section, FirmwareConfig), "firmware must be an object")
+    section.validate(scenario)
+
+
+def compact_into(data: dict) -> None:
+    """In a scenario's ``asdict`` data: leave out ``firmware`` when it is
+    None, else write its compact form (:func:`compact`)."""
+    if data.get("firmware") is None:
+        data.pop("firmware", None)
+    else:
+        data["firmware"] = compact(data["firmware"])
+
+
+def section_from_dict(data, record, records, fields_of):
+    """The ``firmware`` section of a scenario file, or None without one."""
+    return None if data is None else from_dict(data, "firmware", record, records, fields_of)
+
