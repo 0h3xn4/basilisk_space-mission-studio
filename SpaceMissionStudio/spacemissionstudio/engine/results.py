@@ -38,6 +38,12 @@ from collections.abc import Sequence
 
 import numpy as np
 
+# The first line of every export of a run whose scenario differs from the
+# editor's (``ResultSet.scenario_matches_editor`` False, audit HF-05 (b)):
+# the image footer, the OEM's COMMENT lines and each CSV's ``# `` lines
+# (decision DEC-11546).
+STALE_LINE = "STALE: the scenario in the editor was changed after this run"
+
 
 def output_path(out_dir: str | Path, file_name: str) -> Path:
     """``out_dir / file_name`` for a file name built from a scenario's names,
@@ -387,12 +393,21 @@ class ResultSet:
             record["scenario_matches_editor"] = bool(self.scenario_matches_editor)
         return record
 
+    def stale_lines(self) -> list[str]:
+        """``[STALE_LINE]`` when the GUI marked this run older than the
+        editor's scenario (``scenario_matches_editor`` False, audit HF-05
+        (b), decision DEC-11546), else none: the command line and the API
+        never set the mark."""
+        return [STALE_LINE] if self.scenario_matches_editor is False else []
+
     def csv_comments(self, name: str) -> list[str]:
         """The ``# `` lines a series' CSV starts with, so that a file sent
         alone says its time scale, epoch and frame (audit 2026-12 HF-15):
         the series and its unit, ``time_s`` as TDB seconds since t0 with t0
-        in UTC, and the frame when the series has one. None without
-        :attr:`provenance` (a hand-built result: the file is as before)."""
+        in UTC, and the frame when the series has one; first
+        :meth:`stale_lines` when the GUI marked the run older than the
+        editor. None without :attr:`provenance` (a hand-built result: the
+        file is as before)."""
         provenance = self.provenance
         if provenance is None:
             return []
@@ -403,7 +418,7 @@ class ResultSet:
         frame = provenance.series_frames.get(name, "")
         if frame:
             lines.append(f"frame: {_frame_text(frame, provenance)}")
-        return [line.encode("ascii", "replace").decode("ascii") for line in lines]
+        return [line.encode("ascii", "replace").decode("ascii") for line in self.stale_lines() + lines]
 
     def export_csv(self, out_dir: str | Path, progress=None) -> dict[str, Path]:
         """Write one CSV per series into ``out_dir`` (created if needed),
