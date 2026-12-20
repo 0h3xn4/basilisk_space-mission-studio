@@ -260,7 +260,7 @@ def test_the_buttons_lead_to_the_power_fields_and_the_equipment_list(window, qtb
     qtbot.waitUntil(lambda: workspace.overview_page.edit_button.isEnabled())
     workspace.overview_page.edit_button.click()
     assert window.shell.current_area() == "scenario"
-    assert window.top_bar.breadcrumb_label.text().endswith("› eo-sat (1) › Power / propulsion / link budget")
+    assert window.top_bar.breadcrumb_label.text().endswith("› eo-sat (1) › Power")
     window.shell.show_area("power")
     workspace.show_modes()
     workspace.modes_page.edit_button.click()

@@ -185,6 +185,7 @@ def test_hand_written_products_of_inertia_survive_a_re_edit(qtbot):
                                             velocity_km_s=[0.0, 7.5, 0.0]))
     dialog = SpacecraftEditorDialog(config=config)
     qtbot.addWidget(dialog)
+    dialog.show_tab("Mass and drag")
     assert dialog.products_label.isVisibleTo(dialog)
     assert dialog.to_dataclass().inertia_kg_m2 == config.inertia_kg_m2
 

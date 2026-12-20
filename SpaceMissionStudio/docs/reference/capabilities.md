@@ -68,7 +68,7 @@ does not support the OCM and the XML form.
 
 | Task | In the app | Command |
 |---|---|---|
-| Set the orbit of a spacecraft from an OPM or a TLE-based OMM | **Import CCSDS OPM/OMM...** on its **Orbit / mass** page | `ccsds-import` |
+| Set the orbit of a spacecraft from an OPM or a TLE-based OMM | **Import CCSDS OPM/OMM...** on its **Orbit** page | `ccsds-import` |
 | Write the starting orbits as OPMs (OMMs for TLE spacecraft) | **Export orbits as CCSDS...** | `ccsds-export` |
 | Write the trajectory of a run, one OEM for each spacecraft | **Results › Plots › Export... › Export all › CCSDS ephemeris (OEM)...** | `run --oem` |
 | Check an OPM, OMM or OEM against the standard, each issue with its line and clause | **Check a CCSDS file...** | `ccsds-validate` |
@@ -86,7 +86,7 @@ See [Exchange orbits with other tools](../user-manual/orbit-files.md).
   exponential model or a published density table. The docstring of
   `SpaceWeatherConfig.atmosphere_model` tells why there is no
   Jacchia-Roberts: Basilisk has no such model.
-- **SRP,** for each spacecraft, on its own **Orbit / mass** page.
+- **SRP,** for each spacecraft, on its own **Mass and drag** page.
 - **The integrator:** `euler`, `rk2`, `rkf45` or `rkf78`.
 - **Osculating Keplerian elements,** computed and exported with the
   inertial position and velocity at each sample.

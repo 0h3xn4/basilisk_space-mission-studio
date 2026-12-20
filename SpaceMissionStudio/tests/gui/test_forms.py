@@ -325,7 +325,7 @@ def test_the_inline_device_and_dispersion_forms_fit(window):
 
     assert window.open_path(_TEMPLATES / "07_attitude_pointing_with_adcs_hardware.json")
     editor = window.scenario_editor
-    path, item = next((path, item) for path, item in editor.page_tree.paths() if path.endswith("Sensors / actuators"))
+    path, item = next((path, item) for path, item in editor.page_tree.paths() if path.endswith("Sensors and actuators"))
     window._show_tree_item(item)
     form = editor._spacecraft_nodes[0].form
     for devices in (form.sensor_list, form.actuator_list):

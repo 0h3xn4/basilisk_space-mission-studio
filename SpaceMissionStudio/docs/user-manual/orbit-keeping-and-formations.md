@@ -4,20 +4,20 @@ Hold the altitude or the GEO slot of a satellite, keep a spacecraft at a
 set distance from another one, and build a Walker constellation.
 
 The orbit keeping and the formations are groups on the spacecraft's
-**Power / propulsion / link budget** page. The two generators are
+**Orbit control and propulsion** page. The two generators are
 buttons under the **Spacecraft** list, and commands in
 **Tools › Scenario**.
 
 ## Hold a LEO altitude against drag
 
-1. Open the spacecraft's **Power / propulsion / link budget** page.
+1. Open the spacecraft's **Orbit control and propulsion** page.
 2. Tick **Station keeping (altitude maintenance, delta-V + fuel tracking)**.
 3. Set **Target altitude [km]** and **Deadband below target [km]**.
    A reboost burn starts when the altitude is lower than the target by
    more than the deadband.
 4. Set the thruster: **Reboost thrust [N]**, **Reboost thruster Isp [s]**,
    **Propellant available [kg]** and **Minimum thruster on-time [s]**.
-5. On the **Orbit / mass** page, check that **Enable atmospheric drag**
+5. On the **Mass and drag** page, check that **Enable atmospheric drag**
    is ticked.
    Without drag, the altitude may never leave the deadband.
    **Scenario › Overview** warns you.
@@ -62,7 +62,7 @@ after a day. The controller paid for the difference.
 
 ### By hand
 
-1. Open the follower's **Power / propulsion / link budget** page.
+1. Open the follower's **Orbit control and propulsion** page.
 2. Tick **Phasing keeping (constellation-wide, vs. a chief spacecraft)**.
 3. Choose the **Chief spacecraft** and set the **Target separation**.
 4. Choose a **Control law**:

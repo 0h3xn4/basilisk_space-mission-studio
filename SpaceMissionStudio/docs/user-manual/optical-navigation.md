@@ -30,7 +30,7 @@ combines many images and is much more accurate.
    **Mars barycentre** or **Jupiter barycentre**.
    These are the bodies that the two Basilisk modules know.
 2. Tick **Sun** under **Third-body perturbers**.
-3. On the spacecraft's **Power / propulsion / link budget** page, tick
+3. On the spacecraft's **Navigation** page, tick
    **Optical navigation (camera on the central body)**.
 4. Set the camera:
 

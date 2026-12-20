@@ -58,7 +58,7 @@ The rounding to full pixels alone gives 0.29 px (1 sigma). The
    semi-major axis of some tens of kilometres.
    The pole of Eros is at RA 11.35 deg, Dec 17.22 deg. So inclination
    90 deg and RAAN 11.35 deg give an orbit over its poles (template 31).
-5. On the spacecraft's **Power / propulsion / link budget** page, tick
+5. On the spacecraft's **Navigation** page, tick
    **Landmark navigation (camera on a small body's surface)**.
 6. Set the number of **Landmarks**.
 7. Set the camera: **Field of view [deg]** (across the width of the
