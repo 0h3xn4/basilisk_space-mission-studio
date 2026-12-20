@@ -37,7 +37,7 @@ import numpy as np
 
 from ..schema import thermal as thermal_schema
 from . import cases as cases_module
-from . import checks, environment, geometry, margins, meshed, network, radiation, results, solver, tie_ins
+from . import checks, environment, geometry, margins, meshed, network, radiation, results, schedules, solver, tie_ins
 from . import progress as monitoring
 
 
@@ -309,6 +309,12 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
     loads = solver.loads(net, env.time_s, solar, albedo, infrared)
     loads.internal_w, tie_notes = tie_ins.internal_loads(net, sc, prepared.result, env.time_s,
                                                          own_pass=flown is not None)
+    profiled, loads.mode, schedule_notes = schedules.scheduled_loads(
+        net, sc.name, prepared.result, env.time_s, env.illumination, own_pass=flown is not None,
+        run_time_s=prepared.environment.time_s)
+    if profiled is not None:  # the profiled dissipations (R7) beside the wheel motors (R14)
+        loads.internal_w = profiled if loads.internal_w is None else loads.internal_w + profiled
+    tie_notes += schedule_notes
     config = resolved.thermal.solver
     solution = solver.solve(net, loads, config, env.period_s, step_check=step_check)
     sized = {}
@@ -341,6 +347,11 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
                      "attitude": (flown.attitude if flown is not None and flown.attitude else sc.fsw_mode) or "",
                      "beta_min_deg": float(np.min(env.beta_deg)), "beta_max_deg": float(np.max(env.beta_deg))}
     solved.radiation = ray_record
+    budget_note, budget_finding = schedules.heater_budget(solved, sc.name, prepared.result, env.period_s)
+    if budget_note is not None:
+        solved.notes.append(budget_note)
+    if budget_finding is not None:
+        solved.findings.append(budget_finding)
     solved.sunlight, solved.period_s = (env.time_s, env.illumination), float(env.period_s)
     solved.sensors = tie_ins.sensor_readings(solved, resolved.thermal, sc, prepared.result,
                                              results.orbit_window(solved.time_s, env.period_s),

@@ -32,6 +32,7 @@ orbit-average and sized power; per radiator its heat.
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -40,7 +41,7 @@ from ..engine.events import THERMAL_LIMIT, Event, intervals
 from ..engine.findings import Finding
 from ..engine.results import TimeSeries
 from ..engine.trace import Quantity, Trace, helper
-from .network import ZERO_C_K, HeatPipe, Heater, Link, Network
+from .network import ZERO_C_K, HeatPipe, Link, Network
 from .solver import SIGMA, Integration, Loads, Solution, _heater_power
 
 FLOW_KINDS = ("solar", "albedo", "infrared", "emitted", "conduction", "heat pipes", "radiation", "dissipation",
@@ -427,7 +428,8 @@ def summarise_meshed(name: str, notes: list[str], network: Network, groups, load
                               sum(network.heat_pipes[k].on_w_k for k in mine),
                               sum(network.heat_pipes[k].off_w_k for k in mine), first.low_k, first.high_k))
         pipe_rows.append(run.pipe_on[:, mine].any(axis=1) if run.pipe_on.size else np.zeros(k_count, bool))
-    heaters = [Heater(h.name, int(group_of[h.node]), h.power_w, h.on_k, h.off_k) for h in network.heaters]
+    heaters = [dataclasses.replace(h, node=int(group_of[h.node]), targets=(), shares=(), sensed=(), sensed_weights=())
+               for h in network.heaters]  # their control kept (R7), on the named node
     capacitance = np.add.reduceat(network.capacitance_j_k, starts)
     how = [network.capacitance_how[int(g[0])].split(": ", 1)[-1] if len(g) > 1 else network.capacitance_how[int(g[0])]
            for g in groups.members]
@@ -438,7 +440,8 @@ def summarise_meshed(name: str, notes: list[str], network: Network, groups, load
                     np.array([network.initial_k[int(g[0])] for g in groups.members]), list(network.unassigned))
     shown_loads = Loads(loads_.time_s, _by_group(loads_.solar_w, starts), _by_group(loads_.albedo_w, starts),
                         _by_group(loads_.infrared_w, starts), np.add.reduceat(loads_.emission_w_k4, starts),
-                        loads_.breaks_s, None if loads_.internal_w is None else _by_group(loads_.internal_w, starts))
+                        loads_.breaks_s, None if loads_.internal_w is None else _by_group(loads_.internal_w, starts),
+                        loads_.mode)
     integration = Integration(run.time_s, mean_k, run.heater_on,
                               np.column_stack(pipe_rows) if pipe_rows else np.zeros((k_count, 0), bool))
     shown_solution = Solution(integration, solution.start, solution.periodic, solution.energy_residual_j,

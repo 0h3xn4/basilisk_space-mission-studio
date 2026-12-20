@@ -42,7 +42,12 @@ section's ``generation``, the Generate dialog's choices kept for the next
 Generate (mesh workbench, decision MW-01), and version 7 a dissipation
 that follows a reaction wheel's motor heat (``source`` ``wheel:<name>``)
 and ``sensors``, the thermal sensors that read a node (thermal review R14,
-decision TT-01), so a model without them saves, and
+decision TT-01), and version 8 a dissipation's ``profile`` (its power
+over time: a table, sunlight and eclipse, the plan's pointing mode, ground
+contacts) and a heater's ``control`` (thermostat on another node, a backup
+thermostat in series, a failed thermostat, a duty cycle, set points per
+pointing mode; thermal review R7, decision TL-01), so a model without them
+saves, and
 hashes, as version 1 did, and an older app refuses only a file that uses
 what it cannot read. Without numpy, Basilisk
 or the GUI, like the rest of the schema.
@@ -54,12 +59,13 @@ import math
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-THERMAL_VERSION = 7
+THERMAL_VERSION = 8
 #: What each section version added (:func:`required_version`).
 VERSION_FEATURES = {2: "margins", 3: "a case's epoch_utc, beta_extreme, beta_target_deg or attitude",
                     4: "radiation (ray-traced shading and exchange)", 5: "a node's mesh (meshed thermal model)",
                     6: "a mesh's element_type or face_sizes_m, or the saved generation choices",
-                    7: "a dissipation from a wheel motor (source wheel:<name>) or a thermal sensor on a node"}
+                    7: "a dissipation from a wheel motor (source wheel:<name>) or a thermal sensor on a node",
+                    8: "a dissipation's profile or a heater's control"}
 #: The shapes of a mesh's elements (version 6, decision MW-02): quadrilaterals (version 5's) or triangles.
 ELEMENT_TYPES = ("quad", "triangle")
 #: A case's fields of version 3 (R6): where and how its orbit and attitude are flown.
@@ -80,6 +86,18 @@ POWER_LOADS = ("bus", "comms", "transmitter")
 #: A dissipation's source that follows the heat a reaction wheel's motor gives its mount over the run (version 7,
 #: R14): ``wheel:<actuator name>``, for a wheel with a motor-thermal model.
 WHEEL_SOURCE = "wheel:"
+#: How a dissipation's power changes over time (version 8, R7): factors on its power by a table of times, by
+#: sunlight and eclipse, by the plan's pointing mode, or by ground contact.
+PROFILE_KINDS = ("table", "eclipse", "modes", "contacts")
+#: The pointing modes a flown plan records (``operations.execution.MODES``, ``<spacecraft>.plan.mode``).
+PLAN_MODES = ("sun", "nadir", "target", "station", "inertial")
+#: The factor keys of each profile kind ("other": a mode not listed).
+PROFILE_KEYS = {"eclipse": ("sunlight", "eclipse"), "modes": PLAN_MODES + ("other",),
+                "contacts": ("contact", "other")}
+#: A heater's thermostat that failed (version 8, R7): stuck closed (always on, unless a backup thermostat opens) or
+#: stuck open (never on).
+THERMOSTAT_FAILURES = ("", "stuck_closed", "stuck_open")
+_MAX_FACTOR = 100.0  # [-] a plausibility ceiling for a profile's factor
 
 _ABSOLUTE_ZERO_C = -273.15  # [degC]
 _MAX_TEMPERATURE_C = 2000.0  # [degC] a plausibility ceiling for limits and setpoints
@@ -353,15 +371,67 @@ class ThermalRadiativeLinkConfig:
 
 
 @dataclass
+class ThermalProfileConfig:
+    """How a dissipation's power changes over time (version 8, thermal
+    review R7): the power times a factor [-]. ``kind`` "table": ``table``
+    ``[[time [s], factor], ...]`` from the run's start, linear between
+    rows, repeated every ``repeat_s`` (else the last factor holds);
+    "eclipse": ``factors`` ``{"sunlight": f, "eclipse": f}`` (partial
+    shadow in between); "modes": a factor per pointing mode of the flown
+    plan (:data:`PLAN_MODES`, ``"other"`` for the rest); "contacts":
+    ``{"contact": f, "other": f}``, by any ground station's access. A key
+    left out has the factor 1."""
+
+    kind: str
+    factors: dict | None = None  # {key: factor [-]} (PROFILE_KEYS)
+    table: list | None = None  # [[s, -], ...] for kind "table"
+    repeat_s: float | None = None  # [s] the table's period; None: no repeat
+
+    def validate(self, where: str) -> None:
+        where = f"{where}: profile"
+        _require(self.kind in PROFILE_KINDS, f"{where}: kind must be one of {list(PROFILE_KINDS)}")
+        if self.kind == "table":
+            _require(self.factors is None, f"{where}: a table profile takes table, not factors")
+            rows = self.table
+            _require(isinstance(rows, list) and len(rows) >= 1 and all(
+                isinstance(r, list | tuple) and len(r) == 2 and _number(r[0]) and _number(r[1]) for r in rows),
+                f"{where}: table must be a list of [time s, factor] rows")
+            times = [float(r[0]) for r in rows]
+            _require(times[0] >= 0.0 and all(b > a for a, b in zip(times, times[1:], strict=False)),
+                     f"{where}: the table's times must start at 0 s or later and increase")
+            _require(all(0.0 <= float(r[1]) <= _MAX_FACTOR for r in rows),
+                     f"{where}: each factor must be from 0 to {_MAX_FACTOR:g}")
+            _optional_range(self.repeat_s, where, "repeat_s", 0.0, 1.0e9, closed_low=False)
+            _require(self.repeat_s is None or self.repeat_s > times[-1],
+                     f"{where}: repeat_s must be longer than the table's last time ({times[-1]:g} s)")
+            return
+        _require(self.table is None and self.repeat_s is None, f"{where}: only a table profile takes table and "
+                                                               "repeat_s")
+        _require(isinstance(self.factors, dict) and bool(self.factors),
+                 f"{where}: give factors, e.g. {{{', '.join(repr(k) + ': 1.0' for k in PROFILE_KEYS[self.kind][:2])}}}")
+        for key, value in self.factors.items():
+            _require(key in PROFILE_KEYS[self.kind],
+                     f"{where}: {key!r} is not one of {list(PROFILE_KEYS[self.kind])}")
+            _require(_number(value) and 0.0 <= value <= _MAX_FACTOR,
+                     f"{where}: the factor of {key!r} must be from 0 to {_MAX_FACTOR:g}")
+
+    def factor(self, key: str) -> float:
+        """The factor of ``key`` (1 when not given)."""
+        return float((self.factors or {}).get(key, 1.0))
+
+
+@dataclass
 class ThermalDissipationConfig:
     """Heat a unit dissipates in a node: ``power_w``, or the power of the
     power-budget load ``source`` names (``bus``, ``comms``,
-    ``transmitter``, ``instrument:<name>``; T-11)."""
+    ``transmitter``, ``instrument:<name>``; T-11), constant or changed
+    over time by ``profile`` (version 8, R7)."""
 
     name: str
     node: str
     power_w: float | None = None  # [W]
     source: str = ""
+    profile: ThermalProfileConfig | None = None  # the power over time (version 8, R7); None: constant
 
     def validate(self, where: str) -> None:
         _name(self.name, where, "dissipation")
@@ -369,6 +439,11 @@ class ThermalDissipationConfig:
         _require((self.power_w is None) != (self.source == ""),
                  f"{where}: give either power_w or source (a power-budget load), not both")
         _optional_range(self.power_w, where, "power_w", 0.0, _MAX_POWER_W)
+        if self.profile is not None:
+            _require(isinstance(self.profile, ThermalProfileConfig), f"{where}: profile must be an object")
+            _require(not self.source.startswith(WHEEL_SOURCE),
+                     f"{where}: a wheel motor's heat already follows the run; it takes no profile")
+            self.profile.validate(where)
 
 
 @dataclass
@@ -387,10 +462,56 @@ class ThermalSensorConfig:
 
 
 @dataclass
+class ThermalHeaterControlConfig:
+    """How a heater is switched beyond one thermostat on its own node
+    (version 8, thermal review R7): the thermostat on ``sensor_node``; a
+    ``backup_c`` ``[on, off]`` thermostat in series, which opens when a
+    stuck-closed thermostat would overheat the node; a ``failure`` of the
+    main thermostat (:data:`THERMOSTAT_FAILURES`, for a failure case); a
+    ``duty`` cycle (the share of ``power_w`` delivered while on, as a
+    switched supply averages it); and ``mode_c`` ``{mode: [on, off]}``,
+    set points per pointing mode of the flown plan (:data:`PLAN_MODES`)."""
+
+    sensor_node: str = ""  # "": the heater's own node
+    backup_c: list | None = None  # [degC] [on, off] of a thermostat in series
+    failure: str = ""
+    duty: float | None = None  # [-] (0, 1]; None: 1
+    mode_c: dict | None = None  # {mode: [on degC, off degC]}
+
+    def validate(self, where: str) -> None:
+        where = f"{where}: control"
+        _require(isinstance(self.sensor_node, str), f"{where}: sensor_node must be a node name")
+        _require(self.failure in THERMOSTAT_FAILURES, f"{where}: failure must be one of "
+                                                      f"{[f for f in THERMOSTAT_FAILURES if f]} or empty")
+        _set_points(self.backup_c, f"{where}: backup_c")
+        _optional_range(self.duty, where, "duty", 0.0, 1.0, closed_low=False)
+        if self.mode_c is not None:
+            _require(isinstance(self.mode_c, dict) and bool(self.mode_c), f"{where}: mode_c must map modes to "
+                                                                          "[on, off]")
+            for mode, pair in self.mode_c.items():
+                _require(mode in PLAN_MODES, f"{where}: mode_c: {mode!r} is not one of {list(PLAN_MODES)}")
+                _set_points(pair, f"{where}: mode_c[{mode}]")
+
+    def is_default(self) -> bool:
+        return self == ThermalHeaterControlConfig()
+
+
+def _set_points(pair, where: str) -> None:
+    """``pair`` None, or ``[on, off]`` [degC] with on below off."""
+    if pair is None:
+        return
+    _require(isinstance(pair, list | tuple) and len(pair) == 2 and all(_number(v) for v in pair)
+             and _ABSOLUTE_ZERO_C < pair[0] < pair[1] <= _MAX_TEMPERATURE_C,
+             f"{where} must be [on, off] in degC with on below off")
+
+
+@dataclass
 class ThermalHeaterConfig:
     """A thermostatic heater: on below ``on_c``, off above ``off_c``
     (hysteresis), ``power_w`` while on. Sizing finds the least power that
-    holds the node at or above ``on_c`` (T-12)."""
+    holds the node at or above ``on_c`` (T-12). ``control`` (version 8,
+    R7) adds a thermostat elsewhere, a backup, a failure, a duty cycle and
+    set points per mode."""
 
     name: str
     node: str
@@ -398,6 +519,7 @@ class ThermalHeaterConfig:
     on_c: float  # [degC]
     off_c: float  # [degC]
     enabled: bool = True
+    control: ThermalHeaterControlConfig | None = None  # version 8 (R7); None: one thermostat on the node
 
     def validate(self, where: str) -> None:
         _name(self.name, where, "heater")
@@ -407,6 +529,9 @@ class ThermalHeaterConfig:
         _require(_number(self.on_c) and _number(self.off_c) and _ABSOLUTE_ZERO_C < self.on_c < self.off_c
                  <= _MAX_TEMPERATURE_C, f"{where}: on_c must be below off_c (degC, above -273.15)")
         _require(isinstance(self.enabled, bool), f"{where}: enabled must be true or false")
+        if self.control is not None:
+            _require(isinstance(self.control, ThermalHeaterControlConfig), f"{where}: control must be an object")
+            self.control.validate(where)
 
 
 @dataclass
@@ -791,6 +916,9 @@ class ThermalConfig:
             _require(item.node in nodes, f"{where}: sensor {item.name!r}: {item.node!r} is not a node")
         for item in self.heaters:
             _require(item.node in nodes, f"{where}: heater {item.name!r}: {item.node!r} is not a node")
+            sensor = item.control.sensor_node if item.control is not None else ""
+            _require(sensor == "" or sensor in nodes,
+                     f"{where}: heater {item.name!r}: control: sensor_node {sensor!r} is not a node")
         self.environment.validate(where)
         self.solver.validate(where)
         for key, cls in (("margins", ThermalMarginsConfig), ("radiation", ThermalRadiationConfig),
@@ -905,6 +1033,13 @@ def from_dict(data, where: str, record, records, fields_of) -> ThermalConfig:
         data["nodes"] = [dict(node, mesh=record(ThermalMeshConfig, node["mesh"], f"{where}.nodes[{k}].mesh"))
                          if isinstance(node, dict) and isinstance(node.get("mesh"), dict) else node
                          for k, node in enumerate(nodes)]
+    for name, key, cls in (("dissipations", "profile", ThermalProfileConfig),
+                           ("heaters", "control", ThermalHeaterControlConfig)):
+        items = data.get(name)
+        if isinstance(items, list):
+            data[name] = [dict(item, **{key: record(cls, item[key], f"{where}.{name}[{k}].{key}")})
+                          if isinstance(item, dict) and isinstance(item.get(key), dict) else item
+                          for k, item in enumerate(items)]
     for name, cls in _LISTS:
         data[name] = records(cls, data.pop(name, []), f"{where}.{name}")
     for name, cls in (("environment", ThermalEnvironmentConfig), ("solver", ThermalSolverConfig)):
@@ -943,7 +1078,10 @@ _USES = {2: lambda section: section.get("margins") not in (None, {}), 3: _flies_
              (node.get("mesh") or {}).get("element_type", "quad") != "quad" or (node.get("mesh") or {}).get(
                  "face_sizes_m") for node in section.get("nodes") or []),
          7: lambda section: bool(section.get("sensors")) or any(
-             str(item.get("source") or "").startswith(WHEEL_SOURCE) for item in section.get("dissipations") or [])}
+             str(item.get("source") or "").startswith(WHEEL_SOURCE) for item in section.get("dissipations") or []),
+         8: lambda section: any(item.get("profile") is not None for item in section.get("dissipations") or [])
+         or any(item.get("control") not in (None, {}) and ThermalHeaterControlConfig(**item["control"]) !=
+                ThermalHeaterControlConfig() for item in section.get("heaters") or [])}
 
 
 def required_version(section: dict) -> int:
@@ -965,8 +1103,9 @@ def compact(section: dict) -> dict:
     section = dict(section, margins=margins, radiation=radiation)
     out: dict = {"version": required_version(section)}
     for name, _cls in _LISTS:
-        items = [{k: (_compact_mesh(v) if k == "mesh" else v)
-                  for k, v in item.items() if v is not None and v != "" and v != {}}
+        items = [{k: (_compact_mesh(v) if k == "mesh" else _compact_plain(v) if k in ("profile", "control") else v)
+                  for k, v in item.items() if v is not None and v != "" and v != {}
+                  and not (k == "control" and not _compact_plain(v))}
                  for item in section.get(name, [])]
         if items:
             out[name] = items
@@ -994,6 +1133,12 @@ def compact(section: dict) -> dict:
         if parts:
             out["generation"]["parts"] = parts
     return out
+
+
+def _compact_plain(value: dict) -> dict:
+    """A nested record's saved form (a dissipation's profile, a heater's
+    control): None and empty values left out."""
+    return {k: v for k, v in value.items() if v is not None and v != "" and v != {}}
 
 
 def _compact_mesh(mesh: dict) -> dict:

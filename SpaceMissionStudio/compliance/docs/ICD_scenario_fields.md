@@ -1007,7 +1007,7 @@ A spacecraft's thermal model (module docstring).
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `version` | int | `7` |  |
+| `version` | int | `8` |  |
 | `nodes` | list | `[]` | list[ThermalNodeConfig] |
 | `faces` | list | `[]` | list[ThermalFaceConfig] |
 | `conductors` | list | `[]` | list[ThermalConductorConfig] |
@@ -1037,7 +1037,7 @@ One parameter a thermal Monte Carlo draws (Phase 2, T-36): its ``path`` (as an o
 
 ## ThermalDissipationConfig
 
-Heat a unit dissipates in a node: ``power_w``, or the power of the power-budget load ``source`` names (``bus``, ``comms``, ``transmitter``, ``instrument:<name>``; T-11).
+Heat a unit dissipates in a node: ``power_w``, or the power of the power-budget load ``source`` names (``bus``, ``comms``, ``transmitter``, ``instrument:<name>``; T-11), constant or changed over time by ``profile`` (version 8, R7).
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
@@ -1045,6 +1045,7 @@ Heat a unit dissipates in a node: ``power_w``, or the power of the power-budget 
 | `node` | str | `required` |  |
 | `power_w` | float / None | `None` | [W] |
 | `source` | str | `''` |  |
+| `profile` | ThermalProfileConfig / None | `None` | the power over time (version 8, R7); None: constant |
 
 ## ThermalEnvironmentConfig
 
@@ -1116,7 +1117,7 @@ A heat pipe as a high conductance between two nodes while its hotter end is with
 
 ## ThermalHeaterConfig
 
-A thermostatic heater: on below ``on_c``, off above ``off_c`` (hysteresis), ``power_w`` while on. Sizing finds the least power that holds the node at or above ``on_c`` (T-12).
+A thermostatic heater: on below ``on_c``, off above ``off_c`` (hysteresis), ``power_w`` while on. Sizing finds the least power that holds the node at or above ``on_c`` (T-12). ``control`` (version 8, R7) adds a thermostat elsewhere, a backup, a failure, a duty cycle and set points per mode.
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
@@ -1126,6 +1127,19 @@ A thermostatic heater: on below ``on_c``, off above ``off_c`` (hysteresis), ``po
 | `on_c` | float | `required` | [degC] |
 | `off_c` | float | `required` | [degC] |
 | `enabled` | bool | `True` |  |
+| `control` | ThermalHeaterControlConfig / None | `None` | version 8 (R7); None: one thermostat on the node |
+
+## ThermalHeaterControlConfig
+
+How a heater is switched beyond one thermostat on its own node (version 8, thermal review R7): the thermostat on ``sensor_node``; a ``backup_c`` ``[on, off]`` thermostat in series, which opens when a stuck-closed thermostat would overheat the node; a ``failure`` of the main thermostat (:data:`THERMOSTAT_FAILURES`, for a failure case); a ``duty`` cycle (the share of ``power_w`` delivered while on, as a switched supply averages it); and ``mode_c`` ``{mode: [on, off]}``, set points per pointing mode of the flown plan (:data:`PLAN_MODES`).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `sensor_node` | str | `''` | "": the heater's own node |
+| `backup_c` | list / None | `None` | [degC] [on, off] of a thermostat in series |
+| `failure` | str | `''` |  |
+| `duty` | float / None | `None` | [-] (0, 1]; None: 1 |
+| `mode_c` | dict / None | `None` | {mode: [on degC, off degC]} |
 
 ## ThermalMarginsConfig
 
@@ -1178,6 +1192,17 @@ A node: one temperature with a heat capacity. It owns the external faces of ``pa
 | `survival_c` | list / None | `None` | [degC] [lowest, highest] |
 | `initial_c` | float / None | `None` | [degC] for start "fixed" |
 | `mesh` | ThermalMeshConfig / None | `None` | cut into elements (TM-01); None: lumped |
+
+## ThermalProfileConfig
+
+How a dissipation's power changes over time (version 8, thermal review R7): the power times a factor [-]. ``kind`` "table": ``table`` ``[[time [s], factor], ...]`` from the run's start, linear between rows, repeated every ``repeat_s`` (else the last factor holds); "eclipse": ``factors`` ``{"sunlight": f, "eclipse": f}`` (partial shadow in between); "modes": a factor per pointing mode of the flown plan (:data:`PLAN_MODES`, ``"other"`` for the rest); "contacts": ``{"contact": f, "other": f}``, by any ground station's access. A key left out has the factor 1.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `kind` | str | `required` |  |
+| `factors` | dict / None | `None` | {key: factor [-]} (PROFILE_KEYS) |
+| `table` | list / None | `None` | [[s, -], ...] for kind "table" |
+| `repeat_s` | float / None | `None` | [s] the table's period; None: no repeat |
 
 ## ThermalRadiationConfig
 

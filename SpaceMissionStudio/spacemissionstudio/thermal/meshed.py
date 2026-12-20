@@ -207,7 +207,7 @@ def build_network(spacecraft, thermal, geometry) -> tuple[Network, Groups]:
         for i, j, w in attach.spread(named.index(r.a), named.index(r.b)):
             radiative.append(Link(r.name, i, j, float(r.effective_area_m2) * w))
 
-    dissipation, dissipations, profiles = _dissipations(spacecraft, thermal, named, members, attach, m)
+    dissipation, dissipations, profiles, scheduled = _dissipations(spacecraft, thermal, named, members, attach, m)
     heaters = _heaters(thermal, named, members, attach, weights)
 
     operating = [_limits_k(thermal.nodes[g].operating_c) for g in group_of]
@@ -216,7 +216,8 @@ def build_network(spacecraft, thermal, geometry) -> tuple[Network, Groups]:
                         for g in group_of])
     net = Network(names, capacitance, how, facets, links, pipes, radiative, dissipation, dissipations, heaters,
                   operating, survival, initial, list(dict.fromkeys(unassigned)), tables, cp_tables, sparse=True,
-                  table_weights=table_weights, group_of=group_of, profiles=profiles)
+                  table_weights=table_weights, group_of=group_of, profiles=profiles,
+                  scheduled=scheduled)
     node_of_element = np.full(len(cut.elements), -1, dtype=np.int64)
     for k, n in index_of_element.items():
         node_of_element[k] = n
@@ -365,18 +366,21 @@ def _typed_links(thermal, materials, named, attach, links: list[Link]):
 def _dissipations(spacecraft, thermal, named, members, attach, m: int):
     """Each dissipation spread over its node's elements by area."""
     dissipation = np.zeros(m)
-    dissipations, profiles = [], []
+    dissipations, profiles, scheduled = [], [], []
     for item in thermal.dissipations:
         power = float(item.power_w) if item.power_w is not None else network_module._load_power(spacecraft, item.source)
         g = named.index(item.node)
         area = attach.area_shares(g)
-        dissipation[members[g]] += power * area
-        dissipations.append((item.name, members[g][0], power, item.source or "given"))
+        share = np.zeros(m)
+        share[members[g]] += area
+        if item.profile is not None:  # the power over time (R7), spread as the constant part
+            scheduled.append((item.name, power * share, item.profile))
+        else:
+            dissipation[members[g]] += power * area
+        dissipations.append((item.name, members[g][0], power, network_module.dissipation_how(item)))
         if item.source.startswith(thermal_schema.WHEEL_SOURCE):  # heat that follows the run (R14), spread as the constant part
-            share = np.zeros(m)
-            share[members[g]] += area
             profiles.append((item.source, share))
-    return dissipation, dissipations, profiles
+    return dissipation, dissipations, profiles, scheduled
 
 
 def _heaters(thermal, named, members, attach, weights) -> list[Heater]:
@@ -388,12 +392,15 @@ def _heaters(thermal, named, members, attach, weights) -> list[Heater]:
             continue
         g = named.index(h.node)
         idx = members[g]
-        if len(idx) == 1:
-            heaters.append(Heater(h.name, idx[0], float(h.power_w), h.on_c + ZERO_C_K, h.off_c + ZERO_C_K))
-        else:
-            heaters.append(Heater(h.name, idx[0], float(h.power_w), h.on_c + ZERO_C_K, h.off_c + ZERO_C_K,
-                                  tuple(idx), tuple(float(x) for x in attach.area_shares(g)), tuple(idx),
-                                  tuple(float(x) for x in weights[g])))
+        control = network_module.heater_control(h)
+        sensor = control.pop("sensor_node")
+        s = named.index(sensor) if sensor else g  # the thermostat's node (R7), else the heater's
+        sensed = {} if len(members[s]) == 1 and s == g else {
+            "sensed": tuple(members[s]), "sensed_weights": tuple(float(x) for x in weights[s])}
+        spread = {} if len(idx) == 1 else {"targets": tuple(idx),
+                                            "shares": tuple(float(x) for x in attach.area_shares(g))}
+        heaters.append(Heater(h.name, idx[0], on_k=h.on_c + ZERO_C_K, off_k=h.off_c + ZERO_C_K, **control, **spread,
+                              **sensed))
     return heaters
 
 

@@ -105,7 +105,9 @@ each part its material.
    | Tab | Table | What to give |
    |---|---|---|
    | **Heat loads** | **Dissipation** | The heat of each unit: a power in W, or the name of a power-budget load to follow (`bus`, `comms`, `transmitter`, `instrument:<name>`), or `wheel:<name>`: the heat that the motor of a reaction wheel with a motor-thermal model gives its mount during the run |
+   | **Heat loads** | **Dissipation** › **Profile** | The power over time, as factors on it: a **table** of `time:factor` pairs from the run's start (with **Repeat [s]**), **eclipse** (`sunlight=1, eclipse=0`), **modes** of the flown plan (`target=2, other=1`) or ground **contacts** (`contact=1, other=0`). Blank: constant |
    | **Heat loads** | **Heaters** | The node, the power, and the on and off temperatures of the thermostat |
+   | **Heat loads** | **Heaters** › control columns | **Thermostat node** (another node), **Backup [°C]** (a thermostat in series that opens above its off value), **Failure** (stuck closed or stuck open, for a failure case), **Duty [-]** (the share of the power delivered), **By mode [°C]** (`target=10/15`: set points per pointing mode of the flown plan). Blank: one thermostat on the heater's node |
    | **Heat loads** | **Thermal sensors** | A thermal sensor of the spacecraft and the node that it reads. **Summary** then compares the node with the sensor's own reading in the run |
    | **Couplings** | **Heat pipes** | The two nodes, the conductance in W/K and the operating range |
    | **Couplings** | **Radiative links** | An effective area between two nodes, when two inner surfaces see each other |

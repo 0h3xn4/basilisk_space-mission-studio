@@ -86,7 +86,8 @@ _MAX_RANGE_C = 2000.0  # [degC] the highest a range picker offers (the schema's 
 # Column kinds: "s" text, "f" number, "f?" number or blank, "i" whole number, "b" yes/no, "L" names "a, b",
 # "R?" a range "low, high" or blank, "R" a range, "J" JSON or blank, "c" a value the solver computes (read-only,
 # named "=..."; not a field of the record, TH-06), "H" JSON of a field edited elsewhere (read-only here: a node's
-# face sizes, edited on the Mesh tab, MW-04). A range is picked with two numbers, a JSON table or a case's
+# face sizes, edited on the Mesh tab, MW-04), "D" factors "key=value, ..." or blank, "P" time pairs "s:value, ..."
+# or blank, "M" set points by mode "mode=on/off, ..." or blank (R7). A range is picked with two numbers, a JSON table or a case's
 # overrides in their own editor (TH-07).
 # A heading is short, with its unit; _HEADING_TIPS names it in full on hover (UI audit B9).
 _NODE = (("name", "Name", "s"), ("parts", "Parts", "L"), ("capacitance_j_k", "C [J/K]", "f?"),
@@ -115,10 +116,17 @@ _HEAT_PIPE = (("name", "Name", "s"), ("a", "Node a", "s"), ("b", "Node b", "s"),
 _LINK = (("name", "Name", "s"), ("a", "Node a", "s"), ("b", "Node b", "s"),
          ("effective_area_m2", "ε·A·F [m²]", "f"))
 _DISSIPATION = (("name", "Name", "s"), ("node", "Node", "s"), ("power_w", "Power [W]", "f?"),
-                ("source", "Power-budget load", "s"))
+                ("source", "Power-budget load", "s"),
+                # The power over time (version 8, R7): blank Profile keeps it constant.
+                ("profile.kind", "Profile", "s"), ("profile.factors", "Factors", "D"),
+                ("profile.table", "Table [s: -]", "P"), ("profile.repeat_s", "Repeat [s]", "f?"))
 _SENSOR = (("name", "Sensor", "s"), ("node", "Node", "s"))  # a thermal sensor that reads a node (R14)
 _HEATER = (("name", "Name", "s"), ("node", "Node", "s"), ("power_w", "Power [W]", "f"), ("on_c", "On below [°C]", "f"),
-           ("off_c", "Off above [°C]", "f"), ("enabled", "Enabled", "b"))
+           ("off_c", "Off above [°C]", "f"), ("enabled", "Enabled", "b"),
+           # Control (version 8, R7): all blank keeps one thermostat on the heater's node.
+           ("control.sensor_node", "Thermostat node", "s"), ("control.backup_c", "Backup [°C]", "R?"),
+           ("control.failure", "Failure", "s"), ("control.duty", "Duty [-]", "f?"),
+           ("control.mode_c", "By mode [°C]", "M"))
 _CASE = (("name", "Name", "s"), ("preset", "Preset", "s"), ("epoch_utc", "Epoch (UTC)", "s"),
          ("beta_extreme", "Beta", "s"), ("beta_target_deg", "Beta target [°]", "f?"), ("attitude", "Attitude", "s"),
          ("overrides", "Overrides", "J"))
@@ -188,6 +196,22 @@ _HEADING_TIPS = {
                "source on hover)"),
 }
 
+_HEADING_TIPS.update({  # R7
+    "Profile": ("Profile: how the power changes over time: table, eclipse, modes (the flown plan's pointing mode) "
+                "or contacts (any ground station's access); blank: constant"),
+    "Factors": ("Factors: the power's factor per key, 'key=value, ...': eclipse 'sunlight', 'eclipse'; modes "
+                "'sun', 'nadir', 'target', 'station', 'inertial', 'other'; contacts 'contact', 'other' (a key "
+                "left out: 1)"),
+    "Table [s: -]": "Table [s: -]: the power's factor by time from the run's start, 's:factor, ...', linear between",
+    "Repeat [s]": "Repeat [s]: repeat the table every this many seconds (blank: the last factor holds)",
+    "Thermostat node": "Thermostat node: the node the thermostat reads (blank: the heater's own)",
+    "Backup [°C]": ("Backup [°C]: a second thermostat in series, 'on, off': it opens above off, so a thermostat "
+                    "stuck closed cannot overheat the node"),
+    "Failure": "Failure: the main thermostat stuck closed (always on) or stuck open (never on), for a failure case",
+    "Duty [-]": "Duty [-]: the share of the power delivered while on, as a switched supply averages it (blank: 1)",
+    "By mode [°C]": ("By mode [°C]: set points per pointing mode of the flown plan, 'mode=on/off, ...' (other "
+                     "modes: On below and Off above)"),
+})
 _HEADING_TIPS.update(MESH_HEADING_TIPS)  # the Mesh tab's (MW-04)
 _HEADING_TIPS["Face sizes"] = "Face sizes: faces with their own element size, as JSON (edited on the Mesh tab)"
 
@@ -247,10 +271,12 @@ _TIPS = {
     "heat_pipes": "High conductance within its operating range, the small one outside it.",
     "radiative_links": "An optional radiative exchange between two nodes (effective area, view factor included).",
     "dissipations": "Heat a node dissipates: a constant power, a load of the power budget by name, or a wheel "
-                    "motor's heat over the run (wheel:<name>, a wheel with a motor-thermal model).",
+                    "motor's heat over the run (wheel:<name>, a wheel with a motor-thermal model). A Profile changes "
+                    "the power over time.",
     "sensors": "A thermal sensor of the spacecraft that reads a node: Solve reports the node beside the sensor's own "
                "reading in the run.",
-    "heaters": "Thermostatic heaters: on below 'on', off above 'off'. Thermal › Solve sizes them for the cold case.",
+    "heaters": "Thermostatic heaters: on below 'on', off above 'off'. Thermal › Solve sizes them for the cold case. "
+               "The control columns move the thermostat, add a backup, set a failure, a duty or set points by mode.",
     "cases": "Cases with a preset (nominal, hot, cold) and overrides: select a case to edit its overrides below. "
              "None: nominal, hot and cold.",
 }
@@ -265,7 +291,11 @@ def _field(record, name: str):
 
 
 # The nested records a dotted column fills, and the field without which there is none.
-_NESTED = {"mesh": (thermal_schema.ThermalMeshConfig, "element_size_m")}
+_NESTED = {"mesh": (thermal_schema.ThermalMeshConfig, "element_size_m"),
+           "profile": (thermal_schema.ThermalProfileConfig, "kind"),
+           "control": (thermal_schema.ThermalHeaterControlConfig, None)}  # None: any field given makes one
+_NESTED_KEY_NEEDED = {"mesh": "give the element size too, or leave the cell blank (the node is lumped)",
+                      "profile": "choose a Profile too, or leave the cell blank (the power is constant)"}
 
 
 def _nested(values: dict, where: str) -> dict:
@@ -278,12 +308,14 @@ def _nested(values: dict, where: str) -> dict:
         if not fields:
             continue
         fields = {name: value for name, value in fields.items() if value not in (None, "")}  # blank: the default
+        if key is None:
+            out[prefix] = cls(**fields) if fields else None
+            continue
         if fields.get(key) is None:
             defaults = {f.name: f.default for f in dataclasses.fields(cls)}
             given = [name for name, value in fields.items() if value != defaults.get(name)]  # "quad" is no choice
             if given:
-                raise ValueError(f"thermal.{where}.{prefix}.{given[0]}: give the element size too, or leave the "
-                                 "cell blank (the node is lumped)")
+                raise ValueError(f"thermal.{where}.{prefix}.{given[0]}: " + _NESTED_KEY_NEEDED[prefix])
             out[prefix] = None
         else:
             out[prefix] = cls(**fields)
@@ -299,6 +331,12 @@ def _text(value, kind: str) -> str:
         return ", ".join(_number(v) for v in value)
     if kind in ("J", "H"):
         return "" if value in ({}, []) else json.dumps(value)
+    if kind == "D":
+        return ", ".join(f"{k}={_number(v)}" for k, v in value.items())
+    if kind == "P":
+        return ", ".join(f"{_number(t)}:{_number(v)}" for t, v in value)
+    if kind == "M":
+        return ", ".join(f"{k}={_number(pair[0])}/{_number(pair[1])}" for k, pair in value.items())
     return _number(value)
 
 
@@ -325,6 +363,8 @@ def _read(text: str, kind: str, where: str):
             return [name.strip() for name in text.split(",") if name.strip()]
         if kind in ("J", "H"):
             return json.loads(text) if text else None
+        if kind in ("D", "P", "M"):
+            return _pairs(text, kind) if text else None
         if not text:
             if kind.endswith("?"):
                 return None
@@ -339,6 +379,33 @@ def _read(text: str, kind: str, where: str):
         return float(text)
     except (ValueError, json.JSONDecodeError) as exc:
         raise ValueError(f"thermal.{where}: {exc}") from exc
+
+
+def _pairs(text: str, kind: str):
+    """A "D" ("key=value, ..."), "P" ("s:value, ...") or "M"
+    ("mode=on/off, ...") cell read (R7)."""
+    items = [item.strip() for item in text.split(",") if item.strip()]
+    if kind == "P":
+        rows = []
+        for item in items:
+            time, sep, value = item.partition(":")
+            if not sep:
+                raise ValueError(f"'{item}' is not 'time:factor'")
+            rows.append([float(time), float(value)])
+        return rows
+    out = {}
+    for item in items:
+        key, sep, value = item.partition("=")
+        if not sep or not key.strip():
+            raise ValueError(f"'{item}' is not 'key=value'")
+        if kind == "M":
+            on, slash, off = value.partition("/")
+            if not slash:
+                raise ValueError(f"'{item}' is not 'mode=on/off'")
+            out[key.strip()] = [float(on), float(off)]
+        else:
+            out[key.strip()] = float(value)
+    return out
 
 
 def _note(text: str) -> QLabel:
@@ -1320,6 +1387,9 @@ class ThermalGroup(QGroupBox):
         tables["conductors"].set_choices("material", materials)
         tables["conductors"].set_choices("kind", lambda _row: list(thermal_schema.CONDUCTOR_KINDS))
         tables["dissipations"].set_choices("source", loads)
+        tables["dissipations"].set_choices("profile.kind", lambda _row: ["", *thermal_schema.PROFILE_KINDS])
+        tables["heaters"].set_choices("control.sensor_node", nodes(blank=True))
+        tables["heaters"].set_choices("control.failure", lambda _row: list(thermal_schema.THERMOSTAT_FAILURES))
         tables["sensors"].set_choices("node", nodes())
         tables["sensors"].set_choices("name", lambda _row: list(context().thermal_sensors if context() is not None
                                                                 else ()))

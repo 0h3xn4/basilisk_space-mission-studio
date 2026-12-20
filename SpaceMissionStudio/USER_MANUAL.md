@@ -3793,6 +3793,30 @@ The model can also use two small thermal models of the run:
 These make the file use thermal section version 7. SpaceMissionStudio
 2.30 and earlier cannot open such a file.
 
+A dissipation's **Profile** changes its power over time. The power is
+multiplied by a factor:
+
+- **table**: factors by time from the run's start, such as
+  `0:1, 1800:0` with **Repeat [s]** for a cycle;
+- **eclipse**: `sunlight=1, eclipse=0` switches a unit off in eclipse;
+- **modes**: a factor per pointing mode of the flown plan, such as
+  `target=2, other=1`;
+- **contacts**: `contact=1, other=0` for a transmitter that works only
+  over a ground station.
+
+A heater's control columns change how it switches. **Thermostat node**
+puts the thermostat on another node. **Backup [°C]** adds a second
+thermostat in series that opens above its off value. **Failure** holds
+the main thermostat stuck closed or stuck open, for a failure case.
+**Duty [-]** gives the share of the power that a switched supply
+delivers. **By mode [°C]** sets other set points per pointing mode, such
+as `target=10/15`.
+
+Each case notes the heaters' orbit-average power beside the run's power
+budget. When they take more than its surplus, the case has a finding.
+A profile or a control makes the file use thermal section version 8.
+SpaceMissionStudio 2.30 and earlier cannot open such a file.
+
 Each table has an Add button that names its row, for example
 **Add node** or **Add heat pipe**. A new row is valid at once. It has a
 free name, the first nodes and a small value for each number. For

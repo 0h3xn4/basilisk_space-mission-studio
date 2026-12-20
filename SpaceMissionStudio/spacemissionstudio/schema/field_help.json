@@ -677,7 +677,8 @@
  },
  "ThermalDispersionConfig": {},
  "ThermalDissipationConfig": {
-  "power_w": "[W]"
+  "power_w": "[W]",
+  "profile": "the power over time (version 8, R7); None: constant"
  },
  "ThermalEnvironmentConfig": {
   "albedo": "[-] a constant albedo coefficient (the map's otherwise)",
@@ -715,9 +716,16 @@
   "operating_c": "[degC] [lowest, highest]"
  },
  "ThermalHeaterConfig": {
+  "control": "version 8 (R7); None: one thermostat on the node",
   "off_c": "[degC]",
   "on_c": "[degC]",
   "power_w": "[W]"
+ },
+ "ThermalHeaterControlConfig": {
+  "backup_c": "[degC] [on, off] of a thermostat in series",
+  "duty": "[-] (0, 1]; None: 1",
+  "mode_c": "{mode: [on degC, off degC]}",
+  "sensor_node": "\"\": the heater's own node"
  },
  "ThermalMarginsConfig": {
   "acceptance_k": "[K] operating range to acceptance range, each side",
@@ -746,6 +754,11 @@
   "specific_heat_j_kg_k": "[J/(kg*K)]",
   "specific_heat_table": "[[degC, J/(kg*K)], ...] temperature-dependent (Phase 2)",
   "survival_c": "[degC] [lowest, highest]"
+ },
+ "ThermalProfileConfig": {
+  "factors": "{key: factor [-]} (PROFILE_KEYS)",
+  "repeat_s": "[s] the table's period; None: no repeat",
+  "table": "[[s, -], ...] for kind \"table\""
  },
  "ThermalRadiationConfig": {
   "shading_samples": "[-] rays per face toward the Sun",
