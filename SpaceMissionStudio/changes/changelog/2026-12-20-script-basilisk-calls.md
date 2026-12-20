@@ -10,8 +10,9 @@
   spherical-harmonics field or a polyhedron, and the SPICE interface
   (TR-R3-07), and the environment and forces: drag, solar radiation
   pressure, gravity gradient, eclipse, the atmosphere and wind models,
-  space weather and the Earth orientation files (TR-R3-08); the next
-  slices add the rest. A
+  space weather and the Earth orientation files (TR-R3-08), and the
+  power, data and comms modules with their add methods (TR-R3-09); the
+  next slices add the rest. A
   value comes from `SCENARIO` or `PARAMETERS` where the build journal
   names its source, else it is a literal with a comment that names the
   source. Before the run, the script builds with these calls and

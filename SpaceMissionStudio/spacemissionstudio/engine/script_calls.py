@@ -395,9 +395,8 @@ class _Writer:
                 for model in task.models:
                     if model.tag in self.modules:
                         continue
-                    writer = _MODULE_WRITERS.get(model.class_name)
-                    if writer is not None:
-                        writer(self, model, task)
+                    writer = _MODULE_WRITERS.get(model.class_name, _generic)
+                    writer(self, model, task)
         _messages(self)
         return self._head() + self.body + self._tail()
 
@@ -736,6 +735,8 @@ def _plain(writer: _Writer, name: str, tag: str, skip: tuple[str, ...] = ()) -> 
             continue
         if _is_link(entry) or "[" in attribute or not _readable(entry):
             continue
+        if any(part.endswith(("Msg", "Msgs")) for part in attribute.split(".")):
+            continue  # a message, or a value in a message's payload (TR-R3-11)
         writer.assign(name, entry)
         writer.show(entry)
 
@@ -956,6 +957,10 @@ def _messages(writer: _Writer) -> None:
         target = writer.modules.get(entry.module)
         if target is None or entry.module.startswith(_GRAVITY_PREFIX) or id(entry) in writer.shown:
             continue
+        method = _MESSAGE_METHODS.get((entry.module_class, entry.attribute))
+        if method is not None:
+            adds.append((entry, target, None))
+            continue
         if not _is_link(entry) and entry.attribute != "addPlanetToModel":
             continue
         match = re.match(r"^(\w+)\[(?:i|\d+)\]$", entry.attribute)
@@ -965,6 +970,16 @@ def _messages(writer: _Writer) -> None:
             subscriptions.append((entry, target))
     lines = []
     for entry, target, match in adds:
+        method = _MESSAGE_METHODS.get((entry.module_class, entry.attribute))
+        if method is not None:
+            values = entry.value if isinstance(entry.value, list) else [entry.value]
+            sources = [_source(writer, item) for item in values]
+            if any(source is None for source in sources):
+                continue
+            lines += [_line(f"{target}.{method}({source})", entry.detail if k == 0 else "")
+                      for k, source in enumerate(sources)]
+            writer.show(entry, read=False)
+            continue
         if entry.attribute == "addPlanetToModel":
             writer.show(entry, read=False)  # the planetInMsgs entry of the same module gives the messages
             continue
@@ -1015,6 +1030,51 @@ _EFFECTORS = ("DragDynamicEffector", "FacetDragDynamicEffector", "RadiationPress
 _ENVIRONMENT = ("Eclipse", "ZeroWindModel", "MsisAtmosphere", "ExponentialAtmosphere", "TabularAtmosphere",
                 "SpaceWeatherData")
 _SMS_HELPERS = ("MidStepPlanetOrientation", "MidStepState", "GeodeticProxy")
+
+
+# -- TR-R3-09 on: the other compiled Basilisk modules ------------------------
+
+# Classes that a factory or a struct list builds (their own slices), not
+# the generic writer.
+_NOT_GENERIC = frozenset({"ReactionWheelStateEffector", "ThrusterDynamicEffector", "CSSConstellation", "FuelTank",
+                          "Albedo"})
+
+# Methods that take a value (not a message) in the module part: (class, attribute) -> how each item is passed.
+_VALUE_METHODS = {("PartitionedStorageUnit", "addPartition"): "each"}
+
+# Methods that take a message, in the messages part: (class, attribute) -> method.
+_MESSAGE_METHODS = {
+    ("SimpleBattery", "addPowerNodeToModel"): "addPowerNodeToModel",
+    ("PartitionedStorageUnit", "addDataNodeToModel"): "addDataNodeToModel",
+    ("SpaceToGroundTransmitter", "groundLocationAccessInMsgs"): "addAccessMsgToTransmitter",
+    ("SpaceToGroundTransmitter", "storageUnitInMsgs"): "addStorageUnitToTransmitter",
+    ("EphemerisConverter", "addSpiceInputMsg"): "addSpiceInputMsg",
+}
+
+# Compiled modules that act on a spacecraft as a dynamic effector.
+_GENERIC_EFFECTORS = frozenset({"ExtForceTorque", "MtbEffector"})
+
+
+def _generic(writer: _Writer, model: Model, task: Task) -> None:
+    """A compiled Basilisk module: create it, set each plain value that
+    the journal holds, the value methods, and add it to its task; its
+    messages come in the messages part."""
+    if (not model.module.startswith("Basilisk.") or model.class_name in _NOT_GENERIC
+            or model.module.startswith("Basilisk.architecture")):  # a recorder: TR-R3-14
+        return
+    if model.class_name in _GENERIC_EFFECTORS and _effector_of(writer, model) is None:
+        return
+    name = _create(writer, model)
+    _plain(writer, name, model.tag)
+    for attribute, entry in writer.by_module.get(model.tag, {}).items():
+        kind = _VALUE_METHODS.get((model.class_name, attribute))
+        if kind == "each" and isinstance(entry.value, list):
+            for item in entry.value:
+                writer.emit(f"{name}.{attribute}({_text(str(item))})", entry.detail)
+            writer.show(entry, read=False)
+    if model.class_name in _GENERIC_EFFECTORS:
+        writer.emit(f"{_effector_of(writer, model)}.addDynamicEffector({name})")
+    writer.emit(f"sim.AddModelToTask({_text(task.name)}, {name}, {model.priority})")
 
 
 _MODULE_WRITERS = {
@@ -1134,12 +1194,16 @@ def check_build(built: Built, scenario, base_dir=None, service=None) -> CheckRep
         except LookupError as error:
             report.differences.append(f"{entry.module} {entry.attribute}: {error}")
             continue
-        if not _same(_flat(build_journal._plain(found), entry.value), entry.value):
+        if not _same(_c_array(_flat(build_journal._plain(found), entry.value), entry.value), entry.value):
             report.differences.append(f"{entry.module} {entry.attribute}: the script sets {found!r}, "
                                       f"the app {entry.value!r} ({entry.detail})")
     report.modules_not_shown = list(not_shown)
     _compare_connections(service.scSim, built, report)
     return report
+
+
+# Inputs that are fixed C arrays, not vectors that an add method fills: their connections are compared.
+_FIXED_INPUT_ARRAYS = frozenset({"swDataInMsgs"})
 
 
 def _compare_connections(app_sim, built: Built, report: CheckReport) -> None:
@@ -1159,10 +1223,13 @@ def _compare_connections(app_sim, built: Built, report: CheckReport) -> None:
         for connection in found.get("connections", ()):
             (source, out), (target, into) = connection["source"], connection["target"]
             source_tag, target_tag = modules[source]["tag"], modules[target]["tag"]
-            # Basilisk's graph does not always list a connection from or to a Python module (decision
-            # TR-122): only connections between compiled modules are compared.
+            # Basilisk's graph does not always list a connection from or to a Python module, or into
+            # an input that an add method fills (a vector that grows): those are not compared (TR-122).
             if any(modules[key].get("class_module", "").startswith("spacemissionstudio")
                    for key in (source, target)):
+                continue
+            base = into.split("[", 1)[0]
+            if "[" in into and base.endswith("Msgs") and base not in _FIXED_INPUT_ARRAYS:
                 continue
             if source_tag in tags and target_tag in tags:
                 result.add((source_tag, out, target_tag, into))
@@ -1229,6 +1296,15 @@ def _read(entry, built: Built, tasks: dict):
     if entry.attribute == "gravityModel":
         return type(module.gravityModel).__name__
     return _path(module, entry.attribute)
+
+
+def _c_array(found, expected):
+    """``found`` cut to the length of ``expected`` when it is a fixed-size
+    C array that holds ``expected`` and zeros after it; else ``found``."""
+    if (isinstance(found, list) and isinstance(expected, list) and len(found) > len(expected)
+            and all(item == 0 for item in found[len(expected):])):
+        return found[:len(expected)]
+    return found
 
 
 def _flat(found, expected):

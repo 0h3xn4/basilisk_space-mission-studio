@@ -63,13 +63,29 @@
   that add an input (a spacecraft or a planet to a shared module), in the
   order of the build, then the subscriptions. The check compares
   Basilisk's connection graph of the script's modules with the app's.
-  Basilisk's graph does not always list a connection from or to a
-  Python module (in 1 of 15 builds of template 07 the connection from
-  the geodetic proxy to the atmosphere was missing, in the app's graph
-  or the script's), so connections of SpaceMissionStudio's own Python
-  modules are not compared.
+  Basilisk's graph does not always list a connection into an input
+  that an add method fills (a vector that grows, such as
+  `scStateInMsgs` or `storageUnitInMsgs`), nor one from or to a Python
+  module: in 1 of 6 to 15 builds of templates 07, 26 and 35 such a
+  connection was missing, in the app's graph or the script's. These
+  connections are not compared; the calls still make them, from the
+  journal.
 - **Decision TR-123: the environment reads the mid-step state where the
   app gives it.** With dp87 and rkf78 the eclipse and the wind model read
   each spacecraft's mid-step copy (`engine.mid_step`), although the
   journal names the spacecraft's own state for them; the calls give them
   the mid-step copy, and the connection check confirms it.
+- **Decision TR-124: one writer for every compiled Basilisk module
+  without a factory.** A compiled module (power, data, comms, sensors,
+  flight software) gets the same calls: it is created, each plain value
+  of its journal entries is set, its value methods (`addPartition`) are
+  called, and it is added to its task; its add methods that take a
+  message (`addPowerNodeToModel`, `addDataNodeToModel`,
+  `addStorageUnitToTransmitter`, `addAccessMsgToTransmitter`,
+  `addSpiceInputMsg`) come in the messages part. A value that sits in a
+  message payload is not set on the module: the payload message comes
+  with the slice of the module that writes it. Classes that a factory
+  or a list of structures builds (wheels, thrusters, coarse Sun sensor
+  constellations, fuel tanks, albedo) and the recorders have their own
+  slices. A fixed-size C array that Basilisk gives back with zeros after
+  the journal's values compares equal to them.

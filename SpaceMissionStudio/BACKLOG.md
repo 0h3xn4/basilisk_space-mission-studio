@@ -14,13 +14,6 @@ of the owner. A slice runs only when each slice in its "After:" is in
 
 About 170 hours. The script shows the Basilisk calls (TR-2), reproduces the run within 1e-6 (TR-3), and refuses custom code outside its marked blocks (TR-5).
 
-- **TR-R3-09: Basilisk calls: power, data, comms.** About 8 hours.
-  After: TR-R3-08. Goal: Batteries, arrays, loads, data handling, link
-  gate. Files: `engine/script_export.py`. Tests:
-  `tests/test_script_export.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
 - **TR-R3-10: Basilisk calls: sensors and actuators.** About 8 hours.
   After: TR-R3-09. Goal: Sensors, wheels, thrusters, torque rods. Files:
   `engine/script_export.py`. Tests: `tests/test_script_export.py`. Done
@@ -897,6 +890,14 @@ owner has answered the plan's open questions.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **TR-R3-09: Basilisk calls: power, data, comms.** Done on
+  `claude/project-thread-fo118a` (2026-12-20, decision TR-124). One
+  writer for every compiled Basilisk module without a factory: solar
+  panels, power sinks, batteries, the storage unit with its partitions,
+  the transmitter, and their add methods. The link gate and the data
+  ledger are SpaceMissionStudio's Python modules and come with
+  TR-R3-13. Tests: `tests/test_script_export.py`.
 
 - **TR-R3-08: Basilisk calls: environment and forces.** Done on
   `claude/project-thread-fo118a` (2026-12-20, decisions TR-122 and

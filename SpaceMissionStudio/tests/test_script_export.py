@@ -555,14 +555,45 @@ def test_the_environment_calls_are_shown_and_their_messages_match(name, calls):
 
 
 def test_a_wrong_message_connection_is_a_difference():
-    """The Sun's state given to the eclipse model as the planet that casts
-    the shadow is not the app's build: the check names the connection."""
+    """The Earth's state given to the eclipse model as the Sun is not the
+    app's build: the check names the connection."""
     path = api.template("04_walker_constellation")
     text = se.export(load_scenario(path), path.parent, path.name)
-    right = "eclipse.addPlanetToModel(spice.planetStateOutMsgs[0])"
+    right = "eclipse.sunInMsg.subscribeTo(spice.planetStateOutMsgs[1])"
     assert right in text
-    report = _check(text.replace(right, "eclipse.addPlanetToModel(spice.planetStateOutMsgs[1])", 1), path.parent)
-    assert any(line.startswith("message SpiceInterfaceData.planetStateOutMsgs[0] -> eclipse.")
-               and "the app connects it" in line for line in report.differences), report.differences
-    assert any(line.startswith("message SpiceInterfaceData.planetStateOutMsgs[1] -> eclipse.planetInMsgs[0]")
-               and "the script connects it" in line for line in report.differences)
+    report = _check(text.replace(right, "eclipse.sunInMsg.subscribeTo(spice.planetStateOutMsgs[0])", 1), path.parent)
+    assert ("message SpiceInterfaceData.planetStateOutMsgs[1] -> eclipse.sunInMsg: the app connects it, "
+            "the script not") in report.differences, report.differences
+    assert ("message SpiceInterfaceData.planetStateOutMsgs[0] -> eclipse.sunInMsg: the script connects it, "
+            "the app not") in report.differences
+
+
+# -- TR-R3-09 to TR-R3-12: the other compiled Basilisk modules ----------------------
+
+
+def test_the_power_data_and_comms_calls_are_shown_and_match():
+    """The battery, the storage unit and the transmitter of an
+    observation template have their create calls, their values and the
+    add methods that connect them; the check finds no difference."""
+    path = api.template("26_earth_observation_data_downlink")
+    text = se.export(load_scenario(path), path.parent, path.name)
+    for call in ("eo_sat_battery.addPowerNodeToModel(eo_sat_solar_panel.nodePowerOutMsg)",
+                 'eo_sat_data_storage.addPartition("camera")',
+                 "eo_sat_transmitter.addStorageUnitToTransmitter(eo_sat_data_storage.storageUnitDataOutMsg)",
+                 "eo_sat_data_storage.addDataNodeToModel("):
+        assert call in text, call
+    report = _check(text, path.parent)
+    assert report.ok, report.differences
+    assert report.connections >= 1
+
+
+def test_a_changed_battery_value_in_the_calls_is_a_difference():
+    """A value that the generic writer sets is compared: a battery
+    capacity changed in the calls only is named by the check."""
+    path = api.template("26_earth_observation_data_downlink")
+    text = se.export(load_scenario(path), path.parent, path.name)
+    line = next(line for line in text.splitlines() if line.strip().startswith("eo_sat_battery.storageCapacity = "))
+    changed = text.replace(line, line.split("=", 1)[0] + "= 1.0", 1)
+    report = _check(changed, path.parent)
+    assert not report.ok
+    assert any("storageCapacity" in difference for difference in report.differences), report.differences
