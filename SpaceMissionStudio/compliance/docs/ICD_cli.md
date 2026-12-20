@@ -330,6 +330,26 @@ ITU-R P.676-13's data file Part 1 (link.atmospheric_loss): status, --fetch, --im
 | `--fetch` | download Part 1 from the ITU (internet) |
 | `--import` | install Part 1 (R11010000020001TXTM.txt, the ITU's file) from disk |
 
+## `export-script`
+
+write a scenario as a Python script; its values are in a marked block that import-script reads back
+
+| Argument | Help |
+|---|---|
+| `scenario` |  |
+| `--out` | the script file to write (.py) |
+
+## `import-script`
+
+bring the values of an exported script back into a scenario file (the script is read, never run)
+
+| Argument | Help |
+|---|---|
+| `script` | a script written by export-script |
+| `scenario` | the scenario file that the values go into |
+| `--out` | write the updated scenario here (default: overwrite) |
+| `--dry-run` | print the differences, write nothing |
+
 ## `ccsds-validate`
 
 check CCSDS OPM/OMM/OEM (KVN) files (no Basilisk needed)

@@ -27,41 +27,6 @@ About 192 hours. Before R3 (TR-2).
 
 About 170 hours. The script shows the Basilisk calls (TR-2), reproduces the run within 1e-6 (TR-3), and refuses custom code outside its marked blocks (TR-5).
 
-- **TR-R3-01: Script export: the marked values.** About 8 hours. After:
-  TR-R2-09. Goal: `engine/script_export.py`: the block `# >>> SCENARIO
-  VALUES >>>` ... `# <<< SCENARIO VALUES <<<` with `SCENARIO = {...}` (a
-  Python literal) and `PARAMETERS = {...}`; a footer with the SHA-256 of
-  the generated text. Files: `engine/script_export.py`. Tests:
-  `tests/test_script_export.py`: the block reads back with
-  `ast.literal_eval` to the same scenario. Done when: the tests above
-  pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated.
-
-- **TR-R3-02: Import of the script's values.** About 8 hours. After:
-  TR-R3-01. Goal: Read only the marked block with `ast.literal_eval`
-  (never run the file), validate, give the differences
-  (`engine/scenario_diff.py`). An edit outside the marked blocks (the
-  footer's SHA-256 differs) is refused: "move custom code into a plugin
-  or a script block" (TR-5). Files: `engine/script_export.py`,
-  `scenario_files.py`. Tests: `tests/test_script_export.py`: a changed
-  value comes back; an edited build line is refused. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
-
-- **TR-R3-03: Script blocks in their own marked blocks.** About 6 hours.
-  After: TR-R3-02. Goal: Each `script_block` of the mission sequence is
-  in its own marked block and comes back to it. Files:
-  `engine/script_export.py`. Tests: `tests/test_script_export.py`. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated.
-
-- **TR-R3-04: Command line.** About 6 hours. After: TR-R3-03. Goal:
-  `spacemissionstudio export-script` and `import-script` (with
-  `--dry-run` for the differences). Files: `cli.py`,
-  `compliance/docs/ICD.md`. Tests: `tests/test_cli.py`. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated; ICD-02 updated.
-
 - **TR-R3-05: In the app.** About 8 hours. After: TR-R3-04. Goal: File ›
   **Export Script...** and **Import Script Values...** in workers; the
   differences shown; applied as one undoable edit recorded in the change
@@ -946,6 +911,29 @@ owner has answered the plan's open questions.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **TR-R3-04: Command line.** Done on `claude/project-thread-fo118a`
+  (2026-12-20, decision TR-111). `export-script SCENARIO --out FILE`
+  and `import-script SCRIPT SCENARIO` (`--out`, `--dry-run`); a changed
+  parameter goes into the project configuration file; ICD 5.3.2 and
+  5.3.3.13. Tests: `tests/test_cli.py`.
+- **TR-R3-03: Script blocks in their own marked blocks.** Done on
+  `claude/project-thread-fo118a` (2026-12-20, decision TR-109). Each
+  `script_block`, also a disabled one, is in
+  `# >>> SCRIPT BLOCK <item path> >>>` as a raw string, and comes back
+  exactly. Tests: `tests/test_script_export.py`.
+- **TR-R3-02: Import of the script's values.** Done on
+  `claude/project-thread-fo118a` (2026-12-20, decision TR-110). Only
+  the marked blocks are read, with `ast.literal_eval`; an edit outside
+  them is refused by the footer's SHA-256; the values are validated and
+  compared with `engine.scenario_diff`. Tests:
+  `tests/test_script_export.py`.
+- **TR-R3-01: Script export: the marked values.** Done on
+  `claude/project-thread-fo118a` (2026-12-20, decision TR-108).
+  `engine/script_export.py` writes `SCENARIO` and `PARAMETERS` and the
+  footer; each of the 50 templates reads back to the same scenario; the
+  script runs (through `api.run` until TR-R3-06) and gives the series
+  of `run` within 1e-6. Golden files unchanged.
 
 - **FIL-02: Compiler finder.** Done on `claude/project-thread-qieer6`,
   pull request #424 (2026-12-11, decisions FIL-13 to FIL-18).

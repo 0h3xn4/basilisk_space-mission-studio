@@ -44,6 +44,8 @@ Usage::
     spacemissionstudio validate scenario.json
     spacemissionstudio run scenario.json --out-dir results/
     spacemissionstudio pipeline scenario.json --format dot
+    spacemissionstudio export-script scenario.json --out scenario.py
+    spacemissionstudio import-script scenario.py scenario.json --dry-run
     spacemissionstudio monte-carlo scenario.json --archive-dir mc_results/
     spacemissionstudio monte-carlo scenario.json --archive-dir mc_results/ --case 7 --out-dir case7/
     spacemissionstudio monte-carlo scenario.json --archive-dir mc_results/ --runs 200 --report report.md
@@ -489,6 +491,96 @@ def cmd_reproduce(args: argparse.Namespace) -> int:
     for line in report.lines():
         print(line)
     return 0 if report.reproduced else EXIT_CHECK_FAILED
+
+
+def cmd_export_script(args: argparse.Namespace) -> int:
+    """Write a scenario as a Python script with its values in a marked
+    block (release R3, slice TR-R3-04; engine.script_export)."""
+    from .engine import script_export
+
+    try:
+        scenario = load_scenario(args.scenario)
+        text = script_export.export(scenario, Path(args.scenario).resolve().parent, Path(args.scenario).name)
+    except (ScenarioValidationError, ValueError) as exc:
+        print(f"INVALID: {exc}", file=sys.stderr)
+        return 1
+    try:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(text, encoding="utf-8", newline="\n")
+    except OSError as exc:
+        print(f"ERROR: could not write {args.out}: {exc.strerror or exc}", file=sys.stderr)
+        return 3
+    blocks = len(script_export.script_blocks(scenario.to_dict()["mission_sequence"]))
+    print(f"wrote {args.out}" + (f" ({blocks} script block{'s' if blocks != 1 else ''})" if blocks else ""))
+    return 0
+
+
+def _print_script_differences(differences: list) -> None:
+    from .engine.scenario_diff import short
+
+    for path, old, new in differences:
+        print(f"  {path}: {short(old)} -> {short(new)}")
+
+
+def cmd_import_script(args: argparse.Namespace) -> int:
+    """Bring the values of an exported script back into a scenario file:
+    only its marked blocks are read, never run (slice TR-R3-04). With
+    ``--dry-run`` it prints the differences and writes nothing."""
+    from .config import files as config_files
+    from .config.registry import ConfigError
+    from .engine import script_export
+
+    try:
+        scenario = load_scenario(args.scenario)
+    except ScenarioValidationError as exc:
+        print(f"INVALID: {exc}", file=sys.stderr)
+        return 1
+    try:
+        with Path(args.script).open("rb") as stream:
+            data = stream.read(script_export.MAX_SCRIPT_BYTES + 1)
+        text = data.decode("utf-8")
+    except OSError as exc:
+        print(f"ERROR: could not read {args.script}: {exc.strerror or exc}", file=sys.stderr)
+        return 1
+    except UnicodeDecodeError as exc:
+        print(f"REFUSED: {args.script}: not a SpaceMissionStudio script (not UTF-8 text: {exc.reason})",
+              file=sys.stderr)
+        return 1
+    try:
+        result = script_export.import_values(text, scenario, Path(args.scenario).resolve().parent)
+    except script_export.ScriptError as exc:
+        print(f"REFUSED: {args.script}: {exc}", file=sys.stderr)
+        return 1
+    if not result.changes_anything:
+        print(f"{args.script}: no difference from {args.scenario}")
+        return 0
+    count = len(result.differences)
+    print(f"{args.script}: {count} difference{'s' if count != 1 else ''} from {args.scenario}:")
+    _print_script_differences(result.differences)
+    if args.dry_run:
+        print("dry run: nothing written")
+        return 0
+    out = args.out or args.scenario
+    config_path = None
+    if result.parameter_differences:
+        if not result.scenario.config_file:
+            print("ERROR: PARAMETERS changes a value, but the scenario names no project configuration file "
+                  "(config_file): add one first; nothing written", file=sys.stderr)
+            return 1
+        config_path = config_files.resolve_path(result.scenario.config_file, Path(out).expanduser().resolve().parent)
+    if not _save(result.scenario, out, "import-script", source=args.scenario):
+        return 1
+    try:
+        for name in sorted({path[len("parameters."):] for path, _old, _new in result.parameter_differences}):
+            if name in result.parameters:
+                config_files.set_value(config_path, name, result.parameters[name])
+            else:
+                config_files.reset_value(config_path, name)
+    except ConfigError as exc:
+        print(f"ERROR: {exc} (the scenario was saved to {out})", file=sys.stderr)
+        return 1
+    print(f"wrote {out}" + (f" and {config_path}" if config_path is not None else ""))
+    return 0
 
 
 def _finite_float_arg(text: str) -> float:
@@ -1672,6 +1764,20 @@ def _add_data_commands(subparsers) -> None:
 
 def _add_exchange_commands(subparsers) -> None:
     """The exchange commands: CCSDS messages, IDM-CIC models, the flight-software export, SIL."""
+    p_export_script = subparsers.add_parser(
+        "export-script", help="write a scenario as a Python script; its values are in a marked block that "
+                              "import-script reads back")
+    p_export_script.add_argument("scenario", type=Path)
+    p_export_script.add_argument("--out", type=Path, required=True, help="the script file to write (.py)")
+    p_export_script.set_defaults(func=cmd_export_script)
+    p_import_script = subparsers.add_parser(
+        "import-script", help="bring the values of an exported script back into a scenario file (the script is "
+                              "read, never run)")
+    p_import_script.add_argument("script", type=Path, help="a script written by export-script")
+    p_import_script.add_argument("scenario", type=Path, help="the scenario file that the values go into")
+    p_import_script.add_argument("--out", type=Path, help="write the updated scenario here (default: overwrite)")
+    p_import_script.add_argument("--dry-run", action="store_true", help="print the differences, write nothing")
+    p_import_script.set_defaults(func=cmd_import_script)
     p_ccsds = subparsers.add_parser("ccsds-validate", help="check CCSDS OPM/OMM/OEM (KVN) files (no Basilisk needed)")
     p_ccsds.add_argument("files", nargs="+", type=Path)
     p_ccsds.set_defaults(func=cmd_ccsds_validate)

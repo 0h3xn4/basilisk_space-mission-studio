@@ -1830,3 +1830,93 @@ def test_a_run_whose_results_are_affected_exits_6(tmp_path, capsys):
     assert cli.main(["run", str(path), "--out-dir", str(tmp_path / "out")]) == cli.EXIT_RESULTS_AFFECTED == 6
     assert "RESULTS AFFECTED: sat-1 re-entered" in capsys.readouterr().err
     assert (tmp_path / "out" / "provenance.json").is_file()
+
+
+# -- export-script and import-script (release R3, slice TR-R3-04) -----------------------------
+
+
+def _exported(tmp_path, capsys):
+    path = tmp_path / "scenario.json"
+    _write_scenario(path)
+    script = tmp_path / "scenario.py"
+    assert cli.main(["export-script", str(path), "--out", str(script)]) == 0
+    assert f"wrote {script}" in capsys.readouterr().out
+    return path, script
+
+
+def test_export_script_writes_a_script_that_import_script_reads_back(tmp_path, capsys):
+    path, script = _exported(tmp_path, capsys)
+    assert "# >>> SCENARIO VALUES >>>" in script.read_text(encoding="utf-8")
+    before = path.read_bytes()
+    assert cli.main(["import-script", str(script), str(path)]) == 0
+    assert "no difference" in capsys.readouterr().out
+    assert path.read_bytes() == before
+
+
+def test_import_script_dry_run_prints_the_differences_and_writes_nothing(tmp_path, capsys):
+    path, script = _exported(tmp_path, capsys)
+    text = script.read_text(encoding="utf-8")
+    script.write_text(text.replace('"dry_mass_kg": 100.0', '"dry_mass_kg": 120.0', 1), encoding="utf-8")
+    assert script.read_text(encoding="utf-8") != text
+    before = path.read_bytes()
+    assert cli.main(["import-script", str(script), str(path), "--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "1 difference from" in out and "spacecraft[sat-1].dry_mass_kg: 100.0 -> 120.0" in out
+    assert "dry run: nothing written" in out
+    assert path.read_bytes() == before
+    assert cli.main(["import-script", str(script), str(path)]) == 0
+    from spacemissionstudio.schema import load_scenario
+
+    assert load_scenario(path).spacecraft[0].dry_mass_kg == 120.0
+    assert f"wrote {path}" in capsys.readouterr().out
+
+
+def test_import_script_refuses_a_script_edited_outside_its_marked_blocks(tmp_path, capsys):
+    path, script = _exported(tmp_path, capsys)
+    text = script.read_text(encoding="utf-8")
+    script.write_text(text.replace("def main(argv=None):", "def main(argv=None):  # mine", 1), encoding="utf-8")
+    before = path.read_bytes()
+    assert cli.main(["import-script", str(script), str(path)]) == 1
+    assert "REFUSED" in capsys.readouterr().err
+    assert path.read_bytes() == before
+    script.write_bytes(b"\xff\xfe")
+    assert cli.main(["import-script", str(script), str(path)]) == 1
+    assert "not UTF-8" in capsys.readouterr().err
+    assert cli.main(["import-script", str(tmp_path / "missing.py"), str(path)]) == 1
+    assert "could not read" in capsys.readouterr().err
+
+
+def test_import_script_writes_a_changed_parameter_into_the_configuration_file(tmp_path, capsys):
+    path = tmp_path / "scenario.json"
+    _write_scenario(path, config_file="project.yaml")
+    config = tmp_path / "project.yaml"
+    config.write_text("format: 1\nparameters:\n  propellant_budget.cam_count_factor: 3  # [-]\n", encoding="utf-8")
+    script = tmp_path / "scenario.py"
+    assert cli.main(["export-script", str(path), "--out", str(script)]) == 0
+    text = script.read_text(encoding="utf-8")
+    script.write_text(text.replace('"propellant_budget.cam_count_factor": 3.0',
+                                   '"propellant_budget.cam_count_factor": 5.0'), encoding="utf-8")
+    assert cli.main(["import-script", str(script), str(path)]) == 0
+    assert "parameters.propellant_budget.cam_count_factor: 3.0 -> 5.0" in capsys.readouterr().out
+    from spacemissionstudio.schema import load_scenario
+
+    assert load_scenario(path).configuration.overrides == {"propellant_budget.cam_count_factor": 5.0}
+
+
+def test_import_script_refuses_parameters_without_a_configuration_file(tmp_path, capsys):
+    path, script = _exported(tmp_path, capsys)
+    text = script.read_text(encoding="utf-8")
+    script.write_text(text.replace("PARAMETERS = {}", 'PARAMETERS = {"propellant_budget.cam_count_factor": 2}'),
+                      encoding="utf-8")
+    before = path.read_bytes()
+    assert cli.main(["import-script", str(script), str(path)]) == 1
+    assert "names no project configuration file" in capsys.readouterr().err
+    assert path.read_bytes() == before
+
+
+def test_export_script_refuses_an_invalid_scenario(tmp_path, capsys):
+    path = tmp_path / "bad.json"
+    path.write_text("{}", encoding="utf-8")
+    assert cli.main(["export-script", str(path), "--out", str(tmp_path / "s.py")]) == 1
+    assert "INVALID" in capsys.readouterr().err
+    assert not (tmp_path / "s.py").exists()
