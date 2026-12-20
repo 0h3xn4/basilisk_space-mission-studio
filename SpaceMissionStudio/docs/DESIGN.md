@@ -1071,6 +1071,7 @@ writing check does not read the table.
 | Go > Go to Spacecraft model | Ctrl+Shift+1 | - |
 | Go > Go to Orbit and lifetime | Ctrl+Shift+2 | - |
 | Go > Go to Attitude and pointing | Ctrl+Shift+3 | - |
+| Go > Go to Power | Ctrl+Shift+4 | - |
 | Go > Go to Communications | Ctrl+Shift+5 | - |
 | Go > Go to Thermal | Ctrl+8 | - |
 | Go > Go to Software | Ctrl+9 | - |

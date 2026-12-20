@@ -502,7 +502,7 @@ def test_every_export_reads_whole_without_hover(window, qtbot, inspector):
 
 def _budgets_window(window, tmp_path):
     """The window with the budgets fixture open (template 22 with the design
-    note's section: OBC, camera and a harness), on Budgets › Equipment."""
+    note's section: OBC, camera and a harness), on the Budgets area."""
     import json
     import sys
 
@@ -527,8 +527,8 @@ def _heading_cut(view) -> list[str]:
 
 @pytest.mark.parametrize("inspector", (False, True))
 def test_the_budgets_grids_fit_their_width(window, qtbot, tmp_path, inspector):
-    """At 1280 x 720 without the Inspector, no grid of Budgets › Equipment
-    and no table of Budgets › Power scrolls sideways, and no heading is cut:
+    """At 1280 x 720 without the Inspector, no grid of Spacecraft model ›
+    Equipment list and no table of Budgets › Power scrolls sideways, and no heading is cut:
     the columns fit each grid's width, the three lower grids are tabs at
     the full width, and long headings are two lines. With the Inspector
     open no heading is cut either and the page itself never scrolls
@@ -542,8 +542,8 @@ def test_the_budgets_grids_fit_their_width(window, qtbot, tmp_path, inspector):
 
     views = _budgets_window(window, tmp_path)
     _inspector(window, qtbot, inspector)
-    page = views.equipment_page
-    views.setCurrentWidget(page)
+    page = window.model_workspace.equipment_page  # Spacecraft model › Equipment list since slice M-1
+    window.show_view(window.model_workspace.equipment_list_page)
     _settle(qtbot, page.items_table.view)
     # The three lower grids are tabs below the list (audit 2026-12 VC-13): each is checked on its tab.
     grids = []
@@ -559,7 +559,7 @@ def test_the_budgets_grids_fit_their_width(window, qtbot, tmp_path, inspector):
         assert _heading_cut(grid.view) == [], grid.title_label.text()
         if not inspector:
             assert grid.view.horizontalScrollBar().maximum() == 0, grid.title_label.text()
-    views.setCurrentWidget(views.power_page)
+    window.show_view(views.power_page)  # in another area than the equipment list since slice M-1
     _settle(qtbot, views.power_page.totals_table.view)
     tables = [table for table in views.power_page.findChildren(DataTable) if table.view.isVisible()]
     assert tables

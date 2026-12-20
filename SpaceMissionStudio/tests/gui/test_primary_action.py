@@ -138,8 +138,8 @@ def test_the_top_bar_run_is_the_one_accent_and_page_buttons_are_secondary(window
     assert not _is_accent(window.shell.page("run").buttons[window.run_action])
     for button in (window.history_view.empty_run_button, window.results_overview.empty_run_button,
                    window.design_checks_widget.check_button, window.lifetime_widget.reentry_section.compute_button,
-                   window.budgets_views.equipment_page.empty_state.button,
-                   window.budgets_views.equipment_page.items_table.empty.button):
+                   window.model_workspace.equipment_page.empty_state.button,
+                   window.model_workspace.equipment_page.items_table.empty.button):
         assert isinstance(button, QPushButton)
         assert not _is_accent(button), button.text()
     window.show_view(window.history_view)
@@ -202,7 +202,7 @@ def test_every_area_shows_its_title_in_a_header_of_one_height(window, qtbot, ope
         assert page.title_label.isVisible() and page.title_label.text() == area.name  # "Communications" for "Comms", "Attitude and pointing"
         seen[area.id] = page.title_bar.height()
     assert set(seen) == {"home", "scenario", "run", "results", "budgets", "timeline", "reports", "thermal", "software",
-                         "model", "orbit", "attitude", "comms", "settings"}
+                         "model", "orbit", "attitude", "power", "comms", "settings"}
     assert set(seen.values()) == {AREA_HEADER_HEIGHT}
 
 

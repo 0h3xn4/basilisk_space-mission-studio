@@ -2009,7 +2009,7 @@ _SPECS: dict[str, TemplateWizardSpec] = {
         pages=[
             WizardPageSpec(
                 title="Design",
-                intro="Run › Design Checks shows what these change; a run records the torques and shading.",
+                intro="Model › Design checks shows what these change; a run records torques and shading.",
                 fields=[
                     WizardField(
                         "Star tracker tilt", "How far below the arrays' plane st-1 looks.",
@@ -2297,7 +2297,8 @@ _SPECS: dict[str, TemplateWizardSpec] = {
                         "Mass limit", "The launch mass the mass budget compares its total with.",
                         lambda s: _sc(s).model.mass_budget.mass_limit_kg,
                         lambda s, v: setattr(_sc(s).model.mass_budget, "mass_limit_kg", v),
-                        1.0, 1000.0, decimals=1, step=5.0, suffix=" kg", hint="Budgets › Mass shows the headroom",
+                        1.0, 1000.0, decimals=1, step=5.0, suffix=" kg",
+                        hint="Spacecraft model › Mass budget shows the headroom",
                     ),
                     WizardField(
                         "Tank capacity", "The most propellant the tank holds: the propellant budget compares "

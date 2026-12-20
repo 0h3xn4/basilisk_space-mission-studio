@@ -2195,11 +2195,7 @@ class SpacecraftConfig:
                       "actuator (desaturation hardware) on this spacecraft")
             num_reaction_wheels = sum(1 for a in self.actuators if a.kind == "reaction_wheel")
             self.magnetic_momentum_management.validate(self.name, num_reaction_wheels)
-        if self.control_design is not None:
-            self.control_design.validate(self.name)
-            _require(all(key in self.control_params for key in ("K", "P")),
-                     f"{self.name}: control_design needs control_params K and P, the gains it gave: the run applies "
-                     "K and P, never the design itself")
+        _validate_control_design(self)
         if self.navigation_error is not None:
             _require(self.fsw_mode is not None or self.comms_pointing is not None,
                      f"{self.name}: navigation_error needs attitude flight software (a pointing mode or comms "
@@ -3475,8 +3471,7 @@ class Scenario:
                 mass.pop("source_path", None)
             _drop_unset_model_analyses(sc)
             _drop_unset_timeline(sc)
-            if sc.get("control_design") is None:  # the same (schema 15, decision GD-1)
-                sc.pop("control_design", None)
+            _drop_unset_control_design(sc)
         return data
 
     @staticmethod
@@ -3659,6 +3654,25 @@ def _drop_unset_timeline(sc: dict) -> None:
         sc.pop("attitude_timeline", None)
 
 
+def _validate_control_design(sc) -> None:
+    """A spacecraft's ``control_design`` (decision GD-1): its own fields, and
+    K and P in ``control_params``, which the run applies."""
+    if sc.control_design is None:
+        return
+    sc.control_design.validate(sc.name)
+    _require(all(key in sc.control_params for key in ("K", "P")),
+             f"{sc.name}: control_design needs control_params K and P, the gains it gave: the run applies K and P, "
+             "never the design itself")
+
+
+def _drop_unset_control_design(sc: dict) -> None:
+    """Leave an unset ``control_design`` out of a saved spacecraft: it is
+    written only when set (schema 15, decision GD-1), so a scenario without
+    it saves, and hashes, as before."""
+    if sc.get("control_design") is None:
+        sc.pop("control_design", None)
+
+
 def _require_sun_for_tracking(spacecraft: list, sun_tracked: bool) -> None:
     """A Sun-tracking array turns toward the Sun's position
     (engine.array_drive, decision SAD-2): refused without a tracked Sun."""
@@ -3778,7 +3792,7 @@ def _records(cls, data, where: str) -> list:
 
 
 #: The spacecraft's optional single records, as (field, class).
-_SPACECRAFT_RECORDS = (
+_SPACECRAFT_RECORDS: tuple[tuple[str, type], ...] = (
     ("power", PowerConfig), ("rf_link", RFLinkConfig), ("comms_pointing", CommsPointingConfig),
     ("station_keeping", StationKeepingConfig), ("geo_station_keeping", GeoStationKeepingConfig),
     ("phasing_keeping", PhasingKeepingConfig), ("optical_navigation", OpticalNavigationConfig),

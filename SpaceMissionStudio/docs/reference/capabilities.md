@@ -222,7 +222,7 @@ The analyses use ray casting against the parts. It is exact for each
 shape, and uses a bounding-volume hierarchy for meshes, with a stated
 sampling error:
 
-- **design checks** (**Run › Design Checks**, `check-design`):
+- **design checks** (**Spacecraft model › Design checks**, `check-design`):
   - field-of-view obstruction;
   - thruster torque arms and authority, with the drift of the centre of
     mass;
@@ -322,7 +322,7 @@ zero. The section gives these results:
   margins, the power at the source and the peak. This is the
   calculation of System Budget Studio, checked against its 17 reference
   cases and its 250 kg example;
-- **the mass budget** (**Run › Design Checks**): each item whose mass
+- **the mass budget** (**Spacecraft model › Design checks**): each item whose mass
   is not in the 3D model is a line. The line has the S-120 growth
   allowance of its maturity;
 - **the IDM-CIC import** fills it from the power modes and system modes

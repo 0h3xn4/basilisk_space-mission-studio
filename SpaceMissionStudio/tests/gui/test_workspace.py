@@ -85,8 +85,8 @@ def test_the_areas_and_what_they_hold(window):
     Help opens the manual; Explain is the
     Scenario tree's first node, Overview (M4b)."""
     assert [area.label for area in window.shell.page_areas()] == [
-        "Home", "Scenario", "Run", "Results", "Budgets", "Model", "Orbit", "Attitude", "Comms", "Thermal", "Software", "Timeline",
-        "Exports", "Settings"]
+        "Home", "Scenario", "Run", "Results", "Budgets", "Model", "Orbit", "Attitude", "Power", "Comms", "Thermal",
+        "Software", "Timeline", "Exports", "Settings"]
     assert window.shell.page("comms").content is window.comms_workspace
     assert window.shell.areas["help"].page is None and window.shell.areas["help"].action is window.manual_action
     assert window.shell.page("home").content is window.load_scenario_widget
@@ -97,10 +97,11 @@ def test_the_areas_and_what_they_hold(window):
         "Ground stations",
         "Ground stations > berlin-gs", "Links", "Mission sequence", "Monte Carlo", "Assumptions"]  # Assumptions: Phase 3d
     assert window.shell.page("scenario").header.isAncestorOf(window.scenario_editor.mode_toggle)  # Form · JSON
-    # History: M5a; Run: M5b; Design Checks: model analyses; Thermal: SRS-F-29; Plan: SRS-F-30
+    # History: M5a; Run: M5b; Thermal: SRS-F-29; Plan: SRS-F-30
     # Budget moved to the Budgets area as Propellant (owner decision Q3, 2026-11-17); Pipeline: TR-R2-13
-    assert _tab_texts(window.run_views) == ["Run", "End of Life", "Design Checks", "Thermal", "Plan", "Pipeline",
-                                            "History", "Log"]
+    # Design Checks moved to the Spacecraft model area (workspaces review 2026-12, slice M-1)
+    assert _tab_texts(window.run_views) == ["Run", "End of Life", "Thermal", "Plan", "Pipeline", "History", "Log"]
+    assert window.model_workspace.checks_page.widget() is window.design_checks_widget
     assert _tab_texts(window.results_views) == ["Overview", "Plots", "3D View", "Dashboard", "Output", "Thermal",
                                                 "Compare"]  # Overview: M6a; 3D View: SRS-F-16; Thermal: TF-3
     assert window.shell.page("timeline").content is window.event_timeline_widget
@@ -108,6 +109,7 @@ def test_the_areas_and_what_they_hold(window):
     assert _tab_texts(window.reports_views) == ["All exports"]
     assert window.shell.page("software").content is window.software_workspace  # SW-10
     assert window.shell.page("thermal").content is window.thermal_workspace  # R2
+    assert window.shell.page("power").content is window.power_workspace  # workspaces review P-1
     assert window.shell.page("orbit").content is window.orbit_workspace  # workspaces review O-1
     assert window.side_dock.widget() is window.inspector_widget
     assert window.scenario_editor.page_tree.item_of(window.scenario_explainer_widget) is window.overview_item
