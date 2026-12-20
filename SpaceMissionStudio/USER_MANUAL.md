@@ -1173,6 +1173,7 @@ says what **Run** starts:
 | **Single** | One run of the scenario |
 | **Monte Carlo** | A batch of runs with random changes ([chapter 11](#11-monte-carlo-running-many-variations-at-once)) |
 | **SIL** | The scenario with the flight software of one spacecraft in a separate program ([Running the flight software in the loop](#running-the-flight-software-in-the-loop)) |
+| **Debug run** | One run that stops at its start, so you can step it and read its messages ([Step and inspect a run](#step-and-inspect-a-run)) |
 
 The **Run** area has the same commands, and a tab with what the next
 run uses ([The Run area](#the-run-area)). The status bar shows the
@@ -1187,6 +1188,41 @@ When the run ends, the app shows its results
 safely at the next checkpoint, not immediately. The app keeps the
 partial results that the run already made. It is always safe to use,
 and it never kills the process.
+
+### Step and inspect a run
+
+**You want to see what the run does at one time.** Choose **Debug run**
+beside **Run**, then click **Run**. The run stops at its start. The
+**Run** area shows the controls and the **Inspect** panel:
+
+| Control | Key | What it does |
+|---|---|---|
+| **Continue** | `F5` | Runs until a breakpoint, a pause or the end |
+| **Pause** | `F6` | Stops the run at the end of its next task step |
+| **Step** | `F10` | Runs one task step, then stops again |
+| **Run to** | (none) | Runs to a mission time, the next event or the next Mission Sequence command |
+
+While the run is paused, the **Inspect** panel reads it:
+
+- **Messages:** the output messages and the payload of the one you
+  click. **Watch** keeps a number of the payload at each step and
+  plots it on **Watches**.
+- **States:** the position, velocity, attitude and body rate of each
+  spacecraft.
+- **Breakpoints:** stop at a time, on an event or on a condition. An
+  event is a pass, an eclipse, a burn or an attitude mode change. A
+  condition is a watched field that rises above, falls below or crosses
+  a value. The app keeps the breakpoints for each scenario file.
+
+**Set value** (on **Messages**) and **Set state** (on **States**)
+change the paused run. The run's provenance keeps each value set, and
+**Trace inputs at this time** refuses such a run.
+
+In a debug run, the orbit keeping, phasing, GEO station keeping and data
+handling controllers log their decisions. **Why this value?** on one of
+their plots names the last decision. A run that is not a debug run
+reads, logs and changes nothing of this. The how-to is
+[Step and inspect a run](docs/user-manual/step-and-inspect.md).
 
 ### Simulate years, not weeks
 
