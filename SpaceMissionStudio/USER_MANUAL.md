@@ -1451,7 +1451,7 @@ JSON** copies the record as `provenance.json` holds it.
   The app keeps the layout and the plots shown for each
   scenario, and shows them after the next run.
 * **The row of controls** above the plots (**Layout**, **X-axis**,
-  **Events**, **Export...**, **Compare with**) is one row in a wide
+  **Frame**, **Events**, **Export...**, **Compare with**) is one row in a wide
   window. It goes onto a second row only when the pane is narrow.
 * **Click a plot** to select it (a blue frame). **Export... › Save
   PNG...** and **Save SVG...** save the selected plot. A click also sets
@@ -1502,6 +1502,23 @@ JSON** copies the record as `provenance.json` holds it.
   | **Epoch (UTC)** | The calendar date, in UTC, with the two differences included |
   | **Orbit number** | The revolutions of one spacecraft, counted from the ascending node. Orbit 0 is the orbit in progress at the epoch. An equatorial orbit counts from the inertial X axis |
 
+* **Frame** sets the frame of each plot of a position, a velocity or
+  an impulsive burn (delta-V, position and velocity at the burn). The
+  run records these in EME2000. The choice changes only the plots, the
+  readout and the CSV files that **Export all** writes for these plots.
+  **Export CSV...**, the reports and the reproduction bundle stay in
+  EME2000.
+
+  | Choice | What it is |
+  |---|---|
+  | **As recorded** | EME2000 (inertial), as the run records it |
+  | **Earth-fixed (ECEF)** | The Earth-fixed frame of the run: ITRF93 when the IERS files cover the run, else IAU_EARTH. A velocity is relative to the turning Earth, so a geostationary satellite stands still. Only for runs around the Earth, with an epoch |
+  | **Orbit frame (RTN)** | Radial (R), along-track (T) and normal (N) components on the orbit of the spacecraft at that time (the Hill frame). A velocity is the inertial velocity in these components. A station or a planet has no orbit frame and stays as recorded |
+
+  The title and the readout say the frame. **Why this value?** is not
+  available for a plot in another frame: the app computes its values for
+  the plot and records no trace for them. A plot that the frame does not
+  apply to stays as recorded.
 * **Events** draws eclipses, passes, burns, thruster firings, mode
   changes and downlinks behind the plots of each spacecraft. They are
   grey bands, and a mode change is a dashed line, so that no band has
