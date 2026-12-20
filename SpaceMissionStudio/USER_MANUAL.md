@@ -535,9 +535,11 @@ these pages:
 |---|---|
 | **Overview** | A row for each spacecraft: the state of its 3D model, its parts, the mass and the centre of mass that the model gives, and its facets. Two columns say if the values of the spacecraft are the values of its model, and if the stowed spacecraft fits its launcher. **Open 3D model** opens the model of the spacecraft that you pick, on **Parts** |
 | **Parts** to **Use** | The 3D model editor, one page for each of its tabs ([A 3D model of the spacecraft](#a-3d-model-of-the-spacecraft)) |
+| **Mass and drag** | The **Mass and drag** section of the form of the spacecraft. An edit here is an edit of the scenario |
 | **Equipment list** | Tables of the equipment list and, in tabs below it, the power modes, the system modes and the power settings, which you edit |
 | **Mass budget** | The mass budget |
 | **Design checks** | The checks of the 3D model ([Analyses built on the 3D model](#analyses-built-on-the-3d-model)) |
+| **Results** | After a run with model analyses: the surface exposure (atomic oxygen, sun hours) and the brightness from the ground ([Analyses built on the 3D model](#analyses-built-on-the-3d-model)) |
 
 When you pick a spacecraft on one page, the other pages show it too.
 

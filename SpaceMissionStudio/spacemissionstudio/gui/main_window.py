@@ -1371,6 +1371,11 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # The Spacecraft model area (workspaces review slice M-2): the 3D model editor's pages.
         self.add_workspace_area("model", self.model_workspace)
         self.shell.area_changed.connect(self.model_workspace.refresh_if_stale)  # its pages filled when shown (M-1)
+        # Its Mass and drag section (M-3) and Results (M-4): the exposure and brightness tables.
+        self.model_workspace.borrower.set_form_provider(self.scenario_editor.section_form)
+        self.shell.area_changed.connect(self.model_workspace.borrower.on_area_changed)
+        self.model_workspace.add_spacecraft_requested.connect(self._add_spacecraft_from_thermal)
+        self.model_analyses_views.append(self.model_workspace.results_view)
         self.add_workspace_area("attitude", self.attitude_workspace)  # slice A-1
         install_attitude_wave3(self)  # its borrowed sections, Actuator sizing and Results (A-2 to A-4)
         self.attitude_workspace.tree.currentItemChanged.connect(self._refresh_breadcrumbs)

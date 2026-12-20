@@ -98,7 +98,8 @@ def test_the_area_lists_parts_and_each_tab_of_the_editor(qtbot, window):
     assert window.commands["go.model"].action.shortcut().toString() == "Ctrl+Shift+1"
     workspace, editor = _open_area(qtbot, window)
     assert window.shell.current_area() == "model"
-    assert _titles(workspace) == ["Overview", "Parts", *TAB_TITLES, "Equipment list", "Mass budget", "Design checks"]
+    assert _titles(workspace) == ["Overview", "Parts", *TAB_TITLES, "Mass and drag", "Equipment list", "Mass budget",
+                                  "Design checks", "Results"]
     tabs = editor.bottom_tabs
     assert [tabs.tabText(i) for i in range(tabs.count())] == list(TAB_TITLES)
     assert not editor.isWindow() and workspace.editor_page.isAncestorOf(editor)
@@ -290,3 +291,39 @@ def test_without_a_spacecraft_the_page_says_how_to_add_one(qtbot, asked):
     qtbot.waitUntil(lambda: page.stack.currentWidget() is page.empty_state)
     page.empty_state.button.click()
     assert window.shell.current_area() == "scenario"
+
+
+# -- wave 3: Mass and drag, Results (M-3, M-4) -------------------------------------------------------------------
+
+def test_mass_and_drag_is_the_scenario_forms_own_section(qtbot, window):
+    """Mass and drag shows the spacecraft form's own section of that name,
+    for the spacecraft picked in the area, and gives it back to the form
+    when another area shows."""
+    window.shell.rail.buttons["model"].click()
+    workspace = window.model_workspace
+    workspace.show_mass_and_drag()
+    page = workspace.mass_drag_page
+    qtbot.waitUntil(lambda: page.form() is not None)
+    name = window.scenario_editor.spacecraft_list.to_list()[0].name
+    assert page.picked() == name
+    assert page.form() is window.scenario_editor.section_form(name, "Mass and drag")
+    assert page.holder.indexOf(page.share().widget) >= 0
+    form = page.form()
+    window.shell.show_area("scenario")
+    assert form.tabs.indexOf(page.share().widget) >= 0
+
+
+def test_the_model_results_are_the_exposure_and_brightness_tables(qtbot, window, monkeypatch):
+    """Results: the model analyses' surface exposure and brightness tables,
+    fed with the run as Results › Model Analyses is."""
+    workspace = window.model_workspace
+    view = workspace.results_view
+    assert set(view.groups) == {"surface_exposure", "brightness"}
+    assert view in window.model_analyses_views
+    fed = []
+    monkeypatch.setattr(view, "set_run", lambda scenario, result, base_dir=None: fed.append((scenario, result)))
+    window._set_model_analyses_tab(None, None)
+    assert fed == [(None, None)]
+    window.shell.rail.buttons["model"].click()
+    workspace.tree.setCurrentItem(workspace.results_item)
+    assert window.top_bar.breadcrumb_label.text() == "Spacecraft model › Results"

@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 230 |
+| OK | 231 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 249 |
+| All | 250 |
 
 The audit fixed these items:
 
@@ -167,6 +167,7 @@ targets from a CSV or GeoJSON file.
 | The 3D model editor | Tools › 3D Model... (`tools.model_3d`); **Scenario** header › 3D Model... | [§15](../../USER_MANUAL.md#a-3d-model-of-the-spacecraft) | `tests/gui/test_model_editor.py` | OK |
 | The 3D model editor as pages of the main window | Go › Go to Spacecraft model (`go.model`, `Ctrl+Shift+1`) › Parts, Mass properties, ..., Use; the rail's **Model** | [3D model](../user-manual/3d-model.md) | `tests/gui/test_model_workspace.py` | OK |
 | Each spacecraft's model at a glance (parts, mass, facets, values applied, launcher fit) | Go › Go to Spacecraft model (`go.model`, `Ctrl+Shift+1`) › Overview; Open 3D model | [§4](../../USER_MANUAL.md#the-spacecraft-model-area) | `tests/gui/test_model_workspace_overview.py` | OK |
+| The spacecraft's mass and drag section, and the model's results (surface exposure, brightness) | Go › Go to Spacecraft model (`go.model`, `Ctrl+Shift+1`) › Mass and drag, Results | [§4](../../USER_MANUAL.md#the-spacecraft-model-area) | `tests/gui/test_model_workspace.py` | OK |
 | Parts, meshes (.obj), materials, faces | 3D Model... › its tabs | [3D model](../user-manual/3d-model.md) | `tests/gui/test_model_editor_window.py` | OK |
 | Mounted equipment | 3D Model... › Equipment | [Model analyses](../user-manual/model-analyses.md) | `tests/gui/test_model_analyses_pages.py` | OK |
 | Apply the model's mass properties | **3D model** › Apply the model | [§15](../../USER_MANUAL.md#a-3d-model-of-the-spacecraft) | `tests/gui/test_model_editor.py` | OK |
