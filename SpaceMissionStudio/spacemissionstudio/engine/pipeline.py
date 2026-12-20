@@ -132,7 +132,7 @@ SHARED_TAGS = ("SpiceInterfaceData", "eclipse", "magneticFieldWMM", "msisAtmosph
 
 #: Tag prefixes that come before the spacecraft's name, and the device
 #: that they name.
-PREFIXED_DEVICES = {"geodeticProxy_": "geodeticProxy"}
+PREFIXED_DEVICES = {"geodeticProxy_": "geodeticProxy", "midStepState_": "midStepState"}  # midStepState: dp87, rkf78
 
 #: SpaceMissionStudio's own module classes that do the work of flight
 #: software (guidance and control); every ``Basilisk.fswAlgorithms``
