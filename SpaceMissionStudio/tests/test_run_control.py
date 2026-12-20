@@ -369,3 +369,67 @@ def test_one_session_runs_across_the_segments_of_a_long_run(monkeypatch):
     run.session.continue_()
     assert run.next_stop() is None
     _identical(plain, run.result())
+
+
+@pytest.mark.requires_basilisk
+def test_a_state_set_while_paused_changes_the_run_and_is_in_its_provenance():
+    """TR-R5-19: a hub state set while paused is where the next task step
+    starts; the edit (time, target, value before and after, unit) is kept
+    in the run's provenance. A normal run's record has no such entry."""
+    import numpy as np
+
+    from spacemissionstudio.engine.service import SimulationService
+
+    scenario = _template("22_starter_first_leo_satellite", 0.01)
+    normal = SimulationService(scenario).run()
+    assert "debug_edits" not in normal.provenance.to_dict()
+    run = _Run(scenario, stop_at_start=False, breakpoints=[Breakpoint(kind="time", time_s=300.0)])  # [s]
+    stop = run.next_stop()
+    assert stop.reason == rc.BREAKPOINT
+    before = run.session.submit(rc.read_states).result(30)["my-sat"]
+    velocity = next(row for row in before if row["name"] == "velocity v_BN_N")["value"]
+    edit = run.session.submit(lambda s: rc.set_state(s, "my-sat", "velocity v_BN_N", 0, velocity[0] + 1.0)).result(30)
+    assert edit["kind"] == "state" and edit["index"] == 0 and edit["unit"] == "m/s"
+    assert edit["old"] == velocity[0] and edit["new"] == pytest.approx(velocity[0] + 1.0)  # [m/s]
+    assert edit["t_s"] == stop.t_s and edit["utc"] == stop.utc
+    after = run.session.submit(rc.read_states).result(30)["my-sat"]
+    assert next(row for row in after if row["name"] == "velocity v_BN_N")["value"][0] == pytest.approx(edit["new"])
+    for call, match in ((lambda s: rc.set_state(s, "my-sat", "fuel", 0, 1.0), "not a state"),
+                        (lambda s: rc.set_state(s, "my-sat", "velocity v_BN_N", 3, 1.0), "element 3"),
+                        (lambda s: rc.set_state(s, "nobody", "velocity v_BN_N", 0, 1.0), "not a spacecraft"),
+                        (lambda s: rc.set_state(s, "my-sat", "velocity v_BN_N", 0, float("nan")), "finite")):
+        with pytest.raises(DebugError, match=match):
+            run.session.submit(call).result(30)
+    run.session.continue_()
+    assert run.next_stop() is None
+    result = run.result()
+    assert result.provenance.debug_edits == [edit]
+    assert result.provenance.to_dict()["debug_edits"] == [edit]
+    position, reference = result.series["my-sat.position_N"], normal.series["my-sat.position_N"]
+    early = position.time_s < stop.t_s
+    assert np.array_equal(np.asarray(position.data)[early], np.asarray(reference.data)[early])
+    assert not np.allclose(np.asarray(position.data)[-1], np.asarray(reference.data)[-1], atol=10.0)  # [m]
+
+
+@pytest.mark.requires_basilisk
+def test_a_message_field_set_while_paused_holds_until_its_producer_writes():
+    """TR-R5-19: a number of a linked output message is set while paused
+    and read back; the producer writes the message again at the next task
+    step. The edit is kept; a field that is not a number is refused."""
+    run = _Run(_template("22_starter_first_leo_satellite", 0.002))
+    assert run.next_stop().reason == rc.START
+    edit = run.session.submit(lambda s: rc.set_message_field(s, "my-sat", "scStateOutMsg", "r_BN_N", 0,
+                                                             1.0e7)).result(30)  # [m]
+    assert edit["kind"] == "message" and edit["target"] == "my-sat.scStateOutMsg" and edit["unit"] == "m"
+    assert edit["new"] == 1.0e7 and edit["old"] != 1.0e7
+    read = run.session.submit(lambda s: rc.read_message(s, "my-sat", "scStateOutMsg")).result(30)
+    assert next(f for f in read["fields"] if f["name"] == "r_BN_N")["value"][0] == 1.0e7
+    with pytest.raises(rc.watch_probe.WatchError):
+        run.session.submit(lambda s: rc.set_message_field(s, "my-sat", "scStateOutMsg", "nothing", None, 1.0)).result(30)
+    run.session.step()
+    assert run.next_stop().reason == rc.STEP
+    written = run.session.submit(lambda s: rc.check_field(s, _STATE))
+    assert written.result(30) != 1.0e7  # the producer wrote it again
+    run.session.continue_()
+    assert run.next_stop() is None
+    assert run.result().provenance.debug_edits == [edit]

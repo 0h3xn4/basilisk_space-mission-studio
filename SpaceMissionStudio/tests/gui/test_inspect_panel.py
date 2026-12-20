@@ -210,9 +210,19 @@ def test_a_debug_run_stops_steps_inspects_and_ends(window, qtbot, monkeypatch):
     qtbot.waitUntil(lambda: panel.stop_label.text().startswith("Paused at t = 60.000 s"), timeout=30000)  # [ms]
     t, values = window._debug_session.samples.get(f"{module}/scStateOutMsg/r_BN_N[0]")
     assert len(t) >= 2 and t[-1] == pytest.approx(60.0)
+    # R5-19: set a state while paused; the edit is said and kept in the run's provenance.
+    panel.state_combo.setCurrentIndex(panel.state_combo.findText("body rate omega_BN_B"))
+    panel.state_axis_combo.setCurrentIndex(2)
+    panel.state_value.setValue(0.01)  # [rad/s]
+    assert panel.state_value.suffix().strip() == "rad/s" and panel.set_state_button.isEnabled()
+    panel.set_state_button.click()
+    qtbot.waitUntil(lambda: panel.edit_label.text().startswith("Set "), timeout=30000)  # [ms]
+    assert "omega_BN_B[2]" in panel.edit_label.text() and "to 0.01 rad/s" in panel.edit_label.text()
     commands["run.debug.continue"].trigger()
     qtbot.waitUntil(lambda: not window._running and not window.run_end_pending, timeout=120000)  # [ms]
     assert window._debug_session is None and not commands["run.debug.step"].isEnabled()
     assert panel.stop_label.text().endswith("The debug run ended.")
     assert window._run_modes[max(window._run_modes)] == "Debug run"
     assert panel.watch_table.view.model().rowCount() == 1  # the watch and its values stay
+    edits = max(window.run_history.runs, key=lambda r: r.number).result.provenance.debug_edits
+    assert [(e["kind"], e["index"], e["new"]) for e in edits] == [("state", 2, 0.01)]

@@ -3566,6 +3566,8 @@ class SimulationService:
             imports=import_records(self.scenario),
             models=dict(self._run_models),
             plugins=plugins.records(self.scenario),
+            # Values set by hand in a debug run (TR-R5-19); a run that is not a debug run has none.
+            debug_edits=[dict(edit) for edit in getattr(self.debug, "edits", ())] if self.debug is not None else [],
         )
 
     def nominal_provenance(self) -> RunProvenance:
