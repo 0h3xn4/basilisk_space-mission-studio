@@ -391,6 +391,7 @@ def test_the_dp87_integrator_is_made_by_the_app_helper():
 
 
 def test_a_value_is_live_where_the_journal_names_its_source_else_a_literal_with_a_comment():
+    """A value is live where the journal names its source else a literal with a comment."""
     from spacemissionstudio.engine import build_journal as bj
     from spacemissionstudio.engine import script_calls as sc
 
@@ -414,6 +415,7 @@ def test_a_value_is_live_where_the_journal_names_its_source_else_a_literal_with_
 
 
 def test_module_names_are_python_names():
+    """Module names are python names."""
     from spacemissionstudio.engine import script_calls as sc
 
     taken: set[str] = set()
