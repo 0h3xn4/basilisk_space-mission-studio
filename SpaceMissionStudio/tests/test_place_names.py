@@ -30,7 +30,11 @@ from pathlib import Path
 from spacemissionstudio.fsw_export import traceability
 
 _PACKAGE = Path(__file__).resolve().parents[1] / "spacemissionstudio"
-_OLD_NAMES = ("Reference data dialog", "Propagation Setup dialog", "Spacecraft editor")
+_OLD_NAMES = ("Reference data dialog", "Propagation Setup dialog", "Spacecraft editor",
+              # the spacecraft page's sections before they were cut by subject (workspaces review W0-1)
+              "Orbit / mass", "Power / propulsion", "Power/propulsion", "Sensors / actuators", "Sensors/actuators tab",
+              "Budget (AD10)", "Attitude control tab", "Attitude control section", "› Attitude control",
+              "> Attitude control")
 
 
 def _texts(path: Path) -> list[str]:
@@ -52,11 +56,21 @@ def test_no_text_of_the_app_names_an_old_place():
     assert found == []
 
 
+def test_no_template_description_names_an_old_place():
+    """The bundled templates' descriptions name the spacecraft page's
+    sections as the window does (workspaces review W0-1)."""
+    import json
+
+    found = [(path.name, old) for path in sorted((_PACKAGE / "scenarios" / "templates").glob("*.json"))
+             for old in _OLD_NAMES if old in json.loads(path.read_text(encoding="utf-8")).get("description", "")]
+    assert found == []
+
+
 def test_traceability_names_the_sections_and_groups_of_the_spacecraft_page():
     """Each GUI place of TRACEABILITY.md is "Scenario > Spacecraft >
     (name) > <section> > <group>", a section of the spacecraft's page and
-    a group of that page (the momentum management is on Power /
-    propulsion / link budget, not on Sensors / actuators)."""
+    a group of that page (the momentum management is in Attitude, not in
+    Sensors and actuators)."""
     editor = (_PACKAGE / "gui" / "spacecraft_editor.py").read_text(encoding="utf-8")
     sections = ast.literal_eval(re.search(r"^TAB_TITLES = (\(.*?\))$", editor, re.MULTILINE | re.DOTALL).group(1))
     groups = re.findall(r'QGroupBox\(\s*"([^"]+)"', editor)

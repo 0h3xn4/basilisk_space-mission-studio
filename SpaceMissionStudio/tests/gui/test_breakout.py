@@ -590,19 +590,22 @@ def test_the_3d_view_tries_again_while_no_new_context_can_start(qtbot):
 def test_budgets_in_its_own_window_counts_as_shown(window, qtbot):
     """B-21 with the windows design's Q2: a detached Budgets area is shown.
     It is computed on an edit while the main window shows another area, its
-    commands act on it there, and its spacecraft picker goes with it."""
+    commands act on it there, and its spacecraft picker goes with it. (Its
+    Equipment page moved to the Spacecraft model area, slice M-1: the
+    Power page and Copy as CSV show it now.)"""
+    from PySide6.QtGui import QGuiApplication
+
     views = window.budgets_views
     window.shell.show_area("scenario")
-    views.setCurrentWidget(views.equipment_page)
+    views.setCurrentWidget(views.power_page)
     window.breakouts.detach("budgets")
     assert window.shell.current_area() == "scenario"
-    assert views.shown() and views.equipment_page.shown()
+    assert views.shown() and views.power_page.isVisibleTo(views.window())
     assert views.corner.isAncestorOf(views.selector)
-    names = [item.name for item in window.scenario_editor.draft_scenario().spacecraft[0].budgets.equipment]
-    views.equipment_page.items_table.select_row(0)
-    window.commands.action("budgets.remove_item").trigger()
-    after = [item.name for item in window.scenario_editor.draft_scenario().spacecraft[0].budgets.equipment]
-    assert after == names[1:]
+    assert views.power_page.totals_table.row_count() > 0  # computed while the main window shows Scenario
+    QGuiApplication.clipboard().clear()
+    window.commands.action("budgets.copy_csv").trigger()
+    assert "Scenario SHA-256" in QGuiApplication.clipboard().text()
     assert window.shell.current_area() == "scenario"  # the command showed the window, not the area
     window.breakouts.attach("budgets")
     assert window.shell.page("budgets").header.isAncestorOf(views.selector)
@@ -700,10 +703,11 @@ def test_the_budgets_area_shows_in_place_in_under_50_ms(window, qtbot):
 
 
 def test_showing_an_area_asks_no_hidden_area_its_height(window, qtbot):
-    """SRelD K-40: to show the Budgets area (its Equipment page has a
-    word-wrapped note), Qt does not ask a hidden area for its height for
-    a width. Before the fix the area stack asked every area's page, and
-    the hidden pages' widgets made the show slow."""
+    """SRelD K-40: to show an area with a word-wrapped note (the Equipment
+    page, in the Spacecraft model area since slice M-1), Qt does not ask a
+    hidden area for its height for a width. Before the fix the area stack
+    asked every area's page, and the hidden pages' widgets made the show
+    slow."""
     from PySide6.QtWidgets import QApplication, QWidget
 
     class Probe(QWidget):
@@ -721,15 +725,15 @@ def test_showing_an_area_asks_no_hidden_area_its_height(window, qtbot):
 
     probe = Probe()
     window.shell.page("home").layout().addWidget(probe)
-    budgets = window.breakouts.widget("budgets")
-    window.show_view(budgets)
+    area = window.model_workspace
+    window.show_view(area.equipment_list_page)
     QApplication.processEvents()
     assert not window.shell.page("home").isVisible()
-    assert budgets.equipment_page.notes.isVisibleTo(budgets) and budgets.equipment_page.notes.wordWrap()
+    assert area.equipment_page.notes.isVisibleTo(area) and area.equipment_page.notes.wordWrap()
     Probe.asked = 0
-    budgets.hide()
+    area.hide()
     QApplication.processEvents()
-    budgets.show()
+    area.show()
     QApplication.processEvents()
     assert Probe.asked == 0
 

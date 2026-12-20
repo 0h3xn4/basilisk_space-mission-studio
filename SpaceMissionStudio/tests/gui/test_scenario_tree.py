@@ -163,9 +163,9 @@ def test_the_simulation_mode_rebuilds_the_spacecraft_pages(window):
         widget = _spacecraft_form(window).tabs
         return [widget.tabText(i) for i in range(widget.count()) if widget.isTabVisible(i)]
 
-    assert "Attitude control" not in tabs()  # template 22 is orbit only
+    assert "Attitude" not in tabs()  # template 22 is orbit only
     editor.simulation_mode_combo.setCurrentIndex(editor.simulation_mode_combo.findData("full_attitude"))
-    assert "Attitude control" in tabs()
+    assert "Attitude" in tabs()
 
 
 def test_escape_does_not_close_an_embedded_form(window, qtbot):

@@ -220,7 +220,7 @@ _ROWS = {
                                                            _shown(w, w.budget_widget, "budgets")),  # Q3
     "Scenario › Analyses › Flight Software": lambda w: _shown(w, w.flight_software_widget, "software"),
     "Spacecraft › Budget (AD10) inputs": lambda w: _tree(
-        w, f"Spacecraft > {_spacecraft_list(w).to_list()[0].name} > Budget (AD10)"),
+        w, f"Spacecraft > {_spacecraft_list(w).to_list()[0].name} > Orbit control and propulsion"),  # W0-1
     "**Results** › Plots": lambda w: _shown(w, w.results_widget, "results"),
     "Results › Dashboard": lambda w: _shown(w, w.mission_dashboard_widget, "results"),
     "Results › Output": lambda w: _shown(w, w.mission_output_widget, "results"),

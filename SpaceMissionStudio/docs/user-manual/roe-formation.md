@@ -68,7 +68,7 @@ spacemissionstudio generate-roe-formation in.json --out roe.json \
 
 ## By hand, and moving between formations
 
-1. Open the follower's **Power / propulsion / link budget** page.
+1. Open the follower's **Orbit control and propulsion** page.
 2. Tick **ROE formation (relative orbital elements)**.
 3. Choose the **Chief spacecraft**.
 4. Write the formations in **Targets**.

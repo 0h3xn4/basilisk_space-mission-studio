@@ -349,7 +349,7 @@ class BudgetWidget(QWidget):
         self.trade_button.clicked.connect(self._trade_clicked)
         trade_row.addWidget(self.trade_button)
         layout.addLayout(trade_row)
-        self.status_label = QLabel("Inputs: the spacecraft's Budget (AD10) page in the Scenario area. The last run supplies "
+        self.status_label = QLabel("Inputs: the spacecraft's Orbit control and propulsion section in the Scenario area. The last run supplies "
                                    "orbit control and formation keeping.")
         self.status_label.setWordWrap(True)
         set_role(self.status_label, tone="secondary")

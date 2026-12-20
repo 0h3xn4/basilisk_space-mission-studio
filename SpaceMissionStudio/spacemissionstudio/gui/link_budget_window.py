@@ -97,7 +97,7 @@ class LinkBudgetPage(QWidget):
         form.setVerticalSpacing(SPACE["sm"])
         self.spacecraft_combo = ComboBox()
         self.spacecraft_combo.setAccessibleName("Spacecraft")
-        self.spacecraft_combo.setToolTip("A spacecraft with a downlink RF link (Power / propulsion / link budget).")
+        self.spacecraft_combo.setToolTip("A spacecraft with a downlink RF link (its Communications section).")
         form.addRow("Spacecraft", self.spacecraft_combo)
         self.station_combo = ComboBox()
         self.station_combo.setAccessibleName("Ground station")
@@ -235,7 +235,7 @@ class LinkBudgetPage(QWidget):
             return
         if not self.spacecraft_combo.count():
             self._show(None, ["No spacecraft of the scenario has a downlink RF link: give one in Scenario › "
-                              "Spacecraft › Power / propulsion / link budget."])
+                              "Spacecraft › (name) › Communications."])
             return
         if not self.station_combo.count():
             self._show(None, ["The scenario has no ground station: add one in Scenario › Ground stations."])
