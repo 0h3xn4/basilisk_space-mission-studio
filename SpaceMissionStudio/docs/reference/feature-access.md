@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 229 |
+| OK | 231 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 248 |
+| All | 250 |
 
 The audit fixed these items:
 
@@ -308,6 +308,8 @@ targets from a CSV or GeoJSON file.
 | Read a project file into a folder, with its report | File › Import project... (`file.import_project`) | [Send or receive a project](../user-manual/project-file.md#import-a-project) | `tests/gui/test_project_file_gui.py::test_import_project_reads_the_file_and_shows_its_report_as_a_note_list` | OK |
 | A scenario as a Python script: its values in a marked block, the script blocks in theirs | File › Export script... (`file.export_script`) | [Scenario scripts](../user-manual/scripts.md) | `tests/gui/test_script_export_gui.py::test_export_script_writes_what_export_script_writes` | OK |
 | The values of a script back into the scenario: the differences first, one undoable edit | File › Import script values... (`file.import_script`) | [Scenario scripts](../user-manual/scripts.md#bring-the-values-back) | `tests/gui/test_script_export_gui.py::test_import_shows_the_differences_and_apply_is_one_undoable_edit` | OK |
+| A round trip through a script changes exactly the values edited in its blocks | File › Export script..., then File › Import script values... | [Scenario scripts](../user-manual/scripts.md#bring-the-values-back) | `tests/gui/test_script_export_gui.py::test_a_round_trip_changes_exactly_the_values_edited_in_the_blocks` | OK |
+| An analysis page's numbers as a Python script | **Copy as script** on the lifetime, propellant budget, link budget, design checks, re-entry, power, mass and pointing budget, Lifetime against altitude, thermal, model analyses, control margins and plan pages | [Scenario scripts](../user-manual/scripts.md#copy-an-analysis-as-a-script) | `tests/gui/test_copy_as_script.py` | OK |
 | Run a reproduction bundle again and compare | File › Reproduce a bundle... (`file.reproduce_bundle`); **Exports** › Reproduce a bundle...; the report and both runs in **Results › Compare** | [§9](../../USER_MANUAL.md#reproduce-a-bundle) | `tests/gui/test_cli_features_gui.py::test_reproduce_a_bundle_prints_reproduces_lines_and_compares_the_runs` | OK |
 
 ## Settings

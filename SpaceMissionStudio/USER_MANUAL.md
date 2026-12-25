@@ -2034,6 +2034,11 @@ to a number.
 | **Export script...** | Writes the scenario as a Python script, its values in a marked block ([Scenario scripts](docs/user-manual/scripts.md)) |
 | **Import script values...** | Brings the values of an exported script back: the differences first, then one edit that Undo takes back |
 
+The analysis pages have a **Copy as script** button. It copies a Python
+script that gives the page's numbers again from the scenario's values
+and the page's options, with the Python API
+([Scenario scripts](docs/user-manual/scripts.md#copy-an-analysis-as-a-script)).
+
 When you start from a template or its **Customize** dialog, **Save**
 asks where to keep your copy. The dialog starts in your home folder,
 with the file name of the template. The app never writes to the

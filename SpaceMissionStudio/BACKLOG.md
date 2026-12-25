@@ -3,30 +3,13 @@
 ## Next release
 
 Monte Carlo phase C is done (MC-C1a to MC-C5b in "Done"), and so are
-the transparency releases R1a, R1b and R2 (their slices are in "Done").
+the transparency releases R1a, R1b, R2 and R3 (their slices are in
+"Done").
 
 The transparency slices below come after every item above. They
 follow `docs/developer/transparency-design.md`; no slice needs a choice
 of the owner. A slice runs only when each slice in its "After:" is in
 "Done".
-
-### Transparency R3: the exact script export, values back
-
-About 170 hours. The script shows the Basilisk calls (TR-2), reproduces the run within 1e-6 (TR-3), and refuses custom code outside its marked blocks (TR-5).
-
-- **TR-R3-21: Round trip test.** About 6 hours. After: TR-R3-05,
-  TR-R3-18. Goal: A round trip changes a value in the block and the app
-  shows exactly that change. Files:
-  `tests/gui/test_script_export_gui.py`. Tests: the test. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
-
-- **TR-R3-22: Documents of R3.** About 8 hours. After: TR-R3-21. Goal:
-  `docs/user-manual/scripts.md`, `docs/api.md`, the User Manual, feature
-  access, decisions. Files: those documents. Tests:
-  `tests/test_writing_style.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated; R3 done.
 
 ### Transparency R4: model options in the app
 
@@ -830,6 +813,18 @@ owner has answered the plan's open questions.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **TR-R3-22: Documents of R3.** Done on
+  `claude/project-thread-fo118a` (2026-12-25). `docs/user-manual/scripts.md`
+  (the whole build, the check, `--plan`, Copy as script), `docs/api.md`,
+  the User Manual, feature access. R3 is done.
+
+- **TR-R3-21: Round trip test.** Done on
+  `claude/project-thread-fo118a` (2026-12-25). Export from the app,
+  change a number and a script block in their marked blocks, import and
+  apply: exactly those two values change, and the app exports the
+  edited script again character for character. Tests:
+  `tests/gui/test_script_export_gui.py`.
 
 - **TR-R3-20: Copy as script: the other analyses.** Done on
   `claude/project-thread-fo118a` (2026-12-25, decision TR-133). Design

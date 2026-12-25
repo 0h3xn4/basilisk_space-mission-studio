@@ -176,7 +176,9 @@
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
    "part": "chapter 8, Scenario scripts",
-   "sections": {}
+   "sections": {
+    "copy-an-analysis-as-a-script": "Copy an analysis as a script"
+   }
   },
   "docs/user-manual/see-the-pipeline.md": {
    "pdf": "SMS-HOWTO.pdf",

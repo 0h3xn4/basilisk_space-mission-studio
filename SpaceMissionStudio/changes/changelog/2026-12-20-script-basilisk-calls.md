@@ -43,4 +43,13 @@
   one, the Python API call with the page's options, and one line per
   figure that the page shows. Run it with the Python that has
   SpaceMissionStudio. The exported script of every template gives the
-  same series as the app's run (TR-R3-17, TR-R3-18).
+  same series as the app's run (TR-R3-17, TR-R3-18), and a round trip
+  through a script changes exactly the values edited in its blocks
+  (TR-R3-21).
+
+### Documentation
+
+- **Scenario scripts** (`docs/user-manual/scripts.md`, TR-R3-22) describes
+  the whole build in the script, the check, `--plan` and **Copy as
+  script**; the Python API, the User Manual and the feature access table
+  name them too. Transparency release R3 is done.

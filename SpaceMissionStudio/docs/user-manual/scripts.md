@@ -2,7 +2,8 @@
 
 Export a scenario as one Python file. Read its values, change them in
 an editor, and bring them back into the app. Run the file with Python to
-run the scenario without the app.
+run the scenario without the app. An analysis page gives its numbers as
+a short script too ([Copy an analysis as a script](#copy-an-analysis-as-a-script)).
 
 The script has these parts:
 
@@ -19,9 +20,14 @@ The script has these parts:
   that the app makes to build the simulation. A value comes from
   `SCENARIO` or `PARAMETERS` where the app knows its source; else the
   value is written out, with a comment that names its source. The calls
-  show more of the build with each release: today the process, the
-  tasks, the spacecraft objects and their integrators;
-- the code that runs the values;
+  make the whole build: the process and the tasks, the spacecraft with
+  their integrators, mass properties and initial states, the gravity
+  bodies and SPICE, the environment and the forces, the power, data and
+  comms modules, the wheels, thrusters and sensors, the flight software
+  with its configuration messages, SpaceMissionStudio's own modules and
+  the recorders;
+- the code that runs the values with the app, and prints how it runs
+  them;
 - the last line: the SHA-256 of the text outside the marked blocks.
 
 ## Export a script
@@ -44,10 +50,30 @@ CSV file per series and `provenance.json` into `results/`, as
 `spacemissionstudio run --out-dir` does. It also runs the scenario's
 script blocks: they are Python code.
 
+The check compares the processes and the tasks, the order of the
+modules in each task, each value that the calls set, the configuration
+messages that the modules read, and the connections between Basilisk's
+modules. For every template, the script writes the same series as the
+app's run of the same values, within 1e-6 of each series' scale.
+
 When a call no longer gives what the app builds, the script lists each
 difference and stops with exit code 4. This occurs when you change a
 value that a call has written out, for example the integrator: export
 the script again. `--skip-check` runs the values without the check.
+
+To see how the app runs the values without running them, use `--plan`:
+
+```bash
+python mission.py --plan
+```
+
+The script prints the run: one run to the stop time, a long run in
+segments with their lengths, or the mission sequence; the re-entry
+checks; the recording interval and the output folder. A mission
+sequence is printed as Python: one call per command, `if` and `while`
+with their conditions, and the code of each script block. Then the
+script stops and writes nothing. It prints the same lines before each
+run.
 
 When the app cannot build the scenario as it writes the script (for
 example, a reference file is not installed), the script has its values
@@ -74,6 +100,29 @@ at once, as the Assumptions page sets it. Undo does not take it back. A
 scenario without a project configuration file cannot take a changed
 parameter: add one on the Assumptions page first.
 
+## Copy an analysis as a script
+
+The analysis pages have a **Copy as script** button: the lifetime, the
+propellant budget with its launch delays and altitude trade, the link
+budget, the design checks, the re-entry estimate, the power, mass and
+pointing budgets, Lifetime against altitude, the thermal analysis, the
+model analyses, the control margins and the plan.
+
+1. Compute the analysis on its page.
+2. Click **Copy as script**.
+   A message tells you that the script is on the clipboard.
+3. Paste it into a file, and run it with the Python that has
+   SpaceMissionStudio.
+
+The script holds the scenario's values as the page computed them, edits
+that you did not save yet included. When the page took its numbers
+from a run, the script runs the same values first (the thermal page:
+the values of the run, and the thermal model as the editor has it).
+Then it calls the Python API ([The Python API](../api.md)) with the
+page's options, and prints each number that the page shows, with its
+label. The button is off until the page has numbers. On the plan page
+it gives the plan as scheduled, so it is off after you edit the plan.
+
 ## From the command line
 
 ```bash
@@ -88,7 +137,9 @@ another file. The ICD gives the format of the script (section 5.3.3.13
 of `compliance/docs/ICD.md`).
 
 Code: `spacemissionstudio/engine/script_export.py`,
-`engine/script_calls.py`, `gui/script_export_dialog.py`.
+`engine/script_calls.py`, `engine/script_run.py`,
+`engine/analysis_script.py`, `gui/script_export_dialog.py`,
+`gui/copy_as_script.py`.
 
 ---
 

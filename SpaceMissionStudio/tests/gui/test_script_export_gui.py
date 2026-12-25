@@ -194,3 +194,53 @@ def test_parameters_without_a_configuration_file_keep_apply_off(window, qtbot, t
     dialog = window._script_dialog
     assert not dialog.apply_button.isEnabled()
     assert "no project configuration file" in " ".join(dialog.notes.notes)
+
+
+def _flat(value, path: str = "") -> dict:
+    """``{path: leaf}`` of a scenario's ``to_dict()``."""
+    if isinstance(value, dict):
+        return {key: leaf for name, item in value.items() for key, leaf in _flat(item, f"{path}.{name}").items()}
+    if isinstance(value, list):
+        return {key: leaf for index, item in enumerate(value) for key, leaf in _flat(item, f"{path}[{index}]").items()}
+    return {path: value}
+
+
+def test_a_round_trip_changes_exactly_the_values_edited_in_the_blocks(window, qtbot, tmp_path, reported):
+    """Export from the app, change a number and a script block's code in
+    their marked blocks, import and apply: the app's scenario differs from
+    before in exactly those two values, each exactly as written, and the
+    app exports the edited script again, character for character
+    (TR-R3-21)."""
+    name = "46_mission_sequence_control_flow.json"
+    path = tmp_path / "mission" / name
+    path.parent.mkdir()
+    shutil.copy2(TEMPLATES / name, path)
+    assert window.open_path(path)
+    before = window.scenario_editor.to_scenario()
+    exported = tmp_path / "exported.py"
+    assert window.export_script(exported)
+    _wait(qtbot, window)
+    text = exported.read_text(encoding="utf-8")
+    axis = before.spacecraft[0].orbit.semi_major_axis_km
+    edited = text.replace(f'"semi_major_axis_km": {axis!r}', '"semi_major_axis_km": 6912.345678901234', 1)
+    block = script_export.script_blocks(before.to_dict()["mission_sequence"])[0]
+    first = block.code.split("\n")[0]
+    edited = edited.replace(first, first + "\n# checked in the round trip", 1)
+    assert edited.count("6912.345678901234") == 1 and edited.count("# checked in the round trip") == 1
+    script = tmp_path / "edited.py"
+    script.write_text(edited, encoding="utf-8")
+    assert window.import_script(script)
+    _wait(qtbot, window)
+    dialog = window._script_dialog
+    assert dialog.table.model.rowCount() == 2
+    dialog.apply_button.click()
+    old, new = _flat(before.to_dict()), _flat(window.scenario_editor.to_scenario().to_dict())
+    changed = {key for key in old.keys() | new.keys() if old.get(key, object()) != new.get(key, object())}
+    assert changed == {".spacecraft[0].orbit.semi_major_axis_km", next(key for key in old if key.endswith(
+        ".params.code") and old[key] == block.code)}
+    assert new[".spacecraft[0].orbit.semi_major_axis_km"] == 6912.345678901234
+    assert block.code.replace(first, first + "\n# checked in the round trip", 1) in new.values()
+    again = tmp_path / "again.py"
+    assert window.export_script(again)
+    _wait(qtbot, window)
+    assert again.read_text(encoding="utf-8") == edited
