@@ -445,6 +445,7 @@ def _assignments(source: str, where: str) -> dict:
             raise ScriptError(f"the block '{where}' may hold only assignments of values (line {node.lineno} of "
                               "the block is not one)")
         target = node.targets[0]
+        key: object
         if isinstance(target, ast.Name):
             key = target.id
         elif (isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name)
@@ -493,7 +494,7 @@ def scenario_from_values(scenario: dict, parameters: dict, blocks: dict | None =
         result = parse_scenario_text(text, source)
         result.configuration = Configuration(overrides, None) if overrides else None
         if base_dir is not None:
-            result._base_dir = Path(base_dir)
+            vars(result)["_base_dir"] = Path(base_dir)  # not saved, as schema.load_scenario sets it
         result.validate()
     except ConfigError as exc:
         raise ScriptError(str(exc)) from None
