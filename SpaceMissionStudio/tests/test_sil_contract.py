@@ -641,3 +641,25 @@ def test_debug_mode_tells_how_to_attach_a_debugger():
     assert "windbg -p 42" in attach_hint(42, platform="win32")
     assert attach_hint(42, ["gdb", "--args"]).startswith("debug mode: the flight software runs through gdb --args as "
                                                          "process 42")
+
+
+def test_debug_lines_become_series_with_limits_and_leave_the_program_output():
+    """Slice SW-12: the program's ``SMSDBG <timeNs> <name> <value>`` lines
+    become one series per name. Other output is not read. Broken lines
+    are counted, not guessed at. Names and values over the limits are
+    left out and counted."""
+    from spacemissionstudio.sil import debug
+
+    lines = ["hello\n", "SMSDBG 1000000000 a.b 1.5\n", "SMSDBG 2000000000 a.b nan\n", "SMSDBG 2000000000 c -inf\n",
+             "SMSDBG x a 1\n", "SMSDBG 3000000000 a.b one\n", "SMSDBG 3000000000 bad-name 1\n"]
+    parsed = debug.parse(lines)
+    assert parsed["series"]["a.b"]["time_s"] == [1.0, 2.0]
+    assert parsed["series"]["a.b"]["values"][0] == 1.5 and parsed["series"]["a.b"]["values"][1] != 1.5
+    assert parsed["series"]["c"]["values"] == [float("-inf")]
+    assert parsed["unreadable"] == 3 and parsed["left_out"] == 0
+    assert debug.parse(["no debug here\n"]) == {}
+    assert debug.without_debug("one\nSMSDBG 1 a 2\ntwo\n") == "one\ntwo\n"
+
+    many = [f"SMSDBG 1 n{i} 1\n" for i in range(debug.MAX_NAMES + 3)]
+    assert len(debug.parse(many)["series"]) == debug.MAX_NAMES and debug.parse(many)["left_out"] == 3
+    assert debug.read_log(None) == {} and debug.read_log("/no/such/file.log") == {}

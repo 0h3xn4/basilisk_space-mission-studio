@@ -247,6 +247,8 @@ def readme_markdown(cap: FswCapture) -> str:
         "starts it (Run in SIL mode) and flies the spacecraft with its commands, comparing them "
         "with its own modules. To put flight software of your own behind the same ports, edit "
         "`adapter/fsw_adapter.c` and build `fsw_adapter_host` (`ADAPTER_GUIDE.md`).", "",
+        "`fsw_debug(\"name\", value)` (`fsw_scheduler.h`) prints a value of your own on each step; "
+        "SpaceMissionStudio plots it with the run (`ADAPTER_GUIDE.md`, \"Debug values\").", "",
         "## Contents", "",
         "| Path | What |", "|---|---|",
         f"| `basilisk/` | Basilisk {cap.basilisk_version} sources (revision `{cap.basilisk_revision[:9]}`), unchanged, "

@@ -723,6 +723,17 @@ Every other report has no `criteria` key. A run with boundary faults
 (slice SW-14) adds `faults`: per fault `kind`, `signal`, `start_s`,
 `end_s`, `value`, `steps`, `seed` and `steps_applied`.
 
+A program that calls `fsw_debug(name, value)` (slice SW-12) writes the
+line `SMSDBG <timeNs> <name> <value>` to its standard output for each
+call. The name has 1 to 63 of the characters `A-Z a-z 0-9 _ .`. The
+value is printed with 17 significant digits. The SIL contract and its
+frames do not change.
+
+The report then adds `debug`: `series` (per name,
+`time_s` in s and `values`), `left_out` and `unreadable`. A run keeps at
+most 64 names and 200,000 values per name, and counts the rest in
+`left_out`. Every other report has no `debug` key.
+
 ##### 5.3.3.11 trace.json
 
 How a run's numbers were computed, beside its `provenance.json`

@@ -282,6 +282,27 @@ static int fail(FswTransport *t, int status, const char *reason, char *error, si
     return status;
 }
 
+static uint64_t debugTimeNs = 0;
+
+void fsw_debug_set_time(uint64_t timeNs)
+{
+    debugTimeNs = timeNs;
+}
+
+void fsw_debug(const char *name, double value)
+{
+    char clean[64];
+    size_t i = 0;
+
+    for (; name != NULL && name[i] != '\0' && i < sizeof clean - 1; i++) {
+        char c = name[i];
+        int keep = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '.';
+        clean[i] = keep ? c : '_';
+    }
+    clean[i] = '\0';
+    printf("SMSDBG %llu %s %.17g\n", (unsigned long long)debugTimeNs, i ? clean : "_", value);
+}
+
 int fsw_sil_serve(FswTransport *t, const char *token, char *error, size_t errorSize)
 {
     Buffer in = {NULL, 0, 0}, out = {NULL, 0, 0}, scratch = {NULL, 0, 0};
@@ -336,6 +357,7 @@ int fsw_sil_serve(FswTransport *t, const char *token, char *error, size_t errorS
                               errorSize);
                 goto done;
             }
+            fsw_debug_set_time(timeNs);
             fsw_reset(timeNs);
             reset = 1;
             if (sendFrame(t, RESET_ACK, seq, timeNs, NULL, 0) != 0) {
@@ -354,6 +376,7 @@ int fsw_sil_serve(FswTransport *t, const char *token, char *error, size_t errorS
                               errorSize);
                 goto done;
             }
+            fsw_debug_set_time(timeNs);
             started = monotonicNs();
             fsw_step(timeNs);
             elapsed = monotonicNs() - started;

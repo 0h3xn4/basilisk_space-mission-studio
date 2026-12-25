@@ -556,6 +556,45 @@ def test_a_crash_names_the_signal_the_step_and_its_inputs_and_the_cli_keeps_the_
     assert len(csv_path.read_text().splitlines()) == 31  # the header and the 30 steps answered
 
 
+def _debug_values(export: Path):
+    """fsw_step sends two debug values each step: its time and a constant under a name to clean."""
+    scheduler = export / "generated" / "fsw_scheduler.c"
+    text = scheduler.read_text()
+    head = "void fsw_step(uint64_t timeNs)\n{\n"
+    assert head in text
+    scheduler.write_text(text.replace(head, head + '    fsw_debug("step.time_s", (double)timeNs * 1e-9);\n'
+                                                   '    fsw_debug("odd name!", 2.5);\n'))
+
+
+def test_the_programs_debug_values_are_plotted_with_the_run_and_leave_the_answers_alone(tmp_path):
+    """Slice SW-12: fsw_debug(name, value) in the flight software becomes
+    a series of the run, stamped with the step's time. The answers, the
+    residuals and the Program output are as without it."""
+    from spacemissionstudio.plot_categories import categorize, plot_group
+    from spacemissionstudio.sil.report import SilReport
+    from spacemissionstudio.sil.runner import SilOptions, run_sil
+
+    scenario = _template("07", 1)
+    build = _export_and_build(scenario, "sat-1", tmp_path, edit=_debug_values)
+    _, report = run_sil(scenario, "sat-1", SilOptions(str(_program(build, "fsw_host"))))
+    assert report.completed and report.max_abs_error == 0.0
+    series = report.debug["series"]
+    assert sorted(series) == ["odd_name_", "step.time_s"]
+    assert len(series["step.time_s"]["values"]) == report.steps
+    assert series["step.time_s"]["values"] == pytest.approx(series["step.time_s"]["time_s"])
+    assert set(series["odd_name_"]["values"]) == {2.5}
+    assert "SMSDBG" not in report.log_tail
+    assert any("debug telemetry: 2 series (odd_name_, step.time_s)" in line for line in report.summary_lines())
+
+    plotted = report.to_result_set().series["sat-1.sil_debug.step.time_s"]
+    assert plotted.data[:, 0] == pytest.approx(plotted.time_s)
+    display = categorize("sat-1.sil_debug.step.time_s", plotted)
+    assert display.title == "Debug value step.time_s" and plot_group("sat-1.sil_debug.step.time_s", plotted) == \
+        "Flight software"
+    again = SilReport.from_json(report.to_json())
+    assert again.debug["series"]["odd_name_"]["values"][0] == 2.5
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="the wrapper is a shell script")
 def test_debug_mode_runs_the_program_through_a_wrapper_and_says_how_to_attach(built_07, tmp_path, capsys):
     """FSW-UX-16: with a wrapper (``gdb --args``, ``valgrind``) the program

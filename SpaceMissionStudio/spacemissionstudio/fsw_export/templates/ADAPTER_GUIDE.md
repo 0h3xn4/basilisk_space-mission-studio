@@ -71,6 +71,20 @@ The template builds and runs, but sets no command. In the loop the
 actuators then stay at zero, and the comparison lists the outputs as not
 provided. That shows the link works before any of your code is in.
 
+## Debug values
+
+Call `fsw_debug("name", value)` (declared in `fsw_scheduler.h`) anywhere
+in your code to watch a value of your own. Each call writes one line
+`SMSDBG <timeNs> <name> <value>` to standard output, stamped with the
+step being run. SpaceMissionStudio plots each name as a series of the
+run, in the Flight software group. The lines leave the frames and the
+comparison as they are.
+
+A name keeps letters, digits, `_` and `.`; any
+other character becomes `_`. The harness in `generated/fsw_sil.c`
+implements `fsw_debug`. On the target, give your own version, or an
+empty one.
+
 ## Another language or another link
 
 Any program that follows `SIL_CONTRACT.md` can be run in the loop: it

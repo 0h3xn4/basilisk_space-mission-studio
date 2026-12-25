@@ -133,6 +133,7 @@ static int replay(const char *inputPath, const char *outputPath, const char *exp
             in[i]->write(inData[i], timeNs);
         }
     }
+    fsw_debug_set_time(timeNs);
     fsw_reset(timeNs);
     while ((status = fsw_trace_read(&inputs, &timeNs, inWritten, inData, in)) == 1) {
         for (i = 0; i < nIn; i++) {
@@ -140,6 +141,7 @@ static int replay(const char *inputPath, const char *outputPath, const char *exp
                 in[i]->write(inData[i], timeNs);
             }
         }
+        fsw_debug_set_time(timeNs);
         fsw_step(timeNs);
         for (i = 0; i < nOut; i++) {
             outWritten[i] = (uint8_t)(out[i]->read(outData[i]) ? 1 : 0);

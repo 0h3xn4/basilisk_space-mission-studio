@@ -150,6 +150,9 @@ class SilReport:
     # The faults at the boundary the run was given (sil.faults, slice SW-14): kind, signal, start_s, end_s,
     # value, steps, seed and steps_applied of each. Written into the JSON only when there were some.
     faults: list = field(default_factory=list)
+    # The program's debug telemetry (sil.debug, slice SW-12): {"series": {name: {"time_s", "values"}},
+    # "left_out", "unreadable"}. Written into the JSON only when the program sent some.
+    debug: dict = field(default_factory=dict)
     # The guidance message at each step (sil.guidance; slice SW-11): {"time_s", "sigma_BR", "omega_BR_B",
     # "source"}, arrays. In memory only, for judging the criteria: the JSON is as before.
     guidance: dict = field(default_factory=dict)
@@ -232,12 +235,23 @@ class SilReport:
             lines.append(f"    {s.name:<56} max {s.max_abs_error:.6g}{_unit_text(s)} at t = {s.time_of_max_s:.6g} s, "
                          f"rms {s.rms_error:.3g}{_unit_text(s)}{missing}")
         lines += self.criteria_lines()
+        lines += self.debug_lines()
         for fault in self.faults:
             until = "the end" if fault["end_s"] is None else f"{fault['end_s']:g} s"
             lines.append(f"  fault {fault['kind']} {fault['signal']} from {fault['start_s']:g} s to {until}: "
                          f"acted at {fault['steps_applied']} steps")
         lines += [f"  warning: {w}" for w in self.warnings]
         return lines
+
+    def debug_lines(self) -> list[str]:
+        """One summary line on the program's debug telemetry; none without it."""
+        names = sorted(self.debug.get("series", {}))
+        if not names and not self.debug.get("unreadable"):
+            return []
+        shown = ", ".join(names[:8]) + (", ..." if len(names) > 8 else "")
+        extra = [f"{self.debug[k]} {text}" for k, text in (("left_out", "values left out (too many)"),
+                                                            ("unreadable", "unreadable lines")) if self.debug.get(k)]
+        return [f"  debug telemetry: {len(names)} series ({shown})" + "".join(f"; {e}" for e in extra)]
 
     def to_json(self) -> str:
         """Strict JSON (for jq, browsers, CI): NaN as null, infinities as
@@ -251,6 +265,8 @@ class SilReport:
             del data["faults"]
         if not self.criteria:
             del data["criteria"]
+        if not self.debug:
+            del data["debug"]
         if self.failure is not None and self.failure.message:
             data["warnings"] = [f"failed: {self.failure.message}"] + data["warnings"]
         for stats in data["signals"]:  # a signal's unit is written only when it has one: a report is as before
@@ -266,6 +282,8 @@ class SilReport:
         data["residuals"] = {k: [_number(v) for v in values] for k, values in data["residuals"].items()}
         for key in ("round_trip", "execution"):
             data[key] = {k: _number(v) for k, v in data[key].items()}
+        for entry in data.get("debug", {}).get("series", {}).values():
+            entry["values"] = [_number(v) for v in entry["values"]]
         return cls(**data)
 
     def to_result_set(self):
@@ -284,6 +302,9 @@ class SilReport:
                 np.zeros((0, len(names)))
             columns = [n[len(port) + 1:] for n in names]
             result.add(TimeSeries(f"{self.spacecraft}.sil_residual.{port}", times, columns, data))
+        for name, entry in self.debug.get("series", {}).items():  # the program's own debug values (SW-12)
+            result.add(TimeSeries(f"{self.spacecraft}.sil_debug.{name}", np.asarray(entry["time_s"], dtype=float),
+                                  ["value"], np.asarray(entry["values"], dtype=float).reshape(-1, 1)))
         return result
 
     def write_residuals_csv(self, path) -> None:

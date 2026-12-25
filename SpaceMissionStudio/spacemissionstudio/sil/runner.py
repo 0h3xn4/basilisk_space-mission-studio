@@ -62,6 +62,7 @@ from .. import output_provenance
 from .contract import CONTRACT_VERSION, SESSION_VARIABLE, UNKNOWN_DIGEST, PortSpec, SilError
 from .report import Comparator, SilFailure, SilReport, payload_values, timing_histogram, timing_summary
 from .session import Expected, SimulationSide, Timeouts
+from .debug import read_log, without_debug
 from .faults import schedule_for
 from .guidance import GuidanceTap
 from .trace import NoRecorder, recorder, with_trace_log
@@ -487,7 +488,7 @@ class _Program:
                 data = handle.read()
         except (OSError, ValueError):
             return ""
-        return data[-_LOG_TAIL:].decode("utf-8", "replace")
+        return without_debug(data.decode("utf-8", "replace"))[-_LOG_TAIL:]  # debug lines are plotted (SW-12)
 
     def stop(self, wait_s: float | None, should_cancel: Callable[[], bool] | None = None) -> None:
         """Waits ``wait_s`` (None: until it exits or ``should_cancel``) for
@@ -632,6 +633,7 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
         session.transport.close()
         # A wrapper (a debugger) may stay open after the program has ended: wait until the engineer quits it.
         program.stop(None if options.wrapper else timeouts.bye_s, cancel)
+        report.debug = read_log(program.log_path)
         return result, report
     except SilError as exc:
         failed = True
@@ -641,6 +643,7 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
         _finish(report, bridge, comparator)
         program.stop(None if options.wrapper else 0.5, cancel)
         report.log_tail = program.log_tail()
+        report.debug = read_log(program.log_path)
         failure = _failure(bridge, program, graph, layouts)
         message = _failure_message(str(exc), failure, program)
         failure.log_path = program.close(keep_log=True)
