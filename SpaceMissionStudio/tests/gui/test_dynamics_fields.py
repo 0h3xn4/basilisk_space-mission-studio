@@ -46,6 +46,7 @@ def _dialog(qtbot, **rates):
 
 
 def test_empty_rates_show_every_step_and_stay_empty(qtbot):
+    """Empty rates show "Every step" and save as empty (TRATE-1)."""
     dialog = _dialog(qtbot)
     for spin in (dialog.environment_rate_spin, dialog.fsw_rate_spin):
         assert spin.value() == 0.0 and spin.specialValueText() == "Every step"
@@ -54,6 +55,7 @@ def test_empty_rates_show_every_step_and_stay_empty(qtbot):
 
 
 def test_the_form_keeps_and_edits_the_rates(qtbot):
+    """The form shows the saved rates and saves an edited one (TRATE-1)."""
     dialog = _dialog(qtbot, environment_task_rate_s=60.0, fsw_task_rate_s=20.0)
     assert dialog.environment_rate_spin.value() == 60.0 and dialog.fsw_rate_spin.value() == 20.0
     dialog.fsw_rate_spin.setValue(30.0)
@@ -63,6 +65,8 @@ def test_the_form_keeps_and_edits_the_rates(qtbot):
 
 
 def test_a_rate_between_steps_is_named_under_the_fields(qtbot):
+    """A rate that is not a whole number of dynamics steps is named under
+    the fields, and the note goes when the rate fits (TRATE-1)."""
     dialog = _dialog(qtbot)
     assert dialog.task_rate_note.isHidden()
     dialog.environment_rate_spin.setValue(15.0)
@@ -73,6 +77,8 @@ def test_a_rate_between_steps_is_named_under_the_fields(qtbot):
 
 
 def test_the_rates_are_reachable_by_their_field_paths(qtbot):
+    """Each rate's field path leads to its spin box, for Problems and
+    search."""
     dialog = _dialog(qtbot)
     assert dialog.field_widget("sim_settings.environment_task_rate_s") is dialog.environment_rate_spin
     assert dialog.field_widget("sim_settings.fsw_task_rate_s") is dialog.fsw_rate_spin

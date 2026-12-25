@@ -63,6 +63,8 @@ def test_empty_or_whole_steps_are_accepted(rate):
 @pytest.mark.parametrize("rate, rule", [(5.0, "from the dynamics step"), (15.0, "whole number of dynamics steps"),
                                         (90000.0, "from the dynamics step"), (float("nan"), "number of seconds")])
 def test_a_rate_below_the_step_or_between_steps_is_refused(name, rate, rule):
+    """A rate below the dynamics step, or not a whole number of steps, is
+    refused with its rule (TRATE-1)."""
     settings = SimSettings(dynamics_task_rate_s=10.0)
     setattr(settings, name, rate)
     with pytest.raises(ScenarioValidationError, match=rule):
@@ -70,6 +72,8 @@ def test_a_rate_below_the_step_or_between_steps_is_refused(name, rate, rule):
 
 
 def test_a_rate_makes_a_task_only_when_longer_than_the_step():
+    """A rate makes a task of its own only when it is longer than the
+    dynamics step; an empty rate means every step (TRATE-2)."""
     settings = SimSettings(dynamics_task_rate_s=0.5)
     assert not settings.separate_task(None) and not settings.separate_task(0.5)
     assert settings.separate_task(1.0)
@@ -122,6 +126,7 @@ def _tags(task):
 
 @pytest.mark.requires_basilisk
 def test_without_rates_there_is_one_task():
+    """Without rates the build makes one task, as before (TRATE-2)."""
     service, tasks = _tasks(_short("23"))
     assert list(tasks) == ["dynTask"]
     assert service.env_task_name == service.fsw_task_name == service.dyn_task_name == "dynTask"
@@ -129,6 +134,7 @@ def test_without_rates_there_is_one_task():
 
 @pytest.mark.requires_basilisk
 def test_an_equal_rate_keeps_one_task():
+    """Rates equal to the dynamics step make no task of their own (TRATE-2)."""
     scenario = _short("23")
     step = scenario.sim_settings.dynamics_task_rate_s
     scenario.sim_settings.environment_task_rate_s = scenario.sim_settings.fsw_task_rate_s = step
@@ -230,6 +236,8 @@ def test_the_comms_pointing_mode_is_held_on_the_link_grid():
 
 
 def test_a_coarser_series_is_held_from_its_last_sample():
+    """A series recorded at a coarser rate is held from its last sample on
+    the finer times; the same times or no series pass through."""
     from spacemissionstudio.engine.link_budget import _held_on
     from spacemissionstudio.engine.results import TimeSeries
 
@@ -261,6 +269,8 @@ def test_the_export_records_at_the_flight_software_rate():
 
 @pytest.mark.requires_basilisk
 def test_momentum_dumping_is_primed_one_flight_software_step_in():
+    """With a flight software rate of its own, the exported capture primes
+    the momentum dumping one flight software step in (TRATE-4)."""
     from spacemissionstudio.fsw_export.capture import capture
 
     scenario = _template("12")
@@ -298,6 +308,8 @@ def test_the_control_margins_use_the_flight_software_step():
 
 
 def test_the_settings_sheet_lists_a_rate_of_its_own():
+    """Explain's settings sheet lists a rate only when the scenario gives
+    one."""
     from spacemissionstudio.engine.scenario_explainer import _simulation_settings
 
     scenario = _template("23")

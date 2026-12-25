@@ -81,6 +81,8 @@ def test_a_table_of_your_own_reads_with_or_without_its_temperature(tmp_path):
     ("200 1e-10\n300 nan\n", "line 2: give the altitude"),
 ])
 def test_a_table_that_cannot_be_used_is_refused_naming_its_line(tmp_path, text, words):
+    """A table that cannot be used, or a file that cannot be read, is
+    refused with the line and the reason (AT-1)."""
     path = tmp_path / "bad.txt"
     path.write_text(text)
     with pytest.raises(atmosphere_tables.UserTableError, match=re.escape(words)):
@@ -90,6 +92,8 @@ def test_a_table_that_cannot_be_used_is_refused_naming_its_line(tmp_path, text, 
 
 
 def test_a_relative_table_file_is_read_from_the_scenario_folder(tmp_path):
+    """A relative table file is read from the scenario's folder; an
+    absolute one as given."""
     assert atmosphere_tables.user_table_path(_user("p.csv"), tmp_path) == tmp_path / "p.csv"
     assert atmosphere_tables.user_table_path(_user(tmp_path / "q.csv"), "/elsewhere") == tmp_path / "q.csv"
 
@@ -115,6 +119,8 @@ def test_the_fields_are_written_only_with_the_model_or_table_that_uses_them(tmp_
 
 
 def test_a_missing_file_or_density_is_refused_naming_its_rule():
+    """The table 'user' without a file and a constant density that is not
+    a number above 0 and at most 10 are refused with their rules (AT-1, AT-2)."""
     with pytest.raises(ScenarioValidationError, match="atmosphere_table is 'user' but atmosphere_table_file") as info:
         SpaceWeatherConfig(atmosphere_model="tabular", atmosphere_table="user").validate()
     assert info.value.finding.rule_id == "schema.atmosphere_table_file"
@@ -157,6 +163,8 @@ def test_a_run_with_a_published_table_copied_as_your_own_is_the_same_run(tmp_pat
 
 @pytest.mark.requires_basilisk
 def test_above_your_table_there_is_no_drag_and_the_run_says_so(tmp_path):
+    """Above the top of the user's table the density is 0, and the run
+    warns with the altitude and the top (AT-1)."""
     (tmp_path / "low.csv").write_text("0 1.2\n100 5e-7\n")
     service, result = _run(_scenario(_user(tmp_path / "low.csv"), 400.0))
     assert service.atmosphere_module.envOutMsgs[0].read().neutralDensity == 0.0
@@ -167,6 +175,7 @@ def test_above_your_table_there_is_no_drag_and_the_run_says_so(tmp_path):
 
 @pytest.mark.requires_basilisk
 def test_an_unreadable_table_stops_the_build_naming_the_line(tmp_path):
+    """A table whose altitudes do not rise stops the build, naming its line."""
     from spacemissionstudio.engine.service import SimulationService, SimulationServiceError
 
     (tmp_path / "bad.csv").write_text("200 1e-10\n100 1e-9\n")
@@ -178,6 +187,8 @@ def test_an_unreadable_table_stops_the_build_naming_the_line(tmp_path):
 @pytest.mark.requires_basilisk
 @pytest.mark.parametrize("altitude_km", [300.0, 800.0])
 def test_the_constant_atmosphere_gives_its_density_at_every_altitude(altitude_km):
+    """The constant model gives its density at each altitude, records no
+    table file and gives no warning (AT-2)."""
     service, result = _run(_scenario(_constant(2.0e-11), altitude_km))
     assert service.atmosphere_module.envOutMsgs[0].read().neutralDensity == pytest.approx(2.0e-11, rel=1e-12)
     assert "atmosphere_table" not in result.provenance.to_dict()["data_files"]
@@ -204,6 +215,8 @@ def test_a_lifetime_uses_your_table_or_the_constant_density(tmp_path):
 
 
 def test_the_environment_page_names_your_table_or_the_density():
+    """Explain names the user's table by its file name and the constant
+    model by its density."""
     from spacemissionstudio.engine import scenario_explainer
 
     assert scenario_explainer._atmosphere_name(_constant(2.0e-11)) == "constant atmosphere 2e-11 kg/m³"

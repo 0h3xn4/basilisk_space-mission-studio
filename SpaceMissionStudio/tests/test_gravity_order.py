@@ -38,16 +38,21 @@ def _template(prefix):
 
 @pytest.mark.parametrize("order", [None, 0, 4, 10])
 def test_an_order_from_0_to_the_degree_is_accepted(order):
+    """An order from 0 to the degree validates (GO-1)."""
     GravityConfig(central_body="earth", central_body_degree=10, central_body_order=order).validate()
 
 
 @pytest.mark.parametrize("degree, order", [(10, 11), (10, -1), (0, 0), (10, 2.5), (10, True)])
 def test_an_order_outside_0_to_the_degree_is_refused(degree, order):
+    """An order above the degree, below 0, not whole or on degree 0 is
+    refused, naming the field (GO-1)."""
     with pytest.raises(ScenarioValidationError, match="central_body_order"):
         GravityConfig(central_body="earth", central_body_degree=degree, central_body_order=order).validate()
 
 
 def test_the_order_is_written_only_when_set(tmp_path):
+    """A scenario without an order saves as before; an order of 0 is kept
+    through a save and a load."""
     scenario = _template("02")
     assert "central_body_order" not in json.loads(scenario_text(scenario))["gravity"]
     scenario.gravity.central_body_order = 0
@@ -59,6 +64,8 @@ def test_the_order_is_written_only_when_set(tmp_path):
 
 @pytest.mark.requires_basilisk
 def test_the_terms_above_the_order_are_0_and_the_rest_unchanged():
+    """The field model keeps the terms up to the order and sets those above
+    it to 0; the order of the degree changes nothing (GO-1)."""
     from spacemissionstudio.engine import gravity_field, kernels
 
     path = kernels.cached_path(gravity_field.FIELD_FILES["earth"])
@@ -99,6 +106,7 @@ def test_the_full_order_runs_bit_for_bit_and_zonal_only_moves_the_orbit():
 
 
 def test_explain_names_the_order():
+    """Explain names the order only when it differs from the degree."""
     from spacemissionstudio.engine.scenario_explainer import _gravity_model
 
     gravity = GravityConfig(central_body="earth", central_body_degree=10)
