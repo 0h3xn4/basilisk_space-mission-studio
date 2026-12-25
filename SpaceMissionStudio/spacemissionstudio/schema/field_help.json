@@ -184,7 +184,7 @@
   "cases": "list[CaseConfig]",
   "devices": "the wheels' actuator names; empty: each wheel",
   "last_build": "written only when there is one",
-  "plant": "motor drive values that differ from their defaults",
+  "plant": "plant values that differ from their defaults (drive or coil)",
   "rate_hz": "[Hz] the device step; None: the interface's default"
  },
  "FswExportRecord": {

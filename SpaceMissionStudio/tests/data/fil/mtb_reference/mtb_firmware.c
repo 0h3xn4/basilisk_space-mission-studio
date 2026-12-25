@@ -62,7 +62,7 @@ static int drive_rod(const FilMtbInputs *inputs, uint32_t rod, float resistance,
     float command = inputs->dipole_cmd_Am2[rod];
     float maximum = cfg.dipole_max_Am2[rod];
     float limit = CURRENT_MARGIN * cfg.current_max_A;
-    float current = clampf(clampf(command, -maximum, maximum) / cfg.dipole_per_amp_Am2_per_A, -limit, limit);
+    float current = clampf(clampf(command, -maximum, maximum) / cfg.dipole_per_amp_Am2_per_A[rod], -limit, limit);
     float duty = inputs->bus_voltage_V > 0.0f ? fabsf(current) * resistance / inputs->bus_voltage_V : 0.0f;
 
     outputs->duty[rod] = clampf(duty, 0.0f, 1.0f);
@@ -103,6 +103,6 @@ void fil_mtb_step(const FilMtbInputs *inputs, FilMtbOutputs *outputs, FilMtbTele
     }
     outputs->status_flags = flags;
     for (rod = 0u; rod < FIL_MTB_RODS_MAX; ++rod) {
-        telemetry->dipole_est_Am2[rod] = cfg.dipole_per_amp_Am2_per_A * inputs->coil_current_meas_A[rod];
+        telemetry->dipole_est_Am2[rod] = cfg.dipole_per_amp_Am2_per_A[rod] * inputs->coil_current_meas_A[rod];
     }
 }

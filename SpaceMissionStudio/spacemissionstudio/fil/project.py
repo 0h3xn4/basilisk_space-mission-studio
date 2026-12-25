@@ -52,16 +52,18 @@ class ProjectError(ValueError):
 
 @dataclass(frozen=True)
 class Target:
-    """The project, its spacecraft and the wheel it runs on."""
+    """The project, its spacecraft and the wheel it runs on, or its
+    torque rods (the magnetorquer, slice FIL-30: ``wheel`` is None)."""
 
     project: object  # schema.firmware.FirmwareProject
     spacecraft: object  # schema.scenario.SpacecraftConfig
-    wheel: object  # its ActuatorConfig of kind "reaction_wheel"
+    wheel: object  # its ActuatorConfig of kind "reaction_wheel"; None for the rods
     wheel_index: int  # among the spacecraft's reaction wheels, from 0
+    rods: object = None  # fil.mtb_bench.Rods of the magnetorquer
 
     @property
     def device(self) -> str:
-        return self.wheel.name
+        return self.wheel.name if self.wheel is not None else firmware_schema.RODS_DEVICE
 
     @property
     def rate_ns(self) -> int:
@@ -90,6 +92,8 @@ def target(scenario, project, device: str | None = None) -> Target:
         raise ProjectError(f"project {project.id!r} is the attitude flight software: it runs in a SIL run, not "
                            "on the wheel bench (fil.attitude builds it)")
     spacecraft = next(sc for sc in scenario.spacecraft if sc.name == project.spacecraft)
+    if project.is_rods():
+        return _rods_target(project, spacecraft, device)
     wheels = [a for a in spacecraft.actuators if a.kind == "reaction_wheel"]
     names = project.devices_on(spacecraft)
     name = device if device is not None else names[0]
@@ -97,6 +101,19 @@ def target(scenario, project, device: str | None = None) -> Target:
         raise ProjectError(f"project {project.id!r} does not run on {name!r} (it runs on {', '.join(names)})")
     index = next(k for k, wheel in enumerate(wheels) if wheel.name == name)
     return Target(project, spacecraft, wheels[index], index)
+
+
+def _rods_target(project, spacecraft, device: str | None) -> Target:
+    from .mtb_bench import rods_of
+
+    if device not in (None, firmware_schema.RODS_DEVICE):
+        raise ProjectError(f"project {project.id!r} drives all the torque rods as one device, "
+                           f"{firmware_schema.RODS_DEVICE!r}, not {device!r}")
+    try:
+        rods = rods_of(spacecraft.actuators)
+    except ValueError as exc:
+        raise ProjectError(f"project {project.id!r}: {exc}") from None
+    return Target(project, spacecraft, None, 0, rods)
 
 
 def selected_sources(folder: Path, source) -> list[str]:
@@ -204,7 +221,8 @@ def cases_of(where: Target, interface, case_ids: Sequence[str] = ()) -> list:
     from .cases import wheel_limits
     from .library import standard_cases
 
-    cases = list(where.project.cases) or standard_cases(interface, wheel_limits(where.wheel))
+    limits = wheel_limits(where.wheel) if where.wheel is not None else None
+    cases = list(where.project.cases) or standard_cases(interface, limits)
     known = [c.id for c in cases]
     unknown = [k for k in case_ids if k not in known]
     if unknown:
@@ -247,6 +265,11 @@ def _run_one(case, where: Target, program: Path, interface, seed: int, run_dir: 
     from .closed_loop import Firmware
     from .monte_carlo import run_bench_case
 
+    if where.rods is not None:
+        from .mtb_cases import run_mtb_case
+
+        return run_mtb_case(case, program, interface, where.rods, where.device, where.rate_ns,
+                            where.project.plant_parameters(), seed=seed, run_dir=run_dir)
     drive = where.project.drive_parameters()
     if case.kind != "closed_loop":
         return run_bench_case(case, program, interface, where.wheel, where.device, where.rate_ns, drive,

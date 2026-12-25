@@ -79,6 +79,34 @@ starter files hold the header with every field and its unit.
 `cmd_seq` counts up with each new command. Stop the wheel when it stays
 the same for too long (case RW-10).
 
+## The torque rods' interface
+
+A spacecraft with one to three torque rods can also test the code that
+drives them. One firmware drives all the rods; each per-rod field is an
+array of three, and `num_rods` says how many are fitted.
+
+| Inputs | Outputs |
+|---|---|
+| `time_ns`, `cmd_seq`, `dipole_cmd_Am2[3]` | `drive_mode` (0 off, 1 PWM, 2 coil current) |
+| `field_meas_T[3]`, `coil_current_meas_A[3]` | `duty[3]`, `polarity[3]`, `current_cmd_A[3]` |
+| `bus_voltage_V`, `temperature_degC` | `status_flags` |
+
+The plant averages the PWM: each coil sees polarity times duty times
+the bus voltage. The coil's resistance rises by 0.393 % per kelvin, so
+hot rods carry less current for the same duty. Basilisk's
+`MtbEffector` turns each rod's dipole into the torque in the field.
+
+Set the coil in the project's `plant`: `coil_resistance_ohm`,
+`coil_inductance_H`, `current_max_A`, `bus_voltage_V` and the others.
+`dipole_per_amp_Am2_per_A` left at 0 gives each rod its largest dipole
+at 80 % of the current limit.
+
+The standard cases are MTB-01 to MTB-09. They check power on, a dipole
+step, the polarity and the torque's sign, and three rods on a sine.
+They also check saturation, a bus drop, hot rods, a lost command and the
+step time. A limit with the scale `dipole_max` is a fraction of the
+named rod's largest dipole.
+
 ## The cases
 
 A project without cases of its own runs the standard bench cases RW-01

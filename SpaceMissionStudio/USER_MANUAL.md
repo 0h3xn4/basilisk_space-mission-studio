@@ -4465,7 +4465,7 @@ until_s)` then gives the same run object.
 **Watch your own values.** Call `fsw_debug("name", value)` in the
 flight software to watch a value of your own, such as a filter state.
 The harness prints it with the step's time. The comparison's Residuals
-tab then plots each name as "Debug value <name>".
+tab then plots each name as `Debug value <name>`.
 
 The summary
 lists the names, and the `--report` JSON keeps the values under

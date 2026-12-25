@@ -47,6 +47,11 @@ FIRMWARE_VERSION = 1
 #: exports (fsw_export), not a device interface; closed-loop cases only.
 ATTITUDE_FSW = "attitude_fsw"
 ATTITUDE_FSW_RATE_HZ = (0.1, 1000.0)  # [Hz] the flight software's step rate
+#: The magnetorquer interface (slice FIL-30): one firmware drives all the
+#: spacecraft's torque rods, as the one device of this name.
+MAGNETORQUER = "magnetorquer"
+RODS_DEVICE = "torque_rods"
+RODS_MAX = 3  # [-] fil.interfaces.magnetorquer.RODS_MAX
 #: The source's C standards and warning profiles (decision FS-10).
 C_STANDARDS = c_flags.STANDARDS
 WARNING_PROFILES = c_flags.PROFILES
@@ -212,14 +217,21 @@ class DriveParameters:
         return notes
 
 
+#: The fraction of the coil's current limit at which a rod reaches its
+#: largest dipole, when the project sets no dipole per ampere.
+FULL_DIPOLE_CURRENT = 0.8  # [-]
+
+
 @dataclass(frozen=True)
 class CoilParameters:
     """The torque rods' coil and driver values of the magnetorquer plant
     (slice FIL-30, ``fil.plants.mtb_drive``), with their defaults: a
-    CubeSat rod of about 0.2 A*m^2 on a 5 V bus. Every fitted rod has the
-    same coil; each rod's largest dipole is the scenario's."""
+    CubeSat rod's coil on a 5 V bus. Every fitted rod has the
+    same coil; each rod's largest dipole is the scenario's. A dipole per
+    ampere of 0 is each rod's own: its largest dipole at
+    :data:`FULL_DIPOLE_CURRENT` of the current limit."""
 
-    dipole_per_amp_Am2_per_A: float = 2.0  # [A*m^2/A] below saturation
+    dipole_per_amp_Am2_per_A: float = 0.0  # [A*m^2/A] below saturation; 0: from each rod's largest dipole
     coil_resistance_ohm: float = 40.0  # [ohm] at 20 degC
     coil_inductance_H: float = 0.01  # [H]
     resistance_tempco_per_K: float = 0.00393  # [1/K] copper
@@ -235,16 +247,24 @@ class CoilParameters:
     def check(self) -> list[str]:
         """The values that cannot run, in words; empty when all can."""
         problems = [f"{name} must be more than 0" for name in
-                    ("dipole_per_amp_Am2_per_A", "coil_resistance_ohm", "current_max_A", "pwm_frequency_hz")
+                    ("coil_resistance_ohm", "current_max_A", "pwm_frequency_hz")
                     if not getattr(self, name) > 0.0]
         problems += [f"{name} must be 0 or more" for name in
-                     ("coil_inductance_H", "resistance_tempco_per_K", "current_lag_s", "bus_voltage_V",
+                     ("dipole_per_amp_Am2_per_A", "coil_inductance_H", "resistance_tempco_per_K", "current_lag_s", "bus_voltage_V",
                       "current_noise_A", "current_step_A") if not getattr(self, name) >= 0.0]
         if not 0.0 < self.duty_max <= 1.0:
             problems.append("duty_max must be more than 0 and at most 1")
         if not -273.15 < self.temperature_degC < 1000.0:
             problems.append("temperature_degC must be above -273.15 and below 1000")
         return problems
+
+    def dipole_per_amp(self, dipole_max_Am2: float) -> float:
+        """[A*m^2/A] The rod's dipole per ampere: the set value, or the
+        rod's largest dipole at :data:`FULL_DIPOLE_CURRENT` of the current
+        limit when it is 0."""
+        if self.dipole_per_amp_Am2_per_A > 0.0:
+            return self.dipole_per_amp_Am2_per_A
+        return float(dipole_max_Am2) / (FULL_DIPOLE_CURRENT * self.current_max_A)
 
     def resistance_ohm(self, temperature_degC: float | None = None) -> float:
         """The coil's resistance at ``temperature_degC`` (None: the
@@ -533,7 +553,7 @@ class FirmwareProject:
     source: SourceConfig
     devices: list = field(default_factory=list)  # the wheels' actuator names; empty: each wheel
     rate_hz: float | None = None  # [Hz] the device step; None: the interface's default
-    plant: dict = field(default_factory=dict)  # motor drive values that differ from their defaults
+    plant: dict = field(default_factory=dict)  # plant values that differ from their defaults (drive or coil)
     cases: list = field(default_factory=list)  # list[CaseConfig]
     last_build: LastBuild | None = None  # written only when there is one
 
@@ -554,12 +574,28 @@ class FirmwareProject:
         facts = self.interface_facts()
         return facts.default_rate_hz if facts is not None else 10.0
 
+    def is_rods(self) -> bool:
+        """The magnetorquer: one firmware for all the torque rods (slice FIL-30)."""
+        return self.interface.kind == MAGNETORQUER
+
+    def plant_type(self) -> type:
+        """:class:`CoilParameters` for the rods, :class:`DriveParameters` for a wheel."""
+        return CoilParameters if self.is_rods() else DriveParameters
+
     def drive_parameters(self):
         """The motor drive's parameters: the defaults with ``plant`` on top."""
         return DriveParameters(**self.plant)
 
+    def plant_parameters(self):
+        """The plant's parameters, the wheel's drive or the rods' coil:
+        the defaults with ``plant`` on top."""
+        return self.plant_type()(**self.plant)
+
     def devices_on(self, spacecraft) -> list[str]:
-        """The wheel names the project runs on (``devices``, or each)."""
+        """The wheel names the project runs on (``devices``, or each), or
+        the rods' one device."""
+        if self.is_rods():
+            return [RODS_DEVICE]
         wheels = [a.name for a in spacecraft.actuators if a.kind == "reaction_wheel"]
         return list(self.devices) if self.devices else wheels
 
@@ -587,6 +623,8 @@ class FirmwareProject:
             case.validate(f"{where}.cases[{k}]", inputs, parameters)
             _require(not self.is_attitude() or case.kind == "closed_loop",
                      f"{where}.cases[{k}]: the attitude flight software has closed-loop cases only")
+            _require(not self.is_rods() or case.kind == "bench",
+                     f"{where}.cases[{k}]: the magnetorquer firmware has bench cases only")
             ids.append(case.id)
         _require(len(ids) == len(set(ids)), f"{where}: a case id is used more than once")
         if self.last_build is not None:
@@ -609,6 +647,12 @@ class FirmwareProject:
         if self.is_attitude():
             _require(not self.devices, f"{where}: the attitude flight software runs on the spacecraft: no devices")
             return
+        if self.is_rods():
+            _require(not self.devices, f"{where}: the magnetorquer firmware drives all the torque rods: no devices")
+            rods = [a for a in sc.actuators if a.kind == "magnetic_torque_rod"]
+            _require(1 <= len(rods) <= RODS_MAX, f"{where}: the magnetorquer firmware drives 1 to {RODS_MAX} torque "
+                                                 f"rods; spacecraft {sc.name!r} has {len(rods)}")
+            return
         wheels = [a.name for a in sc.actuators if a.kind == "reaction_wheel"]
         _require(bool(wheels), f"{where}: spacecraft {sc.name!r} has no reaction wheel for the firmware")
         for name in self.devices:
@@ -623,13 +667,14 @@ class FirmwareProject:
         if self.is_attitude():
             _require(not self.plant, f"{where}: the attitude flight software has no plant")
             return set()
-        names = {f.name for f in dataclass_fields(DriveParameters)}
+        kind = self.plant_type()
+        names = {f.name for f in dataclass_fields(kind)}
         for name, value in self.plant.items():
             _require(name in names, f"{where}: plant.{name} is not a plant parameter ({', '.join(sorted(names))})")
             _require(_number(value), f"{where}: plant.{name} must be a finite number")
-        problems = DriveParameters(**self.plant).check()
+        problems = kind(**self.plant).check()
         _require(not problems, f"{where}: plant: {'; '.join(problems)}")
-        return names | set(EXTRA_DISPERSED)
+        return names if self.is_rods() else names | set(EXTRA_DISPERSED)
 
 
 @dataclass
@@ -846,11 +891,12 @@ def _drop_defaults(item: dict, defaults: dict, keep: tuple[str, ...] = ()) -> di
 
 def compact(section: dict) -> dict:
     """The saved form of a section (``dataclasses.asdict``): values left at
-    their defaults, plant values equal to the motor drive's defaults, and
-    an unset last build left out (design section 13.2)."""
+    their defaults, plant values equal to the plant's defaults (the motor
+    drive's, or the rods' coil's), and an unset last build left out
+    (design section 13.2)."""
     from dataclasses import asdict
 
-    plant_defaults = asdict(DriveParameters())
+    plant_defaults = {False: asdict(DriveParameters()), True: asdict(CoilParameters())}
     source_defaults = asdict(_DEFAULT_SOURCE)
     case_defaults = asdict(_DEFAULT_CASE)
     segment_defaults = asdict(_DEFAULT_SEGMENT)
@@ -863,7 +909,8 @@ def compact(section: dict) -> dict:
         if entry:
             source["entry"] = entry
         project["source"] = source
-        project["plant"] = {k: v for k, v in project["plant"].items() if plant_defaults.get(k) != v}
+        defaults = plant_defaults[project["interface"]["kind"] == MAGNETORQUER]
+        project["plant"] = {k: v for k, v in project["plant"].items() if defaults.get(k) != v}
         cases = []
         for case in project["cases"]:
             case = dict(case)

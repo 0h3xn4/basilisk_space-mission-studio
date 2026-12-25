@@ -6,6 +6,10 @@
   MTB-01 to MTB-09 and a naive driver fails MTB-06 to MTB-08. The torque
   is `MtbEffector`'s dipole cross field, and a wheel scale or a fault is
   an error.
+- New in it: a rods project is checked against its spacecraft and its
+  coil. Its saved form leaves out the coil's defaults, and the wizard
+  offers the rods. `fil test` runs two cases on template 23's rods and
+  writes the report with the rods and their plots.
 - `test_fil_interfaces.py`: the layout, ICD and stub tests also run for
   the magnetorquer. The padding test checks both headers on 32-bit,
   64-bit and Cortex-M4 targets.

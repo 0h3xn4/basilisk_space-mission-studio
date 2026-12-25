@@ -136,7 +136,8 @@ def _config(setup: MtbBenchSetup, period_ns: int) -> dict:
     """The configuration of the interface, from the coil and the rods."""
     c = setup.coil
     maxima = list(setup.rods.dipole_max_Am2) + [0.0] * (RODS_MAX - setup.rods.count)
-    return {"rate_ns": period_ns, "num_rods": setup.rods.count, "dipole_per_amp_Am2_per_A": c.dipole_per_amp_Am2_per_A,
+    per_amp = [c.dipole_per_amp(m) for m in setup.rods.dipole_max_Am2] + [0.0] * (RODS_MAX - setup.rods.count)
+    return {"rate_ns": period_ns, "num_rods": setup.rods.count, "dipole_per_amp_Am2_per_A": per_amp,
             "coil_resistance_ohm": c.coil_resistance_ohm, "coil_inductance_H": c.coil_inductance_H,
             "resistance_tempco_per_K": c.resistance_tempco_per_K, "current_max_A": c.current_max_A,
             "dipole_max_Am2": maxima, "pwm_frequency_hz": c.pwm_frequency_hz}

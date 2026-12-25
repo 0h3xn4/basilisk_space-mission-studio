@@ -57,8 +57,8 @@ MAGNETORQUER_V1 = register(Interface(
         Signal("rate_ns", "uint64_t", "[ns]", "The device period: the time between two steps",
                "100 000 to 1 000 000 000"),
         Signal("num_rods", "uint32_t", "[-]", "How many rods are fitted; the arrays' first elements", "1 to 3"),
-        Signal("dipole_per_amp_Am2_per_A", "float", "[A*m^2/A]", "The rod's dipole per ampere of coil current "
-               "(below saturation)", "more than 0"),
+        Signal("dipole_per_amp_Am2_per_A", "float", "[A*m^2/A]", "Each rod's dipole per ampere of coil current "
+               "(below saturation)", "more than 0", count=RODS_MAX),
         Signal("coil_resistance_ohm", "float", "[ohm]", "The coil's resistance at 20 degC", "more than 0"),
         Signal("coil_inductance_H", "float", "[H]", "The coil's inductance", "0 or more"),
         Signal("resistance_tempco_per_K", "float", "[1/K]", "The resistance's change per kelvin (copper: "

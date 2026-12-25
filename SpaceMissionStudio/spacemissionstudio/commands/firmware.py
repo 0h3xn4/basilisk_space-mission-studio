@@ -355,7 +355,7 @@ def wheel_sil_runner(args: argparse.Namespace, scenario):
     def run(scenario, spacecraft, options, on_started=None):
         try:
             project = find_project(scenario, args.wheel_firmware)
-            if project.is_attitude() or project.spacecraft != spacecraft:
+            if project.is_attitude() or project.is_rods() or project.spacecraft != spacecraft:
                 raise ProjectError(f"project {project.id!r} is no wheel firmware of {spacecraft}")
             interface = get(project.interface.kind, project.interface.version)
             compiler = _compiler(None)
@@ -421,7 +421,7 @@ def _test(args, scenario, where, interface, result, sha) -> int:
     if args.out is not None:
         written = fil_report.write_evidence(args.out, report, results, interface, build_record=result.record,
                                             scenario_as_run=scenario_text(scenario),
-                                            drive_current_max_A=where.project.drive_parameters().current_max_A)
+                                            drive_current_max_A=where.project.plant_parameters().current_max_A)
         print(f"wrote {len(written)} files to {args.out}")
     _write_junit(args, where, results)
     counts = report["summary"]["counts"]

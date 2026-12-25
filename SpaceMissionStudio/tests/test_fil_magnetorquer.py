@@ -43,7 +43,7 @@ def test_the_interface_has_the_signals_of_the_design_and_no_padding():
     """Design section 15.1 P2a: the dipole command, the field and the bus
     in; the duty and polarity or the current set point of each rod out;
     the structs are free of padding and the header names the modes."""
-    assert (MTB.size("config"), MTB.size("inputs"), MTB.size("outputs"), MTB.size("telemetry")) == (48, 56, 44, 44)
+    assert (MTB.size("config"), MTB.size("inputs"), MTB.size("outputs"), MTB.size("telemetry")) == (56, 56, 44, 44)
     assert [s.name for s in MTB.outputs] == ["drive_mode", "duty", "polarity", "current_cmd_A", "status_flags"]
     assert {s.name for s in MTB.inputs} >= {"dipole_cmd_Am2", "field_meas_T", "bus_voltage_V", "coil_current_meas_A"}
     header = codegen.header(MTB)
@@ -56,7 +56,7 @@ def test_the_coil_follows_the_pwm_average_and_its_resistance_follows_the_tempera
     """The steady current is polarity * duty * V_bus / R(T); a hot coil
     carries less for the same duty; the dipole is k_m times the mean
     current, clamped at the rod's largest dipole."""
-    coil = CoilParameters()
+    coil = CoilParameters(dipole_per_amp_Am2_per_A=2.0)
     drive = CoilDrive(coil, 0.2)
     for _ in range(5):
         done = drive.step(DRIVE_PWM, 0.4, -1, 0.0, 0.02, 5.0, 20.0)
@@ -142,7 +142,7 @@ void fil_mtb_step(const FilMtbInputs *inputs, FilMtbOutputs *outputs, FilMtbTele
     memset(telemetry, 0, sizeof *telemetry);
     outputs->drive_mode = FIL_MTB_DRIVE_PWM;
     for (rod = 0u; rod < cfg.num_rods; ++rod) {
-        float current = inputs->dipole_cmd_Am2[rod] / cfg.dipole_per_amp_Am2_per_A;
+        float current = inputs->dipole_cmd_Am2[rod] / cfg.dipole_per_amp_Am2_per_A[rod];
         outputs->polarity[rod] = current >= 0.0f ? 1 : -1;
         outputs->duty[rod] = (current >= 0.0f ? current : -current) * cfg.coil_resistance_ohm / 5.0f;
     }
@@ -251,3 +251,108 @@ def test_a_case_with_a_wheel_scale_or_faults_is_an_error_not_a_verdict(programs,
                          faults=[BenchFault("encoder_off", start_s=0.5)])
     assert re.search("wheel bench only", _run(programs["reference"], faulted, tmp_path).error)
     assert math.isclose(CoilParameters().resistance_ohm(70.0), 40.0 * 1.1965)
+    assert CoilParameters().dipole_per_amp(15.0) == pytest.approx(15.0 / (0.8 * 0.12))
+
+
+# ---- the project, the wizard's choice and the command line (no compiler needed for the first three) -----------
+
+_TEMPLATES = Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates"
+
+
+def _rods_data(prefix: str = "23", **project) -> dict:
+    import json
+
+    data = json.loads(next(_TEMPLATES.glob(f"{prefix}_*.json")).read_text(encoding="utf-8"))
+    sc = next(s for s in data["spacecraft"] if any(a["kind"] == "magnetic_torque_rod" for a in s["actuators"]))
+    entry = {"id": "rods-fw", "name": "Rod driver", "interface": {"kind": "magnetorquer", "version": 1},
+             "spacecraft": sc["name"], "source": {"folder": "fw"}}
+    entry.update(project)
+    data["firmware"] = {"version": 1, "projects": [entry]}
+    return data
+
+
+def _check(data: dict):
+    import json
+
+    from spacemissionstudio.schema.scenario import parse_scenario_text
+
+    scenario = parse_scenario_text(json.dumps(data), "test")
+    scenario.validate()
+    return scenario
+
+
+def test_a_rods_project_is_checked_against_the_spacecraft_and_the_coil():
+    """A magnetorquer project drives all of its spacecraft's 1 to 3 rods:
+    it names no devices, its plant holds coil values, its cases run on
+    the bench, and a spacecraft with four rods is refused."""
+    from spacemissionstudio.schema.base import ScenarioValidationError
+
+    project = _check(_rods_data(plant={"coil_resistance_ohm": 30.0})).firmware.projects[0]
+    assert project.devices_on(None) == ["torque_rods"] and project.plant_parameters().coil_resistance_ohm == 30.0
+    refused = [
+        (_rods_data(devices=["mtb-1"]), "drives all the torque rods: no devices"),
+        (_rods_data(plant={"kt_Nm_per_A": 0.02}), "plant.kt_Nm_per_A is not a plant parameter"),
+        (_rods_data(plant={"current_max_A": 0.0}), "current_max_A must be more than 0"),
+        (_rods_data("13"), "1 to 3 torque rods; spacecraft 'sat-1' has 4"),
+        (_rods_data(cases=[{"id": "C", "kind": "closed_loop", "duration_s": 1.0, "criteria": [
+            {"metric": "max", "signal": "status_flags", "comparator": "<=", "limit": 0.0}]}]), "bench cases only"),
+        (_rods_data(cases=[{"id": "C", "kind": "bench", "duration_s": 1.0,
+                            "profile": [{"signal": "dipole_cmd_Am2[3]", "kind": "hold", "value": 1.0}],
+                            "criteria": [{"metric": "max", "signal": "status_flags", "comparator": "<=",
+                                          "limit": 0.0}]}]), "is not an input of the interface"),
+    ]
+    for data, reason in refused:
+        with pytest.raises(ScenarioValidationError, match=re.escape(reason)):
+            _check(data)
+
+
+def test_the_saved_form_leaves_out_the_coils_defaults():
+    """Plant values equal to the coil's defaults are not written; the
+    others are (as for the wheel's drive)."""
+    from spacemissionstudio.schema.scenario import scenario_text
+
+    data = _rods_data(plant={"coil_resistance_ohm": 40.0, "bus_voltage_V": 3.3})
+    text = scenario_text(_check(data))
+    assert '"bus_voltage_V": 3.3' in text and '"coil_resistance_ohm"' not in text
+
+
+def test_the_wizard_offers_the_rods_and_names_their_project():
+    """A spacecraft with three rods gets the magnetorquer choice; its new
+    project is checked as the scenario checks it."""
+    from spacemissionstudio.fil import starter
+
+    scenario = _check(_rods_data())
+    scenario.firmware = None
+    found = [c for c in starter.choices(scenario) if c.kind == "magnetorquer"]
+    assert [c.label for c in found] == ["smallsat-1: Magnetorquer, version 1, 3 torque rods"]
+    _, project = starter.new_project(scenario, None, found[0], Path("fw"))
+    assert project.id == "smallsat-1-torque-rods" and project.devices == []
+    files = starter.starter_files(found[0])
+    assert "fil_magnetorquer_v1.h" in files and "fil_magnetorquer_stub.c" in files
+
+
+def test_fil_test_runs_the_rods_cases_and_writes_their_evidence(programs, tmp_path, monkeypatch, capsys):
+    """``fil test`` on a magnetorquer project builds the firmware for the
+    rods, runs two standard cases on template 23's rods (15 A*m^2) and
+    writes the report with the rods, their limits and their plots."""
+    import json
+
+    from spacemissionstudio import cli
+
+    root = Path(tempfile.mkdtemp(prefix="smsr")) if _WINDOWS else tmp_path / "fil"
+    monkeypatch.setattr("spacemissionstudio.fil.project.data_dir", lambda: root)
+    (tmp_path / "fw").mkdir()
+    (tmp_path / "fw" / "mtb_firmware.c").write_text(_REFERENCE.read_text(encoding="utf-8"), encoding="utf-8")
+    scenario = tmp_path / "rods.json"
+    scenario.write_text(json.dumps(_rods_data()), encoding="utf-8")
+    out_dir = tmp_path / "evidence"
+    status = cli.main(["fil", "test", str(scenario), "--case", "MTB-02", "--case", "MTB-05", "--out", str(out_dir)])
+    out = capsys.readouterr().out
+    assert status == 0, out
+    assert "built rods-fw for torque_rods" in out and "MTB-05   PASSED" in out
+    report = json.loads((out_dir / "fil_report.json").read_text(encoding="utf-8"))
+    case = report["cases"][1]
+    assert case["rods"]["dipole_max_Am2"] == [15.0, 15.0, 15.0] and "wheel" not in case
+    assert case["limits_applied"]["rod 0 saturation"] > 0
+    page = (out_dir / "fil_report.html").read_text(encoding="utf-8")
+    assert "Rod 0: dipole command and dipole" in page and "Torque on the hub, z" in page

@@ -20,8 +20,9 @@ FW-7): what a scenario offers to test, the starter files, and the new
 project. The GUI (``gui.firmware_wizard``) only shows and asks.
 
 * :func:`choices` -- design section 5.2, step 1: the attitude flight
-  software of each spacecraft that can be exported, and the reaction
-  wheel interface for each wheel, or for all wheels of a spacecraft.
+  software of each spacecraft that can be exported, the reaction wheel
+  interface for each wheel, or for all wheels of a spacecraft, and the
+  magnetorquer interface for its torque rods (slice FIL-30).
 * :func:`starter_files` and :func:`write_starter` -- step 2: the
   interface header, a stub that compiles and a ``README.md`` (for the
   attitude flight software: the export's ``fsw_adapter.c``); an existing
@@ -41,6 +42,8 @@ from ..schema import firmware as firmware_schema
 
 #: The interfaces the wizard offers for a device, newest version first (decision FW-1).
 DEVICE_INTERFACES = (("reaction_wheel", 1, "Reaction wheel, version 1"),)
+#: The interfaces the wizard offers for a spacecraft's torque rods (slice FIL-30).
+ROD_INTERFACES = (("magnetorquer", 1, "Magnetorquer, version 1"),)
 
 
 @dataclass(frozen=True)
@@ -62,7 +65,8 @@ class Choice:
 def choices(scenario) -> list[Choice]:
     """What the scenario offers (decision FW-1): per spacecraft, its
     attitude flight software when it can be exported, then each wheel
-    interface for all its wheels and for each wheel."""
+    interface for all its wheels and for each wheel, then the magnetorquer
+    interface for its 1 to 3 torque rods."""
     from ..fsw_export.capture import CaptureError, check_exportable
 
     found = []
@@ -81,6 +85,10 @@ def choices(scenario) -> list[Choice]:
                                     spacecraft.name))
             found += [Choice(f"{spacecraft.name}: {title}, {name}", kind, version, spacecraft.name, (name,))
                       for name in wheels]
+        rods = [a.name for a in spacecraft.actuators if a.kind == "magnetic_torque_rod"]
+        if 1 <= len(rods) <= firmware_schema.RODS_MAX:
+            found += [Choice(f"{spacecraft.name}: {title}, {len(rods)} torque rod{'s' if len(rods) > 1 else ''}",
+                             kind, version, spacecraft.name) for kind, version, title in ROD_INTERFACES]
     return found
 
 
@@ -152,8 +160,13 @@ def code_files(folder: Path) -> list[tuple[str, int]]:
 
 
 def _project_id(choice: Choice, taken: set[str]) -> str:
-    base = re.sub(r"[^A-Za-z0-9._-]+", "-", f"{choice.spacecraft}-{choice.devices[0] if choice.devices else ''}"
-                  if not choice.is_attitude else f"{choice.spacecraft}-fsw").strip("-.")[:56] or "firmware"
+    if choice.is_attitude:
+        text = f"{choice.spacecraft}-fsw"
+    elif choice.kind == firmware_schema.MAGNETORQUER:
+        text = f"{choice.spacecraft}-torque-rods"
+    else:
+        text = f"{choice.spacecraft}-{choice.devices[0] if choice.devices else ''}"
+    base = re.sub(r"[^A-Za-z0-9._-]+", "-", text).strip("-.")[:56] or "firmware"
     candidate, n = base, 2
     while candidate in taken:
         candidate, n = f"{base}-{n}", n + 1

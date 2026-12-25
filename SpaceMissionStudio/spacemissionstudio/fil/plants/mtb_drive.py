@@ -35,7 +35,8 @@ alpha (T - 20 degC))``, so a firmware that computes its duty from the
 nominal resistance makes too little dipole when the rods are hot. The
 current is clamped to ``+-current_max`` in each mode. The dipole is ``k_m``
 times the step's mean current, clamped to the rod's largest dipole (the
-core saturates; ``MtbEffector`` clamps it there too).
+core saturates; ``MtbEffector`` clamps it there too). ``k_m`` is the
+project's, or the rod's largest dipole at 80 % of the current limit.
 """
 
 from __future__ import annotations
@@ -73,6 +74,7 @@ class CoilDrive:
             raise ValueError("the rod's largest dipole must be more than 0")
         self.p = parameters
         self.dipole_max_Am2 = float(dipole_max_Am2)
+        self.dipole_per_amp = parameters.dipole_per_amp(dipole_max_Am2)  # [A*m^2/A]
         self.current_A = 0.0  # [A]
 
     def step(self, mode: int, duty: float, polarity: int, current_cmd_A: float, period_s: float,
@@ -104,7 +106,7 @@ class CoilDrive:
         else:
             end = mean = applied = 0.0
         self.current_A = end
-        dipole = p.dipole_per_amp_Am2_per_A * mean
+        dipole = self.dipole_per_amp * mean
         if abs(dipole) > self.dipole_max_Am2:
             dipole = math.copysign(self.dipole_max_Am2, dipole)
             limits.append("saturation")

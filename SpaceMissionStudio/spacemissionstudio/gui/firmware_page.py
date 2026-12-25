@@ -74,7 +74,7 @@ _MARKS = {
     "no_value": ("circle-minus", "text.secondary", "text.secondary"),
 }
 _EMPTY = ("No firmware project in this scenario. New Firmware Test... names your C folder and what it serves: a "
-          "wheel, or the attitude flight software.")
+          "wheel, the torque rods, or the attitude flight software.")
 _ATTITUDE_TESTS = ("The attitude flight software is tested in a closed loop, which comes with a later slice. Build "
                    "it here, then fly it: choose SIL beside Run and pick its program on Run › Run.")
 
@@ -86,7 +86,8 @@ def project_rows(projects, statuses: dict[str, str]) -> list[Row]:
         status = statuses.get(project.id, "Not built")
         interface = "Attitude flight software" if project.is_attitude() else (
             f"{project.interface.kind.replace('_', ' ').capitalize()}, version {project.interface.version}")
-        devices = ", ".join(project.devices) or ("the spacecraft" if project.is_attitude() else "each wheel")
+        devices = ", ".join(project.devices) or ("the spacecraft" if project.is_attitude() else
+                                                 "all torque rods" if project.is_rods() else "each wheel")
         mark = {"Built": "passed", "Passed": "passed", "Build failed": "failed", "Failed": "failed"}.get(status)
         rows.append(Row((project.name, interface, project.spacecraft, devices, status), notes={0: project.id},
                         marks={4: _MARKS[mark]} if mark else {}))
@@ -615,7 +616,8 @@ class FirmwarePage(QWidget):
             where = target(self._scenario, project)
         except ProjectError:
             return []
-        return standard_cases(get(project.interface.kind, project.interface.version), wheel_limits(where.wheel))
+        limits = wheel_limits(where.wheel) if where.wheel is not None else None
+        return standard_cases(get(project.interface.kind, project.interface.version), limits)
 
     def _show_cases(self, project) -> None:
         if project.is_attitude():
@@ -665,7 +667,7 @@ class FirmwarePage(QWidget):
         if result is None or case is None or result.bench is None:
             self.plot.clear()
             return
-        drawn = fil_report.plots(result.bench.series, case, self._project.drive_parameters().current_max_A
+        drawn = fil_report.plots(result.bench.series, case, self._project.plant_parameters().current_max_A
                                  if self._project is not None else None)
         if drawn:
             self.plot.load(drawn[0])
@@ -824,6 +826,6 @@ class FirmwarePage(QWidget):
                                             get(project.interface.kind, project.interface.version),
                                             build_record=build.record if build is not None else None,
                                             scenario_as_run=scenario_text(self._scenario),
-                                            drive_current_max_A=project.drive_parameters().current_max_A)
+                                            drive_current_max_A=project.plant_parameters().current_max_A)
         self.report_note.setText(f"Wrote {len(written)} files to {folder}.")
         return written

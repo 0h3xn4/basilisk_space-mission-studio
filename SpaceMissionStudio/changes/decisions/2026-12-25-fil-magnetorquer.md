@@ -44,5 +44,21 @@
   a reference firmware".
 - **MT-8 Faults and dispersed runs stay on the wheel bench for now.** A
   rods' case with them ends with an error that says so. **Why:** the
-  fault kinds of slice FIL-42 are the wheel's; the rods' own come with
-  their project support.
+  fault kinds of slice FIL-42 are the wheel's. The rods' own kinds are a
+  later slice of FIL-30.
+- **MT-9 A magnetorquer project drives all its spacecraft's rods as one
+  device, `torque_rods`.** It names no devices, and the spacecraft must
+  have one to three rods. Its `plant` holds the coil's values, and its
+  cases run on the bench only. **Why:** one driver board commonly serves
+  every rod, and the interface has one array per signal.
+- **MT-10 Each rod has its own dipole per ampere.** The configuration
+  holds an array of three. A project that leaves the value at 0 gives
+  each rod its largest dipole at 80 % of the current limit. **Why:** the
+  templates' rods have 15 to 30 A*m^2, a CubeSat rod 0.2 A*m^2. One
+  default value cannot suit both, and a fixed one would fail every case
+  on the templates.
+- **MT-11 The report keeps version 1 and gains a `rods` entry.** A rods'
+  case has `rods` (the axes and the largest dipoles) in place of
+  `wheel`. Its limits count per rod, and its plots show each rod's
+  dipole, current and voltage, then the hub's torque. **Why:** an added
+  optional entry, as FIL-40 and FIL-42 did.

@@ -120,6 +120,18 @@ def _verdict_row(result: CaseResult, judged) -> dict:
             "trace": None if metric is None else metric.trace.to_dict()}
 
 
+def _rod_limit_steps(series: dict, count: int) -> dict:
+    """How many steps each limit of each rod's coil acted (slice FIL-30)."""
+    from .plants.mtb_drive import LIMIT_CODES
+
+    out = {}
+    for rod in range(count):
+        codes = np.asarray(series.get(f"drive_limits[{rod}]", []), dtype=np.int64)
+        for name, bit in LIMIT_CODES.items():
+            out[f"rod {rod} {name}"] = int(np.count_nonzero(codes & bit))
+    return out
+
+
 def _limit_steps(series: dict, wheel) -> dict:
     """How many steps each limit of the plant acted (design section 9.4)."""
     out = {}
@@ -150,15 +162,20 @@ def _case(result: CaseResult) -> dict:
     if bench is not None:
         entry.update({"steps": bench.steps, "dropped_steps": bench.dropped_steps,
                       "unwritten_steps": bench.unwritten_steps, "isolation": list(bench.measures),
-                      "program_output": bench.program_output[-OUTPUT_TAIL:],
-                      "wheel": {"inertia_kg_m2": bench.wheel.inertia_kg_m2,
-                                "speed_max_rad_s": _number(bench.wheel.speed_max_rad_s),
-                                "torque_max_Nm": _number(bench.wheel.torque_max_Nm)}})
-        if bench.faults:  # the case's faults and the steps each acted (slice FIL-42); only when it has some
+                      "program_output": bench.program_output[-OUTPUT_TAIL:]})
+        rods = getattr(bench, "rods", None)
+        if rods is not None:  # the magnetorquer's rods (slice FIL-30) in place of the wheel
+            entry["rods"] = {"axes": [list(a) for a in rods.axes], "dipole_max_Am2": list(rods.dipole_max_Am2)}
+        else:
+            entry["wheel"] = {"inertia_kg_m2": bench.wheel.inertia_kg_m2,
+                              "speed_max_rad_s": _number(bench.wheel.speed_max_rad_s),
+                              "torque_max_Nm": _number(bench.wheel.torque_max_Nm)}
+        if getattr(bench, "faults", None):  # the case's faults and the steps each acted (slice FIL-42)
             entry["faults"] = [dict(row) for row in bench.faults]
         if _has_series(result):
             entry["series_file"] = f"cases/{case.id}.csv"
-            entry["limits_applied"] = _limit_steps(bench.series, bench.wheel)
+            entry["limits_applied"] = (_rod_limit_steps(bench.series, rods.count) if rods is not None
+                                       else _limit_steps(bench.series, bench.wheel))
     if getattr(result, "monte_carlo", None) is not None:
         entry["monte_carlo"] = _monte_carlo(result.monte_carlo)
     return entry
@@ -291,6 +308,15 @@ _PLOTS = (("Torque command and motor torque", "N*m", ("cmd_torque_Nm", "motor_to
           ("Motor voltage and the bus", "V", ("motor_voltage_V", "bus_voltage_V"), ()),
           ("Status bits", "-", ("status_flags",), ()),
           ("The program's step time", "us", ("step_time_us",), ()))
+#: The magnetorquer's plots (slice FIL-30), the first three per rod: ``{i}`` is the rod.
+_ROD_PLOTS = (("Rod {i}: dipole command and dipole", "A*m^2", ("dipole_cmd_Am2[{i}]", "dipole_Am2[{i}]"),
+               ("dipole_max_Am2[{i}]",)),
+              ("Rod {i}: coil current and its limit", "A", ("coil_current_A[{i}]",), ("current_max_A",)),
+              ("Rod {i}: coil voltage and the bus", "V", ("coil_voltage_V[{i}]", "bus_voltage_V"), ()))
+_SPACECRAFT_PLOTS = (("Torque on the hub, x and y", "N*m", ("torque_Nm[0]", "torque_Nm[1]"), ()),
+                     ("Torque on the hub, z", "N*m", ("torque_Nm[2]",), ()),
+                     ("Status bits", "-", ("status_flags",), ()),
+                     ("The program's step time", "us", ("step_time_us",), ()))
 _COLOURS = ("#1f5fa8", "#b5560b")  # each above 4.5:1 on white
 _WIDTH, _HEIGHT, _LEFT, _BOTTOM, _BUCKETS = 640, 170, 70, 24, 320
 
@@ -372,8 +398,16 @@ def plots(series: dict, case: dict, drive_current_max_A: float | None = None) ->
     t = np.asarray(series["time_s"], dtype=float)
     limit_values = dict(case.get("wheel") or {})
     limit_values["current_max_A"] = drive_current_max_A
+    rods = case.get("rods")
+    specs = _PLOTS
+    if rods is not None:
+        limit_values.update({f"dipole_max_Am2[{i}]": m for i, m in enumerate(rods["dipole_max_Am2"])})
+        specs = tuple((title.format(i=i), unit, tuple(n.format(i=i) for n in names),
+                       tuple(n.format(i=i) for n in limits))
+                      for i in range(len(rods["dipole_max_Am2"])) for title, unit, names, limits in _ROD_PLOTS)
+        specs += _SPACECRAFT_PLOTS
     out = []
-    for title, unit, names, limit_names in _PLOTS:
+    for title, unit, names, limit_names in specs:
         lines = [(n, np.asarray(series[n], dtype=float)) for n in names if n in series]
         if not lines:
             continue
