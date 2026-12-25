@@ -287,8 +287,20 @@ class RunWorker(QThread):
         except SilError as exc:
             self.failed.emit(f"SIL run failed: {exc}")
             return
+        self._judge(report, result)
         self.sil_report.emit(report, "")
         self.finished_ok.emit(result, None)
+
+    def _judge(self, report, result) -> None:
+        """The scenario's requirement criteria judged on the SIL run (FSW
+        review slice SW-11); a failure to judge is the verdict's note."""
+        from ..fil.sil_checks import apply
+
+        try:
+            apply(report, self.scenario, result)
+        except Exception as exc:  # noqa: BLE001 -- the run stands; the table says why it has no verdict
+            _logger.exception("judging the SIL criteria failed")
+            report.criteria = {"verdict": "error", "error": f"the criteria could not be judged: {exc}", "rows": []}
 
 
 class MonteCarloWorker(QThread):

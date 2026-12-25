@@ -143,6 +143,35 @@ class SilReport:
     # The folder the run was recorded in (sil.trace; review FSW-UX-11, slice SW-08); "" when it was not. In
     # memory only: the JSON is as before.
     trace_dir: str = ""
+    # The verdict of the scenario's requirement criteria for this spacecraft (FSW review slice SW-11,
+    # fil.sil_checks): {"requirement", "verdict", "error", "rows": [one per criterion]}. Written into the JSON
+    # only when the scenario has criteria, so every other report is as before.
+    criteria: dict = field(default_factory=dict)
+    # The guidance message at each step (sil.guidance; slice SW-11): {"time_s", "sigma_BR", "omega_BR_B",
+    # "source"}, arrays. In memory only, for judging the criteria: the JSON is as before.
+    guidance: dict = field(default_factory=dict)
+
+    @property
+    def criteria_failed(self) -> bool:
+        """The scenario's criteria did not all pass (also: no value, or none
+        could be judged); False without criteria."""
+        return bool(self.criteria) and self.criteria.get("verdict") != "passed"
+
+    def criteria_lines(self) -> list[str]:
+        """The verdict table of the criteria as the CLI prints it."""
+        if not self.criteria:
+            return []
+        title = self.criteria.get("requirement") or "the scenario's SIL criteria"
+        lines = [f"  requirement criteria ({title}): {self.criteria.get('verdict', '').upper()}"]
+        if self.criteria.get("error"):
+            lines.append(f"    {self.criteria['error']}")
+        for row in self.criteria.get("rows", []):
+            value = "no value" if row["value"] is None else f"{row['value']:.6g}"
+            unit = f" {row['unit']}" if row["unit"] else ""
+            what = f"{row['metric']}({row['signal']}) {row['comparator']} {row['limit']:g}{unit}"
+            note = f" ({row['note']})" if row["note"] else ""
+            lines.append(f"    {row['verdict'].upper():<9} {what:<52} value {value}{note}")
+        return lines
 
     @property
     def max_abs_error(self) -> float:
@@ -199,6 +228,7 @@ class SilReport:
             missing = f", not written at {s.steps_missing} steps" if s.steps_missing else ""
             lines.append(f"    {s.name:<56} max {s.max_abs_error:.6g}{_unit_text(s)} at t = {s.time_of_max_s:.6g} s, "
                          f"rms {s.rms_error:.3g}{_unit_text(s)}{missing}")
+        lines += self.criteria_lines()
         lines += [f"  warning: {w}" for w in self.warnings]
         return lines
 
@@ -209,6 +239,9 @@ class SilReport:
         del data["failure"]
         del data["histograms"]
         del data["trace_dir"]
+        del data["guidance"]
+        if not self.criteria:
+            del data["criteria"]
         if self.failure is not None and self.failure.message:
             data["warnings"] = [f"failed: {self.failure.message}"] + data["warnings"]
         for stats in data["signals"]:  # a signal's unit is written only when it has one: a report is as before

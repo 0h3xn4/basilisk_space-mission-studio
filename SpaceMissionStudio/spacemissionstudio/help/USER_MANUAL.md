@@ -4359,6 +4359,35 @@ when the program never wrote a command. Use it as a check in CI. When
 the program wrote no command at all, the summary says "no output written
 by the flight software", not a residual of 0.
 
+**Judge the run against your requirements.** A scenario can hold
+requirement criteria for a spacecraft's SIL runs, in the `sil` list of
+its `firmware` section. Each criterion is a metric of a signal, a
+comparison and a limit. An example: "after 300 s, the pointing error
+stays at most 0.5 deg":
+
+```json
+"firmware": {"version": 1, "sil": [{"spacecraft": "sat-1", "requirement": "ATT-REQ-3",
+  "criteria": [{"metric": "max", "signal": "pointing_error_deg", "comparator": "<=",
+                "limit": 0.5, "unit": "deg", "window": [300, 3600]}]}]}
+```
+
+| Signal | What it is |
+|---|---|
+| `pointing_error_deg` | The attitude error angle, from the guidance message of the run flown |
+| `rate_error_deg_s` | The size of the body rate error |
+| `wheel_speed_rad_s` | The largest wheel speed |
+| `wheel_speed_fraction` | The largest wheel speed as a fraction of that wheel's limit: 1 is saturated |
+| `wheel_momentum_Nms` | The size of the wheels' total angular momentum |
+| `control_torque_Nm` | The size of the commanded torque |
+
+The metrics are those of the firmware test cases that need no command:
+`rise_time`, `overshoot`, `settling_time`, `max_abs`, `min`, `max`,
+`mean`, `change`, `longest_near_zero` and `sign_changes_rate`. The
+window is in seconds from the scenario's start. A verdict table then
+stands above the residuals on the comparison page. The `sil` summary
+lists the same verdicts, and the report keeps them under `criteria`.
+When a criterion fails or has no value, `sil` exits with status 5.
+
 When a run fails, `sil` still writes the `--report` and
 `--residuals-csv` files, for the steps run before the failure. The
 report then has `"completed": false`, and its first warning gives the

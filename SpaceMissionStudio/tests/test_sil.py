@@ -257,6 +257,53 @@ def test_the_cli_runs_sil_writes_the_report_and_gates_on_the_error(built_07, tmp
     assert "never written" in capsys.readouterr().err
 
 
+def test_the_scenarios_requirement_criteria_judge_the_sil_run(built_07, tmp_path, capsys):
+    """FSW review slice SW-11: the scenario's SIL criteria are judged on the
+    run. The pointing error comes from the guidance message of the run
+    flown (template 07: the built-in guidance's reference answer); the
+    verdicts go into the summary and the report, and a criterion that fails
+    gives exit status 5."""
+    import json
+
+    from spacemissionstudio import cli
+    from spacemissionstudio.fil.sil_checks import series
+    from spacemissionstudio.sil.runner import SilOptions, run_sil
+
+    scenario = _template("07", 1)
+    program = str(_program(built_07, "fsw_host"))
+    result, report = run_sil(scenario, "sat-1", SilOptions(program))
+    assert not any("guidance" in name for name in result.series)  # the run's series stay a normal run's
+    data = series(result, report, scenario, "sat-1")
+    assert data["time_s"].size == 61 and set(data) >= {"pointing_error_deg", "rate_error_deg_s",
+                                                       "wheel_speed_rad_s", "wheel_speed_fraction",
+                                                       "wheel_momentum_Nms", "control_torque_Nm"}
+    assert report.guidance["source"] == "reference" and "guidance" not in json.loads(report.to_json())
+    sigma = report.guidance["sigma_BR"][-1]
+    assert data["pointing_error_deg"][-1] == pytest.approx(np.degrees(4.0 * np.arctan(np.linalg.norm(sigma))))
+    worst = float(np.max(data["pointing_error_deg"]))
+    assert 0.0 < worst < 180.0 and np.all(data["wheel_speed_fraction"] < 1.0)
+
+    def criteria(limit):
+        return {"version": 1, "sil": [{"spacecraft": "sat-1", "requirement": "ATT-REQ-3", "criteria": [
+            {"metric": "max", "signal": "pointing_error_deg", "comparator": "<=", "limit": limit, "unit": "deg"},
+            {"metric": "max", "signal": "wheel_speed_fraction", "comparator": "<", "limit": 1.0}]}]}
+
+    scenario_path, report_path = tmp_path / "s.json", tmp_path / "sil.json"
+    for limit, status in ((worst * 1.01, 0), (worst * 0.5, cli.EXIT_CHECK_FAILED)):
+        data = scenario.to_dict()
+        data["firmware"] = criteria(limit)
+        scenario_path.write_text(json.dumps(data))
+        assert cli.main(["sil", str(scenario_path), "--spacecraft", "sat-1", "--binary", program,
+                         "--report", str(report_path)]) == status
+        out = capsys.readouterr()
+        verdict = "PASSED" if status == 0 else "FAILED"
+        assert f"requirement criteria (ATT-REQ-3): {verdict}" in out.out
+        saved = json.loads(report_path.read_text())["criteria"]
+        assert saved["verdict"] == verdict.lower() and len(saved["rows"]) == 2
+        assert saved["rows"][0]["value"] == pytest.approx(worst, rel=1e-9)
+    assert "FAIL: the requirement criteria failed" in out.err
+
+
 def test_the_report_records_the_tool_the_scenario_and_the_run(built_07, tmp_path):
     """Transparency audit, Phase 2g: a SIL report gave the program's digests
     but not the tool's version, the scenario or the time. It now carries

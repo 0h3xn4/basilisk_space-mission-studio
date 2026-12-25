@@ -162,7 +162,8 @@
   "specular_coeff": "[-] fraction of sunlight reflected mirror-like"
  },
  "FirmwareConfig": {
-  "projects": "list[FirmwareProject]"
+  "projects": "list[FirmwareProject]",
+  "sil": "list[SilCriteria]; written only when there are some (SW-11)"
  },
  "FirmwareProject": {
   "cases": "list[CaseConfig]",
@@ -600,6 +601,10 @@
  },
  "SensorConfig": {
   "mount": "where it sits on the 3D model; written only when set"
+ },
+ "SilCriteria": {
+  "criteria": "list[CriterionConfig], at least one",
+  "requirement": "the user's own requirement ID or text"
  },
  "SimSettings": {
   "integrator": "see SUPPORTED_INTEGRATORS; \"dp87\" since schema 16",

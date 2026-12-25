@@ -1080,7 +1080,8 @@ def cmd_sil(args: argparse.Namespace) -> int:
         # handler, not SIG_IGN, so the wrapper itself starts with the default action.
         previous_sigint = signal.signal(signal.SIGINT, lambda signum, frame: None)
     try:
-        _, report = _sil_runner(args, scenario, run_sil)(scenario, args.spacecraft, options, on_started=started)
+        result, report = _sil_runner(args, scenario, run_sil)(scenario, args.spacecraft, options,
+                                                              on_started=started)
     except SilRunError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         _print_sil_failure(exc.failure)
@@ -1102,11 +1103,24 @@ def cmd_sil(args: argparse.Namespace) -> int:
     finally:
         if previous_sigint is not None:
             signal.signal(signal.SIGINT, previous_sigint)
+    return _sil_verdict(args, scenario, result, report)
+
+
+def _sil_verdict(args: argparse.Namespace, scenario, result, report) -> int:
+    """A completed SIL run: its requirement criteria judged (FSW review
+    slice SW-11), the summary printed, the outputs written; the exit
+    status of ``--max-error`` and of the criteria."""
+    from .fil.sil_checks import apply as judge_sil
+
+    judge_sil(report, scenario, result)
     print("\n".join(report.summary_lines()))
     _write_sil_outputs(args, report, partial=False)
     if args.max_error is not None and (report.max_abs_error > args.max_error or report.signals_missing):
         print(f"FAIL: largest residual {report.max_abs_error:.6g} is over {args.max_error:g}"
               if report.max_abs_error > args.max_error else "FAIL: some outputs were never written", file=sys.stderr)
+        return EXIT_CHECK_FAILED
+    if report.criteria_failed:
+        print(f"FAIL: the requirement criteria {report.criteria['verdict']}", file=sys.stderr)
         return EXIT_CHECK_FAILED
     return 0
 

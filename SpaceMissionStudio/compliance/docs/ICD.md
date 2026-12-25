@@ -226,7 +226,7 @@ The scenario file's `schema_version` is currently 17.
 | 14 | An orbit's `type` `libration_point` with `libration_system` (`sun_earth` or `earth_moon`), `libration_point` (`L1` or `L2`), `libration_family` (`halo` or `lyapunov`), `libration_branch` (`north` or `south`), `libration_amplitude_km` [km] and `libration_phase_deg` [deg]: a halo or planar Lyapunov orbit near a collinear libration point; written only for that type | 2.29.0 or earlier |
 | 15 | A spacecraft's optional `control_design`: the bandwidth `natural_frequency_hz` [Hz], the `damping_ratio` [-] and the `inertia_axis` (`largest`, `mean` or `smallest` moment of inertia) that its attitude gains `control_params` `K` and `P` were worked out from (K = 4 I w_n^2, P = 2 zeta I w_n). The run applies `K` and `P`, which a file with a design must hold; written only when set (decision GD-1) | 2.30.0 or earlier |
 | 16 | The `sim_settings.integrator` value `dp87`: the Prince-Dormand 8(7) embedded Runge-Kutta integrator (Basilisk's `svIntegratorAdaptiveRungeKutta` with 13 stages), for `simulation_mode` `orbit_only` only; with it the eclipse model and the atmosphere read the spacecraft state at mid-step (decisions LRI-1 to LRI-6) | 2.30.0 or earlier |
-| 17 | The optional `firmware` section (its own `version` 1): the firmware projects of the firmware-in-the-loop bench. Each project has `id`, `name`, `interface` (`kind` and `version`: a device interface such as `reaction_wheel` 1, or `attitude_fsw` 1), `spacecraft`, `devices` (the wheels' actuator names; empty for each wheel), `rate_hz` [Hz], `source` (`folder`, `include`, `exclude`, `entry`, `include_dirs`, `defines`, `c_standard`, `warnings`, `warnings_as_errors`, `extra_flags`), `plant` (the motor drive values that differ from their defaults), `cases` (`id`, `kind` `bench` or `closed_loop`, `duration_s` [s], `initial_speed`, `profile`, `dispersions`, `runs`, `seed`, `between_runs`, `criteria`) and `last_build`. Written only when the scenario has a project (decisions FS-1 to FS-9) | 2.30.0 or earlier |
+| 17 | The optional `firmware` section (its own `version` 1): the firmware projects of the firmware-in-the-loop bench. Each project has `id`, `name`, `interface` (`kind` and `version`: a device interface such as `reaction_wheel` 1, or `attitude_fsw` 1), `spacecraft`, `devices` (the wheels' actuator names; empty for each wheel), `rate_hz` [Hz], `source` (`folder`, `include`, `exclude`, `entry`, `include_dirs`, `defines`, `c_standard`, `warnings`, `warnings_as_errors`, `extra_flags`), `plant` (the motor drive values that differ from their defaults), `cases` (`id`, `kind` `bench` or `closed_loop`, `duration_s` [s], `initial_speed`, `profile`, `dispersions`, `runs`, `seed`, `between_runs`, `criteria`) and `last_build`. The optional `sil` list holds requirement criteria for SIL runs: per entry `spacecraft`, `requirement` and `criteria` (as a case's, on the signals `pointing_error_deg`, `rate_error_deg_s`, `wheel_speed_rad_s`, `wheel_speed_fraction`, `wheel_momentum_Nms` and `control_torque_Nm`, without `scale`; slice SW-11). Written only when the scenario has a project or SIL criteria (decisions FS-1 to FS-9, SC-1) | 2.30.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 3.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1 or 2
@@ -338,7 +338,7 @@ status is one of these:
 | 2 | A required component is missing (Basilisk, or PySide6 and plotly for `gui`), or a usage error (argparse). |
 | 3 | A run or analysis fails. A Monte Carlo batch with a failed run is included. |
 | 4 | An internal error: a fault in SpaceMissionStudio itself. Its traceback is written to the log file. |
-| 5 | The command ran and its check did not pass. `fsw-status`: an export is not current. `sil --max-error`: a residual over the limit. `fil test`: a case failed or ended in an error. `fil build` and `fil test`: the sources differ from `--expect-sources`. `reproduce`: a series differs by more than `--rtol`. `monte-carlo`: a requirement with an allowed probability is not shown met, when no run failed; also with `--summarize`, which runs nothing. `validate`: an initial state cannot be flown (`orbit.inside_body`, `orbit.escape`, `orbit.perigee_below_surface`). |
+| 5 | The command ran and its check did not pass. `fsw-status`: an export is not current. `sil --max-error`: a residual over the limit. `sil`: a requirement criterion of the scenario (`firmware.sil`) failed or had no value. `fil test`: a case failed or ended in an error. `fil build` and `fil test`: the sources differ from `--expect-sources`. `reproduce`: a series differs by more than `--rtol`. `monte-carlo`: a requirement with an allowed probability is not shown met, when no run failed; also with `--summarize`, which runs nothing. `validate`: an initial state cannot be flown (`orbit.inside_body`, `orbit.escape`, `orbit.perigee_below_surface`). |
 | 6 | `run` ended and wrote its files, but a finding makes its results invalid or partial (`run.reentry_stopped`, `run.reentry_after`, `run.small_body_impact`). It prints `RESULTS AFFECTED:` on standard error. |
 
 #### 5.3.3 Results (ICD-03)
@@ -711,6 +711,14 @@ The `sil --report` JSON (`sil.report.SilReport`) carries `provenance`:
   or Monte Carlo.
 
 `provenance` is empty in a report written by 1.3.1 or earlier.
+
+With requirement criteria for the spacecraft in the scenario
+(`firmware.sil`, slice SW-11), the report adds `criteria`. It has
+`requirement`, `verdict` (`passed`, `failed` or `error`), `error` (why
+nothing could be judged, else empty) and `rows`. Each row has `metric`,
+`signal`, `comparator`, `limit`, `unit`, `window`, `value`, `margin`,
+`at_s` (s), `verdict` (`passed`, `failed` or `no value`) and `note`.
+Every other report has no `criteria` key.
 
 ##### 5.3.3.11 trace.json
 

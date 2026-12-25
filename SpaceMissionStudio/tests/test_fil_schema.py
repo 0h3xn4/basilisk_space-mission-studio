@@ -337,3 +337,60 @@ def test_a_wrong_section_version_is_refused():
     section = _section(name, wheels)
     section["version"] = 2
     _refused(section, "this version reads version 1")
+
+
+def _sil_section(spacecraft: str, **change) -> dict:
+    """A section with SIL criteria only (FSW review slice SW-11)."""
+    criterion = {"metric": "settling_time", "signal": "pointing_error_deg", "comparator": "<=", "limit": 300.0,
+                 "unit": "s", "options": {"band_abs": 0.1}}
+    criterion.update(change)
+    return {"version": 1, "sil": [{"spacecraft": spacecraft, "requirement": "ATT-REQ-3",
+                                   "criteria": [criterion, {"metric": "max", "signal": "wheel_speed_fraction",
+                                                            "comparator": "<", "limit": 0.9}]}]}
+
+
+def test_sil_criteria_read_save_round_trip_and_follow_a_rename():
+    """A section can hold SIL criteria without a project; they save in their
+    compact form, read back the same, and follow a spacecraft rename."""
+    _, name, _ = _wheel_scenario()
+    loaded = _with(_sil_section(name))
+    checks = loaded.firmware.sil_criteria(name)
+    assert checks.requirement == "ATT-REQ-3" and [c.metric for c in checks.criteria] == ["settling_time", "max"]
+    saved = json.loads(scenario_text(loaded))["firmware"]
+    assert saved == {"projects": [], **_sil_section(name)}
+    assert _parse(scenario_text(loaded)).firmware == loaded.firmware
+    assert any(r.path == "firmware.sil[0].spacecraft" for r in find_spacecraft_references(loaded, name))
+    rename_spacecraft(loaded, name, "renamed-sat")
+    assert loaded.firmware.sil_criteria("renamed-sat") is not None
+    loaded.validate()
+
+
+def test_a_project_section_without_sil_criteria_saves_no_sil_key():
+    """The ``sil`` key is written only when there are criteria."""
+    _, name, wheels = _wheel_scenario()
+    assert "sil" not in json.loads(scenario_text(_with(_section(name, wheels))))["firmware"]
+
+
+@pytest.mark.parametrize(("change", "words"), [
+    ({"signal": "motor_torque_Nm"}, "must be one of pointing_error_deg"),
+    ({"metric": "ratio_to_reference"}, "needs a bench"),
+    ({"scale": "speed_max"}, "has no scale"),
+    ({"window": [0.0, 1.0e9]}, "window must be"),
+])
+def test_a_sil_criterion_a_sil_run_cannot_give_is_refused(change, words):
+    """Signals, metrics and scales that only the bench has are refused, and
+    a window must lie inside the scenario."""
+    _, name, _ = _wheel_scenario()
+    _refused(_sil_section(name, **change), words)
+
+
+def test_sil_criteria_need_a_known_spacecraft_and_one_entry_each():
+    """An unknown spacecraft, an empty list and a second entry are refused."""
+    _, name, _ = _wheel_scenario()
+    _refused(_sil_section("nobody"), "no spacecraft 'nobody'")
+    section = _sil_section(name)
+    section["sil"][0]["criteria"] = []
+    _refused(section, "at least one criterion")
+    section = _sil_section(name)
+    section["sil"].append(copy.deepcopy(section["sil"][0]))
+    _refused(section, "more than one entry")

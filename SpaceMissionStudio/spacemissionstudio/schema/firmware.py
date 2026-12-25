@@ -23,9 +23,11 @@ A project names a device interface (``fil.interfaces``) or the attitude
 flight software, the spacecraft and the devices it runs on, the user's
 source folder and how to build it, the plant's parameters that differ
 from their defaults, the test cases with their criteria, and the last
-build. The section has its own ``version`` and is written only when the
-scenario has a project, so a scenario without one saves and hashes as
-before (schema 17, decisions FS-1 to FS-9).
+build. Its ``sil`` list holds requirement criteria for SIL runs (FSW
+review slice SW-11). The section has its own ``version`` and is written
+only when the scenario has a project or SIL criteria, so a scenario
+without either saves and hashes as before (schema 17, decisions FS-1 to
+FS-9).
 
 The compiler is not here: a path on one computer means nothing on
 another, so it is an app setting. Build folders and runs are local data.
@@ -63,6 +65,15 @@ COMPARATORS = ("<=", "<", ">=", ">")
 METRICS = ("rise_time", "overshoot", "settling_time", "steady_state_error", "max_abs", "min", "max",
            "rms_error", "flag_latency", "sign_changes_rate", "step_time_p99", "dropped_steps",
            "unwritten_steps", "max_residual", "ratio_to_reference", "change", "mean", "longest_near_zero")
+#: The series a SIL run is judged on (FSW review slice SW-11,
+#: fil.sil_checks): the pointing and rate error the flight software was
+#: given, and the wheels' largest speed, its fraction of the wheel's limit
+#: (saturation), the wheels' momentum and the commanded torque.
+SIL_SIGNALS = ("pointing_error_deg", "rate_error_deg_s", "wheel_speed_rad_s", "wheel_speed_fraction",
+               "wheel_momentum_Nms", "control_torque_Nm")
+#: The metrics that need no command and no bench: those a SIL run can give.
+SIL_METRICS = ("rise_time", "overshoot", "settling_time", "max_abs", "min", "max", "mean", "change",
+               "longest_near_zero", "sign_changes_rate")
 DISPERSION_KINDS = ("normal", "uniform")
 #: Plant values a bench case can spread, beyond the motor drive's own
 #: parameters (design section 9.6).
@@ -514,11 +525,42 @@ class FirmwareProject:
 
 
 @dataclass
+class SilCriteria:
+    """The requirement criteria a SIL run of one spacecraft is judged on
+    (FSW review slice SW-11): each one ``metric(signal) comparator limit``
+    on a series of :data:`SIL_SIGNALS`, its window in seconds from the
+    scenario's start."""
+
+    spacecraft: str
+    criteria: list = field(default_factory=list)  # list[CriterionConfig], at least one
+    requirement: str = ""  # the user's own requirement ID or text
+
+    def validate(self, where: str, spacecraft_by_name: dict, duration_s: float) -> None:
+        _require(self.spacecraft in spacecraft_by_name, f"{where}: no spacecraft {self.spacecraft!r}")
+        _text(self.requirement, where, "requirement")
+        _require(isinstance(self.criteria, list) and bool(self.criteria),
+                 f"{where}: give at least one criterion (else the run would always pass)")
+        for k, criterion in enumerate(self.criteria):
+            here = f"{where}.criteria[{k}]"
+            _require(isinstance(criterion, CriterionConfig), f"{here} must be an object")
+            criterion.validate(here, duration_s)
+            _require(criterion.signal in SIL_SIGNALS,
+                     f"{here}: signal {criterion.signal!r} must be one of {', '.join(SIL_SIGNALS)}")
+            _require(criterion.metric in SIL_METRICS,
+                     f"{here}: metric {criterion.metric!r} needs a bench; a SIL run gives {', '.join(SIL_METRICS)}")
+            _require(criterion.scale == "", f"{here}: a SIL criterion has no scale (use wheel_speed_fraction)")
+
+
+@dataclass
 class FirmwareConfig:
-    """The section: its version and the projects."""
+    """The section: its version, the projects and the SIL criteria."""
 
     version: int = FIRMWARE_VERSION
     projects: list = field(default_factory=list)  # list[FirmwareProject]
+    sil: list = field(default_factory=list)  # list[SilCriteria]; written only when there are some (SW-11)
+
+    def sil_criteria(self, spacecraft: str) -> SilCriteria | None:
+        return next((c for c in self.sil if c.spacecraft == spacecraft), None)
 
     def project(self, project_id: str) -> FirmwareProject | None:
         return next((p for p in self.projects if p.id == project_id), None)
@@ -536,6 +578,13 @@ class FirmwareConfig:
         attitude = [p.spacecraft for p in self.projects if p.is_attitude()]
         _require(len(attitude) == len(set(attitude)),
                  "firmware: a spacecraft has more than one attitude flight-software project")
+        _require(isinstance(self.sil, list), "firmware.sil must be a list")
+        duration_s = scenario.sim_settings.duration_days * 86400.0  # [s]
+        for k, checks in enumerate(self.sil):
+            _require(isinstance(checks, SilCriteria), f"firmware.sil[{k}] must be an object")
+            checks.validate(f"firmware.sil[{k}]", by_name, duration_s)
+        names = [c.spacecraft for c in self.sil]
+        _require(len(names) == len(set(names)), "firmware.sil: a spacecraft has more than one entry")
 
 
 def source_folder(project: FirmwareProject, scenario_path: str | Path | None) -> Path:
@@ -582,6 +631,18 @@ def from_dict(data, where: str, record, records, fields_of) -> FirmwareConfig:
     for k, item in enumerate(items):
         projects.append(_project(item, f"{where}.projects[{k}]", record, records, fields_of))
     data["projects"] = projects
+    sil = data.pop("sil", [])
+    if not isinstance(sil, list):
+        from .base import _StructureError
+
+        raise _StructureError(f"{where}.sil must be a list ([...])")
+    entries = []
+    for k, item in enumerate(sil):
+        here = f"{where}.sil[{k}]"
+        item = fields_of(item, here)
+        item["criteria"] = records(CriterionConfig, item.pop("criteria", []), f"{here}.criteria")
+        entries.append(record(SilCriteria, item, here))
+    data["sil"] = entries
     return record(FirmwareConfig, data, where)
 
 
@@ -640,8 +701,7 @@ def compact(section: dict) -> dict:
         cases = []
         for case in project["cases"]:
             case = dict(case)
-            case["criteria"] = [_drop_defaults(c, {"unit": "", "scale": "", "window": None, "options": {}})
-                                for c in case["criteria"]]
+            case["criteria"] = [_criterion(c) for c in case["criteria"]]
             case["profile"] = [_drop_defaults(s, segment_defaults, keep=("signal", "kind")) for s in case["profile"]]
             case["dispersions"] = [_drop_defaults(d, {"std_deviation": None, "bounds": None})
                                    for d in case["dispersions"]]
@@ -650,7 +710,16 @@ def compact(section: dict) -> dict:
         project = _drop_defaults(project, {"devices": [], "rate_hz": None, "plant": {}, "cases": [],
                                            "last_build": None})
         out_projects.append(project)
-    return {"version": section["version"], "projects": out_projects}
+    out = {"version": section["version"], "projects": out_projects}
+    sil = [_drop_defaults(dict(entry, criteria=[_criterion(c) for c in entry["criteria"]]), {"requirement": ""})
+           for entry in section.get("sil", [])]
+    if sil:
+        out["sil"] = sil
+    return out
+
+
+def _criterion(criterion: dict) -> dict:
+    return _drop_defaults(criterion, {"unit": "", "scale": "", "window": None, "options": {}})
 
 
 # -- references (schema.references) -----------------------------------------
@@ -659,7 +728,8 @@ def references(section: FirmwareConfig | None, name: str) -> list[str]:
     """The paths in the section that name the spacecraft ``name``."""
     if section is None:
         return []
-    return [f"firmware.projects[{k}].spacecraft" for k, p in enumerate(section.projects) if p.spacecraft == name]
+    return ([f"firmware.projects[{k}].spacecraft" for k, p in enumerate(section.projects) if p.spacecraft == name]
+            + [f"firmware.sil[{k}].spacecraft" for k, c in enumerate(section.sil) if c.spacecraft == name])
 
 
 def rename(section: FirmwareConfig | None, old_name: str, new_name: str) -> int:
@@ -667,9 +737,9 @@ def rename(section: FirmwareConfig | None, old_name: str, new_name: str) -> int:
     if section is None:
         return 0
     count = 0
-    for project in section.projects:
-        if project.spacecraft == old_name:
-            project.spacecraft = new_name
+    for item in [*section.projects, *section.sil]:
+        if item.spacecraft == old_name:
+            item.spacecraft = new_name
             count += 1
     return count
 

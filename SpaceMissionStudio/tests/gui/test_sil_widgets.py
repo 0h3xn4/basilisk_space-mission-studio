@@ -212,6 +212,33 @@ def test_the_comparison_table_shows_each_signals_unit(qtbot):
     assert "2 Nm" in texts and report.signals[0].name in texts
 
 
+def test_the_requirement_verdicts_stand_above_the_residuals(qtbot):
+    """FSW review slice SW-11: a report with the scenario's criteria shows
+    the overall verdict, the requirement and one row per criterion above
+    the tabs; a report without criteria shows no table."""
+    from spacemissionstudio.gui.sil_comparison_widget import SilComparisonWidget
+
+    report = _report()
+    report.criteria = {"requirement": "ATT-REQ-3", "verdict": "failed", "error": "", "rows": [
+        {"metric": "max", "signal": "pointing_error_deg", "comparator": "<=", "limit": 0.5, "unit": "deg",
+         "window": None, "value": 0.75, "margin": -0.25, "at_s": 12.0, "verdict": "failed", "note": ""},
+        {"metric": "settling_time", "signal": "rate_error_deg_s", "comparator": "<=", "limit": 30.0, "unit": "s",
+         "window": None, "value": None, "margin": None, "at_s": None, "verdict": "no value",
+         "note": "no step in the window"}]}
+    panel = SilComparisonWidget()
+    qtbot.addWidget(panel)
+    panel.show()
+    panel.show_report(report)
+    table = panel.criteria_table
+    assert table.isVisible() and table.title_label.text() == "Requirement criteria: Failed (ATT-REQ-3)"
+    assert table.rows[0][:3] == ["Failed", "max of pointing_error_deg <= 0.5 deg", "0.75 deg"]
+    assert table.rows[1][0] == "No value" and "(no step in the window)" in table.rows[1][1]
+    layout = panel.layout()
+    assert layout.indexOf(table) < layout.indexOf(panel.views)
+    panel.show_report(_report())
+    assert not table.isVisible()
+
+
 def _sil_page(qtbot, folder):
     """Run › Run in SIL mode for sat-1, its export in ``folder``."""
     from spacemissionstudio.gui.run_page import RunPage

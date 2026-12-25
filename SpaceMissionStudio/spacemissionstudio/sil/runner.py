@@ -62,6 +62,7 @@ from .. import output_provenance
 from .contract import CONTRACT_VERSION, SESSION_VARIABLE, UNKNOWN_DIGEST, PortSpec, SilError
 from .report import Comparator, SilFailure, SilReport, payload_values, timing_histogram, timing_summary
 from .session import Expected, SimulationSide, Timeouts
+from .guidance import GuidanceTap
 from .trace import NoRecorder, recorder, with_trace_log
 from .transport import Listener, PipeLink
 
@@ -561,7 +562,8 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
         raise SilError(f"{binary} changed after you confirmed it (while the simulation was being built); start the "
                        "run again")
     program = _start(binary, listener, token, options, on_started)
-    record = recorder(options, expected, report)
+    record = GuidanceTap(recorder(options, expected, report), expected.inputs,
+                         list(expected.outputs) + list(expected.telemetry), layouts)
 
     def gone() -> str | None:
         reason = program.exit_reason()
@@ -601,6 +603,7 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
                 raise SilError(str(bridge.failure)) from None
             raise SilError(f"the simulation failed: {exc}") from None
         _finish(report, bridge, comparator)
+        record.keep(report)
         report.completed = True
         if result.provenance is not None:  # the run flown: the SIL copy, without its sequence or Monte Carlo
             report.provenance["run"] = result.provenance_record()
