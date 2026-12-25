@@ -738,6 +738,10 @@ NOT_IN_A_FORM: dict[tuple, str] = {
                          "(tests/gui/test_mission_sequence_editor.py::test_kind_combo_disabled_when_editing_existing_command)",
     ("Command", "children"): "Add inside and Remove on the step picked (tests/gui/test_field_editability.py::"
                              "test_a_step_inside_another_is_added_and_removed)",
+    ("OrbitIC", "element_frame"): "Element plane converts the elements as it switches, so the orbit stays and the "
+                                  "other fields change with it; offered only around another body "
+                                  "(tests/gui/test_orbit_ic_widget.py::"
+                                  "test_switching_the_element_plane_converts_the_elements_and_keeps_the_orbit)",
     ("PartPoseConfig", "part"): "the part picked: a pose is given to the part selected in the list",
     ("FacePropertyConfig", "face"): "the face of the row: the table has a row per face of the part picked",
     ("PowerMarginConfig", "maturity"): "the category of the row: the table has a row per maturity category",
