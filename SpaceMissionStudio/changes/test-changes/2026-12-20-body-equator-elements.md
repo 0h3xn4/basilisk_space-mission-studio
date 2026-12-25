@@ -25,3 +25,6 @@
   gets a scenario with no spacecraft record. The element series now ask
   the scenario for the spacecraft's element plane; with none, they stay
   EME2000, as before.
+- `tests/test_prince_dormand.py`: the dp87 save test compares the
+  saved `schema_version` with `CURRENT_SCHEMA_VERSION`, not 16, so the
+  next schema step does not break it.
