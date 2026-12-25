@@ -21,6 +21,7 @@ modelling tool as an `.obj` file, or do both.
 - [Build from shapes](#build-from-shapes)
 - [Place a part](#place-a-part)
 - [Groups of parts](#groups-of-parts)
+- [Joints: hinges that turn parts](#joints-hinges-that-turn-parts)
 - [Import a mesh file](#import-a-mesh-file)
 - [Mass, center of mass and inertia](#mass-center-of-mass-and-inertia)
 - [Mass report](#mass-report)
@@ -165,6 +166,42 @@ A stowed pose of a part in a group is in the frame of the group.
 
 A model without groups is saved as before, so older versions of the app
 can still open it.
+
+## Joints: hinges that turn parts
+
+A joint is a hinge. It turns the parts and groups it carries about a
+line. A solar panel turns about its root hinge, an antenna about its
+boom. The parts are placed as usual: that is the joint at 0°.
+
+1. In the list of parts, select the parts that turn.
+2. Open the **Joints** tab and click **New joint**.
+   The hinge point starts at the position of the first part.
+3. Set the **Hinge point** and the **Hinge direction** in the body frame.
+   Or take them from a solar array with **Solar array**. Its root hinge
+   folds the panel. Its drive axis turns it to the Sun.
+4. Set the **Limits** and the **Deployed angle**.
+5. When the parts fold for launch, tick **Moves for launch** and set the
+   **Stowed angle**.
+
+| Control | What it does |
+|---|---|
+| **Use the selected parts** | The joint carries the parts selected in the list |
+| **Groups** | The groups the joint carries, with all their parts and groups |
+| **Deployed angle** | The angle of the deployed model. Its facets, its mass properties and the run use it. At 0° nothing moves |
+| **Stowed angle** | The angle of the stowed configuration: the **Stowed** view and the launcher check use it. A part with a stowed pose of its own keeps that pose |
+| **Deploy** slider | Shows every joint between its stowed angle (0 %) and its deployed angle (100 %) in the 3D view only. It changes nothing in the model |
+| **Remove joint** | Removes the joint. Its parts go back to where they are placed |
+
+Angles are positive about the hinge direction (right hand). A joint can
+sit on another joint, such as a panel hinge on a yoke. One joint must
+then carry all the parts of the other. The inner joint turns first.
+
+When you rename a part or a group, its joints follow. When you delete
+the last part of a joint, the joint goes too. The handles and the
+**Place** row move a part where it is placed, at joint angle 0.
+
+A model with joints is saved with schema version 17, which older
+versions of the app cannot open.
 
 ## Look at the model
 
@@ -432,6 +469,15 @@ To save the model as a file, click **Export mesh...**. Choose
 Wavefront `.obj` (with its `.mtl`), glTF binary `.glb` or glTF `.gltf`.
 A glTF file is turned so that the body's +z is glTF's +y.
 
+Choose **glTF for STK, with joints and attach points** to make a model
+that Ansys STK can move. Each joint becomes an articulation that turns
+its parts about the hinge (STK's "Angle"), starting at the deployed
+angle. Each mounted item from the equipment list becomes an attach
+point whose +z looks along its boresight, so that STK sensors can sit
+on it. A joint linked to a solar array marks its parts as a solar panel
+group, with the panel efficiency from the power budget. Other viewers
+show this file as a plain glTF model.
+
 ## From the command line
 
 | Command | What it does |
@@ -440,6 +486,7 @@ A glTF file is turned so that the body's +z is glTF's +y.
 | `... --apply` | Writes its values into the file |
 | `... --export-obj FILE` | Saves it as `.obj` |
 | `... --export-gltf FILE` | Saves it as glTF (`.glb` or `.gltf`) |
+| `... --export-stk-gltf FILE` | Saves it as glTF for STK, with joints and attach points |
 
 See [Use the command line](command-line.md#3d-models).
 
@@ -473,6 +520,7 @@ The analyses of a run are chosen in the group **Model analyses** on the
 | **Equipment** | What is mounted on the model. **Add** puts an item of the model on it: a camera, a nozzle, solar cells, a radiator, a unit with a mass. Give it a part to move with, a position and a boresight in the frame of that part, a field of view, the Sun, Earth and Moon exclusion angles, a plume half-angle for a nozzle, a mass, a thrust, a maturity and a subsystem |
 | **Stowed** | The pose of the selected part folded for launch: tick **This part moves for launch (it has a stowed pose)**, then set its position and rotation. The tab also switches the view between the deployed and the stowed configuration. Equipment on a part moves with it |
 | **Groups** | The groups of parts, each with its parts, and the name, group, position and rotation of the selected group. See [Groups of parts](#groups-of-parts) |
+| **Joints** | The hinges of the model, each with what it carries, its hinge line, its limits and its deployed and stowed angles, and the **Deploy** slider. See [Joints](#joints-hinges-that-turn-parts) |
 | **Materials** | The own materials of the model, with their values and their sources. The values include the conductivity and the optics at the end of life, with the mission age they are reached at. When you rename one, the app renames it in the parts and faces that use it. You cannot delete a material in use |
 | **Budget and launcher** | The mass budget (the margin policy, a system margin in place of the margin of the policy, the mass limit and its source), and the launcher envelope that the stowed configuration must fit: a cylinder, a box or a profile of heights and radii, its separation plane and axis, and its mass and centre-of-mass limits with their source |
 

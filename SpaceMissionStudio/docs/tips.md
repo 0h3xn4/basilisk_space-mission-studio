@@ -108,6 +108,7 @@ keys. **Exports › All exports** lists each export and where you make it.
 | Flight software | A program that follows the SIL contract | A run in **SIL** mode; `sil --binary` |
 | Project configuration | YAML (`config_file` in the scenario) | **Scenario › Assumptions**; `assumptions` |
 | Atmosphere gases data | ITU-R P.676-13 Part 1 (`.txt`) | **Reference data** window, **Import file...**; `gaseous-attenuation --import` |
+| Trapped electron maps | NASA AE8 (`ae8min.asc` and `ae8max.asc`) | **Reference data** window, **Import file...**; `radiation-maps --import` |
 | Small-body ephemeris | NAIF `eros_1900_2100.bsp` | **Reference data** window, **Import file...**; `small-bodies --import` |
 | Plugins | Python packages with the entry point `spacemissionstudio.models` | At start ([Plugins](user-manual/plugins.md)) |
 | Reproduction bundle | A folder from `run --bundle` | `reproduce` |
@@ -124,13 +125,13 @@ keys. **Exports › All exports** lists each export and where you make it.
 | Scenario as run | JSON (`scenario_as_run.json`) | `run --out-dir`, beside the results |
 | Reproduction bundle | A folder: results, provenance, the scenario as run, copies of its files (`bundle.json`) | **Results › Plots › Export... › Export all › Reproduction bundle...**; `run --bundle` |
 | Plots | PNG, SVG | **Results › Plots › Export... › Save PNG...**, **Save SVG...**; **Export all** (each plot that shows, with CSV) |
-| Lifetime | JSON with the inputs, the traces and the provenance | **Run › End of Life › Export JSON...**; `lifetime --out` |
-| Propellant budget | CSV on the clipboard | **Budgets › Propellant › Copy as CSV**; `budget --out` (JSON) |
-| Power and mass budgets, equipment list | CSV on the clipboard | **Budgets › Power**, **Spacecraft model › Mass budget** or **Equipment list**, **Copy as CSV** (`Ctrl+Shift+C`) |
+| Lifetime | JSON with the inputs, the traces and the provenance | **Orbit › Lifetime and disposal › Export JSON...**; `lifetime --out` |
+| Propellant budget | CSV on the clipboard | **Orbit › Delta-V and propellant › Copy as CSV**; `budget --out` (JSON) |
+| Power and mass budgets, equipment list | CSV on the clipboard | **Power › Power budget**, **Spacecraft model › Mass budget** or **Equipment list**, **Copy as CSV** (`Ctrl+Shift+C`) |
 | Design checks | JSON, and a CSV file for each table | **Spacecraft model › Design checks › Save...**; `check-design --out --tables` |
-| Model analyses | JSON, and a CSV file for each table | **Results › Model Analyses › Save...**; `model-analyses --out --tables` |
+| Model analyses | JSON, and a CSV file for each table | **Spacecraft model › Results › Save...**; `model-analyses --out --tables` |
 | Thermal analysis | JSON, CSV tables and series, SVG and PNG plots | **Thermal › Results › Save...** |
-| Re-entry estimate | JSON with the provenance | **Run › End of Life › Re-entry casualty › Save...**; `reentry --out` |
+| Re-entry estimate | JSON with the provenance | **Orbit › Lifetime and disposal › Re-entry casualty › Save...**; `reentry --out` |
 | Operations plan and products | JSON; CSV, iCalendar, CCSDS OEM and AEM, Markdown | **Run › Plan › Save plan...**, **Run › Plan › Export...** |
 | Change history | `mission.history.jsonl` beside `mission.json` | Each save; **File › Change History...** |
 | Orbit messages | CCSDS OPM, OMM, OEM (KVN text) | **File › Export orbits as CCSDS...**; **Results › Plots › Export... › Export all › CCSDS ephemeris (OEM)...**; `ccsds-export`, `run --oem` |

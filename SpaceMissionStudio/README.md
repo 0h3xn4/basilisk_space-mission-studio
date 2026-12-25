@@ -1,7 +1,7 @@
 # SpaceMissionStudio
 
 [![CI](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/workflows/spacemissionstudio.yml/badge.svg?branch=develop)](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/workflows/spacemissionstudio.yml)
-![Version 2.30.0](https://img.shields.io/badge/version-2.30.0-blue)
+![Version 2.31.0](https://img.shields.io/badge/version-2.31.0-blue)
 ![Basilisk 2.12.0](https://img.shields.io/badge/Basilisk-2.12.0-informational)
 ![Licence EUPL-1.2](https://img.shields.io/badge/licence-EUPL--1.2-green)
 
@@ -111,7 +111,7 @@ installers and the install scripts are in [`packaging/`](packaging/README.md).
 
 ## Status and licence
 
-- **Version:** 2.30.0 ([release](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.30.0), [changelog](CHANGELOG.md)). The scenario format is version 14. Version 2.29.0 and older cannot open it. A spacecraft's budgets section is at its own version 3, which 2.17.0 and older cannot open. A thermal model has its own section version, 1 to 6. It is 5 when a node is meshed and 6 with triangles, face sizes or kept Generate choices; 2.28.0 and older open only version 1, and 2.29.0 up to version 5.
+- **Version:** 2.31.0 ([release](https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.31.0), [changelog](CHANGELOG.md)). The scenario format is version 16. Version 2.30.0 and older cannot open it. A spacecraft's budgets section is at its own version 3, which 2.17.0 and older cannot open. A thermal model has its own section version, 1 to 6. It is 5 when a node is meshed and 6 with triangles, face sizes or kept Generate choices; 2.28.0 and older open only version 1, and 2.29.0 up to version 5.
 - **Platforms:** the Linux `.deb`, the Windows setup program and the wheel. The release workflow builds, installs and runs the two installers offline ([`packaging/README.md`](packaging/README.md)). CI runs the tests on Linux and Windows. macOS is not supported.
 - **Licence:** the European Union Public Licence v. 1.2 (EUPL-1.2, [`LICENSE`](LICENSE), German text [`LICENSE.de`](LICENSE.de)), from the release after 2.6.0. Releases 1.0.0 to 2.6.0 stay under the ISC licence.
 - **Basilisk** keeps its ISC licence and its copyright holders. The EUPL covers only the work in `SpaceMissionStudio/`. [`THIRD_PARTY_NOTICES`](THIRD_PARTY_NOTICES) lists each bundled component with its licence.

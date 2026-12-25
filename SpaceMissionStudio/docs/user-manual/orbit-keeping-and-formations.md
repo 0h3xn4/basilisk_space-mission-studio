@@ -21,6 +21,7 @@ orbit work in one list:
 | **Orbit control and propulsion** | The spacecraft's page of that name, the same one as in the Scenario area |
 | **Lifetime and disposal** | The lifetime, deorbit and re-entry estimates (this was **Run › End of Life**) |
 | **Delta-V and propellant** | The delta-V and propellant budget (this was **Budgets › Propellant**) |
+| **Radiation belts** | The trapped protons and electrons along the last run ([Radiation belts](lifetime-and-budget.md#radiation-belts)) |
 | **Results** | The orbit and propellant plots, and the eclipses, burns and thruster firings of the run |
 
 An edit on the **Orbit** or **Orbit control and propulsion** page is an

@@ -193,6 +193,70 @@ class ModelGroupConfig:
         _require(self.parent != self.name, f"{where}: a group cannot be its own parent")
 
 
+JOINT_ANGLE_LIMIT_DEG = 360.0  # [deg] a joint's limits lie within +- this
+
+
+@dataclass
+class ModelJointConfig:
+    """A hinge of the 3D model (review slice S13, articulation): it turns
+    the ``parts`` and ``groups`` it carries (a group with its parts and
+    subgroups) about the line through ``origin_b_m`` along ``axis_b``,
+    both in the body frame of the model as placed.
+
+    At angle 0 the parts are where their placement puts them. The
+    deployed model takes ``angle_deg`` (0 by default: nothing moves, so a
+    model without joints, or with joints at 0, derives exactly as before).
+    The stowed configuration takes ``stowed_angle_deg`` when it is set; a
+    part with its own stowed pose keeps that pose. Angles are positive
+    about ``axis_b`` (right hand) and lie within ``[min_deg, max_deg]``.
+
+    ``solar_array`` names the spacecraft's solar array the joint is (its
+    hinge), for the glTF export and the editor's checks; it changes no
+    result. Joints may be nested (a panel hinge on a yoke): the parts one
+    joint carries are all carried by the other, or none are. The inner
+    joint turns first."""
+
+    name: str
+    parts: list = field(default_factory=list)  # names of the parts it carries
+    groups: list = field(default_factory=list)  # names of the groups it carries (their parts and subgroups)
+    origin_b_m: list = field(default_factory=lambda: [0.0, 0.0, 0.0])  # [m] a point on the hinge line
+    axis_b: list = field(default_factory=lambda: [1.0, 0.0, 0.0])  # [-] the hinge's direction (normalised when used)
+    angle_deg: float = 0.0  # [deg] the deployed model's angle
+    stowed_angle_deg: float | None = None  # [deg] the stowed configuration's angle; None: as deployed
+    min_deg: float = -180.0  # [deg]
+    max_deg: float = 180.0  # [deg]
+    solar_array: str = ""  # the SolarArrayConfig it is, or ""
+
+    def validate(self, where: str, part_names, group_names) -> None:
+        _require(name_error("joint", self.name) is None, _prefixed(where, name_error("joint", self.name) or ""))
+        where = f"{where}: joint {self.name!r}"
+        _require(isinstance(self.parts, list) and all(isinstance(p, str) for p in self.parts),
+                 f"{where}: parts must be a list of part names")
+        _require(isinstance(self.groups, list) and all(isinstance(g, str) for g in self.groups),
+                 f"{where}: groups must be a list of group names")
+        _require(bool(self.parts) or bool(self.groups), f"{where}: it must carry at least one part or group")
+        for name in self.parts:
+            _require(name in part_names, f"{where}: {name!r} is not a part of the model")
+        for name in self.groups:
+            _require(name in group_names, f"{where}: {name!r} is not a group of the model")
+        _require(len(self.parts) == len(set(self.parts)) and len(self.groups) == len(set(self.groups)),
+                 f"{where}: a part or group is named twice")
+        _require(_finite_vector(self.origin_b_m), f"{where}: origin_b_m must be a finite [x, y, z] in m")
+        _require(_is_direction_vector(self.axis_b), f"{where}: axis_b must be a non-zero, finite [x, y, z]")
+        limit = JOINT_ANGLE_LIMIT_DEG
+        for name in ("min_deg", "max_deg", "angle_deg"):
+            value = getattr(self, name)
+            _require(_is_finite_number(value) and -limit <= value <= limit,
+                     f"{where}: {name} must be in [-{limit:g}, {limit:g}] deg")
+        _require(self.min_deg <= self.max_deg, f"{where}: min_deg must not be above max_deg")
+        _require(self.min_deg <= self.angle_deg <= self.max_deg,
+                 f"{where}: angle_deg {self.angle_deg:g} must be within its limits [{self.min_deg:g}, {self.max_deg:g}]")
+        _require(self.stowed_angle_deg is None
+                 or (_is_finite_number(self.stowed_angle_deg) and self.min_deg <= self.stowed_angle_deg <= self.max_deg),
+                 f"{where}: stowed_angle_deg must be within its limits [{self.min_deg:g}, {self.max_deg:g}]")
+        _require(isinstance(self.solar_array, str), f"{where}: solar_array must be text")
+
+
 @dataclass
 class ModelMassPropertiesConfig:
     """Mass properties typed in, or imported from a file, instead of
@@ -580,6 +644,7 @@ class SpacecraftModelConfig:
     launcher: LauncherConfig | None = None
     groups: list = field(default_factory=list)  # list[ModelGroupConfig]: assemblies (slice S12); written only when set
     material_library: MaterialLibraryConfig | None = None  # the project library file (R10); written only when set
+    joints: list = field(default_factory=list)  # list[ModelJointConfig]: hinges (slice S13); written only when set
 
     def material_names(self) -> set:
         """The materials a part or face may name: the library's and the
@@ -598,6 +663,7 @@ class SpacecraftModelConfig:
         for part in self.parts:
             part.validate(where, len(self.meshes))
         self._validate_groups(where)
+        self._validate_joints(where, names)
         self._validate_analyses(where, names)
         _require(self.mass_properties_source in MASS_PROPERTIES_SOURCES,
                  f"{where}: mass_properties_source {self.mass_properties_source!r} must be one of "
@@ -633,6 +699,30 @@ class SpacecraftModelConfig:
         for part in self.parts:
             _require(part.group == "" or part.group in names,
                      f"{where}: part {part.name!r}: group {part.group!r} is not a group of the model")
+
+    def joint_parts(self, joint) -> set:
+        """The names of the parts ``joint`` carries: its own and those in its
+        groups and their subgroups."""
+        groups = set(joint.groups)
+        carried = set(joint.parts)
+        for part in self.parts:
+            if any(group.name in groups for group in self.group_chain(part.group)):
+                carried.add(part.name)
+        return carried
+
+    def _validate_joints(self, where: str, part_names: list) -> None:
+        names = [joint.name for joint in self.joints]
+        _require(len(names) == len(set(names)), f"{where}: joint names must be unique, got {names}")
+        group_names = [group.name for group in self.groups]
+        for joint in self.joints:
+            joint.validate(where, part_names, group_names)
+        carried = [(joint.name, self.joint_parts(joint)) for joint in self.joints]
+        for k, (first, a) in enumerate(carried):
+            for second, b in carried[k + 1:]:
+                _require(a <= b or b <= a or not (a & b),
+                         f"{where}: joints {first!r} and {second!r} share some parts but not all: one joint must "
+                         "carry all the parts of the other, or none of them")
+                _require(a != b, f"{where}: joints {first!r} and {second!r} carry the same parts")
 
     def _validate_analyses(self, where: str, names: list) -> None:
         from ..config import envelopes as envelope_library

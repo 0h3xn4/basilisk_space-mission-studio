@@ -133,9 +133,52 @@ Each command takes `--out FILE.json`: the budget, or each case of a
 sweep or a trade, with its provenance. `--explain` prints how each
 number of the budget was computed.
 
+## Radiation belts
+
+**Orbit › Radiation belts** gives the flux of the trapped protons and
+electrons along the last run (NASA's AP8 and AE8 maps). It is for the
+Earth only.
+
+1. Run the mission for at least one day. An orbit meets all the
+   longitudes in about a day.
+2. Click **Orbit** on the navigation rail, then **Radiation belts** in
+   its list.
+   You should see a world map, a chart and a table.
+3. Choose the **Particle**, and the energy at **Above**.
+   The map and the chart show the flux of all the particles above this
+   energy. In a low orbit, the map shows the South Atlantic Anomaly.
+4. Click in the chart to set the time cursor. The map marks the
+   position of the spacecraft at that time.
+5. Click **Save...** to write the record as JSON.
+
+| Choice | What it does |
+|---|---|
+| **Solar activity**: **Worst case** | Takes the map with more flux: solar minimum for protons, solar maximum for electrons |
+| **Magnetic field**: **The maps' own** | Gives the right flux in low orbits. The South Atlantic Anomaly is where it was in 1960 or 1970 |
+| **Magnetic field**: **The run's date** | Shows the anomaly where it is now, with too much flux in low orbits |
+
+**Electrons** need a download. The licence of NASA's electron maps does
+not let the app contain them. Click **Get electron maps...**: the app
+shows the source and the licence, and asks. Without them, the page works
+for protons.
+
+The maps are averages, good to about a factor of 2. The page gives flux
+and fluence, not dose.
+
+On the command line:
+
+```bash
+spacemissionstudio radiation-maps --fetch
+spacemissionstudio radiation-belts scenario.json --out belts.json
+```
+
+The method and the limits are in
+[Trapped radiation belts](../models/trapped-radiation.md).
+
 **More detail:** User Manual chapter 15,
-[The delta-V and propellant budget](../../USER_MANUAL.md#the-delta-v-and-propellant-budget)
-and [The orbital lifetime](../../USER_MANUAL.md#the-orbital-lifetime).
+[The delta-V and propellant budget](../../USER_MANUAL.md#the-delta-v-and-propellant-budget),
+[The orbital lifetime](../../USER_MANUAL.md#the-orbital-lifetime) and
+[The radiation belts](../../USER_MANUAL.md#the-radiation-belts).
 
 ---
 

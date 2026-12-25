@@ -316,7 +316,8 @@ same way:
     the orbit behind the cover glass of the cells, in MeV/g
     (`displacement_damage_dose_per_year_mev_g`). Use the
     displacement-damage-dose output of SPENVIS for the orbit.
-    SpaceMissionStudio has no radiation-belt model, so there is no
+    SpaceMissionStudio gives the flux of the
+    [radiation belts](trapped-radiation.md), but no dose, so there is no
     default. The app refuses a run with this model and no dose.
   - **C = 0.199** and **D_x = 1.2e9 MeV/g** (`dose_fit_c`,
     `dose_fit_dx_mev_g`) are the paper's fit to Emcore ATJ and Spectrolab

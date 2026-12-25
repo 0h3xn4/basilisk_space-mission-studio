@@ -81,6 +81,7 @@ import math
 import re
 import struct
 from collections.abc import Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -720,3 +721,97 @@ def write_gltf(path, groups: Sequence[ObjGroup]) -> Path:
         document["buffers"][0]["uri"] = "data:application/octet-stream;base64," + base64.b64encode(blob).decode()
         path.write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")
     return path
+
+
+@dataclass
+class GltfNode:
+    """One node of :func:`write_gltf_tree`: a name, an optional mesh
+    (``ObjGroup``, in the node's own frame, metres), its place in its
+    parent (``translation``, ``rotation`` as a unit quaternion ``[x, y, z,
+    w]``), its children (indices into the node list) and its glTF
+    ``extensions``."""
+
+    name: str
+    group: ObjGroup | None = None
+    translation: list | None = None
+    rotation: list | None = None
+    children: list = field(default_factory=list)
+    extensions: dict = field(default_factory=dict)
+
+
+def write_gltf_tree(path, nodes: Sequence[GltfNode], roots: Sequence[int], extensions: dict | None = None,
+                    extensions_used: Sequence[str] = ()) -> Path:
+    """Write a glTF 2.0 scene of ``nodes`` (the scene's top nodes are
+    ``roots``) with the root ``extensions``, named in ``extensionsUsed``
+    (never ``extensionsRequired``: a viewer without them still shows the
+    model). The vertices are written as given: the caller turns the frame
+    (a top node's rotation). A ``.glb``, or a ``.gltf`` with its buffer as a
+    ``data:`` URI, as :func:`write_gltf`. Returns the path."""
+    path = Path(path)
+    blob = bytearray()
+    views, accessors, meshes, materials, out = [], [], [], [], []
+    for node in nodes:
+        entry: dict = {"name": node.name}
+        if node.group is not None and len(node.group.mesh.triangles):
+            positions = np.ascontiguousarray(node.group.mesh.vertices, dtype="<f4")
+            indices = np.ascontiguousarray(node.group.mesh.triangles, dtype="<u4")
+            first = len(accessors)
+            for array, target in ((positions, 34962), (indices, 34963)):
+                views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": array.nbytes, "target": target})
+                blob += array.tobytes()
+                blob += b"\0" * (-len(blob) % 4)
+            accessors.append({"bufferView": first, "componentType": 5126, "count": len(positions), "type": "VEC3",
+                              "min": [float(x) for x in positions.min(axis=0)],
+                              "max": [float(x) for x in positions.max(axis=0)]})
+            accessors.append({"bufferView": first + 1, "componentType": 5125, "count": int(indices.size),
+                              "type": "SCALAR"})
+            r, g, b = node.group.color if node.group.color is not None else (0.7, 0.7, 0.7)
+            materials.append({"name": f"{node.group.name} colour", "doubleSided": False,
+                              "pbrMetallicRoughness": {"baseColorFactor": [float(r), float(g), float(b), 1.0],
+                                                       "metallicFactor": 0.0, "roughnessFactor": 0.8}})
+            meshes.append({"name": node.group.name, "primitives": [{"attributes": {"POSITION": first},
+                                                                     "indices": first + 1,
+                                                                     "material": len(materials) - 1,
+                                                                     "mode": _TRIANGLES}]})
+            entry["mesh"] = len(meshes) - 1
+        if node.translation is not None:
+            entry["translation"] = [float(v) for v in node.translation]
+        if node.rotation is not None:
+            entry["rotation"] = [float(v) for v in node.rotation]
+        if node.children:
+            entry["children"] = list(node.children)
+        if node.extensions:
+            entry["extensions"] = node.extensions
+        out.append(entry)
+    document: dict = {"asset": {"version": "2.0", "generator": "SpaceMissionStudio"}}
+    if extensions_used:
+        document["extensionsUsed"] = list(extensions_used)
+    if extensions:
+        document["extensions"] = extensions
+    document.update({"scene": 0, "scenes": [{"nodes": list(roots)}], "nodes": out, "meshes": meshes,
+                     "materials": materials, "accessors": accessors, "bufferViews": views,
+                     "buffers": [{"byteLength": len(blob)}]})
+    if not meshes:
+        for key in ("meshes", "materials", "accessors", "bufferViews", "buffers"):
+            document.pop(key)
+    _write_document(path, document, bytes(blob))
+    return path
+
+
+def _write_document(path: Path, document: dict, blob: bytes) -> None:
+    """A glTF ``document`` and its one buffer ``blob``: as a ``.glb``, or as
+    a ``.gltf`` holding the buffer as a ``data:`` URI."""
+    if path.suffix.lower() == ".glb":
+        text = _padded(json.dumps(document, separators=(",", ":")).encode("utf-8"), b" ")
+        if blob:
+            binary = _padded(blob, b"\0")
+            length = 12 + 8 + len(text) + 8 + len(binary)
+            path.write_bytes(struct.pack("<III", _GLB_MAGIC, 2, length) + struct.pack("<II", len(text), _JSON_CHUNK)
+                             + text + struct.pack("<II", len(binary), _BIN_CHUNK) + binary)
+        else:
+            path.write_bytes(struct.pack("<III", _GLB_MAGIC, 2, 12 + 8 + len(text))
+                             + struct.pack("<II", len(text), _JSON_CHUNK) + text)
+    else:
+        if blob:
+            document["buffers"][0]["uri"] = "data:application/octet-stream;base64," + base64.b64encode(blob).decode()
+        path.write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")
