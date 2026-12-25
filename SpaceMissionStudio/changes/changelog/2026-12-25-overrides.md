@@ -1,10 +1,10 @@
 ### Added
 
 - **Overrides in the scenario (schema 19):** the new `overrides` list
-  replaces a value, a message or a module of the built simulation on
-  purpose, each with its reason. A value override sets a module's
+  replaces a value, a message or a module of the built simulation.
+  Each override has its reason. A value override sets a module's
   attribute (`sat-1_mrpFeedback.K`) after the build. A message override
-  drives an output message from a CSV time series: a playback module
+  drives an output message from a CSV time series. A playback module
   takes the producer's place in its task and writes each row into the
   producer's own message, so every reader and recorder gets it. The build journal, the run's provenance and Explain list each
   override; a target the build does not make stops the build with the
@@ -18,5 +18,14 @@
   run, naming the plugin, the module and the time. The provenance keeps
   the plugin's distribution and version (backlog slices TR-R6-08 to
   TR-R6-14).
+- **Override... in Run › Pipeline:** the module inspector replaces a
+  value that the engine or Basilisk gives with a value override in the
+  scenario. Pick the parameter, then type the new value and the reason.
+  Undo takes it back, and the same dialog changes or removes it
+  (backlog slice TR-R6-15).
+- **Override... in the Trace panel:** a series of the run shown lists
+  the values of its module that the scenario does not give, each with
+  its source. **Override...** on a value opens the same dialog (backlog
+  slice TR-R6-16).
 - **Override a value, a message or a module:** a new how-to page,
   `docs/user-manual/overrides.md`, in the How-to Guide.

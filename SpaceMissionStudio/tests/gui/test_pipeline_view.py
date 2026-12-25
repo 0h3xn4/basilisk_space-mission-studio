@@ -934,3 +934,155 @@ def test_a_finished_run_fills_the_page_and_opening_a_scenario_clears_it(window, 
     qtbot.waitUntil(lambda: not window.run_end_pending, timeout=10000)
     assert window.pipeline_view.table.row_count() == 4
     qtbot.waitUntil(lambda: not window.run_history.saving, timeout=10000)
+
+
+# -- Override... of a value (TR-R6-15, decisions OV-17 to OV-20) --------------------------------
+
+def test_override_is_offered_for_defaults_and_overrides_of_numbers_only():
+    """Override... replaces a value that an engine default, Basilisk or an
+    override gives, when it is a number or a list of at most 36 numbers on
+    an attribute path; a value the scenario gives is changed in its form."""
+    from spacemissionstudio.gui import override_dialog as od
+
+    entry = {"module": "sat-1", "attribute": "hub.r_BcB_B", "value": [0.0, 0.0, 0.25], "source": "basilisk_default"}
+    assert od.offer(entry) == ""
+    assert od.offer(dict(entry, source="engine_default", value=3)) == ""
+    assert od.offer(dict(entry, source="override", value=[[1.0, 0.0], [0.0, 1.0]])) == ""
+    assert od.offer(dict(entry, source="field")) == od.FROM_SCENARIO
+    assert od.offer(dict(entry, source="parameter")) == od.FROM_SCENARIO
+    for value in (None, "sat-1.scStateOutMsg", True, [1.0, "a"], [0.0] * 37, [], float("nan")):
+        assert od.offer(dict(entry, source="engine_default", value=value)) == od.NOT_NUMBERS, value
+    assert od.offer(dict(entry, attribute="addDataNodeToModel()", value=1.0)) == od.NOT_AN_ATTRIBUTE
+
+
+def test_a_typed_value_reads_as_the_attribute_holds_it():
+    """One number for a number; the numbers of a list or a matrix in order,
+    in brackets, with commas or spaces; whole numbers stay whole; a wrong
+    count, a word or a fraction for a whole number says what is wrong."""
+    from spacemissionstudio.gui.override_dialog import parse_value, value_text
+
+    assert parse_value("1.5", 0.25) == 1.5 and isinstance(parse_value("2", 0.25), float)
+    assert parse_value(" 7 ", 3) == 7 and isinstance(parse_value("7", 3), int)
+    assert parse_value("[1, 2, 3]", [0.0, 0.0, 0.25]) == [1.0, 2.0, 3.0]
+    assert parse_value("1 2;3", [0.0, 0.0, 0.25]) == [1.0, 2.0, 3.0]
+    assert parse_value("[[1, 0], [0, 2]]", [[1.0, 0.0], [0.0, 1.0]]) == [1.0, 0.0, 0.0, 2.0]
+    with pytest.raises(ValueError, match="holds 3 numbers; 2 given"):
+        parse_value("1, 2", [0.0, 0.0, 0.25])
+    with pytest.raises(ValueError, match="holds one number; 2 given"):
+        parse_value("1 2", 0.5)
+    with pytest.raises(ValueError, match="'x' is not a number"):
+        parse_value("x", 0.5)
+    with pytest.raises(ValueError, match="whole numbers; 2.5 is not one"):
+        parse_value("2.5", 3)
+    with pytest.raises(ValueError, match="not a finite number"):
+        parse_value("inf", 0.5)
+    assert value_text(0.1) == "0.1" and value_text([0.0, 0.25]) == "[0.0, 0.25]" and value_text(3) == "3"
+    assert value_text([[1.0, 0.0], [0.0, 1.0]]) == "[1.0, 0.0, 0.0, 1.0]"
+
+
+def _pick(table, row):
+    from PySide6.QtCore import QItemSelectionModel
+
+    index = table.proxy.mapFromSource(table.model.index(row, 0)) if table.proxy is not table.model else \
+        table.model.index(row, 0)
+    table.view.selectionModel().select(index, QItemSelectionModel.SelectionFlag.ClearAndSelect
+                                       | QItemSelectionModel.SelectionFlag.Rows)
+
+
+def test_override_in_the_inspector_is_on_for_a_picked_default(view, qtbot):
+    """Override... is off until a parameter is picked; off for a scenario
+    field, saying why; on for a Basilisk default, and it asks for the
+    override of the picked journal entry. Another module turns it off."""
+    from spacemissionstudio.gui import override_dialog
+
+    view.set_record(_inspected_record())
+    view.inspect("sat-1")
+    button = view.inspector.override_button
+    assert button.text() == "Override..." and not button.isEnabled()
+    assert button.toolTip().startswith(override_dialog.PICK_FIRST)
+    _pick(view.inspector.parameters, 0)  # hub.mHub, a scenario field
+    assert not button.isEnabled() and button.toolTip().startswith(override_dialog.FROM_SCENARIO)
+    _pick(view.inspector.parameters, 1)  # hub.r_BcB_B, a Basilisk default
+    assert button.isEnabled()
+    with qtbot.waitSignal(view.override_requested, timeout=1000) as asked:
+        button.click()
+    assert asked.args[0]["attribute"] == "hub.r_BcB_B" and asked.args[0]["value"] == [0.0, 0.0, 0.25]
+    view.inspect("eclipse")
+    assert not button.isEnabled()
+
+
+def test_the_override_dialog_needs_a_value_that_reads_and_a_reason(qtbot):
+    """Save is off until the value reads and a reason is given, and the
+    line under the form says what is missing; the result is a value
+    override of the attribute. Started from an override, it shows its
+    value and reason and offers Remove override."""
+    from spacemissionstudio.gui.override_dialog import NO_REASON, OverrideValueDialog
+    from spacemissionstudio.schema.overrides import OverrideConfig
+
+    entry = {"module": "sat-1", "attribute": "hub.r_BcB_B", "value": [0.0, 0.0, 0.25], "source": "basilisk_default",
+             "unit": "m"}
+    dialog = OverrideValueDialog(entry)
+    qtbot.addWidget(dialog)
+    assert dialog.target_label.text() == "sat-1.hub.r_BcB_B" and dialog.built_label.text() == \
+        "[0.0, 0.0, 0.25] m (Basilisk default)"
+    assert dialog.remove_button is None and not dialog.save_button.isEnabled()
+    assert dialog.problem_label.text() == NO_REASON
+    dialog.value_edit.setText("0, 0")
+    dialog.reason_edit.setText("Centre of mass measured on the flight model")
+    assert not dialog.save_button.isEnabled() and "holds 3 numbers" in dialog.problem_label.text()
+    assert dialog.override() is None
+    dialog.value_edit.setText("0, 0.01, 0.3")
+    assert dialog.save_button.isEnabled() and dialog.problem_label.text() == ""
+    assert dialog.override() == OverrideConfig(kind="value", target="sat-1.hub.r_BcB_B", value=[0.0, 0.01, 0.3],
+                                               reason="Centre of mass measured on the flight model")
+    existing = OverrideConfig(kind="value", target="sat-1.hub.r_BcB_B", value=[0.0, 0.0, 0.3], reason="Measured")
+    again = OverrideValueDialog(dict(entry, source="override", value=[0.0, 0.0, 0.3]), existing)
+    qtbot.addWidget(again)
+    assert again.value_edit.text() == "[0.0, 0.0, 0.3]" and again.reason_edit.text() == "Measured"
+    assert again.remove_button is not None
+    again.remove_button.click()
+    assert again.removed and again.result() == again.DialogCode.Accepted
+
+
+def test_override_puts_the_value_in_the_scenario_and_undo_takes_it_back(window, qtbot, monkeypatch):
+    """The inspector's Override... (TR-R6-15) opens the dialog; Save puts
+    the value override in the scenario, which becomes modified, and the
+    scenario still validates; the dialog again starts from it, and Remove
+    override takes it out; Undo brings the last state back."""
+    from spacemissionstudio.gui.override_dialog import OverrideValueDialog
+
+    answers = []
+
+    def answer(dialog):
+        shown.append((dialog.value_edit.text(), dialog.reason_edit.text(), dialog.remove_button is not None))
+        value, reason, remove = answers[0]
+        if remove:
+            dialog.remove_button.click()
+            return 1
+        dialog.value_edit.setText(value)
+        dialog.reason_edit.setText(reason)
+        return 1
+
+    shown = []
+    monkeypatch.setattr(OverrideValueDialog, "exec", answer)
+    editor = window.scenario_editor
+    assert editor.overrides() == [] and not window._dirty
+    entry = {"module": "my-sat", "module_class": "Spacecraft", "attribute": "hub.r_BcB_B", "value": [0.0, 0.0, 0.0],
+             "source": "basilisk_default", "detail": "", "unit": "m"}
+    answers[:] = [("0 0 0.1", "Measured on the flight model", False)]
+    window.pipeline_view.override_requested.emit(entry)
+    assert [(o.kind, o.target, o.value, o.reason) for o in editor.overrides()] == [
+        ("value", "my-sat.hub.r_BcB_B", [0.0, 0.0, 0.1], "Measured on the flight model")]
+    assert window._dirty and editor.to_scenario().overrides[0].value == [0.0, 0.0, 0.1]
+    window._record_history()
+    answers[:] = [("0 0 0.2", "Measured again", False)]
+    window.pipeline_view.override_requested.emit(entry)
+    assert [o.value for o in editor.overrides()] == [[0.0, 0.0, 0.2]]
+    assert shown == [("[0.0, 0.0, 0.0]", "", False), ("[0.0, 0.0, 0.1]", "Measured on the flight model", True)]
+    window._record_history()
+    answers[:] = [("", "", True)]
+    window.pipeline_view.override_requested.emit(entry)
+    assert editor.overrides() == []
+    window._record_history()
+    window.on_undo()
+    assert [o.value for o in editor.overrides()] == [[0.0, 0.0, 0.2]]

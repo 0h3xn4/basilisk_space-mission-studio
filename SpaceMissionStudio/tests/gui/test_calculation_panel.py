@@ -544,3 +544,68 @@ def test_open_model_page_shows_the_page_in_help_at_its_anchor(window, qtbot):
     assert heading_slug(dialog.browser.textCursor().block().text()) == anchor
     assert not window.open_model_page("docs/models/no-such-page.md#x")
     dialog.close()
+
+
+def test_a_series_of_a_module_lists_its_defaults_with_override(panel, qtbot):
+    """TR-R6-16 (decision OV-21): with the run shown, a series' trace lists
+    the values of the module that made it that the scenario does not give
+    (the journal's last engine default, Basilisk default or override of
+    each attribute), each with where it came from; Override... is on the
+    rows of numbers and asks for the override of that journal entry. A
+    trace without that run shows none."""
+    from types import SimpleNamespace
+
+    from spacemissionstudio.engine import lineage
+    from spacemissionstudio.gui.calculation_panel import Explanation, default_entries
+
+    made = lineage.lineage_of("sat.battery_charge", units="W*hr")
+    tag = made.model_tag
+    journal = [
+        {"module": tag, "attribute": "storageCapacity", "value": 3600.0, "source": "field", "detail": "x", "unit": "J"},
+        {"module": tag, "attribute": "storedCharge_Init", "value": 0.0, "source": "engine_default",
+         "detail": "engine: full at the start", "unit": "J"},
+        {"module": tag, "attribute": "storedCharge_Init", "value": 100.0, "source": "engine_default",
+         "detail": "engine: the scenario's charge", "unit": "J"},
+        {"module": tag, "attribute": "nodePowerOutMsgs", "value": None, "source": "basilisk_default", "detail": "",
+         "unit": ""},
+        {"module": tag, "attribute": "faultCapacityRatio", "value": 0.5, "source": "override",
+         "detail": "overrides[0]: aged cells", "unit": ""},
+        {"module": "other", "attribute": "x", "value": 1.0, "source": "engine_default", "detail": "", "unit": ""}]
+    assert [e["attribute"] for e in default_entries(made, {"journal": journal})] == [
+        "storedCharge_Init", "nodePowerOutMsgs", "faultCapacityRatio"]
+    assert default_entries(made, {"journal": None}) == [] and default_entries(None, {"journal": journal}) == []
+    panel.explain(Explanation("Readout", [_v2_trace()], made))
+    assert panel.defaults_sheet.isHidden()  # no run shown
+    panel.set_run(SimpleNamespace(), SimpleNamespace(pipeline={"journal": journal}))
+    sheet = panel.defaults_sheet
+    assert not sheet.isHidden()
+    assert sheet.rows == [("storedCharge_Init", "100", "J"), ("nodePowerOutMsgs", "-", ""),
+                          ("faultCapacityRatio", "0.5", "")]
+    assert sheet.sources == ["Engine default: engine: the scenario's charge", "Basilisk default",
+                             "Override: overrides[0]: aged cells"]
+    assert sorted(panel.override_buttons) == ["faultCapacityRatio", "storedCharge_Init"]
+    with qtbot.waitSignal(panel.override_requested, timeout=1000) as asked:
+        panel.override_buttons["storedCharge_Init"].click()
+    assert asked.args[0]["value"] == 100.0 and asked.args[0]["module"] == tag
+    panel.set_run(None, None)
+    assert panel.defaults_sheet.isHidden()
+
+
+def test_override_from_the_trace_panel_opens_the_pipelines_dialog(window, monkeypatch):
+    """The panel's Override... (TR-R6-16) opens the same dialog as Run ›
+    Pipeline's and Save puts the value override in the scenario."""
+    from spacemissionstudio.gui.override_dialog import OverrideValueDialog
+
+    assert window.open_path(_TEMPLATE_18)
+
+    def answer(dialog):
+        dialog.value_edit.setText("50")
+        dialog.reason_edit.setText("half charged at the start")
+        return 1
+
+    monkeypatch.setattr(OverrideValueDialog, "exec", answer)
+    window.calculation_panel.override_requested.emit(
+        {"module": "sat_battery", "attribute": "storedCharge_Init", "value": 100.0, "source": "engine_default",
+         "detail": "", "unit": "J"})
+    assert [(o.target, o.value, o.reason) for o in window.scenario_editor.overrides()] == [
+        ("sat_battery.storedCharge_Init", 50.0, "half charged at the start")]

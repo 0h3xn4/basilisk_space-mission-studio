@@ -1345,6 +1345,34 @@ class ScenarioEditorWidget(QWidget):
         """The operations section as edited (a copy; None when the scenario has none)."""
         return copy.deepcopy(self._operations)
 
+    def overrides(self) -> list:
+        """The scenario's overrides as edited (copies; schema 19)."""
+        return [copy.deepcopy(override) for override in self._overrides]
+
+    def set_override(self, override) -> None:
+        """Puts ``override`` in the scenario's overrides, in place of the
+        one with the same target, else at the end (Run › Pipeline's
+        Override..., slice TR-R6-15)."""
+        self.flush_forms()
+        kept = next((index for index, old in enumerate(self._overrides) if old.target == override.target), None)
+        if kept is None:
+            self._overrides.append(copy.deepcopy(override))
+        else:
+            self._overrides[kept] = copy.deepcopy(override)
+        self.changed.emit()
+        self.revalidate()
+
+    def remove_override(self, target: str) -> bool:
+        """Removes the override of ``target``; True when there was one."""
+        self.flush_forms()
+        count = len(self._overrides)
+        self._overrides = [override for override in self._overrides if override.target != target]
+        if len(self._overrides) == count:
+            return False
+        self.changed.emit()
+        self.revalidate()
+        return True
+
     def has_operations(self) -> bool:
         return self._operations is not None
 

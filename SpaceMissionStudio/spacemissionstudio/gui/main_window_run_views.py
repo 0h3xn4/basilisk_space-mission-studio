@@ -32,6 +32,8 @@ from ..engine.findings import level as warning_level
 from ..engine.findings import results_affected
 from ..schema.scenario import Scenario
 from .feedback import show_toast
+from .override_dialog import OverrideValueDialog
+from .override_dialog import value_text as override_value_text
 from .run_history_view import HistoryEntry
 from .run_history_view import run_entry
 from .run_history_view import utc_text
@@ -319,3 +321,26 @@ class RunViewsMixin:
         reason = ("" if self._scenario_open and self.time_cursor.time_s is not None
                   else "No time cursor is set. Click a plot or the Timeline to set one.")
         self.commands.set_available("run.clear_cursor", reason)
+
+    def _override_value(self, entry: dict) -> None:
+        """Run › Pipeline's **Override...** (slice TR-R6-15, decision
+        OV-18): the dialog for the picked journal entry, starting from the
+        scenario's override of it when there is one; Save puts the value
+        override in the scenario (an edit: Undo takes it back), Remove
+        override takes it out."""
+        if not self._scenario_open:
+            show_toast(self, "Open a scenario to override a value in it.", kind="error")
+            return
+        target = f"{entry['module']}.{entry['attribute']}"
+        existing = next((o for o in self.scenario_editor.overrides() if o.target == target), None)
+        dialog = OverrideValueDialog(entry, existing, self)
+        if not dialog.exec():
+            return
+        if dialog.removed:
+            self.scenario_editor.remove_override(target)
+            show_toast(self, f"The override of {target} is removed. The next run uses the value as built.")
+            return
+        override = dialog.override()
+        if override is not None:
+            self.scenario_editor.set_override(override)
+            show_toast(self, f"{target} is overridden: the next run sets {override_value_text(override.value)}.")

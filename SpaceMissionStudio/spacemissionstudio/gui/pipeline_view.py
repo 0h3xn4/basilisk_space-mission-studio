@@ -83,6 +83,9 @@ value, unit and source, from the record's build journal; and its messages
 with their payloads and connections. A run of the app keeps the journal
 (decision TR-99); a Monte Carlo case and a segmented run over 100 days
 keep none, so there the inspector says where the parameters are.
+**Override...** under the parameters replaces the picked value that an
+engine default or Basilisk gives with a value override in the scenario,
+with a reason (slice TR-R6-15, :mod:`.override_dialog`).
 
 :func:`module_rows` gives the rows, :func:`lane_layout` the graph's
 layout, and :func:`module_facts`, :func:`parameter_rows` and
@@ -105,6 +108,7 @@ from PySide6.QtWidgets import (QApplication, QGraphicsItem, QGraphicsPathItem, Q
 from .. import output_provenance
 from ..engine import build_journal, pipeline_export
 from . import theme
+from . import override_dialog
 from .data_table import DataTable, LazyRows, Row
 from .theme import INSPECTOR_WIDTH, RADIUS, SPACE, set_role
 from .value_sheet import ValueSheet
@@ -683,17 +687,24 @@ def module_facts(module: dict) -> list[tuple[str, str, str]]:
             ("Flight software", "yes" if module["flight_software"] else "no", "")]
 
 
-def parameter_rows(record: dict, module: dict) -> list[tuple[str, ...]] | None:
-    """The module's parameters as built (:data:`PARAMETER_HEADERS`): each
-    entry of the record's build journal for the module's tag, in the
-    order the build recorded them. None when the record has no journal (a
-    Monte Carlo case or a segmented run: their builds keep none)."""
+def parameter_entries(record: dict, module: dict) -> list[dict] | None:
+    """The build journal's entries of the module's tag, in the order the
+    build recorded them; None when the record has no journal (a Monte
+    Carlo case or a segmented run: their builds keep none)."""
     journal = record.get("journal")
     if journal is None:
         return None
+    return [entry for entry in journal if entry["module"] == module["tag"]]
+
+
+def parameter_rows(record: dict, module: dict) -> list[tuple[str, ...]] | None:
+    """The module's parameters as built (:data:`PARAMETER_HEADERS`): each
+    of :func:`parameter_entries`, or None when the record has no journal."""
+    entries = parameter_entries(record, module)
+    if entries is None:
+        return None
     return [(entry["attribute"], value_text(entry["value"]), entry["unit"] or "",
-             SOURCE_TEXT.get(entry["source"], entry["source"]), entry["detail"] or "")
-            for entry in journal if entry["module"] == module["tag"]]
+             SOURCE_TEXT.get(entry["source"], entry["source"]), entry["detail"] or "") for entry in entries]
 
 
 def _joined(ends: list[str]) -> str:
@@ -748,10 +759,14 @@ class ModuleInspector(QWidget):
     its parameters as built with the source of each (from the build
     journal) and its messages with their connections.
     ``model_page_requested(str)``: Open model page, with
-    ``"docs/models/<page>.md#<anchor>"``; ``closed``: Close."""
+    ``"docs/models/<page>.md#<anchor>"``; ``closed``: Close;
+    ``override_requested(dict)``: **Override...** on the picked parameter,
+    with its journal entry (slice TR-R6-15: offered where
+    :func:`override_dialog.offer` allows it)."""
 
     model_page_requested = Signal(str)
     closed = Signal()
+    override_requested = Signal(dict)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -785,7 +800,16 @@ class ModuleInspector(QWidget):
         column.addWidget(self.parameters_title)
         self.parameters = DataTable(NO_JOURNAL)
         self.parameters.empty_label.setWordWrap(True)
+        self.parameters.set_single_pick()
+        self.parameters.row_chosen.connect(self._offer_override)
         column.addWidget(self.parameters, 2)
+        self._entries: list[dict] = []  # the journal entries of the parameter rows, in their order
+        self.override_button = set_role(QPushButton("Override..."), variant="ghost")
+        self.override_button.setToolTip("Replace the picked value in the scenario, with a reason: every run then "
+                                        "sets it after the build")
+        self.override_button.clicked.connect(self._request_override)
+        set_off_reason(self.override_button, False, override_dialog.PICK_FIRST)
+        column.addWidget(self.override_button, 0, Qt.AlignmentFlag.AlignLeft)
         self.messages_title = set_role(QLabel("Messages"), role="heading")
         column.addWidget(self.messages_title)
         self.messages = DataTable("This module has no messages.")
@@ -799,6 +823,8 @@ class ModuleInspector(QWidget):
         set_off_reason(self.model_page_button, model_page_of(module) is not None, NO_MODEL_PAGE)
         self.facts.update_values(module_facts(module))  # the same nine rows: only their values change
         parameters = parameter_rows(record, module)
+        self._entries = parameter_entries(record, module) or []
+        set_off_reason(self.override_button, False, override_dialog.PICK_FIRST)
         if parameters:
             self.parameters.set_table(PARAMETER_HEADERS, [Row(cells, tooltips={1: cells[1], 4: cells[4]})
                                                          for cells in parameters], stretch=4, code=(0,))
@@ -811,6 +837,23 @@ class ModuleInspector(QWidget):
                                     stretch=3, code=(1, 2))
         else:
             self.messages.clear()
+
+    def _offer_override(self, row: int) -> None:
+        """Override... is on for the picked row when its value can be
+        overridden; off, its tooltip says why."""
+        reason = override_dialog.offer(self._entries[row]) if 0 <= row < len(self._entries) else \
+            override_dialog.PICK_FIRST
+        set_off_reason(self.override_button, not reason, reason)
+
+    def picked_entry(self) -> dict | None:
+        """The journal entry of the picked parameter row, or None."""
+        row = self.parameters.chosen_row()
+        return self._entries[row] if row is not None and 0 <= row < len(self._entries) else None
+
+    def _request_override(self) -> None:
+        entry = self.picked_entry()
+        if entry is not None and not override_dialog.offer(entry):
+            self.override_requested.emit(dict(entry))
 
     def _open_model_page(self) -> None:
         page = model_page_of(self.module) if self.module is not None else None
@@ -829,7 +872,9 @@ class PipelineView(QWidget):
     "All spacecraft" up to :data:`ALL_LIMIT` modules, else one spacecraft
     at a time with the shared modules. A module chosen in the table or the
     graph shows in :attr:`inspector` beside them (slice TR-R2-16);
-    ``model_page_requested(str)``: its Open model page.
+    ``model_page_requested(str)``: its Open model page;
+    ``override_requested(dict)``: its Override... (slice TR-R6-15), with
+    the journal entry.
 
     Before a run (slice TR-R2-17, decision TR-106): while the page shows
     and :meth:`hold` is off (no run going), a scenario (:meth:`set_scenario`)
@@ -840,6 +885,7 @@ class PipelineView(QWidget):
 
     run_requested = Signal()
     model_page_requested = Signal(str)
+    override_requested = Signal(dict)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -913,6 +959,7 @@ class PipelineView(QWidget):
         self.splitter.addWidget(views)
         self.inspector = ModuleInspector()
         self.inspector.model_page_requested.connect(self.model_page_requested)
+        self.inspector.override_requested.connect(self.override_requested)  # Override... (TR-R6-15)
         self.inspector.closed.connect(self.close_inspector)
         self.inspector_area = ScrollBody(self.inspector)
         self.inspector_area.setMinimumWidth(INSPECTOR_WIDTH)

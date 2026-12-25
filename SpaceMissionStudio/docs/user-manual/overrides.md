@@ -4,9 +4,10 @@ Replace a part of the simulation that the scenario builds, on purpose
 and with a reason. An override can set a module's value, drive a message
 from a file, or put a plugin's function in place of a module.
 
-Today you write the overrides in the scenario file, for example on the
-JSON page (**Scenario › JSON**). Run › Pipeline names every module,
-attribute and message that an override can use.
+Run › Pipeline names every module, attribute and message that an
+override can use. Its **Override...** sets a value that the engine or
+Basilisk gives. You write the other overrides in the scenario file, for
+example on the JSON page (**Scenario › JSON**).
 
 ## The overrides section
 
@@ -41,6 +42,25 @@ A value override sets an attribute of a module, for example the gain
 `K` of `sat-1_mrpFeedback`. The attribute must hold a number, or a list
 of numbers. Give a list as long as the attribute. The build reads the
 value back after it sets it.
+
+### Override a value in Run › Pipeline
+
+1. Open **Run › Pipeline** and choose the module.
+2. In **Parameters as built**, click the value. The source must be an
+   engine default, a Basilisk default or an override.
+3. Click **Override...**.
+4. Type the new value and the reason, then click **Save override**.
+
+Give a list as its numbers in order, for example `0, 0, 0.3`. The
+scenario becomes modified, and **Undo** takes the override back. The
+page builds the scenario again and shows the value as an override.
+Choose an override and click **Override...** to change it or to remove
+it. A value from a scenario field or parameter is changed in its form.
+
+The Trace panel shows the same values for a series of the run shown.
+Under **How the series was made**, **Values the scenario does not give**
+lists the values of the module that made the series. Click
+**Override...** on a value to open the same dialog.
 
 ## Drive a message from a file
 
