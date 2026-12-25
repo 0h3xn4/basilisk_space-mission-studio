@@ -28,8 +28,8 @@ it builds Basilisk's facet effectors as before.
   changes each template's saved text and `scenario_sha256`
   (`tests/data/scenario_hashes.json` is recorded again, 100 values).
 - Nothing shades a lone box (template 07 with only its bus). There the
-  drag and the pressure equal those of Basilisk's facet effectors to
-  within 1 % over 600 s.
+  pressure equals that of Basilisk's facet effector to 1e-6. The drag
+  equals it to 0.1 % over 600 s.
 - Template 23 with `facet_shadowing`, flown for 3000 s: the bus and
   wings shade 7.5 % of the area toward the flow (at most 21 %).
   They shade 0.4 % of the area toward the Sun (at most 12 %). The position

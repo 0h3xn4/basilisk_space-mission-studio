@@ -57,6 +57,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .. import constants
+
 #: Directions in the lit-fraction table (decision FS-3).
 DIRECTIONS = 400
 #: Ray samples per facet (decision FS-3).
@@ -68,10 +70,15 @@ NEAREST = 3
 #: effectors (100).
 PRIORITY = 100
 
-# Basilisk's astroConstants (facetSRPDynamicEffector uses the same three).
-SOLAR_FLUX_EARTH = 1372.5398  # [W/m^2]
-SPEED_LIGHT = 299792458.0  # [m/s]
-AU_M = 149597870693.0  # [m]
+# What facetSRPDynamicEffector of the qualified Basilisk (bsk 2.12.0 from PyPI)
+# is compiled with: 1368 W/m^2 at 1 AU, measured from the effector
+# (tests/test_facet_shadowing.py), though its Python astroConstants and the
+# C header in this repository say 1361 (constants.SOLAR_FLUX_1AU_W_M2;
+# decision FS-5). The shadowed pressure uses the run's value, so that with
+# nothing to shade it equals Basilisk's.
+SOLAR_FLUX_EARTH = 1368.0  # [W/m^2] at 1 AU
+SPEED_LIGHT = constants.SPEED_OF_LIGHT_M_S  # [m/s]
+AU_M = constants.ASTRONOMICAL_UNIT_M  # [m]
 
 
 class ShadowingError(ValueError):

@@ -24,11 +24,15 @@ environment group. Only the idea comes from 42; no 42 code was used.
   misses, is left out.
 - **FS-5 Basilisk's equations.** The pressure and the drag on each facet
   are those of Basilisk's facet effectors, with the area times its lit
-  part. The eclipse factor scales the pressure as in Basilisk.
+  part. The eclipse factor scales the pressure as in Basilisk. The
+  solar flux is the 1368 W/m^2 that Basilisk's facet effector is
+  compiled with in bsk 2.12.0, measured by a test. Its Python constants
+  and the C header in this repository say 1361 W/m^2.
 - **FS-6 The force is held over a step.** The module runs once in each
   dynamics step, from the state at its start. Basilisk's effectors run in
-  every integrator stage. With nothing to shade, the forces match
-  Basilisk's to within 1 % over 600 s (template 07, bus only).
+  every integrator stage. Template 07 with only its bus has nothing to
+  shade. There, over 600 s, the pressure matches Basilisk's to 1e-6 and
+  the drag to 0.1 %, each against Basilisk's value of the step before.
 - **FS-7 Facets match faces by name.** A facet named `part: face`, as the
   model's facets are, is shaded by the other parts. A facet with another
   name is never shaded, and the run warns

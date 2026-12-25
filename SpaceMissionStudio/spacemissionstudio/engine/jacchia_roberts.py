@@ -63,10 +63,12 @@ import math
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
+from ..constants import STANDARD_GRAVITY_M_S2
+
 # Constants of the model, as GMAT has them (JacchiaRobertsAtmosphere.cpp).
 RHO_ZERO = 3.46e-9  # [g/cm^3] density at 90 km
 TZERO = 183.0  # [K] temperature at 90 km
-G_ZERO = 9.80665  # [m/s^2] as GMAT (tuned with AVOGADRO, see GMAT's constructor)
+G_ZERO = STANDARD_GRAVITY_M_S2  # [m/s^2] 9.80665, as GMAT (tuned with AVOGADRO, see GMAT's constructor)
 GAS_CON = 8.31432  # [J/(K mol)]
 AVOGADRO = 6.022045e23
 CON_C = (-89284375.0, 3542400.0, -52687.5, 340.5, -0.8)

@@ -74,6 +74,38 @@ def test_lit_plates_give_basilisks_srp_force():
     assert torque == pytest.approx(np.cross([0.0, 1.0, 0.0], force), rel=1e-12)
 
 
+def test_the_solar_flux_is_the_one_basilisks_facet_effector_uses():
+    """A 1 m^2 black plate facing the Sun at 1 AU: Basilisk's facet effector
+    and the shadowed module push it with the same force."""
+    pytest.importorskip("Basilisk")
+    from Basilisk.architecture import messaging
+    from Basilisk.simulation import facetSRPDynamicEffector, spacecraft
+    from Basilisk.utilities import SimulationBaseClass, macros
+
+    sim = SimulationBaseClass.SimBaseClass()
+    sim.CreateNewProcess("process").addTask(sim.CreateNewTask("task", macros.sec2nano(1.0)))
+    hub = spacecraft.Spacecraft()
+    sun = messaging.SpicePlanetStateMsgPayload()
+    sun.PositionVector = [fs.AU_M, 0.0, 0.0]
+    sun_msg = messaging.SpicePlanetStateMsg().write(sun)
+    effector = facetSRPDynamicEffector.FacetSRPDynamicEffector()
+    effector.setNumFacets(1)
+    effector.setNumArticulatedFacets(0)
+    effector.addFacet(1.0, np.eye(3), [1.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], 0.0, 0.0)
+    effector.sunInMsg.subscribeTo(sun_msg)
+    hub.addDynamicEffector(effector)
+    sim.AddModelToTask("task", hub)
+    sim.AddModelToTask("task", effector)
+    sim.InitializeSimulation()
+    sim.ConfigureStopTime(macros.sec2nano(1.0))
+    sim.ExecuteSimulation()
+    plate = fs.facet_arrays([_plate("p", [1.0, 0.0, 0.0])])
+    plate.specular[:] = 0.0
+    plate.diffuse[:] = 0.0
+    force, _ = fs.srp_force_torque(plate, np.ones(1), [fs.AU_M, 0.0, 0.0])
+    assert force == pytest.approx(np.ravel(effector.forceExternal_B), rel=1e-12)
+
+
 def test_lit_fraction_scales_srp_and_drag():
     """A facet half shaded pushes with half the force of the same facet lit."""
     facets = fs.facet_arrays([_plate("p", [0.6, 0.8, 0.0])])
@@ -197,7 +229,7 @@ def test_with_nothing_to_shade_the_run_matches_basilisks_facet_effectors():
     for kind in ("aero", "srp"):
         scale = float(np.max(np.linalg.norm(off[kind], axis=1)))
         assert scale > 0.0, kind
-        assert np.max(np.linalg.norm(on[kind][2:] - off[kind][1:-1], axis=1)) < 1.0e-2 * scale, kind
+        assert np.max(np.linalg.norm(on[kind][2:] - off[kind][1:-1], axis=1)) < 3.0e-3 * scale, kind
 
 
 def test_the_model_shades_the_forces_of_template_23():
