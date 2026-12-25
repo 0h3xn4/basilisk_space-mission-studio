@@ -682,3 +682,41 @@ def test_a_changed_sun_sensor_configuration_or_tank_is_a_difference():
     assert line in text
     report = _check(text.replace(line, "sat_1_fuel_tank_model.propMassInit = 1.0", 1), path.parent)
     assert any(d.startswith("sat-1_thrusters fuelMass:") for d in report.differences), report.differences
+
+
+# -- TR-R3-13: SpaceMissionStudio's own modules ------------------------------------
+
+
+@pytest.mark.parametrize("name, calls", [
+    ("18_leo_station_keeping", ["orbit_maintenance.build_station_keeping(", "eclipse_out_msg=eclipse.eclipseOutMsgs[0],"]),
+    ("05_formation_flying_phasing", ["orbit_maintenance.build_phasing_keeping(",
+                                     "chief_station_keeping_controller=chief_1_station_keeping,"]),
+    ("24_formation_mean_element_control", ["formation_control.build_formation_control(", "j2=orbitalMotion.J2_EARTH,"]),
+    ("29_roe_formation_helix", ["roe_formation.build_roe_formation("]),
+    ("03_geo_station_keeping", ["geo_station_keeping.build_geo_station_keeping("]),
+    ("40_continuous_low_thrust", ["orbit_maintenance.build_constant_thrust("]),
+    ("19_sun_pointing_comms_link", ["fsw.build_comms_pointing(", "geodetic_access.build("]),
+    ("32_smallsat_design_checks", ["disturbance_recorder.DisturbanceRecorder("]),
+    ("36_constellation_operations", ["data_handling.build_link_gate(",
+                                     "script_calls.station_latitudes(scenario, earth_body.radEquator),"]),
+])
+def test_spacemissionstudio_modules_are_built_by_the_apps_builders_and_match(name, calls):
+    """SpaceMissionStudio's own modules come from the app's builders with
+    the scenario's objects and the script's modules, where the app calls
+    them; their values and the modules they make match the app's build."""
+    path = next(api.template(name).parent.glob(name[:3] + "*.json"))
+    text = se.export(load_scenario(path), path.parent, path.name)
+    for call in calls:
+        assert call in text, call
+    report = _check(text, path.parent)
+    assert report.ok, report.differences
+
+
+def test_a_module_the_calls_do_not_make_is_named_in_the_check():
+    """A module in a task that the calls do not make yet is named in the
+    check's summary, with or without journal entries."""
+    path = api.template("30_mars_optical_navigation")
+    report = _check(se.export(load_scenario(path), path.parent, path.name), path.parent)
+    assert report.ok, report.differences
+    assert "probe-1OpNavCamera" in report.modules_not_shown
+    assert "Not shown: " in report.summary and "probe-1OpNavCamera" in report.summary

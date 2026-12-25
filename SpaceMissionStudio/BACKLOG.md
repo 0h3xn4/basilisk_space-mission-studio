@@ -14,13 +14,6 @@ of the owner. A slice runs only when each slice in its "After:" is in
 
 About 170 hours. The script shows the Basilisk calls (TR-2), reproduces the run within 1e-6 (TR-3), and refuses custom code outside its marked blocks (TR-5).
 
-- **TR-R3-13: SpaceMissionStudio's own modules.** About 8 hours. After:
-  TR-R3-12. Goal: Orbit and formation control and the other Python
-  `SysModel`s, imported from `spacemissionstudio.engine`. Files:
-  `engine/script_export.py`. Tests: `tests/test_script_export.py`. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated.
-
 - **TR-R3-14: Recording and results.** About 8 hours. After: TR-R3-13.
   Goal: Recorders at the recording interval; the post-processing calls
   that make the series; the output folder. Files:
@@ -870,6 +863,14 @@ owner has answered the plan's open questions.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **TR-R3-13: SpaceMissionStudio's own modules.** Done on
+  `claude/project-thread-fo118a` (2026-12-20, decision TR-128). Orbit,
+  GEO and phasing keeping, the formation laws and ROE formations,
+  constant thrust, geodetic access, the comms pointing arbiter, the
+  downlink gate and the disturbance recorder through the app's builders.
+  Data handling and optical and landmark navigation make recorders and
+  come with TR-R3-14. Tests: `tests/test_script_export.py`.
 
 - **TR-R3-10: Basilisk calls: sensors and actuators.** Done on
   `claude/project-thread-fo118a` (2026-12-20, decisions TR-125 and

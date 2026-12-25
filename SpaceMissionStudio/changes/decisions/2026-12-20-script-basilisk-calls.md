@@ -120,3 +120,18 @@
   `getFaultState`) are read with it; a tank model's values are compared
   through the thrusters' propellant mass; albedo's map and instruments
   have no read-back.
+- **Decision TR-128: SpaceMissionStudio's own modules come from the
+  app's builders.** The calls make an SMS module (orbit and formation
+  control, access on the geodetic elevation, the comms pointing arbiter,
+  the downlink gate, the disturbance recorder) by calling the builder
+  that `engine.service` calls, with the scenario's objects and the
+  script's modules and messages, where the first module the builder
+  makes is in its task, so the order in each task is the app's. The
+  modules the builder makes too (a thruster, a formation law and its
+  navigation) are named by the builder's module. Their values are
+  compared. An input that a shared module adds (an eclipse output for
+  each spacecraft) is written as soon as its modules are made, in the
+  order of the build, so a builder finds the output it reads. The check
+  names each module in a task that the calls do not make yet (data
+  handling, optical and landmark navigation, with their recorders:
+  TR-R3-14).

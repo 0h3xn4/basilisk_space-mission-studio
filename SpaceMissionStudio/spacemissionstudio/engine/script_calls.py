@@ -321,6 +321,8 @@ class _Writer:
         self.factories: dict[tuple[str, str], str] = {}  # (spacecraft tag, factory class) -> its name
         self.kept: list[str] = []  # factories and stand-alone messages that must live as long as the build
         self.payload_inputs: list[tuple[str, str]] = []  # (tag, input) whose payload the check compares
+        self.group_of: dict[str, tuple] = {}  # tag of a module an SMS builder makes -> (its leader, task)
+        self.tried: set[str] = set()  # leaders whose builder the calls tried
         self.classes = {model.tag: model.class_name for process in processes for task in process.tasks
                         for model in task.models}
         self.shown: set[int] = set()  # id() of each entry the calls show
@@ -395,13 +397,24 @@ class _Writer:
         self.emit("sim = SimulationBaseClass.SimBaseClass()")
         self._processes()
         self._gravity()
+        _builder_groups(self)
         for process in self.processes:
             for task in process.tasks:
                 for model in task.models:
                     if model.tag in self.modules:
                         continue
+                    leader = self.group_of.get(model.tag)
+                    if leader is not None and leader[0].tag not in self.tried:
+                        self.tried.add(leader[0].tag)
+                        _SMS_BUILDERS[leader[0].class_name][0](self, *leader)
+                        _flush_adds(self)
+                        if model.tag in self.modules:
+                            continue
+                    if model.class_name in _SMS_BUILDERS:
+                        continue
                     writer = _MODULE_WRITERS.get(model.class_name, _generic)
                     writer(self, model, task)
+                    _flush_adds(self)
         _hinged_arrays(self)
         _messages(self)
         return self._head() + self.body + self._tail()
@@ -614,6 +627,8 @@ def _spice(writer: _Writer, model: Model, task: Task) -> None:
                 writer.show(entry, read=False)
         if "planetFrames" in entries:
             writer.show(entries["planetFrames"])
+    elif "planetFrames" in entries:
+        writer.show(entries["planetFrames"])  # the factory's IAU frames: compared
     zero = entries.get("zeroBase")
     if zero is not None:
         writer.assign(name, zero)
@@ -740,7 +755,7 @@ def _plain(writer: _Writer, name: str, tag: str, skip: tuple[str, ...] = ()) -> 
             if _readable(entry):
                 writer.show(entry)
             elif _plain_value(entry.value):  # a default set by a method: shown, read where a getter gives it
-                writer.show(entry, read=attribute in _GETTERS)
+                writer.show(entry, read=attribute in _GETTERS or (entry.module_class, attribute) in _GETTERS)
             continue
         if _is_link(entry) or "[" in attribute or not _readable(entry):
             continue
@@ -962,70 +977,110 @@ def unit_vector(values) -> list[float]:
     return _unit_vector(values)
 
 
+def _add_kind(writer: _Writer, entry):
+    """``(kind, match)`` of a journal entry for the messages part: "add"
+    (a call that adds an input), "config", "subscribe", or ``None``."""
+    if entry.module.startswith(_GRAVITY_PREFIX):
+        return None, None
+    if _MESSAGE_METHODS.get((entry.module_class, entry.attribute)) is not None:
+        return "add", None
+    if isinstance(entry.value, str) and entry.attribute.endswith("Msg") and (
+            _STAND_ALONE.match(entry.value) or _FACTORY_MESSAGE.match(entry.value)):
+        return "config", None
+    if not _is_link(entry) and entry.attribute != "addPlanetToModel":
+        return None, None
+    match = re.match(r"^(\w+)\[(?:i|\d+)\]$", entry.attribute)
+    if match or isinstance(entry.value, list) or entry.attribute == "addPlanetToModel":
+        return "add", match
+    return "subscribe", None
+
+
+def _add_lines(writer: _Writer, entry, target: str, match) -> list[str] | None:
+    """The lines of an add call; ``[]`` when there is nothing to write;
+    ``None`` while a module it needs is not made yet."""
+    method = _MESSAGE_METHODS.get((entry.module_class, entry.attribute))
+    if method is not None:
+        values = entry.value if isinstance(entry.value, list) else [entry.value]
+        sources = [_source(writer, item) for item in values]
+        if any(source is None for source in sources):
+            return None
+        return [_line(f"{target}.{method}({source})", entry.detail if k == 0 else "")
+                for k, source in enumerate(sources)]
+    if entry.attribute == "addPlanetToModel":
+        return []  # the planetInMsgs entry of the same module gives the messages
+    if match:
+        method = _ADD_METHODS.get(match.group(1))
+        if method is None:
+            return []
+        source = _source(writer, entry.value)
+        if source is None:
+            return None
+        if match.group(1) in ("scStateInMsgs", "positionInMsgs") and entry.value.endswith(".scStateOutMsg"):
+            spacecraft_tag = entry.value.rsplit(".", 1)[0]
+            if spacecraft_tag in writer.spacecraft_tags and entry.module_class in _ENVIRONMENT_READERS:
+                mid = f"midStepState_{spacecraft_tag}"
+                if mid in writer.classes and mid not in writer.modules:
+                    return None  # the mid-step copy comes later
+                source = _environment_state(writer, spacecraft_tag)
+        return [_line(f"{target}.{method}({source})", entry.detail)]
+    sources = [_source(writer, item) for item in entry.value]
+    if any(source is None for source in sources):
+        return None
+    if entry.attribute == "planetInMsgs":
+        return [_line(f"{target}.addPlanetToModel({source})") for source in sources]
+    if len(sources) > 3 and all(source.endswith(f"[{k}]") and source[:-len(f"[{k}]")] == sources[0][:-3]
+                                for k, source in enumerate(sources)):
+        return [_line(f"for k in range({len(sources)}):", entry.detail),
+                _line(f"    {target}.{entry.attribute}[k].subscribeTo({sources[0][:-3]}[k])")]
+    return [_line(f"{target}.{entry.attribute}[{k}].subscribeTo({source})") for k, source in enumerate(sources)]
+
+
+def _flush_adds(writer: _Writer, final: bool = False) -> None:
+    """Write each add call whose modules are made, in the order of the
+    build for each module that it fills (the index of an output, such as
+    ``eclipseOutMsgs[k]``, is the order of the adds), so that an SMS
+    builder later in the calls finds the outputs. ``final``: the rest,
+    where they can be written, at the end of the calls."""
+    blocked: set[str] = set()
+    lines = []
+    for entry in writer.entries:
+        if id(entry) in writer.shown or entry.module in blocked:
+            continue
+        kind, match = _add_kind(writer, entry)
+        if kind != "add":
+            continue
+        target = writer.modules.get(entry.module)
+        if target is None:
+            blocked.add(entry.module)
+            continue
+        found = _add_lines(writer, entry, target, match)
+        if found is None:
+            if not final:
+                blocked.add(entry.module)
+            continue
+        lines += found
+        writer.show(entry, read=False)
+    if lines:
+        writer.body.append(_line("# the inputs added to the modules above, in the order of the build"))
+        writer.body += lines
+
+
 def _messages(writer: _Writer) -> None:
     """The messages between the modules of the calls, from the journal:
-    first each call that adds an input (a spacecraft or a planet given to
-    a shared module), in the order of the build, then each subscription."""
-    adds, subscriptions, configs = [], [], []
+    the adds not written yet, then each subscription and each
+    configuration message."""
+    _flush_adds(writer, final=True)
+    subscriptions, configs = [], []
     for entry in writer.entries:
         target = writer.modules.get(entry.module)
-        if target is None or entry.module.startswith(_GRAVITY_PREFIX) or id(entry) in writer.shown:
+        if target is None or id(entry) in writer.shown:
             continue
-        method = _MESSAGE_METHODS.get((entry.module_class, entry.attribute))
-        if method is not None:
-            adds.append((entry, target, None))
-            continue
-        if isinstance(entry.value, str) and entry.attribute.endswith("Msg") and (
-                _STAND_ALONE.match(entry.value) or _FACTORY_MESSAGE.match(entry.value)):
+        kind, _ = _add_kind(writer, entry)
+        if kind == "config":
             configs.append((entry, target))
-            continue
-        if not _is_link(entry) and entry.attribute != "addPlanetToModel":
-            continue
-        match = re.match(r"^(\w+)\[(?:i|\d+)\]$", entry.attribute)
-        if match or isinstance(entry.value, list) or entry.attribute == "addPlanetToModel":
-            adds.append((entry, target, match))
-        else:
+        elif kind == "subscribe":
             subscriptions.append((entry, target))
     lines = []
-    for entry, target, match in adds:
-        method = _MESSAGE_METHODS.get((entry.module_class, entry.attribute))
-        if method is not None:
-            values = entry.value if isinstance(entry.value, list) else [entry.value]
-            sources = [_source(writer, item) for item in values]
-            if any(source is None for source in sources):
-                continue
-            lines += [_line(f"{target}.{method}({source})", entry.detail if k == 0 else "")
-                      for k, source in enumerate(sources)]
-            writer.show(entry, read=False)
-            continue
-        if entry.attribute == "addPlanetToModel":
-            writer.show(entry, read=False)  # the planetInMsgs entry of the same module gives the messages
-            continue
-        if match:
-            method = _ADD_METHODS.get(match.group(1))
-            source = _source(writer, entry.value)
-            if method is None or source is None:
-                continue
-            if match.group(1) in ("scStateInMsgs", "positionInMsgs") and entry.value.endswith(".scStateOutMsg"):
-                spacecraft_tag = entry.value.rsplit(".", 1)[0]
-                if spacecraft_tag in writer.spacecraft_tags and entry.module_class in _ENVIRONMENT_READERS:
-                    source = _environment_state(writer, spacecraft_tag)
-            lines.append(_line(f"{target}.{method}({source})", entry.detail))
-            writer.show(entry, read=False)
-        else:
-            sources = [_source(writer, item) for item in entry.value]
-            if any(source is None for source in sources):
-                continue
-            if entry.attribute == "planetInMsgs":
-                lines += [_line(f"{target}.addPlanetToModel({source})") for source in sources]
-            elif len(sources) > 3 and all(source.endswith(f"[{k}]") and source[:-len(f"[{k}]")] ==
-                                          sources[0][:-3] for k, source in enumerate(sources)):
-                lines.append(_line(f"for k in range({len(sources)}):", entry.detail))
-                lines.append(_line(f"    {target}.{entry.attribute}[k].subscribeTo({sources[0][:-3]}[k])"))
-            else:
-                lines += [_line(f"{target}.{entry.attribute}[{k}].subscribeTo({source})")
-                          for k, source in enumerate(sources)]
-            writer.show(entry, read=False)
     for entry, target in subscriptions:
         source = _source(writer, entry.value)
         if source is None:
@@ -1423,6 +1478,367 @@ def _hinged_arrays(writer: _Writer) -> None:
         writer.show_all(tag, skip=tuple(attribute for attribute, entry in entries.items() if _is_link(entry)))
 
 
+# -- TR-R3-13: SpaceMissionStudio's own modules -------------------------------
+
+
+def _builder_groups(writer: _Writer) -> None:
+    """Each module that an SMS builder makes with its leader (the SMS
+    module whose builder the calls call), so the builder is called where
+    the first of them is in its task, as in the app's build."""
+    for process in writer.processes:
+        for task in process.tasks:
+            for model in task.models:
+                builder = _SMS_BUILDERS.get(model.class_name)
+                if builder is None:
+                    continue
+                writer.group_of.setdefault(model.tag, (model, task))
+                for sub in builder[1](writer, model):
+                    writer.group_of.setdefault(sub, (model, task))
+
+
+def _builder_call(writer: _Writer, model: Model, call: str, arguments: list[str], comment: str = "") -> str:
+    """``name = call(arguments)``, the builder's module registered under
+    its tag and each module it makes (its class's ``made``: tag -> the
+    leader's attribute); all their journal entries shown (read where they
+    are plain values, the builder makes the messages)."""
+    name = identifier(model.tag, writer.taken)
+    writer.modules[model.tag] = name
+    writer.needs_scenario = True
+    package, _, module = model.module.rpartition(".")
+    builder_module, _, _ = call.partition(".")
+    writer.imports.add(f"from spacemissionstudio.engine import {builder_module}")
+    writer.body.append("")
+    if comment:
+        writer.emit(f"# {comment}")
+    writer.emit(f"{name} = {call}(")
+    for argument in arguments:
+        writer.emit(f"    {argument},")
+    writer.emit(")")
+    entries = writer.by_module.get(model.tag, {})
+    thinner = entries.get("logThinner.intervalS")
+    if thinner is not None and thinner.detail.startswith("sim_settings.record_interval_s"):
+        writer.assign(name, thinner)  # engine.service: every controller's log, after the builders
+    made = _SMS_BUILDERS[model.class_name][1](writer, model)
+    for sub, member in made.items():
+        writer.modules[sub] = f"{name}.{member}"
+        writer.show_all(sub, unread=tuple(a for a, e in writer.by_module.get(sub, {}).items()
+                                          if not _readable(e) or _is_link(e)))
+    writer.show_all(model.tag, unread=tuple(attribute for attribute, entry in entries.items()
+                                            if not _plain_value(entry.value) or _is_link(entry)
+                                            or attribute.endswith(("Msg", "MsgA", "MsgB"))
+                                            or (isinstance(entry.value, str) and (
+                                                entry.value in made or entry.value.split(".")[0] in writer.modules))))
+    return name
+
+
+def _sms_index(writer: _Writer, model: Model) -> int | None:
+    """The index of the spacecraft of an SMS module, from its journal."""
+    index = _spacecraft_index(writer.by_module.get(model.tag, {}))
+    return index if index in writer.spacecraft_by_index else None
+
+
+def _link(writer: _Writer, model: Model, attribute: str) -> str:
+    """The code of the message the journal names at ``attribute``, or
+    ``None`` (the text) when the module has no such entry."""
+    entry = writer.by_module.get(model.tag, {}).get(attribute)
+    if entry is None:
+        return "None"
+    source = _source(writer, entry.value)
+    if source is None:
+        raise CallsUnavailable(f"{model.tag} {attribute}: {entry.value} is not in the calls")
+    return source
+
+
+def _station_keeping(writer: _Writer, model: Model, task: Task) -> None:
+    """``orbit_maintenance.build_station_keeping``: the controller and its thruster."""
+    index = _sms_index(writer, model)
+    if index is None:
+        return
+    try:
+        eclipse = _link(writer, model, "eclipseInMsg")
+    except CallsUnavailable:
+        return
+    central = writer.central_body()
+    craft = f"scenario.spacecraft[{index}]"
+    _builder_call(writer, model, "orbit_maintenance.build_station_keeping", [
+        "sim", _text(task.name), f"{craft}.name", writer.spacecraft_by_index[index], f"{central}.mu",
+        f"{central}.radEquator", f"{craft}.dry_mass_kg", f"{craft}.station_keeping",
+        f"eclipse_out_msg={eclipse}", "scenario=scenario", f"sc_index={index}"],
+        f"spacecraft[{index}].station_keeping: SpaceMissionStudio's controller and its thruster")
+
+
+def _constant_thrust(writer: _Writer, model: Model, task: Task) -> None:
+    """``orbit_maintenance.build_constant_thrust``: the controller and its thruster."""
+    index = _sms_index(writer, model)
+    if index is None:
+        return
+    craft = f"scenario.spacecraft[{index}]"
+    _builder_call(writer, model, "orbit_maintenance.build_constant_thrust", [
+        "sim", _text(task.name), f"{craft}.name", writer.spacecraft_by_index[index], f"{craft}.dry_mass_kg",
+        f"{craft}.constant_thrust", f"sc_index={index}"],
+        f"spacecraft[{index}].constant_thrust: SpaceMissionStudio's controller and its thruster")
+
+
+def _geo_station_keeping(writer: _Writer, model: Model, task: Task) -> None:
+    """``geo_station_keeping.build_geo_station_keeping``: the controller and its thruster."""
+    index = _sms_index(writer, model)
+    if index is None:
+        return
+    try:
+        planet = _link(writer, model, "planetStateInMsg")
+    except CallsUnavailable:
+        return
+    central = writer.central_body()
+    craft = f"scenario.spacecraft[{index}]"
+    _builder_call(writer, model, "geo_station_keeping.build_geo_station_keeping", [
+        "sim", _text(task.name), f"{craft}.name", writer.spacecraft_by_index[index], f"{central}.mu",
+        f"{central}.radEquator", f"{craft}.dry_mass_kg", f"{craft}.geo_station_keeping", planet,
+        "scenario=scenario", f"sc_index={index}"],
+        f"spacecraft[{index}].geo_station_keeping: SpaceMissionStudio's controller and its thruster")
+
+
+def _chief_index(writer: _Writer, model: Model, attribute: str = "scStateInMsgA") -> int | None:
+    """The index of the chief of a formation controller: the spacecraft
+    whose state its ``scStateInMsgA`` reads (``scStateInMsgB``: the
+    follower)."""
+    entry = writer.by_module.get(model.tag, {}).get(attribute)
+    tag = str(getattr(entry, "value", "")).removesuffix(".scStateOutMsg")
+    for index, spacecraft in enumerate(writer.data.get("spacecraft", [])):
+        if spacecraft.get("name") == tag and index in writer.spacecraft_by_index:
+            return index
+    return None
+
+
+def _station_keeping_of(writer: _Writer, index: int) -> str | None:
+    """The calls' name of the station keeping of spacecraft ``index``;
+    ``"None"`` when it has none; ``None`` when the calls do not make it."""
+    if _at(writer.data, ("spacecraft", index, "station_keeping")) in (None, _MISSING):
+        return "None"
+    for tag, name in writer.modules.items():
+        if writer.classes.get(tag) == "StationKeepingController" and _spacecraft_index(
+                writer.by_module.get(tag, {})) == index:
+            return name
+    return None
+
+
+def _formation(writer: _Writer, model: Model, task: Task) -> None:
+    """``orbit_maintenance.build_phasing_keeping``, or
+    ``formation_control.build_formation_control`` for Basilisk's laws, or
+    ``roe_formation.build_roe_formation``, as ``engine.service`` calls
+    them once every spacecraft exists."""
+    index, chief = _chief_index(writer, model, "scStateInMsgB"), _chief_index(writer, model)
+    if index is None or chief is None:
+        return
+    follower_keeping, chief_keeping = _station_keeping_of(writer, index), _station_keeping_of(writer, chief)
+    if follower_keeping in (None, "None") or chief_keeping is None:
+        return
+    try:
+        eclipse = _link(writer, model, "eclipseInMsgB")
+    except CallsUnavailable:
+        return
+    central = writer.central_body()
+    craft = f"scenario.spacecraft[{index}]"
+    common = ["sim", _text(task.name), f"{craft}.name", f"{central}.mu",
+              f"chief_sc_object={writer.spacecraft_by_index[chief]}",
+              f"follower_sc_object={writer.spacecraft_by_index[index]}",
+              f"follower_station_keeping_controller={follower_keeping}", f"follower_eclipse_out_msg={eclipse}"]
+    j2 = "orbitalMotion.J2_EARTH" if _mean_elements_j2(writer) else "None"
+    if j2 != "None":
+        writer.imports.add("from Basilisk.utilities import orbitalMotion")
+    if model.class_name == "RoeFormationController":
+        _builder_call(writer, model, "roe_formation.build_roe_formation", common + [
+            f"config={craft}.roe_formation", f"central_radius_m={central}.radEquator", f"j2={j2}",
+            "scenario=scenario", f"sc_index={index}"],
+            f"spacecraft[{index}].roe_formation: SpaceMissionStudio's controller (engine.service builds it once "
+            "every spacecraft exists)")
+        return
+    chief_orbit = f"chief_semi_major_axis_km=scenario.spacecraft[{chief}].orbit.semi_major_axis_km"
+    if model.class_name == "PhasingKeepingController":
+        _builder_call(writer, model, "orbit_maintenance.build_phasing_keeping", common + [
+            chief_orbit, f"config={craft}.phasing_keeping", f"chief_station_keeping_controller={chief_keeping}",
+            "scenario=scenario", f"sc_index={index}", f"chief_index={chief}"],
+            f"spacecraft[{index}].phasing_keeping: SpaceMissionStudio's controller (engine.service builds it "
+            "once every spacecraft exists)")
+        return
+    _builder_call(writer, model, "formation_control.build_formation_control", common + [
+        chief_orbit, f"config={craft}.phasing_keeping", f"central_radius_m={central}.radEquator", f"j2={j2}",
+        f"sc_index={index}", f"chief_index={chief}"],
+        f"spacecraft[{index}].phasing_keeping: Basilisk's formation law with SpaceMissionStudio's bridge")
+
+
+def _geodetic_access(writer: _Writer, model: Model, task: Task) -> None:
+    """``geodetic_access.build``: a station's access on the geodetic
+    elevation, from the station's latitudes as ``engine.service`` computes
+    them (``engine.geodesy``)."""
+    entries = writer.by_module.get(model.tag, {})
+    found = re.match(r"^ground_stations\[(\d+)\]\.", getattr(entries.get("latitudes"), "detail", "") or "")
+    inputs = sorted((int(m.group(1)), entry) for attribute, entry in entries.items()
+                    if (m := re.match(r"^accessInMsgs\[(\d+)\]$", attribute)))
+    if found is None or not inputs:
+        return
+    location = str(inputs[0][1].value).split(".", 1)[0]
+    if location not in writer.modules:
+        return
+    station = f"scenario.ground_stations[{int(found.group(1))}]"
+    central = writer.central_body()
+    writer.imports.add("from spacemissionstudio.engine import geodesy")
+    writer.imports.add("import math")
+    writer.body.append("")
+    writer.emit(f"station = {station}", f"ground_stations[{found.group(1)}]")
+    writer.emit(f"ellipsoid = geodesy.ellipsoid_for(scenario.gravity.central_body, {central}.radEquator)")
+    writer.emit("r_LP_P = geodesy.geodetic_to_pcpf(math.radians(station.latitude_deg), "
+                "math.radians(station.longitude_deg), station.altitude_m, ellipsoid)")
+    _builder_call(writer, model, "geodetic_access.build", [
+        "sim", _text(task.name), writer.modules[location], str(len(inputs)), "station.min_elevation_deg",
+        "(geodesy.geocentric_latitude(r_LP_P), math.radians(station.latitude_deg))", _text(model.tag)],
+        "access on the geodetic elevation (engine.geodetic_access): the station's geocentric and geodetic "
+        "latitudes")
+
+
+def _disturbance_recorder(writer: _Writer, model: Model, task: Task) -> None:
+    """``disturbance_recorder.DisturbanceRecorder``: the four disturbance
+    torques of a spacecraft (model analyses), as ``engine.service`` makes it."""
+    entries = writer.by_module.get(model.tag, {})
+    index = _sms_index(writer, model)
+    effectors = getattr(entries.get("effectors"), "value", None)
+    central_name = writer.central_name()
+    if index is None or not isinstance(effectors, dict) or central_name is None:
+        return
+    effector_names = []
+    for key in ("aero", "srp"):
+        tag = effectors.get(key)
+        if tag is not None and tag not in writer.modules:
+            return
+        effector_names.append(writer.modules[tag] if tag is not None else "None")
+    planet = _source(writer, f"SpiceInterfaceData.planetStateOutMsgs[{writer.body_index(central_name)}]")
+    field = "None"
+    for tag, items in writer.all_by_module.items():
+        for entry in items:
+            found = re.match(r"^scStateInMsgs\[(\d+)\]$", entry.attribute)
+            if found and "model_analyses.residual_dipole_a_m2" in (entry.detail or "") and \
+                    entry.value == f"{writer.data['spacecraft'][index]['name']}.scStateOutMsg":
+                field = _source(writer, f"{tag}.envOutMsgs[{found.group(1)}]") or "None"
+    if planet is None:
+        return
+    craft = f"scenario.spacecraft[{index}]"
+    name = _builder_call(writer, model, "disturbance_recorder.DisturbanceRecorder", [
+        _text(model.tag), writer.spacecraft_by_index[index], f"{writer.central_body()}.mu", planet,
+        *effector_names, field, f"{craft}.model_analyses.residual_dipole_a_m2",
+        "scenario.sim_settings.record_interval_s"],
+        f"spacecraft[{index}].model_analyses: SpaceMissionStudio's disturbance torque recorder")
+    writer.emit(f"sim.AddModelToTask({_text(task.name)}, {name}, disturbance_recorder.PRIORITY)")
+
+
+def _comms_pointing(writer: _Writer, model: Model, task: Task) -> None:
+    """``fsw.build_comms_pointing``: the arbiter between Sun and station
+    pointing, as ``engine.service`` calls it once access exists."""
+    entries = writer.by_module.get(model.tag, {})
+    index = _sms_index(writer, model)
+    sink = getattr(entries.get("commsPowerSink"), "value", None)
+    if index is None or (sink is not None and sink not in writer.modules):
+        return
+    try:
+        sun, comms, access = (_link(writer, model, attribute)
+                              for attribute in ("sunGuidInMsg", "commsGuidInMsg", "accessInMsg"))
+    except CallsUnavailable:
+        return
+    craft = f"scenario.spacecraft[{index}]"
+    _builder_call(writer, model, "fsw.build_comms_pointing", [
+        "sim", _text(task.name), f"{craft}.name", f"{craft}.comms_pointing", f"sun_guid_msg={sun}",
+        f"comms_guid_msg={comms}", f"access_out_msg={access}",
+        f"comms_power_sink={writer.modules[sink] if sink is not None else 'None'}", f"sc_index={index}"],
+        f"spacecraft[{index}].comms_pointing: SpaceMissionStudio's arbiter between Sun and station pointing")
+
+
+def _link_gate(writer: _Writer, model: Model, task: Task) -> None:
+    """``data_handling.build_link_gate``: the live downlink gate of a
+    spacecraft, with each station's access and position."""
+    entries = writer.by_module.get(model.tag, {})
+    index = _sms_index(writer, model)
+    stations = getattr(entries.get("stations"), "value", None)
+    if index is None or not isinstance(stations, list):
+        return
+    names = [station.get("name") for station in writer.data.get("ground_stations", [])]
+    if stations != names:
+        return
+    access, ground = [], []
+    for k, station in enumerate(stations):
+        try:
+            access.append(f"{_text(station)}: {_link(writer, model, f'accessInMsgs[{k}]')}")
+            ground.append(f"{_text(station)}: {_link(writer, model, f'groundStateInMsgs[{k}]')}")
+        except CallsUnavailable:
+            return
+    craft = f"scenario.spacecraft[{index}]"
+    _builder_call(writer, model, "data_handling.build_link_gate", [
+        "sim", _text(task.name), f"{craft}.name", craft, writer.spacecraft_by_index[index],
+        "list(scenario.ground_stations)", "{" + ", ".join(access) + "}", "{" + ", ".join(ground) + "}",
+        "scenario.sim_settings.record_interval_s", "scenario",
+        f"script_calls.station_latitudes(scenario, {writer.central_body()}.radEquator)", f"sc_index={index}"],
+        f"spacecraft[{index}].rf_link: SpaceMissionStudio's live downlink gate")
+
+
+def station_latitudes(scenario, equatorial_radius_m: float) -> dict[str, tuple[float, float]]:
+    """The geocentric and geodetic latitude [rad] of each ground station of
+    ``scenario``, as ``engine.service`` computes them (``engine.geodesy``)."""
+    from . import geodesy
+
+    ellipsoid = geodesy.ellipsoid_for(scenario.gravity.central_body, equatorial_radius_m)
+    found = {}
+    for station in scenario.ground_stations:
+        r_LP_P = geodesy.geodetic_to_pcpf(math.radians(station.latitude_deg), math.radians(station.longitude_deg),
+                                          station.altitude_m, ellipsoid)
+        found[station.name] = (geodesy.geocentric_latitude(r_LP_P), math.radians(station.latitude_deg))
+    return found
+
+
+def _mean_elements_j2(writer: _Writer) -> bool:
+    """``engine.service`` sets the J2 of the mean elements: the Earth with
+    a spherical-harmonics field of degree 2 or more."""
+    gravity = writer.data.get("gravity", {})
+    return gravity.get("central_body") == "earth" and int(gravity.get("central_body_degree") or 0) >= 2
+
+
+def _made_by_journal(*attributes: str):
+    """The modules a builder makes that its module's journal names."""
+    def made(writer: _Writer, model: Model) -> dict[str, str]:
+        entries = writer.by_module.get(model.tag, {})
+        found = {}
+        for attribute in attributes:
+            sub = getattr(entries.get(attribute), "value", None)
+            if isinstance(sub, str) and sub in writer.classes:
+                found[sub] = attribute
+        return found
+    return made
+
+
+def _made_by_formation(writer: _Writer, model: Model) -> dict[str, str]:
+    """The navigation modules and the law of a formation builder."""
+    found = _made_by_journal("lawModule")(writer, model)
+    for suffix, nav in (("FormationControl", "FormationNav"), ("RoeFormation", "RoeNav")):
+        if model.tag.endswith(suffix):
+            prefix = model.tag.removesuffix(suffix)
+            for k, role in enumerate(("Chief", "Follower")):
+                if f"{prefix}{nav}{role}" in writer.classes:
+                    found[f"{prefix}{nav}{role}"] = f"_navs[{k}]"
+    return found
+
+
+# SpaceMissionStudio's modules whose builder the calls call: class -> (writer, the modules the builder
+# makes too: tag -> the module's attribute that holds it).
+_SMS_BUILDERS = {
+    "StationKeepingController": (_station_keeping, _made_by_journal("extForceEffector")),
+    "ConstantFrameThrustController": (_constant_thrust, _made_by_journal("extForceEffector")),
+    "GeoStationKeepingController": (_geo_station_keeping, _made_by_journal("extForceEffector")),
+    "PhasingKeepingController": (_formation, _made_by_journal()),
+    "FormationControlBridge": (_formation, _made_by_formation),
+    "RoeFormationController": (_formation, _made_by_formation),
+    "GeodeticAccess": (_geodetic_access, _made_by_journal()),
+    "DisturbanceRecorderModule": (_disturbance_recorder, _made_by_journal()),
+    "_CommsPointingArbitrator": (_comms_pointing, _made_by_journal()),
+    "_DownlinkGate": (_link_gate, _made_by_journal()),
+}
+
+
 def _wheel_set_after_create() -> tuple[str, ...]:
     from . import fsw
 
@@ -1488,6 +1904,10 @@ class CheckReport:
         if self.not_shown:
             head += (f" The app builds {self.not_shown} more values of {len(self.modules_not_shown)} module(s) "
                      "that the calls do not show yet.")
+        elif self.modules_not_shown:
+            head += f" The app builds {len(self.modules_not_shown)} more module(s) that the calls do not show yet."
+        if self.modules_not_shown:
+            head += " Not shown: " + ", ".join(self.modules_not_shown) + "."
         return head
 
 
@@ -1563,6 +1983,11 @@ def check_build(built: Built, scenario, base_dir=None, service=None) -> CheckRep
     for tag, attribute in writer.payload_inputs:
         report.checked += 1
         _compare_payloads(tag, attribute, "a stand-alone message", app_modules, built, report)
+    for process in app_layout:  # modules in a task that the calls do not make (recorders: TR-R3-14)
+        for task in process.tasks:
+            for model in task.models:
+                if model.tag not in built.modules and not model.module.startswith("Basilisk.architecture"):
+                    not_shown[model.tag or model.class_name] = None
     report.modules_not_shown = list(not_shown)
     _compare_connections(service.scSim, built, report)
     return report
@@ -1699,7 +2124,7 @@ def _read(entry, built: Built, tasks: dict):
         return [tags.get(body.planetName, body.planetName) for body in module.gravField.gravBodies]
     if entry.attribute == "gravityModel":
         return type(module.gravityModel).__name__
-    getter = _GETTERS.get(entry.attribute)
+    getter = _GETTERS.get((entry.module_class, entry.attribute)) or _GETTERS.get(entry.attribute)
     if getter is not None:
         return getter(module, entry)
     return _path(module, entry.attribute)
@@ -1721,6 +2146,7 @@ _GETTERS = {
     "useSpiceOmegaFlag": lambda module, entry: bool(module.getUseSpiceOmegaFlag()),
     "setR_TB_B": lambda module, entry: module.getR_TB_B(),
     "setFaultState": _fault_state,
+    ("_DownlinkGate", "stations"): lambda module, entry: [station.name for station in module.stations],
 }
 
 
