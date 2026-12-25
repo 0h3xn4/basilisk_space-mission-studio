@@ -11,7 +11,7 @@ Slice FIL-23 of `docs/developer/firmware-in-the-loop-design.md`
   outputs and telemetry are the program's. The drive's series are the
   app's `MotorDrive`, the wheel's and the encoder's speeds are Basilisk
   messages, and the inputs are the device model's. `fil_report.json`
-  writes them per case (ICD 5.3.3.13).
+  writes them per case (ICD 5.3.3.14).
 - **FT23-3 The run record gets a `firmware` block.** A closed-loop run
   records the interface, each wheel's program and SHA-256, the steps and
   the isolation in force. Every other run's record is as before.

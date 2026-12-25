@@ -24,4 +24,4 @@ Slice FIL-20 of `docs/developer/firmware-in-the-loop-design.md`
 - **FMC-6 The report shows a dispersed case as one case.** Its series
   are the worst run's, and each criterion is its worst run's result. A
   finding or a run that ended in an error makes the case an error.
-  `fil_report.json` adds `monte_carlo` to the case (ICD 5.3.3.13).
+  `fil_report.json` adds `monte_carlo` to the case (ICD 5.3.3.14).

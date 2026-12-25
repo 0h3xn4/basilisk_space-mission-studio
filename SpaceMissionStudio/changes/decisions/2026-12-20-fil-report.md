@@ -1,7 +1,7 @@
 ## Firmware in the loop: the report and the evidence (FR-1 to FR-7, 2026-12-20)
 
 Slice FIL-18 of `docs/developer/firmware-in-the-loop-design.md`
-(sections 9.4 and 9.5). Module `fil/report.py`; ICD section 5.3.3.13.
+(sections 9.4 and 9.5). Module `fil/report.py`; ICD section 5.3.3.14.
 
 - **FR-1 The report is strict JSON, format `fil_report` version 1.** A
   value that is not finite is `null`. A reader refuses another format

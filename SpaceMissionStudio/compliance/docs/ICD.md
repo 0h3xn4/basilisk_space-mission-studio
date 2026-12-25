@@ -320,7 +320,7 @@ CLI's parser. The commands are:
 
 | Group | Commands |
 |---|---|
-| Scenario and runs | `validate`, `run`, `pipeline`, `runs`, `compare`, `assumptions`, `reproduce`, `monte-carlo`, `history`, `project` |
+| Scenario and runs | `validate`, `run`, `pipeline`, `runs`, `compare`, `assumptions`, `reproduce`, `monte-carlo`, `history`, `project`, `export-script`, `import-script` |
 | Analyses | `lifetime`, `budget`, `link-budget`, `budgets`, `wheel-jitter`, `model-analyses`, `thermal`, `reentry`, `radiation-belts`, `plan`, `spaceweather-resolve` |
 | 3D model | `model`, `check-design` |
 | Design | `generate-constellation`, `generate-phasing-formation`, `generate-roe-formation` |
@@ -362,8 +362,9 @@ A run, an analysis and a Monte Carlo batch write the files below.
 | `trace.json` | `run --out-dir`; a reproduction bundle; the app's saved runs | 5.3.3.11 |
 | Calculation report (`calculation_report.md`, `calculation_report.html`) | `run --out-dir DIR --explain`; **Reports › Exports › Calculation report...** | 5.3.3.11 |
 | `pipeline.json` | `run --out-dir`, `monte-carlo --case N --out-dir`; `pipeline --format json` prints the same record | 5.3.3.12 |
-| Firmware test evidence (`fil_report.json`, `fil_report.html`, `cases/<id>.csv`) | `fil test --out DIR` | 5.3.3.13 |
-| JUnit XML and Markdown test summary | `sil --junit`, `sil --summary-md`, `fil test --junit`, `fil test --summary-md` | 5.3.3.14 |
+| Script (`.py`) | `export-script SCENARIO --out FILE`; read back by `import-script SCRIPT SCENARIO` | 5.3.3.13 |
+| Firmware test evidence (`fil_report.json`, `fil_report.html`, `cases/<id>.csv`) | `fil test --out DIR` | 5.3.3.14 |
+| JUnit XML and Markdown test summary | `sil --junit`, `sil --summary-md`, `fil test --junit`, `fil test --summary-md` | 5.3.3.15 |
 
 ##### 5.3.3.1 Series CSV files
 
@@ -822,7 +823,40 @@ not in the record. A number that JSON cannot hold (NaN, infinite) is
 `null`. A run without a connection graph writes no `pipeline.json`. An
 older run folder has none; nothing reads the file back yet.
 
-##### 5.3.3.13 Firmware test report and evidence
+##### 5.3.3.13 Script
+
+A scenario as one Python file, UTF-8, `\n` line ends
+(`engine.script_export`, slices TR-R3-01 to TR-R3-04, decisions TR-108
+to TR-111). `export-script` writes it; `import-script` reads its values
+back into a scenario file and never runs it. The parts, in this order:
+
+| Part | Definition |
+|---|---|
+| Header | `#!/usr/bin/env python3`, then `# SpaceMissionStudio script, format 1` (one of the first five lines), the version that made it and how to run it. |
+| Values | The lines between `# >>> SCENARIO VALUES >>>` and `# <<< SCENARIO VALUES <<<`: `SCENARIO = {...}`, the scenario file's content (5.3.1) as a Python literal, and `PARAMETERS = {...}`, the values that the project configuration changes (`{name: value}`). Text in double quotes, numbers exact, an infinity `1e999`, `True`, `False`, `None`. In `SCENARIO` the `code` of each `script_block` command is `"<SCRIPT BLOCK name>"`. |
+| Script blocks | For each `script_block` command, also a disabled one: the lines between `# >>> SCRIPT BLOCK name >>>` and `# <<< SCRIPT BLOCK name <<<`, where `name` is the command's item path (`mission_sequence[2].children[0]`). One line `SCRIPT_BLOCKS["name"] = r'''...'''`: the code with one line break added before and after it, or a plain string literal for code that a raw string cannot hold. |
+| Basilisk calls | The function `build_basilisk()`: the Basilisk calls of the app's build (`engine.script_calls`, TR-R3-06 on, decisions TR-115 to TR-118). A value is read from `SCENARIO` or `PARAMETERS` where the build journal names its source; else it is a literal with a comment. When the build failed as the file was written, the function raises `CallsUnavailable` with the reason. |
+| Run part | Python that runs the values and writes the results as `run --out-dir` does: `python FILE OUT_DIR`. It first compares what `build_basilisk()` builds with the app's build. On a difference it prints each one and ends with exit status 4; `--skip-check` runs without the comparison. |
+| Footer | The last line, `# SHA-256 of the generated text outside the marked blocks: ` and 64 lower-case hex digits: the SHA-256 of the UTF-8 text without the lines inside the marked blocks (the marker lines kept), without the footer, with `\r\n` read as `\n`. |
+
+`import-script` reads each marked block with Python's `ast` module and
+`ast.literal_eval`, and never runs the file. It refuses these files with
+exit status 1 and writes nothing:
+
+- a file without the format line, or with another format;
+- a file without exactly one footer, or with markers that do not pair;
+- a block that holds anything other than the assignments above;
+- a file whose text outside the marked blocks gives another SHA-256
+  ("move custom code into a plugin or a script block").
+
+The values are migrated and validated as a scenario file. A
+`<SCRIPT BLOCK name>` takes the code of its block; other text in `code`
+is kept as code. The scenario keeps the `scenario_id` of the file that
+the values go into. A changed `PARAMETERS` value goes into the
+scenario's project configuration file. A scenario without that file is
+refused. `--dry-run` prints the differences and writes nothing.
+
+##### 5.3.3.14 Firmware test report and evidence
 
 The report of a firmware test (`fil.report`, slice FIL-18, design
 section 9.4) and the evidence folder that holds it (design section 9.5).
@@ -853,7 +887,7 @@ A number that JSON cannot hold (NaN, infinite) is `null`. The command
 `fil test --out DIR` writes the folder, and `fil report` reads the
 report back. The app's **Export Evidence...** comes in a later slice.
 
-##### 5.3.3.14 JUnit XML and Markdown test summary
+##### 5.3.3.15 JUnit XML and Markdown test summary
 
 The checks of `sil` and `fil test` as test results for CI (`junit`,
 slice SW-13). The XML has a `testsuites` root with one `testsuite`. It
