@@ -338,7 +338,7 @@ status is one of these:
 | 2 | A required component is missing (Basilisk, or PySide6 and plotly for `gui`), or a usage error (argparse). |
 | 3 | A run or analysis fails. A Monte Carlo batch with a failed run is included. |
 | 4 | An internal error: a fault in SpaceMissionStudio itself. Its traceback is written to the log file. |
-| 5 | The command ran and its check did not pass. `fsw-status`: an export is not current. `sil --max-error`: a residual over the limit. `reproduce`: a series differs by more than `--rtol`. `monte-carlo`: a requirement with an allowed probability is not shown met, when no run failed; also with `--summarize`, which runs nothing. `validate`: an initial state cannot be flown (`orbit.inside_body`, `orbit.escape`, `orbit.perigee_below_surface`). |
+| 5 | The command ran and its check did not pass. `fsw-status`: an export is not current. `sil --max-error`: a residual over the limit. `fil test`: a case failed or ended in an error. `fil build` and `fil test`: the sources differ from `--expect-sources`. `reproduce`: a series differs by more than `--rtol`. `monte-carlo`: a requirement with an allowed probability is not shown met, when no run failed; also with `--summarize`, which runs nothing. `validate`: an initial state cannot be flown (`orbit.inside_body`, `orbit.escape`, `orbit.perigee_below_surface`). |
 | 6 | `run` ended and wrote its files, but a finding makes its results invalid or partial (`run.reentry_stopped`, `run.reentry_after`, `run.small_body_impact`). It prints `RESULTS AFFECTED:` on standard error. |
 
 #### 5.3.3 Results (ICD-03)
@@ -360,7 +360,7 @@ A run, an analysis and a Monte Carlo batch write the files below.
 | `trace.json` | `run --out-dir`; a reproduction bundle; the app's saved runs | 5.3.3.11 |
 | Calculation report (`calculation_report.md`, `calculation_report.html`) | `run --out-dir DIR --explain`; **Reports › Exports › Calculation report...** | 5.3.3.11 |
 | `pipeline.json` | `run --out-dir`, `monte-carlo --case N --out-dir`; `pipeline --format json` prints the same record | 5.3.3.12 |
-| Firmware test evidence (`fil_report.json`, `fil_report.html`, `cases/<id>.csv`) | `spacemissionstudio.fil.report.write_evidence` | 5.3.3.13 |
+| Firmware test evidence (`fil_report.json`, `fil_report.html`, `cases/<id>.csv`) | `fil test --out DIR` | 5.3.3.13 |
 
 ##### 5.3.3.1 Series CSV files
 
@@ -821,8 +821,8 @@ The folder also holds these files:
 | `scenario_as_run.json` | The scenario as run, when the caller gives it. |
 
 A number that JSON cannot hold (NaN, infinite) is `null`. The command
-`fil test --out` and the app's **Export Evidence...** come in later
-slices.
+`fil test --out DIR` writes the folder, and `fil report` reads the
+report back. The app's **Export Evidence...** comes in a later slice.
 
 #### 5.3.4 CCSDS orbit data messages (ICD-04)
 

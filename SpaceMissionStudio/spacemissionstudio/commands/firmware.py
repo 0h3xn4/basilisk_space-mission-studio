@@ -1,0 +1,231 @@
+#
+#  SpaceMissionStudio
+#
+#  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+#
+#  Licensed under the EUPL
+#
+#  SPDX-License-Identifier: EUPL-1.2
+#
+#  The European Union Public Licence v. 1.2 is in the files LICENSE
+#  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+#  of every package. Third-party components, each under its own licence,
+#  are listed in THIRD_PARTY_NOTICES.
+#
+#
+#
+#
+"""``fil``: build and test the scenario's firmware projects (slice FIL-21,
+design sections 9.5 and 12.1, decisions FC-1 to FC-8).
+
+* ``fil build SCENARIO`` builds a project's firmware for one wheel and
+  prints the build key, the program and its SHA-256.
+* ``fil test SCENARIO`` builds (or reuses the build) and runs the bench
+  cases; ``--out DIR`` writes the evidence folder.
+* ``fil report REPORT`` prints a ``fil_report.json``; ``--html FILE``
+  writes its offline page.
+
+The command line is the user's consent to build and run the code
+(design section 12.1, rule 4). ``--expect-sources build.json`` refuses
+a snapshot whose files differ from that build record, before anything
+is compiled. Exit status 5 when a case fails or ends in an error, or
+when the sources differ.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from .support import EXIT_CHECK_FAILED, _load_hashed
+
+#: Exit statuses (ICD-02): an input refused, a part missing, a build that failed.
+_INVALID, _MISSING, _FAILED = 1, 2, 3
+
+
+def add_fil_command(subparsers) -> None:
+    """``fil build``, ``fil test`` and ``fil report``."""
+    p_fil = subparsers.add_parser("fil", help="firmware in the loop: build the scenario's firmware projects and test "
+                                              "them on the wheel bench (needs a C compiler and Basilisk)")
+    actions = p_fil.add_subparsers(dest="action", required=True)
+    p_build = actions.add_parser("build", help="build a firmware project; prints the build key, the program and "
+                                               "its SHA-256 (the command line is your consent to build the code)")
+    p_test = actions.add_parser("test", help="build (or reuse the build) and run the project's bench cases; exit "
+                                             "status 5 when a case fails")
+    for parser in (p_build, p_test):
+        parser.add_argument("scenario", type=Path)
+        parser.add_argument("--project", help="the project's id (needed when the scenario has more than one)")
+        parser.add_argument("--device", help="the wheel to build for and run on (default: the project's first)")
+        parser.add_argument("--compiler", help="the C compiler: a command or path (default: the one chosen in "
+                                               "Settings › Firmware, else the first that works)")
+        parser.add_argument("--expect-sources", type=Path, metavar="BUILD_JSON",
+                            help="refuse the build, before compiling, when the source files differ from those of "
+                                 "this build record (exit status 5)")
+    p_test.add_argument("--case", action="append", default=[], metavar="ID",
+                        help="run only this case (repeat for more); default: every case of the project, or the "
+                             "interface's standard cases when it has none")
+    p_test.add_argument("--seed", type=int, default=0, help="the seed of the sensor noise (default 0)")
+    p_test.add_argument("--out", type=Path, metavar="DIR",
+                        help="write the evidence folder here: fil_report.json, fil_report.html, cases/<id>.csv, "
+                             "build.json, interface/, provenance.json, scenario_as_run.json")
+    p_report = actions.add_parser("report", help="print a fil_report.json (reads only)")
+    p_report.add_argument("report", type=Path)
+    p_report.add_argument("--html", type=Path, metavar="FILE", help="also write the report's offline HTML page")
+    p_fil.set_defaults(func=cmd_fil)
+
+
+def cmd_fil(args: argparse.Namespace) -> int:
+    if args.action == "report":
+        return _report(args)
+    return _build_and_test(args)
+
+
+def _report(args: argparse.Namespace) -> int:
+    from ..fil import report as fil_report
+
+    try:
+        report = fil_report.read(args.report)
+    except fil_report.ReportError as exc:
+        print(f"INVALID: {exc}", file=sys.stderr)
+        return _INVALID
+    print(summary_text(report))
+    if args.html is not None:
+        args.html.write_text(fil_report.html(report), encoding="utf-8")
+        print(f"wrote {args.html}")
+    failed = report["summary"]["counts"]["failed"] + report["summary"]["counts"]["error"]
+    return EXIT_CHECK_FAILED if failed else 0
+
+
+def summary_text(report: dict) -> str:
+    """A report as lines of text: the summary, then one line per criterion."""
+    summary = report["summary"]
+    counts = summary["counts"]
+    lines = [f"Project:   {summary['project_name']} ({summary['project_id']})",
+             f"Interface: {summary['interface']['title']}",
+             f"Device:    {summary['spacecraft']} / {summary['device']} at {summary['rate_hz']:g} Hz",
+             f"Program:   SHA-256 {summary['program_sha256'] or '-'}",
+             f"Build key: {summary['build_key'] or '-'}",
+             f"Cases:     {counts['passed']} passed, {counts['failed']} failed, {counts['error']} with errors"]
+    for case in report["cases"]:
+        lines.append(f"{case['id']:<8} {case['verdict'].upper():<8} {case['title']}")
+        if case["error"]:
+            lines.append(f"         {case['error']}")
+        for row in (v for v in report["verdicts"] if v["case"] == case["id"]):
+            value = "-" if row["value"] is None else f"{row['value']:.6g}"
+            lines.append(f"         {row['metric']}({row['signal']}) = {value} {row['comparator']} "
+                         f"{row['limit']:.6g} {row['unit']}  {row['verdict']}")
+    return "\n".join(lines)
+
+
+def _compiler(choice: str | None):
+    from ..fil.compilers import find_compilers
+
+    finding = find_compilers(chosen=choice)
+    if finding.selected is None:
+        print(f"ERROR: no usable C compiler: {finding.summary}", file=sys.stderr)
+    return finding.selected
+
+
+def _prepare(args: argparse.Namespace):
+    """(scenario, its file record, project, target, interface), or an exit status."""
+    from ..fil.interfaces import get
+    from ..fil.project import ProjectError, find_project, target
+
+    loaded = _load_hashed(args.scenario)
+    if isinstance(loaded, int):
+        return loaded
+    scenario, file_record = loaded
+    try:
+        project = find_project(scenario, args.project)
+        where = target(scenario, project, args.device)
+    except ProjectError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return _INVALID
+    return scenario, file_record, project, where, get(project.interface.kind, project.interface.version)
+
+
+def _build(args: argparse.Namespace, where, interface):
+    """The build result, or an exit status."""
+    from ..fil.build import BuildError
+    from ..fil.flags import FlagError
+    from ..fil.project import ProjectError, build_project, expected_sources
+
+    try:
+        expect = expected_sources(args.expect_sources) if args.expect_sources is not None else None
+    except ProjectError as exc:
+        print(f"INVALID: {exc}", file=sys.stderr)
+        return _INVALID
+    compiler = _compiler(args.compiler)
+    if compiler is None:
+        return _MISSING
+    try:
+        result = build_project(where, args.scenario, interface, compiler, expect=expect)
+    except (ProjectError, FlagError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return _INVALID
+    except BuildError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return EXIT_CHECK_FAILED if "differ from the expected" in str(exc) else _FAILED
+    for finding in result.findings:
+        print(f"{finding.severity}: {finding.where()}: {finding.text}", file=sys.stderr)
+    if not result.succeeded:
+        print(f"ERROR: the build failed: {result.error}", file=sys.stderr)
+        return _FAILED
+    return result
+
+
+def _build_and_test(args: argparse.Namespace) -> int:
+    from ..hashing import file_sha256
+
+    prepared = _prepare(args)
+    if isinstance(prepared, int):
+        return prepared
+    scenario, _, project, where, interface = prepared
+    result = _build(args, where, interface)
+    if isinstance(result, int):
+        return result
+    program = result.programs["fil_host"]
+    sha = file_sha256(program)
+    print(f"{'reused' if result.reused else 'built'} {project.id} for {where.device}: build key {result.key}")
+    print(f"program {program}")
+    print(f"SHA-256 {sha}")
+    if args.action == "build":
+        return 0
+    return _test(args, scenario, where, interface, result, sha)
+
+
+def _test(args, scenario, where, interface, result, sha) -> int:
+    from .. import dependencies
+    from ..fil import report as fil_report
+    from ..fil.project import ProjectError, run_project
+    from ..schema.scenario import scenario_text
+
+    try:
+        import Basilisk  # noqa: F401 -- the bench is a Basilisk simulation
+    except ImportError as exc:
+        print(f"ERROR: Basilisk is not installed/built ({exc}) -- see SpaceMissionStudio/README.md", file=sys.stderr)
+        return _MISSING
+    note = dependencies.basilisk_check()
+    if note:
+        print(f"WARNING: {note}", file=sys.stderr)
+
+    def said(case_result) -> None:
+        print(f"{case_result.case.id:<8} {case_result.verdict.upper()}", flush=True)
+
+    try:
+        results = run_project(where, result.programs["fil_host"], interface, case_ids=args.case, seed=args.seed,
+                              on_case=said)
+    except ProjectError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return _INVALID
+    context = fil_report.ReportContext(where.project, where.device, interface, sha, result.record, scenario.name)
+    report = fil_report.build(context, results)
+    print(summary_text(report))
+    if args.out is not None:
+        written = fil_report.write_evidence(args.out, report, results, interface, build_record=result.record,
+                                            scenario_as_run=scenario_text(scenario),
+                                            drive_current_max_A=where.project.drive_parameters().current_max_A)
+        print(f"wrote {len(written)} files to {args.out}")
+    counts = report["summary"]["counts"]
+    return EXIT_CHECK_FAILED if counts["failed"] or counts["error"] else 0

@@ -1,0 +1,221 @@
+#
+#  SpaceMissionStudio
+#
+#  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+#
+#  Licensed under the EUPL
+#
+#  SPDX-License-Identifier: EUPL-1.2
+#
+#  The European Union Public Licence v. 1.2 is in the files LICENSE
+#  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+#  of every package. Third-party components, each under its own licence,
+#  are listed in THIRD_PARTY_NOTICES.
+#
+#
+#
+#
+"""A firmware project of a scenario, built and tested (slice FIL-21,
+decisions FC-1 to FC-8): what the command line's ``fil build`` and
+``fil test`` do, and what the Firmware tab will call.
+
+* :func:`build_spec` -- the device build of one wheel from the project's
+  ``source`` section: the files its patterns select, its entry
+  functions, flags and the device's name and rate.
+* :func:`build_project` -- that build, in the project's own builds
+  folder, optionally refused when the sources differ from a build record
+  (``--expect-sources``, design section 12.1).
+* :func:`run_project` -- the project's bench cases (or the interface's
+  standard cases when it has none) on one wheel, judged.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import secrets
+import sys
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+
+from ..schema import firmware as firmware_schema
+from .build import BuildError, BuildResult, build, left_out
+from .codegen import GENERATED_FOLDER, EntryPoints
+from .compilers import data_dir
+from .flags import FlagOptions
+
+
+class ProjectError(ValueError):
+    """A project that cannot be built or run as asked; the text says why."""
+
+
+@dataclass(frozen=True)
+class Target:
+    """The project, its spacecraft and the wheel it runs on."""
+
+    project: object  # schema.firmware.FirmwareProject
+    spacecraft: object  # schema.scenario.SpacecraftConfig
+    wheel: object  # its ActuatorConfig of kind "reaction_wheel"
+    wheel_index: int  # among the spacecraft's reaction wheels, from 0
+
+    @property
+    def device(self) -> str:
+        return self.wheel.name
+
+    @property
+    def rate_ns(self) -> int:
+        return round(1e9 / self.project.rate())
+
+
+def find_project(scenario, project_id: str | None):
+    """The scenario's project ``project_id``, or its only one."""
+    projects = scenario.firmware.projects if scenario.firmware is not None else []
+    if not projects:
+        raise ProjectError("the scenario has no firmware project (section \"firmware\")")
+    if project_id is None:
+        if len(projects) > 1:
+            raise ProjectError(f"the scenario has {len(projects)} firmware projects: name one with --project "
+                               f"({', '.join(p.id for p in projects)})")
+        return projects[0]
+    for project in projects:
+        if project.id == project_id:
+            return project
+    raise ProjectError(f"no firmware project {project_id!r} (the scenario has {', '.join(p.id for p in projects)})")
+
+
+def target(scenario, project, device: str | None = None) -> Target:
+    """Where ``project`` runs: ``device``, else the first wheel it runs on."""
+    if project.is_attitude():
+        raise ProjectError(f"project {project.id!r} is the attitude flight software: it runs in a SIL run, not "
+                           "on the wheel bench (build it with \"fil build\" once that slice is in)")
+    spacecraft = next(sc for sc in scenario.spacecraft if sc.name == project.spacecraft)
+    wheels = [a for a in spacecraft.actuators if a.kind == "reaction_wheel"]
+    names = project.devices_on(spacecraft)
+    name = device if device is not None else names[0]
+    if name not in names:
+        raise ProjectError(f"project {project.id!r} does not run on {name!r} (it runs on {', '.join(names)})")
+    index = next(k for k, wheel in enumerate(wheels) if wheel.name == name)
+    return Target(project, spacecraft, wheels[index], index)
+
+
+def selected_sources(folder: Path, source) -> list[str]:
+    """The ``.c`` files that ``source.include`` selects and
+    ``source.exclude`` does not, relative to ``folder`` with "/"; hidden
+    files and ``build*`` folders are left out as the snapshot leaves
+    them."""
+    root = folder.resolve()
+    if not root.is_dir():
+        raise ProjectError(f"the source folder {folder} is not a folder")
+    chosen = []
+    for path in sorted(root.rglob("*.c")):
+        relative = PurePosixPath(path.relative_to(root).as_posix())
+        if left_out(Path(relative)) or not path.is_file():
+            continue
+        if any(relative.full_match(p) for p in source.include) and not any(relative.full_match(p)
+                                                                           for p in source.exclude):
+            chosen.append(relative.as_posix())
+    if not chosen:
+        raise ProjectError(f"no C file in {folder} matches {', '.join(source.include)}"
+                           + (f" but not {', '.join(source.exclude)}" if source.exclude else ""))
+    return chosen
+
+
+def flag_options(source) -> FlagOptions:
+    """The build's flags from the project's ``source`` section. The math
+    library is linked on Linux and macOS (decision FC-2)."""
+    defines = tuple(f"{name}={value}" if value != "" else name for name, value in source.defines.items())
+    return FlagOptions(standard=source.c_standard, warnings=source.warnings,
+                       warnings_as_errors=source.warnings_as_errors, defines=defines,
+                       include_dirs=tuple(source.include_dirs), extra=tuple(source.extra_flags),
+                       libraries=() if sys.platform == "win32" else ("m",))
+
+
+def entry_points(project, interface) -> EntryPoints:
+    """The project's entry functions; "" is the interface's own name."""
+    default, entry = EntryPoints.default(interface), project.source.entry
+    return EntryPoints(entry.init or default.init, entry.reset or default.reset, entry.step or default.step)
+
+
+def build_spec(where: Target, scenario_path: str | Path | None, interface):
+    """The device build of ``where`` (see :mod:`.device_build`)."""
+    from .device_build import device_spec
+
+    project = where.project
+    folder = firmware_schema.source_folder(project, scenario_path)
+    sources = selected_sources(folder, project.source)
+    return device_spec(folder, interface, sources, entry=entry_points(project, interface), rate_ns=where.rate_ns,
+                       device=where.device, options=flag_options(project.source))
+
+
+def builds_root(project, scenario_path: str | Path | None) -> Path:
+    """``<app data>/fil/projects/<id>-<8 hex digits of the scenario's
+    path>/builds`` (design section 11.2; decision FC-3: two scenarios with a
+    project of the same id keep their builds apart)."""
+    tag = project.id
+    if scenario_path is not None:
+        digest = hashlib.sha256(str(Path(scenario_path).resolve()).encode("utf-8")).hexdigest()[:8]
+        tag = f"{project.id}-{digest}"
+    return data_dir() / "projects" / tag / "builds"
+
+
+def user_sources(record: dict) -> dict[str, str]:
+    """A build record's source hashes without the app's own files."""
+    return {path: digest for path, digest in record.get("sources", {}).items()
+            if not path.startswith(f"{GENERATED_FOLDER}/")}
+
+
+def expected_sources(path: str | Path) -> dict[str, str]:
+    """The user's source hashes of the build record at ``path``
+    (``--expect-sources``)."""
+    try:
+        record = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ProjectError(f"{path}: cannot read the build record: {exc}") from None
+    if not isinstance(record, dict) or not isinstance(record.get("sources"), dict):
+        raise ProjectError(f"{path}: not a build record (no \"sources\")")
+    return user_sources(record)
+
+
+def build_project(where: Target, scenario_path: str | Path | None, interface, compiler, *,
+                  expect: dict[str, str] | None = None, root: Path | None = None,
+                  progress: Callable[[str, float], None] | None = None) -> BuildResult:
+    """Build the firmware of ``where``. With ``expect``, the build stops
+    before it compiles when the snapshot's sources differ from it
+    (:class:`.build.BuildError`)."""
+    spec = build_spec(where, scenario_path, interface)
+    return build(spec, compiler, root or builds_root(where.project, scenario_path), progress=progress,
+                 expected_sources=expect)
+
+
+def run_project(where: Target, program: Path, interface, *, case_ids: Sequence[str] = (), seed: int = 0,
+                run_root: Path | None = None, on_case: Callable | None = None) -> list:
+    """Run the project's bench cases on ``where`` (each case its own
+    program run) and judge them; the interface's standard cases when the
+    project has none (decision FC-4). ``case_ids`` keeps only those."""
+    from .cases import run_case, wheel_limits
+    from .library import standard_cases
+
+    project = where.project
+    cases = list(project.cases) or standard_cases(interface, wheel_limits(where.wheel))
+    known = [c.id for c in cases]
+    unknown = [k for k in case_ids if k not in known]
+    if unknown:
+        raise ProjectError(f"no case {', '.join(unknown)} (the cases: {', '.join(known)})")
+    if case_ids:
+        cases = [c for c in cases if c.id in case_ids]
+    run_root = run_root or data_dir() / "runs" / f"{project.id}-{secrets.token_hex(4)}"
+    drive = project.drive_parameters()
+    results = []
+    for case in cases:
+        result = run_case(case, program, interface, where.wheel, where.device, where.rate_ns, drive,
+                          wheel_index=where.wheel_index, seed=seed, run_dir=run_root / case.id)
+        results.append(result)
+        if on_case is not None:
+            on_case(result)
+    return results
+
+
+__all__ = ["BuildError", "ProjectError", "Target", "build_project", "build_spec", "builds_root", "entry_points",
+           "expected_sources", "find_project", "flag_options", "run_project", "selected_sources", "target",
+           "user_sources"]

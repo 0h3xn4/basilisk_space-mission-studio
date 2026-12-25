@@ -432,6 +432,14 @@ run a spacecraft's flight software as an external program in the loop and compar
 | `--wrapper` | start the program through this command, such as "gdb --args", "lldb --" or "valgrind"; implies --debug; the command gets this terminal |
 | `--trace-dir` | record the run in DIR, also when it fails: inputs.trace, outputs.trace and reference.trace (the export's trace format), report.json and fsw.log; replay it with <binary> replay DIR/inputs.trace DIR/replayed.trace --expect DIR/outputs.trace |
 
+## `fil`
+
+firmware in the loop: build the scenario's firmware projects and test them on the wheel bench (needs a C compiler and Basilisk)
+
+| Argument | Help |
+|---|---|
+| `action {build,test,report}` |  |
+
 ## `spaceweather-resolve`
 
 resolve space weather for a scenario without running it (no Basilisk needed)

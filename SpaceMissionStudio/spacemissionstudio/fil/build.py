@@ -140,7 +140,8 @@ class BuildResult:
 
 # ---- the snapshot -------------------------------------------------------------------------------------------
 
-def _left_out(relative: Path) -> bool:
+def left_out(relative: Path) -> bool:
+    """A hidden file or folder, or a file in a ``build*`` folder: not in a snapshot."""
     return any(part.startswith(".") for part in relative.parts) or \
         any(part.lower().startswith("build") for part in relative.parts[:-1])
 
@@ -155,7 +156,7 @@ def snapshot(source_folder: Path, destination: Path, cancelled: Callable[[], boo
     total = 0
     for path in sorted(root.rglob("*")):
         relative = path.relative_to(root)
-        if _left_out(relative):
+        if left_out(relative):
             continue
         if path.is_symlink():
             target = path.resolve()
@@ -180,6 +181,19 @@ def snapshot(source_folder: Path, destination: Path, cancelled: Callable[[], boo
         shutil.copyfile(path, target)
         hashes[relative.as_posix()] = file_sha256(target)
     return hashes
+
+
+def _check_expected(hashes: dict[str, str], expected: dict[str, str]) -> None:
+    """:class:`BuildError` when the snapshot's files differ from ``expected``
+    (``--expect-sources``, design section 12.1), naming the files."""
+    if hashes == expected:
+        return
+    changed = sorted(p for p in hashes.keys() & expected.keys() if hashes[p] != expected[p])
+    parts = [f"{what}: {', '.join(names[:5])}{' ...' if len(names) > 5 else ''}" for what, names in (
+        ("changed", changed), ("new", sorted(hashes.keys() - expected.keys())),
+        ("missing", sorted(expected.keys() - hashes.keys()))) if names]
+    raise BuildError("the sources differ from the expected build record, so nothing is compiled (" + "; ".join(parts)
+                     + ")")
 
 
 def _add_files(destination: Path, files: Sequence[tuple[str, str]], hashes: dict[str, str]) -> None:
@@ -308,7 +322,7 @@ def _app_version() -> str:
 
 def build(spec: BuildSpec, compiler: Compiler, builds_root: Path, *,
           progress: Callable[[str, float], None] | None = None, cancelled: Callable[[], bool] | None = None,
-          keep: int = KEEP_BUILDS, reuse: bool = True) -> BuildResult:
+          keep: int = KEEP_BUILDS, reuse: bool = True, expected_sources: dict[str, str] | None = None) -> BuildResult:
     """Build ``spec`` with ``compiler`` into ``builds_root/<key>/`` (see the
     module docstring). :class:`BuildError` when it cannot start,
     :class:`.compilers.Cancelled` on cancel; a compile or link that fails
@@ -332,6 +346,8 @@ def build(spec: BuildSpec, compiler: Compiler, builds_root: Path, *,
     try:
         say("Copying the sources into a snapshot", 0.0)
         hashes = snapshot(root, incoming / "src", cancelled)
+        if expected_sources is not None:
+            _check_expected(hashes, expected_sources)
         _add_files(incoming / "src", spec.extra_files, hashes)
         for target in spec.targets:
             for source in target.sources:

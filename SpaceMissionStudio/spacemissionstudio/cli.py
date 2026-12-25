@@ -86,6 +86,7 @@ from .schema.scenario import PHASING_CONTROL_LAWS, ROE_CONTROL_LAWS
 # and tests and scripts reach them here.
 from .commands.analyses import cmd_budget, cmd_control_margins, cmd_lifetime, cmd_link_budget, cmd_reentry
 from .commands.design import cmd_budgets, cmd_check_design, cmd_model, cmd_model_analyses, cmd_thermal, cmd_wheel_jitter
+from .commands.firmware import add_fil_command
 from .commands.generators import cmd_generate_constellation, cmd_generate_phasing_formation, cmd_generate_roe_formation
 from .commands.monte_carlo import _monte_carlo_processes_arg, _monte_carlo_runs_arg, cmd_monte_carlo
 from .commands.planning import cmd_plan
@@ -1933,6 +1934,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_analysis_commands(subparsers)
     _add_data_commands(subparsers)
     _add_exchange_commands(subparsers)
+    add_fil_command(subparsers)
     _add_space_weather_commands(subparsers)
     _add_generator_commands(subparsers)
     _add_gui_command(subparsers)
