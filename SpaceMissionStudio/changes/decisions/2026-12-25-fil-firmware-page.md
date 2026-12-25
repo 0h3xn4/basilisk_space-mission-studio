@@ -28,8 +28,8 @@ Slice FIL-09 of `docs/developer/firmware-in-the-loop-design.md`
 - **FT-8 The report shows the plot of the verdict picked.** It is the
   first plot of that case. A saved report has no series, so it shows its
   verdicts only. Export Evidence... needs the run of this session.
-- **FT-9 The scenario editor keeps the firmware section.** It has no
-  form for it, so it holds the section as loaded and puts it back into
+- **FT-9 The Scenario area keeps the firmware section.** Its editor has
+  no form for it. So it holds the section as loaded and puts it back into
   each scenario it builds, as it does the operations. Before, the first
   edit dropped the projects, and a save lost them. `set_firmware` will
   take the wizard's projects.
