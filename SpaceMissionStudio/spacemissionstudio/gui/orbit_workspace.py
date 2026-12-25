@@ -37,6 +37,8 @@ the orbit work in one place, built from the workspace kit
 * **Lifetime and disposal** and **Delta-V and propellant** (O-2): the
   pages that were Run › End of Life and Budgets › Propellant, moved here
   as they are.
+* **Radiation belts** (idea I42-15): the trapped protons and electrons
+  along the last run's orbits (:mod:`gui.radiation_belts_page`).
 * **Results** (O-4): the run's Orbit and Propellant plots (the Results
   Plots view, moved in) and its eclipses, burns and thruster firings, with
   links to Relative Motion and the 3D View.
@@ -59,6 +61,7 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QGridLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from .data_table import Row
+from .radiation_belts_page import RadiationBeltsPage
 from .theme import SPACE, set_role
 from .widgets import set_off_reason
 from .workspace_area import Workspace
@@ -71,9 +74,11 @@ GENERATORS_PAGE = "Constellations and formations"
 CONTROL_PAGE = "Orbit control and propulsion"  # the form's section of the same title, borrowed
 LIFETIME_PAGE = "Lifetime and disposal"  # was Run › End of Life
 PROPELLANT_PAGE = "Delta-V and propellant"  # was Budgets › Propellant
+BELTS_PAGE = "Radiation belts"
 RESULTS_PAGE = "Results"
 #: The page titles in the list's order.
-PAGES = (OVERVIEW_PAGE, ORBIT_PAGE, GENERATORS_PAGE, CONTROL_PAGE, LIFETIME_PAGE, PROPELLANT_PAGE, RESULTS_PAGE)
+PAGES = (OVERVIEW_PAGE, ORBIT_PAGE, GENERATORS_PAGE, CONTROL_PAGE, LIFETIME_PAGE, PROPELLANT_PAGE, BELTS_PAGE,
+         RESULTS_PAGE)
 #: The Results page's plot groups (plot_categories.PLOT_GROUPS) and event kinds (engine.events).
 RESULT_GROUPS = ("Orbit", "Propellant")
 RESULT_KINDS = ("eclipse", "burn", "thruster firing")
@@ -428,6 +433,7 @@ class OrbitWorkspace(Workspace):
         self.results_page = SubjectResultsPage(RESULT_GROUPS, RESULT_KINDS, "The orbit and propellant plots and "
                                                "the eclipses, burns and thruster firings of the run shown.")
         self.lifetime_page, self.propellant_page = lifetime_page, propellant_page
+        self.belts_page = RadiationBeltsPage()
         self.borrower = SectionBorrower(self, AREA_ID)
         self.overview_item = self.add_page(OVERVIEW_PAGE, self.overview_page)
         self.orbit_item = self.add_page(ORBIT_PAGE, self.borrower.add(self.orbit_page))
@@ -436,6 +442,7 @@ class OrbitWorkspace(Workspace):
         self.lifetime_item = self.add_page(LIFETIME_PAGE, lifetime_page) if lifetime_page is not None else None
         self.propellant_item = (self.add_page(PROPELLANT_PAGE, propellant_page) if propellant_page is not None
                                 else None)
+        self.belts_item = self.add_page(BELTS_PAGE, self.belts_page)
         self.results_item = self.add_tabs_page(RESULTS_PAGE, self.results_page, self.results_page.tabs,
                                                keys=self.results_page.keys())
         for page in (self.orbit_page, self.control_page):
@@ -512,6 +519,13 @@ class _OrbitLinks(QObject):
         if window is not None:
             window.show_view(window.mission_view_widget)
 
+    def get_electron_maps(self) -> None:
+        """Reference Data's download of the AE8 maps: its prompt names the source and the licence."""
+        window = self._window()
+        if window is not None:
+            window.show_view(window.data_panel_widget)
+            window.data_panel_widget.download("ae8")
+
     def refresh_results_links(self, *_args) -> None:
         """Open Relative Motion is on while Results has it (a run of two or more spacecraft)."""
         window = self._window()
@@ -556,6 +570,9 @@ def install_orbit_area(window) -> OrbitWorkspace:
     editor = window.scenario_editor
     workspace.borrower.set_form_provider(editor.section_form)
     window.shell.area_changed.connect(workspace.borrower.on_area_changed)
+    workspace.belts_page.set_time_cursor(window.time_cursor)
+    workspace.belts_page.run_requested.connect(window.on_run)
+    workspace.belts_page.electrons_requested.connect(links.get_electron_maps)
     results = workspace.results_page
     add_plots_page(window.plots_share, results.plots_page)
     results.events_page.follow(window.event_timeline_widget)

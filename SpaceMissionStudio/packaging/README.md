@@ -61,6 +61,11 @@ with the installation:
   A user who selects this model downloads it with
   `spacemissionstudio gaseous-attenuation --fetch` or in the **Reference
   data** window.
+- **NASA's trapped electron maps AE8** are not in the installers. Their
+  licence, NOSA 1.3, does not agree with the EUPL
+  (`docs/legal/DATA_TERMS.md`, item 13). A user downloads them with
+  `spacemissionstudio radiation-maps --fetch` or in the **Reference
+  data** window. The proton maps AP8 are in the installers.
 - **The install scripts** download the support data and the Earth
   orientation files one time, after the installation, when you give
   `--basilisk-wheel` (`-BasiliskWheel`). A failure does not stop the

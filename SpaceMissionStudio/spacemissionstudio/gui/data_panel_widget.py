@@ -231,12 +231,19 @@ def _fetch_itu_p676():
     gaseous_attenuation.fetch()
 
 
+def _fetch_ae8():
+    from ..engine import radiation_belts
+
+    radiation_belts.fetch()
+
+
 _DOWNLOAD_TASKS: dict[str, Callable[[], object]] = {
     "support_data": _fetch_support_data,
     "space_weather": _fetch_space_weather,
     "earth_orientation": _fetch_earth_orientation,
     "small_bodies": _fetch_small_bodies,
     "itu_p676": _fetch_itu_p676,
+    "ae8": _fetch_ae8,
 }
 
 
@@ -300,7 +307,8 @@ class DataPanelWidget(QWidget):
             [("Space-weather file (CelesTrak CSV or TXT)...", self.import_space_weather),
              ("Earth orientation files (NAIF Earth PCKs)...", self.import_earth_orientation),
              ("433 Eros ephemeris (eros_1900_2100.bsp)...", self.import_small_body),
-             ("ITU-R P.676-13 Part 1 (R-REC-P.676-13-Part1.txt)...", self.import_itu_p676)])
+             ("ITU-R P.676-13 Part 1 (R-REC-P.676-13-Part1.txt)...", self.import_itu_p676),
+             ("Trapped electron maps (ae8min.asc and ae8max.asc)...", self.import_ae8)])
         self.rollback_button = self._menu_button(
             "Roll back...", "Put back the version that the last download or import replaced.",
             [("Space weather", lambda: self.roll_back("space_weather")),
@@ -444,8 +452,9 @@ class DataPanelWidget(QWidget):
     def confirm_download(self, download: reference_data.Download) -> bool:
         """The consent prompt: what, from where, how much. Default No."""
         text = (f"{download.title}\n\nFrom: {download.source}\nFiles: {', '.join(download.files)}\n"
-                f"Size: {download.approx_size}\n\nThe previous files are kept where the data can be rolled "
-                "back. Nothing else is sent or received.")
+                f"Size: {download.approx_size}\n"
+                + (f"Licence: {download.licence}\n" if download.licence else "")
+                + "\nThe previous files are kept where the data can be rolled back. Nothing else is sent or received.")
         answer = QMessageBox.question(self, "Download reference data?", text,
                                       QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                                       QMessageBox.StandardButton.No)
@@ -488,6 +497,13 @@ class DataPanelWidget(QWidget):
             from ..engine import gaseous_attenuation
 
             self._start(lambda: gaseous_attenuation.import_file(path), "Importing ITU-R P.676-13 Part 1...")
+
+    def import_ae8(self) -> None:
+        paths, _ = QFileDialog.getOpenFileNames(self, "Import AE8 MIN and AE8 MAX", "", "AE8 maps (*.asc)")
+        if paths and not self._busy():
+            from ..engine import radiation_belts
+
+            self._start(lambda: radiation_belts.import_files(paths), "Importing the trapped electron maps...")
 
     def roll_back(self, which: str) -> None:
         if self._busy():
