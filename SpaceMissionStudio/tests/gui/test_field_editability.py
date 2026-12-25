@@ -608,7 +608,7 @@ PAGES: dict[str, tuple] = {
          ("RFLinkConfig.antenna_pattern", "RFLinkConfig.antenna_gain_table", "SpacecraftConfig.comms_pointing",
           "CommsPointingConfig")),
     "spacecraft_26": ("editor", "26", ("spacecraft 0",), _no_thermal,
-         ("DataHandlingConfig.instruments",)),
+         ("DataHandlingConfig.instruments", "SpacecraftConfig.facet_shadowing")),
     "spacecraft_27": ("editor", "27", ("spacecraft 0",), _slosh,
          ("SpacecraftConfig.solar_arrays", "SolarArrayConfig", "SpacecraftConfig.slosh", "SloshConfig")),
     "spacecraft_32": ("editor", "32", ("spacecraft 0",), _observer,
