@@ -46,6 +46,8 @@ def _column(header: str) -> int:
 
 
 def test_slosh_modes_come_back_unchanged_and_read_in_words(qtbot):
+    """The spacecraft form's slosh table gives back the modes unchanged and shows each model in
+    words."""
     from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
 
     original = _spacecraft()
@@ -58,6 +60,7 @@ def test_slosh_modes_come_back_unchanged_and_read_in_words(qtbot):
 
 
 def test_a_bad_slosh_cell_is_named_and_a_new_row_is_valid(qtbot):
+    """A bad cell in the slosh table is named in the form's error, and a new row starts valid."""
     from PySide6.QtWidgets import QTableWidgetItem
 
     from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
@@ -79,6 +82,7 @@ def test_a_bad_slosh_cell_is_named_and_a_new_row_is_valid(qtbot):
 
 
 def test_the_words_cover_every_model_and_the_origin_moves_the_modes():
+    """Every slosh model has words, and moving the spacecraft origin moves the slosh positions."""
     from spacemissionstudio.gui import slosh_editor
     from spacemissionstudio.model3d.origin import move_spacecraft_origin
     from spacemissionstudio.schema.scenario import SLOSH_MODELS

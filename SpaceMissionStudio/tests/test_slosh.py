@@ -56,6 +56,7 @@ def _pendulum(**changes):
 
 
 def test_the_spring_gives_its_frequency_and_damping_ratio():
+    """The spring-mass mode's stiffness and damping give back its frequency and damping ratio."""
     mode = _spring()
     k, c = slosh.spring_damper(mode)
     w = math.sqrt(k / mode.mass_kg)
@@ -63,6 +64,8 @@ def test_the_spring_gives_its_frequency_and_damping_ratio():
 
 
 def test_rest_points_frames_and_inertia():
+    """Rest points, the pendulum's frame and the slosh inertia added to the flight software's come
+    out as set."""
     assert np.allclose(slosh.rest_point_b(_spring()), [0.0, 0.0, 0.2])
     assert np.allclose(slosh.rest_point_b(_pendulum()), [0.0, 0.0, 0.05])
     p1, p2, p3 = slosh.pendulum_frame([0.0, 0.0, -2.0])
@@ -74,6 +77,8 @@ def test_rest_points_frames_and_inertia():
 
 
 def test_slosh_round_trips_and_is_left_out_when_unset():
+    """Slosh modes come back unchanged from the saved text, and a spacecraft without them saves no
+    slosh field."""
     scenario = _template("32")
     assert '"slosh"' not in scenario_text(scenario)
     scenario.spacecraft[0].slosh = [_spring(), _pendulum(name="ox")]
@@ -92,6 +97,7 @@ def test_slosh_round_trips_and_is_left_out_when_unset():
     (_spring(mass_kg=500.0), "dry_mass_kg"),
 ])
 def test_bad_slosh_modes_are_refused(mode, match):
+    """Each bad slosh mode is refused with a message that names the problem."""
     scenario = _template("32")
     scenario.spacecraft[0].slosh = [mode]
     with pytest.raises(ScenarioValidationError, match=match):
@@ -99,6 +105,7 @@ def test_bad_slosh_modes_are_refused(mode, match):
 
 
 def test_slosh_needs_attitude_dynamics():
+    """Slosh needs full_attitude dynamics: a scenario without them is refused."""
     scenario = _template("01")
     scenario.spacecraft[0].slosh = [_spring()]
     with pytest.raises(ScenarioValidationError, match="full_attitude"):
@@ -106,6 +113,7 @@ def test_slosh_needs_attitude_dynamics():
 
 
 def test_the_step_to_19_only_sets_the_version():
+    """The migration to schema 19 changes only the version number."""
     from spacemissionstudio.schema import migrations
 
     data = json.loads((_TEMPLATES / "01_two_body_circular_orbit.json").read_text(encoding="utf-8"))
@@ -114,6 +122,7 @@ def test_the_step_to_19_only_sets_the_version():
 
 
 def test_the_slosh_series_have_a_lineage():
+    """Each slosh series has a lineage entry naming its module."""
     from spacemissionstudio.engine.lineage import lineage_of
 
     scenario = _template("32")
@@ -124,6 +133,8 @@ def test_the_slosh_series_have_a_lineage():
 
 
 def test_a_sloshing_mass_oscillates_at_its_frequency_and_moves_the_hub():
+    """A run with a spring-mass mode oscillates at the mode's frequency and moves the hub, and
+    records the expected series."""
     pytest.importorskip("Basilisk")
     from spacemissionstudio.engine.series_names import expected_series_names
     from spacemissionstudio.engine.service import SimulationService

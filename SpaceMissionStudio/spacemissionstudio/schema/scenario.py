@@ -715,6 +715,19 @@ def _validate_control_actuators(sc, kinds: set) -> None:
                   "actuator(s)")
 
 
+def _validate_slosh(sc) -> None:
+    """A spacecraft's slosh modes (schema 19): each mode, unique names, and
+    the arrays and slosh masses lighter than the whole dry spacecraft."""
+    for mode in sc.slosh:
+        mode.validate(sc.name)
+    slosh_names = [mode.name for mode in sc.slosh]
+    _require(len(set(slosh_names)) == len(slosh_names), f"{sc.name}: slosh mode names must be unique")
+    _require(sum(array.mass_kg for array in sc.solar_arrays) + sum(mode.mass_kg for mode in sc.slosh)
+             < sc.dry_mass_kg,
+             f"{sc.name}: the solar arrays and slosh masses weigh as much as dry_mass_kg or more -- "
+             "dry_mass_kg is the whole spacecraft, those included")
+
+
 _TIME_CONSTANT_KEYS = {
     "spinStabilised": ("precession_time_constant_s", "nutation_time_constant_s", "spin_rate_time_constant_s"),
     "momentumBias": ("pitch_time_constant_s", "roll_yaw_time_constant_s", "nutation_time_constant_s",
@@ -1885,8 +1898,8 @@ class SloshConfig:
 
     def validate(self, spacecraft_name: str) -> None:
         where = f"{spacecraft_name}: slosh {self.name!r}"
-        _require(name_error("slosh mode", self.name) is None, _prefixed(spacecraft_name,
-                 name_error("slosh mode", self.name)))
+        bad_name = name_error("slosh mode", self.name)
+        _require(bad_name is None, _prefixed(spacecraft_name, bad_name or ""))
         _require(self.model in SLOSH_MODELS, f"{where}: model {self.model!r} must be one of {SLOSH_MODELS}")
         _require(_is_finite_number(self.mass_kg) and self.mass_kg > 0, f"{where}: mass_kg must be > 0")
         _require(_finite_vector(self.position_b_m), f"{where}: position_b_m must be a finite [x, y, z] in m")
@@ -2351,14 +2364,7 @@ class SpacecraftConfig:
         _require(sum(array.mass_kg for array in self.solar_arrays) < self.dry_mass_kg,
                   f"{self.name}: the solar arrays weigh as much as dry_mass_kg or more -- dry_mass_kg is the "
                   "whole dry spacecraft, arrays included")
-        for mode in self.slosh:
-            mode.validate(self.name)
-        slosh_names = [mode.name for mode in self.slosh]
-        _require(len(set(slosh_names)) == len(slosh_names), f"{self.name}: slosh mode names must be unique")
-        _require(sum(array.mass_kg for array in self.solar_arrays) + sum(mode.mass_kg for mode in self.slosh)
-                 < self.dry_mass_kg,
-                 f"{self.name}: the solar arrays and slosh masses weigh as much as dry_mass_kg or more -- "
-                 "dry_mass_kg is the whole spacecraft, those included")
+        _validate_slosh(self)
         if self.data_handling is not None:
             self.data_handling.validate(self.name)
             _require(self.power is not None or not self.data_handling.needs_power,
