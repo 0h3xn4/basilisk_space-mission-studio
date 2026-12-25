@@ -86,9 +86,9 @@ EXPORTS = (
     Export("monte_carlo_report", "Monte Carlo report", "Markdown or JSON", "Results › Monte Carlo › Export report...",
            "monte_carlo_report.md", "In the file", "In the file: the batch's scenario SHA-256, data files' SHA-256 "
            "and versions, from its archive.provenance.json"),
-    Export("lifetime_json", "Lifetime estimate", "JSON", "Run › End of Life › Export JSON...", "lifetime.json",
+    Export("lifetime_json", "Lifetime estimate", "JSON", "Orbit › Lifetime and disposal › Export JSON...", "lifetime.json",
            "In the file", "In the file: the inputs, rules, traces, decay curve, data files and the scenario's SHA-256"),
-    Export("budget_csv", "Budget", "CSV text", "Budgets › Propellant › Copy as CSV", "Clipboard", "Its last lines",
+    Export("budget_csv", "Budget", "CSV text", "Orbit › Delta-V and propellant › Copy as CSV", "Clipboard", "Its last lines",
            "Its last lines: the versions, the scenario's SHA-256 and the time"),
     Export("relative_motion_csv", "Relative motion", "CSV", "Results › Relative Motion › Save CSV...",
            "File chosen", "<file>.provenance.json", "<file>.provenance.json beside it; the frame and t0 in the "
@@ -112,7 +112,8 @@ EXPORTS = (
            "the plan's SHA-256 in each"),
     Export("operations_robustness", "Plan robustness batch", "Monte Carlo archive", "Run › Plan › Save batch...",
            "Folder chosen", "archive.provenance.json", "archive.provenance.json: the seed and the draw settings"),
-    Export("reentry_json", "Re-entry estimate", "JSON", "Run › End of Life › Re-entry casualty (preliminary) › Save...",
+    Export("reentry_json", "Re-entry estimate", "JSON",
+           "Orbit › Lifetime and disposal › Re-entry casualty (preliminary) › Save...",
            "reentry.json", "In the file", "In the file: the rules in effect, each part's fate and the scenario's "
            "SHA-256"),
     Export("fsw_project", "Flight software", "C project (CMake)", "Software › Projects › Export...",

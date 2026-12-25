@@ -498,7 +498,6 @@ names the mode. Under them are these tabs:
 | Tab | What it holds |
 |---|---|
 | **Run** | What the next run uses, for the mode that you chose. A single run has **Live plot**, and **Show in 3D View while running** with its pace. A Monte Carlo batch has the archive folder. A SIL run has the spacecraft and the program. Each change applies at once |
-| **End of Life** | The lifetime and re-entry estimates ([The orbital lifetime](#the-orbital-lifetime)) |
 | **Thermal** | The thermal analysis ([Thermal analysis](#thermal-analysis)) |
 | **Plan** | The operations plan ([Operations planning](#operations-planning)) |
 | **Pipeline** | The Basilisk modules that the scenario builds, in the order that they run ([The pipeline of a run](#the-pipeline-of-a-run)) |
@@ -1451,7 +1450,7 @@ JSON** copies the record as `provenance.json` holds it.
   The app keeps the layout and the plots shown for each
   scenario, and shows them after the next run.
 * **The row of controls** above the plots (**Layout**, **X-axis**,
-  **Events**, **Export...**, **Compare with**) is one row in a wide
+  **Frame**, **Events**, **Export...**, **Compare with**) is one row in a wide
   window. It goes onto a second row only when the pane is narrow.
 * **Click a plot** to select it (a blue frame). **Export... › Save
   PNG...** and **Save SVG...** save the selected plot. A click also sets
@@ -1502,6 +1501,23 @@ JSON** copies the record as `provenance.json` holds it.
   | **Epoch (UTC)** | The calendar date, in UTC, with the two differences included |
   | **Orbit number** | The revolutions of one spacecraft, counted from the ascending node. Orbit 0 is the orbit in progress at the epoch. An equatorial orbit counts from the inertial X axis |
 
+* **Frame** sets the frame of each plot of a position, a velocity or
+  an impulsive burn (delta-V, position and velocity at the burn). The
+  run records these in EME2000. The choice changes only the plots, the
+  readout and the CSV files that **Export all** writes for these plots.
+  **Export CSV...**, the reports and the reproduction bundle stay in
+  EME2000.
+
+  | Choice | What it is |
+  |---|---|
+  | **As recorded** | EME2000 (inertial), as the run records it |
+  | **Earth-fixed (ECEF)** | The Earth-fixed frame of the run: ITRF93 when the IERS files cover the run, else IAU_EARTH. A velocity is relative to the turning Earth, so a geostationary satellite stands still. Only for runs around the Earth, with an epoch |
+  | **Orbit frame (RTN)** | Radial (R), along-track (T) and normal (N) components on the orbit of the spacecraft at that time (the Hill frame). A velocity is the inertial velocity in these components. A station or a planet has no orbit frame and stays as recorded |
+
+  The title and the readout say the frame. **Why this value?** is not
+  available for a plot in another frame: the app computes its values for
+  the plot and records no trace for them. A plot that the frame does not
+  apply to stays as recorded.
 * **Events** draws eclipses, passes, burns, thruster firings, mode
   changes and downlinks behind the plots of each spacecraft. They are
   grey bands, and a mode change is a dashed line, so that no band has
@@ -2734,8 +2750,8 @@ orbits keep the 60 s limit: the Moon moves too far in a long step.
 
 **Long runs: dp87.** For an orbit-only run of months or years, choose
 dp87 and a dynamics step of 300 s. **Problems** warns only above 600 s
-(`checks.long_step_prince_dormand_s`). With dp87 and rkf78 the app
-takes the eclipse and the air density at the middle of each step. Thus
+(`checks.long_step_prince_dormand_s`). With dp87, rkf78 and rkf45 the
+app takes the eclipse and the air density at the middle of each step. Thus
 a long step does not move the orbit in one direction.
 
 A test ran thirty days in a 700 km Sun-synchronous orbit with degree-8
@@ -3121,7 +3137,7 @@ held values. Set the **Duration** to cover the full sequence.
 
 A `maneuver` or `lambert_transfer` burn is an instantaneous change of
 velocity only. It uses no propellant, and the mass does not change.
-For propellant, use the page **Budgets › Propellant**
+For propellant, use the page **Orbit › Delta-V and propellant**
 ([The delta-V and propellant budget](#the-delta-v-and-propellant-budget)). Or use a fuel tank
 with station keeping or constant thrust (continuous low thrust in the
 orbit frame; template 40).
@@ -3667,7 +3683,7 @@ With them, the app gives these analyses:
 |---|---|
 | **Spacecraft model › Design checks** | Checks without a run: the parts in each field of view, the torque arms and authority of the thrusters, plume impingement (geometry only), the mass budget with AIAA S-120-2006 growth allowances, and the stowed spacecraft against the launcher envelope. Its findings also show in the **Problems** panel |
 | The **3D model** page of the spacecraft, group **Model analyses** | Chooses what a run computes: the disturbance torques (drag and sunlight as Basilisk computes them, gravity gradient, residual dipole) with the momentum and the wheel and magnetorquer sizing; sensor blinding by the Sun, Earth and Moon; antenna obstruction during passes; array shading and its power; atomic oxygen and sun hours on each face; the brightness seen from the ground. After the run, they are in **Results › Model Analyses**, the plots and the **Timeline** |
-| **Run › End of Life › Re-entry casualty (preliminary)** | Estimates which parts survive re-entry, and the casualty risk, with the **Population density** that you give or the default. **Save...** writes the estimate. It is a preliminary estimate, not a replacement for DAS, DRAMA or SESAM |
+| **Orbit › Lifetime and disposal › Re-entry casualty (preliminary)** | Estimates which parts survive re-entry, and the casualty risk, with the **Population density** that you give or the default. **Save...** writes the estimate. It is a preliminary estimate, not a replacement for DAS, DRAMA or SESAM |
 
 Each number comes with its method and source
 (`docs/models/model-analyses.md`, `docs/models/reentry.md`). Ray-cast
@@ -4019,7 +4035,7 @@ saved run N. The rules are in `docs/models/reading-results.md` and
 
 ### The delta-V and propellant budget
 
-**Budgets › Propellant** gives the delta-V and propellant budget of a
+**Orbit › Delta-V and propellant** gives the delta-V and propellant budget of a
 spacecraft, as the ESA guideline AD10 asks:
 
 1. Complete the delta-V and propellant budget inputs on the **Orbit
@@ -4027,7 +4043,7 @@ spacecraft, as the ESA guideline AD10 asks:
 2. Run the mission, if possible for its full length.
    An ESA AD10 budget needs Cd 3.0 and the **Solar activity**
    **Conservative: MSFC 95th percentile (AD10 operations)**.
-3. On the **Propellant** page (**Budgets › Propellant**), press **Compute
+3. On the page **Orbit › Delta-V and propellant**, press **Compute
    budget**.
    It lists each contributor for each mission phase with its margin, the
    total, and notes on what does not agree with the guideline.
@@ -4078,7 +4094,7 @@ From the command line: `spacemissionstudio budget <scenario>
 
 The **End of Life** page tells when the spacecraft comes down:
 
-1. Open the **End of Life** page (**Run › End of Life**).
+1. Open the **End of Life** page (**Orbit › Lifetime and disposal**).
 2. Choose the spacecraft.
 3. Press **Estimate lifetime**.
    The page gives the re-entry date. It also tells if the orbit meets

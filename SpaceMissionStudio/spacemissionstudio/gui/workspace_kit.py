@@ -33,7 +33,16 @@ the same pieces.
   catalog showing the workspace's groups of ``plot_categories.PLOT_GROUPS``
   only (:func:`share_plots`). No new plotting code.
 * :class:`EventsPage`: the run's events of some kinds only: a Timeline of
-  their own, made the first time the page shows.
+  their own, made the first time the page shows; :meth:`EventsPage.follow`
+  keeps it on the Timeline area's run.
+
+Wave 3 adds what the subject pages share:
+
+* :class:`SectionBorrower`: a workspace's borrowed sections on one
+  spacecraft, bound while shown and given back when another area shows.
+* :class:`SubjectResultsPage`: a workspace's Results, its plots and its
+  events as tabs under links to the run's other views;
+  :func:`add_plots_page` gives it a place for the shared Plots view.
 """
 
 from __future__ import annotations
@@ -358,6 +367,129 @@ class BorrowedSectionPage(QWidget):
         self.form_gone.emit()
 
 
+class SectionBorrower(QObject):
+    """The borrowed sections of one workspace (a :class:`BorrowedSectionPage`
+    each, added with :meth:`add`), kept on one spacecraft: picking it on
+    one page picks it on the others.
+
+    The page shown binds its section (moves it in) right after it shows;
+    :meth:`on_area_changed` gives them all back to their forms when another
+    area shows, so the Scenario Editor and the Problems panel find them
+    there. A form built again (an edit made outside it, Undo) binds again
+    while its page shows. ``area_id``: the workspace's rail area.
+    :meth:`set_form_provider` gives the forms: ``provider(name, section)``
+    is spacecraft ``name``'s live form with ``section`` built
+    (``ScenarioEditorWidget.section_form``)."""
+
+    def __init__(self, workspace, area_id: str, parent: QObject | None = None) -> None:
+        super().__init__(parent if parent is not None else workspace)
+        self.workspace = workspace
+        self.area_id = area_id
+        self.pages: list[BorrowedSectionPage] = []
+        self._provider: Callable[[str, str], object] | None = None
+        self._syncing = False
+        self._in_area = False
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.setInterval(0)  # [ms] after the show: Qt must not move a page while it shows it
+        self._timer.timeout.connect(self.bind_shown)
+        workspace.page_shown.connect(self._on_page_shown)
+
+    def add(self, page: BorrowedSectionPage) -> BorrowedSectionPage:
+        """``page`` borrows its section through this borrower."""
+        self.pages.append(page)
+        page.set_form_provider(_SectionForms(self, page.section))
+        page.spacecraft_picked.connect(self._on_picked)
+        page.form_gone.connect(self._timer.start)
+        page.moved.connect(self.workspace.refresh_tab_bars)
+        if len(self.pages) > 1:
+            page.set_names(self.pages[0].names())
+            page.pick(self.pages[0].picked())
+        return page
+
+    def set_form_provider(self, provider: Callable[[str, str], object] | None) -> None:
+        self._provider = provider
+
+    def form(self, name: str, section: str):
+        """Spacecraft ``name``'s form with ``section`` built, or None."""
+        return self._provider(name, section) if self._provider is not None and name else None
+
+    def set_names(self, names: list[str]) -> None:
+        """The scenario's spacecraft, on every page."""
+        for page in self.pages:
+            page.set_names(names)
+
+    def picked(self) -> str:
+        return self.pages[0].picked() if self.pages else ""
+
+    def pick(self, name: str) -> None:
+        for page in self.pages:
+            page.pick(name)
+
+    def show(self, page: BorrowedSectionPage, name: str = "") -> None:
+        """``page`` for spacecraft ``name`` (the one picked when empty)."""
+        if name:
+            self.pick(name)
+        self.workspace.show_page(page)
+        self._timer.start()
+
+    def _on_picked(self, name: str) -> None:
+        if self._syncing:
+            return
+        self._syncing = True
+        try:
+            for page in self.pages:
+                if page.picked() != name:
+                    page.pick(name)
+        finally:
+            self._syncing = False
+        for page in self.pages:
+            if page.form() is not None:
+                page.release(forget=True)  # the other spacecraft's section: back to its own form
+        if self._in_area or self.workspace.current_page() in self.pages:
+            self._timer.start()  # the page shown binds the new spacecraft's
+
+    def _on_page_shown(self, page) -> None:
+        if page in self.pages:
+            self._timer.start()
+
+    def bind_shown(self) -> None:
+        """The page shown shows its section (when it is a borrowed one)."""
+        page = self.workspace.current_page()
+        if page in self.pages and _alive(page):
+            page.bind()
+            self.workspace.refresh_tab_bars()
+
+    def on_area_changed(self, area_id: str) -> None:
+        """The rail shows ``area_id``: this workspace's binds the page shown;
+        another gives every section back to its form."""
+        self._in_area = area_id == self.area_id
+        if self._in_area:
+            self._timer.start()
+        else:
+            self._timer.stop()
+            self.release_all()
+
+    def release_all(self, forget: bool = False) -> None:
+        for page in self.pages:
+            if _alive(page):
+                page.release(forget)
+
+
+class _SectionForms:
+    """``provider(name)`` of a :class:`BorrowedSectionPage`: its borrower's
+    form of ``section`` (an object, not a closure over the page, which would
+    keep it alive in a reference cycle)."""
+
+    def __init__(self, borrower: SectionBorrower, section: str) -> None:
+        self._borrower = weakref.ref(borrower)
+        self.section = section
+
+    def __call__(self, name: str):
+        borrower = self._borrower()
+        return borrower.form(name, self.section) if borrower is not None else None
+
+
 # -- plots and events of a workspace's subject ----------------------------------------------------------------------
 
 
@@ -395,16 +527,23 @@ def share_plots(view: QWidget, title: str, home: tuple[QTabWidget, int], pages: 
     back home, every group."""
     places = [home] + [(page.holder, 0) for page in pages]
     share = SharedTab(view, title, places, breakouts, view_id, parent)
-    pages = list(pages)
+    share.plot_pages = list(pages)  # add_plots_page adds more
 
     def follow() -> None:
         if not _alive(view):
             return
-        page = next((page for page in pages if _alive(page) and page.holds(view)), None)
+        page = next((page for page in share.plot_pages if _alive(page) and page.holds(view)), None)
         view.set_plot_groups(page.groups if page is not None else None)
 
     share.moved.connect(follow)
     return share
+
+
+def add_plots_page(share: SharedTab, page: GroupPlotsPage) -> None:
+    """One more page for the Plots view of :func:`share_plots` (a
+    workspace built after the sharing began)."""
+    share.add_place(page.holder, 0)
+    share.plot_pages.append(page)
 
 
 class EventsPage(QWidget):
@@ -430,6 +569,7 @@ class EventsPage(QWidget):
         self._result, self._epoch_utc = None, None
         self._extra: dict[str, list] = {}
         self._cursor = None
+        self._source = None  # follow(): the Timeline whose run this page shows
         self._layout = QVBoxLayout(self)
         self._layout.setContentsMargins(0, 0, 0, 0)
 
@@ -448,6 +588,29 @@ class EventsPage(QWidget):
         self._cursor = cursor
         if self.timeline is not None:
             self.timeline.set_time_cursor(cursor)
+
+    def follow(self, timeline) -> None:
+        """Show the run of ``timeline`` (the Timeline area's
+        :class:`.event_timeline_widget.EventTimelineWidget`) and its added
+        events, read each time the page shows: the window feeds the
+        Timeline, and this page needs no hook of its own."""
+        self._source = timeline
+        if self.isVisible():
+            self.sync()
+
+    def sync(self) -> None:
+        """The followed Timeline's run and added events, when they changed."""
+        source = self._source
+        if source is None or not _alive(source):
+            return
+        result, epoch_utc, extra = source.shown_run()
+        if result is not self._result or epoch_utc != self._epoch_utc:
+            self.set_result(result, epoch_utc)
+        for name, events in extra.items():
+            if self._extra.get(name) != events:
+                self.set_extra_events(events, name)
+        for name in [name for name in self._extra if name not in extra]:
+            self.set_extra_events([], name)
 
     def ensure_timeline(self):
         """The page's Timeline, made now when it was not."""
@@ -470,4 +633,57 @@ class EventsPage(QWidget):
     def showEvent(self, event) -> None:  # noqa: N802 -- Qt API name
         super().showEvent(event)
         # After the show, so a page picked in the list shows at once and fills right after.
-        QTimer.singleShot(0, self, self.ensure_timeline)
+        QTimer.singleShot(0, self, self._on_shown)
+
+    def _on_shown(self) -> None:
+        self.sync()
+        self.ensure_timeline()
+
+
+class SubjectResultsPage(QWidget):
+    """A workspace's Results: its subject's plots (:class:`GroupPlotsPage`
+    of ``groups``) and events (:class:`EventsPage` of ``kinds``), a tab
+    each (``tabs``: the list names them, with :meth:`.workspace_area.Workspace.add_tabs_page`),
+    under a row of links to the run's other views (:meth:`add_link`).
+    ``kinds`` empty: no Events tab."""
+
+    PLOTS, EVENTS = "Plots", "Events"
+
+    def __init__(self, groups: Sequence[str], kinds: Sequence[str] = (), intro: str = "",
+                 parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(SPACE["sm"])
+        self.links = QHBoxLayout()
+        self.links.setSpacing(SPACE["sm"])
+        self.intro_label = QLabel(intro)
+        self.intro_label.setWordWrap(True)
+        set_role(self.intro_label, tone="secondary")
+        self.intro_label.setVisible(bool(intro))
+        self.links.addWidget(self.intro_label, 1)
+        layout.addLayout(self.links)
+        self.tabs = TabWidget()
+        self.tabs.setDocumentMode(True)
+        self.plots_page = GroupPlotsPage(groups)
+        self.tabs.addTab(self.plots_page, self.PLOTS)
+        self.events_page = EventsPage(kinds) if kinds else None
+        if self.events_page is not None:
+            self.tabs.addTab(self.events_page, self.EVENTS)
+        layout.addWidget(self.tabs, 1)
+
+    def keys(self) -> list[str]:
+        """The tabs' titles, for the list's nodes."""
+        return [self.tabs.tabText(i) for i in range(self.tabs.count())]
+
+    def add_link(self, text: str, tip: str, slot) -> QPushButton:
+        """A button in the links row that opens another view (``slot``)."""
+        button = QPushButton(text)
+        button.setToolTip(tip)
+        button.clicked.connect(slot)
+        self.links.addWidget(button)
+        return button
+
+    def add_tab(self, widget: QWidget, title: str) -> int:
+        """One more tab (a moved results table), after the others."""
+        return self.tabs.addTab(widget, title)

@@ -19,7 +19,7 @@ cursor and the exported files.
 | **Run › Run** | What the next run uses, for the run mode beside **Run** (**Single run**, **Monte Carlo** or **SIL**) | No |
 | **Run › History** | Every kept run, newest first, with its status, start and duration. **Show everything recorded** opens the full record of a run | Yes |
 | **Run › Log** | What the app logged in this session, with each message of a notification. A failed run opens it | No |
-| **Run › End of Life** | The orbital lifetime and the deorbit check ([Lifetime](lifetime-and-budget.md)) | No |
+| **Orbit › Lifetime and disposal** | The orbital lifetime and the deorbit check ([Lifetime](lifetime-and-budget.md)) | No |
 | **Spacecraft model › Design checks** | The fields of view, thrusters and plumes, mass budget and launcher envelope of the 3D model ([Check the design](model-analyses.md#check-the-design-no-run)) | No |
 | **Run › Thermal** | The thermal analysis of the last run ([Thermal analysis](thermal.md)), also on **Thermal › Solve** and **Results** | Yes |
 | **Run › Plan** | The operations plan ([Operations planning](operations.md)) | No |
@@ -27,7 +27,7 @@ cursor and the exported files.
 | **Budgets › Power** | The power budget of each system mode: by item, subsystem and bus, with margins and losses | No |
 | **Spacecraft model › Mass budget** | The mass budget with the equipment list and the AIAA S-120 growth allowances | No |
 | **Attitude › Pointing budget** | The pointing error budget | No |
-| **Budgets › Propellant** | The delta-V and propellant budget | No (better after a run) |
+| **Orbit › Delta-V and propellant** | The delta-V and propellant budget | No (better after a run) |
 | **Exports › All exports** | Every export of the app, where the app makes it, and when this computer last wrote one | No |
 | **Software › Projects** | Export the flight software | No |
 | **Software › SIL runs** | The SIL runs of this session and their comparison | Yes |
