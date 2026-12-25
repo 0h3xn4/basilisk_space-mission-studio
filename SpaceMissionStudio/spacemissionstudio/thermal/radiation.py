@@ -497,6 +497,30 @@ def _part_area_m2(geometry, name: str) -> float:
     return float(0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1).sum())
 
 
+def _star_links(inside: list, wall: dict, emissivity: float) -> dict:
+    """``{(i, j): eA [m^2]}`` of one holder's radiosity star (module
+    docstring): ``inside`` ``[(part, node, eps A)]``, ``wall`` ``{node:
+    area}`` of the holder's faces, ``emissivity`` the wall's."""
+    wall_area = sum(wall.values())
+    g_wall = math.inf if emissivity >= 1.0 else emissivity * wall_area / (1.0 - emissivity)
+    total = sum(g for _p, _i, g in inside) + g_wall
+    pairs: dict[tuple[int, int], float] = {}
+
+    def add(i: int, j: int, value: float) -> None:
+        if i != j:
+            key = (min(i, j), max(i, j))
+            pairs[key] = pairs.get(key, 0.0) + value
+
+    for k, (_p, i, g) in enumerate(inside):
+        to_wall = g if math.isinf(g_wall) else g * g_wall / total
+        for j, a in wall.items():
+            add(i, j, to_wall * a / wall_area)
+        if not math.isinf(g_wall):
+            for _q, i2, g2 in inside[k + 1:]:
+                add(i, i2, g * g2 / total)
+    return pairs
+
+
 def inner_exchange(network, spacecraft, thermal, geometry, emissivity: float, materials=()):
     """``(network, Inner)``: ``network`` with radiative links between the
     parts inside each holder, and from each to the holder's faces, for an
@@ -528,36 +552,19 @@ def inner_exchange(network, spacecraft, thermal, geometry, emissivity: float, ma
         inside = []  # (part, node index, conductance eps A)
         for part in sorted(held[holder]):
             node = node_of_part.get(part)
-            if node is None or node not in network.names:
-                left_out.append((part, "it is in no node"))
-                continue
             area = _part_area_m2(geometry, part)
-            if area <= 0.0:
-                left_out.append((part, "it has no surface in the 3D model"))
+            if node is None or node not in network.names or area <= 0.0:
+                left_out.append((part, "it is in no node" if node is None or node not in network.names
+                                 else "it has no surface in the 3D model"))
                 continue
             found = library.emissivity(parts[part].material, materials) if parts[part].material else None
-            eps = emissivity if found is None else float(found.value)
             if found is None:
                 assumed.append(part)
-            inside.append((part, network.index(node), eps * area))
+            inside.append((part, network.index(node), (emissivity if found is None else float(found.value)) * area))
         if not inside:
             continue
         holders[holder] = [p for p, _i, _g in inside]
-        wall_area = sum(wall.values())
-        g_wall = math.inf if emissivity >= 1.0 else emissivity * wall_area / (1.0 - emissivity)
-        total = sum(g for _p, _i, g in inside) + g_wall
-        pairs: dict[tuple[int, int], float] = {}
-        for k, (_p, i, g) in enumerate(inside):
-            to_wall = g if math.isinf(g_wall) else g * g_wall / total
-            for j, a in wall.items():
-                if j != i:
-                    key = (min(i, j), max(i, j))
-                    pairs[key] = pairs.get(key, 0.0) + to_wall * a / wall_area
-            for _q, i2, g2 in inside[k + 1:]:
-                if i2 != i and not math.isinf(g_wall):
-                    key = (min(i, i2), max(i, i2))
-                    pairs[key] = pairs.get(key, 0.0) + g * g2 / total
-        for (i, j), value in sorted(pairs.items()):
+        for (i, j), value in sorted(_star_links(inside, wall, emissivity).items()):
             if value > _MIN_LINK_M2:
                 a, b = network.names[i], network.names[j]
                 links.append(Link(f"inner {a}-{b}", i, j, float(value), "inner exchange"))

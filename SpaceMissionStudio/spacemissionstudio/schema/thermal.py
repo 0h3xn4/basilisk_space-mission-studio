@@ -999,15 +999,7 @@ class ThermalConfig:
                                      f"own triangles, but {', '.join(shaped)} is a shape: use quad or triangle")
         self._validate_face_sizes(where, context)
         self._validate_faces(where, context, nodes, owner)
-        for group, what in (("conductors", "conductor"), ("heat_pipes", "heat pipe"),
-                            ("radiative_links", "radiative link")):
-            for item in getattr(self, group):
-                for end in (item.a, item.b):
-                    _require(end in nodes, f"{where}: {what} {item.name!r}: {end!r} is not a node")
-                if group == "conductors" and item.material:
-                    _require(item.material in context.materials,
-                             f"{where}: conductor {item.name!r}: material {item.material!r} is not in the library "
-                             "or the model")
+        self._validate_couplings(where, context, nodes)
         for item in self.dissipations:
             _require(item.node in nodes, f"{where}: dissipation {item.name!r}: {item.node!r} is not a node")
             _require(item.source == "" or item.source in context.power_loads,
@@ -1032,6 +1024,19 @@ class ThermalConfig:
             if value is not None:
                 _require(isinstance(value, cls), f"{where}: {key} must be an object")
                 value.validate(where)
+
+    def _validate_couplings(self, where: str, context: ThermalContext, nodes: set) -> None:
+        """Each conductor, heat pipe and radiative link joins two nodes; a
+        conductor's material exists."""
+        for group, what in (("conductors", "conductor"), ("heat_pipes", "heat pipe"),
+                            ("radiative_links", "radiative link")):
+            for item in getattr(self, group):
+                for end in (item.a, item.b):
+                    _require(end in nodes, f"{where}: {what} {item.name!r}: {end!r} is not a node")
+                if group == "conductors" and item.material:
+                    _require(item.material in context.materials,
+                             f"{where}: conductor {item.name!r}: material {item.material!r} is not in the library "
+                             "or the model")
 
     def _validate_element_moves(self, where: str, context: ThermalContext) -> None:
         """Each move goes from a meshed node to another meshed node, and

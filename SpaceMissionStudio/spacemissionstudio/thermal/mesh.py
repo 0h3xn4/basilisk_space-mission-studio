@@ -519,24 +519,10 @@ def build(model, sizes: dict, arrays=(), derived=None, base_dir=None) -> MeshMod
             continue
         rotation = rotation_matrix(part.rotation_deg)
         position = np.asarray(part.position_b_m, dtype=float)
-        local_faces = local_mesh = None
         if part.shape == "mesh":
             # The imported mesh is placed already: cut it in the body frame by its surface faces.
-            local_faces = surface_faces.get(part.name)
-            local_mesh = placed.mesh
             rotation, position = np.eye(3), np.zeros(3)
-            if not local_faces:
-                tri = np.stack(placed.mesh.corners(), axis=1)
-                piece = ([("mesh", "mesh", np.zeros(3), tri, float(_triangle_area(tri)))], float(_triangle_area(tri)),
-                         tri)
-                pieces = [piece]
-            else:
-                pieces = _local_pieces(part, size, local_faces, local_mesh)
-            if size is not None and as_cut(size).element_type == "imported":
-                pieces = _each_triangle(pieces)
-            elif size is not None and as_cut(size).element_type != "triangle":
-                notes.append(f"{part.name}: an imported mesh is cut once per face ({len(pieces)} elements; "
-                             "element type triangle cuts it to size)")
+            pieces = _mesh_part_pieces(part, size, placed, surface_faces.get(part.name), notes)
         else:
             if size is not None and as_cut(size).element_type == "imported":
                 raise MeshError(f"part {part.name!r}: element type imported keeps an imported mesh's own "
@@ -567,6 +553,23 @@ def build(model, sizes: dict, arrays=(), derived=None, base_dir=None) -> MeshMod
             elements.append(_element_from_piece(name, len(elements), piece, rotation, hinge, array=array.name))
         by_part[name] = list(range(start, len(elements)))
     return MeshModel(elements, by_part, {p: sizes.get(p) for p in by_part}, notes, irregular)
+
+
+def _mesh_part_pieces(part, size, placed, local_faces, notes: list) -> list:
+    """The pieces of an imported mesh part (placed already, in the body
+    frame): cut by its surface faces, each of its triangles with element
+    type imported; a note when it is cut once per face."""
+    if not local_faces:
+        tri = np.stack(placed.mesh.corners(), axis=1)
+        pieces = [([("mesh", "mesh", np.zeros(3), tri, float(_triangle_area(tri)))], float(_triangle_area(tri)), tri)]
+    else:
+        pieces = _local_pieces(part, size, local_faces, placed.mesh)
+    if size is not None and as_cut(size).element_type == "imported":
+        return _each_triangle(pieces)
+    if size is not None and as_cut(size).element_type != "triangle":
+        notes.append(f"{part.name}: an imported mesh is cut once per face ({len(pieces)} elements; "
+                     "element type triangle cuts it to size)")
+    return pieces
 
 
 def _each_triangle(pieces: list) -> list:
