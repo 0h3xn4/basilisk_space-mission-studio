@@ -68,7 +68,7 @@ def _sensor_series(name: str, sensor, albedo: bool) -> list[str]:
 def _schema_18_series(name: str, sc) -> list[str]:
     """The series of a ``spinStabilised`` or ``momentumBias`` controller,
     a momentum-bias spacecraft's torque rods and control moment gyros
-    (schema 18)."""
+    (schema 19)."""
     names = attitude_modes.series_names(name, sc.fsw_mode)
     if sc.fsw_mode == "momentumBias" and any(a.kind == "magnetic_torque_rod" for a in sc.actuators):
         names.append(f"{name}.mtb_dipole_commanded")

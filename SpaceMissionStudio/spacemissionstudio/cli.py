@@ -1391,6 +1391,9 @@ def _add_design_commands(subparsers) -> None:
                          help="write the model as a Wavefront .obj (and .mtl) in the body frame")
     p_model.add_argument("--export-gltf", type=Path, metavar="PATH",
                          help="write the model as glTF 2.0 (.glb, or .gltf with its buffer inside), +y up")
+    p_model.add_argument("--export-stk-gltf", type=Path, metavar="PATH",
+                         help="write the model as glTF 2.0 for STK: joints as articulations, mounted equipment as "
+                              "attach points, solar arrays as solar panel groups")
     p_model.set_defaults(func=cmd_model)
 
     p_design = subparsers.add_parser("check-design", help="design checks of a spacecraft's 3D model: fields of view, "

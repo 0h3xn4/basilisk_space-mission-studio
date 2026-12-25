@@ -23,7 +23,7 @@ and ``facetSRPDynamicEffector`` take each facet's area once, when it is
 added: neither can change it during a run. A solar array that shades the
 bus, or a bus that hides the far wing from the flow, is so not shadowed at
 all: every facet that faces the Sun or the flow pushes with its whole
-area. With ``SpacecraftConfig.facet_shadowing`` (schema 21) the run builds
+area. With ``SpacecraftConfig.facet_shadowing`` (schema 22) the run builds
 this module instead: it computes the same force and torque as Basilisk's
 (the same equations, :func:`srp_force_torque` and :func:`drag_force_torque`)
 but scales each facet's area by the part of it that the spacecraft's own

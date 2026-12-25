@@ -7,8 +7,8 @@ are the usual equivalent mechanical ones (Abramson, NASA SP-106; Dodge
 2000).
 
 - **SL-1 Schema step 19.** The spacecraft list `slosh` is a field a
-  version 18 reader refuses, so the file version steps;
-  `_migrate_18_to_19` only sets the version. The list is written only
+  version 19 reader refuses, so the file version steps;
+  `_migrate_19_to_20` only sets the version. The list is written only
   when it has a mode.
 - **SL-2 Basilisk's own state effectors, unchanged.** `spring_mass`
   builds `linearSpringMassDamper` and `pendulum` builds

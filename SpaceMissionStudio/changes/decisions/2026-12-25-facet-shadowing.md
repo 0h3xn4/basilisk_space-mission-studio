@@ -11,8 +11,8 @@ environment group. Only the idea comes from 42; no 42 code was used.
   torque and writes them into an `extForceTorque` effector. A scenario
   without the switch builds Basilisk's effectors as before.
 - **FS-2 Schema step 21.** `SpacecraftConfig.facet_shadowing` is a field
-  a version 20 reader refuses, so the file version steps;
-  `_migrate_20_to_21` only sets the version. It is written only when set.
+  a version 21 reader refuses, so the file version steps;
+  `_migrate_21_to_22` only sets the version. It is written only when set.
   It needs facets, a 3D model, and drag or solar pressure.
 - **FS-3 A table made before the run.** Rays from 64 points on each facet
   go toward 400 directions spread evenly over the sphere (a Fibonacci

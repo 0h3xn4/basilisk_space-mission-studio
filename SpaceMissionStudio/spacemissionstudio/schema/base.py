@@ -29,7 +29,7 @@ import math
 
 from .findings import Finding
 
-CURRENT_SCHEMA_VERSION = 21
+CURRENT_SCHEMA_VERSION = 22
 
 
 class ScenarioValidationError(ValueError):

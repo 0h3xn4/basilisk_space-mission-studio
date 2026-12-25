@@ -27,7 +27,7 @@ ported. The altitude that the model gets is the WGS-84 geodetic altitude
 | NRLMSISE-00 | `nrlmsise00` (default) | the day's real space weather (below), position and time | any orbit: lifetimes, station keeping |
 | Exponential | `exponential` | 1.217 kg/m^3 at sea level, 8.5 km scale height | a quick check only: far too thin above about 150 km |
 | Tabular | `tabular` | a published profile, by altitude only | entry and low-altitude analyses within the table, a fixed reference profile |
-| Jacchia-Roberts | `jacchia_roberts` (schema 20) | the same space weather as NRLMSISE-00, position, time and the Sun | comparing with GMAT, STK or ODTK runs that fly it |
+| Jacchia-Roberts | `jacchia_roberts` (schema 21) | the same space weather as NRLMSISE-00, position, time and the Sun | comparing with GMAT, STK or ODTK runs that fly it |
 
 **Jacchia-Roberts** is GMAT's model, translated to Python
 (`engine/jacchia_roberts.py`, Apache-2.0 like GMAT; decisions JR-1 to

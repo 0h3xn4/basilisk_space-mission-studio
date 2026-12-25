@@ -15,7 +15,7 @@
 #
 #
 """The spacecraft editor's switch for facets shaded by the 3D model
-(schema 21, decisions FS-1 to FS-9): it shows the spacecraft's value and
+(schema 22, decisions FS-1 to FS-9): it shows the spacecraft's value and
 gives back what is ticked."""
 
 import copy

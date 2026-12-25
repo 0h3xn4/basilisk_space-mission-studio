@@ -487,6 +487,15 @@ def _model_groups(scenario) -> None:
     model.groups += [ModelGroupConfig("probe wing", [0.0, 1.0, 0.0]), ModelGroupConfig("probe frame", [0.0, 0.0, 0.5])]
 
 
+def _model_groups_and_joint(scenario) -> None:
+    """The two groups of :func:`_model_groups` and a joint on the first part, so the Joints tab has a form."""
+    from spacemissionstudio.schema.scenario import ModelJointConfig
+
+    _model_groups(scenario)
+    model = scenario.spacecraft[0].model
+    model.joints.append(ModelJointConfig("probe hinge", parts=[model.parts[0].name]))
+
+
 def _locks_and_what_ifs(scenario) -> None:
     """A locked activity, a what-if event and a detector, which the template does not hold."""
     from spacemissionstudio.schema.operations import DetectorConfig, LockedActivityConfig, WhatIfConfig
@@ -523,7 +532,7 @@ def _no_thermal(scenario) -> None:
 
 
 def _slosh(scenario) -> None:
-    """Template 27's spacecraft with a propellant slosh mode (schema 19, decisions SL-1 to SL-6)."""
+    """Template 27's spacecraft with a propellant slosh mode (schema 20, decisions SL-1 to SL-6)."""
     from spacemissionstudio.schema.scenario import SloshConfig
 
     scenario.spacecraft[0].slosh = [SloshConfig("tank", mass_kg=2.0, position_b_m=[0.0, 0.0, 0.1],
@@ -644,7 +653,7 @@ PAGES: dict[str, tuple] = {
          ("NavigationErrorConfig.attitude_step_deg", "NavigationErrorConfig.rate_step_deg_s",
           "NavigationErrorConfig.sun_step_deg", "NavigationErrorConfig.position_step_m",
           "NavigationErrorConfig.velocity_step_m_s")),
-    "model_28": ("model", "28", 0, _model_groups,
+    "model_28": ("model", "28", 0, _model_groups_and_joint,
          ("SensorConfig.mount", "MountConfig", "ActuatorConfig.mount", "SpacecraftModelConfig.parts",
           "SpacecraftModelConfig.mass_properties_source", "SpacecraftModelConfig.mass_properties",
           "SpacecraftModelConfig.apply_mass_properties", "SpacecraftModelConfig.apply_facets",
@@ -660,7 +669,8 @@ PAGES: dict[str, tuple] = {
           "LauncherConfig.shape", "LauncherConfig.diameter_m", "LauncherConfig.height_m",
           "LauncherConfig.origin_b_m", "LauncherConfig.axis_b", "LauncherConfig.mass_limit_kg",
           "LauncherConfig.com_height_limit_m", "LauncherConfig.com_lateral_limit_m", "LauncherConfig.source",
-          "SpacecraftModelConfig.groups", "ModelPartConfig.group", "ModelGroupConfig")),
+          "SpacecraftModelConfig.groups", "ModelPartConfig.group", "ModelGroupConfig",
+          "SpacecraftModelConfig.joints", "ModelJointConfig")),
     "model_32": ("model", "32", 0, _model_extras,
          ("SpacecraftModelConfig.face_properties", "FacePropertyConfig",
           "MassBudgetConfig.system_margin_percent", "MassBudgetConfig.mass_limit_kg", "LauncherConfig.width_m",
@@ -747,6 +757,11 @@ NOT_IN_A_FORM: dict[tuple, str] = {
     ("Command", "children"): "Add inside and Remove on the step picked (tests/gui/test_field_editability.py::"
                              "test_a_step_inside_another_is_added_and_removed)",
     ("PartPoseConfig", "part"): "the part picked: a pose is given to the part selected in the list",
+    ("ModelJointConfig", "groups"): "ticked in the joint's Groups menu (tests/gui/test_model_editor_joints.py::"
+                                    "test_the_groups_menu_adds_and_takes_away_a_carried_group)",
+    ("ModelJointConfig", "solar_array"): "chosen in the Solar array menu, which also sets the hinge line "
+                                         "(tests/gui/test_model_editor_joints.py::"
+                                         "test_a_solar_arrays_hinge_or_drive_axis_sets_the_line)",
     ("FacePropertyConfig", "face"): "the face of the row: the table has a row per face of the part picked",
     ("PowerMarginConfig", "maturity"): "the category of the row: the table has a row per maturity category",
     ("BudgetsConfig", "power_margins"): "a category's row: a value adds its margin, and clearing the value and the "

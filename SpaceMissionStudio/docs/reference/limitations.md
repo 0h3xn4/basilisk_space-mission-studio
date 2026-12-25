@@ -218,7 +218,7 @@ item was checked against Basilisk's own source.
 * **No Earth-albedo or IR radiation pressure, no user-supplied density
   table.** Users asked for both, and for Jacchia-Roberts. Each answer was
   checked against Basilisk's own source:
-  * Jacchia-Roberts is not in Basilisk. Since schema 20 SMS has GMAT's,
+  * Jacchia-Roberts is not in Basilisk. Since schema 21 SMS has GMAT's,
     ported (`atmosphere_model` `jacchia_roberts`; see
     [Orbital dynamics & propagation](capabilities.md#orbital-dynamics--propagation)).
   * Basilisk's `earthRadiationModel` module computes the Earth albedo
@@ -352,7 +352,7 @@ item was checked against Basilisk's own source.
 * **Analyses built on the 3D model (`analyses/`, `model3d/raycast.py`).**
   Out of scope, by design:
   * Any change to Basilisk. Self-shadowing in drag and solar radiation
-    pressure (facet shadowing, schema 21) is the app's own module in place
+    pressure (facet shadowing, schema 22) is the app's own module in place
     of Basilisk's facet effectors. It holds the force over each dynamics
     step and keeps moving parts in their deployed state. It leaves out
     light reflected from part to part and the flow's thermal spread.

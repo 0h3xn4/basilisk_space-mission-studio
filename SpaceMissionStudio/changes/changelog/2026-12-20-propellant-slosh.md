@@ -1,6 +1,6 @@
 ### Added
 
-- **Propellant slosh** (scenario schema 19; 42 review I42-10). A
+- **Propellant slosh** (scenario schema 20; 42 review I42-10). A
   spacecraft's new **Propellant slosh** table, on the **Power** page under
   the flexible arrays, adds the liquid that moves in a tank. Each mode is
   a spring-mass, from the tank's slosh frequency and damping ratio, or a

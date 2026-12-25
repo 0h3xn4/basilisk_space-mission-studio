@@ -2429,7 +2429,7 @@ class SimulationService:
                         actual=f"{perigee_km:.0f} km", limit=f"{table.top_km:g} km"))
             if sc_config.facets and sc_config.facet_shadowing:
                 # The same, with each facet's area cut to the part the 3D model
-                # leaves open to the flow (engine.facet_shadowing, schema 21).
+                # leaves open to the flow (engine.facet_shadowing, schema 22).
                 drag_effector = facet_shadowing.attach(self._sim(), dyn_task_name, sc_object, "drag", sc_config.facets,
                                                        self._lit_table(sc_config),
                                                        scenario.sim_settings.record_interval_s)
@@ -2503,7 +2503,7 @@ class SimulationService:
         if sc_config.enable_srp:
             if sc_config.facets and sc_config.facet_shadowing:
                 # The same, with each facet's area cut to the part the 3D model
-                # leaves in sunlight (engine.facet_shadowing, schema 21).
+                # leaves in sunlight (engine.facet_shadowing, schema 22).
                 srp_effector = facet_shadowing.attach(self._sim(), dyn_task_name, sc_object, "srp", sc_config.facets,
                                                       self._lit_table(sc_config),
                                                       ctx.scenario.sim_settings.record_interval_s)

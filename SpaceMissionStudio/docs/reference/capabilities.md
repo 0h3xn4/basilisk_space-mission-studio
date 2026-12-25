@@ -84,7 +84,7 @@ See [Exchange orbits with other tools](../user-manual/orbit-files.md).
 - **Third bodies:** point-mass perturbers.
 - **Atmospheric drag,** for Earth only. You select NRLMSISE-00, a simple
   exponential model, a published density table or Jacchia-Roberts. Basilisk
-  has no Jacchia-Roberts, so SMS ports GMAT's (schema 20).
+  has no Jacchia-Roberts, so SMS ports GMAT's (schema 21).
 - **SRP,** for each spacecraft, on its own **Mass and drag** page.
 - **The integrator:** `euler`, `rk2`, `rkf45` or `rkf78`.
 - **Osculating Keplerian elements,** computed and exported with the
@@ -156,7 +156,7 @@ Each array is a panel on a spring-damper hinge
 Its cells feed the power budget at the deflected attitude of the panel.
 See template 27 and the User Manual, chapter 12.
 
-Propellant can slosh (`SpacecraftConfig.slosh`, schema 19). Each mode is
+Propellant can slosh (`SpacecraftConfig.slosh`, schema 20). Each mode is
 a spring-mass (`linearSpringMassDamper`) or a pendulum
 (`sphericalPendulum`) on the hub. Its motion acts back on the attitude.
 
@@ -173,7 +173,7 @@ The tool computes the mass, the center of mass and the inertia from the
 parts. You can also type them, or read them from a JSON or CSV file. The
 outer faces of the parts become the drag and solar-pressure facets. With
 facet shadowing, the parts shade each other's facets from the Sun and the
-flow (schema 21). The 3D views draw the model.
+flow (schema 22). The 3D views draw the model.
 
 The center of mass is Basilisk's hub offset (`hub.r_BcB_B`). Thus drag,
 sunlight and thrust act about it, not about the body origin. The **3D

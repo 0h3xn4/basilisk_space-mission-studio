@@ -82,12 +82,13 @@ from . import thermal as thermal_schema
 from .budgets import BudgetsConfig
 from .budgets import PointingConfig, SourcedValue  # noqa: F401 -- the section's type hints resolve in this module's namespace
 from .thermal import ThermalConfig
-from .model import (EQUIPMENT_KINDS, FacePropertyConfig, LAUNCHER_SHAPES, LauncherConfig,  # noqa: F401
+from .model import (EQUIPMENT_KINDS, FacePropertyConfig, JOINT_ANGLE_LIMIT_DEG, LAUNCHER_SHAPES,  # noqa: F401
+                    LauncherConfig,
                     MASS_PROPERTIES_SOURCES, MassBudgetConfig, MATERIAL_FIELDS, MaterialConfig, MESH_UNITS,
                     MESH_UP_AXES, MODEL_DISTRIBUTIONS, MODEL_RUN_ANALYSES, MODEL_SHAPE_DIMENSIONS, MODEL_SHAPE_FACES,
-                    MODEL_SHAPES, ModelAnalysesConfig, ModelGroupConfig, ModelMassPropertiesConfig, ModelMeshConfig,
-                    ModelPartConfig, MountConfig, MountedEquipmentConfig, ObserverSiteConfig, _optional_angle,
-                    PartPoseConfig, SpacecraftModelConfig)
+                    MODEL_SHAPES, ModelAnalysesConfig, ModelGroupConfig, ModelJointConfig, ModelMassPropertiesConfig,
+                    ModelMeshConfig, ModelPartConfig, MountConfig, MountedEquipmentConfig, ObserverSiteConfig,
+                    _optional_angle, PartPoseConfig, SpacecraftModelConfig)
 from .records import (device_import_values, device_values, equipment_values, file_state, IMPORT_FORMATS,  # noqa: F401
                       import_records, IMPORT_SOURCE_STATES, import_status, IMPORT_TARGET_FORMATS,
                       IMPORT_TARGETS, IMPORTED_EQUIPMENT_KINDS, imported_values, ImportRecord, live_value_marks,
@@ -212,10 +213,10 @@ ANOMALY_TYPES = ("true", "mean")
 # toward the Sun at no more than ``drive_max_rate_deg_s`` (engine.array_drive, decision SAD-1).
 SOLAR_ARRAY_DRIVES = ("fixed", "sun_tracking")
 # "gnss_receiver" and "fine_sun_sensor" are SMS modules (engine.sensor_models), "accelerometer" Basilisk's imuSensor
-# with only its accelerometer read (schema 17; 42 review I42-07, decisions SEN-1 to SEN-8).
+# with only its accelerometer read (schema 18; 42 review I42-07, decisions SEN-1 to SEN-8).
 SUPPORTED_SENSOR_KINDS = ("star_tracker", "imu", "coarse_sun_sensor", "magnetometer", "thermal", "gnss_receiver",
                           "fine_sun_sensor", "accelerometer")
-#: The sensor kinds schema 17 added: a file with one is written as version 17 or later.
+#: The sensor kinds schema 18 added: a file with one is written as version 18 or later.
 SCHEMA_17_SENSOR_KINDS = ("gnss_receiver", "fine_sun_sensor", "accelerometer")
 SUPPORTED_ACTUATOR_KINDS = ("reaction_wheel", "thruster", "magnetic_torque_rod", "control_moment_gyro")
 
@@ -333,7 +334,7 @@ def thruster_param_errors(where: str, params: dict) -> list:
 # spacecraft has any "thermal" sensor configured at all.
 SUPPORTED_FSW_MODES = ("inertial3D", "hillPoint", "velocityPoint", "sunSafePoint", "locationPointing",
                        "attitudeTimeline", "spinStabilised", "momentumBias")
-# Schema 18 (42 review I42-09, engine.attitude_modes): the two modes whose
+# Schema 19 (42 review I42-09, engine.attitude_modes): the two modes whose
 # controller is SMS's own instead of mrpFeedback.
 SCHEMA_18_FSW_MODES = ("spinStabilised", "momentumBias")
 SUPPORTED_ANTENNA_PATTERNS = ("fixed", "cosine", "table")
@@ -631,7 +632,7 @@ def _validate_thermal_sensor(spacecraft: str, sensor) -> None:
 
 def _validate_schema_17_sensor(spacecraft: str, sensor) -> None:
     """The params of a ``gnss_receiver``, ``fine_sun_sensor`` or
-    ``accelerometer`` (schema 17, ``engine.sensor_models``)."""
+    ``accelerometer`` (schema 18, ``engine.sensor_models``)."""
     params, where = sensor.params, f"{spacecraft}: {sensor.kind} {sensor.name!r}"
     if sensor.kind == "fine_sun_sensor":
         _require(_is_direction_vector(params.get("nHat_B")),
@@ -666,7 +667,7 @@ def _validate_schema_17_sensor(spacecraft: str, sensor) -> None:
 
 
 def _validate_cmg(spacecraft: str, actuator) -> None:
-    """The params of a ``control_moment_gyro`` (schema 18, ``engine.cmg``)."""
+    """The params of a ``control_moment_gyro`` (schema 19, ``engine.cmg``)."""
     params, where = actuator.params, f"{spacecraft}: control_moment_gyro {actuator.name!r}"
     gimbal, spin = params.get("gimbal_axis_b"), params.get("spin_axis_b")
     _require(_is_direction_vector(gimbal), f"{where} needs params['gimbal_axis_b'] as a non-zero [x, y, z]")
@@ -692,7 +693,7 @@ def _validate_cmg(spacecraft: str, actuator) -> None:
 
 
 def _validate_control_actuators(sc, kinds: set) -> None:
-    """Control moment gyros (schema 18) and torque rods against the other
+    """Control moment gyros (schema 19) and torque rods against the other
     actuators and the flight software mode, and a ``spinStabilised`` or
     ``momentumBias`` mode's own needs."""
     if "control_moment_gyro" in kinds:
@@ -718,7 +719,7 @@ def _validate_control_actuators(sc, kinds: set) -> None:
 
 
 def _validate_facet_shadowing(sc) -> None:
-    """``facet_shadowing`` (schema 21, decision FS-2): the facets it cuts and
+    """``facet_shadowing`` (schema 22, decision FS-2): the facets it cuts and
     the 3D model that shades them."""
     if not sc.facet_shadowing:
         return
@@ -731,7 +732,7 @@ def _validate_facet_shadowing(sc) -> None:
 
 
 def _validate_slosh(sc) -> None:
-    """A spacecraft's slosh modes (schema 19): each mode, unique names, and
+    """A spacecraft's slosh modes (schema 20): each mode, unique names, and
     the arrays and slosh masses lighter than the whole dry spacecraft."""
     for mode in sc.slosh:
         mode.validate(sc.name)
@@ -751,7 +752,7 @@ _TIME_CONSTANT_KEYS = {
 
 
 def _validate_schema_18_mode(sc) -> None:
-    """``fsw_mode`` ``spinStabilised`` or ``momentumBias`` (schema 18,
+    """``fsw_mode`` ``spinStabilised`` or ``momentumBias`` (schema 19,
     ``engine.attitude_modes``, decisions ATM-1 to ATM-4): its
     ``fsw_params`` and the actuators it drives."""
     params, where = sc.fsw_params, f"{sc.name}: fsw_mode {sc.fsw_mode!r}"
@@ -1522,7 +1523,7 @@ class NavigationErrorConfig:
     velocity_bound_m_s: float = 0.0  # [m/s]
     seed: int | None = None
     # While every star tracker is blinded the attitude the flight software reads turns away from the truth at
-    # this rate (engine.blinded_navigation, schema 17, 42 review I42-08). Written only when set.
+    # this rate (engine.blinded_navigation, schema 18, 42 review I42-08). Written only when set.
     blinded_drift_deg_h: float = 0.0  # [deg/h] the gyros' drift while blinded; 0: off
 
     def channel(self, prefix: str) -> tuple:
@@ -1890,7 +1891,7 @@ SLOSH_MODELS = ("spring_mass", "pendulum")
 
 @dataclass
 class SloshConfig:
-    """One propellant slosh mode (schema 19, ``engine.slosh``; 42 review
+    """One propellant slosh mode (schema 20, ``engine.slosh``; 42 review
     I42-10, decisions SL-1 to SL-6): the part of a tank's liquid that moves,
     as an equivalent mechanical model coupled to the hub. ``"spring_mass"``
     (Basilisk's ``linearSpringMassDamper``) moves along ``axis_b`` from
@@ -1970,7 +1971,7 @@ class SpacecraftConfig:
     facets: list = field(default_factory=list)
     # With facets taken from the 3D model: each facet's area is cut to the
     # part that the model's other parts leave open to the Sun or the flow
-    # (engine.facet_shadowing; schema 21). Written only when set.
+    # (engine.facet_shadowing; schema 22). Written only when set.
     facet_shadowing: bool = False
 
     # Torque from the central body's (and, if present, any third-body
@@ -2016,7 +2017,7 @@ class SpacecraftConfig:
     comms_pointing: CommsPointingConfig | None = None
     data_handling: DataHandlingConfig | None = None
     solar_arrays: list = field(default_factory=list)  # SolarArrayConfig: flexible, hinged arrays
-    slosh: list = field(default_factory=list)  # SloshConfig: propellant slosh modes (schema 19); written only when set
+    slosh: list = field(default_factory=list)  # SloshConfig: propellant slosh modes (schema 20); written only when set
     station_keeping: StationKeepingConfig | None = None
     geo_station_keeping: GeoStationKeepingConfig | None = None
     phasing_keeping: PhasingKeepingConfig | None = None
@@ -2053,6 +2054,18 @@ class SpacecraftConfig:
         if self.rf_link is not None and self.rf_link.antenna_mount is not None:
             found.append(("rf_link antenna", self.rf_link.antenna_mount))
         return found
+
+    def _validate_model(self) -> None:
+        """The 3D model, and that each joint's solar array (slice S13) is
+        one of the spacecraft's."""
+        if self.model is None:
+            return
+        self.model.validate(self.name)
+        arrays = {array.name for array in self.solar_arrays}
+        for joint in self.model.joints:
+            _require(joint.solar_array == "" or joint.solar_array in arrays,
+                     f"{self.name}: model: joint {joint.name!r}: solar_array {joint.solar_array!r} is not a "
+                     "solar array of the spacecraft")
 
     def _validate_mounts(self) -> None:
         part_names = None if self.model is None else [part.name for part in self.model.parts]
@@ -2114,8 +2127,7 @@ class SpacecraftConfig:
         _require(_finite_vector(self.center_of_mass_b_m)
                  and math.sqrt(sum(v * v for v in self.center_of_mass_b_m)) <= 100.0,
                  f"{self.name}: center_of_mass_b_m must be a finite [x, y, z] within 100 m of point B")
-        if self.model is not None:
-            self.model.validate(self.name)
+        self._validate_model()
         self._validate_mounts()
         if self.thermal is not None:
             _require(isinstance(self.thermal, ThermalConfig), f"{self.name}: thermal must be an object")
@@ -2598,7 +2610,7 @@ class SpaceWeatherConfig:
     source: str = "bundled"  # "bundled" | "local_file"
     local_file_path: str | None = None
     cache_dir: str | None = None  # defaults to engine.spaceweather's own cache dir when None
-    atmosphere_model: str = "nrlmsise00"  # "nrlmsise00" | "exponential" | "tabular" | "jacchia_roberts" (schema 20)
+    atmosphere_model: str = "nrlmsise00"  # "nrlmsise00" | "exponential" | "tabular" | "jacchia_roberts" (schema 21)
     # The profile "tabular" interpolates (ATMOSPHERE_TABLES); written only
     # with "tabular": a scenario without it saves, and hashes, as before.
     atmosphere_table: str = "us_standard_1976"
@@ -3701,7 +3713,7 @@ class Scenario:
 
     def _validate_schema_18_modes(self, sun_tracked: bool) -> None:
         """The scenario-wide needs of ``spinStabilised`` and ``momentumBias``
-        (schema 18): no operations plan (its guidance arbitration needs
+        (schema 19): no operations plan (its guidance arbitration needs
         mrpFeedback), the Sun for a spin axis pointed at it, and the Earth's
         field for momentum-bias torque rods."""
         operations = getattr(self, "operations", None)
@@ -3822,6 +3834,7 @@ class Scenario:
                                   ("materials", MaterialConfig)):
                     model_data[name] = _records(cls, model_data.pop(name, []), f"{where}.model.{name}")
                 model_data["groups"] = _records(ModelGroupConfig, model_data.pop("groups", []), f"{where}.model.groups")
+                model_data["joints"] = _records(ModelJointConfig, model_data.pop("joints", []), f"{where}.model.joints")
                 for name, cls in (("mass_budget", MassBudgetConfig), ("launcher", LauncherConfig)):
                     if model_data.get(name) is not None:
                         model_data[name] = _record(cls, model_data[name], f"{where}.model.{name}")
@@ -3940,13 +3953,13 @@ def _drop_unset_libration_fields(orbit: dict) -> None:
 
 def _compact_spacecraft(sc: dict) -> None:
     """Drop a saved spacecraft's fields that are written only when set: a
-    mass properties file's path (Phase 8c), the blinded drift (schema 17)
+    mass properties file's path (Phase 8c), the blinded drift (schema 18)
     and the sections the helpers below name."""
     _drop_unset_libration_fields(sc["orbit"])
     _compact_solar_arrays(sc)
-    if not sc.get("slosh"):  # written only when set (schema 19)
+    if not sc.get("slosh"):  # written only when set (schema 20)
         sc.pop("slosh", None)
-    if not sc.get("facet_shadowing"):  # written only when set (schema 21)
+    if not sc.get("facet_shadowing"):  # written only when set (schema 22)
         sc.pop("facet_shadowing", None)
     mass = (sc.get("model") or {}).get("mass_properties")
     if mass is not None and not mass.get("source_path"):
@@ -4054,12 +4067,10 @@ def _drop_unset_model_fields(model: dict) -> None:
         for name in ("material", "maturity", "subsystem", "source_id", "group"):
             if part.get(name) == "":
                 part.pop(name, None)
-    for name in ("equipment", "stowed", "face_properties", "materials", "groups"):
+    for name in ("equipment", "stowed", "face_properties", "materials", "groups", "joints"):
         if not model.get(name):
             model.pop(name, None)
-    for group in model.get("groups", []):
-        if group.get("parent") == "":
-            group.pop("parent")
+    _drop_unset_group_and_joint_fields(model)
     for item in model.get("equipment", []):
         _drop_unset_equipment_fields(item)
     for name in ("face_properties", "materials"):
@@ -4070,6 +4081,18 @@ def _drop_unset_model_fields(model: dict) -> None:
             model.pop(name, None)
         else:
             model[name] = _compact(model[name])
+
+
+def _drop_unset_group_and_joint_fields(model: dict) -> None:
+    """A group's empty parent, and a joint's default carried parts, groups,
+    stowed angle and solar array (slice S13), left out."""
+    for group in model.get("groups", []):
+        if group.get("parent") == "":
+            group.pop("parent")
+    for joint in model.get("joints", []):
+        for name, unset in (("parts", []), ("groups", []), ("stowed_angle_deg", None), ("solar_array", "")):
+            if joint.get(name) == unset:
+                joint.pop(name)
 
 
 def _drop_unset_equipment_fields(item: dict) -> None:

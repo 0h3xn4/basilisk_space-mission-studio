@@ -308,7 +308,7 @@ def test_space_weather_defaults_to_nrlmsise00_nominal():
 
 def test_space_weather_rejects_unknown_atmosphere_model():
     """An atmosphere model SMS does not have (Jacchia 1971, not GMAT's
-    Jacchia-Roberts of schema 20) is refused."""
+    Jacchia-Roberts of schema 21) is refused."""
     sc = _minimal_scenario()
     sc.space_weather.atmosphere_model = "jacchia71"
     with pytest.raises(ScenarioValidationError, match="atmosphere_model"):

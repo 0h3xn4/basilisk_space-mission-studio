@@ -278,7 +278,7 @@ accelerometer) do not feed the flight software.
 
 ## GNSS receiver, fine sun sensor and accelerometer
 
-Schema 17 adds three sensor kinds (42 review I42-07, decisions SEN-1 to
+Schema 18 adds three sensor kinds (42 review I42-07, decisions SEN-1 to
 SEN-4). They are telemetry, as the other sensors are: the flight
 software does not read them.
 
@@ -323,7 +323,7 @@ same scenario gives the same readings.
 
 SMS has no attitude filter, on purpose. Set
 `navigation_error.blinded_drift_deg_h` to let blinding reach the loop
-(schema 17, 42 review I42-08, decisions SEN-5 to SEN-8). The attitude
+(schema 18, 42 review I42-08, decisions SEN-5 to SEN-8). The attitude
 that the flight software reads then drifts while **every** star tracker
 with exclusion angles is blinded. An attitude kept on gyros alone does
 the same.
@@ -350,7 +350,7 @@ pre-run checks say so (`navigation.blinding_no_tracker`).
 ## Spin-stabilised and momentum-bias modes
 
 Two `fsw_mode` values have SMS's own controllers instead of
-`mrpFeedback` (schema 18, 42 review I42-09, decisions ATM-1 to ATM-4).
+`mrpFeedback` (schema 19, 42 review I42-09, decisions ATM-1 to ATM-4).
 Their laws are textbook ones (Wertz, chapters 17 and 19; Sidi,
 chapter 7). The control gains do not apply to them.
 
@@ -398,7 +398,7 @@ wheel returns to its bias speed (`tests/test_attitude_modes.py`).
 ## Control moment gyros
 
 The actuator kind `control_moment_gyro` builds Basilisk's own chain,
-unchanged (schema 18, I42-11, decisions ATM-5 to ATM-8):
+unchanged (schema 19, I42-11, decisions ATM-5 to ATM-8):
 
 1. `mrpFeedback`, as for reaction wheels, gives the wanted torque.
 2. `vscmgVelocitySteering` turns it into gimbal rates and wheel
@@ -421,7 +421,7 @@ is near 0 close to a singular gimbal set.
 
 ## Propellant slosh
 
-Liquid that moves in a tank pushes back on the body (schema 19, I42-10,
+Liquid that moves in a tank pushes back on the body (schema 20, I42-10,
 decisions SL-1 to SL-6). A spacecraft's `slosh` list adds one equivalent
 mechanical model per mode, as Basilisk's own state effectors (Abramson,
 NASA SP-106; Dodge 2000):

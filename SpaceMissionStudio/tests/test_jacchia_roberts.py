@@ -15,7 +15,7 @@
 #
 #
 
-"""Schema 20 (42 review I42-14, decisions JR-1 to JR-7): GMAT's
+"""Schema 21 (42 review I42-14, decisions JR-1 to JR-7): GMAT's
 Jacchia-Roberts atmosphere, ported. The density against GMAT's own
 functions compiled unchanged (tests/data/jacchia_roberts_gmat.json), the
 space-weather inputs, the three guards, the migration, and, with
@@ -110,12 +110,12 @@ def test_the_gmat_date_and_the_sun():
 
 
 def test_the_step_to_20_only_sets_the_version():
-    """The migration to schema 20 changes only the version number."""
+    """The migration to schema 21 changes only the version number."""
     from spacemissionstudio.schema import migrations
 
     data = json.loads((_TEMPLATES / "01_two_body_circular_orbit.json").read_text(encoding="utf-8"))
-    data["schema_version"] = 19
-    assert migrations.MIGRATIONS[19](copy.deepcopy(data)) == {**data, "schema_version": 20}
+    data["schema_version"] = 20
+    assert migrations.MIGRATIONS[20](copy.deepcopy(data)) == {**data, "schema_version": 21}
 
 
 def test_a_run_decays_close_to_nrlmsise_00():

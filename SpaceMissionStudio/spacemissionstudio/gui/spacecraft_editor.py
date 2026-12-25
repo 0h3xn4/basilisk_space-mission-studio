@@ -182,7 +182,7 @@ _FSW_MODE_PARAM_SPECS: dict[str, list[_FswParamSpec]] = {
                       label="Pointing axis"),
     ],
     "attitudeTimeline": [],  # its entries are attitude_timeline, edited in gui.attitude_timeline_editor
-    # Schema 18 (engine.attitude_modes): every key optional, its default the example.
+    # Schema 19 (engine.attitude_modes): every key optional, its default the example.
     "spinStabilised": [
         _FswParamSpec("spin_axis_b", False, [0.0, 0.0, 1.0], "body axis the spacecraft spins about, unit vector "
                       "[-] – best the axis of largest inertia", label="Spin axis"),
@@ -2808,9 +2808,14 @@ class SpacecraftEditorDialog(QDialog):
             comms_pointing = None if self._orbit_only else self._comms_pointing_to_dataclass()
         except ValueError:
             comms_pointing = None
+        try:  # the Joints tab takes a hinge line from one (slice S13)
+            arrays = [] if self._orbit_only else self.solar_array_table.to_list()
+        except ValueError:
+            arrays = []
         return SimpleNamespace(sensors=[] if self._orbit_only else self.sensor_list.to_list(),
                                actuators=[] if self._orbit_only else self.actuator_list.to_list(),
-                               rf_link=self._rf_link_to_dataclass(), comms_pointing=comms_pointing)
+                               rf_link=self._rf_link_to_dataclass(), comms_pointing=comms_pointing,
+                               solar_arrays=arrays)
 
     def _on_open_model_editor(self) -> None:
         """The 3D model editor, as a window of its own (not modal: OK applies
@@ -3093,7 +3098,7 @@ class SpacecraftEditorDialog(QDialog):
         self.nav_seed.setAccessibleName("Random seed")
         grid.addWidget(QLabel("Random seed"), len(self._NAV_ROWS) + 1, 0)
         grid.addWidget(self.nav_seed, len(self._NAV_ROWS) + 1, 1)
-        # Star tracker blinding in the loop (schema 17, 42 review I42-08, engine.blinded_navigation).
+        # Star tracker blinding in the loop (schema 18, 42 review I42-08, engine.blinded_navigation).
         self.nav_blinded_drift = _spin(0.0, 3600.0, decimals=3, step=0.1,
                                        value=nav0.blinded_drift_deg_h if nav0 is not None else 0.0)
         self.nav_blinded_drift.setSuffix(units.suffix("deg/h"))

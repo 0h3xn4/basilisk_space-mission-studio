@@ -16,7 +16,7 @@
 #
 #
 
-"""Schema 17 (42 review I42-07 and I42-08, decisions SEN-1 to SEN-8): the
+"""Schema 18 (42 review I42-07 and I42-08, decisions SEN-1 to SEN-8): the
 GNSS receiver, fine sun sensor and accelerometer, and star tracker
 blinding inside the loop. The models' geometry without Basilisk, the
 schema's refusals, round trip and migration, and, with Basilisk, the
@@ -190,12 +190,12 @@ def test_a_drift_out_of_range_is_refused_and_one_without_a_tracker_is_a_finding(
 
 
 def test_the_step_to_17_only_sets_the_version():
-    """The migration from schema 16 to 17 changes nothing but the version."""
+    """The migration from schema 17 to 19 changes nothing but the version."""
     from spacemissionstudio.schema import migrations
 
     data = json.loads((_TEMPLATES / "01_two_body_circular_orbit.json").read_text(encoding="utf-8"))
-    data["schema_version"] = 16
-    assert migrations.MIGRATIONS[16](copy.deepcopy(data)) == {**data, "schema_version": 17}
+    data["schema_version"] = 17
+    assert migrations.MIGRATIONS[17](copy.deepcopy(data)) == {**data, "schema_version": 18}
 
 
 def test_the_catalog_has_the_new_kinds():

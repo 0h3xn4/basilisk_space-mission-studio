@@ -15,7 +15,7 @@
 #
 #
 
-"""Schema 19 (42 review I42-10, decisions SL-1 to SL-6): propellant slosh
+"""Schema 20 (42 review I42-10, decisions SL-1 to SL-6): propellant slosh
 as a spring-mass or pendulum mode coupled to the hub. The stiffness,
 damping, rest points and inertia without Basilisk, the schema's refusals,
 round trip and migration, and, with Basilisk, the motion of a mode in a
@@ -113,12 +113,12 @@ def test_slosh_needs_attitude_dynamics():
 
 
 def test_the_step_to_19_only_sets_the_version():
-    """The migration to schema 19 changes only the version number."""
+    """The migration to schema 20 changes only the version number."""
     from spacemissionstudio.schema import migrations
 
     data = json.loads((_TEMPLATES / "01_two_body_circular_orbit.json").read_text(encoding="utf-8"))
-    data["schema_version"] = 18
-    assert migrations.MIGRATIONS[18](copy.deepcopy(data)) == {**data, "schema_version": 19}
+    data["schema_version"] = 19
+    assert migrations.MIGRATIONS[19](copy.deepcopy(data)) == {**data, "schema_version": 20}
 
 
 def test_the_slosh_series_have_a_lineage():

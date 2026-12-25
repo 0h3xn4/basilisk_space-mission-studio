@@ -135,10 +135,17 @@ def ungroup(model, name: str) -> None:
     """Take group ``name`` apart: its parts and subgroups go to its parent,
     where they are in the body frame."""
     group = next(g for g in model.groups if g.name == name)
-    for child in [g for g in model.groups if g.parent == name]:
+    children = [g for g in model.groups if g.parent == name]
+    for child in children:
         set_parent(model, child.name, group.parent)
-    move_into(model, [p.name for p in model.parts if p.group == name], group.parent)
+    members_ = [p.name for p in model.parts if p.group == name]
+    move_into(model, members_, group.parent)
     model.groups.remove(group)
+    for joint in getattr(model, "joints", []):  # a joint that carried the group carries its parts (slice S13)
+        if name in joint.groups:
+            joint.groups.remove(name)
+            joint.groups += [child.name for child in children if child.name not in joint.groups]
+            joint.parts += [part for part in members_ if part not in joint.parts]
 
 
 def rename(model, old: str, new: str) -> None:
@@ -151,6 +158,8 @@ def rename(model, old: str, new: str) -> None:
     for part in model.parts:
         if part.group == old:
             part.group = new
+    for joint in getattr(model, "joints", []):  # a joint that carries the group follows (slice S13)
+        joint.groups = [new if name == old else name for name in joint.groups]
 
 
 def _mirrored_local(item) -> None:

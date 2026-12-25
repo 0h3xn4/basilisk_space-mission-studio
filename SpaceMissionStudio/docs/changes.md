@@ -29,10 +29,10 @@ more series for the 3D view's on-board estimates:
 - Checked with `tests/test_golden_outputs.py`,
   `tests/gui/test_mission_view.py` and the full suite.
 
-## 2026-12-25: schema version 21, facets shaded by the 3D model (42 review I42-16; decisions FS-1 to FS-9)
+## 2026-12-25: schema version 22, facets shaded by the 3D model (42 review I42-16; decisions FS-1 to FS-9)
 
 **No number changes for an existing scenario** (the golden files of
-templates 01 to 50 are byte for byte the same). Schema version 21 adds a
+templates 01 to 50 are byte for byte the same). Schema version 22 adds a
 spacecraft's `facet_shadowing`. It is new and opt-in: a scenario without
 it builds Basilisk's facet effectors as before.
 
@@ -49,10 +49,10 @@ it builds Basilisk's facet effectors as before.
 - Checked with `tests/test_facet_shadowing.py`,
   `tests/test_golden_outputs.py` and the full suite.
 
-## 2026-12-20: schema version 20, the Jacchia-Roberts atmosphere (42 review I42-14; decisions JR-1 to JR-7)
+## 2026-12-20: schema version 21, the Jacchia-Roberts atmosphere (42 review I42-14; decisions JR-1 to JR-7)
 
 **No number changes for an existing scenario** (the golden files of
-templates 01 to 50 are byte for byte the same). Schema version 20 adds
+templates 01 to 50 are byte for byte the same). Schema version 21 adds
 the `space_weather.atmosphere_model` value `jacchia_roberts`, GMAT's
 model ported. It is new and opt-in: a scenario without it builds the
 same modules as before.
@@ -69,10 +69,10 @@ same modules as before.
 - Checked with `tests/test_jacchia_roberts.py`,
   `tests/test_golden_outputs.py` and the full suite.
 
-## 2026-12-20: schema version 19, propellant slosh (42 review I42-10; decisions SL-1 to SL-6)
+## 2026-12-20: schema version 20, propellant slosh (42 review I42-10; decisions SL-1 to SL-6)
 
 **No number changes for an existing scenario** (the golden files of
-templates 01 to 50 are byte for byte the same). Schema version 19 adds
+templates 01 to 50 are byte for byte the same). Schema version 20 adds
 the spacecraft list `slosh`. It is new and opt-in: a scenario without it
 builds the same modules as before, with the same hub mass and inertia.
 
@@ -86,10 +86,10 @@ builds the same modules as before, with the same hub mass and inertia.
 - Checked with `tests/test_slosh.py`, `tests/gui/test_slosh_editor.py`,
   `tests/test_golden_outputs.py` and the full suite.
 
-## 2026-12-20: schema version 18, spin-stabilised and momentum-bias modes and control moment gyros (42 review I42-09, I42-11; decisions ATM-1 to ATM-8)
+## 2026-12-20: schema version 19, spin-stabilised and momentum-bias modes and control moment gyros (42 review I42-09, I42-11; decisions ATM-1 to ATM-8)
 
 **No number changes for an existing scenario** (the golden files of
-templates 01 to 50 are byte for byte the same). Schema version 18 adds
+templates 01 to 50 are byte for byte the same). Schema version 19 adds
 the `fsw_mode` values `spinStabilised` and `momentumBias` and the
 actuator kind `control_moment_gyro`. Each is new and opt-in: a scenario
 without them builds the same modules as before.
@@ -105,10 +105,10 @@ without them builds the same modules as before.
 - Checked with `tests/test_attitude_modes.py`, `tests/test_golden_outputs.py`
   and the full suite.
 
-## 2026-12-20: schema version 17, three more sensors and star tracker blinding in the loop (42 review I42-07, I42-08; decisions SEN-1 to SEN-8)
+## 2026-12-20: schema version 18, three more sensors and star tracker blinding in the loop (42 review I42-07, I42-08; decisions SEN-1 to SEN-8)
 
 **No number changes for an existing scenario** (the golden files of
-templates 01 to 50 are byte for byte the same). Schema version 17 adds
+templates 01 to 50 are byte for byte the same). Schema version 18 adds
 the sensor kinds `gnss_receiver`, `fine_sun_sensor` and `accelerometer`
 and the optional `navigation_error.blinded_drift_deg_h`. Each is new
 and opt-in: a scenario without them builds the same modules as before.

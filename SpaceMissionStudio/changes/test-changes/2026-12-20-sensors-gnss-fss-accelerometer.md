@@ -1,4 +1,4 @@
-## Schema 17 sensors and blinding drift (SEN-1, 2026-12-20)
+## Schema 18 sensors and blinding drift (SEN-1, 2026-12-20)
 
 - `tests/gui/test_field_editability.py`: the spacecraft form's page lists
   the new field `NavigationErrorConfig.blinded_drift_deg_h` (its

@@ -17,7 +17,7 @@
 #
 
 """The spacecraft editor's table of propellant slosh modes
-(``schema.scenario.SloshConfig``, schema 19, ``engine.slosh``), one row
+(``schema.scenario.SloshConfig``, schema 20, ``engine.slosh``), one row
 per mode."""
 
 from __future__ import annotations

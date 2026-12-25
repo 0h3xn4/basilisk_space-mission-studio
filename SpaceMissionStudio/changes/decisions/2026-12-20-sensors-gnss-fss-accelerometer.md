@@ -5,8 +5,8 @@ and 2026-12-20: no idle or future-work items). This is the sensors group:
 I42-07 and I42-08. 42 is NOSA 1.3: its ideas are used, none of its code.
 
 - **SEN-1 Schema step 17.** The three sensor kinds and
-  `navigation_error.blinded_drift_deg_h` are new values a version 16
-  reader refuses, so the file version steps; `_migrate_16_to_17` only
+  `navigation_error.blinded_drift_deg_h` are new values a version 17
+  reader refuses, so the file version steps; `_migrate_17_to_18` only
   sets the version. The drift is written only when set, so the templates
   change only on their version line.
 - **SEN-2 The GNSS receiver and the fine sun sensor are SMS modules**

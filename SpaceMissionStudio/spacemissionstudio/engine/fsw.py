@@ -1529,7 +1529,7 @@ def attach_sensors(scSim, task_name: str, tag: str, sc_object, sensor_configs: l
     software's copies of a faulted sensor can take its seed
     (:func:`build_css_sun_estimation`, :func:`build_mtb_desaturation`).
 
-    A ``gnss_receiver`` or ``fine_sun_sensor`` (schema 17,
+    A ``gnss_receiver`` or ``fine_sun_sensor`` (schema 18,
     :mod:`engine.sensor_models`) is an SMS module that logs its own
     outputs every ``record_interval_s``: its entry in the returned dict is
     the module, not a message. An ``accelerometer`` is Basilisk's
@@ -2470,7 +2470,7 @@ def _attach_magnetometer(scSim, task_name: str, tag: str, sc_object, sensor, par
 
 def _attach_accelerometer(scSim, task_name: str, tag: str, sc_object, sensor, params: dict, at: str,
                           journal_on: bool):
-    """An ``accelerometer`` (schema 17): Basilisk's ``imuSensor``, which
+    """An ``accelerometer`` (schema 18): Basilisk's ``imuSensor``, which
     measures the acceleration that is not gravity (drag, thrust, solar
     pressure) at the body point; only its accelerometer is read (decision
     SEN-3). Returns its output message."""
@@ -2492,7 +2492,7 @@ def _attach_accelerometer(scSim, task_name: str, tag: str, sc_object, sensor, pa
 
 def _attach_sms_sensor(scSim, task_name: str, tag: str, sc_object, sensor, params: dict, at: str, journal_on: bool,
                        sun_state_out_msg, sun_eclipse_in_msg, links: dict, record_interval_s: float):
-    """A ``gnss_receiver`` or ``fine_sun_sensor`` (schema 17,
+    """A ``gnss_receiver`` or ``fine_sun_sensor`` (schema 18,
     :mod:`engine.sensor_models`): an SMS module that logs its own outputs.
     Returns the module."""
     if sensor.kind == "fine_sun_sensor" and sun_state_out_msg is None:

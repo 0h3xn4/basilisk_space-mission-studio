@@ -1,7 +1,7 @@
 ### Added
 
 - **Three more sensors: a GNSS receiver, a fine sun sensor and an
-  accelerometer** (scenario schema 17; 42 review I42-07). Add them on
+  accelerometer** (scenario schema 18; 42 review I42-07). Add them on
   the spacecraft's **Sensors and actuators** page. The GNSS receiver
   gives the position and velocity with noise at its own fix rate (1 Hz
   by default), and no fix above an altitude you set or while its

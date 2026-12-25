@@ -14,7 +14,7 @@
 #
 #
 #
-"""The spacecraft editor's Propellant slosh table (schema 19, decisions
+"""The spacecraft editor's Propellant slosh table (schema 20, decisions
 SL-1 to SL-6): modes survive opening and OK, the model reads in words, a
 bad cell is named, and moving the origin moves the modes."""
 

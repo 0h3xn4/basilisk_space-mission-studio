@@ -1,4 +1,4 @@
-## Schema 18 attitude modes and control moment gyros (ATM-1, 2026-12-20)
+## Schema 19 attitude modes and control moment gyros (ATM-1, 2026-12-20)
 
 - `tests/data/scenario_hashes.json`: recorded again, since every template
   changes on its `schema_version` line only (17 to 18). The golden files

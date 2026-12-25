@@ -15,7 +15,7 @@
 #
 #
 
-"""Schema 21 (42 review I42-16, decisions FS-1 to FS-9): facet drag and
+"""Schema 22 (42 review I42-16, decisions FS-1 to FS-9): facet drag and
 solar radiation pressure shadowed by the spacecraft's own 3D model. The
 lit-fraction table and the force equations without Basilisk, the schema's
 refusals, round trip and migration, and, with Basilisk, runs that match
@@ -183,12 +183,12 @@ def test_facet_shadowing_is_saved_only_when_set():
 
 
 def test_the_step_to_21_only_sets_the_version():
-    """The migration to schema 21 changes only the version number."""
+    """The migration to schema 22 changes only the version number."""
     from spacemissionstudio.schema import migrations
 
     data = json.loads((_TEMPLATES / "01_two_body_circular_orbit.json").read_text(encoding="utf-8"))
-    data["schema_version"] = 20
-    assert migrations.MIGRATIONS[20](copy.deepcopy(data)) == {**data, "schema_version": 21}
+    data["schema_version"] = 21
+    assert migrations.MIGRATIONS[21](copy.deepcopy(data)) == {**data, "schema_version": 22}
 
 
 def test_the_shaded_fraction_series_have_a_lineage():

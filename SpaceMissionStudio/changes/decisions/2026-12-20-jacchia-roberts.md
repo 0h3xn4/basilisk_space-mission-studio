@@ -6,8 +6,8 @@ environment group. Users had asked for Jacchia-Roberts, and Basilisk has
 none.
 
 - **JR-1 Schema step 20.** `atmosphere_model` `jacchia_roberts` is a
-  value a version 19 reader refuses, so the file version steps;
-  `_migrate_19_to_20` only sets the version.
+  value a version 20 reader refuses, so the file version steps;
+  `_migrate_20_to_21` only sets the version.
 - **JR-2 GMAT's code, translated, under its own licence.** The report
   named GMAT's `JacchiaRobertsAtmosphere.cpp` (Apache-2.0) as the source,
   not 42's simplified copy (NOSA). `engine/jacchia_roberts.py` keeps

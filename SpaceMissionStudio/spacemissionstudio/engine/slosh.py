@@ -16,7 +16,7 @@
 #
 #
 r"""
-Propellant slosh (``SpacecraftConfig.slosh``, schema 19; 42 review
+Propellant slosh (``SpacecraftConfig.slosh``, schema 20; 42 review
 I42-10, decisions SL-1 to SL-6).
 
 The liquid that moves in a tank is modelled by the usual equivalent

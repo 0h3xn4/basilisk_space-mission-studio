@@ -24,7 +24,7 @@
 #
 r"""
 The Jacchia-Roberts atmosphere (``space_weather.atmosphere_model``
-``"jacchia_roberts"``, schema 20; 42 review I42-14, decisions JR-1 to
+``"jacchia_roberts"``, schema 21; 42 review I42-14, decisions JR-1 to
 JR-7).
 
 Jacchia's 1970 static diffusion model with Roberts' analytic integration

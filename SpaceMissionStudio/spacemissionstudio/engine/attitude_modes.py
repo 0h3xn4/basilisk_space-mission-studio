@@ -17,7 +17,7 @@
 #
 r"""
 Spin-stabilised and momentum-bias attitude control (``fsw_mode``
-``"spinStabilised"`` and ``"momentumBias"``, schema 18; 42 review I42-09,
+``"spinStabilised"`` and ``"momentumBias"``, schema 19; 42 review I42-09,
 decisions ATM-1 to ATM-8). The control laws are textbook ones (Wertz,
 *Spacecraft Attitude Determination and Control*, chapters 17 and 19;
 Sidi, *Spacecraft Dynamics and Control*, chapter 7). No 42 code is used.

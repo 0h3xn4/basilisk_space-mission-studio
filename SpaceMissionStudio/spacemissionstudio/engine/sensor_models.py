@@ -16,7 +16,7 @@
 #
 #
 r"""
-SMS's own sensor models (schema 17; 42 review I42-07, decisions SEN-1 to
+SMS's own sensor models (schema 18; 42 review I42-07, decisions SEN-1 to
 SEN-8): a GNSS receiver and a fine sun sensor. Basilisk 2.12.0 has
 neither (``src/simulation/sensors``). The third new kind, the
 accelerometer, is Basilisk's ``imuSensor`` with only its accelerometer

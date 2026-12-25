@@ -206,7 +206,7 @@ _KIND_PARAM_SPECS: dict[str, list[_ParamSpec]] = {
         _ParamSpec("spike_amount", False, 2.0, "multiplier applied to the true reading on a spike when "
                     "fault_mode='spiking' [-]"),
     ],
-    # Schema 17 (42 review I42-07, engine.sensor_models): a GNSS receiver and a fine sun sensor (SMS modules),
+    # Schema 18 (42 review I42-07, engine.sensor_models): a GNSS receiver and a fine sun sensor (SMS modules),
     # and an accelerometer (Basilisk's imuSensor, its accelerometer only).
     "gnss_receiver": [
         _ParamSpec("position_noise_m", False, 0.0, "1-sigma position noise per axis [m]"),
@@ -317,7 +317,7 @@ _KIND_PARAM_SPECS: dict[str, list[_ParamSpec]] = {
         _ParamSpec("gtHat_B", True, [1.0, 0.0, 0.0], "dipole-axis direction, body frame, unit vector [-]"),
         _ParamSpec("max_dipole_a_m2", True, 0.1, "maximum commandable dipole magnitude [A*m^2]"),
     ],
-    # Schema 18 (engine.cmg): Basilisk's vscmgStateEffector with velocity steering.
+    # Schema 19 (engine.cmg): Basilisk's vscmgStateEffector with velocity steering.
     "control_moment_gyro": [
         _ParamSpec("gimbal_axis_b", True, [0.8165, 0.0, 0.5774], "gimbal axis, body frame, unit vector [-]"),
         _ParamSpec("spin_axis_b", True, [0.0, 1.0, 0.0], "wheel spin axis at gimbal angle 0, body frame, unit "

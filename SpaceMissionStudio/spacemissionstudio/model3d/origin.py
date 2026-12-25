@@ -55,7 +55,7 @@ import numpy as np
 #: The import record value paths that are positions from B, by their end.
 _RECORD_POSITION = re.compile(r"(\.position_b_m|\.mount\.position_m|\.params\.r_B|\.params\.rWB_B)\[([0-2])\]$")
 #: Device parameters that are positions from B [m].
-DEVICE_POSITION_PARAMS = ("r_B", "rWB_B", "position_b")  # position_b: a control moment gyro (schema 18)
+DEVICE_POSITION_PARAMS = ("r_B", "rWB_B", "position_b")  # position_b: a control moment gyro (schema 19)
 
 
 def _moved(vector, d: np.ndarray) -> list:

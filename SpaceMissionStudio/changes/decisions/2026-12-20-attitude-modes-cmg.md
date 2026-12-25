@@ -7,8 +7,8 @@ code. The control laws are textbook ones (Wertz, Sidi).
 
 - **ATM-1 Schema step 18.** The `fsw_mode` values `spinStabilised` and
   `momentumBias` and the actuator kind `control_moment_gyro` are values a
-  version 17 reader refuses, so the file version steps;
-  `_migrate_17_to_18` only sets the version.
+  version 18 reader refuses, so the file version steps;
+  `_migrate_18_to_19` only sets the version.
 - **ATM-2 The two modes have SMS's own controllers**
   (`engine.attitude_modes`), not `mrpFeedback`. Basilisk has no spinner
   or momentum-bias controller. Each writes an `AttGuidMsg` (its pointing

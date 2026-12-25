@@ -15,7 +15,7 @@
 #
 #
 
-"""Schema 18 (42 review I42-09 and I42-11, decisions ATM-1 to ATM-8): the
+"""Schema 19 (42 review I42-09 and I42-11, decisions ATM-1 to ATM-8): the
 spin-stabilised and momentum-bias attitude modes and control moment gyros.
 The control laws and CMG geometry without Basilisk, the schema's refusals,
 round trip and migration, and, with Basilisk, runs of template 32 flown
@@ -221,12 +221,12 @@ def test_a_cmg_step_too_long_is_a_finding():
 
 
 def test_the_step_to_18_only_sets_the_version():
-    """The migration to schema 18 changes only the version number."""
+    """The migration to schema 19 changes only the version number."""
     from spacemissionstudio.schema import migrations
 
     data = json.loads((_TEMPLATES / "01_two_body_circular_orbit.json").read_text(encoding="utf-8"))
-    data["schema_version"] = 17
-    assert migrations.MIGRATIONS[17](copy.deepcopy(data)) == {**data, "schema_version": 18}
+    data["schema_version"] = 18
+    assert migrations.MIGRATIONS[18](copy.deepcopy(data)) == {**data, "schema_version": 19}
 
 
 def test_the_catalog_cmgs_validate():

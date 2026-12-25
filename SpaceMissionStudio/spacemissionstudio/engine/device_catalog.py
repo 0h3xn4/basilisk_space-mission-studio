@@ -568,7 +568,7 @@ CATALOG: list[DeviceCatalogEntry] = [
         procurement_status="RFI - confirm ITAR in writing",
     ),
 
-    # Control moment gyros (schema 18, engine.cmg). Airbus publishes momentum, torque and mass, not the
+    # Control moment gyros (schema 19, engine.cmg). Airbus publishes momentum, torque and mass, not the
     # wheel speed or the gimbal inertia: 6,000 RPM and 0.02 kg*m^2 are ASSUMED (the published momentum stays
     # exact; the largest gimbal rate is torque / momentum).
     DeviceCatalogEntry(
@@ -818,7 +818,7 @@ CATALOG: list[DeviceCatalogEntry] = [
         heritage="In-orbit validation on UniSat-7 (2021); listed as space-qualified.",
         procurement_status="Candidate - ITAR status unknown",
     ),
-    # Schema 17 (42 review I42-07): GNSS receivers, fine sun sensors and an
+    # Schema 18 (42 review I42-07): GNSS receivers, fine sun sensors and an
     # accelerometer, from the manufacturers' own datasheets. A datasheet's
     # 3D (rms) figure is shared out over three axes: per axis = 3D / sqrt(3).
     DeviceCatalogEntry(

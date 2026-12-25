@@ -17,7 +17,7 @@
 #
 r"""
 Star tracker blinding inside the loop (``navigation_error.
-blinded_drift_deg_h``, schema 17; 42 review I42-08, decisions SEN-5 to
+blinded_drift_deg_h``, schema 18; 42 review I42-08, decisions SEN-5 to
 SEN-8).
 
 SMS has no attitude filter, on purpose. The flight software reads the

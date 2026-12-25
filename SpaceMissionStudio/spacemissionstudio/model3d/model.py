@@ -213,12 +213,14 @@ def poses(model, configuration: str = "deployed") -> dict:
     return {pose.part: (pose.position_b_m, pose.rotation_deg) for pose in getattr(model, "stowed", [])}
 
 
-def placements(model, configuration: str = "deployed") -> dict:
+def placements(model, configuration: str = "deployed", joint_angles: dict | None = None) -> dict:
     """``{part name: (R, p)}``: each part's rotation and position in the
     body frame (``x_B = R x_local + p``) in ``configuration``. A part in a
     group (slice S12) is placed in the group's frame, and the group in its
     parent's; a part in no group is placed as it says, exactly as before
-    groups."""
+    groups. The joints (slice S13, :func:`joint_angles`) then turn the
+    parts they carry; ``joint_angles`` (``{joint name: deg}``) replaces
+    the angles the configuration gives (the editor's deploy slider)."""
     moved = poses(model, configuration)
     result = {}
     for part in model.parts:
@@ -228,7 +230,56 @@ def placements(model, configuration: str = "deployed") -> dict:
             frame = rotation_matrix(group.rotation_deg)
             rotation, at = frame @ rotation, frame @ at + np.asarray(group.position_b_m, dtype=float)
         result[part.name] = (rotation, at)
+    _articulate(model, result, configuration, set(moved), joint_angles)
     return result
+
+
+def joint_angles(model, configuration: str = "deployed") -> dict:
+    """``{joint name: deg}``: the angle each joint takes in
+    ``configuration``: its ``angle_deg`` deployed, its
+    ``stowed_angle_deg`` stowed when set (else ``angle_deg``)."""
+    if configuration not in CONFIGURATIONS:
+        raise ValueError(f"configuration {configuration!r} must be one of {CONFIGURATIONS}")
+    angles = {}
+    for joint in getattr(model, "joints", []):
+        stowed = joint.stowed_angle_deg if configuration == "stowed" else None
+        angles[joint.name] = float(joint.angle_deg if stowed is None else stowed)
+    return angles
+
+
+def axis_rotation(axis, angle_deg: float) -> np.ndarray:
+    """The rotation by ``angle_deg`` about the direction ``axis`` (right hand)."""
+    axis = np.asarray(axis, dtype=float)
+    axis = axis / np.linalg.norm(axis)
+    angle = np.radians(float(angle_deg))
+    cross = np.array([[0.0, -axis[2], axis[1]], [axis[2], 0.0, -axis[0]], [-axis[1], axis[0], 0.0]])
+    return np.eye(3) + np.sin(angle) * cross + (1.0 - np.cos(angle)) * (cross @ cross)
+
+
+def _articulate(model, placed: dict, configuration: str, posed: set, angles: dict | None) -> None:
+    """Turn the parts each joint carries in ``placed`` (in place) by its
+    angle about its hinge line, inner joints first (the one that carries
+    fewer parts: validation makes the carried sets nested or apart). A
+    joint at 0 deg changes nothing, so a model whose joints are all at 0
+    places its parts bit for bit as without them. A part with a stowed
+    pose of its own (``posed``) keeps it when stowed."""
+    joints = list(getattr(model, "joints", []))
+    if not joints:
+        return
+    given = joint_angles(model, configuration)
+    given.update(angles or {})
+    carried = {joint.name: model.joint_parts(joint) for joint in joints}
+    for joint in sorted(joints, key=lambda j: len(carried[j.name])):
+        angle = float(given.get(joint.name, 0.0))
+        if angle == 0.0:
+            continue
+        turn = axis_rotation(joint.axis_b, angle)
+        origin = np.asarray(joint.origin_b_m, dtype=float)
+        for name in carried[joint.name]:
+            if name not in placed or (configuration == "stowed" and name in posed):
+                continue
+            rotation, at = placed[name]
+            placed[name] = (turn @ rotation, turn @ (at - origin) + origin)
 
 
 def group_frame(model, name: str) -> tuple[np.ndarray, np.ndarray]:
@@ -240,17 +291,20 @@ def group_frame(model, name: str) -> tuple[np.ndarray, np.ndarray]:
     return rotation, at
 
 
-def derive(model, base_dir=None, cache: MeshCache | None = None, configuration: str = "deployed") -> DerivedModel:
+def derive(model, base_dir=None, cache: MeshCache | None = None, configuration: str = "deployed",
+           joint_angles: dict | None = None) -> DerivedModel:
     """See the module docstring. ``base_dir`` resolves relative mesh paths.
     ``configuration`` places the parts as deployed (their own placement)
     or stowed (``model.stowed`` poses): meshes, faces and the computed
-    mass properties all follow it. Mounted equipment with a mass
+    mass properties all follow it. The joints (slice S13) turn their
+    parts by the configuration's angles, or by ``joint_angles``
+    (``{joint name: deg}``) where given. Mounted equipment with a mass
     (``model.equipment``) adds a point mass at its mount."""
     cache = cache or MeshCache()
     with cache.lock:
         cache.start_derive()
         try:
-            return _derive(model, base_dir, cache, configuration)
+            return _derive(model, base_dir, cache, configuration, joint_angles)
         finally:
             cache.end_derive()
 
@@ -305,8 +359,8 @@ def _built_part(part, placed: tuple, files: dict, cache: MeshCache) -> tuple:
     return body_mesh, faces, rotation, position, local_mass, None
 
 
-def _derive(model, base_dir, cache: MeshCache, configuration: str) -> DerivedModel:
-    placed = placements(model, configuration)
+def _derive(model, base_dir, cache: MeshCache, configuration: str, angles: dict | None = None) -> DerivedModel:
+    placed = placements(model, configuration, angles)
     result = DerivedModel()
     files: dict[int, tuple[tuple, obj_io.ObjFile]] = {}
     for index, mesh_config in enumerate(model.meshes):

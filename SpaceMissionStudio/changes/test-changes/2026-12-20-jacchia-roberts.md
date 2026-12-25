@@ -1,4 +1,4 @@
-## Schema 20 Jacchia-Roberts atmosphere (JR-1, 2026-12-20)
+## Schema 21 Jacchia-Roberts atmosphere (JR-1, 2026-12-20)
 
 - `tests/data/scenario_hashes.json`: recorded again, since every template
   changes on its `schema_version` line only (19 to 20). The golden files

@@ -218,7 +218,7 @@ RULES: tuple[Rule, ...] = (
     Rule(rf"^{_SC}\.control_torque$", "basilisk_message", "mrpFeedback.mrpFeedbackConfig", "{sc}_mrpFeedback",
          "cmdTorqueOutMsg", "torqueRequestBody", alternate_tags=("{sc}_spinControl", "{sc}_momentumBias"),
          docs=_DOCS_FSW, note="fsw_mode spinStabilised or momentumBias: engine.attitude_modes' controller writes it"),
-    # Schema 18: spin-stabilised and momentum-bias controllers, control moment gyros.
+    # Schema 19: spin-stabilised and momentum-bias controllers, control moment gyros.
     Rule(rf"^{_SC}\.spin\.(?:rate|axis_error|nutation)$", "sms_module", "attitude_modes.SpinController",
          "{sc}_spinControl", function="engine.attitude_modes", docs=_DOCS_FSW,
          note="the spin rate, the spin axis's angle from its target, the angle between spin axis and momentum"),
@@ -246,7 +246,7 @@ RULES: tuple[Rule, ...] = (
     Rule(rf"^{_SC}\.sensor\.(?P<name>[^.]+)\.albedo$", "basilisk_message", "albedo.Albedo", "{sc}_albedo",
          "albOutMsgs", "albedoAtInstrument",
          docs=_DOCS_ENV),
-    # Schema 17 (engine.sensor_models): a GNSS receiver's fix and validity, a fine sun sensor's validity.
+    # Schema 18 (engine.sensor_models): a GNSS receiver's fix and validity, a fine sun sensor's validity.
     Rule(rf"^{_SC}\.sensor\.(?P<name>[^.]+)\.(?:position|velocity)$", "sms_module",
          "sensor_models.GnssReceiverModule", "{sc}_{name}", function="engine.sensor_models", docs=_DOCS_FSW,
          note="the true state plus noise, held between fixes; NaN without a fix"),
@@ -359,7 +359,7 @@ SENSOR_KINDS = {
     "coarse_sun_sensor": ("coarseSunSensor.CoarseSunSensor", "cssDataOutMsg", "OutputData"),
     "magnetometer": ("magnetometer.Magnetometer", "tamDataOutMsg", "tam_S"),
     "thermal": ("sensorThermal.SensorThermal", "temperatureOutMsg", "temperature"),
-    "fine_sun_sensor": ("sensor_models.FineSunSensorModule", "", "alpha, beta"),  # an SMS module (schema 17)
+    "fine_sun_sensor": ("sensor_models.FineSunSensorModule", "", "alpha, beta"),  # an SMS module (schema 18)
 }
 #: Sensor kinds whose series an SMS module logs (engine.sensor_models), not a Basilisk message.
 SMS_MODULE_SENSOR_KINDS = ("fine_sun_sensor",)

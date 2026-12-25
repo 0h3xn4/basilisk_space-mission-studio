@@ -16,7 +16,7 @@
 #
 #
 r"""
-Control moment gyros (actuator kind ``"control_moment_gyro"``, schema 18;
+Control moment gyros (actuator kind ``"control_moment_gyro"``, schema 19;
 42 review I42-11, decisions ATM-5 to ATM-8).
 
 Each CMG is a wheel spinning at a fixed nominal speed in a gimbal. Turning
