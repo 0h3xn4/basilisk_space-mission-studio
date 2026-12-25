@@ -36,7 +36,7 @@ import json
 import secrets
 import sys
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 
 from ..schema import firmware as firmware_schema
@@ -180,11 +180,14 @@ def expected_sources(path: str | Path) -> dict[str, str]:
 def build_project(where: Target, scenario_path: str | Path | None, interface, compiler, *,
                   expect: dict[str, str] | None = None, root: Path | None = None,
                   progress: Callable[[str, float], None] | None = None,
-                  cancelled: Callable[[], bool] | None = None) -> BuildResult:
+                  cancelled: Callable[[], bool] | None = None, word_bits: int = 0) -> BuildResult:
     """Build the firmware of ``where``. With ``expect``, the build stops
     before it compiles when the snapshot's sources differ from it
-    (:class:`.build.BuildError`)."""
+    (:class:`.build.BuildError`). ``word_bits`` 32: a 32-bit program
+    (slice FIL-40)."""
     spec = build_spec(where, scenario_path, interface)
+    if word_bits:
+        spec = replace(spec, options=replace(spec.options, word_bits=word_bits))
     return build(spec, compiler, root or builds_root(where.project, scenario_path), progress=progress,
                  cancelled=cancelled, expected_sources=expect)
 

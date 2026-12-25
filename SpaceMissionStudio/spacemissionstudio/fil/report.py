@@ -200,6 +200,45 @@ def build(context: ReportContext, results: Sequence[CaseResult]) -> dict:
             "verdicts": verdicts, "cases": cases, "findings": _findings(context, cases)}
 
 
+def add_word_size(report: dict, bits: int, results: Sequence[CaseResult], build_record: dict | None,
+                  program_sha256: str, error: str = "") -> None:
+    """The same cases run with a build of another word size beside the
+    report's own (slice FIL-40): ``report["word_size"]`` holds its build,
+    each case's verdict and each criterion's value and verdict.
+    ``error``: why that build or run could not be made."""
+    record = build_record or {}
+    report["word_size"] = {
+        "bits": bits, "build_key": record.get("build_key", ""), "program_sha256": program_sha256,
+        "compiler": _compiler(record), "error": error,
+        "cases": [{"id": r.case.id, "verdict": r.verdict, "error": r.error} for r in results],
+        "verdicts": [{"case": r.case.id, "metric": j.criterion.metric, "signal": j.criterion.signal,
+                      "value": _number(j.value), "verdict": j.verdict} for r in results for j in r.criteria]}
+
+
+def word_size_differences(report: dict) -> list[str]:
+    """The cases and criteria whose verdict differs between the report's
+    build and the other word size, in words; [] when they agree."""
+    other = report.get("word_size")
+    if not other:
+        return []
+    bits = other["bits"]
+    own_cases = {c["id"]: c["verdict"] for c in report["cases"]}
+    lines = [f"case {c['id']}: {own_cases[c['id']]} here, {c['verdict']} with the {bits}-bit build"
+             + (f" ({c['error']})" if c["error"] else "")
+             for c in other["cases"] if c["id"] in own_cases and own_cases[c["id"]] != c["verdict"]]
+    own = {(v["case"], v["metric"], v["signal"]): v for v in report["verdicts"]}
+    for row in other["verdicts"]:
+        mine = own.get((row["case"], row["metric"], row["signal"]))
+        if mine is not None and mine["verdict"] != row["verdict"]:
+            lines.append(f"  {row['case']} {row['metric']}({row['signal']}): {_value_text(mine['value'])} "
+                         f"{mine['verdict']} here, {_value_text(row['value'])} {row['verdict']} with {bits} bits")
+    return lines
+
+
+def _value_text(value) -> str:
+    return "-" if value is None or (isinstance(value, float) and not math.isfinite(value)) else f"{value:.6g}"
+
+
 def _lineage(context: ReportContext, result: CaseResult) -> dict:
     """What made each series of the case (design section 14, slice FIL-23)."""
     from .lineage import series_lineage
@@ -389,6 +428,8 @@ def html(report: dict, series_by_case: dict | None = None, drive_current_max_A: 
              v["unit"], v["verdict"]) for v in report["verdicts"]]
     parts.append(_table(("Case", "Requirement", "Metric", "Value", "Rule", "Limit", "Margin", "Unit", "Verdict"),
                         rows, numeric=(3, 5, 6), verdict_column=8))
+    if report.get("word_size"):
+        parts += _word_size_html(report)
     parts.append("<h2>Findings</h2>")
     findings = report["findings"]
     parts.append("<ul>" + "".join(f"<li>{escape(f['kind'])}{': ' + escape(f['case']) if f['case'] else ''}: "
@@ -400,6 +441,25 @@ def html(report: dict, series_by_case: dict | None = None, drive_current_max_A: 
     parts += [f"<p>{escape(text)}</p>" for text in summary["not_constant"]]
     parts += ["</body>", "</html>"]
     return "\n".join(parts) + "\n"
+
+
+def _word_size_html(report: dict) -> list[str]:
+    """The verdicts of the other word size's build beside the report's own (slice FIL-40)."""
+    other = report["word_size"]
+    parts = [f"<h2>The {other['bits']}-bit build</h2>"]
+    if other["error"]:
+        return parts + [f"<p>Not run: {_html.escape(other['error'])}</p>"]
+    own = {(v["case"], v["metric"], v["signal"]): v for v in report["verdicts"]}
+    rows = []
+    for row in other["verdicts"]:
+        mine = own.get((row["case"], row["metric"], row["signal"]), {})
+        rows.append((row["case"], row["metric"], mine.get("value"), mine.get("verdict", ""), row["value"],
+                     row["verdict"]))
+    parts.append(f"<p>Build key {_html.escape(other['build_key'] or '-')}, program SHA-256 "
+                 f"{_html.escape(other['program_sha256'] or '-')}.</p>")
+    parts.append(_table(("Case", "Metric", "Value", "Verdict", f"Value ({other['bits']}-bit)",
+                         f"Verdict ({other['bits']}-bit)"), rows, numeric=(2, 4), verdict_column=5))
+    return parts
 
 
 def fault_text(fault: dict) -> str:

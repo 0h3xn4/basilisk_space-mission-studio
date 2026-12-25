@@ -93,6 +93,13 @@ and `budget_overruns` counts the steps that would not fit in one device
 period. RW-11 checks `budget_overruns` with a scale of 1. `fil size`
 gives the code size on a microcontroller.
 
+**32-bit build.** Most microcontrollers have 32-bit words, and your
+computer has 64-bit ones. A `long` or a pointer can then hold a value
+here that wraps on the device. `fil test --also-32-bit` builds your code
+a second time as a 32-bit program and runs the same cases with it. The
+report shows both verdicts side by side and names each case that
+differs. It needs zig, or GCC or Clang with their 32-bit libraries.
+
 A case with spread plant values (`dispersions`) runs `runs` times. Each
 criterion shows its pass rate, its worst run and percentiles. The app
 also flies the first run again: your code must repeat bit for bit and
@@ -104,6 +111,7 @@ keep no state across a reset.
 |---|---|
 | `spacemissionstudio fil build scenario.json` | Builds the firmware, or reuses the same build |
 | `spacemissionstudio fil test scenario.json --out evidence` | Builds, runs the cases and writes the evidence |
+| `spacemissionstudio fil test scenario.json --also-32-bit` | Also runs the cases with a 32-bit build of your code |
 | `spacemissionstudio fil size scenario.json --target cortex-m4` | Prints your code's size on a microcontroller (needs zig) |
 | `spacemissionstudio fil report evidence/fil_report.json --html page.html` | Prints a report again and writes its page |
 | `spacemissionstudio sil scenario.json --spacecraft sat-1 --binary fsw_host --wheel-firmware wheel-fw` | Flies your attitude flight software and your wheel firmware together |

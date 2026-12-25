@@ -73,6 +73,9 @@ def add_fil_command(subparsers) -> None:
                         help="write each case as a JUnit XML test case (for CI), as `sil --junit` does")
     p_test.add_argument("--summary-md", type=Path, metavar="PATH",
                         help="write the cases as a Markdown table (for a CI job summary)")
+    p_test.add_argument("--also-32-bit", action="store_true",
+                        help="also build a 32-bit program and run the same cases with it; the report shows its "
+                             "verdicts beside the others (needs zig, or GCC or Clang with 32-bit libraries)")
     _add_size_command(actions)
     p_report = actions.add_parser("report", help="print a fil_report.json (reads only)")
     p_report.add_argument("report", type=Path)
@@ -175,7 +178,24 @@ def summary_text(report: dict) -> str:
             value = "-" if row["value"] is None else f"{row['value']:.6g}"
             lines.append(f"         {row['metric']}({row['signal']}) = {value} {row['comparator']} "
                          f"{row['limit']:.6g} {row['unit']}  {row['verdict']}")
-    return "\n".join(lines)
+    return "\n".join(lines + _word_size_lines(report))
+
+
+def _word_size_lines(report: dict) -> list[str]:
+    """The other word size's build in a few lines (slice FIL-40)."""
+    from ..fil.report import word_size_differences
+
+    other = report.get("word_size")
+    if not other:
+        return []
+    head = f"{other['bits']}-bit:    "
+    if other["error"]:
+        return [head + f"not run: {other['error']}"]
+    passed = sum(case["verdict"] == "passed" for case in other["cases"])
+    differences = word_size_differences(report)
+    lines = [head + f"{passed} of {len(other['cases'])} cases passed; "
+             + ("the verdicts differ:" if differences else "the same verdicts as above")]
+    return lines + [f"         {line.strip()}" for line in differences]
 
 
 def _compiler(choice: str | None):
@@ -207,9 +227,10 @@ def _prepare(args: argparse.Namespace):
     return scenario, file_record, project, where, get(project.interface.kind, project.interface.version)
 
 
-def _build(args: argparse.Namespace, where, interface, run_build=None):
+def _build(args: argparse.Namespace, where, interface, run_build=None, word_bits: int = 0):
     """The build result, or an exit status. ``run_build(compiler, expect)``
-    builds something else than ``where``'s device firmware."""
+    builds something else than ``where``'s device firmware; ``word_bits``
+    32 a 32-bit program (slice FIL-40)."""
     from ..fil.build import BuildError
     from ..fil.flags import FlagError
     from ..fil.project import ProjectError, build_project, expected_sources
@@ -224,7 +245,7 @@ def _build(args: argparse.Namespace, where, interface, run_build=None):
         return _MISSING
     try:
         result = (run_build(compiler, expect) if run_build is not None
-                  else build_project(where, args.scenario, interface, compiler, expect=expect))
+                  else build_project(where, args.scenario, interface, compiler, expect=expect, word_bits=word_bits))
     except (ProjectError, FlagError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return _INVALID
@@ -292,7 +313,7 @@ def _attitude(args: argparse.Namespace, scenario, project) -> int:
     return 0
 
 
-def _wheel_programs(args, scenario, where, interface, result):
+def _wheel_programs(args, scenario, where, interface, result, word_bits: int = 0):
     """{wheel: program} for a closed-loop case (slice FIL-19): ``where``'s
     build and one for each other wheel the project runs on; None when no
     case to run flies the scenario; an exit status when a build fails."""
@@ -304,7 +325,7 @@ def _wheel_programs(args, scenario, where, interface, result):
     for other in device_targets(scenario, where.project):
         if other.device in programs:
             continue
-        built = _build(args, other, interface)
+        built = _build(args, other, interface, word_bits=word_bits)
         if isinstance(built, int):
             return built
         programs[other.device] = built.programs["fil_host"]
@@ -383,6 +404,8 @@ def _test(args, scenario, where, interface, result, sha) -> int:
         return _INVALID
     context = fil_report.ReportContext(where.project, where.device, interface, sha, result.record, scenario.name)
     report = fil_report.build(context, results)
+    if args.also_32_bit:
+        _run_32_bit(args, scenario, where, interface, report)
     print(summary_text(report))
     if args.out is not None:
         written = fil_report.write_evidence(args.out, report, results, interface, build_record=result.record,
@@ -391,7 +414,42 @@ def _test(args, scenario, where, interface, result, sha) -> int:
         print(f"wrote {len(written)} files to {args.out}")
     _write_junit(args, where, results)
     counts = report["summary"]["counts"]
-    return EXIT_CHECK_FAILED if counts["failed"] or counts["error"] else 0
+    return EXIT_CHECK_FAILED if counts["failed"] or counts["error"] or _word_size_failed(report) else 0
+
+
+def _run_32_bit(args, scenario, where, interface, report: dict) -> None:
+    """Build the firmware as a 32-bit program and run the same cases with
+    it (slice FIL-40): the results go in ``report["word_size"]``."""
+    from ..fil import report as fil_report
+    from ..fil.project import ProjectError, run_project
+    from ..hashing import file_sha256
+
+    built = _build(args, where, interface, word_bits=32)
+    if isinstance(built, int):
+        fil_report.add_word_size(report, 32, [], None, "", "the 32-bit build failed: see the messages above")
+        return
+    program = built.programs["fil_host"]
+    print(f"{'reused' if built.reused else 'built'} the 32-bit program: build key {built.key}")
+    try:
+        programs = _wheel_programs(args, scenario, where, interface, built, word_bits=32)
+        if isinstance(programs, int):
+            fil_report.add_word_size(report, 32, [], built.record, file_sha256(program),
+                                     "a 32-bit build of another wheel failed: see the messages above")
+            return
+        results = run_project(where, program, interface, case_ids=args.case, seed=args.seed, scenario=scenario,
+                              programs=programs, model_base_dir=str(Path(args.scenario).resolve().parent))
+    except ProjectError as exc:
+        fil_report.add_word_size(report, 32, [], built.record, file_sha256(program), str(exc))
+        return
+    fil_report.add_word_size(report, 32, results, built.record, file_sha256(program))
+
+
+def _word_size_failed(report: dict) -> bool:
+    """The other word size's build could not run, or one of its cases did not pass."""
+    other = report.get("word_size")
+    if not other:
+        return False
+    return bool(other["error"]) or any(case["verdict"] != "passed" for case in other["cases"])
 
 
 def junit_cases(where, results) -> list:

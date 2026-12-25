@@ -67,6 +67,9 @@ class FlagOptions:
     include_dirs: tuple[str, ...] = ()  # relative to the source folder
     extra: tuple[str, ...] = ()  # the user's own flags, each checked by refusal()
     libraries: tuple[str, ...] = field(default_factory=tuple)  # "m", "ws2_32": linked as -l<name> or <name>.lib
+    # The word size of the build (slice FIL-40): 0 the computer's own, 32 a 32-bit program (zig's x86 or arm
+    # target, -m32 for GCC and Clang; MSVC cannot).
+    word_bits: int = 0
 
 
 class FlagError(ValueError):
@@ -110,6 +113,8 @@ def compile_flags(msvc_style: bool, options: FlagOptions, include_roots: Sequenc
         flags.append("-Werror")
     if zig_target:
         flags += ["-target", zig_target]
+    elif options.word_bits == 32:
+        flags.append("-m32")
     flags += [f"-D{d}" for d in options.defines]
     flags += [f"-I{folder}" for folder in include_roots]
     return flags + list(options.extra)
@@ -119,5 +124,5 @@ def link_flags(msvc_style: bool, options: FlagOptions, zig_target: str | None = 
     """The flags of the link, after the objects."""
     if msvc_style:
         return ["/link", *[f"{name}.lib" for name in options.libraries]]
-    flags = ["-target", zig_target, "-static"] if zig_target else []
+    flags = ["-target", zig_target, "-static"] if zig_target else ["-m32"] if options.word_bits == 32 else []
     return flags + [f"-l{name}" for name in options.libraries]

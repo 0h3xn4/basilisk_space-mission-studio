@@ -225,7 +225,10 @@ def compiler_identity(compiler: Compiler) -> dict:
 
 
 def build_key(hashes: dict[str, str], spec: BuildSpec, compiler: Compiler) -> str:
-    data = {"sources": hashes, "targets": [asdict(t) for t in spec.targets], "options": asdict(spec.options),
+    options = asdict(spec.options)
+    if not options["word_bits"]:  # the computer's own word size: keys as before slice FIL-40
+        del options["word_bits"]
+    data = {"sources": hashes, "targets": [asdict(t) for t in spec.targets], "options": options,
             "interface": spec.interface, "compiler": compiler_identity(compiler), "format": RECORD_FORMAT}
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode("utf-8")).hexdigest()
 
@@ -264,7 +267,7 @@ def _timeout(compiler: Compiler, limit: float) -> float:
 def compile_command(compiler: Compiler, options: FlagOptions, source: str, obj: Path, include_roots: Sequence[Path],
                     defines: Sequence[str] = ()) -> list[str]:
     """One compile of ``source`` (relative to the snapshot) into ``obj``."""
-    target = _compilers.zig_target() if compiler.kind == "zig" else None
+    target = _compilers.zig_target(bits=options.word_bits) if compiler.kind == "zig" else None
     merged = FlagOptions(**{**asdict(options), "defines": tuple(options.defines) + tuple(defines)})
     flags = compile_flags(compiler.msvc_style, merged, include_roots, target)
     if compiler.msvc_style:
@@ -273,7 +276,7 @@ def compile_command(compiler: Compiler, options: FlagOptions, source: str, obj: 
 
 
 def link_command(compiler: Compiler, options: FlagOptions, objects: Sequence[Path], program: Path) -> list[str]:
-    target = _compilers.zig_target() if compiler.kind == "zig" else None
+    target = _compilers.zig_target(bits=options.word_bits) if compiler.kind == "zig" else None
     if compiler.msvc_style:
         return [*compiler.command, "/nologo", *[str(o) for o in objects], f"/Fe{program}",
                 *link_flags(True, options)]
@@ -365,6 +368,8 @@ def build(spec: BuildSpec, compiler: Compiler, builds_root: Path, *,
     if not compiler.usable:
         raise BuildError(f"{compiler.name or compiler.path} did not pass the probe: choose another compiler in "
                          "Settings › Firmware")
+    if spec.options.word_bits == 32 and compiler.msvc_style:
+        raise BuildError(f"{compiler.name} builds no 32-bit program here: a 32-bit build needs zig, GCC or Clang")
     builds_root.mkdir(parents=True, exist_ok=True)
     if sys.platform != "win32":
         os.chmod(builds_root, stat.S_IRWXU)  # 0700 (design section 11.2)

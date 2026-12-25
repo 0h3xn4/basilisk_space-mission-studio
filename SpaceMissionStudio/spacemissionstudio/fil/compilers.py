@@ -747,14 +747,21 @@ def identify(candidate: Candidate, cache: dict | None = None,
 
 # ---- the probe ---------------------------------------------------------------------------------------------
 
-def zig_target(machine: str | None = None, windows: bool | None = None) -> str | None:
+def zig_target(machine: str | None = None, windows: bool | None = None, bits: int = 0) -> str | None:
     """zig's target on this computer: a static musl program on Linux (the
-    owner's answer to Q3, decision FIL-1); on Windows zig's own default."""
+    owner's answer to Q3, decision FIL-1); on Windows zig's own default.
+    ``bits`` 32: the 32-bit target of the same processor family (slice
+    FIL-40): x86 or arm on Linux, x86 with MinGW's library on Windows."""
     windows = sys.platform == "win32" if windows is None else windows
-    if windows:
-        return None
     machine = (machine or platform.machine()).lower()
     arch = {"amd64": "x86_64", "x86_64": "x86_64", "arm64": "aarch64", "aarch64": "aarch64"}.get(machine, machine)
+    if bits == 32:
+        narrow = {"x86_64": "x86", "aarch64": "arm"}.get(arch, arch)
+        if windows:
+            return f"{narrow}-windows-gnu"
+        return f"{narrow}-linux-musleabihf" if narrow == "arm" else f"{narrow}-linux-musl"
+    if windows:
+        return None
     return f"{arch}-linux-musl"
 
 
