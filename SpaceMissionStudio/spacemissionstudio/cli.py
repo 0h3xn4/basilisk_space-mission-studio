@@ -86,7 +86,8 @@ from .schema.migrations import RETIRED_STEP
 from .schema.scenario import PHASING_CONTROL_LAWS, ROE_CONTROL_LAWS
 # The command groups (audit CQ-08); the parser below names their commands,
 # and tests and scripts reach them here.
-from .commands.analyses import cmd_budget, cmd_control_margins, cmd_lifetime, cmd_link_budget, cmd_reentry
+from .commands.analyses import (cmd_budget, cmd_control_margins, cmd_lifetime, cmd_link_budget, cmd_radiation_belts,
+                                cmd_reentry)
 from .commands.design import cmd_budgets, cmd_check_design, cmd_model, cmd_model_analyses, cmd_thermal, cmd_wheel_jitter
 from .commands.generators import cmd_generate_constellation, cmd_generate_phasing_formation, cmd_generate_roe_formation
 from .commands.monte_carlo import _monte_carlo_processes_arg, _monte_carlo_runs_arg, cmd_monte_carlo
@@ -866,6 +867,48 @@ def cmd_gaseous_attenuation(args: argparse.Namespace) -> int:
     return 0
 
 
+def _accept_ae8_licence(accepted: bool) -> bool:
+    """Show where AE8 comes from and its licence, and ask, unless ``accepted``."""
+    from .engine.reference_data import DOWNLOADS
+
+    download = DOWNLOADS["ae8"]
+    print(f"{download.title}\n  From: {download.source}\n  Files: {', '.join(download.files)}, "
+          f"{download.approx_size}\n  Licence: {download.licence}")
+    if accepted:
+        return True
+    if not sys.stdin.isatty():
+        print("ERROR: not downloaded. Add --accept-licence to accept this licence.", file=sys.stderr)
+        return False
+    if input("Download the two files under this licence? [y/N] ").strip().lower() in ("y", "yes"):
+        return True
+    print("Not downloaded.")
+    return False
+
+
+def cmd_radiation_maps(args: argparse.Namespace) -> int:
+    """Status of the trapped radiation maps; ``--fetch`` downloads the
+    electron maps AE8 after showing their source and licence (network: only
+    when asked), ``--import`` installs them from disk."""
+    from .engine import radiation_belts as belts
+    from .engine.reference_data import belt_files
+
+    try:
+        if args.fetch:
+            if not _accept_ae8_licence(args.accept_licence):
+                return 1
+            belts.fetch()
+        elif args.import_files:
+            belts.import_files(args.import_files)
+    except belts.RadiationDataError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    for file in belt_files():
+        print(f"{file.name}: {file.status}  {file.source}" + (f"  sha256 {file.sha256[:16]}" if file.sha256 else ""))
+    if not belts.available("electron"):
+        print(belts.MISSING_ELECTRONS)
+    return 0
+
+
 # A CCSDS message is read whole (ccsds_files.MAX_MESSAGE_BYTES; audit R9).
 MAX_CCSDS_MESSAGE_BYTES = ccsds_files.MAX_MESSAGE_BYTES  # [byte]
 
@@ -1636,7 +1679,7 @@ def _add_plan_command(subparsers) -> None:
 
 
 def _add_analysis_commands(subparsers) -> None:
-    """``reentry``, ``budget``, ``link-budget``, ``control-margins``."""
+    """``reentry``, ``budget``, ``link-budget``, ``control-margins``, ``radiation-belts``."""
     p_reentry = subparsers.add_parser("reentry", help="a preliminary re-entry casualty estimate from the 3D model "
                                       "(DAS-like, simplified)")
     p_reentry.add_argument("scenario", type=Path)
@@ -1702,10 +1745,27 @@ def _add_analysis_commands(subparsers) -> None:
                            help="also write the record: the read-out, every run, the margins, the provenance")
     p_margins.set_defaults(func=cmd_control_margins)
 
+    p_belts = subparsers.add_parser("radiation-belts", help="the trapped protons and electrons (NASA AP8 and AE8) "
+                                    "along a spacecraft's orbit: mean and peak flux and fluence per energy")
+    p_belts.add_argument("scenario", type=Path)
+    p_belts.add_argument("--spacecraft", help="spacecraft name (default: the first)")
+    p_belts.add_argument("--run", type=int, metavar="N", default=None,
+                         help="use saved run N of this scenario ('runs' lists them; default: run the scenario now)")
+    p_belts.add_argument("--store", type=Path, default=None, help="the run store's folder (default: the app's)")
+    p_belts.add_argument("--solar", choices=("worst", "minimum", "maximum"), default="worst",
+                         help="solar activity: worst takes AP8 MIN and AE8 MAX, the maps with more flux (default)")
+    p_belts.add_argument("--field", choices=("map", "date"), default="map",
+                         help="the magnetic field the maps are read in: their own, of 1960 or 1970 (default), or the "
+                              "run date's (too much flux in low orbits)")
+    p_belts.add_argument("--out", type=Path, metavar="FILE.json", default=None,
+                         help="also write the record: choices, maps, spectra, notes, provenance")
+    p_belts.set_defaults(func=cmd_radiation_belts)
+
 
 def _add_data_commands(subparsers) -> None:
     """The data and set-up commands: ``network``, ``kernels-status``, ``earth-orientation``,
-    ``plugins``, ``history``, ``project``, ``small-bodies``, ``gaseous-attenuation``."""
+    ``plugins``, ``history``, ``project``, ``small-bodies``, ``gaseous-attenuation``,
+    ``radiation-maps``."""
     p_network = subparsers.add_parser("network", help="the network policy: offline or online, what each download "
                                                        "may contact, the log; --offline on|off")
     p_network.add_argument("--offline", choices=("on", "off"), default=None,
@@ -1767,6 +1827,17 @@ def _add_data_commands(subparsers) -> None:
     gases_action.add_argument("--import", dest="import_file", type=Path, metavar="FILE",
                               help="install Part 1 (R11010000020001TXTM.txt, the ITU's file) from disk")
     p_gases.set_defaults(func=cmd_gaseous_attenuation)
+
+    p_maps = subparsers.add_parser("radiation-maps", help="the trapped radiation maps (AP8 in the package, AE8 on "
+                                   "request): status, --fetch, --import")
+    maps_action = p_maps.add_mutually_exclusive_group()
+    maps_action.add_argument("--fetch", action="store_true", help="download the electron maps AE8 from NASA's package "
+                             "on PyPI (internet); shows their licence and asks first")
+    maps_action.add_argument("--import", dest="import_files", type=Path, nargs=2, metavar="FILE",
+                             help="install ae8min.asc and ae8max.asc from disk")
+    p_maps.add_argument("--accept-licence", action="store_true",
+                        help="with --fetch: accept the licence of the electron maps (NOSA-1.3) without being asked")
+    p_maps.set_defaults(func=cmd_radiation_maps)
 
 
 def _add_exchange_commands(subparsers) -> None:

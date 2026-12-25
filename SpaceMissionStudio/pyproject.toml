@@ -103,6 +103,9 @@ include = ["spacemissionstudio*"]
 # development) but no package carries them, because no provider page states
 # that they may be redistributed (owner decision Q-02, audit 2026-12;
 # docs/legal/DATA_TERMS.md D2 and D6). An installed app fetches them once.
+# data/radiation/ ships NASA's proton maps (CC0) and IGRF-14 (CC BY 4.0)
+# with both licence texts. NASA's electron maps are never here
+# (docs/legal/DATA_TERMS.md 12).
 [tool.setuptools.package-data]
 spacemissionstudio = ["scenarios/*.json", "scenarios/templates/*.json", "scenarios/templates/README.md",
                       "scenarios/meshes/*.obj",
@@ -110,7 +113,8 @@ spacemissionstudio = ["scenarios/*.json", "scenarios/templates/*.json", "scenari
                       "gui/assets/fonts/*/*.ttf", "gui/assets/fonts/*/OFL.txt",
                       "gui/assets/mission_view/*.html", "gui/assets/mission_view/*.js",
                       "gui/assets/mission_view/*.jpg", "gui/assets/mission_view/*.txt",
-                      "data/spaceweather/README.md", "help/USER_MANUAL.md", "help/docs/images/*.png",
+                      "data/spaceweather/README.md", "data/radiation/*.txt",
+                      "data/radiation/README.md", "help/USER_MANUAL.md", "help/docs/images/*.png",
                       "help/models/*.md", "help/page_map.json",
                       "fsw_export/basilisk_fsw_sources.zip", "fsw_export/basilisk_fsw_sources.json",
                       "fsw_export/templates/*", "config/defaults.yaml", "schema/field_help.json",

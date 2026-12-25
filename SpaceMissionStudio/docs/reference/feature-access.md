@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 235 |
+| OK | 238 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 254 |
+| All | 257 |
 
 The audit fixed these items:
 
@@ -248,6 +248,7 @@ targets from a CSV or GeoJSON file.
 | The build summary of a run | **Run › Log** | [The pipeline](../models/dynamics-run-control.md#the-pipeline) | `tests/test_cli.py::test_a_run_writes_pipeline_json_and_logs_the_build_summary` | OK |
 | End of life: lifetime and deorbit | Analyses › End of Life (`analyses.end_of_life`); **Orbit › Lifetime and disposal** | [Lifetime and budget](../user-manual/lifetime-and-budget.md) | `tests/gui/test_lifetime_widget.py` | OK |
 | Lifetime against altitude (a sweep) | **Orbit › Lifetime and disposal › Lifetime against altitude**: Altitudes, Keep Sun-synchronous, Sweep altitudes | [Lifetime and budget](../user-manual/lifetime-and-budget.md#lifetime-against-altitude) | `tests/gui/test_lifetime_sweep_section.py` | OK |
+| Trapped radiation belts | **Orbit › Radiation belts**: Spacecraft, Solar activity, Magnetic field, Particle, Above, Get electron maps..., Save... | [Radiation belts](../user-manual/lifetime-and-budget.md#radiation-belts) | `tests/gui/test_radiation_belts_page.py` | OK |
 | Re-entry casualty estimate | **Orbit › Lifetime and disposal › Re-entry casualty (preliminary)** | [§15](../../USER_MANUAL.md#analyses-built-on-the-3d-model) | `tests/gui/test_lifetime_widget.py` | OK |
 | Every run, failed ones too | **Run › History** | [§6](../../USER_MANUAL.md#the-run-history) | `tests/gui/test_run_record.py` | OK |
 | The session's log | **Run › Log** | [§6](../../USER_MANUAL.md#the-log) | `tests/gui/test_run_messages.py` | OK |
@@ -400,6 +401,7 @@ result in another way. No command is CLI only (FA-15).
 | `plan compare` | `--out` | **Run › Plan** › Compare with... | `tests/test_operations_phase3.py` | OK |
 | `reentry` | `--spacecraft` `--population-density` `--out` | **Orbit › Lifetime and disposal › Re-entry casualty (preliminary)**: Population density, Save... | `tests/test_reentry.py` | OK |
 | `budget` | `--spacecraft` `--run` `--launch-delays` `--altitudes` `--out` `--explain` | **Orbit › Delta-V and propellant**: Compute budget (after a run for orbit control), Launch delays, Altitude trade, Show calculation, Copy as CSV. `--out` (JSON) is for scripts | `tests/test_propellant_budget.py` | OK |
+| `radiation-belts` | `--spacecraft` `--run` `--store` `--solar` `--field` `--out` | **Orbit › Radiation belts**: Spacecraft, Solar activity, Magnetic field, Save... (the last run, or the run opened) | `tests/test_trapped_radiation.py` | OK |
 | `control-margins` | `--spacecraft` `--gains-only` `--max-gain` `--min-gain` `--out` | **Attitude › Control margins**: Spacecraft, Gains from ... to ..., Run the test, Save...; the read-out shows without a run (`--gains-only`) | `tests/gui/test_attitude_control_tools.py` | OK |
 | `link-budget` | `--spacecraft` `--station` `--range-km` `--elevation-deg` `--pointing-deg` `--explain` `--out` | Comms › Link budget, also Tools › Link budget at a geometry... (Results › Dashboard › What if...): Spacecraft, Ground station, Range or the orbit's slant range, Elevation, Pointing error; Show calculation (`--explain`). `--out` (JSON) is for scripts | `tests/gui/test_cli_features_gui.py::test_the_link_budget_window_gives_link_budgets_numbers` | OK |
 | `network` | `--offline` | **Settings › Network** › Work offline | `tests/test_network.py` | OK |
@@ -411,6 +413,7 @@ result in another way. No command is CLI only (FA-15).
 | `project import` | none | File › Import project...: the file, the folder, then the report window | `tests/test_cli.py`, `tests/gui/test_project_file_gui.py::test_import_project_reads_the_file_and_shows_its_report_as_a_note_list` | OK |
 | `small-bodies` | `--fetch` `--import` | Tools › Reference Data... › Download..., Import... | `tests/gui/test_data_panel_widget.py` | OK |
 | `gaseous-attenuation` | `--fetch` `--import` | Tools › Reference Data... › Download..., Import... | `tests/test_gaseous_attenuation.py` | OK |
+| `radiation-maps` | `--fetch` `--import` `--accept-licence` | Tools › Reference Data... › Download..., Import...; **Orbit › Radiation belts** › Get electron maps... `--accept-licence` answers the question for a script | `tests/test_trapped_radiation.py` | OK |
 | `ccsds-validate` | none | Tools › Check a CCSDS file... | `tests/test_ccsds_files.py` | OK |
 | `ccsds-export` | `--out` | File › Export orbits as CCSDS... | `tests/test_ccsds_files.py` | OK |
 | `ccsds-import` | `--spacecraft` `--set-epoch` `--out` | **Orbit** › Import CCSDS OPM/OMM... (asks before it moves the scenario epoch) | `tests/gui/test_ccsds_gui.py` | OK |

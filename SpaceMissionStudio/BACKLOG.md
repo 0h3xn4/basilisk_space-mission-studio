@@ -746,12 +746,12 @@ size and source.
 - **Ideas from 42.** More sensor types (I42-07). Star tracker blinding
   in the loop (I42-08). Spin and momentum-bias attitude (I42-09).
   Propellant slosh (I42-10). Control moment gyros (I42-11). The
-  Jacchia-Roberts atmosphere from GMAT (I42-14). Trapped radiation
-  (I42-15). Drag and SRP with self-shadowing (I42-16). True and on-board
-  vectors in the 3D view (I42-19). Frames from the 3D view (I42-20). A
-  heliocentric view (I42-21). An external trajectory shown as a run
-  (I42-22). Real-time pacing for SIL (I42-23).
-- **Follow-ups of finished features.** Station keeping, Lissajous orbits
+  Jacchia-Roberts atmosphere from GMAT (I42-14). Drag and SRP with
+  self-shadowing (I42-16). True and on-board vectors in the 3D view
+  (I42-19). Frames from the 3D view (I42-20). A heliocentric view
+  (I42-21). An external trajectory shown as a run (I42-22). Real-time pacing for SIL (I42-23).
+- **Follow-ups of finished features.** Dose behind a shield from the
+  trapped radiation belts. Station keeping, Lissajous orbits
   and L3 to L5 for libration orbits. Keep-out corridors and a rendezvous
   planner for proximity operations. Antenna patterns and
   store-and-forward for links. End stops, two axes and drive power for

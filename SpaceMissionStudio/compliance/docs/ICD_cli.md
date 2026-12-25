@@ -263,6 +263,20 @@ the attitude loop of a spacecraft: natural frequency, damping and settling time 
 | `--min-gain` | the smallest loop gain to try, between 0 and 1 (default: 0.25, that is -12 dB) |
 | `--out` | also write the record: the read-out, every run, the margins, the provenance |
 
+## `radiation-belts`
+
+the trapped protons and electrons (NASA AP8 and AE8) along a spacecraft's orbit: mean and peak flux and fluence per energy
+
+| Argument | Help |
+|---|---|
+| `scenario` |  |
+| `--spacecraft` | spacecraft name (default: the first) |
+| `--run` | use saved run N of this scenario ('runs' lists them; default: run the scenario now) |
+| `--store` | the run store's folder (default: the app's) |
+| `--solar {worst,minimum,maximum}` | solar activity: worst takes AP8 MIN and AE8 MAX, the maps with more flux (default) |
+| `--field {map,date}` | the magnetic field the maps are read in: their own, of 1960 or 1970 (default), or the run date's (too much flux in low orbits) |
+| `--out` | also write the record: choices, maps, spectra, notes, provenance |
+
 ## `network`
 
 the network policy: offline or online, what each download may contact, the log; --offline on/off
@@ -330,6 +344,16 @@ ITU-R P.676-13's data file Part 1 (link.atmospheric_loss): status, --fetch, --im
 |---|---|
 | `--fetch` | download Part 1 from the ITU (internet) |
 | `--import` | install Part 1 (R11010000020001TXTM.txt, the ITU's file) from disk |
+
+## `radiation-maps`
+
+the trapped radiation maps (AP8 in the package, AE8 on request): status, --fetch, --import
+
+| Argument | Help |
+|---|---|
+| `--fetch` | download the electron maps AE8 from NASA's package on PyPI (internet); shows their licence and asks first |
+| `--import` | install ae8min.asc and ae8max.asc from disk |
+| `--accept-licence` | with --fetch: accept the licence of the electron maps (NOSA-1.3) without being asked |
 
 ## `export-script`
 
