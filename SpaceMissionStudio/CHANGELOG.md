@@ -12,6 +12,306 @@ fixes bugs.
 
 The entries of the next release are files in [`changes/changelog/`](changes/changelog/), one per change ([`changes/README.md`](changes/README.md)). The release puts them here.
 
+## 2.31.0 (2026-12-25)
+
+SpaceMissionStudio 2.31.0 makes long orbit runs faster and more accurate.
+A new Prince-Dormand 8(7) integrator flies orbit-only missions of months
+to ten years at steps of 300 s to 600 s: ten years of a 700 km
+Sun-synchronous orbit took 13.5 minutes. The rkf78 and rkf45 integrators
+now take the eclipse and the air density at the middle of each step,
+which removes an orbit error that grew with time. New Orbit and Power areas join the navigation rail, and the
+Model area opens at an overview of every spacecraft. You can set attitude
+gains from a bandwidth and a damping ratio, show plots in the Earth-fixed
+or the orbit frame, cut and label the 3D model, read and zoom the thermal
+plots, and add cases to a Monte Carlo batch in the window.
+
+**Results of existing rkf78 and rkf45 runs can change.** A scenario that
+uses rkf78 (the default) or rkf45 and has an eclipse or drag gives
+slightly different eclipse times, power, air density, drag and orbits
+than in 2.30.0. All templates use rkf78, and the results of 41 of the 50
+move slightly. The new values are closer to a fine-step reference, except
+for rkf45 at steps above 10 s, where its own tolerance error now shows.
+Euler and RK2 runs do not change. `docs/changes.md` gives the values
+before and after.
+
+A scenario saved with 2.31.0 uses schema version 16 (2.30.0 used
+version 14), and 2.30.0 and earlier cannot open it. Every older file
+still opens.
+
+### Added
+
+- **Attitude gains from a bandwidth and a damping ratio** (42 review
+  I42-02 step 2). The spacecraft's **Attitude** page has
+  **Gains from bandwidth and damping**: type the loop's natural
+  frequency (Hz) and damping ratio, pick the moment of inertia to design
+  on (largest, the default, mean or smallest), and K and P are worked out
+  from the inertia (K = 4 I w_n², P = 2 ζ I w_n). Turned on, the fields
+  start at what the gains in force give. K and P then follow the design
+  and the inertia. The scenario keeps the design and K and P, and the run
+  applies K and P, so no result changes. When the gains no longer match
+  the design, the page keeps them and offers **Apply design**, the checks
+  while editing warn (rule `attitude.design_stale`), and **Attitude ›
+  Control margins** adds a note; that page shows the design under
+  **Gains designed for**, and `control_margins.json` writes it as
+  `design`.
+- **Spacecraft model › Overview** (workspaces review 2026-12, slice M-1,
+  WK-06). The **Model** area now opens at a table with a row for each
+  spacecraft: the state of its 3D model ("Modelled", "No model", "Model
+  problems"), its parts, the mass and the centre of mass that the model
+  gives, its facets, whether the spacecraft's values match the model, and
+  whether the stowed spacecraft fits its launcher. **Open 3D model** opens
+  the picked spacecraft's model on the **Parts** page. The spacecraft
+  picked on one page of the area is picked on the others.
+- **An Orbit area on the navigation rail** (workspaces review 2026-12,
+  slice O-1, WK-07). Go › Go to Orbit and lifetime, `Ctrl+Shift+2`, or
+  the rail's Orbit button, after Spacecraft model. Its
+  **Overview** has a row per spacecraft: the orbit (classical elements,
+  Cartesian state, TLE, or the halo or Lyapunov orbit), the semi-major
+  axis, eccentricity, inclination and period, and the lifetime and
+  delta-V of the latest estimates from its **Lifetime and disposal** and
+  **Delta-V and propellant** pages while the scenario is as they were
+  made for. **Edit orbit** opens the spacecraft's orbit under **Orbit ›
+  Orbit**; **Open lifetime**, **Open propellant budget** and **Open Monte
+  Carlo** open those pages. **Constellations and formations** has the Walker, phasing and
+  ROE generators of Tools › Scenario as buttons, each with a line on
+  what it makes. Nothing here changes a file or a result.
+- **A Power area on the navigation rail** (workspaces review 2026-12,
+  slice P-1; `Ctrl+Shift+4`, **Go › Go to Power**). Its list has the
+  pages **Overview**, **Power modes** and **Power budget**. No file
+  format and no result changes.
+- **Power › Overview** shows one row for each spacecraft. The row says
+  what describes its power (Simulated, Budget only, No power model,
+  Needs Full attitude). It gives the panel, the flexible arrays, the
+  battery, the bus load and the budget's duty-cycle average. From the
+  last run it gives the lowest battery charge and the time in eclipse.
+- **Power › Power modes** lists the power modes of each powered item of
+  the equipment list, and the system modes that use them. It is read
+  only: **Edit equipment list** opens Spacecraft model › Equipment list.
+  **Power › Power budget** is the Budgets › Power page itself, which
+  moves to the area that shows it.
+- **Section, labels, grid and handles in the 3D model view** (model editor
+  review 2026-12, the rest of slice S4). The view's new **Tools** menu
+  shows each part's name (key L), a grid in the body x-y plane through B
+  with its spacing (G), and a section across x, y or z that cuts every
+  part at a plane you move under the buttons, with the cut outlined. In
+  the model editor it also puts move arrows and turn rings on the
+  selected part (H): a click moves it one **Move step** along a body
+  axis or turns it one **Turn step** about it, as one undo step.
+  **Larger view** (M) gives the view the full window. The section
+  changes only the view, never the facets, the mass or the results.
+- **Orbit batch envelopes** (backlog item MC-L1, decision MC-54).
+  Results › Monte Carlo › Plots of an orbit batch now has the envelope
+  of the altitude and of the radial, along-track and cross-track
+  offsets: the percentiles of all the runs at each step, as a thermal
+  or operations batch already had.
+- **Add cases... and a convergence plot in the window** (backlog item
+  MC-L2, decisions MC-55 and MC-56). Results › Monte Carlo has **Add
+  cases...**: it adds cases to the orbit batch shown, as
+  `monte-carlo --add-cases` does, in the background with progress and
+  Cancel. It first offers the runs that the requirements still need. The
+  Requirements tab plots the picked requirement's estimate and upper
+  bound against the number of cases, with its allowed probability.
+- **Custom outcomes pick their series from a list** (backlog item
+  MC-L3, decision MC-57). The Series field of a custom outcome lists
+  the series that a run records for the spacecraft picked. A typed name
+  still works; a note says when the scenario does not record it.
+- **Orbit › Orbit and Orbit › Orbit control and propulsion** (slice O-3):
+  the spacecraft form's two sections of those names, borrowed, not
+  copied. An edit there is an edit of the scenario (Undo, the Problems
+  panel), and the sections go back to the Scenario Editor when another
+  area shows. Picking a spacecraft on one page picks it on the other.
+- **Orbit › Results** (slice O-4): the Results Plots view, moved in with
+  its catalog on the Orbit and Propellant plots only, and the run's
+  eclipses, burns and thruster firings on a Timeline of their own, with
+  **Open Relative Motion** and **Open 3D View**. Back in Results, the
+  Plots view lists every plot again.
+- **Plots in the Earth-fixed frame or the orbit frame** (Results ›
+  Plots, **Frame**). A position, a velocity or an impulsive burn's
+  delta-V, recorded in EME2000, can be shown Earth-fixed (ECEF: the
+  run's ITRF93, or IAU_EARTH without the IERS files; a velocity relative
+  to the turning Earth) or on the spacecraft's orbit frame (RTN: radial,
+  along-track, normal). The title and the readout say the frame, and
+  **Export all** also writes the shown values as a CSV that names its
+  frame. For the plots only: runs, golden files, Export CSV, reports and
+  bundles are unchanged (slices TR-R4-17 to TR-R4-19).
+- **A Prince-Dormand 8(7) integrator for long orbit-only runs**
+  (`sim_settings.integrator` `dp87`, scenario schema 16). Choose it in
+  Propagation setup for runs of months to ten years. It runs on
+  Basilisk's own generic embedded Runge-Kutta class with the
+  Prince-Dormand table, takes steps of 300 s to 600 s and keeps the
+  orbit: thirty days in a 700 km Sun-synchronous orbit with degree-8
+  gravity, drag, SRP, the Sun and the Moon were 380 m off a 10 s
+  reference at a 300 s step (rkf78 at 60 s: 8.6 m). Ten
+  years of that orbit took 13.5 min at 300 s (rkf78 at 60 s: 29 min).
+  With dp87 the gravity model turns the planet orientation exactly to
+  mid-step, and the eclipse and the air density are taken at mid-step,
+  so a long step does not bias SRP and drag. Its eclipse, density and power series are stamped half a step before their
+  step (decision MSE-2). Its tolerances are the new
+  parameters `dynamics.prince_dormand_relative_tolerance` (1e-12) and
+  `dynamics.prince_dormand_absolute_tolerance` (1e-8); the pre-run
+  checks flag a step above `checks.long_step_prince_dormand_s` (600 s).
+  dp87 is refused for full-attitude runs. Files that use dp87
+  open only in this version and later.
+- **Read and zoom the thermal plots** (thermal review TH-10, decisions
+  TPR-1 to TPR-6). On **Temperatures** and **Heat flows**, pointing at
+  a plot gives the value of each line at that time; the arrow keys move
+  the cursor and `Ctrl+C` copies the values. A drag across a plot zooms
+  both plots into that time span; **Zoom out**, `Esc` or a double-click
+  shows all of it again. Click a legend entry to hide or show its line;
+  click a line of the all-nodes plot to show that node.
+  **Eclipses** shades the eclipses, and **Time axis** can count orbits.
+  The exported SVG and PNG files do not change.
+
+### Changed
+
+- **The scenario file moves to schema version 16.** Version 15 adds a
+  spacecraft's optional `control_design` (`natural_frequency_hz` [Hz],
+  `damping_ratio`, `inertia_axis`), written only when set. Version 16
+  adds the integrator `dp87`. Older files open unchanged (each step only
+  sets the version); a file saved with 2.31.0 does not open in 2.30.0 or
+  earlier. The templates change only on their `schema_version` line.
+- **The equipment list, the mass budget and the design checks moved to
+  the Model area** (slice M-1, WK-10, WK-11). Budgets › Equipment is now
+  **Spacecraft model › Equipment list**, Budgets › Mass is **Spacecraft
+  model › Mass budget**, and Run › Design Checks is **Spacecraft model ›
+  Design checks**. Each is the same page as before, with a spacecraft
+  picker. **Add equipment item** (`Ctrl+Shift+N`), **Remove equipment item**
+  (`Ctrl+Del`), **Copy as CSV** (`Ctrl+Shift+C`), **Analyses › Design
+  Checks** and a budgets problem in the **Problems** panel lead to the new
+  pages. No file format and no result changes.
+- **The spacecraft's page is cut by subject** (workspaces review 2026-12,
+  slice W0-1, finding WK-01, decision D-3). Its sections are now Orbit,
+  Orbit control and propulsion, Mass and drag, Attitude, Sensors and
+  actuators, Navigation, Power, Communications, 3D model and Thermal
+  model. "Power / propulsion / link budget" held 13 unrelated groups:
+  the RF link and data handling are now in Communications, the momentum
+  management in Attitude, station keeping, the formations, constant
+  thrust and the fuel tank in Orbit control and propulsion, optical and
+  landmark navigation in Navigation. The flexible solar arrays moved from
+  "Orbit / mass" to Power, the initial attitude to Attitude, comms
+  pointing and the navigation errors from "Attitude control" to
+  Communications and Navigation. "Budget (AD10)" is the last group of
+  Orbit control and propulsion. The fields, the scenario file and the
+  results do not change; only the section that shows a field does.
+- **Orbit only: the Power section says why it is empty.** The power
+  system and the arrays need the attitude, so in Orbit only the section
+  says so and offers **Switch to Full attitude**, as Thermal model does.
+- **A new part starts at 0 kg** (review ME-14). A box, prism, cylinder,
+  cone, sphere or panel added in the model editor used to bring a default
+  mass with it (an 80 kg prism), which changed the total at once. It now
+  adds no mass, and its row in the parts list says "needs a mass" until
+  it has one or stops counting toward the mass.
+- **The 3D view has more of the model editor's width by default**
+  (S4): 610 of 1,280 px instead of 570.
+- **Run › End of Life and Budgets › Propellant moved to the Orbit area**
+  (workspaces review 2026-12, slice O-2, WK-07). They are **Orbit ›
+  Lifetime and disposal** and **Orbit › Delta-V and propellant** now:
+  the same pages, with their fields, results and exports. Analyses ›
+  End of Life, Analyses › Budget, the palette and the Orbit Overview's
+  buttons open them there. Run no longer has an End of Life tab, and
+  Budgets keeps only Power.
+- **rkf78 takes the eclipse and the air density at the middle of each
+  step** (decision MSE-1), as dp87 does. Before, they came from the
+  state at the start of the step, half a step behind, which pushed the
+  orbit in one direction. Ten days of a 700 km orbit at a 60 s step are
+  now 0.5 m from a 10 s reference (338 m before).
+  **Results of existing rkf78 runs with an eclipse or drag move
+  slightly:** eclipse times, power, air density, drag and the orbit. Their
+  sunlight, density and power series are stamped half a step before their
+  step, not a full step (decision MSE-2). For example, the first eclipse
+  of template 08 (10 s step) was at 1285 to 3435 s and is now at 1290 to
+  3440 s. RK2 and Euler do not change.
+- **rkf45 takes the eclipse and the air density at the middle of each
+  step** (decision MSE-4), as rkf78 and dp87 do. Ten days of a 700 km
+  orbit at a 10 s step are now 1.2 m from a dp87 reference (55 m
+  before). At 30 s and 60 s rkf45 now shows its own tolerance error,
+  about 300 m in ten days: use rkf78 for longer steps. No template uses
+  rkf45, so no example result moves, but **results of your existing
+  rkf45 runs with an eclipse or drag can change**.
+
+### Fixed
+
+- **A form's fields start at one x also beside a drop-down in the label
+  column** (the orbit's True anomaly / Mean anomaly choice). Before, the
+  Orbit page put Name and the orbit's fields at two x.
+- **Run this case runs a case added to the batch.** A case added with
+  `--add-cases` was refused ("the batch has no case N"), because the
+  check used the scenario's number of runs, not the batch's.
+
+### Security
+
+- **pillow's CVE-2026-137940 is accepted, not reached.** ImageMath's
+  integer divide and modulo can crash the process on a crafted 32-bit
+  image. The fix, pillow 13.1.0, is not released yet, and the qualified
+  Basilisk keeps pillow at 12.2.0. Nothing in the app, Basilisk or the
+  other bundled packages calls ImageMath, so the advisory is accepted with
+  that reason in `packaging/audit-exceptions.txt`.
+
+### Who should update
+
+- **Everyone who runs orbits with drag or solar radiation pressure:**
+  rkf78 and rkf45 take the eclipse and the air density at the middle of
+  each step. Ten days of a 700 km orbit with rkf78 at a 60 s step were
+  338 m from the reference and are now 0.5 m. **Results of existing rkf78
+  and rkf45 runs can change.** Run again the studies whose eclipse times,
+  power, drag or orbits you compare, so that old and new results are
+  not mixed.
+- **Everyone who runs missions of months to years:** the new integrator
+  `dp87` takes steps of 300 s to 600 s in orbit-only runs.
+- **Everyone who plans orbits and power:** the Orbit area holds the
+  orbit, the lifetime, the propellant and the orbit results in one place,
+  and the Power area gives each spacecraft's power at a glance.
+- **Everyone who designs attitude control or thermal control:** the gains
+  K and P can follow a bandwidth and a damping ratio, and the thermal
+  plots give their values, zoom and shade the eclipses.
+- **Everyone who builds 3D models:** the view has a section, labels, a
+  grid and move handles, and the Model area gives the state of each
+  spacecraft's model. A new part starts at 0 kg: give it a mass.
+- **Everyone who runs Monte Carlo batches:** an orbit batch has
+  envelopes, and you can add cases to it in the window.
+- **Compatibility:** the scenario file goes from schema version 14 to 16
+  (15 the attitude gains' design, 16 the integrator `dp87`). A file saved
+  with 2.31.0 does not open in 2.30.0 or earlier. Every file saved with
+  an earlier version opens.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.31.0_amd64.deb` replaces 2.30.0; on Windows, run
+  the 2.31.0 setup over 2.30.0. Check each file against `SHA256SUMS-linux`
+  or `SHA256SUMS-windows`, or its signed provenance with `gh attestation
+  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`.
+
+### Known limits
+
+- **`dp87` is for orbit-only runs.** A full-attitude run refuses it: it
+  needs short steps.
+- **rkf45 at steps above 10 s is less accurate than rkf78.** At 30 s and
+  60 s it was about 300 m off in ten days. Use rkf78 or, for an
+  orbit-only run, dp87.
+- **Libration-point orbits have no station keeping.** A halo or
+  Lyapunov orbit holds for some months, then the spacecraft drifts away;
+  the run warns when it leaves the orbit.
+- **The Budgets area still holds the Power budget.** It is also on the
+  Power area. The other budgets have moved to their subjects' areas.
+- **Firmware in the loop is not finished.** The app builds the exported
+  flight software for this computer, but nothing builds or runs your
+  firmware on hardware yet. Software in the loop (SIL) works.
+- **Meshed thermal solves take longer.** Template 33 with heater sizing
+  takes about 2 minutes (lumped: 17 s), and template 48 about 7 minutes
+  (lumped: about 4.5 minutes).
+- **Ray-traced radiation does not trace everything.** Flexible arrays,
+  albedo and planetary infrared are not traced, and the radiation
+  exchange refuses a meshed model.
+- **STEP import needs the optional reader:** `pip install
+  "spacemissionstudio[step]"`. The installers do not carry it.
+- **Two audit findings are fixed in part.** Some import cycles are left
+  (CQ-04) and some GUI tests still call handlers directly (CQ-10). These
+  do not change what the app does.
+- **The coarse sun sensors and the thermal sensor read the eclipse of
+  the step before.** Their output differs only in the one step at a
+  shadow entry or exit (decision SIM6-1).
+- **Not yet done from the audit's decisions:** a signature (HMAC) on
+  Monte Carlo batches (BLD-01) and an element frame on the central
+  body's equator (SIM-07).
+
 ## 2.30.0 (2026-12-19)
 
 SpaceMissionStudio 2.30.0 brings thermal analysis you can follow and
