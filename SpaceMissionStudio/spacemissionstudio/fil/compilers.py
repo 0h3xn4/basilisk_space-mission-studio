@@ -146,6 +146,16 @@ def zig_cache_dir() -> Path:
     return data_dir() / "cache" / "zig"
 
 
+# The job's text while zig builds its C library into an empty cache (design section 16, decision FC3-3).
+FIRST_USE_TEXT = "Preparing the bundled compiler (first use): zig builds its C library once, about 40 s"
+
+
+def zig_first_use() -> bool:
+    """zig's cache is empty: its next compile builds the C library first."""
+    cache = zig_cache_dir()
+    return not cache.is_dir() or next(cache.iterdir(), None) is None
+
+
 # ---- the user's choice ---------------------------------------------------------------------------------------
 
 def chosen_compiler() -> str:
@@ -886,7 +896,7 @@ def find_compilers(chosen: str | None = None, *, probe: bool = True,
             notes.append(result)
             continue
         if probe and result.kind != "unknown":
-            step(f"Probing {result.name}")
+            step(FIRST_USE_TEXT if result.kind == "zig" and zig_first_use() else f"Probing {result.name}")
             result = _with_probe(result, run_probe(result, cancelled=cancelled))
         compilers.append(result)
     _save_cache(cache)

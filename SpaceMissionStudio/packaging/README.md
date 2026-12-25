@@ -22,6 +22,8 @@ fails when they are different.
 | File | What it does |
 |---|---|
 | `bundle_python.py` | Builds the private Python of the two installers ([The bundled Python](#the-bundled-python)) |
+| `bundle_zig.py` | Builds the C compiler of the two installers: zig from its pinned PyPI wheel, cut to the host, with its licence texts (firmware in the loop, slice FIL-22) |
+| `check_bundled_compiler.py` | After an install, builds the reference wheel firmware with the installer's own compiler and runs two bench cases |
 | `build_deb.sh` | Builds the Linux `.deb` |
 | `windows/spacemissionstudio.iss` | The Inno Setup script of the Windows setup program |
 | `windows/spacemissionstudio.ico` | The icon of the setup program and its shortcuts. `make_ico.py` makes it from `gui/icons.py`. |
@@ -148,6 +150,7 @@ To build it on Windows, with Inno Setup 6, Python 3.14 and internet:
 cd SpaceMissionStudio
 powershell -File packaging\build_wheel.ps1 packaging\windows\dist
 python packaging\bundle_python.py --platform windows --dest packaging\windows\python --wheel (Get-ChildItem packaging\windows\dist\spacemissionstudio-*.whl).FullName
+python packaging\bundle_zig.py --platform windows --dest packaging\windows\zig
 ISCC packaging\windows\spacemissionstudio.iss
 ```
 

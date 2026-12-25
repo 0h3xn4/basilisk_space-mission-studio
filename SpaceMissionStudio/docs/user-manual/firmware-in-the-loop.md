@@ -10,7 +10,8 @@ spacecraft's wheels.
 
 - A scenario with a spacecraft that has reaction wheels, saved to a file.
 - A C compiler. The app finds one by itself; **Settings › Firmware**
-  shows which.
+  shows which. The `.deb` and the Windows setup program bring their own,
+  zig. Its first use takes about 40 s, as zig builds its C library once.
 - Your code runs on your computer with your rights. The app limits its
   memory and processor time and gives it a clean environment. It does
   not stop the code from reading or writing your files. Build only code
