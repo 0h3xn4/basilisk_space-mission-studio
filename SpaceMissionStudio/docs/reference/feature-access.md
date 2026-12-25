@@ -62,9 +62,9 @@ The counts of the rows of the tables below
 |---|---|
 | OK | 225 |
 | Fixed | 19 |
-| Backlog | 0 |
+| Backlog | 3 |
 | CLI only | 0 |
-| All | 244 |
+| All | 247 |
 
 The audit fixed these items:
 
@@ -85,8 +85,10 @@ their path in the app (decisions FA-11 to FA-14):
 - `link-budget`: **Comms › Link budget** (**Tools › Link budget at a geometry...**);
 - `reproduce`: **Exports › Reproduce a bundle...**.
 
-"Backlog" has no rows. `pipeline` (TR-R2-12) has its page in the app,
-**Run › Pipeline** (TR-R2-13 to TR-R2-17).
+"Backlog" has three rows: `fil build`, `fil test` and `fil report`
+(FIL-21). Their path in the app is the Firmware tab, slice FIL-09.
+`pipeline` (TR-R2-12) has its page in the app, **Run › Pipeline**
+(TR-R2-13 to TR-R2-17).
 
 `project export` and
 `project import` (PROJ-03) got **File › Export project...** and **Import project...** with the
@@ -408,6 +410,9 @@ result in another way. No command is CLI only (FA-15).
 | `idm-import` | `--spacecraft` `--configuration` `--stowed-configuration` `--body-element` `--apply-facets` `--origin` `--devices` `--bus-load` `--solar-panels` `--property-map` `--battery` `--budgets` `--out` | 3D Model... › Import IDM-CIC model...: each option in the dialog | `tests/gui/test_idm_import_dialog.py` | OK |
 | `export-fsw` | `--spacecraft` `--out` `--steps` `--overwrite` `--record` | **Software › Projects** › Export... (recorded in the scenario) | `tests/gui/test_fsw_workbench_widget.py` | OK |
 | `fsw-status` | none | **Software › Projects**: each card's status (up to date, stale) | `tests/gui/test_fsw_workbench_widget.py` | OK |
+| `fil build` | `--project` `--device` `--compiler` `--expect-sources` | none yet: the Firmware tab's Build (Ctrl+B) comes with slice FIL-09 | `tests/test_cli_fil.py` | Backlog: FIL-09, the Firmware tab |
+| `fil test` | `--project` `--device` `--compiler` `--expect-sources` `--case` `--seed` `--out` | none yet: the Firmware tab's Run Tests and Export Evidence... come with slices FIL-09 and FIL-18's GUI part | `tests/test_cli_fil.py` | Backlog: FIL-09, the Firmware tab |
+| `fil report` | `--html` | none yet: the Firmware tab's Report tab comes with slice FIL-09 | `tests/test_cli_fil.py` | Backlog: FIL-09, the Firmware tab |
 | `sil` | `--spacecraft` `--binary` `--transport` `--deadline-ms` `--step-timeout` `--handshake-timeout` `--report` `--residuals-csv` `--max-error` `--debug` `--wrapper` `--trace-dir` | Run Mode › SIL; **Run › Run** (spacecraft, program, options); Software › SIL runs › Save report...; **Run › Run** › Debug mode and Start through (`--debug`, `--wrapper`); Software › SIL runs › Program output › Replay Offline (each run is recorded: `--trace-dir`) | `tests/gui/test_sil_widgets.py` | OK |
 | `spaceweather-resolve` | none | **Scenario › Environment**: the file the run reads, its days, the data file and the notes (Tools › Space-weather file of the run) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
 | `spaceweather-download` | `--dataset` | Tools › Reference Data... › Download... › Space weather (the full file) | `tests/test_spaceweather.py` | OK |
