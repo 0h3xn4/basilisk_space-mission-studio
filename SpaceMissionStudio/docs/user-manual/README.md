@@ -51,6 +51,7 @@ the navigation rail, or press `F1`. New to the app? Read
 | Find when the spacecraft comes down, and how much propellant it needs | [Lifetime and propellant budget](lifetime-and-budget.md) |
 | See the run in 3D | [3D View](3d-view.md) |
 | Export the flight software, or fly your own in the loop | [Flight software and SIL](flight-software-and-sil.md) |
+| Test your own device firmware, such as a wheel's | [Test your own firmware](firmware-in-the-loop.md) |
 | Exchange orbits with other tools (CCSDS, TLE) | [Orbit files](orbit-files.md) |
 | Manage the reference data, or work offline | [Reference data](reference-data.md) |
 

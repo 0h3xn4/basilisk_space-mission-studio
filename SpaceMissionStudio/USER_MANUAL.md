@@ -4506,6 +4506,51 @@ you set. They also give the time between dumps and the dipole that the
 torque rods need
 ([Analyses built on the 3D model](docs/models/model-analyses.md#actuator-sizing)).
 
+### Testing your own firmware
+
+**Software › Firmware** tests the C code of a device against a model of
+that device (firmware in the loop). The first device is the reaction
+wheel. Your code reads the wheel's command and sensors each step and
+sets its motor drive. The app runs it in its own process, next to the
+simulation, and judges it with test cases.
+
+1. Open **Software › Firmware** (`Ctrl+9`, then **Firmware**).
+2. Click **New Firmware Test...**.
+3. Choose what to test: one wheel, all wheels, or the attitude flight
+   software.
+4. Choose your folder, or click **Create Starter Files**.
+   The starter files build as they are. A file that is there is kept.
+5. Name your entry functions, then click **Next**.
+6. Read the review and the trust text, then click **Create**.
+   The project shows in the list, and the scenario is unsaved.
+7. Click **Build Firmware** (`Ctrl+B`).
+   The **Build** tab shows the compiler, the flags and each warning.
+8. Click **Run Firmware Tests** (`Ctrl+Shift+B`).
+   The **Tests** tab fills as each case ends.
+9. Read the **Report** tab, then click **Export Evidence...**.
+
+A project without cases runs the standard bench cases RW-01 to RW-11.
+They put one wheel on a hub that cannot turn, and send commands from a
+profile. Case RW-12 instead flies the scenario with your firmware on the
+wheels. It passes when the pointing error at the end is at most 1.1
+times that of the scenario's own run. The firmware needs a command
+timeout longer than the scenario's step, or it stops the wheel between
+commands.
+
+A case with spread plant values runs many times. Each criterion then
+shows its pass rate, its worst run and percentiles. The app also checks
+that your code repeats bit for bit and keeps no state across a reset.
+
+Your code runs on your computer with your rights. The app limits its
+memory and processor time and gives it a clean environment. It does not
+stop the code from reading or writing your files: build only code that
+you trust. In a terminal, `spacemissionstudio fil build`, `fil test` and
+`fil report` do the same. `sil --wheel-firmware PROJECT` flies your own
+attitude flight software together with your wheel firmware.
+
+The steps, the interface and the cases are in [Test your own
+firmware](docs/user-manual/firmware-in-the-loop.md).
+
 ## 17. A short glossary
 
 Explanations in plain words of the terms of the app, for readers who

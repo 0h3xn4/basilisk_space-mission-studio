@@ -1,0 +1,97 @@
+# Test your own firmware
+
+Test the C code of a device against a model of that device, next to the
+simulation (firmware in the loop). The first device is the reaction
+wheel. The app builds your code, runs it in its own process and judges
+it with test cases. It also flies the scenario with your code on the
+spacecraft's wheels.
+
+## Before you start
+
+- A scenario with a spacecraft that has reaction wheels, saved to a file.
+- A C compiler. The app finds one by itself; **Settings › Firmware**
+  shows which.
+- Your code runs on your computer with your rights. The app limits its
+  memory and processor time and gives it a clean environment. It does
+  not stop the code from reading or writing your files. Build only code
+  that you trust.
+
+## Create a firmware test
+
+1. Click **Software** on the navigation rail, then **Firmware**.
+2. Click **New Firmware Test...**.
+3. Choose what to test: one wheel, all wheels, or the attitude flight
+   software.
+4. Choose your folder.
+   Or click **Create Starter Files** for files that build as they are.
+   A file that is already there is kept.
+5. Name your entry functions, include folders and defines.
+   Click **Next**.
+6. Read the review and the trust text, then click **Create**.
+   You should see the project in the list. The scenario is unsaved.
+   **Edit › Undo** takes the project back.
+
+## Build and run the tests
+
+1. Pick the project in the list.
+2. Click **Build Firmware** (`Ctrl+B`).
+   You should see the compiler, the flags and each warning on the
+   **Build** tab.
+3. Click **Run Firmware Tests** (`Ctrl+Shift+B`).
+   It builds again first when a source file changed. The **Tests** tab
+   fills as each case ends.
+4. Read the **Report** tab: the verdicts, the plots and the program's
+   output.
+5. Click **Export Evidence...** and choose a folder.
+   You should see `fil_report.json`, `fil_report.html` and a CSV file
+   per case there.
+
+## The wheel's interface
+
+Each device step, your code gets the inputs and sets the outputs. The
+starter files hold the header with every field and its unit.
+
+| Inputs | Outputs |
+|---|---|
+| `time_ns`, `cmd_mode` (0 idle, 1 torque, 2 speed), `cmd_seq`, `cmd_torque_Nm`, `cmd_speed_rad_s` | `drive_mode` (0 off, 1 current, 2 voltage) |
+| `speed_meas_rad_s`, `encoder_count`, `current_meas_A` | `current_cmd_A`, `voltage_cmd_V` |
+| `bus_voltage_V`, `temperature_degC` | `status_flags` |
+
+`cmd_seq` counts up with each new command. Stop the wheel when it stays
+the same for too long (case RW-10).
+
+## The cases
+
+A project without cases of its own runs the standard bench cases RW-01
+to RW-11. They put one wheel on a hub that cannot turn. Each sends
+commands from a profile and judges the motor's current, torque and
+speed, the flags and the step time.
+
+Case RW-12 flies the scenario with your firmware on each wheel of the
+project. The scenario's flight software commands the wheels at the
+scenario's step. RW-12 passes when the pointing error at the end is at
+most 1.1 times that of the scenario's own run. The wheel speeds must
+stay within their limit. Your command timeout must be longer than the
+scenario's step.
+
+A case with spread plant values (`dispersions`) runs `runs` times. Each
+criterion shows its pass rate, its worst run and percentiles. The app
+also flies the first run again: your code must repeat bit for bit and
+keep no state across a reset.
+
+## In a terminal
+
+| Command | What it does |
+|---|---|
+| `spacemissionstudio fil build scenario.json` | Builds the firmware, or reuses the same build |
+| `spacemissionstudio fil test scenario.json --out evidence` | Builds, runs the cases and writes the evidence |
+| `spacemissionstudio fil report evidence/fil_report.json --html page.html` | Prints a report again and writes its page |
+| `spacemissionstudio sil scenario.json --spacecraft sat-1 --binary fsw_host --wheel-firmware wheel-fw` | Flies your attitude flight software and your wheel firmware together |
+
+`fil test` exits with status 5 when a case fails
+([Use the command line](command-line.md)).
+
+---
+
+**Next:** [Flight software and SIL](flight-software-and-sil.md) ·
+[Documentation index](../README.md)

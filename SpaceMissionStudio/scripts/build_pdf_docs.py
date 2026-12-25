@@ -216,7 +216,7 @@ DOCUMENTS = {
             "orbit-keeping-and-formations", "roe-formation", "optical-navigation", "small-body-navigation",
             "attitude-and-hardware", "3d-model", "idm-cic", "model-analyses", "power-link-and-data", "budgets",
             "thermal", "operations", "monte-carlo", "lifetime-and-budget", "3d-view", "flight-software-and-sil",
-            "orbit-files", "reference-data")),
+            "firmware-in-the-loop", "orbit-files", "reference-data")),
     ),
     "models": Document(
         key="models",
