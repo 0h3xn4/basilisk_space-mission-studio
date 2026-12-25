@@ -126,8 +126,7 @@ class DesignChecksWidget(QWidget):
         self.save_button.clicked.connect(self._save_clicked)
         top.addWidget(self.save_button)
         self.copy_script_button = copy_as_script.button(self, self.script_text)
-        top.addWidget(self.copy_script_button)
-        layout.addLayout(top)
+        layout.addLayout(copy_as_script.row(top, self.copy_script_button))
         self.status_label = set_role(QLabel("Inputs: the spacecraft's 3D model (Tools › 3D Model...): its "
                                             "mounted equipment, stowed configuration, maturity categories and "
                                             "launcher."), tone="secondary")

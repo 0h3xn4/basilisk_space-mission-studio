@@ -309,8 +309,7 @@ class LifetimeWidget(QWidget):
         self.export_button.clicked.connect(self._on_export)
         button_row.addWidget(self.export_button)
         self.copy_script_button = copy_as_script.button(self, self.script_text)
-        button_row.addWidget(self.copy_script_button)
-        layout.addLayout(button_row)
+        layout.addLayout(copy_as_script.row(button_row, self.copy_script_button))
         # Computed for an earlier version of the scenario (audit 2026-12, HF-02): said above the result.
         self.stale_banner = StaleAnalysisBanner("Estimate lifetime")
         self.stale_banner.rerun_requested.connect(self.compute)

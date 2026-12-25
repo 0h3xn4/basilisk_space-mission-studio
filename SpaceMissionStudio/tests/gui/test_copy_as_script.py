@@ -389,3 +389,64 @@ def test_the_copied_plan_script_gives_the_pages_plan(qtbot, tmp_path):
     assert int(printed["Requests not placed"]) == len(page.plan.unscheduled)
     page._set_plan(page.plan)  # as an edit of the plan shown does
     assert not page.copy_script_button.isEnabled()
+
+
+def _pages_with_the_button():
+    from spacemissionstudio.gui.budget_widget import BudgetWidget
+    from spacemissionstudio.gui.control_margins_page import ControlMarginsPage
+    from spacemissionstudio.gui.design_checks_widget import DesignChecksWidget
+    from spacemissionstudio.gui.lifetime_widget import LifetimeWidget
+    from spacemissionstudio.gui.link_budget_window import LinkBudgetPage
+    from spacemissionstudio.gui.model_analyses_widget import ModelAnalysesWidget
+    from spacemissionstudio.gui.plan_widget import PlanWidget
+    from spacemissionstudio.gui.reentry_section import ReentrySection
+    from spacemissionstudio.gui.thermal_widget import ThermalWidget
+
+    lifetime = LifetimeWidget()
+    return [("lifetime", lifetime), ("lifetime_sweep", lifetime.sweep_section), ("budget", BudgetWidget()),
+            ("link budget", LinkBudgetPage()), ("design checks", DesignChecksWidget()),
+            ("reentry", ReentrySection()), ("thermal", ThermalWidget()), ("model analyses", ModelAnalysesWidget()),
+            ("control margins", ControlMarginsPage()), ("plan", PlanWidget())]
+
+
+def _layout_holding(layout, widget):
+    """The layout under ``layout`` that holds ``widget`` itself."""
+    for index in range(layout.count()):
+        item = layout.itemAt(index)
+        if item.widget() is widget:
+            return layout
+        if item.layout() is not None:
+            found = _layout_holding(item.layout(), widget)
+            if found is not None:
+                return found
+    return None
+
+
+def test_the_button_makes_no_page_wider_and_goes_below_its_row_when_narrow(qtbot):
+    """The button adds nothing to a page's least width (the visual comfort
+    rule: no page wider than before at 1280 x 720 and 150 %); on a page
+    too narrow for the row and the button, the button sits whole below
+    the row, inside the page (decision TR-134)."""
+    for name, page in _pages_with_the_button():
+        top = page if page.parent() is None else page.window()
+        qtbot.addWidget(top)
+        found = page.copy_script_button
+        row = _layout_holding(found.parentWidget().layout(), found)
+        assert row is not None, name
+        with_button = row.minimumSize().width()
+        found.hide()
+        row.invalidate()
+        without = row.minimumSize().width()
+        found.show()
+        row.invalidate()
+        assert with_button == without, name
+        top.show()
+        top.resize(max(top.minimumSizeHint().width(), 1), top.height())
+        qtbot.waitUntil(lambda page=page: page.isVisible())
+        if not found.isVisible():
+            continue  # a page that shows its body later (control margins): its width is checked above
+        place = found.geometry()
+        inside = found.parentWidget().rect()
+        assert inside.contains(place), (name, place, inside)
+        assert place.width() >= found.sizeHint().width(), name
+        top.hide()

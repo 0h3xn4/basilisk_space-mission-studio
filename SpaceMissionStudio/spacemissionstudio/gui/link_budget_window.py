@@ -136,9 +136,8 @@ class LinkBudgetPage(QWidget):
         self.calculation_button.clicked.connect(self.show_calculation)
         verdict_row.addWidget(self.calculation_button)
         self.copy_script_button = copy_as_script.button(self, self.script_text)
-        verdict_row.addWidget(self.copy_script_button)
         self._script_inputs = None  # (scenario, fields) of the budget shown
-        layout.addLayout(verdict_row)
+        layout.addLayout(copy_as_script.row(verdict_row, self.copy_script_button))
         self.sheet = ValueSheet("Link budget", empty="Choose a spacecraft with an RF link and a ground station.")
         layout.addWidget(self.sheet)
         self.problems = NoteList("warning")

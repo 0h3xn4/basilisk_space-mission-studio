@@ -199,8 +199,7 @@ class PlanWidget(QWidget):
         self.copy_script_button = copy_as_script.button(self, self.script_text)
         self.copy_script_button.setToolTip("Copy a Python program that makes this plan again from the scenario's "
                                            "values, with the Python API (the plan as scheduled, before any edit)")
-        top.addWidget(self.copy_script_button)
-        layout.addLayout(top)
+        layout.addLayout(copy_as_script.row(top, self.copy_script_button))
         self.stale_banner = StaleAnalysisBanner("Plan")  # made for an earlier version of the scenario (HF-02)
         self.stale_banner.rerun_requested.connect(self.make_plan)
         layout.addWidget(self.stale_banner)

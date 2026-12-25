@@ -624,10 +624,9 @@ class ThermalWidget(QWidget):
         self.save_button.setMenu(self.save_menu)
         top.addWidget(self.save_button)
         self.copy_script_button = copy_as_script.button(self, self.script_text)
-        top.addWidget(self.copy_script_button)
         top.addStretch(1)
         self._toolbar = top  # add_tool_button: the window's Open in own window button goes last
-        layout.addLayout(top)
+        layout.addLayout(copy_as_script.row(top, self.copy_script_button))
 
         # The case and node every tab shows, then one short status line and the findings (UI audit UI-07, UI-44).
         status = QHBoxLayout()

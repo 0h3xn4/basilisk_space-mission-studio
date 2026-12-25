@@ -337,10 +337,9 @@ class BudgetWidget(QWidget):
         self.copy_button.clicked.connect(self._copy)
         top.addWidget(self.copy_button)
         self.copy_script_button = copy_as_script.button(self, self.script_text)
-        top.addWidget(self.copy_script_button)
         self._script_inputs = None  # (mode, scenario, spacecraft, run scenario, altitudes) of the result shown
         self._pending_script = None  # the same of the computation going
-        layout.addLayout(top)
+        layout.addLayout(copy_as_script.row(top, self.copy_script_button))
         trade_row = QHBoxLayout()
         trade_row.addWidget(QLabel("Altitudes [km]"))
         self.altitudes_edit = QLineEdit()

@@ -212,3 +212,13 @@
   export as scripts themselves; their own scripts are a backlog item.
   The tests run each copied script in a new process with the tests'
   data folders and compare its figures with the page's.
+
+- **Decision TR-134: the Copy as script button makes no page wider.**
+  At the end of its page's row the button added about 100 px to the
+  least width of seven pages (thermal 612 to 716 px here, 742 px on
+  Windows), which a breakout test on Windows caught, and which works
+  against the visual comfort fixes (1280 x 720 at 150 %). The button now
+  sits on the row's line where there is room, and on a line of its own
+  below the row where there is not (`copy_as_script.row`). Each page's
+  least width is what it was before R3; a test checks each row with and
+  without the button.
