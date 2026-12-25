@@ -4839,3 +4839,7 @@ thread was waiting for the interpreter during the run.
 - `tests/golden_capture.py`: template 34 gets a cross-platform tolerance of 2e-4, as template 23 has. Its torque rods solve the same ill-conditioned field-rod system (Basilisk prints "no convergence in 30 svdcmp iterations"). With the new baseline, one wheel-speed sample near 0.06 rad/s differed by 2.36e-5 of its scale on Windows, beyond the default 1e-5. Linux still compares it exactly.
 - `engine/pipeline.py` `PREFIXED_DEVICES` gains `midStepState_`, so `test_every_module_of_a_template_has_an_owner_or_is_shared` finds the module's spacecraft.
 - `tests/test_build_journal.py`: the coverage child reads a model's `RNGSeed` only where the model has one; the mid-step model has none (decision MSE-3).
+
+## The ICD contents are read wherever they start (2026-12-25)
+
+- `tests/test_pdf_docs.py`: the helper `_contents` reads the contents from the page where they start. It stopped at page 7. The change record of the ICD grew by the 2.31.0 row, so its contents are now on pages 7 and 8. The checks of `test_the_contents_page_numbers_are_the_pages_of_the_headings` are the same.
