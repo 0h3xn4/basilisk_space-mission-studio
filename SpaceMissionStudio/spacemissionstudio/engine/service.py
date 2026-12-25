@@ -2817,11 +2817,12 @@ class SimulationService:
         factory = self.wheel_plants_requested.get(name)
         if factory is None:
             return
-        command_msg = (handle.wheel_torque_bias.cmdOutMsg if handle.wheel_torque_bias is not None
-                       else command_module.rwMotorTorqueOutMsg)
-        handle.wheel_plant = factory(self.scSim, task_name, name, wheels, command_msg, handle.rw_state_effector,
-                                     guid_msg)
-        handle.rw_state_effector.rwMotorCmdInMsg.subscribeTo(handle.wheel_plant.cmdOutMsg)
+        bias: Any = handle.wheel_torque_bias
+        effector: Any = handle.rw_state_effector
+        command_msg = bias.cmdOutMsg if bias is not None else command_module.rwMotorTorqueOutMsg
+        plant: Any = factory(self.scSim, task_name, name, wheels, command_msg, effector, guid_msg)
+        handle.wheel_plant = plant
+        effector.rwMotorCmdInMsg.subscribeTo(plant.cmdOutMsg)
 
     def _command_of(self, task_name: str, mrp, guid_msg, name: str, handle: _SpacecraftHandle):
         """What the actuators read the torque command from: the controller
