@@ -72,7 +72,9 @@ What to look at:
 small along-track burn (0.05-0.1 m/s) turns it back at each edge -- 4 in 45 days.
 - geo-sat-1.geo_station_keeping.inclination: Sun and Moon tilt the orbit ~0.0025 deg/day; at 0.05 deg a \
 ~2 m/s burn at a node takes it back to ~0.013 deg -- 2 in 45 days.
-- geo-sat-1.geo_station_keeping.delta_v: north-south dominates, ~35 m/s per year in all.
+- Orbit > Delta-V and propellant after the run: 15 years take about 550 m/s and 145 kg, 500 m/s of it north-south, \
+and 9 m/s to a graveyard orbit 253 km up.
+- Power > Power budget: 17 items in three modes; in service 1.68 kW, 2.37 kW at the source with margins.
 
 Try changing:
 - Target longitude: near 75 E or 255 E (the stable points) east-west burns become rare; near 165 E or \
@@ -80,8 +82,8 @@ Try changing:
 - The box sizes: halving the longitude box roughly halves the time between east-west burns.
 
 Limitations:
-- The box holds the day-averaged longitude. The daily wobble from eccentricity (radiation pressure grows \
-it, to ~+/-0.01 deg here and ~+/-0.03 deg after 3 months) is not controlled.""",
+- The box holds the day-averaged longitude. Its daily wobble from eccentricity (~+/-0.01 deg here, \
+~+/-0.03 deg after 3 months) is not controlled.""",
 
     "04": """\
 A 6-satellite Walker delta constellation (2 planes of 3, phasing factor 1) at 700 km and 53 deg, with full \
@@ -571,11 +573,14 @@ terrain hides a landmark. About 4 minutes to run.""",
     "32": """\
 The 300 kg small-satellite bus as a 3D model with its equipment mounted: arrays, a star tracker, \
 a dish, a nozzle. The design checks find the +y array in the tracker's view and in the nozzle's \
-plume. One orbit, with the disturbance torques and the arrays' shading recorded.
+plume. One orbit, with the disturbance torques, the arrays' shading and the tracker's blinding recorded.
 
 What to look at:
 - Run > Design Checks: the field of view, the plume, the mass budget and the launcher envelope.
-- Results > Model Analyses: the disturbance torques, the momentum and the arrays' shading.
+- Results > Model Analyses: the disturbance torques, the momentum, the arrays' shading and the tracker's \
+blinding (Sun 30 deg, Earth limb 20 deg above 100 km of air, Moon 10 deg).
+- Results > Sky View: the Sun, the Earth and the Moon in the body frame against the tracker's field of view \
+and exclusion cones.
 
 Try changing:
 - The star tracker's tilt to 0 deg (looking level): the array leaves its field of view.

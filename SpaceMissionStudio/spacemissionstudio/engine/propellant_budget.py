@@ -486,7 +486,8 @@ def compute_budget(scenario, spacecraft_name: str, result=None, run_scenario=Non
                          "an AD10 budget")
         settings = run_scenario or scenario
         run_sc = next((sc for sc in settings.spacecraft if sc.name == spacecraft_name), spacecraft)
-        if settings.space_weather.forecast_percentile != operations_percentile:
+        # The percentile only sets the density, so a run without drag (a GEO keeper's) is not told (FU-TD)
+        if run_sc.enable_drag and settings.space_weather.forecast_percentile != operations_percentile:
             notes.append(f"the last run used MSFC's {settings.space_weather.forecast_percentile:g}th percentile; "
                          f"AD10 Sec. 5.9 asks for the {operations_percentile:g}th for operations")
         if run_sc.enable_drag and run_sc.drag_coeff != operations_cd and not run_sc.facets:

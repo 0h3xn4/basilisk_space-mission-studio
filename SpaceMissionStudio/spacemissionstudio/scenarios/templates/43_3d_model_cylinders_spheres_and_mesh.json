@@ -1787,7 +1787,46 @@
         "mass_properties_source": "computed",
         "mass_properties": null,
         "apply_mass_properties": true,
-        "apply_facets": true
+        "apply_facets": true,
+        "equipment": [
+          {
+            "name": "magnetometer head",
+            "kind": "unit",
+            "mount": {
+              "part": "magnetometer",
+              "position_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "boresight": [
+                1.0,
+                0.0,
+                0.0
+              ]
+            },
+            "mass_kg": 0.0
+          },
+          {
+            "name": "camera aperture",
+            "kind": "camera",
+            "mount": {
+              "part": "camera body",
+              "position_m": [
+                0.0,
+                0.0,
+                -0.55
+              ],
+              "boresight": [
+                0.0,
+                0.0,
+                -1.0
+              ],
+              "field_of_view_deg": 10.0
+            },
+            "mass_kg": 0.0
+          }
+        ]
       }
     }
   ],

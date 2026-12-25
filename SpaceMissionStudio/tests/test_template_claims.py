@@ -117,6 +117,36 @@ def test_03_geo_slot_is_held_in_longitude_and_inclination():
     assert starts == [3, 2]  # [east-west, north-south]
 
 
+
+@pytest.mark.slow
+def test_03_budgets_after_the_run():
+    """Template 03's budgets (follow-up FU-TD): 17 items in three modes, in
+    service 1.68 kW of load and 2.37 kW at the source with margins; the
+    run's 45 days scaled to 15 years take about 550 m/s and 145 kg, 500 m/s
+    of it north-south, and 9 m/s to a graveyard orbit 253 km up. "About":
+    the burns are few, so Earth orientation data move the run's figures
+    (546 m/s and 143 kg with them, 552 m/s and 145 kg without, as here)."""
+    from spacemissionstudio.analyses.power_budget import power_budget
+    from spacemissionstudio.engine import propellant_budget
+
+    scenario = _template("03")
+    sc = scenario.spacecraft[0]
+    assert len(sc.budgets.equipment) == 17 and all(item.mass_in_model for item in sc.budgets.equipment)
+    assert sum(item.mass_kg.value for item in sc.budgets.equipment) == pytest.approx(sc.dry_mass_kg)  # [kg]
+    power = power_budget(sc)
+    assert power.complete and power.findings == []
+    assert [m.mode for m in power.modes] == ["service", "station keeping", "safe"]
+    service = power.mode("service")
+    assert service.average.load_w == pytest.approx(1676.5)  # [W]
+    assert service.average.source_margined_w == pytest.approx(2373.7, abs=0.1)  # [W]
+    budget = propellant_budget.compute_budget(scenario, "geo-sat-1", result=_run(scenario))
+    rows = {row.contributor: row for row in budget.rows}
+    assert budget.total_delta_v_m_s == pytest.approx(549.0, abs=4.0)  # [m/s]
+    assert budget.total_propellant_kg == pytest.approx(144.2, abs=1.2)  # [kg]
+    assert rows["Out-of-plane orbit control"].delta_v_m_s == pytest.approx(505.0, abs=8.0)  # [m/s]
+    assert rows["Graveyard orbit (+253 km)"].delta_v_m_s == pytest.approx(9.19, abs=0.01)  # [m/s]
+    assert not any("percentile" in note for note in budget.notes)
+
 def test_04_two_stations_see_the_constellation_about_33_times_a_day():
     """Template 04's stations in Berlin and Santiago de Chile (template
     detail wave 2): about 33 passes a day at each, a satellite in view about

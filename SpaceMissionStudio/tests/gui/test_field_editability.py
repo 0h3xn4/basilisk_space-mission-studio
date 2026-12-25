@@ -488,12 +488,15 @@ def _model_groups(scenario) -> None:
 
 
 def _model_groups_and_joint(scenario) -> None:
-    """The two groups of :func:`_model_groups` and a joint on the first part, so the Joints tab has a form."""
+    """The two groups of :func:`_model_groups` and a joint on the first part, so the Joints tab has a form;
+    the first sensor and wheel unmounted, so the Equipment tab can mount them."""
     from spacemissionstudio.schema.scenario import ModelJointConfig
 
     _model_groups(scenario)
     model = scenario.spacecraft[0].model
     model.joints.append(ModelJointConfig("probe hinge", parts=[model.parts[0].name]))
+    sc = scenario.spacecraft[0]  # template 28 mounts its units: the Equipment tab's first sensor and first wheel
+    sc.sensors[0].mount = sc.actuators[0].mount = None  # unmounted, as the tab's Mount button needs
 
 
 def _locks_and_what_ifs(scenario) -> None:

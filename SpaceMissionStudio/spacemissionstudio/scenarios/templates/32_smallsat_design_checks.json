@@ -641,6 +641,14 @@
           "name": "imu-1",
           "params": {
             "gyro_noise_rad_s": 1e-05
+          },
+          "mount": {
+            "part": "",
+            "position_m": [
+              -0.2,
+              -0.2,
+              0.0
+            ]
           }
         },
         {
@@ -651,6 +659,14 @@
               0.0,
               0.0,
               1.0
+            ]
+          },
+          "mount": {
+            "part": "",
+            "position_m": [
+              -0.3,
+              -0.3,
+              0.75
             ]
           }
         }
@@ -667,6 +683,14 @@
             ],
             "rw_type": "Honeywell_HR12",
             "maxMomentum": 12.0
+          },
+          "mount": {
+            "part": "",
+            "position_m": [
+              0.3,
+              -0.3,
+              0.3
+            ]
           }
         },
         {
@@ -680,6 +704,14 @@
             ],
             "rw_type": "Honeywell_HR12",
             "maxMomentum": 12.0
+          },
+          "mount": {
+            "part": "",
+            "position_m": [
+              0.15,
+              -0.45,
+              0.3
+            ]
           }
         },
         {
@@ -693,6 +725,14 @@
             ],
             "rw_type": "Honeywell_HR12",
             "maxMomentum": 12.0
+          },
+          "mount": {
+            "part": "",
+            "position_m": [
+              0.3,
+              -0.3,
+              0.55
+            ]
           }
         }
       ],

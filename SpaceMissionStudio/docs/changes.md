@@ -17,6 +17,26 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-25: template 03 has a propellant budget for 15 years with a graveyard disposal (follow-up FU-TD)
+
+**Template 03's propellant budget changes; its run does not.** The template
+had no budget settings, so the budget took the defaults: 5 years and an
+uncontrolled re-entry, which from GEO is a 1480.9 m/s burn and 585.1 kg of
+propellant. It now asks for 15 years and the GEO graveyard orbit (AD10
+Sec. 6.3.1.3): 253 km up, 9.19 m/s and 2.45 kg. With the 45-day run the
+budget is 546 m/s and 143 kg, 499 m/s of it north-south (552 m/s and 145 kg
+without Earth orientation data, as in the tests). The template also
+gets an equipment list of 17 items in three modes, held by its 3D model.
+
+A budget from a run without drag no longer notes that the run's MSFC
+percentile is not AD10's 95th: the percentile only sets the density. Before,
+the budgets of templates 03 and 46 had that note.
+
+Outputs affected: `budget/geo-sat-1` in template 03's golden file (the
+disposal row, the residual and uncertainty rows, the iterations, the
+notes) and `budget/raise-sat/notes` in template 46's (the note). Checked with `tests/test_template_claims.py` (template 03's budget)
+and `tests/test_propellant_budget.py`.
+
 ## 2026-12-25: wheel jitter with flexible solar arrays (follow-up FU-WJ, decision WJ-9)
 
 **The wheel jitter estimate changes for a spacecraft with flexible solar

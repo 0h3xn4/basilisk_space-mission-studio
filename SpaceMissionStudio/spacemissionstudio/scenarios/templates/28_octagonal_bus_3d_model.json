@@ -684,6 +684,20 @@
           "name": "st-1",
           "params": {
             "noise_arcsec": 5.0
+          },
+          "mount": {
+            "part": "star tracker",
+            "position_m": [
+              -0.075,
+              0.0,
+              0.0
+            ],
+            "boresight": [
+              -0.984807753012208,
+              0.0,
+              -0.17364817766693033
+            ],
+            "field_of_view_deg": 20.0
           }
         },
         {
@@ -691,6 +705,14 @@
           "name": "imu-1",
           "params": {
             "gyro_noise_rad_s": 1e-05
+          },
+          "mount": {
+            "part": "",
+            "position_m": [
+              -0.2,
+              0.2,
+              0.0
+            ]
           }
         },
         {
@@ -701,6 +723,14 @@
               0.0,
               0.0,
               1.0
+            ]
+          },
+          "mount": {
+            "part": "",
+            "position_m": [
+              0.2,
+              0.2,
+              0.7
             ]
           }
         }
@@ -717,6 +747,14 @@
             ],
             "rw_type": "Honeywell_HR12",
             "maxMomentum": 12.0
+          },
+          "mount": {
+            "part": "",
+            "position_m": [
+              0.0,
+              -0.3,
+              0.2
+            ]
           }
         },
         {
@@ -730,6 +768,14 @@
             ],
             "rw_type": "Honeywell_HR12",
             "maxMomentum": 12.0
+          },
+          "mount": {
+            "part": "",
+            "position_m": [
+              -0.25,
+              -0.15,
+              0.2
+            ]
           }
         },
         {
@@ -743,6 +789,14 @@
             ],
             "rw_type": "Honeywell_HR12",
             "maxMomentum": 12.0
+          },
+          "mount": {
+            "part": "",
+            "position_m": [
+              0.0,
+              -0.3,
+              0.45
+            ]
           }
         }
       ],
