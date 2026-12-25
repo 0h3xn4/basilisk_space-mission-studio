@@ -44,6 +44,7 @@ from ..schema.command import script_blocks
 from ..schema.scenario import ScenarioValidationError
 from .feedback import report
 from .feedback import show_toast
+from .monte_carlo_process import ADDING_FOLDER
 from .run_worker import MonteCarloWorker
 from .run_worker import RunWorker
 from .main_window_support import (_NO_RUN_GOING, _NO_SCENARIO_OPEN, _RUN_CANCELLING, _RUN_END_STEP_MS,
@@ -861,6 +862,7 @@ class RunMixin:
         self._show_run_going("Monte Carlo")
         _retire_worker(self, self._mc_worker)
         self._mc_archive_dir = archive_dir
+        self._mc_count_dir = archive_dir  # where the finished cases are counted (_poll_monte_carlo)
         self._mc_total = scenario.monte_carlo.num_runs
         _run_logger.info("Monte Carlo batch started: %s, %d runs, saved in %s", scenario.name,
                          scenario.monte_carlo.num_runs, archive_dir)
@@ -873,14 +875,96 @@ class RunMixin:
         self._mc_worker.cancelled.connect(self._on_monte_carlo_cancelled)
         self._mc_worker.start()
 
+    def on_add_monte_carlo_cases(self, count: int) -> None:
+        """Add cases... (Results › Monte Carlo; backlog item MC-L2, decision
+        MC-55): ``count`` cases added to the batch shown, in a child process
+        as a batch runs (``engine.monte_carlo.add_cases``); each draws what
+        a batch of N + ``count`` cases draws for it. Refused here first, with
+        no Basilisk import, when the open scenario is not the batch's or the
+        batch cannot take cases (``monte_carlo_case.add_cases_refusal``)."""
+        if self._refuse_while_running():
+            return
+        folder = self.monte_carlo_results_widget.folder
+        if folder is None:
+            self._report_run_problem("The Monte Carlo batch's folder is not known: open it with Open results... "
+                                     "first.", level=logging.WARNING)
+            return
+        try:
+            scenario = self.scenario_editor.to_scenario()
+        except ScenarioValidationError as exc:
+            self._cannot_run(exc)
+            return
+        from ..engine.monte_carlo_case import add_cases_refusal, batch_case_count
+
+        refusal = add_cases_refusal(scenario, folder, int(count))
+        if refusal:
+            self.monte_carlo_results_widget.set_case_problem(refusal)
+            self.problems_dock.show()
+            self._report_run_problem(refusal, level=logging.WARNING)
+            return
+        blocks = script_blocks(scenario.mission_sequence)  # every case flies the Mission Sequence
+        if blocks and not self._confirm_script_blocks(blocks):
+            return
+        self.monte_carlo_results_widget.set_case_problem("")
+        first = batch_case_count(folder) or 0
+        self._start_busy(f"Monte Carlo: 0 of {count} added cases done")
+        self._show_run_going("Monte Carlo")
+        _retire_worker(self, self._mc_worker)
+        self._mc_archive_dir = Path(folder)
+        self._mc_count_dir = Path(folder) / ADDING_FOLDER
+        self._mc_total = int(count)
+        self._mc_first_added = first
+        _run_logger.info("Adding %d case(s) to the Monte Carlo batch of %d in %s", count, first, folder)
+        self._mc_poll.start()
+        self._mc_worker = MonteCarloWorker(scenario, scenario.monte_carlo, Path(folder), allow_scripts=bool(blocks),
+                                           scenario_file=self._unchanged_file_record(), add_count=int(count))
+        self._mc_worker.finished_ok.connect(self._on_monte_carlo_cases_added)
+        self._mc_worker.failed.connect(self._on_monte_carlo_failed)
+        self._mc_worker.cancelled.connect(self._on_monte_carlo_addition_cancelled)
+        self._mc_worker.start()
+
+    def _on_monte_carlo_cases_added(self, failures: list) -> None:
+        """The cases are in the batch: the view shows it with them."""
+        added, first = getattr(self, "_mc_total", 0), getattr(self, "_mc_first_added", 0)
+        self._stop_busy(f"Added {added} Monte Carlo case(s).", "done", "Done")
+        took = f" in {_duration_text(self.last_run_seconds)}" if self.last_run_seconds is not None else ""
+        try:
+            new_failed = [case for case in failures if case >= first]
+            message = (f"Added {added} case(s){took}: the batch has {first + added} cases now"
+                       + (f"; {len(new_failed)} of the added cases failed (the Log has their errors)"
+                          if new_failed else ""))
+            if new_failed:
+                self._report_run_problem(message + ".", level=logging.WARNING)
+            else:
+                show_toast(self, message)
+            _run_logger.info("%s; saved in %s", message, self._mc_archive_dir)
+            self._add_history_extra("partial" if new_failed else "done", "Monte Carlo", message)
+            if self.monte_carlo_results_widget.load_folder(self._mc_archive_dir):
+                self._show_monte_carlo_tab()
+        except Exception:  # noqa: BLE001 -- the cases WERE added; never hide that behind a GUI bug
+            _logger.exception("Monte Carlo cases added, but reporting it failed")
+
+    def _on_monte_carlo_addition_cancelled(self, _finished: int) -> None:
+        """Cancelled while adding: the batch is as it was (gui.monte_carlo_process.run_addition)."""
+        self._stop_busy("Adding Monte Carlo cases cancelled.", "cancelled", "Cancelled")
+        message = f"Adding cases cancelled: the batch in {self._mc_archive_dir} is unchanged"
+        self._report_run_problem(message, level=logging.INFO)
+        self._add_history_extra("cancelled", "Monte Carlo", message)
+
+    def _finished_monte_carlo_cases(self) -> int:
+        """The cases of the running batch, or of the running addition, that have finished."""
+        folder = getattr(self, "_mc_count_dir", None) or self._mc_archive_dir
+        return min(monte_carlo_results.finished_cases(folder), getattr(self, "_mc_total", 0))
+
     def _poll_monte_carlo(self) -> None:
         """Count the batch's finished cases (Basilisk's Controller has no
         progress hook; it writes a file per case)."""
         total = getattr(self, "_mc_total", 0)
         if not total or getattr(self, "_mc_archive_dir", None) is None:
             return
-        done = min(monte_carlo_results.finished_cases(self._mc_archive_dir), total)
-        self.run_progress.set_phase(f"Monte Carlo: {done} of {total} cases done")
+        done = self._finished_monte_carlo_cases()
+        adding = getattr(self, "_mc_count_dir", None) not in (None, self._mc_archive_dir)
+        self.run_progress.set_phase(f"Monte Carlo: {done} of {total} {'added ' if adding else ''}cases done")
         self.run_progress.set_fraction(done / total)
 
     def _on_monte_carlo_finished(self, failures: list) -> None:
@@ -936,7 +1020,7 @@ class RunMixin:
         """Closing during a Monte Carlo batch: Cancel and close, or Keep
         running (the default)."""
         total = getattr(self, "_mc_total", 0)
-        done = min(monte_carlo_results.finished_cases(self._mc_archive_dir), total) if total else 0
+        done = self._finished_monte_carlo_cases() if total else 0
         box = QMessageBox(QMessageBox.Icon.Question, "Monte Carlo is running",
                           f"A Monte Carlo batch is running ({done} of {total} runs finished). Cancel it and close? "
                           "The runs finished are kept in the archive folder.", parent=self)

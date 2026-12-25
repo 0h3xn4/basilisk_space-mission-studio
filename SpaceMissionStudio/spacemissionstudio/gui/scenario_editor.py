@@ -550,6 +550,7 @@ class ScenarioEditorWidget(QWidget):
     def _build_monte_carlo_group(self) -> MonteCarloGroupWidget:
         self.monte_carlo_group = MonteCarloGroupWidget()
         self.monte_carlo_group.changed.connect(self.changed)
+        self.monte_carlo_group.set_series_names_provider(self._expected_series_names)
         self._refresh_monte_carlo_spacecraft_names()
         return self.monte_carlo_group
 
@@ -1024,12 +1025,20 @@ class ScenarioEditorWidget(QWidget):
         page shows that section's page (thermal coherence review S2,
         TC-07): one editor, which moves; a form built again (an edit made
         outside it, Undo) is a new one, and its ``destroyed`` says so."""
+        return self.section_form(name, THERMAL_TAB)
+
+    def section_form(self, name: str, section: str):
+        """Spacecraft ``name``'s live form, built through its section
+        ``section`` (a title of ``spacecraft_editor.TAB_TITLES``), or None
+        for no such spacecraft. A workspace's borrowed section page shows
+        that section (``workspace_kit.BorrowedSectionPage``, workspaces
+        review 2026-12, wave 3): one editor, which moves."""
         node = next((n for n in self._spacecraft_nodes if n.config.name == name), None)
         if node is None:
             return None
         if node.form is None:
             self._build_form(node)
-        node.form.build_sections(THERMAL_TAB)
+        node.form.build_sections(section)
         return node.form
 
     def _on_attitude_mode_requested(self) -> None:

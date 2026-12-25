@@ -65,6 +65,68 @@ def batch_seed(archive_dir: str | Path) -> int | None:
     return seed if isinstance(seed, int) and not isinstance(seed, bool) else None
 
 
+def _record(archive_dir: Path) -> dict:
+    """The folder's ``archive.provenance.json``, or {} when it cannot be read."""
+    try:
+        record = json.loads((Path(archive_dir) / "archive.provenance.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return record if isinstance(record, dict) else {}
+
+
+def batch_case_count(archive_dir: str | Path) -> int | None:
+    """The batch's number of cases, its added cases included: the
+    ``monte_carlo_settings.num_runs`` of its provenance, which
+    ``engine.monte_carlo.add_cases`` writes again (decision MC-49); None
+    when the folder does not record it. The scenario's own number of runs
+    stays what it was, so a case added in the window can run again."""
+    settings = _record(Path(archive_dir)).get("monte_carlo_settings")
+    runs = settings.get("num_runs") if isinstance(settings, dict) else None
+    return runs if isinstance(runs, int) and not isinstance(runs, bool) and runs > 0 else None
+
+
+def add_cases_refusal(scenario, archive_dir: str | Path, count: int = 1) -> str:
+    """Why ``count`` cases cannot be added to the batch in ``archive_dir``
+    with ``scenario`` (the window's Add cases..., backlog item MC-L2,
+    decision MC-55), or "" when they can. The light checks of
+    ``engine.monte_carlo.add_cases``, without Basilisk, so the window asks
+    before it starts anything: the batch's scenario is ``scenario`` as it
+    is, the batch is an orbit batch of random draws with its summary, and
+    the cases stay within ``MAX_MONTE_CARLO_RUNS``. ``add_cases`` checks
+    again, and more (the summary holds cases 0 to N - 1)."""
+    from ..schema.scenario import MAX_MONTE_CARLO_RUNS
+    from . import monte_carlo_results
+
+    archive_dir = Path(archive_dir)
+    found = batch_scenario_hash(archive_dir)
+    if isinstance(found, str):
+        return found.replace("a case cannot be checked", "cases cannot be added")
+    batch_digest, batch_file = found
+    digest = output_provenance.scenario_sha256(scenario)
+    if digest != batch_digest:
+        named = f" ({batch_file})" if batch_file else ""
+        return (f"No cases were added: the scenario changed since the batch in {archive_dir} (scenario SHA-256 "
+                f"{digest} now, {batch_digest} at the batch). Cases drawn from another scenario are not the same "
+                f"batch. Open the batch's own scenario{named} as it was when the batch ran, then add the cases.")
+    settings = _record(archive_dir).get("monte_carlo_settings") or {}
+    if settings.get("sampling", "random") != "random":
+        return ("No cases were added: the batch has a Latin hypercube design of its own number of runs, and a case "
+                "added would fall outside its strata. Run a new batch with more runs.")
+    try:
+        batch = monte_carlo_results.load(archive_dir)
+    except monte_carlo_results.MonteCarloResultsError as exc:
+        return f"No cases were added: cases can be added only to a batch with its summary ({exc})."
+    if batch.kind != "orbit":
+        return f"No cases were added: this is a {batch.kind} batch, and cases can be added only to an orbit batch."
+    first = batch_case_count(archive_dir)
+    if first is None:
+        return f"No cases were added: {archive_dir} does not record the batch's number of cases."
+    if first + count > MAX_MONTE_CARLO_RUNS:
+        return (f"No cases were added: the batch would have {first + count} cases, and at most "
+                f"{MAX_MONTE_CARLO_RUNS} are allowed.")
+    return ""
+
+
 def read_case(scenario, archive_dir: str | Path, case: int) -> tuple[dict, str] | str:
     """(the entries of ``run<case>.json``, the batch's scenario SHA-256) when
     ``case`` of the batch in ``archive_dir`` can run again with
@@ -81,7 +143,7 @@ def read_case(scenario, archive_dir: str | Path, case: int) -> tuple[dict, str] 
                 f"{digest} now, {batch_digest} at the batch). With a changed scenario the same case would be a "
                 f"different case. Open the batch's own scenario{named} as it was when the batch ran, then run the "
                 "case again.")
-    runs = scenario.monte_carlo.num_runs
+    runs = batch_case_count(archive_dir) or scenario.monte_carlo.num_runs  # with the cases added (MC-55)
     if isinstance(case, bool) or not isinstance(case, int) or not 0 <= case < runs:
         return f"the batch has no case {case}: its cases are 0 to {runs - 1}"
     path = archive_dir / f"run{case}.json"

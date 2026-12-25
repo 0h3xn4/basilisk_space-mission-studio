@@ -460,7 +460,7 @@ class PropagationSetupDialog(QDialog):
             "are higher-order Runge-Kutta-Fehlberg methods – accurate to centimetres at 10 s, the right "
             "choice for an orbit (rkf78 is this app's own default). 'dp87' (Prince-Dormand 8(7), orbit-only "
             "runs) keeps the orbit at a 300 s step, for runs of months to years: thirty days in a 700 km "
-            "orbit were 479 m off at 300 s, against 3.5 km with rkf78 at 60 s."
+            "orbit were 380 m off at 300 s, and 8.6 m with rkf78 at 60 s."
         )
         form.addRow("Integrator", self.integrator_combo)
         # The fixed-step integrators' accuracy at this step (audit SIM-01), as in Problems.
