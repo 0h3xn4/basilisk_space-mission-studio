@@ -65,6 +65,18 @@ def _sensor_series(name: str, sensor, albedo: bool) -> list[str]:
     return names
 
 
+def _schema_18_series(name: str, sc) -> list[str]:
+    """The series of a ``spinStabilised`` or ``momentumBias`` controller,
+    a momentum-bias spacecraft's torque rods and control moment gyros
+    (schema 18)."""
+    names = attitude_modes.series_names(name, sc.fsw_mode)
+    if sc.fsw_mode == "momentumBias" and any(a.kind == "magnetic_torque_rod" for a in sc.actuators):
+        names.append(f"{name}.mtb_dipole_commanded")
+    if any(a.kind == cmg.KIND for a in sc.actuators):
+        names += [f"{name}.{suffix}" for suffix in cmg.SERIES_SUFFIXES]
+    return names
+
+
 def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
     name = sc.name
     names = [f"{name}.position_N", f"{name}.velocity_N"]
@@ -82,11 +94,7 @@ def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
             names.append(f"{name}.sun_heading_body_estimated")
         wheels = [a for a in sc.actuators if a.kind == "reaction_wheel"]
         thrusters = [a for a in sc.actuators if a.kind == "thruster"]
-        names += attitude_modes.series_names(name, sc.fsw_mode)  # spinStabilised, momentumBias
-        if sc.fsw_mode == "momentumBias" and any(a.kind == "magnetic_torque_rod" for a in sc.actuators):
-            names.append(f"{name}.mtb_dipole_commanded")
-        if any(a.kind == cmg.KIND for a in sc.actuators):
-            names += [f"{name}.{suffix}" for suffix in cmg.SERIES_SUFFIXES]
+        names += _schema_18_series(name, sc)
         if wheels:
             names.append(f"{name}.rw_speeds")
             names += [f"{name}.actuator.{wheel.name}.motor_temperature" for wheel in wheels

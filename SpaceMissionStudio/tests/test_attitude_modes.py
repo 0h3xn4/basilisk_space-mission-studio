@@ -94,6 +94,8 @@ def _cmg_scenario(step_s=0.2):
 
 
 def test_the_spin_law_spins_up_damps_nutation_and_precesses_across_the_momentum():
+    """The spin law's torque spins the body up to its rate, damps nutation and turns the momentum
+    towards the target axis (ATM-2)."""
     inertia = np.diag([30.0, 10.0, 12.0])
     s = am.settings(am.SPIN_DEFAULTS, {})
     axis = [1.0, 0.0, 0.0]
@@ -108,6 +110,8 @@ def test_the_spin_law_spins_up_damps_nutation_and_precesses_across_the_momentum(
 
 
 def test_the_momentum_bias_reference_is_nadir_with_the_wheel_on_the_negative_orbit_normal():
+    """The momentum-bias reference points the nadir axis at the central body and the pitch axis
+    along the negative orbit normal (ATM-3)."""
     r, v = np.array([7.0e6, 0.0, 0.0]), np.array([0.0, 7.5e3, 0.0])
     pitch, nadir = [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]
     c_ref = am.body_frame_dcm(pitch, nadir).T @ am.orbit_frame_dcm(r, v)
@@ -118,6 +122,8 @@ def test_the_momentum_bias_reference_is_nadir_with_the_wheel_on_the_negative_orb
 
 
 def test_the_pitch_loop_and_the_rods_push_the_body_back():
+    """The pitch wheel loop and the roll/yaw rods each give a torque that turns the body back
+    towards the reference."""
     inertia = np.diag([20.0, 15.0, 10.0])
     s = am.settings(am.BIAS_DEFAULTS, {})
     pitch = np.array([0.0, 1.0, 0.0])
@@ -136,6 +142,8 @@ def test_the_pitch_loop_and_the_rods_push_the_body_back():
 
 
 def test_the_cmg_singularity_measure_and_largest_step():
+    """The CMG singularity measure is large for a pyramid at rest and zero when every transverse
+    axis lies in one plane, and the largest step is 0.5/omega."""
     params = [a.params for a in _pyramid()]
     assert cmg.singularity_measure(params, [0.0] * 4) > 0.5
     # Every transverse axis in one plane (all gimbals at the same skew-symmetric set): singular.
@@ -152,6 +160,8 @@ def test_the_cmg_singularity_measure_and_largest_step():
 
 
 def test_the_new_modes_and_kind_round_trip_and_validate():
+    """Scenarios with a spinner, a momentum-bias spacecraft and CMGs validate and come back
+    unchanged from their saved text."""
     for scenario in (_spinner(), _momentum_bias(), _cmg_scenario()):
         scenario.validate()
         again = parse_scenario_text(scenario_text(scenario), "test")
@@ -165,6 +175,7 @@ def test_the_new_modes_and_kind_round_trip_and_validate():
     (lambda sc: sc.fsw_params.update(precession_time_constant_s=0.0), "precession_time_constant_s"),
 ])
 def test_the_spin_mode_refuses(change, match):
+    """The spin mode refuses each bad setting with a message that names it."""
     scenario = _spinner()
     change(scenario.spacecraft[0])
     with pytest.raises(ScenarioValidationError, match=match):
@@ -177,6 +188,7 @@ def test_the_spin_mode_refuses(change, match):
     (lambda sc: sc.fsw_params.update(nadir_axis_b=[0.0, 1.0, 0.0]), "right angles"),
 ])
 def test_the_momentum_bias_mode_refuses(change, match):
+    """The momentum-bias mode refuses each bad setting with a message that names it."""
     scenario = _momentum_bias()
     change(scenario.spacecraft[0])
     with pytest.raises(ScenarioValidationError, match=match):
@@ -190,6 +202,7 @@ def test_the_momentum_bias_mode_refuses(change, match):
     (lambda sc: sc.actuators[0].params.update(wheel_speed_rpm=0.0), "wheel_speed_rpm"),
 ])
 def test_control_moment_gyros_refuse(change, match):
+    """A control moment gyro refuses each bad parameter with a message that names it."""
     scenario = _cmg_scenario()
     change(scenario.spacecraft[0])
     with pytest.raises(ScenarioValidationError, match=match):
@@ -197,6 +210,7 @@ def test_control_moment_gyros_refuse(change, match):
 
 
 def test_a_cmg_step_too_long_is_a_finding():
+    """A dynamics step longer than the CMGs allow is a scenario finding, and a short step is not."""
     from spacemissionstudio.engine.scenario_checks import scenario_warnings
 
     def found(scenario):
@@ -207,6 +221,7 @@ def test_a_cmg_step_too_long_is_a_finding():
 
 
 def test_the_step_to_18_only_sets_the_version():
+    """The migration to schema 18 changes only the version number."""
     from spacemissionstudio.schema import migrations
 
     data = json.loads((_TEMPLATES / "01_two_body_circular_orbit.json").read_text(encoding="utf-8"))
@@ -215,6 +230,8 @@ def test_the_step_to_18_only_sets_the_version():
 
 
 def test_the_catalog_cmgs_validate():
+    """The device catalog has at least two control moment gyros, and each one validates as an
+    actuator."""
     from spacemissionstudio.engine.device_catalog import catalog_entries_for_kind
 
     entries = catalog_entries_for_kind("control_moment_gyro")
@@ -227,6 +244,7 @@ def test_the_catalog_cmgs_validate():
 
 
 def test_the_new_series_have_a_lineage():
+    """Each series the new modes and CMGs record has a lineage entry naming its module."""
     from spacemissionstudio.engine.lineage import lineage_of
 
     scenario = _cmg_scenario()
@@ -252,6 +270,8 @@ def _run(scenario):
 
 
 def test_a_spinner_reaches_its_rate_and_turns_its_axis_to_the_target():
+    """A run of the spinner reaches its spin rate and turns its spin axis to the target
+    direction."""
     scenario = _spinner()
     result = _run(scenario)
     sc = scenario.spacecraft[0].name
@@ -262,6 +282,8 @@ def test_a_spinner_reaches_its_rate_and_turns_its_axis_to_the_target():
 
 
 def test_a_momentum_bias_spacecraft_settles_on_nadir_and_holds_its_wheel():
+    """A run of the momentum-bias spacecraft settles on nadir and holds its wheel's speed near the
+    bias."""
     from Basilisk.utilities import RigidBodyKinematics as rbk
 
     from spacemissionstudio.engine.service import SimulationService
@@ -284,6 +306,8 @@ def test_a_momentum_bias_spacecraft_settles_on_nadir_and_holds_its_wheel():
 
 
 def test_cmgs_slew_the_spacecraft_and_a_long_step_is_refused():
+    """CMGs slew the spacecraft to its target, and a run with a step longer than they allow is
+    refused."""
     from spacemissionstudio.engine.service import SimulationService
     from spacemissionstudio.engine.service_errors import SimulationServiceError
 

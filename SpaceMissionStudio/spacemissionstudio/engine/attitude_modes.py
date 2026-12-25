@@ -263,25 +263,33 @@ def rod_dipoles(torque_b, field_b, rod_axes_b, max_dipoles) -> np.ndarray:
     return dipoles
 
 
-def _make_modules():
+def guidance(sigma_br, omega_br_b, omega_rn_b, now, module_id, msg):
+    """Write an attitude guidance message."""
+    from Basilisk.architecture import messaging
+
+    payload = messaging.AttGuidMsgPayload()
+    payload.sigma_BR = list(sigma_br)
+    payload.omega_BR_B = list(omega_br_b)
+    payload.omega_RN_B = list(omega_rn_b)
+    payload.domega_RN_B = [0.0, 0.0, 0.0]
+    msg.write(payload, now, module_id)
+
+
+def torque_out(torque, now, module_id, msg):
+    """Write a body torque command."""
+    from Basilisk.architecture import messaging
+
+    payload = messaging.CmdTorqueBodyMsgPayload()
+    payload.torqueRequestBody = list(torque)
+    msg.write(payload, now, module_id)
+
+
+def _make_spin_controller():
     from Basilisk.architecture import messaging, sysModel
     from Basilisk.utilities import RigidBodyKinematics as rbk
     from Basilisk.utilities import macros
 
     from .orbit_maintenance import LogThinner
-
-    def guidance(sigma_br, omega_br_b, omega_rn_b, now, module_id, msg):
-        payload = messaging.AttGuidMsgPayload()
-        payload.sigma_BR = list(sigma_br)
-        payload.omega_BR_B = list(omega_br_b)
-        payload.omega_RN_B = list(omega_rn_b)
-        payload.domega_RN_B = [0.0, 0.0, 0.0]
-        msg.write(payload, now, module_id)
-
-    def torque_out(torque, now, module_id, msg):
-        payload = messaging.CmdTorqueBodyMsgPayload()
-        payload.torqueRequestBody = list(torque)
-        msg.write(payload, now, module_id)
 
     class SpinController(sysModel.SysModel):
         """The spin-stabilised controller (module docstring)."""
@@ -333,6 +341,15 @@ def _make_modules():
                 self.rateLog.append(w_s)
                 self.axisErrorLog.append(angle_between(self.axis, target) if target is not None else math.nan)
                 self.nutationLog.append(nutation_angle(omega, self.inertia, self.axis))
+    return SpinController
+
+
+def _make_bias_controller():
+    from Basilisk.architecture import messaging, sysModel
+    from Basilisk.utilities import RigidBodyKinematics as rbk
+    from Basilisk.utilities import macros
+
+    from .orbit_maintenance import LogThinner
 
     class MomentumBiasController(sysModel.SysModel):
         """The momentum-bias controller (module docstring): writes the
@@ -408,8 +425,11 @@ def _make_modules():
                 self.tLog.append(t)
                 self.pitchLog.append(float(theta @ g))
                 self.rollYawLog.append(float(np.linalg.norm(theta - float(theta @ g) * g)))
+    return MomentumBiasController
 
-    return SpinController, MomentumBiasController
+
+def _make_modules():
+    return _make_spin_controller(), _make_bias_controller()
 
 
 _MODULES = None

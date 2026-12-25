@@ -689,6 +689,32 @@ def _validate_cmg(spacecraft: str, actuator) -> None:
              f"{where}: params['position_b'] must be a finite [x, y, z] in m")
 
 
+def _validate_control_actuators(sc, kinds: set) -> None:
+    """Control moment gyros (schema 18) and torque rods against the other
+    actuators and the flight software mode, and a ``spinStabilised`` or
+    ``momentumBias`` mode's own needs."""
+    if "control_moment_gyro" in kinds:
+        for actuator in sc.actuators:
+            if actuator.kind == "control_moment_gyro":
+                _validate_cmg(sc.name, actuator)
+        cmgs = sum(1 for a in sc.actuators if a.kind == "control_moment_gyro")
+        _require(cmgs >= 2, f"{sc.name}: control moment gyros come at least in pairs (got {cmgs}); the "
+                 "steering law needs two or more")
+        _require(not kinds & {"reaction_wheel", "thruster", "magnetic_torque_rod"},
+                 f"{sc.name}: control moment gyros are the only control-torque actuators simulated on a "
+                 "spacecraft; remove its reaction wheels, thrusters and torque rods")
+        _require(sc.fsw_mode not in SCHEMA_18_FSW_MODES,
+                 f"{sc.name}: fsw_mode {sc.fsw_mode!r} has its own actuators; control moment gyros follow "
+                 "the pointing modes (mrpFeedback)")
+    if sc.fsw_mode in SCHEMA_18_FSW_MODES:
+        _validate_schema_18_mode(sc)
+    if "magnetic_torque_rod" in kinds and sc.fsw_mode != "momentumBias":
+        _require(sc.magnetic_momentum_management is not None,
+                  f"{sc.name}: 'magnetic_torque_rod' actuators need magnetic_momentum_management set "
+                  "(no other role for them is simulated); set it, or remove the magnetic_torque_rod "
+                  "actuator(s)")
+
+
 _TIME_CONSTANT_KEYS = {
     "spinStabilised": ("precession_time_constant_s", "nutation_time_constant_s", "spin_rate_time_constant_s"),
     "momentumBias": ("pitch_time_constant_s", "roll_yaw_time_constant_s", "nutation_time_constant_s",
@@ -2227,8 +2253,6 @@ class SpacecraftConfig:
                           "requires it explicitly rather than silently falling back to it")
                 thruster_errors = thruster_param_errors(f"{self.name}: thruster {actuator.name!r}", actuator.params)
                 _require(not thruster_errors, "; ".join(thruster_errors))
-            if actuator.kind == "control_moment_gyro":
-                _validate_cmg(self.name, actuator)
             if actuator.kind == "magnetic_torque_rod":
                 gtHat_B = actuator.params.get("gtHat_B")
                 _require(gtHat_B is not None and _is_direction_vector(gtHat_B),
@@ -2260,23 +2284,7 @@ class SpacecraftConfig:
         # magnetic_momentum_management's continuous RW desaturation, so a
         # magnetic_torque_rod actuator with that config unset would simply
         # never receive a command.
-        if "control_moment_gyro" in actuator_kinds_present:
-            cmgs = sum(1 for a in self.actuators if a.kind == "control_moment_gyro")
-            _require(cmgs >= 2, f"{self.name}: control moment gyros come at least in pairs (got {cmgs}); the "
-                     "steering law needs two or more")
-            _require(not actuator_kinds_present & {"reaction_wheel", "thruster", "magnetic_torque_rod"},
-                     f"{self.name}: control moment gyros are the only control-torque actuators simulated on a "
-                     "spacecraft; remove its reaction wheels, thrusters and torque rods")
-            _require(self.fsw_mode not in SCHEMA_18_FSW_MODES,
-                     f"{self.name}: fsw_mode {self.fsw_mode!r} has its own actuators; control moment gyros follow "
-                     "the pointing modes (mrpFeedback)")
-        if self.fsw_mode in SCHEMA_18_FSW_MODES:
-            _validate_schema_18_mode(self)
-        if "magnetic_torque_rod" in actuator_kinds_present and self.fsw_mode != "momentumBias":
-            _require(self.magnetic_momentum_management is not None,
-                      f"{self.name}: 'magnetic_torque_rod' actuators need magnetic_momentum_management set "
-                      "(no other role for them is simulated); set it, or remove the magnetic_torque_rod "
-                      "actuator(s)")
+        _validate_control_actuators(self, actuator_kinds_present)
 
         if self.power is not None:
             self.power.validate(self.name)

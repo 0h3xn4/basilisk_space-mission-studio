@@ -2670,6 +2670,13 @@ class SimulationService:
             attitude_timeline.link_spacecraft(handle.attitude_timeline, state_msgs)
             attitude_timeline.link_access(handle.attitude_timeline, self._access_out_msgs, name)
 
+    def _sim(self):
+        """The Basilisk simulation, which build() makes before any step
+        adds a module to it."""
+        if self.scSim is None:
+            raise RuntimeError("the simulation is not built yet")
+        return self.scSim
+
     def _build_attitude_mode(self, ctx: _BuildContext, craft: _SpacecraftBuild, nav):
         """``fsw_mode`` ``spinStabilised`` or ``momentumBias``: SMS's own
         controller (engine.attitude_modes) and the actuators it drives.
@@ -2684,7 +2691,7 @@ class SimulationService:
             module = attitude_modes.SpinController(f"{sc_config.name}_spinControl", craft.fsw_inertia,
                                                    sc_config.fsw_params, record_interval)
             module.navAttInMsg.subscribeTo(nav.attOutMsg)
-            self.scSim.AddModelToTask(dyn_task_name, module)
+            self._sim().AddModelToTask(dyn_task_name, module)
             self._journal_attitude_mode(module, nav, at)
             handle.attitude_mode = module
             thrusters = [a for a in sc_config.actuators if a.kind == "thruster"]
@@ -2704,13 +2711,13 @@ class SimulationService:
                     self.scSim, dyn_task_name, sc_config.name, command, thr_config_msg, veh_config_msg,
                     thruster_effector, scenario=scenario)
                 handle.thruster_on_time_recorder = self._record(firing_logic.onTimeOutMsg)
-                self.scSim.AddModelToTask(dyn_task_name, handle.thruster_on_time_recorder)
+                self._sim().AddModelToTask(dyn_task_name, handle.thruster_on_time_recorder)
                 if sc_config.fuel_tank is not None:
                     handle.fuel_tank_effector = fsw.build_fuel_tank(
                         self.scSim, dyn_task_name, sc_config.name, sc_object, thruster_effector,
                         sc_config.fuel_tank, models=handle.fuel_tank_models, sc_index=sc_index)
                     handle.fuel_tank_recorder = self._record(handle.fuel_tank_effector.fuelTankOutMsg)
-                    self.scSim.AddModelToTask(dyn_task_name, handle.fuel_tank_recorder)
+                    self._sim().AddModelToTask(dyn_task_name, handle.fuel_tank_recorder)
             else:
                 fsw.build_idealized_actuation(self.scSim, dyn_task_name, sc_config.name, sc_object, command)
             return module
@@ -2755,14 +2762,14 @@ class SimulationService:
             handle.num_mtb = len(rods)
             handle.mtb_dipole_recorder = self._record(module.mtbCmdOutMsg)
             self.scSim.AddModelToTask(dyn_task_name, handle.mtb_dipole_recorder)
-        self.scSim.AddModelToTask(dyn_task_name, module)
+        self._sim().AddModelToTask(dyn_task_name, module)
         self._journal_attitude_mode(module, nav, at)
         handle.attitude_mode = module
         handle.num_rw = 1
         handle.rw_state_effector = rw_state_effector
         handle.rw_speed_recorder = self._record(rw_state_effector.rwSpeedOutMsg)
         handle.rw_speed_out_msg = rw_state_effector.rwSpeedOutMsg
-        self.scSim.AddModelToTask(dyn_task_name, handle.rw_speed_recorder)
+        self._sim().AddModelToTask(dyn_task_name, handle.rw_speed_recorder)
         return module
 
     @staticmethod
@@ -2803,7 +2810,7 @@ class SimulationService:
             handle.cmg_modules = (effector, steering, servo, config_msg)  # the config message must outlive build()
             handle.cmg_actuators = list(cmg_actuators)
             handle.cmg_recorder = self._record(effector.speedOutMsg)
-            self.scSim.AddModelToTask(dyn_task_name, handle.cmg_recorder)
+            self._sim().AddModelToTask(dyn_task_name, handle.cmg_recorder)
             if build_journal.enabled():
                 build_journal.record(steering, "W0_s", cmg.W0_S, build_journal.ENGINE_DEFAULT,
                                      "engine.cmg: vscmgVelocitySteering's documented weight")
@@ -3975,6 +3982,14 @@ class SimulationService:
             ctrl_t_s = handle.control_torque_recorder.times() * macros.NANO2SEC
             result.add(TimeSeries(f"{name}.control_torque", ctrl_t_s, ("x", "y", "z"),
                                    handle.control_torque_recorder.torqueRequestBody, units="N*m"))
+        self._add_actuator_results(result, name, handle)
+
+        self._add_sensor_results(result, name, handle)
+
+    @staticmethod
+    def _add_actuator_results(result: ResultSet, name: str, handle) -> None:
+        """The spacecraft's wheels, thrusters, tank, CMGs, attitude mode
+        controller and torque rods."""
         if handle.rw_speed_recorder is not None:
             rw_t_s = handle.rw_speed_recorder.times() * macros.NANO2SEC
             wheel_speeds = np.asarray(handle.rw_speed_recorder.wheelSpeeds)[:, :handle.num_rw]
@@ -4000,8 +4015,6 @@ class SimulationService:
             dipoles = np.asarray(handle.mtb_dipole_recorder.mtbDipoleCmds)[:, :handle.num_mtb]
             columns = tuple(f"mtb_{i}" for i in range(handle.num_mtb))
             result.add(TimeSeries(f"{name}.mtb_dipole_commanded", mtb_t_s, columns, dipoles, units="A*m^2"))
-
-        self._add_sensor_results(result, name, handle)
 
     def _add_sensor_results(self, result: ResultSet, name: str, handle) -> None:
         """The spacecraft's sensors, albedo inputs and wheel motor temperatures."""
