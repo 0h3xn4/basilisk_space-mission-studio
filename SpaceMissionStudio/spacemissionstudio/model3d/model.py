@@ -202,7 +202,7 @@ def _typed(model) -> mp.MassProperties | None:
 
 
 def derive(model, base_dir=None, cache: MeshCache | None = None, configuration: str = "deployed",
-           joint_angles: dict | None = None) -> DerivedModel:
+           joint_angles: dict | None = None) -> DerivedModel:  # noqa: F811 -- the keyword shadows the re-export
     """See the module docstring. ``base_dir`` resolves relative mesh paths.
     ``configuration`` places the parts as deployed (their own placement)
     or stowed (``model.stowed`` poses): meshes, faces and the computed
