@@ -281,15 +281,14 @@ _TIPS = {
                   "to give its inputs below; G used is what the solver takes.",
     "heat_pipes": "High conductance within its operating range, the small one outside it.",
     "radiative_links": "An optional radiative exchange between two nodes (effective area, view factor included).",
-    "dissipations": "Heat a node dissipates: a constant power, a load of the power budget by name, or a wheel "
-                    "motor's heat over the run (wheel:<name>, a wheel with a motor-thermal model). A Profile changes "
-                    "the power over time.",
+    "dissipations": "Heat a node dissipates: a power, a power-budget load by name, or a wheel motor's heat "
+                    "(wheel:<name>). A Profile changes the power over time.",
     "sensors": "A thermal sensor of the spacecraft that reads a node: Solve reports the node beside the sensor's own "
                "reading in the run.",
-    "heaters": "Thermostatic heaters: on below 'on', off above 'off'. Thermal › Solve sizes them for the cold case. "
-               "The control columns move the thermostat, add a backup, set a failure, a duty or set points by mode.",
-    "parameters": "Named values: each sets the fields of its paths ('Sets', as a case's overrides name them) to its "
-                  "value. A case, a study or a goal seek varies it as parameters[<name>].value.",
+    "heaters": "Thermostatic heaters: on below 'on', off above 'off'; Solve sizes them for the cold case. "
+               "Control columns: a backup, a failure, a duty, set points by mode.",
+    "parameters": "Named values: each sets the fields in Sets to its value. A case, a study or a goal seek "
+                  "varies it as parameters[<name>].value.",
     "cases": "Cases with a preset (nominal, hot, cold) and overrides: select a case to edit its overrides below. "
              "None: nominal, hot and cold.",
 }
