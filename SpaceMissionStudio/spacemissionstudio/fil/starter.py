@@ -50,7 +50,8 @@ GROUP_INTERFACES = {"magnetic_torque_rod": (("magnetorquer", 1, "Magnetorquer, v
                     "coarse_sun_sensor": (("sun_sensor", 1, "Sun sensors, version 1"),),
                     "magnetometer": (("magnetometer", 1, "Magnetometer, version 1"),),
                     "imu": (("imu", 1, "IMU, version 1"),),
-                    "star_tracker": (("star_tracker", 1, "Star tracker, version 1"),)}
+                    "star_tracker": (("star_tracker", 1, "Star tracker, version 1"),),
+                    "power": (("power", 1, "Power control, version 1"),)}
 
 
 @dataclass(frozen=True)
@@ -106,7 +107,9 @@ def _group_choices(spacecraft) -> list[Choice]:
         if not 1 <= count <= group.maximum:
             continue
         what = f"{count} {group.unit}{'s' if count > 1 else ''}"
-        if group.maximum == 1:  # the one sensor by its name
+        if group.collection == "power":
+            what = "battery and solar array"
+        elif group.maximum == 1:  # the one sensor by its name
             what = next(u.name for u in getattr(spacecraft, group.collection) if u.kind == group.actuator)
         found += [Choice(f"{spacecraft.name}: {title}, {what}", kind, version, spacecraft.name)
                   for kind, version, title in GROUP_INTERFACES[group.actuator]]

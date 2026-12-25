@@ -551,6 +551,12 @@
   "maturity": "a category of the spacecraft's mass policy (\"estimated\" ... \"measured\" for AIAA S-120)",
   "percent": "[%] the margin on an item's effective power, 0 to 1000"
  },
+ "PowerParameters": {
+  "capacity_spread": "[-] the largest cell's capacity less the smallest's, of the mean",
+  "cell_resistance_ohm": "[ohm] each",
+  "cells": "[-] in series, 1 to 8",
+  "sections": "[-] the array's switched sections, 1 to 8"
+ },
  "PresetRecord": {
   "values": "{path: number}, as added"
  },

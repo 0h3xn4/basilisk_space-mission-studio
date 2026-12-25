@@ -120,6 +120,10 @@ def _group_bench(kind: str) -> tuple[Callable, Callable]:
     from .sensor_bench import sensors_of
     from .sensor_cases import run_sensor_case
 
+    if kind == firmware_schema.POWER:
+        from .plants.power_bus import power_of
+
+        return power_of, run_sensor_case
     group = firmware_schema.DEVICE_GROUPS[kind]
     return (lambda sensors: sensors_of(group.actuator, group.maximum, sensors)), run_sensor_case
 

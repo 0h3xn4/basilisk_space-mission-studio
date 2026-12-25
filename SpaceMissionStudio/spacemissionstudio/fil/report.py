@@ -181,7 +181,8 @@ def _case(result: CaseResult) -> dict:
         thrusters = getattr(bench, "thrusters", None)
         sensors = getattr(bench, "sensors", None)
         if sensors is not None:  # a sensor kind (slice FIL-32)
-            entry["sensors"] = {"kind": sensors.kind, "names": [s.name for s in sensors.sensors]}
+            names = [getattr(s, "name", sensors.kind) for s in sensors.sensors]  # a power section has no name
+            entry["sensors"] = {"kind": sensors.kind, "names": names}
         elif rods is not None:  # the magnetorquer's rods (slice FIL-30) in place of the wheel
             entry["rods"] = {"axes": [list(a) for a in rods.axes], "dipole_max_Am2": list(rods.dipole_max_Am2)}
         elif thrusters is not None:  # the thrusters (slice FIL-31)
@@ -363,6 +364,11 @@ _SENSOR_PLOTS = {
                       ("attitude_error_arcsec", "ref_error_arcsec"), ()),
                      ("Attitude from the firmware", "-", ("q_BN[0]", "q_BN[1]", "q_BN[2]", "q_BN[3]"), ()),
                      ("Validity", "-", ("valid",), ())),
+    "power": (("Battery current and the charge set point", "A", ("battery_current_A", "charge_current_set_A"), ()),
+              ("Highest and lowest cell", "V", ("cell_v_max_V", "cell_v_min_V"), ()),
+              ("State of charge", "-", ("soc_mean",), ()),
+              ("Array power, shunt power and the switches", "W", ("array_power_W", "shunt_power_W"), ()),
+              ("Array switches", "-", ("array_switch",), ())),
 }
 _SENSOR_COMMON = (("Status bits", "-", ("status_flags",), ()), ("The program's step time", "us", ("step_time_us",), ()))
 _SPACECRAFT_PLOTS = (("Torque on the hub, x and y", "N*m", ("torque_Nm[0]", "torque_Nm[1]"), ()),

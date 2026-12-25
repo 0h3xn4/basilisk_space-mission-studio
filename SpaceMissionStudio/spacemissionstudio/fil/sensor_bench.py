@@ -54,9 +54,8 @@ from .bench import _close, _start, _timeouts
 from .device_bridge import DeviceError, DeviceLink
 from .faults import SensorFaults
 from .guard import Limits
+from .sensors.geometry import ORBIT_RADIUS_M, SUN_DISTANCE_M
 
-ORBIT_RADIUS_M = 7.0e6  # [m] the body's place on the inertial x axis
-SUN_DISTANCE_M = 1.496e11  # [m]
 DEFAULT_SUN_N = (1.0, 0.0, 0.0)
 DEFAULT_FIELD_N_T = (0.0, 3.0e-5, 0.0)  # [T]
 
@@ -94,6 +93,7 @@ class Truth:
     illumination: float  # [-] 1 lit, 0 in shadow
     q_sign: float  # [-] -1 flips the star tracker's quaternion
     dv_B: np.ndarray = field(default_factory=lambda: np.zeros(3))  # [m/s] accumulated in the body frame
+    wanted: dict = field(default_factory=dict)  # the profile's values at this step, by signal
 
     @property
     def sun_B(self) -> np.ndarray:
@@ -139,7 +139,7 @@ class Kinematics:
         self.truth = Truth(dcm, _vector(wanted, "rate_rad_s", (0.0, 0.0, 0.0)),
                            _vector(wanted, "accel_m_s2", (0.0, 0.0, 0.0)), sun,
                            _vector(wanted, "field_N_T", DEFAULT_FIELD_N_T),
-                           float(wanted.get("illumination", 1.0)), float(wanted.get("q_sign", 1.0)), dv)
+                           float(wanted.get("illumination", 1.0)), float(wanted.get("q_sign", 1.0)), dv, wanted)
         return self.truth
 
 
@@ -240,14 +240,20 @@ def run_sensor_bench(setup: SensorBenchSetup) -> SensorBenchResult:
     recorder = _Recorder(steps)
     error = _start(link) if owned else None
     held: dict | None = None
+    prepare = getattr(kit, "prepare", None)  # a kit that writes its own messages before the modules run
     if error is None:
-        links.write(kinematics.at(0.0, period_s), 0)
+        first = kinematics.at(0.0, period_s)
+        links.write(first, 0)
+        if prepare is not None:
+            prepare(first, 0, True)
         sim.InitializeSimulation()
         kinematics.truth = None
     for k in range(steps if error is None else 0):
         time_ns = k * period_ns
         truth = kinematics.at(time_ns * 1e-9, period_s)
         links.write(truth, time_ns)
+        if prepare is not None:
+            prepare(truth, time_ns, False)
         sim.ConfigureStopTime(time_ns)
         sim.ExecuteSimulation()
         values = kit.inputs(time_ns, truth)

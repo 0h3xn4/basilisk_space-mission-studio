@@ -14,13 +14,16 @@
 #
 #
 #
-"""The vector geometry the sensor kits share (slice FIL-32)."""
+"""The geometry the bench's kits share (slices FIL-32 and FIL-33)."""
 
 from __future__ import annotations
 
 import math
 
 import numpy as np
+
+ORBIT_RADIUS_M = 7.0e6  # [m] the bench's body sits on the inertial x axis this far out
+SUN_DISTANCE_M = 1.496e11  # [m] the Sun's distance from it
 
 def angle_deg(a, b) -> float:
     """[deg] The angle between two vectors; 180 when one is zero."""

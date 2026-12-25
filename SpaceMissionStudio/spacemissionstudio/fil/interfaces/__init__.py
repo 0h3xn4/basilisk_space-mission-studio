@@ -59,5 +59,5 @@ def all_interfaces() -> list[Interface]:
 
 
 def _load() -> None:
-    from . import imu, magnetometer, magnetorquer, reaction_wheel  # noqa: F401 -- register themselves
+    from . import imu, magnetometer, magnetorquer, power, reaction_wheel  # noqa: F401 -- register themselves
     from . import star_tracker, sun_sensor, thruster_valve  # noqa: F401 -- register themselves

@@ -56,4 +56,8 @@ def standard_cases(interface, wheel) -> list:
         from .star_tracker import standard_cases as star_tracker_cases
 
         return star_tracker_cases()
+    if interface.kind == "power" and interface.version == 1:
+        from .power import standard_cases as power_cases
+
+        return power_cases()
     raise ValueError(f"no standard cases for {interface.kind} version {interface.version}")

@@ -65,6 +65,10 @@ CELLS_MAX = 8  # [-] fil.interfaces.sun_sensor.CELLS_MAX
 MAGNETOMETER = "magnetometer"
 IMU = "imu"
 STAR_TRACKER = "star_tracker"
+#: The power control interface (slice FIL-33): one firmware controls the
+#: spacecraft's battery and solar array (its ``power`` section).
+POWER = "power"
+POWER_CELLS_MAX = 8  # [-] fil.interfaces.power.CELLS_MAX
 #: The truth a sensor case's profile sets, beside the interface's inputs
 #: (fil.sensor_bench): the body rate, the acceleration at B, the Sun's and
 #: the field's direction in the inertial frame, the light (1 lit, 0 in
@@ -72,6 +76,12 @@ STAR_TRACKER = "star_tracker"
 SENSOR_TRUTH_SIGNALS = (*(f"rate_rad_s[{i}]" for i in range(3)), *(f"accel_m_s2[{i}]" for i in range(3)),
                         *(f"sun_N[{i}]" for i in range(3)), *(f"field_N_T[{i}]" for i in range(3)),
                         "illumination", "q_sign")
+#: The truth a power case's profile sets (fil.plants.power_bus): the Sun's
+#: angle from the panel's normal, the light, the body rate, the loads'
+#: power beyond the spacecraft's idle load, the battery's temperature and
+#: the battery's first state of charge (read at 0 s).
+POWER_TRUTH_SIGNALS = ("sun_angle_deg", "illumination", *(f"rate_rad_s[{i}]" for i in range(3)), "load_W",
+                       "battery_temp_degC", "initial_soc")
 #: The source's C standards and warning profiles (decision FS-10).
 C_STANDARDS = c_flags.STANDARDS
 WARNING_PROFILES = c_flags.PROFILES
@@ -140,7 +150,9 @@ BIT_FLIP_INPUTS = ("cmd_mode", "cmd_seq", "cmd_torque_Nm", "cmd_speed_rad_s", "s
                    *(f"cell_current_A[{i}]" for i in range(CELLS_MAX)),
                    *(f"field_counts[{i}]" for i in range(3)), "sample_count",
                    *(f"{name}[{i}]" for name in ("rate_counts", "accel_counts") for i in range(3)), "imu_status",
-                   *(f"q_case[{i}]" for i in range(4)), "frame_count", "st_status")
+                   *(f"q_case[{i}]" for i in range(4)), "frame_count", "st_status",
+                   *(f"cell_voltage_V[{i}]" for i in range(POWER_CELLS_MAX)), "battery_current_A",
+                   "battery_temp_degC", "array_current_A", "load_current_A", "sections_on")
 DISPERSION_KINDS = ("normal", "uniform")
 #: Plant values a bench case can spread, beyond the motor drive's own
 #: parameters (design section 9.6).
@@ -227,6 +239,10 @@ INTERFACE_FACTS = {
     "star_tracker.v1": InterfaceFacts(
         min_rate_hz=0.1, max_rate_hz=100.0, default_rate_hz=5.0,
         inputs=("time_ns", "frame_time_ns", *(f"q_case[{i}]" for i in range(4)), "frame_count", "st_status")),
+    "power.v1": InterfaceFacts(
+        min_rate_hz=1.0, max_rate_hz=1000.0, default_rate_hz=10.0,
+        inputs=("time_ns", *(f"cell_voltage_V[{i}]" for i in range(POWER_CELLS_MAX)), "battery_current_A",
+                "battery_temp_degC", "bus_voltage_V", "array_current_A", "load_current_A", "sections_on")),
     "reaction_wheel.v1": InterfaceFacts(
         min_rate_hz=10.0, max_rate_hz=10000.0, default_rate_hz=100.0,
         inputs=("time_ns", "cmd_mode", "cmd_seq", "cmd_torque_Nm", "cmd_speed_rad_s", "speed_meas_rad_s",
@@ -507,6 +523,47 @@ class StarTrackerParameters:
 
 
 @dataclass(frozen=True)
+class PowerParameters:
+    """The battery, the array's sections and the firmware's limits on the
+    power bench (slice FIL-33, ``fil.plants.power_bus``), with their
+    defaults: seven lithium-ion cells in series, bottom-balanced, on a
+    bus at the battery's voltage. The battery's capacity and first state
+    of charge, the panel and the loads come from the spacecraft's
+    ``power`` section. The cells' capacities spread evenly over
+    ``capacity_spread`` about the mean."""
+
+    cells: float = 7.0  # [-] in series, 1 to 8
+    cell_resistance_ohm: float = 0.01  # [ohm] each
+    capacity_spread: float = 0.04  # [-] the largest cell's capacity less the smallest's, of the mean
+    sections: float = 4.0  # [-] the array's switched sections, 1 to 8
+    section_voltage_V: float = 34.0  # [V] the array's working voltage: a section's current is its power over it
+    charge_current_max_A: float = 3.0  # [A]
+    cell_v_max_V: float = 4.15  # [V]
+    cell_v_min_V: float = 3.0  # [V]
+    charge_temp_min_degC: float = 0.0  # [degC]
+    charge_temp_max_degC: float = 45.0  # [degC]
+    imbalance_max_V: float = 0.1  # [V]
+    shunt_power_max_W: float = 120.0  # [W] more than one section gives: the shunt burns up to that much
+
+    def check(self) -> list[str]:
+        """The values that cannot run, in words; empty when all can."""
+        problems = [f"{name} must be a whole number, 1 to 8" for name in ("cells", "sections")
+                    if not (1.0 <= getattr(self, name) <= 8.0 and float(getattr(self, name)).is_integer())]
+        problems += [f"{name} must be more than 0" for name in ("section_voltage_V", "charge_current_max_A",
+                                                                  "imbalance_max_V", "shunt_power_max_W")
+                     if not getattr(self, name) > 0.0]
+        if not self.cell_resistance_ohm >= 0.0:
+            problems.append("cell_resistance_ohm must be 0 or more")
+        if not 0.0 <= self.capacity_spread < 1.0:
+            problems.append("capacity_spread must be 0 or more and less than 1")
+        if not self.cell_v_min_V < self.cell_v_max_V:
+            problems.append("cell_v_min_V must be less than cell_v_max_V")
+        if not self.charge_temp_min_degC < self.charge_temp_max_degC:
+            problems.append("charge_temp_min_degC must be less than charge_temp_max_degC")
+        return problems
+
+
+@dataclass(frozen=True)
 class DeviceGroup:
     """A device interface whose one firmware drives a group of the
     spacecraft's actuators as one device: the magnetorquer (slice FIL-30)
@@ -528,7 +585,10 @@ class DeviceGroup:
         return "reads" if self.collection == "sensors" else "drives"
 
     def count(self, spacecraft) -> int:
-        """How many of the group's units ``spacecraft`` has."""
+        """How many of the group's units ``spacecraft`` has; its ``power``
+        section counts as one."""
+        if self.collection == "power":
+            return 0 if spacecraft.power is None else 1
         return sum(1 for unit in getattr(spacecraft, self.collection) if unit.kind == self.actuator)
 
     def fault_units(self, spacecraft) -> int:
@@ -552,6 +612,9 @@ DEVICE_GROUPS = {
     STAR_TRACKER: DeviceGroup(STAR_TRACKER, "star_tracker", "star tracker", 1, StarTrackerParameters,
                               SENSOR_FAULT_KINDS, collection="sensors", axes=4, truth_signals=SENSOR_TRUTH_SIGNALS,
                               fault_unit="quaternion element"),
+    POWER: DeviceGroup(POWER, "power", "power section", 1, PowerParameters, SENSOR_FAULT_KINDS,
+                       collection="power", axes=POWER_CELLS_MAX, truth_signals=POWER_TRUTH_SIGNALS,
+                       fault_unit="battery cell"),
 }
 
 

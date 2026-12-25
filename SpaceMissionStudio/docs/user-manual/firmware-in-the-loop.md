@@ -280,6 +280,41 @@ ST-06 flips a bit of a quaternion, and ST-07 sets the tracker's
 not-tracking bit. Your code should set status bit 0 for an old frame
 and bit 1 for the tracker's flag. Bit 2 means a bad norm, bit 3 a jump.
 
+## The power control interface
+
+A spacecraft with a power section can test the code that charges its
+battery and switches its solar array. The bus is the battery's: its
+voltage is the cells' voltages added up. Your code sets the charge
+current and picks the array's sections each step.
+
+| Inputs | Outputs |
+|---|---|
+| `time_ns`, `cell_voltage_V[8]`, `battery_current_A` | `charge_current_set_A` |
+| `battery_temp_degC`, `bus_voltage_V`, `array_current_A` | `array_switch` (one bit per section) |
+| `load_current_A`, `sections_on` | `status_flags` |
+
+The array's current goes to the loads first. The battery gets at most
+your set point of the rest, and the shunt burns what is left over.
+Without enough array current the battery gives the difference. Every
+section is off until your first step.
+
+Basilisk's `simpleSolarPanel` gives the array's power from the
+spacecraft's panel, and `simpleBattery` stores the battery's energy.
+The cells are lithium-ion and bottom-balanced: the smaller cells fill
+first, so watch the highest cell. Set the plant's `cells`,
+`cell_resistance_ohm`, `capacity_spread`, `sections` and
+`section_voltage_V`. The firmware's limits are `charge_current_max_A`,
+`cell_v_max_V`, `cell_v_min_V`, the charge temperatures,
+`imbalance_max_V` and `shunt_power_max_W`.
+
+A case's profile sets `sun_angle_deg` from the panel's normal, the
+light, `load_W` beyond the idle load, `battery_temp_degC` and
+`initial_soc`. The standard cases are PWR-01 to PWR-06. They check
+charging in sunlight, the top of charge, an eclipse, a cold battery, an
+empty battery and the step time. PWR-07 and PWR-08 break one cell's
+voltage reading. Your code should flag a reading out of its range with
+status bit 6 and charge on from the other cells.
+
 ## The cases
 
 A project without cases of its own runs the standard bench cases RW-01

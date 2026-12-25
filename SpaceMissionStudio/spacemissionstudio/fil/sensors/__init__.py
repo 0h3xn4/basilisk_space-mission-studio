@@ -20,7 +20,11 @@ and the truth and errors each step records (:mod:`..sensor_bench`).
 
 A kit has ``fault_arrays`` (the inputs that hold the sensor's reading),
 ``build(sim, task, links)``, ``config(rate_ns)``, ``inputs(time_ns,
-truth)`` and ``record(truth, outputs)``.
+truth)`` and ``record(truth, outputs)``. A kit may also have
+``prepare(truth, time_ns, first)``, called before the modules run (and
+once more before the simulation starts, with ``first`` true). The power
+bench's kit (slice FIL-33) lives with its plant in
+:mod:`..plants.power_bus`.
 """
 
 from __future__ import annotations
@@ -44,4 +48,8 @@ def kit(kind: str) -> type:
         from .star_tracker import StarTrackerKit
 
         return StarTrackerKit
+    if kind == "power":
+        from ..plants.power_bus import PowerKit
+
+        return PowerKit
     raise ValueError(f"no sensor kit for {kind}")
