@@ -1080,7 +1080,7 @@ def cmd_sil(args: argparse.Namespace) -> int:
         # handler, not SIG_IGN, so the wrapper itself starts with the default action.
         previous_sigint = signal.signal(signal.SIGINT, lambda signum, frame: None)
     try:
-        _, report = run_sil(scenario, args.spacecraft, options, on_started=started)
+        _, report = _sil_runner(args, scenario, run_sil)(scenario, args.spacecraft, options, on_started=started)
     except SilRunError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         _print_sil_failure(exc.failure)
@@ -1109,6 +1109,16 @@ def cmd_sil(args: argparse.Namespace) -> int:
               if report.max_abs_error > args.max_error else "FAIL: some outputs were never written", file=sys.stderr)
         return EXIT_CHECK_FAILED
     return 0
+
+
+def _sil_runner(args: argparse.Namespace, scenario, run_sil):
+    """``run_sil``, or with ``--wheel-firmware`` the run that also flies that
+    firmware on the wheels (slice FIL-19)."""
+    if not args.wheel_firmware:
+        return run_sil
+    from .commands.firmware import wheel_sil_runner
+
+    return wheel_sil_runner(args, scenario)
 
 
 def _print_sil_failure(failure) -> None:
@@ -1785,6 +1795,9 @@ def _add_exchange_commands(subparsers) -> None:
     p_sil.add_argument("--wrapper", metavar="COMMAND",
                        help="start the program through this command, such as \"gdb --args\", \"lldb --\" or "
                             "\"valgrind\"; implies --debug; the command gets this terminal")
+    p_sil.add_argument("--wheel-firmware", metavar="PROJECT", default=None,
+                       help="also fly this firmware project on the spacecraft's wheels: the app builds it for each "
+                            "wheel, and the run steps at its rate (firmware in the loop, slice FIL-19)")
     p_sil.add_argument("--trace-dir", type=Path, default=None, metavar="DIR",
                        help="record the run in DIR, also when it fails: inputs.trace, outputs.trace and "
                             "reference.trace (the export's trace format), report.json and fsw.log; replay it with "

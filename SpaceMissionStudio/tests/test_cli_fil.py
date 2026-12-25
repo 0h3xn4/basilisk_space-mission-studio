@@ -111,6 +111,30 @@ def test_fil_test_flies_the_closed_loop_case_with_a_build_for_each_wheel(home, t
     assert (out_dir / "cases" / "RW-12.csv").is_file()
 
 
+def test_sil_flies_the_attitude_program_with_the_wheel_firmware(home, tmp_path, capsys):
+    """sil --wheel-firmware (slice FIL-19, owner answer Q4) builds the project for its wheel and flies the exported
+    flight software and the firmware in one run."""
+    pytest.importorskip("Basilisk")
+    from spacemissionstudio.fil.compilers import find_compilers
+    from spacemissionstudio.fil.export_build import build_export
+    from spacemissionstudio.fsw_export.records import export_flight_software
+    from spacemissionstudio.schema import load_scenario
+
+    path = _scenario(tmp_path, step_s=0.1)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["sim_settings"]["duration_days"] = 2.0 / 86400.0
+    path.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    export = tmp_path / "export"
+    export_flight_software(load_scenario(path), "sat-1", export, steps=10)
+    built = build_export(export, find_compilers(chosen="").selected)
+    assert built.succeeded, built.error
+    status = cli.main(["sil", str(path), "--spacecraft", "sat-1", "--binary", str(built.programs["fsw_host"]),
+                       "--transport", "pipe", "--wheel-firmware", "wheel-fw"])
+    out = capsys.readouterr()
+    assert status == 0, out.err
+    assert "built wheel-fw for rw-1: build key " in out.out
+
+
 def test_a_failing_case_gives_exit_status_5(home, tmp_path, capsys):
     """The broken firmware fails RW-03, and fil test exits with status 5."""
     status = cli.main(["fil", "test", str(_scenario(tmp_path, "rw_broken")), "--case", "RW-03"])

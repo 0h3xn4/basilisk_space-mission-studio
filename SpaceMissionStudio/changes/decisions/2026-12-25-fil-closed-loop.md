@@ -1,7 +1,7 @@
-## Firmware in the loop: the closed loop (FCL-1 to FCL-7, 2026-12-25)
+## Firmware in the loop: the closed loop (FCL-1 to FCL-9, 2026-12-25)
 
 Slice FIL-19 of `docs/developer/firmware-in-the-loop-design.md`
-(sections 8.5 and 8.6), its first step. Module `fil/closed_loop.py`.
+(sections 8.5 and 8.6). Module `fil/closed_loop.py`.
 
 - **FCL-1 The firmware sits where the torque bias sits.** It is a model
   between the wheel torque command and the wheels, at priority 21. The
@@ -37,7 +37,15 @@ Slice FIL-19 of `docs/developer/firmware-in-the-loop-design.md`
   **Run Tests** build the firmware for each wheel of the project. A
   firmware failure ends the run, and the case shows the reason.
 
-Three parts are left for the next step of the slice. The first is the
-user's attitude flight software with the wheel firmware in one SIL run
-(owner answer Q4). The others are the run-time estimate on the page and
-the firmware entry in the run's provenance.
+- **FCL-8 The attitude program and the wheel firmware fly in one run**
+  (owner answer Q4). The SIL run gets the wheel model on the run copy.
+  Its program still steps at the scenario's step, and between its steps
+  the bridge writes its last outputs again. The configuration digest is
+  checked against the scenario, not the copy. `sil --wheel-firmware
+  PROJECT` builds the project for each wheel and flies both.
+- **FCL-9 The model reads the guidance without a subscription.** A
+  subscription would make the guidance an output in the SIL's graph of
+  ports, which the exported program does not have.
+
+Two parts are left: the run-time estimate on the page, and the firmware
+entry in the run's provenance.

@@ -252,6 +252,47 @@ def _wheel_programs(args, scenario, where, interface, result):
     return programs
 
 
+def wheel_sil_runner(args: argparse.Namespace, scenario):
+    """``run_sil`` with the wheel firmware of ``--wheel-firmware`` on the
+    spacecraft's wheels (slice FIL-19, owner answer Q4): the same call and
+    the same errors. It builds the firmware for each wheel first."""
+    from ..fil.closed_loop import ClosedLoopError, ClosedLoopSetup, Firmware, run_with_flight_software
+    from ..fil.interfaces import get
+    from ..fil.project import ProjectError, build_project, device_targets, find_project
+    from ..sil.contract import SilError
+    from ..sil.runner import SilRunError
+
+    def run(scenario, spacecraft, options, on_started=None):
+        try:
+            project = find_project(scenario, args.wheel_firmware)
+            if project.is_attitude() or project.spacecraft != spacecraft:
+                raise ProjectError(f"project {project.id!r} is no wheel firmware of {spacecraft}")
+            interface = get(project.interface.kind, project.interface.version)
+            compiler = _compiler(None)
+            if compiler is None:
+                raise SilError("the wheel firmware needs a C compiler")
+            firmware, rate_ns = [], None
+            for where in device_targets(scenario, project):
+                built = build_project(where, args.scenario, interface, compiler)
+                if not built.succeeded:
+                    raise SilError(f"the firmware for {where.device} did not build: {built.error}")
+                print(f"{'reused' if built.reused else 'built'} {project.id} for {where.device}: build key {built.key}")
+                firmware.append(Firmware(where.device, built.programs["fil_host"]))
+                rate_ns = where.rate_ns
+            setup = ClosedLoopSetup(scenario, spacecraft, firmware, interface, rate_ns, project.drive_parameters(),
+                                    model_base_dir=str(Path(args.scenario).resolve().parent))
+            result, report = run_with_flight_software(setup, options)
+        except (ProjectError, ClosedLoopError) as exc:
+            raise SilError(str(exc)) from None
+        if result.error is not None:
+            if report is not None:
+                raise SilRunError(result.error, report, report.failure)
+            raise SilError(result.error)
+        return result.result, report
+
+    return run
+
+
 def _test(args, scenario, where, interface, result, sha) -> int:
     from .. import dependencies
     from ..fil import report as fil_report

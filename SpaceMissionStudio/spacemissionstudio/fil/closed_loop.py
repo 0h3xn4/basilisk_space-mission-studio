@@ -221,7 +221,7 @@ def _make_model_class():
             self.links = links  # {wheel index: DeviceLink}
             self.run = run
             self.cmdInMsg = messaging.ArrayMotorTorqueMsgReader()
-            self.guidInMsg = messaging.AttGuidMsgReader()
+            self.guid_msg = None  # the guidance message, read without a subscription (see _Plant)
             self.speedInMsg = messaging.RWSpeedMsgReader()
             self.measInMsg = messaging.RWSpeedMsgReader()
             self.cmdOutMsg = messaging.ArrayMotorTorqueMsg()
@@ -238,6 +238,9 @@ def _make_model_class():
                 payload.motorTorque = self.run.step(self, time_ns, list(payload.motorTorque))
             except DeviceError as exc:
                 self.failure = str(exc)
+                raise
+            except Exception as exc:  # noqa: BLE001 -- named, so the run's error says what broke
+                self.failure = f"the firmware model failed: {type(exc).__name__}: {exc}"
                 raise
             self.cmdOutMsg.write(payload, time_ns, self.moduleID)
 
@@ -296,7 +299,8 @@ class _Run:
         self._sample_command(model)
         speeds = list(model.speedInMsg().wheelSpeeds)  # [rad/s]
         measured = list(model.measInMsg().wheelSpeeds)  # [rad/s] the encoder's
-        guid = model.guidInMsg() if model.guidInMsg.isWritten() else None
+        # The modules first write the guidance in step 0, after this model (see _sample_command).
+        guid = model.guid_msg.read() if model.guid_msg is not None and self.steps > 0 else None
         row = {"time_s": time_ns * 1e-9,
                "pointing_error_deg": pointing_error_deg(guid.sigma_BR) if guid is not None else math.nan}
         for k in range(len(self.wheels)):
@@ -372,15 +376,8 @@ def _check_firmware(setup: ClosedLoopSetup, wheels: list) -> None:
             raise ClosedLoopError(f"{setup.spacecraft} has no wheel {item.wheel!r} (it has {', '.join(names)})")
 
 
-def run_closed_loop(setup: ClosedLoopSetup, on_progress: Callable | None = None,
-                    should_cancel: Callable[[], bool] | None = None) -> ClosedLoopResult:
-    """Runs ``setup``. A firmware failure is :attr:`ClosedLoopResult.error`;
-    a setup that cannot run raises :class:`ClosedLoopError`. With
-    ``setup.reference`` it runs the scenario at its own step with no
-    firmware, and records the same pointing error (case RW-12's
-    reference)."""
-    from ..engine.service import SimulationCancelled, SimulationService
-
+def _prepare(setup: ClosedLoopSetup):
+    """The run copy and the checked setup (without firmware for a reference run)."""
     wheels = _wheels_of(setup.scenario, setup.spacecraft)
     _check_firmware(setup, wheels)
     step_ns = round(setup.scenario.sim_settings.dynamics_task_rate_s * 1e9)
@@ -388,44 +385,89 @@ def run_closed_loop(setup: ClosedLoopSetup, on_progress: Callable | None = None,
     if setup.reference:
         setup = copy.copy(setup)
         setup.firmware = []
-    run_dir = Path(setup.run_dir) if setup.run_dir is not None else new_run_dir()
-    links = {}
-    holder: dict = {}
+    return setup, copy_
 
-    def factory(sim, task_name, tag, rw_configs, command_msg, rw_state_effector, guid_msg):
+
+class _Plant:
+    """The factory the service calls (``wheel_plants``), and what it made:
+    the run's state, the model, and one started link per firmware wheel."""
+
+    def __init__(self, setup: ClosedLoopSetup, copy_: RunCopy):
+        self.setup, self.copy = setup, copy_
+        self.run_dir = Path(setup.run_dir) if setup.run_dir is not None else new_run_dir()
+        self.links: dict[int, DeviceLink] = {}
+        self.run: _Run | None = None
+        self.model = None
+
+    def __call__(self, sim, task_name, tag, rw_configs, command_msg, rw_state_effector, guid_msg):
         from Basilisk.simulation import encoder
 
+        setup = self.setup
         made = [rw_state_effector.ReactionWheelData[k] for k in range(len(rw_configs))]
-        run = _Run(setup, copy_, list(rw_configs), made)
-        indices = run.firmware_indices()
-        for k in indices:
+        self.run = _Run(setup, self.copy, list(rw_configs), made)
+        for k in self.run.firmware_indices():
             item = next(f for f in setup.firmware if f.wheel == rw_configs[k].name)
-            links[k] = DeviceLink(item.program, setup.interface, item.wheel, copy_.period_ns, setup.limits,
-                                  run_dir / item.wheel, _timeouts(setup))
+            self.links[k] = DeviceLink(item.program, setup.interface, item.wheel, self.copy.period_ns, setup.limits,
+                                       self.run_dir / item.wheel, _timeouts(setup))
+            self.links[k].start()
         sensor = encoder.Encoder()
         sensor.ModelTag = f"{tag}_filEncoder"
         sensor.clicksPerRotation = int(setup.drive.encoder_counts_per_rev)
         sensor.numRW = len(rw_configs)
         sensor.rwSpeedInMsg.subscribeTo(rw_state_effector.rwSpeedOutMsg)
         sim.AddModelToTask(task_name, sensor, ENCODER_PRIORITY)
-        model = _make_model_class()(f"{tag}_wheelFirmware", [w.name for w in rw_configs], links, run)
+        model = _make_model_class()(f"{tag}_wheelFirmware", [w.name for w in rw_configs], self.links, self.run)
         model.cmdInMsg.subscribeTo(command_msg)
-        model.guidInMsg.subscribeTo(guid_msg)
+        # Read, not subscribed: a subscription would make the guidance a flight-software output in the SIL's
+        # graph of ports, which the program does not have.
+        model.guid_msg = guid_msg
         model.speedInMsg.subscribeTo(rw_state_effector.rwSpeedOutMsg)
         model.measInMsg.subscribeTo(sensor.rwSpeedOutMsg)
         sim.AddModelToTask(task_name, model, PRIORITY)
-        holder.update(run=run, model=model, sensor=sensor)
+        self.sensor, self.model = sensor, model  # they must outlive the build
         return model
 
+    def failure(self) -> str | None:
+        return self.model.failure if self.model is not None else None
+
+    def close(self, error: str | None) -> tuple[dict[str, str], str | None]:
+        """Stops every program: their last output, and the error (a program
+        that did not end cleanly is one)."""
+        outputs = {link.device: link.output_tail() for link in self.links.values()}
+        for link in self.links.values():
+            reason = link.close()
+            guarded = link.guarded
+            if error is None and guarded is not None and guarded.process.returncode not in (0, None):
+                error = f"the firmware of {link.device} did not end cleanly: {reason}"
+        return outputs, error
+
+    def result(self, result, error: str | None, outputs: dict, started: float) -> ClosedLoopResult:
+        run = self.run
+        series = run.series.series() if run is not None else {"time_s": np.array([])}
+        return ClosedLoopResult(result if error is None else None, series, error, self.copy,
+                                run.limits if run is not None else {}, run.dropped if run is not None else 0,
+                                run.unwritten if run is not None else 0, outputs, time.monotonic() - started,
+                                _provenance(self.setup, self.copy))
+
+
+def run_closed_loop(setup: ClosedLoopSetup, on_progress: Callable | None = None,
+                    should_cancel: Callable[[], bool] | None = None) -> ClosedLoopResult:
+    """Runs ``setup`` with the scenario's own flight software. A firmware
+    failure is :attr:`ClosedLoopResult.error`; a setup that cannot run
+    raises :class:`ClosedLoopError`. With ``setup.reference`` it runs the
+    scenario at its own step with no firmware, and records the same
+    pointing error (case RW-12's reference)."""
+    from ..engine.service import SimulationCancelled, SimulationService
+
+    setup, copy_ = _prepare(setup)
+    plant = _Plant(setup, copy_)
     service = SimulationService(copy_.scenario, model_base_dir=setup.model_base_dir,
-                                wheel_plants={setup.spacecraft: factory})
+                                wheel_plants={setup.spacecraft: plant})
     started = time.monotonic()
     error = None
     result = None
     try:
         service.build(initialize=False)
-        for link in links.values():
-            link.start()
         service.initialize()
         result = service.run_live(on_progress or (lambda partial, fraction: None), should_cancel=should_cancel)
     except DeviceError as exc:
@@ -433,21 +475,41 @@ def run_closed_loop(setup: ClosedLoopSetup, on_progress: Callable | None = None,
     except SimulationCancelled:
         error = "cancelled before the end"
     except Exception as exc:  # noqa: BLE001 -- the firmware's own failure is the one to report
-        model = holder.get("model")
-        error = model.failure if model is not None and model.failure else f"the simulation failed: {exc}"
+        error = plant.failure() or f"the simulation failed: {exc}"
     finally:
-        outputs = {links[k].device: links[k].output_tail() for k in links}
-        for k, link in links.items():
-            reason = link.close()
-            guarded = link.guarded
-            if error is None and guarded is not None and guarded.process.returncode not in (0, None):
-                error = f"the firmware of {link.device} did not end cleanly: {reason}"
-    run = holder.get("run")
-    series = run.series.series() if run is not None else {"time_s": np.array([])}
-    return ClosedLoopResult(result if error is None else None, series, error, copy_,
-                            run.limits if run is not None else {},
-                            run.dropped if run is not None else 0, run.unwritten if run is not None else 0, outputs,
-                            time.monotonic() - started, _provenance(setup, copy_))
+        outputs, error = plant.close(error)
+    return plant.result(result, error, outputs, started)
+
+
+def run_with_flight_software(setup: ClosedLoopSetup, options, on_progress: Callable | None = None,
+                             should_cancel: Callable[[], bool] | None = None):
+    """Runs ``setup`` with the spacecraft's attitude flight software as the
+    program of ``options`` (a :class:`..sil.runner.SilOptions`), in one SIL
+    run with the wheel firmware (owner answer Q4). The program steps at the
+    scenario's step. Returns ``(ClosedLoopResult, SilReport or None)``; a
+    failure of the program or of a firmware is the result's error."""
+    from ..sil.contract import SilError
+    from ..sil.runner import SilCancelled, SilRunError, WheelLoop, run_sil
+
+    setup, copy_ = _prepare(setup)
+    plant = _Plant(setup, copy_)
+    loop = WheelLoop({setup.spacecraft: plant}, copy_.hold_steps, setup.scenario)
+    started = time.monotonic()
+    error, result, report = None, None, None
+    try:
+        result, report = run_sil(copy_.scenario, setup.spacecraft, options, setup.model_base_dir, on_progress,
+                                 should_cancel, wheel_loop=loop)
+    except DeviceError as exc:
+        error = str(exc)
+    except SilCancelled as exc:
+        error, report = "cancelled before the end", exc.report
+    except SilRunError as exc:
+        error, report = plant.failure() or str(exc), exc.report
+    except SilError as exc:
+        error = plant.failure() or str(exc)
+    finally:
+        outputs, error = plant.close(error)
+    return plant.result(result, error, outputs, started), report
 
 
 def judged_series(result: ClosedLoopResult) -> tuple[dict[str, np.ndarray], str | None]:
@@ -503,4 +565,5 @@ def _provenance(setup: ClosedLoopSetup, copy_: RunCopy) -> dict:
 
 
 __all__ = ["ClosedLoopError", "ClosedLoopResult", "ClosedLoopSetup", "Firmware", "RunCopy", "as_bench",
-           "estimate_run_time", "judged_series", "pointing_error_deg", "run_closed_loop", "run_copy"]
+           "estimate_run_time", "judged_series", "pointing_error_deg", "run_closed_loop", "run_copy",
+           "run_with_flight_software"]

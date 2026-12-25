@@ -178,3 +178,28 @@ def test_a_firmware_for_another_wheel_ends_the_case_with_the_reason(firmware, tm
                                   DriveParameters(), run_dir=tmp_path / "wrong")
     assert result.verdict == ERROR
     assert "names its device 'rw-2'" in result.error
+
+
+def test_the_attitude_program_and_the_wheel_firmware_fly_in_one_run(firmware, compiler, tmp_path):
+    """Owner answer Q4: the exported attitude flight software, as a SIL program, and the wheel firmware on all four
+    wheels fly together. The program steps at the scenario's 0.1 s, each wheel at 10 ms, and its commands reach the
+    wheels at each program step."""
+    pytest.importorskip("Basilisk")
+    from spacemissionstudio.fil.closed_loop import run_with_flight_software
+    from spacemissionstudio.fil.export_build import build_export
+    from spacemissionstudio.fsw_export.records import export_flight_software
+    from spacemissionstudio.sil.runner import SilOptions
+
+    scenario = _scenario(0.1)
+    export = (Path(tempfile.mkdtemp(prefix="smsx")) if _WINDOWS else tmp_path) / "export"
+    export_flight_software(scenario, "sat-1", export, steps=10)
+    built = build_export(export, compiler)
+    assert built.succeeded, built.error
+    result, report = run_with_flight_software(_setup(scenario, firmware, 3.0, tmp_path),
+                                              SilOptions(binary=str(built.programs["fsw_host"]), transport="pipe"))
+    assert result.ok, result.error
+    assert report.completed and report.rate_ns == 100_000_000 and report.dropped_steps == 0
+    assert result.steps == 301
+    seq = result.series["cmd_seq.rw-1"]
+    assert seq[11] - seq[1] == 1.0 and seq[21] - seq[1] == 2.0
+    assert np.isfinite(result.series["pointing_error_deg"][1:]).all()

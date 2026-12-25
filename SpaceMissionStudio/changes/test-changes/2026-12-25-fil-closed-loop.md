@@ -1,4 +1,4 @@
-## Firmware in the loop: the closed loop (FCL-1 to FCL-7, 2026-12-25)
+## Firmware in the loop: the closed loop (FCL-1 to FCL-9, 2026-12-25)
 
 No test checks less than before.
 
@@ -10,4 +10,7 @@ No test checks less than before.
   with a new command every ten device steps. At a 1 s step its command
   timeout acts. A program built for another wheel ends the case with
   the reason.
+- `test_fil_closed_loop.py`: the exported attitude program and the
+  firmware on four wheels fly in one SIL run, each at its own period.
 - `test_cli_fil.py`: `fil test` builds a second wheel and passes RW-12.
+  `sil --wheel-firmware` builds the wheel and flies both.
