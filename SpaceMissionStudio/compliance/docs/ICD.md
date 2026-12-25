@@ -187,7 +187,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 20,
+  "schema_version": 21,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -330,7 +330,7 @@ CLI's parser. The commands are:
 | Exchange | `ccsds-validate`, `ccsds-export`, `ccsds-import`, `idm-info`, `idm-import` |
 | Flight software | `export-fsw`, `fsw-status`, `sil`, `control-margins` |
 | Network and plugins | `network`, `plugins` |
-| GUI | `gui` |
+| GUI | `gui`, `snapshot` |
 
 Results and errors go to standard output and standard error. The exit
 status is one of these:

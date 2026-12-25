@@ -36,7 +36,7 @@ from .support import _load_hashed, _output_folder_error
 
 def cmd_snapshot(args: argparse.Namespace) -> int:
     """Run a scenario and write the 3D view at given times as PNG files
-    (42 review I42-20, gui.frame_export.write_stills)."""
+    (42 review I42-20, gui.stills.write_stills)."""
     loaded = _load_hashed(args.scenario)
     if isinstance(loaded, int):
         return loaded
@@ -50,7 +50,7 @@ def cmd_snapshot(args: argparse.Namespace) -> int:
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")  # no screen: draw off screen
     _offscreen_screen(args.size)
     try:
-        from ..gui.frame_export import write_stills
+        from ..gui.stills import write_stills
     except ImportError as exc:
         print(f"ERROR: snapshot needs the GUI (PySide6 with QtWebEngine: pip install -e '.[gui]') -- {exc}",
               file=sys.stderr)

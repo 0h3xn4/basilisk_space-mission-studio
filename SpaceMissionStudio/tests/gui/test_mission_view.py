@@ -626,7 +626,7 @@ def test_snapshot_writes_stills_at_the_times_asked(qtbot, tmp_path):
     the run's cameras."""
     import struct
 
-    from spacemissionstudio.gui.frame_export import write_stills
+    from spacemissionstudio.gui.stills import write_stills
 
     scenario, result = _run()
     paths = write_stills(scenario, result, [0.0, 2900.0], tmp_path, size=(640, 360))
@@ -675,4 +675,5 @@ def test_the_sun_centred_camera_shows_the_planets(shown, qtbot):
     assert state["crafts"][0]["visible"] is False
     view.view_combo.setCurrentIndex(0)
     qtbot.waitUntil(lambda: _state(qtbot, view)["orrery"]["visible"] is False, timeout=10000)
-    assert "Mars" not in _state(qtbot, view)["labels"]
+    # The labels follow on the next drawn frame.
+    qtbot.waitUntil(lambda: "Mars" not in _state(qtbot, view)["labels"], timeout=10000)
