@@ -931,3 +931,63 @@ def test_an_empty_tank_is_logged_once_and_recorded():
     assert controller.depletedAtS == 20.0  # [s] the first step with a full window
     assert len(warnings) == 1 and "propellant depleted" in warnings[0]
     assert _flat(controller.extForceEffector.extForce_N) == [0.0, 0.0, 0.0]
+
+
+# -- Decision logs (transparency R5, slice TR-R5-17) ------------------------
+
+def test_a_reboost_s_decision_names_its_rule_and_the_values_it_compared():
+    """In a debug run the station-keeping controller records why a
+    reboost starts: the rule, the smoothed altitude, the target and the
+    deadband. Without a log (a normal run) it records nothing."""
+    from Basilisk.architecture import messaging
+    from Basilisk.simulation import extForceTorque
+
+    from spacemissionstudio.engine.decision_log import DecisionLog
+    from spacemissionstudio.engine.orbit_maintenance import StationKeepingController
+
+    controller = StationKeepingController(
+        name="sk", mu=3.986004418e14, nominal_alt_m=550e3, deadband_m=2e3, r_planet_m=6378137.0,
+        thrust_n=0.05, isp_s=1500.0, dry_mass_kg=400.0, propellant_kg=5.0,
+    )
+    assert controller.decisionLog is None
+    controller.decisionLog = DecisionLog("sat", "station_keeping", "sk")
+    controller.extForceEffector = extForceTorque.ExtForceTorque()
+    sc_state_msg = messaging.SCStatesMsg()
+    _write_sc_state(sc_state_msg, [6378137.0 + 540e3, 0.0, 0.0], [0.0, 7500.0, 0.0])
+    controller.scStateInMsg.subscribeTo(sc_state_msg)
+    controller.Reset(0)
+    dt_s = 60.0  # [s]
+    t_s = 0.0  # [s]
+    while t_s <= controller.smoothingWindowS + dt_s:
+        t_s += dt_s
+        controller.UpdateState(int(t_s * 1e9))
+    decisions = controller.decisionLog.decisions
+    assert [d.outcome for d in decisions] == ["reboost starts"]
+    decision = decisions[0]
+    assert "below the target altitude less the deadband" in decision.rule
+    values = {name: value for name, value, _unit in decision.values}
+    assert values["smoothed altitude"] == pytest.approx(540e3)  # [m]
+    assert values["smoothed altitude"] < values["target altitude"] - values["deadband"]
+    assert decision.t_s == pytest.approx(controller.smoothingWindowS + dt_s, abs=dt_s)
+    assert "reboost starts, because the smoothed altitude fell" in decision.text()
+
+
+def test_phasing_keeping_records_its_burns_and_its_suspension():
+    """The phasing controller's log names each change of its state and
+    the suspension of its corrections."""
+    from spacemissionstudio.engine.decision_log import DecisionLog
+
+    controller = _build_non_convergent_phasing_controller()
+    controller.decisionLog = DecisionLog("follower", "phasing_keeping", "pk")
+    controller.UpdateState(0)
+    for cycle in range(controller.maxNonConvergentCycles):
+        controller.state = controller.BURN_RESTORE
+        controller._accumDv = controller._targetDv
+        controller.UpdateState(int((cycle + 1) * 1e9))
+    outcomes = [d.outcome for d in controller.decisionLog.decisions]
+    assert outcomes[0] == "phasing burn starts"
+    assert outcomes[-1] == "automatic corrections suspended"
+    assert outcomes.count("automatic corrections suspended") == 1
+    first = controller.decisionLog.decisions[0]
+    values = {name: value for name, value, _unit in first.values}
+    assert abs(values["phase error"]) > values["tolerance"]
