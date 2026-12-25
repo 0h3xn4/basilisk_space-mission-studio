@@ -1,0 +1,10 @@
+### Added
+
+- **Firmware in the loop: test the code that reads the Sun sensors.**
+  New Firmware Test now offers the Sun sensor interface for a
+  spacecraft with one to eight coarse Sun sensor cells. Your code turns
+  the cells' currents into the Sun's direction. A new sensor bench
+  turns the body and moves the Sun and the shadow; Basilisk's
+  `coarseSunSensor` makes the currents. The cases CSS-01 to CSS-07
+  compare your direction with Basilisk's `cssWlsEst` on a tumble. They
+  also check an eclipse, a lone lit cell, a lost cell and a flipped bit.

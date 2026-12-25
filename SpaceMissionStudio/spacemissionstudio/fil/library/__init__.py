@@ -19,7 +19,8 @@
 ``reaction_wheel`` gives RW-01 to RW-11 and the fault cases RW-13 to
 RW-16 for the wheel bench, ``magnetorquer`` MTB-01 to MTB-12 for the rods'
 bench (slice FIL-30), ``thruster_valve`` THR-01 to THR-11 for the thrusters'
-bench (slice FIL-31)."""
+bench (slice FIL-31), and each sensor interface its cases on the sensor
+bench (slice FIL-32)."""
 
 
 def standard_cases(interface, wheel) -> list:
@@ -39,4 +40,8 @@ def standard_cases(interface, wheel) -> list:
         from .thruster_valve import standard_cases as thruster_cases
 
         return thruster_cases()
+    if interface.kind == "sun_sensor" and interface.version == 1:
+        from .sun_sensor import standard_cases as sun_cases
+
+        return sun_cases()
     raise ValueError(f"no standard cases for {interface.kind} version {interface.version}")

@@ -57,6 +57,18 @@ RODS_MAX = 3  # [-] fil.interfaces.magnetorquer.RODS_MAX
 THRUSTER_VALVE = "thruster_valve"
 THRUSTERS_DEVICE = "thrusters"
 THRUSTERS_MAX = 8  # [-] fil.interfaces.thruster_valve.THRUSTERS_MAX
+#: The sensor processing interfaces (slice FIL-32): one firmware reads all
+#: the spacecraft's sensors of one kind, as the one device of its name.
+SUN_SENSOR = "sun_sensor"
+SUN_SENSORS_DEVICE = "sun_sensors"
+CELLS_MAX = 8  # [-] fil.interfaces.sun_sensor.CELLS_MAX
+#: The truth a sensor case's profile sets, beside the interface's inputs
+#: (fil.sensor_bench): the body rate, the acceleration at B, the Sun's and
+#: the field's direction in the inertial frame, the light (1 lit, 0 in
+#: shadow) and the star tracker's quaternion sign (-1 flips it).
+SENSOR_TRUTH_SIGNALS = (*(f"rate_rad_s[{i}]" for i in range(3)), *(f"accel_m_s2[{i}]" for i in range(3)),
+                        *(f"sun_N[{i}]" for i in range(3)), *(f"field_N_T[{i}]" for i in range(3)),
+                        "illumination", "q_sign")
 #: The source's C standards and warning profiles (decision FS-10).
 C_STANDARDS = c_flags.STANDARDS
 WARNING_PROFILES = c_flags.PROFILES
@@ -102,21 +114,27 @@ MAX_FAULT_DELAY_STEPS = 1000  # [-]
 #: seized wheel, and one bit of an input flipped for one step. The rods
 #: (slice FIL-30) add the magnetometer off (it reads 0) or stuck, and an
 #: open coil (no current, no dipole). The thrusters (slice FIL-31) add a
-#: valve stuck shut or stuck open.
+#: valve stuck shut or stuck open; the sensors (slice FIL-32) a sensor's
+#: reading off (0) or stuck at its value at the start.
 BENCH_FAULT_KINDS = ("encoder_off", "encoder_stuck", "current_bias", "friction", "seized", "bit_flip",
-                     "magnetometer_off", "magnetometer_stuck", "coil_open", "valve_stuck_closed", "valve_stuck_open")
+                     "magnetometer_off", "magnetometer_stuck", "coil_open", "valve_stuck_closed", "valve_stuck_open",
+                     "sensor_off", "sensor_stuck")
 WHEEL_FAULT_KINDS = BENCH_FAULT_KINDS[:6]
 ROD_FAULT_KINDS = ("current_bias", "bit_flip", "magnetometer_off", "magnetometer_stuck", "coil_open")
 THRUSTER_FAULT_KINDS = ("bit_flip", "valve_stuck_closed", "valve_stuck_open")
-#: The faults whose ``unit`` names one rod or one thruster (None: each).
-UNIT_FAULT_KINDS = ("current_bias", "coil_open", "valve_stuck_closed", "valve_stuck_open")
+SENSOR_FAULT_KINDS = ("bit_flip", "sensor_off", "sensor_stuck")
+#: The faults whose ``unit`` names one rod, thruster, Sun sensor cell or
+#: sensor axis (None: each).
+UNIT_FAULT_KINDS = ("current_bias", "coil_open", "valve_stuck_closed", "valve_stuck_open", "sensor_off",
+                    "sensor_stuck")
 #: The inputs a bit flip can hit: each but the time and the reserved word,
 #: of the wheel, of the rods and of the thrusters.
 BIT_FLIP_INPUTS = ("cmd_mode", "cmd_seq", "cmd_torque_Nm", "cmd_speed_rad_s", "speed_meas_rad_s", "encoder_count",
                    "current_meas_A", "bus_voltage_V", "temperature_degC",
                    *(f"{name}[{i}]" for name in ("dipole_cmd_Am2", "field_meas_T", "coil_current_meas_A")
                      for i in range(3)),
-                   *(f"{name}[{i}]" for name in ("on_time_cmd_s", "valve_state") for i in range(THRUSTERS_MAX)))
+                   *(f"{name}[{i}]" for name in ("on_time_cmd_s", "valve_state") for i in range(THRUSTERS_MAX)),
+                   *(f"cell_current_A[{i}]" for i in range(CELLS_MAX)))
 DISPERSION_KINDS = ("normal", "uniform")
 #: Plant values a bench case can spread, beyond the motor drive's own
 #: parameters (design section 9.6).
@@ -190,6 +208,9 @@ INTERFACE_FACTS = {
         min_rate_hz=1.0, max_rate_hz=1000.0, default_rate_hz=10.0,
         inputs=("time_ns", "cmd_seq", *(f"on_time_cmd_s[{i}]" for i in range(THRUSTERS_MAX)),
                 *(f"valve_state[{i}]" for i in range(THRUSTERS_MAX)), "bus_voltage_V")),
+    "sun_sensor.v1": InterfaceFacts(
+        min_rate_hz=0.1, max_rate_hz=100.0, default_rate_hz=5.0,
+        inputs=("time_ns", *(f"cell_current_A[{i}]" for i in range(CELLS_MAX)))),
     "reaction_wheel.v1": InterfaceFacts(
         min_rate_hz=10.0, max_rate_hz=10000.0, default_rate_hz=100.0,
         inputs=("time_ns", "cmd_mode", "cmd_seq", "cmd_torque_Nm", "cmd_speed_rad_s", "speed_meas_rad_s",
@@ -336,6 +357,23 @@ class ValveParameters:
 
 
 @dataclass(frozen=True)
+class SunSensorParameters:
+    """The Sun sensor cells' values of the sensor bench (slice FIL-32,
+    ``fil.sensors.sun``): each cell's current in full Sun along its normal,
+    and a factor on each cell's noise (the scenario's ``noise_std``, a
+    fraction of full Sun). Each cell's normal, field of view and noise are
+    the scenario's."""
+
+    full_sun_current_A: float = 0.001  # [A]
+    noise_scale: float = 1.0  # [-]
+
+    def check(self) -> list[str]:
+        """The values that cannot run, in words; empty when all can."""
+        problems = ["full_sun_current_A must be more than 0"] if not self.full_sun_current_A > 0.0 else []
+        return problems + (["noise_scale must be 0 or more"] if not self.noise_scale >= 0.0 else [])
+
+
+@dataclass(frozen=True)
 class DeviceGroup:
     """A device interface whose one firmware drives a group of the
     spacecraft's actuators as one device: the magnetorquer (slice FIL-30)
@@ -347,6 +385,17 @@ class DeviceGroup:
     maximum: int  # [-] the interface's array size
     plant: type  # the plant's parameters
     fault_kinds: tuple[str, ...]
+    collection: str = "actuators"  # where the spacecraft lists them: "actuators" or "sensors"
+    axes: int = 0  # [-] a fault's unit is one of this many axes; 0: one of the units themselves
+    truth_signals: tuple[str, ...] = ()  # what a case's profile may set beside the interface's inputs
+
+    def count(self, spacecraft) -> int:
+        """How many of the group's units ``spacecraft`` has."""
+        return sum(1 for unit in getattr(spacecraft, self.collection) if unit.kind == self.actuator)
+
+    def fault_units(self, spacecraft) -> int:
+        """How many units (or axes) a fault's ``unit`` can name."""
+        return self.axes or self.count(spacecraft)
 
 
 DEVICE_GROUPS = {
@@ -354,6 +403,9 @@ DEVICE_GROUPS = {
                               ROD_FAULT_KINDS),
     THRUSTER_VALVE: DeviceGroup(THRUSTERS_DEVICE, "thruster", "thruster", THRUSTERS_MAX, ValveParameters,
                                 THRUSTER_FAULT_KINDS),
+    SUN_SENSOR: DeviceGroup(SUN_SENSORS_DEVICE, "coarse_sun_sensor", "Sun sensor cell", CELLS_MAX,
+                            SunSensorParameters, SENSOR_FAULT_KINDS, collection="sensors",
+                            truth_signals=SENSOR_TRUTH_SIGNALS),
 }
 
 
@@ -711,6 +763,9 @@ class FirmwareProject:
         self.source.validate(where)
         parameters = self._check_plant(where)
         inputs = set(interface.inputs) if interface is not None else None
+        group = self.group()
+        if inputs is not None and group is not None:
+            inputs |= set(group.truth_signals)
         ids = []
         for k, case in enumerate(self.cases):
             _require(isinstance(case, CaseConfig), f"{where}.cases[{k}] must be an object")
@@ -746,7 +801,7 @@ class FirmwareProject:
         if group is not None:
             firmware = f"the {self.interface.kind.replace('_', ' ')} firmware"
             _require(not self.devices, f"{where}: {firmware} drives all the {group.unit}s: no devices")
-            count = sum(1 for a in sc.actuators if a.kind == group.actuator)
+            count = group.count(sc)
             _require(1 <= count <= group.maximum, f"{where}: {firmware} drives 1 to {group.maximum} {group.unit}s; "
                                                   f"spacecraft {sc.name!r} has {count}")
             return
@@ -761,7 +816,7 @@ class FirmwareProject:
         flip hits and the rod or thruster a fault names."""
         group = self.group()
         kinds = group.fault_kinds if group is not None else WHEEL_FAULT_KINDS
-        count = sum(1 for a in sc.actuators if group is not None and a.kind == group.actuator)
+        count = group.fault_units(sc) if group is not None else 0
         for n, fault in enumerate(case.faults):
             here = f"{where}.faults[{n}]"
             _require(fault.kind in kinds, f"{here}: kind {fault.kind!r} is not a fault of {self.interface.kind} "

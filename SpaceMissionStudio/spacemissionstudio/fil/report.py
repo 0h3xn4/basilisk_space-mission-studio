@@ -179,7 +179,10 @@ def _case(result: CaseResult) -> dict:
                       "program_output": bench.program_output[-OUTPUT_TAIL:]})
         rods = getattr(bench, "rods", None)
         thrusters = getattr(bench, "thrusters", None)
-        if rods is not None:  # the magnetorquer's rods (slice FIL-30) in place of the wheel
+        sensors = getattr(bench, "sensors", None)
+        if sensors is not None:  # a sensor kind (slice FIL-32)
+            entry["sensors"] = {"kind": sensors.kind, "names": [s.name for s in sensors.sensors]}
+        elif rods is not None:  # the magnetorquer's rods (slice FIL-30) in place of the wheel
             entry["rods"] = {"axes": [list(a) for a in rods.axes], "dipole_max_Am2": list(rods.dipole_max_Am2)}
         elif thrusters is not None:  # the thrusters (slice FIL-31)
             entry["thrusters"] = {"names": list(thrusters.names), "places_m": [list(p) for p in thrusters.places_m],
@@ -193,7 +196,8 @@ def _case(result: CaseResult) -> dict:
             entry["faults"] = [dict(row) for row in bench.faults]
         if _has_series(result):
             entry["series_file"] = f"cases/{case.id}.csv"
-            entry["limits_applied"] = (_rod_limit_steps(bench.series, rods.count) if rods is not None
+            entry["limits_applied"] = ({} if sensors is not None
+                                       else _rod_limit_steps(bench.series, rods.count) if rods is not None
                                        else _thruster_limit_steps(bench.series, thrusters.count)
                                        if thrusters is not None else _limit_steps(bench.series, bench.wheel))
     if getattr(result, "monte_carlo", None) is not None:
@@ -339,6 +343,14 @@ _THRUSTER_PLOTS = (("Thruster {i}: impulse asked and given", "N*s",
                    ("Thruster {i}: valve open time in each step", "s", ("valve_open_s[{i}]",), ()))
 _HUB_FORCE_PLOTS = (("Force on the hub, x and y", "N", ("force_N[0]", "force_N[1]"), ()),
                     ("Force on the hub, z", "N", ("force_N[2]",), ()))
+#: Each sensor kind's plots (slice FIL-32), by the scenario's sensor kind.
+_SENSOR_PLOTS = {
+    "coarse_sun_sensor": (("Sun direction: error of the firmware and of cssWlsEst", "deg",
+                           ("sun_error_deg", "wls_error_deg"), ()),
+                          ("Sun direction from the firmware, x and y", "-", ("sun_vector_B[0]", "sun_vector_B[1]"), ()),
+                          ("Cells used and validity", "-", ("cells_used", "valid"), ())),
+}
+_SENSOR_COMMON = (("Status bits", "-", ("status_flags",), ()), ("The program's step time", "us", ("step_time_us",), ()))
 _SPACECRAFT_PLOTS = (("Torque on the hub, x and y", "N*m", ("torque_Nm[0]", "torque_Nm[1]"), ()),
                      ("Torque on the hub, z", "N*m", ("torque_Nm[2]",), ()),
                      ("Status bits", "-", ("status_flags",), ()),
@@ -432,6 +444,8 @@ def plots(series: dict, case: dict, drive_current_max_A: float | None = None) ->
                        tuple(n.format(i=i) for n in limits))
                       for i in range(len(rods["dipole_max_Am2"])) for title, unit, names, limits in _ROD_PLOTS)
         specs += _SPACECRAFT_PLOTS
+    elif case.get("sensors") is not None:
+        specs = _SENSOR_PLOTS.get(case["sensors"]["kind"], ()) + _SENSOR_COMMON
     elif case.get("thrusters") is not None:
         specs = _thruster_specs(series, len(case["thrusters"]["thrust_max_N"])) + _HUB_FORCE_PLOTS + _SPACECRAFT_PLOTS
     out = []

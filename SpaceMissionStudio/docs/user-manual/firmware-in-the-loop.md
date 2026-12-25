@@ -156,6 +156,40 @@ from its position switch. A case of your own can use the thrusters'
 faults: `valve_stuck_closed` and `valve_stuck_open` (with an optional
 `unit`, the thruster), and `bit_flip`.
 
+## The Sun sensors' interface
+
+A spacecraft with one to eight coarse Sun sensor cells can test the
+code that turns their currents into the Sun's direction. One firmware
+reads all the cells. The configuration gives each cell's normal, its
+field of view and the current in full Sun.
+
+| Inputs | Outputs |
+|---|---|
+| `time_ns`, `cell_current_A[8]` | `sun_vector_B[3]` (a unit vector), `valid`, `cells_used` |
+| | `status_flags` |
+
+The bench has no spacecraft. It turns the body at the rate a case sets
+and moves the Sun and the shadow as the case says. Each cell is
+Basilisk's `coarseSunSensor`, with its noise from the scenario. Basilisk's
+`cssWlsEst` reads the same cells, and the report plots both errors. A
+cell below 2 % of full Sun counts as dark for `cssWlsEst`.
+
+Set the cells in the project's `plant`: `full_sun_current_A` (1 mA by
+default) and `noise_scale`, which multiplies each cell's noise. A Monte
+Carlo case can spread `noise_scale`.
+
+The standard cases are CSS-01 to CSS-05. They check the Sun along each
+axis, a slow tumble, an eclipse, a lone lit cell and the step time. In
+the tumble, the error may exceed that of `cssWlsEst` by at most 2
+degrees. In the shadow your code should clear `valid` and set status
+bit 0. With one cell lit it should set bit 1.
+
+The fault cases CSS-06 and CSS-07 lose one cell and flip a bit of one
+cell's current. Your code should flag the impossible current (status
+bit 2) and leave that cell out. A case of your own can use the
+sensors' faults: `sensor_off` and `sensor_stuck` (with an optional
+`unit`, the cell), and `bit_flip`.
+
 ## The cases
 
 A project without cases of its own runs the standard bench cases RW-01

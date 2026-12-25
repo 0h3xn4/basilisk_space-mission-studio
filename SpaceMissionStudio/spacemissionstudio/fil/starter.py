@@ -46,7 +46,8 @@ DEVICE_INTERFACES = (("reaction_wheel", 1, "Reaction wheel, version 1"),)
 #: The interfaces the wizard offers for a group of a spacecraft's actuators driven as one device: the torque
 #: rods (slice FIL-30) and the thrusters (slice FIL-31); by the actuators' kind.
 GROUP_INTERFACES = {"magnetic_torque_rod": (("magnetorquer", 1, "Magnetorquer, version 1"),),
-                    "thruster": (("thruster_valve", 1, "Thruster valves, version 1"),)}
+                    "thruster": (("thruster_valve", 1, "Thruster valves, version 1"),),
+                    "coarse_sun_sensor": (("sun_sensor", 1, "Sun sensors, version 1"),)}
 
 
 @dataclass(frozen=True)
@@ -94,10 +95,11 @@ def choices(scenario) -> list[Choice]:
 
 
 def _group_choices(spacecraft) -> list[Choice]:
-    """The group interfaces for the spacecraft's torque rods and thrusters."""
+    """The group interfaces for the spacecraft's torque rods, thrusters and
+    sensors."""
     found = []
     for group in firmware_schema.DEVICE_GROUPS.values():
-        count = sum(1 for a in spacecraft.actuators if a.kind == group.actuator)
+        count = group.count(spacecraft)
         if 1 <= count <= group.maximum:
             found += [Choice(f"{spacecraft.name}: {title}, {count} {group.unit}{'s' if count > 1 else ''}",
                              kind, version, spacecraft.name) for kind, version, title in GROUP_INTERFACES[group.actuator]]
@@ -175,7 +177,7 @@ def _project_id(choice: Choice, taken: set[str]) -> str:
     if choice.is_attitude:
         text = f"{choice.spacecraft}-fsw"
     elif choice.kind in firmware_schema.DEVICE_GROUPS:
-        text = f"{choice.spacecraft}-{firmware_schema.DEVICE_GROUPS[choice.kind].unit.replace(' ', '-')}s"
+        text = f"{choice.spacecraft}-{firmware_schema.DEVICE_GROUPS[choice.kind].device.replace('_', '-')}"
     else:
         text = f"{choice.spacecraft}-{choice.devices[0] if choice.devices else ''}"
     base = re.sub(r"[^A-Za-z0-9._-]+", "-", text).strip("-.")[:56] or "firmware"

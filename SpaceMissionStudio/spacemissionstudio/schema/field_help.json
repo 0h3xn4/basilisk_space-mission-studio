@@ -144,9 +144,12 @@
  },
  "DeviceGroup": {
   "actuator": "the actuators' kind in the scenario",
+  "axes": "[-] a fault's unit is one of this many axes; 0: one of the units themselves",
+  "collection": "where the spacecraft lists them: \"actuators\" or \"sensors\"",
   "device": "the one device's name",
   "maximum": "[-] the interface's array size",
   "plant": "the plant's parameters",
+  "truth_signals": "what a case's profile may set beside the interface's inputs",
   "unit": "one of them in words"
  },
  "DispersionConfig": {
@@ -739,6 +742,9 @@
   "handover_s": "[s] between two contacts",
   "setup_s": "[s] before each contact",
   "unavailable_utc": "[[start, end], ...]"
+ },
+ "SunSensorParameters": {
+  "noise_scale": "[-]"
  },
  "TargetConfig": {
   "acquisitions": "how many acquisitions are wanted",

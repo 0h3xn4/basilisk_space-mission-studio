@@ -49,11 +49,17 @@ The thrusters' bench (slice FIL-31) has :class:`ValveFaults`:
 ``valve_stuck_closed`` and ``valve_stuck_open`` on one thruster's valve
 (``unit``) or on each, and ``bit_flip`` of one input. A stuck valve's
 position switch tells the truth: the firmware can see the fault.
+
+The sensor bench (slice FIL-32) has :class:`SensorFaults`: ``sensor_off``
+(the reading is 0) and ``sensor_stuck`` (it keeps its value at the start)
+on one cell or axis (``unit``) or on each, and ``bit_flip`` of one input.
+The sensor's kit names the inputs that are its reading.
 """
 from __future__ import annotations
 
 import math
 import struct
+from copy import copy
 from collections.abc import Callable, Sequence
 
 _INTEGER_INPUTS = ("cmd_mode", "cmd_seq", "encoder_count", "valve_state")
@@ -228,6 +234,55 @@ class ValveFaults:
                 units = range(self.thrusters) if fault.unit is None else (fault.unit,)
                 found.update(dict.fromkeys(units, fault.kind.rsplit("_", 1)[1]))
         return found
+
+    def rows(self) -> list[dict]:
+        """Each fault and the steps it acted, for the report."""
+        return [{"kind": f.kind, "start_s": f.start_s, "end_s": f.end_s, "value": f.value, "signal": f.signal,
+                 "bit": f.bit, "unit": f.unit, "steps_applied": n}
+                for f, n in zip(self.faults, self.steps_active, strict=True)]
+
+
+class SensorFaults:
+    """The faults of one case on the sensor bench (slice FIL-32):
+    :meth:`inputs` changes the firmware's inputs of a step. ``readings``
+    are the inputs that hold the sensor's reading (arrays or scalars); a
+    fault's ``unit`` picks one element of each array."""
+
+    def __init__(self, faults: Sequence, readings: Sequence[str]):
+        self.faults = list(faults)
+        self.readings = tuple(readings)
+        self._held: dict[int, dict] = {}  # a stuck fault's readings at its start, by fault index
+        self.steps_active = [0] * len(self.faults)
+
+    def inputs(self, t: float, values: dict, period_s: float) -> dict:
+        """The inputs of the step at ``t`` [s] with the faults that act;
+        the arrays are copies, ``values`` stays as it is."""
+        out = {k: list(v) if isinstance(v, list) else v for k, v in values.items()}
+        for index, fault in enumerate(self.faults):
+            if fault.kind == "bit_flip":
+                if fault.start_s <= t < fault.start_s + period_s:
+                    _flip(out, fault.signal, fault.bit)
+                    self.steps_active[index] += 1
+                continue
+            if not fault.active(t):
+                self._held.pop(index, None)
+                continue
+            held = self._held.setdefault(index, {n: copy(out[n]) for n in self.readings})
+            for name in self.readings:
+                out[name] = self._reading(fault, out[name], held[name])
+            self.steps_active[index] += 1
+        return out
+
+    @staticmethod
+    def _reading(fault, value, held):
+        """One reading with the fault: 0 (off) or its value at the start (stuck)."""
+        if not isinstance(value, list):
+            return 0 if fault.kind == "sensor_off" else held
+        units = range(len(value)) if fault.unit is None else (fault.unit,)
+        out = list(value)
+        for i in units:
+            out[i] = 0 if fault.kind == "sensor_off" else held[i]
+        return out
 
     def rows(self) -> list[dict]:
         """Each fault and the steps it acted, for the report."""

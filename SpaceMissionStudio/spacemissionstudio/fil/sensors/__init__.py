@@ -1,0 +1,35 @@
+#
+#  SpaceMissionStudio
+#
+#  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+#
+#  Licensed under the EUPL
+#
+#  SPDX-License-Identifier: EUPL-1.2
+#
+#  The European Union Public Licence v. 1.2 is in the files LICENSE
+#  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+#  of every package. Third-party components, each under its own licence,
+#  are listed in THIRD_PARTY_NOTICES.
+#
+#
+#
+"""The sensor kits of the sensor bench (slice FIL-32): per sensor
+interface, the Basilisk modules, the firmware's configuration and inputs,
+and the truth and errors each step records (:mod:`..sensor_bench`).
+
+A kit has ``fault_arrays`` (the inputs that hold the sensor's reading),
+``build(sim, task, links)``, ``config(rate_ns)``, ``inputs(time_ns,
+truth)`` and ``record(truth, outputs)``.
+"""
+
+from __future__ import annotations
+
+
+def kit(kind: str) -> type:
+    """The kit class of the interface ``kind``."""
+    if kind == "sun_sensor":
+        from .sun import SunKit
+
+        return SunKit
+    raise ValueError(f"no sensor kit for {kind}")
