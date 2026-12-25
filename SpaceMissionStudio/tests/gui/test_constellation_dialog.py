@@ -17,6 +17,7 @@
 """Tests for gui.constellation_dialog.WalkerConstellationDialog."""
 
 import pytest
+from controls import press_ok  # OK through its button (audit CQ-10)
 
 pytestmark = pytest.mark.requires_gui
 
@@ -112,7 +113,7 @@ def test_accept_blocked_on_invalid_request(qtbot, monkeypatch):
     qtbot.addWidget(dialog)
     dialog.total_satellites.setValue(10)
     dialog.num_planes.setValue(3)  # 10 not evenly divisible by 3
-    dialog._on_accept()
+    press_ok(dialog)
     assert dialog.result() != QDialog.DialogCode.Accepted
 
 

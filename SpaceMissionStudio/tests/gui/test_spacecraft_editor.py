@@ -17,6 +17,7 @@
 """Tests for gui.spacecraft_editor."""
 
 import pytest
+from controls import press_ok  # OK through its button (audit CQ-10)
 
 pytestmark = pytest.mark.requires_gui
 
@@ -212,7 +213,7 @@ def test_dialog_fsw_reset_template_fills_working_example(qtbot):
     qtbot.addWidget(dialog)
     index = dialog.fsw_mode_combo.findData("locationPointing")
     dialog.fsw_mode_combo.setCurrentIndex(index)
-    dialog._on_fsw_reset_template()
+    dialog.fsw_reset_template_button.click()
 
     sc = dialog.to_dataclass()
     assert "target_ground_station" in sc.fsw_params
@@ -812,9 +813,9 @@ def test_target_separation_stages_are_added_and_removed_as_rows(qtbot):
     assert editor.labels() == ["Stage 1", "Stage 2", "Stage 3"]
     assert dialog.to_dataclass().phasing_keeping.target_separation_km == [1000.0, 500.0, 100.0]
 
-    editor._on_remove(editor.boxes()[1])
+    editor._remove_buttons[1].click()
     assert editor.values() == [1000.0, 100.0]
-    editor._on_remove(editor.boxes()[0])
+    editor._remove_buttons[0].click()
     assert editor.values() == [100.0]
     assert not editor._remove_buttons[0].isEnabled()  # the last stage can't be removed
 
@@ -1139,10 +1140,10 @@ def test_dialog_name_field_shows_inline_error_on_duplicate(qtbot):
 
 
 def test_dialog_accept_blocks_and_keeps_dialog_open_on_empty_name(qtbot):
-    """Regression guard for a real data-loss UX bug: _on_accept() used to
+    """Regression guard for a real data-loss UX bug: the accept handler used to
     call self.accept() unconditionally, so a duplicate/empty name wasn't
     caught until the (already-closed) dialog's caller checked afterward
-    -- silently discarding every edit the user just made. _on_accept()
+    -- silently discarding every edit the user just made. The handler
     must now refuse to close the dialog itself.
     """
     from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
@@ -1151,7 +1152,7 @@ def test_dialog_accept_blocks_and_keeps_dialog_open_on_empty_name(qtbot):
     qtbot.addWidget(dialog)
     dialog.name_edit.setText("")
 
-    dialog._on_accept()
+    press_ok(dialog)
 
     assert dialog.result() == 0  # neither Accepted nor Rejected -- still open
     assert dialog.name_edit.property("state") == "error"
@@ -1166,7 +1167,7 @@ def test_dialog_accept_blocks_on_duplicate_name(qtbot):
     qtbot.addWidget(dialog)
     dialog.name_edit.setText("sat-1")
 
-    dialog._on_accept()
+    press_ok(dialog)
 
     assert dialog.result() == 0
     assert dialog.name_edit.property("state") == "error"
@@ -1355,7 +1356,7 @@ def test_list_widget_edit_and_remove(qtbot, monkeypatch):
         return QDialog.DialogCode.Accepted
 
     monkeypatch.setattr(SpacecraftEditorDialog, "exec", fake_exec)
-    lw._on_edit()
+    lw.edit_button.click()
     assert lw.to_list()[0].name == "renamed"
     assert lw.to_list()[0].dry_mass_kg == 321.0
 
@@ -1414,7 +1415,7 @@ def test_list_widget_generate_constellation_appends_generated_spacecraft(qtbot, 
     changed_calls = []
     lw.changed.connect(lambda: changed_calls.append(1))
 
-    lw._on_generate_constellation()
+    lw.generate_constellation_button.click()
 
     configs = lw.to_list()
     assert len(configs) == 1 + 4  # original template + 4 generated
@@ -1464,7 +1465,7 @@ def test_list_widget_generate_constellation_holds_each_planes_spacing(qtbot, mon
         return QDialog.DialogCode.Accepted
 
     monkeypatch.setattr(WalkerConstellationDialog, "exec", fake_exec)
-    lw._on_generate_constellation()
+    lw.generate_constellation_button.click()
     generated = {c.name: c.phasing_keeping for c in lw.to_list() if c.name != "with-thruster"}
     assert generated["sat-01-01"] is None
     assert {p.chief_spacecraft for name, p in generated.items() if p is not None} == {"sat-01-01"}
@@ -1491,7 +1492,7 @@ def test_list_widget_generate_constellation_uses_default_template_when_list_empt
         return QDialog.DialogCode.Accepted
 
     monkeypatch.setattr(WalkerConstellationDialog, "exec", fake_exec)
-    lw._on_generate_constellation()
+    lw.generate_constellation_button.click()
     assert len(lw.to_list()) == 2
 
 
@@ -1521,7 +1522,7 @@ def test_list_widget_generate_constellation_reports_name_collision(qtbot, monkey
 
     monkeypatch.setattr(WalkerConstellationDialog, "exec", fake_exec)
 
-    lw._on_generate_constellation()
+    lw.generate_constellation_button.click()
     assert len(lw.to_list()) == 1  # nothing added
     assert len(reported) == 1 and reported[0][1] == "warning" and "sat-01-01" in reported[0][0]
 
@@ -1536,7 +1537,7 @@ def test_list_widget_generate_constellation_cancel_does_nothing(qtbot, monkeypat
     lw = SpacecraftListWidget()
     qtbot.addWidget(lw)
     monkeypatch.setattr(WalkerConstellationDialog, "exec", lambda self: QDialog.DialogCode.Rejected)
-    lw._on_generate_constellation()
+    lw.generate_constellation_button.click()
     assert lw.to_list() == []
 
 
@@ -1559,7 +1560,7 @@ def test_list_widget_uses_central_body_provider(qtbot, monkeypatch):
         return QDialog.DialogCode.Rejected
 
     monkeypatch.setattr(WalkerConstellationDialog, "exec", fake_exec)
-    lw._on_generate_constellation()
+    lw.generate_constellation_button.click()
     assert captured["central_body"] == "mars barycenter"
 
 
@@ -1594,7 +1595,7 @@ def test_list_widget_generate_phasing_formation_appends_follower(qtbot, monkeypa
     changed_calls = []
     lw.changed.connect(lambda: changed_calls.append(1))
 
-    lw._on_generate_phasing_formation()
+    lw.generate_phasing_formation_button.click()
 
     configs = lw.to_list()
     assert [c.name for c in configs] == ["chief-1", "follower-1"]
@@ -1640,7 +1641,7 @@ def test_list_widget_generate_phasing_formation_reports_name_collision(qtbot, mo
 
     monkeypatch.setattr(PhasingFormationDialog, "exec", fake_exec)
 
-    lw._on_generate_phasing_formation()
+    lw.generate_phasing_formation_button.click()
     assert len(lw.to_list()) == 2  # nothing added
     assert reported == [("Not added: a spacecraft named 'follower-1' already exists", "warning")]
 
@@ -1655,7 +1656,7 @@ def test_list_widget_generate_phasing_formation_cancel_does_nothing(qtbot, monke
     lw = SpacecraftListWidget()
     qtbot.addWidget(lw)
     monkeypatch.setattr(PhasingFormationDialog, "exec", lambda self: QDialog.DialogCode.Rejected)
-    lw._on_generate_phasing_formation()
+    lw.generate_phasing_formation_button.click()
     assert lw.to_list() == []
 
 
@@ -1692,7 +1693,7 @@ def test_list_widget_generate_phasing_formation_reports_missing_basilisk(qtbot, 
 
     monkeypatch.setattr("spacemissionstudio.engine.formation.generate_phasing_follower", fake_generate)
 
-    lw._on_generate_phasing_formation()
+    lw.generate_phasing_formation_button.click()
     configs = lw.to_list()
     assert len(configs) == 1  # nothing added beyond the original chief
     assert configs[0].name == "chief-1"
@@ -1733,7 +1734,7 @@ def test_list_widget_generate_phasing_formation_without_basilisk_reports_clear_e
 
     monkeypatch.setattr(PhasingFormationDialog, "exec", fake_exec)
 
-    lw._on_generate_phasing_formation()  # must not raise
+    lw.generate_phasing_formation_button.click()  # must not raise
 
     assert len(lw.to_list()) == 1
     assert len(reported) == 1 and reported[0][1] == "error"

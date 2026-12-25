@@ -173,11 +173,12 @@ def test_a_run_ending_shows_its_overview(qtbot, monkeypatch, tmp_path):
     assert window.open_path(_TEMPLATES / "22_starter_first_leo_satellite.json")
     qtbot.waitUntil(lambda: not window.run_history.loading, timeout=10000)
     assert window.results_views.widget(0) is window.results_overview
-    window._last_run_scenario = window.scenario_editor.to_scenario()
-    window._start_busy("Running")
+    from run_driver import start_run
+
+    worker = start_run(window)  # Run, without its thread (audit CQ-10)
     result = _result()
     with qtbot.waitSignal(window.results_overview.summarized, timeout=10000):
-        window._on_run_finished(result)
+        worker.finished_ok.emit(result, None)
     assert window.results_overview.title_label.text().startswith("Run ")
     assert window.results_overview.cards
     qtbot.waitUntil(lambda: not window.run_history.saving, timeout=10000)

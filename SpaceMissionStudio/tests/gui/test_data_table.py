@@ -70,7 +70,8 @@ def test_the_text_and_the_copy_are_tab_separated_with_the_header(table, qtbot):
 
 
 def test_the_header_menu_hides_a_column_but_not_the_first(table):
-    table._on_header_menu(table.view.horizontalHeader().rect().center())
+    header = table.view.horizontalHeader()
+    header.customContextMenuRequested.emit(header.rect().center())  # a right-click on the header
     actions = table.column_menu.actions()
     assert not actions[0].isEnabled()
     actions[1].setChecked(False)

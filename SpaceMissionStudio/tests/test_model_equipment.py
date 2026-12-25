@@ -179,3 +179,29 @@ def test_a_face_property_sets_that_faces_facets():
     sides = [f for f in facets if f.name.startswith("bus: side")]
     assert sides and all(f.diffuse_coeff == 0.6 and f.specular_coeff == 0.1 for f in sides)
     assert all(f.diffuse_coeff == 0.1 for f in facets if f.name == "bus: +z")
+
+
+def test_the_schema_names_the_pointed_items_as_the_3d_mounts_do():
+    """``schema.operations.pointed_item_names`` (the schema cannot import
+    ``model3d``, audit CQ-04) names exactly the mounted items with a
+    boresight that ``equipment.mounted_items`` places, for every bundled
+    template and for mounts that set, override or zero a boresight."""
+    from spacemissionstudio.schema.operations import pointed_item_names
+
+    def placed(sc):
+        return {item.name for item in equipment.mounted_items(sc) if item.boresight_b is not None}
+
+    for path in sorted(_TEMPLATE.parent.glob("*.json")):
+        for sc in load_scenario(path).spacecraft:
+            assert pointed_item_names(sc) == placed(sc), (path.name, sc.name)
+    sc = _scenario().spacecraft[0]
+    sc.sensors[0].mount = MountConfig(part="star tracker", boresight=[0.0, 0.0, 1.0])
+    sc.model.equipment.append(MountedEquipmentConfig("camera", "camera", MountConfig(
+        part="bus", position_m=[0.6, 0.0, 0.0], boresight=[1.0, 0.0, 0.0]), mass_kg=3.0))
+    sc.model.equipment.append(MountedEquipmentConfig("box", "box", MountConfig(part="bus", position_m=[0.0, 0.0, 0.0]),
+                                                     mass_kg=1.0))
+    sc.model.equipment.append(MountedEquipmentConfig("zero", "camera", MountConfig(part="bus", boresight=[0.0, 0.0, 0.0]),
+                                                     mass_kg=1.0))
+    assert {"camera", sc.sensors[0].name} <= pointed_item_names(sc)
+    assert not {"box", "zero"} & pointed_item_names(sc)
+    assert pointed_item_names(sc) == placed(sc)

@@ -114,7 +114,7 @@ def test_a_click_on_the_timeline_or_a_row_moves_the_shared_cursor(qtbot):
     assert abs(cursor.time_s - 35 * 60.0) < (gantt.view[1] - gantt.view[0]) / 100  # within a pixel or so
     assert "eclipse (umbra) (sat)" in widget.cursor_label.text()
     widget.table.sort_by(0, Qt.SortOrder.AscendingOrder)
-    widget._on_row_clicked(2)  # the second pass
+    widget.table.view.clicked.emit(widget.table.view.model().index(2, 0))  # a click on the second pass
     assert cursor.time_s == 59.5 * 60.0  # midway between the samples either side of the edge
     assert "pass over gs (sat)" in widget.cursor_label.text()
     cursor.clear()

@@ -68,7 +68,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import output_provenance
-from . import export_log, trace_affordance, units
+from . import copy_as_script, export_log, trace_affordance, units
 from .badges import StatusBadge
 from .data_table import DataTable, Row
 from .feedback import report
@@ -632,9 +632,10 @@ class ThermalWidget(QWidget):
         self.save_network_action.triggered.connect(self._save_network_clicked)
         self.save_button.setMenu(self.save_menu)
         top.addWidget(self.save_button)
+        self.copy_script_button = copy_as_script.button(self, self.script_text)
         top.addStretch(1)
         self._toolbar = top  # add_tool_button: the window's Open in own window button goes last
-        layout.addLayout(top)
+        layout.addLayout(copy_as_script.row(top, self.copy_script_button))
 
         # The case and node every tab shows, then one short status line and the findings (UI audit UI-07, UI-44).
         status = QHBoxLayout()
@@ -1521,6 +1522,8 @@ class ThermalWidget(QWidget):
     def _clear(self) -> None:
         had = self.analysis is not None
         self.analysis = None
+        self._solved_inputs = None
+        copy_as_script.turn(self.copy_script_button, False)
         self._export_cache = (None, "", "")
         self.viewer.set_case(None, None)
         self._plot_number += 1  # a picture still being made is not wanted
@@ -1575,6 +1578,8 @@ class ThermalWidget(QWidget):
         self._worker = worker = _ThermalWorker(self._solvable, self._result, name, self._base_dir,
                                                self.size_check.isChecked())
         worker.case_names = chosen if chosen != everything else None
+        self._solving_inputs = (self._solvable, self._scenario, name, self._base_dir, self.size_check.isChecked(),
+                                worker.case_names)
         self._solve_failures, self._solve_total = [], len(chosen)
         connect_while_alive(worker.progress, self._on_progress)
         connect_while_alive(worker.finished_ok, self._solved)
@@ -1633,11 +1638,33 @@ class ThermalWidget(QWidget):
                                          self.monitor.elapsed_s(), self._solve_total))
         self.log_button.setVisible(True)
         self.show_analysis(analysis)
+        self._solved_inputs = getattr(self, "_solving_inputs", None)
+        copy_as_script.turn(self.copy_script_button, self._solved_inputs is not None)
         self.show_results()
         if self._solve_failures:
             self.status_label.setText(self._solved_text() + " " + self.monitor.outcome)
         state = "problems" if self._solve_failures else "done"
         self.solve_state_changed.emit(state, f"Thermal: {self.monitor.outcome.rstrip('.')}")
+
+    def script_text(self) -> str | None:
+        """The solve shown as a Python program (Copy as script): the run's
+        scenario run again, the scenario solved (the editor's, when only
+        its thermal models changed since the run) and ``api.thermal`` with
+        the cases and heater sizing of the solve."""
+        from ..engine.analysis_script import Figure, analysis_script, value
+
+        inputs = getattr(self, "_solved_inputs", None)
+        if self.analysis is None or inputs is None:
+            return None
+        scenario, run, name, base_dir, size_heaters, cases = inputs
+        arguments = {"spacecraft": value(name), "cases": value(cases), "base_dir": "SCENARIO_FOLDER",
+                     "size_heaters": value(size_heaters)}
+        figures = []
+        for index, case in enumerate(self.analysis.cases):
+            figures += [Figure(f"{case.name}: hottest [degC]", f"max(node.max_c for node in found.cases[{index}].summary)"),
+                        Figure(f"{case.name}: coldest [degC]", f"min(node.min_c for node in found.cases[{index}].summary)")]
+        return analysis_script("the thermal analysis", scenario, base_dir, "api.thermal", dict(result="result",
+                               **arguments), figures, run=run, subject="scenario")
 
     def cancel_solve(self) -> None:
         """Stop the solve going at its next step (Cancel)."""

@@ -144,6 +144,15 @@ def _project_report(tmp_path):
     return ProjectImportReport(report, tmp_path / "mission.smsproj")
 
 
+def _script_import(tmp_path):
+    from spacemissionstudio.engine.script_export import ImportResult
+    from spacemissionstudio.gui.script_export_dialog import ScriptImportDialog
+
+    differences = [(f"spacecraft[0].orbit.field_{n}", float(n), float(n) + 0.5) for n in range(12)]
+    differences.append(("parameters.integrator.rel_tol", 1e-10, 1e-12))
+    return ScriptImportDialog(tmp_path / "scenario_script.py", ImportResult(None, {}, differences), False)
+
+
 # Every QDialog class of the GUI: "module.Class" -> a factory taking tmp_path.
 _FACTORIES = {
     "help_dialog.ManualDialog": _simple("help_dialog", "ManualDialog"),
@@ -198,6 +207,7 @@ _FACTORIES = {
     "project_file_dialogs.ProjectExportDialog": lambda p: importlib.import_module(
         "spacemissionstudio.gui.project_file_dialogs").ProjectExportDialog(p),
     "project_file_dialogs.ProjectImportReport": _project_report,
+    "script_export_dialog.ScriptImportDialog": _script_import,
 }
 
 
