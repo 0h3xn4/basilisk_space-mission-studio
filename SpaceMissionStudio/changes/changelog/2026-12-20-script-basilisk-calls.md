@@ -18,7 +18,10 @@
   TR-R3-12), and SpaceMissionStudio's own modules through the app's
   builders (TR-R3-13), and the recorders at the recording interval,
   the data handling and optical and landmark navigation (TR-R3-14).
-  The check names each module that the calls do not make yet. A
+  The check names each module that the calls do not make. The script
+  run with `--plan` prints how the app runs the values: one run, a long
+  run in segments or the mission sequence, the re-entry checks, and the
+  mission sequence as Python control flow (TR-R3-15, TR-R3-16). A
   value comes from `SCENARIO` or `PARAMETERS` where the build journal
   names its source, else it is a literal with a comment that names the
   source. Before the run, the script builds with these calls and

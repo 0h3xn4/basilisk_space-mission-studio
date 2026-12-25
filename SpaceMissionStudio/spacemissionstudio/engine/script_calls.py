@@ -1974,8 +1974,8 @@ def _data_handling(writer: _Writer, model: Model, task: Task) -> None:
     the link gate and the recorder function that ``engine.service`` gives it."""
     index = _sms_index(writer, model)
     prefix = model.tag.removesuffix("DataLedger")
-    if index is None or _at(writer.data, ("operations",)) not in (None, _MISSING):
-        return  # a flown plan's device messages come with the mission sequence (TR-R3-16)
+    if index is None:
+        return
     made = _made_by_data_handling(writer, model)
     battery = "None"
     for entry in writer.entries:

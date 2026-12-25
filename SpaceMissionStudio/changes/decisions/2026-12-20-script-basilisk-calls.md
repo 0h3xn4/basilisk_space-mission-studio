@@ -158,8 +158,9 @@
   gets the small body's shape as the polyhedral gravity loads it. The
   small body's shadow copy for eclipse
   (`planet_rotation.RenamedPlanetState`) is written as the service
-  makes it. A flown plan's data handling (the device messages of
-  `operations`) comes with the mission sequence (TR-R3-16).
+  makes it. The data handling of a scenario with an `operations`
+  section is the same build: only the operations analysis flies a plan
+  (`SimulationService(plan=...)`), `api.run` does not.
 - **Decision TR-131: the check finds the message connections by asking
   each input.** Basilisk's `GetMessageConnectionGraph` walks the
   modules with a set of `id()` values of short-lived Python objects; an
@@ -171,3 +172,17 @@
   rule of TR-122 stays: Python modules and inputs that an add method
   fills are not compared. Basilisk is not changed; the Pipeline view
   still uses Basilisk's graph (a backlog item).
+- **Decision TR-132: the script says how the app runs the values; it
+  does not copy the run loop.** Under TR-115 the app's runner
+  (`api.run`) runs the values, so TR-R3-15 and TR-R3-16 show the run
+  instead of a second copy of it: `engine.script_run.run_plan` names the
+  run loop (one run to the stop time, a long run in segments of
+  `engine.long_run` with their lengths, or the mission sequence), the
+  re-entry checks with drag and their parameters, the recording and the
+  output folder; `sequence_outline` writes the mission sequence as
+  Python control flow (a call per command, `if` and `while` with their
+  conditions, a script block's code, a disabled command as a comment).
+  The script prints both with `--plan` and stops, and prints the run
+  loop before each run. Both come from the values when the script runs,
+  so an edit of the values changes them. Live probes are left out: they
+  feed the app's live view only.

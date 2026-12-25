@@ -14,20 +14,6 @@ of the owner. A slice runs only when each slice in its "After:" is in
 
 About 170 hours. The script shows the Basilisk calls (TR-2), reproduces the run within 1e-6 (TR-3), and refuses custom code outside its marked blocks (TR-5).
 
-- **TR-R3-15: Run loop and segments.** About 8 hours. After: TR-R3-14.
-  Goal: The run loop, long runs in segments, re-entry checks; live
-  probes left out. Files: `engine/script_export.py`. Tests:
-  `tests/test_script_export.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R3-16: Mission sequence as Python.** About 8 hours. After:
-  TR-R3-15. Goal: The mission sequence as Python control flow (events,
-  commands, script blocks). Files: `engine/script_export.py`. Tests:
-  `tests/test_script_export.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
 - **TR-R3-17: Exactness: first templates.** About 8 hours. After:
   TR-R3-16. Goal: Run the exported script of templates 01, 05 and 14 in
   a subprocess and compare with the run as `reproduce` does: within 1e-6
@@ -865,6 +851,19 @@ owner has answered the plan's open questions.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **TR-R3-16: Mission sequence as Python.** Done on
+  `claude/project-thread-fo118a` (2026-12-25, decision TR-132).
+  `engine.script_run.sequence_outline`: the mission sequence as Python
+  control flow, printed by the script's `--plan`; the app's
+  `MissionEngine` runs it (TR-115). Tests: `tests/test_script_export.py`.
+
+- **TR-R3-15: Run loop and segments.** Done on
+  `claude/project-thread-fo118a` (2026-12-25, decision TR-132).
+  `engine.script_run.run_plan`: one run, a long run in segments, the
+  re-entry checks, the recording; printed by the script before each run
+  and with `--plan`. Live probes are left out. Tests:
+  `tests/test_script_export.py`.
 
 - **TR-R3-14: Recording and results.** Done on
   `claude/project-thread-fo118a` (2026-12-25, decisions TR-129 to

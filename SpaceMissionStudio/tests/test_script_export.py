@@ -712,15 +712,31 @@ def test_spacemissionstudio_modules_are_built_by_the_apps_builders_and_match(nam
     assert report.ok, report.differences
 
 
-def test_a_module_the_calls_do_not_make_is_named_in_the_check():
-    """A module in a task that the calls do not make yet is named in the
-    check's summary, with or without journal entries (a flown plan's data
-    ledger comes with the mission sequence)."""
-    path = api.template("35_eo_operations_week")
+def test_a_module_the_calls_do_not_make_is_named_in_the_check(monkeypatch):
+    """A module in a task that the calls do not make is named in the
+    check's summary, with or without journal entries (here the data ledger,
+    with its builder taken out of the calls)."""
+    from spacemissionstudio.engine import script_calls
+
+    monkeypatch.delitem(script_calls._SMS_BUILDERS, "_DataLedger")
+    path = api.template("26_earth_observation_data_downlink")
     report = _check(se.export(load_scenario(path), path.parent, path.name), path.parent)
-    assert report.ok, report.differences
-    assert "eo-microDataLedger" in report.modules_not_shown
-    assert "Not shown: " in report.summary and "eo-microDataLedger" in report.summary
+    assert "eo-satDataLedger" in report.modules_not_shown
+    assert "Not shown: " in report.summary and "eo-satDataLedger" in report.summary
+
+
+def test_every_template_has_every_module_in_its_calls(eros_files_if_installed):
+    """The calls of each template make every module of the app's build,
+    the recorders too: the check names none as not shown. (The Eros
+    template builds only with the Eros files.)"""
+    missing = {}
+    for path in TEMPLATES:
+        if path.stem.startswith("31_") and not eros_files_if_installed:
+            continue
+        report = _check(se.export(load_scenario(path), path.parent, path.name), path.parent)
+        if report.modules_not_shown or not report.ok:
+            missing[path.stem] = report.modules_not_shown + report.differences
+    assert missing == {}
 
 
 def test_the_recorders_are_made_by_the_apps_record_function_where_the_app_adds_them():
@@ -794,3 +810,69 @@ def test_data_handling_and_navigation_are_built_by_the_apps_builders_and_match(n
     report = _check(text, path.parent)
     assert report.ok, report.differences
     assert report.modules_not_shown == []
+
+
+# -- TR-R3-15 and TR-R3-16: the run loop and the mission sequence -------------------
+
+
+@pytest.mark.parametrize("name, words", [
+    ("22_starter_first_leo_satellite", ["One run of 1 days: ConfigureStopTime(86400 s)", "to check for re-entry",
+                                        "below 100 km"]),
+    ("45_solar_activity_past_104_days", ["in 2 segments of at most 90 days", "Segment lengths [s]: 7.776e+06, "
+                                         "1.728e+06."]),
+    ("08_mission_sequence_orbit_raise", ["The mission sequence runs its 5 commands in order",
+                                         "sim_settings.duration_days is not used"]),
+])
+def test_the_run_plan_says_how_the_app_runs_the_values(name, words):
+    """The run plan names what the app's runner does with the values: one
+    run to the stop time, a long run in segments, or the mission sequence;
+    the re-entry checks with drag; the recording and the output folder."""
+    from spacemissionstudio.engine import script_run
+
+    text = "\n".join(script_run.run_plan(load_scenario(api.template(name))))
+    for word in words:
+        assert word in text, word
+    assert "sim_settings.record_interval_s" in text and "Live probes are left out" in text
+
+
+def test_the_mission_sequence_outline_is_python_control_flow():
+    """The mission sequence is shown as Python: a call per command, while
+    and if with their conditions and indented bodies, a script block's
+    code; the outline compiles."""
+    from spacemissionstudio.engine import script_run
+
+    outline = script_run.sequence_outline(load_scenario(api.template("46_mission_sequence_control_flow"))
+                                          .mission_sequence)
+    assert "while spacecraft['raise-sat']['altitude_m'] < 420000.0:  # Fire until 420 km" in outline
+    assert "    propagate(stop_condition='duration', duration_days=0.05)  # Fire for 0.05 day" in outline
+    assert "assignment(target='raise-sat.constant_thrust.thrust_n', value=0.02)  # Thruster on" in outline
+    assert any(line.startswith("summary.reports.append(") for line in outline)
+    compile("\n".join(outline), "outline.py", "exec")
+
+
+def test_a_disabled_command_is_a_comment_in_the_outline():
+    """A disabled command does not run, so the outline shows it as a
+    comment, and an empty body as pass."""
+    from spacemissionstudio.engine import script_run
+    from spacemissionstudio.schema.command import Command
+
+    outline = script_run.sequence_outline([Command("propagate", "Skip", {"duration_days": 1.0}, enabled=False),
+                                           Command("if", None, {"condition": "t_s > 0.0"})])
+    assert outline == ["# propagate (disabled)  # Skip", "if t_s > 0.0:", "    pass"]
+
+
+def test_the_script_prints_its_plan_and_stops(tmp_path):
+    """The script run with --plan prints the run plan and the mission
+    sequence, builds and runs nothing, and ends with 0; without a folder
+    for the results it stops with a usage error."""
+    path = api.template("46_mission_sequence_control_flow")
+    script = tmp_path / "s46.py"
+    script.write_text(se.export(load_scenario(path), path.parent, path.name), encoding="utf-8")
+    done = subprocess.run([sys.executable, str(script), "--plan"], capture_output=True, text=True, timeout=600,
+                          cwd=tmp_path)
+    assert done.returncode == 0, done.stderr[-2000:]
+    assert "The mission sequence runs its 10 commands" in done.stdout
+    assert "    while spacecraft['raise-sat']['altitude_m'] < 420000.0:" in done.stdout
+    assert list(tmp_path.iterdir()) == [script]
+    done = subprocess.run([sys.executable, str(script)], capture_output=True, text=True, timeout=600, cwd=tmp_path)
+    assert done.returncode == 2 and "the folder for the results is missing" in done.stderr
