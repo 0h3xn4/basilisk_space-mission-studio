@@ -56,6 +56,12 @@ their changes, until they are applied or discarded.
   (:class:`.design_checks_widget.DesignChecksWidget`), moved here
   (:meth:`ModelWorkspace.add_checks_page`).
 
+* **Mass and drag** (slice M-3): the spacecraft form's Mass and drag
+  section, borrowed (:class:`.workspace_kit.SectionBorrower`), so an edit
+  there is an edit of the scenario.
+* **Results** (slice M-4): the model analyses' surface exposure and
+  brightness tables of the run shown, fed as Results › Model Analyses is.
+
 The pages fill from the scenario only while they are shown, so an edit
 elsewhere costs the area nothing (as the Budgets area, decision B-23). The
 spacecraft picked on one page is picked on the others.
@@ -70,7 +76,7 @@ from types import SimpleNamespace
 import shiboken6
 from PySide6.QtCore import QTimer, Signal
 from PySide6.QtGui import QAction, QGuiApplication
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QScrollArea, QStackedWidget, QVBoxLayout, QWidget
 
 from .budgets_area import EditableTable, EquipmentPage, MassPage, new_section
 from .data_table import Row
@@ -80,14 +86,18 @@ from .model_editor_dialog import TAB_TITLES, shown_in
 from .theme import SPACE, icon
 from .widgets import ComboBox, EmptyState, set_off_reason
 from .workspace_area import Workspace
-from .workspace_kit import OverviewPage, SpacecraftPicker, state_row
+from .workspace_kit import BorrowedSectionPage, OverviewPage, SectionBorrower, SpacecraftPicker, state_row
 
+AREA_ID = "model"
 AREA_TITLE = "Spacecraft model"
 OVERVIEW_PAGE = "Overview"
 PARTS_PAGE = "Parts"
+MASS_DRAG_PAGE = "Mass and drag"  # the spacecraft form's section (W0-1) of the same name, borrowed (M-3)
 EQUIPMENT_PAGE = "Equipment list"
 MASS_PAGE = "Mass budget"
 CHECKS_PAGE = "Design checks"
+RESULTS_PAGE = "Results"
+RESULT_TABLES = ("surface_exposure", "brightness")  # the model analyses' tables of the model (WK-09)
 
 # The states of a spacecraft's model, as the Overview says them.
 MODELLED, NO_MODEL, MODEL_PROBLEMS = "Modelled", "No model", "Model problems"
@@ -577,6 +587,7 @@ class ModelWorkspace(Workspace):
 
     budgets_edited = Signal(str, object)  # (spacecraft, section): the Equipment list page's edit
     calculation_requested = Signal(object)
+    add_spacecraft_requested = Signal()  # Mass and drag's empty state
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(AREA_TITLE, parent)
@@ -591,13 +602,26 @@ class ModelWorkspace(Workspace):
         self.equipment_page = self.equipment_list_page.page
         self.mass_budget_page = MassBudgetPage()
         self.mass_page = self.mass_budget_page.page
+        self.mass_drag_page = BorrowedSectionPage(MASS_DRAG_PAGE, tip="The spacecraft whose mass and drag the "
+                                                                      "page shows")
+        from .model_analyses_widget import ModelAnalysesWidget
+
+        self.results_view = ModelAnalysesWidget(tables=RESULT_TABLES, sizing=False, lazy=True)
+        self.results_page = QScrollArea()  # its node comes after Design checks (add_checks_page)
+        self.results_page.setWidgetResizable(True)
+        self.results_page.setWidget(self.results_view)
+        self.borrower = SectionBorrower(self, AREA_ID)
         self.overview_item = self.add_page(OVERVIEW_PAGE, self.overview_page)
         self.parts_item = self.add_tabs_page(PARTS_PAGE, self.editor_page, None, keys=[])
         self.tab_items = {title: self.add_tab_node(title, self.editor_page, title) for title in TAB_TITLES}
+        self.mass_drag_item = self.add_page(MASS_DRAG_PAGE, self.borrower.add(self.mass_drag_page))
         self.equipment_item = self.add_page(EQUIPMENT_PAGE, self.equipment_list_page)
         self.mass_item = self.add_page(MASS_PAGE, self.mass_budget_page)
         self.checks_page = None  # the Design checks page, given by the window (add_checks_page)
         self.checks_item = None
+        self.results_item = None
+        self.mass_drag_page.spacecraft_picked.connect(self.pick)
+        self.mass_drag_page.empty_state.button.clicked.connect(self.add_spacecraft_requested)
         self.overview_page.open_requested.connect(self.open_model)
         for page in (self.equipment_list_page, self.mass_budget_page):
             page.budgets_edited.connect(self.budgets_edited)
@@ -610,9 +634,11 @@ class ModelWorkspace(Workspace):
     def add_checks_page(self, widget: QWidget) -> None:
         """The Design checks page (``widget``: the Run area's page, moved
         here; a scroll area round ``DesignChecksWidget``), after the mass
-        budget."""
+        budget, and Results after it."""
         self.checks_page = widget
         self.checks_item = self.add_page(CHECKS_PAGE, widget)
+        if self.results_item is None:  # Results stays last (M-4)
+            self.results_item = self.add_page(RESULTS_PAGE, self.results_page)
 
     def set_spacecraft_list(self, spacecraft_list) -> None:
         self.editor_page.set_spacecraft_list(spacecraft_list)
@@ -625,6 +651,8 @@ class ModelWorkspace(Workspace):
         self._scenario, self._base_dir, self._problems = scenario, base_dir, problems
         for page in (self.equipment_list_page, self.mass_budget_page):
             page.set_scenario(scenario, draft)
+        named = draft if draft is not None else scenario
+        self.mass_drag_page.set_names([sc.name for sc in named.spacecraft] if named is not None else [])
         if self.overview_page.isVisibleTo(self.window()):
             self._fill_overview()
         else:
@@ -668,6 +696,8 @@ class ModelWorkspace(Workspace):
             self.editor_page.pick(name)
         if self.overview_page.picked() != name:
             self.overview_page.pick(name)
+        if self.mass_drag_page.picked() != name and name in self.mass_drag_page.names():
+            self.mass_drag_page.pick(name)
 
     def open_model(self, name: str) -> None:
         """Overview's Open 3D model: spacecraft ``name``'s model on Parts."""
@@ -682,6 +712,10 @@ class ModelWorkspace(Workspace):
     def show_mass_budget(self, name: str = "") -> None:
         self.pick(name)
         self.tree.setCurrentItem(self.mass_item)
+
+    def show_mass_and_drag(self, name: str = "") -> None:
+        """Mass and drag, of spacecraft ``name`` when given."""
+        self.borrower.show(self.mass_drag_page, name)
 
     # -- the 3D model editor's pages (slice M-2) --------------------------------------------------------------------
 

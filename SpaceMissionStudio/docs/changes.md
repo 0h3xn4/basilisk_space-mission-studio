@@ -17,6 +17,46 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-25: rkf45 takes its own tolerance, 1e-12 (decision RKT-1)
+
+**rkf45 runs move slightly; no template uses rkf45, so no example result
+and no golden output moves.** rkf45 shared rkf78's relative tolerance of
+1e-10. It now has its own parameter, `dynamics.rkf45_relative_tolerance`,
+at 1e-12. Burki agreed on 2026-12-25.
+
+- **Values.** The test orbit is a 700 km Sun-synchronous orbit with
+  degree-8 gravity, drag, SRP, the Sun and the Moon. Largest position
+  difference in ten days from dp87 at 10 s: at a 30 s step 286 m before,
+  2.5 m after; at 60 s 305 m before, 1.5 m after; at 10 s 1.2 m both.
+- **Cost.** A run takes about 1.3 times as long at 30 s and 60 s, and
+  1.07 times at 10 s.
+- **Two-body.** One day at 7000 km: 6 cm off Kepler's solution at 60 s,
+  against 3.8 m before.
+- **Checked by** `tests/test_prince_dormand.py`: rkf45 at 60 s is within
+  1 m of the reference over two days (0.05 m; 13.0 m before).
+
+## 2026-12-20: rkf45 takes the eclipse and the air density at mid-step (decision MSE-4)
+
+**rkf45 runs with an eclipse or drag change slightly; no template uses
+rkf45, so no example result and no golden output moves.** Three models
+now read the state moved half a step on, as for rkf78 (entry below):
+the eclipse, the geodetic proxy and the wind. The
+sunlight, density and power series are stamped half a step before their
+step.
+
+- **Values.** The test orbit is a 700 km Sun-synchronous orbit with
+  degree-8 gravity, drag, SRP, the Sun and the Moon. Largest position
+  difference in ten days from dp87 at 10 s: at a 10 s step 54.8 m before, 1.2 m after; at 30 s
+  117.9 m before, 286.2 m after; at 60 s 32.8 m before, 304.6 m after.
+- **Why 30 s and 60 s rise.** That is rkf45's own error at the relative
+  tolerance of 1e-10. At 1e-13 it was 0.7 m at 30 s and 4.2 m at 60 s.
+  The half-step lag pulled the other way and hid part of it.
+- **Checked by** `tests/test_prince_dormand.py`: rkf45 at 10 s is
+  within 0.5 m over two days (0.06 m; 2.2 m before).
+- **Also** the dp87 step warning and the integrator tooltip are
+  current: 380 m at 300 s for dp87, 8.6 m at 60 s for rkf78.
+  They still had the figures from before the rkf78 fix (479 m and 3.5 km).
+
 ## 2026-12-20: rkf78 takes the eclipse and the air density at mid-step (decisions MSE-1, MSE-2)
 
 **Every rkf78 template with an eclipse or drag changes slightly; rkf45,

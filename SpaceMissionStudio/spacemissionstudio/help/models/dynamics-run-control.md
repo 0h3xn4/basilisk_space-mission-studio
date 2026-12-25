@@ -45,9 +45,11 @@ Basilisk's:
 
       absolute + relative * |state|
 
-  with `integrator_relative_tolerance` (1e-10) and
+  RKF78 takes `integrator_relative_tolerance` (1e-10) and
   `integrator_absolute_tolerance` (1e-8, in the state's own unit: m, m/s,
-  rad, ...).
+  rad, ...). RKF45 takes its own pair, `rkf45_relative_tolerance`
+  (1e-12) and `rkf45_absolute_tolerance` (1e-8), since 2026-12-25
+  (decision RKT-1).
 
 - **Prince-Dormand 8(7) (`dp87`, orbit-only runs, schema 16)** is the
   integrator for long runs. It is the 13-stage embedded pair RK8(7)13M
@@ -67,7 +69,7 @@ Basilisk's:
   solution, RKF78 was 20 m off and Prince-Dormand 0.40 m off, in the
   same time.
 
-**Long steps with dp87 and rkf78 (decisions LRI-2 and MSE-1).** The dynamics task runs at
+**Long steps with dp87, rkf78 and rkf45 (decisions LRI-2, MSE-1, MSE-4).** The dynamics task runs at
 `t`, and Basilisk then integrates from `t - h` to `t`. The models
 before the spacecraft on the task hold their output for the step. With
 a long step, three of them move the orbit:
@@ -84,7 +86,7 @@ a long step, three of them move the orbit:
 - *The eclipse and the air density.* They come from the state of
   `t - h`, so they lag the orbit by half a step. The lag is a bias: the
   eclipse arc moves along the orbit, and the work of SRP and drag
-  changes in one direction. For dp87 and rkf78, three models read the
+  changes in one direction. For dp87, rkf78 and rkf45, three models read the
   state moved half a step forward on a Kepler orbit (`engine/mid_step.py`). They are
   the eclipse model, the atmosphere's geodetic proxy and the wind model.
   The held value then belongs to the middle of the step.
@@ -120,8 +122,21 @@ The pre-run checks flag dp87 above `checks.long_step_prince_dormand_s`
 (600 s). rkf78 took the mid-step environment on 2026-12-20, when Burki
 agreed that its results may move (decision MSE-1). Ten days of a 700 km
 orbit at a 60 s step were then 0.5 m from dp87 at 10 s, against 338 m
-before. rkf78 keeps the one-step orientation. rkf45, RK2 and Euler keep
-the start-of-step environment, so their results do not change.
+before. rkf78 keeps the one-step orientation. RK2 and Euler keep the
+start-of-step environment, so their results do not change.
+
+rkf45 took the mid-step environment the same day (decision MSE-4). Ten
+days of the test orbit at a 10 s step were then 1.2 m off dp87 at
+10 s, against 55 m before. At 30 s and 60 s it is now about 300 m off,
+against 118 m and 33 m before. That is rkf45's own error at the
+relative tolerance of 1e-10 (0.7 m at 30 s and 4.2 m at 60 s with
+1e-13); the half-step lag pulled the other way and hid part of it.
+
+So rkf45 got its own relative tolerance of 1e-12 on 2026-12-25, with
+Burki's yes (decision RKT-1). In the same ten days it is now 2.5 m off
+at 30 s and 1.5 m at 60 s; at 10 s it stays 1.2 m. A run takes about
+1.3 times as long at 30 s and 60 s, and 1.07 times at 10 s. rkf78 keeps
+1e-10, so its results do not change.
 
 dp87 is refused for full-attitude runs (decision LRI-4). The attitude
 controllers and sensors run once per dynamics step, so a long step
@@ -134,7 +149,8 @@ would skip them.
   Kepler's solution. At 1e-10 it is 11 m off (audit E3).
 - Above a 60 s step, the remaining error comes from what the run refreshes
   only once per step. Thus Explain and `validate` give a warning there
-  (for RKF45 and RKF78; RKF45 was 3.8 m off at 60 s and 2 cm at 10 s).
+  (for RKF45 and RKF78). RKF45 was 3.8 m off at 60 s at 1e-10; at its
+  own 1e-12 it is 6 cm off at 60 s and 2 cm at 10 s.
 - Steps of 30 s or less, which every template uses, met the Basilisk
   default in one step already. Thus 28 of the 31 templates of 2.0.0 gave
   the same results to the last digit with the new tolerance.
@@ -229,7 +245,7 @@ at that time, and an eclipse starts and ends with the position. The
 series ends one step before the end of the run. The forces, the solar
 radiation pressure and the power use the same sunlight as before.
 
-With dp87 and rkf78 the eclipse reads the state moved half a step on
+With dp87, rkf78 and rkf45 the eclipse reads the state moved half a step on
 (see "Long steps" above). So the run stamps the series half a step
 before the step that computed it (decision MSE-2). The first sample
 stays at the start: at t = 0 the state is not moved. The density and the power series
@@ -381,8 +397,10 @@ Each rule is a named parameter, `dynamics.<name>`.
 
 | Parameter | Default | Unit | What it changes | Source |
 |---|---|---|---|---|
-| `integrator_relative_tolerance` | 1e-10 | [-] | The adaptive integrators' relative tolerance | SpaceMissionStudio's own choice (audit E3) |
-| `integrator_absolute_tolerance` | 1e-8 | [m, m/s, rad] | Their absolute tolerance, one value for every state | Basilisk's default |
+| `integrator_relative_tolerance` | 1e-10 | [-] | The relative tolerance of rkf78 | SpaceMissionStudio's own choice (audit E3) |
+| `integrator_absolute_tolerance` | 1e-8 | [m, m/s, rad] | Its absolute tolerance, one value for every state | Basilisk's default |
+| `rkf45_relative_tolerance` | 1e-12 | [-] | The relative tolerance of rkf45 | SpaceMissionStudio's measurement (decision RKT-1): ten days of a 700 km orbit with drag, SRP, the Sun and the Moon were 305 m off at a 60 s step at 1e-10 and 1.5 m at 1e-12, for about 1.3 times the work |
+| `rkf45_absolute_tolerance` | 1e-8 | [m, m/s, rad] | Its absolute tolerance, one value for every state | Basilisk's default |
 | `prince_dormand_relative_tolerance` | 1e-12 | [-] | The relative tolerance of dp87 (Prince-Dormand 8(7)) | SpaceMissionStudio's measurement (decision LRI-3): ten two-body days at a 600 s step were 24 m off Kepler at 1e-10 and 0.40 m at 1e-12, for about 1.5 times the work |
 | `prince_dormand_absolute_tolerance` | 1e-8 | [m, m/s] | Its absolute tolerance, one value for every state | Basilisk's default |
 | `reentry_altitude_km` | 100 | [km] | The altitude below which a run counts a spacecraft as re-entered | SpaceMissionStudio's own choice |

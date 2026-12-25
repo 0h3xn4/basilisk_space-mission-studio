@@ -122,7 +122,8 @@ def test_a_design_check_cell_or_sheet_row_opens_the_trace_of_its_figure(qtbot):
 
 def _model_analyses_page(qtbot):
     """The synthetic run of ``test_run_analyses`` with every table, shown
-    on Results › Model Analyses."""
+    on a model analyses view with every table (the workspaces show parts of
+    it)."""
     from types import SimpleNamespace
 
     from test_run_analyses import _analysed_run
@@ -272,8 +273,8 @@ def test_the_window_shows_each_analysis_pages_trace(qtbot, monkeypatch, tmp_path
     window = MainWindow(prompt_startup_fetch=False, check_autosave_recovery=False)
     qtbot.addWidget(window)
     trace = Trace("Figure", "x", 1.0, "[-]", "x = 1", "SpaceMissionStudio's own")
-    pages = [window.design_checks_widget, window.model_analyses_widget, window.lifetime_widget.reentry_section,
-             window.plan_widget]
+    pages = [window.design_checks_widget, *window.model_analyses_views, window.lifetime_widget.reentry_section,
+             window.plan_widget]  # the model analyses' views in the workspaces (Results › Model Analyses until X-1)
     for page in pages:
         page.calculation_requested.emit(Explanation("A page: Figure", [trace]))
         assert window.calculation_panel.trace is trace

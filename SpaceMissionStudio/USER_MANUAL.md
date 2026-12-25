@@ -87,7 +87,7 @@ one, and the templates that show it best:
 | Power | The solar panel and battery, flexible solar arrays | ... › **Power** | 07, 19, 27 |
 | Radio, instruments, downlink | The RF link, the data handling, comms pointing | ... › **Communications** | 19, 26 |
 | 3D model (optional) | Parts, mass properties, equipment, stowed configuration, design checks | ... › **3D model**, or **3D Model** at the top of the **Scenario** area | 28, 32, 43 |
-| Budgets | The equipment list, the system modes, the power, mass and pointing budgets | The **Budgets** area (`Ctrl+5`) | 38 |
+| Budgets | The equipment list and the mass budget, the power budget, the pointing budget, the delta-V and propellant budget | **Spacecraft model**, **Power**, **Attitude** and **Orbit** on the rail | 38 |
 | Ground stations | Where on Earth, the lowest usable elevation, the receiver | Scenario tree › **Ground stations** › its name | 19, 22 |
 | Mission sequence (optional) | Coast, burn, report, step by step | Scenario tree › **Mission sequence** | 08, 16, 23, 46 |
 | Monte Carlo (optional) | Which values vary between runs, and by how much | Scenario tree › **Monte Carlo** | 09, 25, 37, 44 |
@@ -222,7 +222,8 @@ app uses. To open it, use one of these:
 
 The files are the SPICE kernels, the gravity field, the magnetic model,
 the albedo maps and the atmosphere tables. Also the space weather, the
-Earth orientation and ITU-R P.676-13 Part 1. For each file, the window shows:
+Earth orientation, ITU-R P.676-13 Part 1 and the maps of the radiation
+belts. For each file, the window shows:
 
 - its kind, as Basilisk files it;
 - its status, a word and its icon: **Present**, **Out of date**,
@@ -237,7 +238,8 @@ This is the only place where the app downloads data:
   size. After the download, it tells what changed.
 - **Import file...** installs a file that you already have, for
   example from a USB stick. It takes space weather, Earth orientation,
-  the 433 Eros ephemeris or ITU-R P.676-13 Part 1.
+  the 433 Eros ephemeris, ITU-R P.676-13 Part 1 or the trapped electron
+  maps.
 - **Roll back...** puts back the space weather or the Earth orientation
   that the last download or import replaced.
 - **Refresh** reads the files on this computer again. No network.
@@ -467,9 +469,11 @@ top to bottom:
 | **Scenario** | Edit the scenario: its tree of pages ([chapter 5](#5-build-and-edit-a-scenario)) | `Ctrl+2` |
 | **Run** | Start a run and see the runs of the scenario ([chapter 6](#6-run-a-simulation)) | `Ctrl+3` |
 | **Results** | Read the results of a run ([chapter 7](#7-read-the-results)) | `Ctrl+4` |
-| **Budgets** | The budgets of a spacecraft, without a run ([The budgets of a spacecraft](#the-budgets-of-a-spacecraft)) | `Ctrl+5` |
-| **Attitude** | Each spacecraft's attitude, the pointing budget and the control margins ([The pointing error budget](#the-pointing-error-budget), [Control margins](#control-margins)) | `Ctrl+Shift+3` |
-| **Comms** | Communications: the radio of each spacecraft, the ground stations, the links and the link budget ([The Comms area](#the-comms-area)) | `Ctrl+Shift+5` |
+| **Model** | The spacecraft model: the 3D model, the mass and drag, the equipment list, the mass budget and the design checks ([The Spacecraft model area](#the-spacecraft-model-area)) | `Ctrl+5` |
+| **Orbit** | Each spacecraft's orbit, orbit control and propellant, its lifetime and disposal, and the orbit results ([The budgets of a spacecraft](#the-budgets-of-a-spacecraft)) | `Ctrl+Shift+2` |
+| **Attitude** | Each spacecraft's attitude: its sections of the spacecraft form, the pointing budget, the control margins, the actuator sizing and the attitude results ([The pointing error budget](#the-pointing-error-budget), [Control margins](#control-margins)) | `Ctrl+Shift+3` |
+| **Power** | Each spacecraft's power system, power modes and power budget, the energy balance of the run and the power results ([Equipment list and power budget](docs/user-manual/budgets.md)) | `Ctrl+Shift+4` |
+| **Comms** | Communications: the radio of each spacecraft, the ground stations, the links, the link budget and the margin of each link in the run ([The Comms area](#the-comms-area)) | `Ctrl+Shift+5` |
 | **Thermal** | The thermal model of each spacecraft and the thermal analysis ([Thermal analysis](#thermal-analysis)) | `Ctrl+8` |
 | **Software** | The flight software: its export and the SIL runs ([chapter 16](#16-flight-software-and-software-in-the-loop)) | `Ctrl+9` |
 | **Timeline** | The passes, eclipses, burns and mode changes of a run ([The Timeline](#the-timeline)) | `Ctrl+6` |
@@ -480,7 +484,7 @@ top to bottom:
 The last button of the rail shows the areas as icons only, or with
 their names.
 
-In this manual, a path such as **Budgets › Propellant** is an area of
+In this manual, a path such as **Orbit › Delta-V and propellant** is an area of
 the rail and its page. When the window is too short for the area
 names, the rail shows only the icons. Hold the pointer on an icon to
 see its name.
@@ -518,16 +522,9 @@ The **Results** area shows the results of a run
 | **Compare** | Your saved runs side by side. These are the runs of the open scenario, from this session and from earlier sessions. It shows a summary with the differences, the inputs that are different, the events and the plots on top of each other |
 | **Monte Carlo** | Last, when the scenario has Monte Carlo on or a batch is open ([chapter 11](#11-monte-carlo-running-many-variations-at-once)) |
 
-### The Budgets area
-
-The **Budgets** area (`Ctrl+5`) holds the budgets of a spacecraft,
-without a run. With more than one spacecraft, choose one at the top.
-Its tabs are in
-[The budgets of a spacecraft](#the-budgets-of-a-spacecraft).
-
 ### The Spacecraft model area
 
-The **Model** area (`Ctrl+Shift+1`) holds the 3D model of each
+The **Model** area (`Ctrl+5`) holds the 3D model of each
 spacecraft, and the budgets and checks that come from it. Its list has
 these pages:
 
@@ -535,9 +532,11 @@ these pages:
 |---|---|
 | **Overview** | A row for each spacecraft: the state of its 3D model, its parts, the mass and the centre of mass that the model gives, and its facets. Two columns say if the values of the spacecraft are the values of its model, and if the stowed spacecraft fits its launcher. **Open 3D model** opens the model of the spacecraft that you pick, on **Parts** |
 | **Parts** to **Use** | The 3D model editor, one page for each of its tabs ([A 3D model of the spacecraft](#a-3d-model-of-the-spacecraft)) |
+| **Mass and drag** | The **Mass and drag** section of the form of the spacecraft. An edit here is an edit of the scenario |
 | **Equipment list** | Tables of the equipment list and, in tabs below it, the power modes, the system modes and the power settings, which you edit |
 | **Mass budget** | The mass budget |
 | **Design checks** | The checks of the 3D model ([Analyses built on the 3D model](#analyses-built-on-the-3d-model)) |
+| **Results** | After a run with model analyses: the surface exposure (atomic oxygen, sun hours) and the brightness from the ground ([Analyses built on the 3D model](#analyses-built-on-the-3d-model)) |
 
 When you pick a spacecraft on one page, the other pages show it too.
 
@@ -548,14 +547,29 @@ one place. Its list has these pages:
 
 | Page | What it holds |
 |---|---|
-| **Overview** | The network (ground stations, and links by kind) and a table with a row for each spacecraft: its radio (**Downlink and data**, **Downlink**, **Data, no downlink**, **Links only** or **No radio**), the downlink frequency, rate and transmit power, the data that its instruments make, its storage and its links. **Edit radio and data** opens the RF link of the spacecraft that you chose in **Scenario › Spacecraft** |
+| **Overview** | The network (ground stations, and links by kind) and a table with a row for each spacecraft: its radio (**Downlink and data**, **Downlink**, **Data, no downlink**, **Links only** or **No radio**), the downlink frequency, rate and transmit power, the data that its instruments make, its storage and its links. **Edit radio and data** opens **Spacecraft radio and data** for the spacecraft that you chose |
 | **Ground stations** | The ground stations of the scenario, the same page as **Scenario › Ground stations**. **Add** and **Edit** open the form of the station in the Scenario area |
 | **Links** | The links between two terminals, the same page as **Scenario › Links** ([Links between two terminals](#links-between-two-terminals)) |
+| **Spacecraft radio and data** | The **Communications** section of the form of the spacecraft: the RF link, the data handling and the comms pointing |
 | **Link budget** | The downlink budget at a geometry that you choose ([The link budget at a geometry](#the-link-budget-at-a-geometry)) |
+| **Results** | **Plots** (the groups **Link** and **Data**), **Events** (the passes, downlinks and antenna obstructions on a timeline), **Link margins** and **Antenna obstruction** (from the model analyses of the run) |
 
-**Ground stations** and **Links** are the pages of the Scenario area,
-shown here. An edit on them is an edit of the scenario: **Undo** and
-the **Problems** panel work as in the Scenario area.
+**Ground stations**, **Links** and **Spacecraft radio and data** are
+pages of the Scenario area, shown here. An edit on them is an edit of
+the scenario: **Undo** and the **Problems** panel work as in the
+Scenario area.
+
+**Link margins** has a row for each RF link of the last run. These are
+the downlinks to each ground station and the links of **Links**. Each
+row gives:
+
+- the passes and the time in view,
+- the lowest and the mean margin while in view,
+- the share of that time with the link closed,
+- the largest Doppler shift and the data sent.
+
+A lowest margin below the required margin is marked. The run computes
+nothing new for it: it reads the series of the run.
 
 A spacecraft with **Data, no downlink** has data handling but no RF
 link. Its memory fills and the run sends no data. The table marks it
@@ -2449,7 +2463,12 @@ probability of a value. For a probability, use the **Statistics** tab, a
 requirement or the **Node limits** tab.
 
 The **envelope** plot of a node or a profile gives the percentiles of
-the runs at each step. These are the percentiles of the **Statistics**
+the runs at each step. An orbit batch has envelopes too. They are of
+the altitude (**altitude envelope**) and of the offsets from the mean
+of the runs (for example **along track offset envelope**). The plots of each run show at most 100 runs;
+an envelope always uses all of them.
+
+These are the percentiles of the **Statistics**
 tab: P1, P5, P50, P95 and P99 by default. P5 at a time is the value
 that 5 % of the runs were at or below then. The envelope tells what
 these runs did, not what another run will do.
@@ -2509,13 +2528,23 @@ only that the probability of failure is below 0.139. More runs make the
 bound lower. **Meets all requirements** in the **Runs** table says, for
 each run, yes, no or not evaluated.
 
+Select a requirement in the **Requirements** tab. A plot shows its
+estimate and upper bound after each case, and its allowed probability.
+
+**Add cases...** (beside **Export report...**) adds cases to an orbit batch of
+the open scenario, as `--add-cases` does. It first offers the number of
+runs that the requirements still need, if no more runs fail. **Cancel**
+stops it, and the batch stays as it was.
+
 ### Custom outcomes
 
 Under the dispersions, **Custom outcomes** lists
 outcomes of your own. Each one reduces a recorded series of a spacecraft
 (for example `rw_speeds`) to one number per run. Click **Add outcome**.
 Then set the name, the spacecraft, the series and the reduction. Set
-the column if the series has several.
+the column if the series has several. The **Series** list gives the
+series that a run records for that spacecraft; you can also type a
+name.
 
 The reductions are the
 minimum, the maximum, the mean, the final value (each of one column)
@@ -2727,10 +2756,11 @@ condition stops"). **Overview** shows the same.
 
 **Integrator and step.** The integrators:
 
-* rkf45 and rkf78 adapt their steps in each dynamics step to a
-  relative error of 1e-10. The run's provenance records this value. A
-  project configuration can change it
-  (`dynamics.integrator_relative_tolerance`).
+* rkf78 adapts its steps in each dynamics step to a relative error of
+  1e-10. The run's provenance records this value. A project
+  configuration can change it (`dynamics.integrator_relative_tolerance`).
+* rkf45 adapts its steps to a relative error of 1e-12
+  (`dynamics.rkf45_relative_tolerance`).
 * Prince-Dormand 8(7) (dp87, orbit-only runs) also adapts its steps,
   to a relative error of 1e-12
   (`dynamics.prince_dormand_relative_tolerance`). It is the integrator
@@ -2741,7 +2771,7 @@ condition stops"). **Overview** shows the same.
 With rkf78 (the default), keep the dynamics step at 60 s or less. Above
 60 s the orbit loses accuracy, and **Problems** says so. A test ran one
 day in a 7000 km orbit. The orbit was 2 cm wrong at 60 s, 11 m at 300 s
-and 8.6 km at 1800 s. rkf45 was 3.8 m wrong at 60 s and 2 cm at 10 s.
+and 8.6 km at 1800 s. rkf45 was 6 cm wrong at 60 s and 2 cm at 10 s.
 
 The limit is 600 s when every spacecraft flies a Sun-Earth
 libration-point orbit (`checks.long_step_libration_s`). Ten days on an
@@ -2750,8 +2780,8 @@ orbits keep the 60 s limit: the Moon moves too far in a long step.
 
 **Long runs: dp87.** For an orbit-only run of months or years, choose
 dp87 and a dynamics step of 300 s. **Problems** warns only above 600 s
-(`checks.long_step_prince_dormand_s`). With dp87 and rkf78 the app
-takes the eclipse and the air density at the middle of each step. Thus
+(`checks.long_step_prince_dormand_s`). With dp87, rkf78 and rkf45 the
+app takes the eclipse and the air density at the middle of each step. Thus
 a long step does not move the orbit in one direction.
 
 A test ran thirty days in a 700 km Sun-synchronous orbit with degree-8
@@ -3682,7 +3712,7 @@ With them, the app gives these analyses:
 | Where | What it does |
 |---|---|
 | **Spacecraft model › Design checks** | Checks without a run: the parts in each field of view, the torque arms and authority of the thrusters, plume impingement (geometry only), the mass budget with AIAA S-120-2006 growth allowances, and the stowed spacecraft against the launcher envelope. Its findings also show in the **Problems** panel |
-| The **3D model** page of the spacecraft, group **Model analyses** | Chooses what a run computes: the disturbance torques (drag and sunlight as Basilisk computes them, gravity gradient, residual dipole) with the momentum and the wheel and magnetorquer sizing; sensor blinding by the Sun, Earth and Moon; antenna obstruction during passes; array shading and its power; atomic oxygen and sun hours on each face; the brightness seen from the ground. After the run, they are in **Results › Model Analyses**, the plots and the **Timeline** |
+| The **3D model** page of the spacecraft, group **Model analyses** | Chooses what a run computes: the disturbance torques (drag and sunlight as Basilisk computes them, gravity gradient, residual dipole) with the momentum and the wheel and magnetorquer sizing; sensor blinding by the Sun, Earth and Moon; antenna obstruction during passes; array shading and its power; atomic oxygen and sun hours on each face; the brightness seen from the ground. After the run, they are on the **Results** pages of the **Attitude**, **Power**, **Comms** and **Model** areas, and on the **Timeline** |
 | **Orbit › Lifetime and disposal › Re-entry casualty (preliminary)** | Estimates which parts survive re-entry, and the casualty risk, with the **Population density** that you give or the default. **Save...** writes the estimate. It is a preliminary estimate, not a replacement for DAS, DRAMA or SESAM |
 
 Each number comes with its method and source
@@ -3983,18 +4013,19 @@ Templates 33 and 34 show it. See
 
 ### The budgets of a spacecraft
 
-The **Budgets** area (`Ctrl+5`) holds the budgets of a spacecraft,
-without a run ([Equipment list and power budget](docs/user-manual/budgets.md)).
-With more than one spacecraft, choose one at the top. The equipment
-list and the mass budget are in the **Model** area: **Spacecraft model ›
-Equipment list** and **Mass budget**
-([The Spacecraft model area](#the-spacecraft-model-area)). The pointing
-error budget is in the **Attitude** area.
+Each budget of a spacecraft is in the area of its subject, and needs no
+run ([Equipment list and power budget](docs/user-manual/budgets.md)).
+With more than one spacecraft, choose one at the top of the page.
 
-| Tab | What it holds |
+| Budget | Where it is |
 |---|---|
-| **Power** | The power budget for each system mode |
-| **Propellant** | The delta-V and propellant budget ([The delta-V and propellant budget](#the-delta-v-and-propellant-budget)) |
+| Equipment list and mass budget | **Spacecraft model › Equipment list** and **Mass budget** ([The Spacecraft model area](#the-spacecraft-model-area)) |
+| Power budget | **Power › Power budget**, for each system mode |
+| Pointing error budget | **Attitude › Pointing budget** ([The pointing error budget](#the-pointing-error-budget)) |
+| Delta-V and propellant | **Orbit › Delta-V and propellant** ([The delta-V and propellant budget](#the-delta-v-and-propellant-budget)) |
+
+Version 2.31.0 and earlier had a **Budgets** area for them. Its pages
+moved into these areas.
 
 ### The pointing error budget
 
@@ -4008,9 +4039,17 @@ far the spacecraft can point from its target and with what probability:
 The **Overview** of the **Attitude** area (`Ctrl+Shift+3`) shows each
 spacecraft's guidance mode, actuators, sensors and pointing budget status. **Open pointing budget**
 opens the budget of the spacecraft that you pick. **Edit attitude
-control** opens its attitude control in the **Scenario** area. **Control
+control** opens its **Attitude** page in the area. **Control
 margins** shows what the attitude gains give and the gain and delay
 margins of the loop ([Control margins](#control-margins)).
+
+The pages **Attitude**, **Sensors and actuators** and **Navigation** are
+the pages of the spacecraft form of the same names. An edit there is an
+edit of the scenario. In **Orbit only** mode, the first two pages offer
+**Switch to Full attitude**. **Actuator sizing** shows the disturbance
+torques of the last run and the momentum that they build up. It also
+sizes the wheels and torque rods for them. **Results** shows the attitude and
+sensor plots, the mode changes, and the sensor blinding of the run.
 
 It needs no run. The ideas are the public ideas of the ECSS control
 performance standard (ECSS-E-ST-60-10C), in the words of this app. Each
@@ -4245,6 +4284,50 @@ radius of the Earth. Pick a row and press `Ctrl+Shift+I` to see how its
 lifetime was computed. When you change the scenario, the sweep shows as
 not current, as the estimate does. `examples/altitude_lifetime_sweep.py`
 does the same sweep in Python.
+
+### The radiation belts
+
+**Orbit › Radiation belts** shows how many trapped protons and electrons
+the spacecraft meets along the last run. It uses the maps AP8 and AE8 of
+NASA. It is for runs around the Earth only.
+
+1. Run the mission for at least one day. An orbit meets all the
+   longitudes in about a day. A note tells you when the run is shorter.
+2. Open **Orbit › Radiation belts**. The app reads the maps along the
+   orbit. This takes some seconds.
+3. Choose the **Particle**, and the energy at **Above**.
+
+The page has three parts:
+
+- **The map** shows the flux of all the particles above the energy, at
+  the mean altitude of the run, with the ground track. In a low orbit it
+  shows the South Atlantic Anomaly.
+- **The chart** shows the same flux along the orbit. Click in it to set
+  the time cursor. The map then marks the position at that time.
+- **The table** has a row for each energy. It gives the mean and the peak
+  flux, the time with flux, and the fluence of the run and of a year.
+
+The choices at the top:
+
+- **Solar activity** is **Worst case** by default: the map with more flux
+  for each particle. You can also choose the solar minimum or maximum.
+- **Magnetic field** is **The maps' own** by default. It gives the right
+  flux in low orbits, but the South Atlantic Anomaly is where it was in
+  1960 or 1970. **The run's date** shows the anomaly where it is now, with
+  too much flux in low orbits.
+
+**Electrons need a download.** The licence of the electron maps does not
+let the app contain them. Click **Get electron maps...**. The app shows
+the source, the size and the licence, and asks. Without these maps, the
+page works for protons and says that the electrons are missing.
+
+The maps are averages, good to about a factor of 2. They have no storms
+and no solar particles. The page gives flux and fluence, not dose.
+
+**Save...** writes the record with the choices, the maps, the results
+and the provenance. On the command line, `spacemissionstudio
+radiation-belts` does the same. The method is in
+[Trapped radiation belts](docs/models/trapped-radiation.md).
 
 ## 16. Flight software and software in the loop
 

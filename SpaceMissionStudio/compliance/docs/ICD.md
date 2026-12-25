@@ -4,7 +4,7 @@ DRD: ECSS-E-ST-40C Annex E
 Document: SMS-ICD, issue 1 (draft), 2026-10-08. Remediation R14.
 
 **Status:** draft, derived from the implemented interfaces of version
-2.30.0. It has not been reviewed (H01), and no IRD exists (waived, D-11).
+2.31.0. It has not been reviewed (H01), and no IRD exists (waived, D-11).
 The change record below lists the interface changes of each release.
 `CHANGELOG.md` lists every change of each release.
 
@@ -49,6 +49,7 @@ list, RD5 the command list (section 2).
 | 2.28.0 | No interface change. The scenario file stays at `schema_version` 10, and no field is added. The templates use existing fields only; template 48 is new, and templates 23, 26, 35 and 36 fill the existing thermal section. The `budgets` section stays at its own version 3, the batch summary at format 1, `trace.json` and `pipeline.json` at their formats, and the project file's manifest at version 1. The commands, their options and the API are as in 2.27.0. `schema/field_usage.json`, a file that the app reads, lists template 48 and the albedo fields. |
 | 2.29.0 | The scenario file stays at `schema_version` 10. A spacecraft's `thermal` section moves to its own version 5 (RD1, decisions TW-01 and TM-01): version 2 adds the optional `margins`, 3 a case's `epoch_utc`, `beta_extreme`, `beta_target_deg` and `attitude`, 4 the optional `radiation`, and 5 a node's optional `mesh`. A model is saved at the lowest version that holds what it uses, and every earlier version opens; 2.28.0 and older open only version 1, and the meshed templates 33, 34 and 48 are at version 5. The 3D model adds the optional `groups` and a part's `group`, written only when set, and imports STL, glTF 2.0 and (with the optional reader) STEP files (5.3.11.4, 5.3.11.5). Adds `model --export-gltf`, `thermal --element-size` (with `--generate`, which now meshes) and `sil --trace-dir DIR` (RD5). `thermal.json` adds `results.worst_case`, each case's `flight`, `model.beta_year_deg` and `studies`; the thermal exports add `thermal_worst_case.csv` and, for a meshed case, `thermal_<case>_elements.csv` and `thermal_<case>_element_temperature.csv`. New files: the build record `build.json` (`fil.build`, format 1, ICD-09) and the SIL run record (ICD-10). The `sil --report` JSON keeps its keys (`jitter_s` stays the standard deviation). The `budgets` section stays at its own version 3, the batch summary at format 1, `trace.json` and `pipeline.json` at their formats, and the project file's manifest at version 1. |
 | 2.30.0 | Moves the scenario file to `schema_version` 14 (5.3.1.2, RD1): 11 adds a solar array's optional `drive`, `drive_max_rate_deg_s` and `drive_initial_angle_deg` (decisions SAD-1 to SAD-7); 12 the optional `links` between two terminals (XL-1); 13 a spacecraft's optional `attitude_timeline` for `fsw_mode` `attitudeTimeline` (AT-1 to AT-8); 14 an orbit's `type` `libration_point` with six `libration_*` fields (LP-1 to LP-14). Each migration only sets the version, so every older file opens; a file of version 11 or newer does not open in 2.29.0 or earlier. A spacecraft's `thermal` section moves to its own version 6, which adds `mesh.element_type`, `mesh.face_sizes_m` and `generation`, each written only when used, so a version 5 model saves byte for byte as before (MW-01). A run records `link.<name>.*` series for each link, `<sc>.attitude_timeline.entry`, `.primary_error_deg`, `.secondary_error_deg` and `.degenerate`, each array's drive angle and angle to the Sun, and `<name>.libration.position_R` with the distance from the point. A reaction wheel's actuator params take `U_s` [kg·m] and `U_d` [kg·m²], used with `RWModel` `JitterSimple`. Adds the commands `wheel-jitter` and `control-margins` (with `--gains-only`) and `model-analyses --wheel-margin`; `model_analyses.json` adds `disturbances.sizing` (RD5). Template 32's run adds the `<spacecraft>.blinding.*` series of its star tracker; templates 49 and 50 are new. The `budgets` section stays at its own version 3, the batch summary at format 1, `trace.json` and `pipeline.json` at their formats, and the project file's manifest at version 1. |
+| 2.31.0 | Moves the scenario file to `schema_version` 16 (5.3.1.2, RD1): 15 adds a spacecraft's optional `control_design`, the bandwidth, damping ratio and inertia axis that its attitude gains were worked out from (decisions GD-1 to GD-6); 16 adds the `sim_settings.integrator` value `dp87`, for orbit-only runs (LRI-1 to LRI-6). Each migration only sets the version, so every older file opens; a file of version 15 or newer does not open in 2.30.0 or earlier. With `rkf78`, `rkf45` and `dp87` the eclipse, the air density and the wind come from the state at mid-step. Thus the values of such runs can differ from 2.30.0's, and their sunlight, density and power series are stamped half a step before their step (MSE-1 to MSE-4, `docs/changes.md`). `control_margins.json` adds `design` for a spacecraft with one. An orbit batch's result set adds the altitude and offset `_envelope` series (MC-54). Results › Plots › Export all adds a CSV that names its frame for a plot shown in another frame (TR-R4-17 to TR-R4-19). The configuration adds `dynamics.prince_dormand_relative_tolerance`, `dynamics.prince_dormand_absolute_tolerance` and `checks.long_step_prince_dormand_s`. The `thermal` section stays at its own version 6, the `budgets` section at 3, the batch summary at format 1, `trace.json` and `pipeline.json` at their formats, and the project file's manifest at version 1. |
 
 ## 1 Introduction (E.2.1<1>)
 
@@ -148,7 +149,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 16 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 17 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -187,7 +188,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 16,
+  "schema_version": 17,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -209,7 +210,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 
 ##### 5.3.1.2 Versioning
 
-The scenario file's `schema_version` is currently 15.
+The scenario file's `schema_version` is currently 17.
 `schema/migrations.py` upgrades older files on load.
 
 | `schema_version` | Adds | Does not open in |
@@ -226,6 +227,7 @@ The scenario file's `schema_version` is currently 15.
 | 14 | An orbit's `type` `libration_point` with `libration_system` (`sun_earth` or `earth_moon`), `libration_point` (`L1` or `L2`), `libration_family` (`halo` or `lyapunov`), `libration_branch` (`north` or `south`), `libration_amplitude_km` [km] and `libration_phase_deg` [deg]: a halo or planar Lyapunov orbit near a collinear libration point; written only for that type | 2.29.0 or earlier |
 | 15 | A spacecraft's optional `control_design`: the bandwidth `natural_frequency_hz` [Hz], the `damping_ratio` [-] and the `inertia_axis` (`largest`, `mean` or `smallest` moment of inertia) that its attitude gains `control_params` `K` and `P` were worked out from (K = 4 I w_n^2, P = 2 zeta I w_n). The run applies `K` and `P`, which a file with a design must hold; written only when set (decision GD-1) | 2.30.0 or earlier |
 | 16 | The `sim_settings.integrator` value `dp87`: the Prince-Dormand 8(7) embedded Runge-Kutta integrator (Basilisk's `svIntegratorAdaptiveRungeKutta` with 13 stages), for `simulation_mode` `orbit_only` only; with it the eclipse model and the atmosphere read the spacecraft state at mid-step (decisions LRI-1 to LRI-6) | 2.30.0 or earlier |
+| 17 | A spacecraft's 3D model's optional `joints`: hinges, each with `name`, the `parts` and `groups` it turns, a hinge line (`origin_b_m` [m], `axis_b` [-]), `angle_deg` [deg] (the deployed model's), `stowed_angle_deg` [deg] (the stowed one's, when set), the limits `min_deg` and `max_deg` [deg] and the `solar_array` it is; written only when set (decisions ART-1 to ART-9) | 2.31.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 3.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1 or 2
@@ -318,10 +320,10 @@ CLI's parser. The commands are:
 | Group | Commands |
 |---|---|
 | Scenario and runs | `validate`, `run`, `pipeline`, `runs`, `compare`, `assumptions`, `reproduce`, `monte-carlo`, `history`, `project` |
-| Analyses | `lifetime`, `budget`, `link-budget`, `budgets`, `wheel-jitter`, `model-analyses`, `thermal`, `reentry`, `plan`, `spaceweather-resolve` |
+| Analyses | `lifetime`, `budget`, `link-budget`, `budgets`, `wheel-jitter`, `model-analyses`, `thermal`, `reentry`, `radiation-belts`, `plan`, `spaceweather-resolve` |
 | 3D model | `model`, `check-design` |
 | Design | `generate-constellation`, `generate-phasing-formation`, `generate-roe-formation` |
-| Reference data | `kernels-status`, `earth-orientation` (status, `--fetch`, `--import`, `--rollback`), `small-bodies`, `gaseous-attenuation`, `spaceweather-download` |
+| Reference data | `kernels-status`, `earth-orientation` (status, `--fetch`, `--import`, `--rollback`), `small-bodies`, `gaseous-attenuation`, `radiation-maps` (status, `--fetch`, `--import`), `spaceweather-download` |
 | Exchange | `ccsds-validate`, `ccsds-export`, `ccsds-import`, `idm-info`, `idm-import` |
 | Flight software | `export-fsw`, `fsw-status`, `sil`, `control-margins` |
 | Network and plugins | `network`, `plugins` |
