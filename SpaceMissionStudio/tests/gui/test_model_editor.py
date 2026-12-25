@@ -41,11 +41,12 @@ def _editor(qtbot, model=None, base_dir=None):
 
 def test_adding_shapes_builds_the_model_and_the_view(qtbot):
     """Adding a prism (an octagon) and a panel gives two parts with their
-    default sizes and masses; the result shows their total mass, and the
+    default sizes; given masses, the result shows their total mass, and the
     3D view has one mesh per part plus the axes and the center of mass."""
     dialog = _editor(qtbot)
     bus = dialog.add_part("prism")
-    dialog.add_part("panel")
+    bus.mass_kg = 80.0  # [kg] new parts start at 0 kg (review ME-14)
+    dialog.add_part("panel").mass_kg = 6.0  # [kg]
     dialog.recompute_now()
     assert bus.sides == 8
     assert [p.name for p in dialog.model().parts] == ["prism", "panel"]
@@ -75,6 +76,23 @@ def test_editing_the_form_changes_the_selected_part(qtbot):
     assert part.mass_kg == 42.0 and part.excluded_faces == ["-z"]
     opacities = {t.name: t.opacity for t in dialog.view.figure.data if t.type == "mesh3d"}
     assert opacities == {"box": pytest.approx(0.35), "box 2": 1.0}
+
+
+def test_a_new_part_starts_without_mass_and_says_so(qtbot):
+    """A new shape adds no mass until the user gives it one (review ME-14):
+    0 kg, "needs a mass" on its row, and the row loses the words once the
+    form gives it a mass."""
+    dialog = _editor(qtbot)
+    for shape in ("box", "prism", "cylinder", "cone", "sphere", "panel"):
+        assert dialog.add_part(shape).mass_kg == 0.0
+    dialog.recompute_now()
+    assert dialog.mass_summary.text().startswith("No mass yet")
+    assert dialog.parts_list.currentItem().text().endswith("needs a mass")
+    dialog.part_widgets["mass_kg"].setValue(6.0)
+    assert dialog.parts_list.currentItem().text() == "panel  (panel)"
+    dialog.part_widgets["counts_toward_mass"].setChecked(False)
+    dialog.part_widgets["mass_kg"].setValue(0.0)
+    assert dialog.parts_list.currentItem().text() == "panel  (panel)"
 
 
 def test_duplicate_delete_and_rename(qtbot):

@@ -338,6 +338,7 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
                      "attitude": (flown.attitude if flown is not None and flown.attitude else sc.fsw_mode) or "",
                      "beta_min_deg": float(np.min(env.beta_deg)), "beta_max_deg": float(np.max(env.beta_deg))}
     solved.radiation = ray_record
+    solved.sunlight, solved.period_s = (env.time_s, env.illumination), float(env.period_s)
     return solved
 
 
