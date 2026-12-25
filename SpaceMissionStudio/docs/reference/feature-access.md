@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 225 |
+| OK | 227 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 244 |
+| All | 246 |
 
 The audit fixed these items:
 
@@ -306,6 +306,7 @@ targets from a CSV or GeoJSON file.
 | A run comparison as JSON | File › Export run comparison... (`file.export_comparison`); **Results › Compare** › Export JSON...; Exports › All exports › Run comparison | [§7](../../USER_MANUAL.md#compare-runs) | `tests/gui/test_cli_features_gui.py::test_compare_export_writes_what_compare_out_writes` | OK |
 | A project file (.smsproj): the scenarios of a folder, their files and histories, the last runs on request | File › Export project... (`file.export_project`) | [Send or receive a project](../user-manual/project-file.md#export-a-project) | `tests/gui/test_project_file_gui.py::test_export_project_writes_the_file_project_export_writes` | OK |
 | Read a project file into a folder, with its report | File › Import project... (`file.import_project`) | [Send or receive a project](../user-manual/project-file.md#import-a-project) | `tests/gui/test_project_file_gui.py::test_import_project_reads_the_file_and_shows_its_report_as_a_note_list` | OK |
+| Show a CCSDS OEM, and an AEM for its attitude, as a run without simulating | File › Open ephemeris as run... (`file.open_ephemeris`) | [Orbit files](../user-manual/orbit-files.md#show-an-ephemeris-as-a-run) | `tests/gui/test_open_ephemeris_gui.py::test_an_ephemeris_opens_as_a_run_of_an_unsaved_scenario` | OK |
 | Run a reproduction bundle again and compare | File › Reproduce a bundle... (`file.reproduce_bundle`); **Exports** › Reproduce a bundle...; the report and both runs in **Results › Compare** | [§9](../../USER_MANUAL.md#reproduce-a-bundle) | `tests/gui/test_cli_features_gui.py::test_reproduce_a_bundle_prints_reproduces_lines_and_compares_the_runs` | OK |
 
 ## Settings
@@ -415,6 +416,7 @@ result in another way. No command is CLI only (FA-15).
 | `generate-phasing-formation` | `--out` `--chief` `--follower-name` `--template-spacecraft` `--radial-km` `--along-track-km` `--cross-track-km` `--reconfiguration-interval-days` `--tolerance-fraction` `--restore-tolerance-fraction` `--correction-window-days` `--max-drift-days` `--max-delta-semi-major-axis-km` `--station-keeping-target-altitude-km` `--station-keeping-deadband-km` `--thrust-n` `--isp-s` `--propellant-kg` `--eclipse-sunlit-threshold` `--min-on-time-s` `--eccentricity-neutral-burns` `--control-law` | Tools › Scenario › Generate phasing formation...: each option in the dialog | `tests/gui/test_phasing_formation_dialog.py` | OK |
 | `generate-roe-formation` | `--out` `--chief` `--follower-name` `--template-spacecraft` `--roe` `--safe` `--control-law` | Tools › Scenario › Generate ROE formation...: each option in the dialog | `tests/gui/test_roe_formation_dialog.py` | OK |
 | `gui` | none | the app itself | `tests/gui/test_app.py` | OK |
+| `snapshot` | `--at` `--out-dir` `--camera` `--size` `--allow-scripts` | Results › 3D View › Show › Export frames... (numbered PNG files over a span) | `tests/gui/test_mission_view.py::test_snapshot_writes_stills_at_the_times_asked` | OK |
 
 Some flags are for scripts only. The rows above name them:
 
