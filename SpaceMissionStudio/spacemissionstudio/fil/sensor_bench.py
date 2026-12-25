@@ -314,4 +314,3 @@ class _Recorder:
 
     def series(self) -> dict[str, np.ndarray]:
         return {name: values[:self.count].copy() for name, values in self.data.items()}
-

@@ -111,7 +111,7 @@ def test_fil_test_flies_the_closed_loop_case_with_a_build_for_each_wheel(home, t
     assert (out_dir / "cases" / "RW-12.csv").is_file()
 
 
-def test_sil_flies_the_attitude_program_with_the_wheel_firmware(home, tmp_path, capsys):
+def test_sil_flies_the_attitude_program_with_the_wheel_firmware(home, tmp_path, capsys, monkeypatch):
     """sil --wheel-firmware (slice FIL-19, owner answer Q4) builds the project for its wheel and flies the exported
     flight software and the firmware in one run."""
     pytest.importorskip("Basilisk")
@@ -124,7 +124,8 @@ def test_sil_flies_the_attitude_program_with_the_wheel_firmware(home, tmp_path, 
     data = json.loads(path.read_text(encoding="utf-8"))
     data["sim_settings"]["duration_days"] = 2.0 / 86400.0
     path.write_text(json.dumps(data, indent=1), encoding="utf-8")
-    export = tmp_path / "export"
+    export = (home if sys.platform == "win32" else tmp_path) / "export"
+    monkeypatch.setattr("spacemissionstudio.fil.export_build.data_dir", lambda: home / "x")  # short on Windows (FB-11)
     export_flight_software(load_scenario(path), "sat-1", export, steps=10)
     built = build_export(export, find_compilers(chosen="").selected)
     assert built.succeeded, built.error

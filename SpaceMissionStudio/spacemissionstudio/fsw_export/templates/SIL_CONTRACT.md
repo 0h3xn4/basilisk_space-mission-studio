@@ -209,4 +209,3 @@ rule of version 1 stays, with three changes:
 In the generated harness, a variable port has `variable` 1 in its
 `FswPort` row. Its `write` gets a uint32 length and then the port's size
 in bytes, zeros after the payload. Its `read` fills the same layout.
-

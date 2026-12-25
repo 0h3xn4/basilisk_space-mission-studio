@@ -180,7 +180,7 @@ def test_a_firmware_for_another_wheel_ends_the_case_with_the_reason(firmware, tm
     assert "names its device 'rw-2'" in result.error
 
 
-def test_the_attitude_program_and_the_wheel_firmware_fly_in_one_run(firmware, compiler, tmp_path):
+def test_the_attitude_program_and_the_wheel_firmware_fly_in_one_run(firmware, compiler, tmp_path, monkeypatch):
     """Owner answer Q4: the exported attitude flight software, as a SIL program, and the wheel firmware on all four
     wheels fly together. The program steps at the scenario's 0.1 s, each wheel at 10 ms, and its commands reach the
     wheels at each program step."""
@@ -192,6 +192,9 @@ def test_the_attitude_program_and_the_wheel_firmware_fly_in_one_run(firmware, co
 
     scenario = _scenario(0.1)
     export = (Path(tempfile.mkdtemp(prefix="smsx")) if _WINDOWS else tmp_path) / "export"
+    if _WINDOWS:  # the export's build folder, short: cl.exe opens no path over 260 characters (FB-11)
+        builds = Path(tempfile.mkdtemp(prefix="smsb"))
+        monkeypatch.setattr("spacemissionstudio.fil.export_build.data_dir", lambda: builds)
     export_flight_software(scenario, "sat-1", export, steps=10)
     built = build_export(export, compiler)
     assert built.succeeded, built.error

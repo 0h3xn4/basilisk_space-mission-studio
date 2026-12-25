@@ -25,6 +25,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -54,7 +55,8 @@ def test_the_floating_point_calls_are_told_from_the_others():
     assert float_calls(names) == names[:12]
 
 
-@pytest.mark.skipif(shutil.which("cc") is None, reason="needs the host's C compiler")
+@pytest.mark.skipif(not sys.platform.startswith("linux") or shutil.which("cc") is None,
+                    reason="needs the host's C compiler writing ELF objects (Linux)")
 def test_the_undefined_names_are_read_from_the_symbol_table(tmp_path):
     """The functions an object calls but does not define come from its
     symbol table; the functions it defines are not among them."""

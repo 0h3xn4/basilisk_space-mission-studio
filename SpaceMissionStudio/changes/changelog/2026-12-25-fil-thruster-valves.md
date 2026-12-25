@@ -10,4 +10,3 @@
   check a pulse train's impulse and on-times under the minimum or over
   the period. They also check steady firing, a lost command and a bus
   drop, and THR-09 to THR-11 stick a valve or flip a bit.
-
