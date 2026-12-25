@@ -134,7 +134,7 @@ def test_the_page_says_when_there_is_nothing_to_show(qtbot, page):
         page.empty.button.click()
     page.set_run(_scenario("mars barycenter"), _run())
     assert "No belts for this run" in page.empty.text() and not page.empty.button.isVisible()
-    page._on_computed(None, "TrappedRadiationError: the reason")
+    page.worker.finished.emit(None, "TrappedRadiationError: the reason")
     assert "the reason" in page.empty.text() and "Error" not in page.empty.text()
     page.set_run(None, None)
     assert "No run yet" in page.empty.text() and page.empty.button.isVisible()

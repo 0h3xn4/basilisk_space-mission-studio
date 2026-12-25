@@ -44,7 +44,9 @@
 - **RAD-8. A map is read as NASA's routines TRARA1 and TRARA2 read it**,
   checked against a direct transcription of the routines. `L` comes from a
   traced field line and Hilton's fit. The worked example of `radbelt` comes
-  out 10 % lower. The difference is not fully explained; the flux there
-  changes by about 15 % for 1 % of `L`. The test permits 12 %.
+  out 10 % lower, because of the definition of `B0`. `radbelt` takes the
+  least field on the traced line. The app takes `M / L^3`, as TRARA1 on
+  NASA's archive tape does. With the `B0` of `radbelt` the app gives its number within
+  1.2 % (`test_the_flux_of_nasas_own_example`).
 - **RAD-9. Flux and fluence only, no dose.** A dose needs the shielding
   and a transport model. `limitations.md` says so.

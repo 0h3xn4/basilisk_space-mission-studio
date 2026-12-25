@@ -47,7 +47,7 @@ linearly in the log flux. Below 1 particle/(cm^2 s) the flux is 0.
 ``tests/test_radiation_belts.py`` checks this against a transcription of
 the routines.
 
-B0 is the field at the equator of the shell, M / L^3 with the M the maps
+B0 is the field at the equator of the shell, M / L^3 (TRARA1) with the M the maps
 were made with (:data:`MAP_MOMENT_GAUSS`).
 
 Numpy only: no Basilisk, no Qt.

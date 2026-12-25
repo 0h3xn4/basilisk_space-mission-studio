@@ -141,18 +141,43 @@ def test_no_flux_outside_the_belt():
     assert np.all(flux == 0.0)
 
 
+def _least_field(field, point: np.ndarray) -> float:
+    """[G] The least field on the line through ``point`` [Earth radii]: small Runge-Kutta 4 steps towards it."""
+    def along(x: np.ndarray) -> np.ndarray:
+        b = field(x[None, :])[0]
+        return b / np.linalg.norm(b)
+
+    def strength(x: np.ndarray) -> float:
+        return float(np.linalg.norm(field(x[None, :])[0]))
+
+    h = 0.005 if strength(point + 0.005 * along(point)) < strength(point) else -0.005  # [Earth radii]
+    x, least = point, strength(point)
+    while True:
+        k1 = along(x)
+        k2 = along(x + 0.5 * h * k1)
+        k3 = along(x + 0.5 * h * k2)
+        x = x + h / 6.0 * (k1 + 2.0 * k2 + 2.0 * k3 + along(x + h * k3))
+        if strength(x) >= least:
+            return least
+        least = strength(x)
+
+
 def test_the_flux_of_nasas_own_example():
     """The example of NASA's package radbelt (its README): protons above 20
     MeV, solar maximum, 45 deg W, 30 deg S, 500 km, 2021-03-01, in the
-    field of the date, 2642.5 /cm^2/s. The map is steep there (the flux
-    goes with about the 15th power of L), and the two field-line traces
-    differ: ours is within 12 % of it."""
+    field of the date, 2642.5 /cm^2/s. NASA's code takes B0 as the least
+    field on the traced line: with that B0 ours agrees within 2 %. The app
+    takes B0 = M / L^3, as the maps do, which gives 10 % less here."""
     r = geodesy.geodetic_to_pcpf(np.radians(-30.0), np.radians(-45.0), 500e3) / 1e3
+    point = r / magnetic_shell.REFERENCE_RADIUS_KM
     field = magnetic_shell.InternalField.igrf(magnetic_shell.decimal_year("2021-03-01"))
     moment = field.dipole_moment_gauss
-    strength, l_shell = magnetic_shell.magnetic_shell(field, r[None, :] / magnetic_shell.REFERENCE_RADIUS_KM, moment)
-    flux = belts.load("ap8max").flux(strength * l_shell ** 3 / moment, l_shell, [20.0])[0, 0]
-    assert flux == pytest.approx(2642.50268555, rel=0.12)
+    strength, l_shell = magnetic_shell.magnetic_shell(field, point[None, :], moment)
+    belt = belts.load("ap8max")
+    of_nasas_code = belt.flux(strength / _least_field(field, point), l_shell, [20.0])[0, 0]
+    assert of_nasas_code == pytest.approx(2642.50268555, rel=0.02)
+    of_the_maps = belt.flux(strength * l_shell ** 3 / moment, l_shell, [20.0])[0, 0]
+    assert of_the_maps / of_nasas_code == pytest.approx(0.90, abs=0.03)
 
 
 # -- AE8: a fake package on a fake server --------------------------------------------------------------

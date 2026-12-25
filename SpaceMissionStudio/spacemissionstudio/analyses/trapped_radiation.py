@@ -197,7 +197,8 @@ class _Shells:
         year = info.field_year if of_map else self._year
         if year not in self._known:
             field_model = magnetic_shell.InternalField.igrf(year)
-            # The map's own moment with its own field; a consistent B0 of the date otherwise (NASA's radbelt does so).
+            # B0 = M / L^3, as the maps: with the map's own moment in its own field, with the date's otherwise. (NASA's
+            # radbelt takes the least field on the traced line: about 10 % more flux in the South Atlantic Anomaly.)
             moment = radiation_belts.MAP_MOMENT_GAUSS if of_map else field_model.dipole_moment_gauss
             strength, l_shell = magnetic_shell.magnetic_shell(field_model, self._points, moment)
             finite = np.isfinite(l_shell)

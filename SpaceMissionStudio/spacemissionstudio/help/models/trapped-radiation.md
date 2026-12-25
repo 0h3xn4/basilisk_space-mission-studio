@@ -114,12 +114,21 @@ group.
 | The two AP8 maps against those in NASA's package `radbelt` | The same, value for value |
 | The field code against NOAA's test values of the World Magnetic Model 2025 | 0.01 nT |
 | `L` in a dipole field, where it is known | 0.1 % |
-| The worked example in the documentation of `radbelt` (protons above 20 MeV over the South Atlantic at 500 km) | 10 % lower |
+| The worked example in the documentation of `radbelt` (protons above 20 MeV over the South Atlantic at 500 km), with the `B0` of that package | 0.3 % to 1.2 % |
+| The same example, with the `B0` of the app | 10 % lower |
 
-The last difference is not fully explained. In a low orbit, the flux
-changes very fast with `L`: near that point, 1 % of `L` changes it by
-about 15 %. So a small difference in the two `L` codes can give it. It is
-small beside the accuracy of the maps.
+**The 10 % comes from the definition of `B0`.** The app uses `M / L^3`, as
+TRARA1 in NASA's archive does. NASA's package `radbelt` uses the smallest field on the real field
+line. In a dipole field, the two are the same. In the real field at that
+point, they differ by 0.9 %, and the flux changes very fast with `B/B0`.
+With the `B0` of the package, the app gives the result of the package.
+
+The epoch, the degree of the field, the step of the trace and the energy
+unit do not explain the difference.
+
+At other points of the South Atlantic Anomaly at 500 km, the app gives 2 %
+to 15 % less than with the `B0` of the package. At 1500 km, the two agree
+to 2 %. This is small beside the accuracy of the maps.
 
 The tests are `tests/test_radiation_belts.py`,
 `tests/test_magnetic_shell.py` and `tests/test_trapped_radiation.py`.
