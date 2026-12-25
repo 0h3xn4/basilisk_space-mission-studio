@@ -1047,6 +1047,9 @@ writing check does not read the table.
 | Run > Run | Ctrl+R | - |
 | Run > Cancel run | Esc | - |
 | Run > Run this case | Ctrl+Shift+R | - |
+| Run > Continue | F5 | - |
+| Run > Pause | F6 | - |
+| Run > Step | F10 | - |
 | Run > Clear time cursor | Alt+Backspace | - |
 | View > Inspector | Ctrl+I | - |
 | View > Problems | Ctrl+J | - |
