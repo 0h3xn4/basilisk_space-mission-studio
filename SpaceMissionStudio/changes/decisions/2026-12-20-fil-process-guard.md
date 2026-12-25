@@ -42,3 +42,6 @@ header `fsw_guard.h`.
   exit statuses get words: `SIGXCPU` and the Job Object's
   `ERROR_NOT_ENOUGH_QUOTA` (0x718), both "processor time limit
   exceeded".
+
+  Windows can also end such a program with `STATUS_QUOTA_EXCEEDED`
+  (0xC0000044), so that status gets the same words (seen on CI).

@@ -165,8 +165,10 @@ _WINDOWS_STATUS = {0xC0000005: "access violation", 0xC00000FD: "stack overflow",
                    0xC0000096: "privileged instruction", 0x80000003: "breakpoint",
                    0xC0000135: "a DLL was not found", 0xC0000139: "an entry point was not found in a DLL",
                    0xC000013A: "stopped by Ctrl+C", 0xC0000017: "out of memory",
-                   # ERROR_NOT_ENOUGH_QUOTA: the exit status of a process past its Job Object's time limit (FIL-07)
-                   0x00000718: "processor time limit exceeded (the Job Object's limit)"}
+                   # ERROR_NOT_ENOUGH_QUOTA or STATUS_QUOTA_EXCEEDED: the exit status of a process past its
+                   # Job Object's time limit (FIL-07); Windows gives either one
+                   0x00000718: "processor time limit exceeded (the Job Object's limit)",
+                   0xC0000044: "processor time limit exceeded (the Job Object's limit)"}
 
 
 def describe_exit_status(code: int | None, platform: str = sys.platform) -> str:

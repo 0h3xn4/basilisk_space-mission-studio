@@ -291,7 +291,8 @@ class DispersionSpec:
         _require(self.kind in DISPERSION_KINDS,
                  f"{where}: kind {self.kind!r} must be one of {', '.join(DISPERSION_KINDS)}")
         if self.kind == "normal":
-            _require(_number(self.std_deviation) and self.std_deviation > 0.0,
+            sigma = self.std_deviation
+            _require(sigma is not None and _number(sigma) and sigma > 0.0,
                      f"{where}: a normal spread needs std_deviation above 0")
             _require(self.bounds is None, f"{where}: a normal spread has no bounds")
         else:

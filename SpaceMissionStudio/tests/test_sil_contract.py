@@ -619,6 +619,7 @@ def test_debug_mode_waits_for_a_slow_answer_until_told_to_stop():
     (3221225477, "win32", "access violation (0xC0000005)"),
     (-1073741819, "win32", "access violation (0xC0000005)"),
     (3221225725, "win32", "stack overflow (0xC00000FD)"),
+    (0xC0000044, "win32", "processor time limit exceeded (the Job Object's limit) (0xC0000044)"),
     (3, "win32", "status 3"),
     (None, "linux", ""),
 ])
