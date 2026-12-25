@@ -14,9 +14,11 @@
 - **Built:** the run record gives a faceted spacecraft 1368 W/m² and
   says where it comes from (`environment_models.BASILISK_FACET_SRP_FLUX_W_M2`).
   `tests/test_srp_flux.py` measures all three models.
-- **Not changed: any run result.** Scaling the facet areas of the SRP
-  by 1361/1368 would make a faceted run push with 1361 W/m². Measured:
-  template 21 moves 1 cm in a day, template 26 9 cm in two days. Every
-  faceted golden file would change.
-  That choice is the coordinator's and Burki's; until then the run
-  keeps Basilisk's own value.
+- **Options for the result.** A: keep Basilisk's 1368 W/m² for a faceted
+  run, and say so. B: scale the SRP's facet areas by 1361/1368, so every
+  run uses 1361 W/m². Measured for B: template 21 moves 1.1 cm in a day,
+  template 26 8.5 cm in two days. SRP torques drop 0.5 %, and the golden
+  files of the 16 templates with SRP facets change.
+- **Chosen: A** (the coordinator, 2026-12-25). It is Basilisk's own
+  model and the effect is small. No run result changes. B stays open for
+  Burki to choose later.
