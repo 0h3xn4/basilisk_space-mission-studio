@@ -111,7 +111,8 @@ def spec(project, scenario_path: str | Path | None, capture) -> BuildSpec:
 
 def build_attitude(scenario, project, scenario_path: str | Path | None, compiler, *,
                    expect: dict[str, str] | None = None, root: Path | None = None, capture=None,
-                   progress: Callable[[str, float], None] | None = None) -> BuildResult:
+                   progress: Callable[[str, float], None] | None = None,
+                   cancelled: Callable[[], bool] | None = None) -> BuildResult:
     """Build the project's ``fsw_adapter_host`` (``capture``: the ports, or
     None to capture them now). With ``expect``, the build stops before it
     compiles when the snapshot's sources differ from it."""
@@ -119,4 +120,4 @@ def build_attitude(scenario, project, scenario_path: str | Path | None, compiler
     if capture is None:
         capture = ports(scenario, project.spacecraft)
     return build(spec(project, scenario_path, capture), compiler, root or builds_root(project, scenario_path),
-                 progress=progress, expected_sources=expect)
+                 progress=progress, cancelled=cancelled, expected_sources=expect)

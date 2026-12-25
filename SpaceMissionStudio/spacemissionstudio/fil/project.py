@@ -179,20 +179,24 @@ def expected_sources(path: str | Path) -> dict[str, str]:
 
 def build_project(where: Target, scenario_path: str | Path | None, interface, compiler, *,
                   expect: dict[str, str] | None = None, root: Path | None = None,
-                  progress: Callable[[str, float], None] | None = None) -> BuildResult:
+                  progress: Callable[[str, float], None] | None = None,
+                  cancelled: Callable[[], bool] | None = None) -> BuildResult:
     """Build the firmware of ``where``. With ``expect``, the build stops
     before it compiles when the snapshot's sources differ from it
     (:class:`.build.BuildError`)."""
     spec = build_spec(where, scenario_path, interface)
     return build(spec, compiler, root or builds_root(where.project, scenario_path), progress=progress,
-                 expected_sources=expect)
+                 cancelled=cancelled, expected_sources=expect)
 
 
 def run_project(where: Target, program: Path, interface, *, case_ids: Sequence[str] = (), seed: int = 0,
-                run_root: Path | None = None, on_case: Callable | None = None) -> list:
+                run_root: Path | None = None, on_case: Callable | None = None,
+                cancelled: Callable[[], bool] | None = None) -> list:
     """Run the project's bench cases on ``where`` (each case its own
     program run) and judge them; the interface's standard cases when the
-    project has none (decision FC-4). ``case_ids`` keeps only those."""
+    project has none (decision FC-4). ``case_ids`` keeps only those.
+    ``cancelled`` is asked before each case: the cases run so far are
+    returned."""
     from .cases import run_case, wheel_limits
     from .library import standard_cases
 
@@ -208,6 +212,8 @@ def run_project(where: Target, program: Path, interface, *, case_ids: Sequence[s
     drive = project.drive_parameters()
     results = []
     for case in cases:
+        if cancelled is not None and cancelled():
+            break
         result = run_case(case, program, interface, where.wheel, where.device, where.rate_ns, drive,
                           wheel_index=where.wheel_index, seed=seed, run_dir=run_root / case.id)
         results.append(result)

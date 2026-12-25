@@ -60,9 +60,9 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 225 |
+| OK | 228 |
 | Fixed | 19 |
-| Backlog | 3 |
+| Backlog | 0 |
 | CLI only | 0 |
 | All | 247 |
 
@@ -85,10 +85,9 @@ their path in the app (decisions FA-11 to FA-14):
 - `link-budget`: **Comms › Link budget** (**Tools › Link budget at a geometry...**);
 - `reproduce`: **Exports › Reproduce a bundle...**.
 
-"Backlog" has three rows: `fil build`, `fil test` and `fil report`
-(FIL-21). Their path in the app is the Firmware tab, slice FIL-09.
-`pipeline` (TR-R2-12) has its page in the app, **Run › Pipeline**
-(TR-R2-13 to TR-R2-17).
+"Backlog" has no rows. `pipeline` (TR-R2-12) has its page in the app,
+**Run › Pipeline** (TR-R2-13 to TR-R2-17). `fil build`, `fil test` and
+`fil report` (FIL-21) have **Software › Firmware** (FIL-09).
 
 `project export` and
 `project import` (PROJ-03) got **File › Export project...** and **Import project...** with the
@@ -410,9 +409,9 @@ result in another way. No command is CLI only (FA-15).
 | `idm-import` | `--spacecraft` `--configuration` `--stowed-configuration` `--body-element` `--apply-facets` `--origin` `--devices` `--bus-load` `--solar-panels` `--property-map` `--battery` `--budgets` `--out` | 3D Model... › Import IDM-CIC model...: each option in the dialog | `tests/gui/test_idm_import_dialog.py` | OK |
 | `export-fsw` | `--spacecraft` `--out` `--steps` `--overwrite` `--record` | **Software › Projects** › Export... (recorded in the scenario) | `tests/gui/test_fsw_workbench_widget.py` | OK |
 | `fsw-status` | none | **Software › Projects**: each card's status (up to date, stale) | `tests/gui/test_fsw_workbench_widget.py` | OK |
-| `fil build` | `--project` `--device` `--compiler` `--expect-sources` | none yet: the Firmware tab's Build (Ctrl+B) comes with slice FIL-09 | `tests/test_cli_fil.py` | Backlog: FIL-09, the Firmware tab |
-| `fil test` | `--project` `--device` `--compiler` `--expect-sources` `--case` `--seed` `--out` | none yet: the Firmware tab's Run Tests and Export Evidence... come with slices FIL-09 and FIL-18's GUI part | `tests/test_cli_fil.py` | Backlog: FIL-09, the Firmware tab |
-| `fil report` | `--html` | none yet: the Firmware tab's Report tab comes with slice FIL-09 | `tests/test_cli_fil.py` | Backlog: FIL-09, the Firmware tab |
+| `fil build` | `--project` `--device` `--compiler` `--expect-sources` | **Software › Firmware** › Build (Ctrl+B there; the palette's Build firmware): the project picked in the list (`--project`), on its first wheel (`--device`), with the compiler of Settings › Firmware (`--compiler`); `--expect-sources` is the command line's alone, for scripted checks | `tests/gui/test_firmware_page.py`, `tests/test_cli_fil.py` | OK |
+| `fil test` | `--project` `--device` `--compiler` `--expect-sources` `--case` `--seed` `--out` | **Software › Firmware** › Tests › Run Tests (Ctrl+Shift+B there; the palette's Run firmware tests): every case of the project with seed 0 (`--case`, `--seed` are the command line's alone); Report › Export Evidence... (`--out`) | `tests/gui/test_firmware_page.py`, `tests/test_cli_fil.py` | OK |
+| `fil report` | `--html` | **Software › Firmware** › Report › Open Report... (a saved `fil_report.json`); Export Evidence... writes its HTML page (`--html`) | `tests/gui/test_firmware_page.py`, `tests/test_cli_fil.py` | OK |
 | `sil` | `--spacecraft` `--binary` `--transport` `--deadline-ms` `--step-timeout` `--handshake-timeout` `--report` `--residuals-csv` `--max-error` `--debug` `--wrapper` `--trace-dir` | Run Mode › SIL; **Run › Run** (spacecraft, program, options); Software › SIL runs › Save report...; **Run › Run** › Debug mode and Start through (`--debug`, `--wrapper`); Software › SIL runs › Program output › Replay Offline (each run is recorded: `--trace-dir`) | `tests/gui/test_sil_widgets.py` | OK |
 | `spaceweather-resolve` | none | **Scenario › Environment**: the file the run reads, its days, the data file and the notes (Tools › Space-weather file of the run) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
 | `spaceweather-download` | `--dataset` | Tools › Reference Data... › Download... › Space weather (the full file) | `tests/test_spaceweather.py` | OK |
@@ -466,7 +465,7 @@ reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 | `momentum_dumping`, `magnetic_momentum_management` | The tick works, but the validation ties each to the actuators: no template lets the tick alone validate | OK |
 | `kind` of a thermal conductor, `source` of a dissipation, `parts` of a node | The cell offers the values, but each change needs a second cell first | OK |
 | `locked[]` of the operations section (8 fields) | A plan product: Run › Plan locks and unlocks (decision FA-19) | OK |
-| `firmware` and each field of its `projects` (schema 17): among them `plant`, `last_build` (`program_sha256`), `source` (`c_standard`, `defines`, `exclude`, `extra_flags`, `include_dirs`, `warnings_as_errors`) and `cases` (`between_runs`, `initial_speed`, `initial_speed_scale`, `criteria` with `metric` and `comparator`, `profile` with `start_value` and `phase_deg`) | The Firmware tab comes in a later slice; until then the scenario file holds the projects | Backlog: FIL-09, the Firmware tab |
+| `firmware` and each field of its `projects` (schema 17): among them `plant`, `last_build`, `source` (`defines`, `extra_flags`, `include_dirs`, `warnings_as_errors`) and `cases` (`between_runs`, `initial_speed`, `initial_speed_scale`, `profile` with `start_value` and `phase_deg`) | **Software › Firmware** shows each project, its source settings and its cases (slice FIL-09); until the wizard you edit them in the scenario file | Backlog: FIL-10, the wizard |
 | `navigation_error.*_step_*`, `*_bound_*` | Only for the names check of `tests/test_feature_access.py`: the Navigation error group makes its fields from the channel list, so the names are not in the code. The strict test changes each one | OK |
 
 ## What the tests check

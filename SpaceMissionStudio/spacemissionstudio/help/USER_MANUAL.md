@@ -4171,11 +4171,12 @@ does the same sweep in Python.
 ### Exporting the flight software
 
 The **Software** area on the navigation rail (`Ctrl+9`) holds the
-flight software. Its list at the left has two pages:
+flight software. Its list at the left has three pages:
 
 | Page | What it holds |
 |---|---|
 | **Projects** | A card for each spacecraft: the export of its flight software and its state |
+| **Firmware** | The scenario's firmware projects: their files, builds, test cases and reports |
 | **SIL runs** | The SIL runs of this session, newest first, and the comparison of the run that you pick |
 
 The **Projects** page writes
