@@ -409,7 +409,7 @@ category, or choose the template that you need:
 | Maneuvers and Mission Sequence | 08, 16, 46 | Mission Sequences: an impulsive burn, a Lambert transfer; assignments, a loop, a check and a script block |
 | Attitude and control | 06, 07, 41, 15, 10, 11, 17, 12, 13, 14, 47, 21 | Attitude control, ideal and with real hardware; velocity pointing with a magnetometer and navigation errors; pointing at the Moon; gravity-gradient torque; thrusters for pointing and the propellant they use; unloading wheels with thrusters or torque rods; finding the Sun with sun sensors; sensor faults; surface torques from a facet model |
 | Power, communications and data | 19, 26, 49 | Power and a radio link working together; data from instrument to ground; links through a relay, with Doppler |
-| Spacecraft model, thermal and budgets | 28, 43, 32, 38, 27, 20, 33, 34, 48 | A 3D model and the mass properties from its parts; cylinders, spheres and an imported mesh; equipment mounted, with fields of view, a plume and the mass budget checked; an equipment list with the power, mass, pointing and propellant budgets; flexible wings swinging in a turn; sensor and wheel-motor temperatures; a thermal model in hot, cold and safe-mode cases; flexible arrays in the thermal model; a detailed 39-node thermal model with begin- and end-of-life cases |
+| Spacecraft model, thermal and budgets | 28, 43, 32, 38, 27, 51, 20, 33, 34, 48 | A 3D model and the mass properties from its parts; cylinders, spheres and an imported mesh; equipment mounted, with fields of view, a plume and the mass budget checked; an equipment list with the power, mass, pointing and propellant budgets; flexible wings swinging in a turn; wings on Sun-tracking drives, one with two axes and end stops; sensor and wheel-motor temperatures; a thermal model in hot, cold and safe-mode cases; flexible arrays in the thermal model; a detailed 39-node thermal model with begin- and end-of-life cases |
 | Operations planning | 35, 36 | A week of planned operations: targets, passes and calibrations scheduled against the battery, the memory and a contact budget, flown and checked in the simulation; three spacecraft sharing two stations |
 | Uncertainty (Monte Carlo) | 09, 25, 37, 44 | Monte Carlo batches: mass, orbit insertion, drag; requirements, statistics and sensitivity; attitude, inertia, body rate, SRP and density |
 | Deep space and navigation | 50, 30, 31 | A halo orbit around the Sun-Earth L2 point and why it needs station keeping; estimating an orbit around Mars from camera images of the planet; flying around asteroid Eros with its shape's gravity and navigating from its landmarks |
@@ -3019,6 +3019,10 @@ swings, and its motion pushes back on the attitude.
 | Drive | **fixed** (the default) or **Sun tracking**: see "Sun-tracking arrays" below |
 | Drive max rate | The fastest the drive turns, in deg/s (0.5 by default) |
 | Drive initial angle | The drive's angle at the start, about "Extends toward" (right hand); a fixed array is held turned by it |
+| Min stop, Max stop | In deg, within 180: a Sun-tracking drive turns only between them; both empty for none |
+| Elevation limit | Two axes only: the farthest the drive tips the array about its hinge line, in deg (60 by default) |
+| Initial elevation | Two axes only: the tip at the start, in deg |
+| Drive power | What the drive draws from the battery while it tracks the Sun, in W |
 
 * **Dry mass includes the arrays.** The hub gets the remaining mass.
   Set the inertia of the spacecraft to that of the hub alone. The
@@ -3075,13 +3079,35 @@ the array, follow the turned panel. Long runs carry the drive angle from
 segment to segment. The 3D view shows the model as built: its parts do
 not turn with the drive (or bend with the hinge).
 
+**End stops.** A drive with end stops turns only between them. Of the
+angles that face the Sun best, it heads for the one between the stops;
+when none is between them, it goes to the stop nearer that angle and
+waits there. It never turns across the gap outside the stops, so it may
+go the long way round. Without end stops it turns without end (a slip
+ring).
+
+**Two axes.** Set **Drive** to **Sun tracking (two axes)** to add a
+second axis at the root of the array. It tips the array about its hinge
+line. The cells can then face the Sun even when the Sun is far from
+across the first axis. The tip stays within **Elevation limit** and
+turns no faster than **Drive max rate**. The panel flexes about the
+tip: the run records the tip as `<sc>.solar_array.<array>.drive_elevation`,
+and `.deflection` is then the flexing about the tip.
+
+**Drive power.** With a power budget, a Sun-tracking drive with a
+**Drive power** draws that power from the battery all the run long.
+
+Template 51 shows a one-axis drive and a two-axis drive with end stops
+side by side.
+
 Sun-tracking arrays need `sun` in the third bodies of the gravity, and
 files that use a drive need SpaceMissionStudio 2.30.0 or later (schema
-version 11).
+version 11). End stops, two axes and drive power need schema version
+20.
 
 Not modelled: more than one mode for each panel, twist, and panels that
-deploy during the run. Nor are two-axis drives, end stops, and the
-drive's own power draw.
+deploy during the run. Nor are hard stops that the panel can strike, or
+a drive power that changes as it steps.
 
 ### Attitude timeline
 

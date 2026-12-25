@@ -344,6 +344,24 @@ def flexible_wings(sc):
     return m
 
 
+def tracking_wings(sc):
+    """Template 51's 300 kg satellite: template 27's hub held in the orbit
+    frame, its two wings (2.4 x 1.0 m) hinged at the +-z faces, along the
+    orbit normal, with their cells up (+x) at drive angle 0 (decision
+    SAD-7: the parts do not turn with the drives)."""
+    m = _model(sc, drag_coeff=_FACET_CD)
+    for array, side in zip(sc.solar_arrays, ("+", "-")):
+        m.wings(array.span_m, array.width_m, deploy="z", normal="+x", panels=1, root_gap_m=0.0, counts=False,
+                sides=(side,), names=(array.name, array.name), mass_kg=array.mass_kg)
+    m.body_cells("+x", sc.power.panel_area_m2)
+    m.sun_sensor("css-1", (1.0, 0.0, 0.0), at=m.on_face("+x", (0.45, 0.45)))
+    m.star_tracker("-y", offset=(-0.3, 0.4), boresight=(0.0, -0.6, 0.8))
+    m.patch("-x", 0.2, offset=(0.3, 0.3))
+    x, y, z = m.size_m
+    _flight_detail(m, sc, boom_face="+y", boom_offset=(0.25 * x, -0.25 * z))
+    return m
+
+
 def roe_sat(sc):
     """Template 29's 150 kg satellites (a 1.2 x 1.2 x 1.5 m bus): two wings,
     an electric thruster on -x and an inter-satellite patch on +x."""
@@ -455,6 +473,7 @@ BUILDERS = {
     "47": {"*": fault_microsat},
     "49": {"relay-geo": t03, "*": lambda sc: microsat(sc)},
     "50": {"*": leo_classic},
+    "51": {"*": tracking_wings},
 }
 
 # Templates whose run must keep the spacecraft's own flat-plate (cannonball)

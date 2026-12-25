@@ -531,6 +531,18 @@ def _no_thermal(scenario) -> None:
     scenario.spacecraft[0].thermal = None
 
 
+def _tracking_arrays(scenario) -> None:
+    """Template 27's arrays on drives: the first Sun tracking between end
+    stops and drawing power, the second on two axes, so the stops, the
+    elevation fields and the drive power (decisions SAD-8 to SAD-10) are
+    values a cell can change."""
+    first, second = scenario.spacecraft[0].solar_arrays[:2]
+    first.drive, first.drive_min_angle_deg, first.drive_max_angle_deg = "sun_tracking", -170.0, 170.0
+    first.drive_power_w = 5.0
+    second.drive, second.drive_elevation_limit_deg, second.drive_initial_elevation_deg = \
+        "sun_tracking_two_axis", 45.0, 5.0
+
+
 def _no_pointing_budget(scenario) -> None:
     """The budgets section without its pointing budget, so Add pointing budget makes one."""
     scenario.spacecraft[0].budgets.pointing = None
@@ -610,7 +622,7 @@ PAGES: dict[str, tuple] = {
           "CommsPointingConfig")),
     "spacecraft_26": ("editor", "26", ("spacecraft 0",), _no_thermal,
          ("DataHandlingConfig.instruments",)),
-    "spacecraft_27": ("editor", "27", ("spacecraft 0",), None,
+    "spacecraft_27": ("editor", "27", ("spacecraft 0",), _tracking_arrays,
          ("SpacecraftConfig.solar_arrays", "SolarArrayConfig")),
     "spacecraft_32": ("editor", "32", ("spacecraft 0",), _observer,
          ("ModelAnalysesConfig.antenna_obstruction", "ModelAnalysesConfig.array_shading",

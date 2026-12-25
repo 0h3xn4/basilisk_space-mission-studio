@@ -62,7 +62,7 @@ from .. import constants
 from ..config import registry
 from ..durations import duration_text
 from ..schema.epochs import parse_epoch_utc
-from ..schema.scenario import INTEGRATOR_TOLERANCE_PARAMETERS, preset_records
+from ..schema.scenario import INTEGRATOR_TOLERANCE_PARAMETERS, SUN_TRACKING_DRIVES, preset_records
 from . import earth_orientation, landmarks, opnav, small_bodies
 from .orbit_design import sun_synchronous_inclination_deg
 from .roe import min_radial_normal_separation
@@ -494,14 +494,31 @@ def _solar_array_section(scenario) -> ExplanationSection | None:
         fastest_hz = max(a.first_mode_hz for a in sc.solar_arrays)  # [Hz] hub fixed; free, it is higher
         if fastest_hz > 0.5 / sample_s:
             badges.append(Badge(f"{sc.name}: samples every {sample_s:g} s alias the flexing", "warning"))
-        tracking = [a for a in sc.solar_arrays if a.drive == "sun_tracking"]  # schema 11 (engine.array_drive)
+        tracking = [a for a in sc.solar_arrays if a.drive in SUN_TRACKING_DRIVES]  # engine.array_drive
         if tracking:
             slowest = min(a.drive_max_rate_deg_s for a in tracking)  # [deg/s]
             notes.append(f"{sc.name}: {len(tracking)} array{'s' if len(tracking) > 1 else ''} tracking the Sun, "
-                         f"drives up to {slowest:g} deg/s")
-    if any(a.drive == "sun_tracking" for sc in with_arrays for a in sc.solar_arrays):
+                         f"drives up to {slowest:g} deg/s" + _drive_options(tracking))
+    if any(a.drive in SUN_TRACKING_DRIVES for sc in with_arrays for a in sc.solar_arrays):
         badges.insert(1, Badge("Sun-tracking arrays", "accent"))
     return ExplanationSection(title="Flexible solar arrays", badges=badges, notes=notes)
+
+
+def _drive_options(tracking: list) -> str:
+    """The end stops, second axes and drive power of the Sun-tracking
+    arrays ``tracking`` (SAD-8 to SAD-10), as text after a comma; "" with
+    none of them."""
+    parts = []
+    two_axis = sum(1 for a in tracking if a.drive == "sun_tracking_two_axis")
+    if two_axis:
+        parts.append(f"{two_axis} with two axes")
+    stopped = sum(1 for a in tracking if a.has_end_stops)
+    if stopped:
+        parts.append(f"{stopped} with end stops")
+    power_w = sum(a.drive_power_w for a in tracking)  # [W]
+    if power_w > 0.0:
+        parts.append(f"drives draw {power_w:g} W")
+    return "".join(f", {part}" for part in parts)
 
 
 def _data_handling_section(scenario) -> ExplanationSection | None:

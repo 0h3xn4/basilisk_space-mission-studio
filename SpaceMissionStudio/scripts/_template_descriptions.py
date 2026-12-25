@@ -930,4 +930,21 @@ Try changing:
 - Point L1: the same halo on the Sun side of the Earth (period 177.7 days), as unstable.
 - Family Planar Lyapunov: an orbit in the ecliptic, 300,000 km along x from L2.
 - Amplitude, up to 1.35 million km: the period falls from 180 days at small heights to 173 days.""",
+    "51": """\
+A 300 kg satellite held in the orbit frame, its two wings along the orbit normal, each on a solar array drive. \
+wing-1 turns about one axis on a slip ring and draws 5 W. wing-2 turns about two axes, between end stops at \
++-170 deg. 2.4 hours.
+
+What to look at:
+- track-sat.solar_array.wing-1.sun_angle: 17 deg once turned, the Sun's angle to the orbit plane, which one axis \
+cannot take out.
+- wing-2.sun_angle: 0 deg. Its second axis tips the wing by up to 18 deg (wing-2.drive_elevation).
+- wing-2.drive_angle: at 38 min, in eclipse, it reaches its +170 deg stop, then turns back the long way.
+- wing-2 faces the Sun again at 51 min, before the eclipse ends at 58 min. At 2.3 hours it reaches the stop \
+again, in sunlight.
+- Over the run, wing-2 makes 1365 Wh and wing-1 1306 Wh. Both wings flex by less than 0.4 deg.
+
+Try changing:
+- wing-2's end stops to -180 and 180 deg: it still turns back once an orbit, as the stops never let it cross.
+- wing-2's elevation limit to 10 deg: it then stays 7 deg off the Sun.""",
 }

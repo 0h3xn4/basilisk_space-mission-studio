@@ -197,14 +197,19 @@ def _carry_array_state(array, effector) -> None:
     """One solar array's hinge deflection and rate, and its drive angle
     when it has a drive (engine.array_drive), at the end of a segment as
     the next segment's initial values."""
+    tip = tip_rate = 0.0  # [rad], [rad/s] a two-axis drive's tip (SAD-9): the flexing is counted from it
     if hasattr(effector, "spinningBodyOutMsgs"):  # an array with a drive: a spinning body
         state = effector.spinningBodyOutMsgs[1].read()
         drive = float(effector.spinningBodyOutMsgs[0].read().theta)  # [rad]
         array.drive_initial_angle_deg = math.degrees(math.remainder(drive, 2.0 * math.pi))  # [deg]
+        if array.drive == "sun_tracking_two_axis" and effector.spinningBodyRefInMsgs[1].isLinked():
+            reference = effector.spinningBodyRefInMsgs[1]()
+            tip, tip_rate = float(reference.theta), float(reference.thetaDot)
+            array.drive_initial_elevation_deg = math.degrees(tip)  # [deg]
     else:
         state = effector.hingedRigidBodyOutMsg.read()
-    array.initial_deflection_deg = math.degrees(float(state.theta))  # [deg]
-    array.initial_rate_deg_s = math.degrees(float(state.thetaDot))  # [deg/s]
+    array.initial_deflection_deg = math.degrees(float(state.theta) - tip)  # [deg]
+    array.initial_rate_deg_s = math.degrees(float(state.thetaDot) - tip_rate)  # [deg/s]
 
 
 _CUMULATIVE_SUFFIXES = (".delta_v", ".data_generated", ".data_downlinked", ".data_lost", ".data_volume")

@@ -3313,6 +3313,73 @@ def build_50_sun_earth_l2_halo_orbit() -> Scenario:
     )
 
 
+def _hill_frame_start(orbit: OrbitIC) -> tuple[list[float], list[float]]:
+    """``(sigma_BN, omega_BN_B)`` [-], [rad/s] of a body held in the orbit
+    (Hill) frame at the epoch: x up, z along the orbit normal, turning at
+    the orbit's rate about z, rounded to six digits."""
+    import numpy as np
+    from Basilisk.utilities import RigidBodyKinematics as rbk
+
+    from spacemissionstudio.constants import EARTH_GM_M3_S2
+    from spacemissionstudio.engine.initial_orbit import orbit_ic_to_rv
+
+    r_n, v_n = (np.asarray(v, dtype=float) for v in orbit_ic_to_rv(EARTH_GM_M3_S2, orbit))
+    x = r_n / np.linalg.norm(r_n)
+    h = np.cross(r_n, v_n)
+    z = h / np.linalg.norm(h)
+    sigma = rbk.C2MRP(np.vstack([x, np.cross(z, x), z]))
+    rate = float(np.linalg.norm(h)) / float(r_n @ r_n)  # [rad/s]
+    return [round(float(v), 6) for v in sigma], [0.0, 0.0, round(rate, 9)]
+
+
+def build_51_sun_tracking_solar_arrays() -> Scenario:
+    # Template 27's 300 kg satellite held in the orbit frame (hillPoint:
+    # +x up, +z along the orbit normal), its two wings deployed along +-z,
+    # so the drive axis is the orbit normal, as on most Earth-pointing
+    # satellites (decisions SAD-1 to SAD-10). wing-1 is a one-axis drive on
+    # a slip ring that draws 5 W; wing-2 is a two-axis drive with end
+    # stops, which also takes out the beta angle.
+    from spacemissionstudio.engine.spacecraft_templates import SPACECRAFT_TEMPLATES
+
+    preset = next(t for t in SPACECRAFT_TEMPLATES if t.name == "Small satellite (300 kg)")
+    spacecraft = preset.build(with_model=False)  # its 3D model: _template_models
+    spacecraft.navigation_error = None  # the true attitude, as template 27
+    spacecraft.name = "track-sat"
+    spacecraft.orbit = _starter_orbit()
+    spacecraft.fsw_mode = "hillPoint"
+    # Start in the orbit frame, turning with it, so the run shows the drives
+    # rather than an acquisition slew that would swing the wings.
+    spacecraft.sigma_bn_init, spacecraft.omega_bn_b_init_rad_s = _hill_frame_start(spacecraft.orbit)
+    span_m, width_m = _WING_SIZE_M
+    half_z = _SMALLSAT_SIZE_M[2] / 2.0  # [m] the +-z faces
+    common = dict(mass_kg=_WING_MASS_KG, span_m=span_m, width_m=width_m, normal_b=[1.0, 0.0, 0.0],  # cells up
+                  first_mode_hz=_WING_FIRST_MODE_HZ, damping_ratio=_WING_DAMPING_RATIO)
+    spacecraft.solar_arrays = [
+        SolarArrayConfig(name="wing-1", hinge_position_b=[0.0, 0.0, half_z], deploy_direction_b=[0.0, 0.0, 1.0],
+                         drive="sun_tracking", drive_power_w=5.0, **common),  # [m], [-], [W]
+        SolarArrayConfig(name="wing-2", hinge_position_b=[0.0, 0.0, -half_z], deploy_direction_b=[0.0, 0.0, -1.0],
+                         drive="sun_tracking_two_axis", drive_min_angle_deg=-170.0, drive_max_angle_deg=170.0,
+                         drive_elevation_limit_deg=45.0, **common),  # [m], [-], [deg]
+    ]
+    hub_mass_kg = _SMALLSAT_MASS_KG - 2 * _WING_MASS_KG  # [kg]
+    spacecraft.inertia_kg_m2 = _box_inertia(hub_mass_kg, _SMALLSAT_SIZE_M)
+    spacecraft.power.panel_area_m2 = 0.5  # [m^2] body cells on the +z face; the wings carry the rest
+    spacecraft.power.panel_normal_b = [1.0, 0.0, 0.0]  # [-] up, as the wings at drive angle 0
+    spacecraft.facets = box_facets(_SMALLSAT_SIZE_M, spacecraft.power.panel_area_m2,
+                                   spacecraft.power.panel_normal_b, drag_coeff=OPERATIONS_DRAG_COEFF)
+    return Scenario(
+        name="51 - Sun-tracking solar arrays",
+        description=DESCRIPTIONS["51"],
+        epoch_utc=_STARTER_EPOCH_UTC,
+        simulation_mode="full_attitude",
+        gravity=GravityConfig(central_body="earth", central_body_degree=_DETAILED_GRAVITY_DEGREE,
+                              third_body_perturbers=["sun", "moon"]),
+        sim_settings=SimSettings(duration_days=_FLEX_DURATION_DAYS, dynamics_task_rate_s=0.5, integrator="rkf78"),
+        space_weather=_real_space_weather(),
+        spacecraft=[spacecraft],
+    )
+
+
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     _save(build_01_two_body_circular_orbit(), "01_two_body_circular_orbit.json")
@@ -3367,6 +3434,7 @@ def main() -> None:
     _save(build_48_eo_detailed_thermal(), "48_eo_detailed_thermal.json")
     _save(build_49_relay_crosslinks_and_doppler(), "49_relay_crosslinks_and_doppler.json")
     _save(build_50_sun_earth_l2_halo_orbit(), "50_sun_earth_l2_halo_orbit.json")
+    _save(build_51_sun_tracking_solar_arrays(), "51_sun_tracking_solar_arrays.json")
 
 
 if __name__ == "__main__":

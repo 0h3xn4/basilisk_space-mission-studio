@@ -222,7 +222,8 @@ def albedo_map_path(central_body: str):
 
 
 def _deflections(result, sc_name: str, facets, t: np.ndarray, warnings: list) -> dict:
-    """Each flexible array's recorded hinge deflection [rad] on ``t``."""
+    """Each flexible array's recorded hinge deflection [rad] on ``t``,
+    with a two-axis drive's recorded tip added (decision SAD-9)."""
     found = {}
     for name in sorted({f.array for f in facets if f.array}):
         series = result.series.get(f"{sc_name}.solar_array.{name}.deflection")
@@ -231,6 +232,10 @@ def _deflections(result, sc_name: str, facets, t: np.ndarray, warnings: list) ->
                             "deflection")
             continue
         found[name] = np.interp(t, np.asarray(series.time_s, float), np.asarray(series.data, float).reshape(-1))
+        tip = result.series.get(f"{sc_name}.solar_array.{name}.drive_elevation")
+        if tip is not None:
+            found[name] = found[name] + np.interp(t, np.asarray(tip.time_s, float),
+                                                  np.asarray(tip.data, float).reshape(-1))
     return found
 
 

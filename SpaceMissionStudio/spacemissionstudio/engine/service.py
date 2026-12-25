@@ -3995,15 +3995,24 @@ class SimulationService:
         self._add_mission_results(result, name, handle)
 
     def _add_solar_array_results(self, result: ResultSet, name: str, arrays) -> None:
-        """Each flexible array's deflection and power, and each driven array's drive angle and Sun angle."""
-        for array_name, recorder, power_recorder in zip(arrays.names, arrays.state_recorders,
-                                                        arrays.power_recorders):
+        """Each flexible array's deflection and power, and each driven array's drive angle and Sun angle;
+        a two-axis drive's tip, the flexing then counted from it (SAD-9)."""
+        for array_name, recorder, power_recorder, elevation_recorder in zip(
+                arrays.names, arrays.state_recorders, arrays.power_recorders, arrays.elevation_recorders):
             prefix = f"{name}.solar_array.{array_name}"
             array_t_s = recorder.times() * macros.NANO2SEC
-            result.add(TimeSeries(f"{prefix}.deflection", array_t_s, ("deflection",),
-                                   np.asarray(recorder.theta, dtype=float), units="rad"))
-            result.add(TimeSeries(f"{prefix}.deflection_rate", array_t_s, ("deflection_rate",),
-                                   np.asarray(recorder.thetaDot, dtype=float), units="rad/s"))
+            theta = np.asarray(recorder.theta, dtype=float)
+            theta_dot = np.asarray(recorder.thetaDot, dtype=float)
+            if elevation_recorder is not None:
+                tip_t_s = elevation_recorder.times() * macros.NANO2SEC
+                tip = np.interp(array_t_s, tip_t_s, np.asarray(elevation_recorder.theta, dtype=float))
+                tip_rate = np.interp(array_t_s, tip_t_s, np.asarray(elevation_recorder.thetaDot, dtype=float))
+                result.add(TimeSeries(f"{prefix}.drive_elevation", array_t_s, ("drive_elevation",), tip,
+                                       units="rad"))
+                theta, theta_dot = theta - tip, theta_dot - tip_rate
+            result.add(TimeSeries(f"{prefix}.deflection", array_t_s, ("deflection",), theta, units="rad"))
+            result.add(TimeSeries(f"{prefix}.deflection_rate", array_t_s, ("deflection_rate",), theta_dot,
+                                   units="rad/s"))
             if power_recorder is not None:  # the panel runs before the spacecraft (SIM-06)
                 power_t_s, kept = self._state_times(power_recorder.times())
                 result.add(TimeSeries(f"{prefix}.power", power_t_s, ("power",),

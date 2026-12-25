@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `18` |  |
+| `schema_version` | int | `20` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -890,6 +890,11 @@ A deployed solar array that flexes: a rigid flat panel on a torsional spring-dam
 | `drive` | str | `'fixed'` | one of SOLAR_ARRAY_DRIVES: "fixed", or "sun_tracking" (turned toward the Sun) |
 | `drive_max_rate_deg_s` | float | `0.5` | [deg/s] the drive's fastest turn |
 | `drive_initial_angle_deg` | float | `0.0` | [deg] the drive's angle at the start, about deploy_direction_b |
+| `drive_min_angle_deg` | float / None | `None` | [deg] end stop, with drive_max_angle_deg; None: none (a slip ring) |
+| `drive_max_angle_deg` | float / None | `None` | [deg] end stop, with drive_min_angle_deg |
+| `drive_elevation_limit_deg` | float | `60.0` | [deg] two-axis: the farthest it tips |
+| `drive_initial_elevation_deg` | float | `0.0` | [deg] two-axis: the tip at the start, about the hinge line |
+| `drive_power_w` | float | `0.0` | [W] drawn from the battery while the drive tracks |
 
 ## SourcedValue
 

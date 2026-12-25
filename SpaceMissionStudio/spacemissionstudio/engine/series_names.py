@@ -41,10 +41,13 @@ _ELEMENTS = ("semi_major_axis", "eccentricity", "inclination", "raan", "arg_peri
 
 def _array_drive_series(name: str, array) -> list[str]:
     """A solar array's drive series (schema 11, engine.array_drive): its
-    angle with a drive, and its Sun angle when it tracks the Sun."""
+    angle with a drive, its Sun angle when it tracks the Sun, and its tip
+    with two axes (SAD-9)."""
     names = [f"{name}.solar_array.{array.name}.drive_angle"] if array.has_drive else []
-    if array.drive == "sun_tracking":
+    if array.drive in ("sun_tracking", "sun_tracking_two_axis"):
         names.append(f"{name}.solar_array.{array.name}.sun_angle")
+    if array.drive == "sun_tracking_two_axis":
+        names.append(f"{name}.solar_array.{array.name}.drive_elevation")
     return names
 
 

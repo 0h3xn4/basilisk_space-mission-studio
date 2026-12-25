@@ -34,6 +34,26 @@ A run's results do not change.
 - Checked with `tests/test_wheel_jitter.py` (the low-frequency limit
   equals the rigid spacecraft's swing to 1e-4).
 
+## 2026-12-25: schema version 20, end stops, two-axis drives and drive power for solar arrays (follow-up FU-SAD, decisions SAD-8 to SAD-10)
+
+**No number changes for an existing scenario.** Schema version 20 adds
+five optional fields to a solar array, each written only when set:
+`drive_min_angle_deg`, `drive_max_angle_deg`,
+`drive_elevation_limit_deg`, `drive_initial_elevation_deg` and
+`drive_power_w`, and the drive `sun_tracking_two_axis`. No template sets
+them; an array without them is built as before.
+
+- The templates change only on their `schema_version` line, which
+  changes each template's saved text and `scenario_sha256`
+  (`tests/data/scenario_hashes.json` is recorded again, 100 values).
+- For a two-axis array, `deflection` is the flexing about the drive's
+  tip (`drive_elevation`), not the panel's whole angle about its hinge.
+- Checked with `tests/test_array_drive.py` (end stops hold a drive at
+  +-20 deg where the best angle is 156 deg; two axes take the Sun angle
+  from 64 deg to under 0.05 deg; a 6 W drive takes 1.44 Wh from the
+  battery in 864 s), `tests/test_scenario_hashes.py` and the golden
+  outputs (unchanged).
+
 ## 2026-12-25: schema version 19, body-fixed antennas and store-and-forward on links (follow-up FU-XL, decisions XL-7, XL-8)
 
 **No number changes for an existing scenario.** Schema version 19 adds

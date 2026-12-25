@@ -222,8 +222,10 @@ ANOMALY_TYPES = ("true", "mean")
 # on magnetic torque rods that simply never fire).
 # How a solar array is held about its deploy direction (``SolarArrayConfig.drive``): "fixed" at
 # ``drive_initial_angle_deg`` (0 by default: as configured), or "sun_tracking", turned by a solar array drive
-# toward the Sun at no more than ``drive_max_rate_deg_s`` (engine.array_drive, decision SAD-1).
-SOLAR_ARRAY_DRIVES = ("fixed", "sun_tracking")
+# toward the Sun at no more than ``drive_max_rate_deg_s`` (engine.array_drive, decision SAD-1), or
+# "sun_tracking_two_axis", turned about the deploy direction and tipped about the hinge line (decision SAD-9).
+SOLAR_ARRAY_DRIVES = ("fixed", "sun_tracking", "sun_tracking_two_axis")
+SUN_TRACKING_DRIVES = ("sun_tracking", "sun_tracking_two_axis")
 SUPPORTED_SENSOR_KINDS = ("star_tracker", "imu", "coarse_sun_sensor", "magnetometer", "thermal")
 SUPPORTED_ACTUATOR_KINDS = ("reaction_wheel", "thruster", "magnetic_torque_rod")
 
@@ -944,6 +946,7 @@ class DataHandlingConfig:
 
 
 DEFAULT_DRIVE_MAX_RATE_DEG_S = 0.5  # [deg/s] SolarArrayConfig.drive_max_rate_deg_s (decision SAD-3)
+DEFAULT_DRIVE_ELEVATION_LIMIT_DEG = 60.0  # [deg] SolarArrayConfig.drive_elevation_limit_deg (decision SAD-9)
 
 
 @dataclass
@@ -977,6 +980,16 @@ class SolarArrayConfig:
     hand): a "fixed" array with a non-zero angle is held turned by it.
     With "fixed" and angle 0 (the defaults) the array is as before, and
     none of the three fields is written to the file.
+
+    A Sun-tracking drive can have end stops (``drive_min_angle_deg`` and
+    ``drive_max_angle_deg``, both or neither, decision SAD-8): it then
+    turns only between them, and goes the way round that stays between
+    them. "sun_tracking_two_axis" (decision SAD-9) also tips the array
+    about its hinge line, within ``drive_elevation_limit_deg`` of the
+    unturned panel, from ``drive_initial_elevation_deg``; the panel still
+    flexes about that line. ``drive_power_w`` is what the drive's motor
+    and electronics draw from the battery while it tracks (decision
+    SAD-10). Each of these is written only when set.
     """
 
     name: str
@@ -994,6 +1007,11 @@ class SolarArrayConfig:
     drive: str = "fixed"  # one of SOLAR_ARRAY_DRIVES: "fixed", or "sun_tracking" (turned toward the Sun)
     drive_max_rate_deg_s: float = DEFAULT_DRIVE_MAX_RATE_DEG_S  # [deg/s] the drive's fastest turn
     drive_initial_angle_deg: float = 0.0  # [deg] the drive's angle at the start, about deploy_direction_b
+    drive_min_angle_deg: float | None = None  # [deg] end stop, with drive_max_angle_deg; None: none (a slip ring)
+    drive_max_angle_deg: float | None = None  # [deg] end stop, with drive_min_angle_deg
+    drive_elevation_limit_deg: float = DEFAULT_DRIVE_ELEVATION_LIMIT_DEG  # [deg] two-axis: the farthest it tips
+    drive_initial_elevation_deg: float = 0.0  # [deg] two-axis: the tip at the start, about the hinge line
+    drive_power_w: float = 0.0  # [W] drawn from the battery while the drive tracks
 
     def validate(self, spacecraft_name: str) -> None:
         label = f"{spacecraft_name}: solar array {self.name!r}"
@@ -1028,6 +1046,38 @@ class SolarArrayConfig:
                   "slowly; check for a units mixup")
         _require(_is_finite_number(self.drive_initial_angle_deg) and abs(self.drive_initial_angle_deg) <= 360.0,
                   f"{label}: drive_initial_angle_deg must be a finite number within 360 deg")
+        self._validate_drive_options(label)
+
+    def _validate_drive_options(self, label: str) -> None:
+        """End stops, the second axis and the drive's power (SAD-8 to SAD-10)."""
+        tracking = self.drive in SUN_TRACKING_DRIVES
+        low, high = self.drive_min_angle_deg, self.drive_max_angle_deg
+        if low is not None or high is not None:
+            if low is None or high is None:
+                _require(False, f"{label}: set drive_min_angle_deg and drive_max_angle_deg together")
+                return
+            _require(all(_is_finite_number(v) and -180.0 <= v <= 180.0 for v in (low, high)),
+                      f"{label}: drive_min_angle_deg and drive_max_angle_deg must be within 180 deg")
+            _require(low < high, f"{label}: drive_min_angle_deg must be less than drive_max_angle_deg")
+            _require(tracking, f"{label}: end stops need a Sun-tracking drive (a fixed drive does not turn)")
+            _require(low <= self.drive_initial_angle_deg <= high,
+                      f"{label}: drive_initial_angle_deg must be between the end stops")
+        two_axis = self.drive == "sun_tracking_two_axis"
+        limit = self.drive_elevation_limit_deg
+        _require(_is_finite_number(limit) and 0.0 < limit <= 90.0,
+                  f"{label}: drive_elevation_limit_deg must be > 0 and at most 90 deg")
+        _require(_is_finite_number(self.drive_initial_elevation_deg)
+                  and abs(self.drive_initial_elevation_deg) <= limit,
+                  f"{label}: drive_initial_elevation_deg must be within drive_elevation_limit_deg")
+        _require(two_axis or (limit == DEFAULT_DRIVE_ELEVATION_LIMIT_DEG and self.drive_initial_elevation_deg == 0.0),
+                  f"{label}: drive_elevation_limit_deg and drive_initial_elevation_deg need drive "
+                  "sun_tracking_two_axis")
+        _require(abs(self.drive_initial_elevation_deg + self.initial_deflection_deg) < 90.0,
+                  f"{label}: drive_initial_elevation_deg and initial_deflection_deg together must be within 90 deg")
+        _require(_is_finite_number(self.drive_power_w) and 0.0 <= self.drive_power_w <= 1000.0,
+                  f"{label}: drive_power_w must be at least 0 and at most 1000 W")
+        _require(tracking or self.drive_power_w == 0.0,
+                  f"{label}: drive_power_w needs a Sun-tracking drive (a fixed drive draws nothing)")
 
     @property
     def has_drive(self) -> bool:
@@ -1035,6 +1085,11 @@ class SolarArrayConfig:
         it tracks the Sun, or is held turned from its configured
         orientation; False for an array as before schema 11."""
         return self.drive != "fixed" or self.drive_initial_angle_deg != 0.0
+
+    @property
+    def has_end_stops(self) -> bool:
+        """True when the drive turns only between end stops (SAD-8)."""
+        return self.drive_min_angle_deg is not None
 
 
 @dataclass
@@ -3825,7 +3880,7 @@ def _require_sun_for_tracking(spacecraft: list, sun_tracked: bool) -> None:
     """A Sun-tracking array turns toward the Sun's position
     (engine.array_drive, decision SAD-2): refused without a tracked Sun."""
     for sc in spacecraft:
-        tracking = [array.name for array in sc.solar_arrays if array.drive == "sun_tracking"]
+        tracking = [array.name for array in sc.solar_arrays if array.drive in SUN_TRACKING_DRIVES]
         _require(not tracking or sun_tracked,
                   f"{sc.name}: solar array {tracking[0] if tracking else ''!r} tracks the Sun, which needs the "
                   "Sun's position -- add 'sun' to gravity.third_body_perturbers")
@@ -3850,6 +3905,11 @@ def compact_solar_array(array: dict) -> None:
         del array["drive_max_rate_deg_s"]
     if array.get("drive_initial_angle_deg") == 0.0:
         del array["drive_initial_angle_deg"]
+    for key, default in (("drive_min_angle_deg", None), ("drive_max_angle_deg", None),
+                         ("drive_elevation_limit_deg", DEFAULT_DRIVE_ELEVATION_LIMIT_DEG),
+                         ("drive_initial_elevation_deg", 0.0), ("drive_power_w", 0.0)):
+        if key in array and array[key] == default:
+            del array[key]
 
 
 def _drop_unset_model_analyses(sc: dict) -> None:

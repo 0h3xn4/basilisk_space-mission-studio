@@ -423,6 +423,9 @@ def _solar_array_display(name: str) -> SeriesDisplay | None:
     if field_name == "drive_angle":
         return SeriesDisplay(f"Solar Array Drive Angle: {array}", "Drive angle", "deg", _RAD2DEG,
                               {"drive_angle": "Drive angle"})
+    if field_name == "drive_elevation":
+        return SeriesDisplay(f"Solar Array Drive Elevation: {array}", "Drive elevation", "deg", _RAD2DEG,
+                              {"drive_elevation": "Drive elevation"})
     if field_name == "sun_angle":
         return SeriesDisplay(f"Solar Array Sun Angle: {array}", "Sun angle", "deg", _RAD2DEG,
                               {"sun_angle": "Angle to the Sun"})

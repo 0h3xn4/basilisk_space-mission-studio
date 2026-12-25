@@ -174,6 +174,11 @@ def _sc(scenario: Scenario):
     return scenario.spacecraft[0]
 
 
+def _set_symmetric_stops(array, angle_deg: float) -> None:
+    """End stops at minus and plus ``angle_deg`` (decision SAD-8)."""
+    array.drive_min_angle_deg, array.drive_max_angle_deg = -angle_deg, angle_deg
+
+
 def _set_all_arrays(scenario: Scenario, attribute: str, value: float) -> None:
     for array in _sc(scenario).solar_arrays:
         setattr(array, attribute, value)
@@ -2610,6 +2615,37 @@ _SPECS: dict[str, TemplateWizardSpec] = {
             ),
             _duration_page("Without station keeping it leaves the orbit at about day 130.",
                            SimSettings._MAX_DURATION_DAYS),
+        ],
+    ),
+    "51_sun_tracking_solar_arrays.json": TemplateWizardSpec(
+        template_filename="51_sun_tracking_solar_arrays.json",
+        pages=[
+            WizardPageSpec(
+                title="Array drives",
+                intro="wing-1 turns about one axis; wing-2 about two, between its end stops.",
+                fields=[
+                    WizardField(
+                        "wing-1 drive power", "What wing-1's drive draws from the battery while it tracks.",
+                        lambda s: _sc(s).solar_arrays[0].drive_power_w,
+                        lambda s, v: setattr(_sc(s).solar_arrays[0], "drive_power_w", v),
+                        0.0, 100.0, decimals=1, step=1.0, suffix=" W", hint="0 W: 12 Wh more in the battery",
+                    ),
+                    WizardField(
+                        "wing-2 elevation limit", "The farthest wing-2's second axis tips it about its hinge line.",
+                        lambda s: _sc(s).solar_arrays[1].drive_elevation_limit_deg,
+                        lambda s, v: setattr(_sc(s).solar_arrays[1], "drive_elevation_limit_deg", v),
+                        1.0, 90.0, decimals=1, step=5.0, suffix=" deg",
+                        hint="Below 18° it cannot face the Sun fully",
+                    ),
+                    WizardField(
+                        "wing-2 end stops", "wing-2's drive turns only between minus and plus this angle.",
+                        lambda s: _sc(s).solar_arrays[1].drive_max_angle_deg,
+                        lambda s, v: _set_symmetric_stops(_sc(s).solar_arrays[1], v),
+                        10.0, 180.0, decimals=1, step=10.0, suffix=" deg", hint="Narrower: it waits longer at a stop",
+                    ),
+                ],
+            ),
+            _duration_page("wing-2 turns back from its stop about once an orbit.", SimSettings._MAX_SINGLE_RUN_DAYS),
         ],
     ),
 }
