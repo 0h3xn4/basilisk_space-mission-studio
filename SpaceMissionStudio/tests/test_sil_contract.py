@@ -16,7 +16,7 @@
 #
 #
 
-"""The SIL transport contract, version 1 (SRS-F-19, SIL_CONTRACT.md),
+"""The SIL transport contract, versions 1 and 2 (SRS-F-19, SIL_CONTRACT.md),
 without Basilisk: the frames, HELLO and the payload blocks, and the
 simulation side of a session over real sockets against a scripted flight
 software (handshake, lock-step steps, a deadline, timeouts, a closed link,
@@ -67,7 +67,7 @@ def test_frames_round_trip_and_broken_headers_are_named():
     with pytest.raises(c.ContractError, match="CRC"):
         c.check_crc(b"abd", crc)
     header = bytearray(data[:c.HEADER_SIZE])
-    for offset, value, reason in ((0, b"XXXX", "magic"), (4, struct.pack("<H", 2), "version 2"),
+    for offset, value, reason in ((0, b"XXXX", "magic"), (4, struct.pack("<H", 3), "version 3"),
                                   (6, struct.pack("<H", 99), "unknown frame type"),
                                   (12, struct.pack("<I", c.MAX_PAYLOAD + 1), "limit")):
         broken = bytearray(header)
@@ -99,6 +99,40 @@ def test_hello_and_payload_blocks_round_trip_and_mismatches_are_listed():
         c.encode_payloads(IN, [b"abc", None])
     execution, payloads = c.decode_output(OUT + TLM, c.encode_output(42, OUT + TLM, [b"\x02" * 8, None]))
     assert execution == 42 and payloads == [b"\x02" * 8, None]
+
+
+BUS_IN = c.PortSpec("bus_in", "fil.power.v1.BusIn", 64, "e" * 16, variable=True)
+IN_V2 = [IN[0], BUS_IN]
+
+
+def test_version_2_carries_variable_length_ports_and_version_1_is_unchanged():
+    """Version 2 (slice FIL-43): HELLO gains a flags byte per port, and a
+    written variable port carries its length and bytes. A version 1 HELLO
+    and block encode as before, and cannot hold a variable port."""
+    hello = _hello(inputs=list(IN_V2), version=c.VARIABLE_VERSION)
+    data = c.encode_hello(hello)
+    assert c.decode_hello(data, c.VARIABLE_VERSION) == hello
+    as_fixed = _hello(inputs=[IN[0], c.PortSpec("bus_in", BUS_IN.message_type, 64, "e" * 16)])
+    assert len(data) == len(c.encode_hello(as_fixed)) + len(IN_V2 + OUT + TLM)  # one flags byte per port
+    with pytest.raises(c.ContractError, match="needs SIL contract version 2"):
+        c.encode_hello(_hello(inputs=list(IN_V2)))
+    assert c.needed_version(IN) == 1 and c.needed_version(IN_V2) == 2
+    block = c.encode_payloads(IN_V2, [b"\x01" * 8, b"abc"])
+    assert block == b"\x01" + b"\x01" * 8 + b"\x01" + struct.pack("<I", 3) + b"abc"
+    assert c.decode_payloads(IN_V2, block, "STEP") == [b"\x01" * 8, b"abc"]
+    assert c.decode_payloads(IN_V2, c.encode_payloads(IN_V2, [None, None]), "STEP") == [None, None]
+    assert c.decode_payloads(IN_V2, c.encode_payloads(IN_V2, [None, b""]), "STEP") == [None, b""]
+    with pytest.raises(c.ContractError, match="at most 64"):
+        c.encode_payloads(IN_V2, [None, bytes(65)])
+    for broken in (block[:-1], block + b"\x00", block[:10] + struct.pack("<I", 65) + bytes(65)):
+        with pytest.raises(c.ContractError):
+            c.decode_payloads(IN_V2, broken, "STEP")
+    frame = c.encode_frame(c.Frame(c.FrameType.STEP, 1, 2, b"x", c.VARIABLE_VERSION))
+    assert c.frame_version(frame) == 2 and c.decode_header(frame[:c.HEADER_SIZE])[2] == 1
+    with pytest.raises(c.ContractError, match="speaks version 1"):
+        c.decode_header(frame[:c.HEADER_SIZE], (1,))
+    fixed = c.PortSpec("bus_in", BUS_IN.message_type, 64, "e" * 16)
+    assert "a fixed-length port" in c.port_mismatches(IN_V2, [IN[0], fixed], "input")[0]
 
 
 class _FakeFlightSoftware(threading.Thread):
@@ -170,7 +204,7 @@ class _FakeFlightSoftware(threading.Thread):
                     if self.silent_after is not None and self.steps > self.silent_after:
                         continue
                     time.sleep(self.delay_s)
-                    inputs = c.decode_payloads(IN, payload, "STEP")
+                    inputs = c.decode_payloads(self.hello.inputs, payload, "STEP")
                     out = inputs[0] if inputs[0] is not None else bytes(8)
                     self._send(sock, c.FrameType.OUTPUT, seq, time_ns, c.encode_output(1000, OUT + TLM, [out, out]))
                 elif kind == c.FrameType.BYE:
@@ -180,12 +214,12 @@ class _FakeFlightSoftware(threading.Thread):
             sock.close()
 
 
-def _session(kind, fake_kwargs=None, timeouts=None):
+def _session(kind, fake_kwargs=None, timeouts=None, inputs=IN):
     listener = Listener(kind)
     fake = _FakeFlightSoftware(listener.address, **(fake_kwargs or {}))
     fake.start()
     transport = listener.accept(5.0)
-    side = SimulationSide(transport, TOKEN, Expected(list(IN), list(OUT), list(TLM), RATE_NS),
+    side = SimulationSide(transport, TOKEN, Expected(list(inputs), list(OUT), list(TLM), RATE_NS),
                           timeouts or Timeouts(handshake_s=5.0, step_s=2.0))
     return listener, fake, side
 
@@ -232,14 +266,49 @@ def test_a_flight_software_that_does_not_match_is_refused_with_error(hello, reas
 
 
 def test_a_flight_software_speaking_another_contract_version_is_refused():
-    """A HELLO whose header says version 2 is refused at the first frame."""
-    listener, fake, side = _session(KINDS[0], {"version": 2})
+    """A HELLO whose header says version 3 is refused at the first frame."""
+    listener, fake, side = _session(KINDS[0], {"version": 3})
     try:
-        with pytest.raises(c.ContractError, match="version 2"):
+        with pytest.raises(c.ContractError, match="version 3"):
             side.handshake()
     finally:
         side.transport.close()
         listener.close()
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_version_2_session_answers_in_version_2_and_passes_variable_inputs(kind):
+    """A program whose HELLO is version 2 gets every frame in version 2,
+    and its variable input arrives with the length the simulation wrote."""
+    hello = _hello(inputs=list(IN_V2), version=c.VARIABLE_VERSION)
+    listener, fake, side = _session(kind, {"hello": hello, "version": c.VARIABLE_VERSION}, inputs=IN_V2)
+    try:
+        side.handshake()
+        assert side.version == c.VARIABLE_VERSION
+        side.reset(0, [None, None])
+        payload = struct.pack("<d", 3.0)
+        reply = side.step(RATE_NS, [payload, b"\xeb\x90\x01"])
+        assert reply.outputs == [payload]
+        assert side.bye()
+    finally:
+        side.transport.close()
+        listener.close()
+    fake.join(5.0)
+    assert fake.received[-1] == c.FrameType.BYE
+
+
+def test_a_version_1_program_is_refused_when_the_simulation_needs_a_variable_port():
+    """A program that speaks version 1 cannot carry the bus port the
+    project's framing needs, so the handshake names both versions."""
+    listener, fake, side = _session(KINDS[0], inputs=IN_V2)
+    try:
+        with pytest.raises(c.ContractError, match="need SIL contract version 2"):
+            side.handshake()
+    finally:
+        side.transport.close()
+        listener.close()
+    fake.join(5.0)
+    assert fake.received == [c.FrameType.ERROR]
 
 
 def test_a_late_answer_is_a_dropped_step_and_is_discarded_when_it_arrives():

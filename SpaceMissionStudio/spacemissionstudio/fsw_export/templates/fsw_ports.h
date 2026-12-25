@@ -71,6 +71,9 @@ typedef struct {
     void (*write)(const void *payload, uint64_t timeNs);
     /*! Copies the current payload out (outputs and telemetry); returns 1 when it has been written, else 0. */
     int (*read)(void *payload);
+    /*! 1: a variable-length port (SIL contract version 2). Its payload is a uint32_t length, then at most
+     *  `size` bytes; write and read move 4 + size bytes. 0: a fixed port of `size` bytes. */
+    uint32_t variable;
 } FswPort;
 
 extern const FswPort fsw_input_ports[];

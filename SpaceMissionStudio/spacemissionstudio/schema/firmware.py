@@ -108,6 +108,7 @@ DATA_TRUTH_SIGNALS = ("access", "rate_scale", *(f"initial_fill[{i}]" for i in ra
 C_STANDARDS = c_flags.STANDARDS
 WARNING_PROFILES = c_flags.PROFILES
 CASE_KINDS = ("bench", "closed_loop")
+BUS_KINDS = ("can", "uart", "space_packet")  # the bus frames a project's inputs can arrive in (slice FIL-43)
 SEGMENT_KINDS = ("hold", "step", "ramp", "sine")
 #: A profile value or a criterion's limit given as a fraction of the
 #: wheel's own limit or the drive's current limit (design section 8.7:
@@ -747,6 +748,27 @@ class EntryConfig:
     init: str = ""
     reset: str = ""
     step: str = ""
+    parse: str = ""  # the bus frame parser; "": the generated decoder (slice FIL-43)
+
+
+@dataclass
+class BusConfig:
+    """The bus whose frames carry the inputs to the firmware (slice FIL-43).
+    ``can_id`` is used on a CAN bus, ``apid`` in a space packet."""
+
+    kind: str  # one of BUS_KINDS
+    can_id: int = 0x100  # the CAN identifier of the frames: 0 to 2047, or 0 to 536870911 when extended
+    extended: bool = False  # a 29-bit CAN identifier
+    apid: int = 0x100  # the space packets' application process identifier: 0 to 2046
+
+    def validate(self, where: str) -> None:
+        _require(self.kind in BUS_KINDS, f"{where}: bus.kind must be one of {', '.join(BUS_KINDS)}")
+        _require(isinstance(self.extended, bool), f"{where}: bus.extended must be true or false")
+        limit = 0x1FFF_FFFF if self.extended else 0x7FF
+        _require(isinstance(self.can_id, int) and not isinstance(self.can_id, bool) and 0 <= self.can_id <= limit,
+                 f"{where}: bus.can_id must be 0 to {limit} for a {'29' if self.extended else '11'}-bit identifier")
+        _require(isinstance(self.apid, int) and not isinstance(self.apid, bool) and 0 <= self.apid <= 0x7FE,
+                 f"{where}: bus.apid must be 0 to 2046 (2047 is the idle packet)")
 
 
 @dataclass
@@ -775,11 +797,11 @@ class SourceConfig:
                 _relative(item, where, f"source.{name}")
         _require(bool(self.include), f"{where}: source.include must name at least one pattern")
         _require(isinstance(self.entry, EntryConfig), f"{where}: source.entry must be an object")
-        for which in ("init", "reset", "step"):
+        for which in ("init", "reset", "step", "parse"):
             value = getattr(self.entry, which)
+            own = "the generated decoder" if which == "parse" else "the interface's own"
             _require(isinstance(value, str) and (value == "" or _C_NAME.fullmatch(value) is not None),
-                     f"{where}: source.entry.{which} {value!r} must be a C function name, or empty for the "
-                     "interface's own")
+                     f"{where}: source.entry.{which} {value!r} must be a C function name, or empty for {own}")
         _require(isinstance(self.defines, dict), f"{where}: source.defines must be an object")
         for name, value in self.defines.items():
             _require(_C_NAME.fullmatch(str(name)) is not None, f"{where}: source.defines: {name!r} is not a C name")
@@ -1019,6 +1041,7 @@ class FirmwareProject:
     plant: dict = field(default_factory=dict)  # plant values that differ from their defaults (drive or coil)
     cases: list = field(default_factory=list)  # list[CaseConfig]
     last_build: LastBuild | None = None  # written only when there is one
+    bus: BusConfig | None = None  # the inputs arrive as frames of this bus (slice FIL-43); None: as a struct
 
     def is_attitude(self) -> bool:
         return self.interface.kind == ATTITUDE_FSW
@@ -1082,6 +1105,7 @@ class FirmwareProject:
             _require(_number(self.rate_hz) and low <= self.rate_hz <= high,
                      f"{where}: rate_hz must be {low:g} to {high:g} Hz for {self.interface.kind}")
         self.source.validate(where)
+        self._check_bus(where)
         parameters = self._check_plant(where)
         inputs = set(interface.inputs) if interface is not None else None
         group = self.group()
@@ -1100,6 +1124,14 @@ class FirmwareProject:
         _require(len(ids) == len(set(ids)), f"{where}: a case id is used more than once")
         if self.last_build is not None:
             self.last_build.validate(where)
+
+    def _check_bus(self, where: str) -> None:
+        if self.bus is None:
+            _require(not self.source.entry.parse, f"{where}: source.entry.parse needs a bus")
+            return
+        _require(isinstance(self.bus, BusConfig), f"{where}: bus must be an object")
+        _require(not self.is_attitude(), f"{where}: the attitude flight software has no bus")
+        self.bus.validate(where)
 
     def _check_interface(self, where: str):
         if self.is_attitude():
@@ -1376,6 +1408,8 @@ def _project(item, here: str, record, records, fields_of) -> FirmwareProject:
     item["cases"] = cases
     if item.get("last_build") is not None:
         item["last_build"] = record(LastBuild, item["last_build"], f"{here}.last_build")
+    if item.get("bus") is not None:
+        item["bus"] = record(BusConfig, item["bus"], f"{here}.bus")
     return record(FirmwareProject, item, here)
 
 
@@ -1398,7 +1432,7 @@ def compact(section: dict) -> dict:
     for project in section["projects"]:
         project = dict(project)
         source = dict(project["source"])
-        entry = _drop_defaults(source.pop("entry"), {"init": "", "reset": "", "step": ""})
+        entry = _drop_defaults(source.pop("entry"), {"init": "", "reset": "", "step": "", "parse": ""})
         source = _drop_defaults(source, source_defaults, keep=("folder",))
         if entry:
             source["entry"] = entry
@@ -1416,8 +1450,10 @@ def compact(section: dict) -> dict:
                                                  "unit": None}) for f in case["faults"]]
             cases.append(_drop_defaults(case, case_defaults, keep=("id", "kind", "duration_s", "criteria")))
         project["cases"] = cases
+        if project.get("bus") is not None:
+            project["bus"] = _drop_defaults(project["bus"], {"can_id": 0x100, "extended": False, "apid": 0x100})
         project = _drop_defaults(project, {"devices": [], "rate_hz": None, "plant": {}, "cases": [],
-                                           "last_build": None})
+                                           "last_build": None, "bus": None})
         out_projects.append(project)
     out = {"version": section["version"], "projects": out_projects}
     fault_defaults = {"signal": "", "start_s": 0.0, "end_s": None, "value": 0.0, "steps": 1, "seed": 0}

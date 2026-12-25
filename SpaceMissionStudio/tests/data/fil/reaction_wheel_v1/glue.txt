@@ -96,16 +96,16 @@ static const FswLeaf fil_telemetry_leaves[] = {
 };
 
 const FswPort fsw_input_ports[] = {
-    {"config", "fil.reaction_wheel.v1.Config", 48u, "e60022c8c59d822f", fil_config_leaves, 11u, fil_write_config, NULL},
-    {"inputs", "fil.reaction_wheel.v1.Inputs", 48u, "efd9885d6d5b6830", fil_inputs_leaves, 11u, fil_write_inputs, NULL},
+    {"config", "fil.reaction_wheel.v1.Config", 48u, "e60022c8c59d822f", fil_config_leaves, 11u, fil_write_config, NULL, 0u},
+    {"inputs", "fil.reaction_wheel.v1.Inputs", 48u, "efd9885d6d5b6830", fil_inputs_leaves, 11u, fil_write_inputs, NULL, 0u},
 };
 const size_t fsw_input_port_count = 2;
 const FswPort fsw_output_ports[] = {
-    {"outputs", "fil.reaction_wheel.v1.Outputs", 16u, "c2de6fff86027bfa", fil_outputs_leaves, 4u, NULL, fil_read_outputs},
+    {"outputs", "fil.reaction_wheel.v1.Outputs", 16u, "c2de6fff86027bfa", fil_outputs_leaves, 4u, NULL, fil_read_outputs, 0u},
 };
 const size_t fsw_output_port_count = 1;
 const FswPort fsw_telemetry_ports[] = {
-    {"telemetry", "fil.reaction_wheel.v1.Telemetry", 44u, "b1160b6d14d7ed64", fil_telemetry_leaves, 4u, NULL, fil_read_telemetry},
+    {"telemetry", "fil.reaction_wheel.v1.Telemetry", 44u, "b1160b6d14d7ed64", fil_telemetry_leaves, 4u, NULL, fil_read_telemetry, 0u},
 };
 const size_t fsw_telemetry_port_count = 1;
 const char fsw_config_digest[] = "0000000000000000000000000000000000000000000000000000000000000000";

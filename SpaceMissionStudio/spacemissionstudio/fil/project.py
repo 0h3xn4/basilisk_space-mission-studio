@@ -184,7 +184,8 @@ def flag_options(source) -> FlagOptions:
 def entry_points(project, interface) -> EntryPoints:
     """The project's entry functions; "" is the interface's own name."""
     default, entry = EntryPoints.default(interface), project.source.entry
-    return EntryPoints(entry.init or default.init, entry.reset or default.reset, entry.step or default.step)
+    return EntryPoints(entry.init or default.init, entry.reset or default.reset, entry.step or default.step,
+                       entry.parse)
 
 
 def build_spec(where: Target, scenario_path: str | Path | None, interface):

@@ -74,6 +74,12 @@
   "power_margins": "list[PowerMarginConfig]",
   "system_power_margin_percent": "[%] 0 to 1000, on the sum of the margined loads"
  },
+ "BusConfig": {
+  "apid": "the space packets' application process identifier: 0 to 2046",
+  "can_id": "the CAN identifier of the frames: 0 to 2047, or 0 to 536870911 when extended",
+  "extended": "a 29-bit CAN identifier",
+  "kind": "one of BUS_KINDS"
+ },
  "CaseConfig": {
   "between_runs": "one of BETWEEN_RUNS (design section 9.6)",
   "criteria": "list[CriterionConfig], at least one",
@@ -180,7 +186,9 @@
   "encoder_counts_per_rev": "[counts]",
   "winding_resistance_ohm": "[ohm]"
  },
- "EntryConfig": {},
+ "EntryConfig": {
+  "parse": "the bus frame parser; \"\": the generated decoder (slice FIL-43)"
+ },
  "FacePropertyConfig": {
   "diffuse_coeff": "[-]",
   "specular_coeff": "[-]"
@@ -198,6 +206,7 @@
   "sil": "list[SilSetup]; written only when there are some (SW-11, SW-14)"
  },
  "FirmwareProject": {
+  "bus": "the inputs arrive as frames of this bus (slice FIL-43); None: as a struct",
   "cases": "list[CaseConfig]",
   "devices": "the wheels' actuator names; empty: each wheel",
   "last_build": "written only when there is one",

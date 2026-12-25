@@ -216,6 +216,7 @@ REFERENCES = {
     ("SilFault", "kind"): "SIL_FAULT_KINDS",
     ("BenchFault", "kind"): "BENCH_FAULT_KINDS",
     ("BenchFault", "signal"): "BIT_FLIP_INPUTS",
+    ("BusConfig", "kind"): "BUS_KINDS",
     ("SourceConfig", "c_standard"): "C_STANDARDS",
     ("SourceConfig", "warnings"): "WARNING_PROFILES",
     ("CaseConfig", "kind"): "CASE_KINDS",

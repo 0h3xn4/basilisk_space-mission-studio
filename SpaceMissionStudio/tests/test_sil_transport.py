@@ -64,11 +64,11 @@ static void write_in(const void *payload, uint64_t timeNs) { (void)timeNs; memcp
 static int read_out(void *payload) { memcpy(payload, &output_value, 8); return written; }
 static const FswLeaf leaf[] = {{0, 1, FSW_LEAF_F64, "value"}};
 
-const FswPort fsw_input_ports[] = {{"in", "Value", 8, "0123456789abcdef", leaf, 1, write_in, NULL}};
+const FswPort fsw_input_ports[] = {{"in", "Value", 8, "0123456789abcdef", leaf, 1, write_in, NULL, 0u}};
 const size_t fsw_input_port_count = 1;
-const FswPort fsw_output_ports[] = {{"out", "Value", 8, "0123456789abcdef", leaf, 1, NULL, read_out}};
+const FswPort fsw_output_ports[] = {{"out", "Value", 8, "0123456789abcdef", leaf, 1, NULL, read_out, 0u}};
 const size_t fsw_output_port_count = 1;
-const FswPort fsw_telemetry_ports[] = {{"unused", "Value", 8, "0123456789abcdef", leaf, 1, NULL, NULL}};
+const FswPort fsw_telemetry_ports[] = {{"unused", "Value", 8, "0123456789abcdef", leaf, 1, NULL, NULL, 0u}};
 const size_t fsw_telemetry_port_count = 0;
 const char fsw_config_digest[] = "0000000000000000000000000000000000000000000000000000000000000000";
 const char fsw_spacecraft_name[] = "pipe-test";
@@ -133,6 +133,120 @@ def program(tmp_path_factory):
     result = build(BuildSpec(source, (Target("pipe_test", sources),), options), finding.selected, root / "builds")
     assert result.succeeded, result.error
     return result.programs["pipe_test"]
+
+
+# Contract version 2 (slice FIL-43): a variable input of at most 16 bytes, answered reversed on a variable output.
+_VARIABLE = _PROGRAM.split("static double input_value;")[0] + r"""
+static uint8_t input_bytes[4 + 16];
+static uint8_t output_bytes[4 + 16];
+static int written;
+
+static void write_in(const void *payload, uint64_t timeNs) { (void)timeNs; memcpy(input_bytes, payload, 20); }
+static int read_out(void *payload) { memcpy(payload, output_bytes, 20); return written; }
+static const FswLeaf leaf[] = {{0, 1, FSW_LEAF_U32, "length"}, {4, 16, FSW_LEAF_U8, "bytes"}};
+
+const FswPort fsw_input_ports[] = {{"in", "Bytes", 16, "0123456789abcdef", leaf, 2, write_in, NULL, 1u}};
+const size_t fsw_input_port_count = 1;
+const FswPort fsw_output_ports[] = {{"out", "Bytes", 16, "0123456789abcdef", leaf, 2, NULL, read_out, 1u}};
+const size_t fsw_output_port_count = 1;
+const FswPort fsw_telemetry_ports[] = {{"unused", "Bytes", 16, "0123456789abcdef", leaf, 2, NULL, NULL, 0u}};
+const size_t fsw_telemetry_port_count = 0;
+const char fsw_config_digest[] = "0000000000000000000000000000000000000000000000000000000000000000";
+const char fsw_spacecraft_name[] = "pipe-test";
+const uint64_t fsw_rate_ns = 100000000u;
+
+void fsw_init(void) { written = 0; }
+void fsw_reset(uint64_t timeNs) { (void)timeNs; written = 0; }
+void fsw_step(uint64_t timeNs)
+{
+    uint32_t length = (uint32_t)input_bytes[0], i;
+    (void)timeNs;
+    memset(output_bytes, 0, sizeof output_bytes);
+    output_bytes[0] = (uint8_t)length;
+    for (i = 0; i < length; ++i) {
+        output_bytes[4 + i] = input_bytes[4 + length - 1 - i];
+    }
+    written = 1;
+}
+""" + "int main(" + _PROGRAM.split("int main(")[1]
+
+
+def _build_program(tmp_path_factory, name: str, text: str) -> Path:
+    from spacemissionstudio.fil.build import BuildSpec, Target, build
+    from spacemissionstudio.fil.compilers import find_compilers
+    from spacemissionstudio.fil.flags import FlagOptions
+
+    finding = find_compilers(chosen="")
+    if finding.selected is None:
+        pytest.skip(f"no usable C compiler: {finding.summary}")
+    root = Path(tempfile_folder(tmp_path_factory))
+    source = root / "src"
+    source.mkdir()
+    for harness in _HARNESS:
+        shutil.copy(_TEMPLATES / harness, source / harness)
+    (source / f"{name}.c").write_text(text)
+    windows = sys.platform == "win32"
+    sources = (f"{name}.c", "fsw_sil.c", "fsw_transport_socket.c", "fsw_transport_pipe.c")
+    options = FlagOptions(standard="gnu99", warnings="minimal", defines=("_CRT_SECURE_NO_WARNINGS",) if windows else (),
+                          libraries=("ws2_32",) if windows else ())
+    result = build(BuildSpec(source, (Target(name, sources),), options), finding.selected, root / "builds")
+    assert result.succeeded, result.error
+    return result.programs[name]
+
+
+@pytest.fixture(scope="module")
+def variable_program(tmp_path_factory):
+    """The version 2 test program, built with the system compiler (or skip)."""
+    return _build_program(tmp_path_factory, "variable_test", _VARIABLE)
+
+
+def test_a_program_with_variable_ports_speaks_version_2_and_moves_their_lengths(variable_program, tmp_path):
+    """The harness says HELLO in contract version 2 when a port is
+    variable; each step's input arrives with its own length (0 to 16
+    bytes) and the output goes back with the length the program wrote."""
+    from spacemissionstudio.sil.contract import VARIABLE_VERSION
+
+    link = PipeLink()
+    process, token = _start(variable_program, link, tmp_path / "variable.log")
+    port = {name: PortSpec(name, "Bytes", 16, _HASH, variable=True) for name in _PORTS}
+    try:
+        side = SimulationSide(link.accept(10.0), token, Expected([port["in"]], [port["out"]], [], _RATE_NS),
+                              Timeouts(handshake_s=20.0, step_s=20.0), lambda: f"status {process.poll()}")
+        hello = side.handshake()
+        assert side.version == VARIABLE_VERSION and hello.inputs[0].variable and hello.outputs[0].variable
+        side.reset(0, [None])
+        for step, data in enumerate((b"", b"a", b"bus frame", bytes(range(16))), start=1):
+            assert side.step(step * _RATE_NS, [data]).outputs == [data[::-1]]
+        assert side.bye()
+        side.transport.close()
+        assert process.wait(timeout=20) == 0
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait(timeout=10)
+        link.close()
+
+
+def test_a_version_1_simulation_side_refuses_the_version_2_program(variable_program, tmp_path):
+    """A simulation that expects fixed ports names the difference: the
+    program's ports are variable-length."""
+    from spacemissionstudio.sil.contract import ContractError
+
+    link = PipeLink()
+    process, token = _start(variable_program, link, tmp_path / "fixed.log")
+    port = {name: PortSpec(name, "Bytes", 16, _HASH) for name in _PORTS}
+    try:
+        side = SimulationSide(link.accept(10.0), token, Expected([port["in"]], [port["out"]], [], _RATE_NS),
+                              Timeouts(handshake_s=20.0, step_s=20.0), lambda: f"status {process.poll()}")
+        with pytest.raises(ContractError, match="a variable-length port; the simulation's is fixed-length"):
+            side.handshake()
+        side.transport.close()
+        process.wait(timeout=20)
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait(timeout=10)
+        link.close()
 
 
 def tempfile_folder(factory) -> str:

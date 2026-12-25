@@ -486,7 +486,7 @@ def _port_tables(cap: FswCapture, p: list[str]) -> None:
             mtype = cap.message_types[port.message_type]
             access = f"write_{port.name}, NULL" if is_input else f"NULL, read_{port.name}"
             p.append(f'    {{"{port.name}", "{port.message_type}", {mtype.size}, "{mtype.hash}", '
-                     f"fsw_leaves_{port.message_type}, {len(_leaves(mtype.layout))}, {access}}},")
+                     f"fsw_leaves_{port.message_type}, {len(_leaves(mtype.layout))}, {access}, 0u}},")
         p.extend(["};", f"const size_t {name[:-6]}_port_count = {len(ports)};", ""])
 
     table("fsw_input_ports", cap.inputs, True)
@@ -694,7 +694,7 @@ def _generate_unit_tests(ctx: _Context) -> list[str]:
             lines += [f"    {{ static const {t}MsgPayload expected = "
                       f"{_wrap(_payload_literal(cap, t, expected), '          ')};",
                       f"      const FswPort port = {{\"{f_name}\", \"{t}\", {mtype.size}, \"{mtype.hash}\", "
-                      f"fsw_leaves_{t}, fsw_leaf_count_{t}, NULL, NULL}};",
+                      f"fsw_leaves_{t}, fsw_leaf_count_{t}, NULL, NULL, 0u}};",
                       f"      if (!fsw_payloads_match(&port, FSW_OUTPUT_PAYLOAD(config.{f_name}), &expected, 1e-9, 1e-12, "
                       "&maxError)) {",
                       f'          printf("{m.name}.{f_name}: differs from the recording, max |error| %g\\n", maxError);',

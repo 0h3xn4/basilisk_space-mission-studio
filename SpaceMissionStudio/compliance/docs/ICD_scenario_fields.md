@@ -79,6 +79,7 @@ One fault of a bench case (slice FIL-42): ``kind`` from ``start_s`` to ``end_s``
 | `value` | float | `0.0` | [A] or [N*m] |
 | `signal` | str | `''` | bit_flip: one of BIT_FLIP_INPUTS |
 | `bit` | int | `0` | bit_flip: 0 to 31 of the input's 32-bit word |
+| `unit` | int / None | `None` | UNIT_FAULT_KINDS of the rods or thrusters: the one, from 0; None: each |
 
 ## BudgetBusConfig
 
@@ -141,6 +142,17 @@ A spacecraft's equipment list, system modes and power budget numbers (module doc
 | `modes` | list | `[]` | list[BudgetModeConfig] |
 | `pointing` | PointingConfig / None | `None` | the pointing error budget (version 2 on); absent: none |
 
+## BusConfig
+
+The bus whose frames carry the inputs to the firmware (slice FIL-43). ``can_id`` is used on a CAN bus, ``apid`` in a space packet.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `kind` | str | `required` | one of BUS_KINDS |
+| `can_id` | int | `256` | the CAN identifier of the frames: 0 to 2047, or 0 to 536870911 when extended |
+| `extended` | bool | `False` | a 29-bit CAN identifier |
+| `apid` | int | `256` | the space packets' application process identifier: 0 to 2046 |
+
 ## CaseConfig
 
 One test case (design section 9.1).
@@ -161,6 +173,25 @@ One test case (design section 9.1).
 | `seed` | int / None | `None` | the dispersed runs' seed; None draws one at the run |
 | `between_runs` | str | `'new_process'` | one of BETWEEN_RUNS (design section 9.6) |
 | `faults` | list | `[]` | list[BenchFault]; bench cases (slice FIL-42) |
+
+## CoilParameters
+
+The torque rods' coil and driver values of the magnetorquer plant (slice FIL-30, ``fil.plants.mtb_drive``), with their defaults: a CubeSat rod's coil on a 5 V bus. Every fitted rod has the same coil; each rod's largest dipole is the scenario's. A dipole per ampere of 0 is each rod's own: its largest dipole at :data:`FULL_DIPOLE_CURRENT` of the current limit.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `dipole_per_amp_Am2_per_A` | float | `0.0` |  |
+| `coil_resistance_ohm` | float | `40.0` | [ohm] at 20 degC |
+| `coil_inductance_H` | float | `0.01` |  |
+| `resistance_tempco_per_K` | float | `0.00393` |  |
+| `current_max_A` | float | `0.12` |  |
+| `duty_max` | float | `1.0` | [-] |
+| `current_lag_s` | float | `0.0` | [s] the current loop's lag (drive mode 2) |
+| `bus_voltage_V` | float | `5.0` |  |
+| `current_noise_A` | float | `0.0002` |  |
+| `current_step_A` | float | `0.0001` |  |
+| `pwm_frequency_hz` | float | `20000.0` | [Hz] |
+| `temperature_degC` | float | `20.0` |  |
 
 ## Command
 
@@ -232,6 +263,33 @@ Onboard data generation, storage and downlink (``engine.data_handling``), built 
 | `instruments` | list | `[]` | InstrumentConfig |
 | `transmitter_power_w` | float | `0.0` | [W] DC draw while transmitting; needs SpacecraftConfig.power when > 0 |
 
+## DataHandlingParameters
+
+The packets and the firmware's fill limits on the data handling bench (slice FIL-35, ``fil.plants.data_store``), with their defaults. The store's size, the instruments and their data rates come from the spacecraft's ``data_handling`` section, the link's rate from its ``rf_link``. The first instrument has the highest priority.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `packet_size_bits` | float | `8192.0` | [bit] 1 KiB |
+| `high_fill_fraction` | float | `0.9` | [-] |
+| `low_fill_fraction` | float | `0.8` | [-] |
+
+## DeviceGroup
+
+A device interface whose one firmware drives a group of the spacecraft's actuators as one device: the magnetorquer (slice FIL-30) and the thruster valves (slice FIL-31).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `device` | str | `required` | the one device's name |
+| `actuator` | str | `required` | the actuators' kind in the scenario |
+| `unit` | str | `required` | one of them in words |
+| `maximum` | int | `required` | [-] the interface's array size |
+| `plant` | type | `required` | the plant's parameters |
+| `fault_kinds` | tuple[str, ...] | `required` |  |
+| `collection` | str | `'actuators'` | "actuators", "sensors", "power", "thermal" or "data_handling" |
+| `axes` | int | `0` | [-] a fault's unit is one of this many axes; 0: one of the units themselves |
+| `truth_signals` | tuple[str, ...] | `()` | what a case's profile may set beside the interface's inputs |
+| `fault_unit` | str | `''` | a fault's unit in words; empty: ``unit`` |
+
 ## DispersionConfig
 
 One dispersed quantity for one spacecraft in a Monte Carlo batch, or for the atmosphere (``density_scale``, schema 8, decision MC-37) -- see :data:`DISPERSION_QUANTITIES`/:data:`DISPERSION_KINDS_BY_QUANTITY` for what's supported and ``engine/monte_carlo.py`` for how each pairing maps onto a ``Basilisk.utilities.MonteCarlo.Dispersions`` class.
@@ -286,6 +344,7 @@ The user's entry functions; "" is the interface's own name (``fil_rw_init`` and 
 | `init` | str | `''` |  |
 | `reset` | str | `''` |  |
 | `step` | str | `''` |  |
+| `parse` | str | `''` | the bus frame parser; "": the generated decoder (slice FIL-43) |
 
 ## FacePropertyConfig
 
@@ -336,9 +395,10 @@ One firmware project (design section 13.2).
 | `source` | SourceConfig | `required` |  |
 | `devices` | list | `[]` | the wheels' actuator names; empty: each wheel |
 | `rate_hz` | float / None | `None` | [Hz] the device step; None: the interface's default |
-| `plant` | dict | `{}` | motor drive values that differ from their defaults |
+| `plant` | dict | `{}` | plant values that differ from their defaults (drive or coil) |
 | `cases` | list | `[]` | list[CaseConfig] |
 | `last_build` | LastBuild / None | `None` | written only when there is one |
+| `bus` | BusConfig / None | `None` | the inputs arrive as frames of this bus (slice FIL-43); None: as a struct |
 
 ## FswExportRecord
 
@@ -402,6 +462,24 @@ A ground station. Coordinates are geodetic on the WGS-84 ellipsoid for Earth (pl
 | `rx_antenna_gain_dbi` | float | `0.0` | [dBi] ground station receive antenna gain |
 | `system_noise_temp_k` | float | `290.0` | [K] ground receiver system noise temperature |
 
+## HeaterParameters
+
+The thermistors, the heaters' supply and the firmware's limits on the heater bench (slice FIL-34, ``fil.plants.thermal_bench``), with their defaults. The heaters, their thermostats and the nodes come from the spacecraft's ``thermal`` section; the thermal model runs in steps of at most ``step_max_s``.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `noise_degC` | float | `0.05` |  |
+| `bus_voltage_V` | float | `28.0` |  |
+| `power_available_W` | float | `40.0` |  |
+| `plausible_min_degC` | float | `-60.0` |  |
+| `plausible_max_degC` | float | `90.0` |  |
+| `max_rate_degC_s` | float | `0.5` |  |
+| `fail_safe_duty` | float | `0.5` | [-] |
+| `current_fault_fraction` | float | `0.5` | [-] |
+| `duty_min` | float | `0.01` | [-] |
+| `stuck_steps` | float | `60.0` | [-] 0: no check |
+| `step_max_s` | float | `10.0` | [s] the thermal model's longest step |
+
 ## ImportRecord
 
 A spacecraft's values read from a file (``spacemissionstudio ccsds-import`` and ``idm-import``; the transparency plan, Phase 8c): what was set (``target``: its orbit, or its 3D model), from which file (``source``, its absolute path then) in which format, the file's SHA-256 then, and every number set and text as it was read (:func:`imported_values`), so a later change of the file, or of the values, is seen. ``details`` (written only when set) says how the file was read: for a model, its version and the configuration used.
@@ -417,6 +495,28 @@ A spacecraft's values read from a file (``spacemissionstudio ccsds-import`` and 
 | `time_utc` | str | `''` |  |
 | `author` | str | `''` |  |
 | `details` | dict | `{}` | {name: text} |
+
+## ImuParameters
+
+The IMU's converters and calibration on the sensor bench (slice FIL-32, ``fil.sensors.imu``), with their defaults: a small tactical IMU with a +/-400 deg/s gyro and a +/-10 g accelerometer. The biases are the IMU's own, which the calibration found: the bench adds them to the readings, and the firmware's configuration gives them. The mount is the platform frame's 3-2-1 turn from the body frame. The noise and any further bias come from the scenario's sensor (``gyro_noise_rad_s``, ``accel_noise_m_s2``, ``gyro_bias_rad_s``, ``accel_bias_m_s2``), the noise times ``noise_scale``.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `rate_lsb_rad_s` | float | `2e-06` | [rad/s] per count |
+| `rate_range_rad_s` | float | `7.0` | [rad/s] the gyros' full scale |
+| `accel_lsb_m_s2` | float | `1e-05` | [m/s^2] per count |
+| `accel_range_m_s2` | float | `100.0` | [m/s^2] the accelerometers' full scale |
+| `rate_bias_x_rad_s` | float | `0.0001` | [rad/s] platform frame |
+| `rate_bias_y_rad_s` | float | `-5e-05` | [rad/s] |
+| `rate_bias_z_rad_s` | float | `2e-05` | [rad/s] |
+| `accel_bias_x_m_s2` | float | `0.001` | [m/s^2] platform frame |
+| `accel_bias_y_m_s2` | float | `-0.002` | [m/s^2] |
+| `accel_bias_z_m_s2` | float | `0.0005` | [m/s^2] |
+| `mount_yaw_deg` | float | `0.0` | [deg] |
+| `mount_pitch_deg` | float | `90.0` | [deg] |
+| `mount_roll_deg` | float | `0.0` | [deg] |
+| `stale_steps` | float | `2.0` | [-] steps without a new sample before the data is stale |
+| `noise_scale` | float | `1.0` | [-] |
 
 ## InstrumentConfig
 
@@ -438,7 +538,7 @@ A device interface's rates and input names (see :data:`INTERFACE_FACTS`).
 | `min_rate_hz` | float | `required` | [Hz] |
 | `max_rate_hz` | float | `required` | [Hz] |
 | `default_rate_hz` | float | `required` | [Hz] |
-| `inputs` | tuple[str, ...] | `required` |  |
+| `inputs` | tuple[str, ...] | `required` | an array's elements as name[i] |
 
 ## InterfaceRef
 
@@ -506,6 +606,24 @@ Continuous reaction-wheel momentum management via this spacecraft's ``"magnetic_
 |---|---|---|---|
 | `wheel_speed_biases_rad_s` | list | `required` | [rad/s] one entry per reaction_wheel actuator, in listed order |
 | `c_gain` | float | `0.003` | [-] control gain mapping wheel speed error to desired magnetic torque |
+
+## MagnetometerParameters
+
+The magnetometer's converter and calibration on the sensor bench (slice FIL-32, ``fil.sensors.magnetometer``), with their defaults: a fluxgate with a +/-800 uT range. The offset is the sensor's own, which the calibration found: the bench adds it to the field, and the firmware's configuration gives it. The mount is the sensor frame's 3-2-1 turn from the body frame. Each axis's noise and bias come from the scenario's sensor (``noise_std_tesla``, ``bias_tesla``), the noise times ``noise_scale``.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `lsb_T` | float | `5e-09` |  |
+| `range_T` | float | `0.0008` |  |
+| `offset_x_T` | float | `2e-06` |  |
+| `offset_y_T` | float | `-1.5e-06` |  |
+| `offset_z_T` | float | `8e-07` |  |
+| `mount_yaw_deg` | float | `90.0` | [deg] |
+| `mount_pitch_deg` | float | `0.0` | [deg] |
+| `mount_roll_deg` | float | `180.0` | [deg] |
+| `field_min_T` | float | `1.5e-05` |  |
+| `field_max_T` | float | `7e-05` |  |
+| `noise_scale` | float | `1.0` | [-] |
 
 ## MassBudgetConfig
 
@@ -872,6 +990,25 @@ The power margin of one maturity category of the mass policy (decision B-05).
 | `maturity` | str | `required` | a category of the spacecraft's mass policy ("estimated" ... "measured" for AIAA S-120) |
 | `percent` | SourcedValue | `required` | [%] the margin on an item's effective power, 0 to 1000 |
 
+## PowerParameters
+
+The battery, the array's sections and the firmware's limits on the power bench (slice FIL-33, ``fil.plants.power_bus``), with their defaults: seven lithium-ion cells in series, bottom-balanced, on a bus at the battery's voltage. The battery's capacity and first state of charge, the panel and the loads come from the spacecraft's ``power`` section. The cells' capacities spread evenly over ``capacity_spread`` about the mean.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `cells` | float | `7.0` | [-] in series, 1 to 8 |
+| `cell_resistance_ohm` | float | `0.01` | [ohm] each |
+| `capacity_spread` | float | `0.04` | [-] the largest cell's capacity less the smallest's, of the mean |
+| `sections` | float | `4.0` | [-] the array's switched sections, 1 to 8 |
+| `section_voltage_V` | float | `34.0` |  |
+| `charge_current_max_A` | float | `3.0` |  |
+| `cell_v_max_V` | float | `4.15` |  |
+| `cell_v_min_V` | float | `3.0` |  |
+| `charge_temp_min_degC` | float | `0.0` |  |
+| `charge_temp_max_degC` | float | `45.0` |  |
+| `imbalance_max_V` | float | `0.1` |  |
+| `shunt_power_max_W` | float | `120.0` |  |
+
 ## PresetRecord
 
 A spacecraft made from one of SpaceMissionStudio's presets (**New from template...**, engine.spacecraft_templates; the transparency plan, Phase 5b): the preset's name and every number it gave the spacecraft as added (:func:`number_fields`, its name and orbit left out: the orbit is set after), so a value still as the preset gave it can be told from one changed since, whatever later versions do to the preset.
@@ -1058,7 +1195,7 @@ The user's code and how to build it (design section 11).
 | `folder` | str | `required` |  |
 | `include` | list | `['**/*.c', '**/*.h']` | glob patterns in the folder |
 | `exclude` | list | `[]` | glob patterns in the folder |
-| `entry` | EntryConfig | `EntryConfig(init='', reset='', step='')` |  |
+| `entry` | EntryConfig | `EntryConfig(init='', reset='', step='', parse='')` |  |
 | `include_dirs` | list | `[]` | relative to the folder |
 | `defines` | dict | `{}` | {NAME: value}; "" defines NAME alone |
 | `c_standard` | str | `'c11'` | one of C_STANDARDS |
@@ -1159,6 +1296,20 @@ A spacecraft's 3D model (see ``spacemissionstudio.model3d``): parts built from s
 | `launcher` | LauncherConfig / None | `None` |  |
 | `groups` | list | `[]` | list[ModelGroupConfig]: assemblies (slice S12); written only when set |
 
+## StarTrackerParameters
+
+The star tracker's mount and the firmware's checks on the sensor bench (slice FIL-32, ``fil.sensors.star_tracker``), with their defaults. The mount is the case frame's 3-2-1 turn from the body frame; the firmware's configuration gives it as ``q_BC``. The noise comes from the scenario's sensor (``noise_arcsec``), times ``noise_scale``.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `mount_yaw_deg` | float | `45.0` | [deg] |
+| `mount_pitch_deg` | float | `30.0` | [deg] |
+| `mount_roll_deg` | float | `0.0` | [deg] |
+| `max_age_s` | float | `0.5` | [s] the oldest frame the firmware may use |
+| `norm_tolerance` | float | `0.01` | [-] the largest /norm - 1/ of a frame's quaternion |
+| `max_jump_deg` | float | `1.0` | [deg] the largest turn between two frames |
+| `noise_scale` | float | `1.0` | [-] |
+
 ## StationKeepingConfig
 
 Automated altitude/semi-major-axis station-keeping for one spacecraft, with delta-V and propellant bookkeeping (``engine.orbit_maintenance``, ported from ``../missionAnalysis``'s ``AltitudeKeepingController``): fires a continuous low-thrust reboost burn (prograde, along the inertial velocity direction) whenever a smoothed altitude estimate decays past ``deadband_km`` below ``target_altitude_km``, holding the burn until altitude is restored -- simple deadband/hysteresis control, gated off during eclipse (approximates a solar-electric bus that can't run the thruster off battery alone) and inhibited once propellant is depleted. Propellant use is tracked via the rocket equation and fed back into the spacecraft's simulated mass every tick, so thrust-to -mass stays physically consistent as propellant burns off -- see ``SpacecraftConfig.dry_mass_kg``'s docstring for how that interacts with ``propellant_kg`` below.
@@ -1173,6 +1324,15 @@ Automated altitude/semi-major-axis station-keeping for one spacecraft, with delt
 | `eclipse_sunlit_threshold` | float | `0.99` | [-] shadow factor above which the spacecraft is treated as sunlit |
 | `min_on_time_s` | float | `0.0` | [s] minimum firing duration (minimum impulse bit = thrust_n * min_on_time_s) |
 | `eccentricity_neutral_burns` | bool | `False` |  |
+
+## SunSensorParameters
+
+The Sun sensor cells' values of the sensor bench (slice FIL-32, ``fil.sensors.sun``): each cell's current in full Sun along its normal, and a factor on each cell's noise (the scenario's ``noise_std``, a fraction of full Sun). Each cell's normal, field of view and noise are the scenario's.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `full_sun_current_A` | float | `0.001` |  |
+| `noise_scale` | float | `1.0` | [-] |
 
 ## ThermalCaseConfig
 
@@ -1431,3 +1591,18 @@ A value of the scenario that SpaceMissionStudio computed or suggested (the trans
 | `reason` | str | `''` | why the scenario's value replaces it: required when overridden |
 | `author` | str | `''` |  |
 | `time_utc` | str | `''` | ISO 8601 UTC |
+
+## ValveParameters
+
+The thrusters' valve and driver values of the thruster plant (slice FIL-31, ``fil.plants.valve``), with their defaults: a small thruster's solenoid valve on a 28 V bus. Every thruster has the same valve; each thruster's thrust, place and direction are the scenario's. ``tick_s`` is the valve driver's timer tick and the bench's dynamics step: the device period must be a whole number of ticks.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `open_delay_s` | float | `0.005` | [s] from the driver's open edge to the valve open |
+| `close_delay_s` | float | `0.002` | [s] from the driver's close edge to the valve shut |
+| `on_ramp_s` | float | `0.002` | [s] the thrust's rise once open (Basilisk's on ramp) |
+| `off_ramp_s` | float | `0.003` | [s] the thrust's fall once shut (Basilisk's off ramp) |
+| `min_on_time_s` | float | `0.01` | [s] the shortest on-time the valve's maker allows |
+| `pull_in_voltage_V` | float | `20.0` |  |
+| `bus_voltage_V` | float | `28.0` |  |
+| `tick_s` | float | `0.0005` | [s] |

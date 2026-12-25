@@ -199,11 +199,12 @@ class _Job(QThread):
                                     cancelled=lambda: self._cancel)
             self.built.emit(result)
             return
+        from ..fil.frames import project_interface
         from ..fil.interfaces import get
         from ..fil.project import build_project, run_project, target
 
         where = target(self.scenario, self.project)
-        interface = get(self.project.interface.kind, self.project.interface.version)
+        interface = project_interface(self.project, get(self.project.interface.kind, self.project.interface.version))
         result = build_project(where, self.scenario_path, interface, finding.selected, progress=say,
                                cancelled=lambda: self._cancel)
         self.built.emit(result)

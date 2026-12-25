@@ -389,6 +389,43 @@ DHS-05 and DHS-06 break partition 0's reading in a pass. Your code
 should flag it with status bit 6 and follow that partition from what it
 asked for.
 
+## Inputs as bus frames
+
+On the spacecraft, a device often gets its commands as the bytes of a
+bus frame. Your parser decodes them. To test that code too, give the
+project a `bus` in the scenario file:
+
+```json
+"bus": {"kind": "can", "can_id": 801}
+```
+
+The bench then wraps each step's inputs in one frame of that bus. The
+configuration still arrives as a struct. Three buses are known:
+
+| `kind` | The frame |
+|---|---|
+| `can` | ISO-TP over classic CAN, as SocketCAN `can_frame` records of 16 bytes. Up to 7 bytes fit one frame; more take a first frame and consecutive frames. `extended` true makes `can_id` a 29-bit identifier |
+| `uart` | `EB 90`, the length as a uint16, the inputs, then a CRC-16/CCITT-FALSE over the length and the inputs. Multi-byte fields are little-endian |
+| `space_packet` | A CCSDS space packet: a telecommand with the project's `apid`, the inputs and a CRC-16/CCITT-FALSE over the whole packet, big-endian |
+
+The build adds `fil_frames.c` and `fil_frames.h`, a decoder for that bus.
+By default the generated code calls it and copies the inputs into your
+step's inputs. To parse the frame yourself, name your function in
+`source.entry.parse`. It gets the frame's bytes, their length and the
+inputs struct to fill. It returns 0 when the frame was good:
+
+```c
+int my_parse(const uint8_t *frame, uint32_t length, FilPcuInputs *inputs);
+```
+
+Declare it in your own code, before you define it. It may call
+`fil_frame_decode` from `fil_frames.h` for the framing. A frame that
+does not decode, or that your parser refuses, leaves the inputs of the
+last good frame in place.
+
+The program then speaks SIL contract version 2. A program built
+without a bus still speaks version 1, and both run.
+
 ## The cases
 
 A project without cases of its own runs the standard bench cases RW-01

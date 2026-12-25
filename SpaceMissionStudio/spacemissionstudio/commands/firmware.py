@@ -218,6 +218,7 @@ def _compiler(choice: str | None):
 
 def _prepare(args: argparse.Namespace):
     """(scenario, its file record, project, target, interface), or an exit status."""
+    from ..fil.frames import project_interface
     from ..fil.interfaces import get
     from ..fil.project import ProjectError, find_project, target
 
@@ -233,7 +234,8 @@ def _prepare(args: argparse.Namespace):
     except ProjectError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return _INVALID
-    return scenario, file_record, project, where, get(project.interface.kind, project.interface.version)
+    return scenario, file_record, project, where, project_interface(project, get(project.interface.kind,
+                                                                                 project.interface.version))
 
 
 def _build(args: argparse.Namespace, where, interface, run_build=None, word_bits: int = 0):
@@ -347,6 +349,7 @@ def wheel_sil_runner(args: argparse.Namespace, scenario):
     spacecraft's wheels (slice FIL-19, owner answer Q4): the same call and
     the same errors. It builds the firmware for each wheel first."""
     from ..fil.closed_loop import ClosedLoopError, ClosedLoopSetup, Firmware, run_with_flight_software
+    from ..fil.frames import project_interface
     from ..fil.interfaces import get
     from ..fil.project import ProjectError, build_project, device_targets, find_project, plant_source
     from ..sil.contract import SilError
@@ -357,7 +360,7 @@ def wheel_sil_runner(args: argparse.Namespace, scenario):
             project = find_project(scenario, args.wheel_firmware)
             if project.is_attitude() or project.group() is not None or project.spacecraft != spacecraft:
                 raise ProjectError(f"project {project.id!r} is no wheel firmware of {spacecraft}")
-            interface = get(project.interface.kind, project.interface.version)
+            interface = project_interface(project, get(project.interface.kind, project.interface.version))
             compiler = _compiler(None)
             if compiler is None:
                 raise SilError("the wheel firmware needs a C compiler")

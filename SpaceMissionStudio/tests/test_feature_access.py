@@ -56,6 +56,8 @@ _WITHOUT_FORM = {
     ("SilSetup", "faults"),
     # The bench faults (slice FIL-42): edited in the file, as the cases are; the report lists them.
     ("CaseConfig", "faults"),
+    # The bus frames (slice FIL-43): edited in the file, as the cases are.
+    ("BusConfig", "can_id"), ("BusConfig", "apid"),
 }
 
 
