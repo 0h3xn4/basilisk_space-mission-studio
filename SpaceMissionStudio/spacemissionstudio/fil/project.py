@@ -88,7 +88,7 @@ def target(scenario, project, device: str | None = None) -> Target:
     """Where ``project`` runs: ``device``, else the first wheel it runs on."""
     if project.is_attitude():
         raise ProjectError(f"project {project.id!r} is the attitude flight software: it runs in a SIL run, not "
-                           "on the wheel bench (build it with \"fil build\" once that slice is in)")
+                           "on the wheel bench (fil.attitude builds it)")
     spacecraft = next(sc for sc in scenario.spacecraft if sc.name == project.spacecraft)
     wheels = [a for a in spacecraft.actuators if a.kind == "reaction_wheel"]
     names = project.devices_on(spacecraft)

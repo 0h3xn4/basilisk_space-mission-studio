@@ -301,6 +301,32 @@ def read_record(folder: Path) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
+def built_by_app(program: Path | str | None) -> bool:
+    """``program`` is a program of a successful build of the app's own, in
+    the app's data folder, with the SHA-256 its ``build.json`` records
+    (slice FIL-08: such a program needs no "I trust this program" tick;
+    decision FA8-5)."""
+    if program is None:
+        return False
+    try:
+        path = Path(program).resolve()
+        root = _compilers.data_dir().resolve()
+        if not path.is_file() or not path.is_relative_to(root):
+            return False
+        for folder in path.parents:
+            if folder == root or not folder.is_relative_to(root):
+                return False
+            data = read_record(folder)
+            if data is None:
+                continue
+            entries = data.get("programs", {}).values() if data.get("succeeded") else ()
+            return any(isinstance(e, dict) and (folder / str(e.get("path", ""))).resolve() == path
+                       and file_sha256(path) == e.get("sha256") for e in entries)
+    except OSError:
+        return False
+    return False
+
+
 def _reusable(folder: Path, key: str) -> dict | None:
     """The record of a successful build of ``key`` in ``folder`` whose
     programs still have the recorded SHA-256; else None."""

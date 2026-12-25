@@ -138,6 +138,8 @@ def _prepare(args: argparse.Namespace):
     scenario, file_record = loaded
     try:
         project = find_project(scenario, args.project)
+        if project.is_attitude():
+            return scenario, file_record, project, None, None
         where = target(scenario, project, args.device)
     except ProjectError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
@@ -145,8 +147,9 @@ def _prepare(args: argparse.Namespace):
     return scenario, file_record, project, where, get(project.interface.kind, project.interface.version)
 
 
-def _build(args: argparse.Namespace, where, interface):
-    """The build result, or an exit status."""
+def _build(args: argparse.Namespace, where, interface, run_build=None):
+    """The build result, or an exit status. ``run_build(compiler, expect)``
+    builds something else than ``where``'s device firmware."""
     from ..fil.build import BuildError
     from ..fil.flags import FlagError
     from ..fil.project import ProjectError, build_project, expected_sources
@@ -160,7 +163,8 @@ def _build(args: argparse.Namespace, where, interface):
     if compiler is None:
         return _MISSING
     try:
-        result = build_project(where, args.scenario, interface, compiler, expect=expect)
+        result = (run_build(compiler, expect) if run_build is not None
+                  else build_project(where, args.scenario, interface, compiler, expect=expect))
     except (ProjectError, FlagError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return _INVALID
@@ -182,6 +186,8 @@ def _build_and_test(args: argparse.Namespace) -> int:
     if isinstance(prepared, int):
         return prepared
     scenario, _, project, where, interface = prepared
+    if where is None:
+        return _attitude(args, scenario, project)
     result = _build(args, where, interface)
     if isinstance(result, int):
         return result
@@ -193,6 +199,37 @@ def _build_and_test(args: argparse.Namespace) -> int:
     if args.action == "build":
         return 0
     return _test(args, scenario, where, interface, result, sha)
+
+
+def _attitude(args: argparse.Namespace, scenario, project) -> int:
+    """``fil build`` of the attitude flight software (slice FIL-08): the
+    adapter's ``fsw_adapter_host``, run with ``sil --binary``."""
+    from ..fil import attitude
+    from ..hashing import file_sha256
+
+    if args.action == "test":
+        print(f"ERROR: project {project.id!r} is the attitude flight software: its closed-loop cases come with slice "
+              "FIL-19. Build it with \"fil build\" and fly it with \"sil --binary\"", file=sys.stderr)
+        return _INVALID
+    if args.device is not None:
+        print("ERROR: --device names a wheel of a device firmware; the attitude flight software runs on the "
+              "spacecraft", file=sys.stderr)
+        return _INVALID
+    try:
+        import Basilisk  # noqa: F401 -- the ports come from the scenario's flight software
+    except ImportError as exc:
+        print(f"ERROR: Basilisk is not installed/built ({exc}) -- see SpaceMissionStudio/README.md", file=sys.stderr)
+        return _MISSING
+    result = _build(args, None, None, lambda compiler, expect: attitude.build_attitude(
+        scenario, project, args.scenario, compiler, expect=expect))
+    if isinstance(result, int):
+        return result
+    program = result.programs[attitude.PROGRAM]
+    print(f"{'reused' if result.reused else 'built'} {project.id} for {project.spacecraft}: build key {result.key}")
+    print(f"program {program}")
+    print(f"SHA-256 {file_sha256(program)}")
+    print(f"fly it: spacemissionstudio sil {args.scenario} --spacecraft {project.spacecraft} --binary {program}")
+    return 0
 
 
 def _test(args, scenario, where, interface, result, sha) -> int:

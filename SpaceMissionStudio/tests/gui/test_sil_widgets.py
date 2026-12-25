@@ -92,6 +92,36 @@ def test_the_dialog_shows_the_programs_hash_and_needs_consent_for_each_program(q
     assert options.timeouts.deadline_s == pytest.approx(2.5e-3) and options.transport == "auto"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX executable bit")
+def test_a_program_the_app_built_runs_without_the_tick_and_another_still_needs_it(qtbot, tmp_path, monkeypatch):
+    """A program of the app's own build, with the SHA-256 of its build
+    record, needs no tick and the form says so (slice FIL-08, FA8-5); the
+    same file with another hash in the record, or a program outside the
+    app's folder, needs the tick again."""
+    from spacemissionstudio.gui.sil_dialog import SilRunDialog
+
+    root = tmp_path / "fil"
+    monkeypatch.setattr("spacemissionstudio.fil.compilers.data_dir", lambda: root)
+    build = root / "projects" / "att-1234abcd" / "builds" / "k1"
+    build.mkdir(parents=True)
+    program = _program(build, "fsw_adapter_host")
+    record = {"succeeded": True, "programs": {"fsw_adapter_host": {
+        "path": "fsw_adapter_host", "sha256": hashlib.sha256(program.read_bytes()).hexdigest()}}}
+    (build / "build.json").write_text(json.dumps(record), encoding="utf-8")
+    dialog = SilRunDialog("sat-1", None)
+    qtbot.addWidget(dialog)
+    dialog.path_edit.setText(str(program))
+    assert dialog.run_button.isEnabled() and dialog.consented() and dialog.refusal() == ""
+    assert dialog.consent_check.isHidden() and not dialog.app_built_label.isHidden()
+    record["programs"]["fsw_adapter_host"]["sha256"] = "0" * 64  # the file is not the one the app built
+    (build / "build.json").write_text(json.dumps(record), encoding="utf-8")
+    dialog.path_edit.setText("")
+    dialog.path_edit.setText(str(program))
+    assert not dialog.run_button.isEnabled() and not dialog.consent_check.isHidden()
+    dialog.path_edit.setText(str(_program(tmp_path, "fsw_adapter_host")))
+    assert not dialog.run_button.isEnabled() and dialog.app_built_label.isHidden()
+
+
 def test_the_tab_shows_the_run_in_the_loop_and_its_report(qtbot):
     """The cards have no Run SIL... of their own: SIL starts from Run in SIL
     mode (docs/ux-audit.md U-18), and the page says so. While a SIL run is

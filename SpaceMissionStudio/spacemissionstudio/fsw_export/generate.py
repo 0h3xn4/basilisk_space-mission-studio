@@ -433,12 +433,10 @@ def _output_container(port: Port) -> str:
     return f"fsw_modules.{module}.{out_field}"
 
 
-def _generate_ports(ctx: _Context, types: list[str]) -> None:
+def _generate_leaves(ctx: _Context, types: list[str]) -> None:
+    """``generated/fsw_leaves.[ch]``: each payload type's scalar runs, for
+    comparing payloads (the export's host and the adapter's)."""
     cap = ctx.capture
-    p = [_isc_c(), "", f"/* The ports of {_comment(cap.spacecraft)}'s flight software (fsw_ports.h). Generated. */", "",
-         "#include <string.h>", "", '#include "fsw_config.h"', '#include "fsw_ports.h"', '#include "fsw_leaves.h"', "",
-         f'const char fsw_config_digest[] = "{cap.config_digest}";',
-         f'const char fsw_spacecraft_name[] = "{_c_string(cap.spacecraft)}";', ""]
     leaves_h = [_isc_c(), "", "/* Each payload type's scalar runs, for comparing payloads (fsw_leaves.c). Generated. */",
                 "", "#ifndef FSW_LEAVES_H", "#define FSW_LEAVES_H", "", '#include "fsw_ports.h"', ""]
     leaves_c = [_isc_c(), "", "/* Each payload type's scalar runs, from the layouts the simulation recorded. Generated. */",
@@ -453,6 +451,15 @@ def _generate_ports(ctx: _Context, types: list[str]) -> None:
     leaves_h += ["", "#endif", ""]
     ctx.write("generated/fsw_leaves.h", "\n".join(leaves_h))
     ctx.write("generated/fsw_leaves.c", "\n".join(leaves_c))
+
+
+def _generate_ports(ctx: _Context, types: list[str]) -> None:
+    cap = ctx.capture
+    p = [_isc_c(), "", f"/* The ports of {_comment(cap.spacecraft)}'s flight software (fsw_ports.h). Generated. */", "",
+         "#include <string.h>", "", '#include "fsw_config.h"', '#include "fsw_ports.h"', '#include "fsw_leaves.h"', "",
+         f'const char fsw_config_digest[] = "{cap.config_digest}";',
+         f'const char fsw_spacecraft_name[] = "{_c_string(cap.spacecraft)}";', ""]
+    _generate_leaves(ctx, types)
     for port in cap.inputs:
         p += [f"static void write_{port.name}(const void *payload, uint64_t timeNs)", "{",
               f"    {port.message_type}MsgPayload value;", "    memcpy(&value, payload, sizeof value);",
@@ -496,12 +503,20 @@ def _adapter_struct(name: str, ports: list[Port], doc: str, flags: bool) -> list
     return lines + [f"}} {name};", ""]
 
 
-def _generate_adapter(ctx: _Context) -> None:
+def port_types(cap: FswCapture) -> list[str]:
+    """The message types of the capture's ports and constants."""
+    return sorted({p.message_type for p in cap.inputs + cap.outputs + cap.telemetry}
+                  | {c.message_type for c in cap.constants})
+
+
+def _generate_adapter(ctx: _Context, template: bool = True) -> None:
     """``adapter/``: the same ports as the export, backed by plain payload
-    structs, for flight software of your own (ADAPTER_GUIDE.md)."""
+    structs, for flight software of your own (ADAPTER_GUIDE.md). Without
+    ``template``, the file the user edits (``adapter/fsw_adapter.c``) is
+    left out: the app's build of an attitude project (slice FIL-08) takes
+    it from the user's folder."""
     cap = ctx.capture
-    types = sorted({p.message_type for p in cap.inputs + cap.outputs + cap.telemetry}
-                   | {c.message_type for c in cap.constants})
+    types = port_types(cap)
     h = [_isc_c(), "", f"/* SIL adapter for {_comment(cap.spacecraft)}'s ports: plain payload structs your flight software",
          " * reads and writes (ADAPTER_GUIDE.md). Generated with the export; re-export rather than edit. */", "",
          "#ifndef FSW_ADAPTER_H", "#define FSW_ADAPTER_H", "", "#include <stdint.h>", ""]
@@ -548,6 +563,12 @@ def _generate_adapter(ctx: _Context) -> None:
                   f"    return fsw_adapter_{group}_written.{port.name} ? 1 : 0;", "}", ""]
     _port_tables(cap, c)
     ctx.write("adapter/fsw_adapter_ports.c", "\n".join(c))
+    if template:
+        _generate_adapter_template(ctx)
+
+
+def _generate_adapter_template(ctx: _Context) -> None:
+    cap = ctx.capture
 
     def listing(ports: list[Port]) -> list[str]:
         return [f" *     {p.name:<44} {p.message_type}MsgPayload" for p in ports] or [" *     (none)"]
@@ -802,6 +823,59 @@ def _remove_previous(out: Path, overwrite: bool, check_only: bool = False) -> No
     for directory in sorted((p for p in out.rglob("*") if p.is_dir()), key=lambda p: len(p.parts), reverse=True):
         if not any(directory.iterdir()):
             directory.rmdir()
+
+
+#: The C files of the adapter part that ``fsw_adapter_host`` compiles besides the user's own
+#: (export-relative paths; :func:`adapter_part`).
+ADAPTER_PART_SOURCES = ("generated/fsw_compare.c", "generated/fsw_trace.c", "generated/fsw_leaves.c",
+                        "generated/fsw_transport_socket.c", "generated/fsw_transport_pipe.c",
+                        "adapter/fsw_adapter_ports.c", "host/fsw_host.c", "generated/fsw_sil.c")
+
+
+def payload_headers(types: list[str]) -> list[str]:
+    """The vendored Basilisk headers the payload headers of ``types``
+    need, themselves included."""
+    vendored = set(sources.paths())
+    wanted: set[str] = set()
+    todo = [f"architecture/msgPayloadDefC/{t}MsgPayload.h" for t in types]
+    while todo:
+        path = todo.pop()
+        if path in wanted:
+            continue
+        wanted.add(path)
+        for include in _INCLUDE.findall(sources.read_text(path)):
+            found = next((c for c in (include, f"{path.rsplit('/', 1)[0]}/{include}") if c in vendored), None)
+            if found is not None:
+                todo.append(found)
+            elif include not in _STANDARD_HEADERS:
+                raise ExportError(f"{path}: #include \"{include}\" is not among the vendored sources")
+    return sorted(wanted)
+
+
+def adapter_part(capture: FswCapture) -> dict[str, str]:
+    """The adapter part of the export, as text by export-relative path:
+    what ``fsw_adapter_host`` needs besides the user's
+    ``adapter/fsw_adapter.c`` (slice FIL-08; design section 11.1, step 2).
+    The payload headers and their Basilisk headers (``basilisk/``), the
+    harness and the support code (``generated/``), the host and the
+    adapter's port glue. The C files among them are
+    :data:`ADAPTER_PART_SOURCES`."""
+    ctx = _Context(capture, Path())
+    types = port_types(capture)
+    missing = [t for t in types if t not in capture.message_types]
+    if missing:
+        raise ExportError(f"the capture has no layout for {missing}")
+    for path in payload_headers(types):
+        ctx.write(f"basilisk/{path}", sources.read(path))
+    ctx.write("basilisk/LICENSE", sources.read("LICENSE"))
+    for name in _STATIC_GENERATED:
+        if name != "fsw_log.c":  # Basilisk's logging, for the exported modules only
+            ctx.write(f"generated/{name}", (_TEMPLATES / name).read_text())
+    ctx.write("host/fsw_host.c", (_TEMPLATES / "fsw_host.c").read_text())
+    # The leaves of every type the modules use, as in the export, so that each file is the export's own.
+    _generate_leaves(ctx, source_closure(sorted({m.python_name for m in capture.modules}))[1])
+    _generate_adapter(ctx, template=False)
+    return {path: data.decode() for path, data in sorted(ctx.files.items())}
 
 
 def generate(capture: FswCapture, out_dir, overwrite: bool = False) -> ExportResult:

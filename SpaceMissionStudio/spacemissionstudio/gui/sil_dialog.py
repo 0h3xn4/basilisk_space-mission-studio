@@ -41,6 +41,11 @@ the last SIL run, per scenario and spacecraft, in the app's settings (never in t
 scenario file). The tick is never remembered: each program is trusted
 again in each form. The **Kind** row says which program it is: the
 export's own ``fsw_host``, the user's adapter build or another program.
+
+**Built in the app** (slice FIL-08, decision FA8-5): a program of the
+app's own build, with the SHA-256 its build record holds, needs no tick;
+the form says so in place of the tick. A program picked or built
+elsewhere still needs it.
 """
 
 from __future__ import annotations
@@ -62,6 +67,8 @@ from .widgets import ComboBox, PreciseDoubleSpinBox
 _WATCH_DEBOUNCE_MS = 250  # a build writes many files: look once it pauses
 _MANUAL_SECTION = 'User Manual, "Running the flight software in the loop"'
 _TICK_REASON = "Tick \"I trust this program\" under the program to run it."
+_APP_BUILT = ("Built in the app from your sources, with the SHA-256 its build record holds: it runs without the "
+              "\"I trust this program\" tick.")
 
 _TRANSPORTS = (("Automatic (Unix socket, TCP on Windows)", "auto"), ("Unix-domain socket", "unix"),
                ("TCP on 127.0.0.1", "tcp"), ("Pipe, no socket (new exports and app builds)", "pipe"))
@@ -246,6 +253,12 @@ class SilRunDialog(QDialog):
         self.consent_check = QCheckBox("I trust this program: it runs on this computer with my user's rights.")
         self.consent_check.toggled.connect(self._on_consent)
         layout.addWidget(self.consent_check)
+        self.app_built_label = QLabel(_APP_BUILT)  # in place of the tick (FA8-5)
+        self.app_built_label.setWordWrap(True)
+        set_role(self.app_built_label, tone="secondary")
+        self.app_built_label.setVisible(False)
+        layout.addWidget(self.app_built_label)
+        self._app_built = False
         self.problem_label = QLabel("")
         self.problem_label.setWordWrap(True)
         set_role(self.problem_label, tone="critical")
@@ -370,11 +383,26 @@ class SilRunDialog(QDialog):
                 self.hash_label.setText(self._sha256)
                 self.hash_label.setToolTip(str(path))
                 self.problem_label.setText("")
+        self._set_app_built()
         self._form.setRowVisible(self.hash_label, bool(self.hash_label.text()))  # no empty SHA-256 row
         self.problem_label.setVisible(bool(self.problem_label.text()))
         self._show_kind()
         self._watch()
         self._update_ok()
+
+    def _set_app_built(self) -> None:
+        """Whether the program shown is the app's own build: then the tick
+        gives way to a line that says so."""
+        from ..fil.build import built_by_app
+
+        text = self.path_edit.text().strip()
+        self._app_built = self._sha256 is not None and built_by_app(Path(text).expanduser() if text else None)
+        self.consent_check.setVisible(not self._app_built)
+        self.app_built_label.setVisible(self._app_built)
+
+    def consented(self) -> bool:
+        """The program may run: the app built it, or the user ticked it."""
+        return self._app_built or self.consent_check.isChecked()
 
     def _on_consent(self, checked: bool) -> None:
         if checked and self._rebuilt:  # the rebuild is confirmed: its note has done its job
@@ -464,9 +492,14 @@ class SilRunDialog(QDialog):
         self.hash_label.setToolTip(str(path))
         self._form.setRowVisible(self.hash_label, True)
         self.consent_check.setChecked(False)  # a new build needs a new consent
-        note = (f"Rebuilt: the program changed at {self._hashed_time} (you ticked the build of {before}). "
-                "Check its new SHA-256 and tick that you trust this build to run it.")
-        self._rebuilt = True
+        self._set_app_built()
+        if self._app_built:
+            note = (f"Rebuilt in the app: the program changed at {self._hashed_time} (the build of {before} was "
+                    "shown). The new build is the app's own, so it needs no tick.")
+        else:
+            note = (f"Rebuilt: the program changed at {self._hashed_time} (you ticked the build of {before}). "
+                    "Check its new SHA-256 and tick that you trust this build to run it.")
+        self._rebuilt = not self._app_built
         set_role(self.problem_label, tone="caution")
         self.problem_label.setText(note)
         self.problem_label.setVisible(True)
@@ -493,7 +526,7 @@ class SilRunDialog(QDialog):
         if self._sha256 is None:
             self.path_edit.setFocus()
             return _sentence_end(f"The program cannot be run: {self.problem_label.text()}")
-        if not self.consent_check.isChecked():
+        if not self.consented():
             self.consent_check.setFocus()
             return _TICK_REASON
         try:
@@ -507,7 +540,7 @@ class SilRunDialog(QDialog):
         return ""
 
     def _update_ok(self) -> None:
-        self.run_button.setEnabled(self._sha256 is not None and self.consent_check.isChecked())
+        self.run_button.setEnabled(self._sha256 is not None and self.consented())
 
     def to_options(self):
         from ..sil.runner import SilOptions
