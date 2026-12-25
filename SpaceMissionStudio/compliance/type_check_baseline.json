@@ -1,6 +1,6 @@
 {
  "note": "mypy 2.4.1 errors in schema/ and engine/ per file and error code when the type check began (audit CQ-14); written by compliance/tools/type_check.py --write-baseline. The counts only go down: the check fails for a new error and for a fixed one until the baseline is written again.",
- "total": 427,
+ "total": 425,
  "errors": {
   "spacemissionstudio/engine/analysis_records.py [index]": 2,
   "spacemissionstudio/engine/ccsds_adm.py [arg-type]": 1,
@@ -127,7 +127,7 @@
   "spacemissionstudio/schema/operations.py [union-attr]": 9,
   "spacemissionstudio/schema/records.py [var-annotated]": 1,
   "spacemissionstudio/schema/scenario.py [arg-type]": 5,
-  "spacemissionstudio/schema/scenario.py [assignment]": 6,
+  "spacemissionstudio/schema/scenario.py [assignment]": 4,
   "spacemissionstudio/schema/scenario.py [attr-defined]": 1,
   "spacemissionstudio/schema/scenario.py [operator]": 3,
   "spacemissionstudio/schema/scenario.py [union-attr]": 2,

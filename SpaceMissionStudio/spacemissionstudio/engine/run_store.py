@@ -67,6 +67,7 @@ import shutil
 import zipfile
 from dataclasses import dataclass, field, fields
 from datetime import datetime
+from typing import Any
 from pathlib import Path
 
 import numpy as np
@@ -401,7 +402,8 @@ def save_thermal(root: str | Path, run_id: str, spacecraft: str, record: dict, a
     try:
         target.mkdir(exist_ok=True)
         with open(target / f".{key}.npz.partial", "wb") as handle:
-            np.savez_compressed(handle, **{name: np.asarray(value) for name, value in arrays.items()})
+            payload: dict[str, Any] = {name: np.asarray(value) for name, value in arrays.items()}
+            np.savez_compressed(handle, **payload)
         (target / f".{key}.json.partial").write_text(json.dumps(dict(record, spacecraft=spacecraft)),
                                                     encoding="utf-8")
         os.replace(target / f".{key}.npz.partial", target / f"{key}.npz")
