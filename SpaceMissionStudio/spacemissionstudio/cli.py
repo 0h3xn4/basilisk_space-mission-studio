@@ -1918,7 +1918,7 @@ def _add_gui_command(subparsers) -> None:
 
     p_snapshot = subparsers.add_parser("snapshot", help="run a scenario and write its 3D view at given times as "
                                                         "PNG files, for reports (needs the GUI installed)")
-    p_snapshot.add_argument("scenario", type=Path)
+    p_snapshot.add_argument("scenario", type=Path, help="the scenario file to run")
     p_snapshot.add_argument("--at", type=_seconds_arg, nargs="+", required=True, metavar="SECONDS",
                             help="the times of the stills, in seconds from the run's start")
     p_snapshot.add_argument("--out-dir", type=Path, default=Path("stills"), help="the folder the PNG files go to")
