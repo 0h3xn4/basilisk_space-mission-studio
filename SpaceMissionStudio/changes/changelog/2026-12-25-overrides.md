@@ -27,5 +27,10 @@
   the values of its module that the scenario does not give, each with
   its source. **Override...** on a value opens the same dialog (backlog
   slice TR-R6-16).
+- **A message from a file and a plugin's function, in Run › Pipeline:**
+  **Drive from a file...** chooses the CSV file of an output message or
+  writes a template of its payload. **Replace with a plugin...** puts an
+  installed plugin's function in place of the module (backlog slice
+  TR-R6-17).
 - **Override a value, a message or a module:** a new how-to page,
   `docs/user-manual/overrides.md`, in the How-to Guide.

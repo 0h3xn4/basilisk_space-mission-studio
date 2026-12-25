@@ -5,9 +5,9 @@ and with a reason. An override can set a module's value, drive a message
 from a file, or put a plugin's function in place of a module.
 
 Run › Pipeline names every module, attribute and message that an
-override can use. Its **Override...** sets a value that the engine or
-Basilisk gives. You write the other overrides in the scenario file, for
-example on the JSON page (**Scenario › JSON**).
+override can use. Its module inspector makes each kind of override.
+You can also write them in the scenario file, for example on the JSON
+page (**Scenario › JSON**).
 
 ## The overrides section
 
@@ -87,6 +87,18 @@ reads through a subscription cannot be replaced.
 A run longer than one simulation (a segmented long run) refuses a
 message from a file.
 
+### Choose the file in Run › Pipeline
+
+1. Open **Run › Pipeline** and choose the module that makes the message.
+2. In **Messages**, click the output message.
+3. Click **Drive from a file...**.
+4. Click **Choose...** to pick the CSV file, or **Write a template...**.
+5. Type the reason, then click **Save override**.
+
+A template has the payload's columns and one row of its defaults at
+time 0. Add the rows you need. A file in the scenario's folder is kept
+relative to it.
+
 ## Put a plugin's function in place of a module
 
 An installed plugin can declare a function that takes the place of a
@@ -112,6 +124,16 @@ and the message names the plugin, the module and the time.
 **Consent:** the plugin's Python runs inside the simulation. So Run asks
 before it starts, and the command line needs `--allow-scripts`, as for a
 script block.
+
+### Choose the function in Run › Pipeline
+
+1. Open **Run › Pipeline** and choose the module.
+2. Click **Replace with a plugin...**.
+3. Choose the plugin's function and type the reason.
+4. Click **Save override**.
+
+The dialog shows what the function reads and writes. **Save override**
+stays off while the function does not fit the module.
 
 ## Where an override shows
 

@@ -335,6 +335,13 @@ def implementation(choice: str, model: str) -> Callable:
     return _IMPLEMENTATIONS[(choice, model)]
 
 
+def available_module_overrides() -> list[ModuleOverride]:
+    """Every module override of the loaded plugins, by key (Run ›
+    Pipeline offers them, slice TR-R6-17)."""
+    load()
+    return [_MODULE_OVERRIDES[key] for key in sorted(_MODULE_OVERRIDES)]
+
+
 def module_override(key: str) -> ModuleOverride:
     """The module override ``key`` ("<plugin>:<name>") of a loaded plugin.
     Raises :class:`PluginError` saying what is missing."""

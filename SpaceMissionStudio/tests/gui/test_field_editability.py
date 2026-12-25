@@ -764,9 +764,9 @@ NOT_IN_A_FORM: dict[tuple, str] = {
     ("Scenario", "configuration"): "not in the file: read from the configuration file config_file names",
     ("Scenario", "config_file"): "Scenario › Assumptions picks the file in a file dialog "
                                  "(tests/gui/test_assumptions_page.py::test_the_editor_takes_the_pages_file_and_its_values)",
-    **{(record, f): ("Run › Pipeline's Override... writes a value override (decision OV-18, tests/gui/"
-                     "test_pipeline_view.py::test_override_puts_the_value_in_the_scenario_and_undo_takes_it_back); "
-                     "message and module overrides are edited in the scenario file for now (TR-R6-17); the build, "
+    **{(record, f): ("Run › Pipeline's module inspector writes each kind of override (decisions OV-18, OV-22, "
+                     "OV-23; tests/gui/test_pipeline_view.py::test_override_puts_the_value_in_the_scenario_and_undo_"
+                     "takes_it_back and ::test_message_and_module_overrides_go_into_the_scenario); the build, "
                      "Explain and the provenance show each override (tests/test_overrides.py)")
        for record, f in [("Scenario", "overrides")] + [("OverrideConfig", f) for f in (
            "kind", "target", "reason", "value", "file", "plugin")]},

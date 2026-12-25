@@ -1086,3 +1086,187 @@ def test_override_puts_the_value_in_the_scenario_and_undo_takes_it_back(window, 
     window._record_history()
     window.on_undo()
     assert [o.value for o in editor.overrides()] == [[0.0, 0.0, 0.2]]
+
+
+# -- a message from a file, a plugin's function in place of a module (TR-R6-17, OV-22 to OV-24) -
+
+def _choice(name, inputs, outputs, title=""):
+    from spacemissionstudio.plugins import ModuleOverride
+
+    return ModuleOverride("acme", name, lambda t, i, s: {}, tuple(inputs), tuple(outputs), title)
+
+
+def test_messages_and_choices_that_an_override_can_replace():
+    """An output message that another module reads, with a known payload,
+    can be driven from a file; an input, an unread output or an unknown
+    payload says why not. A plugin's function fits a module when its
+    messages are the module's and it writes every output that is read.
+    A file inside the scenario's folder is kept relative to it."""
+    from spacemissionstudio.gui import override_dialog as od
+    from spacemissionstudio.gui.pipeline_view import message_entries
+
+    record = _inspected_record()
+    sat = next(m for m in record["modules"] if m["key"] == "sat-1")
+    sat["outputs"].append("spareOutMsg")
+    sat["payloads"]["spareOutMsg"] = "SpareMsgPayload"
+    entries = message_entries(record, sat)
+    assert [(e["direction"], e["message"]) for e in entries][:3] == [("In", "eclipseInMsg"), ("In", "thrInMsg"),
+                                                                     ("Out", "scStateOutMsg")]
+    by_name = {e["message"]: e for e in entries}
+    assert by_name["scStateOutMsg"]["readers"] == ["sat-1_nav.scStateInMsg"]
+    assert od.message_offer(by_name["scStateOutMsg"]) == ""
+    assert od.message_offer(by_name["eclipseInMsg"]) == od.NOT_AN_OUTPUT
+    assert od.message_offer(by_name["spareOutMsg"]) == od.NOT_READ
+    assert od.message_offer(dict(by_name["scStateOutMsg"], payload="-")) == od.NO_PAYLOAD
+    read = {"scStateOutMsg", "cmdOutMsg"}
+    assert od.module_fit(_choice("a", ["eclipseInMsg"], ["scStateOutMsg", "cmdOutMsg"]), sat, read) == ""
+    assert "does not have: navInMsg" in od.module_fit(_choice("b", ["navInMsg"], ["scStateOutMsg"]), sat, read)
+    assert od.module_fit(_choice("c", [], ["scStateOutMsg"]), sat, read) == \
+        "acme:c does not write cmdOutMsg, which another module reads."
+    assert od.scenario_path("/s/data/ref.csv", "/s") == "data/ref.csv"
+    assert od.scenario_path("/other/ref.csv", "/s") == "/other/ref.csv"
+    assert od.scenario_path("/s/ref.csv", None) == "/s/ref.csv"
+
+
+def test_the_inspector_offers_a_file_for_an_output_and_a_plugin_for_the_module(view, qtbot, monkeypatch):
+    """Drive from a file... is off until an output that another module
+    reads is picked, and asks for it with the module's tag; Replace with a
+    plugin... is off while no plugin declares a function, and asks for the
+    module with the outputs other modules read."""
+    from spacemissionstudio import plugins
+    from spacemissionstudio.gui import override_dialog
+
+    monkeypatch.setattr(plugins, "available_module_overrides", lambda: [])
+    view.set_record(_inspected_record())
+    view.inspect("sat-1")
+    inspector = view.inspector
+    file_button, plugin_button = inspector.message_override_button, inspector.module_override_button
+    assert not file_button.isEnabled() and file_button.toolTip().startswith(override_dialog.PICK_MESSAGE)
+    assert not plugin_button.isEnabled() and plugin_button.toolTip().startswith(override_dialog.NO_PLUGIN_OVERRIDES)
+    _pick(inspector.messages, 0)  # eclipseInMsg, an input
+    assert not file_button.isEnabled() and file_button.toolTip().startswith(override_dialog.NOT_AN_OUTPUT)
+    _pick(inspector.messages, 2)  # scStateOutMsg, read by sat-1_nav
+    assert file_button.isEnabled()
+    with qtbot.waitSignal(view.message_override_requested, timeout=1000) as asked:
+        file_button.click()
+    assert (asked.args[0]["tag"], asked.args[0]["message"], asked.args[0]["payload"]) == (
+        "sat-1", "scStateOutMsg", "SCStatesMsgPayload")
+    monkeypatch.setattr(plugins, "available_module_overrides", lambda: [_choice("a", [], ["cmdOutMsg"])])
+    view.inspect("eclipse")
+    view.inspect("sat-1")
+    assert plugin_button.isEnabled()
+    with qtbot.waitSignal(view.module_override_requested, timeout=1000) as asked:
+        plugin_button.click()
+    assert asked.args[0]["tag"] == "sat-1"
+    assert asked.args[0]["read_outputs"] == ["cmdOutMsg", "scMassOutMsg", "scStateOutMsg"]
+
+
+def test_the_message_dialog_takes_a_csv_file_and_keeps_it_relative(qtbot, monkeypatch, tmp_path):
+    """Save is off until a CSV file and a reason are given; Choose... keeps
+    a file inside the scenario's folder relative to it; the result is a
+    message override; started from one, it offers Remove override."""
+    from PySide6.QtWidgets import QFileDialog
+
+    from spacemissionstudio.gui.override_dialog import NO_REASON, NOT_CSV, OverrideMessageDialog
+    from spacemissionstudio.schema.overrides import OverrideConfig
+
+    dialog = OverrideMessageDialog("sat-1.scStateOutMsg", "SCStatesMsgPayload", base_dir=str(tmp_path))
+    qtbot.addWidget(dialog)
+    assert dialog.target_label.text() == "sat-1.scStateOutMsg" and dialog.payload_label.text() == "SCStatesMsgPayload"
+    assert not dialog.save_button.isEnabled() and dialog.problem_label.text() == NOT_CSV
+    monkeypatch.setattr(QFileDialog, "getOpenFileName",
+                        staticmethod(lambda *a, **k: (str(tmp_path / "data" / "states.csv"), "")))
+    dialog.choose_file()
+    assert dialog.file_edit.text() == "data/states.csv" and dialog.problem_label.text() == NO_REASON
+    dialog.reason_edit.setText("the states from the ground segment")
+    assert dialog.save_button.isEnabled()
+    assert dialog.override() == OverrideConfig(kind="message", target="sat-1.scStateOutMsg",
+                                               reason="the states from the ground segment", file="data/states.csv")
+    again = OverrideMessageDialog("sat-1.scStateOutMsg", "SCStatesMsgPayload", dialog.override())
+    qtbot.addWidget(again)
+    assert again.file_edit.text() == "data/states.csv" and again.remove_button is not None
+
+
+@pytest.mark.requires_basilisk
+def test_write_a_template_writes_the_payloads_columns_in_a_worker(qtbot, tmp_path):
+    """Write a template... writes the payload's columns and one row of its
+    defaults in a worker; the file field then names it."""
+    from spacemissionstudio.gui.override_dialog import OverrideMessageDialog
+
+    dialog = OverrideMessageDialog("sat-1_hillPoint.attRefOutMsg", "AttRefMsgPayload", base_dir=str(tmp_path))
+    qtbot.addWidget(dialog)
+    dialog.write_template(str(tmp_path / "reference.csv"))
+    qtbot.waitUntil(lambda: dialog.template_worker is None, timeout=60000)
+    text = (tmp_path / "reference.csv").read_text(encoding="utf-8")
+    assert text.startswith("# payload: AttRefMsgPayload\ntime_s,") and "sigma_RN[0]" in text
+    assert dialog.file_edit.text() == "reference.csv" and dialog.status_label.text().startswith("Template written")
+
+
+def test_the_module_dialog_offers_the_plugins_functions_that_fit(qtbot):
+    """The dialog lists the plugins' functions, shows what the chosen one
+    reads and writes, and keeps Save off while it does not fit the module;
+    a plugin of an override that is not loaded now stays chosen."""
+    from spacemissionstudio.gui.override_dialog import NO_PLUGIN_OVERRIDES, OverrideModuleDialog
+    from spacemissionstudio.schema.overrides import OverrideConfig
+
+    module = {"tag": "sat-1_hillPoint", "inputs": ["transNavInMsg"], "outputs": ["attRefOutMsg"]}
+    choices = [_choice("inertial", ["transNavInMsg"], ["attRefOutMsg"], "Inertial hold"),
+               _choice("other", ["navInMsg"], ["attRefOutMsg"])]
+    dialog = OverrideModuleDialog(module, choices, {"attRefOutMsg"})
+    qtbot.addWidget(dialog)
+    assert [dialog.choice_box.itemText(i) for i in range(2)] == ["acme:inertial: Inertial hold", "acme:other"]
+    assert dialog.reads_label.text() == "transNavInMsg" and dialog.writes_label.text() == "attRefOutMsg"
+    dialog.reason_edit.setText("hold inertial for the test")
+    assert dialog.save_button.isEnabled()
+    assert dialog.override() == OverrideConfig(kind="module", target="sat-1_hillPoint",
+                                               reason="hold inertial for the test", plugin="acme:inertial")
+    dialog.choice_box.setCurrentIndex(1)
+    assert not dialog.save_button.isEnabled() and "does not have: navInMsg" in dialog.problem_label.text()
+    empty = OverrideModuleDialog(module, [])
+    qtbot.addWidget(empty)
+    assert empty.problem_label.text() == NO_PLUGIN_OVERRIDES and empty.override() is None
+    kept = OverrideModuleDialog(module, choices, existing=OverrideConfig(
+        kind="module", target="sat-1_hillPoint", reason="r", plugin="gone:law"))
+    qtbot.addWidget(kept)
+    assert kept.choice_box.currentText() == "gone:law (not loaded)" and kept.save_button.isEnabled()
+    assert kept.override().plugin == "gone:law"
+
+
+def test_message_and_module_overrides_go_into_the_scenario(window, monkeypatch):
+    """Run › Pipeline's Drive from a file... and Replace with a plugin...
+    open their dialogs; Save puts the override in the scenario, which
+    still validates; Remove override takes it out."""
+    from spacemissionstudio import plugins
+    from spacemissionstudio.gui.override_dialog import OverrideMessageDialog, OverrideModuleDialog
+
+    def message_answer(dialog):
+        dialog.file_edit.setText("states.csv")
+        dialog.reason_edit.setText("from the ground")
+        return 1
+
+    def module_answer(dialog):
+        dialog.reason_edit.setText("inertial hold")
+        return 1
+
+    monkeypatch.setattr(OverrideMessageDialog, "exec", message_answer)
+    monkeypatch.setattr(OverrideModuleDialog, "exec", module_answer)
+    monkeypatch.setattr(plugins, "available_module_overrides",
+                        lambda: [_choice("inertial", ["transNavInMsg"], ["attRefOutMsg"])])
+    editor = window.scenario_editor
+    window.pipeline_view.message_override_requested.emit(
+        {"tag": "my-sat", "message": "scStateOutMsg", "payload": "SCStatesMsgPayload", "readers": ["x.y"],
+         "direction": "Out"})
+    window.pipeline_view.module_override_requested.emit(
+        {"tag": "my-sat_hillPoint", "inputs": ["transNavInMsg"], "outputs": ["attRefOutMsg"],
+         "read_outputs": ["attRefOutMsg"]})
+    assert [(o.kind, o.target, o.file, o.plugin) for o in editor.overrides()] == [
+        ("message", "my-sat.scStateOutMsg", "states.csv", ""), ("module", "my-sat_hillPoint", "", "acme:inertial")]
+    assert len(editor.to_scenario().overrides) == 2
+
+    def remove(dialog):
+        dialog.remove_button.click()
+        return 1
+
+    monkeypatch.setattr(OverrideModuleDialog, "exec", remove)
+    window.pipeline_view.module_override_requested.emit({"tag": "my-sat_hillPoint", "inputs": [], "outputs": []})
+    assert [o.kind for o in editor.overrides()] == ["message"]

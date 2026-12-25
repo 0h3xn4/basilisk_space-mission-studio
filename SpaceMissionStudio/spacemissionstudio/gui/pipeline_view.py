@@ -85,7 +85,10 @@ with their payloads and connections. A run of the app keeps the journal
 keep none, so there the inspector says where the parameters are.
 **Override...** under the parameters replaces the picked value that an
 engine default or Basilisk gives with a value override in the scenario,
-with a reason (slice TR-R6-15, :mod:`.override_dialog`).
+with a reason (slice TR-R6-15, :mod:`.override_dialog`). **Drive from
+a file...** under the messages drives the picked output message from a
+CSV file, and **Replace with a plugin...** puts an installed plugin's
+function in place of the module (slice TR-R6-17).
 
 :func:`module_rows` gives the rows, :func:`lane_layout` the graph's
 layout, and :func:`module_facts`, :func:`parameter_rows` and
@@ -714,6 +717,24 @@ def _joined(ends: list[str]) -> str:
     return ", ".join(ends[:CONNECTED_SHOWN]) + (f" and {more} more" if more > 0 else "")
 
 
+def message_entries(record: dict, module: dict) -> list[dict]:
+    """The module's messages as :func:`message_rows` lists them, each a
+    dict: ``direction`` ("In" or "Out"), ``message``, ``payload`` ("-"
+    when not known) and ``readers`` (for an output: the
+    ``<module>.<message>`` inputs connected to it)."""
+    key = module["key"]
+    readers: dict[str, list[str]] = {}
+    for connection in record.get("connections", ()):
+        (source, out_message), (target, in_message) = connection["source"], connection["target"]
+        if source == key:
+            readers.setdefault(out_message, []).append(f"{target}.{in_message}")
+    payloads = module.get("payloads", {})
+    return ([{"direction": "In", "message": message, "payload": payloads.get(message, "-"), "readers": []}
+             for message in module["inputs"]]
+            + [{"direction": "Out", "message": message, "payload": payloads.get(message, "-"),
+                "readers": readers.get(message, [])} for message in module["outputs"]])
+
+
 def message_rows(record: dict, module: dict) -> list[tuple[str, ...]]:
     """The module's messages (:data:`MESSAGE_HEADERS`): each input, then
     each output, with its payload and the messages it is connected to
@@ -762,11 +783,18 @@ class ModuleInspector(QWidget):
     ``"docs/models/<page>.md#<anchor>"``; ``closed``: Close;
     ``override_requested(dict)``: **Override...** on the picked parameter,
     with its journal entry (slice TR-R6-15: offered where
-    :func:`override_dialog.offer` allows it)."""
+    :func:`override_dialog.offer` allows it);
+    ``message_override_requested(dict)``: **Drive from a file...** on the
+    picked output message (``tag``, ``message``, ``payload``,
+    ``readers``); ``module_override_requested(dict)``: **Replace with a
+    plugin...**, with the module and the outputs other modules read
+    (``read_outputs``; slice TR-R6-17)."""
 
     model_page_requested = Signal(str)
     closed = Signal()
     override_requested = Signal(dict)
+    message_override_requested = Signal(dict)
+    module_override_requested = Signal(dict)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -813,7 +841,26 @@ class ModuleInspector(QWidget):
         self.messages_title = set_role(QLabel("Messages"), role="heading")
         column.addWidget(self.messages_title)
         self.messages = DataTable("This module has no messages.")
+        self.messages.set_single_pick()
+        self.messages.row_chosen.connect(self._offer_message_override)
         column.addWidget(self.messages, 1)
+        self._messages: list[dict] = []  # message_entries of the message rows, in their order
+        replace = QHBoxLayout()
+        replace.setSpacing(SPACE["sm"])
+        self.message_override_button = set_role(QPushButton("Drive from a file..."), variant="ghost")
+        self.message_override_button.setToolTip("Replace the picked output message with the rows of a CSV file, "
+                                                "with a reason")
+        self.message_override_button.clicked.connect(self._request_message_override)
+        set_off_reason(self.message_override_button, False, override_dialog.PICK_MESSAGE)
+        replace.addWidget(self.message_override_button)
+        self.module_override_button = set_role(QPushButton("Replace with a plugin..."), variant="ghost")
+        self.module_override_button.setToolTip("Put an installed plugin's function in place of this module, with "
+                                               "a reason")
+        self.module_override_button.clicked.connect(self._request_module_override)
+        replace.addWidget(self.module_override_button)
+        replace.addStretch(1)
+        column.addLayout(replace)
+        self._record: dict = {}
 
     def show_module(self, record: dict, module: dict) -> None:
         """Show ``module`` of the ``pipeline.json`` record ``record``."""
@@ -831,6 +878,13 @@ class ModuleInspector(QWidget):
         else:
             self.parameters.clear()
             self.parameters.set_empty_text(NO_JOURNAL if parameters is None else NO_ENTRIES)
+        self._record = record
+        self._messages = message_entries(record, module)
+        set_off_reason(self.message_override_button, False, override_dialog.PICK_MESSAGE)
+        from .. import plugins  # the loaded plugins' functions (loaded once; slice TR-R6-17)
+
+        set_off_reason(self.module_override_button, bool(plugins.available_module_overrides()),
+                       override_dialog.NO_PLUGIN_OVERRIDES)
         messages = message_rows(record, module)
         if messages:
             self.messages.set_table(MESSAGE_HEADERS, [Row(cells, tooltips={3: cells[3]}) for cells in messages],
@@ -855,6 +909,27 @@ class ModuleInspector(QWidget):
         if entry is not None and not override_dialog.offer(entry):
             self.override_requested.emit(dict(entry))
 
+    def _offer_message_override(self, row: int) -> None:
+        reason = override_dialog.message_offer(self._messages[row]) if 0 <= row < len(self._messages) else \
+            override_dialog.PICK_MESSAGE
+        set_off_reason(self.message_override_button, not reason, reason)
+
+    def picked_message(self) -> dict | None:
+        """The picked message row (:func:`message_entries`), or None."""
+        row = self.messages.chosen_row()
+        return self._messages[row] if row is not None and 0 <= row < len(self._messages) else None
+
+    def _request_message_override(self) -> None:
+        picked = self.picked_message()
+        if self.module is not None and picked is not None and not override_dialog.message_offer(picked):
+            self.message_override_requested.emit(dict(picked, tag=self.module["tag"]))
+
+    def _request_module_override(self) -> None:
+        if self.module is not None:
+            read = {entry["message"] for entry in message_entries(self._record, self.module)
+                    if entry["direction"] == "Out" and entry["readers"]}
+            self.module_override_requested.emit(dict(self.module, read_outputs=sorted(read)))
+
     def _open_model_page(self) -> None:
         page = model_page_of(self.module) if self.module is not None else None
         if page is not None:
@@ -874,7 +949,9 @@ class PipelineView(QWidget):
     graph shows in :attr:`inspector` beside them (slice TR-R2-16);
     ``model_page_requested(str)``: its Open model page;
     ``override_requested(dict)``: its Override... (slice TR-R6-15), with
-    the journal entry.
+    the journal entry; ``message_override_requested(dict)`` and
+    ``module_override_requested(dict)``: its Drive from a file... and
+    Replace with a plugin... (slice TR-R6-17).
 
     Before a run (slice TR-R2-17, decision TR-106): while the page shows
     and :meth:`hold` is off (no run going), a scenario (:meth:`set_scenario`)
@@ -886,6 +963,8 @@ class PipelineView(QWidget):
     run_requested = Signal()
     model_page_requested = Signal(str)
     override_requested = Signal(dict)
+    message_override_requested = Signal(dict)
+    module_override_requested = Signal(dict)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -960,6 +1039,8 @@ class PipelineView(QWidget):
         self.inspector = ModuleInspector()
         self.inspector.model_page_requested.connect(self.model_page_requested)
         self.inspector.override_requested.connect(self.override_requested)  # Override... (TR-R6-15)
+        self.inspector.message_override_requested.connect(self.message_override_requested)  # (TR-R6-17)
+        self.inspector.module_override_requested.connect(self.module_override_requested)
         self.inspector.closed.connect(self.close_inspector)
         self.inspector_area = ScrollBody(self.inspector)
         self.inspector_area.setMinimumWidth(INSPECTOR_WIDTH)

@@ -621,6 +621,8 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.pipeline_view.run_requested.connect(self.on_run)
         self.pipeline_view.model_page_requested.connect(self.open_model_page)  # its module inspector (TR-R2-16)
         self.pipeline_view.override_requested.connect(self._override_value)  # its Override... (TR-R6-15)
+        self.pipeline_view.message_override_requested.connect(self._override_message)  # (TR-R6-17)
+        self.pipeline_view.module_override_requested.connect(self._override_module)
         # The run views' empty states lead to what fills them (FA-6): Run, the Mission Sequence, a template.
         for view in (self.results_widget, self.mission_view_widget, self.mission_view_widget.ground_map,
                      self.event_timeline_widget, self.compare_widget, self.mission_dashboard_widget,
