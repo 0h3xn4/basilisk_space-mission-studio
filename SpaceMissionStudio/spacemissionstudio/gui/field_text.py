@@ -120,6 +120,7 @@ PARAMETER_LABELS = {
     "data_handling.explainer_pass_minutes": "Pass length for the explanation",
     "results.sma_window_orbits": "Mean semi-major axis window",
     "results.umbra_sunlight_fraction": "Umbra sunlight fraction",
+    "results.proximity_event_range_m": "Close approach range",
     "results.pointing_converged_deg": "Pointing converged below",
     "results.battery_critical_fraction": "Battery critical fraction",
     "dynamics.integrator_relative_tolerance": "Integrator relative tolerance",

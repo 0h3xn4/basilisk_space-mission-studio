@@ -142,6 +142,12 @@ interval between the samples.
   phasing and ROE controllers.
 - **Downlink:** a window in which the link closes and data went down,
   with how much.
+- **Close approach:** two spacecraft are nearer than
+  `proximity_event_range_m` (1 km), once for each pair. The range is the
+  distance between their positions, the same as Results › Relative
+  Motion shows. A spacecraft recorded at other times is interpolated
+  linearly onto the first one's samples. The detail gives the least
+  range sampled.
 
 ### How each event was found
 
@@ -167,7 +173,9 @@ interval between the samples.
     window, less by the sample before it;
   - the highest elevation of a pass, at its sample;
   - the lowest sunlight of an eclipse at its sample, and umbra or
-    penumbra against `umbra_sunlight_fraction`.
+    penumbra against `umbra_sunlight_fraction`;
+  - the least range of a close approach, with both positions at its
+    sample.
 
 The extraction and the trace use the same rules (`_BURN_SOURCES`,
 `_MODE_SOURCES` and the `_on_*` functions).
@@ -312,6 +320,7 @@ Each rule is a named parameter, `results.<name>`.
 | `umbra_sunlight_fraction` | 0.01 | [-] | The lowest sunlight below which an eclipse is umbra | SpaceMissionStudio's own choice |
 | `pointing_converged_deg` | 5 | [deg] | The dashboard's converged pointing error | SpaceMissionStudio's own choice |
 | `battery_critical_fraction` | 0 | [-] | The share of capacity at or below which the overview marks the battery critical | SpaceMissionStudio's own choice |
+| `proximity_event_range_m` | 1000 | [m] | The range below which two spacecraft make a close approach on the Timeline | SpaceMissionStudio's own choice (decision PX-11): the space station's approach ellipsoid is 1 km on its short axes |
 
 ## Assumptions
 

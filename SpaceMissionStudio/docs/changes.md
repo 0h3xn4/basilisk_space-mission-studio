@@ -17,6 +17,27 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-25: close approaches between two spacecraft are events (decisions PX-11, PX-12)
+
+**Four templates list one more event; no other number moves.** A run
+with two spacecraft or more now lists a close approach while two of
+them are nearer than `results.proximity_event_range_m` (1 km), once
+for each pair.
+
+- Template 04: leo-01-01 and leo-02-02 start at the same point, where
+  their planes cross, and are within 1 km from 0 to 15 s (closest
+  0.0 m). Events: 26 before, 27 after.
+- Templates 21 (rods-off and rods-on), 40 (ep-sat and twin-sat) and 47
+  (healthy-sat and faulty-sat) compare two copies of one spacecraft that
+  start together: one close approach each, from the start (closest
+  0.0 m). Events: 8 to 9, 8 to 9 and 2 to 3.
+- Templates 05, 24, 29, 36, 39 and 49 keep their events: their pairs
+  stay more than 1 km apart in the baseline's 6 hours.
+
+Checked with `tests/test_golden_outputs.py` on the ten templates with
+two spacecraft or more; the baselines of 04, 21, 40 and 47 were
+rewritten.
+
 ## 2026-12-25: rkf45 takes its own tolerance, 1e-12 (decision RKT-1)
 
 **rkf45 runs move slightly; no template uses rkf45, so no example result

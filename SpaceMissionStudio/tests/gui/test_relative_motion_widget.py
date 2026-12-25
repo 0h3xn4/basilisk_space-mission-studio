@@ -249,3 +249,72 @@ def test_the_tab_comes_after_the_sky_view_when_both_show(qtbot, monkeypatch):
     order = [tabs.tabText(i) for i in range(tabs.count())]
     assert order.index("Relative Motion") == order.index("Sky View") + 1 == order.index("3D View") + 2
     window.relative_motion_widget.wait()
+
+
+def test_the_approach_zones_are_view_settings_counted_and_drawn(qtbot):
+    """The approach ellipsoid and corridor (PX-9) start off; switched on they
+    add their rows to the sheet and their shapes to the views, and a new
+    page starts with them as they were left (the app's settings, never the
+    scenario)."""
+    widget = _widget(qtbot)
+    widget.set_run(_scenario(), _result(), None)
+    assert widget.ellipsoid() is None and widget.corridor() is None
+    assert "Approach ellipsoid entries" not in {name for name, _v, _u in widget.sheet.rows}
+    widget.ellipsoid_group.setChecked(True)
+    widget.ellipsoid_fields["along"].setValue(400.0)
+    widget.corridor_group.setChecked(True)
+    widget.corridor_axis_combo.setCurrentIndex(widget.corridor_axis_combo.findData("+vbar"))
+    widget.corridor_angle_field.setValue(20.0)
+    rows = {name: value for name, value, _unit in widget.sheet.rows}
+    assert rows["Approach ellipsoid entries"] == "1"  # beta stays 150 m ahead: inside 1000 x 400 x 1000 m
+    assert rows["Corridor violations"] == "0"  # ahead on V-bar, inside a 200 m sphere: in the +V-bar cone
+    widget.corridor_axis_combo.setCurrentIndex(widget.corridor_axis_combo.findData("-vbar"))
+    rows = {name: value for name, value, _unit in widget.sheet.rows}
+    assert rows["Corridor violations"] == "1" and rows["Time outside the corridor"] == "590"
+    widget.set_view("vbar_rbar")
+    qtbot.waitUntil(lambda: any(shape.get("name") == "Approach corridor"
+                                for shape in widget.plot.figure["layout"]["shapes"]), timeout=5000)
+    shapes = widget.plot.figure["layout"]["shapes"]
+    ellipse = next(shape for shape in shapes if shape.get("name") == "Approach ellipsoid")
+    assert ellipse["x1"] == pytest.approx(400.0) and ellipse["y1"] == pytest.approx(1000.0)
+    edges = [shape for shape in shapes if shape.get("name") == "Approach corridor"]
+    assert len(edges) == 2 and all(shape["x1"] < 0 for shape in edges)  # behind the chief
+    widget.set_view("3d")
+    names = {trace.get("name") for trace in widget.plot.figure["data"]}
+    assert {"Approach ellipsoid", "Approach corridor", "Keep-out sphere"} <= names
+    widget.wait()
+    again = _widget(qtbot)
+    assert again.ellipsoid() == again.ellipsoid().__class__(1000.0, 400.0, 1000.0)
+    assert again.corridor().axis == "-vbar" and again.corridor().half_angle_deg == 20.0
+
+
+def test_the_rendezvous_plan_starts_at_the_cursor_and_lists_its_burns(qtbot):
+    """The rendezvous plan (PX-10) is off until switched on; then the sheet
+    gives its two burns and their sum, the views draw its arc dashed, it
+    starts at the time cursor, and a plan that can't be made says why in
+    the notes."""
+    from spacemissionstudio.gui.time_cursor import TimeCursor
+
+    widget = _widget(qtbot)
+    cursor = TimeCursor()
+    widget.set_time_cursor(cursor)
+    widget.set_run(_scenario(), _result(), "2030-01-01T00:00:00")
+    assert widget.plan() == (None, "")
+    widget.plan_group.setChecked(True)
+    widget.plan_transfer_field.setValue(30.0)
+    widget.plan_target_fields["along"].setValue(50.0)
+    rows = {name: (value, unit) for name, value, unit in widget.sheet.rows}
+    plan, _why = widget.plan()
+    assert plan.start_s == 0.0 and plan.transfer_s == 1800.0
+    assert plan.target_H.tolist() == [0.0, 50.0, 0.0]
+    assert rows["Plan delta-V"] == (f"{plan.total_delta_v:.4f}", "m/s") and plan.total_delta_v > 0.0
+    assert rows["Plan starts at"][0].startswith("2030-01-01T00:00:00")
+    cursor.set_time(300.0)
+    assert widget.plan()[0].start_s == 300.0
+    qtbot.waitUntil(lambda: any(trace.get("name") == "Planned transfer" for trace in widget.plot.figure["data"]),
+                    timeout=5000)
+    widget.motion.frame_rate = None  # a pair with no frame rate: nothing to plan with
+    widget.plan_target_fields["along"].setValue(60.0)
+    assert widget.plan()[0] is None
+    assert any(note.startswith("Rendezvous plan:") for note in widget.notes.notes)
+    widget.wait()

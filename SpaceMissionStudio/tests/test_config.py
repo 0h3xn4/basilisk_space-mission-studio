@@ -540,10 +540,30 @@ def _eclipse_labels(configuration):
     return [e.label for e in events.extract_events(result) if e.kind == events.ECLIPSE]
 
 
+def _close_approaches(configuration):
+    """Two spacecraft passing 300 m apart at 10 m/s: the spans of their close approaches."""
+    import numpy as np
+
+    from spacemissionstudio.engine import events
+    from spacemissionstudio.engine.results import ResultSet, TimeSeries
+
+    t = np.arange(0.0, 601.0, 10.0)  # [s]
+    result = ResultSet("proximity")
+    for name, offset in (("lead", np.zeros((t.size, 3))),
+                         ("wing", np.stack([np.full(t.size, 300.0), 10.0 * (t - 300.0), np.zeros(t.size)], axis=1))):
+        result.add(TimeSeries(f"{name}.position_N", t, ("x", "y", "z"), np.array([7e6, 0.0, 0.0]) + offset, "m"))
+        result.add(TimeSeries(f"{name}.velocity_N", t, ("x", "y", "z"), np.tile([0.0, 7500.0, 0.0], (t.size, 1)),
+                              "m/s"))
+    result.provenance = SimpleNamespace(configuration=registry.record(SimpleNamespace(configuration=configuration)),
+                                        central_body_mu_m3_s2=0.0, frames={})
+    return [(e.start_s, e.end_s) for e in events.extract_events(result) if e.kind == events.PROXIMITY]
+
+
 # name: (value to set, what to measure: called with the run's configuration, None for the defaults)
 _RESULTS_CASES = {
     "results.sma_window_orbits": (0.5, _sma_change),
     "results.umbra_sunlight_fraction": (0.5, _eclipse_labels),
+    "results.proximity_event_range_m": (500.0, _close_approaches),
 }
 
 

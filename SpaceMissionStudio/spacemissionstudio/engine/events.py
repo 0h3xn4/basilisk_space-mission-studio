@@ -19,7 +19,8 @@
 "events as a timeline with a sortable, exportable table").
 
 One model for every kind: ground-station passes, eclipses, manoeuvre
-burns, thruster firings, mode changes and data downlinks. Each :class:`Event` is a
+burns, thruster firings, mode changes, data downlinks and close approaches
+between two spacecraft. Each :class:`Event` is a
 contiguous run of samples where a recorded series says the event is on.
 Its start is midway between the last sample off and the first sample on,
 and its end midway between the last sample on and the first sample off
@@ -53,6 +54,7 @@ from collections.abc import Callable, Iterable
 import numpy as np
 
 from ..config import registry
+from . import relative_motion
 from .results import ResultSet, TimeSeries
 from .trace import Quantity, Trace
 
@@ -62,7 +64,8 @@ BURN = "burn"
 THRUSTER = "thruster firing"
 MODE = "mode"
 DOWNLINK = "downlink"
-KINDS = (ACCESS, ECLIPSE, BURN, THRUSTER, MODE, DOWNLINK)
+PROXIMITY = "close approach"  # two spacecraft nearer than results.proximity_event_range_m (decision PX-11)
+KINDS = (ACCESS, ECLIPSE, BURN, THRUSTER, MODE, DOWNLINK, PROXIMITY)
 # The model analyses' events (analyses.run_analyses), only in a run that asks for them.
 BLINDING = "blinding"
 OBSTRUCTION = "obstruction"
@@ -85,8 +88,9 @@ QUANTITIES: dict[str, tuple[str, str, str]] = {
     "data": ("Data", "Gbit", ".3f"),
     "magnitude": ("Brightest", "mag", ".1f"),
     "temperature": ("Extreme temperature", "degC", ".1f"),
+    "closest_range": ("Closest range", "m", ".1f"),
 }
-_CSV_UNITS = {"deg": "deg", "%": "percent", "m/s": "m_s", "Gbit": "gbit", "mag": "mag", "degC": "degc"}
+_CSV_UNITS = {"deg": "deg", "%": "percent", "m/s": "m_s", "Gbit": "gbit", "mag": "mag", "degC": "degc", "m": "m"}
 
 # The phasing controller's states (engine.orbit_maintenance.PhasingKeepingController).
 _PHASING_IDLE, _PHASING_BURN_OUT, _PHASING_DRIFT, _PHASING_BURN_RESTORE = range(4)
@@ -431,8 +435,36 @@ def _visibility(result: ResultSet) -> list[Event]:
     return events
 
 
-_EXTRACTORS = (_passes, _eclipses, _burns, _thruster_firings, _modes, _downlinks, _blinding, _obstructions,
-               _visibility)
+def _proximity_range_m(result: ResultSet) -> float:
+    return float(registry.value_of_run("results.proximity_event_range_m", result))  # [m]
+
+
+def _proximity(result: ResultSet) -> list[Event]:
+    """Each span two spacecraft are nearer than the proximity range, once
+    per pair (the first in the run's order is the event's spacecraft, the
+    other its ``other``): the same range as Results › Relative Motion,
+    from the run's positions (decision PX-11)."""
+    names = relative_motion.spacecraft_with_states(result)
+    if len(names) < 2:
+        return []
+    limit = _proximity_range_m(result)
+    events = []
+    for i, first in enumerate(names):
+        for second in names[i + 1:]:
+            time_s, rng = relative_motion.pair_range(result, first, second)
+            with np.errstate(invalid="ignore"):
+                on = rng < limit
+            for start, stop in intervals(time_s, on):
+                # [m] to the millimetre: two spacecraft at one place differ by 1e-9 m of rounding noise
+                closest = round(float(np.nanmin(rng[start:stop + 1])), 3)
+                events.append(Event(PROXIMITY, first, *edge_times(time_s, start, stop), "close approach",
+                                    f"closest {closest:,.1f} m", other=second,
+                                    quantities=(("closest_range", closest),)))
+    return events
+
+
+_EXTRACTORS = (_passes, _eclipses, _burns, _thruster_firings, _modes, _downlinks, _proximity, _blinding,
+               _obstructions, _visibility)
 
 
 # -- how one event was found ---------------------------------------------------------------------
@@ -476,6 +508,13 @@ def _source(result: ResultSet, event: Event) -> tuple[str, np.ndarray, str]:
     if event.kind == VISIBLE:
         name = f"{other}.brightness_of_{sc}.visual_magnitude"
         return name, _on_finite(result.series[name]), "visual_magnitude defined (site dark, spacecraft lit and up)"
+    if event.kind == PROXIMITY:
+        limit = _proximity_range_m(result)
+        _time_s, rng = relative_motion.pair_range(result, sc, other)
+        with np.errstate(invalid="ignore"):
+            on = rng < limit
+        return (f"{sc}.position_N", on, f"|{other}.position_N - {sc}.position_N| < {limit:g} m "
+                "(parameter results.proximity_event_range_m)")
     raise ValueError(f"no rule for an event of kind {event.kind!r}")
 
 
@@ -576,7 +615,28 @@ def _value_traces(result: ResultSet, event: Event, name: str, first: int, last: 
                                        _sample(data_name, series.time_s, before)),
                               Quantity("data downlinked by its end", "D_end", float(values[last]), "[bit]",
                                        _sample(data_name, series.time_s, last))), equation_id="events.window_data")]
+    if event.kind == PROXIMITY:
+        time_s, rng = relative_motion.pair_range(result, sc, event.other)
+        at = first + int(np.nanargmin(rng[first:last + 1]))
+        when = float(time_s[at])  # [s]
+        return [Trace("Closest range", "rho_min", round(float(rng[at]), 3), "[m]",
+                      "rho_min = the least |r_2 - r_1| over the span's samples, to the millimetre (the Hill frame's "
+                      "range: a rotation doesn't change a distance)", _REFERENCE,
+                      inputs=(Quantity(f"position of {sc} there", "r_1", _vector_text(result, f"{sc}.position_N", when),
+                                       "[m]", _sample(f"{sc}.position_N", time_s, at)),
+                              Quantity(f"position of {event.other} there", "r_2",
+                                       _vector_text(result, f"{event.other}.position_N", when), "[m]",
+                                       f"last run: {event.other}.position_N, at t = {when:.10g} s (linear between "
+                                       "its samples where it was recorded at other times)")),
+                      equation_id="events.closest_range")]
     return []
+
+
+def _vector_text(result: ResultSet, name: str, time_s: float) -> str:
+    """A position at ``time_s`` [s] (linear between samples), as text: "(x, y, z)" to the micrometre."""
+    series = result.series[name]
+    values = [np.interp(time_s, series.time_s, series.data[:, k]) for k in range(3)]
+    return "(" + ", ".join(f"{float(v):.6f}" for v in values) + ")"
 
 
 def extract_events(result: ResultSet | None) -> list[Event]:
@@ -607,7 +667,10 @@ def missing_kinds(result: ResultSet | None) -> dict[str, str]:
                                      ".roe_formation.state", _ATTITUDE_ENTRY))),
         DOWNLINK: ("no data handling", lambda n: n.endswith(".data_handling.downlink_rate")),
     }
-    return {kind: why for kind, (why, has) in reasons.items() if not any(has(n) for n in names)}
+    missing = {kind: why for kind, (why, has) in reasons.items() if not any(has(n) for n in names)}
+    if len(relative_motion.spacecraft_with_states(result)) < 2:
+        missing[PROXIMITY] = "fewer than two spacecraft"
+    return missing
 
 
 def write_csv(events: Iterable[Event], path: str | Path, epoch_utc: str | None = None) -> Path:

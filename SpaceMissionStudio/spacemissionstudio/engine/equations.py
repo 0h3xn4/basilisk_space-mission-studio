@@ -281,6 +281,8 @@ _ENTRIES = (
              _EVENTS),
     Equation("events.window_data", "Data downlinked in a window", "D = (D_end - D_before) / 1e9", "D", "[Gbit]",
              _OWN, _EVENTS),
+    Equation("events.closest_range", "A close approach's least range", "rho_min = min of |r_2 - r_1| over the span",
+             "rho_min", "[m]", _OWN, _EVENTS),
     # The run's headline figures (engine.run_summary, engine.mean_elements).
     Equation("run_summary.run_length", "Run length", "T = t_end / 3600", "T", "[h]", _OWN, _FIGURES),
     Equation("run_summary.delta_v", "Total delta-V", "dV = sum_k dV_k at the end", "dV", "[m/s]", _OWN,

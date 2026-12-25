@@ -262,6 +262,11 @@ register(
               "battery's capacity (0: only an empty battery).", "SpaceMissionStudio's own choice",
               "A project with a depth-of-discharge limit sets it here, e.g. 0.3 for 70 % depth of discharge.",
               minimum=0.0, maximum=1.0),
+    Parameter("results.proximity_event_range_m", 1000.0, "[m]",
+              "The Timeline lists a close approach while two spacecraft of the run are nearer than this.",
+              "SpaceMissionStudio's own choice (decision PX-11)",
+              "1 km: the space station's approach ellipsoid is 1 km on its short axes (NASA SSP 50808), where "
+              "proximity operations begin; a formation flying wider sets it here.", minimum=0.1, maximum=1e9),
 )
 
 # -- the dynamics' run control (engine.service) --------------------------------------------------

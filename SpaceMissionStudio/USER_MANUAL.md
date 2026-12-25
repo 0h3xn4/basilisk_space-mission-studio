@@ -3378,12 +3378,32 @@ are the Clohessy-Wiltshire coordinates.
 | **View** | **Chief-centred 3D**: the deputy's path around the chief, with the keep-out sphere. **V-bar / R-bar**: the orbit plane, along-track to the right, radial up. **V-bar / H-bar**: seen from above. **Range** over time |
 | **Keep-out radius** | The sphere around the chief that the deputy must stay out of. A view setting, kept with the app's settings, not in the scenario |
 | **Save CSV...** | The relative position, velocity, range and range rate, with the run's provenance beside the file |
+| **Approach ellipsoid** | A wider zone around the chief, with its own semi-axis on each axis. It starts at 1 x 2 x 1 km (radial, along-track, cross-track), the space station's size. A view setting |
+| **Approach corridor** | A cone about one axis of the chief, with its half-angle. Inside the keep-out sphere the deputy should stay in it. A view setting |
+| **Rendezvous plan** | Two burns that take the deputy to a target point near the chief and stop it there, in the transfer time. It plans only: nothing goes into the scenario |
 
 The sheet on the left gives the closest approach and its time (UTC),
 the greatest range and the range at the end. It also gives the span on
 each axis, and how often and how long the deputy was inside the
 keep-out sphere. The
 time cursor of the plots and the Timeline moves the deputy's marker.
+
+With the approach ellipsoid on, the sheet counts its entries and the
+time inside it. With the corridor on, it counts each stretch inside the
+keep-out sphere but outside the cone. The views draw the ellipsoid
+dotted and the corridor's edges. A corridor along R-bar is not drawn in
+the V-bar / H-bar view, where its axis points out of the page.
+
+The rendezvous plan starts at the time cursor, or at the start of the
+run without one. It uses the Clohessy-Wiltshire equations: a circular
+chief and a close deputy. The sheet gives each burn in size and in the
+chief's frame (radial, along-track, cross-track), and their sum. The
+views draw the planned arc dashed. A transfer of a whole number of
+orbits has no answer, and the notes say so.
+
+The Timeline lists a **close approach** while two spacecraft are nearer
+than 1 km, once for each pair. Each one gives the least range in it.
+Change the distance with the parameter `results.proximity_event_range_m`.
 
 Measured on template 29 (impulsive law, 4 days): the closest approach
 is 281 m. The greatest range is 4.50 km, while the follower moves to
