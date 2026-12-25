@@ -53,7 +53,6 @@
   "spacemissionstudio/schema/scenario.py::Scenario.from_dict": 23,
   "spacemissionstudio/schema/scenario.py::Scenario.validate": 46,
   "spacemissionstudio/schema/scenario.py::SpacecraftConfig.validate": 41,
-  "spacemissionstudio/sil/runner.py::_make_classes": 20,
   "spacemissionstudio/sil/runner.py::run_sil": 18,
   "spacemissionstudio/thermal/checks.py::checks": 18
  }

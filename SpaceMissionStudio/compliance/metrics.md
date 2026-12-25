@@ -59,7 +59,6 @@ Each is a refactoring candidate or needs a justification under rule C-7.
 | `spacemissionstudio/idm_import.py::apply_budgets` | 22 |
 | `spacemissionstudio/gui/scenario_editor.py::ScenarioEditorWidget._update_problem_counts` | 21 |
 | `spacemissionstudio/schema/operations.py::OperationsConfig.validate` | 21 |
-| `spacemissionstudio/sil/runner.py::_make_classes` | 21 |
 | `spacemissionstudio/engine/geo_station_keeping.py::GeoStationKeepingController.UpdateState` | 20 |
 | `spacemissionstudio/engine/propellant_budget.py::launch_delay_sweep` | 20 |
 | `spacemissionstudio/gui/scenario_explainer_widget.py::ScenarioExplainerWidget._render` | 20 |

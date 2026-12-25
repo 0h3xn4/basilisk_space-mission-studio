@@ -33,7 +33,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from ..schema.firmware import SilCriteria
+from ..schema.firmware import SilSetup
 from .bench import WheelLimits
 from .cases import ERROR, FAILED, PASSED, CriterionResult, judge
 from .plants.wheel_drive import DriveParameters
@@ -44,7 +44,7 @@ class SilVerdict:
     """The criteria of one SIL run and their verdicts; ``error`` when the
     run gave no series to judge."""
 
-    checks: SilCriteria
+    checks: SilSetup
     criteria: list[CriterionResult] = field(default_factory=list)
     error: str | None = None
 
@@ -126,8 +126,8 @@ def judge_run(scenario, spacecraft: str, result, report) -> SilVerdict | None:
     """The verdict of the scenario's SIL criteria for ``spacecraft`` on the
     run (``result`` and ``report``); None when the scenario has none for it."""
     section = getattr(scenario, "firmware", None)
-    checks = section.sil_criteria(spacecraft) if section is not None else None
-    if checks is None:
+    checks = section.sil_setup(spacecraft) if section is not None else None
+    if checks is None or not checks.criteria:
         return None
     data = series(result, report, scenario, spacecraft)
     if data is None:

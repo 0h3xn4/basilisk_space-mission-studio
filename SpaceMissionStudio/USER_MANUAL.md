@@ -4388,6 +4388,33 @@ stands above the residuals on the comparison page. The `sil` summary
 lists the same verdicts, and the report keeps them under `criteria`.
 When a criterion fails or has no value, `sil` exits with status 5.
 
+**Test the program against faults.** The same entry can hold `faults`:
+faults at the boundary between the simulation and the program, each on
+a schedule. No plant model is needed.
+
+```json
+"faults": [{"kind": "bias", "signal": "simpleNav_attOutMsg.omega_BN_B[0]", "value": 0.001,
+            "start_s": 30},
+           {"kind": "dropped_step", "start_s": 100, "end_s": 110}]
+```
+
+| Kind | What the program gets |
+|---|---|
+| `frozen` | The input keeps its value at the fault's start |
+| `dropped` | The input port arrives as not written |
+| `bias` | `value` added to the field |
+| `noise` | Gaussian noise with a 1-sigma of `value`; `seed` makes it repeat |
+| `delay` | The input as it was `steps` program steps before |
+| `dropped_step` | No step at all: the plant keeps the last commands |
+| `stuck_command` | The program answers, but the plant gets the command it had at the fault's start |
+
+`signal` names a port, a field (`port.field`) or one element
+(`port.field[0]`); a stuck command names an output port. The fault acts
+from `start_s` to `end_s` (to the end without one). The built-in modules
+still get the true inputs, so the residuals show what each fault
+changed. A run with faults says so in its warnings. The report lists
+each fault with the steps it acted under `faults`.
+
 When a run fails, `sil` still writes the `--report` and
 `--residuals-csv` files, for the steps run before the failure. The
 report then has `"completed": false`, and its first warning gives the

@@ -109,10 +109,6 @@
     21
    ],
    [
-    "spacemissionstudio/sil/runner.py::_make_classes",
-    21
-   ],
-   [
     "spacemissionstudio/engine/geo_station_keeping.py::GeoStationKeepingController.UpdateState",
     20
    ],

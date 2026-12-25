@@ -52,6 +52,8 @@ _WITHOUT_FORM = {
     ("SourceConfig", "warnings_as_errors"),
     ("CaseConfig", "between_runs"), ("CaseConfig", "initial_speed"), ("CaseConfig", "initial_speed_scale"),
     ("SegmentConfig", "phase_deg"), ("SegmentConfig", "start_value"),
+    # The SIL boundary faults (slice SW-14): edited in the file; the SIL page's warnings say a run had them.
+    ("SilSetup", "faults"),
 }
 
 

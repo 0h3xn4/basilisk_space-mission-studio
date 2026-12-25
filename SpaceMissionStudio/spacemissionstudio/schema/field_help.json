@@ -163,7 +163,7 @@
  },
  "FirmwareConfig": {
   "projects": "list[FirmwareProject]",
-  "sil": "list[SilCriteria]; written only when there are some (SW-11)"
+  "sil": "list[SilSetup]; written only when there are some (SW-11, SW-14)"
  },
  "FirmwareProject": {
   "cases": "list[CaseConfig]",
@@ -602,8 +602,15 @@
  "SensorConfig": {
   "mount": "where it sits on the 3D model; written only when set"
  },
- "SilCriteria": {
-  "criteria": "list[CriterionConfig], at least one",
+ "SilFault": {
+  "end_s": "[s]",
+  "kind": "one of SIL_FAULT_KINDS",
+  "start_s": "[s]",
+  "steps": "[-] delay"
+ },
+ "SilSetup": {
+  "criteria": "list[CriterionConfig]",
+  "faults": "list[SilFault]",
   "requirement": "the user's own requirement ID or text"
  },
  "SimSettings": {

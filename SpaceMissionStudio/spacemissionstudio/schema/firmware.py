@@ -23,8 +23,8 @@ A project names a device interface (``fil.interfaces``) or the attitude
 flight software, the spacecraft and the devices it runs on, the user's
 source folder and how to build it, the plant's parameters that differ
 from their defaults, the test cases with their criteria, and the last
-build. Its ``sil`` list holds requirement criteria for SIL runs (FSW
-review slice SW-11). The section has its own ``version`` and is written
+build. Its ``sil`` list holds requirement criteria and boundary faults
+for SIL runs (FSW review slices SW-11 and SW-14). The section has its own ``version`` and is written
 only when the scenario has a project or SIL criteria, so a scenario
 without either saves and hashes as before (schema 17, decisions FS-1 to
 FS-9).
@@ -74,6 +74,12 @@ SIL_SIGNALS = ("pointing_error_deg", "rate_error_deg_s", "wheel_speed_rad_s", "w
 #: The metrics that need no command and no bench: those a SIL run can give.
 SIL_METRICS = ("rise_time", "overshoot", "settling_time", "max_abs", "min", "max", "mean", "change",
                "longest_near_zero", "sign_changes_rate")
+#: Faults at the SIL boundary (FSW review slice SW-14, sil.faults): an
+#: input frozen at its value at the start, dropped (sent as not written),
+#: biased, noisy or delayed by some steps; a step not sent; a command held
+#: at its value at the start.
+SIL_FAULT_KINDS = ("frozen", "dropped", "bias", "noise", "delay", "dropped_step", "stuck_command")
+MAX_FAULT_DELAY_STEPS = 1000  # [-]
 DISPERSION_KINDS = ("normal", "uniform")
 #: Plant values a bench case can spread, beyond the motor drive's own
 #: parameters (design section 9.6).
@@ -85,6 +91,8 @@ _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 _C_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,62}")
 _SIGNAL = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}(\[[0-9]{1,3}\])?")
 _SHA256 = re.compile(r"[0-9a-f]{64}")
+#: A port, a field of it, or one element: "simpleNav_attOutMsg.sigma_BN[0]".
+_PORT_SIGNAL = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,127}(\.[A-Za-z_][A-Za-z0-9_]{0,63}(\[[0-9]{1,3}\])?)?")
 
 
 def _fail(message: str) -> None:
@@ -525,21 +533,74 @@ class FirmwareProject:
 
 
 @dataclass
-class SilCriteria:
-    """The requirement criteria a SIL run of one spacecraft is judged on
-    (FSW review slice SW-11): each one ``metric(signal) comparator limit``
-    on a series of :data:`SIL_SIGNALS`, its window in seconds from the
-    scenario's start."""
+class SilFault:
+    """One fault at the SIL boundary on a schedule (FSW review slice
+    SW-14): ``kind`` on ``signal`` from ``start_s`` to ``end_s`` (None: to
+    the end), in seconds from the scenario's start. ``signal`` names an
+    input port, a field or one element of it (an output port for
+    ``stuck_command``; "" for ``dropped_step``). ``value`` is the bias or
+    the noise's 1-sigma, in the field's unit; ``steps`` the delay in
+    program steps; ``seed`` the noise's."""
+
+    kind: str  # one of SIL_FAULT_KINDS
+    signal: str = ""
+    start_s: float = 0.0  # [s]
+    end_s: float | None = None  # [s]
+    value: float = 0.0
+    steps: int = 1  # [-] delay
+    seed: int = 0
+
+    def validate(self, where: str, duration_s: float) -> None:
+        _require(self.kind in SIL_FAULT_KINDS, f"{where}: kind {self.kind!r} must be one of {', '.join(SIL_FAULT_KINDS)}")
+        _require(isinstance(self.signal, str), f"{where}: signal must be text")
+        if self.kind == "dropped_step":
+            _require(self.signal == "", f"{where}: a dropped step names no signal")
+        else:
+            _require(_PORT_SIGNAL.fullmatch(self.signal) is not None,
+                     f"{where}: signal {self.signal!r} must name a port, a field (port.field) or an element "
+                     "(port.field[i])")
+        if self.kind == "dropped":
+            _require("." not in self.signal, f"{where}: a dropped input is a whole port (no field)")
+        if self.kind in ("bias", "noise"):
+            _require("." in self.signal, f"{where}: a {self.kind} acts on a field (port.field)")
+        _require(_number(self.start_s) and 0.0 <= self.start_s < duration_s,
+                 f"{where}: start_s must be inside the scenario (0 to {duration_s:g} s)")
+        _require(self.end_s is None or (_number(self.end_s) and self.start_s < self.end_s),
+                 f"{where}: end_s must be after start_s")
+        _require(_number(self.value), f"{where}: value must be a finite number")
+        if self.kind == "noise":
+            _require(self.value > 0.0, f"{where}: noise needs a 1-sigma value above 0")
+        _require(isinstance(self.steps, int) and not isinstance(self.steps, bool)
+                 and 1 <= self.steps <= MAX_FAULT_DELAY_STEPS,
+                 f"{where}: steps must be a whole number from 1 to {MAX_FAULT_DELAY_STEPS}")
+        _require(isinstance(self.seed, int) and not isinstance(self.seed, bool) and self.seed >= 0,
+                 f"{where}: seed must be a whole number of 0 or more")
+
+    def active(self, time_s: float) -> bool:
+        """The fault acts at ``time_s``."""
+        return self.start_s <= time_s and (self.end_s is None or time_s < self.end_s)
+
+
+@dataclass
+class SilSetup:
+    """What a SIL run of one spacecraft is judged on and the faults it is
+    run with (FSW review slices SW-11 and SW-14). Each criterion is
+    ``metric(signal) comparator limit`` on a series of
+    :data:`SIL_SIGNALS`, its window in seconds from the scenario's start.
+    Each fault is a :class:`SilFault`."""
 
     spacecraft: str
-    criteria: list = field(default_factory=list)  # list[CriterionConfig], at least one
+    criteria: list = field(default_factory=list)  # list[CriterionConfig]
     requirement: str = ""  # the user's own requirement ID or text
+    faults: list = field(default_factory=list)  # list[SilFault]
 
     def validate(self, where: str, spacecraft_by_name: dict, duration_s: float) -> None:
         _require(self.spacecraft in spacecraft_by_name, f"{where}: no spacecraft {self.spacecraft!r}")
         _text(self.requirement, where, "requirement")
-        _require(isinstance(self.criteria, list) and bool(self.criteria),
-                 f"{where}: give at least one criterion (else the run would always pass)")
+        _require(isinstance(self.criteria, list) and isinstance(self.faults, list),
+                 f"{where}: criteria and faults must be lists")
+        _require(bool(self.criteria) or bool(self.faults),
+                 f"{where}: give at least one criterion or fault (else the entry does nothing)")
         for k, criterion in enumerate(self.criteria):
             here = f"{where}.criteria[{k}]"
             _require(isinstance(criterion, CriterionConfig), f"{here} must be an object")
@@ -549,6 +610,9 @@ class SilCriteria:
             _require(criterion.metric in SIL_METRICS,
                      f"{here}: metric {criterion.metric!r} needs a bench; a SIL run gives {', '.join(SIL_METRICS)}")
             _require(criterion.scale == "", f"{here}: a SIL criterion has no scale (use wheel_speed_fraction)")
+        for k, fault in enumerate(self.faults):
+            _require(isinstance(fault, SilFault), f"{where}.faults[{k}] must be an object")
+            fault.validate(f"{where}.faults[{k}]", duration_s)
 
 
 @dataclass
@@ -557,9 +621,9 @@ class FirmwareConfig:
 
     version: int = FIRMWARE_VERSION
     projects: list = field(default_factory=list)  # list[FirmwareProject]
-    sil: list = field(default_factory=list)  # list[SilCriteria]; written only when there are some (SW-11)
+    sil: list = field(default_factory=list)  # list[SilSetup]; written only when there are some (SW-11, SW-14)
 
-    def sil_criteria(self, spacecraft: str) -> SilCriteria | None:
+    def sil_setup(self, spacecraft: str) -> SilSetup | None:
         return next((c for c in self.sil if c.spacecraft == spacecraft), None)
 
     def project(self, project_id: str) -> FirmwareProject | None:
@@ -581,7 +645,7 @@ class FirmwareConfig:
         _require(isinstance(self.sil, list), "firmware.sil must be a list")
         duration_s = scenario.sim_settings.duration_days * 86400.0  # [s]
         for k, checks in enumerate(self.sil):
-            _require(isinstance(checks, SilCriteria), f"firmware.sil[{k}] must be an object")
+            _require(isinstance(checks, SilSetup), f"firmware.sil[{k}] must be an object")
             checks.validate(f"firmware.sil[{k}]", by_name, duration_s)
         names = [c.spacecraft for c in self.sil]
         _require(len(names) == len(set(names)), "firmware.sil: a spacecraft has more than one entry")
@@ -641,7 +705,8 @@ def from_dict(data, where: str, record, records, fields_of) -> FirmwareConfig:
         here = f"{where}.sil[{k}]"
         item = fields_of(item, here)
         item["criteria"] = records(CriterionConfig, item.pop("criteria", []), f"{here}.criteria")
-        entries.append(record(SilCriteria, item, here))
+        item["faults"] = records(SilFault, item.pop("faults", []), f"{here}.faults")
+        entries.append(record(SilSetup, item, here))
     data["sil"] = entries
     return record(FirmwareConfig, data, where)
 
@@ -711,7 +776,10 @@ def compact(section: dict) -> dict:
                                            "last_build": None})
         out_projects.append(project)
     out = {"version": section["version"], "projects": out_projects}
-    sil = [_drop_defaults(dict(entry, criteria=[_criterion(c) for c in entry["criteria"]]), {"requirement": ""})
+    fault_defaults = {"signal": "", "start_s": 0.0, "end_s": None, "value": 0.0, "steps": 1, "seed": 0}
+    sil = [_drop_defaults(dict(entry, criteria=[_criterion(c) for c in entry["criteria"]],
+                               faults=[_drop_defaults(f, fault_defaults) for f in entry["faults"]]),
+                          {"requirement": "", "criteria": [], "faults": []})
            for entry in section.get("sil", [])]
     if sil:
         out["sil"] = sil

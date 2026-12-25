@@ -304,6 +304,83 @@ def test_the_scenarios_requirement_criteria_judge_the_sil_run(built_07, tmp_path
     assert "FAIL: the requirement criteria failed" in out.err
 
 
+def _with_faults(scenario, *faults):
+    """``scenario`` with SIL boundary faults for sat-1 (slice SW-14)."""
+    from spacemissionstudio.schema.firmware import FirmwareConfig, SilFault, SilSetup
+
+    run = copy.deepcopy(scenario)
+    run.firmware = FirmwareConfig(sil=[SilSetup("sat-1", faults=[SilFault(**f) for f in faults])])
+    run.validate()
+    return run
+
+
+def test_boundary_faults_act_on_their_schedule_and_the_report_says_where(built_07):
+    """FSW review slice SW-14: a bias on one input element changes the
+    program's answers only from its start; dropped steps are not sent and
+    the plant keeps the last commands; a stuck command changes the flight
+    while the program and the modules still agree; noise repeats with its
+    seed. The report lists each fault and the steps it acted."""
+    from spacemissionstudio.sil.runner import SilOptions, run_sil
+
+    scenario = _template("07", 1)
+    options = SilOptions(str(_program(built_07, "fsw_host")))
+    clean, clean_report = run_sil(scenario, "sat-1", options)
+    assert clean_report.max_abs_error == 0.0 and not clean_report.faults
+
+    biased = _with_faults(scenario, {"kind": "bias", "signal": "simpleNav_attOutMsg.omega_BN_B[0]", "value": 1e-3,
+                                     "start_s": 30.0})
+    _, report = run_sil(biased, "sat-1", options)
+    assert report.max_abs_error > 0.0 and report.worst_signal.time_of_max_s >= 30.0
+    assert report.faults[0]["steps_applied"] == 31 and "fault(s) at the boundary" in report.warnings[0]
+    assert "fault bias simpleNav_attOutMsg.omega_BN_B[0] from 30 s to the end: acted at 31 steps" in \
+        "\n".join(report.summary_lines())
+
+    dropped = _with_faults(scenario, {"kind": "dropped_step", "start_s": 10.0, "end_s": 20.0})
+    _, report = run_sil(dropped, "sat-1", options)
+    assert report.faults[0]["steps_applied"] == 10 and report.steps == 51 and report.dropped_steps == 0
+
+    stuck = _with_faults(scenario, {"kind": "stuck_command", "signal": "rwMotorTorque_rwMotorTorqueOutMsg",
+                                    "start_s": 20.0})
+    result, report = run_sil(stuck, "sat-1", options)
+    assert report.max_abs_error == 0.0  # both sides read the same state: the command reached no plant
+    speeds = result.series["sat-1.rw_speeds"].data
+    assert not np.array_equal(speeds, clean.series["sat-1.rw_speeds"].data)
+
+    noisy = _with_faults(scenario, {"kind": "noise", "signal": "simpleNav_attOutMsg.omega_BN_B",
+                                    "value": 1e-3, "seed": 3})
+    first, report = run_sil(noisy, "sat-1", options)
+    again, _ = run_sil(noisy, "sat-1", options)
+    assert report.max_abs_error > 0.0
+    assert np.array_equal(first.series["sat-1.rw_speeds"].data, again.series["sat-1.rw_speeds"].data)
+
+
+@pytest.mark.parametrize("fault", [
+    {"kind": "frozen", "signal": "simpleNav_attOutMsg.omega_BN_B", "start_s": 5.0},
+    {"kind": "delay", "signal": "simpleNav_attOutMsg", "steps": 3},
+    {"kind": "dropped", "signal": "simpleNav_attOutMsg", "start_s": 50.0},
+])
+def test_frozen_delayed_and_dropped_inputs_change_the_answers(built_07, fault):
+    """Each input fault reaches the program: its answers differ from the
+    modules' once the fault acts, and the run completes."""
+    from spacemissionstudio.sil.runner import SilOptions, run_sil
+
+    _, report = run_sil(_with_faults(_template("07", 1), fault), "sat-1", SilOptions(str(_program(built_07,
+                                                                                                    "fsw_host"))))
+    assert report.completed and report.faults[0]["steps_applied"] > 0
+    assert report.max_abs_error > 0.0 or report.signals_missing
+
+
+def test_a_fault_on_a_port_the_program_lacks_stops_before_the_start(built_07):
+    """A fault that names no port of the run is refused with the ports
+    there are, before the program starts."""
+    from spacemissionstudio.sil.contract import SilError
+    from spacemissionstudio.sil.runner import SilOptions, run_sil
+
+    faulty = _with_faults(_template("07", 1), {"kind": "frozen", "signal": "noSuchMsg.value"})
+    with pytest.raises(SilError, match="no input port 'noSuchMsg'; the input ports are simpleNav_attOutMsg"):
+        run_sil(faulty, "sat-1", SilOptions(str(_program(built_07, "fsw_host"))))
+
+
 def test_the_report_records_the_tool_the_scenario_and_the_run(built_07, tmp_path):
     """Transparency audit, Phase 2g: a SIL report gave the program's digests
     but not the tool's version, the scenario or the time. It now carries

@@ -62,6 +62,7 @@ from .. import output_provenance
 from .contract import CONTRACT_VERSION, SESSION_VARIABLE, UNKNOWN_DIGEST, PortSpec, SilError
 from .report import Comparator, SilFailure, SilReport, payload_values, timing_histogram, timing_summary
 from .session import Expected, SimulationSide, Timeouts
+from .faults import schedule_for
 from .guidance import GuidanceTap
 from .trace import NoRecorder, recorder, with_trace_log
 from .transport import Listener, PipeLink
@@ -291,6 +292,42 @@ def _write_held(bridge, time_ns: int) -> None:
         container.write(payload, time_ns, module_id)
 
 
+def _exchange(bridge, time_ns: int) -> None:
+    """One program step of the bridge: the RESET first, then the step's
+    inputs out (with the boundary faults, slice SW-14), its answer
+    compared with the reference, and the commands into the plant."""
+    if not bridge.reset_sent:
+        bridge.last_sent = ("reset", 0, bridge.reset_tap.time_ns, list(bridge.reset_tap.payloads))
+        bridge.session.reset(bridge.reset_tap.time_ns, bridge.reset_tap.payloads)
+        bridge.recorder.reset(bridge.reset_tap.time_ns, bridge.reset_tap.payloads)
+        bridge.reset_sent = True
+    inputs = [_bytes_at(a, s) for a, s in bridge.inputs]
+    if bridge.faults:
+        if bridge.faults.skip(time_ns):
+            _write_held(bridge, time_ns)
+            return
+        inputs = bridge.faults.inputs(time_ns, inputs)
+    bridge.steps_sent += 1
+    bridge.last_sent = ("step", bridge.steps_sent, time_ns, inputs)
+    reply = bridge.session.step(time_ns, inputs)
+    reference = [_bytes_at(a, s) for a, s in bridge.reference]
+    bridge.recorder.step(time_ns, inputs, reply, reference)
+    if reply is None:
+        bridge.report.dropped_steps += 1
+        if len(bridge.report.first_dropped_times_s) < 20:
+            bridge.report.first_dropped_times_s.append(time_ns * 1e-9)
+    else:
+        bridge.comparator.add(time_ns * 1e-9, reply.outputs + reply.telemetry, reference)
+        _stop_if_over(bridge.stop_above, bridge.comparator.step_worst)
+        bridge.round_trips.append(reply.round_trip_ns)
+        bridge.executions.append(reply.execution_ns)
+        outputs = bridge.faults.outputs(time_ns, reply.outputs) if bridge.faults else reply.outputs
+        for i, payload in enumerate(outputs):
+            if payload is not None:
+                bridge.held[i] = payload
+    _write_held(bridge, time_ns)
+
+
 def _make_classes():
     """The Basilisk-side classes, defined only once Basilisk is imported."""
     from Basilisk.architecture import messaging, sysModel
@@ -305,10 +342,12 @@ def _make_classes():
             self.session: SimulationSide | None = None
             self.stop_above: float | None = None
             self.recorder = NoRecorder()
+            self.faults = None
 
         def configure(self, graph, session, comparator, reset_tap, report, stop_above=None, recorder=None,
-                      hold_steps: int = 1):
+                      hold_steps: int = 1, faults=None):
             self.session, self.comparator, self.reset_tap, self.report = session, comparator, reset_tap, report
+            self.faults = faults  # sil.faults.FaultSchedule, or None (slice SW-14)
             self.hold_steps = int(hold_steps)  # device steps per program step (WheelLoop); 1: every step
             self.device_steps = 0
             self.stop_above = stop_above
@@ -341,30 +380,7 @@ def _make_classes():
                 raise
 
         def _step(self, time_ns: int) -> None:
-            if not self.reset_sent:
-                self.last_sent = ("reset", 0, self.reset_tap.time_ns, list(self.reset_tap.payloads))
-                self.session.reset(self.reset_tap.time_ns, self.reset_tap.payloads)
-                self.recorder.reset(self.reset_tap.time_ns, self.reset_tap.payloads)
-                self.reset_sent = True
-            inputs = [_bytes_at(a, s) for a, s in self.inputs]
-            self.steps_sent += 1
-            self.last_sent = ("step", self.steps_sent, time_ns, inputs)
-            reply = self.session.step(time_ns, inputs)
-            reference = [_bytes_at(a, s) for a, s in self.reference]
-            self.recorder.step(time_ns, inputs, reply, reference)
-            if reply is None:
-                self.report.dropped_steps += 1
-                if len(self.report.first_dropped_times_s) < 20:
-                    self.report.first_dropped_times_s.append(time_ns * 1e-9)
-            else:
-                self.comparator.add(time_ns * 1e-9, reply.outputs + reply.telemetry, reference)
-                _stop_if_over(self.stop_above, self.comparator.step_worst)
-                self.round_trips.append(reply.round_trip_ns)
-                self.executions.append(reply.execution_ns)
-                for i, payload in enumerate(reply.outputs):
-                    if payload is not None:
-                        self.held[i] = payload
-            _write_held(self, time_ns)
+            _exchange(self, time_ns)
 
     class ResetTap(sysModel.SysModel):
         """Last in the task: the inputs once every model has reset."""
@@ -543,6 +559,7 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
                        contract_version=CONTRACT_VERSION, rate_ns=rate_ns, address_kind="", warnings=notes,
                        provenance=output_provenance.scenario_record(flown))
     layouts = {name: mtype.layout for name, mtype in graph.message_types.items()}
+    faults = _faults(flown, spacecraft_name, expected, layouts, report)
     duration_s = run.sim_settings.duration_days * 86400.0  # [s]
     expected_steps = int(duration_s * 1e9 // rate_ns) + 1
     comparator = Comparator(expected.outputs, expected.telemetry, layouts, expected_steps)
@@ -586,7 +603,8 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
             report.warnings.append("not exported from SpaceMissionStudio (no configuration digest)")
         elif hello.config_digest != scenario_digest:
             report.warnings.append("stale export: built from another configuration than this scenario's")
-        bridge.configure(graph, session, comparator, reset_tap, report, options.stop_above, record, hold)
+        bridge.configure(graph, session, comparator, reset_tap, report, options.stop_above, record, hold,
+                         faults)
         service.initialize()
         progress = _with_live(on_progress, on_live, spacecraft_name, comparator, report, expected_steps,
                               options.stop_above)
@@ -754,8 +772,21 @@ def _failure(bridge, program: _Program, graph, layouts: dict) -> SilFailure:
     return failure
 
 
+def _faults(scenario, spacecraft: str, expected: Expected, layouts: dict, report: SilReport):
+    """The scenario's boundary faults for the run (slice SW-14); a run with
+    faults says so in its first warning."""
+    faults = schedule_for(scenario, spacecraft, expected.inputs, expected.outputs, layouts)
+    if faults:
+        report.warnings.append(f"run with {len(faults.active)} fault(s) at the boundary from the scenario: the "
+                               "residuals show what they changed")
+    return faults
+
+
 def _finish(report: SilReport, bridge, comparator: Comparator) -> None:
     comparator.finish(report)
+    faults = getattr(bridge, "faults", None)
+    if faults:
+        report.faults = faults.rows()
     report.steps = comparator.steps + report.dropped_steps
     report.late_replies = bridge.session.late_replies if bridge.session is not None else 0
     report.round_trip = timing_summary(getattr(bridge, "round_trips", []))

@@ -147,6 +147,9 @@ class SilReport:
     # fil.sil_checks): {"requirement", "verdict", "error", "rows": [one per criterion]}. Written into the JSON
     # only when the scenario has criteria, so every other report is as before.
     criteria: dict = field(default_factory=dict)
+    # The faults at the boundary the run was given (sil.faults, slice SW-14): kind, signal, start_s, end_s,
+    # value, steps, seed and steps_applied of each. Written into the JSON only when there were some.
+    faults: list = field(default_factory=list)
     # The guidance message at each step (sil.guidance; slice SW-11): {"time_s", "sigma_BR", "omega_BR_B",
     # "source"}, arrays. In memory only, for judging the criteria: the JSON is as before.
     guidance: dict = field(default_factory=dict)
@@ -229,6 +232,10 @@ class SilReport:
             lines.append(f"    {s.name:<56} max {s.max_abs_error:.6g}{_unit_text(s)} at t = {s.time_of_max_s:.6g} s, "
                          f"rms {s.rms_error:.3g}{_unit_text(s)}{missing}")
         lines += self.criteria_lines()
+        for fault in self.faults:
+            until = "the end" if fault["end_s"] is None else f"{fault['end_s']:g} s"
+            lines.append(f"  fault {fault['kind']} {fault['signal']} from {fault['start_s']:g} s to {until}: "
+                         f"acted at {fault['steps_applied']} steps")
         lines += [f"  warning: {w}" for w in self.warnings]
         return lines
 
@@ -240,6 +247,8 @@ class SilReport:
         del data["histograms"]
         del data["trace_dir"]
         del data["guidance"]
+        if not self.faults:
+            del data["faults"]
         if not self.criteria:
             del data["criteria"]
         if self.failure is not None and self.failure.message:

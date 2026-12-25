@@ -354,14 +354,14 @@ def test_sil_criteria_read_save_round_trip_and_follow_a_rename():
     compact form, read back the same, and follow a spacecraft rename."""
     _, name, _ = _wheel_scenario()
     loaded = _with(_sil_section(name))
-    checks = loaded.firmware.sil_criteria(name)
+    checks = loaded.firmware.sil_setup(name)
     assert checks.requirement == "ATT-REQ-3" and [c.metric for c in checks.criteria] == ["settling_time", "max"]
     saved = json.loads(scenario_text(loaded))["firmware"]
     assert saved == {"projects": [], **_sil_section(name)}
     assert _parse(scenario_text(loaded)).firmware == loaded.firmware
     assert any(r.path == "firmware.sil[0].spacecraft" for r in find_spacecraft_references(loaded, name))
     rename_spacecraft(loaded, name, "renamed-sat")
-    assert loaded.firmware.sil_criteria("renamed-sat") is not None
+    assert loaded.firmware.sil_setup("renamed-sat") is not None
     loaded.validate()
 
 
@@ -390,7 +390,40 @@ def test_sil_criteria_need_a_known_spacecraft_and_one_entry_each():
     _refused(_sil_section("nobody"), "no spacecraft 'nobody'")
     section = _sil_section(name)
     section["sil"][0]["criteria"] = []
-    _refused(section, "at least one criterion")
+    _refused(section, "at least one criterion or fault")
     section = _sil_section(name)
     section["sil"].append(copy.deepcopy(section["sil"][0]))
     _refused(section, "more than one entry")
+
+
+def _fault_section(spacecraft: str, **fault) -> dict:
+    """A section with one SIL boundary fault only (slice SW-14)."""
+    return {"version": 1, "sil": [{"spacecraft": spacecraft, "faults": [fault]}]}
+
+
+def test_sil_faults_read_and_save_without_their_defaults():
+    """A fault needs no criterion beside it and saves only what differs
+    from its defaults."""
+    _, name, _ = _wheel_scenario()
+    section = _fault_section(name, kind="delay", signal="simpleNav_attOutMsg", steps=3, start_s=10.0)
+    loaded = _with(section)
+    assert loaded.firmware.sil_setup(name).faults[0].steps == 3
+    assert json.loads(scenario_text(loaded))["firmware"] == {"projects": [], **section}
+
+
+@pytest.mark.parametrize(("fault", "words"), [
+    ({"kind": "melted", "signal": "a.b"}, "kind 'melted' must be one of"),
+    ({"kind": "frozen", "signal": "a b"}, "must name a port"),
+    ({"kind": "dropped", "signal": "port.field"}, "a dropped input is a whole port"),
+    ({"kind": "bias", "signal": "port", "value": 1.0}, "a bias acts on a field"),
+    ({"kind": "noise", "signal": "port.field"}, "noise needs a 1-sigma value above 0"),
+    ({"kind": "dropped_step", "signal": "port"}, "a dropped step names no signal"),
+    ({"kind": "delay", "signal": "port", "steps": 0}, "steps must be a whole number from 1"),
+    ({"kind": "frozen", "signal": "port", "start_s": 5.0, "end_s": 5.0}, "end_s must be after start_s"),
+    ({"kind": "frozen", "signal": "port", "start_s": 1.0e9}, "start_s must be inside the scenario"),
+])
+def test_a_sil_fault_that_cannot_act_is_refused(fault, words):
+    """Unknown kinds, bad signal names and values a fault cannot use are
+    refused with the reason."""
+    _, name, _ = _wheel_scenario()
+    _refused(_fault_section(name, **fault), words)
