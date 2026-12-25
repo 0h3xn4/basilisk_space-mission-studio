@@ -121,6 +121,7 @@ from .field_text import body_label, field_title, labelled
 from .field_paths import tag
 from .feedback import ProblemBanner, bring_into_view, clear_field_error, clear_on_edit, show_field_error
 from .problem_location import PROPAGATION, locate
+from .model_choice import ModelChoiceField
 from .space_weather_file import SpaceWeatherFileView
 from .theme import PAGE_INSET, ROW_HEIGHT, set_role
 from .value_sheet import NoteList, ValueTable
@@ -346,6 +347,11 @@ class PropagationSetupDialog(QDialog):
         )
         form.addRow("Third-body perturbers", self.third_body_list)
         self._refresh_third_body_choices(gravity.third_body_perturbers)
+        # The bodies that shadow a spacecraft: a model chosen in the project configuration, offered here
+        # where the run uses it (slice TR-R4-20).
+        self.shadowing_field = ModelChoiceField("dynamics.shadowing_bodies")
+        self.shadowing_field.edited.connect(lambda _choice: self.configuration_edited.emit())
+        form.addRow("Shadowing bodies", self.shadowing_field)
 
         # The planetary ephemeris (sim_settings.ephemeris, decisions EPH-1 and EPH-3): DE440 needs its
         # download, which the note under the field offers.
@@ -616,6 +622,7 @@ class PropagationSetupDialog(QDialog):
         file, or None) and ``overrides()`` (the values it sets)."""
         self._configuration = configuration
         self._show_tolerances()
+        self.shadowing_field.set_source(configuration)
 
     def tolerance_parameters(self) -> tuple[str, str] | None:
         """The registry names of the chosen integrator's (relative, absolute)

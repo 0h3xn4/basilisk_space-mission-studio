@@ -470,6 +470,8 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.scenario_explainer_widget.model_requested.connect(self.open_3d_model_of)
         self.lifetime_widget = LifetimeWidget()
         self.budget_widget = BudgetWidget()
+        self.budget_widget.set_configuration(self.scenario_editor.assumptions_page)  # the margin policy (TR-R4-20)
+        self.budget_widget.configuration_edited.connect(self.scenario_editor.reread_configuration)
         self.design_checks_widget = DesignChecksWidget()  # the 3D model's design checks (model analyses)
         self.thermal_widget = ThermalWidget()  # the thermal analysis of the last run (SRS-F-29)
         self.plan_widget = PlanWidget()  # the operations plan of the scenario (SRS-F-30)

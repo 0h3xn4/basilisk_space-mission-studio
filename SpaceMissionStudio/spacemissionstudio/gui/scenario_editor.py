@@ -464,6 +464,11 @@ class ScenarioEditorWidget(QWidget):
         if self._environment_form is not None:
             self._environment_form.refresh_ephemeris_note()
 
+    def reread_configuration(self) -> None:
+        """A page wrote the project configuration file (a model chosen in
+        place, slice TR-R4-20): read it again, as after a tolerance."""
+        self._on_dynamics_configuration_edited()
+
     def _on_dynamics_configuration_edited(self) -> None:
         """A tolerance on the Environment page went into the configuration
         file: the Assumptions page and the page read it again."""
