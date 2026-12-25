@@ -91,12 +91,14 @@ def _run(program, case, tmp_path):
 
 
 def test_the_library_has_rw_01_to_rw_11(cases):
+    """The wheel library has the bench cases RW-01 to RW-11, each with criteria and a title."""
     assert list(cases) == [f"RW-{k:02d}" for k in range(1, 12)]
     assert all(case.kind == "bench" and case.criteria and case.title for case in cases.values())
 
 
 @pytest.mark.parametrize("case_id", [f"RW-{k:02d}" for k in range(1, 12)])
 def test_the_reference_firmware_passes_each_case(programs, cases, case_id, tmp_path):
+    """The reference firmware passes each criterion of each standard case."""
     result = _run(programs["reference"], cases[case_id], tmp_path)
     assert result.error is None, result.error
     failed = [(c.criterion.metric, c.value, c.limit, c.note) for c in result.criteria
@@ -106,6 +108,7 @@ def test_the_reference_firmware_passes_each_case(programs, cases, case_id, tmp_p
 
 @pytest.mark.parametrize("case_id", ["RW-03", "RW-08", "RW-10"])
 def test_the_broken_firmware_fails_the_case_of_each_fault(programs, cases, case_id, tmp_path):
+    """The broken firmware fails the case of each of its faults."""
     result = _run(programs["broken"], cases[case_id], tmp_path)
     assert result.error is None, result.error
     assert result.verdict == "failed", [(c.criterion.metric, c.value, c.limit) for c in result.criteria]
@@ -117,6 +120,7 @@ def test_the_broken_firmware_still_passes_power_on(programs, cases, tmp_path):
 
 
 def test_a_case_with_a_missing_program_is_an_error(cases, tmp_path):
+    """A case whose program does not exist is an error, not a failure."""
     result = _run(tmp_path / "no_such_program", cases["RW-01"], tmp_path)
     assert result.verdict == ERROR and "could not start" in result.error
 

@@ -104,6 +104,7 @@ def test_the_layout_and_its_hash_are_the_aligned_c_layout(interface):
 
 @pytest.mark.parametrize("interface", [TEST, RW], ids=["test", "reaction_wheel"])
 def test_the_icd_lists_each_signal_with_its_unit(interface):
+    """The generated interface ICD lists every signal of every group with its unit."""
     text = codegen.icd(interface)
     for group in ("config", "inputs", "outputs", "telemetry"):
         for signal in interface.signals(group):

@@ -90,6 +90,7 @@ def test_a_scenario_without_firmware_saves_as_before():
 
 
 def test_the_design_example_reads_validates_and_saves_round_trip():
+    """The example of design section 13.2 reads, validates and saves round trip."""
     scenario, name, wheels = _wheel_scenario()
     loaded = _with(_section(name, wheels))
     project = loaded.firmware.projects[0]
@@ -120,6 +121,7 @@ def test_the_saved_form_leaves_out_defaults_and_default_plant_values():
 
 
 def test_a_minimal_project_saves_only_what_it_needs():
+    """A project with default values saves only the fields that differ."""
     _, name, _ = _wheel_scenario()
     section = {"version": 1, "projects": [{"id": "p", "name": "P", "interface": {"kind": "reaction_wheel"},
                                            "spacecraft": name, "source": {"folder": "fw"}}]}
@@ -153,6 +155,7 @@ def _refused(section: dict, words: str) -> None:
     (("last_build",), {"key": "k", "program_sha256": "xyz", "time": "t"}, "64 lower-case hex"),
 ])
 def test_a_project_value_that_cannot_run_is_refused(path, value, words):
+    """A project value that cannot run is refused with its place."""
     _, name, wheels = _wheel_scenario()
     section = _section(name, wheels)
     target = section["projects"][0]
@@ -186,6 +189,7 @@ def test_a_project_value_that_cannot_run_is_refused(path, value, words):
     (lambda c: c.update(initial_speed_scale="torque_max"), "initial_speed_scale 'torque_max'"),
 ])
 def test_a_case_that_cannot_run_is_refused(change, words):
+    """A case value that cannot run is refused with its place."""
     _, name, wheels = _wheel_scenario()
     section = _section(name, wheels)
     change(section["projects"][0]["cases"][0])
@@ -193,6 +197,7 @@ def test_a_case_that_cannot_run_is_refused(change, words):
 
 
 def test_ids_are_unique():
+    """Two projects or two cases with the same id are refused."""
     _, name, wheels = _wheel_scenario()
     section = _section(name, wheels)
     section["projects"].append(copy.deepcopy(section["projects"][0]))
@@ -204,6 +209,7 @@ def test_ids_are_unique():
 
 
 def test_an_unknown_field_is_refused_with_its_place():
+    """An unknown field in the section is refused with its place."""
     _, name, wheels = _wheel_scenario()
     section = _section(name, wheels)
     section["projects"][0]["cases"][0]["criteria"][0]["tolerance"] = 1
@@ -212,6 +218,7 @@ def test_an_unknown_field_is_refused_with_its_place():
 
 
 def test_the_attitude_flight_software_project_has_closed_loop_cases_only():
+    """An attitude flight-software project has no devices, no plant and closed-loop cases only."""
     _, name, wheels = _wheel_scenario()
     section = {"version": 1, "projects": [{
         "id": "fsw", "name": "Attitude FSW", "interface": {"kind": "attitude_fsw", "version": 1},
@@ -239,6 +246,7 @@ def test_the_attitude_flight_software_project_has_closed_loop_cases_only():
 
 
 def test_an_empty_device_list_means_each_wheel():
+    """A project without devices runs on each wheel of its spacecraft."""
     scenario, name, wheels = _wheel_scenario()
     section = _section(name, wheels)
     section["projects"][0]["devices"] = []
@@ -248,6 +256,7 @@ def test_an_empty_device_list_means_each_wheel():
 
 
 def test_a_spacecraft_without_wheels_cannot_host_wheel_firmware():
+    """A wheel project on a spacecraft without reaction wheels is refused."""
     scenario = _template("01")
     data = scenario.to_dict()
     data["firmware"] = {"version": 1, "projects": [{"id": "p", "name": "P", "interface": {"kind": "reaction_wheel"},
@@ -258,6 +267,7 @@ def test_a_spacecraft_without_wheels_cannot_host_wheel_firmware():
 
 
 def test_a_spacecraft_rename_follows_into_the_projects():
+    """Renaming a spacecraft renames it in the firmware projects too."""
     _, name, wheels = _wheel_scenario()
     loaded = _with(_section(name, wheels))
     assert any(r.path == "firmware.projects[0].spacecraft" for r in find_spacecraft_references(loaded, name))
@@ -322,6 +332,7 @@ def test_the_step_from_16_to_17_only_sets_the_version():
 
 
 def test_a_wrong_section_version_is_refused():
+    """A firmware section of another version is refused."""
     _, name, wheels = _wheel_scenario()
     section = _section(name, wheels)
     section["version"] = 2

@@ -53,12 +53,14 @@ def _series(**values) -> dict:
 
 
 def test_every_metric_of_the_schema_has_a_function_and_a_catalogue_entry():
+    """Each metric the schema allows has a function and an equation entry fil.<metric>."""
     assert set(metrics.METRICS) == set(firmware.METRICS) == set(metrics.EQUATIONS)
     for metric, equation_id in metrics.EQUATIONS.items():
         assert equation_id == f"fil.{metric}" and equation_id in EQUATIONS
 
 
 def test_rise_time_of_a_first_order_step_is_tau_ln_9():
+    """The 10-90 % rise time of a first-order step is tau ln 9."""
     tau = 0.1  # [s]
     value = compute("rise_time", _series(y=_first_order(tau)), "y", [0.5, 2.0])
     # the final value over the last 10 % is 2 (1 - ~1e-6); linear crossings between 10 ms samples
@@ -67,6 +69,7 @@ def test_rise_time_of_a_first_order_step_is_tau_ln_9():
 
 
 def test_overshoot_of_a_second_order_step_is_the_textbook_value():
+    """The overshoot of a second-order step is exp(-pi zeta / sqrt(1 - zeta^2))."""
     zeta = 0.3  # [-]
     expected = 100.0 * math.exp(-zeta * math.pi / math.sqrt(1.0 - zeta ** 2))  # [%]
     value = compute("overshoot", _series(y=_second_order(zeta)), "y", [0.5, 2.0])
@@ -75,6 +78,7 @@ def test_overshoot_of_a_second_order_step_is_the_textbook_value():
 
 
 def test_settling_time_of_a_first_order_step_in_a_2_percent_band():
+    """The settling time of a first-order step in a 2 % band is tau ln 50."""
     tau = 0.1  # [s]
     value = compute("settling_time", _series(y=_first_order(tau)), "y", [0.5, 2.0])
     assert value.value == pytest.approx(tau * math.log(50.0), abs=0.011)  # within one sample
@@ -83,11 +87,13 @@ def test_settling_time_of_a_first_order_step_in_a_2_percent_band():
 
 
 def test_a_step_metric_without_a_step_says_so():
+    """A step metric on a signal with no step has no value and a note that says why."""
     with pytest.raises(MetricError, match="makes no step"):
         compute("rise_time", _series(y=np.ones_like(_T)), "y")
 
 
 def test_the_error_metrics_read_the_command_of_the_signal():
+    """The error metrics compare a signal with its own command, and a signal without one is refused."""
     command = np.full_like(_T, 0.02)
     torque = command - 0.001
     s = _series(cmd_torque_Nm=command, motor_torque_Nm=torque)
@@ -99,6 +105,7 @@ def test_the_error_metrics_read_the_command_of_the_signal():
 
 
 def test_extremes_mean_and_change_over_a_window():
+    """max, min, max_abs, mean and change read only the samples of the window."""
     y = np.sin(2.0 * math.pi * _T)
     s = _series(y=y)
     assert compute("max", s, "y").value == pytest.approx(1.0)
@@ -112,6 +119,7 @@ def test_extremes_mean_and_change_over_a_window():
 
 
 def test_flag_latency_from_a_time_and_from_a_speed_threshold():
+    """flag_latency counts from a given time or from a speed threshold to the flag."""
     flags = np.where(_T >= 1.05, 4, 0)
     assert compute("flag_latency", _series(status_flags=flags), "status_flags",
                    options={"bit": 2, "event_s": 1.0}).value == pytest.approx(0.05)
@@ -126,6 +134,7 @@ def test_flag_latency_from_a_time_and_from_a_speed_threshold():
 
 
 def test_sign_changes_counts_and_counts_steps():
+    """sign_changes_rate counts sign changes per second; the step counters and step_time_p99 read the steps."""
     square = np.sign(np.sin(2.0 * math.pi * 5.0 * _T + 0.1))  # 5 Hz: 10 changes per second
     assert compute("sign_changes_rate", _series(y=square), "y").value == pytest.approx(10.0, rel=0.06)
     s = _series(dropped=np.r_[np.zeros(100), np.ones(3), np.zeros(98)],
@@ -136,6 +145,7 @@ def test_sign_changes_counts_and_counts_steps():
 
 
 def test_the_reference_metrics_interpolate_the_reference_run():
+    """max_residual and ratio_to_reference read the reference run at the samples' times."""
     reference = {"time_s": _T[::2], "y": 2.0 * _T[::2]}
     s = _series(y=2.0 * _T + 0.01)
     assert compute("max_residual", s, "y", reference=reference).value == pytest.approx(0.01)
@@ -145,6 +155,7 @@ def test_the_reference_metrics_interpolate_the_reference_run():
 
 
 def test_longest_near_zero_finds_the_longest_stop():
+    """longest_near_zero gives the longest time inside the band about zero."""
     y = np.where((_T >= 0.5) & (_T <= 0.8), 0.0, 5.0)
     y[(_T >= 1.2) & (_T <= 1.3)] = 0.05
     value = compute("longest_near_zero", _series(y=y), "y", options={"band": 0.1})
@@ -175,6 +186,7 @@ def test_a_profile_gives_each_input_its_segment():
 
 
 def test_a_criterion_is_judged_with_its_scale_and_margin():
+    """A criterion scales its limit by the wheel's limit and gives the verdict and the margin."""
     s = _series(motor_torque_Nm=np.full_like(_T, 0.0004), cmd_torque_Nm=np.zeros_like(_T))
     tight = judge(CriterionConfig("max_abs", "motor_torque_Nm", "<=", 0.01, scale="torque_max"), s, _WHEEL,
                   DriveParameters())
@@ -187,6 +199,7 @@ def test_a_criterion_is_judged_with_its_scale_and_margin():
 
 
 def test_a_case_passes_only_when_each_criterion_passes_and_an_error_has_no_verdict():
+    """A case passes only when each criterion passes; an error gives the verdict error."""
     case = _case()
     passed = judge(CriterionConfig("max", "y", "<=", 2.0), _series(y=_T), _WHEEL, DriveParameters())
     failed = judge(CriterionConfig("max", "y", "<=", 1.0), _series(y=_T), _WHEEL, DriveParameters())

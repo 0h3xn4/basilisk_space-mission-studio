@@ -175,9 +175,9 @@ class Guarded:
     arguments (no shell); ``extra_env`` joins the clean environment;
     ``popen_options`` come from the link (:meth:`..sil.transport.PipeLink.popen_options`)."""
 
-    def __init__(self, argv: Sequence[str], run_dir: Path, limits: Limits = Limits(),
+    def __init__(self, argv: Sequence[str], run_dir: Path, limits: Limits | None = None,
                  extra_env: Mapping[str, str] | None = None, popen_options: Mapping | None = None):
-        self.limits = limits
+        self.limits = limits = Limits() if limits is None else limits
         self.run_dir = Path(run_dir)
         self.run_dir.mkdir(parents=True, exist_ok=True)
         self.log_path = self.run_dir / LOG_NAME

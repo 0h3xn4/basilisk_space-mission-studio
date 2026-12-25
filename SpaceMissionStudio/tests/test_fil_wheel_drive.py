@@ -137,6 +137,7 @@ def test_the_current_loop_lag_is_first_order():
 
 
 def test_off_opens_the_bridge():
+    """With the drive off, the bridge is open: no current, torque or power."""
     drive = MotorDrive()
     drive.step(DRIVE_CURRENT, 1.0, 0.0, 0.0, _T)
     step = drive.step(DRIVE_OFF, 1.0, 5.0, 400.0, _T)
@@ -144,6 +145,7 @@ def test_off_opens_the_bridge():
 
 
 def test_the_current_sensor_adds_noise_and_rounds_to_its_step():
+    """The current sensor adds its noise and rounds to its step size."""
     drive = MotorDrive(DriveParameters(current_noise_A=0.005, current_step_A=0.001))
     drive.reset(0.5)
     assert drive.measured_current(0.0) == pytest.approx(0.5)
@@ -152,6 +154,7 @@ def test_the_current_sensor_adds_noise_and_rounds_to_its_step():
 
 
 def test_wrong_parameters_are_refused_and_odd_ones_noted():
+    """Drive values that cannot run are refused, and odd ones give notes."""
     with pytest.raises(ValueError, match="winding_resistance_ohm must be more than 0"):
         MotorDrive(DriveParameters(winding_resistance_ohm=0.0))
     notes = DriveParameters(ke_V_s_per_rad=0.03).notes(torque_max_Nm=0.2)
@@ -160,6 +163,7 @@ def test_wrong_parameters_are_refused_and_odd_ones_noted():
 
 
 def test_the_encoder_count_wraps_at_2_to_the_32():
+    """The encoder count wraps at 2^32."""
     assert encoder_count(math.pi, 1024) == 512
     assert encoder_count(-2.0 * math.pi / 1024, 1024) == 2 ** 32 - 1
     assert encoder_count(2.0 * math.pi * 2 ** 22, 1024) == 0

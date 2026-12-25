@@ -93,6 +93,7 @@ def _report(built, results, plant=None):
 
 
 def test_the_report_has_a_verdict_row_and_a_trace_per_criterion(built, results):
+    """The report has the summary, one verdict row per criterion with its trace, and strict JSON."""
     report = _report(built, results)
     assert (report["format"], report["version"]) == ("fil_report", 1)
     summary = report["summary"]
@@ -107,17 +108,20 @@ def test_the_report_has_a_verdict_row_and_a_trace_per_criterion(built, results):
 
 
 def test_a_case_that_cannot_start_is_an_error_with_no_series(built, results):
+    """A case whose program is missing is an error with no series file."""
     case = _report(built, results)["cases"][2]
     assert case["verdict"] == ERROR and "no such program" in case["error"]
     assert case["series_file"] is None and case["steps"] == 0
 
 
 def test_the_findings_name_the_plant_values_the_project_sets(built, results):
+    """A plant value the project sets is a configuration finding."""
     findings = _report(built, results, plant={"bus_voltage_V": 24.0})["findings"]
     assert {"kind": "configuration", "case": "", "text": "plant.bus_voltage_V = 24 (not the default)"} in findings
 
 
 def test_the_evidence_folder_holds_the_files_of_section_9_5(built, results, tmp_path):
+    """The evidence folder holds the files of design section 9.5, and the report reads back."""
     report = _report(built, results)
     written = fil_report.write_evidence(tmp_path, report, results, RW, build_record=built.record,
                                         scenario_as_run='{"schema_version": 17}\n', drive_current_max_A=2.5)
@@ -132,6 +136,7 @@ def test_the_evidence_folder_holds_the_files_of_section_9_5(built, results, tmp_
 
 
 def test_each_csv_has_a_row_per_device_step(built, results, tmp_path):
+    """Each case's CSV file has its series as columns and one row per device step."""
     fil_report.write_evidence(tmp_path, _report(built, results), results, RW)
     for result in results[:2]:
         with (tmp_path / "cases" / f"{result.case.id}.csv").open(encoding="utf-8", newline="") as stream:
@@ -142,6 +147,7 @@ def test_each_csv_has_a_row_per_device_step(built, results, tmp_path):
 
 
 def test_the_html_page_fetches_nothing_and_runs_nothing(built, results, tmp_path):
+    """The HTML page has no script and no network reference, and has each case and its plots."""
     fil_report.write_evidence(tmp_path, _report(built, results), results, RW, drive_current_max_A=2.5)
     page = (tmp_path / "fil_report.html").read_text(encoding="utf-8")
     assert "<script" not in page.lower()
@@ -154,6 +160,7 @@ def test_the_html_page_fetches_nothing_and_runs_nothing(built, results, tmp_path
 
 
 def test_a_file_that_is_not_a_report_or_is_newer_is_refused(tmp_path):
+    """A file of another format, of a newer version or missing is refused."""
     path = tmp_path / "x.json"
     path.write_text('{"format": "sil_report", "version": 1}', encoding="utf-8")
     with pytest.raises(fil_report.ReportError, match="not a firmware test report"):

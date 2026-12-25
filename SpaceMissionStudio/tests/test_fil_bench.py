@@ -181,6 +181,7 @@ def test_the_encoder_and_the_count_measure_the_wheel(programs, tmp_path):
 
 
 def test_a_speed_loop_on_the_bench_settles(programs, tmp_path):
+    """A firmware speed loop is at its 10 rad/s command after 5 s on the bench, to an encoder step."""
     from spacemissionstudio.fil.bench import run_bench
 
     result = run_bench(_setup(programs["good"], tmp_path, duration_s=5.0,
@@ -191,6 +192,7 @@ def test_a_speed_loop_on_the_bench_settles(programs, tmp_path):
 
 
 def test_the_profile_drives_the_bus_and_can_freeze_the_command_count(programs, tmp_path):
+    """The profile sets the bus voltage, and freeze_cmd_seq stops the command count."""
     from spacemissionstudio.fil.bench import FREEZE_SEQ, run_bench
 
     def commands(t):
@@ -205,6 +207,7 @@ def test_the_profile_drives_the_bus_and_can_freeze_the_command_count(programs, t
 
 
 def test_a_noisy_current_sensor_repeats_with_its_seed(programs, tmp_path):
+    """The current sensor's noise is the same for the same seed and differs for another."""
     from spacemissionstudio.fil.bench import run_bench
 
     drive = DriveParameters()
@@ -232,6 +235,7 @@ def test_a_crashing_firmware_is_an_error_and_the_next_run_works(programs, tmp_pa
 
 
 def test_a_hanging_firmware_is_an_error_after_the_step_timeout(programs, tmp_path):
+    """A firmware that stops answering ends the run with an error after the step timeout."""
     from spacemissionstudio.fil.bench import run_bench
 
     hung = run_bench(_setup(programs["hang"], tmp_path, step_timeout_s=1.0))
@@ -251,6 +255,7 @@ def test_a_deadline_counts_late_steps_as_dropped(programs, tmp_path):
 
 
 def test_a_program_for_another_device_is_refused(compiler, tmp_path_factory, tmp_path):
+    """A program built for another device name is refused at the handshake."""
     from spacemissionstudio.fil.bench import run_bench
 
     result = run_bench(_setup(_program(compiler, _folder(tmp_path_factory, "other")), tmp_path, device="rw2"))
