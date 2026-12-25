@@ -150,3 +150,15 @@ def test_the_report_carries_the_runs_and_the_statistics(programs, tmp_path):
     assert len(entry["draws"]) == 2 and set(entry["draws"][0]) == {"kt_Nm_per_A", "bus_voltage_V"}
     assert [c["metric"] for c in entry["criteria"]] == [c.metric for c in result.case.criteria]
     assert set(entry["criteria"][0]["percentiles"]) == {"p5", "p50", "p95"}
+
+
+def test_a_plain_run_record_has_no_firmware_block():
+    """The run record writes the firmware block only for a run with firmware: every other record is as before."""
+    from spacemissionstudio.engine.results import RunProvenance
+
+    fields = {f.name: f for f in RunProvenance.__dataclass_fields__.values()}
+    assert "firmware" in fields
+    record = RunProvenance.__new__(RunProvenance)
+    for name, f in fields.items():
+        object.__setattr__(record, name, f.default_factory() if callable(f.default_factory) else f.default)
+    assert "firmware" not in record.to_dict()

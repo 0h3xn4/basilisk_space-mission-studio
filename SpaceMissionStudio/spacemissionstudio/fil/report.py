@@ -190,9 +190,20 @@ def _findings(context: ReportContext, cases: list[dict]) -> list[dict]:
 def build(context: ReportContext, results: Sequence[CaseResult]) -> dict:
     """The report of ``results`` (design section 9.4), as JSON data."""
     cases = [_case(r) for r in results]
+    for entry, result in zip(cases, results):
+        if _has_series(result):
+            entry["series_lineage"] = _lineage(context, result)
     verdicts = [_verdict_row(r, judged) for r in results for judged in r.criteria]
     return {"format": REPORT_FORMAT, "version": REPORT_VERSION, "summary": _summary(context, results),
             "verdicts": verdicts, "cases": cases, "findings": _findings(context, cases)}
+
+
+def _lineage(context: ReportContext, result: CaseResult) -> dict:
+    """What made each series of the case (design section 14, slice FIL-23)."""
+    from .lineage import series_lineage
+
+    return series_lineage(result.bench.series, context.interface, context.program_sha256, context.device,
+                          closed_loop=result.case.kind == "closed_loop")
 
 
 def read(path: str | Path) -> dict:

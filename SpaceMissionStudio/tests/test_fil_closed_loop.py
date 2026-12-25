@@ -203,3 +203,24 @@ def test_the_attitude_program_and_the_wheel_firmware_fly_in_one_run(firmware, co
     seq = result.series["cmd_seq.rw-1"]
     assert seq[11] - seq[1] == 1.0 and seq[21] - seq[1] == 2.0
     assert np.isfinite(result.series["pointing_error_deg"][1:]).all()
+
+
+def test_the_run_records_the_firmware_and_its_series_say_who_made_them(firmware, tmp_path):
+    """Slice FIL-23: the closed-loop run's provenance has the firmware block, and the firmware's outputs have the
+    producer external_program with the program's SHA-256; the drive's series are the app's own module."""
+    pytest.importorskip("Basilisk")
+    from spacemissionstudio.fil.lineage import series_lineage
+    from spacemissionstudio.hashing import file_sha256
+
+    result = run_closed_loop(_setup(_scenario(0.1), firmware[:1], 1.0, tmp_path))
+    assert result.ok, result.error
+    block = result.result.provenance.to_dict()["firmware"]
+    sha = file_sha256(firmware[0].program)
+    assert block["programs"]["rw-1"]["sha256"] == sha and block["dynamics_step_s"] == pytest.approx(0.01)
+    assert block["interface"] == {"kind": "reaction_wheel", "version": 1} and block["isolation"]
+    found = series_lineage(result.series, RW, sha, "rw-1", closed_loop=True)
+    assert found["status_flags.rw-1"]["producer"] == "external_program"
+    assert found["status_flags.rw-1"]["program_sha256"] == sha
+    assert found["motor_torque_Nm.rw-1"]["module_class"] == "fil.plants.wheel_drive.MotorDrive"
+    assert found["wheel_speed_rad_s.rw-1"]["producer"] == "basilisk_message"
+    assert "program_sha256" not in found["pointing_error_deg"]

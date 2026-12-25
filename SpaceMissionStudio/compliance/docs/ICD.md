@@ -413,6 +413,7 @@ One JSON object per run. Its keys:
 | `scenario_file_migrations` | list | - | Each value that loading an older file changed (table below). |
 | `configuration` | object | - | The project configuration (table below). |
 | `monte_carlo_case` | object | - | Only for a Monte Carlo case run again (table below). Absent for every other run. |
+| `firmware` | object | - | Only for a run with device firmware in the loop (slices FIL-19 and FIL-23): `spacecraft`, `interface` (`kind`, `version`), `dynamics_step_s` (s, the run copy's), `scenario_step_s` (s), `flight_software_period_steps`, `duration_s` (s), `programs` (per wheel: `path`, `sha256`) and `isolation` (the measures in force, as texts). Absent for every other run. |
 
 `effective_defaults`, `device_parameters`, `effective_config_note` and
 `scenario_file_migrations` are the effective configuration
@@ -721,7 +722,7 @@ JSON schema (draft 2020-12) is `engine.trace_export.SCHEMA`. Its keys:
 |---|---|---|---|
 | `trace_format` | integer | - | 1. |
 | `figures` | array | - | The run's headline figures (`engine.run_summary.summarize`), one object each (table below). |
-| `lineage` | object | - | What made each series, by the series' name: `producer` (`basilisk_message`, `python_post` or `sms_module`), `module_class`, `model_tag`, `message`, `field`, `task`, `priority`, `task_period_s` (s), `recorder_interval_s` (s), `frame`, `units`, `configured_by`, `derived_from`, `function`, `docs`, `note`. |
+| `lineage` | object | - | What made each series, by the series' name: `producer` (`basilisk_message`, `python_post`, `sms_module` or `external_program`), `module_class`, `model_tag`, `message`, `field`, `task`, `priority`, `task_period_s` (s), `recorder_interval_s` (s), `frame`, `units`, `configured_by`, `derived_from`, `function`, `docs`, `note`, and for an external program its `program_sha256`. |
 | `equations` | object | - | The equation catalogue's entries (`engine.equations`) that the traces name, by their id. |
 
 A figure's keys:
@@ -806,7 +807,7 @@ Its keys:
 | `format`, `version` | string, integer | - | `fil_report` and 1. A reader refuses another format and a newer version. |
 | `summary` | object | - | `project_id`, `project_name`, `scenario`, `interface` (`kind`, `version`, `title`), `spacecraft`, `device`, `rate_hz` (Hz), `build_key`, `program_sha256`, `compiler` (`name`, `kind`, `version`, `target`), `created_utc`, `counts` (`passed`, `failed`, `error`), `host` (`system`, `machine`, `processor`), `not_constant` (texts). |
 | `verdicts` | array | - | One object per criterion: `case`, `requirement`, `metric`, `signal`, `comparator`, `value`, `limit`, `margin` (positive is good), `unit`, `verdict` (`passed`, `failed`, `no value`), `note`, `time_s` (s), `trace` (a trace record of version 2 with the equation `fil.<metric>`). |
-| `cases` | array | - | One object per case: `id`, `title`, `kind`, `requirement`, `duration_s` (s), `verdict` (`passed`, `failed`, `error`), `error`, `criteria` (their count), `series_file`, `steps`, `dropped_steps`, `unwritten_steps`, `limits_applied` (steps per limit), `isolation` (texts), `program_output` (the last 4000 characters), `wheel` (`inertia_kg_m2`, `speed_max_rad_s`, `torque_max_Nm`). A dispersed case adds `monte_carlo`: `runs`, `seed`, `between_runs`, `passed_runs`, `findings` (texts), `draws` (per run, the value of each spread parameter) and `criteria` (per criterion: `metric`, `signal`, `pass_rate`, `worst_run`, `worst_value`, `percentiles` with `p5`, `p50` and `p95`). Its series, verdicts and values are those of the worst run. |
+| `cases` | array | - | One object per case: `id`, `title`, `kind`, `requirement`, `duration_s` (s), `verdict` (`passed`, `failed`, `error`), `error`, `criteria` (their count), `series_file`, `steps`, `dropped_steps`, `unwritten_steps`, `limits_applied` (steps per limit), `isolation` (texts), `program_output` (the last 4000 characters), `wheel` (`inertia_kg_m2`, `speed_max_rad_s`, `torque_max_Nm`). A dispersed case adds `monte_carlo`: `runs`, `seed`, `between_runs`, `passed_runs`, `findings` (texts), `draws` (per run, the value of each spread parameter) and `criteria` (per criterion: `metric`, `signal`, `pass_rate`, `worst_run`, `worst_value`, `percentiles` with `p5`, `p50` and `p95`). Its series, verdicts and values are those of the worst run. A case with series adds `series_lineage`: for each series, the lineage record of `trace.json` (5.3.3.11); the firmware's outputs and telemetry have the producer `external_program` and the program's `program_sha256`. |
 | `findings` | array | - | `kind` (`build`, `plant limit`, `configuration`), `case` (`""` for none) and `text`. |
 
 The folder also holds these files:

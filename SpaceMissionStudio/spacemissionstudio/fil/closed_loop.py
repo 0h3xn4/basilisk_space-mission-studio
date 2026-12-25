@@ -49,6 +49,7 @@ as before: the service adds the model only when asked (``wheel_plants``).
 from __future__ import annotations
 
 import copy
+import dataclasses
 import math
 import time
 from collections.abc import Callable
@@ -443,11 +444,16 @@ class _Plant:
 
     def result(self, result, error: str | None, outputs: dict, started: float) -> ClosedLoopResult:
         run = self.run
+        provenance = _provenance(self.setup, self.copy)
+        provenance["firmware"]["isolation"] = sorted({m for link in self.links.values() if link.guarded is not None
+                                                      for m in link.guarded.measures})
+        if result is not None and result.provenance is not None:  # the run's own record (design section 14)
+            result.provenance = dataclasses.replace(result.provenance, firmware=dict(provenance["firmware"]))
         series = run.series.series() if run is not None else {"time_s": np.array([])}
         return ClosedLoopResult(result if error is None else None, series, error, self.copy,
                                 run.limits if run is not None else {}, run.dropped if run is not None else 0,
                                 run.unwritten if run is not None else 0, outputs, time.monotonic() - started,
-                                _provenance(self.setup, self.copy))
+                                provenance)
 
 
 def run_closed_loop(setup: ClosedLoopSetup, on_progress: Callable | None = None,
@@ -558,6 +564,7 @@ def _provenance(setup: ClosedLoopSetup, copy_: RunCopy) -> dict:
 
     return {"firmware": {
         "spacecraft": setup.spacecraft,
+        "interface": {"kind": setup.interface.kind, "version": setup.interface.version},
         "dynamics_step_s": copy_.period_ns * 1e-9, "scenario_step_s": copy_.fsw_step_s,
         "flight_software_period_steps": copy_.hold_steps, "duration_s": copy_.duration_s,
         "programs": {f.wheel: {"path": str(f.program), "sha256": file_sha256(f.program)

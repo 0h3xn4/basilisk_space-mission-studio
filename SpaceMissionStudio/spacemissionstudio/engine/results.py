@@ -172,11 +172,15 @@ class RunProvenance:
     # (archive_dir), the case number, the batch's scenario_sha256 and the case's rng_seeds from its
     # run<N>.json. Empty for every other run, and in a record from before.
     monte_carlo_case: dict[str, object] = field(default_factory=dict)
+    # A run with device firmware in the loop (fil.closed_loop, slices FIL-19 and FIL-23): the interface, each
+    # wheel's program, build key and SHA-256, the dynamics step the run copy took and the isolation in force.
+    # Empty for every other run, and in a record from before.
+    firmware: dict[str, object] = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         record = asdict(self)
         for key in ("value_marks", "presets", "imports", "models", "plugins",
-                    "monte_carlo_case"):  # recorded only when there are some: a run's record is as before
+                    "monte_carlo_case", "firmware"):  # recorded only when there are some: a run's record is as before
             if not record[key]:
                 del record[key]
         return record
