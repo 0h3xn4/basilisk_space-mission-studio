@@ -95,6 +95,11 @@ class Craft:
     part_names: list[str] = field(default_factory=list)  # the 3D model's visible parts, in the mesh's order
     part_of_triangle: np.ndarray | None = None  # (t,) index into part_names per triangle; -1: the cube (no model)
     path_times_s: np.ndarray | None = None  # (m,) [s] the time of each point of path_km and ground_track_deg
+    # What the flight software believes (42 review I42-19), on the scene's frames: its attitude (n, 3, 3) [BN]
+    # with navigation error, and its Sun heading (n, 3) in the body frame (a coarse sun sensor estimate, else
+    # the navigation module's); None without one. A zero row: no Sun heading at that frame.
+    believed_dcm_BN: np.ndarray | None = None
+    estimated_sun_B: np.ndarray | None = None
 
 
 @dataclass
@@ -585,4 +590,23 @@ def build_scene(scenario, result, *, base_dir=None, max_frames: int = MAX_FRAMES
             craft.ground_track_deg = ground_track_deg(craft.path_km, frames.dcm_FN)
         extent = max(extent, float(np.max(np.linalg.norm(craft.path_km, axis=1))))
     scene.extent_km = 1.1 * extent
+    for craft, (sc, _position) in zip(scene.crafts, crafts_series):
+        add_estimates(craft, result, sc.name, times)
     return scene
+
+
+def add_estimates(craft: Craft, result, name: str, times_s: np.ndarray) -> None:
+    """``craft``'s on-board estimates from ``result`` (42 review I42-19):
+    the believed attitude a run with navigation error records, and the
+    estimated Sun heading (a coarse sun sensor estimate, else the
+    navigation module's when it differs from the truth)."""
+    believed = result.series.get(f"{name}.navigation_error.believed_attitude_sigma_BN")
+    if believed is not None and len(believed.time_s):
+        craft.believed_dcm_BN = _attitude(believed, times_s)
+    sun = result.series.get(f"{name}.sun_heading_body_estimated")
+    if sun is None or not len(sun.time_s):
+        sun = result.series.get(f"{name}.navigation_error.believed_sun_heading_body")
+    if sun is not None and len(sun.time_s):
+        heading = _sample(sun, times_s)[:, :3]
+        norms = np.linalg.norm(heading, axis=1, keepdims=True)
+        craft.estimated_sun_B = np.divide(heading, norms, out=np.zeros_like(heading), where=norms > 1e-9)

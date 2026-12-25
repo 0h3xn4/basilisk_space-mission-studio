@@ -119,7 +119,8 @@ def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
     if (sc.fsw_mode is not None or sc.comms_pointing is not None) and sc.navigation_error is not None \
             and sc.navigation_error.any_error:
         names += [f"{name}.navigation_error.{part}" for part in ("attitude", "rate", "sun_heading", "position",
-                                                                 "velocity")]
+                                                                 "velocity", "believed_attitude_sigma_BN",
+                                                                 "believed_sun_heading_body")]
         if sc.navigation_error.blinded_drift_deg_h > 0.0:  # engine.blinded_navigation
             names += [f"{name}.navigation_error.all_trackers_blinded", f"{name}.navigation_error.blinding_drift"]
 

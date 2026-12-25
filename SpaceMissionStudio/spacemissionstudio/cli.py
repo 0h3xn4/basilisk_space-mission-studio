@@ -89,6 +89,7 @@ from .commands.design import cmd_budgets, cmd_check_design, cmd_model, cmd_model
 from .commands.generators import cmd_generate_constellation, cmd_generate_phasing_formation, cmd_generate_roe_formation
 from .commands.monte_carlo import _monte_carlo_processes_arg, _monte_carlo_runs_arg, cmd_monte_carlo
 from .commands.planning import cmd_plan
+from .commands.views import _seconds_arg, _size_arg, cmd_snapshot
 from .commands.support import (EXIT_CHECK_FAILED, EXIT_INTERNAL_ERROR, EXIT_RESULTS_AFFECTED,  # noqa: F401
                                _copy_own_files, _load_hashed, _output_folder_error, _print_run_warnings, _save,
                                _saved_runs, _write_run_outputs)
@@ -1914,6 +1915,21 @@ def _add_gui_command(subparsers) -> None:
     p_gui.add_argument("scenario", nargs="?", default=None,
                        help="a scenario file to open (what a file manager's Open with passes)")
     p_gui.set_defaults(func=cmd_gui)
+
+    p_snapshot = subparsers.add_parser("snapshot", help="run a scenario and write its 3D view at given times as "
+                                                        "PNG files, for reports (needs the GUI installed)")
+    p_snapshot.add_argument("scenario", type=Path)
+    p_snapshot.add_argument("--at", type=_seconds_arg, nargs="+", required=True, metavar="SECONDS",
+                            help="the times of the stills, in seconds from the run's start")
+    p_snapshot.add_argument("--out-dir", type=Path, default=Path("stills"), help="the folder the PNG files go to")
+    p_snapshot.add_argument("--camera", default="",
+                            help="a camera of the 3D view as its list names it, e.g. \"Follow ...\" (default: "
+                                 "Whole orbit)")
+    p_snapshot.add_argument("--size", type=_size_arg, default=(1280, 720), metavar="WIDTHxHEIGHT",
+                            help="the picture's size in pixels (default 1280x720)")
+    p_snapshot.add_argument("--allow-scripts", action="store_true",
+                            help="run the scenario's script_block commands (only for files you trust)")
+    p_snapshot.set_defaults(func=cmd_snapshot)
 
 
 def build_parser() -> argparse.ArgumentParser:

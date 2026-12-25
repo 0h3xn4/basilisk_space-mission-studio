@@ -11,7 +11,8 @@
  *   MV.setLive(on)          the LIVE badge (the view follows a run being computed)
  *   MV.setFrame(n)          the frame shown
  *   MV.setView(spec)        the camera: {mode: 'orbit' | 'earth' | 'follow' | 'instrument', craft, axis, item}
- *   MV.setToggle(name, on)  paths, trails, axes, headings, cones, stations, labels, stars, groundTrack
+ *   MV.snapshot(frame)      the frame drawn now, as a PNG data URL (Export frames)
+ *   MV.setToggle(name, on)  paths, trails, axes, headings, estimates, cones, stations, labels, stars, groundTrack
  *   MV.setQuality(q)        'full' or 'reduced' (2k textures, no atmosphere, pixel ratio 1)
  *   MV.setPlayback(p)       {speed: text, playing: bool} for the overlay
  *   MV.setTemperatures(t)   a spacecraft's parts in a thermal case's colours, frame by frame
@@ -47,8 +48,8 @@
 const MV = {
   ready: false, pageReady: false, data: null, frame: 0, style: null, quality: 'full', autoQuality: true,
   autoReduced: false, reduceAboveMs: 50, frameMs: null, dirty: true, view: {mode: 'orbit'}, origin: [0, 0, 0],
-  toggles: {paths: true, trails: true, axes: true, headings: true, cones: true, stations: true, labels: true,
-            stars: true, groundTrack: true},
+  toggles: {paths: true, trails: true, axes: true, headings: true, estimates: true, cones: true, stations: true,
+            labels: true, stars: true, groundTrack: true},
   loaded: {earth: '', stars: ''}, textures: {}, playback: {speed: '', playing: false}, live: false,
   crafts: [], stations: [], links: [], rings: [], labels: [], lastRotation: 0, rendererName: '', software: false,
   temperatures: null, contextLost: false, recoveries: 0, recoverTimer: null, recoverTries: 0, sizedTo: '',
@@ -404,6 +405,8 @@ MV.restyle = function () {
     }
     c.axes.forEach(function (arrow, k) { arrow.setColor(MV.colour(st.axes[k])); });
     c.sunArrow.setColor(MV.colour(st.sun));
+    if (c.estimatedSun) c.estimatedSun.setColor(MV.colour(st.sun));
+    if (c.ghost) c.ghost.material.color.set(MV.craftColour(n));
     c.nadirArrow.setColor(MV.colour(st.nadir));
     c.velocityArrow.setColor(MV.colour(st.velocity));
     c.cones.forEach(function (cone) {
@@ -700,6 +703,20 @@ MV.buildCraft = function (c, n) {
   });
   const sunArrow = MV.arrow(1.6 * c.size), nadirArrow = MV.arrow(1.6 * c.size), velocityArrow = MV.arrow(1.6 * c.size);
   headings.add(sunArrow, nadirArrow, velocityArrow);
+  // On-board estimates (42 review I42-19): a faint ghost of the body at the attitude the flight software
+  // believes, and the Sun heading it estimates, drawn from the true body.
+  let ghost = null, estimatedSun = null;
+  if (c.bdcm) {
+    ghost = new THREE.Mesh(g, new THREE.MeshBasicMaterial({wireframe: true, transparent: true, opacity: 0.35,
+                                                            depthWrite: false}));
+    group.add(ghost);
+  }
+  if (c.esun) {
+    estimatedSun = MV.arrow(1.3 * c.size);
+    estimatedSun.line.material.transparent = true;
+    estimatedSun.line.material.opacity = 0.55;
+    headings.add(estimatedSun);
+  }
   const path = new THREE.Line(new THREE.BufferGeometry(), MV.lineMaterial(0.45));
   path.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * Math.max(2, c.path.length)), 3));
   path.geometry.setDrawRange(0, c.path.length);
@@ -723,6 +740,7 @@ MV.buildCraft = function (c, n) {
   }
   const craft = {data: c, group: group, body: body, headings: headings, mesh: mesh, axes: axes, cones: cones,
                  sunArrow: sunArrow, nadirArrow: nadirArrow, velocityArrow: velocityArrow, path: path, trail: trail,
+                 ghost: ghost, estimatedSun: estimatedSun,
                  trailLength: trailLength, track: track, trackFuture: trackFuture, pathOrigin: null, trackBuilt: 0,
                  trackDirty: false, trackSplit: [0, 0],
                  painted: null};
@@ -943,6 +961,23 @@ MV.scaleFor = function (c) {
 
 MV.dcm = function (c) { return c.dcm ? c.dcm[MV.frame] : [1, 0, 0, 0, 1, 0, 0, 0, 1]; };
 
+// A spacecraft's on-board estimates at frame f (I42-19): the ghost turns to
+// the believed attitude; the estimated Sun heading, a body vector, is drawn
+// from the true body (`m`: the true [NB] as a Matrix4).
+MV.showEstimates = function (c, f, m, on) {
+  if (c.ghost) {
+    const b = c.data.bdcm[Math.min(f, c.data.bdcm.length - 1)];
+    c.ghost.visible = on;
+    c.ghost.quaternion.setFromRotationMatrix(new THREE.Matrix4().set(b[0], b[3], b[6], 0, b[1], b[4], b[7], 0,
+                                                                     b[2], b[5], b[8], 0, 0, 0, 0, 1));
+  }
+  if (c.estimatedSun) {
+    const e = new THREE.Vector3().fromArray(c.data.esun[Math.min(f, c.data.esun.length - 1)]);
+    c.estimatedSun.visible = on && e.lengthSq() > 0;
+    if (e.lengthSq() > 0) c.estimatedSun.setDirection(e.applyMatrix4(m).normalize());
+  }
+};
+
 MV.toN = function (d, v) {  // C^T v, C = [BN] row-major: a body vector in N
   return new THREE.Vector3(d[0] * v[0] + d[3] * v[1] + d[6] * v[2], d[1] * v[0] + d[4] * v[1] + d[7] * v[2],
                            d[2] * v[0] + d[5] * v[1] + d[8] * v[2]);
@@ -1065,6 +1100,7 @@ MV.update = function () {
     c.sunArrow.visible = t.headings && sun !== null && !instrument;
     if (sun) c.sunArrow.setDirection(sun);
     c.nadirArrow.visible = t.headings && !instrument;
+    MV.showEstimates(c, f, m, t.estimates && !instrument);
     c.nadirArrow.setDirection(new THREE.Vector3(-p[0], -p[1], -p[2]).normalize());
     const vel = new THREE.Vector3().fromArray(c.data.vel[f]);
     c.velocityArrow.visible = t.headings && vel.lengthSq() > 0 && !instrument;
@@ -1241,6 +1277,16 @@ MV.render = function () {
   MV.dirty = false;
 };
 
+// Frame `frame` drawn now, as a PNG data URL (42 review I42-20, Export
+// frames): the canvas only, without the HTML labels and panel. null without
+// WebGL or while its context is lost.
+MV.snapshot = function (frame) {
+  if (!MV.data || !MV.style || !MV.renderer || MV.contextLost) return null;
+  MV.setFrame(frame);
+  MV.render();
+  return MV.renderer.domElement.toDataURL('image/png');
+};
+
 MV.loop = function () {
   if (MV.dirty && MV.data && MV.style) MV.render();
   requestAnimationFrame(MV.loop);
@@ -1361,6 +1407,9 @@ MV.state = function () {
     const x = new THREE.Vector3(1, 0, 0).applyQuaternion(c.body.quaternion);
     return {world: world.toArray(), scale: c.group.scale.x, axes: c.axes[0].visible, xAxis: x.toArray(),
             path: c.path.visible, trail: c.trail.visible, headings: c.nadirArrow.visible,
+            ghost: c.ghost ? c.ghost.visible : null,
+            ghostX: c.ghost ? new THREE.Vector3(1, 0, 0).applyQuaternion(c.ghost.quaternion).toArray() : null,
+            estimatedSun: c.estimatedSun ? c.estimatedSun.visible : null,
             cones: c.cones.map(function (k) { return k.visible; }), track: c.track ? c.track.visible : null,
             trackFuture: c.trackFuture ? c.trackFuture.visible : null, trackSplit: c.trackSplit,
             trackDashed: c.trackFuture ? c.trackFuture.material.isLineDashedMaterial === true : null,

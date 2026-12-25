@@ -922,7 +922,9 @@ def _navigation_error_series(name: str, handle) -> list[TimeSeries]:
     ``<sc>.navigation_error.attitude`` [deg] (the rotation between the two
     attitudes), ``.rate`` [deg/s], ``.sun_heading`` [deg] (the angle between
     the two Sun headings; 0 without a Sun), ``.position`` [m], ``.velocity``
-    [m/s]."""
+    [m/s]. Also what the flight software believes, for the 3D view's
+    on-board estimates (42 review I42-19): ``.believed_attitude_sigma_BN``
+    and ``.believed_sun_heading_body``."""
     nav, truth = handle.nav_recorder, handle.truth_nav_recorder
     count = min(len(nav.times()), len(truth.times()))
     t_s = truth.times()[:count] * macros.NANO2SEC
@@ -944,7 +946,10 @@ def _navigation_error_series(name: str, handle) -> list[TimeSeries]:
             TimeSeries(f"{prefix}.rate", t_s, ("rate",), rate[:, None], units="deg/s"),
             TimeSeries(f"{prefix}.sun_heading", t_s, ("sun_heading",), sun[:, None], units="deg"),
             TimeSeries(f"{prefix}.position", t_s[:n], ("position",), position[:, None], units="m"),
-            TimeSeries(f"{prefix}.velocity", t_s[:n], ("velocity",), velocity[:, None], units="m/s")]
+            TimeSeries(f"{prefix}.velocity", t_s[:n], ("velocity",), velocity[:, None], units="m/s"),
+            TimeSeries(f"{prefix}.believed_attitude_sigma_BN", t_s, ("s1", "s2", "s3"),
+                       np.asarray(nav.sigma_BN)[:count], units="-"),
+            TimeSeries(f"{prefix}.believed_sun_heading_body", t_s, ("x", "y", "z"), s_nav, units="-")]
 
 
 @dataclass
