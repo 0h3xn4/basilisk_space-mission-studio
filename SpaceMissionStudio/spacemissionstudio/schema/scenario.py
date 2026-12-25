@@ -4044,10 +4044,7 @@ class Scenario:
                 del data[key]
         for record in data.get("links", []):  # a link's schema 25 fields: written only when set (XL-7, XL-8)
             compact_link(record)
-        for record in data.get("overrides", []):  # an override's own source only (decision OV-1)
-            for key, empty in (("value", None), ("file", ""), ("plugin", "")):
-                if record[key] == empty:
-                    del record[key]
+        _compact_overrides(data.get("overrides", []))
         for record in data.get("imports", []):  # an import record's details: written only when set
             if not record.get("details"):
                 record.pop("details", None)
@@ -4250,6 +4247,15 @@ def _drop_unset_libration_fields(orbit: dict) -> None:
     elif orbit.get("libration_family") != "lissajous":
         for name in LISSAJOUS_FIELDS:
             orbit.pop(name, None)
+
+
+def _compact_overrides(records: list) -> None:
+    """Each override written with its own source only (schema 19,
+    decision OV-1): the empty ``value``, ``file`` and ``plugin`` left out."""
+    for record in records:
+        for key, empty in (("value", None), ("file", ""), ("plugin", "")):
+            if record[key] == empty:
+                del record[key]
 
 
 def _drop_unset_models(data: dict) -> None:

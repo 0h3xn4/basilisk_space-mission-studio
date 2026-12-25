@@ -170,14 +170,7 @@ def read_series(path: str | Path, payload_type: str | None = None) -> Series:
     With ``payload_type``, the file's payload type must be that one.
     Raises :class:`OverrideError` with the line number of a bad line."""
     path = Path(path)
-    try:
-        size = path.stat().st_size
-    except OSError as error:
-        raise OverrideError(f"cannot read {path}: {error.strerror or error}") from None
-    if size > MAX_FILE_BYTES:
-        raise OverrideError(f"{path.name} is {size / 2**20:.0f} MiB; the limit is {MAX_FILE_BYTES // 2**20} MiB")
-    with path.open(encoding="utf-8", newline="") as handle:
-        lines = list(csv.reader(handle))
+    lines = _csv_lines(path)
     first = PAYLOAD_LINE.match(lines[0][0].strip()) if lines and len(lines[0]) == 1 else None
     if first is None:
         raise OverrideError(f"{path.name} line 1: give the payload type first, as \"# payload: "
@@ -187,16 +180,43 @@ def read_series(path: str | Path, payload_type: str | None = None) -> Series:
         raise OverrideError(f"{path.name} holds {found_type}, but the message is {payload_type}")
     payload_class, _ = _payload_class(found_type)
     defaults = payload_class()
-    fields = [name for name in dir(defaults) if not name.startswith("_") and name not in ("this", "thisown")
-              and not callable(getattr(defaults, name, None))]
-    units = _header_units(found_type)
     if len(lines) < 3:
         raise OverrideError(f"{path.name}: give a header line and at least one row after the payload line")
     header = [cell.strip() for cell in lines[1]]
     if not header or header[0] != TIME_COLUMN:
         raise OverrideError(f"{path.name} line 2: the first column is {TIME_COLUMN!r}, got {header[:1]}")
+    columns = _header_columns(path, header[1:], found_type, defaults)
+    times, rows = _series_rows(path, lines[2:], len(header))
+    for column, (name, _) in enumerate(columns):
+        if isinstance(_leaf(getattr(defaults, name)), int):
+            for number, row in enumerate(rows, start=3):
+                if row[column] != int(row[column]):
+                    raise OverrideError(f"{path.name}: {name} is a whole number, got {row[column]:g} (row "
+                                        f"{number - 2})")
+    return Series(found_type, tuple(times), tuple(columns), tuple(rows), str(path))
+
+
+def _csv_lines(path: Path) -> list[list[str]]:
+    """The cells of each line of the file at ``path``, at most
+    :data:`MAX_FILE_BYTES` long."""
+    try:
+        size = path.stat().st_size
+    except OSError as error:
+        raise OverrideError(f"cannot read {path}: {error.strerror or error}") from None
+    if size > MAX_FILE_BYTES:
+        raise OverrideError(f"{path.name} is {size / 2**20:.0f} MiB; the limit is {MAX_FILE_BYTES // 2**20} MiB")
+    with path.open(encoding="utf-8", newline="") as handle:
+        return list(csv.reader(handle))
+
+
+def _header_columns(path: Path, cells: list[str], found_type: str, defaults) -> list[tuple[str, tuple[int, ...]]]:
+    """The field and indexes of each header cell after ``time_s``: a field
+    of the payload, an index in its shape, the unit Basilisk gives, once."""
+    fields = [name for name in dir(defaults) if not name.startswith("_") and name not in ("this", "thisown")
+              and not callable(getattr(defaults, name, None))]
+    units = _header_units(found_type)
     columns: list[tuple[str, tuple[int, ...]]] = []
-    for cell in header[1:]:
+    for cell in cells:
         match = _COLUMN.match(cell)
         if match is None:
             raise OverrideError(f"{path.name} line 2: {cell!r} is not a field, as \"sigma_BR[0]\" or "
@@ -205,9 +225,9 @@ def read_series(path: str | Path, payload_type: str | None = None) -> Series:
         if name not in fields:
             raise OverrideError(f"{path.name} line 2: {found_type} has no field {name!r}; its fields: "
                                 f"{', '.join(sorted(fields))}")
-        shape = _shape(getattr(defaults, name))
-        if not isinstance(getattr(defaults, name), (int, float, list, tuple)) or isinstance(
-                getattr(defaults, name), bool):
+        value = getattr(defaults, name)
+        shape = _shape(value)
+        if not isinstance(value, (int, float, list, tuple)) or isinstance(value, bool):
             raise OverrideError(f"{path.name} line 2: {found_type}.{name} is not a number or an array of numbers")
         if len(indexes) != len(shape) or any(i >= n for i, n in zip(indexes, shape)):
             wanted = "".join(f"[0..{n - 1}]" for n in shape) or "no index"
@@ -218,13 +238,20 @@ def read_series(path: str | Path, payload_type: str | None = None) -> Series:
         if (name, indexes) in columns:
             raise OverrideError(f"{path.name} line 2: {cell!r} is there twice")
         columns.append((name, indexes))
+    return columns
+
+
+def _series_rows(path: Path, lines: list[list[str]], width: int) -> tuple[list[float], list[tuple[float, ...]]]:
+    """The times [s] and the values of the rows after the header (from line
+    3): ``width`` finite numbers each, the times rising; blank lines left
+    out."""
     times: list[float] = []
     rows: list[tuple[float, ...]] = []
-    for number, line in enumerate(lines[2:], start=3):
+    for number, line in enumerate(lines, start=3):
         if not line or all(not cell.strip() for cell in line):
             continue
-        if len(line) != len(header):
-            raise OverrideError(f"{path.name} line {number}: {len(line)} values, the header has {len(header)}")
+        if len(line) != width:
+            raise OverrideError(f"{path.name} line {number}: {len(line)} values, the header has {width}")
         try:
             values = [float(cell) for cell in line]
         except ValueError:
@@ -238,13 +265,7 @@ def read_series(path: str | Path, payload_type: str | None = None) -> Series:
         rows.append(tuple(values[1:]))
     if not rows:
         raise OverrideError(f"{path.name}: no row after the header")
-    for column, (name, _) in enumerate(columns):
-        if isinstance(_leaf(getattr(defaults, name)), int):
-            for number, row in enumerate(rows, start=3):
-                if row[column] != int(row[column]):
-                    raise OverrideError(f"{path.name}: {name} is a whole number, got {row[column]:g} (row "
-                                        f"{number - 2})")
-    return Series(found_type, tuple(times), tuple(columns), tuple(rows), str(path))
+    return times, rows
 
 
 def _leaf(value):
