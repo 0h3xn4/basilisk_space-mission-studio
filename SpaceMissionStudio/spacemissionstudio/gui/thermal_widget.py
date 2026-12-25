@@ -1131,12 +1131,17 @@ class ThermalWidget(QWidget):
         row.addStretch(1)
         return row
 
-    def _correlation_row(self) -> QHBoxLayout:
+    def _correlation_row(self) -> QVBoxLayout:
         """Correlation (thermal review R13): compare the case shown with
         measured temperatures, and fit the parameter chosen above between
-        two values so the case comes closest (thermal.correlation)."""
+        two values so the case comes closest (thermal.correlation). Two
+        rows, so the page stays as narrow as before (the Breakouts' least
+        width)."""
+        rows = QVBoxLayout()
+        rows.setSpacing(SPACE["sm"])
         row = QHBoxLayout()
         row.setSpacing(SPACE["sm"])
+        rows.addLayout(row)
         row.addWidget(QLabel("Measured"))
         self.measured = None  # thermal.correlation.Measurements read, or None
         self.measured_button = QPushButton("Measured temperatures...")
@@ -1150,8 +1155,12 @@ class ThermalWidget(QWidget):
         self.compare_button.setToolTip("Compare the case shown with the measured temperatures, column by column")
         self.compare_button.clicked.connect(self.run_comparison)
         row.addWidget(self.compare_button)
-        row.addSpacing(SPACE["sm"])
-        row.addWidget(set_role(QLabel("fit the parameter from"), tone="secondary"))
+        row.addStretch(1)
+        row = QHBoxLayout()
+        row.setSpacing(SPACE["sm"])
+        rows.addLayout(row)
+        row.addWidget(QLabel("Fit"))
+        row.addWidget(set_role(QLabel("the parameter from"), tone="secondary"))
         self.fit_low = QLineEdit()
         self.fit_low.setAccessibleName("Lowest value to fit")
         self.fit_low.setPlaceholderText("0.2")
@@ -1171,7 +1180,7 @@ class ThermalWidget(QWidget):
         self.fit_button.clicked.connect(self.run_fit)
         row.addWidget(self.fit_button)
         row.addStretch(1)
-        return row
+        return rows
 
     def _on_measured(self) -> None:
         path, _ = QFileDialog.getOpenFileName(self, "Measured temperatures", "", "CSV (*.csv);;All files (*)")
