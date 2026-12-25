@@ -385,6 +385,14 @@ spacecraft. A new run does not lose the solve of the run before it.
 Click **Kept solves** on the strip and pick one to show it again, with
 its run. The kept solves go when you open another scenario.
 
+A solve on a saved run is also stored in the run's folder, in
+`thermal/`. In a later session, **Kept solves** lists it as stored with
+the run. Pick it to show it again, built from the stored temperatures
+without a new solve. The status line says "Stored with the run" and
+when it was solved. It also says "Out of date" when another version of
+the app solved it, or another scenario than the run's. Press **Solve**
+for current temperatures.
+
 ### Margins for a review
 
 A computed temperature has an uncertainty. ECSS-E-ST-31C asks for an

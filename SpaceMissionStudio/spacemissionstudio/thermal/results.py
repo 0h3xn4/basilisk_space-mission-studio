@@ -173,6 +173,9 @@ class CaseResult:
     period_s: float | None = field(default=None, compare=False, repr=False)
     #: The thermal sensors that read a node (R14): ``thermal.tie_ins.SensorReading`` each, over the last orbit.
     sensors: list = field(default_factory=list, compare=False, repr=False)
+    #: A meshed case's own solver solution, per element (S6: what a stored solve keeps); None when lumped,
+    #: where :attr:`solution` is the solver's own.
+    solved: Solution | None = field(default=None, compare=False, repr=False)
 
     @property
     def time_s(self) -> np.ndarray:

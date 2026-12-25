@@ -313,6 +313,49 @@ def test_the_cli_compares_and_fits_measured_temperatures(solved, tmp_path, capsy
     assert "--fit needs --measured" in capsys.readouterr().err
 
 
+def test_a_stored_solve_shows_again_as_it_was_solved(solved, tmp_path):
+    """A solve stored with its run (thermal coherence review S6) and
+    replayed on the run gives every case's summary, notes, flows and
+    events as the solve gave them, without solving again."""
+    from datetime import datetime
+
+    from spacemissionstudio.engine import run_store
+    from spacemissionstudio.thermal import saved_solves, solver
+
+    scenario, result, analysis = solved
+    saved = run_store.save(tmp_path, 1, scenario.to_dict(), result, scenario.epoch_utc, datetime(2026, 12, 25, 6))
+    record, arrays = saved_solves.capture(analysis, "a" * 64)
+    run_store.save_thermal(tmp_path, saved.run_id, analysis.spacecraft, record, arrays)
+    record, arrays = run_store.load_thermal(tmp_path, saved.run_id, analysis.spacecraft)
+    calls = []
+    original = solver.solve
+    solver.solve = lambda *a, **k: calls.append(1) or original(*a, **k)
+    try:
+        again = saved_solves.replay(record, arrays, run_store.load_result(tmp_path, saved), analysis.spacecraft)
+    finally:
+        solver.solve = original
+    assert calls == [] and [c.name for c in again.cases] == [c.name for c in analysis.cases]
+    for before, after in zip(analysis.cases, again.cases):
+        assert after.summary == before.summary and after.notes == before.notes
+        assert after.events == before.events and after.heaters == before.heaters
+        for node, flows in before.flows.items():
+            for kind, series in flows.items():
+                assert np.allclose(after.flows[node][kind], series)
+    assert saved_solves.out_of_date(record, "a" * 64, "a" * 64) == []
+
+
+def test_a_stored_solve_that_does_not_fit_its_network_is_refused(solved):
+    """Temperatures stored for another network (a node fewer) are refused
+    with the case's name, never shown."""
+    from spacemissionstudio.thermal import saved_solves
+
+    _scenario_, result, analysis = solved
+    record, arrays = saved_solves.capture(analysis)
+    arrays = dict(arrays, c0_temperature_k=arrays["c0_temperature_k"][:, :-1])
+    with pytest.raises(saved_solves.StoredSolveError, match="do not fit the network"):
+        saved_solves.replay(record, arrays, result, analysis.spacecraft)
+
+
 # -- the traces (TR-R1b-05) ---------------------------------------------------------------------------------------
 
 def _thermal_recomputed(trace):

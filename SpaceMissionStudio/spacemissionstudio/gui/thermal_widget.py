@@ -562,6 +562,7 @@ class ThermalWidget(QWidget):
         self._edited = False  # the solvable scenario's thermal models differ from the run's
         self._solved_sha = None  # output_provenance.scenario_sha256 of the scenario the analysis shown solved
         self._solving_edited = self._solved_edited = False  # that scenario's thermal models were edited after the run
+        self._stored_note = ""  # the analysis shown is a solve stored with its run (S6): when, and why out of date
         self.analysis = None
         self.study: dict | None = None  # the last sweep or sensitivity, kept over solves (TH-09)
         self._worker: _ThermalWorker | None = None
@@ -1499,6 +1500,8 @@ class ThermalWidget(QWidget):
         if self._solved_edited:
             text += " with the thermal model as edited after the run"
         text += "."
+        if self._stored_note:
+            text += " " + self._stored_note
         if self._editor is not _NO_EDITOR and self._solved_sha is not None and (
                 self._editor is None or output_provenance.scenario_sha256(self._editor) != self._solved_sha):
             text += (" The thermal model in the editor changed after this solve: these are not its temperatures. "
@@ -1557,6 +1560,7 @@ class ThermalWidget(QWidget):
             return  # the editor's scenario cannot be solved on this run: Solve is off and says why
         self._solved_sha = output_provenance.scenario_sha256(self._solvable)
         self._solving_edited = self._edited
+        self._stored_note = ""  # a new solve: its own temperatures
         everything = self._case_names()
         chosen = [case for case in everything if case not in self._skipped_cases] or everything
         self._worker = worker = _ThermalWorker(self._solvable, self._result, name, self._base_dir,
@@ -2289,7 +2293,8 @@ class ThermalWidget(QWidget):
         if self.analysis is None or self._result is None:
             return None
         return SolveSnapshot(self._run_name, self.spacecraft_combo.currentText(), self._scenario, self._result,
-                             self._base_dir, self.analysis, self._solved_sha, self._solved_edited)
+                             self._base_dir, self.analysis, self._solved_sha, self._solved_edited,
+                             stored_note=self._stored_note)
 
     def restore_solve(self, snapshot) -> bool:
         """Show a kept solve again (TC-09): its run, when not the run shown,
@@ -2308,5 +2313,6 @@ class ThermalWidget(QWidget):
             combo.setCurrentIndex(index)
             combo.blockSignals(False)
         self._solved_sha, self._solving_edited = snapshot.solved_sha, snapshot.solved_edited
+        self._stored_note = getattr(snapshot, "stored_note", "")
         self.show_analysis(snapshot.analysis)
         return True

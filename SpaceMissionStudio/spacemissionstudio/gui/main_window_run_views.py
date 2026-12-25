@@ -258,6 +258,8 @@ class RunViewsMixin:
             _run_logger.warning("Run %d is not saved: %s", record.number, self.run_history.last_save_error)
         elif record.saved is not None:
             _run_logger.info("Run %d saved to %s", record.number, self.run_history.store_root / record.saved.run_id)
+        if hasattr(self, "_store_waiting_thermal_solves"):  # a thermal solve on the run waited for its save (S6)
+            self._store_waiting_thermal_solves(record)
         self._refresh_compare_tab()
         self._refresh_history()
 

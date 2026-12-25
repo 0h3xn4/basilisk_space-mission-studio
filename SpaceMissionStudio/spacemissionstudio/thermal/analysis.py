@@ -292,11 +292,14 @@ def _ray_traced(prepared: Prepared, net, env, options, progress):
 
 
 def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_heaters: bool = True,
-               step_check: bool = True, thermal=None, progress: Callable[[str], None] | None = None
-               ) -> results.CaseResult:
+               step_check: bool = True, thermal=None, progress: Callable[[str], None] | None = None,
+               stored=None) -> results.CaseResult:
     """Solve ``case`` on ``prepared`` (``thermal``: the section to start
     from, the spacecraft's by default). A case flown at its own epoch,
-    beta angle or attitude is solved on its own pass (R6)."""
+    beta angle or attitude is solved on its own pass (R6). ``stored``
+    (``(solver.Solution, sized heater powers)`` of an earlier solve of the
+    same case, S6) replaces the solve and the sizing: everything else is
+    built again from them, as the solve built it."""
     sc = prepared.spacecraft
     _remesh(prepared, thermal if thermal is not None else sc.thermal)
     env, flown = prepared.environment, None
@@ -332,8 +335,11 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
         loads.internal_w = profiled if loads.internal_w is None else loads.internal_w + profiled
     tie_notes += schedule_notes
     config = resolved.thermal.solver
-    solution = solver.solve(net, loads, config, env.period_s, step_check=step_check)
-    sized = {}
+    if stored is not None:  # a stored solve shown again (S6): its temperatures, not a new solve
+        solution, sized = stored
+        size_heaters = False
+    else:
+        solution, sized = solver.solve(net, loads, config, env.period_s, step_check=step_check), {}
     if size_heaters:
         for heater in net.heaters:
             monitoring.report(monitoring.STAGE, f"sizing heater {heater.name}")
@@ -358,6 +364,7 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
         solved = results.summarise_meshed(case.name, notes, net, groups, loads, solution, env.period_s, sc.name, sized,
                                           uncertainty_k=resolved.thermal.uncertainty_k(),
                                           mesh=prepared.geometry.mesh)
+        solved.solved = solution  # per element: solution is per named node (S6 stores this one)
     else:
         solved = results.summarise(case.name, notes, net, loads, solution, env.period_s, sc.name, sized,
                                    uncertainty_k=resolved.thermal.uncertainty_k())

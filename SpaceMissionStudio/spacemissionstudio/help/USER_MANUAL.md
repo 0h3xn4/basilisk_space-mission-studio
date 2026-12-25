@@ -3870,8 +3870,15 @@ A new run does not discard a solve. The app keeps the solve of each run
 and spacecraft until you close it or open another scenario. **Kept
 solves** at the right of the strip lists them, for example "Run 3 ·
 microsat-1 · 4 cases · solved 18:40:12Z". Pick one to show it again
-with its run, without a new solve. The app does not save kept solves to
-a file: use **Save...** for that.
+with its run, without a new solve.
+
+A solve on a saved run is also stored in the run's folder. In a later
+session, **Kept solves** lists it as "Run 3, 12:19 · microsat-1 · stored
+with the run". Pick it to read it back and show it with its run, in
+seconds. The status line says when it was solved. It says "Out of date"
+when another version of the app solved it, or when it was solved on
+another scenario than the run's. Press **Solve** for current
+temperatures.
 
 It shows each of these on its own tab:
 
