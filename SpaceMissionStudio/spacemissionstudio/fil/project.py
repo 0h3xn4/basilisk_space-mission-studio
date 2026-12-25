@@ -255,9 +255,20 @@ def _run_one(case, where: Target, program: Path, interface, seed: int, run_dir: 
         return CaseResult(case, None, error="a closed-loop case needs the scenario and a build for each wheel")
     firmware = [Firmware(name, Path(path)) for name, path in programs.items()]
     return run_closed_loop_case(case, scenario, where.spacecraft.name, firmware, interface, where.rate_ns, drive,
-                                seed=seed, run_dir=run_dir, model_base_dir=model_base_dir)
+                                seed=seed, run_dir=run_dir, model_base_dir=model_base_dir,
+                                plant=plant_source(scenario, where.project))
+
+
+def plant_source(scenario, project) -> tuple[str, tuple[str, ...]]:
+    """(the scenario path of ``project``'s plant, the keys it sets): where
+    the drive's parameters come from, for the build journal (FT23-5)."""
+    projects = scenario.firmware.projects if scenario.firmware is not None else []
+    index = next((i for i, p in enumerate(projects) if p.id == project.id), None)
+    if index is None:
+        return "", ()
+    return f"firmware.projects[{index}].plant", tuple(sorted(project.plant))
 
 
 __all__ = ["BuildError", "ProjectError", "Target", "build_project", "build_spec", "builds_root", "cases_of",
            "device_targets", "entry_points", "expected_sources", "find_project", "flag_options", "needs_closed_loop",
-           "run_project", "selected_sources", "target", "user_sources"]
+           "plant_source", "run_project", "selected_sources", "target", "user_sources"]

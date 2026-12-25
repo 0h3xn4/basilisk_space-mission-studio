@@ -178,17 +178,20 @@ def wheel_limits(wheel) -> WheelLimits:
 
 def run_closed_loop_case(case: CaseConfig, scenario, spacecraft: str, firmware: list, interface, rate_ns: int,
                          drive: DriveParameters, *, seed: int = 0, run_dir: Path | None = None,
-                         model_base_dir: str | None = None, limits=None) -> CaseResult:
+                         model_base_dir: str | None = None, limits=None,
+                         plant: tuple[str, tuple[str, ...]] = ("", ())) -> CaseResult:
     """Runs closed-loop ``case`` (design case RW-12): the scenario's own run
     at its own step as the reference, then the run copy with ``firmware``
     (a list of :class:`.closed_loop.Firmware`) on the wheels, each
-    ``case.duration_s`` long, and judges the second against the first."""
+    ``case.duration_s`` long, and judges the second against the first.
+    ``plant``: where the drive's parameters come from, for the build
+    journal (FT23-5)."""
     from .closed_loop import ClosedLoopError, ClosedLoopSetup, as_bench, judged_series, run_closed_loop
     from .guard import Limits
 
     setup = ClosedLoopSetup(scenario, spacecraft, list(firmware), interface, int(rate_ns), drive,
                             duration_s=case.duration_s, seed=seed, limits=limits or Limits(), run_dir=run_dir,
-                            model_base_dir=model_base_dir)
+                            model_base_dir=model_base_dir, plant_path=plant[0], plant_keys=plant[1])
     try:
         reference = run_closed_loop(ClosedLoopSetup(**{**setup.__dict__, "firmware": [], "reference": True}))
         if not reference.ok:

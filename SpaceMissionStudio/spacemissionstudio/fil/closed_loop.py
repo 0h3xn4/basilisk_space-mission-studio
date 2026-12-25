@@ -146,6 +146,10 @@ class ClosedLoopSetup:
     step_timeout_s: float = 10.0  # [s] no answer at all: the run fails
     model_base_dir: str | None = None
     reference: bool = False  # no firmware: the scenario's own run at its own step, with the pointing error recorded
+    # Where the drive's parameters come from, for the build journal (FT23-5): the scenario path of the project's
+    # plant ("firmware.projects[0].plant") and the keys it sets; every other parameter is the drive's default.
+    plant_path: str = ""
+    plant_keys: tuple[str, ...] = ()
 
 
 @dataclass
@@ -426,6 +430,7 @@ class _Plant:
         model.measInMsg.subscribeTo(sensor.rwSpeedOutMsg)
         sim.AddModelToTask(task_name, model, PRIORITY)
         self.sensor, self.model = sensor, model  # they must outlive the build
+        _journal(setup, sensor, model)
         return model
 
     def failure(self) -> str | None:
@@ -449,6 +454,8 @@ class _Plant:
                                                       for m in link.guarded.measures})
         if result is not None and result.provenance is not None:  # the run's own record (design section 14)
             result.provenance = dataclasses.replace(result.provenance, firmware=dict(provenance["firmware"]))
+        if result is not None and self.model is not None:
+            mark_external_programs(getattr(result, "pipeline", None), self.model.ModelTag, self.setup, provenance)
         series = run.series.series() if run is not None else {"time_s": np.array([])}
         return ClosedLoopResult(result if error is None else None, series, error, self.copy,
                                 run.limits if run is not None else {}, run.dropped if run is not None else 0,
@@ -468,7 +475,7 @@ def run_closed_loop(setup: ClosedLoopSetup, on_progress: Callable | None = None,
     setup, copy_ = _prepare(setup)
     plant = _Plant(setup, copy_)
     service = SimulationService(copy_.scenario, model_base_dir=setup.model_base_dir,
-                                wheel_plants={setup.spacecraft: plant})
+                                wheel_plants={setup.spacecraft: plant}, journal=True)  # FT23-5: the run's journal
     started = time.monotonic()
     error = None
     result = None
@@ -555,6 +562,69 @@ def _timeouts(setup: ClosedLoopSetup):
     from ..sil.session import Timeouts
 
     return Timeouts(handshake_s=20.0, step_s=setup.step_timeout_s)  # [s]
+
+
+def _journal(setup: ClosedLoopSetup, sensor, model) -> None:
+    """The build journal's entries of the encoder and the firmware model
+    (FT23-5, design section 14): each drive parameter with its source, the
+    project's plant field or the drive's default, and each wheel's
+    program by its SHA-256 and build key."""
+    from ..engine import build_journal as journal
+
+    if not journal.enabled():
+        return
+
+    def source(key: str) -> tuple[str, str]:
+        if setup.plant_path and key in setup.plant_keys:
+            return journal.FIELD, f"{setup.plant_path}.{key}"
+        return journal.ENGINE_DEFAULT, f"fil.plants.wheel_drive.DriveParameters.{key}"
+
+    kind, detail = source("encoder_counts_per_rev")
+    journal.record(sensor, "clicksPerRotation", int(setup.drive.encoder_counts_per_rev), kind, detail)
+    journal.record(sensor, "numRW", int(sensor.numRW), journal.ENGINE_DEFAULT, "the spacecraft's reaction wheels")
+    for key, value in dataclasses.asdict(setup.drive).items():
+        kind, detail = source(key)
+        journal.record(model, f"drive.{key}", value, kind, detail)
+    for item in setup.firmware:
+        journal.record(model, f"programs[{item.wheel}]", _sha256(item.program), journal.PARAMETER,
+                       f"the firmware built for {item.wheel}, build key {build_key_of(item.program) or '-'}")
+
+
+def build_key_of(program: Path) -> str:
+    """The build key of an app-built program: its build folder's
+    ``build.json`` (``builds/<key>/``), "" for a program built elsewhere."""
+    import json
+
+    for folder in list(Path(program).parents)[:3]:
+        record = folder / "build.json"
+        if record.is_file():
+            try:
+                return str(json.loads(record.read_text(encoding="utf-8")).get("build_key", ""))
+            except (OSError, ValueError):
+                return ""
+    return ""
+
+
+def _sha256(program: Path) -> str:
+    from ..hashing import file_sha256
+
+    return file_sha256(program) if Path(program).is_file() else ""
+
+
+def mark_external_programs(pipeline: dict | None, tag: str, setup: ClosedLoopSetup, provenance: dict) -> None:
+    """Mark the firmware model in the run's ``pipeline.json`` record as a
+    node of external programs (FT23-5, design section 14): its module gets
+    ``external_programs``, one per wheel: ``wheel``, ``program_sha256``,
+    ``build_key`` and ``interface``. Nothing when the run kept no record."""
+    if not pipeline:
+        return
+    programs = provenance["firmware"]["programs"]
+    for module in pipeline.get("modules", ()):
+        if module.get("tag") == tag:
+            module["external_programs"] = [
+                {"wheel": f.wheel, "program_sha256": programs.get(f.wheel, {}).get("sha256", ""),
+                 "build_key": build_key_of(f.program),
+                 "interface": f"{setup.interface.kind} v{setup.interface.version}"} for f in setup.firmware]
 
 
 def _provenance(setup: ClosedLoopSetup, copy_: RunCopy) -> dict:

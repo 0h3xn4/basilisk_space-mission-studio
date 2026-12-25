@@ -814,6 +814,7 @@ A module's keys:
 | `device` | string | - | Its device (`hub` for the spacecraft itself); the tag for a shared module. |
 | `shared` | boolean | - | True for a module of no spacecraft: the environment, the ephemerides, the ground stations. |
 | `flight_software` | boolean | - | True for a module of Basilisk's `fswAlgorithms` and for SpaceMissionStudio's own guidance and control modules. |
+| `external_programs` | array, optional | - | Only on a module that runs programs outside the app: the wheel firmware of a closed-loop firmware run (FT23-5). Per program: `wheel`, `program_sha256`, `build_key` (`""` for a program the app did not build) and `interface` (`reaction_wheel v1`). |
 
 The owner of a module comes from its tag (decision TR-87). Recorders are
 not in the record. A number that JSON cannot hold (NaN, infinite) is

@@ -224,3 +224,37 @@ def test_the_run_records_the_firmware_and_its_series_say_who_made_them(firmware,
     assert found["motor_torque_Nm.rw-1"]["module_class"] == "fil.plants.wheel_drive.MotorDrive"
     assert found["wheel_speed_rad_s.rw-1"]["producer"] == "basilisk_message"
     assert "program_sha256" not in found["pointing_error_deg"]
+
+
+def test_the_run_journals_the_drive_and_marks_the_firmware_as_an_external_program(firmware, tmp_path):
+    """FT23-5: the closed-loop run's build journal names each drive parameter with its source (the project's plant
+    field or the drive's default) and each wheel's program; its pipeline record marks the firmware model as a node
+    of external programs, which the text and DOT show."""
+    pytest.importorskip("Basilisk")
+    from spacemissionstudio.engine import pipeline_export
+    from spacemissionstudio.fil.closed_loop import build_key_of
+    from spacemissionstudio.hashing import file_sha256
+
+    setup = ClosedLoopSetup(_scenario(0.1), "sat-1", firmware[:1], RW, _RATE_NS,
+                            DriveParameters(encoder_counts_per_rev=2048), duration_s=0.5, run_dir=tmp_path / "run",
+                            plant_path="firmware.projects[0].plant", plant_keys=("encoder_counts_per_rev",))
+    result = run_closed_loop(setup)
+    assert result.ok, result.error
+    record = result.result.pipeline
+    assert pipeline_export.problems(record) == []
+    entries = {(e["module"], e["attribute"]): e for e in record["journal"]}
+    clicks = next(e for (module, attribute), e in entries.items() if attribute == "clicksPerRotation"
+                  and module.endswith("_filEncoder"))
+    assert (clicks["value"], clicks["source"], clicks["detail"]) == (
+        2048, "field", "firmware.projects[0].plant.encoder_counts_per_rev")
+    model = next(m for m in record["modules"] if m["tag"].endswith("_wheelFirmware"))
+    resistance = entries[(model["tag"], "drive.winding_resistance_ohm")]
+    assert (resistance["value"], resistance["source"]) == (2.0, "engine_default")
+    sha = file_sha256(firmware[0].program)
+    assert entries[(model["tag"], "programs[rw-1]")]["value"] == sha
+    assert model["external_programs"] == [{"wheel": "rw-1", "program_sha256": sha,
+                                           "build_key": build_key_of(firmware[0].program),
+                                           "interface": "reaction_wheel v1"}]
+    assert build_key_of(firmware[0].program)
+    assert "External programs (1):" in pipeline_export.text(record)
+    assert "shape=component" in pipeline_export.dot(record)

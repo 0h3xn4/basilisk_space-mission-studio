@@ -348,7 +348,7 @@ def wheel_sil_runner(args: argparse.Namespace, scenario):
     the same errors. It builds the firmware for each wheel first."""
     from ..fil.closed_loop import ClosedLoopError, ClosedLoopSetup, Firmware, run_with_flight_software
     from ..fil.interfaces import get
-    from ..fil.project import ProjectError, build_project, device_targets, find_project
+    from ..fil.project import ProjectError, build_project, device_targets, find_project, plant_source
     from ..sil.contract import SilError
     from ..sil.runner import SilRunError
 
@@ -369,8 +369,10 @@ def wheel_sil_runner(args: argparse.Namespace, scenario):
                 print(f"{'reused' if built.reused else 'built'} {project.id} for {where.device}: build key {built.key}")
                 firmware.append(Firmware(where.device, built.programs["fil_host"]))
                 rate_ns = where.rate_ns
+            plant_path, plant_keys = plant_source(scenario, project)
             setup = ClosedLoopSetup(scenario, spacecraft, firmware, interface, rate_ns, project.drive_parameters(),
-                                    model_base_dir=str(Path(args.scenario).resolve().parent))
+                                    model_base_dir=str(Path(args.scenario).resolve().parent), plant_path=plant_path,
+                                    plant_keys=plant_keys)
             result, report = run_with_flight_software(setup, options)
         except (ProjectError, ClosedLoopError) as exc:
             raise SilError(str(exc)) from None

@@ -1,4 +1,4 @@
-## Firmware in the loop: the transparency hooks (FT23-1 to FT23-4, 2026-12-25)
+## Firmware in the loop: the transparency hooks (FT23-1 to FT23-5, 2026-12-25)
 
 No test checks less than before.
 
@@ -7,3 +7,7 @@ No test checks less than before.
   SHA-256.
 - `test_fil_monte_carlo.py`: a run record without firmware has no
   firmware block.
+- `test_fil_closed_loop.py`: the closed-loop run's journal names the
+  encoder's counts as the plant field and a drive default as the
+  default. Its pipeline record marks the firmware as an external
+  program, in JSON, text and DOT.

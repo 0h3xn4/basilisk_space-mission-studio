@@ -1,4 +1,4 @@
-## Firmware in the loop: the transparency hooks (FT23-1 to FT23-4, 2026-12-25)
+## Firmware in the loop: the transparency hooks (FT23-1 to FT23-5, 2026-12-25)
 
 Slice FIL-23 of `docs/developer/firmware-in-the-loop-design.md`
 (section 14). Module `fil/lineage.py`.
@@ -19,3 +19,11 @@ Slice FIL-23 of `docs/developer/firmware-in-the-loop-design.md`
   and the firmware as a node of the pipeline. Both need the bench and the
   closed loop to build through the journal. They come with the later
   phases' shared work (section 15.2).
+- **FT23-5 The closed loop now has both hooks (2026-12-25).** Its run
+  keeps a build journal, where each drive parameter names its source:
+  the project's plant field or the drive's default. The journal names
+  each wheel's program by its SHA-256 and build key. The run's
+  `pipeline.json` record marks the firmware model with
+  `external_programs`. **Why:** the closed loop builds through the
+  service, which keeps the journal and the record. The bench has no
+  pipeline record, so its run keeps the report's lineage alone.
