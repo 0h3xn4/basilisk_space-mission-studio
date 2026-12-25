@@ -91,6 +91,7 @@ from .sky_view_widget import SkyViewWidget
 from .fsw_workbench_widget import FlightSoftwareWidget
 from .lifetime_widget import LifetimeWidget
 from .shared_tab import SharedTab
+from .workspace_kit import share_plots
 from .model_workspace import AREA_TITLE, ModelWorkspace
 from .orbit_workspace import install_orbit_area
 from .software_workspace import SoftwareWorkspace
@@ -505,12 +506,14 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # 560 px, which kept the window from fitting 720 px (U-03); the
         # budget, launch-delay and altitude tables together outgrow short
         # windows too.
-        lifetime_scroll = QScrollArea()
-        lifetime_scroll.setWidgetResizable(True)
-        lifetime_scroll.setWidget(self.lifetime_widget)
-        budget_scroll = QScrollArea()
-        budget_scroll.setWidgetResizable(True)
-        budget_scroll.setWidget(self.budget_widget)
+        # Both are pages of the Orbit area (workspaces review slice O-2): Lifetime and disposal, Delta-V and
+        # propellant. They were Run › End of Life and Budgets › Propellant (gui.orbit_workspace).
+        self.lifetime_scroll = QScrollArea()
+        self.lifetime_scroll.setWidgetResizable(True)
+        self.lifetime_scroll.setWidget(self.lifetime_widget)
+        self.budget_scroll = QScrollArea()
+        self.budget_scroll.setWidgetResizable(True)
+        self.budget_scroll.setWidget(self.budget_widget)
         design_scroll = QScrollArea()
         design_scroll.setWidgetResizable(True)
         design_scroll.setWidget(self.design_checks_widget)
@@ -547,6 +550,9 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.results_overview.run_requested.connect(self.on_run)
         self.results_views.addTab(self.results_overview, "Overview")
         self.results_views.addTab(self.results_widget, "Plots")
+        # The subject workspaces' Results pages show the Plots view too, with their groups only (workspaces
+        # review wave 3): the same view moves to the place shown (gui.workspace_kit.share_plots).
+        self.plots_share = share_plots(self.results_widget, "Plots", (self.results_views, 1), [], parent=self)
         # The run in 3D, inside the app (the web view is made when first shown).
         self.mission_view_widget = MissionViewWidget()
         self.mission_view_widget.set_time_cursor(self.time_cursor)
@@ -637,7 +643,6 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.run_page.set_monte_carlo_enabled(monte_carlo_enabled.isChecked())
         self.run_page.enable_monte_carlo.connect(self._enable_monte_carlo)
         self.run_views.addTab(self.run_page, "Run")
-        self.run_views.addTab(lifetime_scroll, "End of Life")
         self.run_views.addTab(self.plan_scroll, "Plan")
         self.run_views.addTab(self.pipeline_view, "Pipeline")
         self.run_views.addTab(self.history_view, "History")
@@ -659,7 +664,6 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # The Budgets area (System Budget Studio merge, phase 1): the equipment list,
         # the power and mass budgets, and the propellant budget, moved from Run › Budget (Q3).
         self.budgets_views = BudgetsViews()
-        self.budgets_views.add_propellant(budget_scroll, self.budget_widget)
         self.budgets_views.budgets_edited.connect(self._on_budgets_edited)
         self.budgets_views.spacecraft_changed.connect(self._on_budgets_spacecraft_changed)
         # The Attitude area (workspaces review 2026-12, slice A-1): its Overview and the pointing budget, which
@@ -834,10 +838,10 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
          "Add a ground station and open its page (Scenario › Ground stations › Add)."))
     # The analyses and tools that show a page: id, category, label, the page (a window attribute), area, tip.
     _PAGE_COMMANDS = (
-        ("analyses.end_of_life", "Analyses", "&End of Life", "lifetime_widget", "run",
-         "Re-entry and deorbit estimates."),
-        ("analyses.budget", "Analyses", "&Budget", "budget_widget", "budgets",
-         "Delta-V and propellant budgets: Budgets › Propellant."),
+        ("analyses.end_of_life", "Analyses", "&End of Life", "lifetime_widget", "orbit",
+         "Lifetime, deorbit and re-entry estimates: Orbit › Lifetime and disposal."),
+        ("analyses.budget", "Analyses", "&Budget", "budget_widget", "orbit",
+         "Delta-V and propellant budgets: Orbit › Delta-V and propellant."),
         ("analyses.design_checks", "Analyses", "&Design Checks", "design_checks_widget", "model",
          "The 3D model's fields of view, thrusters, mass budget and launcher envelope: Spacecraft model › Design "
          "checks."),
@@ -1875,7 +1879,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
 
     def _on_guide_navigate(self, target: str) -> None:
         """The Scenario page's guide pointing at a page this window owns:
-        the templates (Home) or the first analysis (Run > End of Life)."""
+        the templates (Home) or the first analysis (Orbit › Lifetime and disposal)."""
         from .mission_guide import ANALYSES, TEMPLATES
 
         widget = {TEMPLATES: self.load_scenario_widget, ANALYSES: self.lifetime_widget}.get(target)
@@ -1890,6 +1894,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             show_window(self.data_dialog)
             return
         widget = self.breakouts.resolve(widget)  # a view's placeholder: the view, in its own window
+        if widget is self.results_widget and hasattr(self, "plots_share"):
+            self.plots_share.move_to(self.results_views)  # Results › Plots, not a workspace's Results page
         detached = self.breakouts.detached_at(widget)
         stop = self.breakouts.window(detached) if detached is not None else self  # not past a view's own window
         for dock in self._docks():
@@ -2330,6 +2336,10 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                         for path, item in self.model_workspace.paths()]
             entries += [PaletteEntry(f"Go to > Attitude > {path}", lambda item=item: self._show_workspace_item(self.attitude_workspace, item))
                         for path, item in self.attitude_workspace.paths()]
+            if hasattr(self, "orbit_workspace"):  # its pages (O-2: Lifetime and disposal, Delta-V and propellant)
+                entries += [PaletteEntry(f"Go to > Orbit > {path}",
+                                         lambda item=item: self._show_workspace_item(self.orbit_workspace, item))
+                            for path, item in self.orbit_workspace.paths()]
             entries.append(PaletteEntry("Go to > Scenario > JSON",
                                         lambda: self.show_view(self.scenario_editor.json_page), keywords="form text"))
         view_tabs = (("Results", self.results_views), ("Run", self.run_views), ("Budgets", self.budgets_views),
@@ -2569,7 +2579,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self._thermal_strip_later()
         self.power_workspace.set_scenario(scenario, draft)  # filled when shown (P-1)
         if hasattr(self, "orbit_workspace"):  # Orbit › Overview, once the areas are built (O-1)
-            self.orbit_workspace.set_scenario(scenario, len(self.scenario_editor.spacecraft_list.to_list()))
+            names = [config.name for config in self.scenario_editor.spacecraft_list.to_list()]
+            self.orbit_workspace.set_scenario(scenario, len(names), names)
         # Run > Pipeline builds it without a run when the page shows (TR-R2-17).
         self.pipeline_view.set_scenario(scenario, str(self._current_path.parent) if self._current_path else None)
         self._update_monte_carlo_tab(scenario)

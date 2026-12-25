@@ -236,8 +236,8 @@ def test_the_breadcrumbs_say_where_the_window_is(unopened_window):
     assert window.top_bar.breadcrumb_label.text() == "Scenario › Environment"
     window.show_view(window.compare_widget)
     assert window.top_bar.breadcrumb_label.text() == "Results › Compare"
-    window.show_view(window.budget_widget)  # moved from Run › Budget (owner decision Q3, 2026-11-17)
-    assert window.top_bar.breadcrumb_label.text() == "Budgets › Propellant"
+    window.show_view(window.budget_widget)  # moved to the Orbit area (workspaces review slice O-2)
+    assert window.top_bar.breadcrumb_label.text() == "Orbit and lifetime › Delta-V and propellant"
 
 
 def test_the_save_button_shows_the_save_state_and_saves(window, monkeypatch):

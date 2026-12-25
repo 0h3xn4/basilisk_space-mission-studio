@@ -384,12 +384,14 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
          "Its results after that are not physical.", "Raise the orbit, or end the run before the re-entry.",
          override=_RESULT, parameter="dynamics.reentry_altitude_km"),
     Rule("run.energy_drift", "A two-body-only run's orbital energy must keep its first value to within the "
-         "tolerance.", "Two-body gravity conserves it exactly: a drift this large flags a numerical blow-up, "
-         "such as too long a step, not physics.", "Use a smaller dynamics step or a higher-order integrator.",
+         "tolerance.", "Two-body gravity conserves it exactly: a drift this large flags a numerical error, "
+         "such as too long a step, not physics. With euler or rk2 the limit is "
+         "dynamics.conservation_tolerance_fixed_step.", "Use a smaller dynamics step or a higher-order integrator.",
          override=_RESULT, parameter="dynamics.conservation_tolerance"),
     Rule("run.momentum_drift", "A two-body-only run's angular momentum must keep its first value to within the "
-         "tolerance.", "Two-body gravity conserves it exactly: a drift this large flags a numerical blow-up, "
-         "such as too long a step, not physics.", "Use a smaller dynamics step or a higher-order integrator.",
+         "tolerance.", "Two-body gravity conserves it exactly: a drift this large flags a numerical error, "
+         "such as too long a step, not physics. With euler or rk2 the limit is "
+         "dynamics.conservation_tolerance_fixed_step.", "Use a smaller dynamics step or a higher-order integrator.",
          override=_RESULT, parameter="dynamics.conservation_tolerance"),
     Rule("run.above_atmosphere_table", "A spacecraft with drag whose perigee is above the tabular "
          "atmosphere's top has no drag there.", "Above its top the table's density is 0, so the orbit does not "

@@ -22,8 +22,22 @@
 # repository, scripts/prepare_mission_view_textures.py (a maintainer's
 # script, not shipped), opens two PNG textures after checking their
 # SHA-256 against the recorded values.
-# Remove these lines with the Basilisk upgrade that allows pillow >= 13.0.0;
-# tests/test_dependencies.py fails if pillow is moved and they are not.
+# One more, found 2026-12-25 (pip-audit on PR 533's CI): CVE-2026-137940
+# (GHSA-rr9w-vmjp-9cg9), ImageMath's integer divide and modulo trapping
+# (SIGFPE, the process ends) on INT32_MIN divided by -1, from a mode "I"
+# image such as a crafted 32-bit signed TIFF. It is fixed in 13.1.0, which
+# is not yet on PyPI (13.0.0 is the latest), so no fixed pillow exists
+# even without Basilisk's cap. Only a call to ImageMath with a divide or
+# modulo reaches it: neither SpaceMissionStudio, nor Basilisk, nor any
+# other installed package (matplotlib, plotly, bokeh, fontTools,
+# pygments) calls ImageMath (searched the installed environment). Inside
+# pillow, only the GIF writer uses ImageMath, with max and multiply on
+# 8-bit frame differences, never divide or modulo, and nothing here writes
+# a GIF with pillow. A script block could call ImageMath, but it is the
+# user's own Python, run only after the script consent dialog.
+# Remove these lines with the Basilisk upgrade that allows pillow >= 13.0.0
+# (CVE-2026-137940: >= 13.1.0); tests/test_dependencies.py fails if pillow
+# is moved and they are not.
 #
 # One advisory ID per line, then the package==version it applies to.
 
@@ -82,3 +96,4 @@ PYSEC-2026-4343  pillow==12.2.0  # fixed in 13.0.0
 PYSEC-2026-4363  pillow==12.2.0  # fixed in 13.0.0; TIFF encoder, not reached
 CVE-2026-128066  pillow==12.2.0  # fixed in 13.0.0; TIFF/EXIF parsing, not reached
 CVE-2026-128067  pillow==12.2.0  # fixed in 13.0.0; TIFF encoder, not reached
+CVE-2026-137940  pillow==12.2.0  # fixed in 13.1.0 (not released); ImageMath divide/modulo, not reached

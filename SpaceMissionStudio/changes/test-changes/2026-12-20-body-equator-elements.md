@@ -20,3 +20,8 @@
   converts the other elements, so the strict one-field probe cannot
   claim it. `docs/reference/feature-access.md` gives the same reason
   and the field counts of today.
+- `tests/test_osculating_elements.py`: the bare service of
+  `test_live_extraction_computes_each_sample_once_and_matches_a_full_pass`
+  gets a scenario with no spacecraft record. The element series now ask
+  the scenario for the spacecraft's element plane; with none, they stay
+  EME2000, as before.
