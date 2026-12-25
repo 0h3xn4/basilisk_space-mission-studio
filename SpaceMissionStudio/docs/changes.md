@@ -17,6 +17,23 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-25: wheel jitter with flexible solar arrays (follow-up FU-WJ, decision WJ-9)
+
+**The wheel jitter estimate changes for a spacecraft with flexible solar
+arrays and a known wheel speed.** It was the rigid hub's swing; now it is
+the hub's swing with the arrays' first modes at the wheel's frequency
+(`engine.wheel_jitter.flexible_amplitude_rad`). It reaches **Add Wheel
+Jitter** in the pointing budget and `spacemissionstudio wheel-jitter`.
+A run's results do not change.
+
+- No template has both a wheel speed and flexible arrays, so no
+  template's estimate changes (template 27's wheels start at rest).
+- Template 27 with rw-1 at 15.6 rpm (0.26 Hz) and `U_d` 1e-6 kg·m²: the
+  largest swing was the rigid hub's; it is now 21.8 times that. At
+  6000 rpm the swing is within 0.1 % of that at 60000 rpm.
+- Checked with `tests/test_wheel_jitter.py` (the low-frequency limit
+  equals the rigid spacecraft's swing to 1e-4).
+
 ## 2026-12-25: schema version 19, body-fixed antennas and store-and-forward on links (follow-up FU-XL, decisions XL-7, XL-8)
 
 **No number changes for an existing scenario.** Schema version 19 adds

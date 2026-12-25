@@ -275,6 +275,22 @@ def _factory_param_errors(where: str, params: dict, numbers, positive, bools) ->
     return errors
 
 
+def _harmonic_errors(where: str, harmonics) -> list[str]:
+    """What is wrong with a wheel's ``U_harmonics`` (decision WJ-10): a
+    list of ``[ratio to the speed, U_s [kg*m], U_d [kg*m^2]]``, the ratio
+    > 0 and not 1 (the fundamental is ``U_s`` and ``U_d``), the
+    coefficients finite and >= 0."""
+    shape = (f"{where}: params['U_harmonics'] must be a list of [ratio, U_s, U_d] (ratio to the speed > 0 and not "
+             f"1, U_s [kg*m] and U_d [kg*m^2] >= 0)")
+    if not isinstance(harmonics, list):
+        return [f"{shape}, got {harmonics!r}"]
+    for entry in harmonics:
+        if not (isinstance(entry, list) and len(entry) == 3 and all(_is_finite_number(v) for v in entry)
+                and entry[0] > 0 and entry[0] != 1 and entry[1] >= 0 and entry[2] >= 0):
+            return [f"{shape}, got {entry!r}"]
+    return []
+
+
 def reaction_wheel_param_errors(where: str, params: dict) -> list:
     """What would make ``rwFactory.create()`` exit for these params."""
     errors = []
@@ -287,6 +303,8 @@ def reaction_wheel_param_errors(where: str, params: dict) -> list:
     for key, unit in (("U_s", "kg*m"), ("U_d", "kg*m^2")):  # the imbalance, set after create() (WJ-1)
         if key in params and not (_is_finite_number(params[key]) and params[key] >= 0):
             errors.append(f"{where}: params[{key!r}] must be a finite number >= 0 [{unit}], got {params[key]!r}")
+    if "U_harmonics" in params:  # the wheel's harmonics, for the jitter estimate only (WJ-10)
+        errors += _harmonic_errors(where, params["U_harmonics"])
     if _is_finite_number(params.get("betaStatic")) and params["betaStatic"] == 0:
         errors.append(f"{where}: params['betaStatic'] must not be 0 (positive turns Stribeck friction on, "
                       "negative off)")

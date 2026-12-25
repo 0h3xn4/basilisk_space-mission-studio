@@ -4087,6 +4087,12 @@ number has a source or reads **TBD**. The app guesses no number.
   [Wheel imbalance jitter](docs/models/wheel-jitter.md).
   `spacemissionstudio wheel-jitter` prints the same numbers. With
   `--run`, it also measures them in a short Basilisk run.
+- With flexible solar arrays and a known speed, the swing includes the
+  arrays' first modes. Near a mode it can be many times larger, and a
+  note says how much.
+- Harmonics of a wheel (params `U_harmonics`, a list of
+  `[ratio, U_s, U_d]`) each add a contributor of their own, for example
+  "rw-1 imbalance jitter at 2x speed".
 - **Time between attitude fixes [s]** and its **Source** are under the
   title. Empty is TBD. **Add Scenario Sensors** reads the time when it
   adds a gyroscope. A contributor in the list keeps its value.
