@@ -209,15 +209,10 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -c packaging/constraints.txt "bsk==2.12.0"
           python -m pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt -e ".[dev,gui,step]"
-      # Each download runs again after a failure, up to four times a minute
-      # apart (scripts/retry_download.py): a source that is away for a few
-      # minutes does not stop CI. After the last attempt the step fails.
-      - name: Support data (SPICE kernels, gravity field, magnetic model), fetched once as the installers do
-        run: python scripts/retry_download.py -- spacemissionstudio kernels-status
-      - name: IERS-based Earth orientation files for the validation cases (SVS VP-1)
-        run: python scripts/retry_download.py -- spacemissionstudio earth-orientation --fetch
-      - name: 433 Eros ephemeris (NAIF) and shape model for the small-body runs
-        run: python scripts/retry_download.py -- spacemissionstudio small-bodies --fetch
+      # Restored from this repository's Actions cache first, checked against
+      # their SHA-256, downloaded only when missing (decision CI-9).
+      - name: Reference data (support data, Earth orientation, 433 Eros) from the Actions cache, else downloaded
+        uses: ./.github/actions/sms-reference-data
       # itu.int answers some GitHub runners with a 246-byte page instead of
       # the Part 1 file (2026-12-14, every attempt on the runner). The file is
       # kept in this repository's Actions cache, which only its own workflow
@@ -513,15 +508,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Basilisk install failed" }
           python -m pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt -e ".[dev,gui]"
           if ($LASTEXITCODE -ne 0) { throw "pip install failed" }
-      # Each download runs again after a failure, up to four times a minute
-      # apart (scripts/retry_download.py): a source that is away for a few
-      # minutes does not stop CI. After the last attempt the step fails.
-      - name: Support data (SPICE kernels, gravity field, magnetic model), fetched once as the installers do
-        run: python scripts/retry_download.py -- spacemissionstudio kernels-status
-      - name: IERS-based Earth orientation files for the validation cases (SVS VP-1)
-        run: python scripts/retry_download.py -- spacemissionstudio earth-orientation --fetch
-      - name: 433 Eros ephemeris (NAIF) and shape model for the small-body runs
-        run: python scripts/retry_download.py -- spacemissionstudio small-bodies --fetch
+      # Restored from this repository's Actions cache first, checked against
+      # their SHA-256, downloaded only when missing (decision CI-9).
+      - name: Reference data (support data, Earth orientation, 433 Eros) from the Actions cache, else downloaded
+        uses: ./.github/actions/sms-reference-data
       # itu.int answers some GitHub runners with a 246-byte page instead of
       # the Part 1 file (2026-12-14, every attempt on the runner). The file is
       # kept in this repository's Actions cache, which only its own workflow
