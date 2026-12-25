@@ -1,3 +1,19 @@
+#
+#  SpaceMissionStudio
+#
+#  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+#
+#  Licensed under the EUPL
+#
+#  SPDX-License-Identifier: EUPL-1.2
+#
+#  The European Union Public Licence v. 1.2 is in the files LICENSE
+#  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+#  of every package. Third-party components, each under its own licence,
+#  are listed in THIRD_PARTY_NOTICES.
+#
+#
+#
 """File › Open ephemeris as run... (42 review I42-22, decisions VW-6 to
 VW-9): an OEM and an AEM become a run of an unsaved scenario, shown in
 Results, the 3D view and History, without simulating."""

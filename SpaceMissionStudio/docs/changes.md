@@ -17,6 +17,18 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-25: the on-board attitude and Sun estimates are recorded (42 review I42-19; decisions VW-1 to VW-12)
+
+**No number changes.** A spacecraft with navigation error records two
+more series for the 3D view's on-board estimates:
+`<sc>.navigation_error.believed_attitude_sigma_BN` and
+`<sc>.navigation_error.believed_sun_heading_body`.
+
+- Templates 07, 23, 26, 35, 36 and 41 have navigation error. Their golden
+  files gain these series and nothing else changes.
+- Checked with `tests/test_golden_outputs.py`,
+  `tests/gui/test_mission_view.py` and the full suite.
+
 ## 2026-12-25: schema version 21, facets shaded by the 3D model (42 review I42-16; decisions FS-1 to FS-9)
 
 **No number changes for an existing scenario** (the golden files of

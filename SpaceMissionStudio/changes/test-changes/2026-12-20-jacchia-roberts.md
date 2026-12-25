@@ -8,3 +8,8 @@
 - `tests/test_scenario_schema.py::test_space_weather_rejects_unknown_atmosphere_model`:
   `jacchia_roberts` is a model now, so the refused name is `jacchia71`.
   The test checks the same refusal.
+- `tests/test_legal.py::test_every_source_file_carries_the_eupl_notice`:
+  a source file that a component of `packaging/legal/components.json`
+  takes under its own licence (the Jacchia-Roberts port, Apache-2.0) must
+  carry that licence's SPDX notice instead of the EUPL's. Every other file
+  is checked as before.
