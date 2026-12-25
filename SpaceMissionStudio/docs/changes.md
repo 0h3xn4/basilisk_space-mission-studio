@@ -760,7 +760,7 @@ result. A run that re-entered at t = 0 is such a run. The figure is now
   the regression baseline (`tests/test_golden_outputs.py`) are unchanged.
 - Checked by `tests/gui/test_run_state.py::test_the_run_length_is_never_missing_and_says_when_a_run_stopped_early`.
 
-## 2026-12-07: NASA MSFC's December 2026 prediction (SRelD K-55, decision PS-1)
+## 2026-12-07: NASA MSFC's December 2026 prediction (SRelD K-55, decision SW-1)
 
 **Drag after CelesTrak's daily forecast changes: lifetimes most, runs
 in 2030 slightly. Template 45's description and its two scenario hashes
