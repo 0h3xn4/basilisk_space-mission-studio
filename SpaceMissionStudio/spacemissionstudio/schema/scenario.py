@@ -1763,6 +1763,18 @@ class SpacecraftConfig:
             found.append(("rf_link antenna", self.rf_link.antenna_mount))
         return found
 
+    def _validate_model(self) -> None:
+        """The 3D model, and that each joint's solar array (slice S13) is
+        one of the spacecraft's."""
+        if self.model is None:
+            return
+        self.model.validate(self.name)
+        arrays = {array.name for array in self.solar_arrays}
+        for joint in self.model.joints:
+            _require(joint.solar_array == "" or joint.solar_array in arrays,
+                     f"{self.name}: model: joint {joint.name!r}: solar_array {joint.solar_array!r} is not a "
+                     "solar array of the spacecraft")
+
     def _validate_mounts(self) -> None:
         part_names = None if self.model is None else [part.name for part in self.model.parts]
         for where, mount in self.mounted_definitions():
@@ -1823,13 +1835,7 @@ class SpacecraftConfig:
         _require(_finite_vector(self.center_of_mass_b_m)
                  and math.sqrt(sum(v * v for v in self.center_of_mass_b_m)) <= 100.0,
                  f"{self.name}: center_of_mass_b_m must be a finite [x, y, z] within 100 m of point B")
-        if self.model is not None:
-            self.model.validate(self.name)
-            arrays = {array.name for array in self.solar_arrays}
-            for joint in self.model.joints:
-                _require(joint.solar_array == "" or joint.solar_array in arrays,
-                         f"{self.name}: model: joint {joint.name!r}: solar_array {joint.solar_array!r} is not a "
-                         "solar array of the spacecraft")
+        self._validate_model()
         self._validate_mounts()
         if self.thermal is not None:
             _require(isinstance(self.thermal, ThermalConfig), f"{self.name}: thermal must be an object")
@@ -3767,13 +3773,7 @@ def _drop_unset_model_fields(model: dict) -> None:
     for name in ("equipment", "stowed", "face_properties", "materials", "groups", "joints"):
         if not model.get(name):
             model.pop(name, None)
-    for group in model.get("groups", []):
-        if group.get("parent") == "":
-            group.pop("parent")
-    for joint in model.get("joints", []):  # slice S13: the defaults left out
-        for name, unset in (("parts", []), ("groups", []), ("stowed_angle_deg", None), ("solar_array", "")):
-            if joint.get(name) == unset:
-                joint.pop(name)
+    _drop_unset_group_and_joint_fields(model)
     for item in model.get("equipment", []):
         _drop_unset_equipment_fields(item)
     for name in ("face_properties", "materials"):
@@ -3784,6 +3784,18 @@ def _drop_unset_model_fields(model: dict) -> None:
             model.pop(name, None)
         else:
             model[name] = _compact(model[name])
+
+
+def _drop_unset_group_and_joint_fields(model: dict) -> None:
+    """A group's empty parent, and a joint's default carried parts, groups,
+    stowed angle and solar array (slice S13), left out."""
+    for group in model.get("groups", []):
+        if group.get("parent") == "":
+            group.pop("parent")
+    for joint in model.get("joints", []):
+        for name, unset in (("parts", []), ("groups", []), ("stowed_angle_deg", None), ("solar_array", "")):
+            if joint.get(name) == unset:
+                joint.pop(name)
 
 
 def _drop_unset_equipment_fields(item: dict) -> None:

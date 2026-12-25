@@ -69,6 +69,16 @@ def _export_stk(sc, path, base_dir) -> bool:
     return True
 
 
+def _write_exports(args, sc, derived, base_dir) -> bool:
+    """The files ``model`` was asked to write for one spacecraft (``--export-obj``,
+    ``--export-gltf``, ``--export-stk-gltf``); False when one could not be written."""
+    export_gltf = getattr(args, "export_gltf", None)
+    export_stk = getattr(args, "export_stk_gltf", None)
+    if (args.export_obj or export_gltf) and not _export_model(derived, args.export_obj, export_gltf):
+        return False
+    return not export_stk or _export_stk(sc, export_stk, base_dir)
+
+
 def cmd_model(args: argparse.Namespace) -> int:
     """Report a spacecraft's 3D model: its parts, the mass properties and
     facets it gives, and whether the spacecraft's stored values match;
@@ -124,9 +134,7 @@ def cmd_model(args: argparse.Namespace) -> int:
         else:
             stale = model3d.stale_fields(sc, derived, orbit_only=orbit_only)
             print(f"  stored values: {'differ in ' + ', '.join(stale) if stale else 'match the model'}")
-        if (args.export_obj or export_gltf) and not _export_model(derived, args.export_obj, export_gltf):
-            return 1
-        if export_stk and not _export_stk(sc, export_stk, base_dir):
+        if not _write_exports(args, sc, derived, base_dir):
             return 1
     if args.apply:
         try:

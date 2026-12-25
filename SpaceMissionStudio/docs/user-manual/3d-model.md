@@ -170,18 +170,18 @@ can still open it.
 ## Joints: hinges that turn parts
 
 A joint is a hinge. It turns the parts and groups it carries about a
-line, for example a solar panel about its root hinge, or an antenna
-about its boom. The parts are placed as usual: that is the joint at 0°.
+line. A solar panel turns about its root hinge, an antenna about its
+boom. The parts are placed as usual: that is the joint at 0°.
 
 1. In the list of parts, select the parts that turn.
 2. Open the **Joints** tab and click **New joint**.
    The hinge point starts at the position of the first part.
-3. Set the **Hinge point** and the **Hinge direction** in the body frame,
-   or take them from a solar array of the spacecraft with **Solar array**
-   (its root hinge, which folds the panel, or its drive axis, which turns
-   it to the Sun).
-4. Set the **Limits**, the **Deployed angle** and, when the parts fold
-   for launch, tick **Moves for launch** and set the **Stowed angle**.
+3. Set the **Hinge point** and the **Hinge direction** in the body frame.
+   Or take them from a solar array with **Solar array**. Its root hinge
+   folds the panel. Its drive axis turns it to the Sun.
+4. Set the **Limits** and the **Deployed angle**.
+5. When the parts fold for launch, tick **Moves for launch** and set the
+   **Stowed angle**.
 
 | Control | What it does |
 |---|---|
@@ -193,8 +193,9 @@ about its boom. The parts are placed as usual: that is the joint at 0°.
 | **Remove joint** | Removes the joint. Its parts go back to where they are placed |
 
 Angles are positive about the hinge direction (right hand). A joint can
-sit on another joint, for example a panel hinge on a yoke: one joint must
+sit on another joint, such as a panel hinge on a yoke. One joint must
 then carry all the parts of the other. The inner joint turns first.
+
 When you rename a part or a group, its joints follow. When you delete
 the last part of a joint, the joint goes too. The handles and the
 **Place** row move a part where it is placed, at joint angle 0.
