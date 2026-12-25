@@ -14,26 +14,34 @@
 #
 #
 #
-"""The Orbit area (workspaces review 2026-12, slice O-1; WK-07): the orbit
-work in one place, built from the workspace kit (:mod:`gui.workspace_kit`).
+"""The Orbit area (workspaces review 2026-12, slices O-1 to O-4; WK-07):
+the orbit work in one place, built from the workspace kit
+(:mod:`gui.workspace_kit`).
 
 * **Overview**: a row per spacecraft with its orbit (the form it is given
   in, or the libration-point orbit), semi-major axis, eccentricity,
   inclination and period, and the lifetime and delta-V of the latest
-  estimates (Run › End of Life, Budgets › Propellant) while they are
+  estimates (Lifetime and disposal, Delta-V and propellant) while they are
   current. Nothing here computes a lifetime or a budget: those take up to
   minutes, and their pages have the choices they are made with. **Edit
-  orbit** opens the spacecraft's orbit in the Scenario area; the other
-  buttons open the page that estimates the lifetime, the delta-V budget,
-  and the Monte Carlo settings (which stay in the Scenario area: they
-  disperse more than the orbit).
+  orbit** opens the spacecraft's orbit under Orbit; the other buttons open
+  the page that estimates the lifetime, the delta-V budget, and the Monte
+  Carlo settings (which stay in the Scenario area: they disperse more than
+  the orbit).
+* **Orbit** and **Orbit control and propulsion** (O-3): the spacecraft
+  form's two sections, borrowed (:class:`.workspace_kit.SectionBorrower`):
+  one editor, so edits go through the scenario as before.
 * **Constellations and formations**: the three generators of Tools ›
   Scenario as buttons, each with a line on what it makes. They open the
   same dialogs; the spacecraft made join the scenario as before.
+* **Lifetime and disposal** and **Delta-V and propellant** (O-2): the
+  pages that were Run › End of Life and Budgets › Propellant, moved here
+  as they are.
+* **Results** (O-4): the run's Orbit and Propellant plots (the Results
+  Plots view, moved in) and its eclipses, burns and thruster firings, with
+  links to Relative Motion and the 3D View.
 
-The lifetime and delta-V pages, the borrowed orbit sections and the orbit
-results come in later slices (O-2 to O-4). Nothing here changes a file or
-a result: the Overview reads the scenario and the pages' own estimates.
+Nothing here changes a file or a result.
 
 :func:`install_orbit_area` builds the area into the main window: the
 window's one hook is a call to it once its screens are built.
@@ -54,20 +62,29 @@ from .data_table import Row
 from .theme import SPACE, set_role
 from .widgets import set_off_reason
 from .workspace_area import Workspace
-from .workspace_kit import OverviewPage
+from .workspace_kit import BorrowedSectionPage, OverviewPage, SectionBorrower, SubjectResultsPage, add_plots_page
 
 AREA_ID = "orbit"
 OVERVIEW_PAGE = "Overview"
+ORBIT_PAGE = "Orbit"  # the spacecraft form's section of the same title (W0-1), borrowed
 GENERATORS_PAGE = "Constellations and formations"
+CONTROL_PAGE = "Orbit control and propulsion"  # the form's section of the same title, borrowed
+LIFETIME_PAGE = "Lifetime and disposal"  # was Run › End of Life
+PROPELLANT_PAGE = "Delta-V and propellant"  # was Budgets › Propellant
+RESULTS_PAGE = "Results"
 #: The page titles in the list's order.
-PAGES = (OVERVIEW_PAGE, GENERATORS_PAGE)
+PAGES = (OVERVIEW_PAGE, ORBIT_PAGE, GENERATORS_PAGE, CONTROL_PAGE, LIFETIME_PAGE, PROPELLANT_PAGE, RESULTS_PAGE)
+#: The Results page's plot groups (plot_categories.PLOT_GROUPS) and event kinds (engine.events).
+RESULT_GROUPS = ("Orbit", "Propellant")
+RESULT_KINDS = ("eclipse", "burn", "thruster firing")
 HEADERS = ("Spacecraft", "Orbit", "a [km]", "e", "i [°]", "Period", "Lifetime", "Delta-V [m/s]")
 NUMERIC = (2, 3, 4, 5, 6, 7)
 NOT_ESTIMATED = "Not estimated"
 NOT_COMPUTED = "Not computed"
-_LIFETIME_TIP = "Open End of Life estimates the lifetime (Run › End of Life). It shows here while it is current."
-_DELTA_V_TIP = ("Open propellant budget computes the delta-V budget (Budgets › Propellant). It shows here while it is "
-                "current.")
+_LIFETIME_TIP = ("Open lifetime estimates the lifetime (Orbit › Lifetime and disposal). It shows here while it is "
+                 "current.")
+_DELTA_V_TIP = ("Open propellant budget computes the delta-V budget (Orbit › Delta-V and propellant). It shows here "
+                "while it is current.")
 # The three generators: the scenario's button (on ScenarioEditorWidget.spacecraft_list), the line on what it makes,
 # and whether it needs a spacecraft to follow (the formations do).
 GENERATORS = (
@@ -242,7 +259,7 @@ class OrbitOverviewPage(OverviewPage):
     The table is filled while the page shows: the period of a libration-point
     orbit and the elements of a TLE take a computation."""
 
-    lifetime_requested = Signal(str)  # a spacecraft's name: open End of Life for it
+    lifetime_requested = Signal(str)  # a spacecraft's name: open Lifetime and disposal for it
     delta_v_requested = Signal(str)  # a spacecraft's name: open the propellant budget for it
     monte_carlo_requested = Signal()
 
@@ -250,10 +267,10 @@ class OrbitOverviewPage(OverviewPage):
         self._estimates = _Estimates()
         self._scenario = None
         super().__init__("The orbit of each spacecraft, and its lifetime and delta-V once estimated. Edit orbit "
-                         "opens the orbit in the Scenario area.", "Edit orbit", HEADERS,
+                         "opens the orbit under Orbit, then go down the list.", "Edit orbit", HEADERS,
                          self._estimates.rows, NUMERIC,
-                         open_tip=lambda name: f"Open the orbit of {name} in Scenario › Spacecraft.", parent=parent)
-        self.lifetime_button = self._command("Open End of Life", self._on_lifetime)
+                         open_tip=lambda name: f"Open the orbit of {name} under Orbit › Orbit.", parent=parent)
+        self.lifetime_button = self._command("Open lifetime", self._on_lifetime)
         self.delta_v_button = self._command("Open propellant budget", self._on_delta_v)
         self.commands.addStretch(1)  # the Monte Carlo settings apart: they are not one spacecraft's
         self.monte_carlo_button = QPushButton("Open Monte Carlo")
@@ -313,8 +330,10 @@ class OrbitOverviewPage(OverviewPage):
             return
         name = self.picked()
         reason = "Off: pick a spacecraft in the table." if self._names else "Off: the scenario has no spacecraft."
-        for button, tip in ((self.lifetime_button, "Run › End of Life for {}: its lifetime, deorbit and re-entry."),
-                            (self.delta_v_button, "Budgets › Propellant for {}: its delta-V and propellant budget.")):
+        for button, tip in ((self.lifetime_button,
+                             "Orbit › Lifetime and disposal for {}: its lifetime, deorbit and re-entry."),
+                            (self.delta_v_button,
+                             "Orbit › Delta-V and propellant for {}: its delta-V and propellant budget.")):
             if name is not None:
                 button.setProperty("sms_own_tip", tip.format(name))
             set_off_reason(button, name is not None, reason)
@@ -371,23 +390,54 @@ class GeneratorsPage(QWidget):
 
 
 class OrbitWorkspace(Workspace):
-    """The Orbit area's pages: Overview, Constellations and formations."""
+    """The Orbit area's pages (:data:`PAGES`). ``lifetime_page`` and
+    ``propellant_page``: the End of Life and propellant budget pages (in
+    their scroll areas), which move in; None leaves their node out (a
+    workspace on its own, in a test)."""
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    add_spacecraft_requested = Signal()  # a borrowed section's empty state
+
+    def __init__(self, lifetime_page: QWidget | None = None, propellant_page: QWidget | None = None,
+                 parent: QWidget | None = None) -> None:
         super().__init__("Orbit", parent)
+        # Every page before the first add_page: it shows its page, and the borrower hears of it.
         self.overview_page = OrbitOverviewPage()
+        self.orbit_page = BorrowedSectionPage(ORBIT_PAGE, tip="The spacecraft whose orbit this page edits")
         self.generators_page = GeneratorsPage()
+        self.control_page = BorrowedSectionPage(CONTROL_PAGE, tip="The spacecraft whose orbit control and "
+                                                "propulsion this page edits")
+        self.results_page = SubjectResultsPage(RESULT_GROUPS, RESULT_KINDS, "The orbit and propellant plots and "
+                                               "the eclipses, burns and thruster firings of the run shown.")
+        self.lifetime_page, self.propellant_page = lifetime_page, propellant_page
+        self.borrower = SectionBorrower(self, AREA_ID)
         self.overview_item = self.add_page(OVERVIEW_PAGE, self.overview_page)
+        self.orbit_item = self.add_page(ORBIT_PAGE, self.borrower.add(self.orbit_page))
         self.generators_item = self.add_page(GENERATORS_PAGE, self.generators_page)
+        self.control_item = self.add_page(CONTROL_PAGE, self.borrower.add(self.control_page))
+        self.lifetime_item = self.add_page(LIFETIME_PAGE, lifetime_page) if lifetime_page is not None else None
+        self.propellant_item = (self.add_page(PROPELLANT_PAGE, propellant_page) if propellant_page is not None
+                                else None)
+        self.results_item = self.add_tabs_page(RESULTS_PAGE, self.results_page, self.results_page.tabs,
+                                               keys=self.results_page.keys())
+        for page in (self.orbit_page, self.control_page):
+            page.empty_state.button.clicked.connect(self.add_spacecraft_requested)
 
-    def set_scenario(self, scenario, spacecraft_count: int | None = None) -> None:
+    def set_scenario(self, scenario, spacecraft_count: int | None = None, names: list[str] | None = None) -> None:
         """The scenario as the editor has it (None while it does not
-        validate); ``spacecraft_count``: the editor's spacecraft, which the
-        generators follow even then."""
+        validate); ``spacecraft_count`` and ``names``: the editor's
+        spacecraft, which the generators and the borrowed sections follow
+        even then."""
         self.overview_page.set_scenario(scenario)
+        if names is None:
+            names = [sc.name for sc in scenario.spacecraft] if scenario is not None else []
         if spacecraft_count is None:
-            spacecraft_count = len(scenario.spacecraft) if scenario is not None else 0
+            spacecraft_count = len(names)
         self.generators_page.set_spacecraft_count(spacecraft_count)
+        self.borrower.set_names(names)
+
+    def show_orbit(self, name: str = "") -> None:
+        """Orbit › Orbit for spacecraft ``name`` (the one picked when empty)."""
+        self.borrower.show(self.orbit_page, name)
 
 
 # -- the main window's hook -----------------------------------------------------------------------------------------
@@ -395,30 +445,19 @@ class OrbitWorkspace(Workspace):
 
 class _OrbitLinks(QObject):
     """The Orbit area's links into the rest of the window: to the Scenario
-    area, Run › End of Life and Budgets › Propellant. It holds the window
-    weakly, so the window is freed when dropped (``test_menu_bar``)."""
+    area, Results and its own moved pages. It holds the window weakly, so
+    the window is freed when dropped (``test_menu_bar``)."""
 
     def __init__(self, window, parent: QObject) -> None:
         super().__init__(parent)
         self._window = weakref.ref(window)
 
     def open_orbit(self, name: str) -> None:
-        """Spacecraft ``name``'s orbit in the Scenario area."""
+        """Spacecraft ``name``'s orbit under Orbit › Orbit."""
         window = self._window()
-        if window is None:
-            return
-        editor = window.scenario_editor
-        names = [config.name for config in editor.spacecraft_list.to_list()]
-        if name not in names:
-            return
-        window.shell.show_area("scenario")
-        editor.show_spacecraft(names.index(name))
-        tree = editor.page_tree
-        item = tree.tree.currentItem()
-        if item is not None and not tree.sections(item) and item.parent() is not None:
-            item = item.parent()  # the tree passed the spacecraft on to its first section
-        if item is not None:
-            tree.show_section(item, "Orbit")  # the form's Orbit section (W0-1)
+        if window is not None:
+            window.shell.show_area(AREA_ID)
+            window.orbit_workspace.show_orbit(name)
 
     def _open_page(self, page_name: str, name: str) -> None:
         window = self._window()
@@ -430,12 +469,38 @@ class _OrbitLinks(QObject):
         window.show_view(page)
 
     def open_lifetime(self, name: str) -> None:
-        """Run › End of Life, for spacecraft ``name``."""
+        """Orbit › Lifetime and disposal, for spacecraft ``name``."""
         self._open_page("lifetime_widget", name)
 
     def open_delta_v(self, name: str) -> None:
-        """Budgets › Propellant, for spacecraft ``name``."""
+        """Orbit › Delta-V and propellant, for spacecraft ``name``."""
         self._open_page("budget_widget", name)
+
+    def add_spacecraft(self) -> None:
+        """Scenario › Spacecraft, where a spacecraft is added."""
+        window = self._window()
+        if window is not None:
+            window.shell.show_area("scenario")
+            window.scenario_editor.page_tree.show_page(window.scenario_editor.spacecraft_page)
+
+    def open_relative_motion(self) -> None:
+        window = self._window()
+        if window is not None and window.results_views.indexOf(window.relative_motion_widget) >= 0:
+            window.show_view(window.relative_motion_widget)
+
+    def open_3d_view(self) -> None:
+        window = self._window()
+        if window is not None:
+            window.show_view(window.mission_view_widget)
+
+    def refresh_results_links(self, *_args) -> None:
+        """Open Relative Motion is on while Results has it (a run of two or more spacecraft)."""
+        window = self._window()
+        button = getattr(getattr(window, "orbit_workspace", None), "relative_motion_button", None)
+        if window is None or button is None:
+            return
+        set_off_reason(button, window.results_views.indexOf(window.relative_motion_widget) >= 0,
+                       "Off: Results has Relative Motion after a run of two or more spacecraft.")
 
     def open_monte_carlo(self) -> None:
         window = self._window()
@@ -455,9 +520,10 @@ class _OrbitLinks(QObject):
 def install_orbit_area(window) -> OrbitWorkspace:
     """Build the Orbit area into ``window`` (a ``MainWindow`` whose screens
     are built): the workspace, its rail place and Go command
-    (``add_workspace_area``), and its links to the Scenario area, Run › End
-    of Life and Budgets › Propellant. Sets ``window.orbit_workspace``."""
-    workspace = OrbitWorkspace()
+    (``add_workspace_area``), the pages that move in, the borrowed
+    sections, the Results page, and its links to the Scenario area and
+    Results. Sets ``window.orbit_workspace``."""
+    workspace = OrbitWorkspace(window.lifetime_scroll, window.budget_scroll)
     window.orbit_workspace = workspace
     overview = workspace.overview_page
     overview.set_estimates(window.lifetime_widget.current_lifetime, window.budget_widget.current_delta_v)
@@ -467,12 +533,28 @@ def install_orbit_area(window) -> OrbitWorkspace:
     overview.delta_v_requested.connect(links.open_delta_v)
     overview.monte_carlo_requested.connect(links.open_monte_carlo)
     workspace.generators_page.generate_requested.connect(links.generate)
+    workspace.add_spacecraft_requested.connect(links.add_spacecraft)
+    editor = window.scenario_editor
+    workspace.borrower.set_form_provider(editor.section_form)
+    window.shell.area_changed.connect(workspace.borrower.on_area_changed)
+    results = workspace.results_page
+    add_plots_page(window.plots_share, results.plots_page)
+    results.events_page.follow(window.event_timeline_widget)
+    results.events_page.set_time_cursor(window.time_cursor)
+    results.events_page.calculation_requested.connect(window.show_calculation)
+    results.events_page.run_requested.connect(window.on_run)
+    workspace.relative_motion_button = results.add_link(
+        "Open Relative Motion", "Results › Relative Motion: one spacecraft as seen from another", links.open_relative_motion)
+    results.add_link("Open 3D View", "Results › 3D View: the orbits around the globe and the ground track on its map",
+                     links.open_3d_view)
+    workspace.page_shown.connect(links.refresh_results_links)
+    links.refresh_results_links()
     workspace.tree.currentItemChanged.connect(window._refresh_breadcrumbs)
     window.add_workspace_area(AREA_ID, workspace)
-    editor = window.scenario_editor
     try:
         scenario = editor.to_scenario()
     except Exception:  # noqa: BLE001 -- a scenario that does not validate: the table is empty until it does
         scenario = None
-    workspace.set_scenario(scenario, len(editor.spacecraft_list.to_list()))
+    names = [config.name for config in editor.spacecraft_list.to_list()]
+    workspace.set_scenario(scenario, len(names), names)
     return workspace
