@@ -107,6 +107,15 @@ They also check saturation, a bus drop, hot rods, a lost command and the
 step time. A limit with the scale `dipole_max` is a fraction of the
 named rod's largest dipole.
 
+The fault cases MTB-10 to MTB-12 open rod 1's coil for half a second
+and bias rod 0's current sensor. The last flips a bit of a dipole
+command. Your
+code should flag the open coil (status bit 5) and keep each rod within
+its limits. A case of your own can use the rods' faults: `coil_open`
+and `current_bias` (with an optional `rod`), `magnetometer_off`,
+`magnetometer_stuck` and `bit_flip`. The coil's values can be spread
+over many runs, as for the wheel.
+
 ## The cases
 
 A project without cases of its own runs the standard bench cases RW-01

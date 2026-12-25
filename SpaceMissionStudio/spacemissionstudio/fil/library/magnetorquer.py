@@ -15,7 +15,8 @@
 #
 #
 """The standard bench cases of the magnetorquer interface, MTB-01 to
-MTB-09 (slice FIL-30, design section 15.1 P2a).
+MTB-09, and the fault cases MTB-10 to MTB-12 (slice FIL-30, design
+section 15.1 P2a).
 
 The limits are defaults; the user changes each one. A value scaled by
 ``dipole_max`` is a fraction of the rod's own largest dipole (the rod the
@@ -27,12 +28,14 @@ case sets it: a positive dipole on a rod along x then turns the hub about
 
 from __future__ import annotations
 
-from ...schema.firmware import CaseConfig, CriterionConfig, SegmentConfig
+from ...schema.firmware import BenchFault, CaseConfig, CriterionConfig, SegmentConfig
 
 #: MTB-06's bus voltages [V]: within the default coil's reach, then below the reference firmware's 4 V.
 LOW_BUS_V, BROWN_OUT_V = 4.5, 3.5
 #: MTB-07's rod temperature [degC]: the coil's resistance is 19.6 % above its 20 degC value.
 HOT_DEGC = 70.0
+#: MTB-11's bias on rod 0's measured current [A]: a tenth of the default limit.
+CURRENT_BIAS_A = 0.012
 
 
 def _c(metric, signal, comparator, limit, unit="", **values) -> CriterionConfig:
@@ -50,7 +53,8 @@ def _sines(duration_s: float) -> list[SegmentConfig]:
 
 
 def standard_cases() -> list[CaseConfig]:
-    """MTB-01 to MTB-09 with their default limits."""
+    """MTB-01 to MTB-09, and the fault cases MTB-10 to MTB-12, with their
+    default limits."""
     step_window = [0.9, 3.0]  # [s] from just before the step, so y_0 is the value before it
     half = [_hold("dipole_cmd_Am2[0]", 0.5, scale="dipole_max")]
     return [
@@ -99,4 +103,26 @@ def standard_cases() -> list[CaseConfig]:
             _c("step_time_p99", "", "<=", 50.0, "[us]"),
             _c("dropped_steps", "", "<=", 0.0, "[-]"),
             _c("budget_overruns", "", "<=", 0.0, "[-]", options={"scale": 1.0})]),
+        *fault_cases(),
+    ]
+
+
+def fault_cases() -> list[CaseConfig]:
+    """MTB-10 to MTB-12: an open coil, a biased current sensor and a bit
+    flip in a dipole command while the rods hold a dipole."""
+    rods = [_hold(f"dipole_cmd_Am2[{i}]", 0.5, scale="dipole_max") for i in range(3)]
+    return [
+        CaseConfig("MTB-10", "bench", 3.0, title="Open coil", profile=rods,
+                   criteria=[_c("flag_latency", "status_flags", "<=", 0.2, "[s]", options={"bit": 5, "event_s": 1.0}),
+                             _c("max_abs", "coil_current_A[1]", "<=", 0.001, "[A]", window=[1.5, 3.0]),
+                             _c("steady_state_error", "dipole_Am2[0]", "<=", 2.0, "[%]", options={"percent": 1})],
+                   faults=[BenchFault("coil_open", start_s=1.0, end_s=1.5, rod=1)]),
+        CaseConfig("MTB-11", "bench", 3.0, title="Current sensor bias", profile=rods,
+                   criteria=[_c("steady_state_error", "dipole_Am2[0]", "<=", 2.0, "[%]", options={"percent": 1}),
+                             _c("max", "status_flags", "<=", 0.0, "[-]")],
+                   faults=[BenchFault("current_bias", start_s=0.0, value=CURRENT_BIAS_A, rod=0)]),
+        CaseConfig("MTB-12", "bench", 3.0, title="Bit flip in a dipole command", profile=rods,
+                   criteria=[_c("max_abs", "dipole_Am2[0]", "<=", 1.0, "[A*m^2]", scale="dipole_max"),
+                             _c("max", "current_limited", "<=", 0.0, "[-]")],
+                   faults=[BenchFault("bit_flip", start_s=1.5, signal="dipole_cmd_Am2[0]", bit=30)]),
     ]

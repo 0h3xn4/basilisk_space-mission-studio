@@ -38,6 +38,10 @@ Two checks find code that a single run cannot show:
 
 Each criterion gets its statistics: the pass rate, the worst run, and
 the 5th, 50th and 95th percentiles of the metric.
+
+The bench is an adapter (:class:`WheelBench`, or the rods' bench of
+:mod:`.mtb_cases`, slice FIL-30): it makes a run's setup, runs it and
+judges it, so one Monte Carlo serves each device.
 """
 
 from __future__ import annotations
@@ -132,28 +136,51 @@ def same_series(first: dict, second: dict) -> bool:
     return True
 
 
+class WheelBench:
+    """The wheel bench as the Monte Carlo's adapter."""
+
+    refused = "Basilisk's rwFactory refused the wheel"  # the text of a ValueError without one
+
+    def __init__(self, program, interface, wheel, device, rate_ns, wheel_index: int = 0):
+        from .cases import wheel_limits
+
+        self.program, self.interface, self.wheel, self.device = Path(program), interface, wheel, device
+        self.rate_ns, self.wheel_index = int(rate_ns), wheel_index
+        self.found = wheel_limits(wheel)
+
+    def setup(self, case, plant, seed: int, run_dir: Path | None, limits):
+        from .cases import bench_setup
+
+        return bench_setup(case, self.program, self.interface, self.wheel, self.device, self.rate_ns, plant,
+                           self.found, wheel_index=self.wheel_index, seed=seed, run_dir=run_dir, limits=limits)
+
+    @staticmethod
+    def run(setup):
+        return run_bench(setup)
+
+    @staticmethod
+    def judge(case, result, plant) -> list:
+        from .cases import judge
+
+        return [judge(c, result.series, result.wheel, plant) for c in case.criteria]
+
+
 class _Runner:
     """Runs and judges one run of the case, from a new process or through
     the kept link."""
 
-    def __init__(self, case, program, interface, wheel, device, rate_ns, drive, wheel_index, seed, run_dir, limits):
-        from .cases import wheel_limits
-
-        self.case, self.program, self.interface = case, Path(program), interface
-        self.wheel, self.device, self.rate_ns, self.drive = wheel, device, int(rate_ns), drive
-        self.wheel_index, self.seed, self.limits = wheel_index, seed, limits
+    def __init__(self, case, bench, drive, seed, run_dir, limits):
+        self.case, self.bench, self.drive, self.seed, self.limits = case, bench, drive, seed, limits
         self.run_dir = Path(run_dir) if run_dir is not None else None
-        self.found = wheel_limits(wheel)
         self.link: DeviceLink | None = None
 
     def open_link(self) -> None:
         from .bench import _timeouts
-        from .cases import bench_setup
 
-        setup = bench_setup(self.case, self.program, self.interface, self.wheel, self.device, self.rate_ns,
-                            self.drive, self.found, run_dir=self._dir("process"), limits=self.limits)
-        self.link = DeviceLink(self.program, self.interface, self.device, self.rate_ns, setup.limits, setup.run_dir,
-                               _timeouts(setup))
+        bench = self.bench
+        setup = bench.setup(self.case, self.drive, 0, self._dir("process"), self.limits)
+        self.link = DeviceLink(bench.program, bench.interface, bench.device, bench.rate_ns, setup.limits,
+                               setup.run_dir, _timeouts(setup))
         self.link.start()
 
     def close(self) -> None:
@@ -165,31 +192,35 @@ class _Runner:
         return self.run_dir / name if self.run_dir is not None else None
 
     def run(self, k: int, values: dict[str, float], name: str):
-        from .cases import CaseResult, bench_setup, judge
+        from .cases import CaseResult
 
         try:
             case, drive = _run_inputs(self.case, self.drive, values)
-            setup = bench_setup(case, self.program, self.interface, self.wheel, self.device, self.rate_ns, drive,
-                                self.found, wheel_index=self.wheel_index, seed=self.seed + k,
-                                run_dir=self._dir(name), limits=self.limits)
+            setup = self.bench.setup(case, drive, self.seed + k, self._dir(name), self.limits)
         except (ValueError, SystemExit) as exc:
-            return CaseResult(self.case, None, error=str(exc) or "Basilisk's rwFactory refused the wheel")
+            return CaseResult(self.case, None, error=str(exc) or self.bench.refused)
         setup.link = self.link
-        result = run_bench(setup)
+        result = self.bench.run(setup)
         if not result.ok:
             return CaseResult(self.case, result, error=result.error)
-        return CaseResult(self.case, result, [judge(c, result.series, result.wheel, drive) for c in self.case.criteria])
+        return CaseResult(self.case, result, self.bench.judge(self.case, result, drive))
 
 
 def run_monte_carlo(case, program: Path, interface, wheel, device: str, rate_ns: int, drive, *, wheel_index: int = 0,
                     seed: int = 0, run_dir: Path | None = None, limits=None) -> MonteCarloResult:
-    """Runs the dispersed bench ``case`` and its checks (see the module)."""
+    """Runs the dispersed bench ``case`` on the wheel and its checks (see the module)."""
+    return monte_carlo(case, WheelBench(program, interface, wheel, device, rate_ns, wheel_index), drive, seed=seed,
+                       run_dir=run_dir, limits=limits)
+
+
+def monte_carlo(case, bench, plant, *, seed: int = 0, run_dir: Path | None = None, limits=None) -> MonteCarloResult:
+    """Runs the dispersed bench ``case`` on ``bench`` (an adapter as
+    :class:`WheelBench`) with ``plant`` as the nominal values."""
     from .guard import Limits
 
     mc_seed = case.seed if case.seed is not None else secrets.randbelow(2 ** 32)
-    drawn = draws(case, drive, case.runs, mc_seed)
-    runner = _Runner(case, program, interface, wheel, device, rate_ns, drive, wheel_index, seed, run_dir,
-                     limits or Limits())
+    drawn = draws(case, plant, case.runs, mc_seed)
+    runner = _Runner(case, bench, plant, seed, run_dir, limits or Limits())
     result = MonteCarloResult(case, mc_seed, drawn, [])
     reuse = case.between_runs == "reset"
     try:

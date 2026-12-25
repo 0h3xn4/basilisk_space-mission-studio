@@ -42,10 +42,13 @@
   takes the nominal resistance and a fixed 5 V fails the bus, hot-rod
   and timeout cases. **Why:** the design's "done when the cases run with
   a reference firmware".
-- **MT-8 Faults and dispersed runs stay on the wheel bench for now.** A
-  rods' case with them ends with an error that says so. **Why:** the
-  fault kinds of slice FIL-42 are the wheel's. The rods' own kinds are a
-  later slice of FIL-30.
+- **MT-8 The rods have faults of their own.** They are `coil_open`, a
+  `current_bias` on one rod (`rod`) or on each, `magnetometer_off`,
+  `magnetometer_stuck` and `bit_flip` of one input element. The
+  firmware reads the faulted inputs, while the coils and `MtbEffector`
+  get the truth. A project refuses a fault of the other device. **Why:**
+  the wheel's encoder, friction and seizure have no meaning for a rod.
+  An open coil and a lost magnetometer are the rods' common failures.
 - **MT-9 A magnetorquer project drives all its spacecraft's rods as one
   device, `torque_rods`.** It names no devices, and the spacecraft must
   have one to three rods. Its `plant` holds the coil's values, and its
@@ -62,3 +65,14 @@
   `wheel`. Its limits count per rod, and its plots show each rod's
   dipole, current and voltage, then the hub's torque. **Why:** an added
   optional entry, as FIL-40 and FIL-42 did.
+- **MT-12 One Monte Carlo serves both benches.** `fil.monte_carlo` takes
+  a bench adapter that makes, runs and judges a run: `WheelBench` or
+  `RodsBench`. A rods' case may spread the coil's values. **Why:** the
+  draws, the state and determinism checks and the statistics are the
+  same for every device.
+- **MT-13 The fault cases are MTB-10 to MTB-12.** An open coil on rod 1
+  must set the internal fault bit within 0.2 s and leave the rod off. A
+  bias on rod 0's current sensor must not move its dipole or raise a
+  flag. A flipped bit in a dipole command must stay within the rod's
+  limit. **Why:** the firmware's own checks, as RW-13 to RW-16 test the
+  wheel's.

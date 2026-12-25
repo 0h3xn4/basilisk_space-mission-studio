@@ -48,7 +48,7 @@ from ...schema.firmware import CoilParameters
 from .wheel_drive import _exponential_step
 
 DRIVE_OFF, DRIVE_PWM, DRIVE_CURRENT = 0, 1, 2
-LIMIT_CODES = {"duty": 1, "current": 2, "bus headroom": 4, "saturation": 8}  # bits of the series "drive_limits"
+LIMIT_CODES = {"duty": 1, "current": 2, "bus headroom": 4, "saturation": 8, "open": 16}  # bits of "drive_limits"
 
 
 @dataclass(frozen=True)
@@ -111,6 +111,12 @@ class CoilDrive:
             dipole = math.copysign(self.dipole_max_Am2, dipole)
             limits.append("saturation")
         return CoilStep(end, mean, dipole, applied, applied * mean, tuple(limits))
+
+    def open_step(self) -> CoilStep:
+        """A step with the coil open (the fault ``coil_open``): no current,
+        no dipole."""
+        self.current_A = 0.0
+        return CoilStep(0.0, 0.0, 0.0, 0.0, 0.0, ("open",))
 
     def measured_current(self, normal: float) -> float:
         """The current sensor: the current plus ``normal`` (a standard

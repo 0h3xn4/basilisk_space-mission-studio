@@ -10,6 +10,11 @@
   coil. Its saved form leaves out the coil's defaults, and the wizard
   offers the rods. `fil test` runs two cases on template 23's rods and
   writes the report with the rods and their plots.
+- New in it: the rods' faults change what the firmware reads but not the
+  truth. The reference firmware finds an open coil and the naive driver
+  misses it. A dispersed rods' case runs its Monte Carlo, and the faults
+  are checked against the device.
+- `test_fil_schema.py`: a wheel case refuses the rods' faults.
 - `test_fil_interfaces.py`: the layout, ICD and stub tests also run for
   the magnetorquer. The padding test checks both headers on 32-bit,
   64-bit and Cortex-M4 targets.

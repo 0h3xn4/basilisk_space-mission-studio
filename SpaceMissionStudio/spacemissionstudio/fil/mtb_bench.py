@@ -35,7 +35,9 @@ holds, in this order:
 
 The firmware thus sees the state at the start of its step, and its
 outputs act over the step that follows. Each step's signals are recorded,
-an array element as ``name[i]``; the torque of a step is read one step
+an array element as ``name[i]``: the inputs as the firmware read them
+(with the case's faults, :class:`.faults.RodFaults`) and the true field
+as ``field_T``; the torque of a step is read one step
 later, so the run takes one more Basilisk step than it has device steps.
 A failure of the firmware ends the run with :attr:`MtbBenchResult.error`;
 it never raises.
@@ -53,6 +55,7 @@ import numpy as np
 from ..schema.firmware import CoilParameters
 from .bench import HUB_INERTIA_KG_M2, HUB_MASS_KG, _close, _start, _timeouts
 from .device_bridge import DeviceError, DeviceLink
+from .faults import RodFaults
 from .guard import Limits
 from .interfaces.magnetorquer import RODS_MAX
 from .plants.mtb_drive import LIMIT_CODES, CoilDrive
@@ -110,6 +113,7 @@ class MtbBenchSetup:
     deadline_s: float | None = None  # [s] a later OUTPUT is a dropped step; None: no deadline
     step_timeout_s: float = 10.0  # [s] no answer at all: the run fails
     link: DeviceLink | None = None  # a started link to reuse; None: a new process
+    faults: tuple = ()  # the case's faults (schema.firmware.BenchFault of ROD_FAULT_KINDS; fil.faults.RodFaults)
 
 
 @dataclass
@@ -126,6 +130,7 @@ class MtbBenchResult:
     unwritten_steps: int
     program_output: str = ""
     measures: list[str] = field(default_factory=list)
+    faults: list[dict] = field(default_factory=list)  # each fault and the steps it acted (RodFaults.rows)
 
     @property
     def ok(self) -> bool:
@@ -169,9 +174,10 @@ class _Plant:
                 "coil_current_meas_A": list(self.current_meas),
                 "temperature_degC": float(wanted.get("temperature_degC", c.temperature_degC))}
 
-    def step(self, outputs: dict, values: dict, period_s: float) -> list:
+    def step(self, outputs: dict, values: dict, period_s: float, open_rods: set[int] = frozenset()) -> list:
         mode = int(outputs["drive_mode"])
-        done = [coil.step(mode, outputs["duty"][i], int(outputs["polarity"][i]), outputs["current_cmd_A"][i],
+        done = [coil.open_step() if i in open_rods else
+                coil.step(mode, outputs["duty"][i], int(outputs["polarity"][i]), outputs["current_cmd_A"][i],
                           period_s, values["bus_voltage_V"], values["temperature_degC"])
                 for i, coil in enumerate(self.coils)]
         noise = self.rng.standard_normal(len(self.coils))
@@ -227,6 +233,7 @@ def run_mtb_bench(setup: MtbBenchSetup) -> MtbBenchResult:
                                                    setup.limits, setup.run_dir, _timeouts(setup))
     recorder = _Recorder(steps + 1)
     plant = _Plant(setup, np.random.default_rng(derived_seed(int(setup.seed), f"filMtbBench_{setup.device}_current")))
+    faults = RodFaults(setup.faults, rods.count)
 
     class Device(sysModel.SysModel):
         def __init__(self):
@@ -249,19 +256,20 @@ def run_mtb_bench(setup: MtbBenchSetup) -> MtbBenchResult:
                 command_msg.write(command_payload, time_ns, self.moduleID)
 
         def _step(self, time_ns: int) -> None:
-            values = plant.inputs(time_ns)
+            values = plant.inputs(time_ns)  # the truth: the coils and MtbEffector get it
+            seen = faults.inputs(time_ns * 1e-9, values, period_s)  # what the firmware reads
             if time_ns == 0:  # as the SIL bridge: RESET, then the first STEP at the same time
-                link.reset(0, _config(setup, period_ns), values)
-            reply = link.step(time_ns, values)
+                link.reset(0, _config(setup, period_ns), seen)
+            reply = link.step(time_ns, seen)
             if reply.outputs is not None:
                 self.held = reply.outputs
-            done = plant.step(self.held, values, period_s)
+            done = plant.step(self.held, values, period_s, faults.open_rods(time_ns * 1e-9))
             dipoles = [d.dipole_Am2 for d in done]
             command_payload.mtbDipoleCmds = dipoles + [0.0] * (len(command_payload.mtbDipoleCmds) - len(dipoles))
             command_msg.write(command_payload, time_ns, self.moduleID)
             field_payload.magField_N = values["field_meas_T"]
             field_msg.write(field_payload, time_ns, self.moduleID)
-            recorder.add(time_ns, values, self.held, reply, done)
+            recorder.add(time_ns, seen, self.held, reply, done, values["field_meas_T"])
 
     device = Device()
     sim.AddModelToTask("filMtbBenchTask", device, 5)
@@ -279,7 +287,7 @@ def run_mtb_bench(setup: MtbBenchSetup) -> MtbBenchResult:
     if owned:
         error = _close(link, error)
     return MtbBenchResult(recorder.series(), error, rods, recorder.count, recorder.dropped, recorder.unwritten, output,
-                          measures)
+                          measures, faults.rows())
 
 
 class _Recorder:
@@ -301,11 +309,12 @@ class _Recorder:
             self.data[name] = np.full(self.capacity, np.nan)
         self.data[name][k] = float(value)
 
-    def add(self, time_ns: int, inputs: dict, outputs: dict, reply, done: list) -> None:
+    def add(self, time_ns: int, inputs: dict, outputs: dict, reply, done: list, field_T: list) -> None:
         k = self.count
         if k >= self.capacity:
             return
         row = {"time_s": time_ns * 1e-9, **{n: v for n, v in inputs.items() if n != "time_ns"}, **outputs,
+               "field_T": field_T,
                "coil_current_A": [d.current_A for d in done], "coil_current_mean_A": [d.mean_current_A for d in done],
                "dipole_Am2": [d.dipole_Am2 for d in done], "coil_voltage_V": [d.voltage_V for d in done],
                "coil_power_W": sum(d.power_W for d in done),

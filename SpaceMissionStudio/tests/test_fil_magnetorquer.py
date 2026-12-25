@@ -192,7 +192,7 @@ def test_the_reference_firmware_passes_every_standard_case(programs, tmp_path):
     from spacemissionstudio.fil.library import standard_cases
 
     cases = standard_cases(MTB, None)
-    assert [c.id for c in cases] == [f"MTB-0{k}" for k in range(1, 10)]
+    assert [c.id for c in cases] == [f"MTB-{k:02d}" for k in range(1, 13)]
     for case in cases:
         result = _run(programs["reference"], case, tmp_path)
         failed = [(c.criterion.metric, c.criterion.signal, c.value, c.limit, c.note) for c in result.criteria
@@ -239,8 +239,8 @@ def test_the_torque_is_mtbeffectors_dipole_cross_field(programs, tmp_path):
 
 
 def test_a_case_with_a_wheel_scale_or_faults_is_an_error_not_a_verdict(programs, tmp_path):
-    """A limit scaled by the wheel's torque, and a fault (the wheel
-    bench's), end the case with an error before the program starts."""
+    """A limit scaled by the wheel's torque, and a fault of the wheel,
+    end the case with an error before the program starts."""
     from spacemissionstudio.schema.firmware import BenchFault
 
     criterion = CriterionConfig("max_abs", "dipole_Am2[0]", "<=", 1.0, "[A*m^2]", scale="torque_max")
@@ -249,7 +249,7 @@ def test_a_case_with_a_wheel_scale_or_faults_is_an_error_not_a_verdict(programs,
     faulted = CaseConfig("X-2", "bench", 1.0, criteria=[CriterionConfig("max", "status_flags", "<=", 0.0)],
                          profile=[SegmentConfig("dipole_cmd_Am2[0]", "hold", value=0.1)],
                          faults=[BenchFault("encoder_off", start_s=0.5)])
-    assert re.search("wheel bench only", _run(programs["reference"], faulted, tmp_path).error)
+    assert re.search("encoder_off is not a fault of the rods", _run(programs["reference"], faulted, tmp_path).error)
     assert math.isclose(CoilParameters().resistance_ohm(70.0), 40.0 * 1.1965)
     assert CoilParameters().dipole_per_amp(15.0) == pytest.approx(15.0 / (0.8 * 0.12))
 
@@ -356,3 +356,81 @@ def test_fil_test_runs_the_rods_cases_and_writes_their_evidence(programs, tmp_pa
     assert case["limits_applied"]["rod 0 saturation"] > 0
     page = (out_dir / "fil_report.html").read_text(encoding="utf-8")
     assert "Rod 0: dipole command and dipole" in page and "Torque on the hub, z" in page
+
+
+# ---- faults and dispersed runs on the rods' bench ---------------------------------------------------------------
+
+def test_the_rods_faults_change_what_the_firmware_reads_and_not_the_truth(programs, tmp_path):
+    """A stuck magnetometer keeps its field for the firmware while the true
+    field moves on (``MtbEffector`` gets the truth); a bias reaches only
+    the named rod's measured current; a bit flip hits one element for one
+    step; the report rows count the steps each fault acted."""
+    from spacemissionstudio.fil.mtb_bench import MtbBenchSetup, run_mtb_bench
+    from spacemissionstudio.schema.firmware import BenchFault
+
+    faults = (BenchFault("magnetometer_stuck", start_s=0.5, end_s=1.0), BenchFault("current_bias", value=0.01, rod=2),
+              BenchFault("bit_flip", start_s=0.2, signal="dipole_cmd_Am2[1]", bit=31))
+
+    def commands(t):
+        return {"field_meas_T[1]": 1.0e-5 + 2.0e-5 * t, "dipole_cmd_Am2[1]": 0.1}
+
+    result = run_mtb_bench(MtbBenchSetup(programs["reference"], MTB, _rods(), "mtb1", _RATE_NS, 1.0, commands=commands,
+                                         run_dir=tmp_path / "run", faults=faults))
+    assert result.ok
+    s = result.series
+    held = (s["time_s"] >= 0.5 - 1e-9) & (s["time_s"] < 1.0 - 1e-9)
+    assert np.all(s["field_meas_T[1]"][held] == s["field_meas_T[1]"][held][0])
+    assert np.allclose(s["field_T[1]"], 1.0e-5 + 2.0e-5 * s["time_s"])
+    assert np.all(s["coil_current_meas_A[2]"] >= 0.0095) and np.all(np.abs(s["coil_current_meas_A[0]"]) < 0.001)
+    flipped = np.flatnonzero(s["dipole_cmd_Am2[1]"] < 0.0)
+    assert s["time_s"][flipped].tolist() == pytest.approx([0.2])  # the sign bit, for one step
+    assert [row["steps_applied"] for row in result.faults] == [25, 51, 1] and result.faults[1]["rod"] == 2
+
+
+def test_an_open_coil_is_found_by_the_reference_and_missed_by_the_naive_driver(programs, tmp_path):
+    """MTB-10: the reference firmware flags its internal fault within
+    0.2 s and leaves the rod off after the coil heals; the naive driver
+    never flags it and drives the rod again."""
+    from spacemissionstudio.fil.library.magnetorquer import fault_cases
+
+    case = fault_cases()[0]
+    naive = _run(programs["naive"], case, tmp_path / "naive")
+    assert [c.verdict for c in naive.criteria] == ["no value", "failed", "passed"]
+    reference = _run(programs["reference"], case, tmp_path / "reference")
+    assert reference.verdict == "passed" and reference.criteria[0].value <= 0.1
+    assert reference.bench.faults[0]["steps_applied"] == 25
+
+
+def test_a_dispersed_rods_case_runs_its_monte_carlo(programs, tmp_path):
+    """A case with a spread coil resistance runs each draw through the
+    shared Monte Carlo, with a second reset between runs: every run
+    passes, and the state and determinism checks find nothing."""
+    from spacemissionstudio.schema.firmware import DispersionSpec
+
+    case = CaseConfig("D-1", "bench", 2.0, runs=4, seed=3, between_runs="reset",
+                      profile=[SegmentConfig("dipole_cmd_Am2[0]", "hold", start_s=0.5, value=0.5, scale="dipole_max")],
+                      dispersions=[DispersionSpec("coil_resistance_ohm", "normal", std_deviation=2.0)],
+                      criteria=[CriterionConfig("steady_state_error", "dipole_Am2[0]", "<=", 2.0, "[%]",
+                                                window=[0.4, 2.0], options={"percent": 1})])
+    result = _run(programs["reference"], case, tmp_path)
+    mc = result.monte_carlo
+    assert result.verdict == "passed" and len(mc.runs) == 4 and mc.passed_runs == 4 and mc.findings == []
+    assert len({round(d["coil_resistance_ohm"], 9) for d in mc.draws}) == 4
+
+
+def test_the_rods_faults_are_checked_against_the_device():
+    """A wheel's fault on the rods, a rods' fault on a wheel, a rod the
+    spacecraft lacks and a bit flip of the wheel's input are refused."""
+    from spacemissionstudio.schema.base import ScenarioValidationError
+
+    def case(fault: dict) -> list:
+        return [{"id": "F", "kind": "bench", "duration_s": 1.0, "faults": [fault], "criteria": [
+            {"metric": "max", "signal": "status_flags", "comparator": "<=", "limit": 0.0}]}]
+
+    assert _check(_rods_data(cases=case({"kind": "coil_open", "rod": 2}))).firmware.projects[0].cases[0].faults[0].rod == 2
+    for fault, reason in (({"kind": "encoder_off"}, "is not a fault of magnetorquer"),
+                          ({"kind": "bit_flip", "signal": "cmd_torque_Nm", "bit": 3}, "is not an input of magnetorquer"),
+                          ({"kind": "coil_open", "rod": 3}, "rod must be 0 to 2"),
+                          ({"kind": "seized", "rod": 0}, "rod is for the rods' current_bias and coil_open only")):
+        with pytest.raises(ScenarioValidationError, match=re.escape(reason)):
+            _check(_rods_data(cases=case(fault)))

@@ -37,6 +37,13 @@ what the wheel does, each on its schedule.
 
 The motor drive and the recorded motor torque are the drive's own: a
 fault acts on the sensors and on the wheel.
+
+The rods' bench (slice FIL-30) has :class:`RodFaults`: ``current_bias``
+on one rod's measured current (``rod``) or on each, ``magnetometer_off``
+(the field reads 0) and ``magnetometer_stuck`` (it keeps its value at the
+start), ``coil_open`` (the rod's coil carries no current and makes no
+dipole) and ``bit_flip`` of one input, an array's element as
+``name[i]``. ``MtbEffector`` always gets the true field.
 """
 from __future__ import annotations
 
@@ -50,7 +57,7 @@ _INTEGER_INPUTS = ("cmd_mode", "cmd_seq", "encoder_count")
 def flip_bit(name: str, value, bit: int):
     """``value`` of the input ``name`` with ``bit`` flipped in its 32-bit
     form: an unsigned integer, or a float (``float`` in the interface)."""
-    if name in _INTEGER_INPUTS:
+    if name.split("[")[0] in _INTEGER_INPUTS:
         return (int(value) ^ (1 << bit)) & 0xFFFFFFFF
     word = struct.unpack("<I", struct.pack("<f", float(value)))[0] ^ (1 << bit)
     return struct.unpack("<f", struct.pack("<I", word))[0]
@@ -130,3 +137,67 @@ class BenchFaults:
         """Each fault and the steps it acted, for the report."""
         return [{"kind": f.kind, "start_s": f.start_s, "end_s": f.end_s, "value": f.value, "signal": f.signal,
                  "bit": f.bit, "steps_applied": n} for f, n in zip(self.faults, self.steps_active, strict=True)]
+
+
+class RodFaults:
+    """The faults of one case on the rods' bench (slice FIL-30):
+    :meth:`inputs` changes the firmware's inputs of a step,
+    :meth:`open_rods` names the rods whose coil is open."""
+
+    def __init__(self, faults: Sequence, rods: int):
+        self.faults = list(faults)
+        self.rods = rods
+        self._held: dict[int, list] = {}  # a magnetometer fault's field at its start, by fault index
+        self.steps_active = [0] * len(self.faults)
+
+    def _rods_of(self, fault) -> range | tuple[int, ...]:
+        return range(self.rods) if fault.rod is None else (fault.rod,)
+
+    def inputs(self, t: float, values: dict, period_s: float) -> dict:
+        """The inputs of the step at ``t`` [s] with the faults that act; the
+        arrays are copies, ``values`` stays as it is."""
+        out = {k: list(v) if isinstance(v, list) else v for k, v in values.items()}
+        for index, fault in enumerate(self.faults):
+            if fault.kind == "bit_flip":
+                if fault.start_s <= t < fault.start_s + period_s:
+                    _flip(out, fault.signal, fault.bit)
+                    self.steps_active[index] += 1
+                continue
+            if not fault.active(t):
+                self._held.pop(index, None)
+                continue
+            if fault.kind == "current_bias":
+                for rod in self._rods_of(fault):
+                    out["coil_current_meas_A"][rod] += fault.value
+            elif fault.kind in ("magnetometer_off", "magnetometer_stuck"):
+                held = self._held.setdefault(index, list(out["field_meas_T"]))
+                out["field_meas_T"] = [0.0, 0.0, 0.0] if fault.kind == "magnetometer_off" else list(held)
+            else:  # coil_open: counted where the coil is stepped
+                continue
+            self.steps_active[index] += 1
+        return out
+
+    def open_rods(self, t: float) -> set[int]:
+        """The rods whose coil is open at ``t`` [s]."""
+        found: set[int] = set()
+        for index, fault in enumerate(self.faults):
+            if fault.kind == "coil_open" and fault.active(t):
+                self.steps_active[index] += 1
+                found.update(self._rods_of(fault))
+        return found
+
+    def rows(self) -> list[dict]:
+        """Each fault and the steps it acted, for the report."""
+        return [{"kind": f.kind, "start_s": f.start_s, "end_s": f.end_s, "value": f.value, "signal": f.signal,
+                 "bit": f.bit, "rod": f.rod, "steps_applied": n}
+                for f, n in zip(self.faults, self.steps_active, strict=True)]
+
+
+def _flip(values: dict, signal: str, bit: int) -> None:
+    """Flip ``bit`` of the input ``signal`` (``name`` or ``name[i]``) in ``values``."""
+    name, _, rest = signal.partition("[")
+    if not rest:
+        values[name] = flip_bit(name, values[name], bit)
+        return
+    index = int(rest.rstrip("]"))
+    values[name][index] = flip_bit(name, values[name][index], bit)

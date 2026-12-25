@@ -92,11 +92,19 @@ MAX_FAULT_DELAY_STEPS = 1000  # [-]
 #: Faults of a bench case (slice FIL-42, fil.faults): the encoder off (the
 #: speed reads 0, the count stops) or stuck (both keep their value at the
 #: start), a bias on the current sensor, more friction on the wheel, a
-#: seized wheel, and one bit of an input flipped for one step.
-BENCH_FAULT_KINDS = ("encoder_off", "encoder_stuck", "current_bias", "friction", "seized", "bit_flip")
-#: The inputs a bit flip can hit: each but the time and the reserved word.
+#: seized wheel, and one bit of an input flipped for one step. The rods
+#: (slice FIL-30) add the magnetometer off (it reads 0) or stuck, and an
+#: open coil (no current, no dipole).
+BENCH_FAULT_KINDS = ("encoder_off", "encoder_stuck", "current_bias", "friction", "seized", "bit_flip",
+                     "magnetometer_off", "magnetometer_stuck", "coil_open")
+WHEEL_FAULT_KINDS = BENCH_FAULT_KINDS[:6]
+ROD_FAULT_KINDS = ("current_bias", "bit_flip", "magnetometer_off", "magnetometer_stuck", "coil_open")
+#: The inputs a bit flip can hit: each but the time and the reserved word,
+#: of the wheel and of the rods.
 BIT_FLIP_INPUTS = ("cmd_mode", "cmd_seq", "cmd_torque_Nm", "cmd_speed_rad_s", "speed_meas_rad_s", "encoder_count",
-                   "current_meas_A", "bus_voltage_V", "temperature_degC")
+                   "current_meas_A", "bus_voltage_V", "temperature_degC",
+                   *(f"{name}[{i}]" for name in ("dipole_cmd_Am2", "field_meas_T", "coil_current_meas_A")
+                     for i in range(3)))
 DISPERSION_KINDS = ("normal", "uniform")
 #: Plant values a bench case can spread, beyond the motor drive's own
 #: parameters (design section 9.6).
@@ -502,6 +510,7 @@ class BenchFault:
     value: float = 0.0  # [A] or [N*m]
     signal: str = ""  # bit_flip: one of BIT_FLIP_INPUTS
     bit: int = 0  # bit_flip: 0 to 31 of the input's 32-bit word
+    rod: int | None = None  # the rods' current_bias and coil_open: the rod, from 0; None: every rod
 
     def validate(self, where: str, duration_s: float) -> None:
         _require(self.kind in BENCH_FAULT_KINDS,
@@ -520,6 +529,10 @@ class BenchFault:
             _require(self.end_s is None, f"{where}: a bit flip lasts one step: no end_s")
         else:
             _require(self.signal == "" and self.bit == 0, f"{where}: signal and bit are for a bit_flip only")
+        _require(self.rod is None or (isinstance(self.rod, int) and not isinstance(self.rod, bool)
+                                      and 0 <= self.rod < RODS_MAX), f"{where}: rod must be 0 to {RODS_MAX - 1}")
+        _require(self.rod is None or self.kind in ("current_bias", "coil_open"),
+                 f"{where}: rod is for the rods' current_bias and coil_open only")
 
     def active(self, t: float) -> bool:
         """The fault acts at ``t`` [s]."""
@@ -625,6 +638,7 @@ class FirmwareProject:
                      f"{where}.cases[{k}]: the attitude flight software has closed-loop cases only")
             _require(not self.is_rods() or case.kind == "bench",
                      f"{where}.cases[{k}]: the magnetorquer firmware has bench cases only")
+            self._check_faults(f"{where}.cases[{k}]", case, inputs, sc)
             ids.append(case.id)
         _require(len(ids) == len(set(ids)), f"{where}: a case id is used more than once")
         if self.last_build is not None:
@@ -658,6 +672,20 @@ class FirmwareProject:
         for name in self.devices:
             _require(name in wheels, f"{where}: device {name!r} is not a reaction wheel of {sc.name!r} "
                                      f"({', '.join(wheels)})")
+
+    def _check_faults(self, where: str, case, inputs: set[str] | None, sc) -> None:
+        """The case's faults suit the device: the kinds, the inputs a bit
+        flip hits and the rod a fault names."""
+        kinds = ROD_FAULT_KINDS if self.is_rods() else WHEEL_FAULT_KINDS
+        rods = sum(1 for a in sc.actuators if a.kind == "magnetic_torque_rod")
+        for n, fault in enumerate(case.faults):
+            here = f"{where}.faults[{n}]"
+            _require(fault.kind in kinds, f"{here}: kind {fault.kind!r} is not a fault of {self.interface.kind} "
+                                          f"({', '.join(kinds)})")
+            _require(fault.kind != "bit_flip" or inputs is None or fault.signal in inputs,
+                     f"{here}: signal {fault.signal!r} is not an input of {self.interface.kind}")
+            _require(fault.rod is None or (self.is_rods() and fault.rod < rods),
+                     f"{here}: rod {fault.rod} is not a torque rod of {sc.name!r}")
 
     def _check_plant(self, where: str) -> set[str]:
         """The plant's values; the names a dispersion may spread."""
@@ -918,8 +946,8 @@ def compact(section: dict) -> dict:
             case["profile"] = [_drop_defaults(s, segment_defaults, keep=("signal", "kind")) for s in case["profile"]]
             case["dispersions"] = [_drop_defaults(d, {"std_deviation": None, "bounds": None})
                                    for d in case["dispersions"]]
-            case["faults"] = [_drop_defaults(f, {"start_s": 0.0, "end_s": None, "value": 0.0, "signal": "", "bit": 0})
-                              for f in case["faults"]]
+            case["faults"] = [_drop_defaults(f, {"start_s": 0.0, "end_s": None, "value": 0.0, "signal": "", "bit": 0,
+                                                 "rod": None}) for f in case["faults"]]
             cases.append(_drop_defaults(case, case_defaults, keep=("id", "kind", "duration_s", "criteria")))
         project["cases"] = cases
         project = _drop_defaults(project, {"devices": [], "rate_hz": None, "plant": {}, "cases": [],

@@ -13,7 +13,7 @@
  */
 
 /*
- * A reference magnetorquer firmware for the bench cases MTB-01 to MTB-09
+ * A reference magnetorquer firmware for the bench cases MTB-01 to MTB-12
  * (slice FIL-30). It passes each case with the default limits on the
  * default coil. It is a test of the bench, not flight code.
  *
@@ -25,6 +25,9 @@
  * - Status: saturation while a command is above a rod's largest dipole,
  *   undervoltage below 4 V, over-temperature above 85 degC, command
  *   timeout after 0.25 s without a new command (then the bridges are open).
+ * - An open coil: a rod that carried under 10 % of the current asked of it
+ *   in the step before, for three steps, sets the internal fault bit and
+ *   is left off until the next reset.
  */
 #include <math.h>
 #include <string.h>
@@ -35,10 +38,16 @@
 #define CURRENT_MARGIN 0.95f          /* [-] of the driver's current limit */
 #define UNDERVOLTAGE_V 4.0f           /* [V] */
 #define OVER_TEMPERATURE_DEGC 85.0f   /* [degC] */
+#define OPEN_FRACTION 0.1f            /* [-] of the current asked */
+#define OPEN_MIN_FRACTION 0.25f       /* [-] of the driver's limit: smaller requests are not judged */
+#define OPEN_STEPS 3u                 /* [-] */
 
 static FilMtbConfig cfg;
 static uint32_t last_seq;
 static uint64_t last_new_ns;
+static float asked_A[FIL_MTB_RODS_MAX];   /* [A] the current asked in the step before */
+static uint32_t low_steps[FIL_MTB_RODS_MAX];
+static int open_coil[FIL_MTB_RODS_MAX];
 
 void fil_mtb_init(void)
 {
@@ -49,6 +58,26 @@ void fil_mtb_reset(const FilMtbConfig *config, const FilMtbInputs *inputs)
     cfg = *config;
     last_seq = inputs->cmd_seq;
     last_new_ns = inputs->time_ns;
+    memset(asked_A, 0, sizeof asked_A);
+    memset(low_steps, 0, sizeof low_steps);
+    memset(open_coil, 0, sizeof open_coil);
+}
+
+/* Whether the rod's coil looks open: it carried too little of what the step before asked, three steps running. */
+static int coil_is_open(const FilMtbInputs *inputs, uint32_t rod)
+{
+    float asked = fabsf(asked_A[rod]);
+    if (open_coil[rod]) {
+        return 1;
+    }
+    if (asked >= OPEN_MIN_FRACTION * cfg.current_max_A
+        && fabsf(inputs->coil_current_meas_A[rod]) < OPEN_FRACTION * asked) {
+        low_steps[rod]++;
+    } else {
+        low_steps[rod] = 0u;
+    }
+    open_coil[rod] = low_steps[rod] >= OPEN_STEPS;
+    return open_coil[rod];
 }
 
 static float clampf(float value, float low, float high)
@@ -90,10 +119,17 @@ void fil_mtb_step(const FilMtbInputs *inputs, FilMtbOutputs *outputs, FilMtbTele
     } else {
         outputs->drive_mode = FIL_MTB_DRIVE_PWM;
         for (rod = 0u; rod < cfg.num_rods && rod < FIL_MTB_RODS_MAX; ++rod) {
+            if (coil_is_open(inputs, rod)) {
+                flags |= FIL_MTB_STATUS_INTERNAL_FAULT;
+                continue;  /* the rod stays off: its outputs are 0 */
+            }
             if (drive_rod(inputs, rod, resistance, outputs)) {
                 flags |= FIL_MTB_STATUS_SATURATION;
             }
         }
+    }
+    for (rod = 0u; rod < FIL_MTB_RODS_MAX; ++rod) {
+        asked_A[rod] = outputs->drive_mode == FIL_MTB_DRIVE_PWM ? outputs->current_cmd_A[rod] : 0.0f;
     }
     if (inputs->bus_voltage_V < UNDERVOLTAGE_V) {
         flags |= FIL_MTB_STATUS_UNDERVOLTAGE;

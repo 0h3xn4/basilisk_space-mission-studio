@@ -54,8 +54,9 @@ _WITHOUT_FORM = {
     ("SegmentConfig", "phase_deg"), ("SegmentConfig", "start_value"),
     # The SIL boundary faults (slice SW-14): edited in the file; the SIL page's warnings say a run had them.
     ("SilSetup", "faults"),
-    # The bench faults (slice FIL-42): edited in the file, as the cases are; the report lists them.
-    ("CaseConfig", "faults"),
+    # The bench faults (slice FIL-42): edited in the file, as the cases are; the report lists them. The rods'
+    # faults (slice FIL-30) name their rod.
+    ("CaseConfig", "faults"), ("BenchFault", "rod"),
 }
 
 

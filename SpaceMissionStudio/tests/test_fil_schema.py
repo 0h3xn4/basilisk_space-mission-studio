@@ -428,3 +428,16 @@ def test_a_sil_fault_that_cannot_act_is_refused(fault, words):
     refused with the reason."""
     _, name, _ = _wheel_scenario()
     _refused(_fault_section(name, **fault), words)
+
+
+@pytest.mark.parametrize("fault", [{"kind": "coil_open"}, {"kind": "magnetometer_off"},
+                                   {"kind": "bit_flip", "signal": "dipole_cmd_Am2[0]", "bit": 1}])
+def test_a_wheel_case_refuses_the_rods_faults(fault):
+    """The torque rods' faults (slice FIL-30) and their inputs are not the
+    wheel's: a wheel project's case with one is refused."""
+    _, name, wheels = _wheel_scenario()
+    section = _section(name, wheels)
+    case = section["projects"][0]["cases"][0]
+    case.update(runs=1, dispersions=[], faults=[fault])
+    with pytest.raises(ScenarioValidationError, match="is not a fault of reaction_wheel|is not an input of reaction_wheel"):
+        _with(section)
