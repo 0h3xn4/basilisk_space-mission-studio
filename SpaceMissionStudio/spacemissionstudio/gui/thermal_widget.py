@@ -1043,6 +1043,7 @@ class ThermalWidget(QWidget):
         row.addStretch(1)
         studies.addLayout(row)
         studies.addLayout(self._goal_seek_row())
+        studies.addLayout(self._correlation_row())
         row = QHBoxLayout()
         row.setSpacing(SPACE["sm"])
         self.sensitivity_button = QPushButton("Sensitivity")
@@ -1128,6 +1129,138 @@ class ThermalWidget(QWidget):
         row.addWidget(self.seek_button)
         row.addStretch(1)
         return row
+
+    def _correlation_row(self) -> QHBoxLayout:
+        """Correlation (thermal review R13): compare the case shown with
+        measured temperatures, and fit the parameter chosen above between
+        two values so the case comes closest (thermal.correlation)."""
+        row = QHBoxLayout()
+        row.setSpacing(SPACE["sm"])
+        row.addWidget(QLabel("Measured"))
+        self.measured = None  # thermal.correlation.Measurements read, or None
+        self.measured_button = QPushButton("Measured temperatures...")
+        self.measured_button.setToolTip("Read temperatures measured in a test or in flight: a CSV file with a "
+                                        "time_s or time_utc column, then a column per node or thermal sensor")
+        self.measured_button.clicked.connect(self._on_measured)
+        row.addWidget(self.measured_button)
+        self.measured_label = set_role(QLabel("No file"), tone="secondary")
+        row.addWidget(self.measured_label)
+        self.compare_button = QPushButton("Compare")
+        self.compare_button.setToolTip("Compare the case shown with the measured temperatures, column by column")
+        self.compare_button.clicked.connect(self.run_comparison)
+        row.addWidget(self.compare_button)
+        row.addSpacing(SPACE["sm"])
+        row.addWidget(set_role(QLabel("fit the parameter from"), tone="secondary"))
+        self.fit_low = QLineEdit()
+        self.fit_low.setAccessibleName("Lowest value to fit")
+        self.fit_low.setPlaceholderText("0.2")
+        self.fit_low.setToolTip("The lowest value the fit may give the parameter chosen above, in its unit")
+        self.fit_low.setMaximumWidth(FIELD_WIDTH["number"])
+        row.addWidget(self.fit_low)
+        row.addWidget(set_role(QLabel("to"), tone="secondary"))
+        self.fit_high = QLineEdit()
+        self.fit_high.setAccessibleName("Highest value to fit")
+        self.fit_high.setPlaceholderText("0.9")
+        self.fit_high.setToolTip("The highest value the fit may give the parameter chosen above, in its unit")
+        self.fit_high.setMaximumWidth(FIELD_WIDTH["number"])
+        row.addWidget(self.fit_high)
+        self.fit_button = QPushButton("Fit")
+        self.fit_button.setToolTip("Fit the parameter chosen above between the two values so the case comes "
+                                   "closest to the measurements; proposes a value, changes no file")
+        self.fit_button.clicked.connect(self.run_fit)
+        row.addWidget(self.fit_button)
+        row.addStretch(1)
+        return row
+
+    def _on_measured(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, "Measured temperatures", "", "CSV (*.csv);;All files (*)")
+        if path:
+            self.read_measured(path)
+
+    def read_measured(self, path) -> bool:
+        """Read the measured temperatures of CSV ``path``; the label says
+        what was read, or why not."""
+        from ..thermal import correlation
+
+        try:
+            self.measured = correlation.read_measurements(path)
+        except correlation.CorrelationError as exc:
+            self.measured = None
+            self.measured_label.setText("No file")
+            self.study_label.setText(str(exc))
+            self._enable_studies()
+            return False
+        count = int((self.measured.values_c == self.measured.values_c).sum())  # NaN: a missing sample
+        self.measured_label.setText(f"{self.measured.source}: {len(self.measured.names)} columns, {count} samples")
+        self._enable_studies()
+        return True
+
+    def run_comparison(self) -> None:
+        from ..thermal import correlation, sweeps
+
+        if self.measured is None:
+            return
+        prepared, case, measured = self.analysis.prepared, self._case_config(), self.measured
+
+        def job():
+            solved = sweeps._solve(prepared, case, {})
+            return correlation.compare(solved, measured, sweeps._resolved(prepared, case))
+
+        self._study(f"Comparing the {case.name} case with {measured.source}...", job,
+                    lambda found: self._show_comparison(case.name, found))
+
+    def run_fit(self) -> None:
+        from ..thermal import correlation
+
+        path = self.sweep_parameter_path()
+        try:
+            low, high = float(self.fit_low.text()), float(self.fit_high.text())
+        except ValueError:
+            self.study_label.setText("Fit: give the lowest and the highest value as numbers.")
+            return
+        if not path or self.measured is None:
+            self.study_label.setText("Fit: choose a parameter above and read the measured temperatures.")
+            return
+        prepared, case, measured = self.analysis.prepared, self._case_config(), self.measured
+        parameters = [correlation.FitParameter(path, low, high)]
+        self._study(f"Fitting {parameter_label(path)[0]} to {measured.source}...",
+                    lambda: correlation.fit(prepared, case, measured, parameters),
+                    lambda found: self._show_fit(found, measured.source))
+
+    def _comparison_table(self, found):
+        headers = ["Column", "Node", "Samples", "Mean\n[K]", "Std\n[K]", "Largest\n[K]", "RMS\n[K]"]
+        values = [[r.name, r.node, r.count, r.mean_k, r.std_k, r.max_abs_k, r.rms_k] for r in found.rows]
+        rows = [Row((v[0], v[1], str(v[2]), *(f"{x:+.2f}" if k == 0 else f"{x:.2f}" for k, x in enumerate(v[3:]))))
+                for v in values]
+        return headers, rows, values
+
+    def _show_comparison(self, case: str, found) -> None:
+        headers, rows, values = self._comparison_table(found)
+        self.study_table.set_table(headers, rows, numeric=range(2, len(headers)), stretch=-1)
+        self._show_study_table(True)
+        title = (f"The {case} case against {self.measured.source if self.measured else 'the measurements'}: RMS "
+                 f"{found.rms_k:.2f} K over {found.count} samples (predicted less measured).")
+        if found.left_out:
+            title += " Left out: " + "; ".join(found.left_out) + "."
+        self.study_label.setText(title)
+        self._set_study("comparison", case, title, "", ["column", "node", "samples", "mean [K]", "std [K]",
+                                                       "largest [K]", "rms [K]"], values)
+
+    def _show_fit(self, found, source: str) -> None:
+        parameter = found.parameters[0]
+        label, unit = parameter_label(parameter.path)
+        headers = ["Solve", units.label(f"Value [{unit}]") if unit else "Value", "RMS\n[K]"]
+        rows = [Row((str(k + 1), _text(v[0]), f"{rms:.3f}")) for k, (v, rms) in enumerate(found.solves)]
+        self.study_table.set_table(headers, rows, numeric=range(len(headers)), stretch=-1)
+        self._show_study_table(True)
+        state = "proposes" if found.converged else f"did not converge in {len(found.solves)} solves; its best is"
+        title = (f"Fit to {source} in the {found.case} case {state} {label} = {found.values[0]:.4g} (from "
+                 f"{found.start[0]:.4g}): RMS {found.before.rms_k:.2f} K before, {found.after.rms_k:.2f} K after. "
+                 "The thermal model is not changed.")
+        self.study_label.setText(title)
+        columns = ["solve", f"value [{unit}]" if unit else "value", "rms [K]"]
+        self._set_study("fit", found.case, title, parameter.path, columns,
+                        [[k + 1, v[0], rms] for k, (v, rms) in enumerate(found.solves)])
 
     def run_goal_seek(self) -> None:
         from ..thermal import goal_seek
@@ -1571,7 +1704,8 @@ class ThermalWidget(QWidget):
         if self._study_worker is not None or self.analysis is None:
             return
         self.study_label.setText(text)
-        for button in (self.sweep_button, self.seek_button, self.sensitivity_button, self.monte_carlo_button):
+        for button in (self.sweep_button, self.seek_button, self.sensitivity_button, self.monte_carlo_button,
+                       self.compare_button, self.fit_button):
             set_off_reason(button, False, "Off: a study is running. It ends by itself.")
         self._study_worker = worker = _StudyWorker(job)
         self._study_result = done
@@ -1595,6 +1729,10 @@ class ThermalWidget(QWidget):
         solved = self.analysis is not None
         for button in (self.sweep_button, self.seek_button, self.sensitivity_button):
             set_off_reason(button, solved, "Off: nothing is solved yet. Press Solve first.")
+        measured = getattr(self, "measured", None) is not None
+        for button in (self.compare_button, self.fit_button):
+            set_off_reason(button, solved and measured, "Off: nothing is solved yet. Press Solve first." if not solved
+                           else "Off: read the measured temperatures first.")
         monte_carlo = solved and self.analysis.prepared.spacecraft.thermal.monte_carlo is not None
         set_off_reason(self.monte_carlo_button, monte_carlo,
                        "Off: the thermal model has no Monte Carlo section. Add its runs and dispersions in "

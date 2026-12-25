@@ -3927,6 +3927,10 @@ On the same run, without a new Basilisk run, you can do these analyses:
   which a node's highest, lowest or mean temperature reaches a target.
   Give the two values to try; the target must lie between their
   temperatures.
+- a correlation with measured temperatures: **Measured temperatures...**
+  reads a CSV file from a test or from flight. **Compare** gives each
+  column's difference from the case, and **Fit** proposes the value of
+  the parameter chosen above that brings the case closest.
 
 In the **Monte Carlo** view, the **Node limits** tab gives this for
 each node with an operating or survival range:

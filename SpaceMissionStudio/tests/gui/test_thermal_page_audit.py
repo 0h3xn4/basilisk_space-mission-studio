@@ -293,6 +293,37 @@ def test_goal_seek_finds_the_radiator_emissivity_for_a_temperature(qtbot, solved
 
 
 @pytest.mark.requires_basilisk
+def test_measured_temperatures_are_compared_and_a_parameter_fitted(qtbot, solved, tmp_path):
+    """Studies › Measured (thermal review R13): Compare and Fit are off
+    until a file is read and say so; the bus measured 2 K warmer than the
+    case shows the difference per column, and the fit of the radiator
+    emissivity proposes a value with the RMS before and after."""
+    widget = _page(qtbot, solved)
+    assert widget.compare_button.toolTip().startswith("Off: read the measured temperatures first.")
+    case = widget.analysis.case(widget.case_combo.currentText())
+    times = case.time_s[::20]
+    bus = case.temperature_c("bus")
+    path = tmp_path / "tvac.csv"
+    path.write_text("time_s,bus,ghost\n" + "".join(f"{t:.3f},{float(v) + 2.0:.4f},1\n" for t, v in
+                                                     zip(times, bus[::20])), encoding="utf-8")
+    assert widget.read_measured(path) and widget.measured_label.text().startswith("tvac.csv: 2 columns")
+    assert widget.compare_button.isEnabled() and widget.fit_button.isEnabled()
+    widget.compare_button.click()
+    qtbot.waitUntil(lambda: widget._study_worker is None and not widget.study_table.isHidden(), timeout=120000)
+    text = widget.study_label.text()
+    assert text.startswith("The nominal case against tvac.csv: RMS 2.00 K") and "ghost: no node" in text
+    assert widget.study_table.header_text(3) == "Mean\n[K]" and widget.study["kind"] == "comparison"
+    widget.choose_parameter("faces[radiator].emissivity")
+    widget.fit_low.setText("0.3")
+    widget.fit_high.setText("0.95")
+    widget.fit_button.click()
+    qtbot.waitUntil(lambda: widget._study_worker is None and widget.study["kind"] == "fit", timeout=300000)
+    text = widget.study_label.text()
+    assert "emissivity =" in text and "RMS 2.00 K before" in text and "not changed" in text
+    assert widget.study_table.row_count() >= 2
+
+
+@pytest.mark.requires_basilisk
 def test_monte_carlo_says_why_it_is_off_and_what_turns_it_on(qtbot, solved, monkeypatch):
     """Monte Carlo... was off with no reason. Off, its tooltip starts
     "Off:", says the thermal model has no Monte Carlo section and where to

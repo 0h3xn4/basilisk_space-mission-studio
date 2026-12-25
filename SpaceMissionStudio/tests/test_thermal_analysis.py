@@ -28,6 +28,7 @@ import copy
 import json
 import xml.etree.ElementTree as ET
 
+import numpy as np
 import pytest
 
 from spacemissionstudio import api, cli
@@ -258,6 +259,58 @@ def test_the_cli_seeks_a_goal(solved, tmp_path, capsys):
     assert "    found: dissipations[battery-loss].power_w = " in printed
     assert cli.main(["thermal", str(full), "--goal", "battery:max=0"]) == 2
     assert "--seek and --goal go together" in capsys.readouterr().err
+
+
+def _synthetic_measurements(analysis, path, power_w: float) -> str:
+    """CSV of the battery and bus as the cold case predicts them at a
+    battery loss of ``power_w`` [W]: a test where the truth is known."""
+    from spacemissionstudio.schema.thermal import ThermalCaseConfig
+    from spacemissionstudio.thermal import sweeps
+
+    case = sweeps._solve(analysis.prepared, ThermalCaseConfig("cold", "cold"),
+                         {"dissipations[battery-loss].power_w": power_w})
+    times = case.time_s[:: max(1, len(case.time_s) // 25)]
+    rows = ["time_s,battery,bus [K]"]
+    for t in times:
+        rows.append(f"{t:.3f},{np.interp(t, case.time_s, case.temperature_c('battery')):.6f},"
+                    f"{np.interp(t, case.time_s, case.temperature_c('bus')) + 273.15:.6f}")
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    return path
+
+
+def test_correlation_fits_the_battery_heat_of_a_synthetic_test(solved, tmp_path):
+    """Correlation on the run (thermal review R13): measurements made by
+    the case itself at a battery loss of 12 W; the comparison at the
+    model's own value shows a difference, the fit of the battery loss
+    finds 12 W and brings the RMS near zero."""
+    from spacemissionstudio.schema.thermal import ThermalCaseConfig
+    from spacemissionstudio.thermal import correlation
+
+    analysis = solved[2]
+    measured = correlation.read_measurements(_synthetic_measurements(analysis, tmp_path / "tvac.csv", 12.0))
+    fitted = correlation.fit(analysis.prepared, ThermalCaseConfig("cold", "cold"), measured,
+                             [correlation.FitParameter("dissipations[battery-loss].power_w", 0.0, 40.0)])
+    assert fitted.before.rms_k > 0.5 and [row.name for row in fitted.before.rows] == ["battery", "bus"]
+    assert fitted.converged and fitted.values[0] == pytest.approx(12.0, abs=0.1)
+    assert fitted.after.rms_k < 0.05
+
+
+def test_the_cli_compares_and_fits_measured_temperatures(solved, tmp_path, capsys):
+    """``thermal --measured CSV`` prints each column's differences;
+    with ``--fit`` it prints the values before and after; a fit without
+    measurements is refused."""
+    measured = _synthetic_measurements(solved[2], tmp_path / "tvac.csv", 12.0)
+    full = tmp_path / "full.json"
+    full.write_text(scenario_text(_scenario()), encoding="utf-8")
+    assert cli.main(["thermal", str(full), "--case", "cold", "--no-sizing", "--measured", str(measured)]) == 0
+    printed = capsys.readouterr().out
+    assert "case cold against tvac.csv: RMS" in printed and "    battery (battery): mean" in printed
+    assert cli.main(["thermal", str(full), "--case", "cold", "--no-sizing", "--measured", str(measured),
+                     "--fit", "dissipations[battery-loss].power_w=0,40"]) == 0
+    printed = capsys.readouterr().out
+    assert "after the fit: RMS" in printed and "    dissipations[battery-loss].power_w: " in printed
+    assert cli.main(["thermal", str(full), "--fit", "dissipations[battery-loss].power_w=0,40"]) == 2
+    assert "--fit needs --measured" in capsys.readouterr().err
 
 
 # -- the traces (TR-R1b-05) ---------------------------------------------------------------------------------------

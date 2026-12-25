@@ -1479,6 +1479,12 @@ def _add_design_commands(subparsers) -> None:
     p_thermal.add_argument("--goal", metavar="NODE:max|min|mean=DEGC",
                            help="with --seek: a node's highest, lowest or mean temperature to reach (e.g. "
                            "battery:max=30)")
+    p_thermal.add_argument("--measured", type=Path, metavar="CSV",
+                           help="compare the first --case with temperatures measured in a test or in flight: a "
+                           "time_s or time_utc column, then a column per node or thermal sensor in degC")
+    p_thermal.add_argument("--fit", action="append", metavar="PATH=LOW,HIGH",
+                           help="with --measured: fit a parameter between LOW and HIGH so the case comes closest "
+                           "to the measurements (repeatable; proposes values, changes no file)")
     p_thermal.add_argument("--monte-carlo", type=Path, metavar="DIR",
                            help="run the thermal model's monte_carlo section and save the batch in DIR (the Monte "
                            "Carlo view opens it)")

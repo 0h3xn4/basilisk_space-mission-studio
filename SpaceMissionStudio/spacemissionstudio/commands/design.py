@@ -643,13 +643,55 @@ def _goal_seek(args: argparse.Namespace, prepared, case) -> None:
           f"({found.error_k:+.2f} K)")
 
 
+def _print_comparison(found, label: str) -> None:
+    print(f"  {label}: RMS {found.rms_k:.2f} K over {found.count} samples")
+    for row in found.rows:
+        print(f"    {row.name} ({row.node}): mean {row.mean_k:+.2f} K, std {row.std_k:.2f} K, largest "
+              f"{row.max_abs_k:.2f} K, RMS {row.rms_k:.2f} K, {row.count} samples")
+    for note in found.left_out:
+        print(f"    left out: {note}")
+
+
+def _correlate(args: argparse.Namespace, prepared, case) -> None:
+    """``thermal --measured CSV [--fit PATH=LOW,HIGH ...]``
+    (thermal.correlation, R13). Raises ValueError (``CorrelationError``)
+    for a file or flag that does not read."""
+    from ..thermal import correlation, sweeps
+
+    measured = correlation.read_measurements(args.measured)
+    parameters = []
+    for item in args.fit or []:
+        path, _sep, bracket = item.partition("=")
+        try:
+            low, high = (float(v) for v in bracket.split(","))
+        except ValueError as exc:
+            raise ValueError("--fit takes PATH=LOW,HIGH") from exc
+        parameters.append(correlation.FitParameter(path.strip(), low, high))
+    if not parameters:
+        solved = sweeps._solve(prepared, case, {})
+        found = correlation.compare(solved, measured, sweeps._resolved(prepared, case))
+        _print_comparison(found, f"case {case.name} against {measured.source}")
+        return
+    fitted = correlation.fit(prepared, case, measured, parameters)
+    _print_comparison(fitted.before, f"case {case.name} against {measured.source}, before the fit")
+    _print_comparison(fitted.after, "after the fit")
+    state = "converged" if fitted.converged else f"not converged in {len(fitted.solves)} solves; the best"
+    print(f"  fit {state} (proposed values, no file changed):")
+    for parameter, start, value in zip(fitted.parameters, fitted.start, fitted.values):
+        print(f"    {parameter.path}: {start:.6g} -> {value:.6g}")
+
+
 def _thermal_studies(args: argparse.Namespace, done, sc_name: str) -> int:
     """``thermal --sweep / --sensitivity / --monte-carlo`` on the prepared
     fluxes of ``done`` (thermal.sweeps): nothing is rerun in Basilisk."""
     if (args.seek is None) != (args.goal is None):
         print("ERROR: --seek and --goal go together", file=sys.stderr)
         return 2
-    if not (args.sweep or args.sensitivity is not None or args.monte_carlo is not None or args.seek is not None):
+    if args.fit and args.measured is None:
+        print("ERROR: --fit needs --measured", file=sys.stderr)
+        return 2
+    if not (args.sweep or args.sensitivity is not None or args.monte_carlo is not None or args.seek is not None
+            or args.measured is not None):
         return 0
     from ..engine import monte_carlo_results
     from ..thermal import cases as thermal_cases
@@ -682,6 +724,8 @@ def _thermal_studies(args: argparse.Namespace, done, sc_name: str) -> int:
                 print(f"    left out: {note}")
         if args.seek is not None:
             _goal_seek(args, prepared, case)
+        if args.measured is not None:
+            _correlate(args, prepared, case)
         if args.monte_carlo is not None:
             config = prepared.spacecraft.thermal.monte_carlo
             if config is None:

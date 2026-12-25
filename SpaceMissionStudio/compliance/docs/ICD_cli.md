@@ -202,6 +202,8 @@ run the scenario and solve each spacecraft's thermal model (nominal, hot and col
 | `--relative` | the sensitivity's step, a fraction of each value (default 0.1) |
 | `--seek` | goal seek in the first --case: the value of a parameter between LOW and HIGH at which --goal is met (e.g. faces[radiator].emissivity=0.2,0.9) |
 | `--goal` | with --seek: a node's highest, lowest or mean temperature to reach (e.g. battery:max=30) |
+| `--measured` | compare the first --case with temperatures measured in a test or in flight: a time_s or time_utc column, then a column per node or thermal sensor in degC |
+| `--fit` | with --measured: fit a parameter between LOW and HIGH so the case comes closest to the measurements (repeatable; proposes values, changes no file) |
 | `--monte-carlo` | run the thermal model's monte_carlo section and save the batch in DIR (the Monte Carlo view opens it) |
 
 ## `plan`
