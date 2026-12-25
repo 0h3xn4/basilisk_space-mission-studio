@@ -10,7 +10,8 @@
  *                           by gui/live_scene.LiveScene's worker); follow (or frames.follow) shows the newest
  *   MV.setLive(on)          the LIVE badge (the view follows a run being computed)
  *   MV.setFrame(n)          the frame shown
- *   MV.setView(spec)        the camera: {mode: 'orbit' | 'earth' | 'follow' | 'instrument', craft, axis, item}
+ *   MV.setView(spec)        the camera: {mode: 'orbit' | 'earth' | 'orrery' | 'follow' | 'instrument', craft, axis,
+ *                           item}; 'orrery' is Sun-centred, with the planets (I42-21)
  *   MV.snapshot(frame)      the frame drawn now, as a PNG data URL (Export frames)
  *   MV.setToggle(name, on)  paths, trails, axes, headings, estimates, cones, stations, labels, stars, groundTrack
  *   MV.setQuality(q)        'full' or 'reduced' (2k textures, no atmosphere, pixel ratio 1)
@@ -60,7 +61,8 @@ const SOFTWARE_RENDERER = /swiftshader|llvmpipe|softpipe|software|basic render d
 const TRACK_REBUILD_MS = 500;  // [ms] a live ground track is rebuilt at most this often
 const ZAXIS = new THREE.Vector3(0, 0, 1);
 const TRAIL_FRACTION = 0.1;  // [-] of the run's frames shown as each spacecraft's trail
-const ORBIT_VIEW = new THREE.Vector3(1.0, 1.0, 0.6).normalize();  // [-] Whole orbit looks from here without a Sun
+const ORBIT_VIEW = new THREE.Vector3(1.0, 1.0, 0.6).normalize();
+const OBLIQUITY = 23.43928 * Math.PI / 180;  // [rad] of the J2000 ecliptic (engine/orrery.py)  // [-] Whole orbit looks from here without a Sun
 const RECOVER_AFTER_MS = 2000;  // [ms] a lost context not given back by then: a new renderer anyway
 const RECOVER_TRIES = 5;  // [-] new renderers tried, RECOVER_AFTER_MS apart, before the view says WebGL is gone
 const RING_SEGMENTS = 128;  // [-] points of a station's visibility circle
@@ -391,6 +393,11 @@ MV.restyle = function () {
   if (MV.moon) MV.moon.material.color.set(st.plain);
   if (MV.atmosphere) MV.atmosphere.material.uniforms.colour.value.set(st.atmosphere);
   MV.links.forEach(function (link) { link.line.material.color.set(st.link); });
+  if (MV.orrery) {
+    MV.orrery.orbits.forEach(function (line) { line.material.color.set(st.plain); });
+    MV.orrery.planets.material.color.set(st.plain);
+    MV.orrery.sun.material.color.set(st.sun);
+  }
   MV.rings.forEach(function (ring) { ring.contact = null; });  // coloured again on the next frame (MV.update)
   MV.crafts.forEach(function (c, n) {
     const colour = MV.craftColour(n);
@@ -435,6 +442,8 @@ MV.clearScene = function () {
   if (MV.moon) drop(MV.moon);
   if (MV.atmosphere) drop(MV.atmosphere);
   MV.links.forEach(function (link) { drop(link.line); });
+  if (MV.orrery) drop(MV.orrery.group);
+  MV.orrery = null;
   MV.body = MV.atmosphere = MV.moon = null;
   MV.crafts = [];
   MV.links = [];
@@ -480,10 +489,12 @@ MV.load = function (d, options) {
   MV.buildStations();
   d.crafts.forEach(function (c, n) { MV.crafts.push(MV.buildCraft(c, n)); });
   MV.buildLinks();
+  MV.buildOrrery();
   MV.applyTextures();
   if (MV.frame >= d.times.length) MV.frame = 0;
   const v = MV.view;
-  const valid = v.mode === 'orbit' || (v.mode === 'earth' && body.earth) || (v.craft !== undefined && v.craft < d.crafts.length);
+  const valid = v.mode === 'orbit' || (v.mode === 'earth' && body.earth) || (v.mode === 'orrery' && d.orrery) ||
+    (v.craft !== undefined && v.craft < d.crafts.length);
   MV.ready = true;
   MV.restyle();
   MV.setView(valid ? v : {mode: 'orbit'});
@@ -835,6 +846,55 @@ MV.addLabel = function (text, colour, where, kind, craft) {
                   name: name, glyphShown: false});
 };
 
+// The Sun-centred camera's planets (42 review I42-21, engine/orrery.py):
+// each planet's orbit and a marker per planet, the Sun's marker at the
+// scene's origin. Heliocentric kilometres are the scene's coordinates in
+// that camera (the origin is the Sun's position about the central body).
+MV.buildOrrery = function () {
+  const o = MV.data.orrery;
+  if (!o) return;
+  const group = new THREE.Group();
+  const orbits = o.planets.map(function (planet) {
+    const line = new THREE.Line(new THREE.BufferGeometry(), MV.lineMaterial(0.55));
+    line.geometry.setAttribute('position', new THREE.Float32BufferAttribute([].concat.apply([], planet.orbit), 3));
+    line.frustumCulled = false;
+    group.add(line);
+    return line;
+  });
+  const marker = function (count, px) {
+    const points = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({size: px,
+                                                                                         sizeAttenuation: false}));
+    points.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * count), 3));
+    points.frustumCulled = false;
+    group.add(points);
+    return points;
+  };
+  const planets = marker(o.planets.length, 7), sun = marker(1, 14);
+  group.visible = false;
+  MV.scene.add(group);
+  MV.orrery = {group: group, orbits: orbits, planets: planets, sun: sun};
+  o.planets.forEach(function (planet) {
+    MV.addLabel(planet.name, function () { return null; }, function () {
+      return planet.pos[Math.min(MV.frame, planet.pos.length - 1)];
+    }, 'planet');
+  });
+};
+
+// The Sun-centred camera at frame f: the planets where they are; true while it is the camera.
+MV.updateOrrery = function (f) {
+  const on = MV.view.mode === 'orrery' && Boolean(MV.orrery);
+  if (!MV.orrery) return false;
+  MV.orrery.group.visible = on;
+  if (!on) return false;
+  const positions = MV.orrery.planets.geometry.attributes.position;
+  MV.data.orrery.planets.forEach(function (planet, k) {
+    const q = planet.pos[Math.min(f, planet.pos.length - 1)];
+    positions.setXYZ(k, q[0], q[1], q[2]);
+  });
+  positions.needsUpdate = true;
+  return true;
+};
+
 // ---------------------------------------------------------------- frames and views
 MV.rotation = function () {
   const r = MV.data && MV.data.body.rotation;
@@ -1018,14 +1078,26 @@ MV.resetView = function () {
     MV.controls.minDistance = 0.3 * c.size;
     MV.controls.maxDistance = 1e6;
     MV.controls.enabled = true;
+  } else if (v.mode === 'orrery' && d.orrery) {  // from the ecliptic's north, a little to the side
+    const pole = new THREE.Vector3(0, -Math.sin(OBLIQUITY), Math.cos(OBLIQUITY));
+    cam.up.copy(pole);
+    MV.makeControls();
+    const distance = d.orrery.extent / Math.tan(cam.fov * Math.PI / 360) * 1.1;
+    cam.position.copy(pole.clone().multiplyScalar(0.85).add(new THREE.Vector3(0, -0.5, 0)).normalize())
+      .multiplyScalar(distance);
+    MV.controls.target.set(0, 0, 0);
+    MV.controls.update();
+    MV.controls.minDistance = 1e5;
+    MV.controls.maxDistance = distance * 20;
+    MV.controls.enabled = true;
   } else if (v.mode === 'instrument') {
     if (MV.controls) MV.controls.enabled = false;
     const item = v.item !== undefined ? d.crafts[v.craft].equipment[v.item] : null;
     if (item && item.fov) cam.fov = Math.min(150, Math.max(1, item.fov));
     else cam.fov = 60;
   }
-  cam.near = 1e-6;
-  cam.far = 1e9;
+  cam.near = v.mode === 'orrery' ? 1 : 1e-6;
+  cam.far = v.mode === 'orrery' ? 1e11 : 1e9;
   cam.updateProjectionMatrix();
   MV.dirty = true;
 };
@@ -1070,8 +1142,10 @@ MV.update = function () {
   if (!d) return;
   const f = MV.frame, v = MV.view, st = MV.style, t = MV.toggles;
   const focus = (v.mode === 'follow' || v.mode === 'instrument') ? d.crafts[v.craft] : null;
-  const o = focus ? focus.pos[f] : [0, 0, 0];
+  const helio = v.mode === 'orrery' && d.orrery ? d.orrery.body[Math.min(f, d.orrery.body.length - 1)] : null;
+  const o = focus ? focus.pos[f] : helio ? [-helio[0], -helio[1], -helio[2]] : [0, 0, 0];
   MV.origin = o;
+  const orrery = MV.updateOrrery(f);
   const rotation = MV.rotation();
   MV.earthGroup.position.set(-o[0], -o[1], -o[2]);
   MV.earthGroup.rotation.set(0, 0, rotation);
@@ -1089,6 +1163,7 @@ MV.update = function () {
     const p = c.data.pos[f], k = MV.scaleFor(c.data), dcm = MV.dcm(c.data);
     c.group.position.set(p[0] - o[0], p[1] - o[1], p[2] - o[2]);
     c.group.scale.setScalar(k);
+    c.group.visible = !orrery;  // Sun-centred: the label marks the spacecraft
     const m = new THREE.Matrix4().set(dcm[0], dcm[3], dcm[6], 0, dcm[1], dcm[4], dcm[7], 0, dcm[2], dcm[5], dcm[8], 0,
                                       0, 0, 0, 1);
     c.body.quaternion.setFromRotationMatrix(m);
@@ -1173,7 +1248,7 @@ MV.update = function () {
   MV.sunLight.position.copy(light);
   MV.sunLight.target.position.set(0, 0, 0);
   if (MV.atmosphere) MV.placeAtmosphere(light);
-  MV.sun.visible = sun !== null && Boolean(st);
+  MV.sun.visible = sun !== null && Boolean(st) && !orrery;  // Sun-centred: its marker at the origin
   if (sun) {
     MV.sun.position.copy(cam.position).addScaledVector(sun, 1e7);
     const px = st ? st.sun_px : 0, h = MV.canvas().clientHeight || window.innerHeight;
@@ -1238,6 +1313,8 @@ MV.updateLabels = function () {
     let show = station ? MV.toggles.stations : MV.toggles.labels;
     const v = MV.view;
     if (label.kind === 'craft' && (v.mode === 'follow' || v.mode === 'instrument') && v.craft === label.craft) show = false;
+    if ((label.kind === 'planet') !== (v.mode === 'orrery') && (label.kind === 'planet' || station ||
+                                                                 label.kind === 'moon')) show = false;
     let p = null;
     if (show) {
       p = new THREE.Vector3().fromArray(label.where());
@@ -1407,6 +1484,7 @@ MV.state = function () {
     const x = new THREE.Vector3(1, 0, 0).applyQuaternion(c.body.quaternion);
     return {world: world.toArray(), scale: c.group.scale.x, axes: c.axes[0].visible, xAxis: x.toArray(),
             path: c.path.visible, trail: c.trail.visible, headings: c.nadirArrow.visible,
+            visible: c.group.visible,
             ghost: c.ghost ? c.ghost.visible : null,
             ghostX: c.ghost ? new THREE.Vector3(1, 0, 0).applyQuaternion(c.ghost.quaternion).toArray() : null,
             estimatedSun: c.estimatedSun ? c.estimatedSun.visible : null,
@@ -1434,6 +1512,7 @@ MV.state = function () {
               opacity: r.line.material.opacity, colour: '#' + r.line.material.color.getHexString(THREE.SRGBColorSpace)};
     }),
     labels: MV.labels.filter(function (l) { return l.shown; }).map(function (l) { return l.text; }),
+    orrery: MV.orrery ? {visible: MV.orrery.group.visible, cameraDistance: MV.camera.position.length()} : null,
     hud: document.getElementById('hud-time').textContent + document.getElementById('hud-craft').textContent,
     styleMode: MV.style ? MV.style.mode : null, webgl: MV.webgl,
     clear: '#' + (MV.renderer ? MV.renderer.getClearColor(new THREE.Color())

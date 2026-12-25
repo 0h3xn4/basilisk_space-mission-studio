@@ -189,7 +189,11 @@ def scene_payload(scene: scene3d.Scene) -> dict:
         "stations": [{"name": name, "p": _rows(point, 4), "min_el": minimum,
                       "visible": scene.station_visible[n].astype(int).tolist()}
                      for n, ((name, point), minimum) in enumerate(zip(scene.stations, scene.station_min_elevation_deg))],
-        "extent": scene.extent_km, "orbit_fraction": _ORBIT_CRAFT_FRACTION}
+        "extent": scene.extent_km, "orbit_fraction": _ORBIT_CRAFT_FRACTION,
+        "orrery": None if scene.body_helio_km is None else {
+            "body": _rows(scene.body_helio_km, 0), "extent": scene.orrery_extent_km,
+            "planets": [{"name": name.title(), "pos": _rows(scene.planets_km[name], 0),
+                         "orbit": _rows(scene.planet_orbits_km[name], 0)} for name in scene.planets_km]}}
 
 
 def frames_payload(scene: scene3d.Scene, start: int, stop: int) -> dict:
@@ -237,6 +241,8 @@ def views(scene: scene3d.Scene) -> list[tuple[str, dict]]:
     found += [(f"Follow {craft.name}", {"mode": "follow", "craft": n}) for n, craft in enumerate(scene.crafts)]
     if scene.body_rotation_rad is not None:
         found.append(("Earth-fixed", {"mode": "earth"}))
+    if scene.body_helio_km is not None:
+        found.append(("Sun-centred (planets)", {"mode": "orrery"}))
     for n, craft in enumerate(scene.crafts):
         found += [(f"From {craft.name} along {name}_B", {"mode": "instrument", "craft": n, "axis": list(axis)})
                   for name, axis in _AXES]

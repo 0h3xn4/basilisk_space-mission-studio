@@ -26,6 +26,7 @@ nothing and sends nothing.
    | **Whole orbit** | The full orbit. The spacecraft are drawn larger than they are; the note tells by how much |
    | **Follow** (a spacecraft) | Around the spacecraft, at its true size |
    | **Earth-fixed** | Turns with the Earth |
+   | **Sun-centred (planets)** | The Sun, the planets from Mercury to Jupiter with their orbits, and the run at its central body. The positions come from published mean orbits, good to a fraction of a degree from 1800 to 2050 |
    | **From** (a spacecraft) | Along a body axis or an instrument, with its field of view |
 
 6. To turn the view, drag. To zoom, scroll. To pan, drag with the right

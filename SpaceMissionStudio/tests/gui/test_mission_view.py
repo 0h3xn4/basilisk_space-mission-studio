@@ -652,3 +652,27 @@ def test_the_snapshot_arguments_are_checked():
     for bad in ("-1", "nan", "soon"):
         with pytest.raises(argparse.ArgumentTypeError):
             _seconds_arg(bad)
+
+
+def test_the_sun_centred_camera_shows_the_planets(shown, qtbot):
+    """42 review I42-21: the Sun-centred camera draws the planets' orbits
+    and names, the run's spacecraft by its label at the Earth, and hides the
+    stations; Whole orbit hides the planets again."""
+    from spacemissionstudio.engine import orrery
+
+    view, _cursor = shown
+    texts = [view.view_combo.itemText(k) for k in range(view.view_combo.count())]
+    assert "Sun-centred (planets)" in texts
+    earth = view.scene.body_helio_km[0]
+    assert 0.98 * orrery.AU_KM < np.linalg.norm(earth) < 1.02 * orrery.AU_KM
+    view.view_combo.setCurrentIndex(texts.index("Sun-centred (planets)"))
+    qtbot.waitUntil(lambda: _state(qtbot, view)["view"].get("mode") == "orrery", timeout=10000)
+    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.dirty") is False, timeout=10000)
+    state = _state(qtbot, view)
+    assert state["orrery"]["visible"] is True
+    assert state["orrery"]["cameraDistance"] > orrery.AU_KM
+    assert {"Mercury", "Venus", "Earth", "Mars"} <= set(state["labels"])
+    assert state["crafts"][0]["visible"] is False
+    view.view_combo.setCurrentIndex(0)
+    qtbot.waitUntil(lambda: _state(qtbot, view)["orrery"]["visible"] is False, timeout=10000)
+    assert "Mars" not in _state(qtbot, view)["labels"]
