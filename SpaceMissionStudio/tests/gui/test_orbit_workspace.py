@@ -130,11 +130,12 @@ def test_a_state_gives_its_osculating_elements_and_periods_read_in_their_unit():
 
 # -- the area -------------------------------------------------------------------------------------------------------
 
-def test_the_orbit_area_sits_after_budgets_with_ctrl_shift_2_and_its_two_pages(window, qtbot):
+def test_the_orbit_area_sits_after_budgets_with_ctrl_shift_2_and_its_pages(window, qtbot):
     """Orbit is on the rail after Spacecraft model and before Thermal, reached with Ctrl+Shift+2 and
     Go › Go to Orbit and lifetime; empty while no scenario is open; its
-    list is Overview, then Constellations and formations, named in the
-    breadcrumbs."""
+    list is Overview, Orbit, Constellations and formations, Orbit control
+    and propulsion, Lifetime and disposal, Delta-V and propellant and
+    Results (with its Plots and Events), named in the breadcrumbs."""
     from PySide6.QtCore import Qt
 
     from spacemissionstudio.gui.orbit_workspace import PAGES
@@ -170,6 +171,8 @@ def test_the_orbit_area_sits_after_budgets_with_ctrl_shift_2_and_its_two_pages(w
     assert _cells(table)[0][:6] == ["leo-01-01", "Classical elements", "7,078.1", "0.0000", "53.00", "98.8 min"]
     tree.setCurrentItem(window.orbit_workspace.generators_item)
     assert window.top_bar.breadcrumb_label.text() == "Orbit and lifetime › Constellations and formations"
+    results = window.orbit_workspace.results_item
+    assert [results.child(i).text(0) for i in range(results.childCount())] == ["Plots", "Events"]
 
 
 def test_the_overview_fills_when_shown_and_follows_the_scenario(window, qtbot):
@@ -194,10 +197,11 @@ def test_the_overview_fills_when_shown_and_follows_the_scenario(window, qtbot):
 
 
 def test_the_overview_buttons_open_the_orbit_the_estimates_and_monte_carlo(window, qtbot):
-    """Edit orbit shows the spacecraft's orbit section in the Scenario area;
-    Open End of Life and Open propellant budget show those pages for the
-    spacecraft picked; Open Monte Carlo the scenario's Monte Carlo page.
-    Without a spacecraft the per-spacecraft buttons are off and say why."""
+    """Edit orbit shows the spacecraft's orbit section under Orbit › Orbit
+    (O-3); Open lifetime and Open propellant budget show those pages, here
+    since O-2, for the spacecraft picked; Open Monte Carlo the scenario's
+    Monte Carlo page. Without a spacecraft the per-spacecraft buttons are
+    off and say why."""
     from spacemissionstudio.gui.orbit_workspace import OrbitOverviewPage
 
     window.resize(1440, 900)  # [px]
@@ -211,19 +215,21 @@ def test_the_overview_buttons_open_the_orbit_the_estimates_and_monte_carlo(windo
     assert page.lifetime_button.isEnabled() and "state-sat" in page.lifetime_button.toolTip()
 
     page.open_button.click()
-    assert window.shell.current_area() == "scenario"
-    item = window.scenario_editor.page_tree.tree.currentItem()
-    assert item.text(0).startswith("Orbit") and item.parent().text(0) == "state-sat"
+    workspace = window.orbit_workspace
+    assert window.shell.current_area() == "orbit" and workspace.current_page() is workspace.orbit_page
+    qtbot.waitUntil(lambda: workspace.orbit_page.form() is not None)
+    assert workspace.orbit_page.picked() == "state-sat"
+    assert workspace.orbit_page.form() is window.scenario_editor.section_form("state-sat", "Orbit")
 
-    window.shell.show_area("orbit")
+    window.orbit_workspace.tree.setCurrentItem(window.orbit_workspace.overview_item)
     page.lifetime_button.click()
-    assert window.current_view() is window.lifetime_widget
+    assert window.shell.current_area() == "orbit" and window.current_view() is window.lifetime_widget
     assert window.lifetime_widget.spacecraft_combo.currentText() == "state-sat"
 
-    window.shell.show_area("orbit")
+    window.orbit_workspace.tree.setCurrentItem(window.orbit_workspace.overview_item)
     page.pick("elements-sat")
     page.delta_v_button.click()
-    assert window.current_view() is window.budget_widget
+    assert window.shell.current_area() == "orbit" and window.current_view() is window.budget_widget
     assert window.budget_widget.spacecraft_combo.currentText() == "elements-sat"
 
     window.shell.show_area("orbit")
@@ -334,3 +340,134 @@ def test_the_orbit_list_has_the_scenario_trees_rows_and_edge(window, qtbot):
     listed = window.orbit_workspace.tree
     qtbot.waitUntil(lambda: listed.visualItemRect(listed.topLevelItem(0)).height() == height)
     assert listed.mapTo(window, listed.rect().topLeft()) == left
+
+
+# -- the moved pages (O-2) ------------------------------------------------------------------------------------------
+
+def test_lifetime_and_propellant_moved_here_from_run_and_budgets(window, qtbot):
+    """Run › End of Life and Budgets › Propellant are Orbit › Lifetime and
+    disposal and Orbit › Delta-V and propellant now: the same pages, gone
+    from Run and Budgets; Analyses › End of Life and Analyses › Budget and
+    the palette go there."""
+    workspace = window.orbit_workspace
+    assert window.open_path(_TEMPLATES / "01_two_body_circular_orbit.json")
+    assert workspace.page_of(workspace.lifetime_item) is window.lifetime_scroll
+    assert workspace.page_of(workspace.propellant_item) is window.budget_scroll
+    run_tabs = [window.run_views.tabText(i) for i in range(window.run_views.count())]
+    assert "End of Life" not in run_tabs
+    assert "Propellant" not in [window.budgets_views.tabText(i) for i in range(window.budgets_views.count())]
+    for command_id, page, crumb in (("analyses.end_of_life", window.lifetime_widget, "Lifetime and disposal"),
+                                    ("analyses.budget", window.budget_widget, "Delta-V and propellant")):
+        assert window.commands[command_id].area == "orbit"
+        window.shell.show_area("home")
+        window.commands.action(command_id).trigger()
+        assert window.shell.current_area() == "orbit" and window.current_view() is page
+        assert window.top_bar.breadcrumb_label.text() == f"Orbit and lifetime › {crumb}"
+    labels = {entry.label for entry in window.palette_entries()}
+    assert {"Go to > Orbit > Lifetime and disposal", "Go to > Orbit > Delta-V and propellant"} <= labels
+    assert not any(label.startswith("Go to > Run > End of Life") for label in labels)
+
+
+# -- the borrowed sections (O-3) ------------------------------------------------------------------------------------
+
+def test_the_orbit_sections_are_the_scenario_forms_own_and_go_back(window, qtbot):
+    """Orbit › Orbit and Orbit control and propulsion show the picked
+    spacecraft's form sections of those titles, borrowed: an edit here is
+    an edit of the scenario (Undo takes it back), picking another
+    spacecraft on one page picks it on the other, and the sections go back
+    to their form when another area shows."""
+    window.resize(1440, 900)  # [px]
+    window.show()
+    qtbot.waitExposed(window)
+    assert window.open_path(_TEMPLATES / "04_walker_constellation.json")
+    workspace = window.orbit_workspace
+    window.shell.show_area("orbit")
+    workspace.tree.setCurrentItem(workspace.orbit_item)
+    orbit_page, control_page = workspace.orbit_page, workspace.control_page
+    qtbot.waitUntil(lambda: orbit_page.form() is not None)
+    form = orbit_page.form()
+    assert orbit_page.picked() == "leo-01-01"
+    assert form is window.scenario_editor.section_form("leo-01-01", "Orbit")
+    section = orbit_page.share().widget
+    assert orbit_page.holder.indexOf(section) >= 0 and form.tabs.indexOf(section) < 0
+
+    control_page.pick("leo-01-02")
+    assert orbit_page.picked() == "leo-01-02"
+    workspace.tree.setCurrentItem(workspace.control_item)
+    qtbot.waitUntil(lambda: control_page.form() is not None)
+    assert control_page.form() is window.scenario_editor.section_form("leo-01-02", "Orbit control and propulsion")
+    assert orbit_page.form() is None  # the other spacecraft's section went back to its own form
+
+    workspace.tree.setCurrentItem(workspace.orbit_item)
+    qtbot.waitUntil(lambda: orbit_page.form() is not None)
+    form = orbit_page.form()
+    window.shell.show_area("scenario")
+    assert form.tabs.indexOf(orbit_page.share().widget) >= 0  # back in its form for the Scenario Editor
+
+
+def test_an_edit_in_a_borrowed_section_is_a_scenario_edit(window, qtbot):
+    """The section is the scenario form's own: a value typed here reaches
+    the scenario, and Undo brings the old value back (into a new form, which
+    the page shows again)."""
+    from spacemissionstudio.gui.orbit_workspace import ORBIT_PAGE
+
+    window.resize(1440, 900)  # [px]
+    window.show()
+    qtbot.waitExposed(window)
+    assert window.open_path(_TEMPLATES / "01_two_body_circular_orbit.json")
+    workspace = window.orbit_workspace
+    window.shell.show_area("orbit")
+    workspace.show_orbit()
+    qtbot.waitUntil(lambda: workspace.orbit_page.form() is not None)
+    form = workspace.orbit_page.form()
+    widget = form.field_widget("orbit.semi_major_axis_km")
+    assert widget is not None and workspace.orbit_page.isAncestorOf(widget)
+    before = window.scenario_editor.to_scenario().spacecraft[0].orbit.semi_major_axis_km
+    widget.setValue(before + 100.0)
+    widget.editingFinished.emit()
+    qtbot.waitUntil(lambda: window.scenario_editor.to_scenario().spacecraft[0].orbit.semi_major_axis_km
+                    == pytest.approx(before + 100.0))
+    undo = window.commands["edit.undo"].action
+    qtbot.waitUntil(undo.isEnabled, timeout=5000)
+    qtbot.wait(800)  # [ms] the edit settled into one undo step
+    undo.trigger()
+    qtbot.waitUntil(lambda: window.scenario_editor.to_scenario().spacecraft[0].orbit.semi_major_axis_km
+                    == pytest.approx(before))
+    qtbot.waitUntil(lambda: workspace.orbit_page.form() is not None)
+    assert workspace.orbit_page.section == ORBIT_PAGE
+    assert workspace.orbit_page.isAncestorOf(workspace.orbit_page.form().field_widget("orbit.semi_major_axis_km"))
+
+
+# -- the Results page (O-4) -----------------------------------------------------------------------------------------
+
+def test_the_results_page_shows_the_plots_view_with_the_orbit_groups_and_the_events(window, qtbot):
+    """Orbit › Results › Plots is the Results Plots view, moved in, with
+    its catalog on the Orbit and Propellant groups; back in Results it has
+    every group again. Events is a Timeline of the eclipses, burns and
+    thruster firings of the run shown. Open 3D View goes to Results."""
+    from spacemissionstudio.engine import events as event_model
+
+    window.resize(1440, 900)  # [px]
+    window.show()
+    qtbot.waitExposed(window)
+    assert window.open_path(_TEMPLATES / "01_two_body_circular_orbit.json")
+    workspace = window.orbit_workspace
+    page = workspace.results_page
+    view = window.results_widget
+    window.shell.show_area("orbit")
+    workspace.tree.setCurrentItem(workspace.node_of(page, "Plots"))
+    qtbot.waitUntil(lambda: page.plots_page.holds(view))
+    assert view.catalog.groups() == ("Orbit", "Propellant")
+    window.shell.show_area("results")
+    window.show_view(view)
+    assert view.catalog.groups() is None
+    assert window.shell.current_area() == "results" and window.results_views.currentWidget() is view
+
+    window.shell.show_area("orbit")
+    workspace.tree.setCurrentItem(workspace.node_of(page, "Events"))
+    events = page.events_page
+    qtbot.waitUntil(lambda: events.timeline is not None)
+    assert set(events.timeline.kinds) == {event_model.ECLIPSE, event_model.BURN, event_model.THRUSTER}
+    assert not workspace.relative_motion_button.isEnabled()  # one spacecraft, no run: no Relative Motion
+    page.links.itemAt(page.links.count() - 1).widget().click()  # Open 3D View
+    assert window.shell.current_area() == "results" and window.current_view() is window.mission_view_widget

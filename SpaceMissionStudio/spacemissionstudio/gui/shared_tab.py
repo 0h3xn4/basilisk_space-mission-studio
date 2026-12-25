@@ -110,6 +110,17 @@ class SharedTab(QObject):
             # Weakly: a tab widget deleted before its stand-in sends it (K-44).
             connect_while_alive(tabs.currentChanged, stand_in.on_current_changed, sender=tabs)
 
+    def add_place(self, tabs: QTabWidget, index: int) -> None:
+        """One more place for the view: a stand-in in ``tabs`` at
+        ``index`` (a workspace built after the sharing began)."""
+        if id(tabs) in self._stand_ins:
+            return
+        stand_in = _StandIn(self)
+        self._stand_ins[id(tabs)] = stand_in
+        self._places.append(tabs)
+        tabs.insertTab(index, stand_in, self.title)
+        connect_while_alive(tabs.currentChanged, stand_in.on_current_changed, sender=tabs)
+
     def stand_in(self, tabs: QTabWidget) -> QWidget:
         """The stand-in that ``tabs`` shows while the view is elsewhere."""
         return self._stand_ins[id(tabs)]

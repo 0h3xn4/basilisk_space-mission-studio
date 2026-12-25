@@ -183,7 +183,7 @@ from PySide6.QtWidgets import (
 
 from .. import output_provenance, temp_folders
 from ..engine import events as event_model
-from ..engine import orbit_number, time_system
+from ..engine import orbit_number, plot_frames, time_system
 from ..engine.findings import explanation_lines
 from ..engine.scenario_explainer import value_mark_lines
 from ..engine.results import ResultSet, TimeSeries, output_path
@@ -531,6 +531,9 @@ def _empty_state_html() -> str:
 ELAPSED_AXIS_TITLE = "Elapsed time since t0, TDB [h]"
 ELAPSED_AXIS_TITLE_RECORDED = "Elapsed time since t0, TDB [s]"  # Plot units: as recorded (gui.units.plot_units)
 _X_AXES = (("elapsed", "Elapsed time"), ("epoch", "Epoch (UTC)"), ("orbit", "Orbit number"))
+# The frame a plot shows a state vector in (engine.plot_frames.in_plot_frame, slice TR-R4-19); display only.
+_PLOT_FRAMES = (("recorded", "As recorded"), ("ecef", "Earth-fixed (ECEF)"), ("rtn", "Orbit frame (RTN)"))
+_FRAME_CACHE_SIZE = 64  # framed series kept, so a redraw does not compute them again
 _EVENT_LABELS = {event_model.ECLIPSE: "Eclipses", event_model.ACCESS: "Passes", event_model.BURN: "Burns",
                  event_model.THRUSTER: "Thruster firings", event_model.MODE: "Modes",
                  event_model.DOWNLINK: "Downlinks"}
@@ -709,6 +712,20 @@ class ResultsWidget(QWidget):
         self.x_axis_combo.setAccessibleName("X-axis")
         self.x_axis_combo.currentIndexChanged.connect(self._redraw)
         top_row.addWidget(self.x_axis_combo)
+        top_row.addWidget(QLabel("Frame:"))
+        self.frame_combo = ComboBox()
+        for data, text in _PLOT_FRAMES:
+            self.frame_combo.addItem(text, data)
+        self.frame_combo.setToolTip(
+            "Applies to every plot of a position, velocity or burn delta-V. \"Earth-fixed (ECEF)\" turns it into "
+            "the frame the run uses for the Earth (ITRF93, or IAU_EARTH without the IERS files); a velocity is "
+            "then relative to the turning Earth. \"Orbit frame (RTN)\" gives its radial, along-track and normal "
+            "components on the spacecraft's own orbit. For the plots only: exports stay as recorded (EME2000). "
+            "A plot the frame does not apply to stays as recorded.")
+        self.frame_combo.setAccessibleName("Plot frame")
+        self.frame_combo.currentIndexChanged.connect(self._redraw)
+        top_row.addWidget(self.frame_combo)
+        self._frame_cache: dict = {}  # (name, frame, epoch, id(result)) -> (result, framed TimeSeries or None)
         top_row = group()
         self.events_label = QLabel("Events:")
         top_row.addWidget(self.events_label)
@@ -1447,7 +1464,8 @@ class ResultsWidget(QWidget):
                 **(dict(opacity=0.45, legendgroup="runs", showlegend=i == 0,
                         hovertemplate=f"Run {str(column)[4:]}: %{{y:.4g}}<extra></extra>") if ensemble else {}),
             ))
-        traces += self._comparison_traces(name, display, angle_unwrapped)
+        # A plot in another frame: the compared run's copy is computed from its recorded series too.
+        traces += self._comparison_traces(plot_frames.recorded_name(name), display, angle_unwrapped, shown_name=name)
 
         axis_common = pt.axis(TOKENS)
         y_title = units.axis_title(display.y_label, display.unit)  # "Inclination [°]" (UI audit B10)
@@ -1554,8 +1572,35 @@ class ResultsWidget(QWidget):
         wait_for_pandas()  # plotly reads pandas; a batch's worker may be importing it (SRelD K-44)
         if name == ACCESS_TIMELINE:
             return self._build_access_timeline_figure()
-        series = self._result.series.get(name) if self._result is not None else None
-        return self._build_figure(name, series) if series is not None else None
+        shown_name, series = self._in_frame(self._result, name, self._epoch_utc)
+        return self._build_figure(shown_name, series) if series is not None else None
+
+    def plot_frame(self) -> str:
+        """The frame chosen for the plots: "recorded", "ecef" or "rtn"."""
+        return self.frame_combo.currentData() or "recorded"
+
+    def _in_frame(self, result: ResultSet | None, name: str, epoch_utc: str | None):
+        """``(name shown, series)``: series ``name`` of ``result`` in the
+        chosen plot frame (``engine.plot_frames.in_plot_frame``), or as recorded
+        when that frame does not apply to it; ``(name, None)`` without it."""
+        series = result.series.get(name) if result is not None else None
+        frame = self.plot_frame()
+        if series is None or frame == "recorded" or plot_frames.plot_frame_name(name, frame) is None:
+            return name, series
+        key = (name, frame, epoch_utc, id(result))
+        cached = self._frame_cache.get(key)
+        if cached is None or cached[0] is not result:
+            provenance = result.provenance
+            central = provenance.central_body if provenance is not None and provenance.central_body else "earth"
+            try:
+                framed = plot_frames.in_plot_frame(result.series, name, frame, epoch_utc=epoch_utc, central_body=central)
+            except ValueError:  # an epoch the time scales cannot read: shown as recorded
+                framed = None
+            if len(self._frame_cache) >= _FRAME_CACHE_SIZE:
+                self._frame_cache.clear()
+            cached = self._frame_cache[key] = (result, framed)
+        framed = cached[1]
+        return (name, series) if framed is None else (framed.name, framed)
 
     def _figure_key(self) -> tuple:
         """What a figure shows besides its series: a figure built with
@@ -1565,7 +1610,7 @@ class ResultsWidget(QWidget):
         return (mode, self._epoch_utc, self._compact(), self._orbit_reference()[0] if mode == "orbit" else None,
                 frozenset(self._hidden_kinds), None if other is None else other.number,
                 None if self._current_run is None else self._current_run.number, self._theme_generation,
-                units.plot_units())
+                units.plot_units(), self.plot_frame())
 
     def _cached_plot(self, name: str) -> go.Figure | None:
         """``name``'s figure: the one built before when nothing it shows has
@@ -1854,13 +1899,18 @@ class ResultsWidget(QWidget):
         self.input_differences_window = dialog
         show_window(dialog)
 
-    def _comparison_traces(self, name: str, display, angle_unwrapped: bool = False) -> list:
+    def _comparison_traces(self, name: str, display, angle_unwrapped: bool = False,
+                           shown_name: str | None = None) -> list:
         """The compared run's copy of ``name``, dashed, in the same colours.
         A wrapping angle is unwrapped where it can be when the shown run's
-        is (``angle_unwrapped``), so both lines read on one axis."""
+        is (``angle_unwrapped``), so both lines read on one axis. A plot in
+        another frame (``shown_name``) shows the compared run's copy in that
+        frame too, or none when it cannot be computed for it."""
         other = self.comparison_run()
-        series = other.result.series.get(name) if other is not None else None
-        if series is None or series.data.shape[0] == 0:
+        if other is None:
+            return []
+        other_name, series = self._in_frame(other.result, name, other.epoch_utc or None)
+        if series is None or series.data.shape[0] == 0 or other_name != (shown_name or name):
             return []
         if self._x_mode() == "epoch" and not other.epoch_utc:
             return []
@@ -2131,8 +2181,8 @@ class ResultsWidget(QWidget):
             return None
         name = self._shown[self._focused]
         series = self._result.series.get(name)
-        if series is None:
-            return None
+        if series is None or self._in_frame(self._result, name, self._epoch_utc)[0] != name:
+            return None  # none for a plot in another frame: its values are computed for the plot only
         row = self.readout.table.currentRow()
         point = self._readout_points[row] if 0 <= row < len(self._readout_points) else None
         column = point[1] if point is not None and point[0] == name else 0
@@ -2189,8 +2239,8 @@ class ResultsWidget(QWidget):
         if reference is not None:
             heading += f" · orbit {float(np.interp(time_s, reference[0], reference[1])):.3f} of {spacecraft}"
         blocks, points = [], []
-        for name in self._shown:
-            series = self._result.series.get(name)
+        for recorded_name in self._shown:
+            name, series = self._in_frame(self._result, recorded_name, self._epoch_utc)
             if series is None:
                 continue
             display = _shown(name, series)
@@ -2201,9 +2251,13 @@ class ResultsWidget(QWidget):
                                                            wraps=display.wrap_period is not None),
                       units.plot_unit(display.unit))
                      for i, column in enumerate(series.columns)]
-            blocks.append((self._chip_label(name), lines))
+            blocks.append((self._chip_label(recorded_name) + ("" if name == recorded_name else
+                                                              f", {self.frame_combo.currentText()}"), lines))
             data = np.asarray(series.data, dtype=float).reshape(len(series.time_s), -1)
             points.append(None)
+            if name != recorded_name:  # computed for the plot: no trace of its own (Why this value? is off)
+                points += [None] * len(series.columns)
+                continue
             points += [(name, i, display.wrap_period is not None or _is_stepped(data[:, i]))
                        for i in range(len(series.columns))]
         self._readout_points = points
@@ -2477,6 +2531,12 @@ class ResultsWidget(QWidget):
         # 2026-12 HF-15): a plot's data sent alone is read the same way.
         series = [(name, result.series[name], result.csv_comments(name)) for name in self._shown
                   if result is not None and name in result.series]
+        # A plot shown in another frame also writes what it shows, saying so (slice TR-R4-19).
+        for name, _one, comments in list(series):
+            shown_name, framed = self._in_frame(result, name, self._epoch_utc)
+            if shown_name != name:
+                series.append((shown_name, framed, plot_frames.plot_frame_comments(comments, name, shown_name,
+                                                                              self.plot_frame())))
         provenance = result.provenance if result is not None else None
         record = result.provenance_record() if result is not None else {}
         matches_editor = result.scenario_matches_editor if result is not None else None

@@ -35,6 +35,28 @@ and opt-in: a scenario without them builds the same modules as before.
 - Checked with `tests/test_sensor_models.py`, `tests/test_golden_outputs.py`
   and the full suite.
 
+## 2026-12-20: rkf45 takes the eclipse and the air density at mid-step (decision MSE-4)
+
+**rkf45 runs with an eclipse or drag change slightly; no template uses
+rkf45, so no example result and no golden output moves.** Three models
+now read the state moved half a step on, as for rkf78 (entry below):
+the eclipse, the geodetic proxy and the wind. The
+sunlight, density and power series are stamped half a step before their
+step.
+
+- **Values.** The test orbit is a 700 km Sun-synchronous orbit with
+  degree-8 gravity, drag, SRP, the Sun and the Moon. Largest position
+  difference in ten days from dp87 at 10 s: at a 10 s step 54.8 m before, 1.2 m after; at 30 s
+  117.9 m before, 286.2 m after; at 60 s 32.8 m before, 304.6 m after.
+- **Why 30 s and 60 s rise.** That is rkf45's own error at the relative
+  tolerance of 1e-10. At 1e-13 it was 0.7 m at 30 s and 4.2 m at 60 s.
+  The half-step lag pulled the other way and hid part of it.
+- **Checked by** `tests/test_prince_dormand.py`: rkf45 at 10 s is
+  within 0.5 m over two days (0.06 m; 2.2 m before).
+- **Also** the dp87 step warning and the integrator tooltip are
+  current: 380 m at 300 s for dp87, 8.6 m at 60 s for rkf78.
+  They still had the figures from before the rkf78 fix (479 m and 3.5 km).
+
 ## 2026-12-20: rkf78 takes the eclipse and the air density at mid-step (decisions MSE-1, MSE-2)
 
 **Every rkf78 template with an eclipse or drag changes slightly; rkf45,
