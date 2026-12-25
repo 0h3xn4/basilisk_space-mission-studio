@@ -2069,12 +2069,25 @@ def _shadow_copy(writer: _Writer, model: Model, task: Task) -> None:
     writer.emit(f"sim.AddModelToTask({_text(task.name)}, {name}, {model.priority})")
 
 
+_OPNAV_RECORDERS = {"NavTransMsgRecorder": "navRecorder", "OpNavFilterMsgRecorder": "filterRecorder",
+                    "OpNavMsgRecorder": "opNavRecorder"}
+
+
 def _made_by_optical_navigation(writer: _Writer, model: Model) -> dict[str, str]:
     """The converter, the filter and the three recorders that
-    ``optical_navigation.build_optical_navigation`` makes with the camera."""
+    ``optical_navigation.build_optical_navigation`` makes with the camera.
+    The recorders are found by their class in the camera's task: their
+    tag ("Rec:NavTransMsg" with GCC) comes from the compiler's type name,
+    which differs on Windows."""
     prefix = model.tag.removesuffix("OpNavCamera")
-    return {f"{prefix}PixelLineConverter": "converter", f"{prefix}RelativeODuKF": "filter",
-            "Rec:NavTransMsg": "navRecorder", "Rec:OpNavFilterMsg": "filterRecorder", "Rec:OpNavMsg": "opNavRecorder"}
+    made = {f"{prefix}PixelLineConverter": "converter", f"{prefix}RelativeODuKF": "filter"}
+    task = next((task for process in writer.processes for task in process.tasks
+                 if any(item.tag == model.tag for item in task.models)), None)
+    for item in task.models if task is not None else ():
+        member = _OPNAV_RECORDERS.get(item.class_name)
+        if member is not None and not item.source:
+            made.setdefault(item.key, member)
+    return made
 
 
 def _optical_navigation(writer: _Writer, model: Model, task: Task) -> None:
@@ -2419,7 +2432,7 @@ def _compiled(module) -> bool:
     """A compiled Basilisk module (not a recorder, not a Python module)."""
     kind = type(module).__module__
     return (hasattr(module, "ModelTag") and kind.startswith("Basilisk.") and not kind.startswith("Basilisk.architecture")
-            and not str(module.ModelTag).startswith("Rec:"))
+            and not type(module).__name__.endswith("Recorder"))  # a recorder's tag differs by compiler
 
 
 def _message_type(message) -> str:

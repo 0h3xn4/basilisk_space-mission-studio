@@ -789,6 +789,29 @@ def test_the_record_function_samples_as_the_app_records():
         assert len(recorder.times()) == samples, interval_s
 
 
+def test_the_optical_navigation_recorders_match_whatever_their_tags(monkeypatch):
+    """A recorder's tag comes from the compiler's type name ("Rec:NavTransMsg"
+    with GCC, another name with MSVC): with other tags on the optical
+    navigation's recorders, the calls still name and match all three (the
+    Windows failure of template 30)."""
+    from spacemissionstudio.engine import optical_navigation
+
+    build = optical_navigation.build_optical_navigation
+
+    def renamed(*args, **kwargs):
+        chain = build(*args, **kwargs)
+        for recorder in (chain.navRecorder, chain.filterRecorder, chain.opNavRecorder):
+            recorder.ModelTag = "Rec:struct " + type(recorder).__name__.removesuffix("Recorder") + "Payload"
+        return chain
+
+    monkeypatch.setattr(optical_navigation, "build_optical_navigation", renamed)
+    path = api.template("30_mars_optical_navigation")
+    text = se.export(load_scenario(path), path.parent, path.name)
+    report = _check(text, path.parent)
+    assert report.ok, report.differences
+    assert report.modules_not_shown == []
+
+
 @pytest.mark.parametrize("name, calls", [
     ("26_earth_observation_data_downlink", ["data_handling.build_data_handling(", "        record,"]),
     ("30_mars_optical_navigation", ["optical_navigation.build_optical_navigation(",
