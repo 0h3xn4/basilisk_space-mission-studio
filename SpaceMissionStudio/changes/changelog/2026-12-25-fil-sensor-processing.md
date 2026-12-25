@@ -15,3 +15,9 @@
   Basilisk's `Magnetometer` makes the readings. The cases TAM-01 to
   TAM-07 check the error, a tumble, saturation, a weak field, stopped
   readings and a flipped bit.
+- **Firmware in the loop: test the code that calibrates the IMU.** New
+  Firmware Test offers the IMU interface for a spacecraft with one IMU.
+  Your code turns the gyros' and accelerometers' raw counts into the
+  body rate and the acceleration. Basilisk's `imuSensor` makes the
+  readings. The cases IMU-01 to IMU-07 check the errors, a tumble,
+  saturation, stopped samples, a flipped bit and the IMU's own fault.

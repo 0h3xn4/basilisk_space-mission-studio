@@ -88,3 +88,24 @@
   and the step time. TAM-06 stops the readings and TAM-07 flips bit 30
   of a count. The error limit of 25 nT suits a 5 nT step and 1 nT of
   noise. **Why:** these show a missing calibration or a missing check.
+- **SN-16 The IMU interface, version 1, calibrates raw counts.** In:
+  each gyro's and accelerometer's signed count, the sample counter and
+  the IMU's own status word. Out: the body rate, the acceleration, the
+  validity and the status bits. The configuration holds the steps, the
+  biases, the rotation, the full scales and the stale steps. **Why:**
+  design section 15.1, P2e. A real IMU reports its own faults, and the
+  firmware must act on them.
+- **SN-17 Basilisk's `imuSensor` makes the reading.** It has the
+  scenario's noise and bias, the plant's biases on top and the plant's
+  ranges as its limits. The bench rounds its output to counts. Its
+  first sample after the reset reads 0, so the cases judge from the
+  second step on. **Why:** design section 15.1 names this module.
+- **SN-18 The velocity change of a step is that step's
+  acceleration.** The bench adds the acceleration of the step's own
+  time over the period. **Why:** `imuSensor` divides the change by the
+  period. The truth then matches at a change, not one step later.
+- **SN-19 The IMU's cases.** IMU-01 to IMU-05 check the rate and the
+  acceleration along each axis, a tumble under thrust, a saturated
+  gyro, stopped samples and the step time. IMU-06 flips bit 30 of a
+  gyro count, and IMU-07 sets bit 0 of the status word. **Why:** these
+  show a missing calibration or a missing check.

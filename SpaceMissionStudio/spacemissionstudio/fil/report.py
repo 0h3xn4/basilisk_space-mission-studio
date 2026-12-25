@@ -353,6 +353,12 @@ _SENSOR_PLOTS = {
                       ("field_error_nT", "ref_error_nT"), ()),
                      ("Field from the firmware, body frame", "T", ("field_B_T[0]", "field_B_T[1]", "field_B_T[2]"), ()),
                      ("Validity", "-", ("valid",), ())),
+    "imu": (("Rate: error of the firmware and of the exact calibration", "urad/s",
+             ("rate_error_urad_s", "ref_rate_error_urad_s"), ()),
+            ("Acceleration: error of the firmware and of the exact calibration", "mm/s^2",
+             ("accel_error_mm_s2", "ref_accel_error_mm_s2"), ()),
+            ("Body rate from the firmware", "rad/s", ("rate_B_rad_s[0]", "rate_B_rad_s[1]", "rate_B_rad_s[2]"), ()),
+            ("Validity", "-", ("valid",), ())),
 }
 _SENSOR_COMMON = (("Status bits", "-", ("status_flags",), ()), ("The program's step time", "us", ("step_time_us",), ()))
 _SPACECRAFT_PLOTS = (("Torque on the hub, x and y", "N*m", ("torque_Nm[0]", "torque_Nm[1]"), ()),

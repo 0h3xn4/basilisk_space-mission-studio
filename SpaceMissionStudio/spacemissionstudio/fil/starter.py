@@ -48,7 +48,8 @@ DEVICE_INTERFACES = (("reaction_wheel", 1, "Reaction wheel, version 1"),)
 GROUP_INTERFACES = {"magnetic_torque_rod": (("magnetorquer", 1, "Magnetorquer, version 1"),),
                     "thruster": (("thruster_valve", 1, "Thruster valves, version 1"),),
                     "coarse_sun_sensor": (("sun_sensor", 1, "Sun sensors, version 1"),),
-                    "magnetometer": (("magnetometer", 1, "Magnetometer, version 1"),)}
+                    "magnetometer": (("magnetometer", 1, "Magnetometer, version 1"),),
+                    "imu": (("imu", 1, "IMU, version 1"),)}
 
 
 @dataclass(frozen=True)

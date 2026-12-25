@@ -220,6 +220,38 @@ flip a bit of a count. Your code should set status bit 0 at full scale
 and bit 1 outside the band. Bit 2 means the sample counter did not move.
 A fault's `unit` is the axis, 0 to 2.
 
+## The IMU's interface
+
+A spacecraft with one IMU can test the code that calibrates its gyros
+and accelerometers. Your code gets the raw counts, the sample counter
+and the IMU's own status word. It returns the body rate and the
+acceleration in the body frame.
+
+| Inputs | Outputs |
+|---|---|
+| `time_ns`, `rate_counts[3]`, `accel_counts[3]` (signed) | `rate_B_rad_s[3]`, `accel_B_m_s2[3]` |
+| `sample_count`, `imu_status` | `valid`, `status_flags` |
+
+The configuration holds each converter's step per count and full
+scale, the biases in the platform frame and the rotation `dcm_BP`. It
+also says after how many steps without a new sample the data is stale.
+
+The bench samples the motion with Basilisk's `imuSensor`, with the
+scenario's noise and bias. It adds the plant's biases and turns the
+platform by the plant's mount. The IMU's first sample after the reset
+reads 0, so the cases judge from the second step on. Set the plant's
+`rate_lsb_rad_s`, `rate_range_rad_s`, `accel_lsb_m_s2` and
+`accel_range_m_s2`. The biases are `rate_bias_x_rad_s` to
+`accel_bias_z_m_s2`; the rest are the mount angles, `stale_steps` and
+`noise_scale`.
+
+The standard cases are IMU-01 to IMU-05. They check the rate and the
+acceleration along each axis, a tumble under thrust, a saturated gyro,
+stopped samples and the step time. IMU-06 flips a bit of a gyro count,
+and IMU-07 sets the IMU's own gyro fault bit. Your code should set status
+bit 0 at full scale, bit 1 for stale samples and bit 2 for the IMU's
+fault.
+
 ## The cases
 
 A project without cases of its own runs the standard bench cases RW-01

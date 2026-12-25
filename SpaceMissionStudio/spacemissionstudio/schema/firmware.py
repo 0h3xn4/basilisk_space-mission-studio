@@ -63,6 +63,7 @@ SUN_SENSOR = "sun_sensor"
 SUN_SENSORS_DEVICE = "sun_sensors"
 CELLS_MAX = 8  # [-] fil.interfaces.sun_sensor.CELLS_MAX
 MAGNETOMETER = "magnetometer"
+IMU = "imu"
 #: The truth a sensor case's profile sets, beside the interface's inputs
 #: (fil.sensor_bench): the body rate, the acceleration at B, the Sun's and
 #: the field's direction in the inertial frame, the light (1 lit, 0 in
@@ -136,7 +137,8 @@ BIT_FLIP_INPUTS = ("cmd_mode", "cmd_seq", "cmd_torque_Nm", "cmd_speed_rad_s", "s
                      for i in range(3)),
                    *(f"{name}[{i}]" for name in ("on_time_cmd_s", "valve_state") for i in range(THRUSTERS_MAX)),
                    *(f"cell_current_A[{i}]" for i in range(CELLS_MAX)),
-                   *(f"field_counts[{i}]" for i in range(3)), "sample_count")
+                   *(f"field_counts[{i}]" for i in range(3)), "sample_count",
+                   *(f"{name}[{i}]" for name in ("rate_counts", "accel_counts") for i in range(3)), "imu_status")
 DISPERSION_KINDS = ("normal", "uniform")
 #: Plant values a bench case can spread, beyond the motor drive's own
 #: parameters (design section 9.6).
@@ -216,6 +218,10 @@ INTERFACE_FACTS = {
     "magnetometer.v1": InterfaceFacts(
         min_rate_hz=1.0, max_rate_hz=1000.0, default_rate_hz=10.0,
         inputs=("time_ns", *(f"field_counts[{i}]" for i in range(3)), "sample_count")),
+    "imu.v1": InterfaceFacts(
+        min_rate_hz=1.0, max_rate_hz=2000.0, default_rate_hz=100.0,
+        inputs=("time_ns", *(f"{name}[{i}]" for name in ("rate_counts", "accel_counts") for i in range(3)),
+                "sample_count", "imu_status")),
     "reaction_wheel.v1": InterfaceFacts(
         min_rate_hz=10.0, max_rate_hz=10000.0, default_rate_hz=100.0,
         inputs=("time_ns", "cmd_mode", "cmd_seq", "cmd_torque_Nm", "cmd_speed_rad_s", "speed_meas_rad_s",
@@ -418,6 +424,60 @@ class MagnetometerParameters:
 
 
 @dataclass(frozen=True)
+class ImuParameters:
+    """The IMU's converters and calibration on the sensor bench (slice
+    FIL-32, ``fil.sensors.imu``), with their defaults: a small tactical
+    IMU with a +/-400 deg/s gyro and a +/-10 g accelerometer. The biases
+    are the IMU's own, which the calibration found: the bench adds them
+    to the readings, and the firmware's configuration gives them. The
+    mount is the platform frame's 3-2-1 turn from the body frame. The
+    noise and any further bias come from the scenario's sensor
+    (``gyro_noise_rad_s``, ``accel_noise_m_s2``, ``gyro_bias_rad_s``,
+    ``accel_bias_m_s2``), the noise times ``noise_scale``."""
+
+    rate_lsb_rad_s: float = 2.0e-6  # [rad/s] per count
+    rate_range_rad_s: float = 7.0  # [rad/s] the gyros' full scale
+    accel_lsb_m_s2: float = 1.0e-5  # [m/s^2] per count
+    accel_range_m_s2: float = 100.0  # [m/s^2] the accelerometers' full scale
+    rate_bias_x_rad_s: float = 1.0e-4  # [rad/s] platform frame
+    rate_bias_y_rad_s: float = -5.0e-5  # [rad/s]
+    rate_bias_z_rad_s: float = 2.0e-5  # [rad/s]
+    accel_bias_x_m_s2: float = 1.0e-3  # [m/s^2] platform frame
+    accel_bias_y_m_s2: float = -2.0e-3  # [m/s^2]
+    accel_bias_z_m_s2: float = 5.0e-4  # [m/s^2]
+    mount_yaw_deg: float = 0.0  # [deg]
+    mount_pitch_deg: float = 90.0  # [deg]
+    mount_roll_deg: float = 0.0  # [deg]
+    stale_steps: float = 2.0  # [-] steps without a new sample before the data is stale
+    noise_scale: float = 1.0  # [-]
+
+    def check(self) -> list[str]:
+        """The values that cannot run, in words; empty when all can."""
+        problems = []
+        for lsb, top in (("rate_lsb_rad_s", "rate_range_rad_s"), ("accel_lsb_m_s2", "accel_range_m_s2")):
+            step, full = getattr(self, lsb), getattr(self, top)
+            if not step > 0.0:
+                problems.append(f"{lsb} must be more than 0")
+            elif not 0.0 < full / step < 2.0**31 - 1:
+                problems.append(f"{top} must be more than 0 and less than 2^31 counts")
+        if not (self.stale_steps >= 1.0 and float(self.stale_steps).is_integer()):
+            problems.append("stale_steps must be a whole number, 1 or more")
+        return problems + (["noise_scale must be 0 or more"] if not self.noise_scale >= 0.0 else [])
+
+    def rate_bias(self) -> tuple[float, float, float]:
+        return (self.rate_bias_x_rad_s, self.rate_bias_y_rad_s, self.rate_bias_z_rad_s)
+
+    def accel_bias(self) -> tuple[float, float, float]:
+        return (self.accel_bias_x_m_s2, self.accel_bias_y_m_s2, self.accel_bias_z_m_s2)
+
+    def rate_range_counts(self) -> int:
+        return int(round(self.rate_range_rad_s / self.rate_lsb_rad_s))
+
+    def accel_range_counts(self) -> int:
+        return int(round(self.accel_range_m_s2 / self.accel_lsb_m_s2))
+
+
+@dataclass(frozen=True)
 class DeviceGroup:
     """A device interface whose one firmware drives a group of the
     spacecraft's actuators as one device: the magnetorquer (slice FIL-30)
@@ -458,13 +518,15 @@ DEVICE_GROUPS = {
     MAGNETOMETER: DeviceGroup(MAGNETOMETER, "magnetometer", "magnetometer", 1, MagnetometerParameters,
                               SENSOR_FAULT_KINDS, collection="sensors", axes=3, truth_signals=SENSOR_TRUTH_SIGNALS,
                               fault_unit="magnetometer axis"),
+    IMU: DeviceGroup(IMU, "imu", "IMU", 1, ImuParameters, SENSOR_FAULT_KINDS, collection="sensors", axes=3,
+                     truth_signals=SENSOR_TRUTH_SIGNALS, fault_unit="IMU axis"),
 }
 
 
 def _fault_unit(group: DeviceGroup | None) -> str:
-    if group is None:
-        return "rod or thruster"
-    return group.fault_unit or group.unit
+    """A fault's unit in words, with its article."""
+    word = "rod or thruster" if group is None else group.fault_unit or group.unit
+    return f"{'an' if word[0] in 'AEIOUaeiou' else 'a'} {word}"
 
 
 @dataclass
@@ -883,7 +945,7 @@ class FirmwareProject:
             _require(fault.kind != "bit_flip" or inputs is None or fault.signal in inputs,
                      f"{here}: signal {fault.signal!r} is not an input of {self.interface.kind}")
             _require(fault.unit is None or fault.unit < count,
-                     f"{here}: unit {fault.unit} is not a {_fault_unit(group)} of {sc.name!r}")
+                     f"{here}: unit {fault.unit} is not {_fault_unit(group)} of {sc.name!r}")
 
     def _check_plant(self, where: str) -> set[str]:
         """The plant's values; the names a dispersion may spread."""

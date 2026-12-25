@@ -241,6 +241,23 @@
   "target": "one of IMPORT_TARGETS",
   "values": "{path: number or text}, as imported"
  },
+ "ImuParameters": {
+  "accel_bias_x_m_s2": "[m/s^2] platform frame",
+  "accel_bias_y_m_s2": "[m/s^2]",
+  "accel_bias_z_m_s2": "[m/s^2]",
+  "accel_lsb_m_s2": "[m/s^2] per count",
+  "accel_range_m_s2": "[m/s^2] the accelerometers' full scale",
+  "mount_pitch_deg": "[deg]",
+  "mount_roll_deg": "[deg]",
+  "mount_yaw_deg": "[deg]",
+  "noise_scale": "[-]",
+  "rate_bias_x_rad_s": "[rad/s] platform frame",
+  "rate_bias_y_rad_s": "[rad/s]",
+  "rate_bias_z_rad_s": "[rad/s]",
+  "rate_lsb_rad_s": "[rad/s] per count",
+  "rate_range_rad_s": "[rad/s] the gyros' full scale",
+  "stale_steps": "[-] steps without a new sample before the data is stale"
+ },
  "InstrumentConfig": {
   "data_rate_bps": "[bit/s]",
   "initial_data_gbit": "[Gbit] already in the instrument's memory partition at the start",

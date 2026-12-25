@@ -135,7 +135,7 @@ class Kinematics:
             dcm, dv = np.eye(3), np.zeros(3)
         else:
             dcm = turned(self.truth.dcm_BN, self.truth.omega_B, dt)
-            dv = self.truth.dv_B + self.truth.accel_B * dt
+            dv = self.truth.dv_B + _vector(wanted, "accel_m_s2", (0.0, 0.0, 0.0)) * dt  # over the period to t
         self.truth = Truth(dcm, _vector(wanted, "rate_rad_s", (0.0, 0.0, 0.0)),
                            _vector(wanted, "accel_m_s2", (0.0, 0.0, 0.0)), sun,
                            _vector(wanted, "field_N_T", DEFAULT_FIELD_N_T),

@@ -36,4 +36,8 @@ def kit(kind: str) -> type:
         from .magnetometer import MagnetometerKit
 
         return MagnetometerKit
+    if kind == "imu":
+        from .imu import ImuKit
+
+        return ImuKit
     raise ValueError(f"no sensor kit for {kind}")

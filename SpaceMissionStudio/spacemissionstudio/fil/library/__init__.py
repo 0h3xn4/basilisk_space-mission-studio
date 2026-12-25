@@ -48,4 +48,8 @@ def standard_cases(interface, wheel) -> list:
         from .magnetometer import standard_cases as magnetometer_cases
 
         return magnetometer_cases()
+    if interface.kind == "imu" and interface.version == 1:
+        from .imu import standard_cases as imu_cases
+
+        return imu_cases()
     raise ValueError(f"no standard cases for {interface.kind} version {interface.version}")
