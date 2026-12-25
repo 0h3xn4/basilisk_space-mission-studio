@@ -339,6 +339,7 @@ class BudgetWidget(QWidget):
         self.copy_script_button = copy_as_script.button(self, self.script_text)
         top.addWidget(self.copy_script_button)
         self._script_inputs = None  # (mode, scenario, spacecraft, run scenario, altitudes) of the result shown
+        self._pending_script = None  # the same of the computation going
         layout.addLayout(top)
         trade_row = QHBoxLayout()
         trade_row.addWidget(QLabel("Altitudes [km]"))
@@ -465,7 +466,7 @@ class BudgetWidget(QWidget):
         a trade the sweep and the budget too."""
         mode, key, scenario = self._pending_stamp
         self._script_inputs = self._pending_script
-        copy_as_script.turn(self.copy_script_button, _result is not None)
+        copy_as_script.turn(self.copy_script_button, _result is not None and self._script_inputs is not None)
         # The Overview's delta-V: the budget of Compute budget only (a sweep or a trade fills the table with others).
         self._nominal = (self._started_for, float(_result.total_delta_v_m_s)) \
             if mode == "budget" and _result is not None else None

@@ -33,7 +33,7 @@ import copy
 from dataclasses import dataclass
 from pathlib import Path
 
-from .script_export import literal, parameters_of
+from .script_literals import literal, parameters_of
 
 
 @dataclass(frozen=True)

@@ -317,7 +317,7 @@ def value_of(entry, data: dict, parameters: dict) -> Value:
     - else the entry's value as a literal.
 
     The comment gives the unit and the journal's detail."""
-    from .script_export import literal
+    from .script_literals import literal
 
     unit = f"[{entry.unit}]" if entry.unit else ""
     comment = f"{unit} {entry.detail}".strip()
@@ -2307,7 +2307,7 @@ def check_build(built: Built, scenario, base_dir=None, service=None) -> CheckRep
                    for model in task.TaskModels}
     not_shown: dict[str, None] = {}
     entries = service.journal.entries
-    from .script_export import parameters_of
+    from .script_literals import parameters_of
 
     writer = _Writer(entries, app_build_layout, scenario.to_dict(), parameters_of(scenario))
     writer.lines()

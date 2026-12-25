@@ -53,10 +53,13 @@ import ast
 import copy
 import hashlib
 import json
-import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from .script_literals import WIDTH as WIDTH  # the width that a list of a script keeps (re-exported)
+from .script_literals import literal, parameters_of
+from .script_literals import text as _text
 
 FORMAT = 1
 FORMAT_LINE = f"# SpaceMissionStudio script, format {FORMAT}"
@@ -70,7 +73,6 @@ EDITED_OUTSIDE = ("the script was changed outside its marked blocks; only the va
                   f"'{VALUES_START}' and '{VALUES_END}' and the code of a script block come back: "
                   "move custom code into a plugin or a script block")
 MAX_SCRIPT_BYTES = 50_000_000  # as a scenario file (schema.scenario.MAX_SCENARIO_FILE_BYTES)
-WIDTH = 100  # a list that fits in this many characters stays on one line
 
 _START = re.compile(r"# >>> (SCENARIO VALUES|SCRIPT BLOCK (?P<name>\S.*?)) >>>")
 _END = re.compile(r"# <<< (SCENARIO VALUES|SCRIPT BLOCK (?P<name>\S.*?)) <<<")
@@ -84,53 +86,6 @@ class ScriptError(ValueError):
 
 
 # -- Python literals -----------------------------------------------------------
-
-
-def literal(value, indent: int = 0) -> str:
-    """``value`` as Python source that :func:`ast.literal_eval` reads back to
-    an equal value: a dictionary one key per line, a list on one line when
-    it fits in :data:`WIDTH` characters, text in double quotes, numbers as
-    :func:`repr` gives them (exact), an infinity as ``1e999``. A tuple is
-    written as a list (a scenario file is JSON, which has no tuples). NaN
-    and other types are a :class:`ValueError`."""
-    if value is None or isinstance(value, bool):
-        return repr(value)
-    if isinstance(value, int):
-        return repr(value)
-    if isinstance(value, float):
-        if math.isnan(value):
-            raise ValueError("NaN has no Python literal; a scenario value cannot be NaN")
-        if math.isinf(value):
-            return "1e999" if value > 0 else "-1e999"
-        return repr(value)
-    if isinstance(value, str):
-        return _text(value)
-    if isinstance(value, (list, tuple)):
-        if not value:
-            return "[]"
-        inline = "[" + ", ".join(literal(item) for item in value) + "]"
-        if "\n" not in inline and indent + len(inline) <= WIDTH:
-            return inline
-        inner = " " * (indent + 4)
-        return "[\n" + "".join(f"{inner}{literal(item, indent + 4)},\n" for item in value) + " " * indent + "]"
-    if isinstance(value, dict):
-        if not value:
-            return "{}"
-        inner = " " * (indent + 4)
-        lines = []
-        for key, item in value.items():
-            if not isinstance(key, str):
-                raise ValueError(f"a scenario key must be text, got {key!r}")
-            lines.append(f"{inner}{_text(key)}: {literal(item, indent + 4)},\n")
-        return "{\n" + "".join(lines) + " " * indent + "}"
-    raise ValueError(f"{type(value).__name__} {value!r} has no Python literal in a scenario")
-
-
-def _text(value: str) -> str:
-    """Text as a double-quoted Python literal. JSON's escapes are Python's;
-    the line and paragraph separators are escaped too, so each line of the
-    file is a line for every reader."""
-    return json.dumps(value, ensure_ascii=False).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
 
 
 def _code_literal(code: str) -> str:
@@ -220,14 +175,6 @@ def with_script_blocks(scenario: dict, blocks: dict) -> dict:
 
     fill(scenario.get("mission_sequence"), "mission_sequence")
     return scenario
-
-
-def parameters_of(scenario) -> dict:
-    """The values the project configuration of ``scenario`` changes
-    (``{name: value}``), as plain data: a tuple is a list."""
-    configuration = getattr(scenario, "configuration", None)
-    overrides = configuration.overrides if configuration is not None else {}
-    return {name: list(value) if isinstance(value, tuple) else value for name, value in sorted(overrides.items())}
 
 
 # -- export -------------------------------------------------------------------------
