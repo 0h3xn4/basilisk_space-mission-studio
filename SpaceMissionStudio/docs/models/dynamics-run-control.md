@@ -375,8 +375,9 @@ reason. The build applies them last, before the simulation starts.
   numbers of the same length. The build reads the value back after it
   sets it.
 - **A message** (`"kind": "message"`) comes from a CSV file. A playback
-  module writes the message first in its task. Every module that reads
-  the message reads the playback instead. The producer still runs.
+  module takes the place of the producer in its task. It runs the
+  producer, then writes the file's row into the producer's message. So
+  every reader and recorder gets the file's value, in the same order.
 - **A module** (`"kind": "module"`) names a plugin's function. The build
   refuses it until the plugin interface is in place.
 

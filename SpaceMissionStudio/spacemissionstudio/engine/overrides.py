@@ -30,10 +30,11 @@ The build makes every module first, as the scenario says; then
   the reason.
 * **a message** (``kind`` "message"): a CSV time series
   (:func:`read_series`) drives the output message in place of its module.
-  A :class:`MessagePlayback` module writes a message of the same payload
-  type, first in the producer's task, and every module that reads the
-  output subscribes to it again (Basilisk's public ``subscribeTo``). The
-  producer still runs: its other outputs are still read (decision OV-5).
+  A :class:`MessagePlayback` module takes the producer's place in its
+  task: it runs the producer, then writes the file's row into the
+  producer's own output message (decision OV-5). So every reader and
+  recorder gets the file's value at the producer's place in the order,
+  and the producer's other outputs are as built.
   A message that no module reads through a subscription is refused,
   because a value read inside a module (a C effector) cannot be replaced
   from outside (decision OV-7).
@@ -80,9 +81,6 @@ MAX_FILE_BYTES = 200 * 1024 * 1024
 _COLUMN = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)((?:\[\d+\])*)\s*(?:\(([^()]*)\))?$")
 # A part of an attribute path: a name and its indexes ("gravBodies[0]").
 _PART = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)((?:\[\d+\])*)$")
-#: The priority of a playback module above the highest of its task:
-#: it runs first, so every reader gets the row of this time.
-PRIORITY_STEP = 1
 
 
 class OverrideError(ValueError):
@@ -304,19 +302,38 @@ def _all_indexes(shape: tuple[int, ...]) -> list[tuple[int, ...]]:
     return [(i,) + rest for i in range(shape[0]) for rest in _all_indexes(shape[1:])]
 
 
+def write_message(message, payload, time_ns: int, module_id: int) -> None:
+    """Write ``payload`` into the output message ``message``: a C++
+    message (``XMsg``) or a C message (``XMsg_C``, through Basilisk's
+    ``XMsg_C_write``)."""
+    kind = type(message).__name__
+    if kind.endswith("_C"):
+        from Basilisk.architecture import messaging
+
+        getattr(messaging, f"{kind}_write")(payload, message, module_id, time_ns)
+    else:
+        message.write(payload, time_ns, module_id)
+
+
 def _playback_class():
     from Basilisk.architecture import sysModel
 
     class MessagePlayback(sysModel.SysModel):
-        """Writes a stand-alone message of ``series``' payload type, each
-        row from its time until the next (decision OV-6)."""
+        """Takes the place of the module ``inner`` in its task (same tag,
+        same priority, decision OV-5): it runs ``inner`` as before, then
+        writes the row of ``series`` that holds at that time into
+        ``inner``'s output message ``member``. So every reader and
+        recorder of the message gets the file's value, in the same order
+        as before; the other outputs of ``inner`` are as built."""
 
-        def __init__(self, tag: str, series: Series):
+        def __init__(self, inner, member: str, series: Series):
             super().__init__()
-            self.ModelTag = tag
+            self.ModelTag = str(getattr(inner, "ModelTag", ""))
+            self.inner = inner
+            self.member = member
             self.series = series
-            _, message_class = _payload_class(series.payload_type)
-            self.outMsg = message_class()
+            owner, name, item = resolve(inner, member)
+            self.message = owner[item] if name is None else getattr(owner, name)
             self._payloads: dict[int, object] = {}
             self.row = -1  # the row written last
 
@@ -325,20 +342,49 @@ def _playback_class():
                 self._payloads[index] = payload_at(self.series, index)
             return self._payloads[index]
 
+        def _write(self, time_ns: int) -> None:
+            self.row = self.series.row_at(time_ns * 1e-9)  # [s]
+            write_message(self.message, self._payload(self.row), time_ns, int(self.inner.moduleID))
+
+        def SelfInit(self):  # noqa: N802 - Basilisk's name
+            self.inner.SelfInit()
+
         def Reset(self, CurrentSimNanos):  # noqa: N802, N803 - Basilisk's names
-            self.UpdateState(CurrentSimNanos)
+            self.inner.Reset(CurrentSimNanos)
+            self._write(CurrentSimNanos)
 
         def UpdateState(self, CurrentSimNanos):  # noqa: N802, N803 - Basilisk's names
-            self.row = self.series.row_at(CurrentSimNanos * 1e-9)  # [s]
-            self.outMsg.write(self._payload(self.row), CurrentSimNanos, self.moduleID)
+            self.inner.UpdateState(CurrentSimNanos)
+            self._write(CurrentSimNanos)
 
     return MessagePlayback
 
 
-def MessagePlayback(tag: str, series: Series):  # noqa: N802 - a class, made when Basilisk is imported
+def MessagePlayback(inner, member: str, series: Series):  # noqa: N802 - a class, made when Basilisk is imported
     """A :class:`MessagePlayback` module (a Basilisk ``SysModel``) that
-    writes ``series``."""
-    return _playback_class()(tag, series)
+    wraps the module ``inner`` and writes ``series`` into its output
+    ``member``; :func:`take_place` puts it in ``inner``'s place."""
+    return _playback_class()(inner, member, series)
+
+
+def take_place(task, inner, module) -> None:
+    """Put ``module`` in the place of ``inner`` in ``task``'s list of
+    models, with ``inner``'s priority: Basilisk then calls ``module``
+    where it called ``inner``. The task's Python list keeps ``inner``, so
+    the pipeline still finds ``inner``'s class and messages by its tag."""
+    from Basilisk.architecture import sys_model_task
+
+    models = task.TaskData.TaskModels
+    for position in range(len(models)):
+        pair = models[position]
+        if int(pair.ModelPtr.moduleID) == int(inner.moduleID):
+            replacement = sys_model_task.ModelPriorityPair()
+            replacement.ModelPtr = module
+            replacement.CurrentModelPriority = pair.CurrentModelPriority
+            models[position] = replacement
+            task.overrideModules = [*getattr(task, "overrideModules", []), module]  # kept alive with the task
+            return
+    raise OverrideError(f"{getattr(inner, 'ModelTag', '')} is not in the task {getattr(task, 'Name', '')}")
 
 
 def modules_by_tag(sim) -> dict[str, tuple[object, object]]:
@@ -496,22 +542,13 @@ def apply_message(sim, modules: dict, found: dict, index: int, override, base_di
     if series.times_s[-1] < end_s - 1e-9:  # [s]
         raise OverrideError(f"{_where(index, override)}: {path.name} ends at {series.times_s[-1]:g} s, the run at "
                             f"{end_s:g} s; give a row at or after the end")
-    playback = MessagePlayback(f"playback_{key}_{message}".replace(".", "_").replace("[", "_").replace("]", ""),
-                               series)
-    priorities = list(getattr(task, "TaskModelPriorities", ()))
-    priority = (max(priorities) if priorities else 0) + PRIORITY_STEP
-    sim.AddModelToTask(str(getattr(task, "Name", "")), playback, priority)
-    for reader_key, reader_message in readers:
-        reader_module, _ = modules[found["modules"][reader_key]["tag"]]
-        owner, name, item = resolve(reader_module, reader_message)
-        target = owner[item] if name is None else getattr(owner, name)
-        target.subscribeTo(playback.outMsg)
-        build_journal.record(reader_module, reader_message, f"{playback.ModelTag}.outMsg", build_journal.OVERRIDE,
-                             f"overrides[{index}]: {override.reason}")
+    playback = MessagePlayback(module, message, series)
+    take_place(task, module, playback)
+    build_journal.record(module, message, f"{path.name} ({len(series.rows)} rows)", build_journal.OVERRIDE,
+                         f"overrides[{index}]: {override.reason}")
     return {"kind": "message", "target": override.target, "file": str(path), "sha256": _sha256(path),
-            "payload": payload_type,
-            "rows": len(series.rows), "readers": [f"{k}.{m}" for k, m in readers], "reason": override.reason,
-            "module": playback}
+            "payload": payload_type, "rows": len(series.rows), "readers": [f"{k}.{m}" for k, m in readers],
+            "reason": override.reason, "module": playback}
 
 
 def apply(sim, overrides: list, base_dir: str | Path, end_s: float, snapshot=None) -> list[dict]:

@@ -221,28 +221,47 @@ def test_the_template_text_reads_back_as_the_defaults(tmp_path):
 
 
 @pytest.mark.requires_basilisk
-def test_the_playback_module_writes_the_row_of_each_time(tmp_path):
-    """MessagePlayback writes a message of the payload type; a reader
-    subscribed to it gets the row that holds at each step."""
-    from Basilisk.architecture import messaging
+def test_the_playback_takes_the_producers_place_and_writes_the_row_of_each_time(tmp_path):
+    """MessagePlayback takes the place of the producer in its task: the
+    producer still runs (its other output is as before), and the
+    overridden message, which a recorder made before reads, holds the row
+    of each step's time."""
+    from Basilisk.architecture import messaging, sysModel
     from Basilisk.utilities import SimulationBaseClass, macros
 
     from spacemissionstudio.engine import overrides
+
+    class Producer(sysModel.SysModel):
+        def __init__(self):
+            super().__init__()
+            self.ModelTag = "producer"
+            self.attRefOutMsg = messaging.AttRefMsg()
+            self.otherOutMsg = messaging.AttRefMsg()
+
+        def UpdateState(self, CurrentSimNanos):  # noqa: N802, N803 - Basilisk's names
+            payload = messaging.AttRefMsgPayload()
+            payload.sigma_RN = [9.0, 0.0, 0.0]
+            self.attRefOutMsg.write(payload, CurrentSimNanos, self.moduleID)
+            self.otherOutMsg.write(payload, CurrentSimNanos, self.moduleID)
 
     series = overrides.read_series(_write(tmp_path, "# payload: AttRefMsgPayload\ntime_s,sigma_RN[0]\n"
                                                     "0,0.1\n2.5,0.3\n"))
     sim = SimulationBaseClass.SimBaseClass()
     process = sim.CreateNewProcess("p")
     process.addTask(sim.CreateNewTask("t", macros.sec2nano(1.0)))
-    playback = overrides.MessagePlayback("playback", series)
-    sim.AddModelToTask("t", playback)
-    recorder = playback.outMsg.recorder()
+    producer = Producer()
+    sim.AddModelToTask("t", producer)
+    recorder, other = producer.attRefOutMsg.recorder(), producer.otherOutMsg.recorder()
     sim.AddModelToTask("t", recorder)
+    sim.AddModelToTask("t", other)
+    playback = overrides.MessagePlayback(producer, "attRefOutMsg", series)
+    overrides.take_place(sim.TaskList[0], producer, playback)
     sim.InitializeSimulation()
     sim.ConfigureStopTime(macros.sec2nano(4.0))
     sim.ExecuteSimulation()
     assert [round(row[0], 6) for row in recorder.sigma_RN] == [0.1, 0.1, 0.1, 0.3, 0.3]
-    assert isinstance(playback.outMsg, messaging.AttRefMsg)
+    assert [row[0] for row in other.sigma_RN] == [9.0] * 5
+    assert playback.ModelTag == "producer" and playback.row == 1
 
 
 # --- On the built simulation (R6-05 to R6-07) ------------------------------
@@ -334,6 +353,10 @@ def test_template_06_flies_an_attitude_reference_from_a_file(tmp_path):
     final = np.linalg.norm(result.series["sat-1.attitude_sigma_BN"].data[-1])
     assert final < 0.01, final
     assert np.linalg.norm(nominal.series["sat-1.attitude_sigma_BN"].data[-1]) > 0.05
+    from spacemissionstudio.engine import pipeline
+
+    module = pipeline.snapshot(service.scSim)["modules"]["sat-1_hillPoint"]  # the pipeline still shows it
+    assert (module["class"], module["outputs"]) == ("hillPoint", ["attRefOutMsg"])
     record = result.provenance.to_dict()["overrides"][0]
     assert record["readers"] == ["sat-1_attTrackingError.attRefInMsg"]
     assert record["payload"] == "AttRefMsgPayload" and len(record["sha256"]) == 64
