@@ -171,8 +171,9 @@ it from these parts:
 
 The tool computes the mass, the center of mass and the inertia from the
 parts. You can also type them, or read them from a JSON or CSV file. The
-outer faces of the parts become the drag and solar-pressure facets. The
-3D views draw the model.
+outer faces of the parts become the drag and solar-pressure facets. With
+facet shadowing, the parts shade each other's facets from the Sun and the
+flow (schema 21). The 3D views draw the model.
 
 The center of mass is Basilisk's hub offset (`hub.r_BcB_B`). Thus drag,
 sunlight and thrust act about it, not about the body origin. The **3D

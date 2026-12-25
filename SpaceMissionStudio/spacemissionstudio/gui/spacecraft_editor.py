@@ -547,6 +547,7 @@ _FIELD_PATHS = {
     "enable_srp_check": "enable_srp",
     "srp_coeff": "srp_coeff",
     "srp_area_m2": "srp_area_m2",
+    "facet_shadowing_check": "facet_shadowing",
     "gravity_gradient_check": "enable_gravity_gradient",
     "power_group": "power",
     "panel_area_m2": "power.panel_area_m2",
@@ -920,6 +921,12 @@ class SpacecraftEditorDialog(QDialog):
         self.facet_table = FacetTableWidget()
         self.facet_table.from_list(config.facets if config else self._fresh.get("facets", []))
         facet_layout.addWidget(self.facet_table)
+        self.facet_shadowing_check = QCheckBox("Shadow the facets with the 3D model")
+        self.facet_shadowing_check.setToolTip(
+            "Each facet pushes only with the part of it that the model's other parts leave open to the Sun or "
+            "to the flow. Needs a 3D model and facets taken from it.")
+        self.facet_shadowing_check.setChecked(bool(config.facet_shadowing) if config else False)
+        facet_layout.addWidget(self.facet_shadowing_check)
         layout.addWidget(facet_group)
         layout.addStretch(1)
 
@@ -2580,6 +2587,7 @@ class SpacecraftEditorDialog(QDialog):
             srp_coeff=self.srp_coeff.value(),
             srp_area_m2=self.srp_area_m2.value(),
             facets=[] if self._orbit_only else self.facet_table.to_list(),
+            facet_shadowing=not self._orbit_only and self.facet_shadowing_check.isChecked(),
             solar_arrays=[] if self._orbit_only else self.solar_array_table.to_list(),
             slosh=[] if self._orbit_only else self.slosh_table.to_list(),
             enable_gravity_gradient=self.gravity_gradient_check.isChecked(),

@@ -353,7 +353,30 @@ coefficients of the part.
 - An imported mesh gives one facet for each flat plane.
 - The tab **Surfaces** shows the number of facets and the area seen from
   each axis.
-- In the simulation, the parts do not shade each other.
+- In the simulation, the parts shade each other only when you tick
+  **Shadow the facets with the 3D model** on the **Mass and drag** page.
+  Then each facet pushes only with the part of it that the other parts
+  leave open to the Sun or to the flow
+  ([Facet shadowing](#facet-shadowing)).
+
+### Facet shadowing
+
+Before the run, rays from points on each facet go toward 400 directions
+spread over the sphere. They give the lit part of each facet from each
+direction. During the run, the part lit from the current Sun direction
+cuts the facet's area for the solar pressure. The part lit from the
+direction of the flow cuts it for the drag. The results add
+`<sc>.facet_shadowing.sun_shaded_fraction` and
+`<sc>.facet_shadowing.flow_shaded_fraction`: the part of the area turned
+toward the Sun or the flow that other parts shade.
+
+- Each facet must have the name of its face, `part: face`, as the facets
+  that the model gives have. A facet with another name is never shaded,
+  and the run warns (`run.facet_shadowing_unmatched`).
+- The force is worked out once in each dynamics step and held over it.
+- Light that one part reflects onto another is left out.
+- Moving parts stay where they are in the deployed state, as the facets
+  themselves do.
 
 ## What the model changes
 

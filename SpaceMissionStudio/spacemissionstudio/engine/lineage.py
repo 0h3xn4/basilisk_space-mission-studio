@@ -289,6 +289,10 @@ RULES: tuple[Rule, ...] = (
     Rule(rf"^{_SC}\.slosh\.(?P<name>[^.]+)\.(?:displacement|angles)$", "sms_module", "slosh.SloshLogger",
          "{sc}_sloshLogger", function="engine.slosh", docs=_DOCS_LINK,
          note="reads the state of the mode's state effector ({sc}_slosh_{name}) at the record interval"),
+    Rule(rf"^{_SC}\.facet_shadowing\.(?:flow|sun)_shaded_fraction$", "sms_module",
+         "facet_shadowing.ShadowedFacetForce", "{sc}Drag / {sc}Srp", function="engine.facet_shadowing",
+         docs="docs/user-manual/3d-model.md", note="the facets' area toward the flow or the Sun that the 3D model shades, from the "
+         "lit-fraction table; stamped with the time of the state it read"),
     Rule(rf"^{_SC}\.solar_array\.(?P<name>[^.]+)\.power$", "basilisk_message", "simpleSolarPanel.SimpleSolarPanel",
          "{sc}ArrayPower_{name}", "nodePowerOutMsg", "netPower", docs=_DOCS_LINK,
          note="stamped with the time of the state it read, one step before the tick (audit 2026-12 SIM-06)"),

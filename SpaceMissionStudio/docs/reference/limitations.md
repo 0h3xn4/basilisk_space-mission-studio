@@ -351,9 +351,11 @@ item was checked against Basilisk's own source.
 
 * **Analyses built on the 3D model (`analyses/`, `model3d/raycast.py`).**
   Out of scope, by design:
-  * Any change to Basilisk. This includes self-shadowing in drag or solar
-    radiation pressure: these stay as Basilisk computes them. The
-    shadowing here is only for the app's own analyses.
+  * Any change to Basilisk. Self-shadowing in drag and solar radiation
+    pressure (facet shadowing, schema 21) is the app's own module in place
+    of Basilisk's facet effectors. It holds the force over each dynamics
+    step and keeps moving parts in their deployed state. It leaves out
+    light reflected from part to part and the flow's thermal spread.
   * Radiation doses and effects.
   * Structural analysis (the stiffness and the fundamental frequencies
     are not checked against a launcher).

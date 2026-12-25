@@ -34,7 +34,7 @@ import re
 
 
 from ..schema.scenario import SMALL_BODY_CENTRAL_BODIES, Scenario
-from . import attitude_modes, cmg, libration_series, link_budget, slosh
+from . import attitude_modes, cmg, facet_shadowing, libration_series, link_budget, slosh
 
 _ELEMENTS = ("semi_major_axis", "eccentricity", "inclination", "raan", "arg_periapsis", "true_anomaly")
 
@@ -179,6 +179,7 @@ def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
             names.append(f"{name}.solar_array.{array.name}.power")
         names += _array_drive_series(name, array)
     names += slosh.series_names(name, sc)  # propellant slosh (engine.slosh)
+    names += facet_shadowing.series_names(name, sc)  # the shaded facets (engine.facet_shadowing)
     if sc.data_handling is not None:
         names += [f"{name}.data_handling.{part}"
                   for part in ("stored", "downlink_rate", "data_generated", "data_downlinked", "data_lost")]

@@ -148,7 +148,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 20 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 21 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -230,6 +230,7 @@ The scenario file's `schema_version` is currently 15.
 | 18 | The `fsw_mode` values `spinStabilised` (spins about `fsw_params['spin_axis_b']` at `spin_rate_rpm` and turns that axis toward an inertial direction or the Sun, with thrusters or an ideal torque) and `momentumBias` (one reaction wheel with a bias speed `Omega` holds pitch on a nadir-pointing spacecraft; magnetic torque rods, if any, steady roll and yaw), and the actuator kind `control_moment_gyro` (Basilisk's VSCMG with velocity steering; at least two, with no other control actuators) (decisions ATM-1 to ATM-8) | 2.30.0 or earlier |
 | 19 | The spacecraft list `slosh` of propellant slosh modes: `spring_mass` (Basilisk's linear spring-mass-damper, from a frequency and damping ratio) or `pendulum` (Basilisk's spherical pendulum); their mass is part of `dry_mass_kg` (decisions SL-1 to SL-6) | 2.30.0 or earlier |
 | 20 | The `space_weather.atmosphere_model` value `jacchia_roberts`: GMAT's Jacchia-Roberts atmosphere, ported, driven by the same space weather as `nrlmsise00` (decisions JR-1 to JR-7) | 2.30.0 or earlier |
+| 21 | A spacecraft's `facet_shadowing`: drag and solar radiation pressure on facets that the spacecraft's own 3D model shades (decisions FS-1 to FS-9) | 2.30.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 3.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1 or 2

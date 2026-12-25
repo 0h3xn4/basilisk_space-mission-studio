@@ -17,6 +17,26 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-25: schema version 21, facets shaded by the 3D model (42 review I42-16; decisions FS-1 to FS-9)
+
+**No number changes for an existing scenario** (the golden files of
+templates 01 to 50 are byte for byte the same). Schema version 21 adds a
+spacecraft's `facet_shadowing`. It is new and opt-in: a scenario without
+it builds Basilisk's facet effectors as before.
+
+- The templates change only on their `schema_version` line, which
+  changes each template's saved text and `scenario_sha256`
+  (`tests/data/scenario_hashes.json` is recorded again, 100 values).
+- Nothing shades a lone box (template 07 with only its bus). There the
+  drag and the pressure equal those of Basilisk's facet effectors to
+  within 1 % over 600 s.
+- Template 23 with `facet_shadowing`, flown for 3000 s: the bus and
+  wings shade 7.5 % of the area toward the flow (at most 21 %).
+  They shade 0.4 % of the area toward the Sun (at most 12 %). The position
+  at the end moves by 0.05 m.
+- Checked with `tests/test_facet_shadowing.py`,
+  `tests/test_golden_outputs.py` and the full suite.
+
 ## 2026-12-20: schema version 20, the Jacchia-Roberts atmosphere (42 review I42-14; decisions JR-1 to JR-7)
 
 **No number changes for an existing scenario** (the golden files of

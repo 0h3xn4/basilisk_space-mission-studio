@@ -717,6 +717,19 @@ def _validate_control_actuators(sc, kinds: set) -> None:
                   "actuator(s)")
 
 
+def _validate_facet_shadowing(sc) -> None:
+    """``facet_shadowing`` (schema 21, decision FS-2): the facets it cuts and
+    the 3D model that shades them."""
+    if not sc.facet_shadowing:
+        return
+    _require(isinstance(sc.facet_shadowing, bool), f"{sc.name}: facet_shadowing must be true or false")
+    _require(bool(sc.facets), f"{sc.name}: facet_shadowing needs facets, the plates it shades")
+    _require(sc.model is not None, f"{sc.name}: facet_shadowing needs a 3D model (model), whose parts cast "
+             "the shadows")
+    _require(sc.enable_drag or sc.enable_srp, f"{sc.name}: facet_shadowing shades the drag and the solar "
+             "radiation pressure: enable at least one of them")
+
+
 def _validate_slosh(sc) -> None:
     """A spacecraft's slosh modes (schema 19): each mode, unique names, and
     the arrays and slosh masses lighter than the whole dry spacecraft."""
@@ -1955,6 +1968,10 @@ class SpacecraftConfig:
     # their torques) instead of the sphere-like drag_area_m2/drag_coeff and
     # srp_area_m2/srp_coeff above. Needs simulation_mode 'full_attitude'.
     facets: list = field(default_factory=list)
+    # With facets taken from the 3D model: each facet's area is cut to the
+    # part that the model's other parts leave open to the Sun or the flow
+    # (engine.facet_shadowing; schema 21). Written only when set.
+    facet_shadowing: bool = False
 
     # Torque from the central body's (and, if present, any third-body
     # perturber's) gravity gradient across the spacecraft's own mass
@@ -2367,6 +2384,7 @@ class SpacecraftConfig:
                   f"{self.name}: the solar arrays weigh as much as dry_mass_kg or more -- dry_mass_kg is the "
                   "whole dry spacecraft, arrays included")
         _validate_slosh(self)
+        _validate_facet_shadowing(self)
         if self.data_handling is not None:
             self.data_handling.validate(self.name)
             _require(self.power is not None or not self.data_handling.needs_power,
@@ -3928,6 +3946,8 @@ def _compact_spacecraft(sc: dict) -> None:
     _compact_solar_arrays(sc)
     if not sc.get("slosh"):  # written only when set (schema 19)
         sc.pop("slosh", None)
+    if not sc.get("facet_shadowing"):  # written only when set (schema 21)
+        sc.pop("facet_shadowing", None)
     mass = (sc.get("model") or {}).get("mass_properties")
     if mass is not None and not mass.get("source_path"):
         mass.pop("source_path", None)

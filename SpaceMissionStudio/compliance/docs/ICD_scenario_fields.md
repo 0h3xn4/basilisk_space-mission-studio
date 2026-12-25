@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `20` |  |
+| `schema_version` | int | `21` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -921,6 +921,7 @@ See engine/spaceweather.py and engine/service.py. Real data only (user requireme
 | `srp_coeff` | float | `1.3` |  |
 | `srp_area_m2` | float | `1.0` |  |
 | `facets` | list | `[]` |  |
+| `facet_shadowing` | bool | `False` |  |
 | `enable_gravity_gradient` | bool | `False` |  |
 | `sensors` | list | `[]` | list[SensorConfig] |
 | `actuators` | list | `[]` | list[ActuatorConfig] |

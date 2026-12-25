@@ -88,7 +88,7 @@ from .. import constants, dependencies, output_provenance, plugins
 from ..config import models as model_registry, registry
 from ..schema.scenario import (ALBEDO_MAPS, INTEGRATOR_TOLERANCE_PARAMETERS, PLANETARY_EPHEMERIS_SPAN, SMALL_BODY_EPHEMERIS_SPAN, Scenario,
                                import_records, preset_records)
-from . import (atmosphere_tables, attitude_timeline, build_journal, data_handling, disturbance_recorder, earth_orientation, effective_config, environment_models, formation_control, frames, fsw,
+from . import (atmosphere_tables, attitude_timeline, build_journal, data_handling, disturbance_recorder, earth_orientation, effective_config, environment_models, facet_shadowing, formation_control, frames, fsw,
                gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, integrators, kernels, landmark_navigation, libration_series, lineage, link_budget, links, long_run,
                mid_step,
                optical_navigation, orbit_maintenance, pipeline, pipeline_export, planet_rotation, polyhedron, roe_formation, seeds,
@@ -607,6 +607,22 @@ def _journal_srp(srp_effector, index: int, sc_config, sun_link: str, eclipse_lin
     if eclipse_link is not None:
         record(srp_effector, "sunEclipseInMsg", eclipse_link, build_journal.ENGINE_DEFAULT,
                "engine.service: the spacecraft's shadow (dynamics.shadowing_bodies)")
+
+
+def _journal_shadowed(module, index: int, sc_config, links: dict) -> None:
+    """Record in the build journal the shadowed facet drag or radiation
+    pressure of the ``index``-th spacecraft (engine.facet_shadowing): its
+    facets, the lit-fraction table and the messages it reads."""
+    record = build_journal.record
+    at = f"spacecraft[{index}]"
+    record(module, "facets", [facet.name for facet in sc_config.facets], build_journal.FIELD,
+           f"{at}.facets (each one's area, normal, location and coefficients)")
+    record(module, "table", f"{facet_shadowing.DIRECTIONS} directions, {facet_shadowing.SAMPLES} rays per facet",
+           build_journal.ENGINE_DEFAULT, f"{at}.facet_shadowing: the lit fractions from {at}.model (deployed)")
+    for name, link in links.items():
+        if link is not None:
+            record(module, name, link, build_journal.ENGINE_DEFAULT, "engine.service")
+    record(module, "scStateInMsg", f"{sc_config.name}.scStateOutMsg", build_journal.ENGINE_DEFAULT, "engine.service")
 
 
 def _journal_drag_inputs(atmo_module, wind_model, proxy, sc_object, index: int, drag_index: int) -> None:
@@ -2411,7 +2427,13 @@ class SimulationService:
                         f"{table.title} table ({table.top_km:g} km): no drag acts on it while it stays above "
                         "(space_weather.atmosphere_table)", "run.above_atmosphere_table",
                         actual=f"{perigee_km:.0f} km", limit=f"{table.top_km:g} km"))
-            if sc_config.facets:
+            if sc_config.facets and sc_config.facet_shadowing:
+                # The same, with each facet's area cut to the part the 3D model
+                # leaves open to the flow (engine.facet_shadowing, schema 21).
+                drag_effector = facet_shadowing.attach(self._sim(), dyn_task_name, sc_object, "drag", sc_config.facets,
+                                                       self._lit_table(sc_config),
+                                                       scenario.sim_settings.record_interval_s)
+            elif sc_config.facets:
                 # Attitude-dependent drag and its torque: each facet
                 # facing the flow pushes at its own centre of pressure.
                 from Basilisk.simulation import facetDragDynamicEffector
@@ -2426,8 +2448,9 @@ class SimulationService:
                 drag_effector = dragDynamicEffector.DragDynamicEffector()
                 drag_effector.coreParams.projectedArea = sc_config.drag_area_m2  # [m^2]
                 drag_effector.coreParams.dragCoeff = sc_config.drag_coeff  # [-]
-            drag_effector.ModelTag = f"{sc_config.name}Drag"
-            sc_object.addDynamicEffector(drag_effector)
+            if not sc_config.facet_shadowing:
+                drag_effector.ModelTag = f"{sc_config.name}Drag"
+                sc_object.addDynamicEffector(drag_effector)
             handle.drag_effector = drag_effector  # engine.monte_carlo disperses its coefficient
             # Density at the WGS-84 geodetic altitude and latitude (engine.geodetic_atmosphere);
             # the wind and the drag force use the real state.
@@ -2450,11 +2473,16 @@ class SimulationService:
             if build_journal.enabled():
                 density_link = (f"{self.density_scale.ModelTag}.atmoOutMsgs[{drag_index}]"
                                 if self.density_scale is not None else f"{atmo_module.ModelTag}.envOutMsgs[{drag_index}]")
-                _journal_drag(drag_effector, sc_index, sc_config, density_link,
-                              f"{wind_model.ModelTag}.envOutMsgs[{drag_index}]")
+                wind_link = f"{wind_model.ModelTag}.envOutMsgs[{drag_index}]"
+                if sc_config.facet_shadowing:
+                    _journal_shadowed(drag_effector, sc_index, sc_config, {"atmoDensInMsg": density_link,
+                                                                           "windVelInMsg": wind_link})
+                else:
+                    _journal_drag(drag_effector, sc_index, sc_config, density_link, wind_link)
                 _journal_drag_inputs(atmo_module, wind_model, proxy, sc_object, sc_index, drag_index)
             drag_index += 1
-            self.scSim.AddModelToTask(dyn_task_name, drag_effector, 100)
+            if not sc_config.facet_shadowing:
+                self._sim().AddModelToTask(dyn_task_name, drag_effector, 100)
 
         # -- Phase 4: solar radiation pressure (schema.scenario.
         # SpacecraftConfig.enable_srp) -- shares the eclipse model/
@@ -2473,7 +2501,14 @@ class SimulationService:
         sc_eclipse_out_msg = craft.sc_eclipse_out_msg
         eclipse_link = craft.eclipse_link
         if sc_config.enable_srp:
-            if sc_config.facets:
+            if sc_config.facets and sc_config.facet_shadowing:
+                # The same, with each facet's area cut to the part the 3D model
+                # leaves in sunlight (engine.facet_shadowing, schema 21).
+                srp_effector = facet_shadowing.attach(self._sim(), dyn_task_name, sc_object, "srp", sc_config.facets,
+                                                      self._lit_table(sc_config),
+                                                      ctx.scenario.sim_settings.record_interval_s)
+                srp_effector.sunInMsg.subscribeTo(self._sun_state_out_msg)
+            elif sc_config.facets:
                 # Attitude-dependent SRP and its torque, from each lit
                 # facet's own reflection fractions. Fixed facets: no
                 # articulation, so each facet frame is the body frame.
@@ -2494,14 +2529,19 @@ class SimulationService:
                 srp_effector.area = sc_config.srp_area_m2  # [m^2]
                 srp_effector.coefficientReflection = sc_config.srp_coeff  # [-]
                 srp_effector.sunEphmInMsg.subscribeTo(self._sun_state_out_msg)
-            srp_effector.ModelTag = f"{sc_config.name}Srp"
-            sc_object.addDynamicEffector(srp_effector)
+            if not sc_config.facet_shadowing:
+                srp_effector.ModelTag = f"{sc_config.name}Srp"
+                sc_object.addDynamicEffector(srp_effector)
             handle.srp_effector = srp_effector  # engine.monte_carlo disperses its coefficient
             if sc_eclipse_out_msg is not None:
                 srp_effector.sunEclipseInMsg.subscribeTo(sc_eclipse_out_msg)
-            if build_journal.enabled():
+            if build_journal.enabled() and sc_config.facet_shadowing:
+                _journal_shadowed(srp_effector, sc_index, sc_config, {"sunInMsg": _spice_link(body_names, "sun"),
+                                                                      "sunEclipseInMsg": eclipse_link})
+            elif build_journal.enabled():
                 _journal_srp(srp_effector, sc_index, sc_config, _spice_link(body_names, "sun"), eclipse_link)
-            self.scSim.AddModelToTask(dyn_task_name, srp_effector, 100)
+            if not sc_config.facet_shadowing:
+                self._sim().AddModelToTask(dyn_task_name, srp_effector, 100)
 
         # -- gravity gradient torque (schema.scenario.SpacecraftConfig
         # .enable_gravity_gradient) -- reads the spacecraft's own
@@ -2719,6 +2759,26 @@ class SimulationService:
                 continue
             attitude_timeline.link_spacecraft(handle.attitude_timeline, state_msgs)
             attitude_timeline.link_access(handle.attitude_timeline, self._access_out_msgs, name)
+
+    def _lit_table(self, sc_config):
+        """The facet lit-fraction table of ``sc_config`` (engine.facet_shadowing),
+        made once for its drag and its radiation pressure."""
+        from ..analyses.common import AnalysisError, scene
+
+        tables = self.__dict__.setdefault("_lit_tables", {})
+        if sc_config.name not in tables:
+            try:
+                found = scene(sc_config, base_dir=self._model_base_dir())
+            except AnalysisError as exc:
+                raise SimulationServiceError(f"{sc_config.name}: facet_shadowing: {exc}") from exc
+            table = facet_shadowing.lit_table(sc_config.facets, found)
+            if table.unmatched:
+                self._model_warnings.append(Finding(
+                    f"{sc_config.name}: facet_shadowing: no face of the 3D model has the name of facet(s) "
+                    f"{', '.join(table.unmatched)}: they are never shadowed (name a facet 'part: face' to match)",
+                    "run.facet_shadowing_unmatched"))
+            tables[sc_config.name] = table
+        return tables[sc_config.name]
 
     def _sim(self):
         """The Basilisk simulation, which build() makes before any step
@@ -4126,6 +4186,10 @@ class SimulationService:
         if handle.disturbance_recorder is not None:
             for series in disturbance_recorder.series(name, handle.disturbance_recorder):
                 result.add(series)
+        shadowed = [effector if hasattr(effector, "shadedLog") else None
+                    for effector in (handle.drag_effector, handle.srp_effector)]
+        for series in facet_shadowing.series(name, *shadowed):
+            result.add(series)
         if handle.panel_degradation is not None:
             result.add(TimeSeries(f"{name}.power.degradation_factor", np.asarray(handle.panel_degradation.tLog),
                                    ("degradation_factor",), np.asarray(handle.panel_degradation.factorLog),

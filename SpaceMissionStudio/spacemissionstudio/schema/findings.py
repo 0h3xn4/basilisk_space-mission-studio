@@ -402,6 +402,10 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
          "atmosphere's top has no drag there.", "Above its top the table's density is 0, so the orbit does not "
          "decay while it stays above.", "Use NRLMSISE-00 for an orbit, or a table that reaches its perigee "
          "(space_weather.atmosphere_table).", override=_RESULT),
+    Rule("run.facet_shadowing_unmatched", "With facet_shadowing, each facet must have the name of a face of "
+         "the 3D model, 'part: face'.", "A facet that matches no face is never shadowed: it pushes with its "
+         "whole area whenever it faces the Sun or the flow.", "Take the facets from the 3D model, or rename "
+         "the facet after its face.", override=_RESULT),
     Rule("run.cannot_shadow", "A tracked body whose radius Basilisk's eclipse does not know cannot shadow the "
          "spacecraft.", "Its shadow is left out of the sunlight, the eclipses, the solar panels and the "
          "solar radiation pressure.", "Accept it, or stop tracking the body (dynamics.shadowing_bodies).",
