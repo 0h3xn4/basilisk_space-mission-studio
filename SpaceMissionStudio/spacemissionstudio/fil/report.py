@@ -359,6 +359,10 @@ _SENSOR_PLOTS = {
              ("accel_error_mm_s2", "ref_accel_error_mm_s2"), ()),
             ("Body rate from the firmware", "rad/s", ("rate_B_rad_s[0]", "rate_B_rad_s[1]", "rate_B_rad_s[2]"), ()),
             ("Validity", "-", ("valid",), ())),
+    "star_tracker": (("Attitude: error of the firmware and of stComm", "arcsec",
+                      ("attitude_error_arcsec", "ref_error_arcsec"), ()),
+                     ("Attitude from the firmware", "-", ("q_BN[0]", "q_BN[1]", "q_BN[2]", "q_BN[3]"), ()),
+                     ("Validity", "-", ("valid",), ())),
 }
 _SENSOR_COMMON = (("Status bits", "-", ("status_flags",), ()), ("The program's step time", "us", ("step_time_us",), ()))
 _SPACECRAFT_PLOTS = (("Torque on the hub, x and y", "N*m", ("torque_Nm[0]", "torque_Nm[1]"), ()),

@@ -64,6 +64,7 @@ SUN_SENSORS_DEVICE = "sun_sensors"
 CELLS_MAX = 8  # [-] fil.interfaces.sun_sensor.CELLS_MAX
 MAGNETOMETER = "magnetometer"
 IMU = "imu"
+STAR_TRACKER = "star_tracker"
 #: The truth a sensor case's profile sets, beside the interface's inputs
 #: (fil.sensor_bench): the body rate, the acceleration at B, the Sun's and
 #: the field's direction in the inertial frame, the light (1 lit, 0 in
@@ -138,7 +139,8 @@ BIT_FLIP_INPUTS = ("cmd_mode", "cmd_seq", "cmd_torque_Nm", "cmd_speed_rad_s", "s
                    *(f"{name}[{i}]" for name in ("on_time_cmd_s", "valve_state") for i in range(THRUSTERS_MAX)),
                    *(f"cell_current_A[{i}]" for i in range(CELLS_MAX)),
                    *(f"field_counts[{i}]" for i in range(3)), "sample_count",
-                   *(f"{name}[{i}]" for name in ("rate_counts", "accel_counts") for i in range(3)), "imu_status")
+                   *(f"{name}[{i}]" for name in ("rate_counts", "accel_counts") for i in range(3)), "imu_status",
+                   *(f"q_case[{i}]" for i in range(4)), "frame_count", "st_status")
 DISPERSION_KINDS = ("normal", "uniform")
 #: Plant values a bench case can spread, beyond the motor drive's own
 #: parameters (design section 9.6).
@@ -222,6 +224,9 @@ INTERFACE_FACTS = {
         min_rate_hz=1.0, max_rate_hz=2000.0, default_rate_hz=100.0,
         inputs=("time_ns", *(f"{name}[{i}]" for name in ("rate_counts", "accel_counts") for i in range(3)),
                 "sample_count", "imu_status")),
+    "star_tracker.v1": InterfaceFacts(
+        min_rate_hz=0.1, max_rate_hz=100.0, default_rate_hz=5.0,
+        inputs=("time_ns", "frame_time_ns", *(f"q_case[{i}]" for i in range(4)), "frame_count", "st_status")),
     "reaction_wheel.v1": InterfaceFacts(
         min_rate_hz=10.0, max_rate_hz=10000.0, default_rate_hz=100.0,
         inputs=("time_ns", "cmd_mode", "cmd_seq", "cmd_torque_Nm", "cmd_speed_rad_s", "speed_meas_rad_s",
@@ -478,6 +483,30 @@ class ImuParameters:
 
 
 @dataclass(frozen=True)
+class StarTrackerParameters:
+    """The star tracker's mount and the firmware's checks on the sensor
+    bench (slice FIL-32, ``fil.sensors.star_tracker``), with their
+    defaults. The mount is the case frame's 3-2-1 turn from the body
+    frame; the firmware's configuration gives it as ``q_BC``. The noise
+    comes from the scenario's sensor (``noise_arcsec``), times
+    ``noise_scale``."""
+
+    mount_yaw_deg: float = 45.0  # [deg]
+    mount_pitch_deg: float = 30.0  # [deg]
+    mount_roll_deg: float = 0.0  # [deg]
+    max_age_s: float = 0.5  # [s] the oldest frame the firmware may use
+    norm_tolerance: float = 0.01  # [-] the largest |norm - 1| of a frame's quaternion
+    max_jump_deg: float = 1.0  # [deg] the largest turn between two frames
+    noise_scale: float = 1.0  # [-]
+
+    def check(self) -> list[str]:
+        """The values that cannot run, in words; empty when all can."""
+        problems = [f"{name} must be more than 0" for name in ("max_age_s", "norm_tolerance", "max_jump_deg")
+                    if not getattr(self, name) > 0.0]
+        return problems + (["noise_scale must be 0 or more"] if not self.noise_scale >= 0.0 else [])
+
+
+@dataclass(frozen=True)
 class DeviceGroup:
     """A device interface whose one firmware drives a group of the
     spacecraft's actuators as one device: the magnetorquer (slice FIL-30)
@@ -520,6 +549,9 @@ DEVICE_GROUPS = {
                               fault_unit="magnetometer axis"),
     IMU: DeviceGroup(IMU, "imu", "IMU", 1, ImuParameters, SENSOR_FAULT_KINDS, collection="sensors", axes=3,
                      truth_signals=SENSOR_TRUTH_SIGNALS, fault_unit="IMU axis"),
+    STAR_TRACKER: DeviceGroup(STAR_TRACKER, "star_tracker", "star tracker", 1, StarTrackerParameters,
+                              SENSOR_FAULT_KINDS, collection="sensors", axes=4, truth_signals=SENSOR_TRUTH_SIGNALS,
+                              fault_unit="quaternion element"),
 }
 
 

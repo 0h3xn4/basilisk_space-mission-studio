@@ -30,3 +30,11 @@
 - New in it: the stale bit waits for the configured steps, and an IMU
   project is checked against its spacecraft. The wizard offers the IMU,
   `fil test` writes its report, and a dispersed bias is calibrated out.
+- New `test_fil_star_tracker.py`: the interface's signals and sizes,
+  the angle between attitudes and the frames from Basilisk's tracker.
+  With a compiler, the reference firmware links with the maths library,
+  as a project's build does, and passes ST-01 to ST-07. A firmware without the mount or checks
+  fails the cases that say so.
+- New in it: a tight jump limit flags each step, and a star tracker
+  project is checked against its spacecraft. The wizard offers the
+  tracker, and `fil test` writes its report.

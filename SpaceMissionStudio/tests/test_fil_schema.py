@@ -138,7 +138,7 @@ def _refused(section: dict, words: str) -> None:
 
 @pytest.mark.parametrize(("path", "value", "words"), [
     (("id",), "bad id!", "id 'bad id!'"),
-    (("interface", "kind"), "star_tracker", "no interface star_tracker"),
+    (("interface", "kind"), "gps_receiver", "no interface gps_receiver"),
     (("spacecraft",), "nobody", "not a spacecraft of this scenario"),
     (("devices",), ["nowheel"], "not a reaction wheel"),
     (("rate_hz",), 1.0, "rate_hz must be 10 to 10000 Hz"),

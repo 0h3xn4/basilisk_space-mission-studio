@@ -21,3 +21,10 @@
   body rate and the acceleration. Basilisk's `imuSensor` makes the
   readings. The cases IMU-01 to IMU-07 check the errors, a tumble,
   saturation, stopped samples, a flipped bit and the IMU's own fault.
+- **Firmware in the loop: test the code that checks the star tracker's
+  frames.** New Firmware Test offers the star tracker interface for a
+  spacecraft with one star tracker. Your code checks each frame's age,
+  norm, jump and status and turns the case's attitude into the body's.
+  Basilisk's `starTracker` makes the frames, and `stComm` is the
+  reference. The cases ST-01 to ST-07 check a tumble, a flipped sign,
+  stopped frames, a flipped bit and the tracker's own flag.

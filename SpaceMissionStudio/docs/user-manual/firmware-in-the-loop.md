@@ -252,6 +252,34 @@ and IMU-07 sets the IMU's own gyro fault bit. Your code should set status
 bit 0 at full scale, bit 1 for stale samples and bit 2 for the IMU's
 fault.
 
+## The star tracker's interface
+
+A spacecraft with one star tracker can test the code that checks its
+frames. Each step your code gets the newest frame: the case's
+quaternion, its time tag, a frame counter and the tracker's status
+word. It returns the body's attitude.
+
+| Inputs | Outputs |
+|---|---|
+| `time_ns`, `frame_time_ns`, `q_case[4]` | `q_BN[4]`, `valid`, `status_flags` |
+| `frame_count`, `st_status` | |
+
+Quaternions are scalar first. The tracker may send either sign, and
+`q_BN` should come out with its scalar 0 or more. The configuration
+gives the case-to-body turn `q_BC`, the oldest frame you may use, the
+norm tolerance and the largest turn between two frames.
+
+The bench makes each frame with Basilisk's `starTracker`, with the
+scenario's noise. Basilisk's `stComm` turns the same frames into the
+body's attitude as the reference. Set the plant's mount angles,
+`max_age_s`, `norm_tolerance`, `max_jump_deg` and `noise_scale`.
+
+The standard cases are ST-01 to ST-05. They check a turn about each
+axis, a tumble, a flipped sign, frames that stop and the step time.
+ST-06 flips a bit of a quaternion, and ST-07 sets the tracker's
+not-tracking bit. Your code should set status bit 0 for an old frame
+and bit 1 for the tracker's flag. Bit 2 means a bad norm, bit 3 a jump.
+
 ## The cases
 
 A project without cases of its own runs the standard bench cases RW-01

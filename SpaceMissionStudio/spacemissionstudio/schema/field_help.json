@@ -750,6 +750,15 @@
   "min_soc": "[-] the battery's lowest planned state of charge",
   "star_tracker_exclusion": "keep one star tracker clear of the Sun, Earth and Moon"
  },
+ "StarTrackerParameters": {
+  "max_age_s": "[s] the oldest frame the firmware may use",
+  "max_jump_deg": "[deg] the largest turn between two frames",
+  "mount_pitch_deg": "[deg]",
+  "mount_roll_deg": "[deg]",
+  "mount_yaw_deg": "[deg]",
+  "noise_scale": "[-]",
+  "norm_tolerance": "[-] the largest |norm - 1| of a frame's quaternion"
+ },
  "StationKeepingConfig": {
   "deadband_km": "[km] how far below target_altitude_km before a reboost burn starts",
   "eccentricity_neutral_burns": "Gate firings so a multi-orbit, eclipse-interrupted burn doesn't accumulate an eccentricity change (it waits for the balancing side of the orbit instead).",

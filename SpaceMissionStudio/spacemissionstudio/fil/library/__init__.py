@@ -52,4 +52,8 @@ def standard_cases(interface, wheel) -> list:
         from .imu import standard_cases as imu_cases
 
         return imu_cases()
+    if interface.kind == "star_tracker" and interface.version == 1:
+        from .star_tracker import standard_cases as star_tracker_cases
+
+        return star_tracker_cases()
     raise ValueError(f"no standard cases for {interface.kind} version {interface.version}")

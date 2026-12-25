@@ -109,3 +109,27 @@
   gyro, stopped samples and the step time. IMU-06 flips bit 30 of a
   gyro count, and IMU-07 sets bit 0 of the status word. **Why:** these
   show a missing calibration or a missing check.
+- **SN-20 The star tracker interface, version 1, checks frames.** In:
+  the newest frame's quaternion, time tag, counter and the tracker's
+  status word. Out: the body's attitude, scalar first with its scalar 0
+  or more, the validity and the status bits. The configuration gives
+  the case-to-body turn, the oldest usable frame, the norm tolerance and
+  the largest turn between frames. **Why:** design section 15.1, P2f.
+  These are the checks a tracker's frames need before the attitude
+  filter uses them.
+- **SN-21 Basilisk's `starTracker` makes the frames, and `stComm` is
+  the reference.** The tracker has the scenario's noise and the plant's
+  mount. It sends one frame each step, times the truth's `q_sign`.
+  `stComm` turns the same frames into the body's attitude. **Why:**
+  design section 15.1 names the tracker module. `stComm` is Basilisk's
+  own conversion to the body frame.
+- **SN-22 The error ignores the quaternion's sign.** The angle between
+  two attitudes uses the absolute dot product, and a zero quaternion is
+  180 degrees off. A separate criterion checks the scalar of `q_BN`.
+  **Why:** both signs are the same attitude, and a filter downstream
+  still needs one sign.
+- **SN-23 The star tracker's cases.** ST-01 to ST-05 check a turn about
+  each axis, a 120 s tumble, a flipped sign, frames that stop and the
+  step time. ST-06 flips bit 30 of a quaternion element, and ST-07 sets
+  the not-tracking bit. **Why:** the tumble passes the half turn where
+  the true scalar changes sign.

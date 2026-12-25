@@ -40,4 +40,8 @@ def kit(kind: str) -> type:
         from .imu import ImuKit
 
         return ImuKit
+    if kind == "star_tracker":
+        from .star_tracker import StarTrackerKit
+
+        return StarTrackerKit
     raise ValueError(f"no sensor kit for {kind}")
