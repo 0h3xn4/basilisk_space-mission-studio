@@ -181,6 +181,7 @@ class RunViewsMixin:
         self.pipeline_view.set_record(None)
         if hasattr(self, "power_workspace"):  # built with the areas (START-1)
             self.power_workspace.set_run(None, None)
+            self.orbit_workspace.belts_page.set_run(None, None)
         self.results_widget.set_runs(self._listed_runs(), None)
         if hasattr(self, "relative_motion_widget"):  # the tab stays while it is shown: no jump to another tab
             self.relative_motion_widget.set_run(None, None)

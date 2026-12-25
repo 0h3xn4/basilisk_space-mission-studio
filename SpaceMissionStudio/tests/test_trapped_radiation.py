@@ -36,7 +36,8 @@ RADIUS_M = 6378137.0  # [m]
 def _scenario(epoch="2026-03-20T12:00:00") -> Scenario:
     return Scenario(name="belts", epoch_utc=epoch, gravity=GravityConfig(central_body="earth"),
                     spacecraft=[SpacecraftConfig(name="sat", orbit=OrbitIC(
-                        type="classical_elements", semi_major_axis_km=6878.0, eccentricity=0.0, inclination_deg=51.6))],
+                        type="classical_elements", semi_major_axis_km=6878.0, eccentricity=0.0, inclination_deg=51.6,
+                        raan_deg=0.0, arg_periapsis_deg=0.0, true_anomaly_deg=0.0))],
                     sim_settings=SimSettings(duration_days=1.0))
 
 
@@ -195,3 +196,57 @@ def test_the_record_holds_the_files_and_the_spectrum(low_orbit):
     assert files["ap8min"]["sha256"] == radiation_belts.MAPS["ap8min"].sha256 and "igrf14" in files
     rows = belts.spectrum_rows(low_orbit.belts["proton"])
     assert len(rows) == 20 and len(rows[0]) == len(belts.SPECTRUM_HEADERS) and rows[0][0] == "0.1"
+
+
+# -- the command line -----------------------------------------------------------------------------------
+
+def test_the_command_reads_a_saved_run(tmp_path, monkeypatch, capsys):
+    """``radiation-belts --run N``: the table per energy, the note that
+    electrons are missing, and the record; a run or a body it cannot use is an error."""
+    from spacemissionstudio import cli
+    from spacemissionstudio.commands import analyses
+    from spacemissionstudio.engine import run_store
+    from spacemissionstudio.schema.scenario import scenario_text
+
+    path, out = tmp_path / "belts.json", tmp_path / "out.json"
+    path.write_text(scenario_text(_scenario()), encoding="utf-8")
+    entry = type("Entry", (), {"number": 3})()
+    monkeypatch.setattr(analyses, "_saved_runs", lambda _root: (tmp_path, [entry]))
+    monkeypatch.setattr(run_store, "load_result", lambda _root, _entry: _run(days=0.1))
+    assert cli.main(["radiation-belts", str(path), "--run", "3", "--solar", "maximum", "--out", str(out)]) == 0
+    printed = capsys.readouterr().out
+    assert "protons (AP8 MAX, IGRF-14 at 1970.0):" in printed and "NOTE: Electrons are missing" in printed
+    assert json.loads(out.read_text(encoding="utf-8"))["kind"] == "trapped_radiation"
+    assert cli.main(["radiation-belts", str(path), "--run", "4"]) == 1
+    assert "no saved run 4" in capsys.readouterr().err
+    assert cli.main(["radiation-belts", str(path), "--run", "3", "--spacecraft", "other"]) == 1
+    assert "recorded positions" in capsys.readouterr().err
+    mars = _scenario()
+    mars.gravity.central_body = "mars barycenter"
+    path.write_text(scenario_text(mars), encoding="utf-8")
+    assert cli.main(["radiation-belts", str(path), "--run", "3"]) == 1
+    assert "of the Earth only" in capsys.readouterr().err
+
+
+def test_the_command_runs_the_scenario(tmp_path, monkeypatch, capsys):
+    """Without ``--run`` the scenario runs first, and its warnings are shown; a run that fails is an error."""
+    pytest.importorskip("Basilisk")
+    from spacemissionstudio import api, cli
+    from spacemissionstudio.schema.scenario import scenario_text
+
+    path = tmp_path / "belts.json"
+    path.write_text(scenario_text(_scenario()), encoding="utf-8")
+    result = _run(days=0.1)
+    result.warnings.append("a warning of the run")
+    monkeypatch.setattr(api, "run", lambda _scenario: result)
+    assert cli.main(["radiation-belts", str(path)]) == 0
+    printed = capsys.readouterr()
+    assert "Running 'belts'" in printed.out and "protons (AP8 MIN" in printed.out
+    assert "a warning of the run" in printed.out + printed.err
+
+    def fails(_scenario):
+        raise RuntimeError("no such thing")
+
+    monkeypatch.setattr(api, "run", fails)
+    assert cli.main(["radiation-belts", str(path)]) == 3
+    assert "run failed: no such thing" in capsys.readouterr().err

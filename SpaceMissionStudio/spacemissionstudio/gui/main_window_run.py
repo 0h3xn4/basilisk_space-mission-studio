@@ -679,6 +679,7 @@ class RunMixin:
             self.budget_widget.set_last_run(self._last_run_scenario, result)
             self.attitude_workspace.pointing_page.set_last_run(result, f"Run {number}")
             self.power_workspace.set_run(self._last_run_scenario, result, f"Run {number}")  # Power › Overview
+            self.orbit_workspace.belts_page.set_run(self._last_run_scenario, result, f"Run {number}")
             self._set_model_analyses_tab(self._last_run_scenario, result)
             self._set_sky_view_tab(self._last_run_scenario, result)
             self._set_relative_motion_tab(self._last_run_scenario, result)

@@ -270,6 +270,46 @@ def test_import_from_disk(fake_ae8, tmp_path):
         belts.load("ae8min")
 
 
+def test_the_command_shows_the_licence_before_it_downloads(fake_ae8, monkeypatch, capsys):
+    """``radiation-maps --fetch`` names the source and the licence first.
+    With no one to answer, or a No, nothing is downloaded; a Yes or
+    ``--accept-licence`` downloads. Without the maps the status is still 0."""
+    import sys
+
+    from spacemissionstudio import cli
+
+    _texts, seen, _server = fake_ae8
+    assert cli.main(["radiation-maps"]) == 0
+    printed = capsys.readouterr().out
+    assert "ap8min.txt: ok" in printed and "ae8min.asc: not downloaded" in printed and "Electrons are missing" in printed
+    monkeypatch.setattr(sys, "stdin", io.StringIO(""))
+    assert cli.main(["radiation-maps", "--fetch"]) == 1
+    printed = capsys.readouterr()
+    assert "NASA Open Source Agreement 1.3" in printed.out and "--accept-licence" in printed.err
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+    for answer, status in (("n", 1), ("yes", 0)):
+        monkeypatch.setattr("builtins.input", lambda _prompt, answer=answer: answer)
+        assert cli.main(["radiation-maps", "--fetch"]) == status
+        assert len(seen) == (0 if status else 2)
+    assert "ae8min.asc: ok" in capsys.readouterr().out
+    assert cli.main(["radiation-maps", "--fetch", "--accept-licence"]) == 0
+    assert cli.main(["radiation-maps", "--import", "ae8min.txt", "nothing"]) == 1
+
+
+def test_the_reference_data_lists_the_maps(fake_ae8):
+    """Reference Data: the proton maps are there, the electron maps are
+    optional and need no attention until they are installed."""
+    from spacemissionstudio.engine import reference_data
+
+    files = {file.name: file for file in reference_data.belt_files()}
+    assert files["ap8max.txt"].status == "ok" and files["ae8max.asc"].status == reference_data.NOT_DOWNLOADED
+    assert not reference_data.needs_attention(files["ae8max.asc"])
+    belts.fetch()
+    assert {file.status for file in reference_data.belt_files()} == {"ok"}
+    text = reference_data.DOWNLOADS["ae8"].licence + reference_data.DOWNLOADS["ae8"].source
+    assert "NOSA-1.3" in text and "https://pypi.org/project/radbelt/0.1.8/" in text
+
+
 def test_the_published_ae8_when_it_is_installed(real_ae8):
     """The real AE8, on a computer that has it: electrons above 1 MeV at the
     equator of the outer belt's peak (L = 4 to 5) are millions per cm^2 and
