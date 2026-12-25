@@ -42,3 +42,14 @@ end-of-life optics.
   written only when set, as for the groups (GR-1). Files without them
   stay byte-identical. 2.30 and earlier refuse a file with them as
   "unexpected field" and never read it wrongly.
+- **ML-08 The record table is its own module.** The window edits its
+  materials in the thermal editor's record table, and the editor opens
+  the window. So `gui/record_table.py` now holds the table, and both
+  import it from there. The editors add their heading tips to its
+  `HEADING_TIPS`. **Why:** no import cycle (the import layers test), and
+  the table needs nothing from the editor.
+- **ML-09 The model editor edits the new fields too.** Its Materials tab
+  has inputs for the conductivity and the end-of-life optics. The
+  `library` mark is set only by the library window. **Why:** every field
+  a page claims needs a widget (the field editability test), and an
+  engineer may type the values for one model.

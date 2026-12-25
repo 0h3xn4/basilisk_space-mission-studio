@@ -567,7 +567,6 @@ def cmd_thermal(args: argparse.Namespace) -> int:
     try:
         from .. import api
         from ..thermal import analysis as thermal_analysis
-        from ..thermal import records
     except ImportError as exc:  # pragma: no cover - depends on the install
         print(f"ERROR: Basilisk is not installed/built ({exc}) -- see SpaceMissionStudio/README.md", file=sys.stderr)
         return 2
@@ -588,36 +587,43 @@ def cmd_thermal(args: argparse.Namespace) -> int:
         _print_thermal(sc.name, done)
         for finding in done.findings():
             print(f"FINDING: {finding}")
-        code = _thermal_studies(args, done, sc.name)
+        code = _thermal_studies(args, done, sc.name) or _thermal_outputs(args, sc.name, len(chosen) > 1, done,
+                                                                         scenario, result, file_record)
         if code:
             return code
-        if args.network is not None:
-            from ..thermal import exchange
-
-            folder = args.network / sc.name if len(chosen) > 1 else args.network
-            try:
-                paths = [p for case in done.cases for p in exchange.write_network(case, folder, spacecraft=sc.name)]
-            except OSError as exc:
-                print(f"ERROR: could not write {folder}: {exc}", file=sys.stderr)
-                return 3
-            print(f"wrote the thermal network of {len(done.cases)} case(s) as {len(paths)} file(s) to {folder}")
-        if args.tables is not None or args.out is not None:
-            record = records.record(scenario, done, result)
-            record["provenance"].update(file_record)
-            if args.tables is not None:
-                folder = args.tables / sc.name if len(chosen) > 1 else args.tables
-                try:
-                    paths = records.write_tables(done, folder, record)
-                    paths += records.write_plots(done, folder, record)
-                except OSError as exc:
-                    print(f"ERROR: could not write {folder}: {exc}", file=sys.stderr)
-                    return 3
-                print(f"wrote {len(paths)} file(s) to {folder}")
-            if args.out is not None:
-                code = _write_record(args, record, {})
-                if code:
-                    return code
     return 0
+
+
+def _thermal_outputs(args: argparse.Namespace, sc_name: str, several: bool, done, scenario, result,
+                     file_record: dict) -> int:
+    """``thermal --network / --tables / --out`` for one spacecraft's
+    analysis ``done``: 0, or the exit code of a failed write."""
+    from ..thermal import records
+
+    if args.network is not None:
+        from ..thermal import exchange
+
+        folder = args.network / sc_name if several else args.network
+        try:
+            paths = [p for case in done.cases for p in exchange.write_network(case, folder, spacecraft=sc_name)]
+        except OSError as exc:
+            print(f"ERROR: could not write {folder}: {exc}", file=sys.stderr)
+            return 3
+        print(f"wrote the thermal network of {len(done.cases)} case(s) as {len(paths)} file(s) to {folder}")
+    if args.tables is None and args.out is None:
+        return 0
+    record = records.record(scenario, done, result)
+    record["provenance"].update(file_record)
+    if args.tables is not None:
+        folder = args.tables / sc_name if several else args.tables
+        try:
+            paths = records.write_tables(done, folder, record)
+            paths += records.write_plots(done, folder, record)
+        except OSError as exc:
+            print(f"ERROR: could not write {folder}: {exc}", file=sys.stderr)
+            return 3
+        print(f"wrote {len(paths)} file(s) to {folder}")
+    return _write_record(args, record, {}) if args.out is not None else 0
 
 
 def _goal_seek(args: argparse.Namespace, prepared, case) -> None:
@@ -681,6 +687,30 @@ def _correlate(args: argparse.Namespace, prepared, case) -> None:
         print(f"    {parameter.path}: {start:.6g} -> {value:.6g}")
 
 
+def _sweeps_and_sensitivity(args: argparse.Namespace, prepared, case) -> None:
+    """``thermal --sweep`` and ``--sensitivity``, printed (thermal.sweeps)."""
+    from ..thermal import sweeps
+
+    for item in args.sweep or []:
+        path, _sep, text = item.partition("=")
+        values = [float(v) for v in text.split(",") if v.strip()]
+        print(f"  sweep of {path} in case {case.name}:")
+        for point in sweeps.sweep(prepared, case, path, values):
+            extremes = ", ".join(f"{n.name} {n.min_c:.1f} to {n.max_c:.1f}" for n in point.summary)
+            print(f"    {point.value:g}: {extremes} degC")
+    if args.sensitivity is not None:
+        paths = [p for p in args.sensitivity.split(",") if p.strip()] or None
+        rows, notes = sweeps.sensitivity(prepared, case, paths, args.relative)
+        print(f"  sensitivity in case {case.name} (each parameter +-{args.relative:.0%}), largest first:")
+        for row in rows:
+            worst = max(row.changes, key=lambda n: max(abs(v) for v in row.changes[n]))
+            d_min, d_max, _d_mean = row.changes[worst]
+            print(f"    {row.path} = {row.value:g} +- {row.step:.3g}: up to {row.largest_k:.2f} K "
+                  f"({worst}: min {d_min:+.2f} K, max {d_max:+.2f} K)")
+        for note in notes:
+            print(f"    left out: {note}")
+
+
 def _thermal_studies(args: argparse.Namespace, done, sc_name: str) -> int:
     """``thermal --sweep / --sensitivity / --monte-carlo`` on the prepared
     fluxes of ``done`` (thermal.sweeps): nothing is rerun in Basilisk."""
@@ -704,24 +734,7 @@ def _thermal_studies(args: argparse.Namespace, done, sc_name: str) -> int:
         print(f"ERROR: {sc_name}: no thermal case named {case_name!r}", file=sys.stderr)
         return 1
     try:
-        for item in args.sweep or []:
-            path, _sep, text = item.partition("=")
-            values = [float(v) for v in text.split(",") if v.strip()]
-            print(f"  sweep of {path} in case {case.name}:")
-            for point in sweeps.sweep(prepared, case, path, values):
-                extremes = ", ".join(f"{n.name} {n.min_c:.1f} to {n.max_c:.1f}" for n in point.summary)
-                print(f"    {point.value:g}: {extremes} degC")
-        if args.sensitivity is not None:
-            paths = [p for p in args.sensitivity.split(",") if p.strip()] or None
-            rows, notes = sweeps.sensitivity(prepared, case, paths, args.relative)
-            print(f"  sensitivity in case {case.name} (each parameter +-{args.relative:.0%}), largest first:")
-            for row in rows:
-                worst = max(row.changes, key=lambda n: max(abs(v) for v in row.changes[n]))
-                d_min, d_max, _d_mean = row.changes[worst]
-                print(f"    {row.path} = {row.value:g} +- {row.step:.3g}: up to {row.largest_k:.2f} K "
-                      f"({worst}: min {d_min:+.2f} K, max {d_max:+.2f} K)")
-            for note in notes:
-                print(f"    left out: {note}")
+        _sweeps_and_sensitivity(args, prepared, case)
         if args.seek is not None:
             _goal_seek(args, prepared, case)
         if args.measured is not None:
