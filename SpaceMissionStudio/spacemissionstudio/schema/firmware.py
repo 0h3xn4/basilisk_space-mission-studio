@@ -69,6 +69,11 @@ STAR_TRACKER = "star_tracker"
 #: spacecraft's battery and solar array (its ``power`` section).
 POWER = "power"
 POWER_CELLS_MAX = 8  # [-] fil.interfaces.power.CELLS_MAX
+#: The heater control interface (slice FIL-34): one firmware drives the
+#: heaters of the spacecraft's thermal model (its ``thermal`` section).
+HEATER = "heater"
+HEATERS_DEVICE = "heaters"
+HEATERS_MAX = 8  # [-] fil.interfaces.heater.HEATERS_MAX
 #: The truth a sensor case's profile sets, beside the interface's inputs
 #: (fil.sensor_bench): the body rate, the acceleration at B, the Sun's and
 #: the field's direction in the inertial frame, the light (1 lit, 0 in
@@ -82,6 +87,13 @@ SENSOR_TRUTH_SIGNALS = (*(f"rate_rad_s[{i}]" for i in range(3)), *(f"accel_m_s2[
 #: the battery's first state of charge (read at 0 s).
 POWER_TRUTH_SIGNALS = ("sun_angle_deg", "illumination", *(f"rate_rad_s[{i}]" for i in range(3)), "load_W",
                        "battery_temp_degC", "initial_soc")
+#: The truth a heater case's profile sets (fil.plants.thermal_bench): the
+#: Sun's direction in the inertial frame, the body rate, the light, a
+#: factor on the units' dissipation, every node's first temperature (read
+#: at 0 s), the power the bus allows and the broken heaters (bit i: heater
+#: i gives nothing).
+HEATER_TRUTH_SIGNALS = (*(f"sun_N[{i}]" for i in range(3)), *(f"rate_rad_s[{i}]" for i in range(3)), "illumination",
+                        "dissipation_scale", "start_degC", "power_available_W", "heater_open")
 #: The source's C standards and warning profiles (decision FS-10).
 C_STANDARDS = c_flags.STANDARDS
 WARNING_PROFILES = c_flags.PROFILES
@@ -152,7 +164,9 @@ BIT_FLIP_INPUTS = ("cmd_mode", "cmd_seq", "cmd_torque_Nm", "cmd_speed_rad_s", "s
                    *(f"{name}[{i}]" for name in ("rate_counts", "accel_counts") for i in range(3)), "imu_status",
                    *(f"q_case[{i}]" for i in range(4)), "frame_count", "st_status",
                    *(f"cell_voltage_V[{i}]" for i in range(POWER_CELLS_MAX)), "battery_current_A",
-                   "battery_temp_degC", "array_current_A", "load_current_A", "sections_on")
+                   "battery_temp_degC", "array_current_A", "load_current_A", "sections_on",
+                   *(f"{name}[{i}]" for name in ("temperature_degC", "heater_current_A") for i in range(HEATERS_MAX)),
+                   "power_available_W")
 DISPERSION_KINDS = ("normal", "uniform")
 #: Plant values a bench case can spread, beyond the motor drive's own
 #: parameters (design section 9.6).
@@ -243,6 +257,10 @@ INTERFACE_FACTS = {
         min_rate_hz=1.0, max_rate_hz=1000.0, default_rate_hz=10.0,
         inputs=("time_ns", *(f"cell_voltage_V[{i}]" for i in range(POWER_CELLS_MAX)), "battery_current_A",
                 "battery_temp_degC", "bus_voltage_V", "array_current_A", "load_current_A", "sections_on")),
+    "heater.v1": InterfaceFacts(
+        min_rate_hz=0.01, max_rate_hz=100.0, default_rate_hz=1.0,
+        inputs=("time_ns", *(f"{name}[{i}]" for name in ("temperature_degC", "heater_current_A")
+                             for i in range(HEATERS_MAX)), "bus_voltage_V", "power_available_W")),
     "reaction_wheel.v1": InterfaceFacts(
         min_rate_hz=10.0, max_rate_hz=10000.0, default_rate_hz=100.0,
         inputs=("time_ns", "cmd_mode", "cmd_seq", "cmd_torque_Nm", "cmd_speed_rad_s", "speed_meas_rad_s",
@@ -564,6 +582,41 @@ class PowerParameters:
 
 
 @dataclass(frozen=True)
+class HeaterParameters:
+    """The thermistors, the heaters' supply and the firmware's limits on
+    the heater bench (slice FIL-34, ``fil.plants.thermal_bench``), with
+    their defaults. The heaters, their thermostats and the nodes come from
+    the spacecraft's ``thermal`` section; the thermal model runs in steps
+    of at most ``step_max_s``."""
+
+    noise_degC: float = 0.05  # [degC] each thermistor's noise, one sigma
+    bus_voltage_V: float = 28.0  # [V] the heaters' supply
+    power_available_W: float = 40.0  # [W] what the bus allows all the heaters, unless the case sets it
+    plausible_min_degC: float = -60.0  # [degC]
+    plausible_max_degC: float = 90.0  # [degC]
+    max_rate_degC_s: float = 0.5  # [degC/s] the thermal model's nodes change far slower
+    fail_safe_duty: float = 0.5  # [-]
+    current_fault_fraction: float = 0.5  # [-]
+    duty_min: float = 0.01  # [-]
+    stuck_steps: float = 60.0  # [-] 0: no check
+    step_max_s: float = 10.0  # [s] the thermal model's longest step
+
+    def check(self) -> list[str]:
+        """The values that cannot run, in words; empty when all can."""
+        problems = [f"{name} must be more than 0" for name in ("bus_voltage_V", "max_rate_degC_s", "step_max_s")
+                    if not getattr(self, name) > 0.0]
+        problems += [f"{name} must be 0 or more" for name in ("noise_degC", "power_available_W")
+                     if not getattr(self, name) >= 0.0]
+        problems += [f"{name} must be 0 to 1" for name in ("fail_safe_duty", "current_fault_fraction", "duty_min")
+                     if not 0.0 <= getattr(self, name) <= 1.0]
+        if not (0.0 <= self.stuck_steps <= 1.0e6 and float(self.stuck_steps).is_integer()):
+            problems.append("stuck_steps must be a whole number, 0 to 1000000")
+        if not self.plausible_min_degC < self.plausible_max_degC:
+            problems.append("plausible_min_degC must be less than plausible_max_degC")
+        return problems
+
+
+@dataclass(frozen=True)
 class DeviceGroup:
     """A device interface whose one firmware drives a group of the
     spacecraft's actuators as one device: the magnetorquer (slice FIL-30)
@@ -575,7 +628,7 @@ class DeviceGroup:
     maximum: int  # [-] the interface's array size
     plant: type  # the plant's parameters
     fault_kinds: tuple[str, ...]
-    collection: str = "actuators"  # where the spacecraft lists them: "actuators" or "sensors"
+    collection: str = "actuators"  # where the spacecraft lists them: "actuators", "sensors", "power" or "thermal"
     axes: int = 0  # [-] a fault's unit is one of this many axes; 0: one of the units themselves
     truth_signals: tuple[str, ...] = ()  # what a case's profile may set beside the interface's inputs
     fault_unit: str = ""  # a fault's unit in words; empty: ``unit``
@@ -586,9 +639,11 @@ class DeviceGroup:
 
     def count(self, spacecraft) -> int:
         """How many of the group's units ``spacecraft`` has; its ``power``
-        section counts as one."""
+        section counts as one, and its thermal model's enabled heaters each."""
         if self.collection == "power":
             return 0 if spacecraft.power is None else 1
+        if self.collection == "thermal":  # the thermal model's enabled heaters
+            return 0 if spacecraft.thermal is None else sum(1 for h in spacecraft.thermal.heaters if h.enabled)
         return sum(1 for unit in getattr(spacecraft, self.collection) if unit.kind == self.actuator)
 
     def fault_units(self, spacecraft) -> int:
@@ -615,6 +670,8 @@ DEVICE_GROUPS = {
     POWER: DeviceGroup(POWER, "power", "power section", 1, PowerParameters, SENSOR_FAULT_KINDS,
                        collection="power", axes=POWER_CELLS_MAX, truth_signals=POWER_TRUTH_SIGNALS,
                        fault_unit="battery cell"),
+    HEATER: DeviceGroup(HEATERS_DEVICE, "heater", "heater", HEATERS_MAX, HeaterParameters, SENSOR_FAULT_KINDS,
+                        collection="thermal", truth_signals=HEATER_TRUTH_SIGNALS, fault_unit="heater's thermistor"),
 }
 
 

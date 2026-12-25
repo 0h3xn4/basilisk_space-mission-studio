@@ -230,7 +230,10 @@ def run_sensor_bench(setup: SensorBenchSetup) -> SensorBenchResult:
     sim = SimulationBaseClass.SimBaseClass()
     sim.CreateNewProcess("filSensorBench").addTask(sim.CreateNewTask("filSensorBenchTask", period_ns))
     links = Links()
-    kit = kit_of(setup)
+    try:
+        kit = kit_of(setup)
+    except ValueError as exc:  # a plant that cannot be built: the heaters' thermal model (slice FIL-34)
+        return SensorBenchResult({}, str(exc), setup.sensors, 0, 0, 0)
     kit.build(sim, "filSensorBenchTask", links)
     kinematics = Kinematics(setup.commands)
     faults = SensorFaults(setup.faults, kit.fault_arrays)

@@ -315,6 +315,47 @@ empty battery and the step time. PWR-07 and PWR-08 break one cell's
 voltage reading. Your code should flag a reading out of its range with
 status bit 6 and charge on from the other cells.
 
+## The heater control interface
+
+A spacecraft whose thermal model has heaters can test the code that
+drives them, up to eight. Each heater has its own thermistor on its
+node. Your code reads them and sets each heater's duty each step.
+
+| Inputs | Outputs |
+|---|---|
+| `time_ns`, `temperature_degC[8]`, `heater_current_A[8]` | `duty[8]` (0 to 1) |
+| `bus_voltage_V`, `power_available_W` | `status_flags` |
+
+The configuration gives each heater's thermostat temperatures, its
+power and its node's operating range from the thermal model. Heaters
+on the same node share a `node_index`, so one can read the other's
+thermistor. A duty is a mean over the period, as from a pulse-width
+switch.
+
+The bench runs the spacecraft's own thermal model, the one that
+Spacecraft › Thermal edits, over each period. Its surroundings are the
+bench's own: the Sun on every face that faces it, no shadow of one part
+on another, and no planet. So the bench is colder than an orbit. Set
+the plant's `noise_degC`, `bus_voltage_V`, `power_available_W` and
+`step_max_s`, the thermal model's longest step. The firmware's limits
+are the plausible range, `max_rate_degC_s`, `stuck_steps`,
+`fail_safe_duty`, `current_fault_fraction` and `duty_min`.
+
+A case's profile sets the Sun's direction, the body rate, the light,
+`dissipation_scale` for the units, `start_degC` for every node,
+`power_available_W` and `heater_open`. Bit 0 of `heater_open` breaks
+heater 0.
+
+The standard cases are HTR-01 to HTR-04. They hold the
+battery in the cold, keep the heaters off when warm, share too little
+power and flag a battery over its range. The battery changes about a
+kelvin an hour, so most cases are hours long.
+
+HTR-05 to HTR-07 break
+heater 0's thermistor. Your code should flag it with status bit 2 and
+read the other thermistor on the node. HTR-08 breaks heater 0 open.
+Your code should flag it with bit 4 and heat with the other heater.
+
 ## The cases
 
 A project without cases of its own runs the standard bench cases RW-01

@@ -60,4 +60,8 @@ def standard_cases(interface, wheel) -> list:
         from .power import standard_cases as power_cases
 
         return power_cases()
+    if interface.kind == "heater" and interface.version == 1:
+        from .heater import standard_cases as heater_cases
+
+        return heater_cases()
     raise ValueError(f"no standard cases for {interface.kind} version {interface.version}")

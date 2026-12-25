@@ -124,6 +124,10 @@ def _group_bench(kind: str) -> tuple[Callable, Callable]:
         from .plants.power_bus import power_of
 
         return power_of, run_sensor_case
+    if kind == firmware_schema.HEATER:
+        from .plants.thermal_bench import heaters_of
+
+        return heaters_of, run_sensor_case
     group = firmware_schema.DEVICE_GROUPS[kind]
     return (lambda sensors: sensors_of(group.actuator, group.maximum, sensors)), run_sensor_case
 
@@ -135,7 +139,7 @@ def _group_target(project, spacecraft, device: str | None) -> Target:
                            f"{group.device!r}, not {device!r}")
     units_of, _ = _group_bench(project.interface.kind)
     try:
-        units = units_of(getattr(spacecraft, group.collection))
+        units = units_of(spacecraft if group.collection == "thermal" else getattr(spacecraft, group.collection))
     except ValueError as exc:
         raise ProjectError(f"project {project.id!r}: {exc}") from None
     return Target(project, spacecraft, None, 0, units)
@@ -292,7 +296,10 @@ def _run_one(case, where: Target, program: Path, interface, seed: int, run_dir: 
 
     if where.units is not None:
         _, run_case = _group_bench(where.project.interface.kind)
-        return run_case(case, program, interface, where.units, where.device, where.rate_ns,
+        units = where.units
+        if model_base_dir is not None and hasattr(units, "base_dir"):  # the heaters' thermal model (slice FIL-34)
+            units = replace(units, base_dir=model_base_dir)
+        return run_case(case, program, interface, units, where.device, where.rate_ns,
                         where.project.plant_parameters(), seed=seed, run_dir=run_dir)
     drive = where.project.drive_parameters()
     if case.kind != "closed_loop":

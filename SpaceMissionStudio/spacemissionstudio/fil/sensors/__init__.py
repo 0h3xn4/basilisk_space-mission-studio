@@ -24,7 +24,8 @@ truth)`` and ``record(truth, outputs)``. A kit may also have
 ``prepare(truth, time_ns, first)``, called before the modules run (and
 once more before the simulation starts, with ``first`` true). The power
 bench's kit (slice FIL-33) lives with its plant in
-:mod:`..plants.power_bus`.
+:mod:`..plants.power_bus`, the heater bench's (slice FIL-34) in
+:mod:`..plants.thermal_bench`.
 """
 
 from __future__ import annotations
@@ -52,4 +53,8 @@ def kit(kind: str) -> type:
         from ..plants.power_bus import PowerKit
 
         return PowerKit
+    if kind == "heater":
+        from ..plants.thermal_bench import HeaterKit
+
+        return HeaterKit
     raise ValueError(f"no sensor kit for {kind}")

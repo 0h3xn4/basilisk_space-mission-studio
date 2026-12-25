@@ -145,7 +145,7 @@
  "DeviceGroup": {
   "actuator": "the actuators' kind in the scenario",
   "axes": "[-] a fault's unit is one of this many axes; 0: one of the units themselves",
-  "collection": "where the spacecraft lists them: \"actuators\" or \"sensors\"",
+  "collection": "where the spacecraft lists them: \"actuators\", \"sensors\", \"power\" or \"thermal\"",
   "device": "the one device's name",
   "fault_unit": "a fault's unit in words; empty: ``unit``",
   "maximum": "[-] the interface's array size",
@@ -233,6 +233,13 @@
   "longitude_deg": "[deg] east positive",
   "rx_antenna_gain_dbi": "[dBi] ground station receive antenna gain",
   "system_noise_temp_k": "[K] ground receiver system noise temperature"
+ },
+ "HeaterParameters": {
+  "current_fault_fraction": "[-]",
+  "duty_min": "[-]",
+  "fail_safe_duty": "[-]",
+  "step_max_s": "[s] the thermal model's longest step",
+  "stuck_steps": "[-] 0: no check"
  },
  "HorizonConfig": {},
  "ImportRecord": {
