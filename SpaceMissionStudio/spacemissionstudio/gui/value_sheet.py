@@ -45,6 +45,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from .theme import SPACE, numeric_font, set_role
+from .widgets import layout_item_widget
 
 Row = tuple[str, str, str]
 
@@ -236,9 +237,9 @@ class ValueTable(QWidget):
         """Let the values of column ``index`` wrap onto more lines, so a
         long text (a model's description) does not widen a narrow pane."""
         for row in range(1, self.grid.rowCount()):
-            item = self.grid.itemAtPosition(row, index)
-            if item is not None and isinstance(item.widget(), QLabel):
-                item.widget().setWordWrap(True)
+            widget = layout_item_widget(self.grid, row, index)
+            if isinstance(widget, QLabel):
+                widget.setWordWrap(True)
 
     def text(self) -> str:
         """The table as tab-separated lines, with its title."""
