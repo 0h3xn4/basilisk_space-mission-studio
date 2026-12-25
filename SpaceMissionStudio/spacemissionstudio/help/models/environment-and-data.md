@@ -36,9 +36,9 @@ does not change: it uses the density of the start of the step. Before
 2.26.0 the series was one step late (decision SIM6-1). At a 30 s step
 on an eccentric orbit, it was up to 10 % off the density at that time.
 
-With dp87 and rkf78 the atmosphere reads the state at mid-step, and the
-drag uses that density. The series is then stamped half a step earlier
-than its step (decisions MSE-1 and MSE-2).
+With dp87, rkf78 and rkf45 the atmosphere reads the state at mid-step,
+and the drag uses that density. The series is then stamped half a step
+earlier than its step (decisions MSE-1, MSE-2 and MSE-4).
 
 **The tabular model** interpolates linearly in altitude in one of the
 profiles that Basilisk ships (`supportData/AtmosphereData`). Basilisk's
