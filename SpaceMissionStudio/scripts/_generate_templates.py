@@ -3424,6 +3424,7 @@ def build_51_sun_tracking_solar_arrays() -> Scenario:
     spacecraft.name = "track-sat"
     spacecraft.orbit = _starter_orbit()
     spacecraft.fsw_mode = "hillPoint"
+    spacecraft.fsw_params.pop("sHatBdyCmd", None)  # the preset's Sun-safe axis: hillPoint has no use for it
     # Start in the orbit frame, turning with it, so the run shows the drives
     # rather than an acquisition slew that would swing the wings.
     spacecraft.sigma_bn_init, spacecraft.omega_bn_b_init_rad_s = _hill_frame_start(spacecraft.orbit)

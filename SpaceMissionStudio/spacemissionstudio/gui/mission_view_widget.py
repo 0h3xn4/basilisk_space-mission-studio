@@ -148,6 +148,28 @@ def _rows(array, decimals: int) -> list:
     return np.round(np.asarray(array, dtype=float), decimals).tolist()
 
 
+def _triangle_runs(part_of_triangle, parts) -> list:
+    """``[[start, stop], ...]``: the runs of triangles (by index) whose
+    part is one of ``parts`` (a part's triangles are consecutive)."""
+    inside = np.isin(np.asarray(part_of_triangle), parts).astype(np.int8)
+    edges = np.flatnonzero(np.diff(np.concatenate([[0], inside, [0]])))
+    return edges.reshape(-1, 2).tolist()
+
+
+def turns_payload(craft) -> list:
+    """``craft``'s driven solar arrays as the page's ``MV.turnArrays``
+    takes them (decision SAD-11, ``engine.scene3d.array_turns``): the
+    triangle runs it turns, the hinge [km], the drive's axis, a two-axis
+    drive's hinge line, and the angles [deg] per frame (null: the start)."""
+    return [{"array": turn["array"], "runs": _triangle_runs(craft.part_of_triangle, turn["parts"]),
+             "o": _rows(turn["origin_km"], 8), "a": _rows(turn["axis"], 8),
+             "h": None if turn["tip_axis"] is None else _rows(turn["tip_axis"], 8),
+             "a0": turn["initial_deg"], "t0": turn["initial_tip_deg"],
+             "angle": None if turn["angle_deg"] is None else _rows(turn["angle_deg"], 3),
+             "tip": None if turn["tip_deg"] is None else _rows(turn["tip_deg"], 3)}
+            for turn in craft.turns]
+
+
 def scene_payload(scene: scene3d.Scene) -> dict:
     """``scene`` as the page's ``MV.load`` takes it: kilometres, seconds,
     plain lists. Colours are not in it (``MV.setStyle``), except each 3D
@@ -172,7 +194,8 @@ def scene_payload(scene: scene3d.Scene) -> dict:
             else _rows(craft.path_times_s, 3),
             "equipment": [{"name": item["name"], "kind": item["kind"], "p": _rows(item["position_km"], 8),
                            "b": _rows(item["boresight"], 6), "fov": item["fov_deg"], "plume": item["plume_half_deg"]}
-                          for item in craft.equipment]})
+                          for item in craft.equipment],
+            "turns": turns_payload(craft)})
     flattening = ellipsoid_for(scene.body, scene.body_radius_km * 1000.0).flattening if scene.body_radius_km else 0.0
     return {
         "epoch_ms": (epoch - datetime(1970, 1, 1)).total_seconds() * 1000.0, "times": _rows(scene.times_s, 3),

@@ -44,7 +44,3 @@ first).
   that only holds an angle ("fixed") draws nothing and refuses a power.
   Rationale: the stepper and electronics of an array drive draw a few
   watts whether they step or hold; the drive tracks all the run long.
-- 3D view articulation (FU-SAD's last part) waits for the model joints
-  (model editor S13, PR 548), which can name a solar array: the 3D view
-  will then turn the parts of a joint named after an array with the
-  recorded drive angle.

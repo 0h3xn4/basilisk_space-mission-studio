@@ -2166,6 +2166,8 @@ draws these items:
   * arrows to the Sun, to nadir and along its velocity;
   * the fields of view of its instruments and the plumes of its
     thrusters;
+  * its solar arrays turned by their drives, where a joint of the
+    model names the array ([Sun-tracking arrays](#sun-tracking-arrays));
 * the ground stations: a glyph with the name of the station. The glyph
   is a triangle on a mast, with an outline so that it shows on clouds
   and ice. Also:
@@ -3076,8 +3078,19 @@ For an array with a drive, the run also records
 Sun-tracking array, it records `.sun_angle`, the angle between the cell
 side and the Sun. Both are in the **Attitude** plots. The power, and the thermal model's faces of
 the array, follow the turned panel. Long runs carry the drive angle from
-segment to segment. The 3D view shows the model as built: its parts do
-not turn with the drive (or bend with the hinge).
+segment to segment.
+
+**In the 3D view.** Give the array a joint in the 3D model that carries
+its parts. Click its **Solar array** button to take the hinge from the
+array ([3D model](docs/user-manual/3d-model.md)). **Results › 3D View** then
+turns those parts with the recorded drive angle, about the deploy
+direction through the hinge. A two-axis drive also tips them by the
+recorded tip. Template 51 has a joint at each wing.
+
+The model must show the array at drive angle 0, with its cells along
+the cell normal. The view does not show the flexing of the panel. A live
+run shows the array at its initial angle. If no joint names a driven
+array, a note says so and the array stays as built.
 
 **End stops.** A drive with end stops turns only between them. Of the
 angles that face the Sun best, it heads for the one between the stops;

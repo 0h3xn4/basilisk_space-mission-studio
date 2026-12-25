@@ -288,3 +288,79 @@ def test_the_earth_fixed_frame_is_the_one_a_run_flies_in():
     np.testing.assert_allclose(np.cos(frames.rotation_rad), frames.dcm_FN[:, 0, 0]
                                / np.hypot(frames.dcm_FN[:, 0, 0], frames.dcm_FN[:, 0, 1]), atol=1e-12)
     np.testing.assert_allclose(np.linalg.norm(frames.sun_direction_N, axis=1), 1.0)
+
+
+def _driven_run():
+    """Template 51 with a short synthetic run: wing-1 turned 0 to 90 deg
+    by its drive, wing-2 (two axes) turned to -30 deg and tipped to 20 deg."""
+    scenario = api.load(api.template("51_sun_tracking_solar_arrays"))
+    name = scenario.spacecraft[0].name
+    t = np.linspace(0.0, 100.0, 11)
+    result = ResultSet(scenario_name=scenario.name)
+    result.add(TimeSeries(f"{name}.position_N", t, ("x", "y", "z"),
+                          np.column_stack([_RADIUS_M + 0 * t, 7.5e3 * t, 0 * t]), units="m"))
+    result.add(TimeSeries(f"{name}.solar_array.wing-1.drive_angle", t, ("drive_angle",),
+                          np.radians(0.9 * t), units="rad"))
+    result.add(TimeSeries(f"{name}.solar_array.wing-2.drive_angle", t, ("drive_angle",),
+                          np.radians(-0.3 * t), units="rad"))
+    result.add(TimeSeries(f"{name}.solar_array.wing-2.drive_elevation", t, ("drive_elevation",),
+                          np.radians(0.2 * t), units="rad"))
+    return scenario, result
+
+
+def test_a_driven_array_s_parts_turn_with_its_recorded_drive():
+    """Decision SAD-11: the model parts of the joints that name a driven
+    array turn, frame by frame, about the array's deploy direction through
+    its hinge by the recorded drive angle, and a two-axis array's also tip
+    about its hinge line by the recorded elevation; the other parts do not
+    turn. Template 51's joints name both wings."""
+    scenario, result = _driven_run()
+    scene = scene3d.build_scene(scenario, result, max_frames=11)
+    craft = scene.crafts[0]
+    one, two = craft.turns
+    assert (one["array"], two["array"]) == ("wing-1", "wing-2")
+    assert [craft.part_names[k] for k in one["parts"]] == ["wing-1"]
+    assert [craft.part_names[k] for k in two["parts"]] == ["wing-2"]
+    np.testing.assert_allclose(one["origin_km"], [0.0, 0.0, 0.75e-3])
+    np.testing.assert_allclose(one["axis"], [0.0, 0.0, 1.0])
+    assert one["tip_axis"] is None and one["tip_deg"] is None
+    np.testing.assert_allclose(one["angle_deg"], 0.9 * scene.times_s, atol=1e-9)
+    np.testing.assert_allclose(two["axis"], [0.0, 0.0, -1.0])
+    np.testing.assert_allclose(two["tip_axis"], np.cross([0.0, 0.0, -1.0], [1.0, 0.0, 0.0]))
+    np.testing.assert_allclose(two["angle_deg"][-1], -30.0)
+    np.testing.assert_allclose(two["tip_deg"][-1], 20.0)
+    assert not any("drive" in note for note in scene.notes)
+
+
+def test_turning_a_driven_array_moves_its_triangles_only():
+    """turned_vertices: at the drive's angle, the array's corners turn
+    about its hinge and the bus stays; a positive tip turns the tip
+    toward the cell side."""
+    scenario, result = _driven_run()
+    craft = scene3d.build_scene(scenario, result, max_frames=11).crafts[0]
+    corners, _normals = scene3d.mesh_normals(craft.vertices_km, craft.triangles)
+    turned, _ = scene3d.turned_vertices(craft, 10)
+    own = np.repeat(craft.part_of_triangle, 3)
+    bus = own == craft.part_names.index("bus")
+    np.testing.assert_array_equal(turned[bus], corners[bus])
+    wing = own == craft.part_names.index("wing-1")
+    hinge = np.array([0.0, 0.0, 0.75e-3])
+    quarter = np.array([[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]])  # 90 deg about +z
+    np.testing.assert_allclose(turned[wing], (corners[wing] - hinge) @ quarter.T + hinge, atol=1e-12)
+    tip = own == craft.part_names.index("wing-2")
+    assert np.mean(turned[tip] - corners[tip], axis=0) @ np.array([1.0, 0.0, 0.0]) > 0.0
+
+
+def test_an_array_drive_without_a_joint_or_a_recording_is_said_so():
+    """A driven array that no joint names is drawn as built, and a joint's
+    array whose drive angle was not recorded keeps its initial angle:
+    both said in a note."""
+    scenario, result = _driven_run()
+    model = scenario.spacecraft[0].model
+    model.joints = [joint for joint in model.joints if joint.solar_array != "wing-2"]
+    del result.series[f"{scenario.spacecraft[0].name}.solar_array.wing-1.drive_angle"]
+    scene = scene3d.build_scene(scenario, result, max_frames=11)
+    (one,) = scene.crafts[0].turns
+    np.testing.assert_allclose(one["angle_deg"], 0.0)
+    assert any("wing-2" in note and "no joint" in note for note in scene.notes)
+    assert any("wing-1" in note and "not recorded" in note for note in scene.notes)

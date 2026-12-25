@@ -948,6 +948,7 @@ cannot take out.
 - wing-2 faces the Sun again at 51 min, before the eclipse ends at 58 min. At 2.3 hours it reaches the stop \
 again, in sunlight.
 - Over the run, wing-2 makes 1365 Wh and wing-1 1306 Wh. Both wings flex by less than 0.4 deg.
+- Results › 3D View: both wings turn with their drives, as a joint at each hinge names its array.
 
 Try changing:
 - wing-2's end stops to -180 and 180 deg: it still turns back once an orbit, as the stops never let it cross.
