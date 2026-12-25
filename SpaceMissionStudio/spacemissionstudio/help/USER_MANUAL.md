@@ -735,7 +735,7 @@ The **menu bar** at the top holds every command:
 | **Edit** | **Undo**, **Redo** and **Settings...** (`Ctrl+,`) |
 | **View** | The **Inspector**, **Trace** and **Problems** panels, **How was this computed?**, **Explain**, **Own Windows** (a view in a window of its own, below), **3D View** (**Show globe**, **Show map**, **Show globe and map**), **Menu bar**, **Status bar: all details**, **Navigation: icons only**, the four theme choices, **Reset layout** and **Command palette...** |
 | **Go** | The nine areas (`Ctrl+1` to `Ctrl+9`) and the **Time Cursor** commands of the **Results** area |
-| **Run** | **Run**, **Cancel run**, **Run Mode**, **Live plot**, **End of Life**, **Budget**, **Design Checks**, **Thermal**, **Plan**, **Open Monte Carlo results...** and **Run this case** (`Ctrl+Shift+R`, [Run one case again](#run-one-case-again)) |
+| **Run** | **Run**, **Cancel run**, **Run Mode**, **Debug** ([Step and inspect a run](#step-and-inspect-a-run)), **Live plot**, **End of Life**, **Budget**, **Design Checks**, **Thermal**, **Plan**, **Open Monte Carlo results...** and **Run this case** (`Ctrl+Shift+R`, [Run one case again](#run-one-case-again)) |
 | **Tools** | **3D Model...**, **Flight Software**, three submenus (below), **Link budget at a geometry...** ([Data handling and the downlink](#data-handling-and-the-downlink)), **Check a CCSDS file...**, **Reference Data...**, **Check reference data** and **Space-weather file of the run** ([Environment](#environment)) |
 | **Help** | **User Manual**, **How SpaceMissionStudio Computes** (the way from a scenario to a number), **PDF documents** (the folder of the PDF editions that the installer put on this computer), **Template files** (the folder of the built-in templates and the sample files they use, such as the camera mesh of template 43), **Keyboard shortcuts**, **Third-party licences...** and **About SpaceMissionStudio** (a small window with the version, the Basilisk version, the licence, and buttons for the third-party licences and this manual) |
 
@@ -1187,6 +1187,7 @@ says what **Run** starts:
 | **Single** | One run of the scenario |
 | **Monte Carlo** | A batch of runs with random changes ([chapter 11](#11-monte-carlo-running-many-variations-at-once)) |
 | **SIL** | The scenario with the flight software of one spacecraft in a separate program ([Running the flight software in the loop](#running-the-flight-software-in-the-loop)) |
+| **Debug run** | One run that stops at its start, so you can step it and read its messages ([Step and inspect a run](#step-and-inspect-a-run)) |
 
 The **Run** area has the same commands, and a tab with what the next
 run uses ([The Run area](#the-run-area)). The status bar shows the
@@ -1201,6 +1202,41 @@ When the run ends, the app shows its results
 safely at the next checkpoint, not immediately. The app keeps the
 partial results that the run already made. It is always safe to use,
 and it never kills the process.
+
+### Step and inspect a run
+
+**You want to see what the run does at one time.** Choose **Debug run**
+beside **Run**, then click **Run**. The run stops at its start. The
+**Run** area shows the controls and the **Inspect** panel:
+
+| Control | Key | What it does |
+|---|---|---|
+| **Continue** | `F5` | Runs until a breakpoint, a pause or the end |
+| **Pause** | `F6` | Stops the run at the end of its next task step |
+| **Step** | `F10` | Runs one task step, then stops again |
+| **Run to** | (none) | Runs to a mission time, the next event or the next Mission Sequence command |
+
+While the run is paused, the **Inspect** panel reads it:
+
+- **Messages:** the output messages and the payload of the one you
+  click. **Watch** keeps a number of the payload at each step and
+  plots it on **Watches**.
+- **States:** the position, velocity, attitude and body rate of each
+  spacecraft.
+- **Breakpoints:** stop at a time, on an event or on a condition. An
+  event is a pass, an eclipse, a burn or an attitude mode change. A
+  condition is a watched field that rises above, falls below or crosses
+  a value. The app keeps the breakpoints for each scenario file.
+
+**Set value** (on **Messages**) and **Set state** (on **States**)
+change the paused run. The run's provenance keeps each value set, and
+**Trace inputs at this time** refuses such a run.
+
+In a debug run, the orbit keeping, phasing, GEO station keeping and data
+handling controllers log their decisions. **Why this value?** on one of
+their plots names the last decision. A run that is not a debug run
+reads, logs and changes nothing of this. The how-to is
+[Step and inspect a run](docs/user-manual/step-and-inspect.md).
 
 ### Simulate years, not weeks
 

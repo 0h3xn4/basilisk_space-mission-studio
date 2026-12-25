@@ -224,6 +224,8 @@ def _append(merged: ResultSet | None, part: ResultSet, offset_s: float,
     for warning in part.warnings:
         if warning not in merged.warnings:
             merged.warnings.append(warning)
+    if part.decisions:  # a debug run's: one session keeps every segment's, in mission time (TR-R5-17)
+        merged.decisions = list(part.decisions)
     for name, ts in part.series.items():
         time_s = ts.time_s + offset_s
         data = ts.data + dv_offsets.get(name, 0.0) if _is_cumulative(name) else ts.data
@@ -385,14 +387,16 @@ def _whole_run_provenance(scenario: Scenario, provenances: list, weather):
         if weather.forecast_file is not None:
             data_files["space_weather_forecast"] = dependencies.file_record(weather.forecast_file)
     # The marks of the scenario as given: a segment's copy has its own length (Phase 5b).
+    last = provenances[-1] if provenances[-1] is not None else first
     return dataclasses.replace(first, scenario_sha256=output_provenance.scenario_sha256(scenario),
                                rng_seeds=seeds, data_files=data_files, value_marks=value_mark_records(scenario),
-                               presets=preset_records(scenario), imports=import_records(scenario))
+                               presets=preset_records(scenario), imports=import_records(scenario),
+                               debug_edits=list(last.debug_edits))  # one debug session keeps every segment's
 
 
 def _shallow(result: ResultSet) -> ResultSet:
     """A copy whose series dict can be extended without touching ``result``."""
     copied = ResultSet(scenario_name=result.scenario_name, provenance=result.provenance,
-                       warnings=list(result.warnings), pipeline=result.pipeline)
+                       warnings=list(result.warnings), pipeline=result.pipeline, decisions=list(result.decisions))
     copied.series = dict(result.series)
     return copied
