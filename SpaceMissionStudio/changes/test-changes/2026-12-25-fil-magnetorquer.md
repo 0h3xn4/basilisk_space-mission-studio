@@ -1,0 +1,12 @@
+## Firmware in the loop: the magnetorquer (slice FIL-30)
+
+- New `test_fil_magnetorquer.py`: the interface's signals and sizes, the
+  coil plant in PWM and current mode, the rods from the scenario, and the
+  `dipole_max` scale. With a compiler, the reference firmware passes
+  MTB-01 to MTB-09 and a naive driver fails MTB-06 to MTB-08. The torque
+  is `MtbEffector`'s dipole cross field, and a wheel scale or a fault is
+  an error.
+- `test_fil_interfaces.py`: the layout, ICD and stub tests also run for
+  the magnetorquer. The padding test checks both headers on 32-bit,
+  64-bit and Cortex-M4 targets.
+- `test_fil_schema.py`: the copied inputs list each array element.

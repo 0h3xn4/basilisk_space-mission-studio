@@ -97,17 +97,7 @@ def prototypes(interface: Interface, entry: EntryPoints) -> list[str]:
 
 def constants(interface: Interface) -> list[tuple[str, str, str]]:
     """``(macro, value, comment)`` of the interface's own constants."""
-    if interface.kind == "reaction_wheel":
-        from .interfaces import reaction_wheel as rw
-
-        out = [(f"FIL_RW_STATUS_{name.upper()}", f"(1u << {bit})", f"status_flags bit {bit}")
-               for name, bit in rw.STATUS_BITS.items()]
-        out += [("FIL_RW_CMD_IDLE", f"{rw.CMD_IDLE}u", "cmd_mode"), ("FIL_RW_CMD_TORQUE", f"{rw.CMD_TORQUE}u", "cmd_mode"),
-                ("FIL_RW_CMD_SPEED", f"{rw.CMD_SPEED}u", "cmd_mode"), ("FIL_RW_DRIVE_OFF", f"{rw.DRIVE_OFF}u", "drive_mode"),
-                ("FIL_RW_DRIVE_CURRENT", f"{rw.DRIVE_CURRENT}u", "drive_mode"),
-                ("FIL_RW_DRIVE_VOLTAGE", f"{rw.DRIVE_VOLTAGE}u", "drive_mode")]
-        return out
-    return []
+    return list(interface.constants)
 
 
 def header(interface: Interface) -> str:

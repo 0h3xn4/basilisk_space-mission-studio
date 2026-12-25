@@ -1,0 +1,48 @@
+## Firmware in the loop: the magnetorquer (slice FIL-30)
+
+- **MT-1 The magnetorquer interface, version 1, is the torque rods'
+  driver.** In: the dipole command of each rod, the measured field, the
+  bus voltage, the coil currents and the temperature. Out: the drive
+  mode, the PWM duty and polarity or the current set point of each rod,
+  and the status bits. Each per-rod signal is an array of three;
+  `num_rods` says how many are fitted. **Why:** design section 15.1,
+  P2a. Three rods cover the scenarios' torque rod sets, and fixed arrays
+  keep the structs the same for every spacecraft.
+- **MT-2 An interface's C constants are part of its definition.**
+  `Interface.constants` holds them, and the code generator reads them
+  there. The wheel's generated files stay byte for byte the same.
+  **Why:** the generator named the wheel by its kind, which does not
+  scale to more devices.
+- **MT-3 The coil plant averages the PWM and follows the temperature.**
+  `fil/plants/mtb_drive.py` solves the coil's RL circuit exactly over a
+  step. The resistance is R_20 (1 + alpha (T - 20 degC)), and the dipole
+  is k_m times the step's mean current, clamped at the rod's largest
+  dipole. The defaults are a CubeSat rod: 2 A*m^2/A, 40 ohm, 10 mH,
+  0.12 A, on a 5 V bus. **Why:** Basilisk's `MtbEffector` takes the
+  dipole as given. A driver that ignores the bus or the temperature
+  makes too little dipole, and the cases must see that.
+- **MT-4 The bench uses Basilisk's `MtbEffector` with the scenario's
+  rods.** The hub cannot turn, as on the wheel bench. The case's field
+  goes to the firmware and to `MtbEffector` alike, 30 uT along y unless
+  the case sets it. The torque of a step is read one step later, so the
+  run takes one more Basilisk step. **Why:** the torque in the report is
+  Basilisk's, not a copy of its formula.
+- **MT-5 An array element is `name[i]` in profiles, criteria and
+  series.** The schema's copy of an interface's inputs lists the
+  elements. **Why:** one rule for every array, and the profile and the
+  metrics need no new code.
+- **MT-6 The `dipole_max` scale is the largest dipole of the rod the
+  signal's index names.** A torque or field index is an axis, so it
+  takes the largest rod. The wheel's scales are an error on the rods'
+  bench. **Why:** rods of different sizes get their own limits.
+- **MT-7 The standard cases are MTB-01 to MTB-09.** They cover power on, a
+  dipole step, the polarity and torque sign, and three rods on a sine.
+  They also cover saturation, a bus drop with a brown-out, hot rods, a lost command
+  and the step time. The reference firmware passes them all. A driver that
+  takes the nominal resistance and a fixed 5 V fails the bus, hot-rod
+  and timeout cases. **Why:** the design's "done when the cases run with
+  a reference firmware".
+- **MT-8 Faults and dispersed runs stay on the wheel bench for now.** A
+  rods' case with them ends with an error that says so. **Why:** the
+  fault kinds of slice FIL-42 are the wheel's; the rods' own come with
+  their project support.

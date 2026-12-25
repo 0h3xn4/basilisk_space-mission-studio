@@ -70,7 +70,13 @@ def profile(case: CaseConfig, wheel: WheelLimits, drive: DriveParameters) -> Cal
     last segment in the list whose interval holds ``t``. A segment on
     ``cmd_seq`` freezes the command count over its interval (case RW-10).
     A signal no segment holds keeps the bench's default."""
-    segments = [(s, scale_of(s.scale, wheel, drive)) for s in case.profile]
+    return scaled_profile(case, lambda segment: scale_of(segment.scale, wheel, drive))
+
+
+def scaled_profile(case: CaseConfig, scale: Callable[[SegmentConfig], float]) -> Callable[[float], dict]:
+    """:func:`profile` with ``scale`` giving each segment's scale (the
+    magnetorquer's ``dipole_max`` is the rod's own, slice FIL-30)."""
+    segments = [(s, scale(s)) for s in case.profile]
     tolerance = 1e-9  # [s] a step's time and a segment's start, both from decimal seconds
 
     def commands(t: float) -> dict:
@@ -132,7 +138,12 @@ def meets(comparator: str, value: float, limit: float) -> bool:
 def judge(criterion: CriterionConfig, series: dict, wheel: WheelLimits, drive: DriveParameters,
           reference: dict | None = None) -> CriterionResult:
     """One criterion on a run's series."""
-    limit = criterion.limit * scale_of(criterion.scale, wheel, drive)
+    return judge_scaled(criterion, series, scale_of(criterion.scale, wheel, drive), reference)
+
+
+def judge_scaled(criterion: CriterionConfig, series: dict, scale: float, reference: dict | None = None) -> CriterionResult:
+    """:func:`judge` with the limit's scale given."""
+    limit = criterion.limit * scale
     try:
         metric = compute(criterion.metric, series, criterion.signal, criterion.window, criterion.options,
                          criterion.unit, reference)

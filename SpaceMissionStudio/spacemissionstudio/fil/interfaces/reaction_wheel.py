@@ -33,6 +33,13 @@ STATUS_BITS = {"overspeed": 0, "overcurrent": 1, "undervoltage": 2, "over_temper
 CMD_IDLE, CMD_TORQUE, CMD_SPEED = 0, 1, 2
 #: ``drive_mode`` values.
 DRIVE_OFF, DRIVE_CURRENT, DRIVE_VOLTAGE = 0, 1, 2
+#: The header's constants (``fil.codegen.constants``).
+CONSTANTS = tuple((f"FIL_RW_STATUS_{name.upper()}", f"(1u << {bit})", f"status_flags bit {bit}")
+                  for name, bit in STATUS_BITS.items()) + (
+    ("FIL_RW_CMD_IDLE", f"{CMD_IDLE}u", "cmd_mode"), ("FIL_RW_CMD_TORQUE", f"{CMD_TORQUE}u", "cmd_mode"),
+    ("FIL_RW_CMD_SPEED", f"{CMD_SPEED}u", "cmd_mode"), ("FIL_RW_DRIVE_OFF", f"{DRIVE_OFF}u", "drive_mode"),
+    ("FIL_RW_DRIVE_CURRENT", f"{DRIVE_CURRENT}u", "drive_mode"),
+    ("FIL_RW_DRIVE_VOLTAGE", f"{DRIVE_VOLTAGE}u", "drive_mode"))
 
 REACTION_WHEEL_V1 = register(Interface(
     kind="reaction_wheel",
@@ -95,4 +102,5 @@ REACTION_WHEEL_V1 = register(Interface(
         "Each output must be written in each step, or the step counts as not written.",
         "Physical signals are float (32 bits), the type of a Cortex-M4F or M7 FPU; time is uint64_t [ns].",
     ),
+    constants=CONSTANTS,
 ))

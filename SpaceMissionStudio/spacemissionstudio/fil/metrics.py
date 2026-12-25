@@ -51,7 +51,11 @@ EQUATIONS = {
 #: The command that a recorded signal follows (rms_error, steady_state_error).
 COMMAND_OF = {"motor_torque_Nm": "cmd_torque_Nm", "wheel_speed_rad_s": "cmd_speed_rad_s",
               "speed_meas_rad_s": "cmd_speed_rad_s", "motor_current_A": "current_cmd_A",
-              "motor_current_mean_A": "current_cmd_A", "motor_voltage_V": "voltage_cmd_V"}
+              "motor_current_mean_A": "current_cmd_A", "motor_voltage_V": "voltage_cmd_V",
+              # The magnetorquer's rods (slice FIL-30): each rod's dipole and coil current.
+              **{f"dipole_Am2[{i}]": f"dipole_cmd_Am2[{i}]" for i in range(3)},
+              **{f"coil_current_A[{i}]": f"current_cmd_A[{i}]" for i in range(3)},
+              **{f"coil_current_mean_A[{i}]": f"current_cmd_A[{i}]" for i in range(3)}}
 #: Metrics that read a fixed series, whatever the criterion's signal.
 FIXED_SIGNAL = {"step_time_p99": "step_time_us", "dropped_steps": "dropped", "unwritten_steps": "unwritten",
                 "target_step_time_p99": "step_time_us", "budget_overruns": "step_time_us"}

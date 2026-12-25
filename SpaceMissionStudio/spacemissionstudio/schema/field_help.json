@@ -87,6 +87,12 @@
   "runs": "[-] runs of a dispersed case",
   "seed": "the dispersed runs' seed; None draws one at the run"
  },
+ "CoilParameters": {
+  "coil_resistance_ohm": "[ohm] at 20 degC",
+  "current_lag_s": "[s] the current loop's lag (drive mode 2)",
+  "duty_max": "[-]",
+  "pwm_frequency_hz": "[Hz]"
+ },
  "Command": {
   "children": "nested commands, meaningful ONLY for ``kind in (\"if\", \"while\")`` (the compound/control-block kinds) -- empty for every other kind. A plain ``list[Command]``, not a separate type, so the same tree-walking code (validation, reference-scanning, execution) recurses uniformly regardless of nesting depth.",
   "enabled": "False leaves the command (and its children) out of the run, as if commented out; it is still validated, so enabling it again cannot break the scenario. Saved only when False (``Scenario.to_dict``), so older files load unchanged.",
@@ -230,6 +236,7 @@
  },
  "InterfaceFacts": {
   "default_rate_hz": "[Hz]",
+  "inputs": "an array's elements as name[i]",
   "max_rate_hz": "[Hz]",
   "min_rate_hz": "[Hz]"
  },

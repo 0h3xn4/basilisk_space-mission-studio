@@ -17,14 +17,20 @@
 #
 """The standard test cases of each device interface (design section 8.7):
 ``reaction_wheel`` gives RW-01 to RW-11 and the fault cases RW-13 to
-RW-16 for the wheel bench."""
+RW-16 for the wheel bench, ``magnetorquer`` MTB-01 to MTB-09 for the rods'
+bench (slice FIL-30)."""
 
 
 def standard_cases(interface, wheel) -> list:
     """The standard cases of ``interface`` (a ``fil.interfaces.Interface``)
-    for a device with the limits ``wheel`` (``fil.bench.WheelLimits``)."""
+    for a device with the limits ``wheel`` (``fil.bench.WheelLimits``; the
+    magnetorquer's cases scale with the rods at the run, so it needs none)."""
     if interface.kind == "reaction_wheel" and interface.version == 1:
         from .reaction_wheel import standard_cases as wheel_cases
 
         return wheel_cases(wheel)
+    if interface.kind == "magnetorquer" and interface.version == 1:
+        from .magnetorquer import standard_cases as rod_cases
+
+        return rod_cases()
     raise ValueError(f"no standard cases for {interface.kind} version {interface.version}")

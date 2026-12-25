@@ -54,8 +54,9 @@ CASE_KINDS = ("bench", "closed_loop")
 SEGMENT_KINDS = ("hold", "step", "ramp", "sine")
 #: A profile value or a criterion's limit given as a fraction of the
 #: wheel's own limit or the drive's current limit (design section 8.7:
-#: "a command 10 % over Omega_max"); "" is absolute.
-SCALES = ("", "torque_max", "speed_max", "current_max")
+#: "a command 10 % over Omega_max"); "" is absolute. ``dipole_max`` is
+#: the torque rod's largest dipole (the magnetorquer, slice FIL-30).
+SCALES = ("", "torque_max", "speed_max", "current_max", "dipole_max")
 COMPARATORS = ("<=", "<", ">=", ">")
 #: The metric library of design section 9.2 (fil.metrics, slice FIL-16),
 #: with three that the standard cases need (decision FS-9): ``change``
@@ -147,7 +148,7 @@ class InterfaceFacts:
     min_rate_hz: float  # [Hz]
     max_rate_hz: float  # [Hz]
     default_rate_hz: float  # [Hz]
-    inputs: tuple[str, ...]
+    inputs: tuple[str, ...]  # an array's elements as name[i]
 
 
 #: What checking a project needs to know of each device interface
@@ -155,6 +156,11 @@ class InterfaceFacts:
 #: reading a scenario needs no interface code (decision FS-10);
 #: tests/test_fil_schema.py keeps it equal to the interfaces.
 INTERFACE_FACTS = {
+    "magnetorquer.v1": InterfaceFacts(
+        min_rate_hz=1.0, max_rate_hz=10000.0, default_rate_hz=50.0,
+        inputs=("time_ns", "cmd_seq", "dipole_cmd_Am2[0]", "dipole_cmd_Am2[1]", "dipole_cmd_Am2[2]",
+                "field_meas_T[0]", "field_meas_T[1]", "field_meas_T[2]", "bus_voltage_V", "coil_current_meas_A[0]",
+                "coil_current_meas_A[1]", "coil_current_meas_A[2]", "temperature_degC")),
     "reaction_wheel.v1": InterfaceFacts(
         min_rate_hz=10.0, max_rate_hz=10000.0, default_rate_hz=100.0,
         inputs=("time_ns", "cmd_mode", "cmd_seq", "cmd_torque_Nm", "cmd_speed_rad_s", "speed_meas_rad_s",
@@ -204,6 +210,47 @@ class DriveParameters:
             notes.append(f"k_t * current_max_A ({self.kt_Nm_per_A * self.current_max_A:.4g} N*m) is below the "
                          f"wheel's u_max ({torque_max_Nm:.4g} N*m): the drive cannot reach the wheel's torque limit")
         return notes
+
+
+@dataclass(frozen=True)
+class CoilParameters:
+    """The torque rods' coil and driver values of the magnetorquer plant
+    (slice FIL-30, ``fil.plants.mtb_drive``), with their defaults: a
+    CubeSat rod of about 0.2 A*m^2 on a 5 V bus. Every fitted rod has the
+    same coil; each rod's largest dipole is the scenario's."""
+
+    dipole_per_amp_Am2_per_A: float = 2.0  # [A*m^2/A] below saturation
+    coil_resistance_ohm: float = 40.0  # [ohm] at 20 degC
+    coil_inductance_H: float = 0.01  # [H]
+    resistance_tempco_per_K: float = 0.00393  # [1/K] copper
+    current_max_A: float = 0.12  # [A] the driver's limit
+    duty_max: float = 1.0  # [-]
+    current_lag_s: float = 0.0  # [s] the current loop's lag (drive mode 2)
+    bus_voltage_V: float = 5.0  # [V]
+    current_noise_A: float = 0.0002  # [A] the current sensor's 1-sigma noise
+    current_step_A: float = 0.0001  # [A] the current sensor's step size (0: none)
+    pwm_frequency_hz: float = 20000.0  # [Hz]
+    temperature_degC: float = 20.0  # [degC]
+
+    def check(self) -> list[str]:
+        """The values that cannot run, in words; empty when all can."""
+        problems = [f"{name} must be more than 0" for name in
+                    ("dipole_per_amp_Am2_per_A", "coil_resistance_ohm", "current_max_A", "pwm_frequency_hz")
+                    if not getattr(self, name) > 0.0]
+        problems += [f"{name} must be 0 or more" for name in
+                     ("coil_inductance_H", "resistance_tempco_per_K", "current_lag_s", "bus_voltage_V",
+                      "current_noise_A", "current_step_A") if not getattr(self, name) >= 0.0]
+        if not 0.0 < self.duty_max <= 1.0:
+            problems.append("duty_max must be more than 0 and at most 1")
+        if not -273.15 < self.temperature_degC < 1000.0:
+            problems.append("temperature_degC must be above -273.15 and below 1000")
+        return problems
+
+    def resistance_ohm(self, temperature_degC: float | None = None) -> float:
+        """The coil's resistance at ``temperature_degC`` (None: the
+        default temperature): R_20 (1 + alpha (T - 20 degC))."""
+        t = self.temperature_degC if temperature_degC is None else float(temperature_degC)
+        return self.coil_resistance_ohm * max(1.0 + self.resistance_tempco_per_K * (t - 20.0), 1e-3)
 
 
 @dataclass

@@ -86,6 +86,8 @@ class Interface:
     outputs: tuple[Signal, ...] = ()
     telemetry: tuple[Signal, ...] = ()
     notes: tuple[str, ...] = field(default_factory=tuple)
+    #: The interface's own C constants: ``(macro, value, comment)``, such as its status bits.
+    constants: tuple[tuple[str, str, str], ...] = field(default_factory=tuple)
 
     def __post_init__(self):
         check(self)

@@ -309,7 +309,8 @@ def test_the_copied_interface_facts_match_the_interfaces():
         facts = firmware.INTERFACE_FACTS[key]
         assert (facts.min_rate_hz, facts.max_rate_hz, facts.default_rate_hz) == (
             interface.min_rate_hz, interface.max_rate_hz, interface.default_rate_hz)
-        assert facts.inputs == tuple(s.name for s in interface.signals("inputs"))
+        assert facts.inputs == tuple(f"{s.name}[{i}]" if s.count > 1 else s.name
+                                     for s in interface.signals("inputs") for i in range(s.count))
 
 
 def test_the_drive_parameters_are_the_motor_drives_own():
