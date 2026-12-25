@@ -2787,8 +2787,8 @@ orbits keep the 60 s limit: the Moon moves too far in a long step.
 
 **Long runs: dp87.** For an orbit-only run of months or years, choose
 dp87 and a dynamics step of 300 s. **Problems** warns only above 600 s
-(`checks.long_step_prince_dormand_s`). With dp87 and rkf78 the app
-takes the eclipse and the air density at the middle of each step. Thus
+(`checks.long_step_prince_dormand_s`). With dp87, rkf78 and rkf45 the
+app takes the eclipse and the air density at the middle of each step. Thus
 a long step does not move the orbit in one direction.
 
 A test ran thirty days in a 700 km Sun-synchronous orbit with degree-8

@@ -128,9 +128,9 @@ FSW_TASK_PRIORITY = -3
 # The integrators whose once-per-step environment (eclipse, atmosphere
 # density, wind) reads the spacecraft state at mid-step, not at the start of
 # the step (engine.mid_step): dp87 since it was added (decision LRI-2),
-# rkf78 since Burki's yes of 2026-12-20 (decision MSE-1). The others keep the
-# start-of-step state, so their results do not move.
-MID_STEP_INTEGRATORS = (integrators.NAME, "rkf78")
+# rkf78 since Burki's yes of 2026-12-20 (decision MSE-1), rkf45 since the
+# same day (decision MSE-4). euler and rk2 keep the start-of-step state.
+MID_STEP_INTEGRATORS = (integrators.NAME, "rkf78", "rkf45")
 
 # Error tolerances of the adaptive integrators (rkf45, rkf78). Basilisk's
 # defaults (relative 1e-4, absolute 1e-8) let a long dynamics step pass in
@@ -1247,7 +1247,7 @@ class SimulationService:
         spacecraft in the dynamics task (the eclipse, the solar panels, the
         battery's power, the atmosphere's density): :func:`state_sample_times`
         with this run's step and integrator. The panels read the eclipse at
-        mid-step with dp87 and rkf78, so their power takes its stamp; their
+        mid-step with dp87, rkf78 and rkf45, so their power takes its stamp; their
         Sun angle comes from the start-of-step attitude, which changes slowly
         (decision MSE-2)."""
         sim_settings = self.scenario.sim_settings
@@ -2129,8 +2129,8 @@ class SimulationService:
     def _environment_state_msg(self, ctx: _BuildContext, sc_config, sc_object):
         """The spacecraft state message the once-per-step environment
         (eclipse, atmosphere density and wind) reads: the spacecraft's own,
-        or with dp87 and rkf78 its state at mid-step (engine.mid_step,
-        decisions LRI-2 and MSE-1), one copy per spacecraft."""
+        or with dp87, rkf78 and rkf45 its state at mid-step (engine.mid_step,
+        decisions LRI-2, MSE-1 and MSE-4), one copy per spacecraft."""
         if ctx.sim_settings.integrator not in MID_STEP_INTEGRATORS:
             return sc_object.scStateOutMsg
         module = self._mid_step_states.get(sc_config.name)
@@ -2156,7 +2156,7 @@ class SimulationService:
 
     def _mid_step_planet_msg(self, ctx: _BuildContext, central_body_state_out_msg):
         """The central body's SPICE message for the geodetic proxy: as
-        SPICE writes it, or with dp87 and rkf78 the mid-step copy the
+        SPICE writes it, or with dp87, rkf78 and rkf45 the mid-step copy the
         gravity model reads (engine.planet_rotation), to match the mid-step
         state."""
         if ctx.sim_settings.integrator not in MID_STEP_INTEGRATORS:

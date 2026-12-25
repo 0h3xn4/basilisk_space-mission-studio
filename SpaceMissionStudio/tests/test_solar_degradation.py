@@ -140,10 +140,12 @@ def test_a_run_degrades_the_panels_by_the_model():
     factor = chosen.series["sat.power.degradation_factor"]
     times = chosen.series["sat.battery_net_power"].time_s
     # Each sample is the power of the state at t, scaled by the factor of the
-    # tick that computed it, one step later (audit 2026-12 SIM-06); the
+    # tick that computed it. With rkf45 the eclipse reads the state at
+    # mid-step, so that tick is half a step later (decisions MSE-2, MSE-4;
+    # one step with the start-of-step state, audit 2026-12 SIM-06); the
     # sample at 0 may come from either tick, so it is left out.
     lit &= times > 0.0
-    expected = np.array([found.remaining(found.years_at(t + 10.0)) for t in times])  # [s] the run's step
+    expected = np.array([found.remaining(found.years_at(t + 5.0)) for t in times])  # [s] half the run's step
     assert after[lit] == pytest.approx(before[lit] * expected[lit], rel=1e-9)
     assert factor.data[0, 0] == pytest.approx(found.remaining(5.0), rel=1e-12)
     assert chosen.provenance.to_dict()["models"]["power.degradation"]["model"] == "yearly_rate"
