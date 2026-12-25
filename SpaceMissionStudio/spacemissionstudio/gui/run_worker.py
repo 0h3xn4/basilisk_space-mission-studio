@@ -90,7 +90,7 @@ from PySide6.QtCore import QThread, Signal
 
 from ..schema.command import runs_sequence
 from .background_threads import FIRST_IMPORTS, import_pandas
-from .monte_carlo_process import BatchCancelled, failure_text, run_batch
+from .monte_carlo_process import BatchCancelled, failure_text, run_addition, run_batch
 from ..schema.scenario import MonteCarloConfig, Scenario
 
 _logger = logging.getLogger(__name__)
@@ -297,8 +297,12 @@ class MonteCarloWorker(QThread):
     cancelled = Signal(int)  # the cases finished before Cancel (audit G3)
 
     def __init__(self, scenario: Scenario, mc_config: MonteCarloConfig, archive_dir: Path, parent=None,
-                 allow_scripts: bool = False, overwrite: bool = False, scenario_file: dict | None = None):
+                 allow_scripts: bool = False, overwrite: bool = False, scenario_file: dict | None = None,
+                 add_count: int | None = None):
         super().__init__(parent)
+        # Add cases... (backlog item MC-L2, decision MC-55): add this many cases to the batch in archive_dir
+        # (gui.monte_carlo_process.run_addition) instead of running a new batch.
+        self.add_count = add_count
         self.scenario = scenario
         self.mc_config = mc_config
         self.archive_dir = archive_dir
@@ -331,9 +335,14 @@ class MonteCarloWorker(QThread):
             # (gui.monte_carlo_process).
             # The batch's provenance, archive.provenance.json, is written by
             # run_monte_carlo in the child (engine.monte_carlo.archive_record).
-            failures = run_batch(self.scenario, self.mc_config, self.archive_dir,
-                                 allow_scripts=self.allow_scripts, overwrite=self.overwrite,
-                                 should_cancel=lambda: self._cancel, scenario_file=self.scenario_file)
+            if self.add_count is not None:
+                failures = run_addition(self.scenario, self.archive_dir, self.add_count,
+                                        allow_scripts=self.allow_scripts, should_cancel=lambda: self._cancel,
+                                        scenario_file=self.scenario_file)
+            else:
+                failures = run_batch(self.scenario, self.mc_config, self.archive_dir,
+                                     allow_scripts=self.allow_scripts, overwrite=self.overwrite,
+                                     should_cancel=lambda: self._cancel, scenario_file=self.scenario_file)
         except BatchCancelled as exc:
             self.cancelled.emit(exc.finished)
             return

@@ -167,7 +167,10 @@ number per run. Under the dispersions on the **Monte Carlo** page,
    The app adds the largest body rate of the first spacecraft and opens
    its form.
 2. Set the name, the spacecraft, the series, the reduction and, if
-   necessary, the column.
+   necessary, the column. The **Series** list gives the series that a
+   run of the scenario records for that spacecraft. You can also type
+   a name. A note says when the app does not expect that series. A
+   run without it gives no value.
 
 In the scenario file (the **JSON** page), the outcomes are under
 `monte_carlo`:
@@ -199,9 +202,9 @@ In the scenario file (the **JSON** page), the outcomes are under
 | Part | What it shows |
 |---|---|
 | The tiles | How many runs succeeded and failed (the tooltip names the failed runs), and the 1-sigma spread at the end along track, radially and across track |
-| **Plots** | The altitude of each run and its offset from the mean, and the spread over time |
+| **Plots** | The altitude of each run and its offset from the mean, and the spread over time. The envelopes of the altitude and of each offset give the percentiles of all the runs at each step |
 | **Runs** | What each run drew, where it ended, and its outcomes (the **Overview** figures of that run). A crashed run shows what it drew and the status "crashed". Sort a column to see which drawn value goes with the largest offset. **Export table CSV...** saves the table, with the provenance of the batch in `<file>.provenance.json` beside it |
-| **Requirements** | For each requirement: the runs evaluated (N), the runs that do not meet it (k), the estimate k/N, and the exact upper bound at its confidence. With an allowed probability, the verdict: **met** or **not shown**. A crashed run counts as not meeting each requirement |
+| **Requirements** | For each requirement: the runs evaluated (N), the runs that do not meet it (k), the estimate k/N, and the exact upper bound at its confidence. With an allowed probability, the verdict: **met** or **not shown**. A crashed run counts as not meeting each requirement. Pick a requirement for its convergence plot: the estimate and the upper bound after each case, in case order, and the allowed probability as a dashed line |
 | **Statistics** | For each outcome: the runs that recorded it (N), the minimum, the percentiles (1, 5, 50, 95 and 99 % by default) and the maximum. Pick a row for its empirical distribution: the fraction of runs at or below each value, a step plot that ends at 1 |
 | **Sensitivity** | Spearman's rank correlation of each drawn value with each outcome, the strongest first, with N for each pair. "—" where a value does not vary. Pick a row for the scatter plot of the runs |
 
@@ -229,6 +232,18 @@ parameters (`monte_carlo.percentiles`, `monte_carlo.percentile_method`,
 run with. For a thermal or operations batch, the band around the mean is
 the mean plus and minus 3 standard deviations of the runs. Its label
 says "not a probability bound".
+
+Too few runs to show a requirement met? Click **Add cases...** (beside
+**Export report...**). The app first offers the number of runs that the
+requirements still need, if no more runs fail. It runs the cases as a
+batch runs: the progress bar counts them and **Cancel** stops them. Each
+new case draws what a bigger batch draws for it, as `--add-cases` does
+(below).
+
+The open scenario must be the scenario of the batch, unchanged, or the
+**Problems** panel says why no case was added. A thermal or operations
+batch and a Latin hypercube batch cannot take cases. If you cancel, the
+batch stays as it was. **Run this case** also runs an added case.
 
 To open a batch that you ran before, click
 **Run › Open Monte Carlo results...**. If the open scenario is not the
