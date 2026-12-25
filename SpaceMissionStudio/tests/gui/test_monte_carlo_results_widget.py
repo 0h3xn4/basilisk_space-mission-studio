@@ -492,6 +492,130 @@ def test_the_main_window_runs_a_case_again_or_says_why_not(qtbot, tmp_path, monk
     assert not window.problems_dock.isHidden()  # the Problems panel opened
 
 
+# -- backlog item MC-L2: Add cases... and the convergence plot (decisions MC-55, MC-56) ----
+
+
+@pytest.mark.requires_basilisk
+def test_the_main_window_adds_cases_to_the_batch_shown_or_says_why_not(qtbot, tmp_path, monkeypatch):
+    """MC-55 in the window: Add cases... runs the cases (as a batch runs,
+    with the busy state and a toast) and the view shows the batch with
+    them. With a batch of another scenario nothing runs: the Problems
+    panel says why and what to do."""
+    import json
+    import shutil
+
+    from PySide6.QtWidgets import QInputDialog
+
+    from spacemissionstudio.engine import monte_carlo
+    from spacemissionstudio.gui import main_window_run
+    from spacemissionstudio.gui.main_window import MainWindow
+
+    path = tmp_path / "orbit_batch.json"
+    scenario = _short_template_25(path)
+    folder = tmp_path / "batch"
+    assert monte_carlo.run_monte_carlo(scenario, scenario.monte_carlo, folder) == []
+    other = tmp_path / "other"
+    shutil.copytree(folder, other)
+    toasts = []
+    real_toast = main_window_run.show_toast
+    monkeypatch.setattr(main_window_run, "show_toast",
+                        lambda window, message, kind="success", **k: toasts.append(message)
+                        or real_toast(window, message, kind, **k))
+    monkeypatch.setattr(QInputDialog, "getInt", staticmethod(lambda *args: (1, True)))
+
+    window = MainWindow(prompt_startup_fetch=False, check_autosave_recovery=False)
+    qtbot.addWidget(window)
+    window.open_path(path)
+    widget = window.monte_carlo_results_widget
+    assert widget.load_folder(folder)
+    widget.add_cases_button.click()
+    qtbot.waitUntil(lambda: any(message.startswith("Added 1 case(s)") for message in toasts), timeout=600000)
+    assert "the batch has 3 cases now" in toasts[-1]
+    assert widget.batch.runs == [0, 1, 2] and not window._run_going()
+
+    record = json.loads((other / "archive.provenance.json").read_text())
+    record["scenario_sha256"] = "0" * 64
+    (other / "archive.provenance.json").write_text(json.dumps(record))
+    assert widget.load_folder(other)
+    widget.add_cases_button.click()
+    assert not window._run_going() and "the scenario changed since the batch" in widget.case_problem
+    assert any(widget.case_problem == text for _severity, text in window.problems_widget.problems)
+    assert len(list(other.glob("run*.data"))) == 2
+
+
+
+def test_add_cases_asks_how_many_and_offers_what_the_requirements_need(qtbot, tmp_path, monkeypatch):
+    """Add cases... asks for the number of cases, first offering the most
+    that a requirement with an allowed probability still needs to be shown
+    met (runs_to_show), and asks the window for them. A thermal batch, or a
+    batch without its folder, cannot take cases: the button is off and its
+    tooltip says why."""
+    from PySide6.QtWidgets import QInputDialog
+
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+    from spacemissionstudio.engine import monte_carlo_statistics as mcs
+    from spacemissionstudio.gui.monte_carlo_results_widget import MonteCarloResultsWidget
+
+    tight = dict(_ALTITUDE, name="R-TIGHT", at_least=0.0, max_probability=0.05)
+    _save_batch_with_outcomes(tmp_path, [_ALTITUDE, tight])
+    widget = MonteCarloResultsWidget()
+    qtbot.addWidget(widget)
+    assert not widget.add_cases_button.isEnabled()  # nothing shown yet
+    assert widget.load_folder(tmp_path)
+    assert widget.add_cases_button.isEnabled() and widget.add_cases_unavailable() == ""
+    # R-TIGHT: of 6 runs, 1 (the crashed one) not met; R-ALT needs fewer.
+    expected = mcs.runs_to_show(0.05, 0.9, 1) - 6
+    assert widget.suggested_cases() == expected > mcs.runs_to_show(0.5, 0.9, 2) - 6
+    asked = []
+
+    def get_int(*args):
+        asked.append(args)
+        return 7, True
+
+    monkeypatch.setattr(QInputDialog, "getInt", staticmethod(get_int))
+    with qtbot.waitSignal(widget.add_cases_requested, timeout=2000) as blocker:  # [ms]
+        widget.add_cases_button.click()
+    assert blocker.args == [7]
+    assert asked[0][3] == expected and asked[0][4] == 1 and "has 6 cases" in asked[0][2]
+
+    t = np.linspace(0.0, 600.0, 5)  # [s]
+    thermal = mcr.MonteCarloBatch("Thermal", "earth", t, [0, 1], [], {}, {}, [{}, {}], kind="thermal",
+                                  temperatures_c={"battery": np.zeros((2, 5))})
+    mcr.save(thermal, tmp_path / "thermal")
+    assert widget.load_folder(tmp_path / "thermal")
+    assert not widget.add_cases_button.isEnabled()
+    assert "only to an orbit batch" in widget.add_cases_button.toolTip()
+
+
+def test_the_requirements_tab_plots_a_requirements_estimate_and_bound_against_the_cases(qtbot, tmp_path,
+                                                                                         monkeypatch):
+    """MC-56: shown, the Requirements tab picks its first requirement and
+    plots its estimate k/N and upper bound after each case, in case order,
+    with the allowed probability; the last point is the table's. Another
+    requirement picked plots its own."""
+    from spacemissionstudio.engine import monte_carlo_requirements as req
+    from spacemissionstudio.gui.monte_carlo_results_widget import MonteCarloResultsWidget
+
+    loose = dict(_ALTITUDE, name="R-LOOSE", at_least=0.0, max_probability=0.9)
+    _save_batch_with_outcomes(tmp_path, [_ALTITUDE, loose])
+    widget = MonteCarloResultsWidget()
+    qtbot.addWidget(widget)
+    figures = []
+    monkeypatch.setattr(widget.convergence_plot, "show_figure", lambda build: figures.append(build()))
+    assert widget.load_folder(tmp_path)
+    assert figures == []  # no plot (and no web view) until the tab is shown
+    widget.views.setCurrentIndex(widget._requirements_index)
+    [figure] = figures
+    bound, estimate, allowed = figure["data"]
+    assert list(bound["x"]) == [1, 2, 3, 4, 5, 6]  # cases 0 to 4, then the crashed case 5
+    assert list(estimate["y"]) == pytest.approx([1.0, 0.5, 1 / 3, 0.25, 0.2, 1 / 3])
+    assert bound["y"][-1] == pytest.approx(req.clopper_pearson_upper(2, 6, 0.9))
+    assert list(allowed["y"]) == [0.5, 0.5] and "R-ALT" in figure["layout"]["title"]["text"]
+    widget.requirements_table.view.selectRow(1)
+    assert "R-LOOSE" in figures[-1]["layout"]["title"]["text"]
+    assert list(figures[-1]["data"][1]["y"])[-1] == pytest.approx(1 / 6)  # only the crashed run fails it
+
+
 # -- Monte Carlo plan B8 (the Failed tile) and B4 (a thermal batch's node limits) ----
 
 
