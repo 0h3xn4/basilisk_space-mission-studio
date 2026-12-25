@@ -218,7 +218,7 @@ correction.
 |---|---|---|---|
 | A re-entry, the run stopped | `run.reentry_stopped` | a spacecraft is below the run's re-entry altitude | `dynamics.reentry_altitude_km` ([Dynamics](dynamics-run-control.md)) |
 | A re-entry in the recorded series | `run.reentry_after` | a recorded altitude is below it, the run not stopped | `dynamics.reentry_altitude_km` |
-| Energy or angular momentum drifted | `run.energy_drift`, `run.momentum_drift` | a two-body-only run drifts by more than the tolerance | `dynamics.conservation_tolerance` |
+| Energy or angular momentum drifted | `run.energy_drift`, `run.momentum_drift` | a two-body-only run drifts by more than the tolerance | `dynamics.conservation_tolerance`, `dynamics.conservation_tolerance_fixed_step` |
 | A small-body impact | `run.small_body_impact` | a spacecraft is inside the small body's shape | none |
 | Propellant ran out | `run.propellant_depleted` | station keeping's propellant runs out | none |
 | The space weather read | `space_weather.daily_forecast`, `space_weather.monthly_forecast`, `space_weather.msfc_prediction`, `space_weather.msfc_repeated` | the run reads a forecast, a prediction or MSFC's repeated months | `space_weather.msfc_repeat_months` for the repeat ([Environment data](environment-and-data.md)) |

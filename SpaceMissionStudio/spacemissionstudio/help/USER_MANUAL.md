@@ -1315,9 +1315,9 @@ of the **Problems** panel, with the run as their object. Examples:
 - a re-entry;
 - no more propellant;
 - the forecast space weather that the run read;
-- an orbit-only run whose energy or angular momentum drifts by more
-  than 1 % (`dynamics.conservation_tolerance`). Try a smaller dynamics
-  step or a higher-order integrator.
+- a two-body run whose energy or angular momentum drifts by more than
+  1e-6 (`dynamics.conservation_tolerance`; 1 % with euler or rk2). Try
+  a smaller dynamics step or a higher-order integrator.
 
 Hold the pointer on a row to see the rule of the warning. The rule tells
 what it found against its limit, why it is important, and the fix. Double-click the

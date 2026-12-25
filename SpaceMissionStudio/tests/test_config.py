@@ -610,6 +610,8 @@ _DYNAMICS_CASES = {
     "dynamics.reentry_near_perigee_km": (500.0, lambda c: _orbit_run(c)[0]),
     "dynamics.reentry_near_check_s": (600.0, lambda c: _orbit_run(_with(c, **_NEAR))[0]),
     "dynamics.conservation_tolerance": (1e-12, lambda c: [w for w in _orbit_run(c, drag=False)[2] if "drifted" in w]),
+    "dynamics.conservation_tolerance_fixed_step": (1e-12, lambda c: [w for w in _orbit_run(
+        c, drag=False, integrator="rk2", step_s=1.0)[2] if "drifted" in w]),  # [s]
 }
 
 
