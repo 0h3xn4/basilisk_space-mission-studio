@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from typing import NamedTuple
+from typing import NamedTuple, Protocol
 
 from .base import _is_finite_number, _require
 
@@ -220,7 +220,14 @@ def labelled_commands(commands: list, found: dict | None = None) -> dict:
     return found
 
 
-def _check_target(variable: SweepVariableConfig, scenario, where: str) -> None:
+class _Targeted(Protocol):
+    """A variable of a sweep or a solve: a value and what it belongs to."""
+
+    value: str
+    target: str | None
+
+
+def _check_target(variable: _Targeted, scenario, where: str) -> None:
     """The variable's target exists and can take the value (module docstring)."""
     spec = SWEEPABLE_VALUES[variable.value]
     group = variable.value.split(".")[0]

@@ -254,6 +254,16 @@ def _migrate_17_to_18(data: dict) -> dict:
     return data
 
 
+def _migrate_18_to_19(data: dict) -> dict:
+    """v18 -> v19: a scenario can have a ``solve`` section, values to find
+    so that goals are met right after labelled Mission Sequence commands
+    (UXR-S6, decision TG-1). A version 18 file never holds it, and without
+    it nothing changes. Version 19 marks the files that the versions
+    before it cannot read."""
+    data["schema_version"] = 19
+    return data
+
+
 #: Fields this version no longer has, dropped on load whatever the file's
 #: version (step "retired fields"): a spacecraft's and its 3D model's.
 #: Files without them also open in versions that still had them (they had
@@ -306,6 +316,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {
     15: _migrate_15_to_16,
     16: _migrate_16_to_17,
     17: _migrate_17_to_18,
+    18: _migrate_18_to_19,
 }
 
 

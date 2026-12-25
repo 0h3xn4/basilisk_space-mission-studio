@@ -17,6 +17,24 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-25: schema version 19, solving for values (UXR-S6, decision TG-1)
+
+**No number changes for an existing scenario.** Schema version 19 adds
+the optional `solve` section and the command `spacemissionstudio solve`,
+which finds values that meet goals after labelled Mission Sequence
+commands. A scenario without the section saves and runs as before.
+
+- The templates change only on their `schema_version` line, and
+  `tests/data/scenario_hashes.json` is recorded again, as at every
+  schema step. The golden files of templates 01 to 50 are byte for
+  byte the same.
+- A Mission Sequence run now also keeps the exact state of every
+  spacecraft after each labelled command. It reads the integrator's
+  state and changes nothing in the run.
+- Checked with `tests/test_solve.py` and the full suite. On GMAT's
+  Hohmann transfer sample the burns are the two-body Hohmann burns
+  within 0.002 m/s. On a Lambert transfer the burn is Basilisk's.
+
 ## 2026-12-25: schema version 18, the parameter sweep (UXR-S4, decision PS-1)
 
 **No number changes for an existing scenario.** Schema version 18 adds

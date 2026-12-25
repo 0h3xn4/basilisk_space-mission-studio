@@ -46,6 +46,7 @@ from pathlib import Path
 
 import pytest
 
+from spacemissionstudio.schema.solve import SolveConfig, SolveGoalConfig, SolveVariableConfig
 from spacemissionstudio.schema.thermal import ThermalGenerationConfig, ThermalGenerationPartConfig
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -786,6 +787,13 @@ NOT_IN_A_FORM: dict[tuple, str] = {
     **{("LockedActivityConfig", f): "Run › Plan's Lock writes it from the plan (decision FA-19; "
                                     "tests/gui/test_plan_page.py::test_lock_unlock_delete_and_move)"
        for f in ("id", "spacecraft", "activity", "start_utc", "end_utc", "target", "station", "request")},
+    # The solve has no page until part 2 of targeting (UXR-S6, Solve in the app); set in the file or JSON view.
+    **{(record, f): ("the solve is set in the scenario file or its JSON view until its page comes with part 2 of "
+                     "targeting (UXR-S6); the section reads back as written "
+                     "(tests/test_solve.py::test_a_solve_section_saves_compact_and_loads_the_same)")
+       for record, f in [("Scenario", "solve")] + [("SolveConfig", f.name) for f in dataclasses.fields(SolveConfig)]
+       + [("SolveVariableConfig", f.name) for f in dataclasses.fields(SolveVariableConfig)]
+       + [("SolveGoalConfig", f.name) for f in dataclasses.fields(SolveGoalConfig)]},
 }
 
 

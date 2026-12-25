@@ -56,6 +56,7 @@ from . import budgets as _budgets
 from . import command as _command
 from . import operations as _operations
 from . import scenario as _scenario
+from . import solve as _solve
 from . import sweep as _sweep
 from . import thermal as _thermal
 
@@ -115,6 +116,8 @@ LIST_ITEMS = {
     ("OperationsConfig", "locked"): "LockedActivityConfig",
     ("OperationsConfig", "what_if"): "WhatIfConfig",
     ("SweepConfig", "variables"): "SweepVariableConfig",
+    ("SolveConfig", "variables"): "SolveVariableConfig",
+    ("SolveConfig", "goals"): "SolveGoalConfig",
 }
 #: A field's fixed choices: the constant of ``schema/scenario.py`` the validation checks it against.
 CHOICES = {
@@ -152,6 +155,8 @@ CHOICES = {
     ("MonteCarloConfig", "sampling"): "MONTE_CARLO_SAMPLING",
     ("SweepConfig", "design"): "SWEEP_DESIGNS",
     ("SweepVariableConfig", "value"): "SWEEPABLE_VALUES",
+    ("SolveVariableConfig", "value"): "SOLVABLE_VALUES",
+    ("SolveGoalConfig", "quantity"): "GOAL_QUANTITY_NAMES",
     ("ValueMark", "state"): "VALUE_MARK_STATES",
     ("ImportRecord", "target"): "IMPORT_TARGETS",
     ("ImportRecord", "format"): "IMPORT_FORMATS",
@@ -189,6 +194,7 @@ REFERENCES = {
     ("DispersionConfig", "spacecraft"): "spacecraft",
     ("MonteCarloRequirementConfig", "spacecraft"): "spacecraft",
     ("MonteCarloOutcomeConfig", "spacecraft"): "spacecraft",
+    ("SolveGoalConfig", "spacecraft"): "spacecraft",
     ("MountConfig", "part"): "part",
     ("PartPoseConfig", "part"): "part",
     ("FacePropertyConfig", "part"): "part",
@@ -212,14 +218,16 @@ def record(name: str) -> type | None:
     """The record class ``name`` of ``schema/scenario.py`` (or
     ``schema/command.py``'s ``Command``), or None."""
     cls = (getattr(_scenario, name, None) or getattr(_command, name, None) or getattr(_thermal, name, None)
-           or getattr(_budgets, name, None) or getattr(_operations, name, None) or getattr(_sweep, name, None))
+           or getattr(_budgets, name, None) or getattr(_operations, name, None) or getattr(_sweep, name, None)
+           or getattr(_solve, name, None))
     return cls if isinstance(cls, type) and dataclasses.is_dataclass(cls) else None
 
 
 def constant(name: str):
     """The constant ``name`` of ``schema/scenario.py`` or ``schema/command.py``."""
     return (getattr(_scenario, name, None) or getattr(_command, name, None) or getattr(_thermal, name, None)
-            or getattr(_budgets, name, None) or getattr(_operations, name, None) or getattr(_sweep, name, ()))
+            or getattr(_budgets, name, None) or getattr(_operations, name, None) or getattr(_sweep, name, None)
+            or getattr(_solve, name, ()))
 
 
 @cache

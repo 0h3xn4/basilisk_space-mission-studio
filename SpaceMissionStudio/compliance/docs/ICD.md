@@ -148,7 +148,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 18 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 19 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -187,7 +187,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 18,
+  "schema_version": 19,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -228,6 +228,7 @@ The scenario file's `schema_version` is currently 15.
 | 16 | The `sim_settings.integrator` value `dp87`: the Prince-Dormand 8(7) embedded Runge-Kutta integrator (Basilisk's `svIntegratorAdaptiveRungeKutta` with 13 stages), for `simulation_mode` `orbit_only` only; with it the eclipse model and the atmosphere read the spacecraft state at mid-step (decisions LRI-1 to LRI-6) | 2.30.0 or earlier |
 | 17 | A `classical_elements` orbit's optional `element_frame`: `eme2000` (the default) or `body_equator`, elements measured from the central body's equator at the scenario epoch (its IAU pole from SPICE `pck00010`), around the Sun, Mercury, Venus, the Moon, Mars, Jupiter or Eros; written only when `body_equator` (decisions EF-1 to EF-5) | 2.30.0 or earlier |
 | 18 | The optional `sweep` section: `variables` (each a `value` of `schema.sweep.SWEEPABLE_VALUES`, its `target` spacecraft, ground station or command label, and either `values` or `start`, `stop` and `count`), `design` (`grid` or `paired`), `thread_count` and `point_limit` (400). `spacemissionstudio sweep` flies one run per point; written only when set (decisions PS-1 to PS-8) | 2.30.0 or earlier |
+| 19 | The optional `solve` section: `variables` (each a `value` of `schema.solve.SOLVABLE_VALUES`, its `target`, and optional `perturbation`, `minimum`, `maximum` and `max_step` in the value's unit), `goals` (each a `command` label, a `spacecraft`, a `quantity` of `schema.solve.GOAL_QUANTITY_NAMES`, a `target` and a `tolerance` in the quantity's unit), `max_iterations` (25) and `thread_count`. `spacemissionstudio solve` finds the values; written only when set (decisions TG-1 to TG-8) | 2.30.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 3.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1 or 2
@@ -319,7 +320,7 @@ CLI's parser. The commands are:
 
 | Group | Commands |
 |---|---|
-| Scenario and runs | `validate`, `run`, `pipeline`, `runs`, `compare`, `assumptions`, `reproduce`, `monte-carlo`, `sweep`, `history`, `project` |
+| Scenario and runs | `validate`, `run`, `pipeline`, `runs`, `compare`, `assumptions`, `reproduce`, `monte-carlo`, `sweep`, `solve`, `history`, `project` |
 | Analyses | `lifetime`, `budget`, `link-budget`, `budgets`, `wheel-jitter`, `model-analyses`, `thermal`, `reentry`, `plan`, `spaceweather-resolve` |
 | 3D model | `model`, `check-design` |
 | Design | `generate-constellation`, `generate-phasing-formation`, `generate-roe-formation` |
@@ -339,7 +340,7 @@ status is one of these:
 | 2 | A required component is missing (Basilisk, or PySide6 and plotly for `gui`), or a usage error (argparse). |
 | 3 | A run or analysis fails. A Monte Carlo batch with a failed run is included, and a sweep with a point that is invalid, fails or does not fly. |
 | 4 | An internal error: a fault in SpaceMissionStudio itself. Its traceback is written to the log file. |
-| 5 | The command ran and its check did not pass. `fsw-status`: an export is not current. `sil --max-error`: a residual over the limit. `reproduce`: a series differs by more than `--rtol`. `monte-carlo`: a requirement with an allowed probability is not shown met, when no run failed; also with `--summarize`, which runs nothing. `sweep`: a point does not meet a requirement, when every point flew; also with `--summarize`. `validate`: an initial state cannot be flown (`orbit.inside_body`, `orbit.escape`, `orbit.perigee_below_surface`). |
+| 5 | The command ran and its check did not pass. `fsw-status`: an export is not current. `sil --max-error`: a residual over the limit. `reproduce`: a series differs by more than `--rtol`. `monte-carlo`: a requirement with an allowed probability is not shown met, when no run failed; also with `--summarize`, which runs nothing. `sweep`: a point does not meet a requirement, when every point flew; also with `--summarize`. `solve`: the solve stopped without meeting every goal. `validate`: an initial state cannot be flown (`orbit.inside_body`, `orbit.escape`, `orbit.perigee_below_surface`). |
 | 6 | `run` ended and wrote its files, but a finding makes its results invalid or partial (`run.reentry_stopped`, `run.reentry_after`, `run.small_body_impact`). It prints `RESULTS AFFECTED:` on standard error. |
 
 #### 5.3.3 Results (ICD-03)
@@ -362,6 +363,7 @@ A run, an analysis, a Monte Carlo batch and a sweep write the files below.
 | Calculation report (`calculation_report.md`, `calculation_report.html`) | `run --out-dir DIR --explain`; **Reports › Exports › Calculation report...** | 5.3.3.11 |
 | `pipeline.json` | `run --out-dir`, `monte-carlo --case N --out-dir`; `pipeline --format json` prints the same record | 5.3.3.12 |
 | `sweep.json`; the sweep points table CSV | `sweep --out DIR`; `sweep --csv FILE` | 5.3.3.13 |
+| The solve record (JSON) | `solve --json FILE` | 5.3.3.14 |
 
 ##### 5.3.3.1 Series CSV files
 
@@ -832,6 +834,27 @@ A point's keys:
 outcome with its unit, each requirement, `status`, `meets every
 requirement` and `reason`. Numbers have 10 significant digits. Its
 provenance is `<file>.provenance.json` beside it.
+
+##### 5.3.3.14 The solve record
+
+`solve --json FILE` writes what a solve did (`engine.solve`, decisions
+TG-1 to TG-8). Nothing else is written unless `--apply FILE` asks for the
+scenario with the solved values, a scenario file (ICD-01). One JSON
+object, its keys:
+
+| Key | Type | Unit | Meaning |
+|---|---|---|---|
+| `format`, `format_version` | string, integer | - | `spacemissionstudio-solve`, 1. |
+| `spacemissionstudio_version` | string | - | The version that solved. |
+| `scenario_file`, `scenario_file_sha256`, `scenario_file_migrations` | string, string, array | - | The scenario file, as in `provenance.json` (5.3.3.2). |
+| `status` | string | - | `met`, `not met` or `cancelled`. |
+| `reason` | string | - | Why it ended, in a sentence. |
+| `iterations` | integer | - | Newton steps taken. |
+| `seconds` | number | s | How long the solve took. |
+| `start`, `values` | object | the values' | Each variable's value in the scenario, and in the best run, by key (`<value>@<target>`, or the value alone). |
+| `achieved` | object | the quantities' | Each goal's value in the best run, by key (`<quantity>@<spacecraft>@<command>`). |
+| `largest_miss_tolerances` | number or null | - | The best run's largest miss, in tolerances: 1 or less when every goal is met. |
+| `runs` | array | - | Every run in the order flown: `number`, `kind` (`start`, `measure`, `step` or `halved step`), `values`, `achieved`, `largest_miss_tolerances` and `error` (`""` unless the run failed). |
 
 #### 5.3.4 CCSDS orbit data messages (ICD-04)
 

@@ -78,6 +78,7 @@ from .base import (CURRENT_SCHEMA_VERSION, MAX_NAME_CHARS, ScenarioValidationErr
 from .epochs import parse_epoch_utc
 from . import budgets as budgets_schema
 from . import operations as operations_schema
+from . import solve as solve_schema
 from . import sweep as sweep_schema
 from . import thermal as thermal_schema
 from .budgets import BudgetsConfig
@@ -3002,6 +3003,9 @@ class Scenario:
     # The parameter sweep (schema 18, decision PS-1): schema.sweep.SweepConfig;
     # None (the default) saves and hashes as before.
     sweep: sweep_schema.SweepConfig | None = None
+    # Values to solve for and goals to meet (schema 19, decision TG-1):
+    # schema.solve.SolveConfig; None (the default) saves and hashes as before.
+    solve: solve_schema.SolveConfig | None = None
 
     def _validate_small_body(self) -> None:
         """Checks for a run around a small body (``SMALL_BODY_CENTRAL_BODIES``)."""
@@ -3410,6 +3414,9 @@ class Scenario:
         if self.sweep is not None:
             _require(isinstance(self.sweep, sweep_schema.SweepConfig), "sweep must be an object")
             self.sweep.validate(self)
+        if self.solve is not None:
+            _require(isinstance(self.solve, solve_schema.SolveConfig), "solve must be an object")
+            self.solve.validate(self)
         validate_links(self.links, [sc.name for sc in self.spacecraft], gs_names,
                        [body for body in self.gravity.third_body_perturbers if body != self.gravity.central_body],
                        SUPPORTED_CENTRAL_BODIES)  # each has a radius in constants (tests/test_links.py)
@@ -3514,6 +3521,10 @@ class Scenario:
             del data["sweep"]
         else:
             data["sweep"] = sweep_schema.compact(data["sweep"])
+        if data["solve"] is None:  # the same (schema 19, decision TG-1)
+            del data["solve"]
+        else:
+            data["solve"] = solve_schema.compact(data["solve"])
         for sc in data["spacecraft"]:  # a mass properties file's path: written only when recorded (Phase 8c)
             _drop_unset_libration_fields(sc["orbit"])
             if sc["orbit"].get("element_frame") == "eme2000":  # written only when set (schema 17)
@@ -3628,6 +3639,8 @@ class Scenario:
                                                              _fields_of)
         if data.get("sweep") is not None:
             data["sweep"] = sweep_schema.from_dict(data["sweep"], "sweep", _record, _records, _fields_of)
+        if data.get("solve") is not None:
+            data["solve"] = solve_schema.from_dict(data["solve"], "solve", _record, _records, _fields_of)
 
         data.update(gravity=gravity, sim_settings=sim_settings, space_weather=space_weather,
                     ground_stations=ground_stations, spacecraft=spacecraft, monte_carlo=monte_carlo,

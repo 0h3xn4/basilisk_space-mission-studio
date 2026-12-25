@@ -27,6 +27,7 @@ import pytest
 from spacemissionstudio import cli
 from spacemissionstudio.engine import sweep, sweep_values
 from spacemissionstudio.schema import GravityConfig, OrbitIC, Scenario, SpacecraftConfig
+from spacemissionstudio.schema.base import CURRENT_SCHEMA_VERSION
 from spacemissionstudio.schema.command import Command
 from spacemissionstudio.schema.scenario import (GroundStationConfig, MonteCarloRequirementConfig,
                                                 ScenarioValidationError, SimSettings,
@@ -139,14 +140,15 @@ def test_the_section_saves_only_what_is_set_and_reads_back_the_same(tmp_path):
     assert load_scenario(path).sweep == scenario.sweep
 
 
-def test_a_version_17_file_opens_without_a_sweep_and_saves_as_version_18(tmp_path):
-    """Schema 17 -> 18 only sets the version (decision PS-1)."""
+def test_a_version_17_file_opens_without_a_sweep_and_saves_as_the_current_version(tmp_path):
+    """Schema 17 -> 18 only sets the version (decision PS-1); the file then
+    saves at the current version."""
     data = _scenario().to_dict()
     data["schema_version"] = 17
     path = tmp_path / "old.json"
     path.write_text(json.dumps(data), encoding="utf-8")
     loaded = load_scenario(path)
-    assert loaded.sweep is None and loaded.to_dict()["schema_version"] == 18
+    assert loaded.sweep is None and loaded.to_dict()["schema_version"] == CURRENT_SCHEMA_VERSION
 
 
 def test_a_renamed_spacecraft_or_station_takes_its_sweep_variables_along():

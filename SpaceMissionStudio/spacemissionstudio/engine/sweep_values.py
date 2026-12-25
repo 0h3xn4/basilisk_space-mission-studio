@@ -158,6 +158,57 @@ def write(scenario, value: str, target: str | None, number: float, settings: dic
         _RUN_WRITERS[value](scenario, number)
 
 
+def _read_altitude(scenario, sc) -> float:
+    radius_km = constants.CENTRAL_BODY_EQUATORIAL_RADIUS_KM.get(scenario.gravity.central_body)  # [km]
+    if radius_km is None:
+        raise SweepValueError(f"the altitude needs the central body's radius, which is not known for "
+                              f"{scenario.gravity.central_body}")
+    return float(sc.orbit.semi_major_axis_km) - radius_km  # [km]
+
+
+def _read_anomaly(sc) -> float:
+    if sc.orbit.anomaly_type == "mean":
+        return float(sc.orbit.mean_anomaly_deg)  # [deg]
+    return float(sc.orbit.true_anomaly_deg)  # [deg]
+
+
+_SPACECRAFT_READERS = {
+    "orbit.altitude_km": _read_altitude,
+    "orbit.anomaly_deg": lambda scenario, sc: _read_anomaly(sc),
+    "spacecraft.propellant_kg": lambda scenario, sc: float(sc.fuel_tank.propellant_mass_kg),
+}
+
+
+def read(scenario, value: str, target: str | None) -> float:
+    """The value ``value`` of ``target`` has in ``scenario`` now, in the
+    value's unit: where a solve starts (``engine.solve``, UXR-S6). The
+    epoch shift is 0 (the scenario's own epoch); the density scale is 1."""
+    spec = SWEEPABLE_VALUES[value]
+    group, name = value.split(".", 1)
+    if value in SERVICE_VALUES:
+        return 1.0
+    if spec.scope == "spacecraft":
+        sc = _spacecraft(scenario, target or "")
+        if value in _SPACECRAFT_READERS:
+            return _SPACECRAFT_READERS[value](scenario, sc)
+        owner = {"orbit": sc.orbit, "spacecraft": sc, "power": sc.power, "rf_link": sc.rf_link}[group]
+        return float(getattr(owner, name))
+    if spec.scope == "ground_station":
+        for station in scenario.ground_stations:
+            if station.name == target:
+                return float(station.min_elevation_deg)  # [deg]
+        raise SweepValueError(f"no ground station {target!r}")
+    if spec.scope == "command":
+        command = labelled_commands(scenario.mission_sequence).get(target)
+        if command is None:
+            raise SweepValueError(f"no mission sequence command labelled {target!r}")
+        if group == "maneuver":
+            return float(command.params.get("delta_v_m_s", [0.0, 0.0, 0.0])["xyz".index(name[len("delta_v_")])])
+        return float(command.params[name])
+    return {"run.epoch_shift_days": 0.0, "run.duration_days": float(scenario.sim_settings.duration_days),
+            "run.dynamics_step_s": float(scenario.sim_settings.dynamics_task_rate_s)}[value]
+
+
 def point_scenario(scenario, assignments) -> tuple:
     """(the scenario with ``assignments`` written in, validated; the
     service settings) for ``assignments``, a list of
