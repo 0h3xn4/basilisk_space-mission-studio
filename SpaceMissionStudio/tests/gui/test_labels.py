@@ -88,7 +88,8 @@ def test_the_device_list_names_the_kind_and_keeps_the_device_s_own_name(qtbot):
     form = widget.inline.form
     combo = form.kind_combo
     assert [combo.itemText(i) for i in range(combo.count())] == [
-        "Star tracker", "Gyro / IMU", "Sun sensor", "Magnetometer", "Thermal sensor"]
+        "Star tracker", "Gyro / IMU", "Sun sensor", "Magnetometer", "Thermal sensor", "GNSS receiver",
+        "Fine sun sensor", "Accelerometer"]
     assert combo.currentText() == "Star tracker" and form.kind() == "star_tracker"
     assert widget.to_list() == devices  # the codes the file writes, unchanged
 

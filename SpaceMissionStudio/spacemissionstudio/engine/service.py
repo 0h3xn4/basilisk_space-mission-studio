@@ -3196,6 +3196,8 @@ class SimulationService:
                    "(deg/h to rad/s)", "rad/s")
             record(module, "trackers", [tracker.name for tracker in module.trackers], build_journal.ENGINE_DEFAULT,
                    "engine.blinded_navigation: the star trackers with a boresight and exclusion angles")
+        if self.scSim is None:  # built in build(), before this step
+            raise RuntimeError("blinded navigation: the simulation is not built yet")
         self.scSim.AddModelToTask(dyn_task_name, module)
         handle.blinded_nav = module
         return module

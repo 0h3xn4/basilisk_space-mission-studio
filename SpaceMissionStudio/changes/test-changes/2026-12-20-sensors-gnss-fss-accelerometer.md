@@ -8,3 +8,6 @@
   as the other schema steps' tests do.
 - `tests/test_device_catalog.py`: Switzerland is a European country of
   manufacture. None checks less than before.
+- `tests/gui/test_labels.py` and `tests/test_json_assist.py` list the
+  three new sensor kinds among the choices. They check three choices more.
+- `tests/test_sensor_models.py`: each test has a docstring (rule C-9).

@@ -577,6 +577,53 @@ def _number_in(params: dict, key: str, low: float, high: float, low_open: bool =
     return (low < value if low_open else low <= value) and value <= high
 
 
+def _validate_thermal_sensor(spacecraft: str, sensor) -> None:
+    """The params of a ``thermal`` sensor (Basilisk's ``sensorThermal``)."""
+    nHat_B = sensor.params.get("nHat_B")
+    _require(nHat_B is not None and _is_direction_vector(nHat_B),
+              f"{spacecraft}: thermal sensor {sensor.name!r} needs params['nHat_B'] "
+              "as a non-zero, finite 3-element body-frame face-normal unit vector")
+    # Confirmed directly against sensorThermal.cpp's own Reset():
+    # a non-positive sensorArea/sensorMass/sensorSpecificHeat, or
+    # an absorptivity/emissivity outside (0, 1], each hard-exits
+    # the whole process via bskLogger.bskError (not a catchable
+    # exception) -- area/absorptivity/emissivity have no sane
+    # Basilisk-side default (constructor sets them to -1)
+    # precisely so a forgotten value is caught here instead of
+    # silently building a sensor that can never radiate/absorb
+    # anything. mass_kg/specific_heat_j_kg_k DO have real,
+    # physically reasonable Basilisk defaults (1 kg, 890 J/kg/K,
+    # aluminum) and so stay optional.
+    area_m2 = sensor.params.get("area_m2")
+    # Generous plausibility ceiling (docs/ux_audit.md, "units
+    # enforced only by naming convention") on top of
+    # sensorThermal's own required-positive check above --
+    # 1000 m^2 is already far larger than any real
+    # externally-mounted component's radiative surface.
+    _require(area_m2 is not None and 0.0 < area_m2 <= 1000.0,
+              f"{spacecraft}: thermal sensor {sensor.name!r} needs params['area_m2'] in "
+              "(0, 1000] -- if your intended value is outside this range, check for a units "
+              "mixup (e.g. cm^2 instead of m^2)")
+    mass_kg = sensor.params.get("mass_kg")
+    if mass_kg is not None:
+        _require(0.0 < mass_kg <= 10000.0,
+                  f"{spacecraft}: thermal sensor {sensor.name!r} params['mass_kg'] must be in "
+                  "(0, 10000] if set -- if your intended value is outside this range, check "
+                  "for a units mixup (e.g. g instead of kg)")
+    absorptivity = sensor.params.get("absorptivity")
+    _require(absorptivity is not None and 0.0 < absorptivity <= 1.0,
+              f"{spacecraft}: thermal sensor {sensor.name!r} needs params['absorptivity'] in (0, 1]")
+    emissivity = sensor.params.get("emissivity")
+    _require(emissivity is not None and 0.0 < emissivity <= 1.0,
+              f"{spacecraft}: thermal sensor {sensor.name!r} needs params['emissivity'] in (0, 1]")
+    measurement_fault_mode = sensor.params.get("measurement_fault_mode", "none")
+    _THERMAL_FAULT_MODES = ("none", "stuck_current", "stuck_value", "spiking")
+    _require(measurement_fault_mode in _THERMAL_FAULT_MODES,
+              f"{spacecraft}: thermal sensor {sensor.name!r} has an unrecognized "
+              f"params['measurement_fault_mode'] {measurement_fault_mode!r} -- must be one of "
+              f"{_THERMAL_FAULT_MODES}")
+
+
 def _validate_schema_17_sensor(spacecraft: str, sensor) -> None:
     """The params of a ``gnss_receiver``, ``fine_sun_sensor`` or
     ``accelerometer`` (schema 17, ``engine.sensor_models``)."""
@@ -1962,49 +2009,7 @@ class SpacecraftConfig:
                           f"{self.name}: coarse_sun_sensor {sensor.name!r} needs params['nHat_B'] "
                           "as a non-zero, finite 3-element body-frame boresight unit vector")
             if sensor.kind == "thermal":
-                nHat_B = sensor.params.get("nHat_B")
-                _require(nHat_B is not None and _is_direction_vector(nHat_B),
-                          f"{self.name}: thermal sensor {sensor.name!r} needs params['nHat_B'] "
-                          "as a non-zero, finite 3-element body-frame face-normal unit vector")
-                # Confirmed directly against sensorThermal.cpp's own Reset():
-                # a non-positive sensorArea/sensorMass/sensorSpecificHeat, or
-                # an absorptivity/emissivity outside (0, 1], each hard-exits
-                # the whole process via bskLogger.bskError (not a catchable
-                # exception) -- area/absorptivity/emissivity have no sane
-                # Basilisk-side default (constructor sets them to -1)
-                # precisely so a forgotten value is caught here instead of
-                # silently building a sensor that can never radiate/absorb
-                # anything. mass_kg/specific_heat_j_kg_k DO have real,
-                # physically reasonable Basilisk defaults (1 kg, 890 J/kg/K,
-                # aluminum) and so stay optional.
-                area_m2 = sensor.params.get("area_m2")
-                # Generous plausibility ceiling (docs/ux_audit.md, "units
-                # enforced only by naming convention") on top of
-                # sensorThermal's own required-positive check above --
-                # 1000 m^2 is already far larger than any real
-                # externally-mounted component's radiative surface.
-                _require(area_m2 is not None and 0.0 < area_m2 <= 1000.0,
-                          f"{self.name}: thermal sensor {sensor.name!r} needs params['area_m2'] in "
-                          "(0, 1000] -- if your intended value is outside this range, check for a units "
-                          "mixup (e.g. cm^2 instead of m^2)")
-                mass_kg = sensor.params.get("mass_kg")
-                if mass_kg is not None:
-                    _require(0.0 < mass_kg <= 10000.0,
-                              f"{self.name}: thermal sensor {sensor.name!r} params['mass_kg'] must be in "
-                              "(0, 10000] if set -- if your intended value is outside this range, check "
-                              "for a units mixup (e.g. g instead of kg)")
-                absorptivity = sensor.params.get("absorptivity")
-                _require(absorptivity is not None and 0.0 < absorptivity <= 1.0,
-                          f"{self.name}: thermal sensor {sensor.name!r} needs params['absorptivity'] in (0, 1]")
-                emissivity = sensor.params.get("emissivity")
-                _require(emissivity is not None and 0.0 < emissivity <= 1.0,
-                          f"{self.name}: thermal sensor {sensor.name!r} needs params['emissivity'] in (0, 1]")
-                measurement_fault_mode = sensor.params.get("measurement_fault_mode", "none")
-                _THERMAL_FAULT_MODES = ("none", "stuck_current", "stuck_value", "spiking")
-                _require(measurement_fault_mode in _THERMAL_FAULT_MODES,
-                          f"{self.name}: thermal sensor {sensor.name!r} has an unrecognized "
-                          f"params['measurement_fault_mode'] {measurement_fault_mode!r} -- must be one of "
-                          f"{_THERMAL_FAULT_MODES}")
+                _validate_thermal_sensor(self.name, sensor)
             if sensor.kind in SCHEMA_17_SENSOR_KINDS:
                 _validate_schema_17_sensor(self.name, sensor)
 
@@ -3547,17 +3552,8 @@ class Scenario:
             del data["operations"]
         else:
             data["operations"] = operations_schema.compact(data["operations"])
-        for sc in data["spacecraft"]:  # a mass properties file's path: written only when recorded (Phase 8c)
-            _drop_unset_libration_fields(sc["orbit"])
-            _compact_solar_arrays(sc)
-            mass = (sc.get("model") or {}).get("mass_properties")
-            if mass is not None and not mass.get("source_path"):
-                mass.pop("source_path", None)
-            _drop_unset_model_analyses(sc)
-            _drop_unset_timeline(sc)
-            _drop_unset_control_design(sc)
-            if sc.get("navigation_error") is not None and not sc["navigation_error"].get("blinded_drift_deg_h"):
-                sc["navigation_error"].pop("blinded_drift_deg_h", None)  # written only when set (schema 17)
+        for sc in data["spacecraft"]:
+            _compact_spacecraft(sc)
         return data
 
     @staticmethod
@@ -3730,6 +3726,22 @@ def _drop_unset_libration_fields(orbit: dict) -> None:
     if orbit.get("type") != "libration_point":
         for name in LIBRATION_FIELDS:
             orbit.pop(name, None)
+
+
+def _compact_spacecraft(sc: dict) -> None:
+    """Drop a saved spacecraft's fields that are written only when set: a
+    mass properties file's path (Phase 8c), the blinded drift (schema 17)
+    and the sections the helpers below name."""
+    _drop_unset_libration_fields(sc["orbit"])
+    _compact_solar_arrays(sc)
+    mass = (sc.get("model") or {}).get("mass_properties")
+    if mass is not None and not mass.get("source_path"):
+        mass.pop("source_path", None)
+    _drop_unset_model_analyses(sc)
+    _drop_unset_timeline(sc)
+    _drop_unset_control_design(sc)
+    if sc.get("navigation_error") is not None and not sc["navigation_error"].get("blinded_drift_deg_h"):
+        sc["navigation_error"].pop("blinded_drift_deg_h", None)
 
 
 def _drop_unset_timeline(sc: dict) -> None:

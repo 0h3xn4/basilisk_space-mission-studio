@@ -67,6 +67,7 @@ def test_the_fine_sun_sensor_frame_is_right_handed_and_measures_two_angles():
 
 
 def test_quantization_rounds_to_the_step():
+    """A reading is rounded to the nearest multiple of its step; a step of 0 leaves it as it is."""
     assert sm.quantize(0.37, 0.1) == pytest.approx(0.4) and sm.quantize(0.37, 0.0) == 0.37
 
 
@@ -150,6 +151,7 @@ def test_the_new_kinds_validate_save_and_load(tmp_path):
     ("accelerometer", {"saturation_m_s2": 0.0}, "saturation_m_s2"),
 ])
 def test_the_schema_refuses_bad_params(kind, params, reason):
+    """Each bad parameter of a new sensor kind is refused with a message that names it."""
     scenario = _template("32")
     scenario.spacecraft[0].sensors.append(SensorConfig(kind, "new", params))
     with pytest.raises(ScenarioValidationError, match=reason):
@@ -157,6 +159,8 @@ def test_the_schema_refuses_bad_params(kind, params, reason):
 
 
 def test_a_fine_sun_sensor_needs_the_sun_and_a_gnss_receiver_the_earth():
+    """A fine sun sensor without the Sun in the scenario, and a GNSS receiver around another body,
+    are refused."""
     scenario = _template("06")
     scenario.gravity.third_body_perturbers = []
     scenario.spacecraft[0].sensors.append(SensorConfig("fine_sun_sensor", "fss", dict(_FSS)))
@@ -170,6 +174,8 @@ def test_a_fine_sun_sensor_needs_the_sun_and_a_gnss_receiver_the_earth():
 
 
 def test_a_drift_out_of_range_is_refused_and_one_without_a_tracker_is_a_finding():
+    """A negative drift while blinded is refused. A drift with a mounted star tracker gives no
+    finding; with no tracker mounted (none can be blinded) it is a pre-run finding."""
     from spacemissionstudio.engine.scenario_checks import scenario_warnings
 
     scenario = _template("32")
@@ -184,6 +190,7 @@ def test_a_drift_out_of_range_is_refused_and_one_without_a_tracker_is_a_finding(
 
 
 def test_the_step_to_17_only_sets_the_version():
+    """The migration from schema 16 to 17 changes nothing but the version."""
     from spacemissionstudio.schema import migrations
 
     data = json.loads((_TEMPLATES / "01_two_body_circular_orbit.json").read_text(encoding="utf-8"))
@@ -192,6 +199,7 @@ def test_the_step_to_17_only_sets_the_version():
 
 
 def test_the_catalog_has_the_new_kinds():
+    """The device catalogue has an entry of each new sensor kind, and each entry validates."""
     from spacemissionstudio.engine.device_catalog import catalog_entries_for_kind
 
     for kind in ("gnss_receiver", "fine_sun_sensor", "accelerometer"):
@@ -204,6 +212,7 @@ def test_the_catalog_has_the_new_kinds():
 
 
 def test_the_new_series_have_a_lineage():
+    """Each new series has a lineage rule, with the producer (SMS module or Basilisk message) that makes it."""
     from spacemissionstudio.engine.lineage import lineage_of
 
     scenario = _template("32")
@@ -241,6 +250,7 @@ def run():
 
 
 def test_the_run_has_every_expected_series(run):
+    """The run of the blinded template has every series that expected_series_names lists."""
     _scenario, result, expected = run
     assert set(expected) <= set(result.series)
 

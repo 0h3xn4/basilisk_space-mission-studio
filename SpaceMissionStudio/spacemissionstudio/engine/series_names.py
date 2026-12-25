@@ -48,6 +48,23 @@ def _array_drive_series(name: str, array) -> list[str]:
     return names
 
 
+# A sensor kind's series, after "<sc>.sensor.<name>" ("" is that name itself).
+_SENSOR_SERIES = {"imu": (".accel", ".gyro"), "accelerometer": (".accel",),
+                  "gnss_receiver": (".position", ".velocity", ".valid"),  # engine.sensor_models
+                  "fine_sun_sensor": ("", ".valid"), "star_tracker": ("",), "coarse_sun_sensor": ("",),
+                  "magnetometer": ("",), "thermal": ("",)}
+
+
+def _sensor_series(name: str, sensor, albedo: bool) -> list[str]:
+    """A sensor's series; a coarse sun sensor's albedo with the albedo on
+    (validation requires the Sun then)."""
+    series = f"{name}.sensor.{sensor.name}"
+    names = [series + suffix for suffix in _SENSOR_SERIES.get(sensor.kind, ())]
+    if sensor.kind == "coarse_sun_sensor" and albedo:
+        names.append(f"{series}.albedo")
+    return names
+
+
 def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
     name = sc.name
     names = [f"{name}.position_N", f"{name}.velocity_N"]
@@ -94,19 +111,7 @@ def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
             names += [f"{name}.navigation_error.all_trackers_blinded", f"{name}.navigation_error.blinding_drift"]
 
     for sensor in sc.sensors:
-        series = f"{name}.sensor.{sensor.name}"
-        if sensor.kind == "imu":
-            names += [f"{series}.accel", f"{series}.gyro"]
-        elif sensor.kind == "accelerometer":
-            names.append(f"{series}.accel")
-        elif sensor.kind == "gnss_receiver":  # engine.sensor_models
-            names += [f"{series}.position", f"{series}.velocity", f"{series}.valid"]
-        elif sensor.kind == "fine_sun_sensor":
-            names += [series, f"{series}.valid"]
-        elif sensor.kind in ("star_tracker", "coarse_sun_sensor", "magnetometer", "thermal"):
-            names.append(series)
-        if sensor.kind == "coarse_sun_sensor" and gravity.albedo:  # validation requires the Sun then
-            names.append(f"{series}.albedo")
+        names += _sensor_series(name, sensor, gravity.albedo)
 
     analyses = sc.model_analyses
     if analyses is not None and analyses.disturbance_torques:  # engine.disturbance_recorder (model analyses)

@@ -1673,41 +1673,8 @@ def attach_sensors(scSim, task_name: str, tag: str, sc_object, sensor_configs: l
                 sensor_models[sensor.name] = mod
 
         elif sensor.kind == "magnetometer":
-            if mag_field_model is None:
-                raise FswError(
-                    f"{tag}: magnetometer {sensor.name!r} needs an Earth central body in Phase 2 "
-                    "(magneticFieldWMM is only wired up for gravity.central_body == 'earth')"
-                )
-            mod = magnetometer.Magnetometer()
-            mod.ModelTag = f"{tag}_{sensor.name}"
-            noise_tesla = params.get("noise_std_tesla", [0.0, 0.0, 0.0])
-            mod.senNoiseStd = [float(v) for v in noise_tesla]
-            # Device-interface realism: fixed per-axis bias (senBias),
-            # symmetric output saturation (maxOutput/-maxOutput -- a real
-            # magnetometer's ADC clips at the same magnitude for either
-            # polarity), and an explicit per-AXIS hardware fault -- a real
-            # Magnetometer-native enum (MagFaultState_t), applied via
-            # setFaultState(axis, state) to exactly one axis (fault_axis,
-            # default 0) since a real single-axis sensor-element failure
-            # does not take out the other two axes' own elements.
-            bias_tesla = params.get("bias_tesla")
-            if bias_tesla is not None:
-                mod.senBias = [[float(v)] for v in bias_tesla]
-            if "saturation_tesla" in params:
-                sat = float(params["saturation_tesla"])
-                mod.maxOutput = sat
-                mod.minOutput = -sat
-            _set_magnetometer_fault(mod, params, tag, sensor.name)
-            mod.stateInMsg.subscribeTo(sc_object.scStateOutMsg)
-            env_index = len(mag_field_model.scStateInMsgs)
-            mag_field_model.addSpacecraftToModel(sc_object.scStateOutMsg)
-            mod.magInMsg.subscribeTo(mag_field_model.envOutMsgs[env_index])
-            if journal_on:
-                _journal_magnetometer(mod, params, at, sc_object, mag_field_model, env_index)
-            scSim.AddModelToTask(task_name, mod)
-            out_msgs[sensor.name] = mod.tamDataOutMsg
-            if sensor_models is not None:
-                sensor_models[sensor.name] = mod
+            out_msgs[sensor.name] = _attach_magnetometer(scSim, task_name, tag, sc_object, sensor, params, at,
+                                                         journal_on, mag_field_model, sensor_models)
 
         elif sensor.kind == "thermal":
             if sun_state_out_msg is None:
@@ -1813,42 +1780,12 @@ def attach_sensors(scSim, task_name: str, tag: str, sc_object, sensor_configs: l
                                  solar_flux_w_m2)
             out_msgs[sensor.name] = out_msg
 
-        elif sensor.kind == "accelerometer":
-            # Basilisk's imuSensor measures the acceleration that is not gravity (drag, thrust, solar
-            # pressure) at the body point; only its accelerometer is read (decision SEN-3).
-            mod = imuSensor.ImuSensor()
-            mod.ModelTag = f"{tag}_{sensor.name}"
-            mod.scStateInMsg.subscribeTo(sc_object.scStateOutMsg)
-            mod.PMatrixAccel = (float(params.get("noise_m_s2", 0.0)) * np.eye(3)).tolist()
-            if params.get("bias_m_s2") is not None:
-                mod.senTransBias = [[float(v)] for v in params["bias_m_s2"]]
-            if "saturation_m_s2" in params:
-                mod.senTransMax = float(params["saturation_m_s2"])
-            if float(params.get("lsb_m_s2", 0.0)):
-                mod.setLSBs(float(params["lsb_m_s2"]), 0.0)
-            if journal_on:
-                _journal_accelerometer(mod, params, at, sc_object)
-            scSim.AddModelToTask(task_name, mod)
-            out_msgs[sensor.name] = mod.sensorOutMsg
-
-        elif sensor.kind in sms_sensors.SMS_SENSOR_KINDS:
-            if sensor.kind == "fine_sun_sensor" and sun_state_out_msg is None:
-                raise FswError(
-                    f"{tag}: fine_sun_sensor {sensor.name!r} needs 'sun' to be SPICE-tracked -- add 'sun' to "
-                    "gravity.third_body_perturbers (or set it as gravity.central_body)"
-                )
-            mod = sms_sensors.build(sensor.kind, f"{tag}_{sensor.name}", params, record_interval_s)
-            mod.scStateInMsg.subscribeTo(sc_object.scStateOutMsg)
-            if sensor.kind == "fine_sun_sensor":
-                mod.sunInMsg.subscribeTo(sun_state_out_msg)
-                if sun_eclipse_in_msg is not None:
-                    mod.sunEclipseInMsg.subscribeTo(sun_eclipse_in_msg)
-            if journal_on:
-                _journal_sms_sensor(mod, sensor.kind, params, at, sc_object,
-                                    {**links, "eclipse": links.get("eclipse") if sun_eclipse_in_msg is not None
-                                     else None})
-            scSim.AddModelToTask(task_name, mod)
-            out_msgs[sensor.name] = mod
+        elif sensor.kind == "accelerometer" or sensor.kind in sms_sensors.SMS_SENSOR_KINDS:
+            out_msgs[sensor.name] = (
+                _attach_accelerometer(scSim, task_name, tag, sc_object, sensor, params, at, journal_on)
+                if sensor.kind == "accelerometer" else
+                _attach_sms_sensor(scSim, task_name, tag, sc_object, sensor, params, at, journal_on,
+                                   sun_state_out_msg, sun_eclipse_in_msg, links, record_interval_s))
 
         else:  # unreachable if SpacecraftConfig.validate() passed
             raise FswError(f"sensor {sensor.name!r} kind {sensor.kind!r} has no engine.fsw builder")
@@ -2488,6 +2425,92 @@ def _journal_imu(mod, params: dict, at: str, sc_object) -> None:
         record(mod, "setLSBs", lsbs, build_journal.FIELD,
                ", ".join(f"{at}.params.{key}" for key in keys) + " (accelerometer, then gyro; 0: none)",
                "m/s^2, rad/s")
+
+
+def _attach_magnetometer(scSim, task_name: str, tag: str, sc_object, sensor, params: dict, at: str, journal_on: bool,
+                         mag_field_model, sensor_models):
+    """A ``magnetometer``: Basilisk's ``magnetometer`` reading the WMM
+    field at the spacecraft. Returns its output message."""
+    if mag_field_model is None:
+        raise FswError(
+            f"{tag}: magnetometer {sensor.name!r} needs an Earth central body in Phase 2 "
+            "(magneticFieldWMM is only wired up for gravity.central_body == 'earth')"
+        )
+    mod = magnetometer.Magnetometer()
+    mod.ModelTag = f"{tag}_{sensor.name}"
+    noise_tesla = params.get("noise_std_tesla", [0.0, 0.0, 0.0])
+    mod.senNoiseStd = [float(v) for v in noise_tesla]
+    # Device-interface realism: fixed per-axis bias (senBias),
+    # symmetric output saturation (maxOutput/-maxOutput -- a real
+    # magnetometer's ADC clips at the same magnitude for either
+    # polarity), and an explicit per-AXIS hardware fault -- a real
+    # Magnetometer-native enum (MagFaultState_t), applied via
+    # setFaultState(axis, state) to exactly one axis (fault_axis,
+    # default 0) since a real single-axis sensor-element failure
+    # does not take out the other two axes' own elements.
+    bias_tesla = params.get("bias_tesla")
+    if bias_tesla is not None:
+        mod.senBias = [[float(v)] for v in bias_tesla]
+    if "saturation_tesla" in params:
+        sat = float(params["saturation_tesla"])
+        mod.maxOutput = sat
+        mod.minOutput = -sat
+    _set_magnetometer_fault(mod, params, tag, sensor.name)
+    mod.stateInMsg.subscribeTo(sc_object.scStateOutMsg)
+    env_index = len(mag_field_model.scStateInMsgs)
+    mag_field_model.addSpacecraftToModel(sc_object.scStateOutMsg)
+    mod.magInMsg.subscribeTo(mag_field_model.envOutMsgs[env_index])
+    if journal_on:
+        _journal_magnetometer(mod, params, at, sc_object, mag_field_model, env_index)
+    scSim.AddModelToTask(task_name, mod)
+    if sensor_models is not None:
+        sensor_models[sensor.name] = mod
+    return mod.tamDataOutMsg
+
+
+def _attach_accelerometer(scSim, task_name: str, tag: str, sc_object, sensor, params: dict, at: str,
+                          journal_on: bool):
+    """An ``accelerometer`` (schema 17): Basilisk's ``imuSensor``, which
+    measures the acceleration that is not gravity (drag, thrust, solar
+    pressure) at the body point; only its accelerometer is read (decision
+    SEN-3). Returns its output message."""
+    mod = imuSensor.ImuSensor()
+    mod.ModelTag = f"{tag}_{sensor.name}"
+    mod.scStateInMsg.subscribeTo(sc_object.scStateOutMsg)
+    mod.PMatrixAccel = (float(params.get("noise_m_s2", 0.0)) * np.eye(3)).tolist()
+    if params.get("bias_m_s2") is not None:
+        mod.senTransBias = [[float(v)] for v in params["bias_m_s2"]]
+    if "saturation_m_s2" in params:
+        mod.senTransMax = float(params["saturation_m_s2"])
+    if float(params.get("lsb_m_s2", 0.0)):
+        mod.setLSBs(float(params["lsb_m_s2"]), 0.0)
+    if journal_on:
+        _journal_accelerometer(mod, params, at, sc_object)
+    scSim.AddModelToTask(task_name, mod)
+    return mod.sensorOutMsg
+
+
+def _attach_sms_sensor(scSim, task_name: str, tag: str, sc_object, sensor, params: dict, at: str, journal_on: bool,
+                       sun_state_out_msg, sun_eclipse_in_msg, links: dict, record_interval_s: float):
+    """A ``gnss_receiver`` or ``fine_sun_sensor`` (schema 17,
+    :mod:`engine.sensor_models`): an SMS module that logs its own outputs.
+    Returns the module."""
+    if sensor.kind == "fine_sun_sensor" and sun_state_out_msg is None:
+        raise FswError(
+            f"{tag}: fine_sun_sensor {sensor.name!r} needs 'sun' to be SPICE-tracked -- add 'sun' to "
+            "gravity.third_body_perturbers (or set it as gravity.central_body)"
+        )
+    mod = sms_sensors.build(sensor.kind, f"{tag}_{sensor.name}", params, record_interval_s)
+    mod.scStateInMsg.subscribeTo(sc_object.scStateOutMsg)
+    if sensor.kind == "fine_sun_sensor":
+        mod.sunInMsg.subscribeTo(sun_state_out_msg)
+        if sun_eclipse_in_msg is not None:
+            mod.sunEclipseInMsg.subscribeTo(sun_eclipse_in_msg)
+    if journal_on:
+        _journal_sms_sensor(mod, sensor.kind, params, at, sc_object,
+                            {**links, "eclipse": links.get("eclipse") if sun_eclipse_in_msg is not None else None})
+    scSim.AddModelToTask(task_name, mod)
+    return mod
 
 
 def _journal_accelerometer(mod, params: dict, at: str, sc_object) -> None:

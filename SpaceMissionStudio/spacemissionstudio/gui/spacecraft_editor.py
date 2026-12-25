@@ -2256,6 +2256,8 @@ class SpacecraftEditorDialog(QDialog):
         if top == "navigation_error" and len(parts) == 2:
             if leaf == "seed":
                 return self.nav_seed
+            if leaf == "blinded_drift_deg_h":
+                return self.nav_blinded_drift
             spins = self.nav_spins.get(leaf.split("_")[0])
             if spins is not None:
                 return spins[0] if "_step_" in leaf else spins[1]

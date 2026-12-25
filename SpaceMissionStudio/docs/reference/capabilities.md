@@ -122,9 +122,8 @@ constant.
   receiver, fine sun sensor and accelerometer. The magnetometer and the
   GNSS receiver are for Earth only.
 - **Star tracker blinding in the loop** (optional,
-  `navigation_error.blinded_drift_deg_h`): while every star tracker is
-  blinded, the attitude that the flight software reads drifts at the
-  gyros' rate.
+  `navigation_error.blinded_drift_deg_h`). While every star tracker is
+  blinded, the flight software's attitude drifts at the gyros' rate.
 - **Coarse sun sensors** read zero in the shadow of a planet. With
   **Reflected sunlight on the sun sensors**, they also see the sunlight
   that Earth or Mars reflects. This uses Basilisk's `albedo` module,
