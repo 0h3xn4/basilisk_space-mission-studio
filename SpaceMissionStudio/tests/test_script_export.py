@@ -876,3 +876,87 @@ def test_the_script_prints_its_plan_and_stops(tmp_path):
     assert list(tmp_path.iterdir()) == [script]
     done = subprocess.run([sys.executable, str(script)], capture_output=True, text=True, timeout=600, cwd=tmp_path)
     assert done.returncode == 2 and "the folder for the results is missing" in done.stderr
+
+
+# -- TR-R3-17 and TR-R3-18: exactness ------------------------------------------------
+
+# Runs each exported script in this process (a new one per call): main() with the folder.
+_RUN_SCRIPTS = """
+import runpy, sys
+from pathlib import Path
+for script in sys.argv[2:]:
+    code = runpy.run_path(script)["main"]([str(Path(sys.argv[1]) / Path(script).stem)])
+    if code != 0:
+        raise SystemExit(f"{script}: exit code {code}")
+"""
+
+# Runs each template with the app, as 'spacemissionstudio run' does, with the duration given.
+_RUN_APP = """
+import sys
+from pathlib import Path
+from spacemissionstudio import api
+from spacemissionstudio.schema import load_scenario
+days = float(sys.argv[2])
+for name in sys.argv[3:]:
+    scenario = load_scenario(api.template(name))
+    if days > 0.0:
+        scenario.sim_settings.duration_days = min(scenario.sim_settings.duration_days, days)
+    api.run(scenario, Path(sys.argv[1]) / name, allow_scripts=True)
+"""
+
+
+def _same_series_as_the_app(tmp_path, names: list[str], days: float = 0.0) -> None:
+    """Export each template (with its duration cut to ``days`` when it is
+    above 0), run the scripts in one new process and the app in another,
+    and compare each series within 1e-6 of its scale (TR-3)."""
+    from spacemissionstudio import reproduction
+
+    scripts = []
+    for name in names:
+        path = api.template(name)
+        scenario = load_scenario(path)
+        if days > 0.0:
+            scenario.sim_settings.duration_days = min(scenario.sim_settings.duration_days, days)
+        script = tmp_path / f"{name}.py"
+        script.write_text(se.export(scenario, path.parent, path.name), encoding="utf-8")
+        scripts.append(str(script))
+    done = subprocess.run([sys.executable, "-c", _RUN_SCRIPTS, str(tmp_path / "script"), *scripts],
+                          capture_output=True, text=True, timeout=3600, cwd=tmp_path)
+    assert done.returncode == 0, done.stderr[-3000:]
+    done = subprocess.run([sys.executable, "-c", _RUN_APP, str(tmp_path / "app"), str(days), *names],
+                          capture_output=True, text=True, timeout=3600, cwd=tmp_path)
+    assert done.returncode == 0, done.stderr[-3000:]
+    differences = []
+    for name in names:
+        written = sorted(p.name for p in (tmp_path / "script" / name).glob("*.csv"))
+        assert written and written == sorted(p.name for p in (tmp_path / "app" / name).glob("*.csv")), name
+        for csv in written:
+            differences += [f"{name} {found}" for found in reproduction.compare_series(
+                tmp_path / "app" / name / csv, tmp_path / "script" / name / csv, csv) if not found.relative <= 1e-6]
+    assert differences == []
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("name", ["01_two_body_circular_orbit", "05_formation_flying_phasing",
+                                  "14_css_sun_heading_estimation"])
+def test_the_scripts_of_the_first_templates_give_the_apps_series(tmp_path, name):
+    """The scripts of templates 01, 05 and 14, run as programs, check
+    their calls and write the same series as the app's run of the same
+    values, over the whole run, within 1e-6 of each series' scale."""
+    _same_series_as_the_app(tmp_path, [name])
+
+
+_GROUPS = 5  # the templates in this many tests, so that the test workers share them
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("group", range(_GROUPS))
+def test_the_script_of_every_template_gives_the_apps_series(tmp_path, eros_files_if_installed, group):
+    """The script of every template, run as a program on a short run
+    (0.02 day; a mission sequence runs as it is), checks its calls and
+    writes the same series as the app's run of the same values, within
+    1e-6 of each series' scale. (The Eros template only with its files.)
+    Every fifth template from ``group`` on."""
+    names = [path.stem for path in TEMPLATES[group::_GROUPS]
+             if eros_files_if_installed or not path.stem.startswith("31_")]
+    _same_series_as_the_app(tmp_path, names, days=0.02)
