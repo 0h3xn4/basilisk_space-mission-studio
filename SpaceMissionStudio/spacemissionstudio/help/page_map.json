@@ -70,7 +70,9 @@
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
    "part": "chapter 20, Build a 3D model of your spacecraft",
-   "sections": {}
+   "sections": {
+    "facet-shadowing": "Facet shadowing"
+   }
   },
   "docs/user-manual/README.md": {
    "pdf": "SMS-HOWTO.pdf",

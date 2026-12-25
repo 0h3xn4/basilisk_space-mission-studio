@@ -264,6 +264,8 @@ FSW_MODE_NAMES = {
     "sunSafePoint": "Sun pointing",
     "locationPointing": "Target pointing",
     "attitudeTimeline": "Attitude timeline",
+    "spinStabilised": "Spin-stabilised",
+    "momentumBias": "Momentum bias (nadir)",
 }
 
 

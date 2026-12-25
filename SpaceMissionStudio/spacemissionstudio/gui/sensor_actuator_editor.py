@@ -206,6 +206,37 @@ _KIND_PARAM_SPECS: dict[str, list[_ParamSpec]] = {
         _ParamSpec("spike_amount", False, 2.0, "multiplier applied to the true reading on a spike when "
                     "fault_mode='spiking' [-]"),
     ],
+    # Schema 18 (42 review I42-07, engine.sensor_models): a GNSS receiver and a fine sun sensor (SMS modules),
+    # and an accelerometer (Basilisk's imuSensor, its accelerometer only).
+    "gnss_receiver": [
+        _ParamSpec("position_noise_m", False, 0.0, "1-sigma position noise per axis [m]"),
+        _ParamSpec("velocity_noise_m_s", False, 0.0, "1-sigma velocity noise per axis [m/s]"),
+        _ParamSpec("update_interval_s", False, 1.0, "time between fixes [s] – the fix is held in between; 1 s "
+                    "(1 Hz) by default"),
+        _ParamSpec("max_altitude_km", False, 3000.0, "highest altitude with a fix [km] – a receiver made for low "
+                    "orbits loses the GNSS satellites above it; unset: no limit"),
+        _ParamSpec("nHat_B", False, [0.0, 0.0, -1.0], "antenna direction, body frame, unit vector [-] – unset: "
+                    "the antenna always sees the GNSS satellites"),
+        _ParamSpec("max_zenith_angle_deg", False, 90.0, "largest angle between the antenna and the local zenith "
+                    "with a fix [deg] – beyond it the Earth is between the antenna and the GNSS satellites"),
+    ],
+    "fine_sun_sensor": [
+        _ParamSpec("nHat_B", True, [1.0, 0.0, 0.0], "sensor boresight direction, body frame, unit vector [-]"),
+        _ParamSpec("x_axis_B", False, [0.0, 1.0, 0.0], "sensor first (alpha) axis, body frame [-] – made "
+                    "perpendicular to the boresight; unset: the body axis least along the boresight"),
+        _ParamSpec("fov_deg", False, 120.0, "full field of view [deg] – no reading outside it"),
+        _ParamSpec("noise_arcsec", False, 0.0, "1-sigma noise on each of the two angles [arcsec]"),
+        _ParamSpec("lsb_arcsec", False, 0.0, "quantization step of the angles [arcsec] – 0 (default) means "
+                    "effectively continuous"),
+    ],
+    "accelerometer": [
+        _ParamSpec("noise_m_s2", False, 0.0, "1-sigma noise per axis [m/s^2]"),
+        _ParamSpec("bias_m_s2", False, [0.0, 0.0, 0.0], "fixed per-axis bias [m/s^2]", normalizable=False),
+        _ParamSpec("saturation_m_s2", False, 1000000.0, "output saturation magnitude [m/s^2] – effectively "
+                    "unbounded by default"),
+        _ParamSpec("lsb_m_s2", False, 0.0, "quantization step [m/s^2] – 0 (default) means effectively "
+                    "continuous"),
+    ],
     "reaction_wheel": [
         _ParamSpec("gsHat_B", True, [0.0, 0.0, 1.0], "spin-axis direction, body frame, unit vector [-]"),
         _ParamSpec("rw_type", False, "custom",
@@ -286,6 +317,19 @@ _KIND_PARAM_SPECS: dict[str, list[_ParamSpec]] = {
         _ParamSpec("gtHat_B", True, [1.0, 0.0, 0.0], "dipole-axis direction, body frame, unit vector [-]"),
         _ParamSpec("max_dipole_a_m2", True, 0.1, "maximum commandable dipole magnitude [A*m^2]"),
     ],
+    # Schema 19 (engine.cmg): Basilisk's vscmgStateEffector with velocity steering.
+    "control_moment_gyro": [
+        _ParamSpec("gimbal_axis_b", True, [0.8165, 0.0, 0.5774], "gimbal axis, body frame, unit vector [-]"),
+        _ParamSpec("spin_axis_b", True, [0.0, 1.0, 0.0], "wheel spin axis at gimbal angle 0, body frame, unit "
+                    "vector [-] – at right angles to the gimbal axis"),
+        _ParamSpec("wheel_inertia_kg_m2", True, 0.024, "wheel inertia about its spin axis [kg*m^2]"),
+        _ParamSpec("gimbal_inertia_kg_m2", True, 0.02, "gimbal inertia about its axis [kg*m^2]"),
+        _ParamSpec("wheel_speed_rpm", True, 6000.0, "nominal wheel speed [rpm]"),
+        _ParamSpec("mass_kg", False, 18.4, "mass of wheel and gimbal [kg]"),
+        _ParamSpec("max_gimbal_rate_deg_s", False, 0.0, "largest gimbal rate [deg/s] – 0: no limit"),
+        _ParamSpec("initial_gimbal_angle_deg", False, 0.0, "gimbal angle at the start [deg]"),
+        _ParamSpec("position_b", False, [0.0, 0.0, 0.0], "position, body frame [m]", normalizable=False),
+    ],
     # Thermal simulation: models the temperature of ANY flat-plate
     # component (not a specific physical device the way the other kinds
     # above are -- see SUPPORTED_SENSOR_KINDS's own comment), via
@@ -352,6 +396,21 @@ _PARAM_LABELS: dict[tuple[str, str], str] = {
     ("magnetometer", "stuck_value_tesla"): "Stuck value",
     ("magnetometer", "spike_probability"): "Spike probability per tick",
     ("magnetometer", "spike_amount"): "Spike multiplier",
+    ("gnss_receiver", "position_noise_m"): "Position noise (1-sigma)",
+    ("gnss_receiver", "velocity_noise_m_s"): "Velocity noise (1-sigma)",
+    ("gnss_receiver", "update_interval_s"): "Time between fixes",
+    ("gnss_receiver", "max_altitude_km"): "Highest altitude with a fix",
+    ("gnss_receiver", "nHat_B"): "Antenna direction",
+    ("gnss_receiver", "max_zenith_angle_deg"): "Largest antenna zenith angle",
+    ("fine_sun_sensor", "nHat_B"): "Boresight",
+    ("fine_sun_sensor", "x_axis_B"): "First axis (alpha)",
+    ("fine_sun_sensor", "fov_deg"): "Field of view (full cone)",
+    ("fine_sun_sensor", "noise_arcsec"): "Angle noise (1-sigma)",
+    ("fine_sun_sensor", "lsb_arcsec"): "Angle quantization step",
+    ("accelerometer", "noise_m_s2"): "Noise (1-sigma)",
+    ("accelerometer", "bias_m_s2"): "Bias per axis",
+    ("accelerometer", "saturation_m_s2"): "Saturation",
+    ("accelerometer", "lsb_m_s2"): "Quantization step",
     ("reaction_wheel", "gsHat_B"): "Spin axis",
     ("reaction_wheel", "rw_type"): "Wheel model",
     ("reaction_wheel", "Omega_max"): "Max wheel speed",
@@ -380,6 +439,15 @@ _PARAM_LABELS: dict[tuple[str, str], str] = {
     ("thruster", "thrusterMagDisp"): "Thrust dispersion",
     ("magnetic_torque_rod", "gtHat_B"): "Dipole axis",
     ("magnetic_torque_rod", "max_dipole_a_m2"): "Max dipole",
+    ("control_moment_gyro", "gimbal_axis_b"): "Gimbal axis",
+    ("control_moment_gyro", "spin_axis_b"): "Spin axis at gimbal 0",
+    ("control_moment_gyro", "wheel_inertia_kg_m2"): "Wheel inertia (spin axis)",
+    ("control_moment_gyro", "gimbal_inertia_kg_m2"): "Gimbal inertia",
+    ("control_moment_gyro", "wheel_speed_rpm"): "Wheel speed",
+    ("control_moment_gyro", "mass_kg"): "Mass",
+    ("control_moment_gyro", "max_gimbal_rate_deg_s"): "Max gimbal rate",
+    ("control_moment_gyro", "initial_gimbal_angle_deg"): "Start gimbal angle",
+    ("control_moment_gyro", "position_b"): "Position",
     ("thermal", "nHat_B"): "Face normal",
     ("thermal", "area_m2"): "Radiating area",
     ("thermal", "absorptivity"): "Absorptivity (0-1)",
@@ -417,8 +485,12 @@ _UNIMPLEMENTED_ACTUATOR_KINDS = ()
 # above the normal param hint, not a warning that it's unsimulated.
 _CONDITIONAL_ACTUATOR_NOTES = {
     "magnetic_torque_rod": (
-        "Used only to unload reaction wheels: turn on Magnetic momentum management (Attitude "
-        "section) and add a reaction wheel."
+        "Used to unload reaction wheels (turn on Magnetic momentum management in the Attitude section) or, "
+        "with FSW mode Momentum bias, to steady roll and yaw."
+    ),
+    "control_moment_gyro": (
+        "Fit two or more, and no reaction wheels, thrusters or torque rods. They need a short dynamics step "
+        "(the run says how short)."
     ),
 }
 

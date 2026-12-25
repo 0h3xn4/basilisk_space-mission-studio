@@ -568,3 +568,16 @@ launch the PySide6 GUI shell
 | Argument | Help |
 |---|---|
 | `scenario` | a scenario file to open (what a file manager's Open with passes) |
+
+## `snapshot`
+
+run a scenario and write its 3D view at given times as PNG files, for reports (needs the GUI installed)
+
+| Argument | Help |
+|---|---|
+| `scenario` | the scenario file to run |
+| `--at` | the times of the stills, in seconds from the run's start |
+| `--out-dir` | the folder the PNG files go to |
+| `--camera` | a camera of the 3D view as its list names it, e.g. "Follow ..." (default: Whole orbit) |
+| `--size` | the picture's size in pixels (default 1280x720) |
+| `--allow-scripts` | run the scenario's script_block commands (only for files you trust) |
