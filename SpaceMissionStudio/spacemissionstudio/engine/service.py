@@ -599,9 +599,16 @@ def _journal_srp(srp_effector, index: int, sc_config, sun_link: str, eclipse_lin
         record(srp_effector, "sunEphmInMsg", sun_link, build_journal.ENGINE_DEFAULT,
                "engine.service: the Sun's SPICE state")
         model = "radiationPressure"
-    # Not settable: Basilisk's constant at 1 AU, scaled by the square of the Sun's distance.
-    record(srp_effector, "SOLAR_FLUX_EARTH", float(astroConstants.SOLAR_FLUX_EARTH), build_journal.BASILISK_DEFAULT,
-           f"astroConstants, at 1 AU, times (1 AU / r_Sun)^2 ({model}, not settable)", unit="W/m^2")
+    # Not settable: the flux at 1 AU the module was compiled with, scaled by the square of the Sun's
+    # distance. The faceted model's is not astroConstants' (audit SIM-14: measured 1368 W/m^2).
+    if facets:
+        record(srp_effector, "SOLAR_FLUX_EARTH", environment_models.BASILISK_FACET_SRP_FLUX_W_M2,
+               build_journal.BASILISK_DEFAULT,
+               f"compiled into bsk 2.12.0's {model} (not astroConstants' {astroConstants.SOLAR_FLUX_EARTH:g}), "
+               "at 1 AU, times (1 AU / r_Sun)^2 (not settable)", unit="W/m^2")
+    else:
+        record(srp_effector, "SOLAR_FLUX_EARTH", float(astroConstants.SOLAR_FLUX_EARTH), build_journal.BASILISK_DEFAULT,
+               f"astroConstants, at 1 AU, times (1 AU / r_Sun)^2 ({model}, not settable)", unit="W/m^2")
     if eclipse_link is not None:
         record(srp_effector, "sunEclipseInMsg", eclipse_link, build_journal.ENGINE_DEFAULT,
                "engine.service: the spacecraft's shadow (dynamics.shadowing_bodies)")
