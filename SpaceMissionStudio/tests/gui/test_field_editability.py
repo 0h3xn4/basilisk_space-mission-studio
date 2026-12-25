@@ -684,11 +684,10 @@ PAGES: dict[str, tuple] = {
 # Fields no page proves, each with its reason (the page's table "Scenario fields without a form" says the
 # same). A reason names the test that drives the field's own dialog or action, or the backlog item.
 #: The firmware section's records (schema.firmware), by their names.
-_FIRMWARE_RECORDS = [(cls.__name__, cls) for cls in (
-    firmware_schema.FirmwareConfig, firmware_schema.FirmwareProject, firmware_schema.InterfaceRef,
-    firmware_schema.SourceConfig, firmware_schema.EntryConfig, firmware_schema.CaseConfig,
-    firmware_schema.SegmentConfig, firmware_schema.DispersionSpec, firmware_schema.CriterionConfig,
-    firmware_schema.LastBuild)]
+#: Every record of the section the scenario file holds; the plants' parameter records are not (``plant`` is a dict).
+_FIRMWARE_RECORDS = [(name, cls) for name, cls in vars(firmware_schema).items()
+                     if isinstance(cls, type) and dataclasses.is_dataclass(cls)
+                     and any(record == name for record, _ in _scenario_fields())]
 _RECORD = "a record the app writes, not an input"
 NOT_IN_A_FORM: dict[tuple, str] = {
     ("Scenario", "schema_version"): "the file format's version, written on save",
