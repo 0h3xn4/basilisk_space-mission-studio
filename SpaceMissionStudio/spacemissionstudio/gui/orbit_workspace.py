@@ -180,6 +180,25 @@ def _libration_period_s(orbit) -> float:
     return periodic.period * periodic.time_unit_s()
 
 
+def orbit_period_s(spacecraft, body: str, epoch_utc: str) -> float | None:
+    """[s] the period of ``spacecraft``'s orbit about ``body`` (osculating
+    at the epoch; a libration-point orbit's three-body period), or None
+    when it has none (Power › Energy balance counts orbits with it)."""
+    from ..engine.orbit_conversion import OrbitConversionError
+
+    orbit = spacecraft.orbit
+    try:
+        if orbit.type == "libration_point":
+            return _libration_period_s(orbit)
+        a_km, _e, _i = _elements(orbit, body, epoch_utc)
+    except (OrbitConversionError, ValueError, ArithmeticError):
+        return None
+    except Exception:  # noqa: BLE001 -- a three-body correction that fails: no period, no crash
+        return None
+    mu = _central_body_mu(body)
+    return 2.0 * math.pi * math.sqrt((a_km * 1e3) ** 3 / mu) if mu and a_km > 0.0 else None
+
+
 def orbit_cells(spacecraft, body: str, epoch_utc: str) -> tuple[list[str], dict[int, str]]:
     """The Orbit, a, e, i and Period cells of a spacecraft's row and their
     tooltips (by column of :data:`HEADERS`)."""

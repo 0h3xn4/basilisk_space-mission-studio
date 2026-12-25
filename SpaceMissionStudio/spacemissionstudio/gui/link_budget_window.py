@@ -22,8 +22,9 @@ the command line's ``link-budget`` gives it. It was the window of Tools ›
 Link budget at a geometry...; that command now opens this page of the
 Comms area (:mod:`gui.comms_workspace`).
 
-The run gives the link margin over its own geometry (Results › Plots,
-group Link; Results › Dashboard for a spacecraft with Comms pointing).
+The run gives the link margin over its own geometry (Comms › Results ›
+Link margins and Plots, group Link; Results › Dashboard for a spacecraft
+with Comms pointing).
 This page answers "what if": a
 spacecraft with an RF link, a ground station, the range (or the slant
 range of the orbit at the elevation), the elevation and the pointing
@@ -87,7 +88,7 @@ class LinkBudgetPage(QWidget):
         layout.setSpacing(SPACE["md"])
         # Not "on Results › Dashboard": that page shows only a spacecraft with Comms pointing (WK-05).
         intro = set_role(QLabel("The downlink's budget at one geometry, as 'spacemissionstudio link-budget' gives "
-                                "it. A run's own link margin over its passes is in Results › Plots, group Link."),
+                                "it. A run's own link margin over its passes is on Comms › Results › Link margins."),
                          tone="secondary")
         intro.setWordWrap(True)
         self.intro_label = intro

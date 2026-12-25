@@ -17,11 +17,12 @@
 #
 """Views in a window of their own (``gui.breakout``; 2.12.0, windows and
 views design section 2, decision "Breakout windows"): Results › 3D View,
-Run › Thermal and the Budgets area move into their own window and back as
+Run › Thermal and the Map move into their own window and back as
 the same widget, with their state and their data; the placeholder; closing
 the window; the geometry kept and checked; Ctrl+Shift+D, the View menu,
 the palette and the toolbar button; the theme; the 3D View's lost WebGL
-context; Budgets counted as shown; detach and attach under 50 ms."""
+context; detach and attach under 50 ms. (The Budgets area and its own
+window went with slice X-1: its pages are in the subject workspaces.)"""
 
 import json
 import math
@@ -41,7 +42,7 @@ pytestmark = pytest.mark.requires_gui
 
 _GUI_THREAD_MS = 50.0  # [ms] CLAUDE.md "Never freeze": nothing longer on the GUI thread
 _RADIUS_M = 7000e3  # [m]
-_VIEWS = ("3d_view", "thermal", "budgets")
+_VIEWS = ("3d_view", "thermal")
 _WORKED_MS = 50.0  # [ms] a thread that used this much processor time while the 3D View moved worked for it
 
 
@@ -167,7 +168,7 @@ def test_every_view_opens_docked_with_its_button_and_no_window_opens_by_itself(u
         assert not button.icon().isNull()
         assert button.toolTip().startswith("Open in own window (Ctrl+Shift+D)")
         assert button.accessibleName() == f"Open in own window: {window.breakouts.title(view_id)}"
-    assert window.shell.page("budgets").content is window.budgets_views
+    assert "budgets" not in window.breakouts.ids()  # X-1: no Budgets area, no Budgets window
 
 
 def test_the_commands_are_in_the_view_menu_the_palette_and_the_shortcut_list(window):
@@ -177,16 +178,16 @@ def test_the_commands_are_in_the_view_menu_the_palette_and_the_shortcut_list(win
     menu = window.menus["Own Windows"]
     assert [a for a in menu.actions() if not a.isSeparator()] == [
         window.commands.action(command_id) for command_id in
-        ("view.breakout", "view.window.3d_view", "view.window.thermal", "view.window.budgets",
-         "view.window.map")]
+        ("view.breakout", "view.window.3d_view", "view.window.thermal", "view.window.map")]
     assert menu.menuAction() in window.menus["View"].actions()
     command = window.commands["view.breakout"]
     assert command.keys == "Ctrl+Shift+D" and "(Ctrl+Shift+D)" in command.action.toolTip()
     assert [c.id for c in window.commands if c.keys == "Ctrl+Shift+D"] == ["view.breakout"]
     assert ("Own Windows", "Open in own window", "Ctrl+Shift+D") in window.commands.shortcut_rows()
     labels = {entry.label: entry for entry in window.palette_entries()}
-    for title in ("3D View", "Thermal", "Budgets"):
+    for title in ("3D View", "Thermal"):
         assert f"Own Windows > Open {title} in own window" in labels
+    assert "Own Windows > Open Budgets in own window" not in labels
     assert labels["Own Windows > Open in own window"].shortcut == "Ctrl+Shift+D"
     assert "separate window" in labels["Own Windows > Open in own window"].keywords
 
@@ -194,7 +195,7 @@ def test_the_commands_are_in_the_view_menu_the_palette_and_the_shortcut_list(win
 def test_the_commands_need_an_open_scenario(unopened):
     """With nothing open, the views show the empty state, and none can open
     in its own window."""
-    for command_id in ("view.breakout", "view.window.3d_view", "view.window.thermal", "view.window.budgets"):
+    for command_id in ("view.breakout", "view.window.3d_view", "view.window.thermal"):
         assert not unopened.commands.action(command_id).isEnabled(), command_id
 
 
@@ -272,11 +273,11 @@ def test_closing_the_scenario_and_quitting_bring_every_view_back(window, qtbot, 
         window.breakouts.detach(view_id)
     window._set_scenario_open(False)
     assert not any(window.breakouts.is_detached(view_id) for view_id in _VIEWS)
-    assert window.shell.page("budgets").content is window.budgets_views
+    assert window.shell.page("run").isAncestorOf(window.thermal_widget)
     window._set_scenario_open(True)
-    window.breakouts.detach("budgets")
+    window.breakouts.detach("thermal")
     window.close()
-    assert not window.breakouts.is_detached("budgets")
+    assert not window.breakouts.is_detached("thermal")
 
 
 # -- geometry ---------------------------------------------------------------------------------------------
@@ -289,25 +290,25 @@ def test_the_geometry_is_kept_per_view_and_used_again(window):
 
     from spacemissionstudio.gui.breakout import settings_key
 
-    rect = QRect(40, 60, 640, 420)  # [px] inside the offscreen screen
-    view = window.breakouts.detach("budgets")
+    rect = QRect(10, 20, 760, 500)  # [px] inside the offscreen screen, over the Thermal page's least size
+    view = window.breakouts.detach("thermal")
     view.setGeometry(rect)
-    window.breakouts.attach("budgets")
-    assert window.breakouts.saved_geometry("budgets") == (rect, False)
-    assert window._layout_settings().value(settings_key("budgets")) is None  # not written by the move
-    window.breakouts.detach("budgets")
+    window.breakouts.attach("thermal")
+    assert window.breakouts.saved_geometry("thermal") == (rect, False)
+    assert window._layout_settings().value(settings_key("thermal")) is None  # not written by the move
+    window.breakouts.detach("thermal")
     assert view.geometry() == rect
-    moved = QRect(60, 80, 600, 400)  # [px]
+    moved = QRect(20, 30, 740, 480)  # [px]
     view.setGeometry(moved)
     window.close()  # quitting
     assert (Path.home() / ".spacemissionstudio" / "layout.ini").is_file()
-    assert window._layout_settings().value(settings_key("budgets")) == moved
+    assert window._layout_settings().value(settings_key("thermal")) == moved
     assert window._layout_settings().value(settings_key("3d_view")) is None  # never opened: nothing kept
     from spacemissionstudio.gui.main_window import MainWindow
 
     again = MainWindow(prompt_startup_fetch=False, check_autosave_recovery=False)
     try:
-        assert again.breakouts.saved_geometry("budgets") == (moved, False)
+        assert again.breakouts.saved_geometry("thermal") == (moved, False)
     finally:
         again.close()
         again.deleteLater()
@@ -432,12 +433,12 @@ def test_the_keyboard_works_in_the_window(window, qtbot, monkeypatch):
 def test_the_view_s_own_button_and_the_menu_command_move_it(window):
     from spacemissionstudio.gui.breakout import BreakoutButton
 
-    (button,) = window.budgets_views.findChildren(BreakoutButton)
+    (button,) = [b for b in window.thermal_widget.findChildren(BreakoutButton) if b.view_id == "thermal"]
     button.click()
-    assert window.breakouts.is_detached("budgets")
+    assert window.breakouts.is_detached("thermal")
     assert button.toolTip().startswith("Bring back (Ctrl+Shift+D)") and button.text() == "Bring back"
-    window.commands.action("view.window.budgets").trigger()
-    assert not window.breakouts.is_detached("budgets")
+    window.commands.action("view.window.thermal").trigger()
+    assert not window.breakouts.is_detached("thermal")
     window.commands.action("view.window.3d_view").trigger()
     assert window.breakouts.is_detached("3d_view")
 
@@ -585,32 +586,6 @@ def test_the_3d_view_tries_again_while_no_new_context_can_start(qtbot):
         is True
     assert _js(qtbot, view, "JSON.stringify(MV_ERRORS)") == "[]"
 
-# -- Budgets ----------------------------------------------------------------------------------------------
-
-def test_budgets_in_its_own_window_counts_as_shown(window, qtbot):
-    """B-21 with the windows design's Q2: a detached Budgets area is shown.
-    It is computed on an edit while the main window shows another area, its
-    commands act on it there, and its spacecraft picker goes with it. (Its
-    Equipment page moved to the Spacecraft model area, slice M-1: the
-    Power page and Copy as CSV show it now.)"""
-    from PySide6.QtGui import QGuiApplication
-
-    views = window.budgets_views
-    window.shell.show_area("scenario")
-    views.setCurrentWidget(views.power_page)
-    window.breakouts.detach("budgets")
-    assert window.shell.current_area() == "scenario"
-    assert views.shown() and views.power_page.isVisibleTo(views.window())
-    assert views.corner.isAncestorOf(views.selector)
-    assert views.power_page.totals_table.row_count() > 0  # computed while the main window shows Scenario
-    QGuiApplication.clipboard().clear()
-    window.commands.action("budgets.copy_csv").trigger()
-    assert "Scenario SHA-256" in QGuiApplication.clipboard().text()
-    assert window.shell.current_area() == "scenario"  # the command showed the window, not the area
-    window.breakouts.attach("budgets")
-    assert window.shell.page("budgets").header.isAncestorOf(views.selector)
-
-
 # -- timing -----------------------------------------------------------------------------------------------
 
 @pytest.mark.timing
@@ -689,17 +664,6 @@ def _time_the_moves(window, view_ids: tuple, plain_rounds: int = 3, moves: bool 
                 took.setdefault(view_id, []).append(1000.0 * (time.perf_counter() - start))
                 QApplication.processEvents()
     return took, shown
-
-
-@pytest.mark.timing
-def test_the_budgets_area_shows_in_place_in_under_50_ms(window, qtbot):
-    """SRelD K-40: the Budgets area, hidden and shown again in place, takes
-    under 50 ms of the GUI thread (the median of five; 8 to 11 ms on Linux
-    and 50 to 81 ms on the Windows runner before the fix, under 2 ms on
-    Linux after it)."""
-    _with_run(window, qtbot)
-    _took, shown = _time_the_moves(window, ("budgets",), plain_rounds=5, moves=False)
-    assert shown["budgets"] < _GUI_THREAD_MS, f"the Budgets area took {shown['budgets']:.1f} ms to show"
 
 
 def test_showing_an_area_asks_no_hidden_area_its_height(window, qtbot):

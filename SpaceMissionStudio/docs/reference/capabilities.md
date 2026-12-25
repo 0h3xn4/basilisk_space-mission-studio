@@ -229,8 +229,8 @@ sampling error:
   - plume impingement (geometry);
   - the mass budget, with AIAA S-120-2006 growth allowances;
   - the stowed spacecraft against a launcher envelope;
-- **in and after a run** (**Results › Model Analyses**,
-  `model-analyses`):
+- **in and after a run** (the **Results** pages of the **Attitude**,
+  **Power**, **Comms** and **Spacecraft model** areas, `model-analyses`):
   - the disturbance torques (aerodynamic and SRP as Basilisk computes
     them, gravity gradient, residual dipole), with the momentum and the
     wheel and magnetorquer sizing;
@@ -240,7 +240,7 @@ sampling error:
   - atomic-oxygen fluence and sun hours for each face;
   - the visual magnitude from the ground;
   - as series, **Timeline** events and tables;
-- **a preliminary re-entry casualty estimate** (**Run › End of Life**,
+- **a preliminary re-entry casualty estimate** (**Orbit › Lifetime and disposal**,
   `reentry`).
 
 Findings go to the **Problems** panel. Each table exports with its
@@ -635,7 +635,7 @@ the archive folder, and the Monte Carlo view opens on them.
 
 - **Runs of up to about 10 years,** chained past the ~104-day limit of
   Basilisk. The **Record every [s]** setting keeps them in memory.
-- **The End of Life page** (**Run › End of Life**, and
+- **The End of Life page** (**Orbit › Lifetime and disposal**, and
   `spacemissionstudio lifetime`) estimates when a spacecraft re-enters,
   with or without a deorbit burn. It checks the result against the
   5-year and 25-year disposal rules.
@@ -645,7 +645,7 @@ the archive folder, and the Monte Carlo view opens on them.
 
 ### Propellant budgets (ESA AD10 style)
 
-The **Propellant** page (**Budgets › Propellant**) and
+The page **Orbit › Delta-V and propellant** and
 `spacemissionstudio budget` give these results:
 
 - delta-V and propellant for each mission phase, with the margins,

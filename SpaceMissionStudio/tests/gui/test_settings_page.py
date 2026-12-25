@@ -225,7 +225,7 @@ def test_the_area_headers_commands_draw_a_frame(window, qtbot, mode):
     _theme(QApplication.instance(), mode)
     try:
         checked = 0
-        for area_id in ("scenario", "run", "results", "budgets", "reports"):
+        for area_id in ("scenario", "run", "results", "reports"):
             window.shell.show_area(area_id)
             page = window.shell.page(area_id)
             _settle(qtbot, page)
