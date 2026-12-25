@@ -43,10 +43,10 @@ def test_state_sample_times_shift_one_step_and_keep_the_initial_state():
 
 @pytest.mark.requires_basilisk
 def test_mid_step_samples_shift_half_a_step_and_keep_the_initial_state():
-    """With dp87 and rkf78 the modules before the spacecraft read the state
-    at mid-step (decisions MSE-1, MSE-2): every sample after the first moves
-    half a step earlier; the first tick's read the initial state unmoved, so
-    it stays at 0 and, recording every step, is kept."""
+    """With dp87, rkf78 and rkf45 the modules before the spacecraft read the
+    state at mid-step (decisions MSE-1, MSE-2, MSE-4): every sample after the
+    first moves half a step earlier; the first tick's read the initial state
+    unmoved, so it stays at 0 and, recording every step, is kept."""
     from spacemissionstudio.engine.service import state_sample_times
 
     every_step, kept = state_sample_times(np.array([0, 10, 20, 30]) * 10 ** 9, 10 * 10 ** 9, mid_step=True)

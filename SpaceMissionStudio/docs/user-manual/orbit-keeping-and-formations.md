@@ -8,6 +8,25 @@ The orbit keeping and the formations are groups on the spacecraft's
 buttons under the **Spacecraft** list, and commands in
 **Tools › Scenario**.
 
+## The Orbit area
+
+The **Orbit** area on the navigation rail (**Ctrl+Shift+2**) holds the
+orbit work in one list:
+
+| Page | What it holds |
+|---|---|
+| **Overview** | Each spacecraft's orbit, period, lifetime and delta-V |
+| **Orbit** | The spacecraft's **Orbit** page, the same one as in the Scenario area |
+| **Constellations and formations** | The three generators |
+| **Orbit control and propulsion** | The spacecraft's page of that name, the same one as in the Scenario area |
+| **Lifetime and disposal** | The lifetime, deorbit and re-entry estimates (this was **Run › End of Life**) |
+| **Delta-V and propellant** | The delta-V and propellant budget (this was **Budgets › Propellant**) |
+| **Results** | The orbit and propellant plots, and the eclipses, burns and thruster firings of the run |
+
+An edit on the **Orbit** or **Orbit control and propulsion** page is an
+edit of the scenario. **Undo** takes it back, and the **Problems** panel
+shows its problems. Choose the spacecraft at the top of the page.
+
 ## Hold a LEO altitude against drag
 
 1. Open the spacecraft's **Orbit control and propulsion** page.

@@ -194,6 +194,35 @@ def _vector_display(name: str) -> SeriesDisplay | None:
     return None
 
 
+# A vector series shown in another frame than it is recorded in (engine.plot_frames.in_plot_frame, slices
+# TR-R4-17..19): its name ends in _ECEF or _RTN in place of _N.
+_RTN_LABELS = {"r": "Radial (R)", "t": "Along-track (T)", "n": "Normal (N)"}
+_FRAME_VIEW_TITLES = {  # leaf without the frame suffix -> (title, axis label, unit)
+    "position": ("Position", "Position", "m"),
+    "velocity": ("Velocity", "Velocity", "m/s"),
+    "delta_v": ("Impulsive Burn Delta-V", "Delta-V", "m/s"),
+    "position_at_burn": ("Position at Each Burn", "Position", "m"),
+    "velocity_before_burn": ("Velocity Before Each Burn", "Velocity", "m/s"),
+}
+
+
+def _frame_view_display(name: str) -> SeriesDisplay | None:
+    """A state vector in the Earth-fixed frame (``..._ECEF``) or in the
+    orbit frame (``..._RTN``). Units as the recorded vector's display."""
+    leaf = name.rsplit(".", 1)[-1]
+    for suffix, frame_title, labels in (("_ECEF", "Earth-fixed (ECEF)", _XYZ_LABELS),
+                                        ("_RTN", "Orbit Frame (RTN)", _RTN_LABELS)):
+        if leaf.endswith(suffix) and leaf[:-len(suffix)] in _FRAME_VIEW_TITLES:
+            title, label, unit = _FRAME_VIEW_TITLES[leaf[:-len(suffix)]]
+            if name.startswith("ephemeris."):
+                title = f"{name.split('.')[1].capitalize()} Position"
+            elif ".station." in name:
+                title = "Station Position"
+            return SeriesDisplay(f"{title}, {frame_title}", label, unit, 1.0, dict(labels),
+                                 standalone_title=name.startswith("ephemeris."))
+    return None
+
+
 def _libration_display(name: str) -> SeriesDisplay | None:
     """A libration-point orbit's rotating-frame series (engine.libration_series), in km."""
     if name.endswith(".libration.position_R"):
@@ -561,7 +590,7 @@ def categorize(name: str, series: TimeSeries) -> SeriesDisplay | None:
     series still renders reasonably -- exactly as it would have before
     this feature existed -- rather than erroring or looking unfinished.
     """
-    for fn in (_vector_display, _libration_display, _orbit_element_display, _controller_display, _comms_and_thermal_display,
+    for fn in (_vector_display, _frame_view_display, _libration_display, _orbit_element_display, _controller_display, _comms_and_thermal_display,
                _access_pair_display, _monte_carlo_display, _data_handling_display, _solar_array_display,
                _optical_navigation_display, _landmark_navigation_display, _link_display):
         result = fn(name)
