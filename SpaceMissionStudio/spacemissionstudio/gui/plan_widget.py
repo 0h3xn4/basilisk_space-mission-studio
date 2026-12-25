@@ -77,7 +77,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import analysis_traces, export_log
+from . import analysis_traces, copy_as_script, export_log
 from .analysis_staleness import StaleAnalysisBanner, scenario_key
 from .background_threads import start_detached
 from .data_table import DataTable, Row
@@ -193,6 +193,10 @@ class PlanWidget(QWidget):
                                       "predictions, OEM and AEM, and the plan report")
         self.export_button.clicked.connect(self._export_clicked)
         top.addWidget(self.export_button)
+        self.copy_script_button = copy_as_script.button(self, self.script_text)
+        self.copy_script_button.setToolTip("Copy a Python program that makes this plan again from the scenario's "
+                                           "values, with the Python API (the plan as scheduled, before any edit)")
+        top.addWidget(self.copy_script_button)
         layout.addLayout(top)
         self.stale_banner = StaleAnalysisBanner("Plan")  # made for an earlier version of the scenario (HF-02)
         self.stale_banner.rerun_requested.connect(self.make_plan)
@@ -534,6 +538,7 @@ class PlanWidget(QWidget):
             self._note_missing_section()
             return
         result = self._result if self.from_run_check.isChecked() else None
+        self._planning_inputs = (scenario, self._scenario if result is not None else None)
         self._run("Building the geometry and scheduling...", lambda: analysis.plan(scenario, result),
                   self.show_planning)
 
@@ -544,14 +549,33 @@ class PlanWidget(QWidget):
         self.flown = self.verification = None
         self.draws = self.batch = None
         self._set_plan(planning.plan)
+        self._planned_inputs = getattr(self, "_planning_inputs", None)
+        self.copy_script_button.setEnabled(self._planned_inputs is not None)  # the plan as scheduled
         seconds = planning.seconds or {}
         self.status_label.setText(
             f"{len(planning.plan.activities)} activities planned, {len(planning.plan.unscheduled)} requests not "
             f"placed; geometry {planning.geometry.source} at {planning.geometry.step_s:g} s "
             f"({sum(seconds.values()):.1f} s).")
 
+    def script_text(self) -> str | None:
+        """The plan as scheduled, as a Python program (Copy as script): the
+        scenario's values planned, its run when the plan used the run's
+        geometry, and ``api.plan_schedule``."""
+        from ..engine.analysis_script import Figure, analysis_script
+
+        inputs = getattr(self, "_planned_inputs", None)
+        if self.planning is None or inputs is None:
+            return None
+        scenario, run = inputs
+        figures = [Figure("Activities planned", "len(found.plan.activities)"),
+                   Figure("Requests not placed", "len(found.plan.unscheduled)"),
+                   Figure("Score", "found.plan.score")]
+        return analysis_script("the plan", scenario, self._base_dir, "api.plan_schedule",
+                               {"result": "result"} if run is not None else {}, figures, run=run)
+
     def _set_plan(self, plan) -> None:
         self.plan = plan
+        self.copy_script_button.setEnabled(False)  # an edit: the script would give the plan before it
         floors = {}
         section = getattr(self.planning.scenario, "operations", None) if self.planning is not None else None
         if section is not None:

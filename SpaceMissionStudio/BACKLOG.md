@@ -14,35 +14,6 @@ of the owner. A slice runs only when each slice in its "After:" is in
 
 About 170 hours. The script shows the Basilisk calls (TR-2), reproduces the run within 1e-6 (TR-3), and refuses custom code outside its marked blocks (TR-5).
 
-- **TR-R3-17: Exactness: first templates.** About 8 hours. After:
-  TR-R3-16. Goal: Run the exported script of templates 01, 05 and 14 in
-  a subprocess and compare with the run as `reproduce` does: within 1e-6
-  of each series' scale (TR-3). Files: `tests/test_script_export.py`
-  (slow). Tests: the test. Done when: the tests above pass; the checks
-  of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-
-- **TR-R3-18: Exactness: every template.** About 8 hours. After:
-  TR-R3-17. Goal: The same for every template; fix the differences.
-  Files: `tests/test_script_export.py` (slow),
-  `engine/script_export.py`. Tests: the test. Done when: the tests above
-  pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated.
-
-- **TR-R3-19: Copy as script: budgets and lifetime.** About 8 hours.
-  After: TR-R3-04. Goal: **Copy as script** on the budget, lifetime and
-  link-budget pages: the API call with the page's options. Files:
-  `gui/budget_widget.py`, `gui/lifetime_widget.py`. Tests:
-  `tests/gui/test_copy_as_script.py`: the copied script gives the page's
-  number. Done when: the tests above pass; the checks of `CLAUDE.md`
-  pass; golden files unchanged; CHANGELOG and decisions updated.
-
-- **TR-R3-20: Copy as script: the other analyses.** About 8 hours.
-  After: TR-R3-19. Goal: The same for the other analysis pages. Files:
-  the analysis pages. Tests: `tests/gui/test_copy_as_script.py`. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated.
-
 - **TR-R3-21: Round trip test.** About 6 hours. After: TR-R3-05,
   TR-R3-18. Goal: A round trip changes a value in the block and the app
   shows exactly that change. Files:
@@ -745,6 +716,14 @@ in review.
 
 ## Later
 
+### Compare and Monte Carlo: Copy as script
+
+The Compare page (two runs side by side) and the Monte Carlo results
+page have no **Copy as script** yet (decision TR-133). Their runs export
+as scripts themselves; a script of the page would run both scenarios
+and call `api.compare`, or run the batch with `api.monte_carlo`. About
+8 hours.
+
 ### Pipeline view: outputs that Basilisk's graph misses
 
 `engine.pipeline.snapshot` takes Basilisk's `GetMessageConnectionGraph`,
@@ -851,6 +830,28 @@ owner has answered the plan's open questions.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **TR-R3-20: Copy as script: the other analyses.** Done on
+  `claude/project-thread-fo118a` (2026-12-25, decision TR-133). Design
+  checks, re-entry, power, mass and pointing budgets, Lifetime against
+  altitude, thermal, model analyses, control margins and the plan.
+  Tests: `tests/gui/test_copy_as_script.py`.
+
+- **TR-R3-19: Copy as script: budgets and lifetime.** Done on
+  `claude/project-thread-fo118a` (2026-12-25, decision TR-133).
+  `gui.copy_as_script`, `engine.analysis_script`; the lifetime,
+  propellant budget and link budget pages. Tests:
+  `tests/gui/test_copy_as_script.py`.
+
+- **TR-R3-18: Exactness: every template.** Done on
+  `claude/project-thread-fo118a` (2026-12-25, decision TR-133). Every
+  template on a run of 0.02 day, in five groups; no difference. Tests:
+  `tests/test_script_export.py` (slow).
+
+- **TR-R3-17: Exactness: first templates.** Done on
+  `claude/project-thread-fo118a` (2026-12-25, decision TR-133).
+  Templates 01, 05 and 14 over their whole run. Tests:
+  `tests/test_script_export.py` (slow).
 
 - **TR-R3-16: Mission sequence as Python.** Done on
   `claude/project-thread-fo118a` (2026-12-25, decision TR-132).

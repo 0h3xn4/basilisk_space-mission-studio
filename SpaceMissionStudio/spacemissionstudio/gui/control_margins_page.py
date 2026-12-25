@@ -38,7 +38,7 @@ from .analysis_staleness import scenario_key
 from .background_threads import start_detached
 from .data_table import DataTable, Row
 from .theme import set_role
-from . import units
+from . import copy_as_script, units
 from .value_sheet import NoteList, ValueSheet, ValueTable
 from .widgets import ComboBox, DoubleSpinBox, EmptyState, connect_while_alive
 
@@ -118,6 +118,8 @@ class ControlMarginsPage(QWidget):
                                     "and the provenance")
         self.save_button.clicked.connect(self._save_clicked)
         top.addWidget(self.save_button)
+        self.copy_script_button = copy_as_script.button(self, self.script_text)
+        top.addWidget(self.copy_script_button)
         body.addLayout(top)
         self.status_label = set_role(QLabel(""), tone="secondary")
         self.status_label.setWordWrap(True)
@@ -248,6 +250,8 @@ class ControlMarginsPage(QWidget):
         if self._worker is not None or not self._name():
             return
         self._computed_key = scenario_key(self._scenario)
+        self._tested = (self._scenario, self._name(), self.max_gain_spin.value(), self.min_gain_spin.value())
+        self.copy_script_button.setEnabled(False)
         self._worker = _MarginsWorker(self._scenario, self._name(), self.max_gain_spin.value(),
                                       self.min_gain_spin.value())  # no parent (K-44)
         connect_while_alive(self._worker.finished_ok, self._done)
@@ -257,6 +261,24 @@ class ControlMarginsPage(QWidget):
         self.status_label.setText("Running the baseline...")
         self._update_enabled()
         start_detached(self._worker)
+
+    def script_text(self) -> str | None:
+        """The test shown as a Python program (Copy as script): the
+        scenario's values tested and ``analyses.control_margins`` with the
+        gains tried."""
+        from ..engine.analysis_script import Figure, analysis_script, value
+
+        tested = getattr(self, "_tested", None)
+        if self.result is None or tested is None:
+            return None
+        scenario, name, max_gain, min_gain = tested
+        figures = [Figure("Gain margin [-]", "found.gain_margin"),
+                   Figure("Low gain margin [-]", "found.low_gain_margin"),
+                   Figure("Delay margin [steps]", "found.delay_margin_steps")]
+        return analysis_script("the control margins test", scenario, getattr(scenario, "_base_dir", None),
+                               "control_margins.control_margins", {"name": value(name), "max_gain": value(max_gain),
+                                                                    "min_gain": value(min_gain)}, figures,
+                               prelude=["from spacemissionstudio.analyses import control_margins"])
 
     def wait_for_worker(self, timeout_ms: int = 600000) -> None:
         """Blocks until a running test ends (tests, shutdown)."""
@@ -282,6 +304,7 @@ class ControlMarginsPage(QWidget):
         failed_text = self.status_label.text() if self.result is None else ""
         self._update_enabled()
         self._show_result()
+        self.copy_script_button.setEnabled(self.result is not None)
         if failed_text.startswith(("Test cancelled", "Could not test")):
             self.status_label.setText(failed_text)
 

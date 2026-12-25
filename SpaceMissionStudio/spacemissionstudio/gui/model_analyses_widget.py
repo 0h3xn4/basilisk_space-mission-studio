@@ -35,7 +35,7 @@ from pathlib import Path
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QFileDialog, QGroupBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from . import analysis_traces, export_log, trace_affordance
+from . import analysis_traces, copy_as_script, export_log, trace_affordance
 from .data_table import DataTable, Row
 from .theme import set_role
 from .value_sheet import NoteList, ValueSheet, ValueTable
@@ -92,6 +92,8 @@ class ModelAnalysesWidget(QWidget):
                                     "provenance, to a folder")
         self.save_button.clicked.connect(self._save_clicked)
         top.addWidget(self.save_button)
+        self.copy_script_button = copy_as_script.button(self, self.script_text)
+        top.addWidget(self.copy_script_button)
         layout.addLayout(top)
         self.summary_label = set_role(QLabel(""), tone="secondary")
         self.summary_label.setWordWrap(True)
@@ -159,6 +161,28 @@ class ModelAnalysesWidget(QWidget):
         self.spacecraft_combo.blockSignals(False)
         self._show()
 
+    def script_text(self) -> str | None:
+        """The analyses shown as a Python program (Copy as script): the
+        run's scenario run again and ``api.model_analyses`` on it."""
+        from ..engine.analysis_script import Figure, analysis_script, value
+
+        if self.report is None or self._scenario is None:
+            return None
+        figures = [Figure(f"{key.capitalize()}: rows", f"len(found.{key})")
+                   for key in ("blinding", "obstruction", "shading", "exposure", "brightness")]
+        budget = self.report.disturbances
+        if budget is not None and budget.momentum_n_m_s is not None:
+            figures += [Figure(f"Momentum at the end, {axis} [N·m·s]",
+                               f"float(found.disturbances.momentum_n_m_s[-1, {index}])")
+                        for index, axis in enumerate("xyz")]
+        if budget is not None and budget.momentum_per_orbit_n_m_s is not None:
+            figures += [Figure(f"Momentum per orbit, {axis} [N·m·s]",
+                               f"float(found.disturbances.momentum_per_orbit_n_m_s[{index}])")
+                        for index, axis in enumerate("xyz")]
+        return analysis_script("the model analyses", self._scenario, self._base_dir, "api.model_analyses",
+                               {"result": "result", "spacecraft": value(self.report.spacecraft),
+                                "base_dir": "SCENARIO_FOLDER"}, figures, run=self._scenario)
+
     def _show(self) -> None:
         from ..analyses import run_analyses
 
@@ -166,6 +190,7 @@ class ModelAnalysesWidget(QWidget):
         sc = next((s for s in self._scenario.spacecraft if s.name == name), None) if self._scenario else None
         self.report = run_analyses.report(self._result, self._scenario, sc, self._base_dir) if sc and self._result else None
         self.save_button.setEnabled(self.report is not None)
+        self.copy_script_button.setEnabled(self.report is not None)
         if self.report is None:
             self.summary_label.setText("Run a scenario whose spacecraft set model analyses to see them here.")
             for group in self.groups.values():

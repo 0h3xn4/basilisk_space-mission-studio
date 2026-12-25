@@ -186,3 +186,29 @@
   loop before each run. Both come from the values when the script runs,
   so an edit of the values changes them. Live probes are left out: they
   feed the app's live view only.
+- **Decision TR-133: exactness is checked by running the scripts as
+  programs; Copy as script writes the page's analysis from the API.**
+  TR-R3-17 and TR-R3-18 export each template, run the scripts in one
+  new process and the app's `api.run` of the same values in another,
+  and compare each series as `reproduce` does (within 1e-6 of its
+  scale, TR-3): templates 01, 05 and 14 over their whole run, every
+  template on a run cut to 0.02 day (a mission sequence runs as it is),
+  in groups so that the test workers share them; the Eros template only
+  with its files. No difference was found. **Copy as script**
+  (`gui.copy_as_script`, `engine.analysis_script`) puts on the
+  clipboard a program with the scenario's values as computed (the same
+  `SCENARIO` and `PARAMETERS` as an exported script, so an edit not
+  saved yet is in it, and a spacecraft or section as the page computed
+  it), the run of the scenario when the page took numbers from a run
+  (the run's own values when the editor changed since, as on the
+  thermal page), the call with the page's options (the API function, or
+  the engine function where the API has none: the mass budget, the
+  altitude sweep, the control margins) and one `print` per figure that
+  the page shows. The pages: lifetime, propellant budget with its sweep
+  and trade, link budget, design checks, re-entry, power, mass and
+  pointing budgets, Lifetime against altitude, thermal, model analyses,
+  control margins and the plan (as scheduled: the button is off after an
+  edit of the plan). The Compare and Monte Carlo pages show runs, which
+  export as scripts themselves; their own scripts are a backlog item.
+  The tests run each copied script in a new process with the tests'
+  data folders and compare its figures with the page's.

@@ -46,7 +46,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import analysis_traces, trace_affordance
+from . import analysis_traces, copy_as_script, trace_affordance
 from .analysis_staleness import NOT_CURRENT, StaleAnalysisBanner, scenario_key
 from .background_threads import start_detached
 from .data_table import DataTable, Row
@@ -228,6 +228,8 @@ class AltitudeSweepSection(QGroupBox):
                                      "press again to cancel.")
         self.sweep_button.clicked.connect(self._sweep_clicked)
         row.addWidget(self.sweep_button)
+        self.copy_script_button = copy_as_script.button(self, self.script_text)
+        row.addWidget(self.copy_script_button)
         layout.addLayout(row)
         self.status_label = set_role(QLabel(""), tone="secondary")
         self.status_label.setWordWrap(True)
@@ -316,6 +318,7 @@ class AltitudeSweepSection(QGroupBox):
             return
         self._computed_key = scenario_key(self._scenario)
         self._computed_scenario = self._scenario
+        self._computed_inputs = (self._spacecraft(), altitudes or None, self.sso_check.isChecked(), self._options())
         self._worker = _SweepWorker(self._scenario, self._spacecraft(), altitudes or None,
                                     self.sso_check.isChecked(), self._options())  # no parent (K-44)
         self._worker.finished_ok.connect(self._show)
@@ -348,10 +351,31 @@ class AltitudeSweepSection(QGroupBox):
 
     def _show(self, sweep) -> None:
         self.sweep = sweep
+        self.copy_script_button.setEnabled(True)
         orbit_note = "kept Sun-synchronous" if sweep.sun_synchronous else "inclination kept"
         self.status_label.setText(f"{len(sweep.points)} altitudes for {sweep.spacecraft}, {orbit_note}. "
                                   "Pick a row and press Ctrl+Shift+I to see how its lifetime was computed.")
         self._apply_staleness()  # the scenario may have changed while it computed
+
+    def script_text(self) -> str | None:
+        """The sweep shown as a Python program (Copy as script): the
+        scenario's values swept and ``engine.lifetime_sweep.altitude_sweep``
+        with the altitudes and options asked."""
+        from ..engine.analysis_script import Figure, analysis_script, value
+
+        scenario = getattr(self, "_computed_scenario", None)
+        if self.sweep is None or scenario is None:
+            return None
+        name, altitudes, sun_synchronous, options = self._computed_inputs
+        arguments = {"name": value(name), "altitudes_km": value(altitudes), "sun_synchronous": value(sun_synchronous)}
+        arguments.update({key: value(item) for key, item in options.items()})
+        figures = [Figure(f"{point.altitude_km:g} km: lifetime [year]",
+                          f"(found.points[{index}].lifetime.lifetime_years if found.points[{index}].lifetime "
+                          "is not None else None)")
+                   for index, point in enumerate(self.sweep.points)]
+        return analysis_script("the lifetime against altitude", scenario, getattr(scenario, "_base_dir", None),
+                               "lifetime_sweep.altitude_sweep", arguments, figures,
+                               prelude=["from spacemissionstudio.engine import lifetime_sweep"])
 
     def _render(self, stale: bool) -> None:
         """The table, the chart and the notes of the sweep shown; a stale

@@ -45,7 +45,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import analysis_traces, export_log
+from . import analysis_traces, copy_as_script, export_log
 from .background_threads import start_detached
 from .data_table import DataTable, Row
 from .theme import set_role
@@ -125,6 +125,8 @@ class DesignChecksWidget(QWidget):
         self.save_button.setEnabled(False)
         self.save_button.clicked.connect(self._save_clicked)
         top.addWidget(self.save_button)
+        self.copy_script_button = copy_as_script.button(self, self.script_text)
+        top.addWidget(self.copy_script_button)
         layout.addLayout(top)
         self.status_label = set_role(QLabel("Inputs: the spacecraft's 3D model (Tools › 3D Model...): its "
                                             "mounted equipment, stowed configuration, maturity categories and "
@@ -229,6 +231,24 @@ class DesignChecksWidget(QWidget):
     def is_stale(self) -> bool:
         """Whether the report shown was checked for an earlier version of the scenario."""
         return self.report is not None and self.stale_banner.set_stale(self._checked_key, self._scenario)
+
+    def script_text(self) -> str | None:
+        """The checks shown as a Python program (Copy as script): the
+        scenario's values checked and ``api.design_checks`` with the rays
+        per cone used."""
+        from ..engine.analysis_script import Figure, analysis_script, value
+
+        scenario = self._checked_scenario
+        if self.report is None or scenario is None:
+            return None
+        arguments = {"spacecraft": value(self.report.spacecraft), "samples": value(self.report.samples),
+                     "base_dir": "SCENARIO_FOLDER"}
+        figures = [Figure("Findings", "[str(finding) for finding in found.findings()]")]
+        if self.report.mass is not None:
+            figures += [Figure("Launch mass [kg]", "found.mass.launch_mass_kg"),
+                        Figure("Mass headroom [kg]", "found.mass.headroom_kg")]
+        return analysis_script("the design checks", scenario, self._base_dir, "api.design_checks", arguments,
+                               figures)
 
     def _apply_staleness(self) -> None:
         """The banner and Save for the report shown (HF-02)."""
@@ -348,6 +368,7 @@ class DesignChecksWidget(QWidget):
         self.notes_label.set_notes(notes + [STIFFNESS_NOTE])
         self.status_label.setText(f"{report.spacecraft}: checked with {report.samples} rays per cone.")
         self.save_button.setEnabled(True)
+        self.copy_script_button.setEnabled(True)
         self._apply_staleness()  # the scenario may have changed while it checked
 
     def _save_clicked(self) -> None:

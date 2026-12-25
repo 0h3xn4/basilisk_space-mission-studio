@@ -33,3 +33,14 @@
   with exit code 4 (`--skip-check` runs without the comparison). When
   the app cannot build the scenario as it writes the script, the script
   still has its values, and the app says that it has no Basilisk calls.
+- **Copy as script on the analysis pages** (transparency release R3,
+  slices TR-R3-19 and TR-R3-20). The lifetime, propellant budget, link
+  budget, design checks, re-entry, power, mass and pointing budget,
+  Lifetime against altitude, thermal, model analyses, control margins
+  and plan pages have a **Copy as script** button. It copies a Python
+  program that gives the page's numbers again: the scenario's values as
+  computed (edits not saved yet included), the run when the page used
+  one, the Python API call with the page's options, and one line per
+  figure that the page shows. Run it with the Python that has
+  SpaceMissionStudio. The exported script of every template gives the
+  same series as the app's run (TR-R3-17, TR-R3-18).
