@@ -57,8 +57,8 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction, QKeySequence
-from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QMenu, QPushButton, QSplitter, QToolButton,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QInputDialog, QLabel, QMenu, QPushButton, QSplitter,
+                               QToolButton, QVBoxLayout, QWidget)
 
 from . import export_log, trace_affordance
 from ..config import models
@@ -67,8 +67,8 @@ from ..engine import monte_carlo_results as mcr
 from ..engine import monte_carlo_statistics as mcs
 from .data_table import DataTable, Row
 from ..engine import monte_carlo_report
-from .monte_carlo_insight import (NO_VALUE, InsightComputer, InsightPlot, ReportWriter, ecdf_figure, number_text,
-                                  percentile_title, scatter_figure)
+from .monte_carlo_insight import (NO_VALUE, InsightComputer, InsightPlot, ReportWriter, convergence_figure,
+                                  ecdf_figure, number_text, percentile_title, scatter_figure)
 from .results_widget import ResultsWidget
 from .scenario_explainer_widget import _stat_tile
 from .feedback import report
@@ -94,7 +94,9 @@ _VERDICT_MARKS = {
 }
 _REQUIREMENTS_HINT = ("Each requirement judged on the runs: of the N runs evaluated, k do not meet it; the estimate "
                       "is k/N and the upper bound is exact at the requirement's confidence. A crashed run counts as "
-                      "not meeting every requirement; a run that did not record the outcome is not evaluated.")
+                      "not meeting every requirement; a run that did not record the outcome is not evaluated. Pick "
+                      "a requirement to plot its estimate and bound against the number of cases; Add cases... "
+                      "runs more.")
 _NO_REQUIREMENTS = ("No requirements in this batch. Add them under Scenario › Monte Carlo › Requirements; the next "
                     "batch judges them.")
 _NODE_LIMITS_HINT = ("Each node's operating and survival range judged on the runs: of the N runs evaluated, k "
@@ -130,6 +132,11 @@ REPORT_TIP = ("Write the batch report, Markdown (.md) or JSON (.json): the setti
 RUN_CASE_KEYS = "Ctrl+Shift+R"
 RUN_CASE_TIP = ("Run the case picked in the Runs table again, as a plain run with the same draws and seeds: every "
                 "series, the events and the Overview. The open scenario must be the batch's, unchanged.")
+# Add cases... (backlog item MC-L2, decision MC-55): what it does, and why it cannot act now.
+ADD_CASES_TIP = ("Add cases to this batch: each added case draws what a batch of the bigger size draws for it, so "
+                 "the result is the same as one run in one go. The open scenario must be the batch's, unchanged.")
+_NOT_AN_ORBIT_BATCH_TO_ADD = "Cases can be added only to an orbit batch, not to a thermal or operations batch."
+_PICK_REQUIREMENT = "Pick a requirement in the table to plot how its estimate and bound change with the cases."
 _NO_BATCH = "No Monte Carlo batch is shown. Run one, or open its folder (Open results...)."
 _NOT_AN_ORBIT_BATCH = "A thermal or operations batch has no Basilisk cases to run again."
 _NO_FOLDER = "The batch's folder is not known: open it with Open results..."
@@ -147,6 +154,8 @@ class MonteCarloResultsWidget(QWidget):
     problems_changed = Signal()
     #: "How was this computed?" on a statistic (gui.calculation_panel.Explanation; TR-R1b-12).
     calculation_requested = Signal(object)
+    #: Add cases...: the number of cases to add to the batch shown (MC-L2, decision MC-55).
+    add_cases_requested = Signal(int)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -178,6 +187,10 @@ class MonteCarloResultsWidget(QWidget):
         self.report_button.setToolTip(REPORT_TIP)
         self.report_button.clicked.connect(self._on_export_report)
         header.addWidget(self.report_button)
+        self.add_cases_button = QPushButton("Add cases...")
+        self.add_cases_button.setToolTip(ADD_CASES_TIP)
+        self.add_cases_button.clicked.connect(self._on_add_cases)
+        header.addWidget(self.add_cases_button)
         self.report_writer = ReportWriter(self)
         self.report_writer.written.connect(self._on_report_written)
         layout.addLayout(header)
@@ -250,17 +263,16 @@ class MonteCarloResultsWidget(QWidget):
         trace_affordance.install(self.statistics_table.view, self.statistic_explanation,
                                  self.calculation_requested.emit, icon_shown=False)
         connect_while_alive(self.views.currentChanged, self._on_view_changed)
-        requirements_page = QWidget()
-        requirements_layout = QVBoxLayout(requirements_page)
-        requirements_layout.setContentsMargins(0, SPACE["xs"], 0, 0)
         self.requirements_hint = QLabel(_REQUIREMENTS_HINT)
-        self.requirements_hint.setWordWrap(True)
-        set_role(self.requirements_hint, tone="secondary")
-        requirements_layout.addWidget(self.requirements_hint)
         self.requirements_table = DataTable(_NO_REQUIREMENTS, action="Edit Monte Carlo settings")
         self.requirements_table.action_requested.connect(self.edit_requirements_requested)
-        requirements_layout.addWidget(self.requirements_table, 1)
-        self.views.addTab(requirements_page, "Requirements")
+        # Each requirement's estimate and bound against the number of cases (MC-L2, decision MC-56).
+        self.convergence_plot = InsightPlot(_PICK_REQUIREMENT)
+        self.requirements_table.set_single_pick()
+        self.requirements_table.row_chosen.connect(self._on_requirement_chosen)
+        self._requirements_index = self.views.addTab(
+            self._table_and_plot(self.requirements_hint, self.requirements_table, self.convergence_plot),
+            "Requirements")
         limits_page = QWidget()
         limits_layout = QVBoxLayout(limits_page)
         limits_layout.setContentsMargins(0, SPACE["xs"], 0, 0)
@@ -322,6 +334,9 @@ class MonteCarloResultsWidget(QWidget):
         self.views.setVisible(has_batch)
         self.export_button.setEnabled(has_batch)
         self.report_button.setEnabled(has_batch)
+        self.add_cases_button.setEnabled(not self.add_cases_unavailable())
+        self.add_cases_button.setToolTip(ADD_CASES_TIP + ("" if self.add_cases_button.isEnabled()
+                                                          else f"\n{self.add_cases_unavailable()}"))
         self.spacecraft_combo.blockSignals(True)
         self.spacecraft_combo.clear()
         if has_batch:
@@ -340,6 +355,7 @@ class MonteCarloResultsWidget(QWidget):
                 self.plots.set_result(None)
             self.table.clear()
             self.requirements_table.clear()
+            self.convergence_plot.clear(_PICK_REQUIREMENT)
             self.node_limits_table.clear()
             self.views.setTabVisible(self._node_limits_index, False)
             self._refresh_case_action()
@@ -437,7 +453,8 @@ class MonteCarloResultsWidget(QWidget):
             ("Altitude, end", f"{spread.altitude_min_m / 1e3:.0f}-{spread.altitude_max_m / 1e3:.0f} km"),
         ] + ([("Requirements met", f"{met} of {len(judged)}")] if judged else []), traces)
         self.plots.set_featured_series([f"{spacecraft}.monte_carlo.{field}" for field in
-                                        ("spread", "along_track_offset", "altitude", "radial_offset")])
+                                        ("spread", "along_track_offset", "along_track_offset_envelope", "altitude",
+                                         "altitude_envelope", "radial_offset")])
         self.plots.show_series(f"{spacecraft}.monte_carlo.spread")
         self._fill_table(spacecraft)
 
@@ -583,6 +600,75 @@ class MonteCarloResultsWidget(QWidget):
                             muted=frozenset() if mark is not None else frozenset({11})))
         self.requirements_table.set_table(list(mcreq.TABLE_HEADER), rows, numeric=range(3, 11), stretch=1)
         self.requirements_table.set_sortable(0, Qt.SortOrder.AscendingOrder)
+        self.convergence_plot.clear(_PICK_REQUIREMENT)
+        if self.views.currentIndex() == self._requirements_index:
+            self._pick_first_requirement()
+
+    def _pick_first_requirement(self) -> None:
+        """The first requirement picked, so its plot shows (only once the tab
+        is shown: a plot's web view costs a Chromium renderer)."""
+        if self.requirements_table.model.rowCount() and self.requirements_table.chosen_row() is None:
+            self.requirements_table.view.selectRow(0)
+
+    def _on_requirement_chosen(self, row: int) -> None:
+        """The requirement's estimate k/N and upper bound after each case, in
+        case order (``monte_carlo_statistics.requirement_convergence``; the
+        last point is the table's), against its allowed probability."""
+        batch = self.batch
+        if batch is None or not 0 <= row < len(batch.requirements):
+            return
+        requirement = batch.requirements[row]
+        points = mcs.requirement_convergence(batch, requirement)
+        allowed = requirement.get("max_probability")
+        allowed = None if allowed is None else float(allowed)
+        name = str(requirement["name"])
+        title = f"{name}: estimate and upper bound against the cases"
+        subtitle = f"{len(points)} cases, confidence {float(requirement['confidence']):g}"
+        if allowed is not None and 0.0 < allowed < 1.0 and points:
+            needed = mcs.runs_to_show(allowed, float(requirement["confidence"]), points[-1].not_met)
+            subtitle += (f"; {needed} evaluated runs show it met if no more fail "
+                         f"({points[-1].evaluated} now)")
+        self.convergence_plot.show_figure(lambda: convergence_figure(points, title, subtitle, allowed))
+
+    # -- more cases (MC-L2, decision MC-55) ---------------------------------
+
+    def add_cases_unavailable(self) -> str:
+        """Why Add cases... cannot act now, or "" when it can (the window
+        checks the batch against the open scenario when it is pressed)."""
+        if self.batch is None or not self.batch.runs:
+            return _NO_BATCH
+        if self.batch.kind != "orbit":
+            return _NOT_AN_ORBIT_BATCH_TO_ADD
+        if self.folder is None:
+            return _NO_FOLDER
+        return ""
+
+    def suggested_cases(self) -> int:
+        """The cases Add cases... offers first: the most that a requirement
+        with an allowed probability still needs to be shown met, if no more
+        runs fail (``monte_carlo_statistics.runs_to_show``); else as many as
+        the batch has (twice the cases)."""
+        batch = self.batch
+        cases = len(batch.runs) + len(batch.failed) if batch is not None else 0
+        needed = 0
+        for result in (mcreq.evaluate(batch) if batch is not None else []):
+            allowed = result.max_probability
+            if allowed is not None and 0.0 < allowed < 1.0:
+                needed = max(needed, mcs.runs_to_show(allowed, result.confidence, result.not_met) - result.evaluated)
+        return max(1, needed or cases)
+
+    def _on_add_cases(self) -> None:
+        if self.add_cases_unavailable():
+            return
+        from ..schema.scenario import MAX_MONTE_CARLO_RUNS
+
+        cases = len(self.batch.runs) + len(self.batch.failed)
+        room = max(1, MAX_MONTE_CARLO_RUNS - cases)
+        count, accepted = QInputDialog.getInt(
+            self, "Add cases", f"The batch has {cases} cases. Cases to add (each draws what a batch of the bigger "
+            "size draws for it):", min(self.suggested_cases(), room), 1, room)
+        if accepted:
+            self.add_cases_requested.emit(int(count))
 
     def _fill_node_limits(self) -> None:
         """The Node limits tab of a thermal batch (Monte Carlo plan B4): one
@@ -620,6 +706,8 @@ class MonteCarloResultsWidget(QWidget):
         out, once per batch, off the GUI thread."""
         if index in (self._statistics_index, self._sensitivity_index):
             self.request_insight()
+        elif index == getattr(self, "_requirements_index", -1):
+            self._pick_first_requirement()
 
     def request_insight(self) -> None:
         """Work out the shown batch's statistics and sensitivity, unless they

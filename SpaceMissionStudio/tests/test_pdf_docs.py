@@ -273,9 +273,10 @@ def _plain(text: str) -> str:
 
 
 def _contents(pdf: Path) -> list[tuple[str, int]]:
-    """The contents' lines: (number and title, page)."""
+    """The contents' lines: (number and title, page). The contents start
+    after the change record, which grows by a row with each release."""
     entries = []
-    for page in range(2, 8):
+    for page in range(2, _pages(pdf) + 1):
         text = _text(pdf, page, layout=True)
         if "Contents" not in text and not entries:
             continue

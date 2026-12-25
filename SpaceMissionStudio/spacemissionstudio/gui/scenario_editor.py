@@ -550,6 +550,7 @@ class ScenarioEditorWidget(QWidget):
     def _build_monte_carlo_group(self) -> MonteCarloGroupWidget:
         self.monte_carlo_group = MonteCarloGroupWidget()
         self.monte_carlo_group.changed.connect(self.changed)
+        self.monte_carlo_group.set_series_names_provider(self._expected_series_names)
         self._refresh_monte_carlo_spacecraft_names()
         return self.monte_carlo_group
 
