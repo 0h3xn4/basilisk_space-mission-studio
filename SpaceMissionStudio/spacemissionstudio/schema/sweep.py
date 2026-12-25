@@ -126,7 +126,8 @@ class SweepVariableConfig:
         """The values the variable takes, in order (validated first)."""
         if self.values is not None:
             return [float(v) for v in self.values]
-        assert self.start is not None and self.stop is not None and self.count is not None  # validated
+        if self.start is None or self.stop is None or self.count is None:
+            raise ValueError("a variable needs values, or start, stop and count")  # validated first: never
         step = (float(self.stop) - float(self.start)) / (int(self.count) - 1)
         return [float(self.start) + k * step for k in range(int(self.count) - 1)] + [float(self.stop)]
 

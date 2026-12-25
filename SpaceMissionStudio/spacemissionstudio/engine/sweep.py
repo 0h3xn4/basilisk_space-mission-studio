@@ -150,7 +150,8 @@ def fly(scenario: Scenario, settings: dict | None = None, allow_scripts: bool = 
     service.build_summary_level = logging.DEBUG  # one build summary per point would fill the log
     if scale is not None:
         service.build(initialize=False)
-        assert service.density_scale is not None  # built with density_scale=True
+        if service.density_scale is None:  # built with density_scale=True: never
+            raise SweepError("the density scale was not built")
         service.density_scale.scale = float(scale)  # [-] built: validation asked for a spacecraft with drag
         service.initialize()
     result, summary = _fly(service, allow_scripts)
