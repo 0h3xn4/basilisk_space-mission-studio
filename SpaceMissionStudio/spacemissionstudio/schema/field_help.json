@@ -784,6 +784,9 @@
   "table": "[[s, -], ...] for kind \"table\""
  },
  "ThermalRadiationConfig": {
+  "arrays": "flexible arrays without a drive traced too (version 11)",
+  "inner_emissivity": "[-] of the holders' inner walls; None: no inner exchange (version 11)",
+  "planet_shading": "albedo and planetary infrared shaded too (version 11)",
   "shading_samples": "[-] rays per face toward the Sun",
   "view_factor_rays": "[-] rays per face for its view factors"
  },

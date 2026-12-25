@@ -1248,7 +1248,7 @@ How a dissipation's power changes over time (version 8, thermal review R7): the 
 
 ## ThermalRadiationConfig
 
-Ray-traced radiation (thermal review R8, decision TW-10), each off by default so a model keeps the results of version 3: ``shading`` lowers each face's direct sunlight by the part of it other parts block (rays from ``shading_samples`` points per face toward the Sun); ``exchange`` finds the view factors between the outer faces by Monte Carlo ray tracing (``view_factor_rays`` per face) and solves the grey exchange between them, so a face radiates to space only through what it sees of space and the faces that see one another exchange heat. Solar arrays that flex are not in the ray-traced scene: they neither shade nor are shaded and radiate to space as before.
+Ray-traced radiation (thermal review R8, decision TW-10), each off by default so a model keeps the results of version 3: ``shading`` lowers each face's direct sunlight by the part of it other parts block (rays from ``shading_samples`` points per face toward the Sun); ``exchange`` finds the view factors between the outer faces by Monte Carlo ray tracing (``view_factor_rays`` per face) and solves the grey exchange between them, so a face radiates to space only through what it sees of space and the faces that see one another exchange heat. Version 11 (thermal review R8, decisions RT-01 to RT-04): ``planet_shading`` lowers each face's albedo and planetary infrared by the part of the planet's disc other parts hide; ``arrays`` puts the flexible solar arrays without a drive in the traced scene, at their initial deflection; ``inner_emissivity``, the emissivity of the inside of the parts that hold others, links each part inside one to it by the radiation of a small body in an enclosure. Without ``arrays`` the flexible arrays neither shade nor are shaded and radiate to space as before.
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
@@ -1256,6 +1256,9 @@ Ray-traced radiation (thermal review R8, decision TW-10), each off by default so
 | `exchange` | bool | `False` |  |
 | `shading_samples` | int | `64` | [-] rays per face toward the Sun |
 | `view_factor_rays` | int | `4000` | [-] rays per face for its view factors |
+| `planet_shading` | bool | `False` | albedo and planetary infrared shaded too (version 11) |
+| `arrays` | bool | `False` | flexible arrays without a drive traced too (version 11) |
+| `inner_emissivity` | float / None | `None` | [-] of the holders' inner walls; None: no inner exchange (version 11) |
 
 ## ThermalRadiativeLinkConfig
 

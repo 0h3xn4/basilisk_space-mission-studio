@@ -36,12 +36,35 @@ TW-10), opt-in through ``thermal.radiation``:
   radiates to space only its share ``B_space`` and the nodes whose faces
   see one another get radiative links ``eps_k A_k B_kl``, made symmetric.
 
-Only the outer faces of the 3D model are traced: the typed radiative links
-still model what lies inside. Flexible solar arrays are not in the
-ray-cast scene (T-37): they shade nothing, are not shaded and radiate to
-space as before. Albedo and planetary infrared are not shaded. A ray that
-meets a face that is in no node is taken as lost to space, like that
-face's own heat (the model leaves the face out).
+- **planet shading** (:func:`planet_fractions`, version 11, decision
+  RT-01): the part of the planet's disc each face sees past other parts.
+  Rays leave sample points on the face toward directions spread evenly
+  over the disc, weighted by their cosine on the face (a disc of even
+  radiance); the visible share multiplies the face's albedo and planetary
+  infrared. Nadir directions are grouped within
+  :data:`PLANET_STEP_DEG`.
+
+- **inner exchange** (:func:`inner_exchange`, version 11, decision
+  RT-04): each part inside another (``geometry.enclosures``) exchanges
+  heat with the inner wall of the part that holds it, and through the
+  wall with the other parts inside it. The parts inside are taken as
+  convex and seeing only the wall, the wall as one grey diffuse surface
+  of the holder's area and ``inner_emissivity``. The radiosity network
+  is then a star: each part's conductance ``eps_i A_i`` (surface and
+  space resistance in one, view factor 1) and the wall's
+  ``eps_w A_w / (1 - eps_w)`` meet at the wall's radiosity; eliminating
+  that node gives a link ``g_a g_b / sum(g)`` between every two of them
+  (Gilmore, ch. 5; Incropera, ch. 13, the small body in an enclosure for
+  one part). The wall's link is spread over the holder's faces by area.
+
+Only the outer faces of the 3D model are ray traced: what lies inside
+has typed radiative links, or inner exchange (RT-04). Flexible solar arrays are in the
+ray-cast scene only with ``arrays`` (version 11, RT-02): each array
+without a drive as a thin panel at its initial deflection. A driven
+(Sun-tracking) array and every array without ``arrays`` shade nothing, are
+not shaded and radiate to space as before (T-37). A ray that meets a face
+that is in no node is taken as lost to space, like that face's own heat
+(the model leaves the face out).
 """
 
 from __future__ import annotations
@@ -56,6 +79,12 @@ from ..model3d import raycast
 
 #: [deg] Sun directions in the body frame closer than this share one ray cast.
 DIRECTION_STEP_DEG = 1.0
+#: [deg] Nadir directions closer than this share one cast (the planet is a wide source, RT-01).
+PLANET_STEP_DEG = 2.0
+#: Directions over the planet's disc per sample point (RT-01).
+PLANET_DIRECTIONS = 16
+#: [m] A traced array panel's thickness (RT-02): thin, but a solid the rays can meet.
+ARRAY_THICKNESS_M = 0.002
 #: The view factors' random seed: the same model gives the same factors.
 SEED = 20261217
 #: [m^2] a ray-traced link below this is left out.
@@ -93,11 +122,42 @@ class Shading:
     worst: dict = field(default_factory=dict)  # facet index -> largest blocked fraction while the face is lit
 
 
-def _scene(model, geometry):
+def _scene(model, geometry, arrays: bool = False):
+    """The ray-cast scene of the model's parts, and with ``arrays`` its
+    flexible arrays without a drive (RT-02)."""
     try:
-        return raycast.scene_from_model(model, derived=geometry.derived)
+        scene = raycast.scene_from_model(model, derived=geometry.derived)
     except (ValueError, KeyError, AttributeError) as exc:
         raise RadiationError(f"the 3D model cannot be ray traced: {exc}") from exc
+    if not arrays:
+        return scene
+    extra = [array_scene_part(a) for a in (getattr(geometry, "arrays", None) or {}).values() if traced_array(a)]
+    return raycast.Scene(list(scene.parts) + extra) if extra else scene
+
+
+def traced_array(array) -> bool:
+    """Whether a flexible array goes in the scene with ``arrays`` (RT-02):
+    one without a drive (a Sun-tracking array turns all the time)."""
+    return getattr(array, "drive", "fixed") in ("", "fixed")
+
+
+def array_scene_part(array) -> raycast.ScenePart:
+    """A flexible array as a thin panel at its initial deflection (RT-02):
+    local y along the span, local z (its +z face) the cells' normal."""
+    from . import geometry as geometry_module
+
+    e, n = geometry_module.array_axes(array)
+    theta = math.radians(float(array.initial_deflection_deg))
+    tip = math.cos(theta) * e + math.sin(theta) * n
+    normal = math.cos(theta) * n - math.sin(theta) * e
+    rotation = np.column_stack([np.cross(tip, normal), tip, normal])
+    centre = np.asarray(array.hinge_position_b, dtype=float) + 0.5 * float(array.span_m) * tip
+    dims = {"width": float(array.width_m), "length": float(array.span_m), "thickness": ARRAY_THICKNESS_M}
+    return raycast.ScenePart(geometry_module.array_part(array.name), "panel", dims, rotation, centre)
+
+
+#: A traced array's faces in the scene (RT-02): the thermal facet's name -> the panel's face.
+_ARRAY_FACES = {"cells": "+z", "back": "-z"}
 
 
 #: Sample points per element of a meshed model (TM-07): fewer than per whole face, as elements are small.
@@ -113,8 +173,9 @@ def _element_samples(scene, facets, count: int) -> dict:
     by_face: dict = {}
     names = set(scene.names)
     for index, facet in enumerate(facets):
-        if facet.element >= 0 and not facet.array and facet.part in names:
-            by_face.setdefault((facet.part, facet.face), []).append(index)
+        if facet.element >= 0 and facet.part in names and (not facet.array or facet.face in _ARRAY_FACES):
+            face = _ARRAY_FACES[facet.face] if facet.array else facet.face  # a traced array's (RT-02)
+            by_face.setdefault((facet.part, face), []).append(index)
     for (part, face), members in by_face.items():
         try:
             points, normals, weights = scene.face_samples(part, face, count * len(members))
@@ -134,16 +195,27 @@ def _element_samples(scene, facets, count: int) -> dict:
 
 
 def _samples(scene, facets, count: int) -> dict:
-    """facet index -> (points, normals, weights) for every traced facet."""
+    """facet index -> (points, normals, weights) for every traced facet
+    (an array's only when the scene holds it, RT-02)."""
     if any(f.element >= 0 for f in facets):
-        return _element_samples(scene, facets, max(ELEMENT_SAMPLES, count // 8))
+        found = _element_samples(scene, facets, max(ELEMENT_SAMPLES, count // 8))
+        found.update(_whole_face_samples({k: f for k, f in enumerate(facets) if f.array and f.element < 0}, scene,
+                                         count))
+        return found
+    return _whole_face_samples(dict(enumerate(facets)), scene, count)
+
+
+def _whole_face_samples(chosen: dict, scene, count: int) -> dict:
+    """facet index -> (points, normals, weights) of the ``chosen`` facets
+    (index -> facet), each a whole face of a part in the scene."""
     found = {}
     names = set(scene.names)
-    for index, facet in enumerate(facets):
-        if facet.array or facet.part not in names:
+    for index, facet in chosen.items():
+        if facet.part not in names or (facet.array and facet.face not in _ARRAY_FACES):
             continue
+        face = _ARRAY_FACES[facet.face] if facet.array else facet.face
         try:
-            points, normals, weights = scene.face_samples(facet.part, facet.face, count)
+            points, normals, weights = scene.face_samples(facet.part, face, count)
         except (ValueError, KeyError, IndexError):
             continue
         if len(points) and float(np.sum(weights)) > 0.0:
@@ -158,15 +230,17 @@ def _direction_keys(directions: np.ndarray) -> np.ndarray:
     return np.round(directions * scale).astype(np.int64)
 
 
-def lit_fractions(model, geometry, sun_b: np.ndarray, sunlit: np.ndarray, samples: int = 64) -> Shading:
+def lit_fractions(model, geometry, sun_b: np.ndarray, sunlit: np.ndarray, samples: int = 64,
+                  arrays: bool = False) -> Shading:
     """The :class:`Shading` of ``geometry``'s facets (of 3D model ``model``) for Sun directions
     ``sun_b`` ((n, 3) unit, body frame) at the times where ``sunlit`` (n,)
     is positive (in eclipse the lit fraction stays 1: there is no direct
-    sunlight to shade)."""
+    sunlight to shade). ``arrays``: the flexible arrays without a drive
+    are in the scene (RT-02)."""
     facets = geometry.facets
     n = len(sun_b)
     lit = np.ones((n, len(facets)))
-    scene = _scene(model, geometry)
+    scene = _scene(model, geometry, arrays)
     if len(scene.parts) < 2:
         return Shading(lit, 0, samples)
     sampled = _samples(scene, facets, samples)
@@ -215,6 +289,65 @@ def lit_fractions(model, geometry, sun_b: np.ndarray, sunlit: np.ndarray, sample
     return Shading(lit, len(group), samples, worst)
 
 
+def planet_fractions(model, geometry, nadir_b: np.ndarray, half_angle_rad: np.ndarray, samples: int = 64,
+                     arrays: bool = False) -> Shading:
+    """The part of the planet's disc each of ``geometry``'s facets sees
+    past other parts (RT-01), per recorded time: ``nadir_b`` (n, 3) the
+    unit direction to the planet's centre in the body frame,
+    ``half_angle_rad`` (n,) its angular radius. Each sample point casts
+    :data:`PLANET_DIRECTIONS` rays spread evenly over the disc; a ray
+    counts by its cosine on the face. 1 where nothing hides the planet
+    (and for a face that does not see it)."""
+    facets = geometry.facets
+    n = len(nadir_b)
+    visible = np.ones((n, len(facets)))
+    scene = _scene(model, geometry, arrays)
+    count = max(8, samples // 4)  # fewer points than for the Sun: each casts PLANET_DIRECTIONS rays
+    if len(scene.parts) < 2 or not n:
+        return Shading(visible, 0, count)
+    sampled = _samples(scene, facets, count)
+    order = list(sampled)
+    if not order:
+        return Shading(visible, 0, count)
+    points = np.concatenate([sampled[k][0] for k in order])
+    normals = np.concatenate([sampled[k][1] for k in order])
+    weights = np.concatenate([sampled[k][2] for k in order])
+    owner = np.concatenate([np.full(len(sampled[k][0]), j) for j, k in enumerate(order)])
+    own_part = np.array([scene.index(facets[k].part) for k in order])[owner]
+    convex = np.array([scene.parts[scene.index(facets[k].part)].shape != "mesh" for k in order])[owner]
+    start_base = points + normals * (_OFFSET * scene.epsilon_m)
+    nadir = np.asarray(nadir_b, float)
+    nadir = nadir / np.linalg.norm(nadir, axis=1)[:, None]
+    keys = np.round(nadir / math.radians(PLANET_STEP_DEG)).astype(np.int64)
+    _, group, inverse = np.unique(keys, axis=0, return_index=True, return_inverse=True)
+    inverse = inverse.ravel()
+    worst: dict = {}
+    for g, first in enumerate(group):
+        total = np.zeros(len(order))
+        shaded = np.zeros(len(order))
+        for d in raycast.cone_directions(nadir[first], float(half_angle_rad[first]), PLANET_DIRECTIONS):
+            cos = normals @ d
+            facing = cos > 0.0
+            if not facing.any():
+                continue
+            start = start_base[facing]
+            _, which = scene.nearest(start, np.broadcast_to(d, start.shape))
+            blocked = (which >= 0) & ~(convex[facing] & (which == own_part[facing]))
+            light = weights[facing] * cos[facing]
+            total += np.bincount(owner[facing], weights=light, minlength=len(order))
+            shaded += np.bincount(owner[facing], weights=light * blocked, minlength=len(order))
+        has = total > 0.0
+        fraction = np.ones(len(order))
+        fraction[has] = 1.0 - shaded[has] / total[has]
+        times = np.nonzero(inverse == g)[0]
+        for j, k in enumerate(order):
+            if has[j]:
+                visible[times, k] = fraction[j]
+                if fraction[j] < 1.0:
+                    worst[k] = max(worst.get(k, 0.0), 1.0 - float(fraction[j]))
+    return Shading(visible, len(group), count, worst)
+
+
 def _cosine_directions(normals: np.ndarray, rng: np.random.Generator) -> np.ndarray:
     """One cosine-distributed direction about each unit normal (Malley's
     method: uniform on the disk, lifted to the hemisphere)."""
@@ -243,10 +376,11 @@ def _hit_facets(hits: np.ndarray, part_samples: tuple) -> np.ndarray:
     return out
 
 
-def view_factors(model, geometry, rays: int = 4000, seed: int = SEED) -> ViewFactors:
+def view_factors(model, geometry, rays: int = 4000, seed: int = SEED, arrays: bool = False) -> ViewFactors:
     """The facet-to-facet :class:`ViewFactors` of ``geometry`` (of 3D
     model ``model``) with about
-    ``rays`` rays per facet (module docstring)."""
+    ``rays`` rays per facet (module docstring); ``arrays`` as for
+    :func:`lit_fractions`."""
     facets = geometry.facets
     if getattr(geometry, "mesh", None) is not None:
         raise RadiationError("ray-traced exchange works on whole faces: it is not available for a meshed model "
@@ -254,7 +388,7 @@ def view_factors(model, geometry, rays: int = 4000, seed: int = SEED) -> ViewFac
     f = len(facets)
     matrix = np.zeros((f, f))
     traced = np.zeros(f, dtype=bool)
-    scene = _scene(model, geometry)
+    scene = _scene(model, geometry, arrays)
     rng = np.random.default_rng(seed)
     per_point = 4
     sampled = _samples(scene, facets, max(16, rays // per_point))
@@ -342,3 +476,90 @@ def apply_exchange(network, factors: ViewFactors):
     np.add.at(to_space, node_of, eps * area * b_space)
     share = {network.names[i]: float(to_space[i] / emitted[i]) for i in range(m) if emitted[i] > 0.0}
     return dataclasses.replace(network, facets=new_facets, links=links), Exchange(share, added)
+
+
+@dataclass(frozen=True)
+class Inner:
+    """What :func:`inner_exchange` added: per holder, the parts inside it
+    and the links ``(a, b, eA [m^2])``; parts left out, with why."""
+
+    holders: dict = field(default_factory=dict)  # holder part -> [parts inside]
+    links: list = field(default_factory=list)
+    left_out: list = field(default_factory=list)  # (part, why)
+    assumed: list = field(default_factory=list)  # parts given the wall's emissivity
+
+
+def _part_area_m2(geometry, name: str) -> float:
+    derived = next((p for p in geometry.derived.parts if p.name == name), None)
+    if derived is None or derived.mesh is None or not len(derived.mesh.triangles):
+        return 0.0
+    a, b, c = derived.mesh.corners()
+    return float(0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1).sum())
+
+
+def inner_exchange(network, spacecraft, thermal, geometry, emissivity: float, materials=()):
+    """``(network, Inner)``: ``network`` with radiative links between the
+    parts inside each holder, and from each to the holder's faces, for an
+    inner wall of ``emissivity`` (module docstring). A part inside takes
+    its 3D-model material's emissivity, else the wall's."""
+    from . import library
+    from .geometry import enclosures
+    from .network import Link
+
+    model = spacecraft.model
+    if model is None:
+        return network, Inner()
+    held: dict[str, list[str]] = {}
+    for part, holder in enclosures(model, geometry).items():
+        held.setdefault(holder, []).append(part)
+    node_of_part = {part: node.name for node in thermal.nodes for part in node.parts}
+    parts = {p.name: p for p in model.parts}
+    links, added, left_out, assumed, holders = list(network.links), [], [], [], {}
+    faces_of: dict[str, dict[int, float]] = {}
+    for fo in network.facets:
+        owner = geometry.facets[fo.facet].part
+        faces_of.setdefault(owner, {})
+        faces_of[owner][fo.node] = faces_of[owner].get(fo.node, 0.0) + fo.area_m2
+    for holder in sorted(held):
+        wall = faces_of.get(holder)
+        if not wall:
+            left_out.extend((part, f"its holder {holder} has no faces in a node") for part in held[holder])
+            continue
+        inside = []  # (part, node index, conductance eps A)
+        for part in sorted(held[holder]):
+            node = node_of_part.get(part)
+            if node is None or node not in network.names:
+                left_out.append((part, "it is in no node"))
+                continue
+            area = _part_area_m2(geometry, part)
+            if area <= 0.0:
+                left_out.append((part, "it has no surface in the 3D model"))
+                continue
+            found = library.emissivity(parts[part].material, materials) if parts[part].material else None
+            eps = emissivity if found is None else float(found.value)
+            if found is None:
+                assumed.append(part)
+            inside.append((part, network.index(node), eps * area))
+        if not inside:
+            continue
+        holders[holder] = [p for p, _i, _g in inside]
+        wall_area = sum(wall.values())
+        g_wall = math.inf if emissivity >= 1.0 else emissivity * wall_area / (1.0 - emissivity)
+        total = sum(g for _p, _i, g in inside) + g_wall
+        pairs: dict[tuple[int, int], float] = {}
+        for k, (_p, i, g) in enumerate(inside):
+            to_wall = g if math.isinf(g_wall) else g * g_wall / total
+            for j, a in wall.items():
+                if j != i:
+                    key = (min(i, j), max(i, j))
+                    pairs[key] = pairs.get(key, 0.0) + to_wall * a / wall_area
+            for _q, i2, g2 in inside[k + 1:]:
+                if i2 != i and not math.isinf(g_wall):
+                    key = (min(i, i2), max(i, i2))
+                    pairs[key] = pairs.get(key, 0.0) + g * g2 / total
+        for (i, j), value in sorted(pairs.items()):
+            if value > _MIN_LINK_M2:
+                a, b = network.names[i], network.names[j]
+                links.append(Link(f"inner {a}-{b}", i, j, float(value), "inner exchange"))
+                added.append((a, b, float(value)))
+    return dataclasses.replace(network, links=links), Inner(holders, added, left_out, assumed)

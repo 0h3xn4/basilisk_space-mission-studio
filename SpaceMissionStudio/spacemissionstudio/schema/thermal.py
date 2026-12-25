@@ -74,7 +74,7 @@ VERSION_FEATURES = {2: "margins", 3: "a case's epoch_utc, beta_extreme, beta_tar
                     8: "a dissipation's profile or a heater's control",
                     9: "named parameters or a face's area_scale",
                     10: "the mission age of the optics (environment.age_years)",
-                    11: "element moves, or a mesh's element type imported"}
+                    11: "element moves, a mesh's element type imported, or planet shading, arrays or inner exchange"}
 #: The path of the mission age the optics are taken at (version 10, thermal review R10).
 AGE_PATH = "environment.age_years"
 #: The shapes of a mesh's elements (version 6, decision MW-02): quadrilaterals (version 5's) or triangles.
@@ -804,27 +804,40 @@ class ThermalRadiationConfig:
     Carlo ray tracing (``view_factor_rays`` per face) and solves the grey
     exchange between them, so a face radiates to space only through what
     it sees of space and the faces that see one another exchange heat.
-    Solar arrays that flex are not in the ray-traced scene: they neither
-    shade nor are shaded and radiate to space as before."""
+    Version 11 (thermal review R8, decisions RT-01 to RT-04):
+    ``planet_shading`` lowers each face's albedo and planetary infrared by
+    the part of the planet's disc other parts hide; ``arrays`` puts the
+    flexible solar arrays without a drive in the traced scene, at their
+    initial deflection; ``inner_emissivity``, the emissivity of the inside
+    of the parts that hold others, links each part inside one to it by
+    the radiation of a small body in an enclosure. Without ``arrays`` the
+    flexible arrays neither shade nor are shaded and radiate to space as
+    before."""
 
     shading: bool = False
     exchange: bool = False
     shading_samples: int = 64  # [-] rays per face toward the Sun
     view_factor_rays: int = 4000  # [-] rays per face for its view factors
+    planet_shading: bool = False  # albedo and planetary infrared shaded too (version 11)
+    arrays: bool = False  # flexible arrays without a drive traced too (version 11)
+    inner_emissivity: float | None = None  # [-] of the holders' inner walls; None: no inner exchange (version 11)
 
     def validate(self, where: str) -> None:
         where = f"{where}: radiation"
-        for name in ("shading", "exchange"):
+        for name in ("shading", "exchange", "planet_shading", "arrays"):
             _require(isinstance(getattr(self, name), bool), f"{where}: {name} must be true or false")
         for name, (low, high) in (("shading_samples", SHADING_SAMPLES_RANGE),
                                   ("view_factor_rays", VIEW_FACTOR_RAYS_RANGE)):
             value = getattr(self, name)
             _require(isinstance(value, int) and not isinstance(value, bool) and low <= value <= high,
                      f"{where}: {name} must be a whole number from {low} to {high}")
+        _optional_range(self.inner_emissivity, where, "inner_emissivity", 0.0, 1.0, closed_low=False)
 
     def is_default(self) -> bool:
-        """True when the options change nothing (neither shading nor exchange)."""
-        return not self.shading and not self.exchange
+        """True when the options change nothing (no shading, planet
+        shading, exchange or inner exchange: ``arrays`` alone traces
+        nothing)."""
+        return not self.shading and not self.exchange and not self.planet_shading and self.inner_emissivity is None
 
 
 @dataclass
@@ -1194,7 +1207,9 @@ _USES = {2: lambda section: section.get("margins") not in (None, {}), 3: _flies_
              item.get("area_scale") is not None for item in section.get("faces") or []),
          10: lambda section: _names_age(section),
          11: lambda section: bool(section.get("element_moves")) or any(
-             (node.get("mesh") or {}).get("element_type") == "imported" for node in section.get("nodes") or [])}
+             (node.get("mesh") or {}).get("element_type") == "imported" for node in section.get("nodes") or [])
+         or any((section.get("radiation") or {}).get(name) for name in ("planet_shading", "arrays"))
+         or (section.get("radiation") or {}).get("inner_emissivity") is not None}
 
 
 def _names_age(section: dict) -> bool:

@@ -145,7 +145,8 @@ _DISPERSION = (("path", "Parameter path", "s"), ("sigma", "σ or half-width", "f
 _MARGINS = (("uncertainty_k", "Uncertainty [K]", "f"), ("acceptance_k", "Acceptance [K]", "f?"),
             ("qualification_k", "Qualification [K]", "f?"))
 _RADIATION = (("shading", "Shading", "b"), ("exchange", "Exchange", "b"), ("shading_samples", "Shading rays", "i"),
-              ("view_factor_rays", "View-factor rays", "i"))
+              ("view_factor_rays", "View-factor rays", "i"), ("planet_shading", "Planet shading", "b"),
+              ("arrays", "Arrays", "b"), ("inner_emissivity", "Inner ε", "f?"))
 _SOLVER = (("time_step_s", "Time step [s]", "f"), ("start", "Start", "s"), ("tolerance_k", "Tolerance [K]", "f"),
            ("max_orbits", "Max orbits", "i"), ("initial_c", "Initial [°C]", "f?"))
 # A heading's full name, on hover (UI audit B9); a heading not listed is its own.
@@ -161,6 +162,12 @@ _HEADING_TIPS = {
                  "space only through what it sees of space"),
     "Shading rays": "Shading rays: points per face cast toward the Sun (more: smoother, slower)",
     "View-factor rays": "View-factor rays: rays per face for its view factors (more: less noise, slower)",
+    "Planet shading": ("Planet shading: lower each face's albedo and planetary infrared by the part of the planet "
+                       "other parts hide, by ray tracing"),
+    "Inner ε": ("Inner ε: emissivity of the inner walls of parts that hold others; each part inside exchanges "
+                "heat with the wall (empty: none)"),
+    "Arrays": ("Arrays: trace the flexible solar arrays without a drive too, at their initial deflection: they "
+               "shade, are shaded and exchange heat"),
     "Uncertainty [K]": ("Uncertainty [K]: the uncertainty margin, added to the hottest and taken from the coldest "
                         "computed temperature before they are held against the limits (0: the computed range)"),
     "Acceptance [K]": ("Acceptance [K]: the acceptance margin, which widens the operating range to the acceptance "
@@ -1329,8 +1336,10 @@ class ThermalGroup(QGroupBox):
         solver.addWidget(_note("Off by default. Shading lowers each face's sunlight by what other parts block."))
         solver.addWidget(_note("Exchange finds the view factors between the outer faces by ray tracing: faces that "
                                "see one another exchange heat and see less of space."))
-        solver.addWidget(_note("Both change the results and take longer to solve; flexing solar arrays are left "
-                               "out."))
+        solver.addWidget(_note("Planet shading does the same for the albedo and the planet's infrared. Arrays "
+                               "adds the flexible arrays without a drive."))
+        solver.addWidget(_note("Inner ε links each part inside another to its inner wall by radiation."))
+        solver.addWidget(_note("Each changes the results and takes longer to solve."))
         self.radiation_table = RecordTable(thermal_schema.ThermalRadiationConfig, _RADIATION,
                                            [c.ray_traced()], fixed_rows=True)
         tag(self.radiation_table, "radiation")

@@ -227,3 +227,29 @@ def test_template_33_with_ray_traced_radiation(run_33):
     case = next(c for c in record["results"]["cases"] if c["name"] == "hot")
     assert set(case["radiation"]) == {"shading", "exchange"}
     assert "radiation" not in records.record(scenario, plain, result)["results"]["cases"][0]
+
+
+@pytest.mark.requires_basilisk
+def test_template_33_with_planet_shading_and_inner_exchange(run_33):
+    """Version 11 on template 33: planet shading lowers some faces'
+    albedo and infrared, inner exchange links the parts inside the bus to
+    it, and the record and notes say both; the results change."""
+    from spacemissionstudio import api
+    from spacemissionstudio.thermal import records
+
+    scenario, result = run_33
+    plain = api.thermal(scenario, result, base_dir=_TEMPLATE_33.parent, size_heaters=False)
+    traced = copy.deepcopy(scenario)
+    traced.spacecraft[0].thermal.radiation = ThermalRadiationConfig(planet_shading=True, inner_emissivity=0.85,
+                                                                    shading_samples=32)
+    traced.validate()
+    done = api.thermal(traced, result, base_dir=_TEMPLATE_33.parent, size_heaters=False)
+    hot = done.case("hot")
+    assert "planet_shading" in hot.radiation and hot.radiation["inner"]["holders"]
+    assert any(link.how == "inner exchange" for link in hot.network.links)
+    assert any(note.startswith("inner exchange: ") for note in hot.notes)
+    assert any(note.startswith("ray-traced planet shading: ") for note in hot.notes)
+    before = {n.name: n.max_c for n in plain.case("hot").summary}
+    assert any(abs(n.max_c - before[n.name]) > 0.05 for n in hot.summary)
+    case = next(c for c in records.record(traced, done, result)["results"]["cases"] if c["name"] == "hot")
+    assert set(case["radiation"]) == {"planet_shading", "inner"}
