@@ -4466,6 +4466,13 @@ reason. The error names a crash by its signal or exception, such as
 It lists the inputs of that step and the file with the program's whole
 output.
 
+**Pace the run.** A SIL run goes as fast as the program answers. With
+`--pace 1` (Pace on the form), each step waits for its time on this
+computer's clock, so the run takes as long as the flight. `--pace 2`
+runs twice as fast. A program that cannot keep up falls behind but
+skips no step. The summary and the report (`pacing`) say how many steps
+were late and by how much.
+
 **Debug the program.** `--debug` removes the handshake and step time
 limits and the deadline, so the program can stop at a breakpoint for as
 long as you need. It prints the process ID and a command to attach a

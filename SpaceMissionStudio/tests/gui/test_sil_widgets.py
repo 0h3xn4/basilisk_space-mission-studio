@@ -266,6 +266,9 @@ def test_a_test_file_needs_its_own_tick_and_its_verdicts_show_on_the_comparison(
     assert not dialog.checks_consent.isChecked() and "is not a file" in dialog.refusal()
     dialog.checks_edit.setText("")
     assert dialog.to_options().test_files == ()
+    assert dialog.to_options().pace is None  # as fast as the program answers (idea I42-23)
+    dialog.pace_spin.setValue(1.0)
+    assert dialog.to_options().pace == 1.0
 
     report = _report()
     report.checks = [{"file": "checks", "name": "test_ok", "verdict": "passed", "message": ""},

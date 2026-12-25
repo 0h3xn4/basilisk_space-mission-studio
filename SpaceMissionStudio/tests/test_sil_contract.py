@@ -663,3 +663,23 @@ def test_debug_lines_become_series_with_limits_and_leave_the_program_output():
     many = [f"SMSDBG 1 n{i} 1\n" for i in range(debug.MAX_NAMES + 3)]
     assert len(debug.parse(many)["series"]) == debug.MAX_NAMES and debug.parse(many)["left_out"] == 3
     assert debug.read_log(None) == {} and debug.read_log("/no/such/file.log") == {}
+
+
+def test_the_pacer_holds_each_step_to_the_clock_and_counts_the_late_ones():
+    """Idea I42-23: with a pace, a step waits until its simulation time,
+    divided by the factor, has passed on the host's clock since the first
+    step. A step that comes too late is counted, not skipped."""
+    from spacemissionstudio.sil.pacing import Pacer
+
+    now = [0]
+    slept = []
+    pacer = Pacer(2.0, clock=lambda: now[0], sleep=slept.append)
+    pacer.wait(10_000_000_000)  # the first step sets the origin
+    now[0] = 100_000_000  # 0.1 s later on the host
+    pacer.wait(11_000_000_000)  # 1 s of simulation at 2x: due 0.5 s after the first
+    assert slept == [pytest.approx(0.4)]
+    now[0] = 1_600_000_000  # 1.6 s: the next step, due at 1.0 s, is 0.6 s late
+    pacer.wait(12_000_000_000)
+    assert pacer.summary() == {"factor": 2.0, "steps": 3, "late_steps": 1, "max_lag_s": pytest.approx(0.6)}
+    with pytest.raises(ValueError, match="out of range"):
+        Pacer(0.0)

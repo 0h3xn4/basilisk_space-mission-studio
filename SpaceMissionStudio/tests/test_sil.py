@@ -517,6 +517,30 @@ def test_the_gui_worker_runs_the_users_test_file_on_the_run(built_07, qapp, tmp_
     assert "checks" not in reports[0].to_json()
 
 
+def test_a_paced_run_follows_the_clock_and_says_how_it_kept_up(built_07, tmp_path, capsys):
+    """Idea I42-23: --pace 30 holds a 60 s run to about 2 s on the host's
+    clock, with the same answers. The report and the summary give the
+    pace and the late steps. A pace of 0 is refused."""
+    import time
+
+    from spacemissionstudio import cli
+    from spacemissionstudio.sil.report import SilReport
+
+    scenario_path, report_path = tmp_path / "s.json", tmp_path / "sil.json"
+    _template("07", 1).save(scenario_path)
+    args = ["sil", str(scenario_path), "--spacecraft", "sat-1", "--binary", str(_program(built_07, "fsw_host"))]
+    started = time.perf_counter()
+    assert cli.main([*args, "--pace", "30", "--report", str(report_path)]) == 0
+    assert time.perf_counter() - started >= 1.9  # 60 s of simulation at 30x
+    report = SilReport.from_json(report_path.read_text())
+    assert report.max_abs_error == 0.0 and report.pacing["factor"] == 30.0
+    assert report.pacing["steps"] == report.steps
+    assert "paced at 30x real time:" in capsys.readouterr().out
+    with pytest.raises(SystemExit) as refused:
+        cli.main([*args, "--pace", "0"])
+    assert refused.value.code == 2
+
+
 def test_a_link_that_cannot_be_opened_is_a_sil_error(tmp_path, monkeypatch):
     """Audit L23: the listener was created outside the run's error handling,
     so a socket that could not be opened escaped as a raw OSError."""

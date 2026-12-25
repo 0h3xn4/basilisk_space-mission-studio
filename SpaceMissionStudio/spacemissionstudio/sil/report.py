@@ -156,6 +156,9 @@ class SilReport:
     # The results of the user's test files the app ran on this run (sil.testing.check_rows, slice SW-13):
     # file, name, verdict and message of each. In memory only: the command line writes them as JUnit XML.
     checks: list = field(default_factory=list)
+    # Real-time pacing of the run (sil.pacing, idea I42-23): factor, steps, late_steps, max_lag_s [s].
+    # Written into the JSON only for a paced run.
+    pacing: dict = field(default_factory=dict)
     # The guidance message at each step (sil.guidance; slice SW-11): {"time_s", "sigma_BR", "omega_BR_B",
     # "source"}, arrays. In memory only, for judging the criteria: the JSON is as before.
     guidance: dict = field(default_factory=dict)
@@ -239,6 +242,9 @@ class SilReport:
                          f"rms {s.rms_error:.3g}{_unit_text(s)}{missing}")
         lines += self.criteria_lines()
         lines += self.debug_lines()
+        if self.pacing:
+            lines.append(f"  paced at {self.pacing['factor']:g}x real time: {self.pacing['late_steps']} of "
+                         f"{self.pacing['steps']} steps late, at most {self.pacing['max_lag_s']:.3g} s behind")
         for fault in self.faults:
             until = "the end" if fault["end_s"] is None else f"{fault['end_s']:g} s"
             lines.append(f"  fault {fault['kind']} {fault['signal']} from {fault['start_s']:g} s to {until}: "
@@ -271,6 +277,8 @@ class SilReport:
             del data["criteria"]
         if not self.debug:
             del data["debug"]
+        if not self.pacing:
+            del data["pacing"]
         if self.failure is not None and self.failure.message:
             data["warnings"] = [f"failed: {self.failure.message}"] + data["warnings"]
         for stats in data["signals"]:  # a signal's unit is written only when it has one: a report is as before

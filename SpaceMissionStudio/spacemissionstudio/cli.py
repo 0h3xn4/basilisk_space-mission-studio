@@ -522,6 +522,19 @@ def _rtol_arg(text: str) -> float:
     return value
 
 
+def _pace_arg(text: str) -> float:
+    """A SIL pace (sil.pacing): 1 real time, 2 twice as fast."""
+    from .sil.pacing import MAX_FACTOR, MIN_FACTOR
+
+    try:
+        value = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r}: a number, such as 1 for real time") from None
+    if not MIN_FACTOR <= value <= MAX_FACTOR:
+        raise argparse.ArgumentTypeError(f"{text!r}: from {MIN_FACTOR:g} to {MAX_FACTOR:g}")
+    return value
+
+
 def _positive_int_arg(text: str) -> int:
     try:
         value = int(text)
@@ -1064,7 +1077,7 @@ def cmd_sil(args: argparse.Namespace) -> int:
     timeouts = Timeouts(handshake_s=args.handshake_timeout, step_s=args.step_timeout,
                         deadline_s=args.deadline_ms * 1e-3 if args.deadline_ms else None)
     options = SilOptions(str(args.binary), timeouts, args.transport, debug=debug, wrapper=wrapper,
-                         trace_dir=str(args.trace_dir) if args.trace_dir else None)
+                         trace_dir=str(args.trace_dir) if args.trace_dir else None, pace=args.pace)
 
     def started(pid: int, text: str) -> None:
         if not text:
@@ -1821,6 +1834,9 @@ def _add_exchange_commands(subparsers) -> None:
                        help="record the run in DIR, also when it fails: inputs.trace, outputs.trace and "
                             "reference.trace (the export's trace format), report.json and fsw.log; replay it with "
                             "<binary> replay DIR/inputs.trace DIR/replayed.trace --expect DIR/outputs.trace")
+    p_sil.add_argument("--pace", type=_pace_arg, default=None, metavar="FACTOR",
+                       help="hold each step to the host's clock: 1 is real time, 2 twice as fast; without it the "
+                            "run goes as fast as the program answers")
     p_sil.add_argument("--tests", type=Path, nargs="+", default=None, metavar="FILE",
                        help="Python test files: each test_<name>(sil) function gets the run (SilRun) and checks it; "
                             "running them runs their code")

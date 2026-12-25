@@ -234,6 +234,16 @@ class SilRunDialog(QDialog):
         self.stop_spin.setToolTip("Stop at the first step where a |residual| is over this, in that signal's own "
                                   "unit. The run then ends as a failed run, with that step's inputs. 0: never.")
         form.addRow("Stop above", self.stop_spin)
+        # Real-time pacing (idea I42-23, sil.pacing): each step held to this computer's clock.
+        self.pace_spin = PreciseDoubleSpinBox()
+        self.pace_spin.setRange(0.0, 1e6)
+        self.pace_spin.setDecimals(3)
+        self.pace_spin.setSuffix(" x real time")
+        self.pace_spin.setSpecialValueText("As fast as the program answers")
+        self.pace_spin.setToolTip("Hold each step to this computer's clock: 1 is real time, 2 twice as fast. A "
+                                  "program that cannot keep up falls behind; the summary says how far. 0: no "
+                                  "pacing.")
+        form.addRow("Pace", self.pace_spin)
         # Debug mode (review FSW-UX-16, slice SW-07): no time limits, so the program can sit at a breakpoint;
         # the progress strip gives its process ID and the command to attach a debugger.
         self.debug_check = QCheckBox("No time limits, to stop the program at a breakpoint")
@@ -311,7 +321,7 @@ class SilRunDialog(QDialog):
             if index >= 0:
                 self.transport_combo.setCurrentIndex(index)
             for key, spin in (("deadline_ms", self.deadline_spin), ("step_timeout_s", self.timeout_spin),
-                              ("stop_above", self.stop_spin)):
+                              ("stop_above", self.stop_spin), ("pace", self.pace_spin)):
                 try:
                     value = float(settings.value(key, spin.value()))
                 except (TypeError, ValueError):
@@ -341,6 +351,7 @@ class SilRunDialog(QDialog):
         settings.setValue("deadline_ms", self.deadline_spin.value())
         settings.setValue("step_timeout_s", self.timeout_spin.value())
         settings.setValue("stop_above", self.stop_spin.value())
+        settings.setValue("pace", self.pace_spin.value())
         settings.setValue("wrapper", self.wrapper_edit.text().strip())
         settings.setValue("checks", self.checks_edit.text().strip())
         settings.endGroup()
@@ -604,7 +615,9 @@ class SilRunDialog(QDialog):
         except ValueError:
             wrapper = []  # refusal() has said why; Run does not start
         stop_above = self.stop_spin.value()
+        pace = self.pace_spin.value()
         return SilOptions(str(Path(self.path_edit.text().strip()).expanduser().resolve()), timeouts,
                           self.transport_combo.currentData(), expected_sha256=self._sha256,
                           debug=self.debug_check.isChecked(), wrapper=wrapper,
-                          stop_above=stop_above if stop_above > 0.0 else None, test_files=self.test_files())
+                          stop_above=stop_above if stop_above > 0.0 else None, test_files=self.test_files(),
+                          pace=pace if pace >= 1e-3 else None)

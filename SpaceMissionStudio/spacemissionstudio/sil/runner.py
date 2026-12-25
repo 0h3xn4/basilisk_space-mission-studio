@@ -64,6 +64,7 @@ from .report import Comparator, SilFailure, SilReport, payload_values, timing_hi
 from .session import Expected, SimulationSide, Timeouts
 from .debug import read_log, without_debug
 from .faults import schedule_for
+from .pacing import Pacer
 from .guidance import GuidanceTap
 from .trace import NoRecorder, recorder, with_trace_log
 from .transport import Listener, PipeLink
@@ -95,6 +96,9 @@ class SilOptions:
     # Python test files (slice SW-13, sil.testing) the caller runs on the finished run: run_sil does not read
     # them. The app's SIL form sets them once the user has agreed that their code may run.
     test_files: tuple[str, ...] = ()
+    # Real-time pacing (idea I42-23, sil.pacing): 1 holds each step to the host's clock, 2 twice as fast.
+    # None: as fast as the program answers.
+    pace: float | None = None
 
     @property
     def debugging(self) -> bool:
@@ -311,6 +315,8 @@ def _exchange(bridge, time_ns: int) -> None:
             _write_held(bridge, time_ns)
             return
         inputs = bridge.faults.inputs(time_ns, inputs)
+    if bridge.pacer is not None:
+        bridge.pacer.wait(time_ns)
     bridge.steps_sent += 1
     bridge.last_sent = ("step", bridge.steps_sent, time_ns, inputs)
     reply = bridge.session.step(time_ns, inputs)
@@ -349,9 +355,10 @@ def _make_classes():
             self.faults = None
 
         def configure(self, graph, session, comparator, reset_tap, report, stop_above=None, recorder=None,
-                      hold_steps: int = 1, faults=None):
+                      hold_steps: int = 1, faults=None, pacer=None):
             self.session, self.comparator, self.reset_tap, self.report = session, comparator, reset_tap, report
             self.faults = faults  # sil.faults.FaultSchedule, or None (slice SW-14)
+            self.pacer = pacer  # sil.pacing.Pacer, or None: as fast as the program answers (I42-23)
             self.hold_steps = int(hold_steps)  # device steps per program step (WheelLoop); 1: every step
             self.device_steps = 0
             self.stop_above = stop_above
@@ -608,7 +615,7 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
         elif hello.config_digest != scenario_digest:
             report.warnings.append("stale export: built from another configuration than this scenario's")
         bridge.configure(graph, session, comparator, reset_tap, report, options.stop_above, record, hold,
-                         faults)
+                         faults, Pacer(options.pace) if options.pace else None)
         service.initialize()
         progress = _with_live(on_progress, on_live, spacecraft_name, comparator, report, expected_steps,
                               options.stop_above)
@@ -793,6 +800,9 @@ def _finish(report: SilReport, bridge, comparator: Comparator) -> None:
     faults = getattr(bridge, "faults", None)
     if faults:
         report.faults = faults.rows()
+    pacer = getattr(bridge, "pacer", None)
+    if pacer is not None:
+        report.pacing = pacer.summary()
     report.steps = comparator.steps + report.dropped_steps
     report.late_replies = bridge.session.late_replies if bridge.session is not None else 0
     report.round_trip = timing_summary(getattr(bridge, "round_trips", []))

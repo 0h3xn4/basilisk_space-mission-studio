@@ -732,7 +732,9 @@ frames do not change.
 The report then adds `debug`: `series` (per name,
 `time_s` in s and `values`), `left_out` and `unreadable`. A run keeps at
 most 64 names and 200,000 values per name, and counts the rest in
-`left_out`. Every other report has no `debug` key.
+`left_out`. Every other report has no `debug` key. A paced run
+(`--pace`, idea I42-23) adds `pacing`: `factor`, `steps`, `late_steps`
+and `max_lag_s` (s).
 
 ##### 5.3.3.11 trace.json
 
