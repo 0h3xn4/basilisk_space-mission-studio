@@ -304,7 +304,7 @@ def test_a_value_override_replaces_the_built_value_and_the_journal_says_why():
                                                                                  "its outputs: attRefOutMsg"),
     (OverrideConfig("message", "sat-1_mrpFeedback.intFeedbackTorqueOutMsg", "r", file="ref.csv"),
      "no module reads intFeedbackTorqueOutMsg"),
-    (OverrideConfig("module", "sat-1_hillPoint", "r", plugin="acme:point"), "needs a plugin's add_module_override"),
+    (OverrideConfig("module", "sat-1_hillPoint", "r", plugin="acme:point"), "the plugin 'acme' is not loaded"),
 ])
 def test_an_override_the_build_cannot_apply_stops_it_with_the_reason(override, words):
     """A module, an attribute, a shape or a message that does not fit
@@ -360,3 +360,218 @@ def test_template_06_flies_an_attitude_reference_from_a_file(tmp_path):
     record = result.provenance.to_dict()["overrides"][0]
     assert record["readers"] == ["sat-1_attTrackingError.attRefInMsg"]
     assert record["payload"] == "AttRefMsgPayload" and len(record["sha256"]) == 64
+
+
+# --- Module overrides from a plugin (R6-08 to R6-14) -----------------------
+
+
+class _EntryPoint:
+    """What importlib.metadata's entry point gives the plugin loader."""
+
+    def __init__(self, name, register):
+        self.name, self._register = name, register
+        self.dist = type("Dist", (), {"name": "acme-overrides", "version": "0.3"})()
+
+    def load(self):
+        return self._register
+
+
+def _inertial_reference(time_s, inputs, state):
+    """Hold the inertial frame: sigma_RN 0, no rate (in place of hillPoint)."""
+    state["calls"] = state.get("calls", 0) + 1
+    return {"sigma_RN": [0.0, 0.0, 0.0], "omega_RN_N": [0.0, 0.0, 0.0]}
+
+
+def _pd_torque(time_s, inputs, state):
+    """A PD law on the guidance error: L = -K sigma_BR - P omega_BR_B (in place of mrpFeedback)."""
+    guidance = inputs["guidInMsg"]
+    gain, rate_gain = 0.2, 3.0  # [N*m], [N*m*s]
+    torque = [-gain * s - rate_gain * w for s, w in zip(guidance["sigma_BR"], guidance["omega_BR_B"])]  # [N*m]
+    return {"cmdTorqueOutMsg": {"torqueRequestBody": torque}}
+
+
+@pytest.fixture
+def acme():
+    from spacemissionstudio import plugins
+
+    def register(api):
+        api.add_module_override("inertial", _inertial_reference, inputs=["transNavInMsg"], output="attRefOutMsg",
+                                title="Inertial hold")
+        api.add_module_override("pd", _pd_torque, inputs=("guidInMsg",), output=("cmdTorqueOutMsg",
+                                                                                   "intFeedbackTorqueOutMsg"))
+        api.add_module_override("broken", lambda t, i, s: {"sigma_RN": [1.0, 2.0]}, inputs=(), output="attRefOutMsg")
+        api.add_module_override("raises", lambda t, i, s: 1 / 0 if t > 10.0 else {}, inputs=(),  # [s]
+                                output="attRefOutMsg")
+
+    plugins.unload()
+    loaded = plugins.load([_EntryPoint("acme", register)])
+    assert [p.name for p in loaded] == ["acme"] and plugins.problems() == []
+    yield loaded[0]
+    plugins.unload()
+
+
+def test_the_plugin_api_declares_module_overrides_and_refuses_bad_ones(acme):
+    """add_module_override keeps the function, its inputs and outputs under
+    "<plugin>:<name>"; a name, a message or a function that does not fit
+    is refused; the plugin's record lists them; an unknown one is named."""
+    from spacemissionstudio import plugins
+
+    declared = plugins.module_override("acme:inertial")
+    assert (declared.inputs, declared.outputs, declared.title) == (("transNavInMsg",), ("attRefOutMsg",),
+                                                                   "Inertial hold")
+    assert plugins.records()[0]["module_overrides"] == ["inertial", "pd", "broken", "raises"]
+    api = plugins.PluginAPI(acme)
+    with pytest.raises(plugins.PluginError, match="declared twice"):
+        api.add_module_override("pd", _pd_torque, (), "x")
+    with pytest.raises(plugins.PluginError, match="give the function"):
+        api.add_module_override("nofunction", None, (), "x")
+    with pytest.raises(plugins.PluginError, match="not a message name"):
+        api.add_module_override("badmessage", _pd_torque, ("in msg",), "x")
+    with pytest.raises(plugins.PluginError, match="writes no output"):
+        api.add_module_override("nooutput", _pd_torque, (), ())
+    with pytest.raises(plugins.PluginError, match="has no module override 'guidance'; it has: inertial, pd"):
+        plugins.module_override("acme:guidance")
+    with pytest.raises(plugins.PluginError, match="the plugin 'zeta' is not loaded"):
+        plugins.module_override("zeta:guidance")
+
+
+@pytest.mark.requires_basilisk
+def test_template_06_flies_a_plugins_guidance_module(acme):
+    """A plugin's function in place of hillPoint (the guidance reference)
+    holds the inertial frame, as the file did; hillPoint does not run; the
+    journal, the provenance and the pipeline say so."""
+    from spacemissionstudio.engine import build_journal, pipeline
+
+    scenario = _template("06_")
+    scenario.sim_settings.duration_days = 0.01  # [day] 864 s
+    scenario.overrides = [OverrideConfig("module", "sat-1_hillPoint", "hold inertial for the test",
+                                         plugin="acme:inertial")]
+    service = _service(scenario)
+    service.journal = build_journal.BuildJournal()
+    result = service.run()
+    assert np.linalg.norm(result.series["sat-1.attitude_sigma_BN"].data[-1]) < 0.01
+    adapter = service.override_records[0]["module"]
+    assert adapter.calls > 8000 and adapter.inner.ModelTag == "sat-1_hillPoint"
+    entry = service.journal.last("sat-1_hillPoint", "(module)")
+    assert (entry.value, entry.source) == ("acme:inertial", "override")
+    record = result.provenance.to_dict()["overrides"][0]
+    assert {key: record[key] for key in ("plugin", "distribution", "version", "inputs", "outputs")} == {
+        "plugin": "acme:inertial", "distribution": "acme-overrides", "version": "0.3",
+        "inputs": ["transNavInMsg"], "outputs": ["attRefOutMsg"]}
+    assert pipeline.snapshot(service.scSim)["modules"]["sat-1_hillPoint"]["class"] == "hillPoint"
+
+
+@pytest.mark.requires_basilisk
+def test_a_plugins_torque_law_drives_extforcetorque(acme):
+    """A plugin's PD law in place of mrpFeedback: its torque reaches the
+    spacecraft through Basilisk's extForceTorque, and the attitude
+    settles on the Hill frame as with mrpFeedback."""
+    scenario = _template("06_")
+    scenario.sim_settings.duration_days = 0.01  # [day] 864 s
+    nominal = _service(scenario).run()
+    scenario.overrides = [OverrideConfig("module", "sat-1_mrpFeedback", "a plain PD law for the test", plugin="acme:pd")]
+    result = _service(scenario).run()
+    error = result.series["sat-1.attitude_sigma_BN"].data[-1] - nominal.series["sat-1.attitude_sigma_BN"].data[-1]
+    assert np.linalg.norm(error) < 0.02
+    assert not np.allclose(result.series["sat-1.attitude_sigma_BN"].data[10],
+                           nominal.series["sat-1.attitude_sigma_BN"].data[10])
+
+
+@pytest.mark.requires_basilisk
+@pytest.mark.parametrize("plugin, words", [
+    ("acme:guidance", "has no module override 'guidance'"),
+    ("acme:pd", "names the input message\\(s\\) guidInMsg, which sat-1_hillPoint does not have"),
+])
+def test_a_module_override_that_does_not_fit_stops_the_build(acme, plugin, words):
+    """An override the plugin does not have, or one whose messages the
+    module does not have, stops the build naming both."""
+    from spacemissionstudio.engine.service import SimulationServiceError
+
+    scenario = _template("06_")
+    scenario.overrides = [OverrideConfig("module", "sat-1_hillPoint", "r", plugin=plugin)]
+    with pytest.raises(SimulationServiceError, match=words):
+        _service(scenario).build(initialize=False)
+
+
+@pytest.mark.requires_basilisk
+def test_a_module_override_must_write_every_output_that_is_read(acme):
+    """mrpFeedback's cmdTorqueOutMsg is read; a plugin that writes only
+    another output is refused."""
+    from spacemissionstudio import plugins
+    from spacemissionstudio.engine.service import SimulationServiceError
+
+    plugins.PluginAPI(acme).add_module_override("half", _pd_torque, ("guidInMsg",), "intFeedbackTorqueOutMsg")
+    scenario = _template("06_")
+    scenario.overrides = [OverrideConfig("module", "sat-1_mrpFeedback", "r", plugin="acme:half")]
+    with pytest.raises(SimulationServiceError, match="other modules read cmdTorqueOutMsg of sat-1_mrpFeedback"):
+        _service(scenario).build(initialize=False)
+
+
+@pytest.mark.requires_basilisk
+@pytest.mark.parametrize("plugin, words", [
+    ("acme:broken", r"acme:broken \(in place of sat-1_hillPoint\) at 0 s failed: ValueError: attRefOutMsg: "
+                    r"AttRefMsgPayload.sigma_RN takes"),
+    ("acme:raises", r"acme:raises \(in place of sat-1_hillPoint\) at 10.1 s failed: ZeroDivisionError"),
+])
+def test_a_plugin_function_that_fails_stops_the_run_naming_the_plugin(acme, plugin, words):
+    """A result of the wrong shape, or an exception in the function, stops
+    the run with the plugin, the module and the time named."""
+    from spacemissionstudio.engine.service import SimulationServiceError
+
+    scenario = _template("06_")
+    scenario.sim_settings.duration_days = 0.001  # [day] 86.4 s
+    scenario.overrides = [OverrideConfig("module", "sat-1_hillPoint", "r", plugin=plugin)]
+    with pytest.raises(SimulationServiceError, match=words):
+        _service(scenario).run()
+
+
+# --- Consent (R6-12) --------------------------------------------------------
+
+
+def _module_override_file(tmp_path) -> Path:
+    scenario = _template("06_")
+    scenario.overrides = [OverrideConfig("module", "sat-1_hillPoint", "hold inertial", plugin="acme:inertial")]
+    path = tmp_path / "scenario.json"
+    path.write_text(scenario_text(scenario), encoding="utf-8")
+    return path
+
+
+def test_the_command_line_runs_a_plugins_module_only_with_allow_scripts(tmp_path, capsys):
+    """validate notes the module override; run without --allow-scripts
+    stops before building, naming the override and the flag, as for a
+    script block (decision OV-13)."""
+    from spacemissionstudio import cli
+
+    path = _module_override_file(tmp_path)
+    assert cli.main(["validate", str(path)]) == 0
+    assert ("NOTE: the module override(s) overrides[0]: acme:inertial in place of sat-1_hillPoint run an installed "
+            "plugin's Python") in capsys.readouterr().out
+    assert cli.main(["run", str(path), "--out-dir", str(tmp_path / "out")]) == 1
+    err = capsys.readouterr().err
+    assert "overrides[0]: acme:inertial" in err and "--allow-scripts" in err
+    assert not (tmp_path / "out").exists()
+
+
+def test_a_monte_carlo_batch_runs_a_plugins_module_only_with_consent(tmp_path):
+    """The batch refuses a module override without the consent (decision OV-13)."""
+    from spacemissionstudio.engine.monte_carlo import MonteCarloError, _check_script_consent
+
+    scenario = load_scenario(_module_override_file(tmp_path))
+    with pytest.raises(MonteCarloError, match="acme:inertial in place of sat-1_hillPoint run an installed plugin's"):
+        _check_script_consent(scenario, allow_scripts=False)
+    _check_script_consent(scenario, allow_scripts=True)
+
+
+@pytest.mark.requires_basilisk
+def test_the_command_line_with_allow_scripts_runs_the_plugins_module(tmp_path, acme):
+    """With --allow-scripts the run goes on and its record names the plugin."""
+    from spacemissionstudio import cli
+
+    scenario = _template("06_")
+    scenario.sim_settings.duration_days = 0.001  # [day] 86.4 s
+    scenario.overrides = [OverrideConfig("module", "sat-1_hillPoint", "hold inertial", plugin="acme:inertial")]
+    path = tmp_path / "scenario.json"
+    path.write_text(scenario_text(scenario), encoding="utf-8")
+    assert cli.main(["run", str(path), "--out-dir", str(tmp_path / "out"), "--allow-scripts"]) == 0
+    record = json.loads(next((tmp_path / "out").rglob("*provenance*.json")).read_text(encoding="utf-8"))
+    assert record["overrides"][0]["plugin"] == "acme:inertial"

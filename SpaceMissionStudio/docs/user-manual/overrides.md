@@ -1,0 +1,113 @@
+# Override a value, a message or a module
+
+Replace a part of the simulation that the scenario builds, on purpose
+and with a reason. An override can set a module's value, drive a message
+from a file, or put a plugin's function in place of a module.
+
+Today you write the overrides in the scenario file, for example on the
+JSON page (**Scenario › JSON**). Run › Pipeline names every module,
+attribute and message that an override can use.
+
+## The overrides section
+
+The scenario's `overrides` list holds one entry per override. Each entry
+has these keys:
+
+| Key | What it holds |
+|---|---|
+| `kind` | `value`, `message` or `module` |
+| `target` | What the override replaces, as Run › Pipeline names it |
+| `reason` | Why the scenario replaces it. Required |
+| `value` | For a value: a number, or a list of numbers |
+| `file` | For a message: a CSV file, relative to the scenario's folder |
+| `plugin` | For a module: `<plugin>:<override>` |
+
+```json
+"overrides": [
+  {"kind": "value", "target": "sat-1_mrpFeedback.K", "value": 0.5,
+   "reason": "a softer attitude loop for the pointing study"},
+  {"kind": "message", "target": "sat-1_hillPoint.attRefOutMsg",
+   "file": "reference.csv", "reason": "the attitude profile from the ground segment"}
+]
+```
+
+The build applies the overrides last, before the simulation starts. A
+target that the build does not make stops the build, and the message
+names the closest module or attribute.
+
+## Set a value
+
+A value override sets an attribute of a module, for example the gain
+`K` of `sat-1_mrpFeedback`. The attribute must hold a number, or a list
+of numbers. Give a list as long as the attribute. The build reads the
+value back after it sets it.
+
+## Drive a message from a file
+
+A message override reads a CSV file:
+
+```text
+# payload: AttRefMsgPayload
+time_s,sigma_RN[0],sigma_RN[1],sigma_RN[2],omega_RN_N[2] (rad/s)
+0,0.1,0,0,0
+600,0.2,0,0,0.001
+```
+
+1. Write the payload type of the message on the first line. Run ›
+   Pipeline shows it for each message.
+2. Write `time_s` and one column per field or element, in Basilisk's
+   units. A unit in parentheses is checked.
+3. Start at time 0, and reach the end of the run.
+
+Each row holds until the next row: the values are not interpolated. A
+field without a column is 0. The module that made the message still
+runs, but every reader gets the file's value. A message that no module
+reads through a subscription cannot be replaced.
+
+A run longer than one simulation (a segmented long run) refuses a
+message from a file.
+
+## Put a plugin's function in place of a module
+
+An installed plugin can declare a function that takes the place of a
+module ([Add your own models and rules](plugins.md)):
+
+```text
+def register(api):
+    api.add_module_override("inertial", hold_inertial,
+                            inputs=["transNavInMsg"], output="attRefOutMsg")
+
+def hold_inertial(time_s, inputs, state):
+    return {"sigma_RN": [0.0, 0.0, 0.0], "omega_RN_N": [0.0, 0.0, 0.0]}
+```
+
+The function gets the time [s], the payload fields of each input as a
+dict, and a dict that it can keep values in. It returns the fields of
+each output. The scenario names it as `"plugin": "acme:inertial"`.
+
+The module does not run. The plugin must write every output of the
+module that another module reads. A function that fails stops the run,
+and the message names the plugin, the module and the time.
+
+**Consent:** the plugin's Python runs inside the simulation. So Run asks
+before it starts, and the command line needs `--allow-scripts`, as for a
+script block.
+
+## Where an override shows
+
+- **Explain** has an Overrides section: each target, what replaces it,
+  and the reason.
+- **The build journal** gives the source "Override" and the reason in
+  the module inspector of Run › Pipeline.
+- **The run's provenance** lists each override: the value before and
+  after, the file and its SHA-256, or the plugin and its version.
+
+## See also
+
+- [See the pipeline](see-the-pipeline.md): the names of the modules,
+  attributes and messages.
+- [The pipeline](../models/dynamics-run-control.md#overrides): how the
+  build applies the overrides.
+
+**Next:** [Add your own models and rules](plugins.md) ·
+[Documentation index](../README.md)

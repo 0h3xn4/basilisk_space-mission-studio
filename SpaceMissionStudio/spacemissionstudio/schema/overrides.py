@@ -180,3 +180,17 @@ def rename(overrides, kind: str, old_name: str, new_name: str, names=()) -> int:
             override.target = tag + override.target[len(override.module):]
             updated += 1
     return updated
+
+
+def module_overrides(overrides) -> list[tuple[str, OverrideConfig]]:
+    """Each module override as ``(path, override)``: an installed
+    plugin's Python runs in the simulation for it, so a run asks for the
+    same consent as a script block (decision OV-13)."""
+    return [(f"overrides[{index}]", override) for index, override in enumerate(overrides or ())
+            if override.kind == "module"]
+
+
+def consent_text(overrides) -> str:
+    """The module overrides in one line, for a consent message; "" when none."""
+    found = module_overrides(overrides)
+    return ", ".join(f"{path}: {override.plugin} in place of {override.target}" for path, override in found)

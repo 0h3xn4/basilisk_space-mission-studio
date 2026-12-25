@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 248 |
+| OK | 249 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 267 |
+| All | 268 |
 
 The audit fixed these items:
 
@@ -114,6 +114,7 @@ targets from a CSV or GeoJSON file.
 | Environment (gravity, space weather, atmosphere) | **Scenario › Environment** | [§12](../../USER_MANUAL.md#environment) | `tests/gui/test_propagation_setup_dialog.py` | OK |
 | Task rates, gravity order, your own atmosphere table, constant density, ephemeris | **Scenario › Environment** | [§12](../../USER_MANUAL.md#environment) | `tests/gui/test_dynamics_fields.py` | OK |
 | A selectable model where it is used: shadowing bodies, atmospheric gases, margin policy | **Scenario › Environment**; **Comms › Link budget**; the propellant budget | [§12](../../USER_MANUAL.md#environment) | `tests/gui/test_model_choice.py` | OK |
+| Overrides: a value, a message from a file or a plugin's module in place of what the build makes, with a reason | **Scenario › JSON** (the `overrides` list); Run asks before a plugin's module runs | [Overrides](../user-manual/overrides.md) | `tests/test_overrides.py`, `tests/gui/test_override_consent.py` | OK |
 | The space-weather file the run reads, before the run | Tools › Space-weather file of the run (`tools.space_weather_file`); **Scenario › Environment** (under the space-weather fields) | [§12](../../USER_MANUAL.md#environment) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
 | Mission sequence | **Scenario › Mission sequence** | [Mission sequence](../user-manual/mission-sequence.md) | `tests/gui/test_mission_sequence_editor.py` | OK |
 | Ground stations | **Scenario › Ground stations** | [§12](../../USER_MANUAL.md#ground-stations) | `tests/gui/test_ground_station_editor.py` | OK |

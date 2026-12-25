@@ -1167,6 +1167,14 @@ def _check_script_consent(scenario: Scenario, allow_scripts: bool) -> None:
             f"{', '.join(path for path, _ in blocks)}: script_block runs unrestricted Python from the scenario "
             "file, so it runs only with your explicit consent -- check the code, then use --allow-scripts (CLI) "
             "or confirm when asked (GUI)")
+    from ..schema import overrides as overrides_schema
+
+    plugin_code = overrides_schema.consent_text(getattr(scenario, "overrides", None))
+    if plugin_code and not allow_scripts:  # decision OV-13
+        raise MonteCarloError(
+            f"the module override(s) {plugin_code} run an installed plugin's Python in each run, so they run only "
+            "with your explicit consent -- check the plugin, then use --allow-scripts (CLI) or confirm when asked "
+            "(GUI)")
 
 
 def run_monte_carlo(scenario: Scenario, mc_config: MonteCarloConfig, archive_dir: str | Path,

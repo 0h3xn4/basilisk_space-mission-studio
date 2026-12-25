@@ -55,9 +55,11 @@ interpolation, so a flag or an MRP switch is not blended). The first
 time is 0 or less, the times rise, the last time is at or after the end
 of the run. A field without a column keeps the payload's default (0).
 
-Module overrides (``kind`` "module") come from a plugin's
-``add_module_override`` (slice TR-R6-08 onward): until then the build
-refuses them with that reason.
+* **a module** (``kind`` "module"): an installed plugin's function
+  (``plugins.PluginAPI.add_module_override``) takes the module's place in
+  its task (:class:`ModuleAdapter`): it reads the module's input messages,
+  and its result is written into the module's output messages. The
+  module itself does not run (decisions OV-10 to OV-15).
 """
 
 from __future__ import annotations
@@ -387,6 +389,137 @@ def take_place(task, inner, module) -> None:
     raise OverrideError(f"{getattr(inner, 'ModelTag', '')} is not in the task {getattr(task, 'Name', '')}")
 
 
+# A module override's failure while the simulation steps, kept for the
+# service: Basilisk turns the exception into a bare RuntimeError.
+_FAILURES: list[str] = []
+
+
+def take_failure() -> str | None:
+    """The last module override failure since the last call, or None."""
+    return _FAILURES.pop() if _FAILURES else None
+
+
+def payload_fields(payload) -> dict:
+    """The numeric fields of ``payload`` as a dict of numbers and lists."""
+    fields = {}
+    for name in dir(payload):
+        if name.startswith("_") or name in ("this", "thisown"):
+            continue
+        value = getattr(payload, name, None)
+        if callable(value) or isinstance(value, bool):
+            continue
+        leaf = _leaf(value)
+        if isinstance(leaf, (int, float)) and not isinstance(leaf, bool):
+            fields[name] = _plain_copy(value) if isinstance(value, (list, tuple)) else value
+    return fields
+
+
+def read_message(reader):
+    """The payload that the input ``reader`` reads (a C++ reader or a C
+    message), or None when it is not linked."""
+    from Basilisk.architecture import messaging
+
+    kind = type(reader).__name__
+    if kind.endswith("_C"):
+        if not getattr(messaging, f"{kind}_isLinked")(reader):
+            return None
+        return getattr(messaging, f"{kind}_read")(reader)
+    if not reader.isLinked():
+        return None
+    return reader()
+
+
+def _payload_type_of(message) -> str:
+    """``XMsgPayload`` of a message object (``XMsg``, ``XMsg_C``, ``XMsgReader``)."""
+    kind = type(message).__name__
+    for end in ("Reader", "_C"):
+        kind = kind.removesuffix(end)
+    return f"{kind}Payload"
+
+
+def fields_payload(payload_type: str, fields: dict, what: str):
+    """A payload of ``payload_type`` from ``fields`` (see
+    :func:`payload_fields`). Raises ``ValueError`` naming the field."""
+    payload_class, _ = _payload_class(payload_type)
+    payload = payload_class()
+    known = payload_fields(payload)
+    if not isinstance(fields, dict):
+        raise ValueError(f"{what}: give a dict of {payload_type}'s fields, got {type(fields).__name__}")
+    for name, value in fields.items():
+        if name not in known:
+            raise ValueError(f"{what}: {payload_type} has no field {name!r}; its fields: {', '.join(sorted(known))}")
+        flat = _flatten(value)
+        if _shape(value) != _shape(known[name]) or not all(_is_number(item) and math.isfinite(item) for item in flat):
+            raise ValueError(f"{what}: {payload_type}.{name} takes {known[name]!r}'s shape of finite numbers, got "
+                             f"{value!r}")
+        setattr(payload, name, value)
+    return payload
+
+
+def _adapter_class():
+    from Basilisk.architecture import sysModel
+
+    class ModuleAdapter(sysModel.SysModel):
+        """Takes the place of the module ``inner`` in its task (decision
+        OV-11): at each step it reads ``inner``'s input messages, calls the
+        plugin's function and writes ``inner``'s output messages. ``inner``
+        does not run (only its ``SelfInit``, which sets up its C
+        messages)."""
+
+        def __init__(self, inner, declared):
+            super().__init__()
+            self.ModelTag = str(getattr(inner, "ModelTag", ""))
+            self.inner = inner
+            self.declared = declared
+            self.state: dict = {}
+            self.readers = {name: _member(inner, name) for name in declared.inputs}
+            self.writers = {name: _member(inner, name) for name in declared.outputs}
+            self.calls = 0
+
+        def SelfInit(self):  # noqa: N802 - Basilisk's name
+            self.inner.SelfInit()
+
+        def Reset(self, CurrentSimNanos):  # noqa: N802, N803 - Basilisk's names
+            self.state = {}
+            self.UpdateState(CurrentSimNanos)
+
+        def UpdateState(self, CurrentSimNanos):  # noqa: N802, N803 - Basilisk's names
+            time_s = CurrentSimNanos * 1e-9  # [s]
+            where = f"the plugin's module override {self.declared.key} (in place of {self.ModelTag}) at {time_s:g} s"
+            try:
+                inputs = {}
+                for name, reader in self.readers.items():
+                    payload = read_message(reader)
+                    inputs[name] = None if payload is None else payload_fields(payload)
+                result = self.declared.function(time_s, inputs, self.state)
+                if len(self.writers) == 1 and isinstance(result, dict) and set(result) - set(self.writers):
+                    result = {next(iter(self.writers)): result}  # one output: its fields alone
+                if not isinstance(result, dict) or set(result) - set(self.writers):
+                    raise ValueError(f"returned {sorted(result) if isinstance(result, dict) else type(result)}; "
+                                     f"give a dict of the outputs {', '.join(self.writers)}")
+                for name, message in self.writers.items():
+                    payload = fields_payload(_payload_type_of(message), result.get(name, {}), name)
+                    write_message(message, payload, CurrentSimNanos, int(self.inner.moduleID))
+                self.calls += 1
+            except Exception as error:
+                text = f"{where} failed: {type(error).__name__}: {error}"
+                _FAILURES.append(text)
+                raise RuntimeError(text) from error
+
+    return ModuleAdapter
+
+
+def ModuleAdapter(inner, declared):  # noqa: N802 - a class, made when Basilisk is imported
+    """A :class:`ModuleAdapter` module for the plugin declaration
+    ``declared`` (``plugins.ModuleOverride``) in place of ``inner``."""
+    return _adapter_class()(inner, declared)
+
+
+def _member(obj, member: str):
+    owner, name, item = resolve(obj, member)
+    return owner[item] if name is None else getattr(owner, name)
+
+
 def modules_by_tag(sim) -> dict[str, tuple[object, object]]:
     """``tag -> (module, task)`` of the modules that ``AddModelToTask``
     keeps in ``sim.TaskList`` (the first of a repeated tag)."""
@@ -551,6 +684,50 @@ def apply_message(sim, modules: dict, found: dict, index: int, override, base_di
             "reason": override.reason, "module": playback}
 
 
+def apply_module(modules: dict, found: dict, index: int, override) -> dict:
+    """Put a plugin's function in the place of one module; returns its
+    record, with the adapter (``record["module"]``)."""
+    from .. import plugins
+
+    module, task = _module_of(modules, index, override)
+    try:
+        declared = plugins.module_override(override.plugin)
+    except plugins.PluginError as error:
+        raise OverrideError(f"{_where(index, override)}: {error}") from None
+    entry = found["modules"].get(override.module, {})
+    for what, names, have in (("input", declared.inputs, entry.get("inputs", ())),
+                              ("output", declared.outputs, entry.get("outputs", ()))):
+        missing = [name for name in names if name not in have]
+        if missing:
+            raise OverrideError(f"{_where(index, override)}: {declared.key} names the {what} message(s) "
+                                f"{', '.join(missing)}, which {override.module} does not have; its {what}s: "
+                                f"{', '.join(have) or 'none'}")
+    read_elsewhere = sorted({connection["source"][1] for connection in found["connections"]
+                             if connection["source"][0] == override.module
+                             and connection["source"][1] not in declared.outputs})
+    if read_elsewhere:
+        raise OverrideError(f"{_where(index, override)}: other modules read {', '.join(read_elsewhere)} of "
+                            f"{override.module}, which {declared.key} does not write -- the plugin must write "
+                            "every output that is read")
+    for name in declared.outputs:
+        payload = entry.get("payloads", {}).get(name, "")
+        try:
+            _payload_class(payload)
+        except OverrideError as error:
+            raise OverrideError(f"{_where(index, override)}: {name}: {error}") from None
+    adapter = ModuleAdapter(module, declared)
+    take_place(task, module, adapter)
+    from .. import plugins as plugin_registry
+
+    plugin = next((p for p in plugin_registry.loaded() if p.name == declared.plugin), None)
+    build_journal.record(module, "(module)", declared.key, build_journal.OVERRIDE,
+                         f"overrides[{index}]: {override.reason}")
+    return {"kind": "module", "target": override.target, "plugin": declared.key,
+            "distribution": getattr(plugin, "distribution", ""), "version": getattr(plugin, "version", ""),
+            "inputs": list(declared.inputs), "outputs": list(declared.outputs), "reason": override.reason,
+            "module": adapter}
+
+
 def apply(sim, overrides: list, base_dir: str | Path, end_s: float, snapshot=None) -> list[dict]:
     """Apply ``overrides`` (``scenario.overrides``) to the built ``sim``;
     returns one record per override, in order. ``base_dir``: the folder
@@ -561,18 +738,17 @@ def apply(sim, overrides: list, base_dir: str | Path, end_s: float, snapshot=Non
     modules = modules_by_tag(sim)
     records: list[dict | None] = [None] * len(overrides)
     for index, override in enumerate(overrides):
-        if override.kind == "module":
-            raise OverrideError(f"{_where(index, override)}: a module override needs a plugin's "
-                                "add_module_override, which this version does not have yet")
         if override.kind == "value":
             records[index] = apply_value(modules, index, override)
-    if any(override.kind == "message" for override in overrides):
+    if any(override.kind != "value" for override in overrides):
         from . import pipeline
 
         found = snapshot if snapshot is not None else pipeline.snapshot(sim)
         for index, override in enumerate(overrides):
             if override.kind == "message":
                 records[index] = apply_message(sim, modules, found, index, override, Path(base_dir), end_s)
+            elif override.kind == "module":
+                records[index] = apply_module(modules, found, index, override)
     return [record for record in records if record is not None]
 
 

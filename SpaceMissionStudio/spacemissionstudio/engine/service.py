@@ -260,6 +260,11 @@ def raise_clear_execution_error(exc: Exception) -> None:
     the best this service can do is turn the resulting crash into a clear,
     actionable message instead of a bare native exception string.
     """
+    from . import overrides as override_engine
+
+    failure = override_engine.take_failure()  # a plugin's module override that raised (decision OV-14)
+    if failure is not None:
+        raise SimulationServiceError(failure) from None
     raise SimulationServiceError(
         f"Basilisk's own simulation stepping failed ({type(exc).__name__}: {exc}). This is almost "
         f"always caused by the simulated state going non-physical (NaN/inf) partway through a "
@@ -3711,7 +3716,15 @@ class SimulationService:
             self._live_probe = live_view.attach(self, self.live_feed)
         if self.debug is not None:  # after the seeds and the live probe: last in the task, not in the provenance
             self.debug.attach(self)
-        self.scSim.InitializeSimulation()
+        try:
+            self.scSim.InitializeSimulation()
+        except RuntimeError:
+            from . import overrides as override_engine
+
+            failure = override_engine.take_failure()  # a plugin's module override that raised (decision OV-14)
+            if failure is not None:
+                raise SimulationServiceError(failure) from None
+            raise
         for sc_object, thermal_models in self._sensor_thermal_models:
             if not thermal_models:
                 continue
