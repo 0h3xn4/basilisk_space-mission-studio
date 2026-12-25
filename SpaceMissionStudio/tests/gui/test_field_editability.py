@@ -46,6 +46,7 @@ from pathlib import Path
 
 import pytest
 
+from spacemissionstudio.schema.scenario import SpaceWeatherConfig
 from spacemissionstudio.schema.thermal import ThermalGenerationConfig, ThermalGenerationPartConfig
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -401,6 +402,25 @@ def _third_spacecraft_and_a_second_target(scenario) -> None:
     roe.targets.append(later)
 
 
+def _own_atmosphere_table(scenario) -> None:
+    """Template 23 with the tabular model on a table of your own, so the
+    file field is on and the "user" table is the one chosen (decision
+    AT-1): without a file a scenario that picks it is not valid, so no
+    widget can pick it from another table."""
+    import tempfile
+
+    folder = Path(tempfile.mkdtemp(prefix="sms-probe-table-"))
+    (folder / "table.csv").write_text("altitude_km,density_kg_m3\n0,1.2\n100,5.0e-7\n", encoding="utf-8")
+    weather = scenario.space_weather
+    weather.atmosphere_model, weather.atmosphere_table = "tabular", "user"
+    weather.atmosphere_table_file = str(folder / "table.csv")
+
+
+#: The fields of the space weather that the "general" page shows from its
+#: template; the table and its file are proven with a table of your own.
+_OWN_TABLE_FIELDS = ("atmosphere_table", "atmosphere_table_file")
+
+
 def _second_spacecraft(scenario) -> None:
     """A second spacecraft, so a requirement can name another."""
     extra = copy.deepcopy(scenario.spacecraft[0])
@@ -534,7 +554,10 @@ PAGES: dict[str, tuple] = {
     "general": ("editor", "23", ("general", "environment", "spacecraft", "stations", "station 0"), None,
          ("Scenario.name", "Scenario.epoch_utc", "Scenario.simulation_mode", "Scenario.spacecraft",
           "Scenario.ground_stations", "Scenario.description", "GravityConfig", "GroundStationConfig",
-          "SpaceWeatherConfig", "SimSettings")),
+          *(f"SpaceWeatherConfig.{f.name}" for f in dataclasses.fields(SpaceWeatherConfig)
+            if f.name not in _OWN_TABLE_FIELDS), "SimSettings")),
+    "general_own_table": ("editor", "23", ("environment",), _own_atmosphere_table,
+         tuple(f"SpaceWeatherConfig.{name}" for name in _OWN_TABLE_FIELDS)),
     "links": ("editor", "49", ("links",), None,
          ("Scenario.links", "LinkConfig")),
     "sequence": ("editor", "46", ("sequence",), None,

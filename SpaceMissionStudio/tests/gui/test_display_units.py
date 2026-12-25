@@ -61,6 +61,7 @@ _NO_UNIT = {
     "Processes": "a count",
     "Batch seed": "a seed",
     "Degree/order": "a count",
+    "Order": "the order of the gravity field, a count (decision GO-1)",
     "Number of revolutions": "a count",
     "Primary axis (body frame B)": "a direction [-]",
     "Secondary axis (body frame B)": "a direction [-]",

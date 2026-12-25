@@ -22,3 +22,12 @@
   as your own run bit for bit, the warning above your table, the
   constant density at two altitudes, the lifetime, Explain's words) and
   an atmosphere test in `tests/gui/test_dynamics_fields.py`.
+- `tests/gui/test_display_units.py`: the gravity field's **Order** joins
+  the number fields that have no unit, beside **Degree/order**: it is a
+  count (decision GO-1). Every other field still needs its unit.
+- `tests/gui/test_field_editability.py`: a page `general_own_table`
+  (template 23 on a table of your own) proves `atmosphere_table` and
+  `atmosphere_table_file`; the `general` page claims the other space
+  weather fields. Without a file, a scenario that picks the table
+  `user` is not valid, so no widget could pick it from another table.
+  Both fields are still proven through their widgets.
