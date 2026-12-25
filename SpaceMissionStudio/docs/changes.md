@@ -90,14 +90,16 @@ Checked with `tests/test_prince_dormand.py`, `tests/test_state_timing.py`,
 `tests/test_golden_outputs.py` (every rkf78 template recorded again) and
 the full suite.
 
-## 2026-12-20: schema version 18, more libration-point orbits (follow-up FU-LP, decisions LP-15 to LP-18)
+## 2026-12-20: schema version 18, more libration-point orbits and their station keeping (follow-up FU-LP, decisions LP-15 to LP-22)
 
 **No number changes for an existing scenario** (the golden files of
 templates 01 to 50 are byte for byte the same: the L1 and L2 halo and
 Lyapunov orbits are found as before). Schema version 18 adds the points
 L3, L4 and L5, the families `lissajous` and `short_period`, and two
 `orbit.libration_*` fields written only for a Lissajous orbit
-(`libration_y_amplitude_km`, `libration_z_phase_deg`).
+(`libration_y_amplitude_km`, `libration_z_phase_deg`). It also adds the
+spacecraft block `libration_station_keeping`, written only when set
+(decision LP-21), so a scenario without it saves as before.
 
 - The templates change only on their `schema_version` line. As at
   every schema step, that line changes each template's saved text and
@@ -106,6 +108,7 @@ L3, L4 and L5, the families `lissajous` and `short_period`, and two
 - `engine.libration.rotating_offset_m` now subtracts the point's y as
   well as its x. It is 0 for L1, L2 and L3, so no result changes.
 - Checked with `tests/test_libration_points_and_lissajous.py`,
+  `tests/test_libration_station_keeping.py`,
   `tests/test_libration.py`, `tests/test_libration_scenario.py`,
   `tests/test_scenario_hashes.py` and the full suite.
 

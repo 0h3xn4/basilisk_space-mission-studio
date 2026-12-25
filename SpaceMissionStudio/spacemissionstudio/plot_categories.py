@@ -273,6 +273,7 @@ def _orbit_element_display(name: str) -> SeriesDisplay | None:
 
 _CONTROLLER_TITLES = {
     "geo_station_keeping": "GEO Station-Keeping",
+    "libration_station_keeping": "Libration Station-Keeping",
     "station_keeping": "Station-Keeping",
     "phasing_keeping": "Phasing-Keeping",
     "constant_thrust": "Constant-Thrust",

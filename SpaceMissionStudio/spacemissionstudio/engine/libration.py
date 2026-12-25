@@ -903,6 +903,28 @@ def to_inertial(state_rot, mu: float, larger, smaller) -> tuple[np.ndarray, np.n
     return r, v
 
 
+def to_rotating(r_m, v_mps, mu: float, larger, smaller) -> np.ndarray:
+    """The inverse of :func:`to_inertial`: (r, v) [m, m/s] relative to the Earth in EME2000 to the
+    normalised rotating state (6 values) in the instantaneous pulsating rotating frame of the primaries'
+    states ``larger`` and ``smaller`` (6 values each, relative to the Earth)."""
+    larger = np.asarray(larger, dtype=float)
+    smaller = np.asarray(smaller, dtype=float)
+    c, dist, dist_rate, omega = _frame(larger, smaller)
+    bary = larger + mu * (smaller - larger)
+    rho = c.T @ (np.asarray(r_m, dtype=float) - bary[:3]) / dist
+    rho_dot = c.T @ (np.asarray(v_mps, dtype=float) - bary[3:] - dist_rate * (c @ rho)) / (dist * omega) \
+        - np.cross([0.0, 0.0, 1.0], rho)
+    return np.concatenate([rho, rho_dot])
+
+
+def frame_scales(larger, smaller) -> tuple[np.ndarray, float, float]:
+    """(the rotating axes in EME2000 as the columns of a 3 x 3 matrix, the length unit [m], the velocity unit
+    [m/s]) of the instantaneous rotating frame: a normalised velocity change ``dv`` at a fixed position is
+    ``velocity_unit * axes @ dv`` in m/s in EME2000."""
+    c, dist, _, omega = _frame(np.asarray(larger, dtype=float), np.asarray(smaller, dtype=float))
+    return c, float(dist), float(dist * omega)
+
+
 def rotating_offset_m(r_m, mu: float, point: str, larger, smaller) -> np.ndarray:
     """Positions relative to the Earth (n x 3, EME2000) [m] to positions relative to the libration point
     along the instantaneous rotating axes (x from the larger primary to the smaller, z along their orbit's

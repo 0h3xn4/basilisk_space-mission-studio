@@ -295,6 +295,8 @@ def _spacecraft_control_summary(sc) -> str:
         parts.append("station-keeping")
     if sc.geo_station_keeping is not None:
         parts.append("GEO station-keeping")
+    if sc.libration_station_keeping is not None:
+        parts.append("libration station-keeping")
     if sc.phasing_keeping is not None:
         parts.append("phasing-keeping")
     if sc.roe_formation is not None:
@@ -316,6 +318,8 @@ def _spacecraft_propellant_kg(sc) -> float:
         total += sc.station_keeping.propellant_kg
     if sc.geo_station_keeping is not None:
         total += sc.geo_station_keeping.propellant_kg
+    if sc.libration_station_keeping is not None:
+        total += sc.libration_station_keeping.propellant_kg
     if sc.constant_thrust is not None:
         total += sc.constant_thrust.propellant_kg
     if sc.fuel_tank is not None:
@@ -379,6 +383,8 @@ def _formation_section(scenario) -> ExplanationSection | None:
         badges.append(Badge("Station-keeping", "accent"))
     if any(sc.geo_station_keeping is not None for sc in scenario.spacecraft):
         badges.append(Badge("GEO station-keeping (E-W, N-S)", "accent"))
+    if any(sc.libration_station_keeping is not None for sc in scenario.spacecraft):
+        badges.append(Badge("Libration station-keeping", "accent"))
     if any(sc.phasing_keeping is not None for sc in scenario.spacecraft):
         badges.append(Badge("Phasing-keeping", "accent"))
     laws = {sc.phasing_keeping.control_law for sc in scenario.spacecraft if sc.phasing_keeping is not None}

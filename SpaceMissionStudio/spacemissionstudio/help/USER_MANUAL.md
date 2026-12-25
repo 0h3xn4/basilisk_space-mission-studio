@@ -2951,10 +2951,34 @@ the start state scales with their real distance at the epoch.
 
 These orbits are unstable. Without station keeping a spacecraft leaves
 its orbit, typically within one revolution. That is about half a year
-for the Sun-Earth points, and about two weeks for the Earth-Moon points. The app
-does not plan station keeping yet. Orbits around the Sun-Earth L4 and
-L5 are stable. Around the Earth-Moon L4 and L5, the Sun's pull moves
-the spacecraft far from the small orbit that it starts on.
+for the Sun-Earth points, and about two weeks for the Earth-Moon points.
+Orbits around the Sun-Earth L4 and L5 are stable. Around the Earth-Moon
+L4 and L5, the Sun's pull moves the spacecraft far from the small orbit
+that it starts on.
+
+**Libration station keeping** (on **Orbit control and propulsion**)
+holds an orbit around L1, L2 or L3. At each planned time it makes the
+smallest burn after which the next crossing of the x-z plane is square.
+That crossing comes at least one e-folding time ahead: the time in which
+an error grows by a factor of e. The app predicts the crossing with the
+real Earth, Moon and Sun from the ephemeris, so the burns only remove
+the error that grows. This method is the x-axis crossing control of
+Howell and Pernicka (1993).
+
+| Field | Meaning |
+|---|---|
+| Thrust, Thruster Isp | The thruster that flies each burn |
+| Propellant available | The tank; the run stops the burns when it is empty |
+| Smallest burn | A planned burn smaller than this is skipped |
+| Burn interval | Time between planned burns; **Automatic** is half the e-folding time |
+
+The run needs the Sun and the Moon in **Third bodies**. Its results add
+`<name>.libration_station_keeping.delta_v`, `.propellant_remaining` and
+`.burn_on`. Over one year, a 300,000 km Sun-Earth L2 halo used about
+4.4 m/s with hydrazine. A 15,000 km Earth-Moon L2 halo used about 14 m/s
+in 90 days; 6 m/s of it was the first burn. The prediction leaves out
+solar pressure and the Earth's oblateness, and the next burn corrects
+them.
 
 The results add `<name>.libration.position_R` and
 `<name>.libration.distance`. The first is the position from the point

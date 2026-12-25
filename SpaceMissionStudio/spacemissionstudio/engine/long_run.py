@@ -63,8 +63,8 @@ import numpy as np
 from ..config import registry
 from ..schema.command import runs_sequence
 from ..schema.epochs import parse_epoch_utc
-from ..schema.scenario import (SMALL_BODY_CENTRAL_BODIES, OrbitIC, Scenario, SimSettings, SpaceWeatherConfig,
-                               import_records, preset_records)
+from ..schema.scenario import (LIBRATION_REFERENCE_ATTRIBUTE, SMALL_BODY_CENTRAL_BODIES, OrbitIC, Scenario, SimSettings,
+                               SpaceWeatherConfig, import_records, libration_reference, preset_records)
 from . import libration_series, time_system
 from .findings import Finding
 from .results import ResultSet, TimeSeries
@@ -148,6 +148,8 @@ def _carry_state(segment: Scenario, service, result: ResultSet) -> dict[str, flo
     for sc in segment.spacecraft:
         handle = service.spacecraft_handles[sc.name]
         state = handle.sc_object.scStateOutMsg.read()
+        if sc.libration_station_keeping is not None:  # it holds the first segment's orbit (decision LP-21)
+            setattr(sc, LIBRATION_REFERENCE_ATTRIBUTE, libration_reference(sc))
         sc.orbit = OrbitIC(type="cartesian", position_km=[v / 1e3 for v in state.r_BN_N],
                            velocity_km_s=[v / 1e3 for v in state.v_BN_N])
         sc.sigma_bn_init = [float(v) for v in state.sigma_BN]
@@ -161,6 +163,8 @@ def _carry_state(segment: Scenario, service, result: ResultSet) -> dict[str, flo
             sc.station_keeping.propellant_kg = float(handle.station_keeping_controller.propellant)
         if handle.geo_station_keeping_controller is not None:
             sc.geo_station_keeping.propellant_kg = float(handle.geo_station_keeping_controller.propellant)
+        if handle.libration_station_keeping_controller is not None:
+            sc.libration_station_keeping.propellant_kg = float(handle.libration_station_keeping_controller.propellant)
         if handle.constant_thrust_controller is not None:
             sc.constant_thrust.propellant_kg = float(handle.constant_thrust_controller.propellant)
         if handle.fuel_tank_effector is not None:

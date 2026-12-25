@@ -115,7 +115,7 @@ def add_series(result: ResultSet, scenario, caches: dict | None = None) -> None:
         distance = np.linalg.norm(offset, axis=1)
         result.series[f"{sc.name}.libration.distance"] = TimeSeries(
             f"{sc.name}.libration.distance", position.time_s, ("distance",), distance.reshape(-1, 1), units="m")
-        for finding in _findings(sc.name, orbit, position.time_s, distance):
+        for finding in _findings(sc.name, orbit, position.time_s, distance, sc.libration_station_keeping):
             if finding not in result.warnings:
                 result.warnings.append(finding)
 
@@ -131,7 +131,7 @@ def describe(orbit_ic) -> str:
     return f"{libration.SYSTEM_LABELS[orbit_ic.libration_system]} {orbit_ic.libration_point} {branch}{family} orbit"
 
 
-def _findings(name: str, orbit_ic, time_s, distance) -> list:
+def _findings(name: str, orbit_ic, time_s, distance, station_keeping=None) -> list:
     periodic = libration.orbit_of(orbit_ic)
     period_days = periodic.period * periodic.time_unit_s() / 86400.0  # [day]
     which = "in-plane period" if orbit_ic.libration_family == "lissajous" else "period"
@@ -142,7 +142,9 @@ def _findings(name: str, orbit_ic, time_s, distance) -> list:
     beyond = np.nonzero(np.asarray(distance) > limit_m)[0]
     if beyond.size:
         when_days = float(np.asarray(time_s)[beyond[0]]) / 86400.0  # [day]
+        why = "there is no station keeping" if station_keeping is None else \
+            "its station keeping did not hold it (see the libration station-keeping series and the run's warnings)"
         out.append(Finding(f"{name}: left its libration-point orbit at t = {when_days:.1f} days (farther than "
-                           f"{limit_m / 1e3:,.0f} km from {orbit_ic.libration_point}); there is no station keeping",
+                           f"{limit_m / 1e3:,.0f} km from {orbit_ic.libration_point}); {why}",
                            "libration.departed", actual=f"{when_days:.1f} days", limit=f"{limit_m / 1e3:.0f} km"))
     return out

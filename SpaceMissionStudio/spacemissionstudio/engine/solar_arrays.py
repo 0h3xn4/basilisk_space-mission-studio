@@ -112,10 +112,11 @@ def arrays_mass_kg(sc_config) -> float:
 
 def hub_mass_offset_kg(sc_config) -> float:
     """What ``engine.service`` puts in ``hub.mHub`` beyond ``dry_mass_kg``:
-    the station-keeping, GEO station-keeping and constant-thrust propellant,
-    less the flexible arrays (a state effector's mass is its own)."""
+    the station-keeping, GEO and libration station-keeping and constant-thrust
+    propellant, less the flexible arrays (a state effector's mass is its own)."""
     offset = 0.0
-    for block in (sc_config.station_keeping, sc_config.geo_station_keeping, sc_config.constant_thrust):
+    for block in (sc_config.station_keeping, sc_config.geo_station_keeping, sc_config.libration_station_keeping,
+                  sc_config.constant_thrust):
         if block is not None:
             offset += block.propellant_kg
     return offset - arrays_mass_kg(sc_config)

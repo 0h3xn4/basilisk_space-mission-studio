@@ -200,6 +200,13 @@
   "width_axis_b": "[-] box only",
   "width_m": "[m]"
  },
+ "LibrationStationKeepingConfig": {
+  "isp_s": "[s]",
+  "maneuver_interval_days": "[day] time between planned burns; None: half the e-folding time of the orbit's unstable mode",
+  "min_delta_v_m_s": "[m/s] smaller planned burns are skipped",
+  "propellant_kg": "[kg] initial propellant, on top of dry_mass_kg",
+  "thrust_n": "[N]"
+ },
  "LinkConfig": {
   "data_rate_bps": "[bit/s] data rate while the link closes",
   "frequency_hz": "[Hz] carrier frequency, as transmitted",
@@ -593,6 +600,7 @@
   "fsw_mode": "One of SUPPORTED_FSW_MODES, or None for no attitude control (attitude still integrates -- see engine.service -- it just isn't commanded).",
   "fsw_params": "Mode-specific settings engine.fsw needs to build the guidance chain, e.g. {\"sigma_R0N\": [...]} for \"inertial3D\" or {\"target_ground_station\": \"dsn-goldstone\", \"pHat_B\": [0, 0, 1]} for \"locationPointing\" -- see engine/fsw.py's per-mode builder docstrings for the full set each mode reads.",
   "landmark_navigation": "camera navigation from a small body's landmarks",
+  "libration_station_keeping": "Station keeping on a libration-point orbit (LibrationStationKeepingConfig, schema 18); written only when set.",
   "model": "The spacecraft's 3D model, if one was built or imported in the model editor; see SpacecraftModelConfig.",
   "model_analyses": "The run analyses built on the model and the mounted equipment (ModelAnalysesConfig); None, as every scenario before them: none.",
   "navigation_error": "What simpleNav tells the flight software; None: the true state.",

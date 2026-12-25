@@ -86,7 +86,7 @@ from .. import __version__ as _SPACEMISSIONSTUDIO_VERSION
 from .. import constants, dependencies, output_provenance, plugins
 from ..config import models as model_registry, registry
 from ..schema.scenario import (ALBEDO_MAPS, INTEGRATOR_TOLERANCE_PARAMETERS, PLANETARY_EPHEMERIS_SPAN, SMALL_BODY_EPHEMERIS_SPAN, Scenario,
-                               import_records, preset_records)
+                               import_records, libration_reference, preset_records)
 from . import (atmosphere_tables, attitude_timeline, build_journal, data_handling, disturbance_recorder, earth_orientation, effective_config, environment_models, formation_control, frames, fsw,
                gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, integrators, kernels, landmark_navigation, libration_series, lineage, link_budget, links, long_run,
                mid_step,
@@ -309,6 +309,7 @@ def _is_two_body_only(scenario: Scenario, sc_config) -> bool:
         return False
     if (sc_config.enable_drag or sc_config.enable_srp or sc_config.station_keeping is not None
             or sc_config.geo_station_keeping is not None  # its burns were missed (audit L27)
+            or sc_config.libration_station_keeping is not None
             or sc_config.constant_thrust is not None or sc_config.phasing_keeping is not None
             or sc_config.comms_pointing is not None or sc_config.fuel_tank is not None
             or sc_config.momentum_dumping is not None):
@@ -319,7 +320,7 @@ def _is_two_body_only(scenario: Scenario, sc_config) -> bool:
 
 
 # The scenario blocks whose propellant engine.solar_arrays.hub_mass_offset_kg adds to hub.mHub.
-_PROPELLANT_BLOCKS = ("station_keeping", "geo_station_keeping", "constant_thrust")
+_PROPELLANT_BLOCKS = ("station_keeping", "geo_station_keeping", "libration_station_keeping", "constant_thrust")
 
 
 def _journal_hub(sc_object, index: int, sc_config, mass_kg: float, inertia, r_N, v_N) -> None:
@@ -988,6 +989,7 @@ class _SpacecraftHandle:
     battery_module: object | None = None  # Phase 4: the simpleBattery.SimpleBattery itself (power nodes, data handling)
     station_keeping_controller: object | None = None  # Phase 4: only set if sc_config.station_keeping was configured
     geo_station_keeping_controller: object | None = None  # only set if sc_config.geo_station_keeping is
+    libration_station_keeping_controller: object | None = None  # only with sc_config.libration_station_keeping
     eclipse_out_msg: object | None = None  # Phase 4: only set if power or station_keeping was configured
     eclipse_recorder: object | None = None  # set with eclipse_out_msg (the Events tab's eclipses)
     phasing_keeping_controller: object | None = None  # Phase 4: only set if sc_config.phasing_keeping was configured
@@ -1351,6 +1353,7 @@ class SimulationService:
         # sim_settings.record_interval_s as the Basilisk recorders above.
         for handle in self._handles.values():
             for controller in (handle.station_keeping_controller, handle.geo_station_keeping_controller,
+                               handle.libration_station_keeping_controller,
                                handle.phasing_keeping_controller, handle.roe_formation_controller,
                                handle.constant_thrust_controller,
                                handle.comms_pointing_arbitrator,
@@ -2308,6 +2311,17 @@ class SimulationService:
                 sc_config.dry_mass_kg, sc_config.geo_station_keeping, central_body_state_out_msg,
                 scenario=scenario, sc_index=sc_index,
                 links={"planet": _spice_link(body_names, gravity.central_body)},
+            )
+
+        # Station keeping on a libration-point orbit (schema.scenario.LibrationStationKeepingConfig): burns
+        # planned with the real Earth, Moon and Sun from the ephemeris (LP-19).
+        if sc_config.libration_station_keeping is not None:
+            from .libration_station_keeping import build_libration_station_keeping
+
+            handle.libration_station_keeping_controller = build_libration_station_keeping(
+                self.scSim, dyn_task_name, sc_config.name, sc_object, libration_reference(sc_config),
+                sc_config.dry_mass_kg, sc_config.libration_station_keeping, scenario.epoch_utc, scenario=scenario,
+                sc_index=sc_index,
             )
 
         # -- Phase 5: continuous constant-frame thrust
@@ -3605,13 +3619,20 @@ class SimulationService:
         result.warnings.extend(dependencies.changed_since_install(self._data_files))
         for name, handle in self._handles.items():
             for what, controller in (("station keeping", handle.station_keeping_controller),
-                                     ("GEO station keeping", handle.geo_station_keeping_controller)):
+                                     ("GEO station keeping", handle.geo_station_keeping_controller),
+                                     ("libration station keeping", handle.libration_station_keeping_controller)):
                 depleted_at_s = getattr(controller, "depletedAtS", None)
                 if depleted_at_s is not None:
                     result.warnings.append(Finding(f"{name}: {what} ran out of propellant at t = "
                                                    f"{depleted_at_s / 86400.0:.2f} days; no further burns were made",
                                                    "run.propellant_depleted",
                                                    actual=f"empty at {depleted_at_s / 86400.0:.2f} days"))
+            failures = getattr(handle.libration_station_keeping_controller, "planningFailures", [])
+            if failures:  # a planned time with no burn (LP-22)
+                first_s, reason = failures[0]
+                result.warnings.append(Finding(f"{name}: libration station keeping planned no burn {len(failures)} "
+                                               f"time(s), first at t = {first_s / 86400.0:.2f} days ({reason})",
+                                               "libration.station_keeping_unplanned", actual=f"{len(failures)}"))
         # Every note, the predicted (low-accuracy) Earth orientation too: in
         # 1.3.1 and earlier that one reached only the Explain tab, never the
         # run (audit 3.6).
@@ -3912,6 +3933,16 @@ class SimulationService:
                                    ("cumulative_delta_v",), np.asarray(geo.ewDeltaVLog), units="m/s"))
             result.add(TimeSeries(f"{name}.geo_station_keeping.north_south.delta_v", geo_t_s,
                                    ("cumulative_delta_v",), np.asarray(geo.nsDeltaVLog), units="m/s"))
+
+        if handle.libration_station_keeping_controller is not None:
+            lib = handle.libration_station_keeping_controller
+            lib_t_s = np.asarray(lib.tLog)
+            result.add(TimeSeries(f"{name}.libration_station_keeping.burn_on", lib_t_s, ("burn_on",),
+                                   np.asarray(lib.burnLog), units="-"))
+            result.add(TimeSeries(f"{name}.libration_station_keeping.propellant_remaining", lib_t_s,
+                                   ("propellant_remaining",), np.asarray(lib.propellantLog), units="kg"))
+            result.add(TimeSeries(f"{name}.libration_station_keeping.delta_v", lib_t_s, ("cumulative_delta_v",),
+                                   np.asarray(lib.deltaVLog), units="m/s"))
 
         if handle.phasing_keeping_controller is not None:
             phase_controller = handle.phasing_keeping_controller

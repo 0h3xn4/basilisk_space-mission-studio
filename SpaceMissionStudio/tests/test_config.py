@@ -61,6 +61,7 @@ _MODEL_PAGES = {"propellant_budget": "propellant-budget.md", "lifetime": "lifeti
                 "results": "reading-results.md", "dynamics": "dynamics-run-control.md",
                 "space_weather": "environment-and-data.md", "tle": "environment-and-data.md",
                 "orbit_control": "orbit-control.md", "geo_station_keeping": "orbit-control.md",
+                "libration_station_keeping": "orbit-control.md",
                 "roe_formation": "roe-formation.md", "flight_software": "flight-software-and-navigation.md",
                 "navigation": "flight-software-and-navigation.md", "checks": "pre-run-checks.md",
                 "explain": "explain.md", "monte_carlo": "monte-carlo-statistics.md",
@@ -911,6 +912,23 @@ def _geo_controller(configuration, **config):
                                        scenario=SimpleNamespace(configuration=configuration))
 
 
+def _libration_plan(configuration):
+    """Libration station keeping on a 300,000 km Sun-Earth L2 halo (e-folding
+    about 25 days, period about 180): the burn interval [s], the prediction
+    horizon [s] and the prediction's step [s] the controller plans with."""
+    from types import SimpleNamespace
+
+    from spacemissionstudio.engine import libration
+    from spacemissionstudio.engine.libration_station_keeping import LibrationStationKeepingController
+    from spacemissionstudio.schema.scenario import LibrationStationKeepingConfig
+
+    orbit = libration.periodic_orbit("sun_earth", "L2", "halo", 300000.0)
+    controller = LibrationStationKeepingController(
+        "lsk", "sun_earth", orbit, LibrationStationKeepingConfig(thrust_n=1.0, isp_s=220.0, propellant_kg=10.0),
+        500.0, "2030-01-01T00:00:00", scenario=SimpleNamespace(configuration=configuration))
+    return round(controller.intervalS, 6), round(controller.horizonS, 6), round(controller.predictor.step_s, 6)
+
+
 def _geo_north_south_burn(configuration):
     """A north-south burn planned at the node of a 0.1 deg orbit (limit
     0.05 deg): its half arc and the delta-V it needs."""
@@ -1002,6 +1020,9 @@ _CONTROL_CASES = {
     "geo_station_keeping.fit_interval_s": (300.0, _geo_fits_in_half_an_hour),
     "geo_station_keeping.drift_stop_fraction": (0.5, _geo_east_west_plan),
     "geo_station_keeping.ns_completion_fraction": (0.8, _geo_maneuver_ends),
+    "libration_station_keeping.interval_fraction": (0.3, lambda c: _libration_plan(c)[0]),
+    "libration_station_keeping.horizon_efolds": (2.0, lambda c: _libration_plan(c)[1]),
+    "libration_station_keeping.prediction_steps_per_period": (200, lambda c: _libration_plan(c)[2]),
 }
 
 

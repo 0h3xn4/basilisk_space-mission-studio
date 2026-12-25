@@ -351,6 +351,18 @@ The launcher's envelope the stowed spacecraft must fit, and its mass and centre-
 | `com_lateral_limit_m` | float / None | `None` | [m] from the envelope's axis |
 | `source` | str | `''` | where the limits come from |
 
+## LibrationStationKeepingConfig
+
+Station keeping on a libration-point orbit (``engine.libration_station_keeping``, decisions LP-19 to LP-22): every ``maneuver_interval_days`` the smallest burn that removes the unstable part of the spacecraft's error from the orbit. Needs a ``libration_point`` orbit of a collinear point (L1, L2 or L3); the triangular points' orbits are stable and need none.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `thrust_n` | float | `required` | [N] |
+| `isp_s` | float | `required` | [s] |
+| `propellant_kg` | float | `required` | [kg] initial propellant, on top of dry_mass_kg |
+| `min_delta_v_m_s` | float | `0.0` | [m/s] smaller planned burns are skipped |
+| `maneuver_interval_days` | float / None | `None` |  |
+
 ## MagneticMomentumManagementConfig
 
 Continuous reaction-wheel momentum management via this spacecraft's ``"magnetic_torque_rod"`` actuators -- Basilisk's ``mtbMomentumManagement``, a materially different strategy from :class:`MomentumDumpingConfig`'s thruster-based threshold-and-burst approach: rather than waiting for total momentum to cross a threshold and firing a discrete pulse, this continuously biases the commanded RW motor torque (sitting between ``rwMotorTorque`` and the RW hardware) so each wheel's speed is driven toward its own entry in ``wheel_speed_biases_rad_s``, using whatever magnetic torque the real geomagnetic field (Basilisk's WMM model) allows at the spacecraft's current position -- see ``examples/scenarioMtbMomentumManagement.py``, the real, shipped example this is built from.
@@ -937,6 +949,7 @@ See engine/spaceweather.py and engine/service.py. Real data only (user requireme
 | `solar_arrays` | list | `[]` | SolarArrayConfig: flexible, hinged arrays |
 | `station_keeping` | StationKeepingConfig / None | `None` |  |
 | `geo_station_keeping` | GeoStationKeepingConfig / None | `None` |  |
+| `libration_station_keeping` | LibrationStationKeepingConfig / None | `None` |  |
 | `phasing_keeping` | PhasingKeepingConfig / None | `None` |  |
 | `roe_formation` | RoeFormationConfig / None | `None` | formation in relative orbital elements |
 | `optical_navigation` | OpticalNavigationConfig / None | `None` | camera navigation from the central body's disk |

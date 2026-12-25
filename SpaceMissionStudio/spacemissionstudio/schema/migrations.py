@@ -248,7 +248,8 @@ def _migrate_17_to_18(data: dict) -> dict:
     """v17 -> v18: a libration-point orbit can be at L3, L4 or L5, and of
     the "lissajous" or "short_period" family; a Lissajous orbit has the
     new ``libration_y_amplitude_km`` and ``libration_z_phase_deg``
-    (follow-up FU-LP, decisions LP-15 to LP-17). A version 17 file holds
+    (follow-up FU-LP, decisions LP-15 to LP-17); a spacecraft can have a
+    ``libration_station_keeping`` block (LP-19 to LP-22). A version 17 file holds
     none of them, and nothing else changes: the step only sets the
     version, as the steps to 6 to 17 did. Version 18 marks the files that
     the versions before it cannot read."""

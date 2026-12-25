@@ -170,6 +170,7 @@ ORBIT_IC_TYPES = ("classical_elements", "cartesian", "tle", "libration_point")
 # system, the point, the orbit family and the halo's branch.
 LIBRATION_SYSTEMS = ("sun_earth", "earth_moon")
 LIBRATION_POINTS = ("L1", "L2", "L3", "L4", "L5")
+LIBRATION_COLLINEAR_POINTS = ("L1", "L2", "L3")
 LIBRATION_FAMILIES = ("halo", "lyapunov", "lissajous", "short_period")
 # The points each family exists at (engine.libration.FAMILY_POINTS, LP-15 to LP-17).
 LIBRATION_FAMILY_POINTS = {"halo": ("L1", "L2"), "lyapunov": ("L1", "L2", "L3"), "lissajous": ("L1", "L2"),
@@ -1101,6 +1102,45 @@ class GeoStationKeepingConfig:
         _require(self.propellant_kg >= 0, f"{where}.propellant_kg must be >= 0")
 
 
+#: The attribute a segmented run (engine.long_run) sets on a later segment's spacecraft: the libration-point orbit
+#: its station keeping holds, as the segment starts on the carried Cartesian state (decision LP-21). Never saved.
+LIBRATION_REFERENCE_ATTRIBUTE = "_libration_reference"
+
+
+def libration_reference(sc) -> OrbitIC:
+    """The libration-point orbit a spacecraft's station keeping holds: its own orbit, or in a later segment of a
+    segmented run the first segment's (:data:`LIBRATION_REFERENCE_ATTRIBUTE`)."""
+    return getattr(sc, LIBRATION_REFERENCE_ATTRIBUTE, None) or sc.orbit
+
+
+@dataclass
+class LibrationStationKeepingConfig:
+    """Station keeping on a libration-point orbit (``engine.libration_station_keeping``, decisions LP-19
+    to LP-22): every ``maneuver_interval_days`` the smallest burn that removes the unstable part of the
+    spacecraft's error from the orbit. Needs a ``libration_point`` orbit of a collinear point (L1, L2 or
+    L3); the triangular points' orbits are stable and need none.
+    """
+
+    thrust_n: float  # [N]
+    isp_s: float  # [s]
+    propellant_kg: float  # [kg] initial propellant, on top of dry_mass_kg
+    min_delta_v_m_s: float = 0.0  # [m/s] smaller planned burns are skipped
+    # [day] time between planned burns; None: half the e-folding time of the orbit's unstable mode
+    maneuver_interval_days: float | None = None
+
+    def validate(self, spacecraft_name: str) -> None:
+        where = f"{spacecraft_name}: libration_station_keeping"
+        _require(math.isfinite(self.thrust_n) and self.thrust_n > 0, f"{where}.thrust_n must be > 0")
+        _require(math.isfinite(self.isp_s) and self.isp_s > 0, f"{where}.isp_s must be > 0")
+        _require(math.isfinite(self.propellant_kg) and self.propellant_kg >= 0,
+                  f"{where}.propellant_kg must be >= 0")
+        _require(math.isfinite(self.min_delta_v_m_s) and 0.0 <= self.min_delta_v_m_s <= 100.0,
+                  f"{where}.min_delta_v_m_s must be in [0, 100] m/s")
+        _require(self.maneuver_interval_days is None or (_is_finite_number(self.maneuver_interval_days)
+                                                         and 0.01 <= self.maneuver_interval_days <= 365.0),
+                  f"{where}.maneuver_interval_days must be empty (automatic) or in [0.01, 365] days")
+
+
 SUPPORTED_THRUST_FRAMES = ("VNB", "RTN")
 
 
@@ -1756,6 +1796,8 @@ class SpacecraftConfig:
     solar_arrays: list = field(default_factory=list)  # SolarArrayConfig: flexible, hinged arrays
     station_keeping: StationKeepingConfig | None = None
     geo_station_keeping: GeoStationKeepingConfig | None = None
+    # Station keeping on a libration-point orbit (LibrationStationKeepingConfig, schema 18); written only when set.
+    libration_station_keeping: LibrationStationKeepingConfig | None = None
     phasing_keeping: PhasingKeepingConfig | None = None
     roe_formation: RoeFormationConfig | None = None  # formation in relative orbital elements
     optical_navigation: OpticalNavigationConfig | None = None  # camera navigation from the central body's disk
@@ -1992,6 +2034,19 @@ class SpacecraftConfig:
             _require(self.station_keeping is None and self.phasing_keeping is None,
                       f"{self.name}: geo_station_keeping replaces station_keeping and phasing_keeping -- "
                       "set only one of them")
+        if self.libration_station_keeping is not None:
+            self.libration_station_keeping.validate(self.name)
+            reference = libration_reference(self)
+            _require(reference.type == "libration_point",
+                      f"{self.name}: libration_station_keeping needs a libration_point orbit, not "
+                      f"{reference.type!r}")
+            _require(reference.libration_point in LIBRATION_COLLINEAR_POINTS,
+                      f"{self.name}: libration_station_keeping works on orbits around L1, L2 or L3; the orbits "
+                      f"around {reference.libration_point} are stable and need none")
+            _require(self.station_keeping is None and self.geo_station_keeping is None
+                      and self.phasing_keeping is None,
+                      f"{self.name}: libration_station_keeping replaces station_keeping, geo_station_keeping and "
+                      "phasing_keeping -- set only one of them")
         facet_names = [f.name for f in self.facets]
         _require(len(facet_names) == len(set(facet_names)),
                   f"{self.name}: facet names must be unique, got {facet_names}")
@@ -3488,6 +3543,11 @@ class Scenario:
                 _require(body in self.gravity.third_body_perturbers,
                          f"{sc.name}: a {sc.orbit.libration_system.replace('_', '-')} libration-point orbit needs "
                          f"{body!r} in gravity.third_body_perturbers")
+            if sc.libration_station_keeping is not None:  # it plans in the frame of the real Sun and Moon (LP-19)
+                for body in ("sun", "moon"):
+                    _require(body in self.gravity.third_body_perturbers,
+                             f"{sc.name}: libration_station_keeping needs {body!r} in "
+                             "gravity.third_body_perturbers (it plans burns in the real Sun's and Moon's frame)")
 
     # -- (de)serialization -------------------------------------------------
     def to_dict(self) -> dict:
@@ -3527,6 +3587,8 @@ class Scenario:
             _drop_unset_model_analyses(sc)
             _drop_unset_timeline(sc)
             _drop_unset_control_design(sc)
+            if sc.get("libration_station_keeping") is None:  # written only when set (schema 18, decision LP-21)
+                sc.pop("libration_station_keeping", None)
         return data
 
     @staticmethod
@@ -3865,6 +3927,7 @@ def _records(cls, data, where: str) -> list:
 _SPACECRAFT_RECORDS: tuple[tuple[str, type], ...] = (
     ("power", PowerConfig), ("rf_link", RFLinkConfig), ("comms_pointing", CommsPointingConfig),
     ("station_keeping", StationKeepingConfig), ("geo_station_keeping", GeoStationKeepingConfig),
+    ("libration_station_keeping", LibrationStationKeepingConfig),
     ("phasing_keeping", PhasingKeepingConfig), ("optical_navigation", OpticalNavigationConfig),
     ("landmark_navigation", LandmarkNavigationConfig), ("constant_thrust", ConstantThrustConfig),
     ("momentum_dumping", MomentumDumpingConfig),
