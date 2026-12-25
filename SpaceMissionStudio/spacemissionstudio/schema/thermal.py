@@ -884,6 +884,28 @@ class ThermalConfig:
     def node_names(self) -> list[str]:
         return [node.name for node in self.nodes]
 
+    def _validate_faces(self, where: str, context: ThermalContext, nodes: set, owner: dict) -> None:
+        """Each face entry names a part, face, node and coating that exist,
+        once (``owner``: part -> its node)."""
+        keys = []
+        for entry in self.faces:
+            entry.validate(where)
+            _require(entry.part in context.parts, f"{where}: face {entry.name!r}: part {entry.part!r} is not in "
+                                                  "the 3D model")
+            allowed = context.parts[entry.part]
+            _require(entry.face == "" or allowed is None or entry.face in allowed,
+                     f"{where}: face {entry.name!r}: {entry.face!r} is not a face of {entry.part!r}"
+                     + (f" ({_shown(allowed)})" if allowed else " (an imported mesh takes optics per part, T-03)"))
+            _require(entry.node == "" or entry.node in nodes,
+                     f"{where}: face {entry.name!r}: node {entry.node!r} is not a node of the thermal model")
+            _require(entry.node != "" or entry.part in owner,
+                     f"{where}: face {entry.name!r}: part {entry.part!r} belongs to no node; name one with 'node'")
+            _require(not entry.coating or entry.coating in context.materials,
+                     f"{where}: face {entry.name!r}: coating {entry.coating!r} is not in the library or the model")
+            keys.append(entry.name)
+        repeated = sorted({k for k in keys if keys.count(k) > 1})
+        _require(not repeated, f"{where}: faces {', '.join(repeated)} are given more than once")
+
     def validate(self, where: str, context: ThermalContext) -> None:
         """Check the section against the spacecraft: every name it uses
         exists, every reference resolves (``context``)."""
@@ -918,24 +940,7 @@ class ThermalConfig:
             _require(not node.material or node.material in context.materials,
                      f"{where}: node {node.name!r}: material {node.material!r} is not in the library or the model")
         self._validate_face_sizes(where, context)
-        keys = []
-        for entry in self.faces:
-            entry.validate(where)
-            _require(entry.part in context.parts, f"{where}: face {entry.name!r}: part {entry.part!r} is not in "
-                                                  "the 3D model")
-            allowed = context.parts[entry.part]
-            _require(entry.face == "" or allowed is None or entry.face in allowed,
-                     f"{where}: face {entry.name!r}: {entry.face!r} is not a face of {entry.part!r}"
-                     + (f" ({_shown(allowed)})" if allowed else " (an imported mesh takes optics per part, T-03)"))
-            _require(entry.node == "" or entry.node in nodes,
-                     f"{where}: face {entry.name!r}: node {entry.node!r} is not a node of the thermal model")
-            _require(entry.node != "" or entry.part in owner,
-                     f"{where}: face {entry.name!r}: part {entry.part!r} belongs to no node; name one with 'node'")
-            _require(not entry.coating or entry.coating in context.materials,
-                     f"{where}: face {entry.name!r}: coating {entry.coating!r} is not in the library or the model")
-            keys.append(entry.name)
-        repeated = sorted({k for k in keys if keys.count(k) > 1})
-        _require(not repeated, f"{where}: faces {', '.join(repeated)} are given more than once")
+        self._validate_faces(where, context, nodes, owner)
         for group, what in (("conductors", "conductor"), ("heat_pipes", "heat pipe"),
                             ("radiative_links", "radiative link")):
             for item in getattr(self, group):

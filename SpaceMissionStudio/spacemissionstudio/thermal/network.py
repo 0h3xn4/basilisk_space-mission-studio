@@ -385,18 +385,11 @@ def node_capacitance(node, parts: dict, materials, spacecraft_name: str) -> tupl
     return mass * cp, f"{mass:.4g} kg x {cp:.4g} J/(kg*K) ({where})", None
 
 
-def build(spacecraft, thermal, geometry) -> Network:
-    """The :class:`Network` of ``spacecraft`` with thermal section
-    ``thermal`` (a case's, overrides applied) on ``geometry``
-    (``thermal.geometry.build`` of its model)."""
-    model = spacecraft.model
-    materials = library.aged(list(model.materials) if model is not None else [], thermal.environment.age_years)
-    parts = {p.name: p for p in model.parts} if model is not None else {}
-    parts.update({p.name: p for p in geometry_module.array_parts(spacecraft)})
-    names = [n.name for n in thermal.nodes]
-    owner = {part: names.index(node.name) for node in thermal.nodes for part in node.parts}
+def _facet_optics(thermal, geometry, names: list, owner: dict, parts: dict, model, materials):
+    """``(facets, unassigned, missing)``: the :class:`FacetOptics` of
+    every facet in a node, the keys of the facets in none, and of those
+    without absorptance or emissivity."""
     entries = {e.name: e for e in thermal.faces}
-
     facets, unassigned, missing = [], [], []
     for index, facet in enumerate(geometry.facets):
         entry = _face_entry(entries, facet.part, facet.face, facet.group)
@@ -415,6 +408,20 @@ def build(spacecraft, thermal, geometry) -> Network:
             area *= float(entry.area_scale)
         facets.append(FacetOptics(index, node, area, float(alpha), float(eps),
                                   bool(entry.radiator) if entry is not None else False, source))
+    return facets, unassigned, missing
+
+
+def build(spacecraft, thermal, geometry) -> Network:
+    """The :class:`Network` of ``spacecraft`` with thermal section
+    ``thermal`` (a case's, overrides applied) on ``geometry``
+    (``thermal.geometry.build`` of its model)."""
+    model = spacecraft.model
+    materials = library.aged(list(model.materials) if model is not None else [], thermal.environment.age_years)
+    parts = {p.name: p for p in model.parts} if model is not None else {}
+    parts.update({p.name: p for p in geometry_module.array_parts(spacecraft)})
+    names = [n.name for n in thermal.nodes]
+    owner = {part: names.index(node.name) for node in thermal.nodes for part in node.parts}
+    facets, unassigned, missing = _facet_optics(thermal, geometry, names, owner, parts, model, materials)
     if missing:
         shown = ", ".join(missing[:8]) + (", ..." if len(missing) > 8 else "")
         raise ThermalModelError(f"{spacecraft.name}: faces without absorptance and emissivity: {shown} -- give them "

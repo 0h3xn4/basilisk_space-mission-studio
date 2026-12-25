@@ -48,3 +48,8 @@ end-of-life optics.
   import it from there. The editors add their heading tips to its
   `HEADING_TIPS`. **Why:** no import cycle (the import layers test), and
   the table needs nothing from the editor.
+- **ML-09 The model editor edits the new fields too.** Its Materials tab
+  has inputs for the conductivity and the end-of-life optics. The
+  `library` mark is set only by the library window. **Why:** every field
+  a page claims needs a widget (the field editability test), and an
+  engineer may type the values for one model.
