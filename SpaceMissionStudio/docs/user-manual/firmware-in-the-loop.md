@@ -46,6 +46,24 @@ spacecraft's wheels.
    You should see `fil_report.json`, `fil_report.html` and a CSV file
    per case there.
 
+![Software › Firmware after Run Firmware Tests: the wheel project passed its 15 cases, and the Report tab shows the summary, the verdicts and the plot of RW-02, the torque step](../images/firmware_page.png)
+
+### How long it takes
+
+Measured with the reference firmware on a 4-core Intel Xeon at 2.1 GHz
+with Linux (slice FIL-25, 2026-12-25):
+
+| Step | GCC 13 | zig 0.17.1 |
+|---|---|---|
+| The first build | 0.7 s | 38 s: zig builds its C library once |
+| A build after a change | under 1 s | 0.4 s |
+| A build that is reused | 0.2 s | 0.6 s |
+| The 15 standard bench cases | 6.8 s | 6.6 s |
+| One step of your code: median, 99th percentile | 0.13 µs, 0.34 µs | 0.08 µs, 0.39 µs |
+
+The step time is your computer's, not the device's. Your own code takes
+longer when it does more each step.
+
 ## The wheel's interface
 
 Each device step, your code gets the inputs and sets the outputs. The

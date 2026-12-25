@@ -4648,6 +4648,8 @@ simulation, and judges it with test cases.
 8. Click **Run Firmware Tests** (`Ctrl+Shift+B`).
    The **Tests** tab fills as each case ends.
 9. Read the **Report** tab, then click **Export Evidence...**.
+   The first build with zig takes about 40 s, as zig builds its C
+   library once. Later builds and the 15 standard cases take seconds.
 
 A project without cases runs the standard bench cases RW-01 to RW-11
 and the fault cases RW-13 to RW-16.

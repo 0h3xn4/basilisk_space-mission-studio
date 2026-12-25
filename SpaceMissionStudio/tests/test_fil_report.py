@@ -182,3 +182,16 @@ def test_the_plots_keep_a_one_step_spike():
     y[54_321] = 7.0
     ts, ys = fil_report._envelope(t, y)
     assert len(ts) <= 640 and ys.max() == 7.0
+
+
+def test_the_line_names_clear_the_time_label_without_dx():
+    """Each line's name has its x in full and no dx, which Qt's SVG renderer
+    ignores (slice FIL-25: the name sat on the "0 s" label in the app)."""
+    import numpy as np
+
+    t = np.linspace(0.0, 2.0, 50)
+    svg = fil_report._svg("Torque", "N*m", t, [("cmd_torque_Nm", t), ("motor_torque_Nm", -t)], [])
+    assert " dx=" not in svg
+    names = [float(x) for x in re.findall(r'<text x="([0-9.]+)"[^>]*fill="[^"]+">\w+_Nm<', svg)]
+    first_label = float(re.search(r'<text x="([0-9.]+)"[^>]*>0 s<', svg).group(1))
+    assert len(names) == 2 and names[0] >= first_label + 40 and names[1] > names[0]

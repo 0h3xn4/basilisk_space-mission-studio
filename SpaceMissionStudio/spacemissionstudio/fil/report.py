@@ -322,6 +322,9 @@ def _scale(values: list[np.ndarray]) -> tuple[float, float]:
     return lo - pad, hi + pad
 
 
+_LEGEND_X = 68  # [px] the first line's name, right of the time axis's first label
+
+
 def _svg(title: str, unit: str, t: np.ndarray, lines: list[tuple[str, np.ndarray]], limits: list[float]) -> str:
     """One plot as inline SVG: the lines, the limits dashed at +-value."""
     escape = _html.escape
@@ -354,7 +357,9 @@ def _svg(title: str, unit: str, t: np.ndarray, lines: list[tuple[str, np.ndarray
         points = " ".join(f"{x(a):.1f},{y(b):.1f}" for a, b in zip(ts[keep], ys[keep], strict=True))
         colour = _COLOURS[k % len(_COLOURS)]
         parts.append(f'<polyline fill="none" stroke="{colour}" stroke-width="1.3" points="{points}"/>')
-        parts.append(f'<text x="{_LEFT + 8 + 200 * k}" y="{_HEIGHT - 6}" dx="60" font-size="11" '
+        # The x in full, with no dx: Qt's SVG renderer (the app's plot) ignores dx, and the name then sat on
+        # the "0 s" label (slice FIL-25's screenshot).
+        parts.append(f'<text x="{_LEFT + _LEGEND_X + 200 * k}" y="{_HEIGHT - 6}" font-size="11" '
                      f'fill="{colour}">{escape(name)}</text>')
     parts.append("</svg>")
     return "".join(parts)
