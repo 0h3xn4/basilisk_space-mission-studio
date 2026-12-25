@@ -59,6 +59,7 @@ import logging.handlers
 import multiprocessing
 import os
 import queue
+import shutil
 import signal
 import threading
 from pathlib import Path
@@ -69,6 +70,9 @@ _POLL_S = 0.2  # [s] how often the waiting thread checks that the child is alive
 _LAST_RESULT_S = 2.0  # [s] how long to wait for a result after the child has exited
 _CANCEL_WAIT_S = 15.0  # [s] how long a cancelled child has to end its processes before it is terminated
 _CANCELLED_EXIT = 3  # the child's exit code when it was cancelled
+# The folder in which engine.monte_carlo.add_cases runs the cases it adds (its ADDING_FOLDER; that module
+# imports Basilisk, this one must not).
+ADDING_FOLDER = ".adding-cases"
 _JOB: list = []  # Windows: the batch child's job (kill on close), kept open until the child ends
 
 
@@ -220,6 +224,31 @@ def _child(scenario, mc_config, archive_dir: str, allow_scripts: bool, overwrite
         result_queue.put(("ok", [int(index) for index in failures]))
 
 
+def _add_child(scenario, archive_dir: str, count: int, allow_scripts: bool, log_queue, result_queue,
+               cancel_event=None, scenario_file: dict | None = None) -> None:
+    """The child process of Add cases... (backlog item MC-L2, decision
+    MC-55): ``engine.monte_carlo.add_cases``, then one ``(kind, value)``
+    result; "refused" for a batch that cannot take cases."""
+    root = logging.getLogger()
+    root.handlers[:] = [logging.handlers.QueueHandler(log_queue)]
+    root.setLevel(logging.INFO)
+    if cancel_event is not None:
+        threading.Thread(target=_stop_on, args=(cancel_event,), name="cancel", daemon=True).start()
+    try:
+        from ..engine.monte_carlo import AddCasesRefused, MonteCarloError, add_cases
+
+        failures = add_cases(scenario, archive_dir, count, allow_scripts=allow_scripts, scenario_file=scenario_file)
+    except AddCasesRefused as exc:
+        result_queue.put(("refused", str(exc)))
+    except MonteCarloError as exc:
+        result_queue.put(("error", str(exc)))
+    except (Exception, SystemExit) as exc:  # noqa: BLE001 -- report ANY failure (Basilisk's exit() too) to the GUI
+        logging.getLogger(__name__).exception("Adding Monte Carlo cases failed")
+        result_queue.put(("failed", failure_text(exc)))
+    else:
+        result_queue.put(("ok", [int(index) for index in failures]))
+
+
 def _summary_child(scenario, archive_dir: str, num_runs: int) -> None:
     """A cancelled batch's summary, from the cases it finished (in a child,
     as the batch's own: the run files are pickles, read only by the process
@@ -244,6 +273,53 @@ def _summarized_runs(archive_dir) -> int:
         return 0
 
 
+def _supervise(process, result_queue, cancel_event, should_cancel):
+    """Start ``process`` and wait for its one result: (result or None,
+    whether it was cancelled). ``should_cancel()`` is checked every 0.2 s;
+    once it is True the child is told to stop and, after
+    :data:`_CANCEL_WAIT_S`, terminated. A process the child started that
+    may still run is ended with the child's group."""
+    result = None
+    cancelled = False
+    process.start()
+    while result is None:
+        if should_cancel is not None and should_cancel() and not cancelled:
+            cancelled = True
+            cancel_event.set()
+            process.join(_CANCEL_WAIT_S)
+            if process.is_alive():
+                process.terminate()
+            break
+        try:
+            result = result_queue.get(timeout=_POLL_S)
+        except queue.Empty:
+            if not process.is_alive():
+                try:  # the result can arrive just after the child exits
+                    result = result_queue.get(timeout=_LAST_RESULT_S)
+                except queue.Empty:
+                    break
+    process.join()
+    if cancelled or result is None:  # a process the child started may still run (see the module's docstring)
+        _end_process_group(process)
+    return result, cancelled
+
+
+def _outcome(result, process):
+    """The child's result as run_batch and run_addition return or raise it."""
+    if result is None:
+        _logger.error("The Monte Carlo process ended without a result (exit code %s)", process.exitcode)
+        raise BatchProcessError(f"The Monte Carlo process ended unexpectedly (exit code {process.exitcode}); "
+                                "the terminal and the log file have its output")
+    kind, value = result
+    if kind == "ok":
+        return value
+    if kind in ("error", "refused"):
+        from ..engine.monte_carlo import MonteCarloError
+
+        raise MonteCarloError(value)
+    raise BatchProcessError(value)
+
+
 def run_batch(scenario, mc_config, archive_dir: str | Path, allow_scripts: bool = False,
               overwrite: bool = False, should_cancel=None, scenario_file: dict | None = None) -> list[int]:
     """:func:`engine.monte_carlo.run_monte_carlo` in a child process: the
@@ -252,8 +328,6 @@ def run_batch(scenario, mc_config, archive_dir: str | Path, allow_scripts: bool 
     :class:`BatchProcessError`; :class:`BatchCancelled` when
     ``should_cancel()`` turned True (checked every 0.2 s). Blocks until the
     batch ends, so call it from a worker thread."""
-    from ..engine.monte_carlo import MonteCarloError
-
     context = multiprocessing.get_context("spawn")  # a fresh interpreter: no Qt state forked into it
     log_queue = context.Queue()
     result_queue = context.Queue()
@@ -263,29 +337,8 @@ def run_batch(scenario, mc_config, archive_dir: str | Path, allow_scripts: bool 
     process = context.Process(target=_batch_main, name="spacemissionstudio-monte-carlo",
                               args=(_child, scenario, mc_config, str(archive_dir), allow_scripts, overwrite,
                                     log_queue, result_queue, cancel_event, scenario_file))
-    result = None
-    cancelled = False
     try:
-        process.start()
-        while result is None:
-            if should_cancel is not None and should_cancel() and not cancelled:
-                cancelled = True
-                cancel_event.set()
-                process.join(_CANCEL_WAIT_S)
-                if process.is_alive():
-                    process.terminate()
-                break
-            try:
-                result = result_queue.get(timeout=_POLL_S)
-            except queue.Empty:
-                if not process.is_alive():
-                    try:  # the result can arrive just after the child exits
-                        result = result_queue.get(timeout=_LAST_RESULT_S)
-                    except queue.Empty:
-                        break
-        process.join()
-        if cancelled or result is None:  # a process the child started may still run (see the module's docstring)
-            _end_process_group(process)
+        result, cancelled = _supervise(process, result_queue, cancel_event, should_cancel)
         if cancelled:
             summary = context.Process(target=_summary_child, name="spacemissionstudio-monte-carlo-summary",
                                       args=(scenario, str(archive_dir), mc_config.num_runs))
@@ -297,13 +350,35 @@ def run_batch(scenario, mc_config, archive_dir: str | Path, allow_scripts: bool 
         finished = _summarized_runs(archive_dir)
         _logger.info("Monte Carlo batch cancelled: %d case(s) finished", finished)
         raise BatchCancelled(finished)
-    if result is None:
-        _logger.error("The Monte Carlo process ended without a result (exit code %s)", process.exitcode)
-        raise BatchProcessError(f"The Monte Carlo process ended unexpectedly (exit code {process.exitcode}); "
-                                "the terminal and the log file have its output")
-    kind, value = result
-    if kind == "ok":
-        return value
-    if kind == "error":
-        raise MonteCarloError(value)
-    raise BatchProcessError(value)
+    return _outcome(result, process)
+
+
+def run_addition(scenario, archive_dir: str | Path, count: int, allow_scripts: bool = False, should_cancel=None,
+                 scenario_file: dict | None = None) -> list[int]:
+    """:func:`engine.monte_carlo.add_cases` in a child process, for the
+    same reason as :func:`run_batch` (backlog item MC-L2, decision MC-55):
+    the failed cases of the whole batch. Raises ``MonteCarloError`` (a
+    refused batch too) or :class:`BatchProcessError`;
+    :class:`BatchCancelled` (0 cases) when ``should_cancel()`` turned True:
+    the cases being added are dropped with their folder
+    (``engine.monte_carlo.ADDING_FOLDER``) and the batch stays as it was,
+    because ``add_cases`` changes the batch only after every added case
+    ran and was read. Blocks, so call it from a worker thread."""
+    context = multiprocessing.get_context("spawn")
+    log_queue = context.Queue()
+    result_queue = context.Queue()
+    cancel_event = context.Event()
+    listener = logging.handlers.QueueListener(log_queue, _ToLocalLoggers())
+    listener.start()
+    process = context.Process(target=_batch_main, name="spacemissionstudio-monte-carlo-add",
+                              args=(_add_child, scenario, str(archive_dir), int(count), allow_scripts, log_queue,
+                                    result_queue, cancel_event, scenario_file))
+    try:
+        result, cancelled = _supervise(process, result_queue, cancel_event, should_cancel)
+    finally:
+        listener.stop()
+    if cancelled:
+        shutil.rmtree(Path(archive_dir) / ADDING_FOLDER, ignore_errors=True)
+        _logger.info("Adding Monte Carlo cases cancelled: the batch in %s is unchanged", archive_dir)
+        raise BatchCancelled(0)
+    return _outcome(result, process)

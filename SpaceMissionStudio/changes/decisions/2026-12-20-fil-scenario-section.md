@@ -7,7 +7,7 @@ Slice FIL-11 of `docs/developer/firmware-in-the-loop-design.md`
   top-level field, `None` by default and then not written. Thus a
   scenario without a project saves and hashes as before, except for the
   `schema_version` line. `_migrate_16_to_17` only sets the version, as
-  the steps to 6 to 16 did. Version 17 marks the files that 2.30.0
+  the steps to 6 to 16 did. Version 17 marks the files that 2.31.0
   cannot read.
 - **FS-2 The section has its own `version` (1).** A later change of the
   section does not need a scenario schema step, as with `budgets` and

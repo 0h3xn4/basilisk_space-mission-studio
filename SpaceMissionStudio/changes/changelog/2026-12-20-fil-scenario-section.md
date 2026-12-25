@@ -8,4 +8,4 @@
   their criteria, and the last build. The
   section is written only when there is a project. Every older file
   opens, and a file without the section saves as before, except for
-  its `schema_version` line (2.30.0 and earlier do not open it).
+  its `schema_version` line (2.31.0 and earlier do not open it).

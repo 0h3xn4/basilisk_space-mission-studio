@@ -580,6 +580,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.monte_carlo_results_widget.edit_requirements_requested.connect(self._show_monte_carlo_settings)
         # Run this case (plan A3): the case runs in the run worker and opens like any run.
         self.monte_carlo_results_widget.case_requested.connect(self.on_run_monte_carlo_case)
+        # Add cases... (MC-L2): the cases run in a child process, as a batch, and the view shows them.
+        self.monte_carlo_results_widget.add_cases_requested.connect(self.on_add_monte_carlo_cases)
         self.monte_carlo_results_widget.case_changed.connect(self._refresh_run_case_command)
         self.monte_carlo_results_widget.problems_changed.connect(self._on_plan_problems_changed)
         # Added after a run whose spacecraft set model analyses, removed otherwise (as Monte Carlo).
