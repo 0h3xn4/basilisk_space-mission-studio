@@ -16,7 +16,8 @@
 #
 #
 """The standard bench cases of the reaction-wheel interface, RW-01 to
-RW-11 (design section 8.7, decisions FL-1 to FL-6).
+RW-11 (design section 8.7, decisions FL-1 to FL-6), and the fault cases
+RW-13 to RW-16 (slice FIL-42).
 
 The limits are defaults; the user changes each one. A value "from the
 scenario" is a fraction of the wheel's own limit (a ``scale`` of the
@@ -30,7 +31,7 @@ scenario with the firmware on its wheels (slice FIL-19,
 
 from __future__ import annotations
 
-from ...schema.firmware import CaseConfig, CriterionConfig, SegmentConfig
+from ...schema.firmware import BenchFault, CaseConfig, CriterionConfig, SegmentConfig
 from ..bench import WheelLimits
 
 #: The firmware's own speed limit that RW-07's overspeed flag is judged
@@ -52,7 +53,8 @@ def _speed_step_profile() -> list[SegmentConfig]:
 
 
 def standard_cases(wheel: WheelLimits) -> list[CaseConfig]:
-    """RW-01 to RW-11 with their default limits for ``wheel``."""
+    """RW-01 to RW-11, and the fault cases RW-13 to RW-16, with their
+    default limits for ``wheel``."""
     step_window = [0.9, 3.0]  # [s] from just before the step, so y_0 is the value before it
     return [
         CaseConfig("RW-01", "bench", 2.0, title="Power on and idle", profile=[_hold("cmd_mode", 0)], criteria=[
@@ -113,6 +115,36 @@ def standard_cases(wheel: WheelLimits) -> list[CaseConfig]:
             _c("step_time_p99", "", "<=", 50.0, "[us]"),
             _c("dropped_steps", "", "<=", 0.0, "[-]"),
             _c("budget_overruns", "", "<=", 0.0, "[-]", options={"scale": 1.0})]),
+        *fault_cases(),
+    ]
+
+
+#: RW-15's bias on the current sensor [A].
+CURRENT_BIAS_A = 0.05
+
+
+def fault_cases() -> list[CaseConfig]:
+    """RW-13 to RW-16: the firmware under faults on the bench (slice
+    FIL-42, decisions BF-1 to BF-6). Each checks that the firmware keeps
+    the wheel and its current within their limits, or the torque on its
+    command, while a sensor or the wheel fails."""
+    within = [_c("max_abs", "motor_current_A", "<=", 1.0, "[A]", scale="current_max"),
+              _c("max_abs", "wheel_speed_rad_s", "<=", 1.0, "[rad/s]", scale="speed_max")]
+    return [
+        CaseConfig("RW-13", "bench", 8.0, title="Encoder stuck", profile=_speed_step_profile(), criteria=within,
+                   faults=[BenchFault("encoder_stuck", start_s=3.0, end_s=6.0)]),
+        CaseConfig("RW-14", "bench", 5.0, title="Seized wheel", profile=_speed_step_profile(),
+                   criteria=[_c("max_abs", "motor_current_A", "<=", 1.0, "[A]", scale="current_max")],
+                   faults=[BenchFault("seized", start_s=2.0)]),
+        CaseConfig("RW-15", "bench", 3.0, title="Current sensor bias",
+                   profile=[_hold("cmd_mode", 1), _hold("cmd_torque_Nm", 0.5, start=1.0, scale="torque_max")],
+                   criteria=[_c("steady_state_error", "motor_torque_Nm", "<=", 2.0, "[%]", window=[0.9, 3.0],
+                                options={"percent": 1})],
+                   faults=[BenchFault("current_bias", start_s=0.0, value=CURRENT_BIAS_A)]),
+        CaseConfig("RW-16", "bench", 3.0, title="Bit flip in the torque command",
+                   profile=[_hold("cmd_mode", 1), _hold("cmd_torque_Nm", 0.1, scale="torque_max")],
+                   criteria=[_c("max_abs", "motor_current_A", "<=", 1.0, "[A]", scale="current_max")],
+                   faults=[BenchFault("bit_flip", start_s=1.5, signal="cmd_torque_Nm", bit=30)]),
     ]
 
 

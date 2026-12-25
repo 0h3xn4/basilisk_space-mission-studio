@@ -83,6 +83,14 @@ SIL_METRICS = ("rise_time", "overshoot", "settling_time", "max_abs", "min", "max
 #: at its value at the start.
 SIL_FAULT_KINDS = ("frozen", "dropped", "bias", "noise", "delay", "dropped_step", "stuck_command")
 MAX_FAULT_DELAY_STEPS = 1000  # [-]
+#: Faults of a bench case (slice FIL-42, fil.faults): the encoder off (the
+#: speed reads 0, the count stops) or stuck (both keep their value at the
+#: start), a bias on the current sensor, more friction on the wheel, a
+#: seized wheel, and one bit of an input flipped for one step.
+BENCH_FAULT_KINDS = ("encoder_off", "encoder_stuck", "current_bias", "friction", "seized", "bit_flip")
+#: The inputs a bit flip can hit: each but the time and the reserved word.
+BIT_FLIP_INPUTS = ("cmd_mode", "cmd_seq", "cmd_torque_Nm", "cmd_speed_rad_s", "speed_meas_rad_s", "encoder_count",
+                   "current_meas_A", "bus_voltage_V", "temperature_degC")
 DISPERSION_KINDS = ("normal", "uniform")
 #: Plant values a bench case can spread, beyond the motor drive's own
 #: parameters (design section 9.6).
@@ -373,6 +381,7 @@ class CaseConfig:
     runs: int = 1  # [-] runs of a dispersed case
     seed: int | None = None  # the dispersed runs' seed; None draws one at the run
     between_runs: str = "new_process"  # one of BETWEEN_RUNS (design section 9.6)
+    faults: list = field(default_factory=list)  # list[BenchFault]; bench cases (slice FIL-42)
 
     def validate(self, where: str, inputs: set[str] | None, parameters: set[str]) -> None:
         _require(isinstance(self.id, str) and _ID.fullmatch(self.id) is not None,
@@ -407,6 +416,47 @@ class CaseConfig:
                                        and 0 <= self.seed < 2 ** 32), f"{where}: seed must be 0 to 2^32 - 1")
         _require(self.between_runs in BETWEEN_RUNS,
                  f"{where}: between_runs {self.between_runs!r} must be one of {', '.join(BETWEEN_RUNS)}")
+        _require(self.kind == "bench" or not self.faults, f"{where}: faults act on the bench only")
+        for k, fault in enumerate(self.faults):
+            fault.validate(f"{where}.faults[{k}]", self.duration_s)
+
+
+@dataclass
+class BenchFault:
+    """One fault of a bench case (slice FIL-42): ``kind`` from
+    ``start_s`` to ``end_s`` (None: to the end). ``value``: the bias [A]
+    of ``current_bias`` or the friction torque [N*m] of ``friction``. A
+    ``bit_flip`` flips bit ``bit`` of ``signal`` for the one step at
+    ``start_s``."""
+
+    kind: str  # one of BENCH_FAULT_KINDS
+    start_s: float = 0.0  # [s]
+    end_s: float | None = None  # [s]
+    value: float = 0.0  # [A] or [N*m]
+    signal: str = ""  # bit_flip: one of BIT_FLIP_INPUTS
+    bit: int = 0  # bit_flip: 0 to 31 of the input's 32-bit word
+
+    def validate(self, where: str, duration_s: float) -> None:
+        _require(self.kind in BENCH_FAULT_KINDS,
+                 f"{where}: kind {self.kind!r} must be one of {', '.join(BENCH_FAULT_KINDS)}")
+        _require(_number(self.start_s) and 0.0 <= self.start_s < duration_s,
+                 f"{where}: start_s must be inside the case (0 to {duration_s:g} s)")
+        _require(self.end_s is None or (_number(self.end_s) and self.start_s < self.end_s),
+                 f"{where}: end_s must come after start_s")
+        _require(_number(self.value), f"{where}: value must be a finite number")
+        _require(self.kind != "friction" or self.value >= 0.0, f"{where}: a friction torque cannot be negative")
+        if self.kind == "bit_flip":
+            _require(self.signal in BIT_FLIP_INPUTS,
+                     f"{where}: signal {self.signal!r} must be one of {', '.join(BIT_FLIP_INPUTS)}")
+            _require(isinstance(self.bit, int) and not isinstance(self.bit, bool) and 0 <= self.bit <= 31,
+                     f"{where}: bit must be 0 to 31")
+            _require(self.end_s is None, f"{where}: a bit flip lasts one step: no end_s")
+        else:
+            _require(self.signal == "" and self.bit == 0, f"{where}: signal and bit are for a bit_flip only")
+
+    def active(self, t: float) -> bool:
+        """The fault acts at ``t`` [s]."""
+        return self.start_s <= t and (self.end_s is None or t < self.end_s)
 
 
 @dataclass
@@ -735,6 +785,7 @@ def _project(item, here: str, record, records, fields_of) -> FirmwareProject:
         case["criteria"] = records(CriterionConfig, case.pop("criteria", []), f"{where}.criteria")
         case["profile"] = records(SegmentConfig, case.pop("profile", []), f"{where}.profile")
         case["dispersions"] = records(DispersionSpec, case.pop("dispersions", []), f"{where}.dispersions")
+        case["faults"] = records(BenchFault, case.pop("faults", []), f"{where}.faults")
         cases.append(record(CaseConfig, case, where))
     item["cases"] = cases
     if item.get("last_build") is not None:
@@ -773,6 +824,8 @@ def compact(section: dict) -> dict:
             case["profile"] = [_drop_defaults(s, segment_defaults, keep=("signal", "kind")) for s in case["profile"]]
             case["dispersions"] = [_drop_defaults(d, {"std_deviation": None, "bounds": None})
                                    for d in case["dispersions"]]
+            case["faults"] = [_drop_defaults(f, {"start_s": 0.0, "end_s": None, "value": 0.0, "signal": "", "bit": 0})
+                              for f in case["faults"]]
             cases.append(_drop_defaults(case, case_defaults, keep=("id", "kind", "duration_s", "criteria")))
         project["cases"] = cases
         project = _drop_defaults(project, {"devices": [], "rate_hz": None, "plant": {}, "cases": [],

@@ -154,6 +154,8 @@ def _case(result: CaseResult) -> dict:
                       "wheel": {"inertia_kg_m2": bench.wheel.inertia_kg_m2,
                                 "speed_max_rad_s": _number(bench.wheel.speed_max_rad_s),
                                 "torque_max_Nm": _number(bench.wheel.torque_max_Nm)}})
+        if bench.faults:  # the case's faults and the steps each acted (slice FIL-42); only when it has some
+            entry["faults"] = [dict(row) for row in bench.faults]
         if _has_series(result):
             entry["series_file"] = f"cases/{case.id}.csv"
             entry["limits_applied"] = _limit_steps(bench.series, bench.wheel)
@@ -400,6 +402,17 @@ def html(report: dict, series_by_case: dict | None = None, drive_current_max_A: 
     return "\n".join(parts) + "\n"
 
 
+def fault_text(fault: dict) -> str:
+    """One fault of a case in words: "seized from 2 s to the end (300
+    steps)"; a bit flip names its input and bit."""
+    what = fault["kind"] if fault["kind"] != "bit_flip" else f"bit {fault['bit']} of {fault['signal']} flipped"
+    if fault["kind"] in ("current_bias", "friction"):
+        what += f" {fault['value']:g} {'A' if fault['kind'] == 'current_bias' else 'N*m'}"
+    until = "the end" if fault["end_s"] is None else f"{fault['end_s']:g} s"
+    when = f"at {fault['start_s']:g} s" if fault["kind"] == "bit_flip" else f"from {fault['start_s']:g} s to {until}"
+    return f"{what} {when} ({fault['steps_applied']} steps)"
+
+
 def _case_html(case: dict, series: dict | None, drive_current_max_A: float | None) -> list[str]:
     escape = _html.escape
     verdict_class = escape(case["verdict"]).replace(" ", "-")
@@ -408,6 +421,8 @@ def _case_html(case: dict, series: dict | None, drive_current_max_A: float | Non
              f"{case['steps']} steps, {case['dropped_steps']} dropped, {case['unwritten_steps']} unwritten.</p>"]
     if case["error"]:
         parts.append(f"<p>Error: {escape(case['error'])}</p>")
+    if case.get("faults"):
+        parts.append("<p>Faults: " + "; ".join(escape(fault_text(f)) for f in case["faults"]) + ".</p>")
     if series:
         parts += plots(series, case, drive_current_max_A)
     if case["program_output"]:

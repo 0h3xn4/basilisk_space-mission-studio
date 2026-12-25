@@ -4649,7 +4649,8 @@ simulation, and judges it with test cases.
    The **Tests** tab fills as each case ends.
 9. Read the **Report** tab, then click **Export Evidence...**.
 
-A project without cases runs the standard bench cases RW-01 to RW-11.
+A project without cases runs the standard bench cases RW-01 to RW-11
+and the fault cases RW-13 to RW-16.
 They put one wheel on a hub that cannot turn, and send commands from a
 profile. Case RW-12 instead flies the scenario with your firmware on the
 wheels. It passes when the pointing error at the end is at most 1.1

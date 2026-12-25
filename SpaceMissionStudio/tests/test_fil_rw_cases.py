@@ -90,13 +90,19 @@ def _run(program, case, tmp_path):
     return run_case(case, program, RW, _WHEEL, "rw1", _RATE_NS, DriveParameters(), seed=3, run_dir=tmp_path / case.id)
 
 
-def test_the_library_has_rw_01_to_rw_11(cases):
-    """The wheel library has the bench cases RW-01 to RW-11, each with criteria and a title."""
-    assert list(cases) == [f"RW-{k:02d}" for k in range(1, 12)]
+_IDS = [f"RW-{k:02d}" for k in (*range(1, 12), *range(13, 17))]
+
+
+def test_the_library_has_rw_01_to_rw_11_and_the_fault_cases(cases):
+    """The wheel library has the bench cases RW-01 to RW-11, and the fault
+    cases RW-13 to RW-16 (slice FIL-42), each with criteria and a title."""
+    assert list(cases) == _IDS
+    assert [cases[f"RW-{k}"].faults[0].kind for k in range(13, 17)] == ["encoder_stuck", "seized", "current_bias",
+                                                                         "bit_flip"]
     assert all(case.kind == "bench" and case.criteria and case.title for case in cases.values())
 
 
-@pytest.mark.parametrize("case_id", [f"RW-{k:02d}" for k in range(1, 12)])
+@pytest.mark.parametrize("case_id", _IDS)
 def test_the_reference_firmware_passes_each_case(programs, cases, case_id, tmp_path):
     """The reference firmware passes each criterion of each standard case."""
     result = _run(programs["reference"], cases[case_id], tmp_path)
@@ -135,3 +141,31 @@ def test_the_same_program_and_seed_give_the_same_series(programs, cases, tmp_pat
     for name, values in first.bench.series.items():
         if name not in timing:
             assert np.array_equal(values, again.bench.series[name], equal_nan=True), name
+
+
+def test_the_fault_cases_change_what_the_firmware_reads_and_what_the_wheel_does(programs, cases, tmp_path):
+    """Slice FIL-42 on the reference firmware: a stuck encoder keeps the
+    measured speed, a seized wheel stops, a bias shifts the measured
+    current, and a bit flip corrupts one command. The result lists each
+    fault with the steps it acted."""
+    import numpy as np
+
+    def run(case_id):
+        result = _run(programs["reference"], cases[case_id], tmp_path)
+        assert result.error is None, result.error
+        series = result.bench.series
+        return result, series, series["time_s"]
+
+    result, s, t = run("RW-13")
+    stuck = (t >= 3.0) & (t < 6.0)
+    assert np.ptp(s["speed_meas_rad_s"][stuck]) == 0.0 and np.ptp(s["encoder_count"][stuck]) == 0.0
+    assert np.ptp(s["encoder_count"][t >= 6.5]) > 0.0  # counting again after the fault
+    assert result.bench.faults[0]["steps_applied"] == int(stuck.sum())
+    _, s, t = run("RW-14")
+    assert np.max(np.abs(s["wheel_speed_rad_s"][t >= 2.1])) < 1e-9
+    _, s, t = run("RW-15")
+    assert np.mean(s["current_meas_A"][t < 0.5]) == pytest.approx(0.05, abs=0.005)  # idle: the bias, with noise
+    result, s, t = run("RW-16")
+    flipped = np.abs(s["cmd_torque_Nm"]) > 1e30
+    assert flipped.sum() == 1 and t[flipped][0] == pytest.approx(1.5)
+    assert result.bench.faults[0]["steps_applied"] == 1

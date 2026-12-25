@@ -67,6 +67,18 @@ to RW-11. They put one wheel on a hub that cannot turn. Each sends
 commands from a profile and judges the motor's current, torque and
 speed, the flags and the step time.
 
+The fault cases RW-13 to RW-16 then break something while your firmware
+runs. The encoder sticks, the wheel seizes, the current sensor reads
+high, or one bit of the torque command flips. Each checks that the
+current and the wheel speed stay within their limits, or that the
+torque still follows the command.
+
+A case of your own can have `faults` too. Each has a `kind`, `start_s`
+and an optional `end_s`. The kinds are `encoder_off`, `encoder_stuck`,
+`current_bias` (`value` in A), `friction` (`value` in N*m), `seized`
+and `bit_flip` (`signal` and `bit`, for one step). The report lists
+each fault and the steps it acted.
+
 Case RW-12 flies the scenario with your firmware on each wheel of the
 project. The scenario's flight software commands the wheels at the
 scenario's step. RW-12 passes when the pointing error at the end is at

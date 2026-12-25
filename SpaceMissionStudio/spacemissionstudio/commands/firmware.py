@@ -156,6 +156,8 @@ def _report(args: argparse.Namespace) -> int:
 
 def summary_text(report: dict) -> str:
     """A report as lines of text: the summary, then one line per criterion."""
+    from ..fil.report import fault_text
+
     summary = report["summary"]
     counts = summary["counts"]
     lines = [f"Project:   {summary['project_name']} ({summary['project_id']})",
@@ -168,6 +170,7 @@ def summary_text(report: dict) -> str:
         lines.append(f"{case['id']:<8} {case['verdict'].upper():<8} {case['title']}")
         if case["error"]:
             lines.append(f"         {case['error']}")
+        lines += [f"         fault: {fault_text(fault)}" for fault in case.get("faults", [])]
         for row in (v for v in report["verdicts"] if v["case"] == case["id"]):
             value = "-" if row["value"] is None else f"{row['value']:.6g}"
             lines.append(f"         {row['metric']}({row['signal']}) = {value} {row['comparator']} "

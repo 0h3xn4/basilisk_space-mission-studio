@@ -1,0 +1,132 @@
+#
+#  SpaceMissionStudio
+#
+#  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+#
+#  Licensed under the EUPL
+#
+#  SPDX-License-Identifier: EUPL-1.2
+#
+#  The European Union Public Licence v. 1.2 is in the files LICENSE
+#  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+#  of every package. Third-party components, each under its own licence,
+#  are listed in THIRD_PARTY_NOTICES.
+#
+#
+#
+#
+"""Faults on the wheel bench (firmware-in-the-loop slice FIL-42; design
+section 15.3): a case's ``faults`` change what the firmware reads and
+what the wheel does, each on its schedule.
+
+- ``encoder_off``: the measured speed reads 0 and the encoder count
+  stops, as Basilisk's encoder in its ``SIGNAL_OFF`` state.
+- ``encoder_stuck``: both keep the values they had when the fault began
+  (``SIGNAL_STUCK``).
+- ``current_bias``: ``value`` [A] added to the measured current.
+- ``friction``: a torque of ``value`` [N*m] against the wheel's motion,
+  never more than stops the wheel in one step. The wheel's own torque
+  limit applies to the motor's torque and the friction together.
+- ``seized``: the wheel's speed is set to 0 at each step and the motor's
+  torque does not reach it, so it stands still whatever the motor does
+  (a torque could not stop it: Basilisk holds a wheel's torque to its
+  limit).
+- ``bit_flip``: bit ``bit`` of the input ``signal`` as the firmware reads
+  it (its 32-bit integer or float) flipped for the one step at
+  ``start_s``.
+
+The motor drive and the recorded motor torque are the drive's own: a
+fault acts on the sensors and on the wheel.
+"""
+from __future__ import annotations
+
+import math
+import struct
+from collections.abc import Callable, Sequence
+
+_INTEGER_INPUTS = ("cmd_mode", "cmd_seq", "encoder_count")
+
+
+def flip_bit(name: str, value, bit: int):
+    """``value`` of the input ``name`` with ``bit`` flipped in its 32-bit
+    form: an unsigned integer, or a float (``float`` in the interface)."""
+    if name in _INTEGER_INPUTS:
+        return (int(value) ^ (1 << bit)) & 0xFFFFFFFF
+    word = struct.unpack("<I", struct.pack("<f", float(value)))[0] ^ (1 << bit)
+    return struct.unpack("<f", struct.pack("<I", word))[0]
+
+
+class BenchFaults:
+    """The faults of one bench case: :meth:`inputs` changes the firmware's
+    inputs of a step, :meth:`torque` the torque on the wheel."""
+
+    def __init__(self, faults: Sequence):
+        self.faults = list(faults)
+        self._held: dict[int, dict] = {}  # an encoder fault's values at its start, by fault index
+        self.steps_active = [0] * len(self.faults)
+
+    def __bool__(self) -> bool:
+        return bool(self.faults)
+
+    def inputs(self, t: float, values: dict, period_s: float) -> dict:
+        """The inputs of the step at ``t`` [s] with the faults that act
+        (``values`` itself without faults)."""
+        if not self.faults:
+            return values
+        out = dict(values)
+        for index, fault in enumerate(self.faults):
+            if fault.kind == "bit_flip":
+                if fault.start_s <= t < fault.start_s + period_s:
+                    out[fault.signal] = flip_bit(fault.signal, out[fault.signal], fault.bit)
+                    self.steps_active[index] += 1
+                continue
+            if not fault.active(t):
+                self._held.pop(index, None)
+                continue
+            self.steps_active[index] += fault.kind in ("encoder_off", "encoder_stuck", "current_bias")
+            if fault.kind == "current_bias":
+                out["current_meas_A"] = out["current_meas_A"] + fault.value
+            elif fault.kind in ("encoder_off", "encoder_stuck"):
+                held = self._held.setdefault(index, {"speed_meas_rad_s": out["speed_meas_rad_s"],
+                                                     "encoder_count": out["encoder_count"]})
+                out["encoder_count"] = held["encoder_count"]
+                out["speed_meas_rad_s"] = 0.0 if fault.kind == "encoder_off" else held["speed_meas_rad_s"]
+        return out
+
+    def seized(self, t: float) -> bool:
+        """A ``seized`` fault acts at ``t`` [s]: the bench holds the wheel."""
+        held = False
+        for index, fault in enumerate(self.faults):
+            if fault.kind == "seized" and fault.active(t):
+                self.steps_active[index] += 1
+                held = True
+        return held
+
+    def wheel_torque(self, t: float, motor_torque: float, speed: float, inertia: float, period_s: float,
+                     hold: Callable[[], None]) -> float:
+        """[N*m] The torque on the wheel at ``t`` [s]. A seized wheel is
+        held (``hold()`` sets its speed to 0) and gets no torque."""
+        if not self.faults:
+            return motor_torque
+        if self.seized(t):
+            hold()
+            return 0.0
+        return self.torque(t, motor_torque, speed, inertia, period_s)
+
+    def torque(self, t: float, motor_torque: float, speed: float, inertia: float, period_s: float) -> float:
+        """[N*m] The torque on the wheel at ``t`` [s]: the motor's, with
+        the friction faults that act."""
+        stopping = -inertia * speed / period_s  # [N*m] the torque that stops the wheel within the step
+        torque = motor_torque
+        for index, fault in enumerate(self.faults):
+            if fault.kind != "friction" or not fault.active(t):
+                continue
+            self.steps_active[index] += 1
+            drag = -math.copysign(fault.value, speed) if speed != 0.0 else 0.0
+            torque += max(drag, stopping) if drag < 0.0 else min(drag, stopping)
+        return torque
+
+    def rows(self) -> list[dict]:
+        """Each fault and the steps it acted, for the report."""
+        return [{"kind": f.kind, "start_s": f.start_s, "end_s": f.end_s, "value": f.value, "signal": f.signal,
+                 "bit": f.bit, "steps_applied": n} for f, n in zip(self.faults, self.steps_active, strict=True)]

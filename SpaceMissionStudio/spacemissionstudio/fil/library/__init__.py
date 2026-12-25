@@ -16,7 +16,8 @@
 #
 #
 """The standard test cases of each device interface (design section 8.7):
-``reaction_wheel`` gives RW-01 to RW-11 for the wheel bench."""
+``reaction_wheel`` gives RW-01 to RW-11 and the fault cases RW-13 to
+RW-16 for the wheel bench."""
 
 
 def standard_cases(interface, wheel) -> list:

@@ -34,6 +34,14 @@
   "name": "ground_station, body or spacecraft: its name",
   "vector_n": "inertial: [-] the direction in the inertial frame (J2000), normalised when built"
  },
+ "BenchFault": {
+  "bit": "bit_flip: 0 to 31 of the input's 32-bit word",
+  "end_s": "[s]",
+  "kind": "one of BENCH_FAULT_KINDS",
+  "signal": "bit_flip: one of BIT_FLIP_INPUTS",
+  "start_s": "[s]",
+  "value": "[A] or [N*m]"
+ },
  "BudgetBusConfig": {
   "converter_efficiency": "[-] ratio in (0, 1]"
  },
@@ -70,6 +78,7 @@
   "criteria": "list[CriterionConfig], at least one",
   "dispersions": "list[DispersionSpec]; bench cases",
   "duration_s": "[s]",
+  "faults": "list[BenchFault]; bench cases (slice FIL-42)",
   "initial_speed": "the wheel's speed at the start: [rad/s], or a fraction with the scale below",
   "initial_speed_scale": "\"\" (absolute) or \"speed_max\" (a fraction of Omega_max)",
   "kind": "one of CASE_KINDS",

@@ -44,11 +44,13 @@ import copy
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 
 import numpy as np
 
 from .device_bridge import DeviceError, DeviceLink
+from .faults import BenchFaults
 from .guard import Limits
 from .plants.wheel_drive import DriveParameters, MotorDrive, encoder_count
 
@@ -90,6 +92,7 @@ class BenchSetup:
     deadline_s: float | None = None  # [s] a later OUTPUT is a dropped step; None: no deadline
     step_timeout_s: float = 10.0  # [s] no answer at all: the run fails
     link: DeviceLink | None = None  # a started link to reuse (a second RESET; fil.monte_carlo); None: a new process
+    faults: tuple = ()  # the case's faults (schema.firmware.BenchFault, slice FIL-42; fil.faults)
 
 
 @dataclass
@@ -106,6 +109,7 @@ class BenchResult:
     unwritten_steps: int
     program_output: str = ""
     measures: list[str] = field(default_factory=list)
+    faults: list[dict] = field(default_factory=list)  # each fault and the steps it acted (fil.faults.BenchFaults.rows)
 
     @property
     def ok(self) -> bool:
@@ -165,6 +169,8 @@ def run_bench(setup: BenchSetup) -> BenchResult:
                                                    setup.limits, setup.run_dir, _timeouts(setup))
     recorder = _Recorder(steps + 1)
     drive = MotorDrive(setup.drive)
+    faults = BenchFaults(setup.faults)
+    hold = partial(_hold_wheel, hub, wheels)  # a seized wheel (slice FIL-42)
     rng = np.random.default_rng(derived_seed(int(setup.seed), f"filBench_{setup.device}_current"))
 
     class Device(sysModel.SysModel):
@@ -188,6 +194,7 @@ def run_bench(setup: BenchSetup) -> BenchResult:
                 torque_payload.motorTorque = [0.0] * 36
                 torque_msg.write(torque_payload, int(CurrentSimNanos), self.moduleID)
 
+
         def _inputs(self, time_ns: int) -> dict:
             t = time_ns * 1e-9
             wanted = dict(setup.commands(t))
@@ -203,7 +210,7 @@ def run_bench(setup: BenchSetup) -> BenchResult:
                           speed_meas_rad_s=float(sensor.rwSpeedOutMsg.read().wheelSpeeds[0]),
                           encoder_count=encoder_count(self.angle, setup.drive.encoder_counts_per_rev),
                           current_meas_A=self.current_meas)
-            return values | {"_speed": speed}
+            return faults.inputs(t, values, period_s) | {"_speed": speed}
 
         def _step(self, time_ns: int) -> None:
             values = self._inputs(time_ns)
@@ -217,7 +224,8 @@ def run_bench(setup: BenchSetup) -> BenchResult:
             done = drive.step(int(outputs["drive_mode"]), outputs["current_cmd_A"], outputs["voltage_cmd_V"], speed,
                               period_s, values["bus_voltage_V"])
             self.current_meas = drive.measured_current(float(rng.standard_normal()))
-            torque_payload.motorTorque = [done.torque_Nm] + [0.0] * 35
+            torque = faults.wheel_torque(time_ns * 1e-9, done.torque_Nm, speed, limits.inertia_kg_m2, period_s, hold)
+            torque_payload.motorTorque = [torque] + [0.0] * 35
             torque_msg.write(torque_payload, time_ns, self.moduleID)
             recorder.add(time_ns, values, speed, outputs, reply, done)
 
@@ -236,7 +244,13 @@ def run_bench(setup: BenchSetup) -> BenchResult:
     measures = list(link.guarded.measures) if link.guarded is not None else []
     if owned:
         error = _close(link, error)
-    return BenchResult(recorder.series(), error, limits, recorder.count, recorder.dropped, recorder.unwritten, output, measures)
+    return BenchResult(recorder.series(), error, limits, recorder.count, recorder.dropped, recorder.unwritten, output, measures,
+                       faults.rows())
+
+
+def _hold_wheel(hub, wheels) -> None:
+    """A seized wheel (slice FIL-42): its speed state set to 0 rad/s."""
+    hub.dynManager.getStateObject(wheels.nameOfReactionWheelOmegasState).setState([[0.0]])
 
 
 def _start(link: DeviceLink) -> str | None:

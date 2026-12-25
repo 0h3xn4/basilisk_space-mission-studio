@@ -67,6 +67,19 @@ What a body axis of an attitude timeline entry points at (``engine.attitude_time
 | `name` | str / None | `None` | ground_station, body or spacecraft: its name |
 | `vector_n` | list / None | `None` | inertial: [-] the direction in the inertial frame (J2000), normalised when built |
 
+## BenchFault
+
+One fault of a bench case (slice FIL-42): ``kind`` from ``start_s`` to ``end_s`` (None: to the end). ``value``: the bias [A] of ``current_bias`` or the friction torque [N*m] of ``friction``. A ``bit_flip`` flips bit ``bit`` of ``signal`` for the one step at ``start_s``.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `kind` | str | `required` | one of BENCH_FAULT_KINDS |
+| `start_s` | float | `0.0` | [s] |
+| `end_s` | float / None | `None` | [s] |
+| `value` | float | `0.0` | [A] or [N*m] |
+| `signal` | str | `''` | bit_flip: one of BIT_FLIP_INPUTS |
+| `bit` | int | `0` | bit_flip: 0 to 31 of the input's 32-bit word |
+
 ## BudgetBusConfig
 
 A power bus: its converter efficiency, the share of the bus load the source must deliver through the converter (absent: unknown).
@@ -147,6 +160,7 @@ One test case (design section 9.1).
 | `runs` | int | `1` | [-] runs of a dispersed case |
 | `seed` | int / None | `None` | the dispersed runs' seed; None draws one at the run |
 | `between_runs` | str | `'new_process'` | one of BETWEEN_RUNS (design section 9.6) |
+| `faults` | list | `[]` | list[BenchFault]; bench cases (slice FIL-42) |
 
 ## Command
 

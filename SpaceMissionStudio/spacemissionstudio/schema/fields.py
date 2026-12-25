@@ -122,6 +122,7 @@ LIST_ITEMS = {
     ("CaseConfig", "criteria"): "CriterionConfig",
     ("CaseConfig", "profile"): "SegmentConfig",
     ("CaseConfig", "dispersions"): "DispersionSpec",
+    ("CaseConfig", "faults"): "BenchFault",
 }
 #: A field's fixed choices: the constant of ``schema/scenario.py`` the validation checks it against.
 CHOICES = {
@@ -213,6 +214,8 @@ REFERENCES = {
     ("FirmwareProject", "spacecraft"): "spacecraft",
     ("SilSetup", "spacecraft"): "spacecraft",
     ("SilFault", "kind"): "SIL_FAULT_KINDS",
+    ("BenchFault", "kind"): "BENCH_FAULT_KINDS",
+    ("BenchFault", "signal"): "BIT_FLIP_INPUTS",
     ("SourceConfig", "c_standard"): "C_STANDARDS",
     ("SourceConfig", "warnings"): "WARNING_PROFILES",
     ("CaseConfig", "kind"): "CASE_KINDS",

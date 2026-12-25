@@ -159,7 +159,7 @@ def bench_setup(case: CaseConfig, program: Path, interface, wheel, device: str, 
     return BenchSetup(program=Path(program), interface=interface, wheel=wheel, device=device, rate_ns=int(rate_ns),
                       duration_s=case.duration_s, drive=drive, commands=profile(case, wheel_limits, drive),
                       initial_speed_rad_s=initial, wheel_index=wheel_index, seed=seed, limits=limits or Limits(),
-                      run_dir=run_dir, deadline_s=deadline)
+                      run_dir=run_dir, deadline_s=deadline, faults=tuple(case.faults))
 
 
 def wheel_limits(wheel) -> WheelLimits:
