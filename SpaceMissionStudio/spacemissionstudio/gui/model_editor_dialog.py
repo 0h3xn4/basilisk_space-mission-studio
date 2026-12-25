@@ -98,6 +98,8 @@ from .load_scenario_widget import TEMPLATES_DIR
 from .model_check_tabs import CheckTab, MassReportTab
 from .model_equipment_tabs import EquipmentTab, StowedTab
 from .model_groups_tab import GroupsTab
+from . import model_joints_tab as joints_module
+from .model_joints_tab import JointsTab
 from .model_placement import PlacementRow, place_against_dialog, point_axis_dialog
 from .model_property_tabs import BudgetLauncherTab, FacePropertiesTable, MaterialsTab, fill_material_combo
 from .model_undo import SnapshotHistory
@@ -114,7 +116,10 @@ _RECOMPUTE_DELAY_MS = 150  # [ms] after the last edit
 _IMPORT_FILTER = ("3D models (*.obj *.OBJ *.stl *.STL *.gltf *.GLTF *.glb *.GLB *.step *.STEP *.stp *.STP);;"
                   "Wavefront OBJ (*.obj *.OBJ);;STL (*.stl *.STL);;glTF (*.gltf *.GLTF *.glb *.GLB);;"
                   "STEP (*.step *.STEP *.stp *.STP)")
-_EXPORT_SUFFIXES = {"Wavefront OBJ (*.obj)": ".obj", "glTF binary (*.glb)": ".glb", "glTF (*.gltf)": ".gltf"}
+# glTF for STK (review slice S15, model3d.gltf_stk): joints as articulations, mounts as attach points.
+_STK_FILTER = "glTF for STK, with joints and attach points (*.glb *.gltf)"
+_EXPORT_SUFFIXES = {"Wavefront OBJ (*.obj)": ".obj", "glTF binary (*.glb)": ".glb", "glTF (*.gltf)": ".gltf",
+                    _STK_FILTER: ".glb"}
 _EXPORT_FILTER = ";;".join(_EXPORT_SUFFIXES)
 # A model whose last derive took longer than this, or whose mesh files are larger, is derived in a worker
 # (review ME-10): a 389 000-triangle export froze the window 3.3 s on its first derive.
@@ -143,7 +148,7 @@ _XYZ = ("x", "y", "z")
 _ROLL_PITCH_YAW = ("roll", "pitch", "yaw")
 # The bottom tabs, in order: the Spacecraft model area lists them as its pages (model_workspace).
 TAB_TITLES = ("Mass properties", "Mass report", "Measure and check", "Surfaces", "Equipment", "Stowed", "Groups",
-              "Materials", "Budget and launcher", "Use")
+              "Joints", "Materials", "Budget and launcher", "Use")
 _UNDO_TOAST_MS = 4000  # [ms] "Deleted bus. Undo: Ctrl+Z." stays this long
 _DONE_TOAST_MS = 2000  # [ms] "Undone: ..." and "Redone: ..."
 
@@ -368,6 +373,15 @@ def uses_note(simulation_mode: str | None) -> str:
     return ""
 
 
+def _shown_model(model, base_dir, cache, derived, configuration: str, preview: dict | None):
+    """The model the view draws: ``derived`` itself when deployed with no
+    Deploy preview, else the model derived in ``configuration`` with the
+    preview's joint angles (slice S13)."""
+    if configuration == "deployed" and preview is None:
+        return derived
+    return model3d.derive(model, base_dir, cache=cache, configuration=configuration, joint_angles=preview)
+
+
 class ModelEditorDialog(QDialog):
     """Edits a copy of a :class:`SpacecraftModelConfig` (see the module
     docstring). ``base_dir`` is the scenario file's folder: mesh paths are
@@ -398,7 +412,10 @@ class ModelEditorDialog(QDialog):
         self._devices = None if devices is None else SimpleNamespace(
             sensors=copy.deepcopy(list(devices.sensors)), actuators=copy.deepcopy(list(devices.actuators)),
             rf_link=copy.deepcopy(devices.rf_link), comms_pointing=copy.deepcopy(getattr(devices, "comms_pointing",
-                                                                                         None)))
+                                                                                         None)),
+            # Read only: the Joints tab takes a hinge line from one (slice S13); OK writes none back.
+            solar_arrays=copy.deepcopy(list(getattr(devices, "solar_arrays", None) or [])),
+            power=copy.deepcopy(getattr(devices, "power", None)))  # read only: the STK export's panel efficiency
         self._simulation_mode = simulation_mode
         self.setWindowTitle(f"3D model: {spacecraft_name}")
         self.resize(1280, 820)
@@ -415,6 +432,7 @@ class ModelEditorDialog(QDialog):
         self._pending_edit: tuple[str, object] = ("", None)  # (label, key) of the edit _schedule records
         self._restoring = False  # an undo or redo is being shown: its loads record nothing
         self._groups_editing = False  # the Groups tab's own edit: it keeps its tree (and the field typed in)
+        self._joint_preview: dict | None = None  # the Deploy slider's joint angles shown in the view (S13)
         self._recompute_timer = QTimer(self)
         self._recompute_timer.setSingleShot(True)
         self._recompute_timer.setInterval(_RECOMPUTE_DELAY_MS)
@@ -937,9 +955,14 @@ class ModelEditorDialog(QDialog):
         # Its stowed pose and face properties go with it.
         self._model.stowed = [pose for pose in self._model.stowed if pose.part != name]
         self._model.face_properties = [face for face in self._model.face_properties if face.part != name]
+        for joint in self._model.joints:  # and its place in the joints (a joint left with nothing goes, S13)
+            if name in joint.parts:
+                joint.parts.remove(name)
+        self._model.joints = [joint for joint in self._model.joints if joint.parts or joint.groups]
         del self._model.parts[row]
         self._drop_unused_meshes()
         self._refresh_parts_list()
+        self.joints_tab.refresh()
         if not self._model.parts:
             self._show_part_form(None)
         self.equipment_tab.refresh()
@@ -1457,6 +1480,7 @@ class ModelEditorDialog(QDialog):
         self._refresh_parts_list()
         self.equipment_tab.refresh()
         self.stowed_tab.show_part(part)
+        self.joints_tab.refresh()  # what a joint carries names the part
         self._edited(f"Rename {old} to {name}")
 
     # -- placement (review slice S5, ME-06) -------------------------------------------------------------------
@@ -1670,6 +1694,11 @@ class ModelEditorDialog(QDialog):
         self.groups_tab.changed.connect(self._on_groups_changed)
         self.groups_tab.part_clicked.connect(self.select_part)
         tabs.addTab(_scrolled(self.groups_tab), "Groups")
+        self.joints_tab = JointsTab(self._model, lambda: [part.name for part in self.selected_parts()],
+                                    lambda: list(getattr(self._devices, "solar_arrays", None) or []))
+        self.joints_tab.changed.connect(self._on_joints_changed)
+        self.joints_tab.preview_changed.connect(self._on_joint_preview)
+        tabs.addTab(_scrolled(self.joints_tab), "Joints")
         self.materials_tab = MaterialsTab(self._model)
         self.materials_tab.changed.connect(self._on_materials_changed)
         tabs.addTab(_scrolled(self.materials_tab), "Materials")
@@ -1683,7 +1712,8 @@ class ModelEditorDialog(QDialog):
         connect_while_alive(tabs.currentChanged, self._refresh_reading_tabs)  # a page deleted first (K-44)
         # Each finishes its own form (one label column each: review ME-03).
         self._tab_pages = [mass_tab, self.mass_report_tab, self.check_tab, surfaces, self.equipment_tab,
-                           self.stowed_tab, self.groups_tab, self.materials_tab, self.budget_tab, use_tab]
+                           self.stowed_tab, self.groups_tab, self.joints_tab, self.materials_tab, self.budget_tab,
+                           use_tab]
         return tabs
 
     def _on_groups_changed(self, label: str) -> None:
@@ -1696,9 +1726,29 @@ class ModelEditorDialog(QDialog):
             self._refresh_parts_list()
             self._show_part_form(self.selected_part())
             self.stowed_tab.show_part(self.selected_part())
+            self.joints_tab.refresh()  # a renamed or removed group changes what a joint carries
         finally:
             self._groups_editing = False
         self._edited(label, ("group", group.name) if label.startswith("Place group") and group else None)
+
+    def _on_joints_changed(self, label: str) -> None:
+        """A joint added, removed or edited in the Joints tab: one undo step
+        (typing in one joint's fields joins one step), the view follows."""
+        joint = self.joints_tab.current_joint()
+        if self._joint_preview is not None:  # the slider's angles were worked out from the joints as they were
+            self._joint_preview = joints_module.deployment_angles(
+                self._model, self.joints_tab.deploy_fraction())
+        self._edited(label, ("joint", joint.name) if label.startswith("Edit joint") and joint else None)
+
+    def _on_joint_preview(self, angles) -> None:
+        """The Deploy slider moved: the view shows the joints at ``angles``
+        (``{joint: deg}``), or as the model is (None). Nothing is edited."""
+        self._joint_preview = angles
+        self._recompute_timer.start()
+
+    def joint_preview(self) -> dict | None:
+        """The joint angles the Deploy slider shows in the view, or None."""
+        return self._joint_preview
 
     def _build_mass_tab(self) -> QWidget:
         tab = QWidget()
@@ -1973,6 +2023,18 @@ class ModelEditorDialog(QDialog):
             self.applies_label.setText(f"{word} writes: " + "; ".join(applied) if applied else
                                        f"{word} writes nothing for its run: the model is drawing only.")
 
+    def export_stk_gltf(self, path) -> Path:
+        """Write the model as glTF for STK (review slice S15): the joints as
+        articulations, the mounted equipment as attach points, the joints
+        that are solar arrays as solar panel groups. Returns the path."""
+        from ..model3d.gltf_stk import write_stk_gltf
+
+        devices = self._devices
+        holder = SimpleNamespace(name=self._spacecraft_name, model=self._model,
+                                 sensors=getattr(devices, "sensors", []), actuators=getattr(devices, "actuators", []),
+                                 rf_link=getattr(devices, "rf_link", None), power=getattr(devices, "power", None))
+        return write_stk_gltf(path, holder, self._base_dir)
+
     def _on_export(self) -> None:
         groups = model3d.obj_groups(self.derived)
         if not groups:
@@ -1984,8 +2046,11 @@ class ModelEditorDialog(QDialog):
             if Path(name).suffix.lower() not in (".obj", ".glb", ".gltf"):  # no extension typed: the filter's
                 name = str(Path(name).with_suffix(_EXPORT_SUFFIXES.get(chosen, ".obj")))
             try:
-                mesh_files.write_mesh(name, groups)
-            except (OSError, obj_io.ObjError) as exc:
+                if chosen == _STK_FILTER:
+                    self.export_stk_gltf(name)
+                else:
+                    mesh_files.write_mesh(name, groups)
+            except (OSError, ValueError, obj_io.ObjError) as exc:
                 report(self, f"Could not export the model to {name}: {exc}")
                 return
             export_log.record("model_obj", name)
@@ -2150,6 +2215,7 @@ class ModelEditorDialog(QDialog):
             self.equipment_tab.refresh()
             self._show_part_form(self.selected_part())
             self.stowed_tab.show_part(self.selected_part())
+            self.joints_tab.refresh()
             self._update_part_actions()
             self.materials_tab.refresh()
             self.budget_tab.load()
@@ -2185,14 +2251,13 @@ class ModelEditorDialog(QDialog):
             self.recompute_now()
             return
         model, base_dir, cache = copy.deepcopy(self._model), self._base_dir, self._cache
-        configuration = self.stowed_tab.configuration()
+        configuration, preview = self.stowed_tab.configuration(), self._shown_preview()
 
         def derive():
             start = time.perf_counter()
             derived = model3d.derive(model, base_dir, cache=cache)
-            shown = derived if configuration == "deployed" else model3d.derive(
-                model, base_dir, cache=cache, configuration=configuration)
-            return derived, shown, time.perf_counter() - start
+            return derived, _shown_model(model, base_dir, cache, derived, configuration, preview), \
+                time.perf_counter() - start
 
         self._deriver.request(derive)
         self._show_busy()
@@ -2211,11 +2276,15 @@ class ModelEditorDialog(QDialog):
         self._deriver.cancel()  # a result from the worker would be older than this one
         start = time.perf_counter()
         self.derived = model3d.derive(self._model, self._base_dir, cache=self._cache)
-        configuration = self.stowed_tab.configuration()
-        self.shown = self.derived if configuration == "deployed" else model3d.derive(
-            self._model, self._base_dir, cache=self._cache, configuration=configuration)
+        self.shown = _shown_model(self._model, self._base_dir, self._cache, self.derived,
+                                  self.stowed_tab.configuration(), self._shown_preview())
         self._last_derive_s = time.perf_counter() - start
         self._show_derived()
+
+    def _shown_preview(self) -> dict | None:
+        """The Deploy slider's joint angles while the deployed model shows (the
+        stowed one keeps its own angles), else None."""
+        return self._joint_preview if self.stowed_tab.configuration() == "deployed" else None
 
     def _show_derived(self) -> None:
         """The view, the tabs and the messages, from :attr:`derived` and :attr:`shown`."""

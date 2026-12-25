@@ -28,8 +28,9 @@ B3 and B2): their worker, their plots and their tables' rows.
   the first time it has a figure to show (an idle web view costs a
   Chromium renderer). It builds the figure again in the new theme's
   colours on a theme change.
-* :func:`ecdf_figure` and :func:`scatter_figure` make the two figures with
-  the theme's Plotly template; the axis titles carry the units. They build
+* :func:`ecdf_figure`, :func:`scatter_figure` and :func:`convergence_figure`
+  (the Requirements tab's, MC-L2) make the figures with the theme's Plotly
+  template; the axis titles carry the units. They build
   Plotly's JSON form directly (:func:`figure_json`), fast enough for the
   GUI thread with 100 000 runs (decision MC-30).
 """
@@ -248,6 +249,36 @@ def scatter_figure(x: mcs.Column, y: mcs.Column, runs, title: str, subtitle: str
              "marker": {"size": 6, "color": SERIES_COLORS[0], "opacity": 0.8},
              "hovertemplate": "Run %{customdata}: %{x:.6g}, %{y:.6g}<extra></extra>"}
     return {"data": [trace], "layout": _layout(title, subtitle, x_title, y_title)}
+
+
+def convergence_figure(points, title: str, subtitle: str, allowed: float | None = None) -> dict:
+    """A requirement's estimate k/N and its upper bound against the number
+    of cases (``engine.monte_carlo_statistics.requirement_convergence``;
+    backlog item MC-L2, decision MC-56), and the allowed probability as a
+    dashed line when the requirement has one. A point before any evaluated
+    run has neither and is left out."""
+    shown = [point for point in points if point.estimate is not None]
+    cases = np.array([point.runs for point in shown], dtype=int)
+    estimate = np.array([point.estimate for point in shown], dtype=float)
+    bound = np.array([point.upper_bound for point in shown], dtype=float)
+    kind = _trace_type(cases.size)
+    data = [
+        {"type": kind, "x": cases, "y": bound, "mode": "lines", "name": "Upper bound",
+         "line": {"shape": "hv", "width": 2, "color": SERIES_COLORS[0]},
+         "hovertemplate": "%{x} cases: upper bound %{y:.4g}<extra></extra>"},
+        {"type": kind, "x": cases, "y": estimate, "mode": "lines", "name": "Estimate k/N",
+         "line": {"shape": "hv", "width": 2, "color": SERIES_COLORS[1]},
+         "hovertemplate": "%{x} cases: estimate %{y:.4g}<extra></extra>"},
+    ]
+    if allowed is not None and cases.size:
+        data.append({"type": "scatter", "x": [int(cases[0]), int(cases[-1])], "y": [allowed, allowed],
+                     "mode": "lines", "name": "Allowed probability",
+                     "line": {"width": 1.5, "dash": "dash", "color": SERIES_COLORS[2]},
+                     "hovertemplate": "Allowed probability %{y:.4g}<extra></extra>"})
+    layout = _layout(title, subtitle, "Cases [-]", "Probability of not meeting the requirement [-]",
+                     rangemode="tozero")
+    layout["showlegend"] = True
+    return {"data": data, "layout": layout}
 
 
 # -- the plot view ------------------------------------------------------------------------------
