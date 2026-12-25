@@ -258,30 +258,34 @@ def _leo_run(integrator, step_s, days):
 
 
 @pytest.mark.requires_basilisk
-def test_dp87_and_rkf78_at_long_steps_stay_close_to_a_short_step():
+def test_the_adaptive_integrators_stay_close_to_a_short_step():
     """Two days of a perturbed LEO orbit against dp87 at a 10 s step. With
     the mid-step eclipse and density (engine.mid_step), rkf78 at 60 s, the
     step today's long runs use, is within 1 m (measured 0.16 m; 13.9 m with
     the start-of-step state, decision MSE-1), and dp87 at 300 s within 20 m
     (measured 7.3 m; it drifted further than rkf78 at 60 s without the
-    mid-step state, decision LRI-2)."""
+    mid-step state, decision LRI-2). rkf45 at 10 s is within 0.5 m
+    (measured 0.06 m; 2.2 m with the start-of-step state, decision MSE-4)."""
     days = 2.0  # [day]
     reference = _leo_run("dp87", 10.0, days)
     dp87_off = float(np.linalg.norm(_leo_run("dp87", 300.0, days) - reference, axis=1).max())  # [m]
     rkf78_off = float(np.linalg.norm(_leo_run("rkf78", 60.0, days) - reference, axis=1).max())  # [m]
+    rkf45_off = float(np.linalg.norm(_leo_run("rkf45", 10.0, days) - reference, axis=1).max())  # [m]
     assert rkf78_off < 1.0, rkf78_off
     assert dp87_off < 20.0, dp87_off
+    assert rkf45_off < 0.5, rkf45_off
 
 
 @pytest.mark.requires_basilisk
-def test_dp87_and_rkf78_build_the_mid_step_environment():
-    """dp87 and rkf78 give the eclipse model and the atmosphere the
-    mid-step state (decisions LRI-2, MSE-1); only dp87 has the exact
-    mid-step orientation. rkf45 builds as before (no mid-step state, the
+def test_the_adaptive_integrators_build_the_mid_step_environment():
+    """dp87, rkf78 and rkf45 give the eclipse model and the atmosphere the
+    mid-step state (decisions LRI-2, MSE-1, MSE-4); only dp87 has the exact
+    mid-step orientation. rk2 builds as before (no mid-step state, the
     one-step orientation), so its results do not change."""
     from spacemissionstudio.engine.service import SimulationService
 
-    for integrator, mid_step, exact in (("rkf45", False, False), ("rkf78", True, False), ("dp87", True, True)):
+    for integrator, mid_step, exact in (("rk2", False, False), ("rkf45", True, False), ("rkf78", True, False),
+                                         ("dp87", True, True)):
         scenario = _template("42")  # orbit only, drag
         scenario.gravity.third_body_perturbers = ["sun"]
         scenario.spacecraft[0].enable_srp = True

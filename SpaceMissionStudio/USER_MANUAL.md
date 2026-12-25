@@ -2449,7 +2449,12 @@ probability of a value. For a probability, use the **Statistics** tab, a
 requirement or the **Node limits** tab.
 
 The **envelope** plot of a node or a profile gives the percentiles of
-the runs at each step. These are the percentiles of the **Statistics**
+the runs at each step. An orbit batch has envelopes too. They are of
+the altitude (**altitude envelope**) and of the offsets from the mean
+of the runs (for example **along track offset envelope**). The plots of each run show at most 100 runs;
+an envelope always uses all of them.
+
+These are the percentiles of the **Statistics**
 tab: P1, P5, P50, P95 and P99 by default. P5 at a time is the value
 that 5 % of the runs were at or below then. The envelope tells what
 these runs did, not what another run will do.
@@ -2509,13 +2514,23 @@ only that the probability of failure is below 0.139. More runs make the
 bound lower. **Meets all requirements** in the **Runs** table says, for
 each run, yes, no or not evaluated.
 
+Select a requirement in the **Requirements** tab. A plot shows its
+estimate and upper bound after each case, and its allowed probability.
+
+**Add cases...** (beside **Export report...**) adds cases to an orbit batch of
+the open scenario, as `--add-cases` does. It first offers the number of
+runs that the requirements still need, if no more runs fail. **Cancel**
+stops it, and the batch stays as it was.
+
 ### Custom outcomes
 
 Under the dispersions, **Custom outcomes** lists
 outcomes of your own. Each one reduces a recorded series of a spacecraft
 (for example `rw_speeds`) to one number per run. Click **Add outcome**.
 Then set the name, the spacecraft, the series and the reduction. Set
-the column if the series has several.
+the column if the series has several. The **Series** list gives the
+series that a run records for that spacecraft; you can also type a
+name.
 
 The reductions are the
 minimum, the maximum, the mean, the final value (each of one column)
@@ -2750,8 +2765,8 @@ orbits keep the 60 s limit: the Moon moves too far in a long step.
 
 **Long runs: dp87.** For an orbit-only run of months or years, choose
 dp87 and a dynamics step of 300 s. **Problems** warns only above 600 s
-(`checks.long_step_prince_dormand_s`). With dp87 and rkf78 the app
-takes the eclipse and the air density at the middle of each step. Thus
+(`checks.long_step_prince_dormand_s`). With dp87, rkf78 and rkf45 the
+app takes the eclipse and the air density at the middle of each step. Thus
 a long step does not move the orbit in one direction.
 
 A test ran thirty days in a 700 km Sun-synchronous orbit with degree-8

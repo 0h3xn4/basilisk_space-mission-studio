@@ -4546,3 +4546,300 @@ These tests expect it; none checks less than before.
 | `gui/test_workspaces.py::test_software_holds_the_projects_and_exports_no_longer_does` | the Software area's pages are Projects, SIL runs, Control margins | Projects, SIL runs | Control margins moved to Attitude (AW-6) |
 
 New: `tests/gui/test_attitude_workspace.py`.
+
+## Workspace key tests set Qt's active window (2026-12-19)
+
+Windows CI on PR 529 failed twice at
+`qtbot.waitUntil(window.isActiveWindow)` in the attitude workspace test.
+e07d646 fixed that test the same way. Two more tests waited the same way.
+
+`activateWindow` is only a request to the window system, and another
+test worker's window can refuse it on Windows. The Power test had the
+same failure and fix (3e1d2e6). These tests now set Qt's own active
+window with `QApplication.setActiveWindow` and assert it, as
+`test_keyboard_cursor.py`, `test_model_workspace.py` and
+`test_power_workspace.py` do. The shortcut map checks that window, so
+the key press checks the same thing. No check is removed.
+
+- `test_workspace_kit.py::test_a_workspace_added_later_takes_its_place_on_the_rail_the_go_menu_and_the_palette`
+- `test_orbit_workspace.py::test_the_orbit_area_sits_after_budgets_with_ctrl_shift_2_and_its_two_pages`
+
+## Gains from bandwidth and damping (GD-1, 2026-12-19)
+
+Schema version 15 and the new design group on the spacecraft form.
+None checks less than before.
+
+- `test_libration_scenario.py::test_the_step_from_13_to_14_only_sets_the_version`:
+  the migrated version equals `CURRENT_SCHEMA_VERSION`, no longer also
+  the literal 14 (the step from 13 to 14 itself is still checked to give
+  14).
+- `test_field_editability.py`: a new page `spacecraft_gain_design`
+  (template 23's spacecraft with a design) claims
+  `SpacecraftConfig.control_design` and `ControlDesignConfig`.
+- `test_field_paths.py`: two `COUPLED` entries. A design field and the
+  design's tick change `control_params.K` and `.P` (the design works them
+  out), and with a design on, the inertia changes them too.
+- `tests/data/scenario_hashes.json`: recorded again (100 values), as at
+  every schema step: each template's `schema_version` line changed.
+- `test_display_units.py`: `_NO_UNIT` names the design's **Damping
+  ratio**, a value without a unit, with its reason.
+
+## Tests that reach the moved Equipment, Mass and Design Checks pages (MDL-1 to MDL-6, 2026-12-19)
+
+Slice M-1 moves Budgets › Equipment and Budgets › Mass to the Spacecraft
+model area (Equipment list, Mass budget) and Run › Design Checks to
+Spacecraft model › Design checks; the area opens at its new Overview.
+Every behaviour the tests check is kept; they reach the pages where they
+are now.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `gui/test_model_workspace.py` (helper `_open_area`, `test_an_editor_moves_between_its_window_and_the_pages_with_its_edits`) | the rail button showed Parts, the area's first page | the rail button, then `show_parts()` | the area opens at Overview now (MDL-4); the editor is still made when Parts shows |
+| `gui/test_model_workspace.py::test_the_area_lists_parts_and_each_tab_of_the_editor` | the list is Parts and the editor's tabs | Overview, Parts, the editor's tabs, Equipment list, Mass budget, Design checks | the pages slice M-1 adds; the editor's pages are still checked one by one |
+| `gui/test_budgets_area.py` (Equipment and Mass tests, fixture `toasts`) | `window.budgets_views.equipment_page` / `.mass_page`; the toasts of `budgets_area` | `window.model_workspace.equipment_page` / `.mass_page`; the toasts of `budgets_area` and `model_workspace` | the same page objects, in the Spacecraft model area (MDL-1) |
+| `gui/test_budgets_area.py::test_the_budgets_area_follows_results_with_its_four_pages` | tabs Equipment, Power, Mass, Pointing, Propellant | tabs Power, Pointing, Propellant | Equipment and Mass moved (MDL-1); Budgets is still checked after Results with Ctrl+5 |
+| `gui/test_budgets_area.py::test_the_go_menu_palette_and_breadcrumbs_name_each_page` | "Go to > Budgets > Equipment" and "> Mass" | "Go to > Spacecraft model > Equipment list" and "> Mass budget" | the palette names the pages where they are |
+| `gui/test_budgets_area.py::test_a_problem_shows_in_the_problems_panel_not_a_dialog`, `test_a_budget_finding_opens_the_budgets_area_of_its_spacecraft`, `test_remove_from_another_area_only_shows_the_page` | the view shown is Budgets › Equipment | the view shown is Spacecraft model › Equipment list (`equipment_list_page`, the workspace's page) | a budgets problem and Remove equipment item lead to the moved page (MDL-3) |
+| `gui/test_budgets_area.py::test_copy_as_csv_on_each_page_has_the_provenance` | the three pages of `budgets_views` | Equipment and Mass from `model_workspace`, Power from `budgets_views` | Copy as CSV (`Ctrl+Shift+C`) copies the page shown in either area (MDL-3) |
+| `gui/test_budgets_area.py::test_the_propellant_page_is_the_budget_widget_and_follows_the_spacecraft` | the header's picker picks the Equipment page's spacecraft | it picks the Power page's; `show_budgets(name)` picks Spacecraft model › Equipment list's | the equipment list has a picker of its own (MDL-1); the header's picker still picks Propellant's |
+| `gui/test_budgets_pointing.py` (2 tests) | tabs Equipment, Power, Mass, Pointing; `budgets_views.equipment_page` | tabs Power, Pointing; `model_workspace.equipment_page` | Pointing is still after the power budget; the equipment list moved |
+| `gui/test_breakout.py::test_budgets_in_its_own_window_counts_as_shown` | the detached area's Equipment page and Remove equipment item | the detached area's Power page, computed while the main window shows Scenario, and Copy as CSV acting on it | the Equipment page is no longer in the Budgets area; the rule (a detached area is shown, its commands act there) is the same |
+| `gui/test_breakout.py::test_showing_an_area_asks_no_hidden_area_its_height` | the Budgets area's Equipment page (a word-wrapped note) | the Spacecraft model area's Equipment list (the same note) | the page with the note moved; K-40 is checked the same way |
+| `gui/test_home_palette_run.py::test_the_budgets_grids_fit_their_width` | `views.setCurrentWidget(equipment_page)`, then `setCurrentWidget(power_page)` | `show_view` of each, as they are in two areas | the same grids are checked at the same size |
+| `gui/test_field_editability.py` (`BudgetsPage`, 4 pages, the power margin test) | tabs 0 (Equipment) and 3 (Pointing) of a `BudgetsViews` | `EquipmentListPage` ("equipment") and, after the Attitude area's slice A-1, `PointingBudgetPage` ("pointing") | every field claim is still proved through its widget |
+| `gui/test_primary_action.py::test_the_top_bar_run_is_the_one_accent_and_page_buttons_are_secondary` | `budgets_views.equipment_page`'s empty-state buttons | `model_workspace.equipment_page`'s | the same buttons, moved |
+| `gui/test_trace_affordance.py::test_the_budgets_area_sends_its_pages_explanations` | the Budgets area passes the Mass page's explanation on | the Budgets area passes the Power page's; the Spacecraft model area passes the Mass page's | each area still sends its pages' explanations to the Trace panel |
+| `gui/test_workspace.py::test_the_areas_and_what_they_hold` | Run's tabs with Design Checks | Run's tabs without it; the Spacecraft model area's Design checks page holds the widget | Design Checks moved (MDL-2) |
+| `gui/test_attitude_workspace.py::test_a_pointing_budget_field_leads_to_attitude_and_other_budgets_fields_to_budgets` | another budgets field opens `budgets_views.equipment_page` | it opens `model_workspace.equipment_list_page` | the same field leads to the equipment list, which moved |
+| `gui/test_attitude_workspace.py::test_the_attitude_area_is_on_the_rail_with_its_pages_and_budgets_has_no_pointing_tab` | Budgets tabs Equipment, Power, Mass, Propellant | Power, Propellant | Equipment and Mass moved (MDL-2); no Pointing tab is still checked |
+| `gui/test_attitude_workspace.py::test_the_attitude_area_is_on_the_rail_with_its_pages_and_budgets_has_no_pointing_tab` (activation) | `activateWindow()`, then wait 5 s for `isActiveWindow` (timed out on Windows CI after 40 tests in the worker) | `QApplication.setActiveWindow(window)`, as `test_keyboard_cursor.py` does | the same key presses reach the same shortcuts; only how the window becomes Qt's active window changed |
+| `gui/test_power_workspace.py::test_the_buttons_lead_to_the_power_fields_and_the_equipment_list`, `::test_power_modes_says_when_there_is_no_equipment_list` | Edit equipment list shows `budgets_views.equipment_page` (area "budgets", the Budgets picker) | it shows `model_workspace.equipment_list_page` (area "model", the page's own picker) | the same button leads to the equipment list of the same spacecraft, which moved |
+| `gui/test_budgets_area.py` (the tabs test) | tabs Equipment, Power, Mass, Propellant (Pointing gone after A-1) | tabs Power, Propellant | Equipment and Mass moved (MDL-2) |
+
+New: `tests/gui/test_model_workspace_overview.py`.
+
+## Monte Carlo cancel test: an empty run file is not a written run (2026-12-19)
+
+`test_run_worker.py::test_a_monte_carlo_batch_can_be_cancelled_keeping_the_runs_finished[2]`
+failed on Windows (develop 3c31c87, CI run 50527406624): the batch was
+cancelled, but no run was finished and no summary was written. The test
+cancels once `_written_runs` sees one complete run file. Basilisk's
+controller opens a run file, then pickles into it; until the file is
+closed, the gzip header and the data wait in the writer's buffer, so the
+file is empty. Python's gzip reads an empty file as an empty stream
+without an error, so `_written_runs` counted the empty file as complete
+and the test cancelled before any run was written. Reproduced by holding
+every run file open and empty for 1 s after it is created (a throwaway
+`sitecustomize`, not committed): cancelled with 0 runs and no summary,
+with 1 and 2 threads; with this change, 1 and 2 runs and a summary.
+
+- `_written_runs` counts a file only when its gzip stream reads back
+  completely and holds at least one byte. No app code changes.
+- `test_a_run_file_still_being_written_is_not_counted_as_written` now
+  also checks the just-opened, still empty file: it is there for
+  `finished_cases` but not written (fails with the old count). Its other
+  checks are unchanged.
+
+## Orbit workspace (workspaces review O-1, 2026-12-19)
+
+The Orbit area is on the rail from the start now (decision ORB-5). The
+tests that list the rail's areas expect it between Spacecraft model and
+Attitude;
+none checks less than before.
+
+- `test_workspace_kit.py::test_the_window_shows_the_rail_in_the_table_order_without_the_workspaces_to_come`:
+  Orbit among the workspaces already built.
+- `test_workspace_kit.py::test_a_workspace_added_later_takes_its_place_on_the_rail_the_go_menu_and_the_palette`:
+  Orbit between Spacecraft model and Attitude, so Power is three places
+  after Spacecraft model.
+- `test_budgets_area.py::test_the_budgets_area_follows_results_with_its_four_pages`
+  and `test_workspace.py::test_the_areas_and_what_they_hold`: Orbit in
+  the area list; the latter also checks the area holds the workspace.
+- `test_primary_action.py::test_every_area_shows_its_title_in_a_header_of_one_height`:
+  the header shows the area's full name (`Area.name`, "Orbit and
+  lifetime"; the label otherwise), and Orbit is among the areas.
+- `test_attitude_workspace.py::test_the_attitude_area_is_on_the_rail_with_its_pages_and_budgets_has_no_pointing_tab`:
+  Spacecraft model, Orbit, then Attitude after Budgets.
+
+## Power workspace (workspaces review P-1, 2026-12-19)
+
+The Power area joins the rail between Budgets and Thermal (decision
+WSK-3). These tests list the rail's areas and now expect Power among
+them; none checks less than before.
+
+- `test_budgets_area.py::test_the_budgets_area_follows_results_with_its_four_pages`:
+  the rail's areas with Power after Budgets.
+- `test_workspace.py::test_the_areas_and_what_they_hold`: the area labels
+  with Power, and the Power area holds `window.power_workspace`.
+- `test_workspace_kit.py::test_the_window_shows_the_rail_in_the_table_order_without_the_workspaces_to_come`:
+  Power is on the rail and in the Go menu; the Go menu check reads the
+  workspaces now on the rail.
+- `test_workspace_kit.py::test_a_workspace_added_later_takes_its_place_on_the_rail_the_go_menu_and_the_palette`:
+  adds only the Spacecraft model area (Power is on the rail already);
+  every check of the places, keys, palette and empty state stays.
+- `test_primary_action.py::test_every_area_shows_its_title_in_a_header_of_one_height`:
+  the areas seen include Power.
+
+## The spacecraft form cut by subject (2026-12-19)
+
+Each change is how the test reaches a section: the section has a new
+name (decision SF-1). No check is weakened.
+
+| Test | Before | After | Why |
+|---|---|---|---|
+| `gui/test_tree_sections.py` (all) | the sections "Orbit / mass", "Sensors / actuators", "Attitude control", "Power / propulsion / link budget", "Budget (AD10)" | Orbit, Orbit control and propulsion, Mass and drag, Attitude, Sensors and actuators, Navigation, Power, Communications; the first pending section after Orbit is Mass and drag | the new sections and build order (SF-1) |
+| `gui/test_workspace.py::test_the_areas_and_what_they_hold` tree paths | five sections of an orbit-only spacecraft | its eight sections | the new sections |
+| `gui/test_shell_reachability.py` row "Spacecraft › Budget (AD10) inputs" | the node "Budget (AD10)" | the node "Orbit control and propulsion" | the inputs' new section (the row's text is the 1.3.0 plan's) |
+| `gui/test_forms.py`, `gui/test_wide_screen.py` | "Sensors / actuators" | "Sensors and actuators" | renamed section |
+| `gui/test_typing_errors.py::_name_field` | the node ending "Orbit / mass" | the node ending " > Orbit" | renamed section (SF-3) |
+| `gui/test_scenario_tree.py` | "Attitude control" shown only in full attitude | "Attitude" | renamed section |
+| `tests/data/scenario_hashes.json` (data of `test_scenario_hashes.py`) | the hashes of templates 07, 23, 26 and 27 | recorded again (8 values) | their descriptions name the new sections (SF-10) |
+| `test_place_names.py::_OLD_NAMES` | three old dialog names | also the old section names | stale places are found (SF-6) |
+| `gui/test_attitude_workspace.py::test_open_pointing_budget_and_edit_attitude_control_go_where_they_say` | breadcrumb ends `› Attitude control` | ends `› Attitude` | the guidance mode is in the Attitude section (W0-1) |
+| `gui/test_trace_navigation.py::test_a_field_of_the_spacecraft_the_trace_is_about_gets_the_focus` | Go to `dry_mass_kg` of follower-1 | Go to `drag_area_m2`, and the box is on | follower-1's 3D model gives its dry mass, so that box is off; it was focused only because Orbit / mass was built before the 3D model section locked it |
+| `gui/test_model_editor.py::test_hand_written_products_of_inertia_survive_a_re_edit` | products label visible on the first section | shows Mass and drag first | the inertia is in Mass and drag, no longer on the first section |
+| `gui/test_power_workspace.py::test_the_buttons_lead_to_the_power_fields_and_the_equipment_list` | breadcrumb ends `› Power / propulsion / link budget` | ends `› Power` | the power system is in the Power section (W0-1) |
+
+New: `gui/test_form_subject_sections.py`;
+`test_place_names.py::test_no_template_description_names_an_old_place`.
+
+## 3D view tools and new part masses (S4-9 to S4-15, 2026-12-20)
+
+- `tests/gui/test_model_editor.py::test_adding_shapes_builds_the_model_and_the_view` and `tests/gui/test_readable_values.py::test_the_3d_model_editor_shows_mass_properties_as_tables`: new parts now start at 0 kg (decision S4-9), so both tests give the prism 80 kg and the panel 6 kg, the old default masses, before they read the same 86 kg total and inertia. What they check is unchanged.
+- New `tests/gui/test_model_editor.py::test_a_new_part_starts_without_mass_and_says_so` and `tests/gui/test_model_view_tools.py` (section, grid spacing, labels, handles, Larger view, a click on a handle in the page).
+
+## Monte Carlo "Later" items MC-L1 to MC-L3 (2026-12-20)
+
+- `tests/test_monte_carlo_results.py`: `test_result_set_has_per_run_series_and_the_spread` lists the four new `_envelope` series of an orbit batch. New `test_an_orbit_batch_has_envelopes_of_its_altitude_and_offsets` (MC-54).
+- `tests/gui/test_monte_carlo_editor.py`: new `test_a_custom_outcome_picks_its_series_from_what_the_spacecraft_records` and `test_the_scenario_editor_offers_the_series_of_its_spacecraft_to_a_custom_outcome` (MC-57). The outcome form's field is `series_combo` (was `series_edit`).
+- `tests/gui/test_monte_carlo_results_widget.py`: new `test_add_cases_asks_how_many_and_offers_what_the_requirements_need`, `test_the_requirements_tab_plots_a_requirements_estimate_and_bound_against_the_cases` and, with Basilisk, `test_the_main_window_adds_cases_to_the_batch_shown_or_says_why_not` (MC-55, MC-56).
+- `tests/gui/test_run_worker.py`: new `test_the_monte_carlo_worker_adds_cases_to_a_batch_or_leaves_it_as_it_was` (Basilisk; adds a case, then cancels an addition).
+- `tests/test_monte_carlo.py`: new `test_the_windows_check_of_added_cases_agrees_with_add_cases_and_an_added_case_runs_again`. It fails on the old code: an added case was refused by Run this case.
+
+## Orbit workspace, wave 3 (workspaces review O-2 to O-4, 2026-12-20)
+
+End of Life and the propellant budget moved to the Orbit area (decision
+ORB-6) and Edit orbit stays in the area (ORB-10). None checks less than
+before.
+
+- `test_budgets_area.py::test_the_budgets_area_follows_results_with_its_four_pages`
+  is `test_the_budgets_area_follows_results_with_its_power_page`: Budgets
+  has Power only, and Analyses › Budget opens Orbit › Delta-V and
+  propellant.
+- `test_budgets_area.py::test_the_go_menu_palette_and_breadcrumbs_name_each_page`:
+  the palette has Go to > Orbit > Delta-V and propellant, not Go to >
+  Budgets > Propellant.
+- `test_budgets_area.py::test_the_exports_page_says_where_the_propellant_budget_is_copied`
+  and `test_shell.py::test_the_breadcrumbs_say_where_the_window_is`: the
+  new place, "Orbit › Delta-V and propellant" (the breadcrumb starts
+  with the area's title, "Orbit and lifetime").
+- `test_orbit_workspace.py::test_the_overview_buttons_open_the_orbit_the_estimates_and_monte_carlo`:
+  Edit orbit shows Orbit › Orbit with the spacecraft's own form section;
+  Open lifetime and Open propellant budget stay in the Orbit area.
+- `test_orbit_workspace.py::test_the_orbit_area_sits_after_budgets_with_ctrl_shift_2_and_its_two_pages`
+  is `..._and_its_pages`: the list has the seven pages, and Results
+  has its Plots and Events nodes.
+- `test_form_grid.py`: the docstrings name Orbit › Lifetime and disposal.
+- `test_workspace.py::test_the_areas_and_what_they_hold` (Run's
+  tabs) and `test_show_view_selects_every_level`: End of Life is no
+  longer a Run tab; show_view reaches the lifetime page in the Orbit
+  area.
+- `test_attitude_workspace.py::test_the_attitude_area_is_on_the_rail_with_its_pages_and_budgets_has_no_pointing_tab`:
+  Budgets has Power only (Propellant moved to Orbit, ORB-6).
+
+## Pipeline graph test: measured in the app's look (2026-12-20)
+
+`test_pipeline_view.py::test_graph_shows_the_lane_graph_in_place_of_the_table`
+failed on the Windows runner (platforms 3/5 of PR 533, twice): a module's
+class read "MrpFeed…k · FSW" instead of "MrpFeedback · FSW". The graph
+elides that text to its box in the app's caption font (Inter). The bundled
+fonts are registered only when the theme is applied. In a worker where no
+earlier test applied it, Qt drew the text in a system font. The Windows
+runner has no Inter, and the fallback was too wide for the box.
+
+The 40 tests each failing worker ran before it (listed in the CI log)
+include none that applies the theme; develop passed with another order.
+The Windows fallback font itself could not be checked here (no Windows
+machine). On Linux, with the system's Inter hidden from fontconfig, the
+test's font resolved to DejaVu Sans without the theme and to Inter with it.
+
+- The test now takes `app_look` (the app's theme, restored afterwards), as
+  the other tests that measure text do.
+- New check in it: the class text's font resolves to the bundled UI font.
+  It fails without `app_look` when the system has no Inter. Its other
+  checks are unchanged.
+- No app code changes.
+
+## Plot views in other frames (PF-1 to PF-6, 2026-12-20)
+
+New tests only; no existing test changed. `tests/test_plot_frames.py`
+(the ECEF and RTN transforms, the fast Earth-fixed frame against ERFA's
+`c2t06a`, the CSV frame line and the plot titles) and
+`tests/gui/test_plot_frame_choice.py` (the Frame choice on the plots,
+the readout and Why this value?).
+
+## Prince-Dormand 8(7) integrator, schema 16 (LRI-1 to LRI-6, 2026-12-20)
+
+No test checks less than before.
+
+- `test_libration_scenario.py::test_the_step_from_13_to_14_only_sets_the_version`:
+  the migrated version is compared with `CURRENT_SCHEMA_VERSION`, no
+  longer also with the literal 14, as the step to 15 follows it. The
+  step 13 -> 14 is still checked to set 14 and change nothing else.
+- `tests/data/scenario_hashes.json`: recorded again (100 values), as at
+  every schema step: each template's `schema_version` line is 15.
+- `test_config.py`: `_orbit_run` takes the integrator and the step
+  (defaults as before: rkf45, 60 s); new cases for the three new
+  parameters.
+- New: `test_prince_dormand.py` (the table, the scenario rules, the
+  migration, Kepler at 600 s and 1800 s, a perturbed LEO run against a
+  short step, the mid-step environment built for dp87 only, the
+  provenance, a run over one segment).
+
+## Reproduction cancel test: the run waits at its first checkpoint for Cancel (2026-12-20)
+
+`test_cli_features_gui.py::test_cancel_stops_the_reproduction_and_keeps_nothing`
+failed whenever it ran after `tests/gui/test_shell_chrome.py` in the same
+process, and passed alone. Nothing leaked from that file broke Cancel. The
+test pressed Run › Cancel run when the progress strip said "Building",
+which the worker sends as a queued signal. Basilisk holds the interpreter
+while it runs a chunk. The first chunk (the simulation's set-up) took
+about 0.6 s, so the window handled "Building" only after it.
+
+The rest of the 0.1-day run then took about 10 ms, and Cancel landed
+before the end only when the window answered within that time. Alone, it
+answered 6 ms before the end. After `test_shell_chrome.py` (more windows
+and widgets still alive, more events to handle) it answered 60 ms after
+the end, and the run was kept. Measured with timestamps on the worker's
+steps and a native stack dump (py-spy) of the window's thread. That
+thread was waiting for the interpreter during the run.
+
+- The test now waits in the run's first progress call (on the worker
+  thread) until the window has pressed Cancel, for at most 60 s. The run
+  checks for Cancel right after each chunk's progress
+  (`SimulationService.run_live`), so it still stops at a real checkpoint
+  through the real command. Its checks are unchanged.
+- New `test_cancel_stops_the_reproduction_when_the_window_answers_late`
+  keeps the window busy for 2 s once the run's worker has started, longer
+  than the whole run. Without the wait it failed 3 of 3 times; with it,
+  it passes.
+- No app code changes.
+
+## Mid-step eclipse and density for rkf45 (MSE-4, 2026-12-20)
+
+- `tests/test_prince_dormand.py`: `test_dp87_and_rkf78_at_long_steps_stay_close_to_a_short_step` becomes `test_the_adaptive_integrators_stay_close_to_a_short_step`. It also runs rkf45 at 10 s, which must be within 0.5 m of the reference over two days (measured 0.06 m; 2.2 m before, so it fails on the old code). `test_dp87_and_rkf78_build_the_mid_step_environment` becomes `test_the_adaptive_integrators_build_the_mid_step_environment`: rkf45 now has the mid-step state, and rk2 is checked to have none.
+- `tests/test_solar_degradation.py`: `test_a_run_degrades_the_panels_by_the_model` (an rkf45 run) scales each power sample by the degradation factor half a step after it, not a full step: with rkf45 the eclipse now reads the state at mid-step (MSE-2). It fails with the full step.
+- No golden output changes: no template uses rkf45.
+
+## Mid-step eclipse and density for rkf78 (MSE-1, MSE-2, 2026-12-20)
+
+- `tests/test_prince_dormand.py`: `test_dp87_at_300_s_stays_closer_to_a_short_step_than_rkf78_at_60_s` becomes `test_dp87_and_rkf78_at_long_steps_stay_close_to_a_short_step`. rkf78 at 60 s must now be within 1 m of the 10 s reference over two days (measured 0.16 m; 13.9 m before, so it fails on the old code), and dp87 at 300 s within 20 m (7.3 m). `test_only_dp87_builds_the_mid_step_environment` becomes `test_dp87_and_rkf78_build_the_mid_step_environment`: rkf78 now has the mid-step state, and rkf45 is checked to have none.
+- `tests/test_state_timing.py`: new `test_mid_step_samples_shift_half_a_step_and_keep_the_initial_state`. The sunlight and density tests (templates 06 and 28, both rkf78) expect the last sample half a step before the last position, not a full step. Their check against the fine run is unchanged, and it passes. The sunlight run is 0.12 days instead of 0.05: at a 10 s step, one of the first orbit's penumbra edges now has no sample, and the test needs two.
+- `tests/golden/`: every rkf78 template recorded again (`scripts/update_golden_outputs.py --write`); the values that moved are in `docs/changes.md`.
+- `tests/golden_capture.py`: template 34 gets a cross-platform tolerance of 2e-4, as template 23 has. Its torque rods solve the same ill-conditioned field-rod system (Basilisk prints "no convergence in 30 svdcmp iterations"). With the new baseline, one wheel-speed sample near 0.06 rad/s differed by 2.36e-5 of its scale on Windows, beyond the default 1e-5. Linux still compares it exactly.
+- `engine/pipeline.py` `PREFIXED_DEVICES` gains `midStepState_`, so `test_every_module_of_a_template_has_an_owner_or_is_shared` finds the module's spacecraft.
+- `tests/test_build_journal.py`: the coverage child reads a model's `RNGSeed` only where the model has one; the mid-step model has none (decision MSE-3).
+
+## The ICD contents are read wherever they start (2026-12-25)
+
+- `tests/test_pdf_docs.py`: the helper `_contents` reads the contents from the page where they start. It stopped at page 7. The change record of the ICD grew by the 2.31.0 row, so its contents are now on pages 7 and 8. The checks of `test_the_contents_page_numbers_are_the_pages_of_the_headings` are the same.
