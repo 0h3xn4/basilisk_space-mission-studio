@@ -79,8 +79,8 @@ def test_the_attitude_area_is_on_the_rail_with_its_pages_and_budgets_has_no_poin
     assert "go.attitude" in [a.objectName() for a in window.menus["Go"].actions()]
     assert _titles(workspace) == ["Overview", "Pointing budget", "Control margins"]
     views = window.budgets_views
-    # Equipment and Mass moved to the Spacecraft model area (slice M-1).
-    assert [views.tabText(i) for i in range(views.count())] == ["Power", "Propellant"]
+    # Equipment and Mass moved to the Spacecraft model area (slice M-1), Propellant to Orbit (O-2, ORB-6).
+    assert [views.tabText(i) for i in range(views.count())] == ["Power"]
     assert all(command.area == "attitude" for command in window.commands if command.id.startswith("budgets.pointing."))
 
     window.resize(1400, 900)  # [px]

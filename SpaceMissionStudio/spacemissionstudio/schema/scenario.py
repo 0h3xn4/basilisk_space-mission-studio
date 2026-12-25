@@ -3408,15 +3408,7 @@ class Scenario:
         order_errors = report_before_propagate_errors(self.mission_sequence)
         _require(not order_errors, "; ".join(order_errors))
         self._validate_sequence_time()
-        if self.operations is not None:
-            _require(isinstance(self.operations, operations_schema.OperationsConfig), "operations must be an object")
-            self.operations.validate(self)
-        if self.sweep is not None:
-            _require(isinstance(self.sweep, sweep_schema.SweepConfig), "sweep must be an object")
-            self.sweep.validate(self)
-        if self.solve is not None:
-            _require(isinstance(self.solve, solve_schema.SolveConfig), "solve must be an object")
-            self.solve.validate(self)
+        self._validate_optional_sections()
         validate_links(self.links, [sc.name for sc in self.spacecraft], gs_names,
                        [body for body in self.gravity.third_body_perturbers if body != self.gravity.central_body],
                        SUPPORTED_CENTRAL_BODIES)  # each has a radius in constants (tests/test_links.py)
@@ -3489,6 +3481,15 @@ class Scenario:
                          f"{body!r} in gravity.third_body_perturbers")
 
     # -- (de)serialization -------------------------------------------------
+    def _validate_optional_sections(self) -> None:
+        """Each set optional section (operations, sweep, solve) is its config
+        record, valid against this scenario."""
+        for name, _module, config_class in _optional_sections():
+            section = getattr(self, name)
+            if section is not None:
+                _require(isinstance(section, config_class), f"{name} must be an object")
+                section.validate(self)
+
     def to_dict(self) -> dict:
         data = asdict(self)
         data["mission_sequence"] = [command_dict(command) for command in self.mission_sequence]
@@ -3513,22 +3514,9 @@ class Scenario:
         for record in data.get("imports", []):  # an import record's details: written only when set
             if not record.get("details"):
                 record.pop("details", None)
-        if data["operations"] is None:  # the same
-            del data["operations"]
-        else:
-            data["operations"] = operations_schema.compact(data["operations"])
-        if data["sweep"] is None:  # the same (schema 18, decision PS-1)
-            del data["sweep"]
-        else:
-            data["sweep"] = sweep_schema.compact(data["sweep"])
-        if data["solve"] is None:  # the same (schema 19, decision TG-1)
-            del data["solve"]
-        else:
-            data["solve"] = solve_schema.compact(data["solve"])
+        _compact_optional_sections(data)  # the same: operations, sweep (schema 18, PS-1), solve (schema 19, TG-1)
         for sc in data["spacecraft"]:  # a mass properties file's path: written only when recorded (Phase 8c)
-            _drop_unset_libration_fields(sc["orbit"])
-            if sc["orbit"].get("element_frame") == "eme2000":  # written only when set (schema 17)
-                sc["orbit"].pop("element_frame")
+            _compact_orbit(sc["orbit"])
             _compact_solar_arrays(sc)
             mass = (sc.get("model") or {}).get("mass_properties")
             if mass is not None and not mass.get("source_path"):
@@ -3634,13 +3622,7 @@ class Scenario:
         presets = _records(PresetRecord, data.pop("presets", []), "presets")
         imports = _records(ImportRecord, data.pop("imports", []), "imports")
         links = _records(LinkConfig, data.pop("links", []), "links")
-        if data.get("operations") is not None:
-            data["operations"] = operations_schema.from_dict(data["operations"], "operations", _record, _records,
-                                                             _fields_of)
-        if data.get("sweep") is not None:
-            data["sweep"] = sweep_schema.from_dict(data["sweep"], "sweep", _record, _records, _fields_of)
-        if data.get("solve") is not None:
-            data["solve"] = solve_schema.from_dict(data["solve"], "solve", _record, _records, _fields_of)
+        _optional_sections_from_dict(data)
 
         data.update(gravity=gravity, sim_settings=sim_settings, space_weather=space_weather,
                     ground_stations=ground_stations, spacecraft=spacecraft, monte_carlo=monte_carlo,
@@ -3704,6 +3686,43 @@ def _items(data, where: str) -> list:
 def _compact(record: dict) -> dict:
     """``record`` without its None values (the analyses' optional fields)."""
     return {key: value for key, value in record.items() if value is not None}
+
+
+def _optional_sections() -> tuple:
+    """The scenario's optional sections, each ``(name, schema module, its
+    config class)``: None (the default) is left out of a saved file, so a
+    scenario without one saves, and hashes, as before."""
+    return (("operations", operations_schema, operations_schema.OperationsConfig),
+            ("sweep", sweep_schema, sweep_schema.SweepConfig),
+            ("solve", solve_schema, solve_schema.SolveConfig))
+
+
+def _optional_sections_from_dict(data: dict) -> None:
+    """Read each optional section that ``data`` sets into its config record,
+    in place."""
+    for name, module, _config_class in _optional_sections():
+        if data.get(name) is not None:
+            data[name] = module.from_dict(data[name], name, _record, _records, _fields_of)
+
+
+def _compact_optional_sections(data: dict) -> None:
+    """Leave each unset optional section out of ``data``, and write each set
+    one in its compact form."""
+    for name, module, _config_class in _optional_sections():
+        if data[name] is None:
+            del data[name]
+        else:
+            data[name] = module.compact(data[name])
+
+
+def _compact_orbit(orbit: dict) -> None:
+    """Leave out of a saved orbit what it does not set: the ``libration_*``
+    fields of any other orbit, and ``element_frame`` when it is the default
+    "eme2000" (schema 17, audit SIM-07). An orbit without them saves, and
+    hashes, as before."""
+    _drop_unset_libration_fields(orbit)
+    if orbit.get("element_frame") == "eme2000":
+        orbit.pop("element_frame")
 
 
 def _drop_unset_libration_fields(orbit: dict) -> None:

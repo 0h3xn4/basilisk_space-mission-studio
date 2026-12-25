@@ -798,8 +798,8 @@ def _recording_warnings(scenario) -> list[str]:
 # as E3, 2026-12-12): rk2 was 130 km off at 10 s, 1.05 km at 1 s, 10 m at
 # 0.1 s and 0.9 m at 0.03 s (checks.long_step_rk2_s); euler was 16 000 km
 # off at 10 s and 8 900 km at 0.1 s, so no step this app allows makes it
-# accurate for an orbit. The run's energy check (dynamics.conservation_tolerance,
-# 1 %) catches euler but not rk2.
+# accurate for an orbit. The run's energy check for these two
+# (dynamics.conservation_tolerance_fixed_step, 1 %) catches euler but not rk2.
 
 
 def integrator_warnings(sim_settings, scenario=None) -> list[str]:
@@ -828,7 +828,7 @@ def _step_warnings(scenario) -> list[str]:
     step_s = scenario.sim_settings.dynamics_task_rate_s  # [s]
     if scenario.sim_settings.integrator == "dp87":
         long_step_s = rule("long_step_prince_dormand_s", scenario)  # [s]
-        measured = "thirty days in a 700 km orbit were 479 m off at 300 s, 1.4 km at 600 s and 11 km at 900 s"
+        measured = "thirty days in a 700 km orbit were 380 m off at 300 s, 1.4 km at 600 s and 14.5 km at 900 s"
         if _all_sun_earth_libration(scenario) and rule("long_step_libration_s", scenario) > long_step_s:
             long_step_s = rule("long_step_libration_s", scenario)  # [s]
             measured = "on a Sun-Earth L2 halo ten days were 14 m off at 600 s and 7 km at 3600 s"

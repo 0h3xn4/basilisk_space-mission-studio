@@ -118,9 +118,9 @@ _INTEGRATORS = {
 # The integrators whose once-per-step environment (eclipse, atmosphere
 # density, wind) reads the spacecraft state at mid-step, not at the start of
 # the step (engine.mid_step): dp87 since it was added (decision LRI-2),
-# rkf78 since Burki's yes of 2026-12-20 (decision MSE-1). The others keep the
-# start-of-step state, so their results do not move.
-MID_STEP_INTEGRATORS = (integrators.NAME, "rkf78")
+# rkf78 since Burki's yes of 2026-12-20 (decision MSE-1), rkf45 since the
+# same day (decision MSE-4). euler and rk2 keep the start-of-step state.
+MID_STEP_INTEGRATORS = (integrators.NAME, "rkf78", "rkf45")
 
 # Error tolerances of the adaptive integrators (rkf45, rkf78). Basilisk's
 # defaults (relative 1e-4, absolute 1e-8) let a long dynamics step pass in
@@ -273,6 +273,20 @@ def _unit_vector(values) -> list[float]:
     """``values`` normalized (schema validation guarantees non-zero and finite)."""
     vector = np.asarray(values, dtype=float)
     return list(vector / np.linalg.norm(vector))
+
+
+# The integrators that take one fixed step per dynamics step (schema.scenario.SUPPORTED_INTEGRATORS):
+# their two-body runs keep the 1 % blow-up check (decision DEC-11445).
+FIXED_STEP_INTEGRATORS = ("euler", "rk2")
+
+
+def conservation_tolerance(scenario: Scenario) -> float:
+    """The energy and momentum drift [-] at which a two-body run of
+    ``scenario`` warns: ``dynamics.conservation_tolerance`` (1e-6) for the
+    adaptive integrators, ``dynamics.conservation_tolerance_fixed_step``
+    (1 %) for euler and rk2 (decision DEC-11445)."""
+    fixed = scenario.sim_settings.integrator in FIXED_STEP_INTEGRATORS
+    return rule("conservation_tolerance_fixed_step" if fixed else "conservation_tolerance", scenario)
 
 
 def _is_two_body_only(scenario: Scenario, sc_config) -> bool:
@@ -585,9 +599,16 @@ def _journal_srp(srp_effector, index: int, sc_config, sun_link: str, eclipse_lin
         record(srp_effector, "sunEphmInMsg", sun_link, build_journal.ENGINE_DEFAULT,
                "engine.service: the Sun's SPICE state")
         model = "radiationPressure"
-    # Not settable: Basilisk's constant at 1 AU, scaled by the square of the Sun's distance.
-    record(srp_effector, "SOLAR_FLUX_EARTH", float(astroConstants.SOLAR_FLUX_EARTH), build_journal.BASILISK_DEFAULT,
-           f"astroConstants, at 1 AU, times (1 AU / r_Sun)^2 ({model}, not settable)", unit="W/m^2")
+    # Not settable: the flux at 1 AU the module was compiled with, scaled by the square of the Sun's
+    # distance. The faceted model's is not astroConstants' (audit SIM-14: measured 1368 W/m^2).
+    if facets:
+        record(srp_effector, "SOLAR_FLUX_EARTH", environment_models.BASILISK_FACET_SRP_FLUX_W_M2,
+               build_journal.BASILISK_DEFAULT,
+               f"compiled into bsk 2.12.0's {model} (not astroConstants' {astroConstants.SOLAR_FLUX_EARTH:g}), "
+               "at 1 AU, times (1 AU / r_Sun)^2 (not settable)", unit="W/m^2")
+    else:
+        record(srp_effector, "SOLAR_FLUX_EARTH", float(astroConstants.SOLAR_FLUX_EARTH), build_journal.BASILISK_DEFAULT,
+               f"astroConstants, at 1 AU, times (1 AU / r_Sun)^2 ({model}, not settable)", unit="W/m^2")
     if eclipse_link is not None:
         record(srp_effector, "sunEclipseInMsg", eclipse_link, build_journal.ENGINE_DEFAULT,
                "engine.service: the spacecraft's shadow (dynamics.shadowing_bodies)")
@@ -1221,7 +1242,7 @@ class SimulationService:
         spacecraft in the dynamics task (the eclipse, the solar panels, the
         battery's power, the atmosphere's density): :func:`state_sample_times`
         with this run's step and integrator. The panels read the eclipse at
-        mid-step with dp87 and rkf78, so their power takes its stamp; their
+        mid-step with dp87, rkf78 and rkf45, so their power takes its stamp; their
         Sun angle comes from the start-of-step attitude, which changes slowly
         (decision MSE-2)."""
         sim_settings = self.scenario.sim_settings
@@ -2048,8 +2069,8 @@ class SimulationService:
     def _environment_state_msg(self, ctx: _BuildContext, sc_config, sc_object):
         """The spacecraft state message the once-per-step environment
         (eclipse, atmosphere density and wind) reads: the spacecraft's own,
-        or with dp87 and rkf78 its state at mid-step (engine.mid_step,
-        decisions LRI-2 and MSE-1), one copy per spacecraft."""
+        or with dp87, rkf78 and rkf45 its state at mid-step (engine.mid_step,
+        decisions LRI-2, MSE-1 and MSE-4), one copy per spacecraft."""
         if ctx.sim_settings.integrator not in MID_STEP_INTEGRATORS:
             return sc_object.scStateOutMsg
         module = self._mid_step_states.get(sc_config.name)
@@ -2072,7 +2093,7 @@ class SimulationService:
 
     def _mid_step_planet_msg(self, ctx: _BuildContext, central_body_state_out_msg):
         """The central body's SPICE message for the geodetic proxy: as
-        SPICE writes it, or with dp87 and rkf78 the mid-step copy the
+        SPICE writes it, or with dp87, rkf78 and rkf45 the mid-step copy the
         gravity model reads (engine.planet_rotation), to match the mid-step
         state."""
         if ctx.sim_settings.integrator in MID_STEP_INTEGRATORS:
@@ -3715,7 +3736,7 @@ class SimulationService:
         # during build()'s gravity setup.
         sc_config = spacecraft_by_name.get(name)
         if sc_config is not None and self.mu is not None and _is_two_body_only(self.scenario, sc_config):
-            tolerance = rule("conservation_tolerance", self.scenario)  # [-]
+            tolerance = conservation_tolerance(self.scenario)  # [-]
             result.warnings.extend(conservation_drift_warnings(
                 name, self.mu, np.asarray(handle.recorder.r_BN_N), np.asarray(handle.recorder.v_BN_N),
                 tolerance, tolerance,

@@ -166,6 +166,10 @@ class CaseResult:
     #: element's temperature over time, ``{node: (low (k,), high (k,))}`` [degC]. None and empty when lumped.
     elements: ElementField | None = field(default=None, compare=False, repr=False)
     extremes: dict = field(default_factory=dict, compare=False, repr=False)
+    #: The pass the case was flown on (TH-10: the plots' eclipse bands and orbit axis): ``(time [s] (n,),
+    #: eclipse factor (n,))`` of the run or the case's own pass, and its orbit period [s]. None when not known.
+    sunlight: tuple | None = field(default=None, compare=False, repr=False)
+    period_s: float | None = field(default=None, compare=False, repr=False)
 
     @property
     def time_s(self) -> np.ndarray:

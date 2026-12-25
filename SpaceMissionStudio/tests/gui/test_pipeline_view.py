@@ -299,12 +299,20 @@ def test_link_paths_end_with_an_arrow_at_the_target():
     assert (tip.x, tip.y) == (target[0], target[1] + target[3] / 2)
 
 
-def test_graph_shows_the_lane_graph_in_place_of_the_table(view, qtbot):
+def test_graph_shows_the_lane_graph_in_place_of_the_table(app_look, view, qtbot):
     """Table at first; Graph shows the lane graph (one item per module,
     a lane per spacecraft and task, a line per link), built only when it
     shows; the filter and Copy are off in the graph and say why; Table
-    comes back."""
+    comes back.
+
+    In the app's look (``app_look``): the bundled fonts are registered only
+    when the theme is applied, so in a worker where no earlier test applied
+    it, a module's class was measured in a system font and elided on the
+    Windows runner ("MrpFeed…k · FSW")."""
+    from PySide6.QtGui import QFontInfo
+
     from spacemissionstudio.gui.pipeline_view import GRAPH_ONLY_TABLE
+    from spacemissionstudio.gui.theme.typography import UI_FONT_FAMILY
 
     view.set_record(_graph_record())
     assert view.table_action.isChecked() and view.table.isVisible() and not view.graph.isVisible()
@@ -317,6 +325,7 @@ def test_graph_shows_the_lane_graph_in_place_of_the_table(view, qtbot):
     assert list(view.graph.modules) == ["eclipse", "sat-1", "sat-1_nav", "sat-1_act", "sat-2_ctrl"]
     assert len(view.graph.lane_items) == 3 and len(view.graph.links) == 4
     ctrl = view.graph.modules["sat-2_ctrl"]
+    assert QFontInfo(ctrl.class_text.font()).family() == UI_FONT_FAMILY  # the font the elision measures
     assert ctrl.tag_text.text() == "sat-2_ctrl" and ctrl.class_text.text() == "MrpFeedback · FSW"
     assert view.graph.modules["sat-1_nav"].class_text.text() == "-"
     assert "Rate: 0.5 Hz" in ctrl.toolTip() and "Flight software" in ctrl.toolTip()
