@@ -28,6 +28,7 @@ cursor and the exported files.
 | **Spacecraft model › Mass budget** | The mass budget with the equipment list and the AIAA S-120 growth allowances | No |
 | **Attitude › Pointing budget** | The pointing error budget | No |
 | **Orbit › Delta-V and propellant** | The delta-V and propellant budget | No (better after a run) |
+| **Orbit › Radiation belts** | The flux of the trapped protons and electrons along the orbit, on a map and over time ([Radiation belts](lifetime-and-budget.md#radiation-belts)) | Yes |
 | **Exports › All exports** | Every export of the app, where the app makes it, and when this computer last wrote one | No |
 | **Software › Projects** | Export the flight software | No |
 | **Software › SIL runs** | The SIL runs of this session and their comparison | Yes |

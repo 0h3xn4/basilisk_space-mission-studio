@@ -108,6 +108,7 @@ keys. **Exports › All exports** lists each export and where you make it.
 | Flight software | A program that follows the SIL contract | A run in **SIL** mode; `sil --binary` |
 | Project configuration | YAML (`config_file` in the scenario) | **Scenario › Assumptions**; `assumptions` |
 | Atmosphere gases data | ITU-R P.676-13 Part 1 (`.txt`) | **Reference data** window, **Import file...**; `gaseous-attenuation --import` |
+| Trapped electron maps | NASA AE8 (`ae8min.asc` and `ae8max.asc`) | **Reference data** window, **Import file...**; `radiation-maps --import` |
 | Small-body ephemeris | NAIF `eros_1900_2100.bsp` | **Reference data** window, **Import file...**; `small-bodies --import` |
 | Plugins | Python packages with the entry point `spacemissionstudio.models` | At start ([Plugins](user-manual/plugins.md)) |
 | Reproduction bundle | A folder from `run --bundle` | `reproduce` |

@@ -256,7 +256,7 @@ class _Shell:
 class BeltMap:
     """A belt map: :attr:`info`, its :attr:`energies_mev`, and :meth:`flux`."""
 
-    def __init__(self, info: MapInfo, scales: tuple[float, float, float, float], values: list[int]) -> None:
+    def __init__(self, info: MapInfo, scales: tuple[float, ...], values: list[int]) -> None:
         energy_scale, self._l_scale, self._b_scale, self._flux_scale = scales
         self.info = info
         self.energies_mev: list[float] = []

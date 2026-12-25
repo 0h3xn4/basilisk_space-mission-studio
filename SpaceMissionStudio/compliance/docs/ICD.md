@@ -319,10 +319,10 @@ CLI's parser. The commands are:
 | Group | Commands |
 |---|---|
 | Scenario and runs | `validate`, `run`, `pipeline`, `runs`, `compare`, `assumptions`, `reproduce`, `monte-carlo`, `history`, `project` |
-| Analyses | `lifetime`, `budget`, `link-budget`, `budgets`, `wheel-jitter`, `model-analyses`, `thermal`, `reentry`, `plan`, `spaceweather-resolve` |
+| Analyses | `lifetime`, `budget`, `link-budget`, `budgets`, `wheel-jitter`, `model-analyses`, `thermal`, `reentry`, `radiation-belts`, `plan`, `spaceweather-resolve` |
 | 3D model | `model`, `check-design` |
 | Design | `generate-constellation`, `generate-phasing-formation`, `generate-roe-formation` |
-| Reference data | `kernels-status`, `earth-orientation` (status, `--fetch`, `--import`, `--rollback`), `small-bodies`, `gaseous-attenuation`, `spaceweather-download` |
+| Reference data | `kernels-status`, `earth-orientation` (status, `--fetch`, `--import`, `--rollback`), `small-bodies`, `gaseous-attenuation`, `radiation-maps` (status, `--fetch`, `--import`), `spaceweather-download` |
 | Exchange | `ccsds-validate`, `ccsds-export`, `ccsds-import`, `idm-info`, `idm-import` |
 | Flight software | `export-fsw`, `fsw-status`, `sil`, `control-margins` |
 | Network and plugins | `network`, `plugins` |

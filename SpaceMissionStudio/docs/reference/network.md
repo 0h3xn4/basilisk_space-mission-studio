@@ -32,6 +32,7 @@ this list:
 | Earth orientation files | naif.jpl.nasa.gov | the same, and `earth-orientation --fetch` |
 | Small-body ephemerides (433 Eros) | naif.jpl.nasa.gov | **Download...**, `small-bodies --fetch` |
 | ITU-R P.676 tables | www.itu.int | **Download...**, `gaseous-attenuation --fetch` |
+| Trapped electron maps AE8 (NASA's package on PyPI) | files.pythonhosted.org | **Download...**, **Orbit › Radiation belts › Get electron maps...**, `radiation-maps --fetch` |
 
 All other work stays on your computer:
 

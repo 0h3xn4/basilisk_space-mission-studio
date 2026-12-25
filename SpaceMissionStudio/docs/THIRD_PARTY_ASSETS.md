@@ -19,6 +19,8 @@ recorded here and in `docs/DECISIONS.md`.
 | three.js (with its `OrbitControls`) | 0.187.0 | MIT (`THREE_LICENSE.txt`, the package's `LICENSE`) | `gui/assets/mission_view/three.bundle.min.js`, `THREE_LICENSE.txt` | npm `three@0.187.0`, bundled by esbuild 0.25.10 (`scripts/build_three_bundle.py`) |
 | NASA Blue Marble (SVS 2915) | 2004 release | public domain (NASA SVS; credit in `NASA_IMAGES.txt`) | `gui/assets/mission_view/earth_day_4k.jpg`, `earth_day_2k.jpg` (`earth_day_2k.jpg` also in the app icon, `gui/icons.py`) | <https://svs.gsfc.nasa.gov/2915>: `bluemarble-west-4096.png`, `bluemarble-east-4096.png` (`scripts/prepare_mission_view_textures.py`) |
 | NASA Deep Star Maps 2020 (SVS 4851) | 2020 release | public domain (NASA SVS; credit in `NASA_IMAGES.txt`) | `gui/assets/mission_view/stars_4k.jpg`, `stars_2k.jpg`, `NASA_IMAGES.txt` | <https://svs.gsfc.nasa.gov/4851>: `starmap_2020_4k.exr` (same script) |
+| NASA trapped proton maps AP8 MIN and MAX | 1976 | public domain, CC0-1.0 (`CC0-1.0.txt`) | `data/radiation/ap8min.txt`, `ap8max.txt` | NASA SPDF, tape DC019260 (`scripts/build_radiation_data.py`; `docs/legal/DATA_TERMS.md` item 11) |
+| IGRF-14 coefficients (IAGA V-MOD) | 14, 2024 | CC-BY-4.0 (`CC-BY-4.0.txt`) | `data/radiation/igrf14coeffs.txt` | <https://www.ngdc.noaa.gov/IAGA/vmod/coeffs/igrf14coeffs.txt>, doi:10.5281/zenodo.14012303 (item 12) |
 
 - **Unmodified.** The font files are the release's own TTFs (the one
   change to a licence text: a trailing space on line 21 of JetBrains Mono's
@@ -197,6 +199,11 @@ Reference data dialog download:
 ITU-R P.676-13's data file Part 1 is not in the installers (owner's decision,
 `docs/legal/DATA_TERMS.md` D1); a user who chooses that model downloads it
 from ITU.
+
+NASA's trapped electron maps AE8 are in no package and not in the
+repository. Their licence, the NASA Open Source Agreement 1.3, does not
+agree with the EUPL (`docs/legal/DATA_TERMS.md` item 13). A user
+downloads them on request, after the app shows the licence.
 
 Left out of every package (owner's rule Q-02, 2026-12-11: only data whose
 licence allows redistribution; `DATA_TERMS.md` D2, D4, D6): the gravity

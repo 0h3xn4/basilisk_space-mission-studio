@@ -8,6 +8,8 @@ What `spacemissionstudio/engine/radiation_belts.py` and `spacemissionstudio/engi
 | `ap8max.txt` | AP8 MAX, trapped protons at solar maximum | The same, `DC019260_EXTRACTED_TAPE-READ00004.dat` | Public domain, CC0 1.0 |
 | `igrf14coeffs.txt` | International Geomagnetic Reference Field, 14th generation (IAGA, 2024) | NOAA NCEI, <https://www.ngdc.noaa.gov/IAGA/vmod/coeffs/igrf14coeffs.txt>; published as <https://doi.org/10.5281/zenodo.14012303> | CC BY 4.0, IAGA Division V Working Group V-MOD |
 
+The texts of the two licences are `CC0-1.0.txt` and `CC-BY-4.0.txt`.
+
 The two proton files are written by `scripts/build_radiation_data.py` from the tape files in
 <https://spdf.gsfc.nasa.gov/pub/data/aaa_special-purpose-datasets/trapped_radiation_coefficients/ap8min/DC019260/tap/>.
 It puts one punch card on a line and sorts the cards by the number printed on them, because two cards of the

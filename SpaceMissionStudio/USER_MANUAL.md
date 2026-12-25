@@ -222,7 +222,8 @@ app uses. To open it, use one of these:
 
 The files are the SPICE kernels, the gravity field, the magnetic model,
 the albedo maps and the atmosphere tables. Also the space weather, the
-Earth orientation and ITU-R P.676-13 Part 1. For each file, the window shows:
+Earth orientation, ITU-R P.676-13 Part 1 and the maps of the radiation
+belts. For each file, the window shows:
 
 - its kind, as Basilisk files it;
 - its status, a word and its icon: **Present**, **Out of date**,
@@ -237,7 +238,8 @@ This is the only place where the app downloads data:
   size. After the download, it tells what changed.
 - **Import file...** installs a file that you already have, for
   example from a USB stick. It takes space weather, Earth orientation,
-  the 433 Eros ephemeris or ITU-R P.676-13 Part 1.
+  the 433 Eros ephemeris, ITU-R P.676-13 Part 1 or the trapped electron
+  maps.
 - **Roll back...** puts back the space weather or the Earth orientation
   that the last download or import replaced.
 - **Refresh** reads the files on this computer again. No network.
@@ -4180,6 +4182,50 @@ radius of the Earth. Pick a row and press `Ctrl+Shift+I` to see how its
 lifetime was computed. When you change the scenario, the sweep shows as
 not current, as the estimate does. `examples/altitude_lifetime_sweep.py`
 does the same sweep in Python.
+
+### The radiation belts
+
+**Orbit › Radiation belts** shows how many trapped protons and electrons
+the spacecraft meets along the last run. It uses the maps AP8 and AE8 of
+NASA. It is for runs around the Earth only.
+
+1. Run the mission for at least one day. An orbit meets all the
+   longitudes in about a day. A note tells you when the run is shorter.
+2. Open **Orbit › Radiation belts**. The app reads the maps along the
+   orbit. This takes some seconds.
+3. Choose the **Particle**, and the energy at **Above**.
+
+The page has three parts:
+
+- **The map** shows the flux of all the particles above the energy, at
+  the mean altitude of the run, with the ground track. In a low orbit it
+  shows the South Atlantic Anomaly.
+- **The chart** shows the same flux along the orbit. Click in it to set
+  the time cursor. The map then marks the position at that time.
+- **The table** has a row for each energy. It gives the mean and the peak
+  flux, the time with flux, and the fluence of the run and of a year.
+
+The choices at the top:
+
+- **Solar activity** is **Worst case** by default: the map with more flux
+  for each particle. You can also choose the solar minimum or maximum.
+- **Magnetic field** is **The maps' own** by default. It gives the right
+  flux in low orbits, but the South Atlantic Anomaly is where it was in
+  1960 or 1970. **The run's date** shows the anomaly where it is now, with
+  too much flux in low orbits.
+
+**Electrons need a download.** The licence of the electron maps does not
+let the app contain them. Click **Get electron maps...**. The app shows
+the source, the size and the licence, and asks. Without these maps, the
+page works for protons and says that the electrons are missing.
+
+The maps are averages, good to about a factor of 2. They have no storms
+and no solar particles. The page gives flux and fluence, not dose.
+
+**Save...** writes the record with the choices, the maps, the results
+and the provenance. On the command line, `spacemissionstudio
+radiation-belts` does the same. The method is in
+[Trapped radiation belts](docs/models/trapped-radiation.md).
 
 ## 16. Flight software and software in the loop
 
