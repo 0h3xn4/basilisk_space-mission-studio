@@ -63,8 +63,8 @@ def test_the_3d_model_editor_shows_mass_properties_as_tables(qtbot):
 
     dialog = ModelEditorDialog(None, spacecraft_name="sat-1")
     qtbot.addWidget(dialog)
-    dialog.add_part("prism")
-    dialog.add_part("panel")
+    dialog.add_part("prism").mass_kg = 80.0  # [kg] new parts start at 0 kg (review ME-14)
+    dialog.add_part("panel").mass_kg = 6.0  # [kg]
     dialog.recompute_now()
     summary = dialog.mass_summary
     assert summary.mass_sheet.rows[0] == ("Mass", "86", "kg")
