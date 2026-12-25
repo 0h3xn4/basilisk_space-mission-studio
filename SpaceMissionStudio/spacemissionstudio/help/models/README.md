@@ -61,11 +61,11 @@ run.
 
 | Where | What to do |
 |---|---|
-| **Budgets › Propellant** | Click **Show calculation** |
-| **Run › End of Life** | Click **Show calculation** |
+| **Orbit › Delta-V and propellant** | Click **Show calculation** |
+| **Orbit › Lifetime and disposal** | Click **Show calculation** |
 | **Results › Dashboard** | Click **Show calculation** (the link, the **Power** card) |
 | **Timeline** | Select an event and click **Show calculation** |
-| **Budgets › Power, Mass, Pointing** | Right-click a figure and click **How was this computed?**, or press `Ctrl+Shift+I` |
+| **Power › Power budget**, **Spacecraft model › Mass budget**, **Attitude › Pointing budget** | Right-click a figure and click **How was this computed?**, or press `Ctrl+Shift+I` |
 | **Run › Thermal** | Right-click a cell of a table and click **How was this computed?**, or press `Ctrl+Shift+I` |
 | **Results › Overview** | Click a card |
 
