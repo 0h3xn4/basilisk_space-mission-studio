@@ -752,6 +752,58 @@ def test_a_case_flown_in_chunks_is_the_batchs_case_too(tmp_path):
     assert result.provenance.monte_carlo_case["case"] == 1
 
 
+@pytest.mark.requires_basilisk
+def test_a_case_replayed_in_a_debug_run_stops_and_is_the_batchs_case(tmp_path):
+    """Slice TR-R5-20: a case run again in a debug run stops at its start
+    and at a time breakpoint, is stepped, and still gives the batch's
+    positions to 1e-6 m."""
+    import queue
+    import threading
+
+    import numpy as np
+
+    from spacemissionstudio.engine import monte_carlo
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+    from spacemissionstudio.engine import run_control as rc
+
+    scenario = _template_25()
+    assert monte_carlo.run_monte_carlo(scenario, scenario.monte_carlo, tmp_path) == []
+    batch = mcr.load(tmp_path)
+    stops = queue.Queue()
+    session = rc.DebugSession(stop_at_start=True, on_stop=stops.put, on_end=lambda: stops.put(None),
+                              breakpoints=[rc.Breakpoint(kind="time", time_s=600.0)])  # [s]
+    outcome = {}
+
+    def work():
+        try:
+            service, record = monte_carlo.prepare_case(scenario, tmp_path, 1, debug=session)
+            result = service.run_live(lambda _p, _f: None, should_cancel=session.should_cancel)
+            outcome["result"] = monte_carlo.mark_case(result, record)
+        except BaseException as error:  # noqa: BLE001 - the test reads it
+            outcome["error"] = error
+        finally:
+            session.ended()
+
+    thread = threading.Thread(target=work, daemon=True)
+    thread.start()
+    first = stops.get(timeout=120)  # [s]
+    assert first.reason == rc.START and first.t_s == 0.0
+    session.step()
+    stepped = stops.get(timeout=60)  # [s]
+    assert stepped.reason == rc.STEP and stepped.t_s > 0.0
+    session.continue_()
+    hit = stops.get(timeout=60)  # [s]
+    assert hit.reason == rc.BREAKPOINT and hit.t_s == pytest.approx(600.0, abs=scenario.sim_settings.dynamics_task_rate_s)
+    session.continue_()
+    assert stops.get(timeout=120) is None  # [s]
+    thread.join(timeout=60)  # [s]
+    assert "error" not in outcome, outcome.get("error")
+    result = outcome["result"]
+    position = _position_at_kept_samples(result, "sat-1", batch.time_s)
+    assert np.max(np.abs(position - batch.positions["sat-1"][1])) <= 1e-6  # [m]
+    assert result.provenance.monte_carlo_case["case"] == 1
+
+
 def _batch_folder(tmp_path, scenario, digest=None, cases=(0,)):
     """A batch folder as run_monte_carlo leaves it, for the checks made
     before anything is built: archive.provenance.json and run<N>.json."""

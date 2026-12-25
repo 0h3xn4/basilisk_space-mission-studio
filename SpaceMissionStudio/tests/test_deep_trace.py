@@ -98,6 +98,15 @@ def test_a_mission_sequence_and_a_monte_carlo_case_are_refused():
         deep_trace.plan(_template("01_"), {"monte_carlo_case": {"case": 3}}, series, 30.0)
 
 
+def test_a_debug_run_with_values_set_by_hand_is_refused():
+    """TR-R5-19: values set while a debug run was paused are not in the
+    scenario as run, so a run again would not be the same run."""
+    series = TimeSeries("sat-1.position_N", [0.0, 30.0], ("x", "y", "z"), np.zeros((2, 3)), "m")
+    edit = {"t_s": 0.0, "kind": "state", "target": "sat-1: velocity v_BN_N", "field": "v", "index": 0}
+    with pytest.raises(deep_trace.DeepTraceError, match="set by hand"):
+        deep_trace.plan(_template("01_"), {"debug_edits": [edit]}, series, 30.0)
+
+
 @pytest.mark.requires_basilisk
 def test_the_two_body_template_reproduces_its_sample():
     """Template 01: the run again to t = 600 s gives the recorded position
