@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 228 |
+| OK | 229 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 247 |
+| All | 248 |
 
 The audit fixed these items:
 
@@ -304,6 +304,7 @@ targets from a CSV or GeoJSON file.
 | Events, mission output | **Timeline** › Export CSV...; **Results › Output** › Export CSV... | [§7](../../USER_MANUAL.md#export-the-results) | `tests/gui/test_export_files.py` | OK |
 | The software area: the projects and the SIL runs | Go › Go to Software (`go.software`, `Ctrl+9`) › Projects, SIL runs | [§16](../../USER_MANUAL.md#16-flight-software-and-software-in-the-loop) | `tests/gui/test_workspaces.py` | OK |
 | Flight software project | Tools › Flight Software (`tools.flight_software`) › Software › Projects › Export... | [§16](../../USER_MANUAL.md#exporting-the-flight-software) | `tests/gui/test_fsw_workbench_widget.py` | OK |
+| Firmware in the loop: your firmware projects, their build and their tests | Tools › Firmware (`tools.firmware`) › **Software › Firmware**; the palette's New firmware test... (`software.new_firmware_test`), Build firmware (`software.build_firmware`) and Run firmware tests (`software.run_firmware_tests`) | [Firmware in the loop](../developer/firmware-in-the-loop-design.md) | `tests/gui/test_firmware_page.py`, `tests/gui/test_firmware_wizard.py` | OK |
 | A run comparison as JSON | File › Export run comparison... (`file.export_comparison`); **Results › Compare** › Export JSON...; Exports › All exports › Run comparison | [§7](../../USER_MANUAL.md#compare-runs) | `tests/gui/test_cli_features_gui.py::test_compare_export_writes_what_compare_out_writes` | OK |
 | A project file (.smsproj): the scenarios of a folder, their files and histories, the last runs on request | File › Export project... (`file.export_project`) | [Send or receive a project](../user-manual/project-file.md#export-a-project) | `tests/gui/test_project_file_gui.py::test_export_project_writes_the_file_project_export_writes` | OK |
 | Read a project file into a folder, with its report | File › Import project... (`file.import_project`) | [Send or receive a project](../user-manual/project-file.md#import-a-project) | `tests/gui/test_project_file_gui.py::test_import_project_reads_the_file_and_shows_its_report_as_a_note_list` | OK |

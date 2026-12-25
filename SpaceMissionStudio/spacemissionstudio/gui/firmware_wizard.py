@@ -171,8 +171,8 @@ class FirmwareWizard(QDialog):
         self.files.action_requested.connect(self.create_starter)
         column.addWidget(self.files, 1)
         self.starter_button = QPushButton("Create Starter Files")
-        self.starter_button.setToolTip("Write the interface header, a stub that builds and a README.md. A file that "
-                                       "is there already is kept as it is.")
+        self.starter_button.setToolTip("Write the interface header, a stub that builds and a read-me file. A file "
+                                       "that is there already is kept as it is.")
         self.starter_button.clicked.connect(self.create_starter)
         column.addWidget(self.starter_button)
         self.starter_note = set_role(QLabel(""), tone="secondary")

@@ -10,3 +10,7 @@ No test checks less than before.
   gives the project. A wrong entry name is refused, and the attitude
   entry fields are off. A scenario with nothing to test says so. The
   window adds the project and Undo takes it back.
+- Changed: `gui/test_dialogs_fit_the_screen.py` checks the wizard on a
+  small screen. `gui/test_feature_access_gui.py` reads the `software.`
+  command ids, and the feature-access page names the firmware commands.
+  The Tools menu holds them, as `gui/test_menu_bar.py` asks.
