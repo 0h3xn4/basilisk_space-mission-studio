@@ -224,6 +224,41 @@ is 1 by default.
 Parameters and an area scale make the file use thermal section version
 9. SpaceMissionStudio 2.30 and earlier cannot open such a file.
 
+### Share materials and end-of-life optics in a library
+
+**Material library...**, above the tabs, opens the project's own
+materials. A library is one file (`.materials.json`) that several
+scenarios can share. Each material has its optics at the beginning of
+life (**α BOL**, **ε BOL**). It can have them at the end of life too
+(**α EOL**, **ε EOL**), with the mission age at which they are reached
+(**EOL reached at**). It can also have a conductivity, a specific heat, a
+density and the other fields of a model's material, and a source.
+
+1. Click **Add material** and type its values and where they come from.
+2. Click **Save as...** and choose the file.
+3. Click **Use in this spacecraft**.
+   The 3D model gets a copy of each material of the file. The Material
+   and Coating cells offer them.
+
+A run reads only the copies, never the file. When another scenario
+changes the file, the window says which materials differ. **Use in this
+spacecraft** again brings the copies up to date. **Unlink** keeps the
+copies as the model's own materials.
+
+On the tab **Solver**, **Mission age** sets the age the optics are taken
+at. Each material with end-of-life optics moves linearly from its
+beginning-of-life values toward them, and keeps its end-of-life values
+after their age. Blank is the beginning of life. A case sets it with the
+override `environment.age_years`, for example a hot case at end of life:
+
+```json
+{"name": "hot EOL", "preset": "hot", "overrides": {"environment.age_years": 7}}
+```
+
+The notes of the case say how far each material has moved. A mission age
+makes the file use thermal section version 10. SpaceMissionStudio 2.30
+and earlier cannot open such a file.
+
 ### Fly a case at its own epoch, beta angle or attitude
 
 The orbit and the epoch of the run set the beta angle, the angle of the

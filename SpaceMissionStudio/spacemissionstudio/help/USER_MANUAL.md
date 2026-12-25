@@ -3826,6 +3826,15 @@ scales a face's radiating area, for a radiator larger or smaller than
 the 3D model. Parameters and an area scale make the file use thermal
 section version 9.
 
+**Material library...** edits a file of the project's own materials,
+which several scenarios can share. A material can have end-of-life
+optics with the mission age at which they are reached. **Use in this
+spacecraft** copies the file's materials into the 3D model, and a run
+reads only these copies. **Mission age** on the **Solver** tab, or a
+case's override `environment.age_years`, moves each such material
+toward its end-of-life optics. A mission age makes the file use thermal
+section version 10.
+
 Each table has an Add button that names its row, for example
 **Add node** or **Add heat pipe**. A new row is valid at once. It has a
 free name, the first nodes and a small value for each number. For

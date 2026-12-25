@@ -61,14 +61,17 @@ import math
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-THERMAL_VERSION = 9
+THERMAL_VERSION = 10
 #: What each section version added (:func:`required_version`).
 VERSION_FEATURES = {2: "margins", 3: "a case's epoch_utc, beta_extreme, beta_target_deg or attitude",
                     4: "radiation (ray-traced shading and exchange)", 5: "a node's mesh (meshed thermal model)",
                     6: "a mesh's element_type or face_sizes_m, or the saved generation choices",
                     7: "a dissipation from a wheel motor (source wheel:<name>) or a thermal sensor on a node",
                     8: "a dissipation's profile or a heater's control",
-                    9: "named parameters or a face's area_scale"}
+                    9: "named parameters or a face's area_scale",
+                    10: "the mission age of the optics (environment.age_years)"}
+#: The path of the mission age the optics are taken at (version 10, thermal review R10).
+AGE_PATH = "environment.age_years"
 #: The shapes of a mesh's elements (version 6, decision MW-02): quadrilaterals (version 5's) or triangles.
 ELEMENT_TYPES = ("quad", "triangle")
 #: A case's fields of version 3 (R6): where and how its orbit and attitude are flown.
@@ -578,9 +581,13 @@ class ThermalEnvironmentConfig:
     albedo: float | None = None  # [-] a constant albedo coefficient (the map's otherwise)
     planet_ir_w_m2: float | None = None  # [W/m^2] outgoing longwave radiation at the top of the atmosphere
     albedo_model: str = "map"  # "map" (Basilisk's CERES/TES data) or "average"
+    # [year] the mission age the optics are taken at (version 10, R10): a material with end-of-life optics
+    # (model.materials, eol_years) moves from its beginning-of-life values toward them. None: beginning of life.
+    age_years: float | None = None
 
     def validate(self, where: str) -> None:
         where = f"{where}: environment"
+        _optional_range(self.age_years, where, "age_years", 0.0, 100.0)
         _optional_range(self.solar_flux_w_m2, where, "solar_flux_w_m2", 0.0, 1.0e5, closed_low=False)
         _optional_range(self.albedo, where, "albedo", 0.0, 1.0)
         _optional_range(self.planet_ir_w_m2, where, "planet_ir_w_m2", 0.0, 2000.0)
@@ -1117,7 +1124,19 @@ _USES = {2: lambda section: section.get("margins") not in (None, {}), 3: _flies_
          or any(item.get("control") not in (None, {}) and ThermalHeaterControlConfig(**item["control"]) !=
                 ThermalHeaterControlConfig() for item in section.get("heaters") or []),
          9: lambda section: bool(section.get("parameters")) or any(
-             item.get("area_scale") is not None for item in section.get("faces") or [])}
+             item.get("area_scale") is not None for item in section.get("faces") or []),
+         10: lambda section: _names_age(section)}
+
+
+def _names_age(section: dict) -> bool:
+    """Whether a section sets the mission age of its optics, or a case, a
+    dispersion or a parameter changes it (version 10)."""
+    if (section.get("environment") or {}).get("age_years") is not None:
+        return True
+    paths = [path for case in section.get("cases") or [] for path in (case.get("overrides") or {})]
+    paths += [item.get("path") for item in (section.get("monte_carlo") or {}).get("dispersions") or []]
+    paths += [target for item in section.get("parameters") or [] for target in item.get("targets") or []]
+    return AGE_PATH in paths
 
 
 def required_version(section: dict) -> int:

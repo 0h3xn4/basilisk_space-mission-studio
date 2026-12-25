@@ -63,7 +63,8 @@ def current_value(thermal, path: str, spacecraft=None) -> float:
         raise SweepError(f"{path}: {exc}") from exc
     value = getattr(record, name, None)
     if value is None and name in _OPTICS and getattr(record, "coating", ""):
-        materials = list(getattr(getattr(spacecraft, "model", None), "materials", []) or [])
+        materials = library.aged(list(getattr(getattr(spacecraft, "model", None), "materials", []) or []),
+                                 thermal.environment.age_years)
         found = (library.absorptance if name == "absorptance" else library.emissivity)(record.coating, materials)
         value = None if found is None else found.value
     if isinstance(value, bool) or not isinstance(value, (int, float)):

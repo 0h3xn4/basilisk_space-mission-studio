@@ -386,6 +386,20 @@ A material of the user's own, beside the library's (``config.materials``). Every
 | `solar_absorptance` | float / None | `None` | [-] |
 | `ao_erosion_yield_cm3_atom` | float / None | `None` | [cm^3/atom] |
 | `source` | str | `''` |  |
+| `conductivity_w_m_k` | float / None | `None` | [W/(m*K)] |
+| `solar_absorptance_eol` | float / None | `None` | [-] at eol_years and after |
+| `emissivity_eol` | float / None | `None` | [-] at eol_years and after |
+| `eol_years` | float / None | `None` | [year] mission age at which the EOL optics are reached |
+| `library` | bool / None | `None` | True: copied from the model's material library file (model.material_library) |
+
+## MaterialLibraryConfig
+
+The project material library file a model's materials come from (thermal review R10): its path, and the SHA-256 of the file when its materials were last copied into the model. The model keeps the copies (``materials`` with ``library: true``), so a run never reads the file; the editor says when the file and the copies differ.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `path` | str | `required` | absolute, or relative to the scenario file |
+| `sha256` | str | `''` | [-] of the file when its materials were copied |
 
 ## ModelAnalysesConfig
 
@@ -952,6 +966,7 @@ A spacecraft's 3D model (see ``spacemissionstudio.model3d``): parts built from s
 | `mass_budget` | MassBudgetConfig / None | `None` |  |
 | `launcher` | LauncherConfig / None | `None` |  |
 | `groups` | list | `[]` | list[ModelGroupConfig]: assemblies (slice S12); written only when set |
+| `material_library` | MaterialLibraryConfig / None | `None` | the project library file (R10); written only when set |
 
 ## StationKeepingConfig
 
@@ -1007,7 +1022,7 @@ A spacecraft's thermal model (module docstring).
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `version` | int | `9` |  |
+| `version` | int | `10` |  |
 | `nodes` | list | `[]` | list[ThermalNodeConfig] |
 | `faces` | list | `[]` | list[ThermalFaceConfig] |
 | `conductors` | list | `[]` | list[ThermalConductorConfig] |
@@ -1058,6 +1073,7 @@ The environment the base model is solved in; None takes the run's (the solar flu
 | `albedo` | float / None | `None` | [-] a constant albedo coefficient (the map's otherwise) |
 | `planet_ir_w_m2` | float / None | `None` | [W/m^2] outgoing longwave radiation at the top of the atmosphere |
 | `albedo_model` | str | `'map'` | "map" (Basilisk's CERES/TES data) or "average" |
+| `age_years` | float / None | `None` |  |
 
 ## ThermalFaceConfig
 

@@ -37,7 +37,8 @@ import numpy as np
 
 from ..schema import thermal as thermal_schema
 from . import cases as cases_module
-from . import checks, environment, geometry, margins, meshed, network, radiation, results, schedules, solver, tie_ins
+from . import checks, environment, geometry, library, margins, meshed, network, radiation, results, schedules, solver
+from . import tie_ins
 from . import progress as monitoring
 
 
@@ -196,6 +197,21 @@ def _iso(epoch) -> str:
 _BETA_NOTE_K = 10.0  # [deg] a hot or cold case's |beta| this far from the year's extreme gets a note
 
 
+def _age_note(sc, age_years: float | None) -> str | None:
+    """What the mission age of the optics does in a case (R10): which
+    materials it moves toward their end-of-life optics, or that none has
+    any (the optics stay at beginning of life)."""
+    if not age_years:
+        return None
+    materials = list(sc.model.materials) if sc.model is not None else []
+    names = library.degrading(materials)
+    if not names:
+        return (f"mission age {age_years:g} years: no material of the model has end-of-life optics, so the optics "
+                "are those at beginning of life")
+    shares = ", ".join(f"{m.name} {library.age_fraction(m, age_years):.0%}" for m in materials if m.degrades())
+    return f"mission age {age_years:g} years: optics moved toward end of life ({shares} of the way)"
+
+
 def _beta_note(prepared: Prepared, case, env) -> str | None:
     """A note for a hot or cold preset flown at the run's beta when the
     year's extreme |beta| is far from it (TH-04)."""
@@ -331,6 +347,9 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
         notes.append(beta_note)
     notes.extend(ray_notes)
     notes.extend(tie_notes)
+    age_note = _age_note(sc, resolved.thermal.environment.age_years)
+    if age_note is not None:
+        notes.append(age_note)
     if net.unassigned:
         notes.append(f"faces in no node, left out: {', '.join(net.unassigned[:8])}")
     if groups is not None:

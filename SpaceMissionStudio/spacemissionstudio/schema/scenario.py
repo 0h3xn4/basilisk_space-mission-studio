@@ -83,7 +83,8 @@ from .budgets import BudgetsConfig
 from .budgets import PointingConfig, SourcedValue  # noqa: F401 -- the section's type hints resolve in this module's namespace
 from .thermal import ThermalConfig
 from .model import (EQUIPMENT_KINDS, FacePropertyConfig, LAUNCHER_SHAPES, LauncherConfig,  # noqa: F401
-                    MASS_PROPERTIES_SOURCES, MassBudgetConfig, MATERIAL_FIELDS, MaterialConfig, MESH_UNITS,
+                    MASS_PROPERTIES_SOURCES, MassBudgetConfig, MATERIAL_FIELDS, MATERIAL_LIBRARY_FIELDS, MaterialConfig,
+                    MaterialLibraryConfig, MESH_UNITS,
                     MESH_UP_AXES, MODEL_DISTRIBUTIONS, MODEL_RUN_ANALYSES, MODEL_SHAPE_DIMENSIONS, MODEL_SHAPE_FACES,
                     MODEL_SHAPES, ModelAnalysesConfig, ModelGroupConfig, ModelMassPropertiesConfig, ModelMeshConfig,
                     ModelPartConfig, MountConfig, MountedEquipmentConfig, ObserverSiteConfig, _optional_angle,
@@ -3545,7 +3546,8 @@ class Scenario:
                                   ("materials", MaterialConfig)):
                     model_data[name] = _records(cls, model_data.pop(name, []), f"{where}.model.{name}")
                 model_data["groups"] = _records(ModelGroupConfig, model_data.pop("groups", []), f"{where}.model.groups")
-                for name, cls in (("mass_budget", MassBudgetConfig), ("launcher", LauncherConfig)):
+                for name, cls in (("mass_budget", MassBudgetConfig), ("launcher", LauncherConfig),
+                                  ("material_library", MaterialLibraryConfig)):
                     if model_data.get(name) is not None:
                         model_data[name] = _record(cls, model_data[name], f"{where}.model.{name}")
                 sc["model"] = _record(SpacecraftModelConfig, model_data, f"{where}.model")
@@ -3768,7 +3770,7 @@ def _drop_unset_model_fields(model: dict) -> None:
     for name in ("face_properties", "materials"):
         if name in model:
             model[name] = [_compact(entry) for entry in model[name]]
-    for name in ("mass_budget", "launcher"):
+    for name in ("mass_budget", "launcher", "material_library"):
         if model.get(name) is None:
             model.pop(name, None)
         else:

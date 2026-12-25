@@ -133,7 +133,8 @@ _CASE = (("name", "Name", "s"), ("preset", "Preset", "s"), ("epoch_utc", "Epoch 
          ("beta_extreme", "Beta", "s"), ("beta_target_deg", "Beta target [°]", "f?"), ("attitude", "Attitude", "s"),
          ("overrides", "Overrides", "J"))
 _ENVIRONMENT = (("solar_flux_w_m2", "Solar flux at 1 AU [W/m²]", "f?"), ("albedo", "Albedo", "f?"),
-                ("planet_ir_w_m2", "Planet IR [W/m²]", "f?"), ("albedo_model", "Albedo model", "s"))
+                ("planet_ir_w_m2", "Planet IR [W/m²]", "f?"), ("albedo_model", "Albedo model", "s"),
+                ("age_years", "Mission age [years]", "f?"))
 _MONTE_CARLO = (("runs", "Runs", "i"), ("seed", "Seed", "i"), ("case", "Case", "s"),
                 ("confidence", "Confidence [-]", "f?"))
 _DISPERSION = (("path", "Parameter path", "s"), ("sigma", "σ or half-width", "f"),
@@ -954,18 +955,21 @@ def _optics(spacecraft, faces: list, nodes: list, parts: dict, materials, base_d
     return out
 
 
-def solver_values(spacecraft, nodes: list, faces: list, conductors_: list, base_dir=None) -> dict:
+def solver_values(spacecraft, nodes: list, faces: list, conductors_: list, base_dir=None,
+                  age_years: float | None = None) -> dict:
     """The values the solver uses for each row of the node, face and
     conductor tables (TH-06): ``{"=capacitance": [(text, source), ...],
     "=absorptance": ..., "=emissivity": ..., "=conductance": ...}``. A row
     is its record, or the text of why it does not read (shown on hover).
     The values come from ``thermal.network`` and ``thermal.conductors``,
     so they are the solver's own; a cp(T) node shows C at 20 °C and a k(T)
-    conductor G at the table's first temperature, as the network does."""
-    from ..thermal import geometry
+    conductor G at the table's first temperature, as the network does. The
+    optics are those at mission age ``age_years`` (the environment's, R10).
+    """
+    from ..thermal import geometry, library
 
     model = getattr(spacecraft, "model", None)
-    materials = list(model.materials) if model is not None else []
+    materials = library.aged(list(model.materials) if model is not None else [], age_years)
     parts = {p.name: p for p in model.parts} if model is not None else {}
     if spacecraft is not None:
         parts.update({p.name: p for p in geometry.array_parts(spacecraft)})
@@ -1116,6 +1120,9 @@ def _section(title: str) -> QLabel:
 class ThermalGroup(QGroupBox):
     """The thermal model of one spacecraft."""
 
+    #: The spacecraft's 3D model changed here: the material library window linked or unlinked a file (R10).
+    model_changed = Signal()
+
     def __init__(self, config: thermal_schema.ThermalConfig | None,
                  spacecraft_provider: Callable[[], object] | None = None,
                  base_dir_provider: Callable[[], object] | None = None, parent=None):
@@ -1144,6 +1151,13 @@ class ThermalGroup(QGroupBox):
                                       "the same name takes the file's values, a new one is added")
         self.import_button.clicked.connect(self._on_import)
         buttons.addWidget(self.import_button)
+        self.library_button = QPushButton("Material library...")
+        self.library_button.setToolTip("Your project's own optics and materials in a file several scenarios share, "
+                                       "with end-of-life optics; link it to this spacecraft's 3D model "
+                                       "(thermal review R10)")
+        self.library_button.clicked.connect(self.open_library)
+        self.library_dialog = None  # the material library window last opened (R10)
+        buttons.addWidget(self.library_button)
         buttons.addStretch(1)
         layout.addLayout(buttons)
         self.tabs = TabWidget()
@@ -1301,8 +1315,12 @@ class ThermalGroup(QGroupBox):
                 except ValueError as exc:
                     read.append(f"This row does not read yet: {exc}")
             rows[key] = read
+        try:
+            age = self.environment_table.records("environment")[0].age_years
+        except (ValueError, IndexError):  # the environment's own row says what does not read
+            age = None
         found = solver_values(spacecraft, rows["nodes"], rows["faces"], rows["conductors"],
-                              self._base_dir_provider() if self._base_dir_provider else None)
+                              self._base_dir_provider() if self._base_dir_provider else None, age)
         for key, name in (("nodes", "=capacitance"), ("faces", "=absorptance"), ("faces", "=emissivity"),
                           ("conductors", "=conductance")):
             self.tables[key].model_.set_computed(name, found[name])
@@ -1660,6 +1678,23 @@ class ThermalGroup(QGroupBox):
         dialog.finished.connect(dialog.deleteLater)
         self.generate_dialog = dialog
         dialog.open()
+
+    def open_library(self):
+        """Open (or raise) the material library window (R10)."""
+        from .material_library_dialog import MaterialLibraryDialog
+
+        if self.library_dialog is None:
+            self.library_dialog = MaterialLibraryDialog(self._spacecraft_provider, self._base_dir_provider, self)
+            self.library_dialog.model_changed.connect(self._on_library_linked)
+        self.library_dialog.show()
+        self.library_dialog.raise_()
+        return self.library_dialog
+
+    def _on_library_linked(self) -> None:
+        """The model's materials changed: the Material and Coating cells
+        offer them, the computed optics take them, and the form hears it."""
+        self._computed_timer.start()
+        self.model_changed.emit()
 
     def _on_import(self) -> None:
         paths, _ = QFileDialog.getOpenFileNames(self, "Import nodes and couplings from CSV", "",

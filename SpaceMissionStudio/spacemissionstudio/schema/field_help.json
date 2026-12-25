@@ -228,12 +228,21 @@
  },
  "MaterialConfig": {
   "ao_erosion_yield_cm3_atom": "[cm^3/atom]",
+  "conductivity_w_m_k": "[W/(m*K)]",
   "density_kg_m3": "[kg/m^3]",
   "emissivity": "[-]",
+  "emissivity_eol": "[-] at eol_years and after",
+  "eol_years": "[year] mission age at which the EOL optics are reached",
   "heat_of_fusion_j_kg": "[J/kg]",
+  "library": "True: copied from the model's material library file (model.material_library)",
   "melting_temperature_k": "[K]",
   "solar_absorptance": "[-]",
+  "solar_absorptance_eol": "[-] at eol_years and after",
   "specific_heat_j_kg_k": "[J/(kg*K)]"
+ },
+ "MaterialLibraryConfig": {
+  "path": "absolute, or relative to the scenario file",
+  "sha256": "[-] of the file when its materials were copied"
  },
  "ModelAnalysesConfig": {
   "antenna_obstruction": "parts between the antenna and the ground station during passes",
@@ -596,6 +605,7 @@
   "groups": "list[ModelGroupConfig]: assemblies (slice S12); written only when set",
   "mass_properties": "for \"typed\" and \"imported\"",
   "mass_properties_source": "one of MASS_PROPERTIES_SOURCES",
+  "material_library": "the project library file (R10); written only when set",
   "materials": "list[MaterialConfig]: the model's own",
   "meshes": "list[ModelMeshConfig]",
   "parts": "list[ModelPartConfig]",
@@ -682,6 +692,7 @@
   "profile": "the power over time (version 8, R7); None: constant"
  },
  "ThermalEnvironmentConfig": {
+  "age_years": "[year] the mission age the optics are taken at (version 10, R10): a material with end-of-life optics (model.materials, eol_years) moves from its beginning-of-life values toward them. None: beginning of life.",
   "albedo": "[-] a constant albedo coefficient (the map's otherwise)",
   "albedo_model": "\"map\" (Basilisk's CERES/TES data) or \"average\"",
   "planet_ir_w_m2": "[W/m^2] outgoing longwave radiation at the top of the atmosphere",

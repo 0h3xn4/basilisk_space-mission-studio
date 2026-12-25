@@ -351,6 +351,27 @@ class FacePropertyConfig:
 MATERIAL_FIELDS = (("density_kg_m3", "[kg/m^3]"), ("melting_temperature_k", "[K]"), ("heat_of_fusion_j_kg", "[J/kg]"),
                    ("specific_heat_j_kg_k", "[J/(kg*K)]"), ("emissivity", "[-]"), ("solar_absorptance", "[-]"),
                    ("ao_erosion_yield_cm3_atom", "[cm^3/atom]"))
+#: The fields the project material library adds (thermal review R10), with their units.
+MATERIAL_LIBRARY_FIELDS = (("conductivity_w_m_k", "[W/(m*K)]"), ("solar_absorptance_eol", "[-]"),
+                           ("emissivity_eol", "[-]"), ("eol_years", "[year]"))
+
+
+@dataclass
+class MaterialLibraryConfig:
+    """The project material library file a model's materials come from
+    (thermal review R10): its path, and the SHA-256 of the file when its
+    materials were last copied into the model. The model keeps the copies
+    (``materials`` with ``library: true``), so a run never reads the
+    file; the editor says when the file and the copies differ."""
+
+    path: str  # absolute, or relative to the scenario file
+    sha256: str = ""  # [-] of the file when its materials were copied
+
+    def validate(self, where: str) -> None:
+        where = f"{where}: material_library"
+        _require(isinstance(self.path, str) and bool(self.path.strip()), f"{where}: path must not be empty")
+        _require(self.sha256 == "" or (len(self.sha256) == 64 and all(c in "0123456789abcdef" for c in self.sha256)),
+                 f"{where}: sha256 must be empty or 64 lowercase hex digits")
 
 
 @dataclass
@@ -368,16 +389,36 @@ class MaterialConfig:
     solar_absorptance: float | None = None  # [-]
     ao_erosion_yield_cm3_atom: float | None = None  # [cm^3/atom]
     source: str = ""
+    # The project material library's fields (thermal review R10), each written only when set: the
+    # conductivity, and the optics at the end of life with the mission age they are reached at.
+    conductivity_w_m_k: float | None = None  # [W/(m*K)]
+    solar_absorptance_eol: float | None = None  # [-] at eol_years and after
+    emissivity_eol: float | None = None  # [-] at eol_years and after
+    eol_years: float | None = None  # [year] mission age at which the EOL optics are reached
+    library: bool | None = None  # True: copied from the model's material library file (model.material_library)
 
     def validate(self, where: str) -> None:
         _require(isinstance(self.name, str) and bool(self.name.strip()), f"{where}: a material needs a name")
         where = f"{where}: material {self.name!r}"
-        for name, _unit in MATERIAL_FIELDS:
+        for name, _unit in MATERIAL_FIELDS + MATERIAL_LIBRARY_FIELDS:
             value = getattr(self, name)
             _require(value is None or (_is_finite_number(value) and value >= 0.0), f"{where}: {name} must be >= 0")
-        for name in ("emissivity", "solar_absorptance"):
+        for name in ("emissivity", "solar_absorptance", "emissivity_eol", "solar_absorptance_eol"):
             value = getattr(self, name)
             _require(value is None or value <= 1.0, f"{where}: {name} must be in [0, 1]")
+        for name in ("emissivity", "solar_absorptance"):
+            _require(getattr(self, f"{name}_eol") is None or getattr(self, name) is not None,
+                     f"{where}: {name}_eol needs {name}, the value at the beginning of life")
+        degrades = self.solar_absorptance_eol is not None or self.emissivity_eol is not None
+        _require(not degrades or (self.eol_years is not None and self.eol_years > 0.0),
+                 f"{where}: end-of-life optics need eol_years > 0, the mission age they are reached at")
+        _require(self.eol_years is None or degrades,
+                 f"{where}: eol_years needs solar_absorptance_eol or emissivity_eol")
+        _require(self.library in (None, True), f"{where}: library must be true or left out")
+
+    def degrades(self) -> bool:
+        """Whether the material has end-of-life optics (R10)."""
+        return self.solar_absorptance_eol is not None or self.emissivity_eol is not None
 
 
 @dataclass
@@ -538,6 +579,7 @@ class SpacecraftModelConfig:
     mass_budget: MassBudgetConfig | None = None
     launcher: LauncherConfig | None = None
     groups: list = field(default_factory=list)  # list[ModelGroupConfig]: assemblies (slice S12); written only when set
+    material_library: MaterialLibraryConfig | None = None  # the project library file (R10); written only when set
 
     def material_names(self) -> set:
         """The materials a part or face may name: the library's and the
@@ -600,6 +642,10 @@ class SpacecraftModelConfig:
         _require(len(own) == len(set(own)), f"{where}: material names must be unique, got {own}")
         for material in self.materials:
             material.validate(where)
+        if self.material_library is not None:
+            self.material_library.validate(where)
+        _require(self.material_library is not None or not any(m.library for m in self.materials),
+                 f"{where}: a material marked library needs material_library, the file it comes from")
         material_names = self.material_names()
         parts = {part.name: part for part in self.parts}
         policy = library.mass_policy(self.mass_budget.policy if self.mass_budget is not None else "") \

@@ -390,7 +390,7 @@ def build(spacecraft, thermal, geometry) -> Network:
     ``thermal`` (a case's, overrides applied) on ``geometry``
     (``thermal.geometry.build`` of its model)."""
     model = spacecraft.model
-    materials = list(model.materials) if model is not None else []
+    materials = library.aged(list(model.materials) if model is not None else [], thermal.environment.age_years)
     parts = {p.name: p for p in model.parts} if model is not None else {}
     parts.update({p.name: p for p in geometry_module.array_parts(spacecraft)})
     names = [n.name for n in thermal.nodes]

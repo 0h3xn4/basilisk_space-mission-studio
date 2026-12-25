@@ -126,7 +126,8 @@ _FIELDS = {"absorptance": ("absorptance", "-"), "emissivity": ("emissivity", "-"
            "conductance_w_k": ("conductance", "W/K"), "contact_coefficient_w_m2_k": ("contact coefficient", "W/(m²·K)"),
            "power_w": ("power", "W"), "capacitance_j_k": ("heat capacity", "J/K"),
            "solar_flux_w_m2": ("solar flux", "W/m²"), "planet_ir_w_m2": ("planetary infrared", "W/m²"),
-           "albedo": ("albedo", "-"), "area_scale": ("area scale", "-"), "value": ("value", "")}
+           "albedo": ("albedo", "-"), "area_scale": ("area scale", "-"), "value": ("value", ""),
+           "age_years": ("mission age of the optics", "year")}
 _PATH = re.compile(r"^(?P<kind>\w+)(?:\[(?P<name>[^\]]*)\])?\.(?P<field>\w+)$")
 
 
