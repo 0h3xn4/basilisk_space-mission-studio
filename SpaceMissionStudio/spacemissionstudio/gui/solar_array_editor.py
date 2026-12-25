@@ -157,4 +157,3 @@ class SolarArrayTableWidget(_TableEditor):
         self._append_row([f"wing-{number}", "5", "1.2", "0.6", f"0, {0.4 * sign:g}, 0", f"0, {sign}, 0", "0, 0, 1",
                           "1", "0.01", "0", "0", "yes", "fixed", f"{DEFAULT_DRIVE_MAX_RATE_DEG_S:g}", "0", "", "",
                           f"{DEFAULT_DRIVE_ELEVATION_LIMIT_DEG:g}", "0", "0"])
-
