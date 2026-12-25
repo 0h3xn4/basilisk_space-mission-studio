@@ -49,7 +49,7 @@ from __future__ import annotations
 import math
 import os
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -185,6 +185,24 @@ def dispersion_owner(item: DispersionConfig) -> str:
     return ATMOSPHERE_OWNER if item.quantity in ATMOSPHERE_DISPERSION_QUANTITIES else item.spacecraft
 
 
+# The most paths the form lists before it says how many more (a spacecraft with many thrusters).
+MAX_PATHS_SHOWN = 6
+
+
+def writes_text(paths: list, reason: str = "") -> tuple[str, str]:
+    """(text, tooltip) of the paths a dispersion writes: ``paths`` holds
+    (path, what its accessor gives) pairs (TR-R6-20, decision MCP-2)."""
+    if reason:
+        return f"Not drawn: {reason}", ""
+    shown = [path for path, _what in paths[:MAX_PATHS_SHOWN]]
+    if len(paths) > MAX_PATHS_SHOWN:
+        shown.append(f"and {len(paths) - MAX_PATHS_SHOWN} more")
+    objects = dict.fromkeys(f"{path.split('(', 1)[0]}(): {what}" for path, what in paths if what)
+    tooltip = ("Each run's Basilisk Controller writes the draw to these paths; each run's runN.json names "
+               "them. " + "; ".join(objects)) if objects else ""
+    return "\n".join(shown), tooltip
+
+
 class _DispersionEditorDialog(QDialog):
     def __init__(self, spacecraft_names: list, item: DispersionConfig | None = None, parent: QWidget | None = None,
                  nominals: dict | None = None):
@@ -288,10 +306,16 @@ class _DispersionEditorDialog(QDialog):
                             "an along-track spread on the true anomaly only.")
             self.element_spins[key] = spin
             form.addRow(_ELEMENT_LABELS[key], spin)
+        # The Basilisk paths the dispersion writes, shown read-only (TR-R6-20); hidden until set.
+        self.writes_label = QLabel()
+        self.writes_label.setWordWrap(True)
+        set_role(self.writes_label, "mono")
+        self.writes_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)  # to copy a path
         self.angle_std_spin = _spin(0.0, 180.0, decimals=4, value=0.0)
         self.angle_std_spin.setToolTip("1-sigma of a small random rotation of the inertia tensor, which mixes "
                                        "in off-diagonal (product-of-inertia) terms. 0 disperses the diagonal only.")
         form.addRow("Off-diagonal angle 1-sigma [deg]", self.angle_std_spin)
+        form.addRow("Writes", self.writes_label)
         self._form = form
 
         layout.addLayout(form)
@@ -329,6 +353,7 @@ class _DispersionEditorDialog(QDialog):
         # would otherwise leave the row visibility out of sync with the
         # real selection.
         self._on_kind_changed(self.kind_combo.currentText())
+        self.show_writes(None)
         self._loading = False
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
@@ -342,6 +367,14 @@ class _DispersionEditorDialog(QDialog):
         # this project's own offscreen test rendering doesn't reproduce.
         finish_form(self)  # units in the fields, optional groups collapse (M4a)
         self.resize(self.sizeHint())
+
+    def show_writes(self, writes: tuple | None) -> None:
+        """Show the paths the saved dispersion writes: ``(paths, reason)`` as
+        :func:`writes_text` takes them, or None to hide the row."""
+        self._set_row_visible(self.writes_label, writes is not None)
+        text, tooltip = writes_text(*writes) if writes is not None else ("", "")
+        self.writes_label.setText(text)
+        self.writes_label.setToolTip(tooltip)
 
     def start_at(self, nominal: float) -> None:
         """A new dispersion starts at ``nominal``, the spacecraft's own value,
@@ -472,6 +505,8 @@ class DispersionListWidget(QWidget):
         self._items: list = []
         self._spacecraft_names: list = []
         self._nominals: dict = {}  # {spacecraft: {quantity: its own value}}
+        # dispersion -> (paths, reason) of what it writes (set_paths_source, TR-R6-20); None shows none.
+        self._paths_of = None
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -507,6 +542,18 @@ class DispersionListWidget(QWidget):
         self._spacecraft_names = list(names)
         if self.inline.form is not None:
             self.inline.show_row(self.inline.row)  # its spacecraft choice lists the new names
+
+    def set_paths_source(self, paths_of) -> None:
+        """``paths_of(dispersion)`` gives ``(paths, reason)``: the (path, what
+        its accessor gives) pairs the dispersion writes, or the reason the
+        batch cannot draw it. The form shows them (TR-R6-20)."""
+        self._paths_of = paths_of
+        self._show_writes()
+
+    def _show_writes(self) -> None:
+        form, row = self.inline.form, self.inline.row
+        if form is not None and self._paths_of is not None and 0 <= row < len(self._items):
+            form.show_writes(self._paths_of(self._items[row]))
 
     def _refresh_list(self) -> None:
         # Quiet while the rows are rebuilt (as the device list's).
@@ -553,6 +600,8 @@ class DispersionListWidget(QWidget):
                           "std_spin": "std_deviation", "angle_std_spin": "angle_std_deg", "target_edit": "target"})
         for key, spin in form.element_spins.items():
             tag(spin, f"element_spread.{key}")
+        if self._paths_of is not None:
+            form.show_writes(self._paths_of(self._items[row]))
         return form
 
     def _on_applied(self, row: int, item) -> None:
@@ -561,6 +610,7 @@ class DispersionListWidget(QWidget):
         self._items[row] = item
         self.list_widget.item(row).setText(self._text(item))
         self.changed.emit()
+        self._show_writes()
 
     def _focus_form(self) -> None:
         if self.inline.form is not None:
@@ -1236,6 +1286,10 @@ class MonteCarloGroupWidget(QGroupBox):
         """For the Custom outcomes form's Series list
         (:meth:`OutcomeListWidget.set_series_names_provider`)."""
         self.outcome_list.set_series_names_provider(provider)
+
+    def set_paths_source(self, paths_of) -> None:
+        """What each dispersion writes (:meth:`DispersionListWidget.set_paths_source`)."""
+        self.dispersion_list.set_paths_source(paths_of)
 
     def set_spacecraft_names(self, names: list, nominals: dict | None = None) -> None:
         self.dispersion_list.set_spacecraft_names(names, nominals)

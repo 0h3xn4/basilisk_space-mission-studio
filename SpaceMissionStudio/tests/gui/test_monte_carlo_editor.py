@@ -820,3 +820,61 @@ def test_an_attribute_dispersion_names_its_target_and_has_no_spacecraft(qtbot):
     widget.set_spacecraft_names(["sat-1"])
     widget.from_list([config])
     assert widget.list_widget.item(0).text() == "sat-1_mrpFeedback.K: attribute (uniform)"
+
+
+# -- The paths each dispersion writes (transparency R6-20, decisions MCP-1 and MCP-2) -----------------
+
+
+def test_the_form_shows_the_basilisk_paths_a_dispersion_writes(qtbot):
+    """The Monte Carlo page shows the Controller paths the selected
+    dispersion writes, as the batch builds them, with what each accessor
+    gives in the tooltip; an edit shows its new paths, and a dispersion the
+    batch cannot draw shows the reason."""
+    from pathlib import Path
+
+    from spacemissionstudio.engine.monte_carlo import written_paths
+    from spacemissionstudio.gui.scenario_editor import ScenarioEditorWidget
+    from spacemissionstudio.schema import load_scenario
+    from spacemissionstudio.schema.scenario import DispersionConfig
+
+    templates = Path(__file__).resolve().parents[2] / "spacemissionstudio" / "scenarios" / "templates"
+    scenario = load_scenario(next(templates.glob("37_*.json")))
+    editor = ScenarioEditorWidget()
+    qtbot.addWidget(editor)
+    editor.from_scenario(scenario)
+    editor.show()
+    dispersions = editor.monte_carlo_group.dispersion_list
+    quantities = [d.quantity for d in scenario.monte_carlo.dispersions]
+    dispersions.list_widget.setCurrentRow(quantities.index("orbit_elements"))
+    form = dispersions.inline.form
+    assert not form.writes_label.isHidden()  # the page itself may not be the one shown
+    assert form.writes_label.text().splitlines() == ["get_spacecraft_sat_1().hub.r_CN_NInit",
+                                                     "get_spacecraft_sat_1().hub.v_CN_NInit"]
+    assert "the Basilisk Spacecraft of sat-1" in form.writes_label.toolTip()
+
+    dispersions.list_widget.setCurrentRow(quantities.index("drag_coeff"))
+    form = dispersions.inline.form
+    expected = written_paths(scenario.monte_carlo.dispersions[quantities.index("drag_coeff")], scenario)
+    assert form.writes_label.text() == "\n".join(expected) == "get_drag_sat_1().coreParams.dragCoeff"
+    assert "the drag effector of sat-1" in form.writes_label.toolTip()
+    form.quantity_combo.setCurrentText("srp_coeff")
+    dispersions.inline.flush()
+    assert dispersions.inline.form.writes_label.text() == "get_srp_sat_1().coefficientReflection"
+
+    editor.monte_carlo_group.dispersion_list.from_list(
+        [DispersionConfig("sat-1", "wheel_coulomb_friction", "uniform", bounds=[0.0, 1.0e-4])])
+    dispersions.list_widget.setCurrentRow(0)
+    assert dispersions.inline.form.writes_label.text().startswith("Not drawn: ")
+
+
+def test_the_paths_text_lists_at_most_six_and_names_each_accessor_once():
+    """A spacecraft with many thrusters lists six paths and how many more;
+    the tooltip names each accessor once."""
+    from spacemissionstudio.gui.monte_carlo_editor import writes_text
+
+    paths = [(f"get_thrusters_sat_1().thrusterData[{i}].MaxThrust", "the thruster effector of sat-1")
+             for i in range(8)]
+    text, tooltip = writes_text(paths)
+    assert text.splitlines()[-1] == "and 2 more" and len(text.splitlines()) == 7
+    assert tooltip.count("the thruster effector of sat-1") == 1
+    assert writes_text([], "no wheels") == ("Not drawn: no wheels", "")

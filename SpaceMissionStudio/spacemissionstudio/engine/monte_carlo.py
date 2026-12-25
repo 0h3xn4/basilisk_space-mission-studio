@@ -680,6 +680,44 @@ def _attribute_dispersion(dispersion: DispersionConfig):
                             bounds=dispersion.bounds)
 
 
+# What each accessor of a run's sim gives, for the paths the Monte Carlo page shows (TR-R6-20, MCP-2).
+# "{sc}" is the dispersion's spacecraft, "{module}" the module of its target.
+_ACCESSOR_WORDS = (
+    ("get_spacecraft_", "the Basilisk Spacecraft of {sc}"),
+    (_EFFECTOR_ACCESSORS["drag_coeff"], "the drag effector of {sc}"),
+    (_EFFECTOR_ACCESSORS["srp_coeff"], "the radiation-pressure effector of {sc}"),
+    (THRUSTERS_ACCESSOR_PREFIX, "the thruster effector of {sc}"),
+    (WHEELS_ACCESSOR_PREFIX, "the reaction wheel effector of {sc}"),
+    (WHEEL_BIAS_ACCESSOR_PREFIX, "the wheel torque bias of {sc}"),
+    (FUEL_TANK_ACCESSOR_PREFIX, "the fuel tank of {sc}"),
+    (burn_errors.ACCESSOR_PREFIX, "the burn errors of {sc}: the seed that draws each burn's error"),
+    (DENSITY_SCALE_ACCESSOR, "the scale on the atmospheric density"),
+    (MODULE_ACCESSOR_PREFIX, "the module {module}"),
+)
+
+
+def written_paths(dispersion: DispersionConfig, scenario: Scenario) -> list[str]:
+    """The Controller paths that ``dispersion`` writes in each run of
+    ``scenario``, from the dispersions the batch builds (TR-R6-20, decision
+    MCP-1). Raises :class:`MonteCarloError` with the reason when the batch
+    cannot draw it."""
+    paths = []
+    for built in _build_dispersions(dispersion, scenario):
+        if isinstance(built, OrbitalElementDispersion):
+            paths += [built.getName(1), built.getName(2)]
+        else:
+            paths.append(built.getName())
+    return paths
+
+
+def path_object(path: str, dispersion: DispersionConfig) -> str:
+    """What the accessor at the start of ``path`` gives, in words; "" for one
+    not known (decision MCP-2)."""
+    accessor = path.split("(", 1)[0]
+    words = next((text for prefix, text in _ACCESSOR_WORDS if accessor.startswith(prefix)), "")
+    return words.format(sc=dispersion.spacecraft, module=dispersion.target.split(".", 1)[0])
+
+
 def _wheel_biased(scenario: Scenario) -> tuple:
     """The spacecraft whose wheels the scenario's batch gives a torque bias (decision MC-46)."""
     return tuple(d.spacecraft for d in scenario.monte_carlo.dispersions if d.quantity == "wheel_torque_bias")

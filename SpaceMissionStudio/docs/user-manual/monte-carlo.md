@@ -55,6 +55,12 @@ runs stay in the folder, and **Results › Monte Carlo** opens on them.
 | `center_of_mass_b_m` | The centre of mass of the hub, each axis [m], added to the configured one | normal, uniform |
 | `attribute` | One attribute of a module, named as Run › Pipeline names it, in Basilisk's unit | uniform, normal |
 
+The form's **Writes** row shows the Basilisk paths that the dispersion
+sets in each run. Each run's `runN.json` names its draws by the same
+paths. Hover over the row to see what each path's first part stands for.
+When the batch cannot draw the dispersion, the row starts with
+"Not drawn:" and gives the reason.
+
 The inertia and the body rate need **Full attitude**. The coefficients
 need drag or solar pressure on.
 

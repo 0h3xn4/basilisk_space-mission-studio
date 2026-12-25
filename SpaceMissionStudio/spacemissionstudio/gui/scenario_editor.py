@@ -606,8 +606,21 @@ class ScenarioEditorWidget(QWidget):
         self.monte_carlo_group = MonteCarloGroupWidget()
         self.monte_carlo_group.changed.connect(self.changed)
         self.monte_carlo_group.set_series_names_provider(self._expected_series_names)
+        self.monte_carlo_group.set_paths_source(self._dispersion_paths)
         self._refresh_monte_carlo_spacecraft_names()
         return self.monte_carlo_group
+
+    def _dispersion_paths(self, dispersion) -> tuple[list, str]:
+        """The Basilisk paths ``dispersion`` writes in each run, with what
+        each accessor gives, or the reason the batch cannot draw it
+        (TR-R6-20, decision MCP-1)."""
+        from ..engine.monte_carlo import path_object, written_paths
+
+        try:
+            paths = written_paths(dispersion, self.draft_scenario())
+        except Exception as exc:  # noqa: BLE001 -- shown as the reason; the run refuses it the same way
+            return [], str(exc)
+        return [(path, path_object(path, dispersion)) for path in paths], ""
 
     def _refresh_monte_carlo_spacecraft_names(self) -> None:
         spacecraft = self.spacecraft_list.to_list()

@@ -291,7 +291,7 @@ targets from a CSV or GeoJSON file.
 
 | Feature | GUI path | Manual | Test | Status |
 |---|---|---|---|---|
-| Dispersions, runs, processes, seed, requirements | **Scenario › Monte Carlo** | [§11](../../USER_MANUAL.md#run-a-batch) | `tests/gui/test_monte_carlo_editor.py` | OK |
+| Dispersions (also of any module attribute, with the Basilisk paths each one writes), runs, processes, seed, requirements | **Scenario › Monte Carlo** | [§11](../../USER_MANUAL.md#run-a-batch) | `tests/gui/test_monte_carlo_editor.py` | OK |
 | Run the batch | Run › Run Mode › Monte Carlo, then Run | [§11](../../USER_MANUAL.md#run-a-batch) | `tests/gui/test_run_page.py` | OK |
 | Open a saved batch | Run › Open Monte Carlo results... (`run.open_monte_carlo`) | [§11](../../USER_MANUAL.md#open-earlier-results) | `tests/gui/test_monte_carlo_results_widget.py::test_a_saved_batch_shows_tiles_plots_and_a_sortable_run_table` | OK |
 | Run one case again | Run › Run this case (`run.monte_carlo_case`, `Ctrl+Shift+R`) | [§11](../../USER_MANUAL.md#run-one-case-again) | `tests/gui/test_monte_carlo_results_widget.py::test_the_main_window_runs_a_case_again_or_says_why_not` | OK |

@@ -2425,3 +2425,29 @@ def test_a_batch_draws_a_module_attribute_and_names_it_by_its_path(tmp_path):
         scenario.monte_carlo.dispersions[-1].target = target
         with pytest.raises(MonteCarloError, match=why):  # each run's sim is made so; the batch lists it as failed
             _create_sim(scenario)
+
+
+# -- The paths each dispersion writes (transparency R6-20, decisions MCP-1 and MCP-2) -----------------
+
+
+def test_the_written_paths_are_those_the_batch_builds_with_the_object_in_words():
+    """written_paths lists one path per wheel, the attribute's own path, and
+    the two orbit vectors; path_object says what each accessor gives. A
+    dispersion the batch refuses raises its reason."""
+    from spacemissionstudio.engine import monte_carlo
+
+    scenario = _template_07_wheels()
+    wheels = DispersionConfig("sat-1", "wheel_coulomb_friction", "uniform", bounds=[0.0, 1.0e-4])
+    paths = monte_carlo.written_paths(wheels, scenario)
+    assert paths == [f"get_wheels_sat_1().ReactionWheelData[{i}].fCoulomb" for i in range(4)]
+    assert monte_carlo.path_object(paths[0], wheels) == "the reaction wheel effector of sat-1"
+    attribute = DispersionConfig("", "attribute", "normal", mean=0.07, std_deviation=0.01,
+                                 target="sat-1_mrpFeedback.K")
+    assert monte_carlo.written_paths(attribute, scenario) == ["get_module_sat_1_mrpFeedback().K"]
+    assert monte_carlo.path_object("get_module_sat_1_mrpFeedback().K", attribute) == "the module sat-1_mrpFeedback"
+    orbit = DispersionConfig("sat-1", "orbit_elements", "normal", element_spread={"true_anomaly_deg": 0.1})
+    assert monte_carlo.written_paths(orbit, scenario) == ["get_spacecraft_sat_1().hub.r_CN_NInit",
+                                                          "get_spacecraft_sat_1().hub.v_CN_NInit"]
+    thrusters = DispersionConfig("sat-1", "thruster_force_error", "normal", mean=0.0, std_deviation=1.0)
+    with pytest.raises(monte_carlo.MonteCarloError, match="thruster"):
+        monte_carlo.written_paths(thrusters, scenario)

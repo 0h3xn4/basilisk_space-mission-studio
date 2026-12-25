@@ -135,6 +135,19 @@ script block.
 The dialog shows what the function reads and writes. **Save override**
 stays off while the function does not fit the module.
 
+## Vary a value in a Monte Carlo batch
+
+An override sets one value for every run. To draw a new value in each
+run of a batch, add a Monte Carlo dispersion of quantity `attribute`.
+Give it the same target, for example `sat-1_mrpFeedback.K`.
+
+- A scenario cannot both override and draw the same attribute. It also
+  cannot draw an attribute of a module that a plugin replaces.
+- The dispersion form's **Writes** row shows the path that each run
+  sets.
+
+[Monte Carlo](monte-carlo.md) gives each step.
+
 ## Where an override shows
 
 - **Explain** has an Overrides section: each target, what replaces it,
@@ -155,6 +168,7 @@ stays off while the function does not fit the module.
 
 - [See the pipeline](see-the-pipeline.md): the names of the modules,
   attributes and messages.
+- [Monte Carlo](monte-carlo.md): draw a module attribute in each run.
 - [The pipeline](../models/dynamics-run-control.md#overrides): how the
   build applies the overrides.
 
