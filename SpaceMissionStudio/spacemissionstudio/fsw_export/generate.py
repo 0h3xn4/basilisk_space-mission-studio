@@ -825,6 +825,14 @@ def _remove_previous(out: Path, overwrite: bool, check_only: bool = False) -> No
             directory.rmdir()
 
 
+def adapter_template(capture: FswCapture) -> str:
+    """The export's ``adapter/fsw_adapter.c`` for ``capture``: the file the
+    user edits (the New Firmware Test wizard's starter, slice FIL-10)."""
+    ctx = _Context(capture, Path())
+    _generate_adapter_template(ctx)
+    return ctx.files["adapter/fsw_adapter.c"].decode()
+
+
 #: The C files of the adapter part that ``fsw_adapter_host`` compiles besides the user's own
 #: (export-relative paths; :func:`adapter_part`).
 ADAPTER_PART_SOURCES = ("generated/fsw_compare.c", "generated/fsw_trace.c", "generated/fsw_leaves.c",

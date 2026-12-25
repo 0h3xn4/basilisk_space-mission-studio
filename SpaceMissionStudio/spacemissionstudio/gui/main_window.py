@@ -481,6 +481,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # The scenario file as it is when the page looks (a weak reference: see the editor's provider).
         owner = weakref.ref(self)
         self.firmware_page.set_path_provider(lambda: owner()._current_path if owner() else None)
+        self.firmware_page.new_requested.connect(self.on_new_firmware_test)
         # The Spacecraft model area (workspaces review slice M-2): the 3D model editor as pages. The spacecraft
         # list still owns the editors; Tools › 3D Model... still opens one in a window of its own.
         self.model_workspace = ModelWorkspace()
@@ -1022,6 +1023,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             add(command_id, label, self._on_page_action, category=category, area=area, tip=tip)
         # Software › Firmware's jobs (slice FIL-09, decision FT-5): the page shows, then its button acts.
         for command_id, label, handler, tip in (
+                ("software.new_firmware_test", "New firmware test...", self.on_new_firmware_test,
+                 "Add a firmware project to the scenario: what it tests, your folder, its entry functions."),
                 ("software.build_firmware", "Build firmware", self._on_build_firmware,
                  "Build the firmware project shown on Software › Firmware (Ctrl+B there)."),
                 ("software.run_firmware_tests", "Run firmware tests", self._on_run_firmware_tests,
@@ -1950,6 +1953,27 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         """A workspace list's node ``item``: its area, then the node."""
         self.show_view(workspace)
         workspace.tree.setCurrentItem(item)
+
+    def on_new_firmware_test(self) -> bool:
+        """New Firmware Test... (slice FIL-10): the wizard on the scenario as
+        edited; Create puts the new project into the scenario (Undo takes
+        it back) and shows it on Software › Firmware."""
+        from .firmware_wizard import FirmwareWizard
+
+        self.finish_building()
+        self._show_page(self.firmware_page)
+        wizard = FirmwareWizard(self.scenario_editor.draft_scenario(), self._current_path, self)
+        accepted = self.exec_firmware_wizard(wizard)
+        wizard.wait()
+        if not accepted or wizard.section is None:
+            return False
+        self.scenario_editor.set_firmware(wizard.section)
+        self.firmware_page.show_project_id(wizard.project.id)
+        return True
+
+    def exec_firmware_wizard(self, wizard) -> bool:
+        """Runs the wizard (a test replaces this)."""
+        return wizard.exec() == wizard.DialogCode.Accepted
 
     def _on_build_firmware(self) -> None:
         self.finish_building()

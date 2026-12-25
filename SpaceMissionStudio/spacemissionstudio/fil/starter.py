@@ -1,0 +1,180 @@
+#
+#  SpaceMissionStudio
+#
+#  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+#
+#  Licensed under the EUPL
+#
+#  SPDX-License-Identifier: EUPL-1.2
+#
+#  The European Union Public Licence v. 1.2 is in the files LICENSE
+#  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+#  of every package. Third-party components, each under its own licence,
+#  are listed in THIRD_PARTY_NOTICES.
+#
+#
+#
+#
+"""The New Firmware Test wizard's model (slice FIL-10, decisions FW-1 to
+FW-7): what a scenario offers to test, the starter files, and the new
+project. The GUI (``gui.firmware_wizard``) only shows and asks.
+
+* :func:`choices` -- design section 5.2, step 1: the attitude flight
+  software of each spacecraft that can be exported, and the reaction
+  wheel interface for each wheel, or for all wheels of a spacecraft.
+* :func:`starter_files` and :func:`write_starter` -- step 2: the
+  interface header, a stub that compiles and a ``README.md`` (for the
+  attitude flight software: the export's ``fsw_adapter.c``); an existing
+  file is never overwritten.
+* :func:`new_project` -- steps 3 and 4: the project, with an id of its
+  own, checked as the scenario checks it.
+"""
+
+from __future__ import annotations
+
+import copy
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+from ..schema import firmware as firmware_schema
+
+#: The interfaces the wizard offers for a device, newest version first (decision FW-1).
+DEVICE_INTERFACES = (("reaction_wheel", 1, "Reaction wheel, version 1"),)
+
+
+@dataclass(frozen=True)
+class Choice:
+    """One thing to test: its label, interface, spacecraft and devices
+    (empty: each wheel; the attitude flight software has none)."""
+
+    label: str
+    kind: str
+    version: int
+    spacecraft: str
+    devices: tuple[str, ...] = ()
+
+    @property
+    def is_attitude(self) -> bool:
+        return self.kind == firmware_schema.ATTITUDE_FSW
+
+
+def choices(scenario) -> list[Choice]:
+    """What the scenario offers (decision FW-1): per spacecraft, its
+    attitude flight software when it can be exported, then each wheel
+    interface for all its wheels and for each wheel."""
+    from ..fsw_export.capture import CaptureError, check_exportable
+
+    found = []
+    for spacecraft in scenario.spacecraft:
+        try:
+            check_exportable(scenario, spacecraft.name)
+        except CaptureError:
+            pass
+        else:
+            found.append(Choice(f"{spacecraft.name}: attitude flight software", firmware_schema.ATTITUDE_FSW, 1,
+                                spacecraft.name))
+        wheels = [a.name for a in spacecraft.actuators if a.kind == "reaction_wheel"]
+        for kind, version, title in DEVICE_INTERFACES if wheels else ():
+            if len(wheels) > 1:
+                found.append(Choice(f"{spacecraft.name}: {title}, all {len(wheels)} wheels", kind, version,
+                                    spacecraft.name))
+            found += [Choice(f"{spacecraft.name}: {title}, {name}", kind, version, spacecraft.name, (name,))
+                      for name in wheels]
+    return found
+
+
+def _readme(choice: Choice, names: list[str]) -> str:
+    lines = [f"# {choice.label}", "",
+             "Starter files written by SpaceMissionStudio's New Firmware Test wizard. They build and run, but do "
+             "nothing yet:", ""]
+    lines += [f"- `{name}`" for name in names if name != "README.md"]
+    if choice.is_attitude:
+        lines += ["", "Fill in `fsw_init`, `fsw_reset` and `fsw_step` in `fsw_adapter.c` (the export's "
+                      "`ADAPTER_GUIDE.md` tells how), then build it on Software › Firmware and fly it with Run in "
+                      "SIL mode."]
+    else:
+        lines += ["", "Replace the bodies in the stub with your firmware, or call your own functions from them. The "
+                      "header is the interface; the app writes its own copy into each build, so keep this one as "
+                      "it is. Build and test it on Software › Firmware."]
+    lines += ["", "The code runs on your computer with your rights. The app isolates the process and limits its "
+                  "memory, but it does not stop the code from reading or writing your files. Build only code that "
+                  "you trust.", ""]
+    return "\n".join(lines)
+
+
+def starter_files(choice: Choice, capture=None) -> dict[str, str]:
+    """The starter files of ``choice`` by name (decision FW-3). The
+    attitude flight software needs ``capture`` (its ports)."""
+    if choice.is_attitude:
+        from ..fsw_export.generate import adapter_template
+
+        if capture is None:
+            raise ValueError("the attitude flight software's starter needs the spacecraft's ports (a capture)")
+        files = {"fsw_adapter.c": adapter_template(capture)}
+    else:
+        from ..fil import codegen
+        from ..fil.interfaces import get
+
+        interface = get(choice.kind, choice.version)
+        files = {interface.header_name: codegen.header(interface),
+                 f"fil_{interface.kind}_stub.c": codegen.stub(interface)}
+    files["README.md"] = _readme(choice, sorted(files) + ["README.md"])
+    return files
+
+
+def write_starter(folder: Path, files: dict[str, str]) -> tuple[list[str], list[str]]:
+    """Write ``files`` into ``folder`` (created), never over a file that is
+    there (decision FW-3): the names written, and the names kept."""
+    folder.mkdir(parents=True, exist_ok=True)
+    written, kept = [], []
+    for name, text in files.items():
+        target = folder / name
+        if target.exists():
+            kept.append(name)
+            continue
+        with open(target, "x", encoding="utf-8", newline="\n") as handle:  # "x": never over a file
+            handle.write(text)
+        written.append(name)
+    return written, kept
+
+
+def code_files(folder: Path) -> list[tuple[str, int]]:
+    """The ``.c`` and ``.h`` files in ``folder`` (step 2's list), with
+    their size, as the build's snapshot sees them."""
+    from .build import left_out
+
+    root = folder.resolve()
+    if not root.is_dir():
+        return []
+    return [(p.relative_to(root).as_posix(), p.stat().st_size) for p in sorted(root.rglob("*"))
+            if p.is_file() and p.suffix in (".c", ".h") and not left_out(p.relative_to(root))]
+
+
+def _project_id(choice: Choice, taken: set[str]) -> str:
+    base = re.sub(r"[^A-Za-z0-9._-]+", "-", f"{choice.spacecraft}-{choice.devices[0] if choice.devices else ''}"
+                  if not choice.is_attitude else f"{choice.spacecraft}-fsw").strip("-.")[:56] or "firmware"
+    candidate, n = base, 2
+    while candidate in taken:
+        candidate, n = f"{base}-{n}", n + 1
+    return candidate
+
+
+def new_project(scenario, scenario_path, choice: Choice, folder: Path, *, name: str = "",
+                entry: tuple[str, str, str] = ("", "", ""), include_dirs: tuple[str, ...] = (),
+                defines: dict | None = None, c_standard: str = "c11"):
+    """The scenario's firmware section with the new project added (a copy;
+    decision FW-5), checked as the scenario checks it: raises
+    ``ScenarioValidationError`` with the reason."""
+    section = copy.deepcopy(scenario.firmware) or firmware_schema.FirmwareConfig()
+    taken = {p.id for p in section.projects}
+    entry_config = firmware_schema.EntryConfig(*entry)
+    source = firmware_schema.SourceConfig(folder=firmware_schema.folder_text(folder, scenario_path),
+                                          entry=entry_config, include_dirs=list(include_dirs),
+                                          defines=dict(defines or {}), c_standard=c_standard)
+    project = firmware_schema.FirmwareProject(
+        id=_project_id(choice, taken), name=name or choice.label, spacecraft=choice.spacecraft, source=source,
+        interface=firmware_schema.InterfaceRef(choice.kind, choice.version), devices=list(choice.devices))
+    section.projects.append(project)
+    section.validate(scenario)
+    return section, project

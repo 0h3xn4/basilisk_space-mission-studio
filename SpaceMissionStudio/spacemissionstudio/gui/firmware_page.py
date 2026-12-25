@@ -73,8 +73,8 @@ _MARKS = {
     "error": ("circle-x", "status.critical", "status.critical.text"),
     "no_value": ("circle-minus", "text.secondary", "text.secondary"),
 }
-_EMPTY = ("No firmware project in this scenario. A project names your C folder and the interface it serves; the "
-          "scenario's \"firmware\" section holds it (User Manual, \"Running the flight software in the loop\").")
+_EMPTY = ("No firmware project in this scenario. New Firmware Test... names your C folder and what it serves: a "
+          "wheel, or the attitude flight software.")
 _ATTITUDE_TESTS = ("The attitude flight software is tested in a closed loop, which comes with a later slice. Build "
                    "it here, then fly it: choose SIL beside Run and pick its program on Run › Run.")
 
@@ -230,7 +230,10 @@ class _SourceScan(QThread):
 
 
 class FirmwarePage(QWidget):
-    """Software › Firmware (module docstring)."""
+    """Software › Firmware (module docstring). ``new_requested``: New
+    Firmware Test... (the window opens the wizard, slice FIL-10)."""
+
+    new_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -253,9 +256,16 @@ class FirmwarePage(QWidget):
                        "computer with your rights: build only code that you trust.")
         intro.setWordWrap(True)
         set_role(intro, tone="secondary")
-        layout.addWidget(intro)
+        top = QHBoxLayout()
+        top.addWidget(intro, 1)
+        self.new_button = QPushButton("New Firmware Test...")
+        self.new_button.setToolTip("Add a firmware project: what it tests, your folder, its entry functions.")
+        self.new_button.clicked.connect(self.new_requested)
+        top.addWidget(self.new_button)
+        layout.addLayout(top)
         splitter = QSplitter(Qt.Orientation.Horizontal)
-        self.projects = DataTable(_EMPTY)
+        self.projects = DataTable(_EMPTY, action="New Firmware Test...")
+        self.projects.action_requested.connect(self.new_requested)
         self.projects.set_single_pick()
         self.projects.row_chosen.connect(self._on_project_chosen)
         splitter.addWidget(self.projects)
@@ -427,6 +437,14 @@ class FirmwarePage(QWidget):
     def project(self):
         """The project shown, or None."""
         return self._project
+
+    def show_project_id(self, project_id: str) -> None:
+        """Pick and show the project ``project_id`` (a new one, after the wizard)."""
+        self.refresh()
+        ids = [p.id for p in self._project_list()]
+        if project_id in ids:
+            self.projects.view.selectRow(ids.index(project_id))
+            self._show_project(self._project_list()[ids.index(project_id)])
 
     def status(self, project_id: str) -> str:
         return self._statuses.get(project_id, "Not built")
