@@ -288,6 +288,7 @@ class RunWorker(QThread):
             self.failed.emit(f"SIL run failed: {exc}")
             return
         self._judge(report, result)
+        self._run_checks(report, result, name, options.test_files)
         self.sil_report.emit(report, "")
         self.finished_ok.emit(result, None)
 
@@ -301,6 +302,22 @@ class RunWorker(QThread):
         except Exception as exc:  # noqa: BLE001 -- the run stands; the table says why it has no verdict
             _logger.exception("judging the SIL criteria failed")
             report.criteria = {"verdict": "error", "error": f"the criteria could not be judged: {exc}", "rows": []}
+
+
+    def _run_checks(self, report, result, name: str, files) -> None:
+        """The user's test files run on the finished run (FSW review slice
+        SW-13); the user agreed in the SIL form that their code may run."""
+        if not files:
+            return
+        from ..sil.testing import check_rows, run_test_files, sil_run
+
+        self.phase.emit(f"Running the checks of {', '.join(Path(f).name for f in files)}")
+        try:
+            report.checks = check_rows(run_test_files(files, sil_run(self.scenario, name, result, report)))
+        except Exception as exc:  # noqa: BLE001 -- the run stands; the checks table says why it has no verdict
+            _logger.exception("running the SIL checks failed")
+            report.checks = [{"file": "", "name": "(the checks)", "verdict": "error",
+                              "message": f"the checks could not run: {exc}"}]
 
 
 class MonteCarloWorker(QThread):

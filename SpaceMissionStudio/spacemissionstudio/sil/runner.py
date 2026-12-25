@@ -92,6 +92,9 @@ class SilOptions:
     # Record the run's traces, report and output into this folder (review FSW-UX-11, slice SW-08; sil.trace).
     # None: not recorded.
     trace_dir: str | None = None
+    # Python test files (slice SW-13, sil.testing) the caller runs on the finished run: run_sil does not read
+    # them. The app's SIL form sets them once the user has agreed that their code may run.
+    test_files: tuple[str, ...] = ()
 
     @property
     def debugging(self) -> bool:

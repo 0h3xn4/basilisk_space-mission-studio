@@ -117,6 +117,24 @@ def criteria_title(criteria: dict) -> str:
     return f"Requirement criteria: {verdict}" + (f" ({requirement})" if requirement else "")
 
 
+_CHECK_HEADERS = ["Verdict", "Check", "File", "Message"]
+_CHECK_WORDS = {"passed": "Passed", "failed": "Failed", "error": "Error"}
+
+
+def checks_rows(checks: list) -> list[list[str]]:
+    """The table of the user's checks on a SIL run (FSW review slice
+    SW-13): one row per test function, its message's first line."""
+    return [[_CHECK_WORDS.get(row["verdict"], row["verdict"]), row["name"], row["file"],
+             (row["message"] or "").strip().splitlines()[0] if (row["message"] or "").strip() else ""]
+            for row in checks]
+
+
+def checks_title(checks: list) -> str:
+    """The heading of the checks table: how many passed."""
+    passed = sum(row["verdict"] == "passed" for row in checks)
+    return f"Your checks: {passed} of {len(checks)} passed"
+
+
 _TIMING_HEADERS = ["Time", "Mean [\u00b5s]", "p50 [\u00b5s]", "p99 [\u00b5s]", "Max [\u00b5s]",
                    "Jitter p99 - p50 [\u00b5s]"]
 _TIMING_ROWS = (("round_trip", "Host round trip: step sent to answer received"),
@@ -237,6 +255,10 @@ class SilComparisonWidget(QWidget):
         self.criteria_table = ValueTable("", _CRITERIA_HEADERS, numeric=range(2, 6))
         self.criteria_table.setVisible(False)
         layout.addWidget(self.criteria_table)
+        # The user's own test files run on the run (slice SW-13); hidden without them.
+        self.checks_table = ValueTable("", _CHECK_HEADERS)
+        self.checks_table.setVisible(False)
+        layout.addWidget(self.checks_table)
         self.views = TabWidget()
         signals_page = QWidget()
         signals_layout = QVBoxLayout(signals_page)
@@ -378,6 +400,7 @@ class SilComparisonWidget(QWidget):
             ("Flight-software step", _duration(report.execution.get("mean_s", 0.0))),
         ])
         self._show_criteria(report.criteria)
+        self._show_checks(report.checks)
         self._fill_table(report, readable)
         result = report.to_result_set()
         self._ensure_plots().set_result(result if result.series else None)
@@ -395,6 +418,13 @@ class SilComparisonWidget(QWidget):
         self.criteria_table.note_label.setText(criteria.get("error", ""))
         self.criteria_table.note_label.setVisible(bool(criteria.get("error")))
         self.criteria_table.set_rows(criteria_rows(criteria))
+
+    def _show_checks(self, checks: list) -> None:
+        self.checks_table.setVisible(bool(checks))
+        self.checks_table.set_rows(checks_rows(checks))
+        if checks:
+            self.checks_table.title_label.setText(checks_title(checks))
+            self.checks_table.title_label.setVisible(True)
 
     def _on_view_changed(self, _index: int) -> None:
         self._show_timing_plot()

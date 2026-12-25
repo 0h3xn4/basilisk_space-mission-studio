@@ -4435,6 +4435,11 @@ sample (`"eventually"`) or the last (`"final"`). `await_signal` gives
 the first time a condition holds. A failed check names the time and the
 value. Running a test file runs its code, so run only files you trust.
 
+In the app, choose the file under Checks on the SIL form, then tick
+that you trust it. After the run, the comparison lists each check's
+verdict under the criteria. The form remembers the file but not the
+tick.
+
 `--junit PATH` writes the criteria, `--max-error` and each test as
 JUnit XML, which CI systems show as test results. `--summary-md PATH`
 writes the same as a Markdown table. `fil test` takes both options too.

@@ -248,11 +248,28 @@ class SilRunDialog(QDialog):
                                      "or a checker such as valgrind. Empty: the program starts as it is, and you "
                                      "attach a debugger to its process ID.")
         form.addRow("Start through", self.wrapper_edit)
+        # Checks of the user's own (FSW review slice SW-13): a Python test file run on the finished run.
+        checks_row = QHBoxLayout()
+        self.checks_edit = QLineEdit()
+        self.checks_edit.setPlaceholderText("Optional: a Python file with test_<name>(sil) functions")
+        self.checks_edit.setToolTip("After the run, each test_<name>(sil) function of this file is called with "
+                                    "the run. The comparison shows which passed.")
+        self.checks_edit.textChanged.connect(self._on_checks_changed)
+        checks_browse = QPushButton("Browse...")
+        checks_browse.clicked.connect(self._on_browse_checks)
+        checks_row.addWidget(self.checks_edit, 1)
+        checks_row.addWidget(checks_browse)
+        form.addRow("Checks", checks_row)
         layout.addLayout(form)
 
         self.consent_check = QCheckBox("I trust this program: it runs on this computer with my user's rights.")
         self.consent_check.toggled.connect(self._on_consent)
         layout.addWidget(self.consent_check)
+        self.checks_consent = QCheckBox("I trust this test file: its Python code runs inside the app with my "
+                                        "user's rights.")
+        self.checks_consent.toggled.connect(lambda _checked: self._update_ok())
+        self.checks_consent.setVisible(False)
+        layout.addWidget(self.checks_consent)
         self.app_built_label = QLabel(_APP_BUILT)  # in place of the tick (FA8-5)
         self.app_built_label.setWordWrap(True)
         set_role(self.app_built_label, tone="secondary")
@@ -301,6 +318,7 @@ class SilRunDialog(QDialog):
                     continue
                 spin.setValue(value)
             self.wrapper_edit.setText(str(settings.value("wrapper", "") or ""))
+            self.checks_edit.setText(str(settings.value("checks", "") or ""))
             program = str(settings.value("program", "") or "")
         finally:
             settings.endGroup()
@@ -312,7 +330,7 @@ class SilRunDialog(QDialog):
     def remember(self) -> None:
         """Keep this form's program and options for the next SIL run of
         this scenario's spacecraft (Run calls it once the form is
-        accepted). Debug mode and the tick are not kept."""
+        accepted). Debug mode and the ticks are not kept."""
         if not self._scenario_key or self._sha256 is None:
             return
         program = str(Path(self.path_edit.text().strip()).expanduser().resolve())
@@ -324,6 +342,7 @@ class SilRunDialog(QDialog):
         settings.setValue("step_timeout_s", self.timeout_spin.value())
         settings.setValue("stop_above", self.stop_spin.value())
         settings.setValue("wrapper", self.wrapper_edit.text().strip())
+        settings.setValue("checks", self.checks_edit.text().strip())
         settings.endGroup()
         settings.sync()
         self._remembered_program = program
@@ -358,6 +377,37 @@ class SilRunDialog(QDialog):
         chosen, _ = QFileDialog.getOpenFileName(self, "The flight-software program", start)
         if chosen:
             self.path_edit.setText(chosen)
+
+    def _on_browse_checks(self) -> None:
+        start = self.checks_edit.text().strip() or str(self._export_folder or Path.home())
+        chosen, _ = QFileDialog.getOpenFileName(self, "The test file", start, "Python files (*.py)")
+        if chosen:
+            self.checks_edit.setText(chosen)
+
+    def _on_checks_changed(self) -> None:
+        """A changed test file needs the tick again: the user agreed to the
+        file they saw."""
+        self.checks_consent.setChecked(False)
+        self.checks_consent.setVisible(bool(self.checks_edit.text().strip()))
+        self._update_ok()
+
+    def test_files(self) -> tuple[str, ...]:
+        """The test file to run on the finished run, or none."""
+        text = self.checks_edit.text().strip()
+        return (str(Path(text).expanduser().resolve()),) if text else ()
+
+    def _checks_refusal(self) -> str:
+        """Why the test file stops Run, or ""."""
+        text = self.checks_edit.text().strip()
+        if not text:
+            return ""
+        if not Path(text).expanduser().is_file():
+            self.checks_edit.setFocus()
+            return f"\"Checks\": {text} is not a file. Choose the test file again, or clear the field."
+        if not self.checks_consent.isChecked():
+            self.checks_consent.setFocus()
+            return "Tick that you trust the test file: its Python code runs inside the app."
+        return ""
 
     def _on_path_changed(self) -> None:
         from ..sil.contract import SilError
@@ -537,10 +587,11 @@ class SilRunDialog(QDialog):
         if wrapper and shutil.which(wrapper[0]) is None:
             self.wrapper_edit.setFocus()
             return f"\"Start through\": {wrapper[0]} was not found. Give its full path, or install it."
-        return ""
+        return self._checks_refusal()
 
     def _update_ok(self) -> None:
-        self.run_button.setEnabled(self._sha256 is not None and self.consented())
+        checks_agreed = not self.checks_edit.text().strip() or self.checks_consent.isChecked()
+        self.run_button.setEnabled(self._sha256 is not None and self.consented() and checks_agreed)
 
     def to_options(self):
         from ..sil.runner import SilOptions
@@ -556,4 +607,4 @@ class SilRunDialog(QDialog):
         return SilOptions(str(Path(self.path_edit.text().strip()).expanduser().resolve()), timeouts,
                           self.transport_combo.currentData(), expected_sha256=self._sha256,
                           debug=self.debug_check.isChecked(), wrapper=wrapper,
-                          stop_above=stop_above if stop_above > 0.0 else None)
+                          stop_above=stop_above if stop_above > 0.0 else None, test_files=self.test_files())

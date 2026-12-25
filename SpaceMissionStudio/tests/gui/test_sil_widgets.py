@@ -239,6 +239,49 @@ def test_the_requirement_verdicts_stand_above_the_residuals(qtbot):
     assert not table.isVisible()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX executable bit")
+def test_a_test_file_needs_its_own_tick_and_its_verdicts_show_on_the_comparison(qtbot, tmp_path):
+    """FSW review slice SW-13, app part: a test file on the SIL form keeps
+    Run off until the user ticks that they trust it; another file needs
+    the tick again. The options carry the file. The comparison then lists
+    each check's verdict, and a run without checks shows no table."""
+    from spacemissionstudio.gui.sil_comparison_widget import SilComparisonWidget
+    from spacemissionstudio.gui.sil_dialog import SilRunDialog
+
+    program = _program(tmp_path)
+    checks = tmp_path / "checks.py"
+    checks.write_text("def test_ok(sil):\n    pass\n")
+    dialog = SilRunDialog("sat-1", None)
+    qtbot.addWidget(dialog)
+    dialog.path_edit.setText(str(program))
+    dialog.consent_check.setChecked(True)
+    assert dialog.run_button.isEnabled() and not dialog.checks_consent.isVisibleTo(dialog)
+    dialog.checks_edit.setText(str(checks))
+    assert dialog.checks_consent.isVisibleTo(dialog) and not dialog.run_button.isEnabled()
+    assert "trust the test file" in dialog.refusal()
+    dialog.checks_consent.setChecked(True)
+    assert dialog.run_button.isEnabled() and dialog.refusal() == ""
+    assert dialog.to_options().test_files == (str(checks.resolve()),)
+    dialog.checks_edit.setText(str(tmp_path / "other.py"))
+    assert not dialog.checks_consent.isChecked() and "is not a file" in dialog.refusal()
+    dialog.checks_edit.setText("")
+    assert dialog.to_options().test_files == ()
+
+    report = _report()
+    report.checks = [{"file": "checks", "name": "test_ok", "verdict": "passed", "message": ""},
+                     {"file": "checks", "name": "test_strict", "verdict": "failed",
+                      "message": "rate_error_deg_s < -1 fails at t = 0 s\nmore"}]
+    panel = SilComparisonWidget()
+    qtbot.addWidget(panel)
+    panel.show()
+    panel.show_report(report)
+    table = panel.checks_table
+    assert table.isVisible() and table.title_label.text() == "Your checks: 1 of 2 passed"
+    assert table.rows[1] == ["Failed", "test_strict", "checks", "rate_error_deg_s < -1 fails at t = 0 s"]
+    panel.show_report(_report())
+    assert not table.isVisible()
+
+
 def _sil_page(qtbot, folder):
     """Run › Run in SIL mode for sat-1, its export in ``folder``."""
     from spacemissionstudio.gui.run_page import RunPage

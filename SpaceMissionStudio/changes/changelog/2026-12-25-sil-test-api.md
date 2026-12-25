@@ -10,3 +10,6 @@
   --summary-md` write the criteria, `--max-error` and the tests; `fil
   test` takes both options for its cases. Both files are written also
   when a SIL run fails.
+- **Checks from the SIL form.** The form's Checks field runs a test
+  file on the finished run, once you tick that you trust it. The
+  comparison lists each check's verdict under the criteria.

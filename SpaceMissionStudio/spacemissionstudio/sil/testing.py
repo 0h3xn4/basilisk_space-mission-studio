@@ -224,6 +224,18 @@ def run_test_files(files: Sequence[str | Path], run: SilRun) -> list:
     return cases
 
 
+def check_rows(cases) -> list[dict]:
+    """The test cases of :func:`run_test_files` as the rows of
+    ``SilReport.checks``: ``file``, ``name``, ``verdict`` (``passed``,
+    ``failed`` or ``error``) and ``message``."""
+    rows = []
+    for case in cases:
+        verdict = "error" if case.error is not None else "failed" if case.failure is not None else "passed"
+        message = case.error if case.error is not None else case.failure or ""
+        rows.append({"file": case.classname, "name": case.name, "verdict": verdict, "message": message})
+    return rows
+
+
 def criteria_cases(report) -> list:
     """The report's requirement criteria (slice SW-11) as test cases."""
     from ..junit import TestCase

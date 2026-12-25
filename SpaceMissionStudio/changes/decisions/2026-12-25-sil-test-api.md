@@ -21,7 +21,11 @@
   so. The command line is the user's consent, as for `fil build`.
   **Why:** a Python check is code by design; the app adds no sandbox
   that would suggest safety it cannot give.
-- **ST-6 The app runs no test files yet.** It shows the criteria
-  verdicts (slice SW-11). **Why:** the GUI needs a consent step for
-  user code like the SIL form's; that comes with the Software area's
-  test runner.
+- **ST-6 The app runs a test file after a tick of its own.** The SIL
+  form's Checks field takes one file. Run stays off until the user ticks
+  that they trust it, and another file needs the tick again. The form
+  remembers the file but never the tick. **Why:** a test file runs
+  Python inside the app, as a program does outside it.
+- **ST-7 The app keeps the checks' verdicts in memory only.** The
+  comparison lists them under the criteria. **Why:** the report's JSON
+  stays as the command line writes it; there, `--junit` carries them.

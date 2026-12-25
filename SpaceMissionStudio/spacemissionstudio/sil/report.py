@@ -153,6 +153,9 @@ class SilReport:
     # The program's debug telemetry (sil.debug, slice SW-12): {"series": {name: {"time_s", "values"}},
     # "left_out", "unreadable"}. Written into the JSON only when the program sent some.
     debug: dict = field(default_factory=dict)
+    # The results of the user's test files the app ran on this run (sil.testing.check_rows, slice SW-13):
+    # file, name, verdict and message of each. In memory only: the command line writes them as JUnit XML.
+    checks: list = field(default_factory=list)
     # The guidance message at each step (sil.guidance; slice SW-11): {"time_s", "sigma_BR", "omega_BR_B",
     # "source"}, arrays. In memory only, for judging the criteria: the JSON is as before.
     guidance: dict = field(default_factory=dict)
@@ -261,6 +264,7 @@ class SilReport:
         del data["histograms"]
         del data["trace_dir"]
         del data["guidance"]
+        del data["checks"]
         if not self.faults:
             del data["faults"]
         if not self.criteria:

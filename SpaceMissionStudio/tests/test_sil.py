@@ -492,6 +492,31 @@ def test_the_gui_worker_reports_the_comparison_then_the_result(built_07, qapp):
     assert [e[0] for e in events] == ["report", "failed"] and "does not match" in events[1][1]
 
 
+def test_the_gui_worker_runs_the_users_test_file_on_the_run(built_07, qapp, tmp_path):
+    """Slice SW-13, app part: the SIL form's test file runs on the
+    finished run, and the report carries each function's verdict. A file
+    that cannot load is one error, and the run still stands."""
+    from spacemissionstudio.gui.run_worker import RunWorker
+    from spacemissionstudio.sil.runner import SilOptions
+
+    checks = tmp_path / "checks.py"
+    checks.write_text("def test_every_step(sil):\n    sil.assert_signal('pointing_error_deg', '>=', 0.0)\n\n"
+                      "def test_too_strict(sil):\n    sil.assert_signal('rate_error_deg_s', '<', -1.0)\n")
+    broken = tmp_path / "broken.py"
+    broken.write_text("this is not python\n")
+    reports = []
+    for files in ((str(checks),), (str(broken),)):
+        worker = RunWorker(_template("07", 1), sil=("sat-1", SilOptions(str(_program(built_07, "fsw_host")),
+                                                                         test_files=files)))
+        worker.sil_report.connect(lambda report, failure: reports.append(report))
+        worker.run()
+    assert [(row["name"], row["verdict"]) for row in reports[0].checks] == [("test_every_step", "passed"),
+                                                                             ("test_too_strict", "failed")]
+    assert "rate_error_deg_s" in reports[0].checks[1]["message"] and reports[0].checks[0]["file"] == "checks"
+    assert [row["verdict"] for row in reports[1].checks] == ["error"] and reports[1].completed
+    assert "checks" not in reports[0].to_json()
+
+
 def test_a_link_that_cannot_be_opened_is_a_sil_error(tmp_path, monkeypatch):
     """Audit L23: the listener was created outside the run's error handling,
     so a socket that could not be opened escaped as a raw OSError."""

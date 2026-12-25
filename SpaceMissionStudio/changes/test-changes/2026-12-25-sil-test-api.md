@@ -8,3 +8,8 @@
   and a summary with a passed, a failed and a broken test, and exits 5.
 - Changed in `test_cli_fil.py`: the failing case is a JUnit failure and
   a summary row.
+- New in `test_sil.py`: the app's run worker runs a test file on the
+  finished run and keeps each verdict; a file that cannot load is one
+  error, and the run stands.
+- New in `gui/test_sil_widgets.py`: a test file on the SIL form needs
+  its own tick, and the comparison lists the checks' verdicts.
