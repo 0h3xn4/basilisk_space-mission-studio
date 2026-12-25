@@ -3617,6 +3617,23 @@ recorded positions and velocities:
 * A link closes when it is in view and its margin is at least
   `link.required_margin_db`.
 
+The third column of the form holds two options:
+
+* **Antenna fixed to the body**, at a spacecraft end: its boresight in
+  the body frame and its half-power beamwidth. The gain then falls with
+  the angle between the boresight and the other end, by 12 (angle /
+  beamwidth)² dB, at most `link.max_pointing_loss_db`. The run's
+  attitude gives the angle, so an orbit-only run can't use it. The
+  series `link.<name>.pointing_loss` gives the loss of both ends.
+* **Forwards**: the link sends only the data that its transmitter
+  received over another link and has not sent yet. That link's receiver
+  must be this link's transmitter. The series `link.<name>.stored` gives
+  the data waiting on the relay, and the data volume counts only what
+  was sent.
+
+The Timeline lists a **link contact** each time a link closes, with the
+data sent in it.
+
 The **Plots** catalog shows each link's series under `Link <name>`.
 Template 49 shows a relay in geostationary orbit, a formation crosslink
 and an uplink. See
@@ -3625,9 +3642,9 @@ for the equations.
 
 Not modelled:
 
-- antenna pointing and patterns on a link (the gains are fixed);
+- antenna patterns beyond the main lobe (the loss stops at its cap);
 - relativistic Doppler terms (about 1 Hz at S band in low Earth orbit);
-- data that a relay stores and forwards: each link counts its own data.
+- a limit on what a relay can store.
 
 ### Operations planning
 

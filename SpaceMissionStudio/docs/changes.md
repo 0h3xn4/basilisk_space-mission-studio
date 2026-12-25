@@ -17,6 +17,31 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-25: schema version 19, body-fixed antennas and store-and-forward on links (follow-up FU-XL, decisions XL-7, XL-8)
+
+**No number changes for an existing scenario.** Schema version 19 adds
+five optional fields to a link, each written only when set:
+`tx_antenna_boresight_b`, `tx_antenna_beamwidth_deg`, the `rx_` pair
+and `forward_from`. No template sets them.
+
+- The templates change only on their `schema_version` line, which
+  changes each template's saved text and `scenario_sha256`
+  (`tests/data/scenario_hashes.json` is recorded again, 100 values).
+- Checked with `tests/test_links.py`, `tests/test_scenario_hashes.py`
+  and the full suite.
+
+## 2026-12-25: a link's contacts are events (decision XL-9)
+
+**Template 49 lists nine more events; no number moves.** Each span a
+scenario link closes is now a link contact on the Timeline, with the
+data sent in it. In the baseline's 6 hours: leo-to-relay 5 contacts
+(0 to 1665 s, 84.0 Gbit; then 160.5, 162.0, 169.5 and, cut by the end,
+39.0 Gbit), the formation crosslink and relay-to-ground one each over
+the whole span (21.6 and 2160.0 Gbit), the uplink 2 (0.031 and
+0.019 Gbit). Events: 13 before, 22 after. The headline figures don't
+count a link as a spacecraft. Checked with
+`tests/test_golden_outputs.py`; the baseline of 49 was rewritten.
+
 ## 2026-12-25: close approaches between two spacecraft are events (decisions PX-11, PX-12)
 
 **Four templates list one more event; no other number moves.** A run

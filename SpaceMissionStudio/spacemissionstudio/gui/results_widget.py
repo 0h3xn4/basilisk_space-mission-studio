@@ -536,7 +536,8 @@ _PLOT_FRAMES = (("recorded", "As recorded"), ("ecef", "Earth-fixed (ECEF)"), ("r
 _FRAME_CACHE_SIZE = 64  # framed series kept, so a redraw does not compute them again
 _EVENT_LABELS = {event_model.ECLIPSE: "Eclipses", event_model.ACCESS: "Passes", event_model.BURN: "Burns",
                  event_model.THRUSTER: "Thruster firings", event_model.MODE: "Modes",
-                 event_model.DOWNLINK: "Downlinks", event_model.PROXIMITY: "Close approaches"}
+                 event_model.DOWNLINK: "Downlinks", event_model.PROXIMITY: "Close approaches",
+                 event_model.LINK_CONTACT: "Link contacts"}
 # [-] band opacity behind the lines: light enough that every line stays readable
 _BAND_OPACITY = 0.16
 # [-] the least span of a y axis, as a share of the largest value it shows: a

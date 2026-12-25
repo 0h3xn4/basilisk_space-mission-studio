@@ -101,7 +101,8 @@ _EVENT_WORDS = {"pass": ("pass", "passes"), "eclipse": ("eclipse", "eclipses"), 
                 "downlink": ("downlink", "downlinks"), "blinding": ("blinding", "blindings"),
                 "obstruction": ("antenna obstruction", "antenna obstructions"),
                 "visible": ("visible pass", "visible passes"),
-                "close approach": ("close approach", "close approaches")}
+                "close approach": ("close approach", "close approaches"),
+                "link contact": ("link contact", "link contacts")}
 
 
 def events_summary(result) -> str:

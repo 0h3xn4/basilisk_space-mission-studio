@@ -449,6 +449,8 @@ _LINK_DISPLAYS = {
     "margin": ("Link Margin", "Link margin", "dB", 1.0),
     "link_closed": ("Link Closes", "Link closes", "-", 1.0),
     "data_volume": ("Data Sent", "Data sent", "Gbit", 1e-9),
+    "pointing_loss": ("Antenna Pointing Loss", "Pointing loss (both ends)", "dB", 1.0),
+    "stored": ("Data Stored On The Relay", "Data stored, not sent yet", "Gbit", 1e-9),
 }
 
 

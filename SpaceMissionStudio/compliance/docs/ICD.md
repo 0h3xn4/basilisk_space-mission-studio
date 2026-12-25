@@ -149,7 +149,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 18 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 19 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -188,7 +188,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 18,
+  "schema_version": 19,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -229,6 +229,7 @@ The scenario file's `schema_version` is currently 17.
 | 16 | The `sim_settings.integrator` value `dp87`: the Prince-Dormand 8(7) embedded Runge-Kutta integrator (Basilisk's `svIntegratorAdaptiveRungeKutta` with 13 stages), for `simulation_mode` `orbit_only` only; with it the eclipse model and the atmosphere read the spacecraft state at mid-step (decisions LRI-1 to LRI-6) | 2.30.0 or earlier |
 | 17 | A spacecraft's 3D model's optional `joints`: hinges, each with `name`, the `parts` and `groups` it turns, a hinge line (`origin_b_m` [m], `axis_b` [-]), `angle_deg` [deg] (the deployed model's), `stowed_angle_deg` [deg] (the stowed one's, when set), the limits `min_deg` and `max_deg` [deg] and the `solar_array` it is; written only when set (decisions ART-1 to ART-9) | 2.31.0 or earlier |
 | 18 | An orbit's `libration_point` `L3`, `L4` or `L5`, the `libration_family` values `lissajous` and `short_period`, and a Lissajous orbit's `libration_y_amplitude_km` [km] and `libration_z_phase_deg` [deg] (follow-up FU-LP, decisions LP-15 to LP-17); a spacecraft's optional `libration_station_keeping` (LP-19 to LP-22), written only when set | 2.31.0 or earlier |
+| 19 | A link's optional body-fixed antenna at a spacecraft end, `tx_antenna_boresight_b` [-] (body frame) with `tx_antenna_beamwidth_deg` [deg] and the `rx_` pair, and its optional `forward_from`, the link whose data it stores and forwards; each written only when set (decisions XL-7, XL-8) | 2.31.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 3.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1 or 2

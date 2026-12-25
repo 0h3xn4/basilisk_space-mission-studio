@@ -313,7 +313,7 @@ RULES: tuple[Rule, ...] = (
     # Links between two terminals (schema 12, decision XL-1): computed after the run from both ends' states;
     # derived_from comes from the scenario's link (_link_sources).
     Rule(r"^link\.(?P<name>[^.]+)\.(?:range|range_rate|light_time|doppler|doppler_rate|in_view|margin|link_closed"
-         r"|data_volume)$", "python_post", function="engine.links.add_to", docs=_DOCS_LINK,
+         r"|data_volume|pointing_loss|stored)$", "python_post", function="engine.links.add_to", docs=_DOCS_LINK,
          note="links[{name}]: its two ends' recorded positions and velocities, a ground end's pass, and the "
               "ephemerides of its occulting bodies"),
 )
@@ -490,6 +490,10 @@ def _link_sources(scenario, link_name: str) -> tuple[str, ...]:
         else:
             sources += [f"{end}.station.position_N", f"{end}.access_to_{owner}.has_access"]
     sources += [f"ephemeris.{body}.position_N" for body in link.occulting_bodies]
+    for end in link.antenna_ends:  # a body-fixed antenna turns with its spacecraft (decision XL-7)
+        sources.append(f"{link.transmitter if end == 'tx' else link.receiver}.attitude_sigma_BN")
+    if link.forward_from is not None:  # store-and-forward: the data it relays (decision XL-8)
+        sources.append(f"link.{link.forward_from}.data_volume")
     return tuple(sources)
 
 

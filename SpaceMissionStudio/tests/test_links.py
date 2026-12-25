@@ -27,6 +27,7 @@ import json
 import numpy as np
 import pytest
 
+from spacemissionstudio.engine import link_budget
 from spacemissionstudio.engine import links as engine_links
 from spacemissionstudio.engine import long_run, series_names
 from spacemissionstudio.engine.link_budget import link_budget_breakdown
@@ -341,3 +342,160 @@ def test_renaming_a_terminal_renames_its_link_ends_and_references_find_them():
     references.rename_ground_station(scenario, "gs", "berlin")
     assert (scenario.links[0].transmitter, scenario.links[0].receiver) == ("alpha", "berlin")
     assert scenario.links[1].receiver == "alpha"
+
+
+# --- schema 19: body-fixed antennas, store-and-forward, link contacts (FU-XL) ------------------------------------
+
+def _attitude(result, name, t, sigma):
+    result.add(_series(f"{name}.attitude_sigma_BN", t, np.tile(np.asarray(sigma, float), (len(t), 1)), "-"))
+
+
+def test_a_body_fixed_antenna_loses_gain_with_the_angle_to_the_other_end():
+    """sat-b is along +z of sat-a (the line between them). sat-a's antenna
+    along its body +z, with sat-a's body axes on the inertial ones, has no
+    loss; turned 90 deg about x (MRP tan(90/4) = 0.4142 along x) its
+    boresight is 90 deg off and the loss is the cap (link.max_pointing_loss_db);
+    a 60 deg beam turned 15 deg loses 12 (15/60)^2 = 0.75 dB. The margin
+    drops by the loss, and the series is pointing_loss (XL-7)."""
+    t = np.arange(0.0, 301.0, 30.0)
+    base = dict(name="isl", transmitter="sat-a", receiver="sat-b", light_time=False, tx_antenna_gain_dbi=10.0)
+    plain = _values(engine_links.link_series(_crosslink_run(t), LinkConfig(**base), ["sat-a", "sat-b"],
+                                             EARTH_RADIUS_M))
+    cap = link_budget.rule("max_pointing_loss_db")  # [dB]
+    for sigma_x, beamwidth, expected in ((0.0, 30.0, 0.0), (np.tan(np.radians(90.0) / 4), 30.0, cap),
+                                         (np.tan(np.radians(15.0) / 4), 60.0, 0.75)):
+        run = _crosslink_run(t)
+        _attitude(run, "sat-a", t, [sigma_x, 0.0, 0.0])
+        link = LinkConfig(**base, tx_antenna_boresight_b=[0.0, 0.0, 1.0], tx_antenna_beamwidth_deg=beamwidth)
+        series = engine_links.link_series(run, link, ["sat-a", "sat-b"], EARTH_RADIUS_M)
+        values = _values(series)
+        # sat-b drifts 10 m/s sideways over 1000 km: off-axis by at most 0.17 deg
+        np.testing.assert_allclose(values["pointing_loss"], expected, atol=0.02)
+        np.testing.assert_allclose(plain["margin"] - values["margin"], values["pointing_loss"], atol=1e-9)
+        assert [s.name for s in series] == schema_links.series_names(link)
+    with pytest.raises(ResultsError, match="attitude"):
+        engine_links.link_series(_crosslink_run(t), LinkConfig(**base, tx_antenna_boresight_b=[0.0, 0.0, 1.0],
+                                                               tx_antenna_beamwidth_deg=30.0),
+                                 ["sat-a", "sat-b"], EARTH_RADIUS_M)
+
+
+def test_a_relay_forwards_only_what_it_received_and_keeps_the_rest():
+    """Store-and-forward (XL-8): 10 bit/s come in for the first 100 s; the
+    relay sends 4 bit/s while its own link closes (always here), so it has
+    sent 400 bit and holds 600 at 100 s, and empties at 250 s; a link that
+    could send faster than data come in never holds more than an interval's."""
+    t = np.arange(0.0, 301.0, 10.0)
+    received = np.minimum(t, 100.0) * 10.0  # [bit]
+    sent, stored = engine_links.forwarded(t, np.ones(t.size, bool), 4.0, received)
+    assert sent[10] == pytest.approx(400.0) and stored[10] == pytest.approx(600.0)
+    assert sent[25] == pytest.approx(1000.0) and stored[25] == pytest.approx(0.0) and stored[-1] == 0.0
+    assert np.all(sent + stored == pytest.approx(received))
+    fast, held = engine_links.forwarded(t, np.ones(t.size, bool), 100.0, received)
+    np.testing.assert_allclose(fast, received)
+    assert held.max() == 0.0
+    closed = t < 50.0  # the relay's link opens at 50 s: what comes in after waits
+    late, waiting = engine_links.forwarded(t, closed, 4.0, received)
+    assert late[-1] == pytest.approx(200.0) and waiting[-1] == pytest.approx(800.0)
+
+
+def test_a_forwarding_link_is_evaluated_after_its_source_and_over_the_whole_long_run():
+    """add_to evaluates the source first whatever the order; the forwarding
+    link sends no more than the source delivered and records what it holds;
+    a run in segments makes the store again over the whole run (XL-8)."""
+    t = np.arange(0.0, 601.0, 30.0)
+    relay = LinkConfig(name="down", transmitter="sat-b", receiver="sat-a", light_time=False, data_rate_bps=50.0,
+                       forward_from="up")
+    up = LinkConfig(name="up", transmitter="sat-a", receiver="sat-b", light_time=False, data_rate_bps=100.0)
+    scenario = _scenario([relay, up])
+    scenario.validate()
+    assert [link.name for link in engine_links.forwarding_order(scenario.links)] == ["up", "down"]
+    result = _crosslink_run(t)
+    engine_links.add_to(result, scenario, EARTH_RADIUS_M)
+    sent = result.series["link.down.data_volume"].data[:, 0]
+    came = result.series["link.up.data_volume"].data[:, 0]
+    stored = result.series["link.down.stored"].data[:, 0]
+    np.testing.assert_allclose(sent, 50.0 * t)  # half of what comes in
+    np.testing.assert_allclose(sent + stored, came)
+    assert {n for n in result.series if n.startswith("link.down.")} == set(schema_links.series_names(relay))
+    # a long run: two segments, the store starting again from empty in the second ...
+    half = ResultSet(scenario_name="links")
+    for name, series in result.series.items():
+        half.series[name] = series
+    second = slice(11, None)
+    half.series["link.down.stored"] = TimeSeries("link.down.stored", t, ("stored",),
+                                                 np.where(np.arange(t.size)[:, None] >= 11, 0.0,
+                                                          stored[:, None]), units="bit")
+    engine_links.forward_again(half, scenario)  # ... carries over again
+    np.testing.assert_allclose(half.series["link.down.stored"].data[second, 0], stored[second])
+
+
+def test_body_fixed_antennas_and_forwarding_are_checked_and_saved_only_when_set():
+    """The schema 19 fields round-trip and are written only when set;
+    boresight and beamwidth go together, only at a spacecraft end, never
+    in an orbit-only run; forward_from names another link whose receiver
+    is this link's transmitter, and never loops (XL-7, XL-8)."""
+    plain = LinkConfig(name="isl", transmitter="sat-a", receiver="sat-b")
+    saved = json.loads(scenario_text(_scenario([plain])))["links"][0]
+    assert not set(schema_links.OPTIONAL_FIELDS) & set(saved)
+    full = LinkConfig(name="isl", transmitter="sat-a", receiver="sat-b", tx_antenna_boresight_b=[0.0, 0.0, 1.0],
+                      tx_antenna_beamwidth_deg=20.0, rx_antenna_boresight_b=[1.0, 0.0, 0.0],
+                      rx_antenna_beamwidth_deg=40.0)
+    back = LinkConfig(name="back", transmitter="sat-b", receiver="gs", forward_from="isl")
+    scenario = _scenario([full, back])
+    scenario.validate()
+    assert Scenario.from_dict(json.loads(scenario_text(scenario))).links == [full, back]
+    assert full.antenna_ends == ("tx", "rx") and schema_links.leaves(back)[-1] == "stored"
+    for change, message in ((dict(tx_antenna_boresight_b=[0.0, 0.0, 1.0]), "go together"),
+                            (dict(tx_antenna_beamwidth_deg=10.0), "go together"),
+                            (dict(tx_antenna_boresight_b=[0.0, 0.0, 0.0], tx_antenna_beamwidth_deg=10.0),
+                             "non-zero"),
+                            (dict(tx_antenna_boresight_b=[0.0, 0.0, 1.0], tx_antenna_beamwidth_deg=0.0),
+                             "beamwidth"),
+                            (dict(receiver="gs", rx_antenna_boresight_b=[0.0, 0.0, 1.0],
+                                  rx_antenna_beamwidth_deg=10.0), "ground station tracks")):
+        fields = dict(name="isl", transmitter="sat-a", receiver="sat-b") | change
+        with pytest.raises(ScenarioValidationError, match=message):
+            _scenario([LinkConfig(**fields)]).validate()
+    orbit_only = _scenario([full])
+    orbit_only.simulation_mode = "orbit_only"
+    with pytest.raises(ScenarioValidationError, match="orbit-only"):
+        orbit_only.validate()
+    for links, message in (([LinkConfig(name="a", transmitter="sat-a", receiver="sat-b", forward_from="nope")],
+                            "not another link"),
+                           ([LinkConfig(name="a", transmitter="sat-a", receiver="sat-b"),
+                             LinkConfig(name="b", transmitter="sat-a", receiver="gs", forward_from="a")],
+                            "must be that link's receiver"),
+                           ([LinkConfig(name="a", transmitter="sat-a", receiver="sat-b", forward_from="b"),
+                             LinkConfig(name="b", transmitter="sat-b", receiver="sat-a", forward_from="a")],
+                            "loop")):
+        with pytest.raises(ScenarioValidationError, match=message):
+            _scenario(links).validate()
+
+
+def test_a_link_contact_is_an_event_with_the_data_it_sent():
+    """Each span a link closes is a link contact on the Timeline, named by
+    the link, with the data sent in it and its trace (XL-9); links are not
+    counted as spacecraft in the headline figures."""
+    from spacemissionstudio.engine import events, run_summary
+
+    t = np.arange(0.0, 301.0, 30.0)
+    result = _crosslink_run(t)
+    for name, series in _crosslink_link_series(t).items():
+        result.series[name] = series
+    found = [e for e in events.extract_events(result) if e.kind == events.LINK_CONTACT]
+    assert [(e.spacecraft, e.start_s, e.end_s) for e in found] == [("isl", 45.0, 165.0)]
+    assert found[0].row == "isl link contact" and found[0].quantity("data") == pytest.approx(500.0 * 120.0 / 1e9)
+    span, data = events.trace_of(result, found[0])
+    assert data.value == pytest.approx(found[0].quantity("data")) and data.equation_id == "events.link_data"
+    assert not [f for f in run_summary.summarize(result) if f.key.startswith("isl.")]
+    assert events.LINK_CONTACT not in events.missing_kinds(result)
+    assert "no links" in events.missing_kinds(_crosslink_run(t))[events.LINK_CONTACT]
+
+
+def _crosslink_link_series(t):
+    """A link closed at samples 2..5 (60..150 s), sending 500 bit/s then."""
+    closed = ((t >= 60.0) & (t <= 150.0)).astype(float)
+    volume = np.concatenate([[0.0], np.cumsum(500.0 * np.diff(t) * closed[:-1])])
+    return {"link.isl.link_closed": TimeSeries("link.isl.link_closed", t, ("link_closed",), closed[:, None]),
+            "link.isl.data_volume": TimeSeries("link.isl.data_volume", t, ("data_volume",), volume[:, None],
+                                               units="bit")}

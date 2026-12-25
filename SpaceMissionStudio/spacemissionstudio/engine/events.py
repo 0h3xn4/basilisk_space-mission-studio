@@ -19,8 +19,8 @@
 "events as a timeline with a sortable, exportable table").
 
 One model for every kind: ground-station passes, eclipses, manoeuvre
-burns, thruster firings, mode changes, data downlinks and close approaches
-between two spacecraft. Each :class:`Event` is a
+burns, thruster firings, mode changes, data downlinks, close approaches
+between two spacecraft and the contacts of a scenario's links. Each :class:`Event` is a
 contiguous run of samples where a recorded series says the event is on.
 Its start is midway between the last sample off and the first sample on,
 and its end midway between the last sample on and the first sample off
@@ -65,7 +65,8 @@ THRUSTER = "thruster firing"
 MODE = "mode"
 DOWNLINK = "downlink"
 PROXIMITY = "close approach"  # two spacecraft nearer than results.proximity_event_range_m (decision PX-11)
-KINDS = (ACCESS, ECLIPSE, BURN, THRUSTER, MODE, DOWNLINK, PROXIMITY)
+LINK_CONTACT = "link contact"  # a scenario link closes (schema.links, decision XL-9); its spacecraft is the link
+KINDS = (ACCESS, ECLIPSE, BURN, THRUSTER, MODE, DOWNLINK, PROXIMITY, LINK_CONTACT)
 # The model analyses' events (analyses.run_analyses), only in a run that asks for them.
 BLINDING = "blinding"
 OBSTRUCTION = "obstruction"
@@ -463,8 +464,36 @@ def _proximity(result: ResultSet) -> list[Event]:
     return events
 
 
-_EXTRACTORS = (_passes, _eclipses, _burns, _thruster_firings, _modes, _downlinks, _proximity, _blinding,
-               _obstructions, _visibility)
+_LINK_PREFIX, _LINK_CLOSED = "link.", ".link_closed"
+
+
+def _link_contacts(result: ResultSet) -> list[Event]:
+    """Each span a scenario link closes (``link.<name>.link_closed``),
+    with the data it sent (decision XL-9). The event's "spacecraft" is the
+    link's name, so its Timeline row reads "<link> link contact"."""
+    events = []
+    for name, series in result.series.items():
+        if not (name.startswith(_LINK_PREFIX) and name.endswith(_LINK_CLOSED)):
+            continue
+        link = name[len(_LINK_PREFIX):-len(_LINK_CLOSED)]
+        volume = result.series.get(f"{_LINK_PREFIX}{link}.data_volume")
+
+        def make(first, last, series=series, link=link, volume=volume):
+            quantities, detail = (), ""
+            if volume is not None:
+                values = _column(volume)
+                end = min(last + 1, values.size - 1)
+                sent = float(values[end] - values[first]) / 1e9  # [Gbit]
+                quantities, detail = (("data", sent),), f"{sent:.3f} Gbit sent"
+            return Event(LINK_CONTACT, link, *edge_times(series.time_s, first, last), "link closed", detail,
+                         quantities=quantities)
+
+        events += _spans(series, _on_flag(series, 0), make)
+    return events
+
+
+_EXTRACTORS = (_passes, _eclipses, _burns, _thruster_firings, _modes, _downlinks, _proximity, _link_contacts,
+               _blinding, _obstructions, _visibility)
 
 
 # -- how one event was found ---------------------------------------------------------------------
@@ -508,6 +537,9 @@ def _source(result: ResultSet, event: Event) -> tuple[str, np.ndarray, str]:
     if event.kind == VISIBLE:
         name = f"{other}.brightness_of_{sc}.visual_magnitude"
         return name, _on_finite(result.series[name]), "visual_magnitude defined (site dark, spacecraft lit and up)"
+    if event.kind == LINK_CONTACT:
+        name = f"{_LINK_PREFIX}{sc}{_LINK_CLOSED}"
+        return name, _on_flag(result.series[name], 0), "link_closed > 0.5 (in view, margin at least the required)"
     if event.kind == PROXIMITY:
         limit = _proximity_range_m(result)
         _time_s, rng = relative_motion.pair_range(result, sc, other)
@@ -615,6 +647,19 @@ def _value_traces(result: ResultSet, event: Event, name: str, first: int, last: 
                                        _sample(data_name, series.time_s, before)),
                               Quantity("data downlinked by its end", "D_end", float(values[last]), "[bit]",
                                        _sample(data_name, series.time_s, last))), equation_id="events.window_data")]
+    if event.kind == LINK_CONTACT and event.quantity("data") is not None:
+        volume_name = f"{_LINK_PREFIX}{sc}.data_volume"
+        series = result.series[volume_name]
+        values = _column(series)
+        end = min(last + 1, values.size - 1)
+        return [Trace("Data sent", "D", float(values[end] - values[first]) / 1e9, "[Gbit]",
+                      "D = (D_end - D_before) / 1e9: the link's data volume at the sample after the contact less at "
+                      "its first sample (each interval counts when the link closes at its start)", _REFERENCE,
+                      inputs=(Quantity("data volume before the contact's data", "D_before", float(values[first]),
+                                       "[bit]", _sample(volume_name, series.time_s, first)),
+                              Quantity("data volume after it", "D_end", float(values[end]), "[bit]",
+                                       _sample(volume_name, series.time_s, end))),
+                      equation_id="events.link_data")]
     if event.kind == PROXIMITY:
         time_s, rng = relative_motion.pair_range(result, sc, event.other)
         at = first + int(np.nanargmin(rng[first:last + 1]))
@@ -670,6 +715,8 @@ def missing_kinds(result: ResultSet | None) -> dict[str, str]:
     missing = {kind: why for kind, (why, has) in reasons.items() if not any(has(n) for n in names)}
     if len(relative_motion.spacecraft_with_states(result)) < 2:
         missing[PROXIMITY] = "fewer than two spacecraft"
+    if not any(n.startswith(_LINK_PREFIX) and n.endswith(_LINK_CLOSED) for n in names):
+        missing[LINK_CONTACT] = "no links (Scenario › Links)"
     return missing
 
 

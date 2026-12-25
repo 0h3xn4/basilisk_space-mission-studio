@@ -594,8 +594,8 @@ def test_the_run_command_explains_its_headline_figures(tmp_path, capsys):
 
 def _every_kind_of_event():
     """A run with a pass, eclipses, station-keeping and GEO burns, phasing
-    burns and drift, a thruster firing, comms modes, a downlink and a close
-    approach (wing passes 400 m from sat)."""
+    burns and drift, a thruster firing, comms modes, a downlink, a close
+    approach (wing passes 400 m from sat) and a link contact."""
     t = np.arange(12, dtype=float) * 60.0  # [s]
     result = ResultSet("events")
 
@@ -626,6 +626,9 @@ def _every_kind_of_event():
     add("wing.position_N", ("x", "y", "z"), here + np.stack([np.full(t.size, 400.0), 20.0 * (t - 300.0),
                                                               np.zeros(t.size)], axis=1), "m")
     add("wing.velocity_N", ("x", "y", "z"), np.tile([0.0, 7.5e3, 0.0], (t.size, 1)), "m/s")
+    add("link.isl.link_closed", ("link_closed",), [0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0])
+    add("link.isl.data_volume", ("data_volume",), [0, 0, 0, 6e6, 12e6, 18e6, 18e6, 18e6, 18e6, 18e6, 18e6, 18e6],
+        "bit")
     return result
 
 

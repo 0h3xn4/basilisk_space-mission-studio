@@ -209,6 +209,7 @@
  },
  "LinkConfig": {
   "data_rate_bps": "[bit/s] data rate while the link closes",
+  "forward_from": "Store-and-forward (schema 19, decision XL-8): the name of another link whose receiver is this link's transmitter, a spacecraft. This link then sends only the data that came in over that link and has not been sent yet; None: it sends at data_rate_bps whenever it closes.",
   "frequency_hz": "[Hz] carrier frequency, as transmitted",
   "grazing_altitude_km": "[km] the central body blocks a line of sight that passes lower than this above its equatorial radius (an allowance for the atmosphere).",
   "implementation_loss_db": "[dB] combined polarization, cable and implementation loss",
@@ -219,6 +220,7 @@
   "rx_antenna_gain_dbi": "[dBi] receive antenna gain toward the transmitter",
   "system_noise_temp_k": "[K] receiver system noise temperature",
   "transmitter": "the spacecraft or ground station that sends",
+  "tx_antenna_boresight_b": "A body-fixed antenna at a spacecraft end (schema 19, decision XL-7): its boresight in the body frame and its half-power beamwidth [deg], both or neither. The gain toward the other end then falls by link.pointing_loss_coeff_db * (angle / beamwidth)^2 dB, at most link.max_pointing_loss_db, the angle read from the run's attitude. None: the antenna points at the other end (no loss), as before.",
   "tx_antenna_gain_dbi": "[dBi] transmit antenna gain toward the receiver",
   "tx_power_w": "[W] transmitter RF output power"
  },

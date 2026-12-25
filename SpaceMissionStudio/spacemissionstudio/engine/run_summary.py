@@ -184,7 +184,9 @@ def summarize(result: ResultSet | None, events: list[event_model.Event] | None =
     if result is None:
         return []
     events = event_model.extract_events(result) if events is None else events
-    spacecraft = sorted({e.spacecraft for e in events} | set(_positioned_spacecraft(result)))
+    # a link contact's "spacecraft" is its link (engine.events, decision XL-9): not a spacecraft
+    spacecraft = sorted({e.spacecraft for e in events if e.kind != event_model.LINK_CONTACT}
+                        | set(_positioned_spacecraft(result)))
     several = len(spacecraft) > 1
     figures: list[Figure] = []
 

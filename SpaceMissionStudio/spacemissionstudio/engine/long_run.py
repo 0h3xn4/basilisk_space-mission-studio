@@ -333,6 +333,10 @@ def run_segmented(scenario: Scenario, on_progress: Callable[[ResultSet, float], 
     # state): the rotating-frame series are made again over the whole run (engine.libration_series).
     if merged is not None:
         libration_series.add_series(merged, scenario)
+        if any(link.forward_from for link in scenario.links):  # a relay's store carries over (decision XL-8)
+            from . import links
+
+            links.forward_again(merged, scenario)
     return merged
 
 

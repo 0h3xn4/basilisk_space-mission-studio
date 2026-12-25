@@ -100,6 +100,7 @@ from .formations import (LandmarkNavigationConfig, OpticalNavigationConfig, PHAS
                          RoeTargetConfig)
 from .references import rename_in_value_marks  # noqa: F401 -- re-exported
 from .links import LINK_KINDS, LinkConfig, validate_links  # noqa: F401 -- re-exported (schema 12, decision XL-1)
+from .links import compact as compact_link
 from .tle_format import TLEError, check_lines
 from .command import Command, command_dict, report_before_propagate_errors, runs_sequence
 
@@ -3476,6 +3477,11 @@ class Scenario:
         validate_links(self.links, [sc.name for sc in self.spacecraft], gs_names,
                        [body for body in self.gravity.third_body_perturbers if body != self.gravity.central_body],
                        SUPPORTED_CENTRAL_BODIES)  # each has a radius in constants (tests/test_links.py)
+        if self.simulation_mode == "orbit_only":  # a body-fixed antenna needs the attitude (decision XL-7)
+            for link in self.links:
+                _require(not link.antenna_ends,
+                         f"links[{link.name}]: a body-fixed antenna needs the spacecraft's attitude; an orbit-only "
+                         "run has none -- set simulation_mode to full_attitude, or clear the antenna's boresight")
         # local import: schema.references only imports schema.scenario
         # under TYPE_CHECKING (never at runtime), so this has no real
         # import cycle to avoid -- kept local anyway, matching
@@ -3571,6 +3577,8 @@ class Scenario:
         for key in ("value_marks", "presets", "imports", "links"):  # the same (links: schema 12, decision XL-1)
             if not data[key]:
                 del data[key]
+        for record in data.get("links", []):  # a link's schema 19 fields: written only when set (XL-7, XL-8)
+            compact_link(record)
         for record in data.get("imports", []):  # an import record's details: written only when set
             if not record.get("details"):
                 record.pop("details", None)
