@@ -54,6 +54,7 @@ IMU = get("imu", 1)
 ST = get("star_tracker", 1)
 PCU = get("power", 1)
 HTR = get("heater", 1)
+DHS = get("data_handling", 1)
 
 TEST = Interface(
     kind="test_device", version=3, title="Test device, version 3", prefix="td", description="A device for tests.",
@@ -91,9 +92,9 @@ def test_the_rules_refuse_a_definition_that_breaks_them(changes, reason):
         _rules(**changes)
 
 
-@pytest.mark.parametrize("interface", [TEST, RW, MTB, THR, CSS, TAM, IMU, ST, PCU, HTR],
+@pytest.mark.parametrize("interface", [TEST, RW, MTB, THR, CSS, TAM, IMU, ST, PCU, HTR, DHS],
                          ids=["test", "reaction_wheel", "magnetorquer", "thruster_valve", "sun_sensor", "magnetometer",
-                              "imu", "star_tracker", "power", "heater"])
+                              "imu", "star_tracker", "power", "heater", "data_handling"])
 def test_the_layout_and_its_hash_are_the_aligned_c_layout(interface):
     """Each group's layout equals numpy's aligned struct of the same
     fields, so its hash is fsw_export.model.layout_hash of that layout."""
@@ -112,9 +113,9 @@ def test_the_layout_and_its_hash_are_the_aligned_c_layout(interface):
         assert interface.unpack(group, payload) == {s.name: ([0] * s.count if s.count > 1 else 0) for s in signals}
 
 
-@pytest.mark.parametrize("interface", [TEST, RW, MTB, THR, CSS, TAM, IMU, ST, PCU, HTR],
+@pytest.mark.parametrize("interface", [TEST, RW, MTB, THR, CSS, TAM, IMU, ST, PCU, HTR, DHS],
                          ids=["test", "reaction_wheel", "magnetorquer", "thruster_valve", "sun_sensor", "magnetometer",
-                              "imu", "star_tracker", "power", "heater"])
+                              "imu", "star_tracker", "power", "heater", "data_handling"])
 def test_the_icd_lists_each_signal_with_its_unit(interface):
     """The generated interface ICD lists every signal of every group with its unit."""
     text = codegen.icd(interface)
@@ -156,14 +157,14 @@ def test_the_device_structs_have_no_padding_on_32_and_64_bit_targets(tmp_path, t
     """The headers' own size checks hold for a 32-bit x86, a 64-bit x86 and
     a Cortex-M4 target (freestanding, so no C library is needed), for the
     wheel, the magnetorquer, the thruster valves, the sensors, the power
-    control and the heater control."""
+    control, the heater control and the data handling."""
     candidates = ["clang", "gcc"] if target[0] in ("-m32", "-m64") else ["clang"]
     compiler = next((c for c in candidates if shutil.which(c)), None)
     if compiler is None:
         pytest.skip(f"no compiler for {' '.join(target)}")
-    for interface in (RW, MTB, THR, CSS, TAM, IMU, ST, PCU, HTR):
+    for interface in (RW, MTB, THR, CSS, TAM, IMU, ST, PCU, HTR, DHS):
         (tmp_path / interface.header_name).write_text(codegen.header(interface))
-    includes = "".join(f'#include "{i.header_name}"\n' for i in (RW, MTB, THR, CSS, TAM, IMU, ST, PCU, HTR))
+    includes = "".join(f'#include "{i.header_name}"\n' for i in (RW, MTB, THR, CSS, TAM, IMU, ST, PCU, HTR, DHS))
     (tmp_path / "check.c").write_text(f"{includes}int fil_check;\n")
     done = subprocess.run([compiler, *target, "-ffreestanding", "-std=c99", "-Wall", "-Wextra", "-Werror", "-pedantic",
                            "-fsyntax-only", str(tmp_path / "check.c")], capture_output=True, text=True, timeout=60)
@@ -217,9 +218,9 @@ def _offsets_program(interface: Interface) -> str:
     return "\n".join(lines) + "\n"
 
 
-@pytest.mark.parametrize("interface", [TEST, RW, MTB, THR, CSS, TAM, IMU, ST, PCU, HTR],
+@pytest.mark.parametrize("interface", [TEST, RW, MTB, THR, CSS, TAM, IMU, ST, PCU, HTR, DHS],
                          ids=["test", "reaction_wheel", "magnetorquer", "thruster_valve", "sun_sensor", "magnetometer",
-                              "imu", "star_tracker", "power", "heater"])
+                              "imu", "star_tracker", "power", "heater", "data_handling"])
 def test_the_stub_builds_without_a_warning_and_its_offsets_are_the_layout(compiler, tmp_path_factory, interface):
     """The stub, the glue, the host and the harness build with every
     warning of the embedded profile as an error; ``fil_host info`` lists

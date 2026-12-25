@@ -52,7 +52,8 @@ GROUP_INTERFACES = {"magnetic_torque_rod": (("magnetorquer", 1, "Magnetorquer, v
                     "imu": (("imu", 1, "IMU, version 1"),),
                     "star_tracker": (("star_tracker", 1, "Star tracker, version 1"),),
                     "power": (("power", 1, "Power control, version 1"),),
-                    "heater": (("heater", 1, "Heater control, version 1"),)}
+                    "heater": (("heater", 1, "Heater control, version 1"),),
+                    "data_handling": (("data_handling", 1, "Data handling, version 1"),)}
 
 
 @dataclass(frozen=True)
@@ -101,7 +102,7 @@ def choices(scenario) -> list[Choice]:
 
 def _group_choices(spacecraft) -> list[Choice]:
     """The group interfaces for the spacecraft's torque rods, thrusters,
-    sensors, power section and heaters."""
+    sensors, power section, heaters and data store."""
     found = []
     for group in firmware_schema.DEVICE_GROUPS.values():
         count = group.count(spacecraft)

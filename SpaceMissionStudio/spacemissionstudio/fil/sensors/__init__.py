@@ -25,7 +25,8 @@ truth)`` and ``record(truth, outputs)``. A kit may also have
 once more before the simulation starts, with ``first`` true). The power
 bench's kit (slice FIL-33) lives with its plant in
 :mod:`..plants.power_bus`, the heater bench's (slice FIL-34) in
-:mod:`..plants.thermal_bench`.
+:mod:`..plants.thermal_bench` and the data store's (slice FIL-35) in
+:mod:`..plants.data_store`.
 """
 
 from __future__ import annotations
@@ -57,4 +58,8 @@ def kit(kind: str) -> type:
         from ..plants.thermal_bench import HeaterKit
 
         return HeaterKit
+    if kind == "data_handling":
+        from ..plants.data_store import DataStoreKit
+
+        return DataStoreKit
     raise ValueError(f"no sensor kit for {kind}")

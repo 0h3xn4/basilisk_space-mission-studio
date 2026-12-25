@@ -63,7 +63,7 @@ from copy import copy
 from collections.abc import Callable, Sequence
 
 _INTEGER_INPUTS = ("cmd_mode", "cmd_seq", "encoder_count", "valve_state", "sample_count", "imu_status", "frame_count",
-                   "st_status")
+                   "st_status", "sections_on", "packets_in", "link_access", "lost_packets")
 _SIGNED_INPUTS = ("field_counts", "rate_counts", "accel_counts")  # int32_t
 
 

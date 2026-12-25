@@ -74,6 +74,11 @@ POWER_CELLS_MAX = 8  # [-] fil.interfaces.power.CELLS_MAX
 HEATER = "heater"
 HEATERS_DEVICE = "heaters"
 HEATERS_MAX = 8  # [-] fil.interfaces.heater.HEATERS_MAX
+#: The data handling interface (slice FIL-35): one firmware runs the
+#: spacecraft's onboard data store (its ``data_handling`` section).
+DATA_HANDLING = "data_handling"
+DATA_STORE_DEVICE = "data_store"
+PARTITIONS_MAX = 8  # [-] fil.interfaces.data_handling.PARTITIONS_MAX
 #: The truth a sensor case's profile sets, beside the interface's inputs
 #: (fil.sensor_bench): the body rate, the acceleration at B, the Sun's and
 #: the field's direction in the inertial frame, the light (1 lit, 0 in
@@ -94,6 +99,11 @@ POWER_TRUTH_SIGNALS = ("sun_angle_deg", "illumination", *(f"rate_rad_s[{i}]" for
 #: i gives nothing).
 HEATER_TRUTH_SIGNALS = (*(f"sun_N[{i}]" for i in range(3)), *(f"rate_rad_s[{i}]" for i in range(3)), "illumination",
                         "dissipation_scale", "start_degC", "power_available_W", "heater_open")
+#: The truth a data handling case's profile sets (fil.plants.data_store):
+#: the downlink's access (1 while it closes), a factor on every
+#: instrument's data rate and each partition's first fill, a share of the
+#: store (read at 0 s).
+DATA_TRUTH_SIGNALS = ("access", "rate_scale", *(f"initial_fill[{i}]" for i in range(PARTITIONS_MAX)))
 #: The source's C standards and warning profiles (decision FS-10).
 C_STANDARDS = c_flags.STANDARDS
 WARNING_PROFILES = c_flags.PROFILES
@@ -166,7 +176,9 @@ BIT_FLIP_INPUTS = ("cmd_mode", "cmd_seq", "cmd_torque_Nm", "cmd_speed_rad_s", "s
                    *(f"cell_voltage_V[{i}]" for i in range(POWER_CELLS_MAX)), "battery_current_A",
                    "battery_temp_degC", "array_current_A", "load_current_A", "sections_on",
                    *(f"{name}[{i}]" for name in ("temperature_degC", "heater_current_A") for i in range(HEATERS_MAX)),
-                   "power_available_W")
+                   "power_available_W",
+                   *(f"{name}[{i}]" for name in ("packets_in", "stored_Mbit") for i in range(PARTITIONS_MAX)),
+                   "free_Mbit", "link_access", "downlinked_Mbit", "lost_packets")
 DISPERSION_KINDS = ("normal", "uniform")
 #: Plant values a bench case can spread, beyond the motor drive's own
 #: parameters (design section 9.6).
@@ -261,6 +273,10 @@ INTERFACE_FACTS = {
         min_rate_hz=0.01, max_rate_hz=100.0, default_rate_hz=1.0,
         inputs=("time_ns", *(f"{name}[{i}]" for name in ("temperature_degC", "heater_current_A")
                              for i in range(HEATERS_MAX)), "bus_voltage_V", "power_available_W")),
+    "data_handling.v1": InterfaceFacts(
+        min_rate_hz=0.1, max_rate_hz=100.0, default_rate_hz=1.0,
+        inputs=("time_ns", *(f"{name}[{i}]" for name in ("packets_in", "stored_Mbit") for i in range(PARTITIONS_MAX)),
+                "free_Mbit", "link_access", "downlinked_Mbit", "lost_packets")),
     "reaction_wheel.v1": InterfaceFacts(
         min_rate_hz=10.0, max_rate_hz=10000.0, default_rate_hz=100.0,
         inputs=("time_ns", "cmd_mode", "cmd_seq", "cmd_torque_Nm", "cmd_speed_rad_s", "speed_meas_rad_s",
@@ -617,6 +633,28 @@ class HeaterParameters:
 
 
 @dataclass(frozen=True)
+class DataHandlingParameters:
+    """The packets and the firmware's fill limits on the data handling
+    bench (slice FIL-35, ``fil.plants.data_store``), with their defaults.
+    The store's size, the instruments and their data rates come from the
+    spacecraft's ``data_handling`` section, the link's rate from its
+    ``rf_link``. The first instrument has the highest priority."""
+
+    packet_size_bits: float = 8192.0  # [bit] 1 KiB
+    high_fill_fraction: float = 0.9  # [-]
+    low_fill_fraction: float = 0.8  # [-]
+
+    def check(self) -> list[str]:
+        """The values that cannot run, in words; empty when all can."""
+        problems = []
+        if not (1.0 <= self.packet_size_bits <= 1.0e9 and float(self.packet_size_bits).is_integer()):
+            problems.append("packet_size_bits must be a whole number, 1 to 1000000000")
+        if not 0.0 < self.low_fill_fraction < self.high_fill_fraction <= 1.0:
+            problems.append("low_fill_fraction must be more than 0 and less than high_fill_fraction, at most 1")
+        return problems
+
+
+@dataclass(frozen=True)
 class DeviceGroup:
     """A device interface whose one firmware drives a group of the
     spacecraft's actuators as one device: the magnetorquer (slice FIL-30)
@@ -628,7 +666,7 @@ class DeviceGroup:
     maximum: int  # [-] the interface's array size
     plant: type  # the plant's parameters
     fault_kinds: tuple[str, ...]
-    collection: str = "actuators"  # where the spacecraft lists them: "actuators", "sensors", "power" or "thermal"
+    collection: str = "actuators"  # "actuators", "sensors", "power", "thermal" or "data_handling"
     axes: int = 0  # [-] a fault's unit is one of this many axes; 0: one of the units themselves
     truth_signals: tuple[str, ...] = ()  # what a case's profile may set beside the interface's inputs
     fault_unit: str = ""  # a fault's unit in words; empty: ``unit``
@@ -639,12 +677,20 @@ class DeviceGroup:
 
     def count(self, spacecraft) -> int:
         """How many of the group's units ``spacecraft`` has; its ``power``
-        section counts as one, and its thermal model's enabled heaters each."""
+        section counts as one, its thermal model's enabled heaters and its
+        data store's partitions each."""
         if self.collection == "power":
             return 0 if spacecraft.power is None else 1
         if self.collection == "thermal":  # the thermal model's enabled heaters
             return 0 if spacecraft.thermal is None else sum(1 for h in spacecraft.thermal.heaters if h.enabled)
+        if self.collection == "data_handling":  # one partition per instrument
+            return 0 if spacecraft.data_handling is None else len(spacecraft.data_handling.instruments)
         return sum(1 for unit in getattr(spacecraft, self.collection) if unit.kind == self.actuator)
+
+    def source(self, spacecraft):
+        """What the group's units are made from: the spacecraft itself for
+        the heaters and the data store, else its list or section."""
+        return spacecraft if self.collection in ("thermal", "data_handling") else getattr(spacecraft, self.collection)
 
     def fault_units(self, spacecraft) -> int:
         """How many units (or axes) a fault's ``unit`` can name."""
@@ -672,6 +718,9 @@ DEVICE_GROUPS = {
                        fault_unit="battery cell"),
     HEATER: DeviceGroup(HEATERS_DEVICE, "heater", "heater", HEATERS_MAX, HeaterParameters, SENSOR_FAULT_KINDS,
                         collection="thermal", truth_signals=HEATER_TRUTH_SIGNALS, fault_unit="heater's thermistor"),
+    DATA_HANDLING: DeviceGroup(DATA_STORE_DEVICE, "data_handling", "partition", PARTITIONS_MAX,
+                               DataHandlingParameters, SENSOR_FAULT_KINDS, collection="data_handling",
+                               truth_signals=DATA_TRUTH_SIGNALS),
 }
 
 

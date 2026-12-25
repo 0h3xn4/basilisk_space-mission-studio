@@ -64,4 +64,8 @@ def standard_cases(interface, wheel) -> list:
         from .heater import standard_cases as heater_cases
 
         return heater_cases()
+    if interface.kind == "data_handling" and interface.version == 1:
+        from .data_handling import standard_cases as data_cases
+
+        return data_cases()
     raise ValueError(f"no standard cases for {interface.kind} version {interface.version}")

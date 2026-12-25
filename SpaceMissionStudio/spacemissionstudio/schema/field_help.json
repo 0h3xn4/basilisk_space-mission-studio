@@ -137,6 +137,11 @@
   "storage_capacity_gbit": "[Gbit] 8 Gbit = 1 GB",
   "transmitter_power_w": "[W] DC draw while transmitting; needs SpacecraftConfig.power when > 0"
  },
+ "DataHandlingParameters": {
+  "high_fill_fraction": "[-]",
+  "low_fill_fraction": "[-]",
+  "packet_size_bits": "[bit] 1 KiB"
+ },
  "DetectorConfig": {
   "field_of_view_deg": "[deg] full cone, for polygon coverage",
   "focal_length_mm": "[mm]",
@@ -145,7 +150,7 @@
  "DeviceGroup": {
   "actuator": "the actuators' kind in the scenario",
   "axes": "[-] a fault's unit is one of this many axes; 0: one of the units themselves",
-  "collection": "where the spacecraft lists them: \"actuators\", \"sensors\", \"power\" or \"thermal\"",
+  "collection": "\"actuators\", \"sensors\", \"power\", \"thermal\" or \"data_handling\"",
   "device": "the one device's name",
   "fault_unit": "a fault's unit in words; empty: ``unit``",
   "maximum": "[-] the interface's array size",

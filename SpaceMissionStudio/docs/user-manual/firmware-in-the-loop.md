@@ -356,6 +356,39 @@ heater 0's thermistor. Your code should flag it with status bit 2 and
 read the other thermistor on the node. HTR-08 breaks heater 0 open.
 Your code should flag it with bit 4 and heat with the other heater.
 
+## The data handling interface
+
+A spacecraft with a data store can test the code that runs it. The
+store has one partition per instrument, up to eight. Your code picks
+which partitions record, which one goes down the link and which one to
+empty.
+
+| Inputs | Outputs |
+|---|---|
+| `time_ns`, `packets_in[8]`, `stored_Mbit[8]`, `free_Mbit` | `record_mask` (one bit per partition) |
+| `link_access`, `downlinked_Mbit`, `lost_packets` | `downlink_partition`, `delete_partition` (-1: none) |
+| | `status_flags` |
+
+The store is Basilisk's `partitionedStorageUnit`, as in a normal run.
+Over a period, a recording instrument's data goes in whole or not at
+all, so a full store loses it. The link takes at most its rate from the
+partition you chose, while the case's `access` is 1. A delete empties
+its partition at once.
+
+The configuration gives the store's size, the link's rate, each
+instrument's data rate and its rank. The first instrument in the data
+store is the most important. Set the plant's `packet_size_bits` and the
+fill limits `high_fill_fraction` and `low_fill_fraction`.
+
+A case's profile sets `access`, `rate_scale` for every instrument and
+`initial_fill[i]`, partition i's first share of the store. The standard
+cases are DHS-01 to DHS-04. They keep every packet, send it all down in
+a pass, make room in a full store and survive a link that drops.
+
+DHS-05 and DHS-06 break partition 0's reading in a pass. Your code
+should flag it with status bit 6 and follow that partition from what it
+asked for.
+
 ## The cases
 
 A project without cases of its own runs the standard bench cases RW-01

@@ -373,6 +373,11 @@ _SENSOR_PLOTS = {
                ("Each heater's thermistor", "degC", ("temperature_degC[{i}]",), ()),
                ("Each heater's duty", "-", ("duty[{i}]",), ()),
                ("Heater power and what the bus allows", "W", ("total_heater_power_W", "power_available_W"), ())),
+    "data_handling": (("Each partition's data", "Mbit", ("stored_Mbit[{i}]",), ()),
+                      ("Data sent down, lost and dropped", "Mbit", ("sent_total_Mbit", "lost_total_Mbit",
+                                                                    "dropped_total_Mbit"), ()),
+                      ("Link access and the partition sent down", "-", ("link_access", "downlink_partition"), ()),
+                      ("Record mask", "-", ("record_mask",), ())),
 }
 _SENSOR_COMMON = (("Status bits", "-", ("status_flags",), ()), ("The program's step time", "us", ("step_time_us",), ()))
 _SPACECRAFT_PLOTS = (("Torque on the hub, x and y", "N*m", ("torque_Nm[0]", "torque_Nm[1]"), ()),
@@ -469,7 +474,8 @@ def plots(series: dict, case: dict, drive_current_max_A: float | None = None) ->
                       for i in range(len(rods["dipole_max_Am2"])) for title, unit, names, limits in _ROD_PLOTS)
         specs += _SPACECRAFT_PLOTS
     elif case.get("sensors") is not None:
-        specs = _each_unit(_SENSOR_PLOTS.get(case["sensors"]["kind"], ()), series) + _SENSOR_COMMON
+        specs = _each_unit(_SENSOR_PLOTS.get(case["sensors"]["kind"], ()), len(case["sensors"]["names"]))
+        specs += _SENSOR_COMMON
     elif case.get("thrusters") is not None:
         specs = _thruster_specs(series, len(case["thrusters"]["thrust_max_N"])) + _HUB_FORCE_PLOTS + _SPACECRAFT_PLOTS
     out = []
@@ -482,12 +488,11 @@ def plots(series: dict, case: dict, drive_current_max_A: float | None = None) ->
     return out
 
 
-def _each_unit(specs: tuple, series: dict) -> tuple:
-    """``specs`` with a name ``x[{i}]`` as one line for each heater that
-    the series has (``true_temp_degC[i]``): the padded inputs stay out."""
-    used = [i for i in range(64) if f"true_temp_degC[{i}]" in series]
-    return tuple((title, unit, tuple(n.format(i=i) for n in names for i in (used if "{i}" in n else (0,))), limits)
-                 for title, unit, names, limits in specs)
+def _each_unit(specs: tuple, count: int) -> tuple:
+    """``specs`` with a name ``x[{i}]`` as one line for each of the
+    ``count`` units (heaters, partitions): the padded inputs stay out."""
+    return tuple((title, unit, tuple(n.format(i=i) for n in names for i in (range(count) if "{i}" in n else (0,))),
+                  limits) for title, unit, names, limits in specs)
 
 
 def _thruster_specs(series: dict, count: int) -> tuple:

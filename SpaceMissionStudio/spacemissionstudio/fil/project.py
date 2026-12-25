@@ -128,6 +128,10 @@ def _group_bench(kind: str) -> tuple[Callable, Callable]:
         from .plants.thermal_bench import heaters_of
 
         return heaters_of, run_sensor_case
+    if kind == firmware_schema.DATA_HANDLING:
+        from .plants.data_store import partitions_of
+
+        return partitions_of, run_sensor_case
     group = firmware_schema.DEVICE_GROUPS[kind]
     return (lambda sensors: sensors_of(group.actuator, group.maximum, sensors)), run_sensor_case
 
@@ -139,7 +143,7 @@ def _group_target(project, spacecraft, device: str | None) -> Target:
                            f"{group.device!r}, not {device!r}")
     units_of, _ = _group_bench(project.interface.kind)
     try:
-        units = units_of(spacecraft if group.collection == "thermal" else getattr(spacecraft, group.collection))
+        units = units_of(group.source(spacecraft))
     except ValueError as exc:
         raise ProjectError(f"project {project.id!r}: {exc}") from None
     return Target(project, spacecraft, None, 0, units)
