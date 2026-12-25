@@ -189,39 +189,71 @@ def build_project(where: Target, scenario_path: str | Path | None, interface, co
                  cancelled=cancelled, expected_sources=expect)
 
 
-def run_project(where: Target, program: Path, interface, *, case_ids: Sequence[str] = (), seed: int = 0,
-                run_root: Path | None = None, on_case: Callable | None = None,
-                cancelled: Callable[[], bool] | None = None) -> list:
-    """Run the project's bench cases on ``where`` (each case its own
-    program run) and judge them; the interface's standard cases when the
-    project has none (decision FC-4). ``case_ids`` keeps only those.
-    ``cancelled`` is asked before each case: the cases run so far are
-    returned."""
-    from .cases import run_case, wheel_limits
+def device_targets(scenario, project) -> list[Target]:
+    """Each wheel ``project`` runs on, in the spacecraft's order."""
+    spacecraft = next(sc for sc in scenario.spacecraft if sc.name == project.spacecraft)
+    return [target(scenario, project, name) for name in project.devices_on(spacecraft)]
+
+
+def cases_of(where: Target, interface, case_ids: Sequence[str] = ()) -> list:
+    """The project's cases, or the interface's standard bench cases when it
+    has none (decision FC-4); ``case_ids`` keeps only those."""
+    from .cases import wheel_limits
     from .library import standard_cases
 
-    project = where.project
-    cases = list(project.cases) or standard_cases(interface, wheel_limits(where.wheel))
+    cases = list(where.project.cases) or standard_cases(interface, wheel_limits(where.wheel))
     known = [c.id for c in cases]
     unknown = [k for k in case_ids if k not in known]
     if unknown:
         raise ProjectError(f"no case {', '.join(unknown)} (the cases: {', '.join(known)})")
-    if case_ids:
-        cases = [c for c in cases if c.id in case_ids]
+    return [c for c in cases if c.id in case_ids] if case_ids else cases
+
+
+def needs_closed_loop(where: Target, interface, case_ids: Sequence[str] = ()) -> bool:
+    """Whether a case to run flies the scenario (it needs a build for each wheel)."""
+    return any(c.kind == "closed_loop" for c in cases_of(where, interface, case_ids))
+
+
+def run_project(where: Target, program: Path, interface, *, case_ids: Sequence[str] = (), seed: int = 0,
+                run_root: Path | None = None, on_case: Callable | None = None,
+                cancelled: Callable[[], bool] | None = None, scenario=None, programs: dict | None = None,
+                model_base_dir: str | None = None) -> list:
+    """Run the project's cases on ``where`` (each case its own program run)
+    and judge them (see :func:`cases_of`). A closed-loop case flies
+    ``scenario`` with ``programs`` ({wheel: program}, one for each wheel the
+    project runs on) on the wheels (slice FIL-19). ``cancelled`` is asked
+    before each case: the cases run so far are returned."""
+    project = where.project
+    cases = cases_of(where, interface, case_ids)
     run_root = run_root or data_dir() / "runs" / f"{project.id}-{secrets.token_hex(4)}"
-    drive = project.drive_parameters()
     results = []
     for case in cases:
         if cancelled is not None and cancelled():
             break
-        result = run_case(case, program, interface, where.wheel, where.device, where.rate_ns, drive,
-                          wheel_index=where.wheel_index, seed=seed, run_dir=run_root / case.id)
+        result = _run_one(case, where, program, interface, seed, run_root / case.id, scenario, programs,
+                          model_base_dir)
         results.append(result)
         if on_case is not None:
             on_case(result)
     return results
 
 
-__all__ = ["BuildError", "ProjectError", "Target", "build_project", "build_spec", "builds_root", "entry_points",
-           "expected_sources", "find_project", "flag_options", "run_project", "selected_sources", "target",
-           "user_sources"]
+def _run_one(case, where: Target, program: Path, interface, seed: int, run_dir: Path, scenario, programs,
+             model_base_dir):
+    from .cases import CaseResult, run_case, run_closed_loop_case
+    from .closed_loop import Firmware
+
+    drive = where.project.drive_parameters()
+    if case.kind != "closed_loop":
+        return run_case(case, program, interface, where.wheel, where.device, where.rate_ns, drive,
+                        wheel_index=where.wheel_index, seed=seed, run_dir=run_dir)
+    if scenario is None or not programs:
+        return CaseResult(case, None, error="a closed-loop case needs the scenario and a build for each wheel")
+    firmware = [Firmware(name, Path(path)) for name, path in programs.items()]
+    return run_closed_loop_case(case, scenario, where.spacecraft.name, firmware, interface, where.rate_ns, drive,
+                                seed=seed, run_dir=run_dir, model_base_dir=model_base_dir)
+
+
+__all__ = ["BuildError", "ProjectError", "Target", "build_project", "build_spec", "builds_root", "cases_of",
+           "device_targets", "entry_points", "expected_sources", "find_project", "flag_options", "needs_closed_loop",
+           "run_project", "selected_sources", "target", "user_sources"]

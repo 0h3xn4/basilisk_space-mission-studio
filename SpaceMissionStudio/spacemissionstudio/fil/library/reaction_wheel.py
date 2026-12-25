@@ -23,8 +23,9 @@ scenario" is a fraction of the wheel's own limit (a ``scale`` of the
 schema), so the case follows the wheel when it changes. Where the design
 gives an absolute speed, the defaults suit the templates' custom wheel
 (6 N*m*s at 6000 RPM, 0.05 N*m): its 5 rad/s^2 cannot turn a 100 rad/s
-step in 5 s (decision FL-2). Case RW-12, the closed loop, runs in the
-scenario's SIL run (slice FIL-19).
+step in 5 s (decision FL-2). Case RW-12, the closed loop, flies the
+scenario with the firmware on its wheels (slice FIL-19,
+:func:`closed_loop_case`).
 """
 
 from __future__ import annotations
@@ -112,3 +113,18 @@ def standard_cases(wheel: WheelLimits) -> list[CaseConfig]:
             _c("step_time_p99", "", "<=", 50.0, "[us]"),
             _c("dropped_steps", "", "<=", 0.0, "[-]")]),
     ]
+
+
+#: RW-12's default length [s]: the user sets their manoeuvre's.
+CLOSED_LOOP_DURATION_S = 60.0
+#: RW-12: the pointing error at the end at most this many times the reference run's (design section 8.7).
+POINTING_RATIO_MAX = 1.1  # [-]
+
+
+def closed_loop_case(duration_s: float = CLOSED_LOOP_DURATION_S) -> CaseConfig:
+    """RW-12: the scenario's attitude manoeuvre with the firmware on each
+    wheel. The pointing error at the end at most 1.1 times the reference
+    run's, and the wheel speeds within Omega_max."""
+    return CaseConfig("RW-12", "closed_loop", float(duration_s), title="Closed loop", criteria=[
+        _c("ratio_to_reference", "pointing_error_deg", "<=", POINTING_RATIO_MAX, "[-]"),
+        _c("max_abs", "wheel_speed_rad_s", "<=", 1.0, "[rad/s]", scale="speed_max")])

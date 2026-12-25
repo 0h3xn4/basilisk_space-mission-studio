@@ -207,10 +207,35 @@ class _Job(QThread):
                                cancelled=lambda: self._cancel)
         self.built.emit(result)
         if self.tests and result.succeeded and not self._cancel:
+            programs = self._wheel_programs(where, interface, result, finding.selected, say)
+            if programs is False:
+                return
             self.progress.emit("Running the cases")
+            folder = str(Path(self.scenario_path).resolve().parent) if self.scenario_path else None
             results = run_project(where, result.programs["fil_host"], interface, on_case=self.case_done.emit,
-                                  cancelled=lambda: self._cancel)
+                                  cancelled=lambda: self._cancel, scenario=self.scenario, programs=programs,
+                                  model_base_dir=folder)
             self.tested.emit(results)
+
+    def _wheel_programs(self, where, interface, result, compiler, say):
+        """{wheel: program} when a case flies the scenario (slice FIL-19): a
+        build for each wheel the project runs on; None when no case does;
+        False when a build failed (it is shown)."""
+        from ..fil.project import build_project, device_targets, needs_closed_loop
+
+        if not needs_closed_loop(where, interface):
+            return None
+        programs = {where.device: result.programs["fil_host"]}
+        for other in device_targets(self.scenario, self.project):
+            if other.device in programs or self._cancel:
+                continue
+            built = build_project(other, self.scenario_path, interface, compiler, progress=say,
+                                  cancelled=lambda: self._cancel)
+            if not built.succeeded:
+                self.built.emit(built)
+                return False
+            programs[other.device] = built.programs["fil_host"]
+        return programs
 
 
 class _SourceScan(QThread):

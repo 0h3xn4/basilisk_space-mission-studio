@@ -232,6 +232,26 @@ def _attitude(args: argparse.Namespace, scenario, project) -> int:
     return 0
 
 
+def _wheel_programs(args, scenario, where, interface, result):
+    """{wheel: program} for a closed-loop case (slice FIL-19): ``where``'s
+    build and one for each other wheel the project runs on; None when no
+    case to run flies the scenario; an exit status when a build fails."""
+    from ..fil.project import device_targets, needs_closed_loop
+
+    if not needs_closed_loop(where, interface, args.case):
+        return None
+    programs = {where.device: result.programs["fil_host"]}
+    for other in device_targets(scenario, where.project):
+        if other.device in programs:
+            continue
+        built = _build(args, other, interface)
+        if isinstance(built, int):
+            return built
+        programs[other.device] = built.programs["fil_host"]
+        print(f"{'reused' if built.reused else 'built'} {where.project.id} for {other.device}: build key {built.key}")
+    return programs
+
+
 def _test(args, scenario, where, interface, result, sha) -> int:
     from .. import dependencies
     from ..fil import report as fil_report
@@ -251,8 +271,12 @@ def _test(args, scenario, where, interface, result, sha) -> int:
         print(f"{case_result.case.id:<8} {case_result.verdict.upper()}", flush=True)
 
     try:
+        programs = _wheel_programs(args, scenario, where, interface, result)
+        if isinstance(programs, int):
+            return programs
         results = run_project(where, result.programs["fil_host"], interface, case_ids=args.case, seed=args.seed,
-                              on_case=said)
+                              on_case=said, scenario=scenario, programs=programs,
+                              model_base_dir=str(Path(args.scenario).resolve().parent))
     except ProjectError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return _INVALID

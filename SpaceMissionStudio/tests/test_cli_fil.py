@@ -51,10 +51,13 @@ def home(tmp_path, monkeypatch, compiler_found):
     return root
 
 
-def _scenario(tmp_path: Path, firmware: str = "rw_reference", cases=None) -> Path:
+def _scenario(tmp_path: Path, firmware: str = "rw_reference", cases=None, devices=("rw-1",),
+              step_s: float | None = None) -> Path:
     data = json.loads(_TEMPLATE.read_text(encoding="utf-8"))
+    if step_s is not None:
+        data["sim_settings"]["dynamics_task_rate_s"] = step_s
     project = {"id": "wheel-fw", "name": "Wheel firmware", "interface": {"kind": "reaction_wheel", "version": 1},
-               "spacecraft": "sat-1", "devices": ["rw-1"], "source": {"folder": "fw"}}
+               "spacecraft": "sat-1", "devices": list(devices), "source": {"folder": "fw"}}
     if cases is not None:
         project["cases"] = cases
     data["firmware"] = {"version": 1, "projects": [project]}
@@ -89,6 +92,23 @@ def test_fil_test_runs_the_cases_and_writes_the_evidence(home, tmp_path, capsys)
                  "provenance.json", "scenario_as_run.json"):
         assert (out_dir / name).is_file(), name
     assert json.loads((out_dir / "scenario_as_run.json").read_text(encoding="utf-8"))["firmware"]
+
+
+def test_fil_test_flies_the_closed_loop_case_with_a_build_for_each_wheel(home, tmp_path, capsys):
+    """A closed-loop case (RW-12, slice FIL-19) builds the firmware for each wheel of the project, flies the
+    scenario with them and writes its series like a bench case's."""
+    pytest.importorskip("Basilisk")
+    rw12 = {"id": "RW-12", "kind": "closed_loop", "duration_s": 5.0, "title": "Closed loop", "criteria": [
+        {"metric": "ratio_to_reference", "signal": "pointing_error_deg", "comparator": "<=", "limit": 1.1},
+        {"metric": "max_abs", "signal": "wheel_speed_rad_s", "comparator": "<=", "limit": 1.0,
+         "scale": "speed_max"}]}
+    scenario = _scenario(tmp_path, cases=[rw12], devices=("rw-1", "rw-2"), step_s=0.1)
+    out_dir = tmp_path / "evidence"
+    status = cli.main(["fil", "test", str(scenario), "--out", str(out_dir)])
+    out = capsys.readouterr().out
+    assert status == 0, out
+    assert "built wheel-fw for rw-2: build key " in out and "RW-12    PASSED" in out
+    assert (out_dir / "cases" / "RW-12.csv").is_file()
 
 
 def test_a_failing_case_gives_exit_status_5(home, tmp_path, capsys):
