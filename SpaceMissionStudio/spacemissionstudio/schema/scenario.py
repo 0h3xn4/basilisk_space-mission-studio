@@ -2791,7 +2791,7 @@ ORBIT_ONLY_INTEGRATORS = ("dp87",)
 # integrator's (relative, absolute) error tolerance: dp87 has its own pair,
 # so tuning it for long runs leaves rkf45 and rkf78 runs as they were.
 INTEGRATOR_TOLERANCE_PARAMETERS = {
-    "rkf45": ("integrator_relative_tolerance", "integrator_absolute_tolerance"),
+    "rkf45": ("rkf45_relative_tolerance", "rkf45_absolute_tolerance"),
     "rkf78": ("integrator_relative_tolerance", "integrator_absolute_tolerance"),
     "dp87": ("prince_dormand_relative_tolerance", "prince_dormand_absolute_tolerance"),
 }
