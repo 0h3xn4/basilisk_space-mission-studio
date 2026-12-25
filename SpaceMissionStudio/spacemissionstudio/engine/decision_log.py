@@ -102,6 +102,13 @@ class DecisionLog:
                                        rule, outcome, tuple((n, float(v), u) for n, v, u in values)))
 
 
+def note(log: DecisionLog | None, t_s: float, rule: str, outcome: str, *values: tuple[str, float, str]) -> None:
+    """Keep a decision in ``log`` when there is one (a debug run); do
+    nothing otherwise (decision TR-4: a normal run computes nothing more)."""
+    if log is not None:
+        log.record(t_s, rule, outcome, *values)
+
+
 def _controllers(handle) -> list[tuple[str, Any]]:
     found = [("station_keeping", getattr(handle, "station_keeping_controller", None)),
              ("geo_station_keeping", getattr(handle, "geo_station_keeping_controller", None))]

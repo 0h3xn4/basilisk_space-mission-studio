@@ -466,4 +466,3 @@ def test_a_debug_run_keeps_the_controllers_decisions_and_traces_show_them():
     assert any("link closes to" in note and "Decision of" in note for note in trace.notes)
     for decision, before in zip(result.decisions[1:], result.decisions):
         assert decision["t_s"] >= before["t_s"]
-

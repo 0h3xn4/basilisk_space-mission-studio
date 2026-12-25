@@ -130,7 +130,7 @@ from Basilisk.utilities import macros, orbitalMotion
 from .. import constants
 from ..config import registry
 from ..schema.scenario import ConstantThrustConfig, PhasingKeepingConfig, StationKeepingConfig
-from . import build_journal
+from . import build_journal, decision_log
 from .constellation import SeparationSchedule
 from .propellant_bookkeeping import apply_propellant_burn
 
@@ -504,6 +504,30 @@ class StationKeepingController(sysModel.SysModel):
         self._floorBurn = windowFull and smoothAlt < (reference.lastSmoothAlt - self.deadband)
         return self._floorBurn
 
+    def _log_reboost(self, t: float, wasOn: bool, smoothAlt: float) -> None:
+        """Log a reboost that starts or ends, in a debug run only (TR-R5-17)."""
+        if self.decisionLog is None or self.burnOn == wasOn:
+            return
+        compared = (("smoothed altitude", smoothAlt, "m"), ("target altitude", self.nominalAlt, "m"),
+                    ("deadband", self.deadband, "m"))
+        if self.formationFollower:
+            self.decisionLog.record(t, "the formation follower's rule (it follows the chief's burns)",
+                                    "reboost starts" if self.burnOn else "reboost ends", *compared)
+        elif self.burnOn:
+            self.decisionLog.record(t, "the smoothed altitude fell below the target altitude less the "
+                                       "deadband, over a full smoothing window", "reboost starts", *compared)
+        else:
+            self.decisionLog.record(t, "the smoothed altitude is back at the target altitude", "reboost ends",
+                                    *compared)
+
+    def _log_sunlight(self, t: float, illum: float, inSun: bool) -> None:
+        """Log a reboost held in eclipse or resumed in sunlight, in a debug run only (TR-R5-17)."""
+        if self.decisionLog is None or not self.burnOn or self._lastInSun is None or inSun == self._lastInSun:
+            return
+        self.decisionLog.record(t, "reboosts fire only in sunlight (illumination above the threshold)",
+                                "reboost resumes in sunlight" if inSun else "reboost held in eclipse",
+                                ("illumination", illum, "-"), ("threshold", self.sunlitThreshold, "-"))
+
     def UpdateState(self, CurrentSimNanos):
         t = CurrentSimNanos * macros.NANO2SEC  # [s]
         dt = t - self._lastT if self._lastT is not None else 0.0  # [s]
@@ -597,27 +621,13 @@ class StationKeepingController(sysModel.SysModel):
             self.burnOn = True
         elif self.burnOn and smoothAlt >= self.nominalAlt:
             self.burnOn = False
-        if self.decisionLog is not None and self.burnOn != wasOn:  # a debug run only (TR-4)
-            compared = (("smoothed altitude", smoothAlt, "m"), ("target altitude", self.nominalAlt, "m"),
-                        ("deadband", self.deadband, "m"))
-            if self.formationFollower:
-                self.decisionLog.record(t, "the formation follower's rule (it follows the chief's burns)",
-                                        "reboost starts" if self.burnOn else "reboost ends", *compared)
-            elif self.burnOn:
-                self.decisionLog.record(t, "the smoothed altitude fell below the target altitude less the "
-                                           "deadband, over a full smoothing window", "reboost starts", *compared)
-            else:
-                self.decisionLog.record(t, "the smoothed altitude is back at the target altitude", "reboost ends",
-                                        *compared)
+        self._log_reboost(t, wasOn, smoothAlt)
 
         inSun = True
         if self.eclipseInMsg.isLinked():
             illum = _eclipse_illumination_fraction(self.eclipseInMsg())
             inSun = illum > self.sunlitThreshold
-            if self.decisionLog is not None and self.burnOn and self._lastInSun is not None and inSun != self._lastInSun:
-                self.decisionLog.record(t, "reboosts fire only in sunlight (illumination above the threshold)",
-                                        "reboost resumes in sunlight" if inSun else "reboost held in eclipse",
-                                        ("illumination", illum, "-"), ("threshold", self.sunlitThreshold, "-"))
+            self._log_sunlight(t, illum, inSun)
             self._lastInSun = _log_sunlit_transition(self.ModelTag, t, illum, inSun, self._lastInSun)
 
         if self.burnOn and not self._burnWasOn:
@@ -628,9 +638,8 @@ class StationKeepingController(sysModel.SysModel):
             if self.depletedAtS is None:
                 self.depletedAtS = t
                 self.bskLogger.warning(f"{self.ModelTag}: propellant depleted, reboosts inhibited from now on")
-                if self.decisionLog is not None:
-                    self.decisionLog.record(t, "the propellant is used up", "reboosts inhibited from now on",
-                                            ("propellant", self.propellant, "kg"))
+                decision_log.note(self.decisionLog, t, "the propellant is used up", "reboosts inhibited from now on",
+                                  ("propellant", self.propellant, "kg"))
         elif self.burnOn or self.thruster.firing_owned_by(self):
             massEstimate = (self.scObject.scMassOutMsg.read().massSC if self.scObject is not None
                             else (self.dryMass + self.propellant))  # [kg]
@@ -998,10 +1007,15 @@ class PhasingKeepingController(sysModel.SysModel):
         (3, 0): ("the restore or trim burn delivered its delta-V", "correction ends"),
     }
 
-    def _record_decision(self, t: float, stateBefore: int, suspendedBefore: bool, error: float, relA: float) -> None:
+    def _record_decision(self, t: float, stateBefore: int, suspendedBefore: bool, error: float, relA: float,
+                         relASettled: bool) -> None:
+        """Log why the state changed, in a debug run only (TR-R5-17)."""
+        if self.decisionLog is None or (self.state == stateBefore
+                                        and self.suspendedDueToNonConvergence == suspendedBefore):
+            return
         compared = (("phase error", float(error), "rad"),
                     ("tolerance", float(self.toleranceFraction * abs(self._activeTargetRad)), "rad"),
-                    ("relative semi-major axis", float(relA), "m"),
+                    ("relative semi-major axis", float(relA) if relASettled else float("nan"), "m"),
                     ("planned semi-major axis change", float(self._plannedDeltaA), "m"))
         if self.state != stateBefore:
             rule, outcome = self._DECISIONS.get((stateBefore, self.state), ("its state machine", "state changes"))
@@ -1390,9 +1404,7 @@ class PhasingKeepingController(sysModel.SysModel):
                         np.degrees(self._errorAtCycleStartRad), np.degrees(error),
                     )
 
-        if self.decisionLog is not None and (self.state != stateBefore
-                                             or self.suspendedDueToNonConvergence != suspendedBefore):
-            self._record_decision(t, stateBefore, suspendedBefore, error, relA if relASettled else float("nan"))
+        self._record_decision(t, stateBefore, suspendedBefore, error, relA, relASettled)
 
         tracker = self._propellant_tracker()
         # Achieved acceleration/delta-v needs the spacecraft's TRUE total

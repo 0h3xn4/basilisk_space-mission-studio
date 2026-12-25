@@ -3670,11 +3670,17 @@ class SimulationService:
         result.lineage = lineage.for_result(result, self.scenario, self.pipeline_snapshot(), self.journal)
         # The modules, tasks and connections of this run, for pipeline.json (slice TR-R2-12).
         result.pipeline = pipeline_export.build(self.pipeline_snapshot(), self.scenario, self.journal)
-        if self.debug is not None:  # the controllers' decisions, a debug run only (TR-R5-17)
-            from . import decision_log
-
-            result.decisions = decision_log.records(self.debug.decision_logs)
+        result.decisions = self._debug_decisions()
         return result
+
+    def _debug_decisions(self) -> list[dict]:
+        """The controllers' decisions of a debug run, in time order; none
+        in any other run (TR-R5-17)."""
+        if self.debug is None:
+            return []
+        from . import decision_log
+
+        return decision_log.records(self.debug.decision_logs)
 
     def _add_orbit_results(self, result: ResultSet, name: str, handle, spacecraft_by_name: dict) -> np.ndarray:
         """The spacecraft's state, re-entry, Kepler check and orbit elements. Returns the state's times [s]."""
