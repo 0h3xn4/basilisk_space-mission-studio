@@ -265,6 +265,7 @@ class InspectPanel(QWidget):
         self._build_states()
         self._build_watches()
         self._build_breakpoints()
+        layout.insertWidget(layout.indexOf(self.tabs), self.edit_label)  # the values set by hand (R5-19)
         self.timer = QTimer(self)
         self.timer.setInterval(_REFRESH_MS)
         self.timer.timeout.connect(self._refresh_live)
@@ -299,6 +300,18 @@ class InspectPanel(QWidget):
         self.watch_button.clicked.connect(self._on_watch_field)
         row.addWidget(self.watch_button)
         right_column.addLayout(row)
+        set_row = QHBoxLayout()
+        set_row.addStretch(1)
+        self.message_value = NumberField("", -1.0e15, 1.0e15, decimals=6, step=1.0)
+        self.message_value.setToolTip("The value to set the field chosen above to, in its unit.")
+        set_row.addWidget(self.message_value)
+        self.set_message_button = QPushButton("Set value")
+        self.set_message_button.setToolTip("Set the field chosen above to this value while the run is paused. It "
+                                           "holds until the message's module writes it again, at the next task "
+                                           "step. Kept in the run's record.")
+        self.set_message_button.clicked.connect(self._on_set_message)
+        set_row.addWidget(self.set_message_button)
+        right_column.addLayout(set_row)
         split.addWidget(right)
         split.setStretchFactor(0, 1)
         split.setStretchFactor(1, 1)
@@ -315,6 +328,34 @@ class InspectPanel(QWidget):
         column.addWidget(self.states_empty)
         column.addStretch(1)
         self.state_sheets: list[ValueSheet] = []
+        column.addWidget(set_role(QLabel("Set a state"), role="section-title"))
+        form = QFormLayout()
+        self.state_spacecraft_combo = ComboBox()
+        form.addRow("Of spacecraft", self.state_spacecraft_combo)
+        self.state_combo = ComboBox()
+        for _attribute, label, unit in rc.HUB_STATES:
+            self.state_combo.addItem(label, (label, unit))
+        form.addRow("State", self.state_combo)
+        self.state_axis_combo = ComboBox()
+        for index, axis in enumerate(("x", "y", "z")):
+            self.state_axis_combo.addItem(axis, index)
+        form.addRow("Element", self.state_axis_combo)
+        self.state_value = NumberField("m", -1.0e15, 1.0e15, decimals=6, step=1.0)
+        form.addRow("Value", self.state_value)
+        column.addLayout(form)
+        set_row = QHBoxLayout()
+        set_row.addStretch(1)
+        self.set_state_button = QPushButton("Set state")
+        self.set_state_button.setToolTip("Set this state while the run is paused: the next task step starts from "
+                                         "it. Kept in the run's record.")
+        self.set_state_button.clicked.connect(self._on_set_state)
+        set_row.addWidget(self.set_state_button)
+        column.addLayout(set_row)
+        self.state_combo.currentIndexChanged.connect(
+            lambda _i: self.state_value.set_unit((self.state_combo.currentData() or ("", ""))[1].replace("-", "")))
+        self.edit_label = set_role(QLabel(""), tone="secondary")
+        self.edit_label.setWordWrap(True)
+        self.edit_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QScrollArea.Shape.NoFrame)
@@ -424,6 +465,11 @@ class InspectPanel(QWidget):
         for name in self.spacecraft:
             self.event_spacecraft_combo.addItem(name, name)
         self.event_spacecraft_combo.setCurrentIndex(max(0, self.event_spacecraft_combo.findData(current)))
+        current = self.state_spacecraft_combo.currentText()
+        self.state_spacecraft_combo.clear()
+        self.state_spacecraft_combo.addItems(self.spacecraft)
+        if current in self.spacecraft:
+            self.state_spacecraft_combo.setCurrentText(current)
         if scenario_path != self.scenario_path or not self._breakpoints:
             self.scenario_path = scenario_path
             self._breakpoints = load_breakpoints(scenario_path)
@@ -444,6 +490,7 @@ class InspectPanel(QWidget):
         requests.answered.connect(self._on_answered)
         self._paused = False
         self.stop_label.setText("The debug run is starting: it stops at its start.")
+        self.edit_label.setText("")
         self.timer.start()
         self._show_breakpoints()
         self._show_state()
@@ -485,6 +532,10 @@ class InspectPanel(QWidget):
         for widget in (self.watch_button, self.field_combo):
             set_off_reason(widget, not reason and bool(self._payload_fields), reason or
                            "Pick a message whose payload has a number first.")
+        set_off_reason(self.set_message_button, not reason and bool(self._payload_fields),
+                       reason or "Pick a message whose payload has a number first.")
+        set_off_reason(self.set_state_button, not reason and self.state_spacecraft_combo.count() > 0,
+                       reason or "The run has no spacecraft.")
         self.unwatch_button.setEnabled(bool(self._watches))
         have = bool(self._breakpoints)
         self.toggle_button.setEnabled(have)
@@ -588,6 +639,39 @@ class InspectPanel(QWidget):
         self._refresh_live()
         self._fill_condition_fields()
         self._show_state()
+
+    # -- values set by hand (R5-19) ---------------------------------------------------------------------
+    def _on_set_message(self) -> None:
+        data = self.field_combo.currentData()
+        if not data or not self._paused:
+            return
+        name, index, _unit = data
+        module, message = self._payload_source
+        value = float(self.message_value.value())
+        self._ask(lambda session: rc.set_message_field(session, module, message, name, index, value), self._on_edit)
+
+    def _on_set_state(self) -> None:
+        spacecraft = self.state_spacecraft_combo.currentText()
+        if not spacecraft or not self._paused:
+            return
+        label, _unit = self.state_combo.currentData()
+        index, value = int(self.state_axis_combo.currentData()), float(self.state_value.value())
+        self._ask(lambda session: rc.set_state(session, spacecraft, label, index, value), self._on_edit)
+
+    def _on_edit(self, edit, error: str) -> None:
+        if error:
+            self.edit_label.setText(f"Not set: {error}")
+            return
+        where = edit["target"] + (f" {edit['field']}" if edit["kind"] == "message" else "")
+        element = f"[{edit['index']}]" if edit["index"] is not None else ""
+        unit = f" {edit['unit']}" if edit["unit"] and edit["unit"] != "-" else ""
+        count = len(self.session.edits) if self.session is not None else 1
+        self.edit_label.setText(
+            f"Set {where}{element} from {value_text(edit['old'])} to {value_text(edit['new'])}{unit} at "
+            f"t = {edit['t_s']:,.3f} s. {count} value{'s' if count != 1 else ''} set by hand in this run, kept in "
+            "its provenance record.")
+        self._ask(rc.read_states, self._show_states)
+        self._read_chosen_message()
 
     # -- states ---------------------------------------------------------------------------------------
     def _show_states(self, found, error: str) -> None:

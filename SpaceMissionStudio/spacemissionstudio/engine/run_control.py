@@ -71,7 +71,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Any
 
-from . import watch_probe
+from . import decision_log, watch_probe
 from .watch_probe import WatchError, WatchField, WatchSamples
 
 _logger = logging.getLogger(__name__)
@@ -359,6 +359,8 @@ class DebugSession:
         self._breakpoints: list[Breakpoint] = []
         self._watches: list[WatchField] = []
         self.refused: dict[str, str] = {}  # field key -> why it is not watched
+        self.decision_logs: list = []  # the controllers' engine.decision_log.DecisionLog, every segment's (R5-17)
+        self.edits: list[dict] = []  # the values set by hand while paused (R5-19): the run's provenance keeps them
         self.fields_version = 0
         self._last_values: dict[str, float] = {}  # the fields at the step before
         self._fired_times: set[int] = set()
@@ -382,6 +384,7 @@ class DebugSession:
 
         self.service = service
         self.probe = watch_probe.attach(service, self)
+        decision_log.attach(service, self.decision_logs)
         if self.epoch is None:  # the first segment's: a long run's later segments start later
             self.epoch = parse_epoch_utc(service.scenario.epoch_utc)
         self._events = None
@@ -785,3 +788,81 @@ def numeric_fields(entries: list[dict], prefix: str = "") -> list[tuple[str, int
                                                        for v in value):
             found.extend((name, index, unit) for index in range(len(value)))
     return found
+
+
+# -- set a value while paused (slice TR-R5-19) -------------------------------------------------------------
+def _edit(session: DebugSession, kind: str, target: str, field: str, index: int | None, old: float, new: float,
+          unit: str) -> dict:
+    """Keep the edit in ``session.edits`` (the run's provenance,
+    ``RunProvenance.debug_edits``) and return it."""
+    stop = session.stop
+    record = {"t_s": stop.t_s if stop else 0.0, "utc": stop.utc if stop else "", "kind": kind, "target": target,
+              "field": field, "index": index, "old": old, "new": new, "unit": unit}
+    session.edits.append(record)
+    return record
+
+
+def _number(value) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise DebugError(f"{value!r} is not a number") from None
+    if number != number or number in (float("inf"), float("-inf")):
+        raise DebugError("the value must be a finite number")
+    return number
+
+
+def set_state(session: DebugSession, spacecraft: str, state: str, index: int, value: float) -> dict:
+    """Set element ``index`` of a hub state (``state``: a name of
+    :data:`HUB_STATES`, as shown or as the dynamics manager names it) of
+    ``spacecraft`` to ``value``, in the units :data:`HUB_STATES` gives.
+    The integrator starts the next task step from it. Returns the edit,
+    kept in the run's provenance (decision DR-20)."""
+    number = _number(value)
+    handle = session.service.spacecraft_handles.get(spacecraft) if session.service is not None else None
+    if handle is None:
+        raise DebugError(f"{spacecraft!r} is not a spacecraft of this run")
+    sc = handle.sc_object
+    for attribute, label, unit in HUB_STATES:
+        state_name = getattr(sc.hub, attribute, "")
+        if state in (label, state_name, attribute):
+            break
+    else:
+        raise DebugError(f"{state!r} is not a state that can be set: "
+                         f"{', '.join(label for _a, label, _u in HUB_STATES)}")
+    data = sc.dynManager.getStateObject(state_name)
+    rows = [[float(row[0]) if isinstance(row, (list, tuple)) else float(row)] for row in data.getState()]
+    if not 0 <= index < len(rows):
+        raise DebugError(f"{label} has {len(rows)} elements, so element {index} does not exist")
+    old = rows[index][0]
+    rows[index] = [number]
+    data.setState(rows)
+    new = float(data.getState()[index][0])
+    return _edit(session, "state", f"{spacecraft}: {label}", state_name, index, old, new, unit)
+
+
+def set_message_field(session: DebugSession, module: str, message: str, field: str, index: int | None,
+                      value: float) -> dict:
+    """Set the number ``field`` (element ``index``) of the output message
+    ``module.message`` to ``value``. The value holds until the producer
+    writes the message again, in the next task step: the modules that
+    read it before that read the value set. Only a linked message is set
+    (as it is read, :func:`read_message`). Returns the edit, kept in the
+    run's provenance (decision DR-20)."""
+    number = _number(value)
+    msg: Any
+    msg, payload_type = watch_probe.output_messages(session.service.scSim).get((module, message), (None, ""))
+    watch_probe.check_linked(msg, f"{module}.{message}")
+    payload = watch_probe.payload_of(msg)
+    old = watch_probe.field_value(payload, field, index)  # a number of the payload, or WatchError
+    if index is None:
+        setattr(payload, field, number)
+    else:
+        values = list(getattr(payload, field))
+        values[index] = [number] if isinstance(values[index], (list, tuple)) else number
+        setattr(payload, field, values)
+    if not hasattr(msg, "payloadPointer"):  # a C++ message: read gave a copy, written back now
+        msg.write(payload, session.service.scSim.TotalSim.CurrentNanos)
+    new = watch_probe.field_value(watch_probe.payload_of(msg), field, index)
+    unit = PAYLOAD_UNITS.get(payload_type, {}).get(field, "")
+    return _edit(session, "message", f"{module}.{message}", field, index, old, new, unit)
