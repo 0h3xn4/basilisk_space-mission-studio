@@ -145,7 +145,7 @@ class MeshModel:
         return [self.elements[k] for k in self.by_part.get(part, [])]
 
 
-ELEMENT_TYPES = ("quad", "triangle")
+ELEMENT_TYPES = ("quad", "triangle", "imported")  # "imported": an imported mesh's own triangles (EE-03)
 
 
 @dataclass(frozen=True)
@@ -195,7 +195,8 @@ def combine(a, b):
     faces = dict(a.face_sizes)
     for key, size in b.face_sizes:
         faces[key] = min(size, faces.get(key, size))
-    kind = "triangle" if "triangle" in (a.element_type, b.element_type) else "quad"
+    kinds = (a.element_type, b.element_type)
+    kind = "imported" if "imported" in kinds else "triangle" if "triangle" in kinds else "quad"
     return Cut(min(a.size_m, b.size_m), kind, tuple(sorted(faces.items())))
 
 
@@ -531,15 +532,20 @@ def build(model, sizes: dict, arrays=(), derived=None, base_dir=None) -> MeshMod
                 pieces = [piece]
             else:
                 pieces = _local_pieces(part, size, local_faces, local_mesh)
-            if size is not None and as_cut(size).element_type != "triangle":
+            if size is not None and as_cut(size).element_type == "imported":
+                pieces = _each_triangle(pieces)
+            elif size is not None and as_cut(size).element_type != "triangle":
                 notes.append(f"{part.name}: an imported mesh is cut once per face ({len(pieces)} elements; "
                              "element type triangle cuts it to size)")
         else:
+            if size is not None and as_cut(size).element_type == "imported":
+                raise MeshError(f"part {part.name!r}: element type imported keeps an imported mesh's own "
+                                f"triangles, but it is a {part.shape}: use quad or triangle")
             pieces = _local_pieces(part, size)
         cut = as_cut(size)
         if cut is not None and cut.element_type == "triangle":
             pieces = _triangulated(pieces, cut)
-        if cut is not None and (cut.face_sizes or cut.element_type == "triangle"):
+        if cut is not None and (cut.face_sizes or cut.element_type in ("triangle", "imported")):
             irregular.add(part.name)
         if len(pieces) > MAX_ELEMENTS_PER_PART:
             raise MeshError(f"part {part.name!r}: an element size of {cut.smallest_m:g} m cuts it into {len(pieces)} "
@@ -561,6 +567,32 @@ def build(model, sizes: dict, arrays=(), derived=None, base_dir=None) -> MeshMod
             elements.append(_element_from_piece(name, len(elements), piece, rotation, hinge, array=array.name))
         by_part[name] = list(range(start, len(elements)))
     return MeshModel(elements, by_part, {p: sizes.get(p) for p in by_part}, notes, irregular)
+
+
+def _each_triangle(pieces: list) -> list:
+    """An imported mesh's pieces with each of its own triangles an element
+    (element type imported, EE-03): nothing is cut or joined."""
+    out = []
+    for piece in pieces:
+        triangles = np.asarray(piece[2], dtype=float)
+        if triangles.ndim != 3:
+            out.append(piece)
+            continue
+        out += _split_triangles(piece, Cut(math.inf, "imported"))
+    return out
+
+
+def fingerprint(elements) -> str:
+    """12 hexadecimal characters that change when ``elements`` (a node's,
+    in order) are cut otherwise: their count and their centroids to
+    0.1 mm (element moves, EE-02). The same cut gives the same
+    fingerprint on every machine."""
+    import hashlib
+
+    digest = hashlib.sha256(str(len(elements)).encode())
+    for element in elements:
+        digest.update(np.round(np.asarray(element.centroid_b, dtype=float) * 1.0e4).astype(np.int64).tobytes())
+    return digest.hexdigest()[:12]
 
 
 # --- triangles (MW-02) -------------------------------------------------------------------------------------

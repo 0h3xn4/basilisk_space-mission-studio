@@ -51,6 +51,7 @@ before, with the same numbers.
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -188,10 +189,12 @@ def build_network(spacecraft, thermal, geometry) -> tuple[Network, Groups]:
     entries = {e.name: e for e in thermal.faces}
 
     element_node = _element_nodes(cut, thermal, entries)
+    origin = _moved_from(cut, thermal, entries, element_node)
     names, element_of, group_of, index_of_element, members = _network_nodes(spacecraft, thermal, element_node)
     m = len(names)
     facets, unassigned = _facets(spacecraft, geometry, entries, parts, materials, index_of_element)
-    capacitance, how, cp_tables, weights = _capacity(spacecraft, thermal, cut, parts, materials, members, element_of)
+    capacitance, how, cp_tables, weights = _capacity(spacecraft, thermal, cut, parts, materials, members, element_of,
+                                                     origin, index_of_element)
 
     links = _shell_links(thermal, cut, parts, materials, index_of_element, group_of)
     attach = _Attach(cut, names, members, element_of, thermal, index_of_element, getattr(cut, "touches", []),
@@ -233,7 +236,7 @@ def _limits_k(value):
 
 def _element_nodes(cut, thermal, entries) -> dict[int, str]:
     """Each element's named node: a face entry naming a node moves it,
-    else its part's node."""
+    else its part's node; then the element moves (version 11, EE-02)."""
     owner = {part: node.name for node in thermal.nodes for part in node.parts}
     element_node: dict[int, str] = {}
     for element in cut.elements:
@@ -242,7 +245,48 @@ def _element_nodes(cut, thermal, entries) -> dict[int, str]:
         node = entry.node if entry is not None and entry.node else owner.get(element.part)
         if node is not None:
             element_node[element.index] = node
+    moves = getattr(thermal, "element_moves", None) or []
+    if moves:
+        as_cut = {name: node_elements(element_node, name) for name in {m.from_node for m in moves}}
+        for move in moves:
+            mine = as_cut[move.from_node]
+            found = mesh_module.fingerprint([cut.elements[k] for k in mine])
+            if found != move.cut:
+                raise ThermalModelError(
+                    f"element move {move.name!r}: {move.from_node!r} is cut otherwise than when its elements were "
+                    f"picked ({len(mine)} elements now, fingerprint {found}, not {move.cut}), so the numbers name "
+                    "other elements: pick them again on the mesh tab, or remove the move")
+            beyond = [k for k in move.elements if k > len(mine)]
+            if beyond:
+                raise ThermalModelError(f"element move {move.name!r}: {move.from_node!r} has {len(mine)} elements, "
+                                        f"no #{beyond[0]}")
+            for k in move.elements:
+                element_node[mine[k - 1]] = move.node
     return element_node
+
+
+def _moved_from(cut, thermal, entries, element_node) -> dict[int, str]:
+    """``{element index: the node it was moved from}`` of the elements an
+    element move moved (EE-04: they keep that node's heat capacity)."""
+    if not getattr(thermal, "element_moves", None):
+        return {}
+    plain = _element_nodes(cut, dataclasses.replace(thermal, element_moves=[]), entries)
+    return {k: plain[k] for k, node in element_node.items() if plain.get(k) != node}
+
+
+def node_elements(element_node: dict[int, str], node: str) -> list[int]:
+    """The element indices of ``node`` in order: ``"<node> #k"`` is the
+    k-th (element moves number a node's elements so, EE-02)."""
+    return [k for k in sorted(element_node) if element_node[k] == node]
+
+
+def picked_cut(cut, thermal, node: str) -> tuple[list[int], str]:
+    """``(element indices, fingerprint)`` of ``node``'s elements as cut,
+    before any element move: what an element move made now records."""
+    entries = {e.name: e for e in thermal.faces}
+    plain = dataclasses.replace(thermal, element_moves=[])
+    mine = node_elements(_element_nodes(cut, plain, entries), node)
+    return mine, mesh_module.fingerprint([cut.elements[k] for k in mine])
 
 
 def _network_nodes(spacecraft, thermal, element_node):
@@ -303,30 +347,46 @@ def _facets(spacecraft, geometry, entries, parts, materials, index_of_element):
     return facets, unassigned
 
 
-def _capacity(spacecraft, thermal, cut, parts, materials, members, element_of):
+def _capacity(spacecraft, thermal, cut, parts, materials, members, element_of, origin=None, index_of_element=None):
     """Capacity: the named node's, shared by part mass, then by element
-    area within a part. Returns capacitance, how, cp tables, weights."""
+    area within a part. An element moved to another node (``origin``,
+    EE-04) keeps its share of the node it was cut in: a split moves the
+    mass with the elements. Returns capacitance, how, cp tables, weights."""
+    origin = origin or {}
     capacitance = np.zeros(sum(len(x) for x in members))
     how = [""] * len(capacitance)
     cp_tables = {}
     weights: list[np.ndarray] = []
+    moved_out: dict[str, list[int]] = {}  # node -> the network indices of its elements moved away
+    for k, node_name in origin.items():
+        moved_out.setdefault(node_name, []).append(index_of_element[k])
+    moved_in = {index_of_element[k] for k in origin}
     for g, node in enumerate(thermal.nodes):
-        total, where, table = network_module.node_capacitance(node, parts, materials, spacecraft.name)
         idx = members[g]
         if node.mesh is None:
+            total, where, table = network_module.node_capacitance(node, parts, materials, spacecraft.name)
             capacitance[idx[0]] = total
             how[idx[0]] = where
             if table is not None:
                 cp_tables[idx[0]] = table
             weights.append(np.ones(1))
             continue
-        share = _shares(node, idx, element_of, cut, parts)
-        capacitance[idx] = total * share
-        for k, s in zip(idx, share, strict=True):
-            how[k] = f"{s:.4g} of node {node.name!r}: {where}"
-            if table is not None:
-                cp_tables[k] = (table[0] * float(s), table[1])
-        weights.append(share)
+        own = [k for k in idx if k not in moved_in] + sorted(moved_out.get(node.name, []))
+        if own:  # a node made of moved elements only has no capacity of its own
+            total, where, table = network_module.node_capacitance(node, parts, materials, spacecraft.name)
+            share = _shares(node, own, element_of, cut, parts)
+            capacitance[own] = total * share
+            for k, s in zip(own, share, strict=True):
+                how[k] = f"{s:.4g} of node {node.name!r}: {where}"
+                if table is not None:
+                    cp_tables[k] = (table[0] * float(s), table[1])
+        if not origin:
+            weights.append(share)
+        else:  # the capacity-weighted mean over the node's elements now
+            mine = capacitance[idx]
+            weights.append(mine / mine.sum() if mine.sum() > 0 else np.full(len(idx), 1.0 / len(idx)))
+    for k in moved_in:
+        how[k] += " (moved)"
     return capacitance, how, cp_tables, weights
 
 

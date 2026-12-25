@@ -1022,7 +1022,7 @@ A spacecraft's thermal model (module docstring).
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `version` | int | `10` |  |
+| `version` | int | `11` |  |
 | `nodes` | list | `[]` | list[ThermalNodeConfig] |
 | `faces` | list | `[]` | list[ThermalFaceConfig] |
 | `conductors` | list | `[]` | list[ThermalConductorConfig] |
@@ -1039,6 +1039,7 @@ A spacecraft's thermal model (module docstring).
 | `generation` | ThermalGenerationConfig / None | `None` | the Generate dialog's kept choices (version 6, MW-01) |
 | `sensors` | list | `[]` | list[ThermalSensorConfig]: thermal sensors on nodes (version 7, R14) |
 | `parameters` | list | `[]` | list[ThermalParameterConfig]: named values (version 9, R12) |
+| `element_moves` | list | `[]` | list[ThermalElementMoveConfig] (version 11, S5) |
 
 ## ThermalDispersionConfig
 
@@ -1062,6 +1063,18 @@ Heat a unit dissipates in a node: ``power_w``, or the power of the power-budget 
 | `power_w` | float / None | `None` | [W] |
 | `source` | str | `''` |  |
 | `profile` | ThermalProfileConfig / None | `None` | the power over time (version 8, R7); None: constant |
+
+## ThermalElementMoveConfig
+
+Chosen elements of a meshed node moved to another meshed node (version 11, thermal coherence review S5, decisions EE-01 and EE-02): ``elements`` are their numbers in ``from_node`` as it is cut, the ``k`` of ``"<from_node> #k"``. ``cut`` is the fingerprint of ``from_node``'s elements when they were picked (``thermal.mesh.fingerprint``): when the node is cut otherwise (another element size or type, another shape), the numbers name other elements, so the solve refuses the move instead of moving them.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `from_node` | str | `required` |  |
+| `node` | str | `required` | where the elements go |
+| `elements` | list | `[]` | [-] their numbers in from_node, from 1 |
+| `cut` | str | `''` | thermal.mesh.fingerprint of from_node's elements as picked |
 
 ## ThermalEnvironmentConfig
 
@@ -1178,7 +1191,7 @@ How a meshed node's parts are cut into elements (decision TM-01): each face into
 | `element_size_m` | float | `0.1` | [m] about this along each edge of an element |
 | `thickness_m` | float / None | `None` | [m] of the conducting shell; None: mass over density and area |
 | `conductivity_w_m_k` | float / None | `None` | [W/(m*K)] of the shell; None: the material's, else Al 6061-T6 |
-| `element_type` | str | `'quad'` | "quad" or "triangle" (version 6) |
+| `element_type` | str | `'quad'` | "quad" or "triangle" (version 6), "imported" (version 11) |
 | `face_sizes_m` | dict | `{}` | [m] "part:face" or "part" -> its element size (version 6) |
 
 ## ThermalMonteCarloConfig

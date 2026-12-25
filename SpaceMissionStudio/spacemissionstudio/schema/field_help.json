@@ -674,6 +674,7 @@
   "cases": "list[ThermalCaseConfig]",
   "conductors": "list[ThermalConductorConfig]",
   "dissipations": "list[ThermalDissipationConfig]",
+  "element_moves": "list[ThermalElementMoveConfig] (version 11, S5)",
   "faces": "list[ThermalFaceConfig]",
   "generation": "the Generate dialog's kept choices (version 6, MW-01)",
   "heat_pipes": "list[ThermalHeatPipeConfig]",
@@ -690,6 +691,11 @@
  "ThermalDissipationConfig": {
   "power_w": "[W]",
   "profile": "the power over time (version 8, R7); None: constant"
+ },
+ "ThermalElementMoveConfig": {
+  "cut": "thermal.mesh.fingerprint of from_node's elements as picked",
+  "elements": "[-] their numbers in from_node, from 1",
+  "node": "where the elements go"
  },
  "ThermalEnvironmentConfig": {
   "age_years": "[year] the mission age the optics are taken at (version 10, R10): a material with end-of-life optics (model.materials, eol_years) moves from its beginning-of-life values toward them. None: beginning of life.",
@@ -748,7 +754,7 @@
  "ThermalMeshConfig": {
   "conductivity_w_m_k": "[W/(m*K)] of the shell; None: the material's, else Al 6061-T6",
   "element_size_m": "[m] about this along each edge of an element",
-  "element_type": "\"quad\" or \"triangle\" (version 6)",
+  "element_type": "\"quad\" or \"triangle\" (version 6), \"imported\" (version 11)",
   "face_sizes_m": "[m] \"part:face\" or \"part\" -> its element size (version 6)",
   "thickness_m": "[m] of the conducting shell; None: mass over density and area"
  },

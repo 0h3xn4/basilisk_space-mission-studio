@@ -87,7 +87,7 @@ _MAX_RANGE_C = 2000.0  # [degC] the highest a range picker offers (the schema's 
 # "R?" a range "low, high" or blank, "R" a range, "J" JSON or blank, "c" a value the solver computes (read-only,
 # named "=..."; not a field of the record, TH-06), "H" JSON of a field edited elsewhere (read-only here: a node's
 # face sizes, edited on the Mesh tab, MW-04), "D" factors "key=value, ..." or blank, "P" time pairs "s:value, ..."
-# or blank, "M" set points by mode "mode=on/off, ..." or blank (R7). A range is picked with two numbers, a JSON table or a case's
+# or blank, "M" set points by mode "mode=on/off, ..." or blank (R7), "N" element numbers "1-3, 7" (S5). A range is picked with two numbers, a JSON table or a case's
 # overrides in their own editor (TH-07).
 # A heading is short, with its unit; _HEADING_TIPS names it in full on hover (UI audit B9).
 _NODE = (("name", "Name", "s"), ("parts", "Parts", "L"), ("capacitance_j_k", "C [J/K]", "f?"),
@@ -113,6 +113,9 @@ _CONDUCTOR = (("name", "Name", "s"), ("a", "Node a", "s"), ("b", "Node b", "s"),
 _HEAT_PIPE = (("name", "Name", "s"), ("a", "Node a", "s"), ("b", "Node b", "s"),
               ("conductance_w_k", "G [W/K]", "f"), ("operating_c", "Operating [°C]", "R"),
               ("off_conductance_w_k", "G off [W/K]", "f"))
+# Elements of a meshed node moved to another (version 11, S5); the cut's fingerprint is kept hidden (EE-02).
+_ELEMENT_MOVE = (("name", "Name", "s"), ("from_node", "From node", "s"), ("elements", "Elements", "N"),
+                 ("node", "To node", "s"), ("cut", "Cut", "s"))
 # A named value that sets fields by path (version 9, R12); a study varies it as parameters[<name>].value.
 _PARAMETER = (("name", "Name", "s"), ("value", "Value", "f"), ("unit", "Unit", "s"), ("targets", "Sets", "L"))
 _LINK = (("name", "Name", "s"), ("a", "Node a", "s"), ("b", "Node b", "s"),
@@ -224,7 +227,8 @@ _HEADING_TIPS["Face sizes"] = "Face sizes: faces with their own element size, as
 # What Add puts in a new row (decision FA-28): a row that validates, with a free name, the first nodes, and a
 # value for each number its kind needs. The values are small and plain; the user types the real ones.
 _NEW_NAMES = {"nodes": "node", "conductors": "conductor", "heat_pipes": "heat pipe", "radiative_links": "link",
-              "dissipations": "dissipation", "heaters": "heater", "cases": "case", "parameters": "parameter"}
+              "dissipations": "dissipation", "heaters": "heater", "cases": "case", "parameters": "parameter",
+              "element_moves": "move"}
 _NEW_CAPACITANCE_J_K = 1000.0  # [J/K] about 1 kg of aluminium
 _NEW_CONDUCTANCE_W_K = 0.1  # [W/K] a bolted joint of a small unit
 _NEW_HEAT_PIPE_W_K = 1.0  # [W/K] while operating (the schema's off value and operating range)
@@ -236,7 +240,8 @@ _NEW_DISPERSION_PATHS = ("environment.solar_flux_w_m2", "environment.planet_ir_w
 # A row's noun on its Add and Remove buttons ("Add heat pipe"): a tab holds several tables.
 _ROW_NOUNS = {"nodes": "node", "faces": "face", "conductors": "conductor", "heat_pipes": "heat pipe",
               "radiative_links": "radiative link", "dissipations": "dissipation", "heaters": "heater",
-              "sensors": "sensor", "cases": "case", "monte_carlo": "dispersion", "parameters": "parameter"}
+              "sensors": "sensor", "cases": "case", "monte_carlo": "dispersion", "parameters": "parameter",
+              "element_moves": "element move"}
 _ADD_TIPS = {
     "nodes": "Add a node with a free name, no part and a capacitance of 1000 J/K.",
     "faces": "Add a face entry: the first part and face of the 3D model that has none, on the part's node.",
@@ -250,6 +255,8 @@ _ADD_TIPS = {
     "monte_carlo": "Add a dispersion of 10 % (normal) of a parameter not yet drawn.",
     "parameters": "Add a parameter with a free name that sets the environment's albedo to 0.3; give it its own "
                   "targets.",
+    "element_moves": "Split the node selected above: a new node with its mesh gets element #1; type the numbers "
+                     "to move, as the 3D view names them.",
 }
 
 #: How Generate from the 3D model makes the nodes: meshed (the default, TM-06) or one per part.
@@ -263,11 +270,12 @@ TABLES = (("nodes", "Nodes", thermal_schema.ThermalNodeConfig, _NODE),
           ("heaters", "Heaters", thermal_schema.ThermalHeaterConfig, _HEATER),
           ("sensors", "Thermal sensors", thermal_schema.ThermalSensorConfig, _SENSOR),
           ("cases", "Cases", thermal_schema.ThermalCaseConfig, _CASE),
-          ("parameters", "Parameters", thermal_schema.ThermalParameterConfig, _PARAMETER))
+          ("parameters", "Parameters", thermal_schema.ThermalParameterConfig, _PARAMETER),
+          ("element_moves", "Element moves", thermal_schema.ThermalElementMoveConfig, _ELEMENT_MOVE))
 # The tabs (UI audit UI-13): six that fit the page at 1280 x 720, not one per kind of record (ten, cut).
 TAB_OF = {"nodes": "Nodes", "faces": "Faces", "conductors": "Couplings", "heat_pipes": "Couplings",
           "radiative_links": "Couplings", "dissipations": "Heat loads", "heaters": "Heat loads", "sensors": "Heat loads", "cases": "Cases",
-          "parameters": "Cases",
+          "parameters": "Cases", "element_moves": "Mesh",
           "monte_carlo": "Cases", "environment": "Solver", "solver": "Solver", "margins": "Solver",
           "radiation": "Solver"}
 TAB_TITLES = ("Nodes", "Mesh", "Faces", "Couplings", "Heat loads", "Cases", "Solver")
@@ -289,6 +297,8 @@ _TIPS = {
                "Control columns: a backup, a failure, a duty, set points by mode.",
     "parameters": "Named values: each sets the fields in Sets to its value. A case, a study or a goal seek "
                   "varies it as parameters[<name>].value.",
+    "element_moves": "Elements of a meshed node moved to another, by their numbers in the 3D view (bus #12). "
+                     "After a new cut, check the numbers.",
     "cases": "Cases with a preset (nominal, hot, cold) and overrides: select a case to edit its overrides below. "
              "None: nominal, hot and cold.",
 }
@@ -341,6 +351,8 @@ def _text(value, kind: str) -> str:
         return "yes" if value else "no"
     if kind in ("L", "R", "R?"):
         return ", ".join(_number(v) for v in value)
+    if kind == "N":
+        return _ranges(value)
     if kind in ("J", "H"):
         return "" if value in ({}, []) else json.dumps(value)
     if kind == "D":
@@ -373,6 +385,8 @@ def _read(text: str, kind: str, where: str):
             raise ValueError(f"'{text}' is not yes or no")
         if kind == "L":
             return [name.strip() for name in text.split(",") if name.strip()]
+        if kind == "N":
+            return _numbers(text)
         if kind in ("J", "H"):
             return json.loads(text) if text else None
         if kind in ("D", "P", "M"):
@@ -391,6 +405,37 @@ def _read(text: str, kind: str, where: str):
         return float(text)
     except (ValueError, json.JSONDecodeError) as exc:
         raise ValueError(f"thermal.{where}: {exc}") from exc
+
+
+def _ranges(numbers) -> str:
+    """Element numbers as runs: [1, 2, 3, 7] -> "1-3, 7" (S5)."""
+    out, numbers = [], sorted(int(k) for k in numbers)
+    k = 0
+    while k < len(numbers):
+        end = k
+        while end + 1 < len(numbers) and numbers[end + 1] == numbers[end] + 1:
+            end += 1
+        out.append(str(numbers[k]) if end == k else f"{numbers[k]}-{numbers[end]}")
+        k = end + 1
+    return ", ".join(out)
+
+
+def _numbers(text: str) -> list[int]:
+    """"1-3, 7" (or "#1-#3") -> [1, 2, 3, 7]: an "N" cell read (S5)."""
+    found = []
+    for item in text.replace("#", "").split(","):
+        item = item.strip()
+        if not item:
+            continue
+        low, dash, high = item.partition("-")
+        if dash:
+            first, last = int(low), int(high)
+            if last < first or last - first > 100000:
+                raise ValueError(f"'{item}' is not a run 'first-last'")
+            found += list(range(first, last + 1))
+        else:
+            found.append(int(item))
+    return found
 
 
 def _pairs(text: str, kind: str):
@@ -1220,7 +1265,17 @@ class ThermalGroup(QGroupBox):
         tag(self.mesh_workbench.faces_view, "nodes")
         tag(self.mesh_workbench.add_face_button, "nodes")  # adds to the selected node's mesh.face_sizes_m
         tag(self.mesh_workbench.remove_face_button, "nodes")
-        self.pages["Mesh"].layout().addWidget(self.mesh_workbench)
+        self.pages["Mesh"].layout().insertWidget(0, self.mesh_workbench)  # the element moves under it (S5)
+        moves = self.tables["element_moves"]
+        moves.setColumnHidden(moves.column("cut"), True)  # written by Add and Take the current cut (EE-02)
+        self.take_cut_button = QPushButton("Take the current cut")
+        self.take_cut_button.setToolTip("Keep the selected move's element numbers on the mesh as it is cut now. "
+                                        "Check in the 3D view that they still name the elements you want.")
+        self.take_cut_button.clicked.connect(self.take_current_cut)
+        tag(self.take_cut_button, "element_moves")
+        self.pages["Mesh"].layout().addWidget(self.take_cut_button)
+        stack = self.stacks["element_moves"]
+        stack.hide_while_empty(*stack._hidden_while_empty, self.take_cut_button)  # with Add and Remove
         self.case_editor = CaseOverridesEditor(self.tables["cases"], self._case_base)
         tag(self.case_editor, "cases")
         self.pages["Cases"].layout().addWidget(self.case_editor)
@@ -1412,7 +1467,7 @@ class ThermalGroup(QGroupBox):
         tables["faces"].set_choices("face", faces)
         tables["faces"].set_choices("coating", materials)
         tables["nodes"].set_choices("material", materials)
-        tables["nodes"].set_choices("mesh.element_type", lambda _row: ["", *thermal_schema.ELEMENT_TYPES])
+        tables["nodes"].set_choices("mesh.element_type", lambda _row: ["", *thermal_schema.MESH_ELEMENT_TYPES])
         tables["conductors"].set_choices("material", materials)
         tables["conductors"].set_choices("kind", lambda _row: list(thermal_schema.CONDUCTOR_KINDS))
         tables["dissipations"].set_choices("source", loads)
@@ -1420,6 +1475,14 @@ class ThermalGroup(QGroupBox):
         tables["heaters"].set_choices("control.sensor_node", nodes(blank=True))
         tables["heaters"].set_choices("control.failure", lambda _row: list(thermal_schema.THERMOSTAT_FAILURES))
         tables["sensors"].set_choices("node", nodes())
+
+        def meshed_nodes(_row):  # elements move between meshed nodes (S5)
+            return [name for name, size in zip(tables["nodes"].column_texts("name"),
+                                               tables["nodes"].column_texts("mesh.element_size_m"), strict=True)
+                    if name and size.strip()]
+
+        tables["element_moves"].set_choices("from_node", meshed_nodes)
+        tables["element_moves"].set_choices("node", meshed_nodes)
         tables["sensors"].set_choices("name", lambda _row: list(context().thermal_sensors if context() is not None
                                                                 else ()))
         tables["cases"].set_choices("preset", lambda _row: list(thermal_schema.CASE_PRESETS))
@@ -1444,6 +1507,10 @@ class ThermalGroup(QGroupBox):
         if key == "monte_carlo":
             self._keep_monte_carlo_case()
             self.dispersion_table.add_record(record)
+        elif key == "element_moves":  # a split: the new node first, then the move into it (S5)
+            node, record = record
+            self.tables["nodes"].add_record(node)
+            self.tables[key].add_record(record)
         else:
             self.tables[key].add_record(record)
         self.status_label.setText("")
@@ -1459,6 +1526,8 @@ class ThermalGroup(QGroupBox):
             return self._new_face(nodes)
         if key == "sensors":
             return self._new_sensor(nodes)
+        if key == "element_moves":
+            return self._new_split()
         if key == "cases":
             name = self._free_case_name()
             preset = name if name in thermal_schema.CASE_PRESETS else "nominal"
@@ -1495,6 +1564,47 @@ class ThermalGroup(QGroupBox):
             raise ValueError("No thermal sensor left: give the spacecraft a thermal sensor (Sensors) first."
                              if not sensors else "Every thermal sensor of the spacecraft already reads a node.")
         return thermal_schema.ThermalSensorConfig(free[0], nodes[0])
+
+    def _new_split(self):
+        """``(node, move)`` of a split of the node selected on the Mesh tab
+        (S5, EE-06): a new node with its mesh, limits and material and no
+        part or capacity of its own, which gets element #1. Raises
+        ValueError when no meshed node is selected or the mesh is not cut."""
+        source = self.mesh_workbench.selected
+        records = self.tables["nodes"].records("nodes")
+        node = next((n for n in records if n.name == source), None)
+        if node is None or node.mesh is None:
+            raise ValueError("Select a meshed node on the Mesh tab first: elements move between meshed nodes.")
+        built = self.mesh_workbench.built
+        found = built.fingerprints.get(source) if built is not None else None
+        if found is None:
+            raise ValueError("Wait for the mesh to be cut (the 3D view above), then add the element move again.")
+        taken = {n.name for n in records}
+        number = 2
+        while f"{source} {number}" in taken:
+            number += 1
+        new = dataclasses.replace(node, name=f"{source} {number}", parts=[], capacitance_j_k=None, mass_kg=None,
+                                  specific_heat_j_kg_k=None, specific_heat_table=None,
+                                  mesh=dataclasses.replace(node.mesh, face_sizes_m={}))
+        move = thermal_schema.ThermalElementMoveConfig(self._free_name("element_moves"), source, new.name, [1], found)
+        return new, move
+
+    def take_current_cut(self) -> None:
+        """The selected element move keeps its numbers on the mesh as cut
+        now (EE-02): its fingerprint is the cut's."""
+        table = self.tables["element_moves"]
+        row = table.current_row()
+        built = self.mesh_workbench.built
+        if row < 0:
+            self.status_label.setText("Select an element move first.")
+            return
+        source = table.cell(row, table.column("from_node"))
+        found = built.fingerprints.get(source) if built is not None else None
+        if found is None:
+            self.status_label.setText(f"{source!r} is not cut yet: wait for the 3D view, or give it an element size.")
+            return
+        table.set_cell(row, table.column("cut"), found)
+        self.status_label.setText(f"The move keeps its numbers on {source!r} as it is cut now.")
 
     def _free_name(self, key: str) -> str:
         """"node 7": the kind's word and the first number from the row count on that no row has."""
