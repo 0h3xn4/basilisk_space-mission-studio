@@ -2748,6 +2748,26 @@ that command. The how-to page
 [Solve for burns and other values](docs/user-manual/solve.md) has an
 example.
 
+To set one up, open **Scenario › Solve** and tick **Solve for values**.
+Under **Variables**, **Add** gives the first burn's first component; its
+form opens under the list. Tick **Perturbation**, **Minimum**,
+**Maximum** or **Largest step** to set one. Under **Goals**, **Add**
+gives a goal after the last labelled command. Pick its command,
+spacecraft and quantity, and give its target and tolerance.
+
+To run it, pick **Solve** in the run mode beside **Run**, and press
+**Run**. **Results › Solve** opens and lists each run as it ends. When
+the solve ends it shows:
+
+- the variables: where each started, what was found, and the change;
+- the goals: target, achieved, tolerance, and whether each is met;
+- every run in the order flown, with its largest miss in tolerances;
+- **Apply solved values**, offered when every goal is met. It writes the
+  values into the scenario as one edit, which **Undo** takes back;
+- **Export JSON...**, which writes the solve record.
+
+**Cancel** stops the solve; the tables then show the best run so far.
+
 The scenario's `solve` section holds:
 
 - `variables`: each a `value` from the list below and its `target`.
@@ -2767,9 +2787,10 @@ so a step usually costs one run. A step that does not lower the largest
 miss is halved, up to three times. The solve ends when every goal is
 within its tolerance, when no step helps, or after `max_iterations`.
 
-`spacemissionstudio solve` prints each run and then the values found.
-Nothing changes in the scenario: `--apply FILE` writes the scenario with
-the solved values, and only when every goal is met.
+The same runs from the command line: `spacemissionstudio solve` prints
+each run and then the values found. Nothing changes in the scenario:
+`--apply FILE` writes the scenario with the solved values, and only when
+every goal is met.
 
 The values are those of the sweep that move a spacecraft. They are the
 orbit values and the burn components. Also the Lambert time of flight, a

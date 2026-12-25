@@ -45,8 +45,6 @@ _WITHOUT_FORM = {
     ("NavigationErrorConfig", "sun_step_deg"), ("NavigationErrorConfig", "sun_bound_deg"),
     ("NavigationErrorConfig", "position_step_m"), ("NavigationErrorConfig", "position_bound_m"),
     ("NavigationErrorConfig", "velocity_step_m_s"), ("NavigationErrorConfig", "velocity_bound_m_s"),
-    # The solve has no page until part 2 of targeting (UXR-S6, Solve in the app); set in the file or JSON view.
-    ("SolveConfig", "goals"), ("SolveVariableConfig", "max_step"), ("SolveVariableConfig", "perturbation"),
 }
 
 

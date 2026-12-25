@@ -320,7 +320,7 @@ class RunMixin:
 
     @property
     def run_mode(self) -> str:
-        """``"single"``, ``"monte_carlo"``, ``"sil"`` or ``"sweep"``: what Run starts."""
+        """``"single"``, ``"monte_carlo"``, ``"sil"``, ``"sweep"`` or ``"solve"``: what Run starts."""
         action = self.run_mode_group.checkedAction()
         return action.data() if action is not None else "single"
 
@@ -367,6 +367,8 @@ class RunMixin:
             self._run_sil_mode()
         elif mode == "sweep":
             self.on_run_sweep()
+        elif mode == "solve":
+            self.on_run_solve()
         else:
             self._launch_run()
 
@@ -585,6 +587,11 @@ class RunMixin:
             self.commands.set_available("run.cancel", _RUN_CANCELLING)
             self.run_progress.cancelling()
             self.statusBar().showMessage("Cancelling... the points finished are kept.")
+        elif self._solve_worker is not None and self._solve_worker.isRunning():
+            self._solve_worker.request_cancel()  # its processes end; the best run so far is kept
+            self.commands.set_available("run.cancel", _RUN_CANCELLING)
+            self.run_progress.cancelling()
+            self.statusBar().showMessage("Cancelling... the best run so far is kept.")
         elif self._mc_worker is not None and self._mc_worker.isRunning():
             self._mc_worker.request_cancel()  # audit G3: the cases finished stay
             self.commands.set_available("run.cancel", _RUN_CANCELLING)

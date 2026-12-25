@@ -98,7 +98,7 @@ from .thermal_widget import ThermalWidget
 from .thermal_workspace import ThermalWorkspace
 from .pipeline_view import PipelineView
 from .main_window_power import add_power_area, build_power_area
-from . import main_window_sweep
+from . import main_window_solve, main_window_sweep
 from .plan_widget import PlanWidget
 from .scenario_explainer_widget import ScenarioExplainerWidget
 from .settings_page import SettingsPage
@@ -204,6 +204,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self._mc_worker: MonteCarloWorker | None = None
         self._mc_archive_dir: Path | None = None  # where the running or last batch saves (on_run_monte_carlo)
         self._sweep_worker = None  # gui.sweep_results_widget.SweepWorker: the running or last sweep (UXR-S4)
+        self._solve_worker = None  # gui.solve_results_widget.SolveWorker: the running or last solve (UXR-S6)
         self._progress_error_shown = False  # see _on_run_progress's own comment
         self._last_run_epoch_utc: str | None = None  # set in on_run(); see its own comment
         self._compare_stale = False  # Compare is refreshed when next shown (M5a)
@@ -575,6 +576,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.monte_carlo_results_widget.problems_changed.connect(self._on_plan_problems_changed)
         # Results › Sweep, added and removed as Monte Carlo is (gui.main_window_sweep).
         self.sweep_results_widget = main_window_sweep.build_sweep_results(self)
+        # Results › Solve, added and removed as Sweep is (gui.main_window_solve).
+        self.solve_results_widget = main_window_solve.build_solve_results(self)
         # Added after a run whose spacecraft set model analyses, removed otherwise (as Monte Carlo).
         self.model_analyses_widget = ModelAnalysesWidget(self)
         self.model_analyses_widget.hide()
@@ -946,7 +949,10 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                  "(Software › Projects)."),
                 ("sweep", "run.mode.sweep", "S&weep", None,
                  "Fly the scenario once per point of its sweep (Scenario › Sweep) and show every point's "
-                 "outcomes in Results › Sweep.")):
+                 "outcomes in Results › Sweep."),
+                ("solve", "run.mode.solve", "S&olve", None,
+                 "Find the values of the scenario's solve section (Scenario › Solve) that meet its goals, and show "
+                 "them in Results › Solve.")):
             action = add(command_id, label, None, category="Run mode", area="run", qicon=qicon, checkable=True,
                          tip=tip)
             action.setData(mode)
@@ -959,6 +965,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.monte_carlo_action = registry.action("run.mode.monte_carlo")
         self.sil_run_action = registry.action("run.mode.sil")
         self.sweep_run_action = registry.action("run.mode.sweep")
+        self.solve_run_action = registry.action("run.mode.solve")
         self.single_run_action.setChecked(True)
         self.run_mode_group.triggered.connect(self._on_run_mode_changed)
 
@@ -1517,7 +1524,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
     def _run_going(self) -> bool:
         """A single run or a Monte Carlo batch is going."""
         return any(worker is not None and worker.isRunning()
-                   for worker in (self._run_worker, self._mc_worker, self._sweep_worker))
+                   for worker in (self._run_worker, self._mc_worker, self._sweep_worker, self._solve_worker))
 
     def _begin_scenario(self, scenario: Scenario | None, path: Path | None = None,
                         file_has_id: bool | None = None) -> None:
@@ -2567,6 +2574,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.pipeline_view.set_scenario(scenario, str(self._current_path.parent) if self._current_path else None)
         self._update_monte_carlo_tab(scenario)
         main_window_sweep.update_sweep_tab(self, scenario)
+        main_window_solve.update_solve_tab(self, scenario)
 
     def _on_explained(self) -> None:
         # The Overview node's title says when there's something to check, so
@@ -2677,7 +2685,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
     _RUN_MODE_TEXT = {"single": ("Single run", "run the scenario once"),
                       "monte_carlo": ("Monte Carlo", "run the scenario's Monte Carlo batch"),
                       "sil": ("SIL", "run with a spacecraft's flight software in the loop"),
-                      "sweep": ("Sweep", "fly the scenario once per point of its sweep")}
+                      "sweep": ("Sweep", "fly the scenario once per point of its sweep"),
+                      "solve": ("Solve", "find the values that meet the scenario's goals")}
 
     # -- parameter sweeps (gui.main_window_sweep) --------------------------
     def on_run_sweep(self) -> None:
@@ -2713,6 +2722,25 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
     def _on_sweep_failed(self, message: str) -> None:
         main_window_sweep.on_failed(self, message)
 
+    # -- solving for values (gui.main_window_solve) ------------------------
+    def on_run_solve(self) -> None:
+        main_window_solve.run_solve(self)
+
+    def on_apply_solved_values(self) -> None:
+        main_window_solve.apply_solved_values(self)
+
+    def on_export_solve_json(self) -> None:
+        main_window_solve.export_solve_json(self)
+
+    def _on_solve_try_done(self, attempt) -> None:
+        main_window_solve.on_try_done(self, attempt)
+
+    def _on_solve_finished(self, result) -> None:
+        main_window_solve.on_finished(self, result)
+
+    def _on_solve_failed(self, message: str) -> None:
+        main_window_solve.on_failed(self, message)
+
     def close_own_windows(self) -> None:
         """Close the windows of their own this window opened
         (``widgets.make_window``: the manual, the change history, reference
@@ -2736,6 +2764,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # abort the user never asked for. A Monte Carlo batch asks first.
         if (self._run_worker is not None and self._run_worker.isRunning()) or \
                 (self._sweep_worker is not None and self._sweep_worker.isRunning()) or \
+                (self._solve_worker is not None and self._solve_worker.isRunning()) or \
                 (self._reproduction is not None and self._reproduction.running) or \
                 (self._project_job is not None and self._project_job.isRunning()):
             self._report_run_problem("A simulation is still running: wait for it to finish, or cancel it (Esc), "
