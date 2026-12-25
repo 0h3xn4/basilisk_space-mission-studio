@@ -2992,7 +2992,7 @@ class Scenario:
     # run (engine.links). Written only when there is one.
     links: list = field(default_factory=list)  # list[LinkConfig]
     # The firmware projects of the firmware-in-the-loop bench
-    # (schema.firmware.FirmwareConfig; schema 18, decision FS-1): device
+    # (schema.firmware.FirmwareConfig; schema 18, decision FWS-1): device
     # firmware and the attitude flight software with their sources,
     # plants and test cases. None, as every scenario before it, and then
     # not written.
@@ -3498,7 +3498,7 @@ class Scenario:
             del data["operations"]
         else:
             data["operations"] = operations_schema.compact(data["operations"])
-        firmware_schema.compact_into(data)  # the same (schema 18, decision FS-1)
+        firmware_schema.compact_into(data)  # the same (schema 18, decision FWS-1)
         for sc in data["spacecraft"]:  # a mass properties file's path: written only when recorded (Phase 8c)
             _drop_unset_libration_fields(sc["orbit"])
             _compact_solar_arrays(sc)

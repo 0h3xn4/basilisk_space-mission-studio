@@ -17,7 +17,7 @@ case; and how it was checked.
 
 Newest first.
 
-## 2026-12-25: schema version 18, the firmware projects (firmware in the loop slice FIL-11, decisions FS-1 to FS-10)
+## 2026-12-25: schema version 18, the firmware projects (firmware in the loop slice FIL-11, decisions FWS-1 to FWS-10)
 
 **No number changes** (the golden files of templates 01 to 50 are byte
 for byte the same: no template has a firmware project). Schema version

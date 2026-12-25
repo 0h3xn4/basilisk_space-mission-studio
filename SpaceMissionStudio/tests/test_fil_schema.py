@@ -15,8 +15,8 @@
 #
 #
 #
-"""The scenario section ``firmware`` (slice FIL-11, decisions FS-1 to
-FS-9): reading, validation, the saved form, the schema step and the
+"""The scenario section ``firmware`` (slice FIL-11, decisions FWS-1 to
+FWS-9): reading, validation, the saved form, the schema step and the
 references."""
 
 import copy
@@ -84,7 +84,7 @@ def _with(section: dict) -> Scenario:
 
 
 def test_a_scenario_without_firmware_saves_as_before():
-    """No ``firmware`` key unless there is a project (FS-1)."""
+    """No ``firmware`` key unless there is a project (FWS-1)."""
     scenario, _, _ = _wheel_scenario()
     assert scenario.firmware is None and "firmware" not in json.loads(scenario_text(scenario))
 
@@ -108,7 +108,7 @@ def test_the_design_example_reads_validates_and_saves_round_trip():
 
 def test_the_saved_form_leaves_out_defaults_and_default_plant_values():
     """Plant values equal to their default are not written, so a later
-    change of a default shows (design section 13.2, FS-3)."""
+    change of a default shows (design section 13.2, FWS-3)."""
     _, name, wheels = _wheel_scenario()
     section = _section(name, wheels)
     section["projects"][0]["plant"]["winding_resistance_ohm"] = DriveParameters().winding_resistance_ohm
@@ -278,7 +278,7 @@ def test_a_spacecraft_rename_follows_into_the_projects():
 
 def test_the_source_folder_is_relative_to_the_scenario_file(tmp_path):
     """Inside the scenario's folder or a sibling of it: relative; else
-    absolute (design section 13.2, FS-4)."""
+    absolute (design section 13.2, FWS-4)."""
     home = tmp_path / "missions" / "study"
     home.mkdir(parents=True)
     scenario_path = home / "s.json"
@@ -300,7 +300,7 @@ def test_the_copied_build_choices_match_the_build_code():
 
 def test_the_copied_interface_facts_match_the_interfaces():
     """Each device interface's rates and inputs are in the schema's copy
-    (decision FS-10), and the copy names no other interface."""
+    (decision FWS-10), and the copy names no other interface."""
     from spacemissionstudio.fil.interfaces import all_interfaces
 
     known = {i.key: i for i in all_interfaces()}

@@ -17,7 +17,7 @@
 #
 
 """The C build flags a saved firmware source may ask for (slice FIL-11,
-decision FS-10): the C standards, the warning profiles and the flags a
+decision FWS-10): the C standards, the warning profiles and the flags a
 build refuses. They sit in the bottom layer so that checking a scenario
 needs no build code; :mod:`spacemissionstudio.fil.flags` builds on them.
 """

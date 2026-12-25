@@ -247,7 +247,7 @@ def _migrate_16_to_17(data: dict) -> dict:
 def _migrate_17_to_18(data: dict) -> dict:
     """v17 -> v18: the scenario can have a ``firmware`` section, the
     firmware projects of the firmware-in-the-loop bench (schema.firmware,
-    decisions FS-1 to FS-9). A version 17 file never holds it, and an
+    decisions FWS-1 to FWS-9). A version 17 file never holds it, and an
     empty section is not written: the step only sets the version, as the
     steps to 6 to 17 did. Version 18 marks the files that the versions
     before it cannot read."""

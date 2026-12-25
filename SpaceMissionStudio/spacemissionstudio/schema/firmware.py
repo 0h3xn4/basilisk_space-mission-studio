@@ -26,8 +26,8 @@ from their defaults, the test cases with their criteria, and the last
 build. Its ``sil`` list holds requirement criteria and boundary faults
 for SIL runs (FSW review slices SW-11 and SW-14). The section has its own ``version`` and is written
 only when the scenario has a project or SIL criteria, so a scenario
-without either saves and hashes as before (schema 18, decisions FS-1 to
-FS-9).
+without either saves and hashes as before (schema 18, decisions FWS-1 to
+FWS-9).
 
 The compiler is not here: a path on one computer means nothing on
 another, so it is an app setting. Build folders and runs are local data.
@@ -104,7 +104,7 @@ HEATER_TRUTH_SIGNALS = (*(f"sun_N[{i}]" for i in range(3)), *(f"rate_rad_s[{i}]"
 #: instrument's data rate and each partition's first fill, a share of the
 #: store (read at 0 s).
 DATA_TRUTH_SIGNALS = ("access", "rate_scale", *(f"initial_fill[{i}]" for i in range(PARTITIONS_MAX)))
-#: The source's C standards and warning profiles (decision FS-10).
+#: The source's C standards and warning profiles (decision FWS-10).
 C_STANDARDS = c_flags.STANDARDS
 WARNING_PROFILES = c_flags.PROFILES
 CASE_KINDS = ("bench", "closed_loop")
@@ -119,7 +119,7 @@ SEGMENT_KINDS = ("hold", "step", "ramp", "sine")
 SCALES = ("", "torque_max", "speed_max", "current_max", "dipole_max", "thrust_max", "period")
 COMPARATORS = ("<=", "<", ">=", ">")
 #: The metric library of design section 9.2 (fil.metrics, slice FIL-16),
-#: with three that the standard cases need (decision FS-9): ``change``
+#: with three that the standard cases need (decision FWS-9): ``change``
 #: (last minus first value, case RW-03's sign), ``mean`` and
 #: ``longest_near_zero`` (the longest time inside a band about zero, case
 #: RW-04's stiction). The step-time budget (slice FIL-41) adds
@@ -241,7 +241,7 @@ class InterfaceFacts:
 
 #: What checking a project needs to know of each device interface
 #: (``fil.interfaces``, keyed ``<kind>.v<version>``), copied so that
-#: reading a scenario needs no interface code (decision FS-10);
+#: reading a scenario needs no interface code (decision FWS-10);
 #: tests/test_fil_schema.py keeps it equal to the interfaces.
 INTERFACE_FACTS = {
     "magnetorquer.v1": InterfaceFacts(

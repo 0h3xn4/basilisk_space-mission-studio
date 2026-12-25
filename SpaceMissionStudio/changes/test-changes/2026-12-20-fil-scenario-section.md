@@ -1,4 +1,4 @@
-## Firmware in the loop: the scenario section `firmware`, schema 18 (FS-1 to FS-9, 2026-12-20)
+## Firmware in the loop: the scenario section `firmware`, schema 18 (FWS-1 to FWS-9, 2026-12-20)
 
 No test checks less than before.
 
@@ -12,4 +12,4 @@ No test checks less than before.
   saved; the compact saved form; each refused value with its place;
   the attitude flight-software project; a spacecraft rename; the
   source folder; the step from 17 to 18; the copied interface facts
-  and the shared `DriveParameters` class, decision FS-10).
+  and the shared `DriveParameters` class, decision FWS-10).
