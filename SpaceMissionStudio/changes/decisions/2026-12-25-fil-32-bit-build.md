@@ -28,3 +28,18 @@
   the wrap is defined behaviour and no compiler can drop it. On
   Windows, `long` has 32 bits in both builds, so the test is skipped
   there.
+- **W32-7 The fixed-point checks belong to `fil size`, not to the test
+  report.** **Why:** they compile for a microcontroller and run
+  nothing, as `fil size` does. The report holds what a run showed.
+- **W32-8 Their default target is the Cortex-M0+.** **Why:** it has no
+  floating-point unit, so every `float` and `double` operation is a call
+  that the object file names. On a Cortex-M4 a `float` add is one
+  instruction and would not show.
+- **W32-9 The calls come from the object's symbol table: the names it
+  uses but does not define.** Arm's run-time helpers, the compiler run
+  time's soft-float names and the `<math.h>` functions count.
+  **Why:** the object is not linked, so these names are exactly the
+  calls the code makes. No `nm` is needed, which Windows lacks.
+- **W32-10 Any conversion finding or floating-point call gives exit
+  status 5.** **Why:** an explicit cast silences a conversion warning,
+  so code that is meant to be fixed point can always pass.

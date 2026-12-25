@@ -100,6 +100,13 @@ a second time as a 32-bit program and runs the same cases with it. The
 report shows both verdicts side by side and names each case that
 differs. It needs zig, or GCC or Clang with their 32-bit libraries.
 
+**Fixed-point checks.** Small microcontrollers have no floating-point
+unit, so each `float` operation becomes a slow library call.
+`fil size --fixed-point` compiles your code for a Cortex-M0+ with
+`-Wconversion -Wdouble-promotion`. It lists each implicit conversion
+and each floating-point function your code calls. It exits with status
+5 when there is any.
+
 A case with spread plant values (`dispersions`) runs `runs` times. Each
 criterion shows its pass rate, its worst run and percentiles. The app
 also flies the first run again: your code must repeat bit for bit and
@@ -113,6 +120,7 @@ keep no state across a reset.
 | `spacemissionstudio fil test scenario.json --out evidence` | Builds, runs the cases and writes the evidence |
 | `spacemissionstudio fil test scenario.json --also-32-bit` | Also runs the cases with a 32-bit build of your code |
 | `spacemissionstudio fil size scenario.json --target cortex-m4` | Prints your code's size on a microcontroller (needs zig) |
+| `spacemissionstudio fil size scenario.json --fixed-point` | Lists implicit conversions and floating-point calls (needs zig) |
 | `spacemissionstudio fil report evidence/fil_report.json --html page.html` | Prints a report again and writes its page |
 | `spacemissionstudio sil scenario.json --spacecraft sat-1 --binary fsw_host --wheel-firmware wheel-fw` | Flies your attitude flight software and your wheel firmware together |
 

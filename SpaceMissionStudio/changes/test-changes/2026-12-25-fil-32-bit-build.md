@@ -7,3 +7,7 @@
 - New in it, with zig and Basilisk: the test firmware
   `tests/data/fil/rw_long_time` passes RW-02 in the 64-bit build. It
   fails it in the 32-bit one, and the reference firmware passes both.
+- New `test_fil_fixed_point.py`: the names that do floating point and
+  the undefined names of an object. With zig: float code on a Cortex-M0+
+  calls helpers and has two conversions, and Q15 integer code passes.
+  `fil size --fixed-point` fails the reference firmware with status 5.

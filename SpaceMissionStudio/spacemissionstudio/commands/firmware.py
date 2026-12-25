@@ -84,19 +84,23 @@ def add_fil_command(subparsers) -> None:
 
 
 def _add_size_command(actions) -> None:
-    from ..fil.target_size import DEFAULT_TARGET, TARGETS
+    from ..fil.target_size import DEFAULT_TARGET, FIXED_POINT_TARGET, TARGETS
 
     p_size = actions.add_parser("size", help="the firmware's code and data size on a microcontroller: its own C "
                                              "files compiled with zig for the target, not linked (slice FIL-41)")
     p_size.add_argument("scenario", type=Path)
     p_size.add_argument("--project", help="the project's id (needed when the scenario has more than one)")
     p_size.add_argument("--device", help="the wheel the interface header is made for (default: the project's first)")
-    p_size.add_argument("--target", choices=sorted(TARGETS), default=DEFAULT_TARGET,
-                        help=f"the microcontroller (default {DEFAULT_TARGET})")
+    p_size.add_argument("--target", choices=sorted(TARGETS), default=None,
+                        help=f"the microcontroller (default {DEFAULT_TARGET}; {FIXED_POINT_TARGET}, which has no "
+                             "floating-point unit, with --fixed-point)")
     p_size.add_argument("--zig", help="the zig to compile with (default: the chosen compiler when it is zig, else zig "
                                       "on the PATH, else the installers' own)")
     p_size.add_argument("--max-flash", type=int, default=None, metavar="BYTES",
                         help="exit status 5 when code, constants and initial data need more flash than this")
+    p_size.add_argument("--fixed-point", action="store_true",
+                        help="also list the implicit conversions (-Wconversion -Wdouble-promotion) and each "
+                             "floating-point function the code calls; exit status 5 when there is any (slice FIL-40)")
 
 
 def cmd_fil(args: argparse.Namespace) -> int:
@@ -112,7 +116,7 @@ def _size(args: argparse.Namespace) -> int:
     from ..fil import codegen
     from ..fil.compilers import chosen_compiler
     from ..fil.project import ProjectError, entry_points, flag_options, selected_sources
-    from ..fil.target_size import TargetSizeError, find_zig, measure
+    from ..fil.target_size import DEFAULT_TARGET, FIXED_POINT_TARGET, TargetSizeError, find_zig, measure
     from ..schema import firmware as firmware_schema
 
     prepared = _prepare(args)
@@ -128,17 +132,22 @@ def _size(args: argparse.Namespace) -> int:
         options = flag_options(project.source)
         files = codegen.device_files(interface, entry_points(project, interface), where.rate_ns, where.device,
                                      codegen.GENERATED_FOLDER)
-        size = measure(folder, selected_sources(folder, project.source), target=args.target,
+        target = args.target or (FIXED_POINT_TARGET if args.fixed_point else DEFAULT_TARGET)
+        size = measure(folder, selected_sources(folder, project.source), target=target,
                        zig=find_zig(args.zig, chosen_compiler()), standard=options.standard, defines=options.defines,
-                       include_dirs=options.include_dirs, extra_files=files)
+                       include_dirs=options.include_dirs, extra_files=files, fixed_point=args.fixed_point)
     except (ProjectError, TargetSizeError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return _MISSING if "needs zig" in str(exc) else _FAILED
-    print("\n".join(size.lines()))
+    print("\n".join(size.lines() + size.fixed_point_lines()))
+    status = 0
     if args.max_flash is not None and size.total.flash > args.max_flash:
         print(f"FAIL: {size.total.flash} B of flash is over --max-flash {args.max_flash} B", file=sys.stderr)
-        return EXIT_CHECK_FAILED
-    return 0
+        status = EXIT_CHECK_FAILED
+    if args.fixed_point and not size.fixed_point_passed:
+        print("FAIL: the code converts implicitly or uses floating point: see the lists above", file=sys.stderr)
+        status = EXIT_CHECK_FAILED
+    return status
 
 
 def _report(args: argparse.Namespace) -> int:
