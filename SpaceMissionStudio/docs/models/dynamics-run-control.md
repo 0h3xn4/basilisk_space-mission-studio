@@ -67,7 +67,7 @@ Basilisk's:
   solution, RKF78 was 20 m off and Prince-Dormand 0.40 m off, in the
   same time.
 
-**Long steps with dp87 and rkf78 (decisions LRI-2 and MSE-1).** The dynamics task runs at
+**Long steps with dp87, rkf78 and rkf45 (decisions LRI-2, MSE-1, MSE-4).** The dynamics task runs at
 `t`, and Basilisk then integrates from `t - h` to `t`. The models
 before the spacecraft on the task hold their output for the step. With
 a long step, three of them move the orbit:
@@ -84,7 +84,7 @@ a long step, three of them move the orbit:
 - *The eclipse and the air density.* They come from the state of
   `t - h`, so they lag the orbit by half a step. The lag is a bias: the
   eclipse arc moves along the orbit, and the work of SRP and drag
-  changes in one direction. For dp87 and rkf78, three models read the
+  changes in one direction. For dp87, rkf78 and rkf45, three models read the
   state moved half a step forward on a Kepler orbit (`engine/mid_step.py`). They are
   the eclipse model, the atmosphere's geodetic proxy and the wind model.
   The held value then belongs to the middle of the step.
@@ -120,8 +120,16 @@ The pre-run checks flag dp87 above `checks.long_step_prince_dormand_s`
 (600 s). rkf78 took the mid-step environment on 2026-12-20, when Burki
 agreed that its results may move (decision MSE-1). Ten days of a 700 km
 orbit at a 60 s step were then 0.5 m from dp87 at 10 s, against 338 m
-before. rkf78 keeps the one-step orientation. rkf45, RK2 and Euler keep
-the start-of-step environment, so their results do not change.
+before. rkf78 keeps the one-step orientation. RK2 and Euler keep the
+start-of-step environment, so their results do not change.
+
+rkf45 took the mid-step environment the same day (decision MSE-4). Ten
+days of the test orbit at a 10 s step were then 1.2 m off dp87 at
+10 s, against 55 m before. At 30 s and 60 s it is now about 300 m off,
+against 118 m and 33 m before. That is rkf45's own error at the
+relative tolerance of 1e-10 (0.7 m at 30 s and 4.2 m at 60 s with
+1e-13); the half-step lag pulled the other way and hid part of it. For
+steps above 10 s, use rkf78.
 
 dp87 is refused for full-attitude runs (decision LRI-4). The attitude
 controllers and sensors run once per dynamics step, so a long step
@@ -229,7 +237,7 @@ at that time, and an eclipse starts and ends with the position. The
 series ends one step before the end of the run. The forces, the solar
 radiation pressure and the power use the same sunlight as before.
 
-With dp87 and rkf78 the eclipse reads the state moved half a step on
+With dp87, rkf78 and rkf45 the eclipse reads the state moved half a step on
 (see "Long steps" above). So the run stamps the series half a step
 before the step that computed it (decision MSE-2). The first sample
 stays at the start: at t = 0 the state is not moved. The density and the power series

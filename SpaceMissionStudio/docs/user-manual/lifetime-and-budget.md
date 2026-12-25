@@ -8,8 +8,8 @@ observed record, then the NASA MSFC prediction.
 
 ## Orbital lifetime
 
-1. Click **Run** on the navigation rail, then the tab **End of Life**
-   (or **Run › End of Life**).
+1. Click **Orbit** on the navigation rail, then **Lifetime and disposal**
+   in its list (or **Orbit › Lifetime and disposal**).
 2. Choose the **Spacecraft**.
 3. Click **Estimate lifetime**.
    You should see the re-entry date and whether the spacecraft meets two
@@ -99,8 +99,8 @@ does the same sweep from Python, with the same numbers.
    Template **45** flies 110 days at the 95th percentile, longer than
    the 104 days that one Basilisk run can hold. Its "Try changing"
    compares the 5th percentile.
-7. Click **Budgets** on the navigation rail, then the tab **Propellant**
-   (or **Run › Budget**).
+7. Click **Orbit** on the navigation rail, then **Delta-V and propellant**
+   in its list (or **Analyses › Budget**).
    After a run, the page lists the orbit control and formation keeping
    that the run flew, scaled to the mission. It warns when the scenario
    changed after the run.

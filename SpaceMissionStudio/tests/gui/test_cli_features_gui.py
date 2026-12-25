@@ -376,20 +376,89 @@ def test_a_bundle_that_does_not_check_out_is_refused_before_it_runs(window, qapp
     assert any("no bundle.json" in text for text in window.run_problems)
 
 
-@pytest.mark.requires_basilisk
-def test_cancel_stops_the_reproduction_and_keeps_nothing(window, qapp, qtbot, tmp_path):
-    """Run › Cancel run (Esc) during the run: it stops at the next
-    checkpoint; no run is kept and no report shown."""
+_CANCEL_WAIT_S = 60  # [s] the longest the run waits at its first checkpoint for the window's Cancel
+
+
+def _cancel_when_building(window, monkeypatch) -> None:
+    """Run › Cancel run is pressed when the progress strip says "Building",
+    and the run waits at its first checkpoint until it has been.
+
+    The worker sends "Building" to the window as a queued signal. Basilisk
+    holds the interpreter for each chunk it runs, and the first chunk (the
+    simulation's set-up) takes most of a second, so the window handles
+    "Building" only after it; the rest of a 0.1-day run then takes about
+    10 ms. Without the wait, Cancel landed before the end only when the
+    window answered within those milliseconds: after the windows of
+    ``test_shell_chrome.py`` it answered later and the run was kept. The
+    run checks for Cancel right after each chunk's progress
+    (``SimulationService.run_live``), so it stops there, at a real
+    checkpoint, whenever the window answers."""
+    import threading
+
+    from spacemissionstudio.gui import reproduce_bundle
+
+    pressed = threading.Event()
+    progress = reproduce_bundle._RunWorker._progress
+
+    def progress_then_wait(worker, partial, fraction):
+        progress(worker, partial, fraction)
+        pressed.wait(_CANCEL_WAIT_S)
+
+    def press(text):
+        if text.startswith("Building") and not pressed.is_set():
+            window.commands.action("run.cancel").trigger()
+            pressed.set()
+
+    monkeypatch.setattr(reproduce_bundle._RunWorker, "_progress", progress_then_wait)
+    window._reproduction.phase.connect(press)
+
+
+def _cancel_a_reproduction(window, qapp, qtbot, tmp_path, monkeypatch, busy_s: float = 0.0) -> int:
+    """A bundle's reproduction cancelled when it says "Building"; the window
+    busy for ``busy_s`` once the run's worker has started. Returns the
+    number of runs kept before it."""
+    import time
+
+    from spacemissionstudio.gui import reproduce_bundle
+
     _open(window, qapp, _TEMPLATE_23)
-    bundle = _bundle(tmp_path, days=0.1)  # long enough that Cancel lands before the end
+    bundle = _bundle(tmp_path, days=0.1)
+    if busy_s:
+        checked = reproduce_bundle.BundleReproduction._on_checked
+
+        def checked_then_busy(job, result):
+            checked(job, result)  # starts the run's worker
+            time.sleep(busy_s)  # the window answers nothing meanwhile
+
+        monkeypatch.setattr(reproduce_bundle.BundleReproduction, "_on_checked", checked_then_busy)
     before = len(window.run_history.runs)
     assert window.reproduce_bundle(bundle)
-    job = window._reproduction
-    job.phase.connect(lambda text: text.startswith("Building") and window.commands.action("run.cancel").trigger())
+    _cancel_when_building(window, monkeypatch)
     _wait_reproduced(window, qtbot)
+    return before
+
+
+@pytest.mark.requires_basilisk
+def test_cancel_stops_the_reproduction_and_keeps_nothing(window, qapp, qtbot, tmp_path, monkeypatch):
+    """Run › Cancel run (Esc) during the run: it stops at the next
+    checkpoint; no run is kept and no report shown."""
+    before = _cancel_a_reproduction(window, qapp, qtbot, tmp_path, monkeypatch)
     assert len(window.run_history.runs) == before
     assert window.compare_widget.reproduction_text() == ""
     assert not window.commands.action("run.cancel").isEnabled()
+
+
+@pytest.mark.requires_basilisk
+def test_cancel_stops_the_reproduction_when_the_window_answers_late(window, qapp, qtbot, tmp_path, monkeypatch):
+    """The test above does not depend on how soon the window handles the
+    worker's signals: with the window busy for 2 s once the run has
+    started (longer than the whole run), Cancel still stops it and nothing
+    is kept. Without the wait of :func:`_cancel_when_building` the run
+    ended first and was kept, as the test above failed after
+    ``test_shell_chrome.py``."""
+    before = _cancel_a_reproduction(window, qapp, qtbot, tmp_path, monkeypatch, busy_s=2.0)
+    assert len(window.run_history.runs) == before
+    assert window.compare_widget.reproduction_text() == ""
 
 
 @pytest.mark.requires_basilisk
