@@ -225,6 +225,29 @@ def capture(scenario, spacecraft_name: str, steps: int = DEFAULT_STEPS) -> FswCa
     return _record(scenario, spacecraft_name, service, graph, steps, dt_s, sysModel, macros)
 
 
+def _tasks_in_order(service, tasks: dict, fsw_task_name: str) -> list:
+    """The models of the dynamics task, then of the environment's and the
+    flight software's own tasks when they have one: the order they run in
+    on a tick they share (decisions TRATE-1 and TRATE-4)."""
+    ordered: list = []
+    for name in dict.fromkeys((service.dyn_task_name, getattr(service, "env_task_name", service.dyn_task_name),
+                               fsw_task_name)):
+        ordered.extend(_execution_order(tasks[name]))
+    return ordered
+
+
+def _check_fsw_task(service, tasks: dict, fsw_task_name: str, fsw_models: list, spacecraft_name: str) -> None:
+    """With a flight-software task of its own, every flight-software module
+    runs in it; raises :class:`CaptureError` naming the others."""
+    if fsw_task_name == service.dyn_task_name:
+        return
+    in_fsw_task = {id(m) for m in tasks[fsw_task_name].TaskModels}
+    elsewhere = sorted(str(m.ModelTag) for m in fsw_models if id(m) not in in_fsw_task)
+    if elsewhere:
+        raise CaptureError(f"{spacecraft_name}: these flight-software modules run at the dynamics step, not at "
+                           f"the flight software's rate: {', '.join(elsewhere)}")
+
+
 def read_graph(service, spacecraft_name: str) -> FswGraph:
     """Reads the flight software out of ``service``, built with
     ``initialize=False``. Raises :class:`CaptureError` when it cannot run
@@ -235,13 +258,7 @@ def read_graph(service, spacecraft_name: str) -> FswGraph:
     tasks = {t.Name: t for t in service.scSim.TaskList}
     fsw_task_name = getattr(service, "fsw_task_name", service.dyn_task_name)
     rate_ns = int(tasks[fsw_task_name].TaskData.TaskPeriod)
-    # On a tick they share, the dynamics task runs first, then the
-    # environment's and the flight software's own tasks when they have one
-    # (decisions TRATE-1 and TRATE-4): one order over the three.
-    ordered = []
-    for name in dict.fromkeys((service.dyn_task_name, getattr(service, "env_task_name", service.dyn_task_name),
-                               fsw_task_name)):
-        ordered.extend(_execution_order(tasks[name]))
+    ordered = _tasks_in_order(service, tasks, fsw_task_name)
     position = {id(m): i for i, m in enumerate(ordered)}
 
     fsw_models = [m for m in ordered if type(m).__module__.startswith("Basilisk.fswAlgorithms.")
@@ -249,12 +266,7 @@ def read_graph(service, spacecraft_name: str) -> FswGraph:
     sil_models = [m for m in ordered if str(getattr(m, "ModelTag", "")).startswith("silBridge")]
     if not fsw_models:
         raise CaptureError(f"{spacecraft_name}: no Basilisk flight-software modules were built")
-    if fsw_task_name != service.dyn_task_name:
-        in_fsw_task = {id(m) for m in tasks[fsw_task_name].TaskModels}
-        elsewhere = sorted(str(m.ModelTag) for m in fsw_models if id(m) not in in_fsw_task)
-        if elsewhere:
-            raise CaptureError(f"{spacecraft_name}: these flight-software modules run at the dynamics step, not at "
-                               f"the flight software's rate: {', '.join(elsewhere)}")
+    _check_fsw_task(service, tasks, fsw_task_name, fsw_models, spacecraft_name)
     unknown = sorted({type(m).__module__.rsplit(".", 1)[1] for m in fsw_models} - set(MODULES))
     if unknown:
         raise CaptureError(f"{spacecraft_name}: these modules cannot be exported yet: {', '.join(unknown)}")

@@ -1978,29 +1978,7 @@ class SimulationService:
                 # Basilisk's TabularAtmosphere; no space weather, 0 outside the table.
                 from Basilisk.simulation import tabularAtmosphere
 
-                table_name = scenario.space_weather.atmosphere_table
-                if scenario.space_weather.atmosphere_model == "constant":  # two rows of one density (AT-2)
-                    altitudes_m, densities, temperatures = atmosphere_tables.constant(
-                        float(scenario.space_weather.constant_density_kg_m3 or 0.0))
-                    atmosphere_table = ("constant", None, len(altitudes_m))
-                elif table_name == atmosphere_tables.USER:  # a table of your own, read and hashed (decision AT-1)
-                    table_path = atmosphere_tables.user_table_path(scenario.space_weather, self._model_base_dir())
-                    try:
-                        altitudes_m, densities, temperatures = atmosphere_tables.load_user(table_path)
-                    except atmosphere_tables.UserTableError as exc:
-                        raise SimulationServiceError(str(exc)) from None
-                    self._data_files["atmosphere_table"] = dependencies.file_record(table_path)
-                    atmosphere_table = (table_name, table_path, len(altitudes_m))
-                else:
-                    try:
-                        table_path = kernels.cached_path(atmosphere_tables.data_file(table_name))
-                    except Exception as exc:  # noqa: BLE001 -- name the file, never a bare fetch traceback
-                        raise SimulationServiceError(
-                            f"the atmosphere table {table_name!r} is not installed ({exc}): run the installer "
-                            "again to fetch Basilisk's support data") from exc
-                    self._data_files["atmosphere_table"] = dependencies.file_record(table_path)
-                    altitudes_m, densities, temperatures = atmosphere_tables.load(table_name, table_path)
-                    atmosphere_table = (table_name, table_path, len(altitudes_m))
+                altitudes_m, densities, temperatures, atmosphere_table = self._atmosphere_rows(scenario.space_weather)
                 atmo_module = tabularAtmosphere.TabularAtmosphere()
                 atmo_module.ModelTag = ("constantAtmosphere" if scenario.space_weather.atmosphere_model == "constant"
                                         else "tabularAtmosphere")
@@ -2025,6 +2003,33 @@ class SimulationService:
 
             self.density_scale = density_scale.attach(self.scSim, ctx.env_task_name)
         ctx.atmo_module, ctx.wind_model = atmo_module, wind_model
+
+    def _atmosphere_rows(self, space_weather) -> tuple:
+        """The rows of a tabular or constant atmosphere: ``(altitudes [m],
+        densities [kg/m^3], temperatures [K], (name, path, row count))``.
+        A constant density is two rows (decision AT-2); a table of your own
+        and a published table are read and hashed (decision AT-1)."""
+        table_name = space_weather.atmosphere_table
+        if space_weather.atmosphere_model == "constant":
+            altitudes_m, densities, temperatures = atmosphere_tables.constant(
+                float(space_weather.constant_density_kg_m3 or 0.0))
+            return altitudes_m, densities, temperatures, ("constant", None, len(altitudes_m))
+        if table_name == atmosphere_tables.USER:
+            table_path = atmosphere_tables.user_table_path(space_weather, self._model_base_dir())
+            try:
+                altitudes_m, densities, temperatures = atmosphere_tables.load_user(table_path)
+            except atmosphere_tables.UserTableError as exc:
+                raise SimulationServiceError(str(exc)) from None
+        else:
+            try:
+                table_path = kernels.cached_path(atmosphere_tables.data_file(table_name))
+            except Exception as exc:  # noqa: BLE001 -- name the file, never a bare fetch traceback
+                raise SimulationServiceError(
+                    f"the atmosphere table {table_name!r} is not installed ({exc}): run the installer "
+                    "again to fetch Basilisk's support data") from exc
+            altitudes_m, densities, temperatures = atmosphere_tables.load(table_name, table_path)
+        self._data_files["atmosphere_table"] = dependencies.file_record(table_path)
+        return altitudes_m, densities, temperatures, (table_name, table_path, len(altitudes_m))
 
     def _build_spacecraft(self, ctx: _BuildContext, sc_index: int, sc_config) -> None:
         """Build one spacecraft: its hub, environment, sensors, power, orbit control and flight

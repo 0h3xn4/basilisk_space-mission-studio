@@ -3536,17 +3536,7 @@ class Scenario:
             del data["scenario_id"]
         if data["config_file"] is None:  # written only when set: a scenario without one saves, and hashes, as before
             del data["config_file"]
-        for key in ("environment_task_rate_s", "fsw_task_rate_s"):  # the same (schema 17, decision TRATE-1)
-            if data["sim_settings"][key] is None:
-                del data["sim_settings"][key]
-        if data["gravity"]["central_body_order"] is None:  # the same (schema 17, decision GO-1)
-            del data["gravity"]["central_body_order"]
-        if data["space_weather"]["atmosphere_model"] != "tabular":  # the same: only a tabular run names a table
-            del data["space_weather"]["atmosphere_table"]
-        if data["space_weather"].get("atmosphere_table") != "user":  # the same (schema 17, decision AT-1)
-            del data["space_weather"]["atmosphere_table_file"]
-        if data["space_weather"]["atmosphere_model"] != "constant":  # the same (schema 17, decision AT-2)
-            del data["space_weather"]["constant_density_kg_m3"]
+        _drop_unset_models(data)
         if not data["monte_carlo"]["requirements"]:  # the same (schema 6, decision MC-4)
             del data["monte_carlo"]["requirements"]
         if data["monte_carlo"]["seed"] is None:  # the same (schema 7, decision MC-20)
@@ -3746,6 +3736,27 @@ def _drop_unset_libration_fields(orbit: dict) -> None:
     if orbit.get("type") != "libration_point":
         for name in LIBRATION_FIELDS:
             orbit.pop(name, None)
+
+
+def _drop_unset_models(data: dict) -> None:
+    """Leave out of a scenario dict the model settings that are not set,
+    so a file without them saves, and hashes, as before: the environment
+    and flight-software task rates (schema 17, decision TRATE-1), the
+    gravity order (GO-1), the table of a non-tabular atmosphere, the file
+    of a table that is not your own (AT-1) and the density of a
+    non-constant atmosphere (AT-2)."""
+    for key in ("environment_task_rate_s", "fsw_task_rate_s"):
+        if data["sim_settings"][key] is None:
+            del data["sim_settings"][key]
+    if data["gravity"]["central_body_order"] is None:
+        del data["gravity"]["central_body_order"]
+    weather = data["space_weather"]
+    if weather["atmosphere_model"] != "tabular":
+        del weather["atmosphere_table"]
+    if weather.get("atmosphere_table") != "user":
+        del weather["atmosphere_table_file"]
+    if weather["atmosphere_model"] != "constant":
+        del weather["constant_density_kg_m3"]
 
 
 def _drop_unset_timeline(sc: dict) -> None:
