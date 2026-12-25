@@ -23,6 +23,7 @@ no Basilisk; placing the follower does (those tests are marked)."""
 import math
 
 import pytest
+from controls import press_ok  # OK through its button (audit CQ-10)
 
 pytestmark = pytest.mark.requires_gui
 
@@ -150,7 +151,7 @@ def test_problems_keep_the_dialog_open(qtbot, case, expected):
         dialog.safe_radial_m.setValue(0.0)
         dialog.safe_cross_m.setValue(0.0)
     assert expected in dialog.problem()
-    dialog._on_accept()
+    press_ok(dialog)
     assert dialog.result() != dialog.DialogCode.Accepted
     assert any(expected in label.text() for label in dialog.findChildren(QLabel))
 
@@ -203,7 +204,7 @@ def test_generate_roe_formation_appends_a_placed_follower(qtbot, monkeypatch):
     _accepting(monkeypatch, setup)
     changed = []
     lw.changed.connect(lambda: changed.append(1))
-    lw._on_generate_roe_formation()
+    lw.generate_roe_formation_button.click()
 
     configs = lw.to_list()
     assert [c.name for c in configs] == ["chief-1", "helix-1"]
@@ -242,7 +243,7 @@ def test_generate_roe_formation_reports_name_collision(qtbot, monkeypatch, repor
     qtbot.addWidget(lw)
     lw.from_list([_spacecraft("chief-1"), _spacecraft("follower-1")])
     _accepting(monkeypatch, lambda dialog: dialog.follower_name_edit.setText("follower-1"))
-    lw._on_generate_roe_formation()
+    lw.generate_roe_formation_button.click()
     assert len(lw.to_list()) == 2
     assert reported == [("Not added: a spacecraft named 'follower-1' already exists", "warning")]
 
@@ -258,7 +259,7 @@ def test_generate_roe_formation_without_basilisk_says_so(qtbot, monkeypatch, rep
     qtbot.addWidget(lw)
     lw.from_list([_spacecraft("chief-1")])
     _accepting(monkeypatch, lambda dialog: None)
-    lw._on_generate_roe_formation()
+    lw.generate_roe_formation_button.click()
     assert len(lw.to_list()) == 1
     assert len(reported) == 1 and "Basilisk is not installed" in reported[0][0]
 
@@ -276,5 +277,5 @@ def test_generate_roe_formation_cancel_does_nothing(qtbot, monkeypatch):
     monkeypatch.setattr(RoeFormationDialog, "exec", lambda self: QDialog.DialogCode.Rejected)
     changed = []
     lw.changed.connect(lambda: changed.append(1))
-    lw._on_generate_roe_formation()
+    lw.generate_roe_formation_button.click()
     assert len(lw.to_list()) == 1 and changed == []

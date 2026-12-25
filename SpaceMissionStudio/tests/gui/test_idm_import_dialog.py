@@ -110,7 +110,7 @@ def test_the_model_editor_imports_and_reimports_and_hands_the_record_on(qtbot, t
     widget = ScenarioEditorWidget()
     qtbot.addWidget(widget)
     widget.from_scenario(load_scenario(scenario_path))
-    widget._on_import_recorded(record)
+    widget.spacecraft_list.import_recorded.emit(record)  # as the spacecraft list's import says
     assert widget.to_scenario().imports == [record]
 
 

@@ -16,7 +16,7 @@
 #
 #
 
-"""Scenario › Sweep: the scenario's ``sweep`` section (schema 18,
+"""Scenario › Sweep: the scenario's ``sweep`` section (schema 19,
 UXR-S4, decisions PS-1 and PS-9).
 
 :class:`SweepVariableListWidget` lists the variables, one

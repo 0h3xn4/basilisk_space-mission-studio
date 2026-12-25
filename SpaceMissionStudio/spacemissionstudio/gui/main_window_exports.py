@@ -114,7 +114,7 @@ class ExportsMixin:
                  "monte_carlo_csv": self.monte_carlo_results_widget,
                  "monte_carlo_report": self.monte_carlo_results_widget, "budget_csv": self.budget_widget,
                  "design_checks": self.design_checks_widget, "reentry_json": self.lifetime_widget,
-                 "model_analyses": self.model_analyses_scroll, "thermal": self.thermal_widget,
+                 "model_analyses": self.model_workspace.results_page, "thermal": self.thermal_widget,
                  "plan": self.plan_scroll, "operations": self.plan_scroll, "operations_robustness": self.plan_scroll,
                  "fsw_project": self.flight_software_widget, "sil_report": self.software_workspace.sil_runs_page,
                  "comparison_json": self.compare_widget}

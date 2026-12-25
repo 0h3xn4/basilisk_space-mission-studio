@@ -69,7 +69,7 @@
   "docs/user-manual/3d-model.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 18, Build a 3D model of your spacecraft",
+   "part": "chapter 19, Build a 3D model of your spacecraft",
    "sections": {}
   },
   "docs/user-manual/README.md": {
@@ -81,13 +81,13 @@
   "docs/user-manual/budgets.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 22, Equipment list and power budget",
+   "part": "chapter 23, Equipment list and power budget",
    "sections": {}
   },
   "docs/user-manual/change-history.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 9, The change history",
+   "part": "chapter 10, The change history",
    "sections": {}
   },
   "docs/user-manual/command-line.md": {
@@ -101,55 +101,55 @@
   "docs/user-manual/idm-cic.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 19, Import a spacecraft from IDM-CIC",
+   "part": "chapter 20, Import a spacecraft from IDM-CIC",
    "sections": {}
   },
   "docs/user-manual/lifetime-and-budget.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 26, Know when it comes down, and how much propellant it needs",
+   "part": "chapter 28, Know when it comes down, and how much propellant it needs",
    "sections": {}
   },
   "docs/user-manual/operations.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 24, Operations planning",
+   "part": "chapter 25, Operations planning",
    "sections": {}
   },
   "docs/user-manual/optical-navigation.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 15, Navigate from camera images of a planet",
+   "part": "chapter 16, Navigate from camera images of a planet",
    "sections": {}
   },
   "docs/user-manual/orbit-files.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 29, Exchange orbits with other tools (CCSDS and TLE)",
+   "part": "chapter 31, Exchange orbits with other tools (CCSDS and TLE)",
    "sections": {}
   },
   "docs/user-manual/plugins.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 11, Add your own models and rules (plugins)",
+   "part": "chapter 12, Add your own models and rules (plugins)",
    "sections": {}
   },
   "docs/user-manual/power-link-and-data.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 21, Model power, the radio link and onboard data",
+   "part": "chapter 22, Model power, the radio link and onboard data",
    "sections": {}
   },
   "docs/user-manual/project-configuration.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 8, Change a parameter",
+   "part": "chapter 9, Change a parameter",
    "sections": {}
   },
   "docs/user-manual/project-file.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 10, Send or receive a project",
+   "part": "chapter 11, Send or receive a project",
    "sections": {}
   },
   "docs/user-manual/read-the-results.md": {
@@ -161,7 +161,7 @@
   "docs/user-manual/reference-data.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 30, Manage the reference data, and work offline",
+   "part": "chapter 32, Manage the reference data, and work offline",
    "sections": {
     "work-offline": "Work offline"
    }
@@ -169,8 +169,16 @@
   "docs/user-manual/roe-formation.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 14, Fly a formation with relative orbital elements",
+   "part": "chapter 15, Fly a formation with relative orbital elements",
    "sections": {}
+  },
+  "docs/user-manual/scripts.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 8, Scenario scripts",
+   "sections": {
+    "copy-an-analysis-as-a-script": "Copy an analysis as a script"
+   }
   },
   "docs/user-manual/see-the-pipeline.md": {
    "pdf": "SMS-HOWTO.pdf",
@@ -183,13 +191,19 @@
   "docs/user-manual/small-body-navigation.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 16, Fly around an asteroid and navigate from its landmarks",
+   "part": "chapter 17, Fly around an asteroid and navigate from its landmarks",
+   "sections": {}
+  },
+  "docs/user-manual/sweep.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 27, Sweep a value over a range (parameter sweep)",
    "sections": {}
   },
   "docs/user-manual/thermal.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 23, Thermal analysis",
+   "part": "chapter 24, Thermal analysis",
    "sections": {}
   },
   "docs/user-manual/trace-a-number.md": {

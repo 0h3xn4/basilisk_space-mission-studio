@@ -99,7 +99,11 @@ The analyses need **Full attitude** mode.
 
 | Where | What it shows |
 |---|---|
-| **Results › Model Analyses** | The tables, and the momentum and sizing summary |
+| **Attitude › Actuator sizing** | The disturbance torques, and the momentum and sizing summary |
+| **Attitude › Results** | The sensor blinding |
+| **Power › Results › Array shading** | The array shading |
+| **Comms › Results › Antenna obstruction** | The antenna obstruction |
+| **Spacecraft model › Results** | The surface exposure and the brightness from the ground. **Save...** writes every table |
 | **Results › Plots** | The series: `<sc>.disturbance.*`, `<sc>.blinding.*`, `<sc>.shading.*`, `<sc>.exposure.*`, `<site>.brightness_of_<sc>.visual_magnitude` |
 | **Timeline** | The blinding, obstruction and visibility events |
 

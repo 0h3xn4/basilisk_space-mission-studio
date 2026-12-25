@@ -118,25 +118,24 @@ class RailSlot:
 
 # The top of the rail in the order of the work (workspaces review 2026-12, §6, decision D-2): the run
 # itself, then the subject workspaces, then the cross-cutting views. Settings and Help sit at the
-# bottom (MainWindow). Ctrl+1 to Ctrl+9 keep the areas they had (decision WSK-2); the five subject
-# workspaces take Ctrl+Shift+1 to Ctrl+Shift+5, in rail order. Budgets stays after Results until its
-# pages have moved into the workspaces (slice X-1), which also gives Ctrl+5 to Spacecraft model.
+# bottom (MainWindow). Ctrl+1 to Ctrl+9 keep the areas they had (decision WSK-2); the subject
+# workspaces take Ctrl+Shift+2 to Ctrl+Shift+5, in rail order, and Spacecraft model takes Ctrl+5, the
+# Budgets area's key: slice X-1 folded that area in, its pages now in the workspaces (decision X1-2).
 # "Exports", not "Reports": the area lists where each export is made (audit 2026-12 UX-12); its id stays.
 RAIL_AREAS: tuple[RailSlot, ...] = (
     RailSlot("home", "house", "Home", "Ctrl+1"),
     RailSlot("scenario", "file-text", "Scenario", "Ctrl+2"),
     RailSlot("run", "play", "Run", "Ctrl+3"),
     RailSlot("results", "chart-line", "Results", "Ctrl+4"),
-    RailSlot("budgets", "calculator", "Budgets", "Ctrl+5",
-             keywords=("equipment list", "power budget", "mass budget", "propellant")),
-    RailSlot("model", "box", "Model", "Ctrl+Shift+1", title="Spacecraft model",
-             keywords=("3D model", "mass properties", "parts", "equipment"), later=True),
+    RailSlot("model", "box", "Model", "Ctrl+5", title="Spacecraft model",
+             keywords=("3D model", "mass properties", "parts", "equipment list", "mass budget", "budgets"),
+             later=True),
     RailSlot("orbit", "orbit", "Orbit", "Ctrl+Shift+2", title="Orbit and lifetime",
-             keywords=("lifetime", "deorbit", "constellation", "formation", "delta-v"), later=True),
+             keywords=("lifetime", "deorbit", "constellation", "formation", "delta-v", "propellant"), later=True),
     RailSlot("attitude", "rotate-3d", "Attitude", "Ctrl+Shift+3", title="Attitude and pointing",
              keywords=("pointing", "ADCS", "control gains", "actuators", "sensors"), later=True),
     RailSlot("power", "zap", "Power", "Ctrl+Shift+4",
-             keywords=("solar arrays", "battery", "energy balance", "power modes"), later=True),
+             keywords=("solar arrays", "battery", "energy balance", "power modes", "power budget"), later=True),
     RailSlot("comms", "satellite-dish", "Comms", "Ctrl+Shift+5", title="Communications",
              keywords=("link budget", "ground stations", "links", "data volume", "RF"), later=True),
     RailSlot("thermal", "thermometer", "Thermal", "Ctrl+8",

@@ -87,17 +87,9 @@ class LayoutMixin:
         self.show_view(self.mission_view_widget)
 
     def _on_breakout_changed(self, view_id: str, detached: bool) -> None:
-        """A view moved: the commands say what they do now; Budgets takes its
-        spacecraft picker along (the area's header stays here)."""
+        """A view moved: the commands say what they do now."""
         if view_id == "map" and not detached and self.mission_view_widget.layout_mode() == "globe":
             self.mission_view_widget.set_layout("both")  # the map brought back is shown, beside the globe
-        if view_id == "budgets":
-            selector = self.budgets_views.selector
-            if detached:
-                self.budgets_views.corner_layout.insertWidget(0, selector)
-            else:
-                self.shell.page("budgets").add_widget(selector)
-            selector.setVisible(self.budgets_views.spacecraft_combo.count() > 1)
         self._refresh_breakout_commands()
         self._apply_stale_banner()  # a view of a run in its own window carries the banners (HF-05)
 

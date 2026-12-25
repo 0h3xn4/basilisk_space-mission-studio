@@ -212,10 +212,11 @@ DOCUMENTS = {
         + tuple(Chapter(f"docs/user-manual/{name}.md") for name in (
             "run-a-template", "customize-a-template", "build-your-own-scenario", "read-the-results", "trace-a-number",
             "see-the-pipeline",
-            "command-line", "project-configuration", "change-history", "project-file", "plugins", "mission-sequence",
+            "command-line", "scripts", "project-configuration", "change-history", "project-file", "plugins",
+            "mission-sequence",
             "orbit-keeping-and-formations", "roe-formation", "optical-navigation", "small-body-navigation",
             "attitude-and-hardware", "3d-model", "idm-cic", "model-analyses", "power-link-and-data", "budgets",
-            "thermal", "operations", "monte-carlo", "lifetime-and-budget", "3d-view", "flight-software-and-sil",
+            "thermal", "operations", "monte-carlo", "sweep", "lifetime-and-budget", "3d-view", "flight-software-and-sil",
             "orbit-files", "reference-data")),
     ),
     "models": Document(
@@ -231,8 +232,8 @@ DOCUMENTS = {
             "how-spacemissionstudio-computes", "propellant-budget", "lifetime", "link-data-and-power",
             "reading-results", "dynamics-run-control",
             "environment-and-data", "orbit-control", "roe-formation", "flight-software-and-navigation",
-            "pre-run-checks", "explain", "monte-carlo-statistics", "model-analyses", "wheel-jitter", "reentry", "thermal",
-            "operations", "materials", "scenario-limits", "value-marks", "constants")),
+            "pre-run-checks", "explain", "monte-carlo-statistics", "model-analyses", "wheel-jitter",
+            "trapped-radiation", "reentry", "thermal", "operations", "materials", "scenario-limits", "value-marks", "constants")),
     ),
     "reference": Document(
         key="reference",
