@@ -22,6 +22,7 @@ the theme's colours and fonts at the view's size; each triangle of a
 spacecraft's mesh names its 3D model part."""
 
 import hashlib
+import math
 import xml.etree.ElementTree as ET
 from types import SimpleNamespace as NS
 
@@ -142,3 +143,88 @@ def test_the_temperature_scale_is_plotly_s_plasma():
         expected = [float(v) for v in sample_colorscale("Plasma", [fraction])[0][4:-1].split(",")]
         np.testing.assert_allclose(temperature_rgb(fraction), expected, atol=0.51)
     assert temperature_rgb(np.array([[-1.0, 2.0]])).shape == (1, 2, 3)  # clipped, any shape
+
+
+# -- TH-10: the screen copy's frame and reading options -----------------------------------------------------
+
+def _lit_case():
+    """:func:`_case` with its sunlight (an eclipse in the second half of
+    each orbit) and its orbit period, as ``analysis.solve_case`` gives them."""
+    case = _case()
+    case.sunlight = (case.time_s, (np.sin(2 * np.pi * case.time_s / _PERIOD_S) > -0.3).astype(float))
+    case.period_s = _PERIOD_S
+    return case
+
+
+def test_the_frame_says_where_the_plot_area_legend_and_data_are():
+    """The figure's SVG is the screen copy's text; its frame maps the
+    data to the plot area's pixels and keeps every line at full
+    resolution (2,400 samples, though the SVG draws at most 1,500)."""
+    case = _lit_case()
+    figure = plots.temperature_figure(case, width=1000, height=500, style=_STYLE)
+    assert figure.svg == plots.temperature_svg(case, width=1000, height=500, style=_STYLE)
+    frame = figure.frame
+    assert [s.name for s in frame.series] == ["bus", "battery", "radiator"]
+    assert all(len(s.x) == 2400 for s in frame.series) and frame.unit == "°C"
+    assert frame.seconds_per_x == 3600.0 and frame.x_range == (0.0, 3 * _PERIOD_S / 3600.0)
+    x, y = frame.to_px(frame.x_range[0], frame.y_range[1])
+    assert (x, y) == (frame.left, frame.top)
+    assert frame.to_x(frame.left + frame.width) == pytest.approx(frame.x_range[1])
+    assert set(frame.legend) == {"bus", "battery", "radiator"}
+
+
+def test_a_hidden_line_keeps_a_faint_legend_entry_and_the_axis_fits_the_rest():
+    """A node hidden from its legend entry has no line; its entry stays,
+    faint, so a click shows it again; the y axis fits the lines shown."""
+    case = _lit_case()
+    every = plots.temperature_figure(case, style=_STYLE)
+    figure = plots.temperature_figure(case, hidden={"radiator"}, style=_STYLE)
+    root = ET.fromstring(figure.svg)
+    assert len(root.findall(f"{_SVG}polyline")) == 2
+    faint = [e for e in root.iter(f"{_SVG}text") if e.get("opacity")]
+    assert [e.text for e in faint] == ["radiator"]
+    assert [s.name for s in figure.frame.series] == ["bus", "battery"] and figure.frame.hidden == {"radiator"}
+    assert figure.frame.y_range[1] < every.frame.y_range[1]  # the radiator ran 10 K above the bus
+    flows = plots.heat_flow_figure(case, "battery", hidden={"solar"}, style=_STYLE)
+    assert [s.name for s in flows.frame.series] == ["emitted", "conduction"] and "solar" in flows.frame.legend
+
+
+def test_a_zoom_draws_only_its_time_span_clipped_to_the_plot():
+    """``x_range`` sets the axis to that span; the lines keep only its
+    samples (and one each side), clipped at the plot's edge."""
+    case = _lit_case()
+    figure = plots.temperature_figure(case, x_range=(1.0, 2.0), style=_STYLE)
+    assert figure.frame.x_range == (1.0, 2.0)
+    root = ET.fromstring(figure.svg)
+    assert root.find(f"{_SVG}clipPath") is not None
+    lines = root.findall(f"{_SVG}polyline")
+    assert lines and all(p.get("clip-path") == "url(#plot-area)" for p in lines)
+    inside = np.count_nonzero((case.time_s / 3600.0 >= 1.0) & (case.time_s / 3600.0 <= 2.0))
+    assert len(lines[0].get("points").split()) <= inside + 2
+
+
+def test_eclipses_are_shaded_and_named_and_the_axis_can_count_orbits():
+    """The case's eclipses (eclipse factor below 0.5) are full-height bands
+    named "Eclipse" in the legend, one per orbit here; the orbit axis is
+    time over the period. Without sunlight there is no band and no entry,
+    and without a period the axis stays in hours."""
+    case = _lit_case()
+    spans = plots.eclipses(case)
+    assert len(spans) == 3 and all(0.3 * _PERIOD_S < b - a < 0.45 * _PERIOD_S for a, b in spans)
+    figure = plots.temperature_figure(case, style=_STYLE, show_eclipses=True, time_unit="orbit")
+    assert "Eclipse" in figure.frame.legend and figure.frame.x_title == plots.ORBIT_AXIS
+    assert figure.frame.x_range == pytest.approx((0.0, 3.0)) and figure.frame.seconds_per_x == _PERIOD_S
+    bands = [r for r in ET.fromstring(figure.svg).iter(f"{_SVG}rect") if r.get("fill-opacity") == "0.16"]
+    assert len(bands) == 3
+    plain = _case()
+    assert plots.eclipses(plain) == [] and math.isinf(plots.period_s(plain))
+    figure = plots.temperature_figure(plain, style=_STYLE, show_eclipses=True, time_unit="orbit")
+    assert "Eclipse" not in figure.frame.legend and figure.frame.seconds_per_x == 3600.0
+
+
+def test_the_exported_files_ignore_the_case_s_sunlight():
+    """A case that carries its sunlight still exports 2.11.0's picture
+    byte for byte: eclipses are a screen option only."""
+    lit, plain = _lit_case(), _case()
+    assert plots.temperature_svg(lit) == plots.temperature_svg(plain)
+    assert plots.heat_flow_svg(lit, "battery") == plots.heat_flow_svg(plain, "battery")
