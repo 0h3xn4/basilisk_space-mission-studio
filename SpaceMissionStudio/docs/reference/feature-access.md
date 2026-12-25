@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 225 |
+| OK | 228 |
 | Fixed | 19 |
-| Backlog | 1 |
+| Backlog | 0 |
 | CLI only | 0 |
-| All | 245 |
+| All | 247 |
 
 The audit fixed these items:
 
@@ -232,6 +232,7 @@ targets from a CSV or GeoJSON file.
 | Single run | Run › Run Mode › Single run (`run.mode.single`) | [§6](../../USER_MANUAL.md#start-a-run) | `tests/gui/test_run_page.py` | OK |
 | Monte Carlo batch | Run › Run Mode › Monte Carlo (`run.mode.monte_carlo`) | [§11](../../USER_MANUAL.md#run-a-batch) | `tests/gui/test_run_page.py` | OK |
 | Software in the loop | Run › Run Mode › SIL (`run.mode.sil`) | [§16](../../USER_MANUAL.md#running-the-flight-software-in-the-loop) | `tests/gui/test_sil_widgets.py` | OK |
+| Parameter sweep | Run › Run Mode › Sweep (`run.mode.sweep`); the variables on **Scenario › Sweep** | [§11](../../USER_MANUAL.md#parameter-sweeps) | `tests/gui/test_sweep_gui.py::test_the_sweep_page_edits_the_section_and_counts_the_points` | OK |
 | Live plot while running | Run › Live plot (`run.live_plot`) | [§10](../../USER_MANUAL.md#while-it-runs) | `tests/gui/test_run_page.py` | OK |
 | The 3D View while running | **Run › Run** › Show in 3D View while running | [§10](../../USER_MANUAL.md#while-it-runs) | `tests/gui/test_live_run_3d.py` | OK |
 | Reference data check | Tools › Check reference data (`run.check_data`) | [Reference data](../user-manual/reference-data.md) | `tests/gui/test_data_panel_widget.py` | OK |
@@ -287,6 +288,7 @@ targets from a CSV or GeoJSON file.
 | Open a saved batch | Run › Open Monte Carlo results... (`run.open_monte_carlo`) | [§11](../../USER_MANUAL.md#open-earlier-results) | `tests/gui/test_monte_carlo_results_widget.py::test_a_saved_batch_shows_tiles_plots_and_a_sortable_run_table` | OK |
 | Run one case again | Run › Run this case (`run.monte_carlo_case`, `Ctrl+Shift+R`) | [§11](../../USER_MANUAL.md#run-one-case-again) | `tests/gui/test_monte_carlo_results_widget.py::test_the_main_window_runs_a_case_again_or_says_why_not` | OK |
 | Requirements, statistics, sensitivity | **Results › Monte Carlo** › Requirements, Statistics, Sensitivity | [§11](../../USER_MANUAL.md#the-monte-carlo-view) | `tests/gui/test_monte_carlo_results_widget.py::test_the_sensitivity_tab_sorts_the_correlations_by_size` | OK |
+| A sweep's points: table, chart, Export CSV, Fly this point | **Results › Sweep** (Open sweep... reads a folder) | [§11](../../USER_MANUAL.md#parameter-sweeps) | `tests/gui/test_sweep_gui.py::test_run_in_sweep_mode_shows_the_points_draws_them_exports_and_flies_one_again` | OK |
 | The batch report and the runs table | **Results › Monte Carlo** › Export report..., Export table CSV... | [§11](../../USER_MANUAL.md#the-report-of-a-batch) | `tests/gui/test_monte_carlo_results_widget.py::test_export_report_asks_for_the_file_and_its_format` | OK |
 
 ## Import and export
@@ -374,7 +376,7 @@ result in another way. No command is CLI only (FA-15).
 | `assumptions` | `--area` `--changed` `--yaml` | **Scenario › Assumptions** (the areas, the changed ones in bold, New... writes a configuration file) | `tests/test_cli.py` | OK |
 | `reproduce` | `--out-dir` `--rtol` `--allow-scripts` | Exports › Reproduce a bundle... (File menu): the check, the run with progress and Cancel, the report, both runs in Results › Compare; script blocks run only after the dialog (`--allow-scripts`). The new run is kept in Run › History, not in a folder (`--out-dir`); the tolerance is the default 1e-6 (`--rtol` is for scripts) | `tests/gui/test_cli_features_gui.py::test_reproduce_a_bundle_prints_reproduces_lines_and_compares_the_runs` | OK |
 | `monte-carlo` | `--archive-dir` `--overwrite` `--allow-scripts` `--case` `--out-dir` `--runs` `--processes` `--add-cases` `--summarize` `--csv` `--report` | Run Mode › Monte Carlo (archive folder on **Run › Run**, runs and processes in **Scenario › Monte Carlo**); Run this case; Open Monte Carlo results...; Export table CSV..., Export report...; `--add-cases` is for the command line only (decision MC-49) | `tests/test_monte_carlo_report.py` | OK |
-| `sweep` | `--out` `--overwrite` `--processes` `--allow-scripts` `--csv` `--summarize` `--point` `--out-dir` | none yet: the sweep editor and **Results › Sweep** come in part 2 of the parameter sweep | `tests/test_sweep.py` | Backlog: part 2 of the parameter sweep (UXR-S4) builds its place in the app |
+| `sweep` | `--out` `--overwrite` `--processes` `--allow-scripts` `--csv` `--summarize` `--point` `--out-dir` | Run Mode › Sweep (the folder on **Run › Run**, the variables on **Scenario › Sweep**); **Results › Sweep**: Open sweep..., Export CSV..., Fly this point | `tests/gui/test_sweep_gui.py::test_run_in_sweep_mode_shows_the_points_draws_them_exports_and_flies_one_again` | OK |
 | `lifetime` | `--spacecraft` `--deorbit-perigee-km` `--max-years` `--forecast-percentile` `--drag-coeff` `--out` `--explain` | **Run › End of Life**: its fields, Export JSON..., Show calculation | `tests/test_lifetime.py` | OK |
 | `model` | `--spacecraft` `--apply` `--export-obj` `--export-gltf` | Tools › 3D Model...; Apply the model; Export mesh... | `tests/test_model3d.py` | OK |
 | `check-design` | `--spacecraft` `--samples` `--explain` `--out` `--tables` | **Spacecraft model › Design checks**: Check, Save...; each finding's rule; the samples are the parameter in **Scenario › Assumptions** | `tests/test_design_checks.py` | OK |
@@ -435,8 +437,8 @@ In the app, the file dialogs do the work of the other `--out` and
 of the scenario file through its widget, as a user does. Then it reads
 the scenario back as Save does.
 
-The file has 770 fields. 636 pass the test. 27 always hold a record and
-pass through that record's fields. 107 are on this list, with their
+The file has 770 fields. 647 pass the test. 27 always hold a record and
+pass through that record's fields. 96 are on this list, with their
 reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 
 | Field | Why the strict test does not change it in a form | Status |
@@ -455,7 +457,6 @@ reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 | `parts[].color` | The colour button opens the colour dialog, which its own test drives | OK |
 | `mission_sequence[].children` | Add inside and Remove on the step picked; its own test drives them | OK |
 | `element_frame` of an orbit | Element plane converts the elements as it switches, so the other fields change with it; its own test drives it | OK |
-| `sweep` (`variables`, `design`, `thread_count`, `point_limit`; a variable's `value`, `target`, `values`, `start`, `stop`, `count`) | Set in the scenario file or its JSON view; the sweep editor comes with Results › Sweep | Backlog: the sweep editor is part 2 of the parameter sweep (UXR-S4) |
 | `stowed[].part`, `face_properties[].face`, `power_margins[].maturity` | The row's key: the part picked, the face or the category of the row | OK |
 | `power_margins[]`, `buses[]` of a budgets section | A margin needs two cells to go (its value and its source), a bus the bus row picked; their own tests drive them | OK |
 | `policy` of a mass budget, `envelope` of a launcher | The library has one policy, and no sourced envelope yet (decision D-11 of the model analyses) | OK |

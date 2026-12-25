@@ -13,5 +13,4 @@
   run. The outcomes and requirements are the scenario's Monte Carlo
   ones. A point the scenario cannot take is kept as an invalid row with
   its reason. The scenario file moves to schema version 18 (`sweep`);
-  older files open unchanged, and their results do not move. A sweep
-  editor and a **Results** page for sweeps come in a later release.
+  older files open unchanged, and their results do not move.

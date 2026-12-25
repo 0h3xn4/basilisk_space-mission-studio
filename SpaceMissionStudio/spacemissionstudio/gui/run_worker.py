@@ -113,9 +113,12 @@ class RunWorker(QThread):
 
     def __init__(self, scenario: Scenario, model_base_dir: str | None = None, live: bool = False,
                  parent=None, allow_scripts: bool = False, sil: tuple | None = None, live_feed=None,
-                 case: tuple | None = None):
+                 case: tuple | None = None, service_settings: dict | None = None):
         super().__init__(parent)
         self.scenario = scenario
+        # A sweep point's settings of the run's service (engine.sweep_values.SERVICE_VALUES: the density
+        # scale), built in as a sweep builds them (engine.sweep.fly); {} for every other run.
+        self.service_settings = dict(service_settings or {})
         # (batch folder, case number): run that case of a Monte Carlo batch again, as a plain run with
         # its draws and seeds (engine.monte_carlo.prepare_case, plan A3), built as the batch built it.
         self.case = case
@@ -185,11 +188,17 @@ class RunWorker(QThread):
                     self.refused.emit(str(exc))
                     return
             else:
-                service = SimulationService(self.scenario, model_base_dir=self.model_base_dir)
+                scale = self.service_settings.get("density_scale")
+                service = SimulationService(self.scenario, model_base_dir=self.model_base_dir,
+                                            density_scale=scale is not None)
                 # With the build journal (its public attribute, which build() makes active): the series'
                 # lineage takes configured_by from it (decision TR-99).
                 service.journal = build_journal.BuildJournal()
                 service.live_feed = self.live_feed
+                if scale is not None:  # a sweep point of the density scale (engine.sweep.fly)
+                    service.build(initialize=False)
+                    service.density_scale.scale = float(scale)  # [-]
+                    service.initialize()
             if runs_sequence(self.scenario.mission_sequence):
                 from ..engine.mission_engine import MissionEngine, MissionEngineCancelled
 

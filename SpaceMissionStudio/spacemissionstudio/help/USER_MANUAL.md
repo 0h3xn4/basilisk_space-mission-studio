@@ -2652,9 +2652,30 @@ Monte Carlo draws its values; a sweep takes the values you give, so each
 point answers "what if this value were X". The how-to page
 [Sweep a value over a range](docs/user-manual/sweep.md) has an example.
 
-The app has no sweep page yet: write the `sweep` section on the
-**Scenario › JSON** page, and run `spacemissionstudio sweep` on the
-command line. The section holds:
+To set one up, open **Scenario › Sweep** and tick **Sweep this
+scenario**. **Add** gives a variable, and its form opens under the list.
+Pick the **Value** and what it belongs to. Then give **Values** as a list
+("400, 500, 600") or **Evenly spaced values** from **From** to **To**.
+The line under the list counts the points.
+
+To run it, pick **Sweep** in the run mode beside **Run**, and press
+**Run**. The folder is on **Run › Run**; when it is empty, Run asks for
+one. The progress strip counts the points, and **Cancel** keeps the
+points that finished. **Results › Sweep** then opens on the sweep:
+
+- the table has a row per point, with its values, its outcomes, each
+  requirement, and its status;
+- the chart draws an **Outcome** against one variable (**Across**). With
+  two variables or more, **Up** picks a second, and the chart is a heat
+  map. A point that meets every requirement is filled, or framed in the
+  heat map. A requirement's limit is a dashed line;
+- **Fly this point** flies the point picked again as an ordinary run, so
+  its plots and views open as for any run;
+- **Export CSV...** writes the table, with its provenance beside it;
+- **Open sweep...** reads a sweep folder.
+
+The same runs from the command line: `spacemissionstudio sweep`. The
+section in the scenario file holds:
 
 - `variables`: each a `value` from the table below, its `target`, and
   either `values` or `start`, `stop` and `count`;

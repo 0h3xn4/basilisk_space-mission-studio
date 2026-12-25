@@ -83,6 +83,7 @@ from .ground_station_editor import GroundStationListWidget
 from .link_editor import LinkListWidget
 from .mission_sequence_editor import MissionSequenceEditorWidget
 from .monte_carlo_editor import MonteCarloGroupWidget, dispersion_nominals
+from .sweep_editor import SweepGroupWidget
 from .operations_editor import OperationsEditor, default_section
 from .problem_location import (GROUND_STATION, JSON_VIEW, MISSION_SEQUENCE, OPERATIONS, PROPAGATION, SCENARIO,
                                SPACECRAFT, locate)
@@ -246,6 +247,7 @@ class ScenarioEditorWidget(QWidget):
         self.mission_sequence_page = QWidget()
         QVBoxLayout(self.mission_sequence_page).addWidget(self._build_mission_sequence_group())
         self.monte_carlo_page = _page(self._build_monte_carlo_group(), top=True)
+        self.sweep_page = _page(self._build_sweep_group(), top=True)  # schema 18 (UXR-S4)
         # The project configuration (transparency plan, Phase 3d): its own
         # table scrolls, so the page is not put in a scroll area.
         self.assumptions_page = AssumptionsPage()
@@ -270,6 +272,7 @@ class ScenarioEditorWidget(QWidget):
         self.links_item = tree.add_page("Links", self.links_page)
         self.mission_sequence_item = tree.add_page("Mission sequence", self.mission_sequence_page)
         self.monte_carlo_item = tree.add_page("Monte Carlo", self.monte_carlo_page)
+        self.sweep_item = tree.add_page("Sweep", self.sweep_page)
         self.assumptions_item = tree.add_page("Assumptions", self.assumptions_page)
         # Scenario › Operations (decision FA-18): its node while the scenario has the section.
         self.operations_editor = OperationsEditor(
@@ -403,7 +406,6 @@ class ScenarioEditorWidget(QWidget):
         self._gravity = GravityConfig()
         self._fsw_exports: list = []  # FswExportRecord list, kept as loaded (see set_fsw_exports)
         self._operations = None  # schema.operations.OperationsConfig, kept as loaded (see set_operations)
-        self._sweep = None  # schema.sweep.SweepConfig, kept as loaded: no page edits it yet (schema 18)
         # The computed and overridden values (ValueMark list, Phase 5b): set by
         # a form's compute buttons and Give a reason..., kept with every edit.
         self._value_marks: list = []
@@ -554,6 +556,22 @@ class ScenarioEditorWidget(QWidget):
         self._refresh_monte_carlo_spacecraft_names()
         return self.monte_carlo_group
 
+    def _build_sweep_group(self) -> SweepGroupWidget:
+        self.sweep_group = SweepGroupWidget()
+        self.sweep_group.changed.connect(self.changed)
+        self.sweep_group.outcomes_requested.connect(lambda: self.page_tree.tree.setCurrentItem(self.monte_carlo_item))
+        return self.sweep_group
+
+    def _refresh_sweep_targets(self) -> None:
+        """What a sweep variable can name: the spacecraft, the stations and
+        the labelled commands as they are now."""
+        from ..schema.sweep import labelled_commands
+
+        commands = labelled_commands(self.mission_sequence_editor.to_command_list())
+        self.sweep_group.set_targets([sc.name for sc in self.spacecraft_list.to_list()],
+                                     [gs.name for gs in self.ground_station_list.to_list()],
+                                     [(label, command.kind) for label, command in commands.items()])
+
     def _refresh_monte_carlo_spacecraft_names(self) -> None:
         spacecraft = self.spacecraft_list.to_list()
         self.monte_carlo_group.set_spacecraft_names(
@@ -639,6 +657,8 @@ class ScenarioEditorWidget(QWidget):
             self._drop_form(node)
 
     def _on_page_shown(self, page) -> None:
+        if page is self.sweep_page:
+            self._refresh_sweep_targets()
         node = self._node_of(page)
         if node is not None and node.form is None:
             self._build_form(node)
@@ -858,8 +878,11 @@ class ScenarioEditorWidget(QWidget):
                                      node.config.name, config.name)
             from ..schema import sweep as sweep_schema  # a sweep variable's target follows (schema 18)
 
-            sweep_schema.rename(self._sweep, "spacecraft" if kind == "spacecraft" else "ground_station",
-                                node.config.name, config.name)
+            sweep = self.sweep_group.to_dataclass()
+            if sweep is not None:
+                sweep_schema.rename(sweep, "spacecraft" if kind == "spacecraft" else "ground_station",
+                                    node.config.name, config.name)
+                self.sweep_group.from_dataclass(sweep)
             from ..schema import links as links_schema  # a link's ends follow too (schema 12)
 
             renamed = copy.deepcopy(self.link_list.to_list())
@@ -993,7 +1016,8 @@ class ScenarioEditorWidget(QWidget):
         """Whether ``page`` is one of the editor's own (not Templates or an
         analysis, which MainWindow adds)."""
         return page in (self.scenario_page, self.environment_page, self.spacecraft_page, self.ground_station_page,
-                        self.links_page, self.mission_sequence_page, self.monte_carlo_page, self.assumptions_page,
+                        self.links_page, self.mission_sequence_page, self.monte_carlo_page, self.sweep_page,
+                        self.assumptions_page,
                         self.json_page) or self._node_of(page) is not None or self.operations_editor.owns(page)
 
     def _show_node(self, nodes: list, row: int):
@@ -1231,7 +1255,7 @@ class ScenarioEditorWidget(QWidget):
             scenario_id=self._scenario_id,
         )
         scenario.operations = copy.deepcopy(self._operations)
-        scenario.sweep = copy.deepcopy(self._sweep)
+        scenario.sweep = copy.deepcopy(self.sweep_group.to_dataclass())
         # A mark goes with what it marked: a spacecraft removed, an orbit given another way.
         scenario.value_marks = [copy.copy(mark) for mark in live_value_marks(scenario, self._value_marks)]
         names = {sc.name for sc in scenario.spacecraft}
@@ -1417,7 +1441,8 @@ class ScenarioEditorWidget(QWidget):
         self._fsw_exports = list(scenario.fsw_exports)
         self._operations = copy.deepcopy(getattr(scenario, "operations", None))
         self.operations_editor.set_section(self._operations)
-        self._sweep = copy.deepcopy(getattr(scenario, "sweep", None))
+        self.sweep_group.from_dataclass(copy.deepcopy(getattr(scenario, "sweep", None)))
+        self._refresh_sweep_targets()
         self._value_marks = [copy.copy(mark) for mark in scenario.value_marks]
         self._presets = [copy.copy(record) for record in scenario.presets]
         self._imports = [copy.copy(record) for record in scenario.imports]
@@ -1490,6 +1515,8 @@ class ScenarioEditorWidget(QWidget):
             return self._FIELDS[location.path][1] + text[len("scenario." + location.path):]
         if text.startswith("monte_carlo."):
             return self.monte_carlo_group.problem_text(text)
+        if text.startswith("sweep"):
+            return self.sweep_group.problem_text(text)
         if location is None:
             return text
         if location.area == PROPAGATION and self._environment_form is not None:
@@ -1667,7 +1694,8 @@ class ScenarioEditorWidget(QWidget):
             return self.mission_sequence_editor.path_of(item) if item is not None else "mission_sequence"
         if self.operations_editor.owns_widget(box):
             return "Operations"
-        for page, owner in ((self.environment_page, "Environment"), (self.monte_carlo_page, "Monte Carlo")):
+        for page, owner in ((self.environment_page, "Environment"), (self.monte_carlo_page, "Monte Carlo"),
+                            (self.sweep_page, "Sweep")):
             if page.isAncestorOf(box):
                 return owner
         return "Scenario"

@@ -320,7 +320,7 @@ class RunMixin:
 
     @property
     def run_mode(self) -> str:
-        """``"single"``, ``"monte_carlo"`` or ``"sil"``: what Run starts."""
+        """``"single"``, ``"monte_carlo"``, ``"sil"`` or ``"sweep"``: what Run starts."""
         action = self.run_mode_group.checkedAction()
         return action.data() if action is not None else "single"
 
@@ -365,6 +365,8 @@ class RunMixin:
             self.on_run_monte_carlo()
         elif mode == "sil":
             self._run_sil_mode()
+        elif mode == "sweep":
+            self.on_run_sweep()
         else:
             self._launch_run()
 
@@ -447,15 +449,21 @@ class RunMixin:
         self._stop_busy("Case not run.", "failed", "Not run")
         self._refuse_case(message)
 
-    def _launch_run(self, sil=None, case=None) -> None:
+    def _launch_run(self, sil=None, case=None, point=None) -> None:
+        """``point``: (scenario, service settings, label) of a sweep point
+        flown again (Results › Sweep › Fly this point): that scenario, not
+        the editor's."""
         if self._refuse_while_running():
             return
-        try:
-            scenario = self.scenario_editor.to_scenario()
-        except ScenarioValidationError as exc:
-            self._cannot_run(exc)
-            return
-        if case is None and not self._confirm_not_flyable():  # a Monte Carlo case is the batch's own (HF-01)
+        if point is not None:
+            scenario = point[0]  # the sweep's own scenario with the point's values: checked when the sweep ran
+        else:
+            try:
+                scenario = self.scenario_editor.to_scenario()
+            except ScenarioValidationError as exc:
+                self._cannot_run(exc)
+                return
+        if case is None and point is None and not self._confirm_not_flyable():  # a case is the batch's own (HF-01)
             return
         blocks = [] if sil is not None else script_blocks(scenario.mission_sequence)  # SIL leaves the sequence out
         if blocks and not self._confirm_script_blocks(blocks):
@@ -474,7 +482,8 @@ class RunMixin:
                                     duration_s=scenario.sim_settings.duration_days * 86400.0)  # [s]
                            if sil is None and case is None and self.run_page.live_view() else None)
         doing = (f" with {sil[0]}'s flight software in the loop..." if sil is not None
-                 else f": Monte Carlo case {case[1]} again..." if case is not None else "...")
+                 else f": Monte Carlo case {case[1]} again..." if case is not None
+                 else f": {point[2]} again..." if point is not None else "...")
         self._start_busy(f"Running {scenario.name}{doing}", determinate=live)
         self._show_run_going(f"Run {self.run_history.next_number}")
         # Always clear the PREVIOUS run's results before this one starts --
@@ -510,6 +519,8 @@ class RunMixin:
         extra = {"sil": sil} if sil is not None else {}  # a plain run builds its worker exactly as before
         if case is not None:
             extra["case"] = case
+        if point is not None and point[1]:
+            extra["service_settings"] = point[1]
         if self._live_feed is not None:
             extra["live_feed"] = self._live_feed
         # A 3D model's relative mesh paths are relative to the scenario file.
@@ -519,7 +530,8 @@ class RunMixin:
         self._last_run_sil = sil is not None
         self._last_run_case = case
         _run_logger.info("Run %d started: %s (%s)", self.run_history.next_number, scenario.name,
-                         "SIL" if sil is not None else f"Monte Carlo case {case[1]}" if case is not None else "Single")
+                         "SIL" if sil is not None else f"Monte Carlo case {case[1]}" if case is not None
+                         else point[2] if point is not None else "Single")
         self._sil_reported = None  # SIL: the spacecraft until its report comes (a failure without one: a refusal)
         if sil is not None:
             self._sil_reported = sil[0]
@@ -568,6 +580,11 @@ class RunMixin:
             self.commands.set_available("run.cancel", _RUN_CANCELLING)
             self.run_progress.cancelling()
             self.statusBar().showMessage("Cancelling... the export stops before its next scenario.")
+        elif self._sweep_worker is not None and self._sweep_worker.isRunning():
+            self._sweep_worker.request_cancel()  # its processes end; the finished points stay (decision PS-6)
+            self.commands.set_available("run.cancel", _RUN_CANCELLING)
+            self.run_progress.cancelling()
+            self.statusBar().showMessage("Cancelling... the points finished are kept.")
         elif self._mc_worker is not None and self._mc_worker.isRunning():
             self._mc_worker.request_cancel()  # audit G3: the cases finished stay
             self.commands.set_available("run.cancel", _RUN_CANCELLING)

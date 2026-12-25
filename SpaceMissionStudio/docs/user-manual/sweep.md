@@ -7,8 +7,18 @@ altitudes from 300 km to 900 km, or the delta-V for three launch dates.
 A sweep differs from Monte Carlo: you pick the values, they are not
 drawn. So each point answers "what if this value were X".
 
-The app has no sweep page yet. Write the `sweep` section in the scenario
-file (**Scenario › JSON**), and run it on the command line.
+## In the app
+
+1. Open **Scenario › Sweep** and tick **Sweep this scenario**.
+2. Press **Add**. Pick the **Value** and what it belongs to.
+3. Give the values: a list, or evenly spaced values from a start to a
+   stop.
+4. Pick **Sweep** in the run mode beside **Run**, then press **Run**.
+5. Read the points in **Results › Sweep**: the table, and the chart of
+   an outcome against a variable.
+
+**Fly this point** flies the point picked as an ordinary run, with its
+plots. **Export CSV...** writes the table.
 
 ## Write the sweep section
 
