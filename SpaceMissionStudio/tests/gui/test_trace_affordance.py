@@ -416,7 +416,7 @@ def test_a_click_on_a_point_then_why_this_value_traces_that_sample(qtbot):
     cursor.set_time(120.0)  # [s] a sample's time
     x = widget.cursor_x_literal(0).strip('"')  # the plot's x of that time, as a click reports it
     cursor.clear()
-    widget._on_page_title(f"{plot_page.CLICK_MESSAGE}0@{x}|1")
+    widget.web_view.titleChanged.emit(f"{plot_page.CLICK_MESSAGE}0@{x}|1")
     assert cursor.time_s == pytest.approx(120.0)
     action = next(a for a in widget.web_view.actions() if a.text() == "Why this value?")
     with qtbot.waitSignal(widget.calculation_requested) as sent:
@@ -445,7 +445,7 @@ def test_the_plots_mode_bar_icon_opens_the_series_lineage(qtbot):
     widget.set_result(_readout_result())
     widget.show_series("sat.battery_charge")
     with qtbot.waitSignal(widget.calculation_requested) as sent:
-        widget._on_page_title(f"{plot_page.LINEAGE_MESSAGE}0|3")
+        widget.web_view.titleChanged.emit(f"{plot_page.LINEAGE_MESSAGE}0|3")
     explanation = sent.args[0]
     trace = explanation.traces[0]
     assert trace.kind == "series" and trace.value == "11 samples"
