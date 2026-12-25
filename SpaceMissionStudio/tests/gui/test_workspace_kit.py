@@ -62,21 +62,22 @@ def _content():
 # -- the rail table -----------------------------------------------------------------------------------------------
 
 def test_the_rail_table_is_in_the_order_of_the_work_with_one_shortcut_each():
-    """Home to Results, Budgets until X-1, the five subject workspaces,
-    Thermal and Software, then Timeline and Exports (D-2). Ctrl+1 to
-    Ctrl+9 keep their areas; the workspaces take Ctrl+Shift+1 to
-    Ctrl+Shift+5 in rail order. Every icon is bundled; the command areas
-    know every rail area."""
+    """Home to Results, the five subject workspaces, Thermal and Software,
+    then Timeline and Exports (D-2; X-1 folded the Budgets area in). Ctrl+1
+    to Ctrl+9 keep their areas, but Ctrl+5 goes to Spacecraft model (it
+    was Budgets'); the other workspaces take Ctrl+Shift+2 to Ctrl+Shift+5
+    in rail order. Every icon is bundled; the command areas know every
+    rail area."""
     from spacemissionstudio.gui.actions import AREAS
     from spacemissionstudio.gui.shell import RAIL_AREAS
 
     assert [slot.id for slot in RAIL_AREAS] == [
-        "home", "scenario", "run", "results", "budgets", "model", "orbit", "attitude", "power", "comms",
+        "home", "scenario", "run", "results", "model", "orbit", "attitude", "power", "comms",
         "thermal", "software", "timeline", "reports"]
     keys = {slot.id: slot.keys for slot in RAIL_AREAS}
-    assert [keys[a] for a in ("home", "scenario", "run", "results", "budgets", "timeline", "reports", "thermal",
+    assert [keys[a] for a in ("home", "scenario", "run", "results", "model", "timeline", "reports", "thermal",
                               "software")] == [f"Ctrl+{n}" for n in range(1, 10)]
-    assert [slot.keys for slot in RAIL_AREAS if slot.later] == [f"Ctrl+Shift+{n}" for n in range(1, 6)]
+    assert [slot.keys for slot in RAIL_AREAS if slot.later] == ["Ctrl+5"] + [f"Ctrl+Shift+{n}" for n in range(2, 6)]
     assert [slot.id for slot in RAIL_AREAS if slot.later] == ["model", "orbit", "attitude", "power", "comms"]
     assert len({slot.keys for slot in RAIL_AREAS}) == len(RAIL_AREAS)
     assert all((_ICONS / f"{slot.icon}.svg").is_file() for slot in RAIL_AREAS)
@@ -96,7 +97,7 @@ def test_the_window_shows_the_rail_in_the_table_order_without_the_workspaces_to_
 
     built = {"model", "orbit", "attitude", "power", "comms"}  # the subject workspaces their slices added
     shown = [slot.id for slot in RAIL_AREAS if not slot.later or slot.id in built]
-    assert shown == ["home", "scenario", "run", "results", "budgets", "model", "orbit", "attitude", "power", "comms",
+    assert shown == ["home", "scenario", "run", "results", "model", "orbit", "attitude", "power", "comms",
                      "thermal", "software", "timeline", "reports"]
     assert [area.id for area in window.shell.page_areas()] == shown + ["settings"]
     rail = window.shell.rail
@@ -109,9 +110,9 @@ def test_the_window_shows_the_rail_in_the_table_order_without_the_workspaces_to_
 
 
 def test_a_workspace_added_later_takes_its_place_on_the_rail_the_go_menu_and_the_palette(window, qtbot):
-    """add_workspace_area puts each workspace between Budgets and Thermal (in
+    """add_workspace_area puts each workspace between Results and Thermal (in
     table order among the workspaces), its Go command in the Go menu in its
-    place with its Ctrl+Shift key, the palette's Go to, and the empty state
+    place with its key, the palette's Go to, and the empty state
     while no scenario is open. The rail shows the short label; the header,
     the tooltip and the Go command the full name. The window adds all five
     subject workspaces itself (slices M-2, O-1, A-1, P-1, C-1), and an area
@@ -126,22 +127,22 @@ def test_a_workspace_added_later_takes_its_place_on_the_rail_the_go_menu_and_the
     with pytest.raises(ValueError):
         window.add_workspace_area("power", _content())  # added already
     order = [area.id for area in window.shell.page_areas()]
-    assert [a for a in order if a in ("results", "budgets", "model", "orbit", "attitude", "power", "comms",
+    assert [a for a in order if a in ("results", "model", "orbit", "attitude", "power", "comms",
                                       "thermal")] == [
-        "results", "budgets", "model", "orbit", "attitude", "power", "comms", "thermal"]
-    assert order.index("model") == order.index("budgets") + 1
+        "results", "model", "orbit", "attitude", "power", "comms", "thermal"]
+    assert order.index("model") == order.index("results") + 1
     assert order.index("comms") == order.index("power") + 1 == order.index("model") + 4
     rail = window.shell.rail
     top = [rail._top.itemAt(i).widget() for i in range(rail._top.count())]
-    assert [top.index(rail.buttons[a]) for a in ("model", "orbit", "attitude", "power", "comms")] == [5, 6, 7, 8, 9]
+    assert [top.index(rail.buttons[a]) for a in ("model", "orbit", "attitude", "power", "comms")] == [4, 5, 6, 7, 8]
     assert rail.buttons["model"].text() == "Model"
-    assert rail.buttons["model"].toolTip() == "Spacecraft model (Ctrl+Shift+1)"
+    assert rail.buttons["model"].toolTip() == "Spacecraft model (Ctrl+5)"
     assert rail.buttons["orbit"].toolTip() == "Orbit and lifetime (Ctrl+Shift+2)"
     assert window.commands.action("go.model").text() == "Go to Spacecraft model"
     go = [action.objectName() for action in window.menus["Go"].actions() if action.objectName().startswith("go.")]
-    assert [g for g in go if g in ("go.results", "go.budgets", "go.model", "go.orbit", "go.attitude", "go.power",
+    assert [g for g in go if g in ("go.results", "go.model", "go.orbit", "go.attitude", "go.power",
                                    "go.comms", "go.thermal")] == [
-        "go.results", "go.budgets", "go.model", "go.orbit", "go.attitude", "go.power", "go.comms", "go.thermal"]
+        "go.results", "go.model", "go.orbit", "go.attitude", "go.power", "go.comms", "go.thermal"]
     assert go.index("go.power") == go.index("go.attitude") + 1 == go.index("go.model") + 3
     for area in ("model", "orbit", "attitude", "power", "comms"):
         assert window.shell.page(area).showing_empty, area  # nothing open: the work areas say so
@@ -192,7 +193,7 @@ def test_place_command_puts_a_late_command_before_the_next_entry_of_its_menu(qap
         assert place_command(menus, registry, command_id)
         assert place_command(menus, registry, command_id)  # once only
     names = [a.objectName() for a in go.actions() if a.objectName().startswith("go.")]
-    assert names == ["go.home", "go.scenario", "go.run", "go.results", "go.budgets", "go.model", "go.orbit",
+    assert names == ["go.home", "go.scenario", "go.run", "go.results", "go.model", "go.orbit",
                      "go.attitude", "go.power", "go.comms", "go.thermal", "go.software", "go.timeline", "go.reports"]
     registry.add("not.placed", "x", category="Test", area="global")
     assert not place_command(menus, registry, "not.placed")

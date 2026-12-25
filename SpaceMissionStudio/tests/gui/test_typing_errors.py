@@ -141,7 +141,7 @@ def test_after_a_pause_the_error_shows_everywhere_but_moves_nothing(window, qtbo
     assert not window.problems_dock.isVisible()
 
 
-def test_leaving_the_field_shows_the_error_at_once(window, qtbot):
+def test_leaving_the_field_shows_the_error_at_once(window, qtbot, monkeypatch):
     """VC-06: the focus leaves the field with the error: the banner and the
     counts show it without waiting for the pause."""
     from PySide6.QtCore import Qt
@@ -149,11 +149,20 @@ def test_leaving_the_field_shows_the_error_at_once(window, qtbot):
     from spacemissionstudio.gui.feedback import field_error_text
 
     form, field = _name_field(window, qtbot)
-    field.selectAll()
-    qtbot.keyClick(field, Qt.Key.Key_Backspace)
-    qtbot.waitUntil(lambda: field_error_text(field) != "", timeout=2000)
-    assert not form.problem_banner.isVisible()
-    window.scenario_editor.page_tree.tree.setFocus()
+    editor = window.scenario_editor
+    # Only the leaving may show the error: not the end of the pause, which a slow computer can reach first, and
+    # not a window activation lost before (see the first test): until then, the user is in the field.
+    monkeypatch.setattr(editor, "SETTLE_MS", 60_000)  # [ms]
+    with monkeypatch.context() as in_the_field:
+        in_the_field.setattr(editor, "_typing_in", lambda f: f is form)
+        field.selectAll()
+        qtbot.keyClick(field, Qt.Key.Key_Backspace)
+        qtbot.waitUntil(lambda: field_error_text(field) != "", timeout=2000)
+        assert not form.problem_banner.isVisible()
+        window.activateWindow()
+        field.setFocus()
+        qtbot.waitUntil(field.hasFocus, timeout=2000)
+    editor.page_tree.tree.setFocus()
     qtbot.waitUntil(lambda: form.problem_banner.isVisible(), timeout=500)
     assert _counts_an_error(window)
 

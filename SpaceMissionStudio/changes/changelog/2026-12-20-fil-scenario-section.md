@@ -1,6 +1,6 @@
 ### Added
 
-- **The scenario section `firmware`, schema version 17** (firmware in
+- **The scenario section `firmware`, schema version 18** (firmware in
   the loop slice FIL-11). A scenario can hold firmware projects. A
   project names its device interface or the attitude flight software,
   the spacecraft and its wheels, and the source folder with its build

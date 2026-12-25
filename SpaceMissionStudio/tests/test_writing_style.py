@@ -112,6 +112,7 @@ GROUP_4 = (
     "docs/models/roe-formation.md",
     "docs/models/scenario-limits.md",
     "docs/models/thermal.md",
+    "docs/models/trapped-radiation.md",
     "docs/models/value-marks.md",
     "docs/models/wheel-jitter.md",
     "docs/models/firmware-in-the-loop.md",

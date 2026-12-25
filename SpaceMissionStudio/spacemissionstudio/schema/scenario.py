@@ -83,12 +83,13 @@ from . import thermal as thermal_schema
 from .budgets import BudgetsConfig
 from .budgets import PointingConfig, SourcedValue  # noqa: F401 -- the section's type hints resolve in this module's namespace
 from .thermal import ThermalConfig
-from .model import (EQUIPMENT_KINDS, FacePropertyConfig, LAUNCHER_SHAPES, LauncherConfig,  # noqa: F401
+from .model import (EQUIPMENT_KINDS, FacePropertyConfig, JOINT_ANGLE_LIMIT_DEG, LAUNCHER_SHAPES,  # noqa: F401
+                    LauncherConfig,
                     MASS_PROPERTIES_SOURCES, MassBudgetConfig, MATERIAL_FIELDS, MaterialConfig, MESH_UNITS,
                     MESH_UP_AXES, MODEL_DISTRIBUTIONS, MODEL_RUN_ANALYSES, MODEL_SHAPE_DIMENSIONS, MODEL_SHAPE_FACES,
-                    MODEL_SHAPES, ModelAnalysesConfig, ModelGroupConfig, ModelMassPropertiesConfig, ModelMeshConfig,
-                    ModelPartConfig, MountConfig, MountedEquipmentConfig, ObserverSiteConfig, _optional_angle,
-                    PartPoseConfig, SpacecraftModelConfig)
+                    MODEL_SHAPES, ModelAnalysesConfig, ModelGroupConfig, ModelJointConfig, ModelMassPropertiesConfig,
+                    ModelMeshConfig, ModelPartConfig, MountConfig, MountedEquipmentConfig, ObserverSiteConfig,
+                    _optional_angle, PartPoseConfig, SpacecraftModelConfig)
 from .records import (device_import_values, device_values, equipment_values, file_state, IMPORT_FORMATS,  # noqa: F401
                       import_records, IMPORT_SOURCE_STATES, import_status, IMPORT_TARGET_FORMATS,
                       IMPORT_TARGETS, IMPORTED_EQUIPMENT_KINDS, imported_values, ImportRecord, live_value_marks,
@@ -1763,6 +1764,18 @@ class SpacecraftConfig:
             found.append(("rf_link antenna", self.rf_link.antenna_mount))
         return found
 
+    def _validate_model(self) -> None:
+        """The 3D model, and that each joint's solar array (slice S13) is
+        one of the spacecraft's."""
+        if self.model is None:
+            return
+        self.model.validate(self.name)
+        arrays = {array.name for array in self.solar_arrays}
+        for joint in self.model.joints:
+            _require(joint.solar_array == "" or joint.solar_array in arrays,
+                     f"{self.name}: model: joint {joint.name!r}: solar_array {joint.solar_array!r} is not a "
+                     "solar array of the spacecraft")
+
     def _validate_mounts(self) -> None:
         part_names = None if self.model is None else [part.name for part in self.model.parts]
         for where, mount in self.mounted_definitions():
@@ -1823,8 +1836,7 @@ class SpacecraftConfig:
         _require(_finite_vector(self.center_of_mass_b_m)
                  and math.sqrt(sum(v * v for v in self.center_of_mass_b_m)) <= 100.0,
                  f"{self.name}: center_of_mass_b_m must be a finite [x, y, z] within 100 m of point B")
-        if self.model is not None:
-            self.model.validate(self.name)
+        self._validate_model()
         self._validate_mounts()
         if self.thermal is not None:
             _require(isinstance(self.thermal, ThermalConfig), f"{self.name}: thermal must be an object")
@@ -2792,7 +2804,7 @@ ORBIT_ONLY_INTEGRATORS = ("dp87",)
 # integrator's (relative, absolute) error tolerance: dp87 has its own pair,
 # so tuning it for long runs leaves rkf45 and rkf78 runs as they were.
 INTEGRATOR_TOLERANCE_PARAMETERS = {
-    "rkf45": ("integrator_relative_tolerance", "integrator_absolute_tolerance"),
+    "rkf45": ("rkf45_relative_tolerance", "rkf45_absolute_tolerance"),
     "rkf78": ("integrator_relative_tolerance", "integrator_absolute_tolerance"),
     "dp87": ("prince_dormand_relative_tolerance", "prince_dormand_absolute_tolerance"),
 }
@@ -2980,7 +2992,7 @@ class Scenario:
     # run (engine.links). Written only when there is one.
     links: list = field(default_factory=list)  # list[LinkConfig]
     # The firmware projects of the firmware-in-the-loop bench
-    # (schema.firmware.FirmwareConfig; schema 17, decision FS-1): device
+    # (schema.firmware.FirmwareConfig; schema 18, decision FS-1): device
     # firmware and the attitude flight software with their sources,
     # plants and test cases. None, as every scenario before it, and then
     # not written.
@@ -3486,7 +3498,7 @@ class Scenario:
             del data["operations"]
         else:
             data["operations"] = operations_schema.compact(data["operations"])
-        firmware_schema.compact_into(data)  # the same (schema 17, decision FS-1)
+        firmware_schema.compact_into(data)  # the same (schema 18, decision FS-1)
         for sc in data["spacecraft"]:  # a mass properties file's path: written only when recorded (Phase 8c)
             _drop_unset_libration_fields(sc["orbit"])
             _compact_solar_arrays(sc)
@@ -3554,6 +3566,7 @@ class Scenario:
                                   ("materials", MaterialConfig)):
                     model_data[name] = _records(cls, model_data.pop(name, []), f"{where}.model.{name}")
                 model_data["groups"] = _records(ModelGroupConfig, model_data.pop("groups", []), f"{where}.model.groups")
+                model_data["joints"] = _records(ModelJointConfig, model_data.pop("joints", []), f"{where}.model.joints")
                 for name, cls in (("mass_budget", MassBudgetConfig), ("launcher", LauncherConfig)):
                     if model_data.get(name) is not None:
                         model_data[name] = _record(cls, model_data[name], f"{where}.model.{name}")
@@ -3767,12 +3780,10 @@ def _drop_unset_model_fields(model: dict) -> None:
         for name in ("material", "maturity", "subsystem", "source_id", "group"):
             if part.get(name) == "":
                 part.pop(name, None)
-    for name in ("equipment", "stowed", "face_properties", "materials", "groups"):
+    for name in ("equipment", "stowed", "face_properties", "materials", "groups", "joints"):
         if not model.get(name):
             model.pop(name, None)
-    for group in model.get("groups", []):
-        if group.get("parent") == "":
-            group.pop("parent")
+    _drop_unset_group_and_joint_fields(model)
     for item in model.get("equipment", []):
         _drop_unset_equipment_fields(item)
     for name in ("face_properties", "materials"):
@@ -3783,6 +3794,18 @@ def _drop_unset_model_fields(model: dict) -> None:
             model.pop(name, None)
         else:
             model[name] = _compact(model[name])
+
+
+def _drop_unset_group_and_joint_fields(model: dict) -> None:
+    """A group's empty parent, and a joint's default carried parts, groups,
+    stowed angle and solar array (slice S13), left out."""
+    for group in model.get("groups", []):
+        if group.get("parent") == "":
+            group.pop("parent")
+    for joint in model.get("joints", []):
+        for name, unset in (("parts", []), ("groups", []), ("stowed_angle_deg", None), ("solar_array", "")):
+            if joint.get(name) == unset:
+                joint.pop(name)
 
 
 def _drop_unset_equipment_fields(item: dict) -> None:

@@ -100,6 +100,7 @@ LIST_ITEMS = {
     ("SpacecraftModelConfig", "equipment"): "MountedEquipmentConfig",
     ("SpacecraftModelConfig", "stowed"): "PartPoseConfig",
     ("SpacecraftModelConfig", "groups"): "ModelGroupConfig",
+    ("SpacecraftModelConfig", "joints"): "ModelJointConfig",
     ("SpacecraftModelConfig", "face_properties"): "FacePropertyConfig",
     ("SpacecraftModelConfig", "materials"): "MaterialConfig",
     ("ModelAnalysesConfig", "observers"): "ObserverSiteConfig",

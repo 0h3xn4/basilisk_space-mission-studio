@@ -231,8 +231,9 @@ DOCUMENTS = {
             "how-spacemissionstudio-computes", "propellant-budget", "lifetime", "link-data-and-power",
             "reading-results", "dynamics-run-control",
             "environment-and-data", "orbit-control", "roe-formation", "flight-software-and-navigation",
-            "pre-run-checks", "explain", "monte-carlo-statistics", "model-analyses", "wheel-jitter", "reentry", "thermal",
-            "firmware-in-the-loop", "operations", "materials", "scenario-limits", "value-marks", "constants")),
+            "pre-run-checks", "explain", "monte-carlo-statistics", "model-analyses", "wheel-jitter",
+            "trapped-radiation", "reentry", "thermal", "firmware-in-the-loop", "operations", "materials",
+            "scenario-limits", "value-marks", "constants")),
     ),
     "reference": Document(
         key="reference",

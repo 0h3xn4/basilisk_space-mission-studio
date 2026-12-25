@@ -140,7 +140,7 @@ def test_every_command_is_in_the_palette_and_runs_from_it(window, qapp, quiet_di
         ran.append(command.id)
         assert window.scenario_open, command.id
     for command_id in ("budgets.pointing.add_requirement", "scenario.add_ground_station", "tools.model_3d",
-                       "analyses.thermal", "go.budgets"):
+                       "analyses.thermal", "go.model"):
         assert command_id in ran
     window.show_view(window.results_views)
 

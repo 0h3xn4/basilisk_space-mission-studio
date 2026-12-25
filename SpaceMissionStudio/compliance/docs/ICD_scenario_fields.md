@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `17` |  |
+| `schema_version` | int | `18` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -679,6 +679,23 @@ A group of parts (an assembly: a wing, a payload), placed as one (review slice S
 | `rotation_deg` | list | `[0.0, 0.0, 0.0]` | [deg] roll, pitch, yaw (3-2-1) |
 | `parent` | str | `''` | the group it sits in, or "" for the body frame |
 
+## ModelJointConfig
+
+A hinge of the 3D model (review slice S13, articulation): it turns the ``parts`` and ``groups`` it carries (a group with its parts and subgroups) about the line through ``origin_b_m`` along ``axis_b``, both in the body frame of the model as placed.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `parts` | list | `[]` | names of the parts it carries |
+| `groups` | list | `[]` | names of the groups it carries (their parts and subgroups) |
+| `origin_b_m` | list | `[0.0, 0.0, 0.0]` | [m] a point on the hinge line |
+| `axis_b` | list | `[1.0, 0.0, 0.0]` | [-] the hinge's direction (normalised when used) |
+| `angle_deg` | float | `0.0` | [deg] the deployed model's angle |
+| `stowed_angle_deg` | float / None | `None` | [deg] the stowed configuration's angle; None: as deployed |
+| `min_deg` | float | `-180.0` | [deg] |
+| `max_deg` | float | `180.0` | [deg] |
+| `solar_array` | str | `''` | the SolarArrayConfig it is, or "" |
+
 ## ModelMassPropertiesConfig
 
 Mass properties typed in, or imported from a file, instead of computed from the parts: about the center of mass, in body axes.
@@ -1295,6 +1312,7 @@ A spacecraft's 3D model (see ``spacemissionstudio.model3d``): parts built from s
 | `mass_budget` | MassBudgetConfig / None | `None` |  |
 | `launcher` | LauncherConfig / None | `None` |  |
 | `groups` | list | `[]` | list[ModelGroupConfig]: assemblies (slice S12); written only when set |
+| `joints` | list | `[]` | list[ModelJointConfig]: hinges (slice S13); written only when set |
 
 ## StarTrackerParameters
 

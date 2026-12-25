@@ -101,7 +101,7 @@ Every other feature has a template.
 | Radio link margin | Communications | 19, 23, 26, 35, 36 |
 | Instruments, memory and downlink | Data handling | 26, 35, 36 |
 | Operations planning (targets, passes, scheduler, flying the plan) | Run › Plan | 35, 36 |
-| Equipment list and power budget (the Budgets area) | Budgets | 23, 26, 38 |
+| Equipment list and power budget | Spacecraft model › Equipment list, Power › Power budget | 23, 26, 38 |
 
 ## The spacecraft as designed
 
@@ -112,7 +112,7 @@ Every other feature has a template.
 | 3D model from an imported `.obj` mesh | 3D model | 43 (a synthetic camera in millimetres, `scenarios/meshes/43_synthetic_camera.obj`) |
 | Import from IDM-CIC (synthetic file only) | 3D model, `idm-import` | No template: the import reads a model file of another format into a scenario, and a template is the scenario itself. Shown by the importer's synthetic test fixtures (`tests/idm_fixtures.py`) and [Import a spacecraft from IDM-CIC](../user-manual/idm-cic.md) (decision TPL-B6) |
 | Design checks: fields of view, plume, mass budget, launcher envelope | Spacecraft model › Design checks | 32 |
-| Model analyses in a run: disturbance torques, shading | Results › Model Analyses | 32 |
+| Model analyses in a run: disturbance torques, shading | Attitude › Actuator sizing, Power › Results | 32 |
 | Thermal analysis | Run › Thermal | 33, 34 |
 | Pointing error budget | Attitude › Pointing budget, `budgets --pointing` | 38 |
 
@@ -137,10 +137,10 @@ Every other feature has a template.
 
 | Feature | Where | Templates |
 |---|---|---|
-| Lifetime estimate | Run › End of Life, `lifetime` | any template with drag; 22 and 42 describe it |
-| Lifetime with the tabular atmosphere | Run › End of Life | 42 |
-| Re-entry casualty estimate | Run › End of Life | 28, 32-34 (any template with a 3D model) |
-| Propellant budget (ESA AD10) | Budgets › Propellant, `budget` | 18 (the User Manual's example), 38 (a tank and a specific impulse) |
+| Lifetime estimate | Orbit › Lifetime and disposal, `lifetime` | any template with drag; 22 and 42 describe it |
+| Lifetime with the tabular atmosphere | Orbit › Lifetime and disposal | 42 |
+| Re-entry casualty estimate | Orbit › Lifetime and disposal | 28, 32-34 (any template with a 3D model) |
+| Propellant budget (ESA AD10) | Orbit › Delta-V and propellant, `budget` | 18 (the User Manual's example), 38 (a tank and a specific impulse) |
 | Flight-software export and software in the loop | Software › Projects and SIL runs, `export-fsw`, `sil` | any template with an attitude mode |
 | Assumptions: named parameters and a project configuration | Scenario › Assumptions | 44 ("Try changing" only). No template carries a configuration file: it is named relative to the scenario's folder, so a template saved elsewhere or customized would lose it and no longer validate. Shown by [Change a parameter](../user-manual/project-configuration.md) and its tests (decision TPL-B6) |
 | Plugins | Scenario › Assumptions, `plugins` | No template: a plugin is a Python package installed next to the app, which a scenario file cannot carry. [Add your own models and rules](../user-manual/plugins.md) has a complete example that `tests/test_plugins.py` runs (decision TPL-B6) |

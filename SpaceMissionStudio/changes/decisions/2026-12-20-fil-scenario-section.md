@@ -3,12 +3,12 @@
 Slice FIL-11 of `docs/developer/firmware-in-the-loop-design.md`
 (section 13). Module `schema/firmware.py`.
 
-- **FS-1 Schema 17, written only when used.** The section is a new
+- **FS-1 Schema 18, written only when used.** The section is a new
   top-level field, `None` by default and then not written. Thus a
   scenario without a project saves and hashes as before, except for the
-  `schema_version` line. `_migrate_16_to_17` only sets the version, as
-  the steps to 6 to 16 did. Version 17 marks the files that 2.31.0
-  cannot read.
+  `schema_version` line. `_migrate_17_to_18` only sets the version, as
+  the steps to 6 to 17 did. Version 18 marks the files that the
+  versions before it cannot read.
 - **FS-2 The section has its own `version` (1).** A later change of the
   section does not need a scenario schema step, as with `budgets` and
   `operations`.

@@ -320,15 +320,15 @@ def test_the_drive_parameters_are_the_motor_drives_own():
     assert wheel_drive.DriveParameters is firmware.DriveParameters
 
 
-def test_the_step_from_16_to_17_only_sets_the_version():
-    """A version 16 file opens as it was (design section 13.3)."""
+def test_the_step_from_17_to_18_only_sets_the_version():
+    """A version 17 file opens as it was (design section 13.3)."""
     scenario, _, _ = _wheel_scenario()
     data = json.loads(scenario_text(scenario))
-    data["schema_version"] = 16
-    assert migrations.MIGRATIONS[16](json.loads(json.dumps(data))) == {**data, "schema_version": 17}
+    data["schema_version"] = 17
+    assert migrations.MIGRATIONS[17](json.loads(json.dumps(data))) == {**data, "schema_version": 18}
     changes: list = []
     migrated = migrations.migrate(json.loads(json.dumps(data)), changes)
-    assert changes == [] and migrated["schema_version"] == CURRENT_SCHEMA_VERSION >= 17
+    assert changes == [] and migrated["schema_version"] == CURRENT_SCHEMA_VERSION >= 18
     assert _parse(json.dumps(data)).firmware is None
 
 

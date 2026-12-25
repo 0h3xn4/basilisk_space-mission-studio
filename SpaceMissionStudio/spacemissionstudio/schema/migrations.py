@@ -235,13 +235,23 @@ def _migrate_15_to_16(data: dict) -> dict:
 
 
 def _migrate_16_to_17(data: dict) -> dict:
-    """v16 -> v17: the scenario can have a ``firmware`` section, the
-    firmware projects of the firmware-in-the-loop bench (schema.firmware,
-    decisions FS-1 to FS-9). A version 16 file never holds it, and an
-    empty section is not written: the step only sets the version, as the
-    steps to 6 to 16 did. Version 17 marks the files that the versions
-    before it cannot read."""
+    """v16 -> v17: a spacecraft's 3D model can hold ``joints``, hinges
+    that turn its parts (model editor review slice S13, decisions ART-1 to
+    ART-9). A version 16 file holds none, and nothing else changes: the
+    step only sets the version. Version 17 marks the files that the
+    versions before it cannot read."""
     data["schema_version"] = 17
+    return data
+
+
+def _migrate_17_to_18(data: dict) -> dict:
+    """v17 -> v18: the scenario can have a ``firmware`` section, the
+    firmware projects of the firmware-in-the-loop bench (schema.firmware,
+    decisions FS-1 to FS-9). A version 17 file never holds it, and an
+    empty section is not written: the step only sets the version, as the
+    steps to 6 to 17 did. Version 18 marks the files that the versions
+    before it cannot read."""
+    data["schema_version"] = 18
     return data
 
 
@@ -296,6 +306,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {
     14: _migrate_14_to_15,
     15: _migrate_15_to_16,
     16: _migrate_16_to_17,
+    17: _migrate_17_to_18,
 }
 
 

@@ -182,7 +182,7 @@ def find_spacecraft_references(scenario: Scenario, name: str) -> list[Reference]
 
     refs.extend(Reference(path=path, resource_kind="spacecraft", name=name)
                 for path in links.references(getattr(scenario, "links", None), name))
-    from . import firmware  # a firmware project's spacecraft (schema 17)
+    from . import firmware  # a firmware project's spacecraft (schema 18)
 
     refs.extend(Reference(path=path, resource_kind="spacecraft", name=name)
                 for path in firmware.references(getattr(scenario, "firmware", None), name))
@@ -399,15 +399,8 @@ def _part_reference_sites(sc):
                 sites.append((f"{kind} {item.name!r}.mount.part", item.mount, "part"))
     if sc.rf_link is not None and sc.rf_link.antenna_mount is not None and sc.rf_link.antenna_mount.part:
         sites.append(("rf_link.antenna_mount.part", sc.rf_link.antenna_mount, "part"))
-    model = sc.model
-    if model is not None:
-        for item in model.equipment:
-            if item.mount.part:
-                sites.append((f"model.equipment {item.name!r}.mount.part", item.mount, "part"))
-        for pose in model.stowed:
-            sites.append((f"model.stowed {pose.part!r}", pose, "part"))
-        for face in model.face_properties:
-            sites.append((f"model.face_properties {face.part!r}: {face.face}", face, "part"))
+    if sc.model is not None:
+        sites += _model_part_sites(sc.model)
     thermal = getattr(sc, "thermal", None)  # the model editor passes a stand-in with the model only
     if thermal is not None:
         for node in thermal.nodes:
@@ -415,6 +408,24 @@ def _part_reference_sites(sc):
                 sites.append((f"thermal.nodes {node.name!r}.parts", _ListSlot(node.parts, k), "value"))
         for entry in thermal.faces:
             sites.append((f"thermal.faces {entry.name!r}", entry, "part"))
+    return sites
+
+
+def _model_part_sites(model) -> list:
+    """The places in a 3D model itself that name one of its parts: the
+    equipment mounts, the stowed poses, the face properties and the joints
+    (slice S13)."""
+    sites = []
+    for item in model.equipment:
+        if item.mount.part:
+            sites.append((f"model.equipment {item.name!r}.mount.part", item.mount, "part"))
+    for pose in model.stowed:
+        sites.append((f"model.stowed {pose.part!r}", pose, "part"))
+    for face in model.face_properties:
+        sites.append((f"model.face_properties {face.part!r}: {face.face}", face, "part"))
+    for joint in getattr(model, "joints", []):
+        for k, _part in enumerate(joint.parts):
+            sites.append((f"model.joints {joint.name!r}.parts", _ListSlot(joint.parts, k), "value"))
     return sites
 
 
@@ -443,7 +454,7 @@ def find_part_references(sc, part_name: str) -> list[Reference]:
 
 def rename_part(sc, old_name: str, new_name: str) -> int:
     """Rename a part of ``sc``'s 3D model and every reference to it
-    (mounts, stowed poses, face properties), atomically; returns the
+    (mounts, stowed poses, face properties, joints), atomically; returns the
     number of references updated. Raises :class:`ReferenceError` when the
     part is not there or the new name is taken."""
     model = sc.model

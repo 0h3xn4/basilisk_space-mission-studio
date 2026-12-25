@@ -45,7 +45,7 @@ _WITHOUT_FORM = {
     ("NavigationErrorConfig", "sun_step_deg"), ("NavigationErrorConfig", "sun_bound_deg"),
     ("NavigationErrorConfig", "position_step_m"), ("NavigationErrorConfig", "position_bound_m"),
     ("NavigationErrorConfig", "velocity_step_m_s"), ("NavigationErrorConfig", "velocity_bound_m_s"),
-    # The firmware projects (schema 17): Software › Firmware shows them (slice FIL-09); editing them comes with
+    # The firmware projects (schema 18): Software › Firmware shows them (slice FIL-09); editing them comes with
     # the wizard (FIL-10). Only the fields whose names no GUI code uses yet are here; the page names the section.
     ("FirmwareProject", "plant"), ("FirmwareProject", "last_build"),
     ("SourceConfig", "defines"), ("SourceConfig", "extra_flags"), ("SourceConfig", "include_dirs"),
