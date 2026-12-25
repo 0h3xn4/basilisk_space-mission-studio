@@ -78,6 +78,7 @@ from .base import (CURRENT_SCHEMA_VERSION, MAX_NAME_CHARS, ScenarioValidationErr
 from .epochs import parse_epoch_utc
 from . import budgets as budgets_schema
 from . import operations as operations_schema
+from . import sweep as sweep_schema
 from . import thermal as thermal_schema
 from .budgets import BudgetsConfig
 from .budgets import PointingConfig, SourcedValue  # noqa: F401 -- the section's type hints resolve in this module's namespace
@@ -2998,6 +2999,9 @@ class Scenario:
     # Doppler, line of sight, margin and data volume, evaluated after the
     # run (engine.links). Written only when there is one.
     links: list = field(default_factory=list)  # list[LinkConfig]
+    # The parameter sweep (schema 18, decision PS-1): schema.sweep.SweepConfig;
+    # None (the default) saves and hashes as before.
+    sweep: sweep_schema.SweepConfig | None = None
 
     def _validate_small_body(self) -> None:
         """Checks for a run around a small body (``SMALL_BODY_CENTRAL_BODIES``)."""
@@ -3403,6 +3407,9 @@ class Scenario:
         if self.operations is not None:
             _require(isinstance(self.operations, operations_schema.OperationsConfig), "operations must be an object")
             self.operations.validate(self)
+        if self.sweep is not None:
+            _require(isinstance(self.sweep, sweep_schema.SweepConfig), "sweep must be an object")
+            self.sweep.validate(self)
         validate_links(self.links, [sc.name for sc in self.spacecraft], gs_names,
                        [body for body in self.gravity.third_body_perturbers if body != self.gravity.central_body],
                        SUPPORTED_CENTRAL_BODIES)  # each has a radius in constants (tests/test_links.py)
@@ -3503,6 +3510,10 @@ class Scenario:
             del data["operations"]
         else:
             data["operations"] = operations_schema.compact(data["operations"])
+        if data["sweep"] is None:  # the same (schema 18, decision PS-1)
+            del data["sweep"]
+        else:
+            data["sweep"] = sweep_schema.compact(data["sweep"])
         for sc in data["spacecraft"]:  # a mass properties file's path: written only when recorded (Phase 8c)
             _drop_unset_libration_fields(sc["orbit"])
             if sc["orbit"].get("element_frame") == "eme2000":  # written only when set (schema 17)
@@ -3615,6 +3626,8 @@ class Scenario:
         if data.get("operations") is not None:
             data["operations"] = operations_schema.from_dict(data["operations"], "operations", _record, _records,
                                                              _fields_of)
+        if data.get("sweep") is not None:
+            data["sweep"] = sweep_schema.from_dict(data["sweep"], "sweep", _record, _records, _fields_of)
 
         data.update(gravity=gravity, sim_settings=sim_settings, space_weather=space_weather,
                     ground_stations=ground_stations, spacecraft=spacecraft, monte_carlo=monte_carlo,

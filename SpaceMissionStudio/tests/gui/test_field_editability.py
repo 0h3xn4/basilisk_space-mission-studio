@@ -46,6 +46,7 @@ from pathlib import Path
 
 import pytest
 
+from spacemissionstudio.schema.sweep import SweepConfig, SweepVariableConfig
 from spacemissionstudio.schema.thermal import ThermalGenerationConfig, ThermalGenerationPartConfig
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -742,6 +743,11 @@ NOT_IN_A_FORM: dict[tuple, str] = {
                                   "other fields change with it; offered only around another body "
                                   "(tests/gui/test_orbit_ic_widget.py::"
                                   "test_switching_the_element_plane_converts_the_elements_and_keeps_the_orbit)",
+    **{(record, f): ("the parameter sweep is set in the scenario file or its JSON view until the sweep editor "
+                     "comes with Results › Sweep (UXR-S4, part 2); the section reads back as written "
+                     "(tests/test_sweep.py::test_the_section_saves_only_what_is_set_and_reads_back_the_same)")
+       for record, f in [("Scenario", "sweep")] + [("SweepConfig", f.name) for f in dataclasses.fields(SweepConfig)]
+       + [("SweepVariableConfig", f.name) for f in dataclasses.fields(SweepVariableConfig)]},
     ("PartPoseConfig", "part"): "the part picked: a pose is given to the part selected in the list",
     ("FacePropertyConfig", "face"): "the face of the row: the table has a row per face of the part picked",
     ("PowerMarginConfig", "maturity"): "the category of the row: the table has a row per maturity category",

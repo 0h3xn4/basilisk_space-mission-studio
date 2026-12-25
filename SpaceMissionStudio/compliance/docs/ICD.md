@@ -148,7 +148,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 17 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 18 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -187,7 +187,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 17,
+  "schema_version": 18,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -227,6 +227,7 @@ The scenario file's `schema_version` is currently 15.
 | 15 | A spacecraft's optional `control_design`: the bandwidth `natural_frequency_hz` [Hz], the `damping_ratio` [-] and the `inertia_axis` (`largest`, `mean` or `smallest` moment of inertia) that its attitude gains `control_params` `K` and `P` were worked out from (K = 4 I w_n^2, P = 2 zeta I w_n). The run applies `K` and `P`, which a file with a design must hold; written only when set (decision GD-1) | 2.30.0 or earlier |
 | 16 | The `sim_settings.integrator` value `dp87`: the Prince-Dormand 8(7) embedded Runge-Kutta integrator (Basilisk's `svIntegratorAdaptiveRungeKutta` with 13 stages), for `simulation_mode` `orbit_only` only; with it the eclipse model and the atmosphere read the spacecraft state at mid-step (decisions LRI-1 to LRI-6) | 2.30.0 or earlier |
 | 17 | A `classical_elements` orbit's optional `element_frame`: `eme2000` (the default) or `body_equator`, elements measured from the central body's equator at the scenario epoch (its IAU pole from SPICE `pck00010`), around the Sun, Mercury, Venus, the Moon, Mars, Jupiter or Eros; written only when `body_equator` (decisions EF-1 to EF-5) | 2.30.0 or earlier |
+| 18 | The optional `sweep` section: `variables` (each a `value` of `schema.sweep.SWEEPABLE_VALUES`, its `target` spacecraft, ground station or command label, and either `values` or `start`, `stop` and `count`), `design` (`grid` or `paired`), `thread_count` and `point_limit` (400). `spacemissionstudio sweep` flies one run per point; written only when set (decisions PS-1 to PS-8) | 2.30.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 3.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1 or 2
@@ -318,7 +319,7 @@ CLI's parser. The commands are:
 
 | Group | Commands |
 |---|---|
-| Scenario and runs | `validate`, `run`, `pipeline`, `runs`, `compare`, `assumptions`, `reproduce`, `monte-carlo`, `history`, `project` |
+| Scenario and runs | `validate`, `run`, `pipeline`, `runs`, `compare`, `assumptions`, `reproduce`, `monte-carlo`, `sweep`, `history`, `project` |
 | Analyses | `lifetime`, `budget`, `link-budget`, `budgets`, `wheel-jitter`, `model-analyses`, `thermal`, `reentry`, `plan`, `spaceweather-resolve` |
 | 3D model | `model`, `check-design` |
 | Design | `generate-constellation`, `generate-phasing-formation`, `generate-roe-formation` |
@@ -336,14 +337,14 @@ status is one of these:
 | 0 | Success. |
 | 1 | An input or validation error. |
 | 2 | A required component is missing (Basilisk, or PySide6 and plotly for `gui`), or a usage error (argparse). |
-| 3 | A run or analysis fails. A Monte Carlo batch with a failed run is included. |
+| 3 | A run or analysis fails. A Monte Carlo batch with a failed run is included, and a sweep with a point that is invalid, fails or does not fly. |
 | 4 | An internal error: a fault in SpaceMissionStudio itself. Its traceback is written to the log file. |
-| 5 | The command ran and its check did not pass. `fsw-status`: an export is not current. `sil --max-error`: a residual over the limit. `reproduce`: a series differs by more than `--rtol`. `monte-carlo`: a requirement with an allowed probability is not shown met, when no run failed; also with `--summarize`, which runs nothing. `validate`: an initial state cannot be flown (`orbit.inside_body`, `orbit.escape`, `orbit.perigee_below_surface`). |
+| 5 | The command ran and its check did not pass. `fsw-status`: an export is not current. `sil --max-error`: a residual over the limit. `reproduce`: a series differs by more than `--rtol`. `monte-carlo`: a requirement with an allowed probability is not shown met, when no run failed; also with `--summarize`, which runs nothing. `sweep`: a point does not meet a requirement, when every point flew; also with `--summarize`. `validate`: an initial state cannot be flown (`orbit.inside_body`, `orbit.escape`, `orbit.perigee_below_surface`). |
 | 6 | `run` ended and wrote its files, but a finding makes its results invalid or partial (`run.reentry_stopped`, `run.reentry_after`, `run.small_body_impact`). It prints `RESULTS AFFECTED:` on standard error. |
 
 #### 5.3.3 Results (ICD-03)
 
-A run, an analysis and a Monte Carlo batch write the files below.
+A run, an analysis, a Monte Carlo batch and a sweep write the files below.
 
 | File | Written by | Section |
 |---|---|---|
@@ -360,6 +361,7 @@ A run, an analysis and a Monte Carlo batch write the files below.
 | `trace.json` | `run --out-dir`; a reproduction bundle; the app's saved runs | 5.3.3.11 |
 | Calculation report (`calculation_report.md`, `calculation_report.html`) | `run --out-dir DIR --explain`; **Reports › Exports › Calculation report...** | 5.3.3.11 |
 | `pipeline.json` | `run --out-dir`, `monte-carlo --case N --out-dir`; `pipeline --format json` prints the same record | 5.3.3.12 |
+| `sweep.json`; the sweep points table CSV | `sweep --out DIR`; `sweep --csv FILE` | 5.3.3.13 |
 
 ##### 5.3.3.1 Series CSV files
 
@@ -792,6 +794,44 @@ The owner of a module comes from its tag (decision TR-87). Recorders are
 not in the record. A number that JSON cannot hold (NaN, infinite) is
 `null`. A run without a connection graph writes no `pipeline.json`. An
 older run folder has none; nothing reads the file back yet.
+
+##### 5.3.3.13 sweep.json and the sweep points table
+
+`sweep --out DIR` keeps a sweep in `DIR/sweep.json` (`engine.sweep`,
+decision PS-5). The file is written again after each point, so a sweep
+that stops keeps its finished points. It holds no pickle and no series:
+`sweep --summarize DIR --point N` flies a point again as a plain run.
+One JSON object, its keys:
+
+| Key | Type | Unit | Meaning |
+|---|---|---|---|
+| `format`, `format_version` | string, integer | - | `spacemissionstudio-sweep`, 1. |
+| `scenario` | object | - | The scenario as flown, with its `sweep` section (ICD-01). |
+| `sweep` | object | - | The `sweep` section, every field written. |
+| `variables` | array | - | Each variable: `key` (`<value>@<target>`, or the value alone), `value`, `target`, `title`, `unit`. |
+| `requirements` | array | - | The scenario's `monte_carlo.requirements`. |
+| `outcome_units` | object | - | The unit of each outcome, by its key (as a Monte Carlo batch's). |
+| `provenance` | object | - | As `archive.provenance.json` (5.3.3.6) without the nominal run, with `sweep_started_utc`, `sweep_finished_utc`, `processes`, `thread_count_override`, `finished` and `cancelled`. |
+| `points` | array | - | One object per point, in order (table below). |
+
+A point's keys:
+
+| Key | Type | Unit | Meaning |
+|---|---|---|---|
+| `index` | integer | - | Its place in the sweep, from 0. A grid changes the last variable fastest. |
+| `values` | object | the values' | Its value of each variable, by the variable's `key`. |
+| `status` | string | - | `ok`, `invalid` (the scenario cannot take the values, or an orbit then starts inside the body, below its surface or escaping), `failed` (the run failed), `cancelled` or `pending`. |
+| `reason` | string | - | Why it is `invalid`, `failed` or `cancelled`; `""` otherwise. |
+| `outcomes` | object | `outcome_units` | Its outcomes, by key; an outcome that is not a number is left out. |
+| `requirements` | object | - | `met`, `not met` or `not evaluated`, by requirement name. A point is one run, so a requirement's `confidence` and `max_probability` do not apply. |
+| `verdict` | string | - | `yes`, `no` or `not evaluated` against every requirement; `""` without requirements or for a point that did not fly. |
+| `warnings` | array | - | The run's warnings, as text. |
+| `seconds` | number | s | How long its run took. |
+
+`sweep --csv FILE` writes the points table: `point`, each variable and
+outcome with its unit, each requirement, `status`, `meets every
+requirement` and `reason`. Numbers have 10 significant digits. Its
+provenance is `<file>.provenance.json` beside it.
 
 #### 5.3.4 CCSDS orbit data messages (ICD-04)
 

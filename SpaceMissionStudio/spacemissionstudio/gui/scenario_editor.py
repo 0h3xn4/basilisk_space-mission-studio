@@ -403,6 +403,7 @@ class ScenarioEditorWidget(QWidget):
         self._gravity = GravityConfig()
         self._fsw_exports: list = []  # FswExportRecord list, kept as loaded (see set_fsw_exports)
         self._operations = None  # schema.operations.OperationsConfig, kept as loaded (see set_operations)
+        self._sweep = None  # schema.sweep.SweepConfig, kept as loaded: no page edits it yet (schema 18)
         # The computed and overridden values (ValueMark list, Phase 5b): set by
         # a form's compute buttons and Give a reason..., kept with every edit.
         self._value_marks: list = []
@@ -855,6 +856,10 @@ class ScenarioEditorWidget(QWidget):
 
             operations_schema.rename(self._operations, "spacecraft" if kind == "spacecraft" else "ground_station",
                                      node.config.name, config.name)
+            from ..schema import sweep as sweep_schema  # a sweep variable's target follows (schema 18)
+
+            sweep_schema.rename(self._sweep, "spacecraft" if kind == "spacecraft" else "ground_station",
+                                node.config.name, config.name)
             from ..schema import links as links_schema  # a link's ends follow too (schema 12)
 
             renamed = copy.deepcopy(self.link_list.to_list())
@@ -1226,6 +1231,7 @@ class ScenarioEditorWidget(QWidget):
             scenario_id=self._scenario_id,
         )
         scenario.operations = copy.deepcopy(self._operations)
+        scenario.sweep = copy.deepcopy(self._sweep)
         # A mark goes with what it marked: a spacecraft removed, an orbit given another way.
         scenario.value_marks = [copy.copy(mark) for mark in live_value_marks(scenario, self._value_marks)]
         names = {sc.name for sc in scenario.spacecraft}
@@ -1411,6 +1417,7 @@ class ScenarioEditorWidget(QWidget):
         self._fsw_exports = list(scenario.fsw_exports)
         self._operations = copy.deepcopy(getattr(scenario, "operations", None))
         self.operations_editor.set_section(self._operations)
+        self._sweep = copy.deepcopy(getattr(scenario, "sweep", None))
         self._value_marks = [copy.copy(mark) for mark in scenario.value_marks]
         self._presets = [copy.copy(record) for record in scenario.presets]
         self._imports = [copy.copy(record) for record in scenario.imports]

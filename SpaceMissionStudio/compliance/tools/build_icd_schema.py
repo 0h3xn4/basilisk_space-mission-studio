@@ -44,7 +44,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT.parent))
 
 from spacemissionstudio import cli  # noqa: E402
-from spacemissionstudio.schema import (budgets, command, formations, model, records, scenario,  # noqa: E402
+from spacemissionstudio.schema import (budgets, command, formations, model, records, scenario, sweep,  # noqa: E402
                                        thermal)
 
 
@@ -102,7 +102,7 @@ def build_cli() -> int:
 
 
 def build() -> int:
-    classes = [c for module in (scenario, model, formations, records, thermal, budgets, command)
+    classes = [c for module in (scenario, model, formations, records, thermal, budgets, command, sweep)
                for _n, c in inspect.getmembers(module, inspect.isclass)
                if dataclasses.is_dataclass(c) and c.__module__ == module.__name__]
     lines = ["# Scenario file fields (generated)", "",

@@ -18,6 +18,7 @@ the navigation rail, or press `F1`. New to the app? Read
 | Read the plots, the events and the exports | [Read the results](read-the-results.md) |
 | Show the 3D View, Thermal or Budgets in a window of its own | [Open a view in its own window](../../USER_MANUAL.md#open-a-view-in-its-own-window) (`Ctrl+Shift+D`) |
 | Do the work without the GUI | [Use the command line](command-line.md) |
+| Fly a scenario for each value of an input, and compare the outcomes | [Sweep a value over a range](sweep.md) |
 | Change a rule or a margin of an analysis for your project | [Change a parameter](project-configuration.md) |
 | See what changed in a scenario, when, by whom and why | [The change history](change-history.md) |
 | Send all the scenarios of a folder as one file, or receive one | [Send or receive a project](project-file.md) |

@@ -45,6 +45,8 @@ _WITHOUT_FORM = {
     ("NavigationErrorConfig", "sun_step_deg"), ("NavigationErrorConfig", "sun_bound_deg"),
     ("NavigationErrorConfig", "position_step_m"), ("NavigationErrorConfig", "position_bound_m"),
     ("NavigationErrorConfig", "velocity_step_m_s"), ("NavigationErrorConfig", "velocity_bound_m_s"),
+    # The parameter sweep has no editor until part 2 of UXR-S4 (Results › Sweep); set in the file or JSON view.
+    ("SweepConfig", "point_limit"), ("SweepConfig", "variables"),
 }
 
 

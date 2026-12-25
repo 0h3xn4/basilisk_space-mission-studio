@@ -17,6 +17,24 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-25: schema version 18, the parameter sweep (UXR-S4, decision PS-1)
+
+**No number changes for an existing scenario.** Schema version 18 adds
+the optional `sweep` section and the command `spacemissionstudio sweep`,
+which flies one run per point of the section. A scenario without the
+section saves and runs as before.
+
+- The templates change only on their `schema_version` line, and
+  `tests/data/scenario_hashes.json` is recorded again, as at every
+  schema step. The golden files of templates 01 to 50 are byte for
+  byte the same.
+- A sweep point is a plain run of the scenario with its values written
+  in. Its outcomes are those of a Monte Carlo run of the same scenario.
+  `tests/test_sweep.py` checks that a point flown again gives the
+  outcomes the sweep kept.
+- Checked with `tests/test_sweep.py`, `tests/test_scenario_hashes.py`
+  and the full suite.
+
 ## 2026-12-20: schema version 17, orbit elements on the central body's equator (audit SIM-07, decision EF-1)
 
 **No number changes for an existing scenario.** Schema version 17 adds
@@ -742,7 +760,7 @@ result. A run that re-entered at t = 0 is such a run. The figure is now
   the regression baseline (`tests/test_golden_outputs.py`) are unchanged.
 - Checked by `tests/gui/test_run_state.py::test_the_run_length_is_never_missing_and_says_when_a_run_stopped_early`.
 
-## 2026-12-07: NASA MSFC's December 2026 prediction (SRelD K-55, decision SW-1)
+## 2026-12-07: NASA MSFC's December 2026 prediction (SRelD K-55, decision PS-1)
 
 **Drag after CelesTrak's daily forecast changes: lifetimes most, runs
 in 2030 slightly. Template 45's description and its two scenario hashes
