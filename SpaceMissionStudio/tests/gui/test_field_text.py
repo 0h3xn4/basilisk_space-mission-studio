@@ -29,6 +29,7 @@ import typing
 from pathlib import Path
 
 import pytest
+from controls import press_ok  # OK through its button (audit CQ-10)
 
 pytestmark = pytest.mark.requires_gui
 
@@ -215,7 +216,7 @@ def test_a_generator_dialog_names_its_own_fields(qtbot):
     qtbot.addWidget(dialog)
     dialog.total_satellites.setValue(5)
     dialog.num_planes.setValue(2)
-    dialog._on_accept()
+    press_ok(dialog)
     text = dialog_error_text(dialog)
     assert "Total satellites" in text and "Number of planes" in text
     assert "total_satellites" not in text and "num_planes" not in text

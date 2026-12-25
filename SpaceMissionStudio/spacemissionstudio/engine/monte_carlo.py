@@ -1934,7 +1934,7 @@ def data_file_refusal(batch_files: dict, files_now: dict, archive_dir, case: int
             "or roll back the download in Reference data), or run the batch again.")
 
 
-def prepare_case(scenario: Scenario, archive_dir: str | Path, case: int):
+def prepare_case(scenario: Scenario, archive_dir: str | Path, case: int, debug=None):
     """(an initialized ``SimulationService`` of ``case``, the record of the
     case): the run the batch's creation function builds (:func:`_create_sim`),
     each entry of ``run<case>.json`` applied in the file's order with the
@@ -1945,7 +1945,10 @@ def prepare_case(scenario: Scenario, archive_dir: str | Path, case: int):
     with :func:`mark_case`. Refused as :func:`case_parameters` says, and
     when the service, once built, does not use the data files the case used
     in the batch (:func:`data_file_refusal`, decision MC-19). A summary
-    without that record (a batch made before it was kept) is not checked."""
+    without that record (a batch made before it was kept) is not checked.
+    ``debug``, an ``engine.run_control.DebugSession``: the case runs as a
+    debug run, step and inspect (slice TR-R5-20), its parts added at the
+    start-up as in any run (``SimulationService.debug``)."""
     params, record = case_parameters(scenario, archive_dir, case)
     sim = _create_sim(scenario)
     batch_files = monte_carlo_results.case_data_files(archive_dir, case)
@@ -1957,6 +1960,7 @@ def prepare_case(scenario: Scenario, archive_dir: str | Path, case: int):
     for name, value in params.items():
         SimulationExecutor.applyModification(sim, name, value)
     service = sim._spacemissionstudio_service
+    service.debug = debug
     service.initialize()
     return service, record
 

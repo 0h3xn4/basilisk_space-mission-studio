@@ -46,6 +46,11 @@ It can move the estimate of the Sun direction (template 14).
 [F10.7](#f), it sets the density of the upper atmosphere, and thus the
 [drag](#d) on a low satellite.
 
+**AP8, AE8:** NASA's maps of the trapped protons (AP8) and electrons (AE8)
+in the [Van Allen belts](#v). Each has a version for the solar minimum
+and one for the solar maximum
+([Trapped radiation belts](models/trapped-radiation.md)).
+
 **Assumptions:** the page **Scenario › Assumptions**. It lists each
 [parameter](#p) with its value, unit, source and rationale.
 `spacemissionstudio assumptions` shows the same list. A
@@ -219,6 +224,9 @@ wing, that bends and swings when the spacecraft turns. Its first mode is
 its lowest bending frequency. Its damping ratio tells how quickly the
 swing stops.
 
+**Fluence:** the number of particles that go through each square
+centimetre in a given time. It is the flux multiplied by the time.
+
 **FSW (flight software):** the software on the spacecraft. In
 SpaceMissionStudio it is the attitude software: navigation, guidance and
 control, made from Basilisk's own modules.
@@ -339,6 +347,10 @@ closes and data can go through. Below 0 dB, it cannot. A project can
 require more (`link.required_margin_db`,
 [RF link, data handling and power](models/link-data-and-power.md)).
 
+**L-shell (L):** the magnetic shell of a position. In a simple dipole
+field, it is the distance, in Earth radii, at which the field line
+crosses the magnetic equator. The [Van Allen belts](#v) are given by it.
+
 **LTAN (local time of the ascending node):** the local solar time when
 a satellite crosses the equator to the north, for example 10:30. It is
 used for a [Sun-synchronous orbit](#s). It sets the light
@@ -366,7 +378,7 @@ describes it by the optical properties of its outer layer and by its
 [effective emittance](#e).
 
 **Model analyses:** what a run calculates on the 3D model of the
-spacecraft (**Results › Model Analyses**,
+spacecraft (**Spacecraft model › Results** and the areas of their subjects,
 `spacemissionstudio model-analyses`). They are disturbance torques,
 sensor blinding, antenna obstruction, array shading, atomic oxygen
 exposure and brightness.
@@ -591,6 +603,10 @@ program against the simulated spacecraft, step by step. The simulation
 sends it the sensor values. The commands of the flight software fly the
 simulated spacecraft.
 
+**South Atlantic Anomaly:** the region over South America and the South
+Atlantic where the magnetic field is weak. The inner
+[Van Allen belt](#v) comes down to low orbits there.
+
 **Space weather:** solar activity ([F10.7](#f)) and geomagnetic activity
 ([Ap](#a)) over time. SpaceMissionStudio uses only real data: measured
 values, CelesTrak's 45-day forecast, and NASA [MSFC](#m)'s prediction
@@ -683,6 +699,11 @@ otherwise.
 
 Runs and records list the marks. See
 [Computed and overridden values](models/value-marks.md).
+
+**Van Allen belts:** the two regions around the Earth where the magnetic
+field holds protons and electrons. **Orbit › Radiation belts** gives
+their flux along a run
+([Trapped radiation belts](models/trapped-radiation.md)).
 
 **View factor:** the part of the radiation from one surface that gets to
 another surface. The thermal model uses the closed-form view factor from

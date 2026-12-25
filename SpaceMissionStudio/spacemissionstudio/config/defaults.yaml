@@ -278,15 +278,25 @@ parameters:
 
   # -- dynamics --------------------------------------------------------------
 
-  # The relative error tolerance of the adaptive integrators (rkf45, rkf78).
+  # The relative error tolerance of the rkf78 integrator (rkf45 and dp87 have their own).
   # Source: SpaceMissionStudio's own choice (audit E3). Basilisk's 1e-4 let a 300 s step pass unrefined: a one-day two-body run was 384 m off Kepler's solution; at 1e-10 it is 11 m. Steps of 30 s or less are unaffected.
   # Limits: 1e-14 to 0.001 [-]
   # dynamics.integrator_relative_tolerance: 1e-10  # [-]
 
-  # The absolute error tolerance of the adaptive integrators, one value for every state.
+  # The absolute error tolerance of the rkf78 integrator, one value for every state.
   # Source: Basilisk's default.
   # Limits: 1e-14 to 0.01 [m, m/s, rad]
   # dynamics.integrator_absolute_tolerance: 1e-08  # [m, m/s, rad]
+
+  # The relative error tolerance of the rkf45 integrator.
+  # Source: SpaceMissionStudio's measurement (decision RKT-1, 2026-12-25). Ten days of a 700 km Sun-synchronous orbit with degree-8 gravity, drag, SRP, the Sun and the Moon, against dp87 at a 10 s step: at 1e-10, the rkf78 value, rkf45 was 286 m off at a 30 s step and 305 m at 60 s; at 1e-12, 2.5 m and 1.5 m. At 10 s both were 1.2 m off.
+  # Limits: 1e-14 to 0.001 [-]
+  # dynamics.rkf45_relative_tolerance: 1e-12  # [-]
+
+  # The absolute error tolerance of the rkf45 integrator, one value for every state.
+  # Source: Basilisk's default.
+  # Limits: 1e-14 to 0.01 [m, m/s, rad]
+  # dynamics.rkf45_absolute_tolerance: 1e-08  # [m, m/s, rad]
 
   # The relative error tolerance of the Prince-Dormand 8(7) integrator (dp87).
   # Source: SpaceMissionStudio's measurement (decision LRI-3, 2026-12-19). Ten days of two-body flight at 7000 km with a 600 s dynamics step, against Kepler's solution: 24 m off at 1e-10, 0.40 m at 1e-12, for about 1.5 times the work.

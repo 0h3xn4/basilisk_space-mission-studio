@@ -153,10 +153,11 @@ def test_bring_back_is_secondary_while_run_is_the_accent(window, qtbot):
     assert window.open_path(_T01)
     window.show()
     qtbot.waitExposed(window)
-    window.breakouts.detach("budgets")
+    window.breakouts.detach("3d_view")  # Results › 3D View (Budgets, the view this used, went with X-1)
     try:
-        placeholder = window.breakouts.placeholder("budgets")
-        window.shell.show_area("budgets")
+        placeholder = window.breakouts.placeholder("3d_view")
+        window.shell.show_area("results")
+        window.results_views.setCurrentWidget(placeholder)
         _settle(qtbot)
         assert placeholder.isVisible() and not _is_accent(placeholder.button)
         assert _accent_buttons(window) == [window.top_bar.run_button]
@@ -201,14 +202,14 @@ def test_every_area_shows_its_title_in_a_header_of_one_height(window, qtbot, ope
         assert page.title_bar.isVisible(), area.id
         assert page.title_label.isVisible() and page.title_label.text() == area.name  # "Communications" for "Comms", "Attitude and pointing"
         seen[area.id] = page.title_bar.height()
-    assert set(seen) == {"home", "scenario", "run", "results", "budgets", "timeline", "reports", "thermal", "software",
+    assert set(seen) == {"home", "scenario", "run", "results", "timeline", "reports", "thermal", "software",
                          "model", "orbit", "attitude", "power", "comms", "settings"}
     assert set(seen.values()) == {AREA_HEADER_HEIGHT}
 
 
 @pytest.mark.parametrize("inspector", [False, True], ids=["no inspector", "inspector"])
 def test_the_tab_rows_sit_at_one_height_in_every_area(window, qtbot, inspector):
-    """At 1280 x 720 the tab rows of Run, Results, Budgets and Reports start
+    """At 1280 x 720 the tab rows of Run, Results and Reports start
     at the same height of the window, the Inspector shown or not."""
     from PySide6.QtCore import QPoint
 
@@ -217,7 +218,7 @@ def test_the_tab_rows_sit_at_one_height_in_every_area(window, qtbot, inspector):
     qtbot.waitExposed(window)
     tops = {}
     for area_id, tabs in (("run", window.run_views), ("results", window.results_views),
-                          ("budgets", window.budgets_views), ("reports", window.reports_views)):
+                          ("reports", window.reports_views)):
         window.shell.show_area(area_id)
         window.side_dock.setVisible(inspector)
         _settle(qtbot)

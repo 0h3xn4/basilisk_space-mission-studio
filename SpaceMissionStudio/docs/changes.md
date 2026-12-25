@@ -17,9 +17,9 @@ case; and how it was checked.
 
 Newest first.
 
-## 2026-12-20: schema version 17, orbit elements on the central body's equator (audit SIM-07, decision EF-1)
+## 2026-12-25: schema version 18, orbit elements on the central body's equator (audit SIM-07, decision EF-1)
 
-**No number changes for an existing scenario.** Schema version 17 adds
+**No number changes for an existing scenario.** Schema version 18 adds
 `orbit.element_frame` ("eme2000", the default and what every older file
 means, or "body_equator"). Only an orbit that sets "body_equator" is
 placed and reported differently: its elements are referred to the
@@ -36,6 +36,24 @@ central body's equator at the epoch.
 - Checked with `tests/test_body_frames.py`,
   `tests/gui/test_orbit_ic_widget.py`, `tests/test_scenario_hashes.py`
   and the full suite.
+
+## 2026-12-25: rkf45 takes its own tolerance, 1e-12 (decision RKT-1)
+
+**rkf45 runs move slightly; no template uses rkf45, so no example result
+and no golden output moves.** rkf45 shared rkf78's relative tolerance of
+1e-10. It now has its own parameter, `dynamics.rkf45_relative_tolerance`,
+at 1e-12. Burki agreed on 2026-12-25.
+
+- **Values.** The test orbit is a 700 km Sun-synchronous orbit with
+  degree-8 gravity, drag, SRP, the Sun and the Moon. Largest position
+  difference in ten days from dp87 at 10 s: at a 30 s step 286 m before,
+  2.5 m after; at 60 s 305 m before, 1.5 m after; at 10 s 1.2 m both.
+- **Cost.** A run takes about 1.3 times as long at 30 s and 60 s, and
+  1.07 times at 10 s.
+- **Two-body.** One day at 7000 km: 6 cm off Kepler's solution at 60 s,
+  against 3.8 m before.
+- **Checked by** `tests/test_prince_dormand.py`: rkf45 at 60 s is within
+  1 m of the reference over two days (0.05 m; 13.0 m before).
 
 ## 2026-12-20: rkf45 takes the eclipse and the air density at mid-step (decision MSE-4)
 

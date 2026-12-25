@@ -502,7 +502,8 @@ def test_every_export_reads_whole_without_hover(window, qtbot, inspector):
 
 def _budgets_window(window, tmp_path):
     """The window with the budgets fixture open (template 22 with the design
-    note's section: OBC, camera and a harness), on the Budgets area."""
+    note's section: OBC, camera and a harness), on Power › Power budget
+    (the Budgets area's Power page until slice X-1). Returns that page."""
     import json
     import sys
 
@@ -512,8 +513,9 @@ def _budgets_window(window, tmp_path):
     path = tmp_path / "budgets.json"
     path.write_text(json.dumps(fx.scenario_data()), encoding="utf-8")
     assert window.open_path(path)
-    window.shell.show_area("budgets")
-    return window.budgets_views
+    window.shell.show_area("power")
+    window.power_workspace.show_budget()
+    return window.power_workspace.budget_page
 
 
 def _heading_cut(view) -> list[str]:
@@ -528,19 +530,19 @@ def _heading_cut(view) -> list[str]:
 @pytest.mark.parametrize("inspector", (False, True))
 def test_the_budgets_grids_fit_their_width(window, qtbot, tmp_path, inspector):
     """At 1280 x 720 without the Inspector, no grid of Spacecraft model ›
-    Equipment list and no table of Budgets › Power scrolls sideways, and no heading is cut:
+    Equipment list and no table of Power › Power budget scrolls sideways, and no heading is cut:
     the columns fit each grid's width, the three lower grids are tabs at
     the full width, and long headings are two lines. With the Inspector
     open no heading is cut either and the page itself never scrolls
     sideways; a grid whose headings alone are wider than its share can
-    scroll inside itself (Budgets › Power's tables beside the Inspector:
+    scroll inside itself (Power › Power budget's tables beside the Inspector:
     ``test_the_power_items_fit_beside_the_inspector``)."""
     from PySide6.QtWidgets import QScrollArea
 
     from spacemissionstudio.gui.budgets_area import EditableTable
     from spacemissionstudio.gui.data_table import DataTable
 
-    views = _budgets_window(window, tmp_path)
+    power = _budgets_window(window, tmp_path)
     _inspector(window, qtbot, inspector)
     page = window.model_workspace.equipment_page  # Spacecraft model › Equipment list since slice M-1
     window.show_view(window.model_workspace.equipment_list_page)
@@ -559,38 +561,43 @@ def test_the_budgets_grids_fit_their_width(window, qtbot, tmp_path, inspector):
         assert _heading_cut(grid.view) == [], grid.title_label.text()
         if not inspector:
             assert grid.view.horizontalScrollBar().maximum() == 0, grid.title_label.text()
-    window.show_view(views.power_page)  # in another area than the equipment list since slice M-1
-    _settle(qtbot, views.power_page.totals_table.view)
-    tables = [table for table in views.power_page.findChildren(DataTable) if table.view.isVisible()]
+    window.show_view(power)  # in another area than the equipment list since slice M-1
+    _settle(qtbot, power.totals_table.view)
+    tables = [table for table in power.findChildren(DataTable) if table.view.isVisible()]
     assert tables
     for table in tables:
         assert _heading_cut(table.view) == [], table.view.accessibleName()
         if not inspector:
             assert table.view.horizontalScrollBar().maximum() == 0, table.view.accessibleName()
-    pages = [area for area in views.findChildren(QScrollArea) if area.isVisible()]  # the page, not a table
+    pages = [area for area in power.findChildren(QScrollArea) if area.isVisible()]  # the page, not a table
     assert pages and all(area.horizontalScrollBar().maximum() == 0 for area in pages)
     window._mark_clean()
 
 
-def test_the_power_items_fit_beside_the_inspector(window, qtbot, tmp_path):
-    """At 1280 x 720 with the Inspector open, Budgets › Power's table of
+@pytest.mark.parametrize("inspector", (False, True))
+def test_the_power_items_fit_beside_the_inspector(window, qtbot, tmp_path, inspector):
+    """At 1280 x 720 with the Inspector open, Power › Power budget's table of
     the items (twelve columns) scrolled sideways inside itself: its
     headings alone were wider than the page. Its long headings are now two
-    lines, the name above the unit, and no table of the page scrolls
-    sideways; no heading is cut and no number is elided."""
+    lines, the name above the unit. No heading is cut and no number is
+    elided.
+
+    Without the Inspector no table of the page scrolls sideways. With it,
+    the table of the items may: since slice X-1 the page is in the Power
+    area, beside its list of pages, and its twelve columns need more
+    than the room that is left (decision X1-6)."""
     from spacemissionstudio.gui.data_table import DataTable
 
-    views = _budgets_window(window, tmp_path)
-    _inspector(window, qtbot, True)
-    page = views.power_page
-    views.setCurrentWidget(page)
+    page = _budgets_window(window, tmp_path)
+    _inspector(window, qtbot, inspector)
     _settle(qtbot, page.items_table.view)
     assert page.items_table.row_count() and page.items_table.column_count() == 12
     tables = [table for table in page.findChildren(DataTable) if table.view.isVisible()]
     assert page.items_table in tables
     for table in tables:
         name = table.view.accessibleName()
-        qtbot.waitUntil(lambda t=table: t.view.horizontalScrollBar().maximum() == 0, timeout=3000)
+        if not inspector or table is not page.items_table:
+            qtbot.waitUntil(lambda t=table: t.view.horizontalScrollBar().maximum() == 0, timeout=3000)
         assert _heading_cut(table.view) == [], name
         numbers = sorted(table.model.numeric)
         assert [(r, c) for r in range(table.row_count()) for c in numbers if table.cell_elided(r, c)] == [], name

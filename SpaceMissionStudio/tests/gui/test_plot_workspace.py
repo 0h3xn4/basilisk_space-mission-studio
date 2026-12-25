@@ -221,12 +221,12 @@ def test_a_click_selects_the_plot_that_saves(widget, monkeypatch):
 
     widget.set_result(_result())
     _tick(widget, "sat-1.velocity_N")
-    widget._on_page_title(plot_page.FOCUS_MESSAGE + "0|1")
+    widget.web_view.titleChanged.emit(plot_page.FOCUS_MESSAGE + "0|1")
     assert widget.current_series_name() == "sat-1.position_N"
     offered = {}
     monkeypatch.setattr(QFileDialog, "getSaveFileName",
                         staticmethod(lambda *a, **k: offered.setdefault("name", a[2]) and ("", "")))
-    widget._on_save_plot_png()
+    widget.save_png_button.trigger()
     assert offered["name"] == "sat-1.position_N.png"
 
 
@@ -299,9 +299,9 @@ def test_the_readout_follows_the_cursor_and_the_pointer(widget):
     assert float(y[1].replace(",", "")) == pytest.approx(_RADIUS * math.cos(math.radians(97.6)), rel=1e-3)
     assert y[2] == "m"
     assert ("Mode", "0", "-") in rows
-    widget._on_page_title(plot_page.HOVER_MESSAGE + f"1@{1.5 * _PERIOD / 3600.0}|1")  # [h]
+    widget.web_view.titleChanged.emit(plot_page.HOVER_MESSAGE + f"1@{1.5 * _PERIOD / 3600.0}|1")  # [h]
     assert widget.readout.time_label.text().endswith("(pointer)") and ("Mode", "1", "-") in widget.readout.rows()
-    widget._on_page_title(plot_page.HOVER_MESSAGE + "1@|2")  # the pointer left
+    widget.web_view.titleChanged.emit(plot_page.HOVER_MESSAGE + "1@|2")  # the pointer left
     assert widget.readout.time_label.text().endswith("(cursor)")
 
 

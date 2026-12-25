@@ -2748,9 +2748,14 @@ class SpacecraftEditorDialog(QDialog):
             comms_pointing = None if self._orbit_only else self._comms_pointing_to_dataclass()
         except ValueError:
             comms_pointing = None
+        try:  # the Joints tab takes a hinge line from one (slice S13)
+            arrays = [] if self._orbit_only else self.solar_array_table.to_list()
+        except ValueError:
+            arrays = []
         return SimpleNamespace(sensors=[] if self._orbit_only else self.sensor_list.to_list(),
                                actuators=[] if self._orbit_only else self.actuator_list.to_list(),
-                               rf_link=self._rf_link_to_dataclass(), comms_pointing=comms_pointing)
+                               rf_link=self._rf_link_to_dataclass(), comms_pointing=comms_pointing,
+                               solar_arrays=arrays)
 
     def _on_open_model_editor(self) -> None:
         """The 3D model editor, as a window of its own (not modal: OK applies

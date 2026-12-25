@@ -61,6 +61,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from .monte_carlo_results import percentile_title, shown_percentiles  # noqa: F401 -- defined there (audit CQ-04), used here
+
 SENSITIVITY_CHOICE = "monte_carlo.sensitivity_measure"
 PERCENTILE_CHOICE = "monte_carlo.percentile_method"
 PERCENTILES = "monte_carlo.percentiles"
@@ -97,11 +99,6 @@ def number_text(value: float | None) -> str:
     """A table cell (the Monte Carlo view, the command line, the batch
     report): 6 significant figures; :data:`NO_VALUE` for no value."""
     return NO_VALUE if value is None or not np.isfinite(value) else f"{value:.6g}"
-
-
-def percentile_title(percentile: float) -> str:
-    """A percentile's column heading: "P5" for the 5th."""
-    return f"P{percentile:g}"
 
 
 def choices(scenario=None) -> dict:
@@ -199,11 +196,6 @@ class OutcomeStatistics:
     percentiles: tuple[float, ...]
     values: tuple[float | None, ...]
     maximum: float | None
-
-
-def shown_percentiles(percentiles) -> tuple[float, ...]:
-    """The percentiles [%] to show: each once, in ascending order."""
-    return tuple(sorted({float(p) for p in percentiles}))
 
 
 def outcome_statistics(column: Column, percentiles, method: str = "linear") -> OutcomeStatistics:

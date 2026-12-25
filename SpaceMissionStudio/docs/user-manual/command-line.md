@@ -45,7 +45,7 @@ reason.
 
 ```console
 $ spacemissionstudio validate spacemissionstudio/scenarios/templates/22_starter_first_leo_satellite.json
-OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 17, epoch 2030-01-01T08:30:00
+OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 18, epoch 2030-01-01T08:30:00
 ```
 
 The options of `run`:
@@ -127,7 +127,7 @@ run records them (`scenario_file_migrations`):
 
 ```console
 $ spacemissionstudio validate old.json
-OK: 'old' -- 1 spacecraft, schema version 17, epoch 2030-01-01T00:00:00
+OK: 'old' -- 1 spacecraft, schema version 18, epoch 2030-01-01T00:00:00
 MIGRATED: schema 1 -> 2: space_weather.source 'celestrak' -> 'synthetic'
 MIGRATED: schema 2 -> 3: space_weather.source 'synthetic' -> 'bundled'
 ```
@@ -219,6 +219,7 @@ the app and shows the same report
 | `budget scenario.json --launch-delays --out sweep.json` | Writes each launch date's budget as JSON, with its provenance. `--altitudes` writes the altitude trade in the same way |
 | `budgets scenario.json` | The static power budget of the `budgets` section of a spacecraft, for each system mode, without a run. Options: `--spacecraft`, `--csv`, `--explain`, `--pointing` (the pointing error budget), `--run N` and `--store` (with `--pointing`: the errors measured from saved run N). See [Equipment list and power budget](budgets.md) |
 | `wheel-jitter scenario.json` | The pointing jitter that the imbalance of each reaction wheel gives, without a run: its speed, imbalance, torque and swing about each body axis. Options: `--spacecraft`, `--run` (also measure it in a short Basilisk run), `--speed WHEEL=RPM` and `--spectrum FILE.csv` (with `--run`). See [Wheel imbalance jitter](../models/wheel-jitter.md) |
+| `radiation-belts scenario.json` | The flux and the fluence of the trapped protons and electrons along a run, for each energy (NASA AP8 and AE8). It runs the scenario first, or reads a saved run. Options: `--spacecraft`, `--run N` and `--store` (saved run N), `--solar worst\|minimum\|maximum`, `--field map\|date`, `--out FILE.json`. In the app: **Orbit › Radiation belts**. See [Trapped radiation belts](../models/trapped-radiation.md) |
 | `link-budget scenario.json` | The Eb/N0 budget of the downlink at the longest range of a pass. Options: `--spacecraft`, `--station`, `--range-km`, `--elevation-deg` (for the default range), `--pointing-deg`, `--explain`, `--out`. In the app: **Tools › Link budget at a geometry...** |
 | `check-design scenario.json` | The design checks of a 3D model, without a run: field-of-view obstruction, thruster authority and plumes, mass budget, launcher envelope. Options: `--spacecraft`, `--samples` (rays per cone), `--explain`, `--out` (the record), `--tables DIR` (the CSV tables). See [Analyses built on the 3D model](model-analyses.md) |
 | `model-analyses scenario.json` | Runs the scenario and reports its model analyses: disturbance torques with the wheel and magnetorquer sizing, blinding, antenna obstruction, array shading, exposure and brightness. Options: `--spacecraft`, `--out`, `--tables DIR`, `--wheel-margin PERCENT` (the margin on the cyclic momentum in the wheel sizing, default 0) |
@@ -309,6 +310,7 @@ the facets that drag and solar pressure act on.
 | `model scenario.json --apply` | Writes those values into the scenario file |
 | `model scenario.json --spacecraft sat-1 --export-obj sat.obj` | Writes the model as a Wavefront `.obj` (and `.mtl`): body frame, metres, +z up |
 | `model scenario.json --spacecraft sat-1 --export-gltf sat.glb` | Writes the model as glTF 2.0 (`.glb`, or `.gltf` with its buffer inside): metres, the body's +z as glTF's +y |
+| `model scenario.json --spacecraft sat-1 --export-stk-gltf sat.glb` | Writes the same glTF for Ansys STK: each joint as an articulation (`AGI_articulations`), each mounted item as an attach point, and solar array joints as solar panel groups (`AGI_stk_metadata`) |
 | `idm-info model.idm` | Lists the elements, configurations and approximations of an IDM-CIC model, and the devices, system modes, solar array panels and properties that it finds. It writes nothing. Options: `--configuration`, `--body-element` |
 | `idm-import model.idm scenario.json --spacecraft sat-1` | Makes or updates the 3D model of the spacecraft from an IDM-CIC model. See [Import a spacecraft from IDM-CIC](idm-cic.md) for its options |
 
@@ -377,6 +379,7 @@ See [Flight software and SIL](flight-software-and-sil.md).
 | `earth-orientation` | Shows the Earth orientation files. `--fetch` downloads new files, `--import` installs them from disk, `--rollback` cancels the last change |
 | `small-bodies` | Shows the files of the asteroid Eros (ephemeris and shape). `--fetch` downloads them. `--import FILE` installs the ephemeris kernel `eros_1900_2100.bsp` from disk. See [Small bodies](small-body-navigation.md) |
 | `gaseous-attenuation` | Shows the ITU-R P.676-13 data file (Part 1) that `link.atmospheric_loss` reads. `--fetch` downloads it. `--import FILE` installs the ITU file `R11010000020001TXTM.txt` from disk |
+| `radiation-maps` | Shows the trapped radiation maps: the proton maps of the app, and the electron maps that `radiation-belts` can also use. `--fetch` shows the source and the licence of the electron maps, asks, and downloads them. `--accept-licence` accepts the licence without the question, for a script. `--import FILE FILE` installs `ae8min.asc` and `ae8max.asc` from disk |
 | `spaceweather-download [--dataset SW-All]` | Downloads the CelesTrak space-weather file (needs internet; to run the command is the consent), as **Download...** in the **Reference data** window does. `--dataset SW-Last5Years` gets the smaller file |
 
 See [Reference data](reference-data.md).

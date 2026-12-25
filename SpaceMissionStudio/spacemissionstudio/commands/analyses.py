@@ -16,7 +16,8 @@
 #
 #
 
-"""The analysis commands: ``reentry``, ``lifetime``, ``budget`` (propellant), ``link-budget``.
+"""The analysis commands: ``reentry``, ``lifetime``, ``budget`` (propellant), ``link-budget``,
+``control-margins``, ``radiation-belts``.
 
 Moved from ``cli.py``, which imports every command from here (audit CQ-08).
 """
@@ -26,7 +27,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from .support import _load_hashed, _print_run_warnings, _write_record
+from .support import _load_hashed, _print_run_warnings, _print_table, _saved_runs, _write_record
 
 
 def cmd_reentry(args: argparse.Namespace) -> int:
@@ -330,4 +331,70 @@ def cmd_control_margins(args: argparse.Namespace) -> int:
         from ..analyses import control_margins as margins
 
         return _write_record(args, margins.record(result, scenario), file_record)
+    return 0
+
+
+def _result_for_belts(args: argparse.Namespace, scenario):
+    """The run to use: saved run ``--run``, else the scenario run now; or
+    the exit status, the reason printed."""
+    if args.run is not None:
+        from ..engine import run_store
+
+        root, saved = _saved_runs(args.store)
+        entry = next((entry for entry in saved if entry.number == args.run), None)
+        if entry is None:
+            print(f"ERROR: no saved run {args.run} in {root} ('spacemissionstudio runs' lists them)", file=sys.stderr)
+            return 1
+        try:
+            return run_store.load_result(root, entry)
+        except run_store.RunStoreError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
+    try:
+        from .. import api
+    except ImportError as exc:  # pragma: no cover - depends on the install
+        print(f"ERROR: Basilisk is not installed/built ({exc}) -- see SpaceMissionStudio/README.md", file=sys.stderr)
+        return 2
+    print(f"Running {scenario.name!r}...")
+    try:
+        result = api.run(scenario)
+    except Exception as exc:  # noqa: BLE001 -- report ANY run failure with a specific message
+        print(f"ERROR: run failed: {exc}", file=sys.stderr)
+        return 3
+    _print_run_warnings(result.warnings, False)
+    return result
+
+
+def cmd_radiation_belts(args: argparse.Namespace) -> int:
+    """The trapped protons and electrons along a spacecraft's orbit
+    (analyses.trapped_radiation): per energy the mean and the peak flux,
+    the share of the time with flux, and the fluence of the run and of a
+    year. Runs the scenario, or reads saved run ``--run``."""
+    loaded = _load_hashed(args.scenario)
+    if isinstance(loaded, int):
+        return loaded
+    scenario, file_record = loaded
+    from ..analyses import trapped_radiation as belts
+    from ..engine.radiation_belts import RadiationDataError
+
+    name = args.spacecraft or scenario.spacecraft[0].name
+    if scenario.gravity.central_body != "earth":  # before a run that would be for nothing
+        print("ERROR: the radiation belt maps are of the Earth only", file=sys.stderr)
+        return 1
+    result = _result_for_belts(args, scenario)
+    if isinstance(result, int):
+        return result
+    try:
+        found = belts.trapped_radiation(result, scenario, name, solar=args.solar, field_choice=args.field)
+    except (belts.TrappedRadiationError, RadiationDataError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    print(f"{name}: trapped radiation, mean altitude {found.mean_altitude_km:.0f} km")
+    for belt in found.belts.values():
+        print(f"{belt.particle}s ({belt.label}, {belt.field_name}):")
+        _print_table(belts.SPECTRUM_HEADERS, belts.spectrum_rows(belt), left=0)
+    for note in found.notes:
+        print(f"NOTE: {note}")
+    if args.out is not None:
+        return _write_record(args, belts.record(found, scenario, result), file_record)
     return 0
