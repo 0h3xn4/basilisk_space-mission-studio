@@ -402,6 +402,7 @@ class ScenarioEditorWidget(QWidget):
         source of truth for those three dataclasses."""
         self._gravity = GravityConfig()
         self._fsw_exports: list = []  # FswExportRecord list, kept as loaded (see set_fsw_exports)
+        self._firmware = None  # the firmware section (schema 17), kept as loaded (see set_firmware)
         self._operations = None  # schema.operations.OperationsConfig, kept as loaded (see set_operations)
         # The computed and overridden values (ValueMark list, Phase 5b): set by
         # a form's compute buttons and Give a reason..., kept with every edit.
@@ -1234,6 +1235,7 @@ class ScenarioEditorWidget(QWidget):
             scenario_id=self._scenario_id,
         )
         scenario.operations = copy.deepcopy(self._operations)
+        scenario.firmware = copy.deepcopy(self._firmware)
         # A mark goes with what it marked: a spacecraft removed, an orbit given another way.
         scenario.value_marks = [copy.copy(mark) for mark in live_value_marks(scenario, self._value_marks)]
         names = {sc.name for sc in scenario.spacecraft}
@@ -1256,6 +1258,17 @@ class ScenarioEditorWidget(QWidget):
         tab); they have no widget here but must survive every edit."""
         self._fsw_exports = list(records)
         self.changed.emit()
+
+    def set_firmware(self, section) -> None:
+        """Replaces the firmware section (Software › Firmware: the New
+        Firmware Test wizard); it has no form here but must survive every
+        edit (it was dropped on the first edit before, FIL-09)."""
+        self._firmware = copy.deepcopy(section)
+        self.changed.emit()
+
+    def firmware(self):
+        """The firmware section as edited (a copy; None when the scenario has none)."""
+        return copy.deepcopy(self._firmware)
 
     def set_operations(self, section) -> None:
         """Replaces the operations planner's section (Run › Plan: a lock, an
@@ -1419,6 +1432,7 @@ class ScenarioEditorWidget(QWidget):
         self._fsw_exports = list(scenario.fsw_exports)
         self._operations = copy.deepcopy(getattr(scenario, "operations", None))
         self.operations_editor.set_section(self._operations)
+        self._firmware = copy.deepcopy(getattr(scenario, "firmware", None))
         self._value_marks = [copy.copy(mark) for mark in scenario.value_marks]
         self._presets = [copy.copy(record) for record in scenario.presets]
         self._imports = [copy.copy(record) for record in scenario.imports]

@@ -478,6 +478,9 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.software_workspace = SoftwareWorkspace(self.flight_software_widget)
         self.software_workspace.sil_runs_page.setup_requested.connect(self._prepare_sil_run)
         self.firmware_page = self.software_workspace.firmware_page  # Software › Firmware (slice FIL-09)
+        # The scenario file as it is when the page looks (a weak reference: see the editor's provider).
+        owner = weakref.ref(self)
+        self.firmware_page.set_path_provider(lambda: owner()._current_path if owner() else None)
         # The Spacecraft model area (workspaces review slice M-2): the 3D model editor as pages. The spacecraft
         # list still owns the editors; Tools › 3D Model... still opens one in a window of its own.
         self.model_workspace = ModelWorkspace()
@@ -2579,7 +2582,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             scenario, self._current_path.parent if self._current_path else None)
         self.flight_software_widget.set_base_dir(self._current_path.parent if self._current_path else None)
         self.flight_software_widget.set_scenario(scenario)
-        self.software_workspace.firmware_page.set_scenario(scenario, self._current_path)
+        self.software_workspace.firmware_page.set_scenario(scenario, None)
         # Thermal › Overview's table, Model's spacecraft and the workflow strip (thermal coherence S2).
         self.thermal_workspace.set_scenario(scenario, problems=scenario is None and self._scenario_open)
         self._thermal_strip_later()

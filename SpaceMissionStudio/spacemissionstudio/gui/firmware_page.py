@@ -14,7 +14,7 @@
 #
 #
 #
-"""Software › Firmware (slice FIL-09, decisions FT-1 to FT-8): the
+"""Software › Firmware (slice FIL-09, decisions FT-1 to FT-9): the
 scenario's firmware projects, built and tested from the page (design
 section 5.3; decision FIL-6 as changed by review SW-10).
 
@@ -236,6 +236,7 @@ class FirmwarePage(QWidget):
         super().__init__(parent)
         self._scenario = None
         self._path: Path | None = None  # the scenario file (the source folder and the builds folder hang on it)
+        self._path_provider = None  # gives the scenario file at each refresh (the window's), else set_scenario's
         self._project = None
         self._job: _Job | None = None
         self._job_project: str | None = None
@@ -390,9 +391,17 @@ class FirmwarePage(QWidget):
         self._path = Path(path) if path else None
         self._refresh_timer.start()
 
+    def set_path_provider(self, provider) -> None:
+        """``provider()`` gives the scenario file (or None) when the page
+        looks: a file opened or saved after the scenario was set counts."""
+        self._path_provider = provider
+
     def refresh(self) -> None:
         """The project list and the project shown, from the scenario now."""
         self._refresh_timer.stop()
+        if self._path_provider is not None:
+            found = self._path_provider()
+            self._path = Path(found) if found else None
         projects = self._project_list()
         for project in projects:
             if project.id not in self._statuses:
@@ -641,6 +650,9 @@ class FirmwarePage(QWidget):
                 self._job.cancel()
                 self.job_line.setText("Cancelling...")
             return
+        if self._path_provider is not None:  # saved since the last look: the folder hangs on the new file
+            found = self._path_provider()
+            self._path = Path(found) if found else None
         if project is None or self._folder(project) is None or (tests and project.is_attitude()):
             return
         self._job = _Job(self._scenario, project, self._path, tests)

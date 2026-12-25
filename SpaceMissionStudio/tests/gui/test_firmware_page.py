@@ -15,7 +15,7 @@
 #
 #
 #
-"""Software › Firmware (slice FIL-09, decisions FT-1 to FT-8): the
+"""Software › Firmware (slice FIL-09, decisions FT-1 to FT-9): the
 scenario's firmware projects in a list with their status, the Source tab
 with each file's SHA-256, Build and Run Tests in workers, the report with
 its verdicts and plots, Export Evidence... and Open Report...; the

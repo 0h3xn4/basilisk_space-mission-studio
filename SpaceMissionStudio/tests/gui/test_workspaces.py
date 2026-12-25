@@ -132,6 +132,26 @@ def test_the_palette_goes_to_software_firmware_and_its_jobs_start_there(qtbot, m
     assert window.current_view() is page and page._job is None
 
 
+def test_software_firmware_lists_the_projects_of_the_scenario_opened(qtbot, monkeypatch, tmp_path):
+    """A scenario with a firmware project, opened in the window: Software ›
+    Firmware lists it (the editor keeps the section, FIL-09)."""
+    import json
+
+    data = json.loads((_TEMPLATES / "07_attitude_pointing_with_adcs_hardware.json").read_text(encoding="utf-8"))
+    data["firmware"] = {"version": 1, "projects": [
+        {"id": "fw", "name": "Wheel firmware", "interface": {"kind": "reaction_wheel", "version": 1},
+         "spacecraft": "sat-1", "source": {"folder": "fw"}}]}
+    path = tmp_path / "with_firmware.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    window = _window(qtbot, monkeypatch, template=None)
+    assert window.open_path(path)
+    page = window.software_workspace.firmware_page
+    page.refresh()
+    page.wait()
+    assert page.projects.row_count() == 1 and page.projects.cell(0, 0) == "Wheel firmware"
+    assert page.source_sheet.value("Folder") == str((tmp_path / "fw").resolve())
+
+
 def test_a_sil_run_lands_in_software_sil_runs_with_the_earlier_ones(qtbot, monkeypatch):
     """Each SIL run that ends, or does not start, is a row of Software ›
     SIL runs, newest first, and its comparison shows; picking an earlier

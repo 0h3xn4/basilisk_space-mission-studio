@@ -402,3 +402,24 @@ def test_the_project_configuration_survives_the_editor_and_is_read_from_the_file
     got = widget.to_scenario()
     assert got.config_file == "project.yaml"
     assert got.configuration.overrides == {"propellant_budget.cam_count_factor": 3.0}
+
+
+def test_the_firmware_section_survives_the_editor(widget, tmp_path):
+    """The editor has no form for the firmware projects (schema 17), yet
+    they survive it: before slice FIL-09 the first edit dropped them, so a
+    save lost them. set_firmware replaces the section."""
+    import json
+
+    from spacemissionstudio.schema import load_scenario
+
+    data = json.loads(next(_TEMPLATES_DIR.glob("07_*.json")).read_text(encoding="utf-8"))
+    data["firmware"] = {"version": 1, "projects": [
+        {"id": "fw", "name": "Wheel firmware", "interface": {"kind": "reaction_wheel", "version": 1},
+         "spacecraft": "sat-1", "source": {"folder": "fw"}}]}
+    path = tmp_path / "with_firmware.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    widget.from_scenario(load_scenario(path))
+    got = widget.to_scenario()
+    assert [p.id for p in got.firmware.projects] == ["fw"] and got.to_dict()["firmware"] == data["firmware"]
+    widget.set_firmware(None)
+    assert widget.to_scenario().firmware is None and widget.firmware() is None

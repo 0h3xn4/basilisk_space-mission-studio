@@ -1,4 +1,4 @@
-## Firmware in the loop: the Firmware page (FT-1 to FT-8, 2026-12-25)
+## Firmware in the loop: the Firmware page (FT-1 to FT-9, 2026-12-25)
 
 Slice FIL-09 of `docs/developer/firmware-in-the-loop-design.md`
 (section 5.3). Module `gui/firmware_page.py`.
@@ -28,3 +28,8 @@ Slice FIL-09 of `docs/developer/firmware-in-the-loop-design.md`
 - **FT-8 The report shows the plot of the verdict picked.** It is the
   first plot of that case. A saved report has no series, so it shows its
   verdicts only. Export Evidence... needs the run of this session.
+- **FT-9 The scenario editor keeps the firmware section.** It has no
+  form for it, so it holds the section as loaded and puts it back into
+  each scenario it builds, as it does the operations. Before, the first
+  edit dropped the projects, and a save lost them. `set_firmware` will
+  take the wizard's projects.
