@@ -275,6 +275,20 @@ def _unit_vector(values) -> list[float]:
     return list(vector / np.linalg.norm(vector))
 
 
+# The integrators that take one fixed step per dynamics step (schema.scenario.SUPPORTED_INTEGRATORS):
+# their two-body runs keep the 1 % blow-up check (decision DEC-11445).
+FIXED_STEP_INTEGRATORS = ("euler", "rk2")
+
+
+def conservation_tolerance(scenario: Scenario) -> float:
+    """The energy and momentum drift [-] at which a two-body run of
+    ``scenario`` warns: ``dynamics.conservation_tolerance`` (1e-6) for the
+    adaptive integrators, ``dynamics.conservation_tolerance_fixed_step``
+    (1 %) for euler and rk2 (decision DEC-11445)."""
+    fixed = scenario.sim_settings.integrator in FIXED_STEP_INTEGRATORS
+    return rule("conservation_tolerance_fixed_step" if fixed else "conservation_tolerance", scenario)
+
+
 def _is_two_body_only(scenario: Scenario, sc_config) -> bool:
     """``True`` only when NOTHING in this scenario/spacecraft can
     legitimately change this spacecraft's own orbital energy/angular
@@ -3715,7 +3729,7 @@ class SimulationService:
         # during build()'s gravity setup.
         sc_config = spacecraft_by_name.get(name)
         if sc_config is not None and self.mu is not None and _is_two_body_only(self.scenario, sc_config):
-            tolerance = rule("conservation_tolerance", self.scenario)  # [-]
+            tolerance = conservation_tolerance(self.scenario)  # [-]
             result.warnings.extend(conservation_drift_warnings(
                 name, self.mu, np.asarray(handle.recorder.r_BN_N), np.asarray(handle.recorder.v_BN_N),
                 tolerance, tolerance,
