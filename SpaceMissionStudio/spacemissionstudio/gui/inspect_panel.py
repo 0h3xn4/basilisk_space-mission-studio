@@ -381,7 +381,7 @@ class InspectPanel(QWidget):
             self.event_combo.addItem(rc.EVENT_NAMES[kind][:1].upper() + rc.EVENT_NAMES[kind][1:], kind)
         event_form.addRow("Event", self.event_combo)
         self.event_spacecraft_combo = ComboBox()
-        event_form.addRow("Spacecraft", self.event_spacecraft_combo)
+        event_form.addRow("Of spacecraft", self.event_spacecraft_combo)
         self.kind_stack.addWidget(event_page)
         condition_page = QWidget()
         condition_form = QFormLayout(condition_page)

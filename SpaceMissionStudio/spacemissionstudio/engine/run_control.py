@@ -68,7 +68,8 @@ import time
 from collections.abc import Callable
 from concurrent.futures import Future
 from dataclasses import dataclass, field, replace
-from datetime import timedelta
+from datetime import datetime, timedelta
+from typing import Any
 
 from . import watch_probe
 from .watch_probe import WatchError, WatchField, WatchSamples
@@ -188,7 +189,7 @@ class Breakpoint:
             what = EVENT_NAMES.get(self.event, "any event")
             return f"{what} of {self.spacecraft}" if self.spacecraft else f"{what}, any spacecraft"
         verb = {ABOVE: "rises above", BELOW: "falls below", CROSSES: "crosses"}[self.test]
-        return f"{self.field.label} {verb} {self.value:g}"
+        return f"{self.watched.label} {verb} {self.value:g}"
 
     def to_dict(self) -> dict:
         """Plain data, for the breakpoints kept with the debug session."""
@@ -198,8 +199,15 @@ class Breakpoint:
         elif self.kind == "event":
             found.update(event=self.event, spacecraft=self.spacecraft)
         else:
-            found.update(field=self.field.key, test=self.test, value=float(self.value))
+            found.update(field=self.watched.key, test=self.test, value=float(self.value))
         return found
+
+    @property
+    def watched(self) -> WatchField:
+        """The field of a condition breakpoint."""
+        if self.field is None:
+            raise ValueError("a condition breakpoint needs a field")
+        return self.field
 
     @classmethod
     def from_dict(cls, data: dict) -> Breakpoint:
@@ -293,7 +301,8 @@ class _EventDetector:
             elif kind == "impulse":
                 found.append(RunEvent(BURN_START, spacecraft, detail))
             else:
-                found.append(RunEvent(MODE_CHANGE, spacecraft, f"entry {now + 1}" if now >= 0 else "no entry"))
+                entry = int(now)  # type: ignore[call-overload]  # the timeline's active entry, -1 for none
+                found.append(RunEvent(MODE_CHANGE, spacecraft, f"entry {entry + 1}" if entry >= 0 else "no entry"))
         return found
 
 
@@ -342,9 +351,9 @@ class DebugSession:
         self._cancelled = False
         self.state = NOT_STARTED
         self.stop: Stop | None = None
-        self.service = None
-        self.probe = None
-        self.epoch = None
+        self.service: Any = None  # the SimulationService of the run (set by attach)
+        self.probe: Any = None
+        self.epoch: datetime | None = None
         self.samples = WatchSamples()
         self._numbers = itertools.count(1)
         self._breakpoints: list[Breakpoint] = []
@@ -478,8 +487,8 @@ class DebugSession:
                 event = next((e for e in events if (not breakpoint.event or e.kind == breakpoint.event)
                               and (not breakpoint.spacecraft or e.spacecraft == breakpoint.spacecraft)), None)
                 hit = event is not None
-            elif values is not None and breakpoint.field.key in values:
-                key = breakpoint.field.key
+            elif values is not None and breakpoint.watched.key in values:
+                key = breakpoint.watched.key
                 hit = _condition_holds(breakpoint.test, breakpoint.value, self._last_values.get(key), values[key])
             if hit:
                 breakpoint.hits += 1
@@ -488,7 +497,7 @@ class DebugSession:
                     if event is not None:
                         what += f" ({event.text})"
                     elif breakpoint.kind == "condition":
-                        what += f" (now {values[breakpoint.field.key]:g})"
+                        what += f" (now {values[breakpoint.watched.key]:g})"
                     found = self._make_stop(BREAKPOINT, t_s, what, breakpoint=breakpoint.number, event=event)
         return found
 
@@ -527,6 +536,8 @@ class DebugSession:
             self.on_resume()
 
     def _run(self, request: _Request) -> None:
+        if request.future is None or request.call is None:
+            return
         if not request.future.set_running_or_notify_cancel():
             return
         try:
@@ -651,7 +662,7 @@ class DebugSession:
         condition breakpoints."""
         found = list(self._watches)
         for breakpoint in self._breakpoints:
-            if breakpoint.kind == "condition" and breakpoint.field not in found:
+            if breakpoint.kind == "condition" and breakpoint.field is not None and breakpoint.field not in found:
                 found.append(breakpoint.field)
         return found
 
@@ -764,7 +775,7 @@ def numeric_fields(entries: list[dict], prefix: str = "") -> list[tuple[str, int
     """The fields of a payload (``read_message``'s ``fields``) that can be
     watched: ``(field, index, unit)`` for each number and each element of a
     list of numbers (nested objects are left out)."""
-    found = []
+    found: list[tuple[str, int | None, str]] = []
     for entry in entries:
         value, unit = entry.get("value"), entry.get("unit", "")
         name = prefix + entry["name"]

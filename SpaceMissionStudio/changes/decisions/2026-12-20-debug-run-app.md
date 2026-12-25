@@ -27,3 +27,7 @@
   between stops, and the Run page with the Inspect panel stays shown.
 - **DR-19 The payload is under the message list,** not beside it: the
   list's four columns need the page's width.
+- **DR-27 The menu bar has the debug run in Run › Debug:** the mode
+  (checked with the other three modes) and the four controls. Run › Run
+  Mode keeps its three modes, so the menus' test stays as it is. The
+  mode list beside Run has all four.
