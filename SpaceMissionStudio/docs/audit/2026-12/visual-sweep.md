@@ -47,23 +47,23 @@ tooltip widths, and small glitches.
 
 | ID | Severity | Where | What | Status |
 |----|----------|-------|------|--------|
-| VS-01 | High | Results (all tabs) | After a run the 3D View bar needs 1054 px, so every Results tab scrolls sideways and cuts its right edge when the Inspector is open | Fixed (PR pending) |
-| VS-02 | Medium | Scenario › Spacecraft › Orbit / mass, Surface facets | `0.6400000000000001` drawn over the next column; numbers left-aligned | Fixed (PR pending) |
-| VS-03 | Medium | Scenario › Spacecraft › Orbit / mass, Initial body rate | 18-digit values (`0.057295779513082325°/s`) in 92 px fields: value and unit cut | Fixed (PR pending) |
-| VS-04 | Medium | Tooltips everywhere | 105 of 930 tooltips are one line as wide as the screen | Fixed (PR pending) |
-| VS-05 | Medium | Run › Thermal, Results › Thermal, Thermal › Analysis | Blank Spacecraft choice when no spacecraft has a thermal model | Fixed (PR pending) |
-| VS-06 | Low | Results › 3D View | Empty camera choice in the bar before the first run | Fixed (PR pending) |
-| VS-07 | Low | Every area page that scrolls both ways | Dark "┌" mark in the corner between the two scroll bars | Fixed (PR pending) |
-| VS-08 | Low | Software › SIL runs | Two empty states at once | Fixed (PR pending) |
-| VS-09 | Low | Settings › Firmware | Two "Find Compilers" buttons | Fixed (PR pending) |
-| VS-10 | Low | Device editor dialog | "Start from a real device" heading far above its choice; empty column | Fixed (PR pending) |
-| VS-11 | Low | Budgets tables | Columns as wide as their text: neighbouring cells touch | Fixed (PR pending) |
-| VS-12 | Low | Timeline | Colour swatch glued to its check box | Fixed (PR pending) |
-| VS-13 | Low | Run mode menu | Monte Carlo has an icon in the check column, the others none | Fixed (PR pending) |
-| VS-14 | Low | Scenario › General | Simulation mode choice elided although the row has room | Fixed (PR pending) |
-| VS-15 | Low | Export Project dialog | 560 px dialog: path fields show the end of the path, first letter cut | Fixed (PR pending) |
-| VS-16 | Low | ROE formation dialog at 150 % | Closing note pushed far below the form | Fixed (PR pending) |
-| VS-17 | Low | Results › 3D View (offscreen only) | Browser scroll bar beside the globe, white in Dark | Fixed (PR pending) |
+| VS-01 | High | Results (all tabs) | After a run the 3D View bar needs 1054 px, so every Results tab scrolls sideways and cuts its right edge when the Inspector is open | Fixed (#470) |
+| VS-02 | Medium | Scenario › Spacecraft › Orbit / mass, Surface facets | `0.6400000000000001` drawn over the next column; numbers left-aligned | Fixed (#470) |
+| VS-03 | Medium | Scenario › Spacecraft › Orbit / mass, Initial body rate | 18-digit values (`0.057295779513082325°/s`) in 92 px fields: value and unit cut | Fixed (#470) |
+| VS-04 | Medium | Tooltips everywhere | 105 of 930 tooltips are one line as wide as the screen | Fixed (#470) |
+| VS-05 | Medium | Run › Thermal, Results › Thermal, Thermal › Analysis | Blank Spacecraft choice when no spacecraft has a thermal model | Fixed (#470) |
+| VS-06 | Low | Results › 3D View | Empty camera choice in the bar before the first run | Fixed (#470) |
+| VS-07 | Low | Every area page that scrolls both ways | Dark "┌" mark in the corner between the two scroll bars | Fixed (#470) |
+| VS-08 | Low | Software › SIL runs | Two empty states at once | Fixed (#470) |
+| VS-09 | Low | Settings › Firmware | Two "Find Compilers" buttons | Fixed (#470) |
+| VS-10 | Low | Device editor dialog | "Start from a real device" heading far above its choice; empty column | Fixed (#470) |
+| VS-11 | Low | Budgets tables | Columns as wide as their text: neighbouring cells touch | Fixed (#470) |
+| VS-12 | Low | Timeline | Colour swatch glued to its check box | Fixed (#470) |
+| VS-13 | Low | Run mode menu | Monte Carlo has an icon in the check column, the others none | Fixed (#470) |
+| VS-14 | Low | Scenario › General | Simulation mode choice elided although the row has room | Fixed (#470) |
+| VS-15 | Low | Export Project dialog | 560 px dialog: path fields show the end of the path, first letter cut | Fixed (#470) |
+| VS-16 | Low | ROE formation dialog at 150 % | Closing note pushed far below the form | Fixed (#470) |
+| VS-17 | Low | Results › 3D View (offscreen only) | Browser scroll bar beside the globe, white in Dark | Fixed (#470) |
 
 ## Findings
 
