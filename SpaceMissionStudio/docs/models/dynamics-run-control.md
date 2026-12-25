@@ -4,8 +4,11 @@ This page tells how the app integrates a run and watches it while it
 runs:
 
 - the error tolerances of the integrator;
+- the rates of the environment and the flight software;
+- the order of the gravity field and the planetary ephemeris;
 - the checks for re-entry;
-- the bodies that shadow a spacecraft from the Sun;
+- the bodies that shadow a spacecraft from the Sun, and the models
+  that a page lets you choose in place;
 - the energy and momentum check of two-body runs;
 - the pipeline: the modules that a run builds, their order and links,
   and the build journal of their settings.
@@ -169,6 +172,43 @@ a 30 s step records every 60 s (audit SIM-10). The
 pre-run checks say so (`recording.rounded`), and `provenance.json`
 records both values (`record_interval_s`, `effective_record_interval_s`).
 
+## Task rates
+
+`sim_settings.environment_task_rate_s` and `sim_settings.fsw_task_rate_s`
+are empty by default: every model runs in the dynamics task `dynTask`.
+A longer rate, a whole number of dynamics steps, makes a task of its own
+(decisions TRATE-1 to TRATE-7).
+
+- **`envTask`** (priority -2) runs the eclipse, the atmosphere, the space
+  weather, the wind, the magnetic field and the albedo.
+- **`fswTask`** (priority -3) runs the guidance, the attitude
+  controller, the wheel and thruster commands, momentum management and
+  the Sun estimator.
+
+Both run after `dynTask` on the ticks that they share, and hold their
+outputs in between. Their recorders sample at their own rate. The
+flight-software export and SIL read their modules from `fswTask`. The
+control margins analysis takes its rate as the sample time. Equal rates
+give the run of the dynamics task alone, bit for bit.
+
+## Gravity order
+
+`gravity.central_body_order` stops the field at an order below its
+degree (decision GO-1). The field model sets each coefficient of a
+higher order to 0 in memory, after the scaling to the body's radius. No
+copy of the coefficient file is written: the provenance keeps the hash
+of the one file read. Empty, or an order equal to the degree, gives the
+full field, bit for bit.
+
+## The planetary ephemeris
+
+`sim_settings.ephemeris` is `DE430` (the default) or `DE440` (decisions
+EPH-1 to EPH-5). With DE440 the SPICE interface loads the cached kernels
+without `de430.bsp`, then NAIF's `de440.bsp` from where the user
+installed it (`engine/ephemerides.py`). The provenance records the file
+and its hash. A missing file stops the build and says how to get it.
+The libration-orbit design tools keep DE430.
+
 ## Re-entry
 
 The app runs a run with drag in chunks. Between the chunks, it checks the
@@ -269,6 +309,14 @@ A run with every tracked body records `models` in its provenance. The
 record holds the model, its method and references, the bodies that
 shadow, and the bodies that cannot. A run with the default records no
 `models`.
+
+### A model chosen where it is used
+
+The shadowing bodies are a choice of model in the project configuration
+file. **Scenario › Environment** offers it under the third bodies.
+**Comms › Link budget** offers the atmospheric gases, and the propellant
+budget the margin policy (decisions MIP-1 to MIP-4). A choice there
+writes the configuration file, as **Scenario › Assumptions** does.
 
 ## The conservation check
 

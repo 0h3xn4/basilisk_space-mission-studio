@@ -26,8 +26,9 @@ ported. The altitude that the model gets is the WGS-84 geodetic altitude
 |---|---|---|---|
 | NRLMSISE-00 | `nrlmsise00` (default) | the day's real space weather (below), position and time | any orbit: lifetimes, station keeping |
 | Exponential | `exponential` | 1.217 kg/m^3 at sea level, 8.5 km scale height | a quick check only: far too thin above about 150 km |
-| Tabular | `tabular` | a published profile, by altitude only | entry and low-altitude analyses within the table, a fixed reference profile |
+| Tabular | `tabular` | a published profile or a table of your own, by altitude only | entry and low-altitude analyses within the table, a fixed reference profile |
 | Jacchia-Roberts | `jacchia_roberts` (schema 21) | the same space weather as NRLMSISE-00, position, time and the Sun | comparing with GMAT, STK or ODTK runs that fly it |
+| Constant | `constant` | one density at every altitude and time (`space_weather.constant_density_kg_m3`) | a check by hand, teaching |
 
 **Jacchia-Roberts** is GMAT's model, translated to Python
 (`engine/jacchia_roberts.py`, Apache-2.0 like GMAT; decisions JR-1 to
@@ -71,6 +72,19 @@ it. The scenario names the profile in `space_weather.atmosphere_table`
     76-1562);
   - NASA's Earth-GRAM 2016;
   - NRLMSISE-00 from NASA CCMC's ModelWeb.
+
+**A table of your own** (decision AT-1): the table name `user` reads the
+file in `space_weather.atmosphere_table_file`. Each row gives the
+altitude [km], the density [kg/m^3] and, optionally, the temperature
+[K]. The altitudes rise from row to row, and a bad row stops the build
+with its line number. The file goes to the same `TabularAtmosphere` as a
+published profile. So a published profile written out as your own gives
+the same run, bit for bit.
+
+**The constant atmosphere** (decision AT-2) is a `TabularAtmosphere` of
+two rows of one density, from -1000 km to 1,000,000 km. Drag then has no
+altitude or solar dependence. A lifetime with it warns
+(`lifetime.constant_atmosphere`): it only shows the scale.
 
   Each table has a value every 500 m, as Basilisk's
   `supportData/AtmosphereData/support/README.txt` and its Earth-GRAM

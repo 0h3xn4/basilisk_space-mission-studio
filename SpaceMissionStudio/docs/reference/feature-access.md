@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 245 |
+| OK | 248 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 264 |
+| All | 267 |
 
 The audit fixed these items:
 
@@ -112,6 +112,8 @@ targets from a CSV or GeoJSON file.
 | Customize a template | **Home** › a template › Customize and open... | [§3](../../USER_MANUAL.md#change-a-template-with-the-customize-dialog) | `tests/gui/test_template_wizard.py` | OK |
 | General settings (name, epoch, duration, mode) | **Scenario › General** | [§12](../../USER_MANUAL.md#general) | `tests/gui/test_scenario_editor.py` | OK |
 | Environment (gravity, space weather, atmosphere) | **Scenario › Environment** | [§12](../../USER_MANUAL.md#environment) | `tests/gui/test_propagation_setup_dialog.py` | OK |
+| Task rates, gravity order, your own atmosphere table, constant density, ephemeris | **Scenario › Environment** | [§12](../../USER_MANUAL.md#environment) | `tests/gui/test_dynamics_fields.py` | OK |
+| A selectable model where it is used: shadowing bodies, atmospheric gases, margin policy | **Scenario › Environment**; **Comms › Link budget**; the propellant budget | [§12](../../USER_MANUAL.md#environment) | `tests/gui/test_model_choice.py` | OK |
 | The space-weather file the run reads, before the run | Tools › Space-weather file of the run (`tools.space_weather_file`); **Scenario › Environment** (under the space-weather fields) | [§12](../../USER_MANUAL.md#environment) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
 | Mission sequence | **Scenario › Mission sequence** | [Mission sequence](../user-manual/mission-sequence.md) | `tests/gui/test_mission_sequence_editor.py` | OK |
 | Ground stations | **Scenario › Ground stations** | [§12](../../USER_MANUAL.md#ground-stations) | `tests/gui/test_ground_station_editor.py` | OK |
@@ -415,6 +417,7 @@ result in another way. No command is CLI only (FA-15).
 | `project export` | `--out` `--results` | File › Export project...: Scenarios in, Project file (`--out`), Include the last run of each scenario (`--results`) | `tests/test_cli.py`, `tests/gui/test_project_file_gui.py::test_export_project_writes_the_file_project_export_writes` | OK |
 | `project import` | none | File › Import project...: the file, the folder, then the report window | `tests/test_cli.py`, `tests/gui/test_project_file_gui.py::test_import_project_reads_the_file_and_shows_its_report_as_a_note_list` | OK |
 | `small-bodies` | `--fetch` `--import` | Tools › Reference Data... › Download..., Import... | `tests/gui/test_data_panel_widget.py` | OK |
+| `ephemeris` | `--fetch` `--import` | Tools › Reference Data... › Download..., Import...; **Scenario › Environment** › Download DE440... | `tests/gui/test_dynamics_fields.py::test_the_ephemeris_choice_offers_de440s_download_while_it_is_missing` | OK |
 | `gaseous-attenuation` | `--fetch` `--import` | Tools › Reference Data... › Download..., Import... | `tests/test_gaseous_attenuation.py` | OK |
 | `radiation-maps` | `--fetch` `--import` `--accept-licence` | Tools › Reference Data... › Download..., Import...; **Orbit › Radiation belts** › Get electron maps... `--accept-licence` answers the question for a script | `tests/test_trapped_radiation.py` | OK |
 | `ccsds-validate` | none | Tools › Check a CCSDS file... | `tests/test_ccsds_files.py` | OK |
