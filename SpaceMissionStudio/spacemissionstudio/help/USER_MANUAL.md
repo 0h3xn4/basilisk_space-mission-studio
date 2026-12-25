@@ -2704,14 +2704,15 @@ There is no drag above the top of the profile:
 | Earth-GRAM 2016 | 200 km |
 | NRLMSISE-00 | 499.5 km |
 
-**Your own table** (the last **Atmosphere table**) reads a file of
-yours, named under **Table file**: a CSV or text file with one row per
-altitude, giving the altitude [km], the density [kg/m^3] and, if you
-like, the temperature [K]. The altitudes must rise from row to row. A
-header line and lines that start with `#` are skipped. As with the
-published profiles, there is no drag outside the table. A relative path
-is read from the folder of the scenario file. The run records the
-file's hash in its provenance.
+**Your own table** (the last **Atmosphere table**) reads the file in
+**Table file**. It is a CSV or text file with one row per altitude.
+Each row gives the altitude [km], the density [kg/m^3] and, if you
+like, the temperature [K]. The altitudes must rise from row to row, and
+a header line and lines that start with `#` are skipped. As with the
+published profiles, there is no drag outside the table.
+
+A relative path is read from the folder of the scenario file. The run
+records the file's hash in its provenance.
 
 **Constant** gives one density, **Constant density** [kg/m^3], at every
 altitude and time, for example 1e-12 near 400 km. Use it to check a
@@ -2761,15 +2762,17 @@ file the fields show the defaults and stay off. Euler and RK2 have no
 tolerance.
 
 **Force model.** The **Force model** part of the page lists each force
-of the run: the gravity of the central body and of the third bodies for
-all spacecraft, then for each spacecraft drag, solar radiation pressure
-and, with attitude, the gravity-gradient torque. Each row gives the
-model as you set it (for example "GGM03S, degree and order 8" or
-"NRLMSISE-00, cannonball, Cd 2.2, 1 m²"). **Go to** opens the field
-that sets it. **Not modelled** lists the forces that the scenario
-switches off, then what no run of the app models: general relativity,
-tides, albedo and infrared radiation pressure on the orbit, thermal
-re-radiation and outgassing, and thermospheric winds. **Explain** shows
+of the run. First come the gravity of the central body and of the third
+bodies, for all spacecraft. Then, for each spacecraft, come drag, solar
+radiation pressure and, with attitude, the gravity-gradient torque.
+Each row gives the model as you set it (for example "GGM03S, degree and
+order 8" or "NRLMSISE-00, cannonball, Cd 2.2, 1 m²"). **Go to** opens
+the field that sets it.
+
+**Not modelled** lists the forces that the scenario switches off. Then
+it lists what no run of the app models. These are general relativity,
+tides, albedo and infrared pressure on the orbit, thermal re-radiation,
+outgassing and thermospheric winds. **Explain** shows
 the same lists in its Simulation section.
 
 With rkf78 (the default), keep the dynamics step at 60 s or less. Above
@@ -2814,7 +2817,7 @@ say so. The provenance of the run gives both values
 (`record_interval_s` and `effective_record_interval_s`).
 
 **Order** (under **Degree/order**, "Same as degree" by default) stops
-the gravity field at a lower order than its degree: order 0 keeps the
+the gravity field at an order below its degree. Order 0 keeps the
 zonal terms only (J2, J3, ...), which depend on latitude alone. Explain
 and the force table name it, for example "GGM03S, degree 10, order 0".
 
@@ -2825,17 +2828,20 @@ weather, the wind, the magnetic field and the albedo. The flight
 software is the guidance, the attitude controller, the wheel and
 thruster commands, momentum management and the Sun estimator. Each rate
 must be a whole number of dynamics steps; a note under the fields says
-so while you type. Between its runs a group keeps its last values: an
-eclipse edge or a change of density shows up to one rate later, and the
-actuators keep the last command, as on a real flight computer. The
-sensors, the actuators, the orbit controllers and the gravity stay at
-the dynamics step. The plots of the group (sunlight, density, albedo,
-commanded torques and dipoles) have one sample per run of the group.
-The flight-software export and SIL use the flight software's rate, and
-the control margins analysis takes it as the sample time. A test ran
-ten minutes of template 23 at a 1 s step with the environment every 6 s
-and the flight software every 3 s: it took two thirds of the time, and
-the orbit moved less than 1 mm.
+so while you type.
+
+Between its runs a group keeps its last values. An eclipse edge or a
+change of density shows up to one rate later. The actuators keep the
+last command, as on a real flight computer. The sensors, the actuators,
+the orbit controllers and the gravity stay at the dynamics step.
+
+The plots of the group (sunlight, density, albedo, commanded torques
+and dipoles) have one sample per run of the group. The flight-software
+export and SIL use the flight software's rate. The control margins
+analysis takes it as the sample time. A test ran ten minutes of
+template 23 at a 1 s step, the environment every 6 s and the flight
+software every 3 s. It took two thirds of the time, and the orbit moved
+less than 1 mm.
 
 **The epoch and the ephemeris.** The positions of the Sun, the Moon and
 the planets come from the planetary ephemeris DE430. A run with any of
