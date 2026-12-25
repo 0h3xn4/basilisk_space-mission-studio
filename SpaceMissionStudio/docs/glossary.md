@@ -378,7 +378,7 @@ describes it by the optical properties of its outer layer and by its
 [effective emittance](#e).
 
 **Model analyses:** what a run calculates on the 3D model of the
-spacecraft (**Results › Model Analyses**,
+spacecraft (**Spacecraft model › Results** and the areas of their subjects,
 `spacemissionstudio model-analyses`). They are disturbance torques,
 sensor blinding, antenna obstruction, array shading, atomic oxygen
 exposure and brightness.

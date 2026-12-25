@@ -43,7 +43,7 @@ from PySide6.QtWidgets import QWidget
 # palette, undo, the panels). The five subject workspaces (model to comms,
 # workspaces review 2026-12) are areas already, so their commands have an
 # area before their workspace is on the rail.
-AREAS = ("home", "scenario", "run", "results", "budgets", "model", "orbit", "attitude", "power", "comms", "thermal",
+AREAS = ("home", "scenario", "run", "results", "model", "orbit", "attitude", "power", "comms", "thermal",
          "software", "timeline", "reports", "settings", "help", "global")
 
 Keys = Union[str, QKeySequence, QKeySequence.StandardKey]
