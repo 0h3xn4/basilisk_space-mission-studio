@@ -139,8 +139,15 @@ stays off while the function does not fit the module.
 
 - **Explain** has an Overrides section: each target, what replaces it,
   and the reason.
+- **Run › Pipeline** marks each module with an override: "overridden"
+  under its tag, and "Override" after its class in the graph. The
+  module inspector lists the module's overrides with their reasons. An
+  output message from a file says so under its connections.
 - **The build journal** gives the source "Override" and the reason in
   the module inspector of Run › Pipeline.
+- **The Trace panel** gives an "Overridden by" row for a series whose
+  module, message or value an override replaces.
+- **pipeline.json** lists the overrides of the run.
 - **The run's provenance** lists each override: the value before and
   after, the file and its SHA-256, or the plugin and its version.
 

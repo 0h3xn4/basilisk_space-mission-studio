@@ -575,3 +575,40 @@ def test_the_command_line_with_allow_scripts_runs_the_plugins_module(tmp_path, a
     assert cli.main(["run", str(path), "--out-dir", str(tmp_path / "out"), "--allow-scripts"]) == 0
     record = json.loads(next((tmp_path / "out").rglob("*provenance*.json")).read_text(encoding="utf-8"))
     assert record["overrides"][0]["plugin"] == "acme:inertial"
+
+
+def test_the_pipeline_record_names_the_overrides_only_when_there_are_some():
+    """pipeline.json adds ``overrides`` (decision OV-25) only for a
+    scenario with overrides: each one's kind, target, what replaces it and
+    the reason; the record still follows its schema, and one without
+    overrides has no such key."""
+    from types import SimpleNamespace
+
+    from spacemissionstudio.engine import pipeline_export
+    from spacemissionstudio.schema.overrides import OverrideConfig
+
+    def module(key, index):
+        return {"key": key, "tag": key, "class": "C", "class_module": "Basilisk.simulation.x", "process": "p",
+                "process_priority": 0, "task": "dynTask", "task_priority": 0, "task_period_s": 1.0, "rate_hz": 1.0,
+                "priority": 0, "index": index, "inputs": [], "outputs": ["attRefOutMsg"],
+                "payloads": {"attRefOutMsg": "AttRefMsgPayload"}}
+
+    found = {"modules": {"sat_hill": module("sat_hill", 0), "sat_ctrl": module("sat_ctrl", 1)}, "connections": [],
+             "unresolved": []}
+    plain = pipeline_export.build(found, SimpleNamespace(name="s", spacecraft=[SimpleNamespace(name="sat")]))
+    assert "overrides" not in plain and pipeline_export.problems(plain) == []
+    overrides = [OverrideConfig("value", "sat_ctrl.K", "softer", value=0.5),
+                 OverrideConfig("value", "sat_ctrl.gains", "tuned", value=[1.0, 2.5]),
+                 OverrideConfig("message", "sat_hill.attRefOutMsg", "ground profile", file="ref.csv"),
+                 OverrideConfig("module", "sat_hill", "inertial hold", plugin="acme:inertial")]
+    record = pipeline_export.build(found, SimpleNamespace(name="s", spacecraft=[SimpleNamespace(name="sat")],
+                                                          overrides=overrides))
+    assert pipeline_export.problems(record) == []
+    assert record["overrides"] == [
+        {"kind": "value", "target": "sat_ctrl.K", "by": "0.5", "reason": "softer"},
+        {"kind": "value", "target": "sat_ctrl.gains", "by": "[1, 2.5]", "reason": "tuned"},
+        {"kind": "message", "target": "sat_hill.attRefOutMsg", "by": "ref.csv", "reason": "ground profile"},
+        {"kind": "module", "target": "sat_hill", "by": "acme:inertial", "reason": "inertial hold"}]
+    assert [m["target"] for m in pipeline_export.overrides_of(record, "sat_hill")] == ["sat_hill.attRefOutMsg",
+                                                                                       "sat_hill"]
+    assert pipeline_export.overrides_of(record, "sat") == [] and pipeline_export.overrides_of(plain, "sat_hill") == []

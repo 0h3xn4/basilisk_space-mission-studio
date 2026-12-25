@@ -51,7 +51,9 @@ again, and how well they agree) and one value sheet per message that fed
 the series' module, field by field. **Copy JSON** and **Export...** then
 hold it too, under ``deep_trace``.
 
-Under the lineage of a series that a module of the run shown makes,
+A series whose module, message or values an override of the run shown
+replaces says so in an "Overridden by" row of its lineage (slice
+TR-R6-18). Under the lineage of a series that a module of the run shown makes,
 **Values the scenario does not give** lists the module's values from the
 run's build journal that an engine default, Basilisk or an override gave,
 each with **Override...** where a value override can replace it
@@ -166,6 +168,25 @@ def default_entries(lineage, record) -> list[dict]:
         if entry.get("module") == tag:
             last[entry["attribute"]] = entry
     return [entry for entry in last.values() if entry["source"] in override_dialog.OVERRIDABLE]
+
+
+def overridden_rows(lineage, record) -> list[tuple[str, str, str]]:
+    """The lineage's "Overridden by" rows (slice TR-R6-18, decision
+    OV-26): each override of the run shown (its ``pipeline.json``
+    record) of the module that made the series, of the message it is
+    recorded from, or of one of the module's values."""
+    tag = getattr(lineage, "model_tag", "") if lineage is not None else ""
+    if not tag or not isinstance(record, dict) or not record.get("overrides"):
+        return []
+    from ..engine import pipeline_export
+
+    rows = []
+    for mark in pipeline_export.overrides_of(record, tag):
+        kind = {"value": "value", "message": "file", "module": "plugin"}.get(mark["kind"], mark["kind"])
+        message_of_another = mark["kind"] == "message" and mark["target"] != f"{tag}.{lineage.message}"
+        if not message_of_another:
+            rows.append(("Overridden by", f"{mark['target']}: {kind} {mark['by']} ({mark['reason']})", ""))
+    return rows
 
 
 def default_rows(entries: list[dict]) -> list[tuple[str, str, str]]:
@@ -709,7 +730,10 @@ class CalculationPanel(QWidget):
         self.data_files_sheet.set_rows([(key, data_file_kind(key), "") for key in trace.data_files],
                                        actions=[self._go_to(Ref("data_file", key)) for key in trace.data_files])
         self.data_files_sheet.setVisible(bool(trace.data_files))
-        rows = lineage_rows(self._explanation.lineage if self._explanation is not None else None)
+        lineage = self._explanation.lineage if self._explanation is not None else None
+        rows = lineage_rows(lineage)
+        if rows and self._run is not None:
+            rows += overridden_rows(lineage, getattr(self._run[1], "pipeline", None))
         self.lineage_sheet.set_rows(rows)
         self.lineage_sheet.setVisible(bool(rows))
         entries = default_entries(self._explanation.lineage if self._explanation is not None else None,

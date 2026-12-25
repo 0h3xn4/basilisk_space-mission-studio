@@ -806,7 +806,8 @@ keys:
 | `modules` | array | - | Each module in execution order, one object each (table below). |
 | `connections` | array | - | Each link from an output to an input: `source` and `target` (`[key, message]`), `payload` (the payload type). |
 | `unresolved` | array | - | The `[key, message]` of each linked input whose source is not a module, for example a configuration message that Python writes once. |
-| `journal` | array or null | - | The build journal (`engine.build_journal`): each attribute that the build set, with `module`, `module_class`, `attribute`, `value`, `source` (`field`, `parameter`, `engine_default` or `basilisk_default`), `detail` and `unit`. `null` in the file of a run, which keeps no journal; the command `pipeline` gives it. |
+| `journal` | array or null | - | The build journal (`engine.build_journal`): each attribute that the build set, with `module`, `module_class`, `attribute`, `value`, `source` (`field`, `parameter`, `engine_default`, `basilisk_default` or `override`), `detail` and `unit`. `null` in the file of a run, which keeps no journal; the command `pipeline` gives it. |
+| `overrides` | array | - | Only when the scenario has overrides (decision OV-25): each one's `kind` (`value`, `message` or `module`), `target`, `by` (the value as text, the file or the plugin) and `reason`. |
 
 A module's keys:
 

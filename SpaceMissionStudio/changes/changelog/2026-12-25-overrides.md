@@ -32,5 +32,10 @@
   writes a template of its payload. **Replace with a plugin...** puts an
   installed plugin's function in place of the module (backlog slice
   TR-R6-17).
+- **Overrides are marked where they act:** Run › Pipeline marks each
+  module with an override in its table, its graph and its inspector. The
+  Trace panel gives an "Overridden by" row for a series that an override
+  changes. `pipeline.json` lists the run's overrides (backlog slice
+  TR-R6-18).
 - **Override a value, a message or a module:** a new how-to page,
   `docs/user-manual/overrides.md`, in the How-to Guide.

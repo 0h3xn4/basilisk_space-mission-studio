@@ -157,15 +157,28 @@ _SORT_KEYS = {  # the value a header click sorts a column by: numbers by value, 
     RATE: lambda m: -1.0 if m["rate_hz"] is None else float(m["rate_hz"]), PRIORITY: itemgetter("priority")}
 
 
+OVERRIDE_NOTE = "overridden"  # under the tag of a module with an override (slice TR-R6-18, decision OV-26)
+_KIND_TEXT = {"value": "value", "message": "message from a file", "module": "plugin's function"}
+
+
+def override_lines(marks: list[dict]) -> list[str]:
+    """One line per override of a module (the record's ``overrides``):
+    what it replaces, with what, and why."""
+    return [f"Overridden: {mark['target']} by {_KIND_TEXT.get(mark['kind'], mark['kind'])} {mark['by']} "
+            f"({mark['reason']})" for mark in marks]
+
+
 class _ModuleRows(LazyRows):
     """The table's rows, made when the view shows them, so a record of a
     thousand spacecraft fills the table at once (slice TR-R2-15); sorted
-    by each column's values."""
+    by each column's values. A module with an override has
+    :data:`OVERRIDE_NOTE` under its tag and says what in its tooltip."""
 
-    def __init__(self, modules: list[dict]) -> None:
+    def __init__(self, modules: list[dict], record: dict | None = None) -> None:
         super().__init__(len(modules))
         self.modules = modules
         self.order = list(range(len(modules)))
+        self.record = record or {}
 
     def module(self, index: int) -> dict:
         """The module of row ``index`` in the order shown."""
@@ -174,7 +187,11 @@ class _ModuleRows(LazyRows):
     def make(self, index: int) -> Row:
         module = self.module(index)
         # The class's Python module on hover (the record's class_module), when it is known.
-        return Row(_cells(module), tooltips={CLASS: module["class_module"]} if module.get("class_module") else {})
+        tooltips = {CLASS: module["class_module"]} if module.get("class_module") else {}
+        marks = pipeline_export.overrides_of(self.record, module["tag"]) if self.record.get("overrides") else []
+        if marks:
+            tooltips[TAG] = "\n".join(override_lines(marks))
+        return Row(_cells(module), tooltips=tooltips, notes={TAG: OVERRIDE_NOTE} if marks else {})
 
     def sort(self, column: int, descending: bool) -> None:
         key = _SORT_KEYS.get(column)
@@ -402,10 +419,11 @@ def _module_tooltip(module: dict) -> str:
 
 class ModuleItem(QGraphicsPathItem):
     """A module of the lane graph: a raised box with its tag (monospace)
-    and its class, ``FSW`` after the class for flight software. It can be
-    selected; it shows the hover background under the pointer."""
+    and its class, ``FSW`` after the class for flight software and
+    ``Override`` for a module with an override (``marks``, decision OV-26).
+    It can be selected; it shows the hover background under the pointer."""
 
-    def __init__(self, box: Box, module: dict) -> None:
+    def __init__(self, box: Box, module: dict, marks: list[dict] | None = None) -> None:
         super().__init__()
         self.key = box.key
         self.module = module
@@ -416,7 +434,8 @@ class ModuleItem(QGraphicsPathItem):
         self.setPos(x, y)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable)
         self.setAcceptHoverEvents(True)
-        self.setToolTip(_module_tooltip(module))
+        self.marks = list(marks or ())
+        self.setToolTip("\n".join([_module_tooltip(module), *override_lines(self.marks)]))
         self.hovered = False
         inner = w - 2 * TEXT_PAD
         self.tag_text = QGraphicsSimpleTextItem(self)
@@ -425,8 +444,8 @@ class ModuleItem(QGraphicsPathItem):
         self.class_text = QGraphicsSimpleTextItem(self)
         self.class_text.setFont(theme.ui_font("caption"))
         kind = module["class"] or "-"
-        self.class_text.setText(_elided(f"{kind} · FSW" if module.get("flight_software") else kind,
-                                        self.class_text.font(), inner))
+        kind = f"{kind} · FSW" if module.get("flight_software") else kind
+        self.class_text.setText(_elided(f"{kind} · Override" if self.marks else kind, self.class_text.font(), inner))
         line = h / 2
         for number, text in enumerate((self.tag_text, self.class_text)):
             text.setPos(TEXT_PAD, number * line + (line - text.boundingRect().height()) / 2)
@@ -551,7 +570,8 @@ class LaneGraph(QGraphicsView):
             scene.addItem(band)
             self.lane_items.append((band, title, detail))
         for key, box in data.boxes.items():
-            item = ModuleItem(box, data.modules[key])
+            item = ModuleItem(box, data.modules[key], pipeline_export.overrides_of(self.record,
+                                                                                 data.modules[key]["tag"]))
             scene.addItem(item)
             self.modules[key] = item
         for link in data.links:
@@ -824,6 +844,9 @@ class ModuleInspector(QWidget):
         column.addWidget(self.model_page_button, 0, Qt.AlignmentFlag.AlignLeft)
         self.facts = ValueSheet("Module", wrap=True)
         column.addWidget(self.facts)
+        self.overrides_sheet = ValueSheet("Overrides", wrap=True)  # what the scenario replaces here (OV-26)
+        self.overrides_sheet.setVisible(False)
+        column.addWidget(self.overrides_sheet)
         self.parameters_title = set_role(QLabel("Parameters as built"), role="heading")
         column.addWidget(self.parameters_title)
         self.parameters = DataTable(NO_JOURNAL)
@@ -869,6 +892,11 @@ class ModuleInspector(QWidget):
         self.class_label.setText(f"{module['class'] or 'Unknown class'} · {pipeline_export.owner_text(module)}")
         set_off_reason(self.model_page_button, model_page_of(module) is not None, NO_MODEL_PAGE)
         self.facts.update_values(module_facts(module))  # the same nine rows: only their values change
+        marks = pipeline_export.overrides_of(record, module["tag"])
+        self.overrides_sheet.set_rows([(mark["target"], mark["by"], "") for mark in marks],
+                                      sources=[f"{_KIND_TEXT.get(mark['kind'], mark['kind'])}: {mark['reason']}"
+                                               for mark in marks])
+        self.overrides_sheet.setVisible(bool(marks))
         parameters = parameter_rows(record, module)
         self._entries = parameter_entries(record, module) or []
         set_off_reason(self.override_button, False, override_dialog.PICK_FIRST)
@@ -887,8 +915,11 @@ class ModuleInspector(QWidget):
                        override_dialog.NO_PLUGIN_OVERRIDES)
         messages = message_rows(record, module)
         if messages:
-            self.messages.set_table(MESSAGE_HEADERS, [Row(cells, tooltips={3: cells[3]}) for cells in messages],
-                                    stretch=3, code=(1, 2))
+            files = {mark["target"].split(".", 1)[1]: mark["by"] for mark in marks if mark["kind"] == "message"}
+            self.messages.set_table(MESSAGE_HEADERS, [
+                Row(cells, tooltips={3: cells[3]},
+                    notes={3: f"overridden by {files[cells[1]]}"} if cells[0] == "Out" and cells[1] in files else {})
+                for cells in messages], stretch=3, code=(1, 2))
         else:
             self.messages.clear()
 
@@ -1308,7 +1339,7 @@ class PipelineView(QWidget):
         if not 0 <= column < len(HEADERS):
             column, order = ORDER, Qt.SortOrder.AscendingOrder
         # Sorted before the table gets them: one model reset and one repaint, not two (design rule 6).
-        rows = _ModuleRows(modules)
+        rows = _ModuleRows(modules, self.record)
         rows.sort(column, order == Qt.SortOrder.DescendingOrder)
         self.table.set_table(HEADERS, rows, numeric=_NUMERIC, stretch=TAG, code=_CODE)
         if (header.sortIndicatorSection(), header.sortIndicatorOrder()) != (column, order):

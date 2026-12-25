@@ -41,7 +41,11 @@ One JSON object, format 1 (:func:`build`):
 - ``unresolved``: the ``[key, message]`` of each linked input whose source
   is not a module (configuration messages that Python writes once);
 - ``journal``: the build journal's entries (``engine.build_journal``,
-  decision TR-88), or null when the build kept none (a normal run, TR-4).
+  decision TR-88), or null when the build kept none (a normal run, TR-4);
+- ``overrides``: only when the scenario has overrides (schema 19,
+  decision OV-25): each one's ``kind``, ``target``, ``by`` (the value as
+  text, the file or the plugin) and ``reason``, so that the views mark
+  what they replace.
 
 :func:`text` gives a table for people (:func:`owner_text` its spacecraft
 column, which Run › Pipeline shows too), :func:`dot` a Graphviz digraph
@@ -120,6 +124,11 @@ SCHEMA: dict = {
                       "properties": {"source": _ENDPOINT, "target": _ENDPOINT, "payload": _STRING}},
         },
         "unresolved": {"type": "array", "items": _ENDPOINT},
+        "overrides": {
+            "type": "array",
+            "items": {"type": "object", "required": ["kind", "target", "by", "reason"],
+                      "properties": {"kind": _STRING, "target": _STRING, "by": _STRING, "reason": _STRING}},
+        },
         "journal": {
             "type": ["array", "null"],
             "items": {"type": "object",
@@ -151,7 +160,7 @@ def build(found: dict, scenario, journal=None) -> dict:
     entries = journal.as_dicts() if journal is not None and journal.enabled else None
     connections = [dict(connection) for connection in found.get("connections", ())]
     unresolved = [list(endpoint) for endpoint in found.get("unresolved", ())]
-    return _finite({
+    record = _finite({
         "pipeline_format": FORMAT, "scenario": scenario.name, "spacecraft": names,
         "summary": {"modules": len(modules), "tasks": len(tasks), "spacecraft": len(names),
                     "flight_software": sum(module["flight_software"] for module in modules),
@@ -160,6 +169,32 @@ def build(found: dict, scenario, journal=None) -> dict:
         "modules": [dict(module, inputs=list(module["inputs"]), outputs=list(module["outputs"]),
                          payloads=dict(module["payloads"])) for module in modules],
         "connections": connections, "unresolved": unresolved, "journal": entries})
+    marks = override_marks(getattr(scenario, "overrides", None))
+    if marks:  # written only when there is one: a record without overrides is as before (decision OV-25)
+        record["overrides"] = marks
+    return record
+
+
+def override_marks(overrides) -> list[dict]:
+    """The record's ``overrides`` (decision OV-25): each override's
+    ``kind``, ``target``, ``by`` and ``reason``."""
+    marks = []
+    for override in overrides or ():
+        if override.kind == "value":
+            values = override.value if isinstance(override.value, list) else [override.value]
+            by = ", ".join(f"{value:g}" for value in values)
+            by = f"[{by}]" if isinstance(override.value, list) else by
+        else:
+            by = override.file if override.kind == "message" else override.plugin
+        marks.append({"kind": override.kind, "target": override.target, "by": by, "reason": override.reason})
+    return marks
+
+
+def overrides_of(record: dict, tag: str) -> list[dict]:
+    """The record's overrides of the module ``tag``: the module itself, one
+    of its messages or one of its attributes."""
+    return [mark for mark in (record or {}).get("overrides", ())
+            if mark["target"] == tag or mark["target"].startswith(tag + ".")]
 
 
 def json_text(record: dict) -> str:

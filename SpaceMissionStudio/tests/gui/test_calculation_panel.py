@@ -609,3 +609,31 @@ def test_override_from_the_trace_panel_opens_the_pipelines_dialog(window, monkey
          "detail": "", "unit": "J"})
     assert [(o.target, o.value, o.reason) for o in window.scenario_editor.overrides()] == [
         ("sat_battery.storedCharge_Init", 50.0, "half charged at the start")]
+
+
+def test_a_series_whose_module_is_overridden_says_by_what(panel):
+    """TR-R6-18 (decision OV-26): the lineage of a series of the run shown
+    has an "Overridden by" row for each override of its module, of the
+    message it is recorded from and of the module's values; an override of
+    another message of the module, or of another module, is left out."""
+    from types import SimpleNamespace
+
+    from spacemissionstudio.engine import lineage
+    from spacemissionstudio.gui.calculation_panel import Explanation, overridden_rows
+
+    made = lineage.lineage_of("sat.battery_charge", units="W*hr")
+    tag = made.model_tag
+    record = {"journal": [], "overrides": [
+        {"kind": "value", "target": f"{tag}.storageCapacity", "by": "7200", "reason": "a bigger battery"},
+        {"kind": "message", "target": f"{tag}.{made.message}", "by": "charge.csv", "reason": "measured charge"},
+        {"kind": "message", "target": f"{tag}.otherOutMsg", "by": "x.csv", "reason": "not this series"},
+        {"kind": "module", "target": "elsewhere", "by": "acme:x", "reason": "another module"}]}
+    assert overridden_rows(made, record) == [
+        ("Overridden by", f"{tag}.storageCapacity: value 7200 (a bigger battery)", ""),
+        ("Overridden by", f"{tag}.{made.message}: file charge.csv (measured charge)", "")]
+    assert overridden_rows(made, {"journal": []}) == [] and overridden_rows(None, record) == []
+    panel.explain(Explanation("Readout", [_v2_trace()], made))
+    assert ("Overridden by", f"{tag}.storageCapacity: value 7200 (a bigger battery)", "") not in \
+        panel.lineage_sheet.rows  # no run shown
+    panel.set_run(SimpleNamespace(), SimpleNamespace(pipeline=record))
+    assert panel.lineage_sheet.rows[-2:] == overridden_rows(made, record)

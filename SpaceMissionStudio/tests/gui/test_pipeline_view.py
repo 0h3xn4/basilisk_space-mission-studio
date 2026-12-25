@@ -1270,3 +1270,43 @@ def test_message_and_module_overrides_go_into_the_scenario(window, monkeypatch):
     monkeypatch.setattr(OverrideModuleDialog, "exec", remove)
     window.pipeline_view.module_override_requested.emit({"tag": "my-sat_hillPoint", "inputs": [], "outputs": []})
     assert [o.kind for o in editor.overrides()] == ["message"]
+
+
+# -- marks (TR-R6-18, decisions OV-25 and OV-26) ------------------------------------------------
+
+def _overridden_record():
+    record = _inspected_record()
+    record["overrides"] = [
+        {"kind": "message", "target": "sat-1.scStateOutMsg", "by": "states.csv", "reason": "ground states"},
+        {"kind": "value", "target": "sat-1.hub.r_BcB_B", "by": "[0, 0, 0.3]", "reason": "measured"},
+        {"kind": "module", "target": "sat-2_ctrl", "by": "acme:pd", "reason": "PD law"}]
+    return record
+
+
+def test_an_overridden_module_is_marked_in_the_table_the_graph_and_the_inspector(view):
+    """A module with an override has "overridden" under its tag and its
+    overrides in the tag's tooltip; its graph box says Override after the
+    class; the inspector lists its overrides with their reasons, and an
+    output from a file says so under its connections. Others have none."""
+    from spacemissionstudio.gui.pipeline_view import OVERRIDE_NOTE, TAG
+
+    view.set_record(_overridden_record())
+    rows = {view.table.cell(row, TAG): row for row in range(view.table.row_count())}
+    assert view.table.cell_note(rows["sat-1"], TAG) == OVERRIDE_NOTE
+    assert view.table.cell_note(rows["eclipse"], TAG) == ""
+    assert "Overridden: sat-1.scStateOutMsg by message from a file states.csv (ground states)" in \
+        view.table.cell_tooltip(rows["sat-1"], TAG)
+    view.show_graph()
+    item = view.graph.modules["sat-2_ctrl"]
+    assert item.class_text.text().endswith("· FSW · Override") and "Overridden: sat-2_ctrl" in item.toolTip()
+    assert not view.graph.modules["eclipse"].class_text.text().endswith("Override")
+    view.inspect("sat-1")
+    sheet = view.inspector.overrides_sheet
+    assert not sheet.isHidden()
+    assert sheet.rows == [("sat-1.scStateOutMsg", "states.csv", ""), ("sat-1.hub.r_BcB_B", "[0, 0, 0.3]", "")]
+    assert sheet.sources == ["message from a file: ground states", "value: measured"]
+    messages = view.inspector.messages
+    assert [messages.cell_note(row, 3) for row in range(messages.row_count())] == [
+        "", "", "overridden by states.csv", "", ""]
+    view.inspect("eclipse")
+    assert sheet.isHidden()
