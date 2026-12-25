@@ -25795,3 +25795,33 @@ SRS, ICD (a change record row), CSD, SUM, `releasing.md` and
 
 The space weather is not refreshed: no package carries it since #440,
 and the app fetches it on its first start.
+
+## Release 2.31.0 published (2026-12-25)
+
+2.31.0 is published:
+<https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.31.0>.
+
+- The release pull request #550 was merged at 10:00:56 UTC as
+  `60ef1bd`, with a merge commit. On its head `4c849b7`, the pull
+  request's run of "SpaceMissionStudio" (run 51759143211) passed. It
+  held #541, which was merged into `develop` just before it.
+- The tag workflow (run 51778878876) refused `60ef1bd`: the merge had
+  brought back three record files of #541. #553 deleted them and was
+  merged at 11:40:42 UTC as `b071b6c`, with the tree of `4c849b7`.
+- CI on `b071b6c` (run 51779380283) passed at 12:21 UTC.
+- The tag workflow (run 51784320558) passed the release check and
+  tagged `spacemissionstudio-v2.31.0` on `b071b6c` at 12:22:55 UTC. The
+  tag is annotated and not signed (tag object `82b2f2e`).
+- The release workflow (run 51784429953) passed at the first attempt.
+  It attached the 11 files and published the release at 13:10:19 UTC.
+  It was never public without its files.
+
+The release was checked after the publication: all 11 files were
+downloaded into an empty folder, their sizes and SHA-256 equal GitHub's,
+and `sha256sum -c` passed for `SHA256SUMS-linux` (4 files),
+`SHA256SUMS-windows` (2) and `SHA256SUMS-sources` (2).
+
+The records: SRelD issue 86 ("How 2.31.0 was tagged and published", the
+change record), `compliance/human_actions.md` H05, the SDP,
+`releasing.md` (also a new check in section 6) and the front-page
+`README.md` (2.31.0).

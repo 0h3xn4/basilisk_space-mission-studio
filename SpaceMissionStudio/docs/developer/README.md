@@ -41,6 +41,12 @@ sudo apt-get install libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libdbus-1-3
     libxcomposite1 libxdamage1 libxrandr2 libxtst6 libasound2t64
 ```
 
+CI installs them with `scripts/install_qt_runtime.sh`. Each `apt-get`
+command there has a time limit of 120 s, and a failed attempt starts
+again, three attempts in all. One apt-get hang held a test shard for an
+hour (decision CI-8). The script holds the package list; change it
+there.
+
 Without the support data (`kernels-status`) about 300 tests fail with
 "support-data file ... is not installed", which looks like a bug. So
 `tests/conftest.py` checks both at the start and stops once with the

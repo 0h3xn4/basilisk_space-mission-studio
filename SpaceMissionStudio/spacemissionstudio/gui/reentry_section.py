@@ -32,7 +32,7 @@ from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import QCheckBox, QFileDialog, QGroupBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
-from . import analysis_traces, export_log, trace_affordance
+from . import analysis_traces, copy_as_script, export_log, trace_affordance
 from .analysis_staleness import NOT_CURRENT, StaleAnalysisBanner, scenario_key
 from .background_threads import start_detached
 from .data_table import DataTable, Row
@@ -106,8 +106,9 @@ class ReentrySection(QGroupBox):
         set_off_reason(self.save_button, False, "Off: there is no estimate to save. Press Estimate first.")
         self.save_button.clicked.connect(self._save_clicked)
         row.addWidget(self.save_button)
+        self.copy_script_button = copy_as_script.button(self, self.script_text)
         row.addStretch(1)  # the buttons at their own widths (UI audit UI-26)
-        layout.addLayout(row)
+        layout.addLayout(copy_as_script.row(row, self.copy_script_button))
         self.stale_banner = StaleAnalysisBanner("Estimate")  # computed for an earlier version (HF-02)
         self.stale_banner.rerun_requested.connect(self.compute)
         layout.addWidget(self.stale_banner)
@@ -156,6 +157,24 @@ class ReentrySection(QGroupBox):
         set_role(self.result_label, role="strong", tone=None if stale else tone)
         set_off_reason(self.save_button, not stale, "Off: the estimate is not current. Press Estimate again first.")
 
+    def script_text(self) -> str | None:
+        """The estimate shown as a Python program (Copy as script): the
+        scenario's values estimated and ``api.reentry`` with the
+        population density used."""
+        from ..engine.analysis_script import Figure, analysis_script, value
+
+        scenario = getattr(self, "_computed_scenario", None)
+        if self.estimate is None or scenario is None:
+            return None
+        arguments = {"spacecraft": value(self.estimate.spacecraft),
+                     "population_density_per_km2": value(getattr(self, "_computed_density", None)),
+                     "base_dir": "SCENARIO_FOLDER"}
+        figures = [Figure("Casualty area, survival-prone bound [m²]", "found.casualty_area_m2"),
+                   Figure("Casualty area, demise-prone [m²]", "found.casualty_area_demise_prone_m2")]
+        if self.estimate.risk is not None:
+            figures += [Figure("Casualty risk", "found.risk"), Figure("Within the limit", "found.compliant")]
+        return analysis_script("the re-entry estimate", scenario, self._base_dir, "api.reentry", arguments, figures)
+
     def _show_density(self, on: bool) -> None:
         set_off_reason(self.density_field, on, "Off: the estimate gives the casualty area without a casualty "
                                                "expectation. Tick Population density to give one.")
@@ -177,6 +196,7 @@ class ReentrySection(QGroupBox):
         self.result_label.setText(f"Estimating {name}...")
         self._computed_key = scenario_key(self._scenario)
         self._computed_scenario = self._scenario
+        self._computed_density = density
         self.result_sheet.set_rows([])
         self._worker = _Worker(self._scenario, sc, self._base_dir, density)  # no parent (K-44)
         self._worker.finished_ok.connect(self._show)
@@ -225,6 +245,7 @@ class ReentrySection(QGroupBox):
         set_role(self.result_label, role="strong", tone=self._verdict[1])
         self.notes_label.set_notes(estimate.notes)
         set_off_reason(self.save_button, True, "")
+        copy_as_script.turn(self.copy_script_button, True)
         self._apply_staleness()  # the scenario may have changed while it computed
 
     # -- How was this computed? (TR-R1b-09) --

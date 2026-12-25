@@ -2,7 +2,7 @@
 
 **A preliminary estimate.** It follows the method of NASA's Debris
 Assessment Software (DAS), simplified. It is not a substitute for DAS,
-DRAMA or SESAM. The **Run › End of Life** tab says so beside every number.
+DRAMA or SESAM. The page **Orbit › Lifetime and disposal** says so beside every number.
 
 - **Code:** `analyses/reentry.py`.
 - **Choices:** decisions D-14 to D-16 in

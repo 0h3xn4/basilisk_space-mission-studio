@@ -33,6 +33,7 @@ from datetime import date, datetime, UTC
 from pathlib import Path
 
 from .. import dependencies
+from . import radiation_belts
 
 SPACE_WEATHER_STALE_DAYS = 60  # [day] observed data older than this is flagged
 
@@ -73,6 +74,7 @@ class Download:
     source: str
     files: list[str] = field(default_factory=list)
     approx_size: str = ""
+    licence: str = ""  # the data's own licence, where it is not free to pass on: named before the download
 
 
 DOWNLOADS: dict[str, Download] = {
@@ -96,6 +98,13 @@ DOWNLOADS: dict[str, Download] = {
     "itu_p676": Download(
         "itu_p676", "Gaseous attenuation (ITU-R P.676-13, data file Part 1)",
         "ITU, https://www.itu.int/oth/R1101000002/en", ["R-REC-P.676-13-Part1.txt"], "44 kB"),
+    "ae8": Download(
+        "ae8", "Trapped electron maps (NASA AE8 MIN and MAX)",
+        f"{radiation_belts.ELECTRON_SOURCE.title}, {radiation_belts.ELECTRON_SOURCE.page} (only its two data files, "
+        "none of its code)", ["ae8min.asc", "ae8max.asc"],
+        f"{radiation_belts.ELECTRON_SOURCE.download_bytes / 1e3:.0f} kB",
+        f"{radiation_belts.ELECTRON_SOURCE.licence}, {radiation_belts.ELECTRON_SOURCE.licence_url}. This licence "
+        "covers the two files, not SpaceMissionStudio: you take them under it, from their publisher."),
 }
 
 
@@ -298,13 +307,38 @@ def _itu_files() -> list[ReferenceFile]:
                           note="checksum checked" if matches else "not the ITU's file: download it again")]
 
 
+def belt_files() -> list[ReferenceFile]:
+    """The trapped-radiation maps: AP8 (in the package) and AE8 (on request)."""
+    belts = radiation_belts
+    files = []
+    found = belts.installed()
+    for info in belts.MAPS.values():
+        if info.particle == "proton":
+            path, source, when = belts.DATA_DIR / info.file_name, "in SpaceMissionStudio (NASA, public domain)", ""
+        elif found is None:
+            files.append(ReferenceFile("radiation belt map", info.file_name, NOT_DOWNLOADED, belts.ELECTRON_SOURCE.page,
+                                       note=f"Optional: {info.label}, the electrons of Orbit › Radiation belts. "
+                                            f"Download... > {DOWNLOADS['ae8'].title} installs it "
+                                            f"({belts.ELECTRON_SOURCE.licence})."))
+            continue
+        else:
+            path, source, when = Path(found.directory) / info.file_name, found.source, found.installed_utc
+        sha256 = _sha256(path)
+        matches = sha256 == info.sha256
+        files.append(ReferenceFile("radiation belt map", info.file_name, "ok" if matches else "missing", source,
+                                   str(path), path.stat().st_size, sha256, when,
+                                   note=f"{info.label}, checksum checked" if matches
+                                   else f"not NASA's {info.label}: install it again"))
+    return files
+
+
 def inventory(now: datetime | None = None) -> list[ReferenceFile]:
     """Every reference data file, local reads only. Never raises: a part
     that cannot be read is listed as missing with the reason."""
     now = now or datetime.now(UTC).replace(tzinfo=None)
     files: list[ReferenceFile] = []
     for part, args in ((_support_files, ()), (_space_weather_files, (now.date(),)), (_earth_orientation_files, (now,)),
-                       (_small_body_files, ()), (_itu_files, ())):
+                       (_small_body_files, ()), (_itu_files, ()), (belt_files, ())):
         try:
             files += part(*args)
         except Exception as exc:  # noqa: BLE001 -- the panel must show the rest

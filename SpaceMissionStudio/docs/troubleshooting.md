@@ -41,6 +41,7 @@ environment variable. Set it before the installation. Allow these hosts:
 | `hanspeterschaub.info` | Basilisk's second source of the support data |
 | `celestrak.org` | Newer space weather, only when you ask for it |
 | `www.itu.int` | The ITU-R P.676-13 data file (`gaseous-attenuation --fetch`), only when you ask for it |
+| `files.pythonhosted.org` | NASA's trapped electron maps (`radiation-maps --fetch`), only when you ask for them |
 
 ### Windows: "running scripts is disabled on this system"
 

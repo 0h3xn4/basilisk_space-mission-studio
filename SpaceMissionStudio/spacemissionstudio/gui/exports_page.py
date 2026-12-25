@@ -97,7 +97,7 @@ EXPORTS = (
            "Folder chosen",
            "In the record; <file>.provenance.json", "In design_checks.json, and <file>.provenance.json beside each "
            "table"),
-    Export("model_analyses", "Model analyses", "JSON, a CSV a table", "Results › Model Analyses › Save...",
+    Export("model_analyses", "Model analyses", "JSON, a CSV a table", "Spacecraft model › Results › Save...",
            "Folder chosen", "In the record; <file>.provenance.json", "In model_analyses.json (with the run's own "
            "record), and <file>.provenance.json beside each table"),
     Export("thermal", "Thermal analysis", "JSON, CSV tables and series, SVG and PNG plots",

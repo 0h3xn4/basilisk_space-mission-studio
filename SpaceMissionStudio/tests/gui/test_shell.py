@@ -188,7 +188,9 @@ def test_the_rail_follows_the_area_shown_and_keys_switch_areas(window):
     window.show_view(window.compare_widget)
     assert window.shell.rail.current() == "results"
     on_rail = [slot for slot in RAIL_AREAS if slot.id in window.shell.areas]
-    assert {slot.keys for slot in on_rail if not slot.later} == {f"Ctrl+{number}" for number in range(1, 10)}
+    # Spacecraft model, a subject area, took Ctrl+5 from the Budgets area (slice X-1, decision X1-2).
+    assert {slot.keys for slot in on_rail if not slot.later or slot.id == "model"} == {
+        f"Ctrl+{number}" for number in range(1, 10)}
     for slot in on_rail:
         action = window.commands.action(f"go.{slot.id}")
         assert action.shortcut().toString() == slot.keys

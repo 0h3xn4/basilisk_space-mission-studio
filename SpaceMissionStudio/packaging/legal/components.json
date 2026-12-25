@@ -132,6 +132,46 @@
       ]
     },
     {
+      "name": "NASA trapped proton maps AP8 MIN and AP8 MAX",
+      "version": "1976",
+      "licence": "CC0-1.0",
+      "copyright": "None claimed: a work of NASA. Sawyer, D.M. and Vette, J.I., 1976, AP-8 trapped proton environment for solar maximum and solar minimum, NSSDC/WDC-A-R&S 76-06",
+      "holder": "NASA Space Physics Data Facility",
+      "url": "https://spdf.gsfc.nasa.gov/pub/data/aaa_special-purpose-datasets/trapped_radiation_coefficients/ap8min/DC019260/tap/",
+      "type": "data",
+      "licence_basis": "SPDF data use policy, read 2026-12-25; docs/legal/DATA_TERMS.md item 11",
+      "redistribution": "SPDF: its data are in the public domain, under CC0 unless noted otherwise; an acknowledgement is asked for",
+      "redistribution_status": "verified",
+      "text_source": "docs/legal/DATA_TERMS.md",
+      "match": [
+        "*spacemissionstudio/data/radiation/ap8*.txt",
+        "*spacemissionstudio/data/radiation/CC0-1.0.txt"
+      ],
+      "licence_match": [
+        "*spacemissionstudio/data/radiation/CC0-1.0.txt"
+      ]
+    },
+    {
+      "name": "International Geomagnetic Reference Field IGRF-14 coefficients",
+      "version": "14 (2024)",
+      "licence": "CC-BY-4.0",
+      "copyright": "International Association of Geomagnetism and Aeronomy (IAGA), Division V, Working Group V-MOD, 2024. doi:10.5281/zenodo.14012303. The file is not changed.",
+      "holder": "IAGA Division V Working Group V-MOD",
+      "url": "https://www.ngdc.noaa.gov/IAGA/vmod/coeffs/igrf14coeffs.txt",
+      "type": "data",
+      "licence_basis": "https://zenodo.org/records/14012303 states Creative Commons Attribution 4.0 International, read 2026-12-25; docs/legal/DATA_TERMS.md item 12",
+      "redistribution": "CC BY 4.0: permitted with the credit, a link to the licence and a note of changes",
+      "redistribution_status": "verified",
+      "text_source": "docs/legal/DATA_TERMS.md",
+      "match": [
+        "*spacemissionstudio/data/radiation/igrf14coeffs.txt",
+        "*spacemissionstudio/data/radiation/CC-BY-4.0.txt"
+      ],
+      "licence_match": [
+        "*spacemissionstudio/data/radiation/CC-BY-4.0.txt"
+      ]
+    },
+    {
       "name": "CPython",
       "version": "3.14.8",
       "licence": "PSF-2.0 AND Python-2.0 AND CNRI-Python",

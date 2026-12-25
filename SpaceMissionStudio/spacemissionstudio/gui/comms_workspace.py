@@ -34,28 +34,54 @@ the communications work in one place, with the side list of
   Tools › Link budget at a geometry...; that command, and Results ›
   Dashboard's What if..., open this page now.
 
-The run's own margins, passes and data plots come to this area in a later
-slice (C-3); the spacecraft's radio section is borrowed once the form has
-a Communications section (W0-1, then C-2).
+* **Spacecraft radio and data** (slice C-2): the spacecraft form's
+  Communications section (RF link, data handling, comms pointing),
+  borrowed (:class:`.workspace_kit.SectionBorrower`), so an edit there is
+  an edit of the scenario. **Edit radio and data** opens it.
+* **Results** (slice C-3): the run's Link and Data plots (the Results
+  Plots view, moved in), its passes, downlinks and antenna obstructions on
+  a Timeline, **Link margins** (every RF link's margin over the run,
+  :mod:`analyses.link_margins`, finding WK-05) and the model analyses'
+  antenna obstruction table.
 """
 
 from __future__ import annotations
 
 import shiboken6
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QScrollArea, QWidget
+from PySide6.QtWidgets import QLabel, QScrollArea, QVBoxLayout, QWidget
 
-from .data_table import Row
+from .data_table import DataTable, Row
+from .theme import SPACE, set_role
 from .value_sheet import ValueSheet
+from .widgets import connect_while_alive
 from .workspace_area import Workspace
-from .workspace_kit import NO_SPACECRAFT, OverviewPage, state_row
+from .workspace_kit import (
+    NO_SPACECRAFT,
+    BorrowedSectionPage,
+    OverviewPage,
+    SectionBorrower,
+    SubjectResultsPage,
+    state_row,
+)
 
+AREA_ID = "comms"
 OVERVIEW_PAGE = "Overview"
 GROUND_STATIONS_PAGE = "Ground stations"
 LINKS_PAGE = "Links"
+RADIO_PAGE = "Spacecraft radio and data"
+RADIO_SECTION = "Communications"  # the spacecraft form's section (W0-1) that the radio page borrows
 LINK_BUDGET_PAGE = "Link budget"
+RESULTS_PAGE = "Results"
 #: The page titles in the list's order: the order of the work.
-PAGES = (OVERVIEW_PAGE, GROUND_STATIONS_PAGE, LINKS_PAGE, LINK_BUDGET_PAGE)
+PAGES = (OVERVIEW_PAGE, GROUND_STATIONS_PAGE, LINKS_PAGE, RADIO_PAGE, LINK_BUDGET_PAGE, RESULTS_PAGE)
+RESULT_GROUPS = ("Link", "Data")
+RESULT_KINDS = ("pass", "downlink", "obstruction")
+MARGINS_TAB = "Link margins"
+OBSTRUCTION_TAB = "Antenna obstruction"
+MARGIN_HEADERS = ("Link", "Kind", "From", "To", "Passes", "In view [min]", "Lowest margin [dB]", "Mean margin [dB]",
+                  "Closed [%]", "Largest Doppler [kHz]", "Data [Gbit]")
+_MARGIN_NUMERIC = range(4, 11)
 
 HEADERS = ("Spacecraft", "Radio", "Downlink [GHz]", "Downlink rate [Mbit/s]", "Transmit power [W]",
            "Data made [kbit/s]", "Storage [Gbit]", "Links")
@@ -68,8 +94,8 @@ LINKS_ONLY = "Links only"
 NO_RADIO = "No radio"
 _CAUTION = ("triangle-alert", "status.caution", "status.caution.text")
 _NOT_VALID = "The scenario does not validate: fix the problems in the Problems panel (Ctrl+J), then the table fills."
-_INTRO = ("The radio of each spacecraft and the network it talks to. Edit radio and data opens the spacecraft's RF "
-          "link in its form; Ground stations and Links edit the scenario's network here; Link budget gives the "
+_INTRO = ("The radio of each spacecraft and the network it talks to. Edit radio and data opens the spacecraft's "
+          "radio and data page; Ground stations and Links edit the scenario's network here; Link budget gives the "
           "downlink's budget at one geometry.")
 
 
@@ -136,8 +162,8 @@ class CommsOverviewPage(OverviewPage):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(_INTRO, "Edit radio and data", HEADERS, radio_rows, NUMERIC,
-                         open_tip=lambda name: f"Open the RF link and data handling of {name} in Scenario › "
-                                               f"Spacecraft › {name}.", parent=parent)
+                         open_tip=lambda name: f"Open the RF link and data handling of {name} on Comms › "
+                                               f"{RADIO_PAGE}.", parent=parent)
         self.edit_button = self.open_button
         self.network = ValueSheet("Network", empty="No scenario is open.")
         self.layout().insertWidget(1, self.network)
@@ -154,6 +180,69 @@ class CommsOverviewPage(OverviewPage):
         super().set_scenario(scenario)
         if hasattr(self, "network"):  # OverviewPage.__init__ shows no scenario before the sheet is made
             self.network.set_rows(network_rows(scenario))
+
+
+def _cell(value: float | None, decimals: int) -> str:
+    return "" if value is None else f"{value:.{decimals}f}"
+
+
+def margin_rows(margins, required_db: float = 0.0) -> list[Row]:
+    """A row per ``analyses.link_margins.LinkMargin``: a lowest margin
+    below ``required_db`` is marked; a link the run did not record says so."""
+    rows = []
+    for link in margins:
+        ends = [link.name, link.kind, link.transmitter, link.receiver]
+        if not link.recorded:
+            rows.append(Row(ends + [""] * 7, tooltips={0: "The run shown did not record this link: run the scenario "
+                                                          "(Ctrl+R) to see its margin."}))
+            continue
+        marks = {}
+        tips = {6: f"The margin over the samples in view; the link closes at {required_db:g} dB or more "
+                   "(link.required_margin_db)."}
+        if link.lowest_db is not None and link.lowest_db < required_db:
+            marks[6] = ("octagon-alert", "status.critical", "status.critical.text")
+        if link.passes == 0:
+            tips[4] = "Never in view in the run: no margin to read."
+        rows.append(Row(ends + [str(link.passes), _cell(link.in_view_min, 1), _cell(link.lowest_db, 2),
+                                _cell(link.mean_db, 2), _cell(link.closed_percent, 1), _cell(link.doppler_khz, 3),
+                                _cell(link.data_gbit, 3)], tooltips=tips, marks=marks))
+    return rows
+
+
+class LinkMarginsPage(QWidget):
+    """Comms › Results › Link margins (C-3, WK-05): every RF link's margin
+    over the run shown, a row each. Filled by :meth:`show_margins`."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        layout = QVBoxLayout(self)
+        layout.setSpacing(SPACE["sm"])
+        intro = QLabel("Each RF link of the run: the downlink of each spacecraft to each ground station and the "
+                       "scenario's links. The margin over time is in Plots, group Link.")
+        intro.setWordWrap(True)
+        set_role(intro, tone="secondary")
+        layout.addWidget(intro)
+        self.summary_label = QLabel()
+        self.summary_label.setWordWrap(True)
+        layout.addWidget(self.summary_label)
+        self.table = DataTable("No RF link: give a spacecraft an RF link (Spacecraft radio and data) or add a link "
+                               "(Links).")
+        layout.addWidget(self.table, 1)
+        self.margins: list = []
+        self.show_margins([], "", 0.0)
+
+    def show_margins(self, margins, label: str, required_db: float) -> None:
+        """``margins`` (``LinkMargin``) of the run named ``label`` (empty: no run)."""
+        self.margins = list(margins)
+        self.table.set_table(MARGIN_HEADERS, margin_rows(self.margins, required_db), numeric=_MARGIN_NUMERIC)
+        recorded = [link for link in self.margins if link.recorded and link.lowest_db is not None]
+        if not label:
+            self.summary_label.setText("No run yet: run the scenario (Ctrl+R) to see the margin of each link.")
+        elif not recorded:
+            self.summary_label.setText(f"{label} recorded no link margin.")
+        else:
+            worst = min(recorded, key=lambda link: link.lowest_db)
+            self.summary_label.setText(f"{label}: the lowest margin is {worst.lowest_db:.2f} dB, on {worst.name}.")
 
 
 class BorrowedScenarioPage(QScrollArea):
@@ -203,22 +292,50 @@ class BorrowedScenarioPage(QScrollArea):
 class CommsWorkspace(Workspace):
     """The Comms area's pages (module docstring). ``stations`` and
     ``links`` are the Scenario Editor's Ground stations and Links pages,
-    ``link_budget`` the link budget page."""
+    ``link_budget`` the link budget page. The window gives
+    :attr:`borrower` its forms and the Results page its plots and events
+    (``main_window_comms``)."""
+
+    add_spacecraft_requested = Signal()  # Spacecraft radio and data's empty state
 
     def __init__(self, stations: QScrollArea, links: QScrollArea, link_budget: QWidget,
                  parent: QWidget | None = None) -> None:
         super().__init__("Comms", parent)
+        from .model_analyses_widget import ModelAnalysesWidget
+
+        self._scenario = None
+        self._problems = False
+        self._run = None  # (scenario, result, label) of the run shown
+        self._margins_stale = True
+        # Every page before the first add_page: it shows its page, and the borrower hears of it.
         self.overview_page = CommsOverviewPage()
         self.stations_page = BorrowedScenarioPage(GROUND_STATIONS_PAGE, stations)
         self.links_page = BorrowedScenarioPage(LINKS_PAGE, links)
+        self.radio_page = BorrowedSectionPage(RADIO_SECTION, tip="The spacecraft whose radio and data the page "
+                                                                 "shows")
         self.link_budget_page = link_budget
+        self.results_page = SubjectResultsPage(RESULT_GROUPS, RESULT_KINDS, "The link and data plots and the "
+                                               "passes, downlinks and antenna obstructions of the run shown.")
+        self.margins_page = LinkMarginsPage()
+        self.results_page.add_tab(self.margins_page, MARGINS_TAB)
+        self.obstruction_view = ModelAnalysesWidget(tables=("antenna_obstruction",), sizing=False, lazy=True)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(self.obstruction_view)
+        self.results_page.add_tab(scroll, OBSTRUCTION_TAB)
+        self.borrower = SectionBorrower(self, AREA_ID)
         self.overview_item = self.add_page(OVERVIEW_PAGE, self.overview_page)
         self.stations_item = self.add_page(GROUND_STATIONS_PAGE, self.stations_page)
         self.links_item = self.add_page(LINKS_PAGE, self.links_page)
+        self.radio_item = self.add_page(RADIO_PAGE, self.borrower.add(self.radio_page))
         self.link_budget_item = self.add_page(LINK_BUDGET_PAGE, link_budget)
+        self.results_item = self.add_tabs_page(RESULTS_PAGE, self.results_page, self.results_page.tabs,
+                                               keys=self.results_page.keys())
         self.tree.setCurrentItem(self.overview_item)
-        self._scenario = None
-        self._problems = False
+        self.radio_page.empty_state.button.clicked.connect(self.add_spacecraft_requested)
+        self.overview_page.edit_requested.connect(self.show_radio)  # in the area since C-2
+        connect_while_alive(self.results_page.tabs.currentChanged, self._fill_margins_if_shown)
+        self.page_shown.connect(self._fill_margins_if_shown)
 
     def borrowed_pages(self) -> tuple[BorrowedScenarioPage, BorrowedScenarioPage]:
         return self.stations_page, self.links_page
@@ -233,12 +350,48 @@ class CommsWorkspace(Workspace):
         for page in self.borrowed_pages():
             page.release()
 
-    def set_scenario(self, scenario, problems: bool = False) -> None:
+    def set_scenario(self, scenario, problems: bool = False, names: list[str] | None = None) -> None:
         """The scenario in the editor (None: none open, or with ``problems``
-        one that does not validate)."""
+        one that does not validate); ``names``: its spacecraft as edited,
+        valid or not (the radio page's picker; None: the scenario's)."""
         self._scenario, self._problems = scenario, problems
         self.overview_page.set_scenario(scenario, problems)
         self.link_budget_page.set_scenario(scenario)
+        if names is None:
+            names = [spacecraft.name for spacecraft in scenario.spacecraft] if scenario is not None else []
+        self.radio_page.set_names(names)
+        if self._run is None:  # Link margins lists the scenario's links until a run
+            self._margins_stale = True
+            self._fill_margins_if_shown()
 
     def scenario(self):
         return self._scenario
+
+    def show_radio(self, name: str = "") -> None:
+        """Spacecraft radio and data for spacecraft ``name`` (the one picked when empty)."""
+        self.borrower.show(self.radio_page, name)
+
+    # -- the run ---------------------------------------------------------------------------------------------------
+
+    def set_run(self, scenario, result, label: str = "") -> None:
+        """The run shown (None, None: none) for Results › Link margins,
+        read when that tab shows."""
+        self._run = (scenario, result, label) if result is not None and scenario is not None else None
+        self._margins_stale = True
+        self._fill_margins_if_shown()
+
+    def _fill_margins_if_shown(self, *_args) -> None:
+        if not self._margins_stale or not self.isVisible() or self.current_page() is not self.results_page \
+                or self.results_page.tabs.currentWidget() is not self.margins_page:
+            return
+        self.fill_margins()
+
+    def fill_margins(self) -> None:
+        """Results › Link margins from the run shown (the scenario's links unrecorded without one)."""
+        from ..analyses.link_margins import link_margins
+        from ..engine import link_budget
+
+        self._margins_stale = False
+        scenario, result, label = self._run if self._run is not None else (self._scenario, None, "")
+        required = float(link_budget.rule("required_margin_db", scenario)) if scenario is not None else 0.0  # [dB]
+        self.margins_page.show_margins(link_margins(result, scenario), label, required)
