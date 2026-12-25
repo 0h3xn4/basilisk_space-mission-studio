@@ -35,7 +35,14 @@ The plots on screen are made at their view's size and in the theme
 (decision T-40) by a worker (:class:`_PlotRenderer`), again when the view
 is resized (once the size holds still) and when the theme changes. The
 files keep the fixed 900 x 420 picture of T-31: ``temperature_svg`` and
-``flow_svg`` are that text, made when they are read."""
+``flow_svg`` are that text, made when they are read.
+
+The screen plots can be read and zoomed (thermal review TH-10,
+``svg_plot.SvgPlotView.set_frame``): a read-out of every value under the
+pointer, a drag across the time axis zooms both plots into that span, a
+legend entry hides or shows its line, a click on a line in the
+all-nodes plot picks that node, eclipses are shaded, and the time axis can
+count orbits. None of it changes the exported files."""
 
 from __future__ import annotations
 
@@ -459,39 +466,61 @@ class _StudyWorker(QThread):
 
 class _PlotRenderer(QThread):
     """The screen copies of the plots shown (T-40), off the GUI thread:
-    each plot's SVG at its view's size in the theme's style, and its
-    picture (``svg_plot.render_image``)."""
+    each plot's SVG at its view's size in the theme's style, its picture
+    (``svg_plot.render_image``) and its frame (``thermal.plots.Frame``,
+    TH-10), with the reading options (:data:`PLOT_OPTIONS`)."""
 
-    rendered = Signal(int, object)  # the request's number, {"temperature": (svg, QImage), "flow": ... or None}
+    rendered = Signal(int, object)  # the request's number, {"temperature": (svg, QImage, Frame), "flow": ... or None}
     failed = Signal(int, str)
 
     def __init__(self, number: int, case, node: str | None, sizes: dict, ratio: float, mode: str, parent=None,
-                 time_unit: str = "h"):
+                 time_unit: str = "h", options: dict | None = None):
         super().__init__(parent)
         self._number, self._case, self._node, self._sizes, self._ratio, self._mode = (number, case, node, sizes,
                                                                                       ratio, mode)
-        self._time_unit = time_unit  # thermal.plots.TIME_UNITS: Settings > Plot units (UI audit B10)
+        self._time_unit = time_unit  # thermal.plots.TIME_UNITS or "orbit": Settings > Plot units (UI audit B10)
+        self._options = dict(PLOT_OPTIONS, **(options or {}))
 
     def run(self) -> None:
         from ..thermal import plots
 
         try:
             style = svg_plot_style(self._mode)
-            node = self._node
+            node, options = self._node, self._options
+            seconds = plots._x_axis(self._case, self._time_unit)[0]
+            zoom = options["zoom_s"]
+            shared = {"style": style, "time_unit": self._time_unit, "show_eclipses": options["eclipses"],
+                      "x_range": None if zoom is None else (zoom[0] / seconds, zoom[1] / seconds)}
             size = render_size(self._sizes["temperature"])
-            svg = plots.temperature_svg(self._case, [node] if node else None, node, size.width(), size.height(),
-                                        style=style, time_unit=self._time_unit)
-            pictures = {"temperature": (svg, render_image(svg, size, self._ratio, style["background"])),
-                        "flow": None}
+            figure = plots.temperature_figure(self._case, [node] if node else None, node, size.width(),
+                                              size.height(), hidden=options["hidden_nodes"], **shared)
+            pictures = {"temperature": (figure.svg, render_image(figure.svg, size, self._ratio, style["background"]),
+                                        figure.frame), "flow": None}
             if node:
                 size = render_size(self._sizes["flow"])
-                svg = plots.heat_flow_svg(self._case, node, size.width(), size.height(), style=style,
-                                          time_unit=self._time_unit)
-                pictures["flow"] = (svg, render_image(svg, size, self._ratio, style["background"]))
+                figure = plots.heat_flow_figure(self._case, node, size.width(), size.height(),
+                                                hidden=options["hidden_kinds"], **shared)
+                pictures["flow"] = (figure.svg, render_image(figure.svg, size, self._ratio, style["background"]),
+                                    figure.frame)
         except Exception as exc:  # noqa: BLE001 -- a plot that cannot be drawn says so; the analysis stays
             self.failed.emit(self._number, str(exc))
             return
         self.rendered.emit(self._number, pictures)
+
+
+#: The screen plots' reading options (TH-10): the time span zoomed into [s] (None: all), the nodes and the kinds of
+#: heat flow hidden from their legend, eclipses shaded, and the time axis ("time" or "orbit").
+PLOT_OPTIONS = {"zoom_s": None, "hidden_nodes": frozenset(), "hidden_kinds": frozenset(), "eclipses": True,
+                "axis": "time"}
+_AXES = {"Time": "time", "Orbits": "orbit"}  # the Time axis list's entries
+
+def plots_period_known(case) -> bool:
+    """The case knows its orbit period (the Orbits time axis can be used)."""
+    import math
+
+    from ..thermal import plots
+
+    return math.isfinite(plots.period_s(case))
 
 
 _NO_EDITOR = object()  # ThermalWidget._editor before set_scenario: no editor feeds the page
@@ -541,6 +570,7 @@ class ThermalWidget(QWidget):
         self._plot_number = 0  # the newest plot request; an older picture is dropped
         self._plot_pending = False  # a request came while the worker was busy
         self._export_cache: tuple = (None, "", "")  # (case and node, temperature SVG, heat-flow SVG) as the files
+        self.plot_options = dict(PLOT_OPTIONS)  # how the screen plots are read (TH-10)
         layout = QVBoxLayout(self)
         layout.setSpacing(SPACE["sm"])
         top = QHBoxLayout()
@@ -623,6 +653,32 @@ class ThermalWidget(QWidget):
         self.node_combo.currentTextChanged.connect(lambda _name: self._show_plots())
         self.node_label.setBuddy(self.node_combo)
         choices.addWidget(self.node_combo)
+        # How the plots are read (TH-10): on the Temperatures and Heat flows tabs only.
+        self.plot_choices = QWidget()
+        plot_row = QHBoxLayout(self.plot_choices)
+        plot_row.setContentsMargins(SPACE["sm"], 0, 0, 0)
+        plot_row.setSpacing(SPACE["sm"])
+        self.axis_label = QLabel("Time axis")
+        plot_row.addWidget(self.axis_label)
+        self.axis_combo = ComboBox()
+        self.axis_combo.addItems(list(_AXES))
+        self.axis_combo.setSizeAdjustPolicy(ComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.axis_combo.setToolTip("The plots' time axis: time from the run's start, or orbits (time over the "
+                                   "orbit period)")
+        self.axis_combo.currentTextChanged.connect(self._on_axis_chosen)
+        self.axis_label.setBuddy(self.axis_combo)
+        plot_row.addWidget(self.axis_combo)
+        self.eclipse_check = QCheckBox("Eclipses")
+        self.eclipse_check.setChecked(True)
+        self.eclipse_check.setToolTip("Shade the times the spacecraft is in the planet's shadow on the plots")
+        self.eclipse_check.toggled.connect(lambda on: self._set_plot_option("eclipses", on))
+        plot_row.addWidget(self.eclipse_check)
+        self.zoom_out_button = QPushButton("Zoom out")
+        self.zoom_out_button.setToolTip("Show the whole time span again (Esc or a double-click on a plot)")
+        self.zoom_out_button.clicked.connect(lambda: self._set_plot_option("zoom_s", None))
+        self.zoom_out_button.setVisible(False)
+        plot_row.addWidget(self.zoom_out_button)
+        choices.addWidget(self.plot_choices)
         status.addWidget(self.choices)
         self.status_label = set_role(QLabel(""), tone="secondary")
         self.status_label.setWordWrap(True)
@@ -777,6 +833,8 @@ class ThermalWidget(QWidget):
         page, layout = _page()
         self.temperature_plot = SvgPlotView("Temperatures", _DRAWING)
         self.temperature_plot.size_settled.connect(self._request_plots)
+        self._connect_reading(self.temperature_plot, "hidden_nodes")
+        self.temperature_plot.series_picked.connect(self._pick_node)
         layout.addWidget(self.temperature_plot, 1)
         self.temperature_page = page
         self.tabs.addTab(page, TABS[0])
@@ -785,6 +843,7 @@ class ThermalWidget(QWidget):
         page, layout = _page()
         self.flow_plot = SvgPlotView("Heat flows", _DRAWING)
         self.flow_plot.size_settled.connect(self._request_plots)
+        self._connect_reading(self.flow_plot, "hidden_kinds")
         # The plot takes what the table leaves, never less than its least height (UI audit UI-21).
         self.flow_plot.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Ignored)
         self.flow_plot.setMinimumHeight(_FLOW_PLOT_MIN_PX)
@@ -1083,6 +1142,7 @@ class ThermalWidget(QWidget):
         self.tabs.addTab(page, TABS[6])
 
     def _on_tab(self, _index: int) -> None:
+        self.plot_choices.setVisible(self.tabs.currentWidget() in (self.temperature_page, self.flow_page))
         if self.tabs.currentWidget() is self.model_page:
             self.viewer.activate()
         else:
@@ -1663,6 +1723,9 @@ class ThermalWidget(QWidget):
         case = self._case()
         if case is None:
             return
+        self.plot_options["zoom_s"] = None  # another case may be flown on its own pass (R6): its own times
+        self.zoom_out_button.setVisible(False)
+        self._update_axis_choice(case)
         current = self.node_combo.currentText()
         self.node_combo.blockSignals(True)
         self.node_combo.clear()
@@ -1740,8 +1803,10 @@ class ThermalWidget(QWidget):
             self._plot_pending = True
             return
         sizes = {"temperature": self.temperature_plot.size(), "flow": self.flow_plot.size()}
+        axis = self.plot_options["axis"] if plots_period_known(case) else "time"
+        unit = "orbit" if axis == "orbit" else "s" if units.plot_units() == "recorded" else "h"
         worker = _PlotRenderer(self._plot_number, case, self._node(case), sizes, self.devicePixelRatioF(),
-                               current_theme(), time_unit="s" if units.plot_units() == "recorded" else "h")
+                               current_theme(), time_unit=unit, options=self.plot_options)
         connect_while_alive(worker.rendered, self._on_rendered)
         connect_while_alive(worker.failed, self._on_render_failed)
         connect_while_alive(worker.finished, self._plot_done, sender=worker)
@@ -1758,9 +1823,13 @@ class ThermalWidget(QWidget):
     def _on_rendered(self, number: int, pictures: dict) -> None:
         if number != self._plot_number or self.analysis is None:
             return  # an older request's, or the analysis is gone
-        self.temperature_plot.set_image(*pictures["temperature"])
+        svg, image, frame = pictures["temperature"]
+        self.temperature_plot.set_image(svg, image)
+        self.temperature_plot.set_frame(frame)
         if pictures["flow"] is not None:
-            self.flow_plot.set_image(*pictures["flow"])
+            svg, image, frame = pictures["flow"]
+            self.flow_plot.set_image(svg, image)
+            self.flow_plot.set_frame(frame)
 
     def _on_render_failed(self, number: int, message: str) -> None:
         if number == self._plot_number:
@@ -1769,6 +1838,59 @@ class ThermalWidget(QWidget):
 
     def _on_theme_changed(self, _mode: str) -> None:
         self._request_plots()
+
+    # -- reading the plots (TH-10) ------------------------------------------------------------------------------
+    def _connect_reading(self, view: SvgPlotView, hidden_key: str) -> None:
+        view.legend_clicked.connect(lambda name: self._toggle_series(hidden_key, name))
+        view.zoom_requested.connect(lambda low, high: self._set_plot_option("zoom_s", (low, high)))
+        view.zoom_reset.connect(lambda: self._set_plot_option("zoom_s", None))
+
+    def _set_plot_option(self, key: str, value) -> None:
+        """Set one of :attr:`plot_options` and draw the plots again."""
+        if self.plot_options.get(key) == value:
+            return
+        self.plot_options[key] = value
+        if key == "zoom_s":
+            self.zoom_out_button.setVisible(value is not None)
+        elif key == "eclipses" and self.eclipse_check.isChecked() != bool(value):
+            self.eclipse_check.setChecked(bool(value))
+        self._request_plots()
+
+    def _toggle_series(self, key: str, name: str) -> None:
+        """A legend entry was clicked: hide or show its line ("Eclipse":
+        the eclipse bands; a node's operating or survival band stays)."""
+        if name == "Eclipse":
+            self._set_plot_option("eclipses", not self.plot_options["eclipses"])
+            return
+        frame = (self.temperature_plot if key == "hidden_nodes" else self.flow_plot).frame()
+        lines = {s.name for s in frame.series} | set(frame.hidden) if frame is not None else set()
+        if name not in lines:
+            return  # a band's entry
+        hidden = set(self.plot_options[key])
+        hidden.symmetric_difference_update({name})
+        self._set_plot_option(key, frozenset(hidden))
+
+    def _pick_node(self, name: str) -> None:
+        """A line of the all-nodes plot was clicked: show that node (its
+        ranges and its heat flows)."""
+        if self.node_combo.findText(name) >= 0 and self.node_combo.currentText() != name:
+            self.node_combo.setCurrentText(name)
+
+    def _on_axis_chosen(self, text: str) -> None:
+        self._set_plot_option("axis", _AXES.get(text, "time"))
+
+    def _update_axis_choice(self, case) -> None:
+        """Orbits only when the case knows its orbit period; Eclipses only
+        when it knows its sunlight (each says why when off)."""
+        known = plots_period_known(case)
+        self.axis_combo.setEnabled(known)
+        self.axis_combo.setToolTip("The plots' time axis: time from the run's start, or orbits (time over the orbit "
+                                   "period)" if known else "Off: this case does not know its orbit period, so the "
+                                   "time axis shows time")
+        lit = getattr(case, "sunlight", None) is not None
+        self.eclipse_check.setEnabled(lit)
+        self.eclipse_check.setToolTip("Shade the times the spacecraft is in the planet's shadow on the plots" if lit
+                                      else "Off: this case does not carry the run's sunlight")
 
     @staticmethod
     def _fill(table: DataTable, rows: list[dict], tips: dict | None = None) -> None:

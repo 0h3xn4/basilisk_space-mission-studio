@@ -3848,7 +3848,20 @@ The limit violations go to the **Timeline**. The findings and checks go
 to the **Problems** panel. These include the faces that other parts can
 shade, which the model does not include.
 
-The plots fill their tab and follow the theme. The summary gives each node a status: an icon and
+The plots fill their tab and follow the theme. You can read and zoom them:
+
+- Point at a plot: a line at the pointer and a box give the value of
+  each line at that time. With the plot selected, the arrow keys move
+  the line and `Ctrl+C` copies the values.
+- Drag across a plot to zoom into that time span. Both plots show it.
+  **Zoom out**, `Esc` or a double-click shows all of the time again.
+- Click a name in the legend to hide its line, and again to show it.
+- On the **Temperatures** plot of all nodes, click a line to show that
+  node with its ranges and heat flows.
+- **Eclipses** shades the times in the planet's shadow. **Time axis**
+  **Orbits** counts orbits instead of hours.
+
+The exported plots do not change. The summary gives each node a status: an icon and
 words such as **Below operating**. The **Notes** tab has the solution
 checks of each case in a table. A chip counts the findings, and **Show
 in Problems** opens the panel. Each result exports with its provenance,
