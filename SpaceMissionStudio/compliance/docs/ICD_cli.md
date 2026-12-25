@@ -129,6 +129,7 @@ report a spacecraft's 3D model: mass properties and facets
 | `--apply` | write the model's mass properties and facets into the scenario file |
 | `--export-obj` | write the model as a Wavefront .obj (and .mtl) in the body frame |
 | `--export-gltf` | write the model as glTF 2.0 (.glb, or .gltf with its buffer inside), +y up |
+| `--export-stk-gltf` | write the model as glTF 2.0 for STK: joints as articulations, mounted equipment as attach points, solar arrays as solar panel groups |
 
 ## `check-design`
 

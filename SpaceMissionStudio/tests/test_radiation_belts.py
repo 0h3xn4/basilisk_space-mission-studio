@@ -32,6 +32,7 @@ import pytest
 from spacemissionstudio import network
 from spacemissionstudio.engine import geodesy, magnetic_shell
 from spacemissionstudio.engine import radiation_belts as belts
+from spacemissionstudio.engine import reference_data
 
 
 # -- NASA's TRARA2, in its own order ----------------------------------------------------------------
@@ -207,6 +208,9 @@ def fake_ae8(monkeypatch, tmp_path):
         package += packed + b"more of the package"
         monkeypatch.setitem(belts.MAPS, key, dataclasses.replace(
             belts.MAPS[key], size_bytes=len(text), sha256=hashlib.sha256(text).hexdigest()))
+    # The download's prompt takes its text from the real source, when reference_data is first imported: that must
+    # not happen while the stand-in is there (another test reads the prompt).
+    assert reference_data.DOWNLOADS["ae8"].approx_size == f"{belts.ELECTRON_SOURCE.download_bytes / 1e3:.0f} kB"
     monkeypatch.setattr(belts, "ELECTRON_SOURCE", dataclasses.replace(belts.ELECTRON_SOURCE, ranges=ranges))
     monkeypatch.setattr(belts, "DEFAULT_DIR", tmp_path / "ae8")
     seen, server = [], {"package": package, "status": 206}

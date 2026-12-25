@@ -74,6 +74,8 @@ MENUS: tuple[tuple[str, tuple[Entry, ...]], ...] = (
                                "run.clear_cursor")))),
     ("&Run", ("run.run", "run.cancel", "-",
               ("Run &Mode", ("run.mode.single", "run.mode.monte_carlo", "run.mode.sil")),
+              ("&Debug", ("run.mode.debug", "-", "run.debug.continue", "run.debug.pause", "run.debug.step",
+                          "run.debug.run_to")),
               "run.live_plot", "-",
               "analyses.end_of_life", "analyses.budget", "analyses.design_checks", "analyses.thermal", "analyses.plan", "-",
               "run.open_monte_carlo", "run.monte_carlo_case")),

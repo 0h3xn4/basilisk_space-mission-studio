@@ -45,7 +45,7 @@ reason.
 
 ```console
 $ spacemissionstudio validate spacemissionstudio/scenarios/templates/22_starter_first_leo_satellite.json
-OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 16, epoch 2030-01-01T08:30:00
+OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 17, epoch 2030-01-01T08:30:00
 ```
 
 The options of `run`:
@@ -127,7 +127,7 @@ run records them (`scenario_file_migrations`):
 
 ```console
 $ spacemissionstudio validate old.json
-OK: 'old' -- 1 spacecraft, schema version 16, epoch 2030-01-01T00:00:00
+OK: 'old' -- 1 spacecraft, schema version 17, epoch 2030-01-01T00:00:00
 MIGRATED: schema 1 -> 2: space_weather.source 'celestrak' -> 'synthetic'
 MIGRATED: schema 2 -> 3: space_weather.source 'synthetic' -> 'bundled'
 ```
@@ -310,6 +310,7 @@ the facets that drag and solar pressure act on.
 | `model scenario.json --apply` | Writes those values into the scenario file |
 | `model scenario.json --spacecraft sat-1 --export-obj sat.obj` | Writes the model as a Wavefront `.obj` (and `.mtl`): body frame, metres, +z up |
 | `model scenario.json --spacecraft sat-1 --export-gltf sat.glb` | Writes the model as glTF 2.0 (`.glb`, or `.gltf` with its buffer inside): metres, the body's +z as glTF's +y |
+| `model scenario.json --spacecraft sat-1 --export-stk-gltf sat.glb` | Writes the same glTF for Ansys STK: each joint as an articulation (`AGI_articulations`), each mounted item as an attach point, and solar array joints as solar panel groups (`AGI_stk_metadata`) |
 | `idm-info model.idm` | Lists the elements, configurations and approximations of an IDM-CIC model, and the devices, system modes, solar array panels and properties that it finds. It writes nothing. Options: `--configuration`, `--body-element` |
 | `idm-import model.idm scenario.json --spacecraft sat-1` | Makes or updates the 3D model of the spacecraft from an IDM-CIC model. See [Import a spacecraft from IDM-CIC](idm-cic.md) for its options |
 
