@@ -3546,10 +3546,11 @@ class Scenario:
                                   ("materials", MaterialConfig)):
                     model_data[name] = _records(cls, model_data.pop(name, []), f"{where}.model.{name}")
                 model_data["groups"] = _records(ModelGroupConfig, model_data.pop("groups", []), f"{where}.model.groups")
-                for name, cls in (("mass_budget", MassBudgetConfig), ("launcher", LauncherConfig),
-                                  ("material_library", MaterialLibraryConfig)):
+                section: type
+                for name, section in (("mass_budget", MassBudgetConfig), ("launcher", LauncherConfig),
+                                      ("material_library", MaterialLibraryConfig)):
                     if model_data.get(name) is not None:
-                        model_data[name] = _record(cls, model_data[name], f"{where}.model.{name}")
+                        model_data[name] = _record(section, model_data[name], f"{where}.model.{name}")
                 sc["model"] = _record(SpacecraftModelConfig, model_data, f"{where}.model")
             if sc.get("model_analyses") is not None:
                 analyses = _fields_of(sc["model_analyses"], f"{where}.model_analyses")

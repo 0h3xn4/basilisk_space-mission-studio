@@ -401,8 +401,8 @@ class ThermalProfileConfig:
         _require(self.kind in PROFILE_KINDS, f"{where}: kind must be one of {list(PROFILE_KINDS)}")
         if self.kind == "table":
             _require(self.factors is None, f"{where}: a table profile takes table, not factors")
-            rows = self.table
-            _require(isinstance(rows, list) and len(rows) >= 1 and all(
+            rows = self.table if isinstance(self.table, list) else []
+            _require(len(rows) >= 1 and all(
                 isinstance(r, list | tuple) and len(r) == 2 and _number(r[0]) and _number(r[1]) for r in rows),
                 f"{where}: table must be a list of [time s, factor] rows")
             times = [float(r[0]) for r in rows]
@@ -418,7 +418,8 @@ class ThermalProfileConfig:
                                                                "repeat_s")
         _require(isinstance(self.factors, dict) and bool(self.factors),
                  f"{where}: give factors, e.g. {{{', '.join(repr(k) + ': 1.0' for k in PROFILE_KEYS[self.kind][:2])}}}")
-        for key, value in self.factors.items():
+        factors = self.factors if isinstance(self.factors, dict) else {}
+        for key, value in factors.items():
             _require(key in PROFILE_KEYS[self.kind],
                      f"{where}: {key!r} is not one of {list(PROFILE_KEYS[self.kind])}")
             _require(_number(value) and 0.0 <= value <= _MAX_FACTOR,
@@ -1079,11 +1080,12 @@ def from_dict(data, where: str, record, records, fields_of) -> ThermalConfig:
         data["nodes"] = [dict(node, mesh=record(ThermalMeshConfig, node["mesh"], f"{where}.nodes[{k}].mesh"))
                          if isinstance(node, dict) and isinstance(node.get("mesh"), dict) else node
                          for k, node in enumerate(nodes)]
-    for name, key, cls in (("dissipations", "profile", ThermalProfileConfig),
-                           ("heaters", "control", ThermalHeaterControlConfig)):
+    nested: type
+    for name, key, nested in (("dissipations", "profile", ThermalProfileConfig),
+                              ("heaters", "control", ThermalHeaterControlConfig)):
         items = data.get(name)
         if isinstance(items, list):
-            data[name] = [dict(item, **{key: record(cls, item[key], f"{where}.{name}[{k}].{key}")})
+            data[name] = [dict(item, **{key: record(nested, item[key], f"{where}.{name}[{k}].{key}")})
                           if isinstance(item, dict) and isinstance(item.get(key), dict) else item
                           for k, item in enumerate(items)]
     for name, cls in _LISTS:
