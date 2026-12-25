@@ -627,6 +627,12 @@ class EventTimelineWidget(QWidget):
         self._extra_events, self._extra_sources = [], {}
         self._show_events()
 
+    def shown_run(self) -> tuple:
+        """``(result, epoch_utc, added)``: the run shown and the events
+        added to it, by source (a workspace's Events page follows them)."""
+        added = getattr(self, "_extra_sources", {})
+        return self._result, self._epoch_utc, {source: list(events) for source, events in added.items()}
+
     def set_extra_events(self, events: list, source: str = "thermal") -> None:
         """Events an analysis after the run adds (Run › Thermal's limit
         violations, Run › Plan's activities); replaces the ones ``source``

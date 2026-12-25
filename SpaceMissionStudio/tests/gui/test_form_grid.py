@@ -24,7 +24,7 @@
   model/view grids without grid lines, and nothing scrolls sideways;
 - UI-16: every page of every area starts its content at one inset;
 - UI-18: the Scenario tree shows its longest node whole;
-- UI-26: on each Scenario page and Run › End of Life the fields start at
+- UI-26: on each Scenario page and Orbit › Lifetime and disposal the fields start at
   one x, and no drop-down list or number field is wider than its limit;
 - UI-42: a disabled input on the main pages says why in its tooltip;
 - UI-52: the Scenario area's first form is "General", and its content
@@ -341,7 +341,7 @@ def test_the_fields_of_a_page_start_at_one_x(window, qtbot, name):
 
 
 def test_the_end_of_life_fields_start_at_one_x_and_are_number_fields(window, qtbot):
-    """Run › End of Life: one field column, its choices at most
+    """Orbit › Lifetime and disposal: one field column, its choices at most
     FIELD_WIDTH["choice"], and its numbers number fields (their unit as a
     suffix, right-aligned, at most FIELD_WIDTH["number"])."""
     from spacemissionstudio.gui.widgets import NumberField
