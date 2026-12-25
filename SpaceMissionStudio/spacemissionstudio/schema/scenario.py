@@ -3515,9 +3515,7 @@ class Scenario:
         else:
             data["sweep"] = sweep_schema.compact(data["sweep"])
         for sc in data["spacecraft"]:  # a mass properties file's path: written only when recorded (Phase 8c)
-            _drop_unset_libration_fields(sc["orbit"])
-            if sc["orbit"].get("element_frame") == "eme2000":  # written only when set (schema 17)
-                sc["orbit"].pop("element_frame")
+            _compact_orbit(sc["orbit"])
             _compact_solar_arrays(sc)
             mass = (sc.get("model") or {}).get("mass_properties")
             if mass is not None and not mass.get("source_path"):
@@ -3691,6 +3689,16 @@ def _items(data, where: str) -> list:
 def _compact(record: dict) -> dict:
     """``record`` without its None values (the analyses' optional fields)."""
     return {key: value for key, value in record.items() if value is not None}
+
+
+def _compact_orbit(orbit: dict) -> None:
+    """Leave out of a saved orbit what it does not set: the ``libration_*``
+    fields of any other orbit, and ``element_frame`` when it is the default
+    "eme2000" (schema 17, audit SIM-07). An orbit without them saves, and
+    hashes, as before."""
+    _drop_unset_libration_fields(orbit)
+    if orbit.get("element_frame") == "eme2000":
+        orbit.pop("element_frame")
 
 
 def _drop_unset_libration_fields(orbit: dict) -> None:

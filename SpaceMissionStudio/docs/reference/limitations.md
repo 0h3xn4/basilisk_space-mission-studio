@@ -533,9 +533,11 @@ integrators, and more Monte Carlo data for each run.
   entry or exit. At a 10 s step in low Earth orbit, a shadow edge
   reaches them about 5 s late (10 s with rk4).
 * **Some actions hold the window for longer than the 50 ms that the
-  interface aims at** (SRelD K-19, K-23). These are a change of the
-  theme (about 0.4 s), the first visit to a spacecraft page and the
-  opening of a template.
+  interface aims at** (SRelD K-19, K-23). A change of the theme
+  takes about 1 s with a scenario open. The first visit to a spacecraft
+  page takes about 0.6 s, in blocks of up to 0.25 s. Opening a template
+  takes up to 0.5 s. These were measured on one Linux computer on
+  2026-12-25 (audit LIM-2).
 * **The installers ship pillow 12.2.0, which has published
   advisories.** All of them are about decoding crafted image files,
   which SpaceMissionStudio does not do (SRelD K-25). The qualified

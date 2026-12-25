@@ -307,10 +307,18 @@ register(
     Parameter("dynamics.reentry_near_check_s", 300.0, "[s]",
               "How often a run checks for re-entry once a perigee is low: the precision of the re-entry time.",
               "SpaceMissionStudio's own choice", minimum=1.0, maximum=21600.0),
-    Parameter("dynamics.conservation_tolerance", 0.01, "[-]",
-              "A two-body run warns when its orbital energy or angular momentum drifts by more than this "
-              "fraction.", "SpaceMissionStudio's own choice",
-              "1 %: a check for a numerical blow-up, not a grade of the integrator's accuracy.",
+    Parameter("dynamics.conservation_tolerance", 1e-6, "[-]",
+              "A two-body run with an adaptive integrator (rkf45, rkf78, dp87) warns when its orbital energy "
+              "or angular momentum drifts by more than this fraction.", "SpaceMissionStudio's measurement",
+              "1e-6, about 14 m of semi-major axis at 7000 km (decision DEC-11445). Thirty two-body days drifted "
+              "2.7e-7 with rkf78 at a 600 s step, 1.3e-7 with rkf45 at 300 s and 1.5e-10 with dp87 at 900 s; "
+              "the templates drift 1e-12 or less.",
+              minimum=1e-12, maximum=1.0),
+    Parameter("dynamics.conservation_tolerance_fixed_step", 0.01, "[-]",
+              "A two-body run with euler or rk2 warns when its orbital energy or angular momentum drifts by "
+              "more than this fraction.", "SpaceMissionStudio's own choice",
+              "1 %: a check for a numerical blow-up. The pre-run checks step.euler and step.low_order grade "
+              "these integrators' steps.",
               minimum=1e-12, maximum=1.0),
 )
 
