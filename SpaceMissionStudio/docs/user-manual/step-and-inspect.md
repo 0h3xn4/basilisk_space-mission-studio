@@ -8,7 +8,7 @@ paused.
 
 1. Open a scenario.
 2. Beside **Run** in the top bar, choose **Debug run**. The menu has it
-   as **Run › Run Mode › Debug run (step and inspect)**.
+   as **Run › Debug › Debug run (step and inspect)**.
 3. Click **Run**, or press `Ctrl+R`.
 
 The run stops at its start, at t = 0 after the first task step. The
@@ -25,7 +25,8 @@ the top of the panel says where and why the run stopped, for example
 | **Step** | `F10` | Runs one task step, then stops again |
 | **Run to** | (none) | Runs to the target chosen beside it: a mission time, the next event or the next Mission Sequence command |
 
-A control that cannot be used now is off. Its tooltip says why.
+The menu has the controls in **Run › Debug**. A control that cannot be
+used now is off. Its tooltip says why.
 **Cancel** (`Esc`) ends the debug run. The app keeps the results that
 the run made up to then.
 
