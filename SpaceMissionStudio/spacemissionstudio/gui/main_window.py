@@ -125,7 +125,7 @@ from .main_window_run import RunMixin
 from .main_window_thermal import ThermalMixin
 from .main_window_support import (_in_budgets, _is_template, _HISTORY_SETTLE_MS,
                                  _AUTOSAVE_INTERVAL_MS, _NO_SCENARIO_OPEN, _NO_RUN_GOING, _NO_RUN_SHOWN, _LAYOUT_VERSION,
-                                 _join_finished_worker)
+                                 _NO_DEBUG_RUN, _join_finished_worker)
 # [ms] the rest of the window is built this long after the first screen at the latest, if it is not painted
 # before (a window started minimised; start-up review 2026-12, START-1).
 _FINISH_BUILD_AFTER_MS = 1000
@@ -949,7 +949,10 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
                  "saved to a folder you choose."),
                 ("sil", "run.mode.sil", "S&IL (flight software in the loop)", None,
                  "Run with a spacecraft's exported flight software as an external program in the loop "
-                 "(Software › Projects).")):
+                 "(Software › Projects)."),
+                ("debug", "run.mode.debug", "&Debug run (step and inspect)", None,
+                 "Run the scenario once, stopped at its start: continue, pause, step or run to a time, an event or "
+                 "a command, and look at its messages and states at each stop (Run › Run).")):
             action = add(command_id, label, None, category="Run mode", area="run", qicon=qicon, checkable=True,
                          tip=tip)
             action.setData(mode)
@@ -961,8 +964,27 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         self.single_run_action = registry.action("run.mode.single")
         self.monte_carlo_action = registry.action("run.mode.monte_carlo")
         self.sil_run_action = registry.action("run.mode.sil")
+        self.debug_run_action = registry.action("run.mode.debug")
         self.single_run_action.setChecked(True)
         self.run_mode_group.triggered.connect(self._on_run_mode_changed)
+        # The debug run's controls (transparency R5): they work while a debug run goes, as their state allows
+        # (_refresh_debug_commands). Their buttons are on Run › Run.
+        self.debug_actions = []
+        for command_id, label, slot, shortcut, tip in (
+                ("run.debug.continue", "&Continue", self.on_debug_continue, "F5",
+                 "Continue the paused debug run: it runs until a breakpoint, a pause or its end."),
+                ("run.debug.pause", "&Pause", self.on_debug_pause, "F6",
+                 "Pause the debug run at the end of its next task step."),
+                ("run.debug.step", "&Step", self.on_debug_step, "F10",
+                 "Run one task step of the paused debug run, then stop again."),
+                ("run.debug.run_to", "Run &to", self.on_debug_run_to, None,
+                 "Run the paused debug run to the target chosen beside it on Run › Run: a mission time, the next "
+                 "event or the next Mission Sequence command.")):
+            action = add(command_id, label, slot, category="Run", area="run", shortcut=shortcut, tip=tip,
+                         keywords=("debug run", "breakpoint", "step and inspect"))
+            action.setData(command_id)
+            self.commands.set_available(command_id, _NO_DEBUG_RUN)
+            self.debug_actions.append(action)
 
         # "Abort a running simulation, if needed, without breaking the
         # tool" -- direct user feedback. Only ever enabled while a single
@@ -1313,6 +1335,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # segmented control here, M5b); the Run page shows the options of the mode chosen.
         for action in (self.abort_action, self.open_monte_carlo_results_action, self.check_kernels_action):
             run.add_command(action)
+        self.run_page.set_debug_actions(self.debug_actions)  # the debug run's controls, on its page (R5-14)
         self.run_page.live_plot_check.setChecked(self.live_plot_action.isChecked())
         self.run_page.live_plot_check.toggled.connect(self.live_plot_action.setChecked)
         self.live_plot_action.toggled.connect(self.run_page.live_plot_check.setChecked)
@@ -1433,7 +1456,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
     # The commands that need an open scenario: disabled while none is (Settings, Help, New and Open stay).
     # Run and Clear time cursor have their own rules too (_refresh_run_command, _refresh_clear_cursor).
     _SCENARIO_COMMANDS = ("file.save", "file.save_as", "file.change_history", "run.run", "run.mode.single",
-                          "run.mode.monte_carlo", "run.mode.sil", "run.live_plot", "run.open_monte_carlo",
+                          "run.mode.monte_carlo", "run.mode.sil", "run.mode.debug", "run.live_plot", "run.open_monte_carlo",
                           "tools.model_3d", "tools.ccsds_export",
                           "analyses.end_of_life", "analyses.budget", "analyses.design_checks",
                           "tools.flight_software", "view.explain", "budgets.add_item", "budgets.remove_item",
@@ -2683,7 +2706,8 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
     # The run modes (U-18): what the mode button and the Run tooltip say.
     _RUN_MODE_TEXT = {"single": ("Single run", "run the scenario once"),
                       "monte_carlo": ("Monte Carlo", "run the scenario's Monte Carlo batch"),
-                      "sil": ("SIL", "run with a spacecraft's flight software in the loop")}
+                      "sil": ("SIL", "run with a spacecraft's flight software in the loop"),
+                      "debug": ("Debug run", "run the scenario once in a debug run: pause, step and inspect it")}
 
     def close_own_windows(self) -> None:
         """Close the windows of their own this window opened

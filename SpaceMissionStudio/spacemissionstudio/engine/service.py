@@ -1184,6 +1184,9 @@ class SimulationService:
         # probe (live_view.attach) is added by initialize(), only then.
         self.live_feed = None
         self._live_probe = None
+        # An engine.run_control.DebugSession: a debug run (decision TR-4, slice TR-R5-01). Its parts (the
+        # watch probe, the Cancel event) are added by initialize(), only then; a normal run builds none.
+        self.debug = None
         # (spacecraft name, t [s]) once a spacecraft with drag re-entered;
         # the run stopped there rather than integrate it through the Earth
         self.reentry: tuple | None = None
@@ -3487,6 +3490,8 @@ class SimulationService:
             from . import live_view
 
             self._live_probe = live_view.attach(self, self.live_feed)
+        if self.debug is not None:  # after the seeds and the live probe: last in the task, not in the provenance
+            self.debug.attach(self)
         self.scSim.InitializeSimulation()
         for sc_object, thermal_models in self._sensor_thermal_models:
             if not thermal_models:
@@ -3589,7 +3594,7 @@ class SimulationService:
     def _run_segmented(self, on_progress=None, should_cancel=None) -> ResultSet:
         try:
             return long_run.run_segmented(self.scenario, on_progress, should_cancel, self.model_base_dir,
-                                          live_feed=self.live_feed)
+                                          live_feed=self.live_feed, debug=self.debug)
         except long_run.LongRunError as exc:
             raise SimulationServiceError(str(exc)) from None
 

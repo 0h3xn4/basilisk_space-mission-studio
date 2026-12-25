@@ -193,6 +193,20 @@ what has been verified where.
 
 ## 6. Publish
 
+- Compare `develop` with the last tested head of the release pull
+  request, as soon as that pull request is merged:
+
+  ```bash
+  git fetch origin develop
+  git diff --stat <last head of the pull request> origin/develop
+  ```
+
+  The diff must be empty. If it is not, find the cause before you
+  wait for CI on `develop`. For 2.31.0 the merge brought back three
+  record files that the release had deleted. The branch of another pull
+  request had been merged into the release branch and into `develop`, so
+  Git had two merge bases. Thus merge `develop` into the release branch
+  after the other pull request is in, not its branch.
 - Check the commit first: **Actions** › "SpaceMissionStudio release
   check" › **Run workflow**, on `develop`
   (`.github/workflows/spacemissionstudio-release-check.yml`). It changes
@@ -1319,6 +1333,19 @@ scenario file goes from schema version 14 to 16. Results of existing
 rkf78 and rkf45 runs can change, and the golden files of 41 templates
 are recorded again (`docs/changes.md`). The space weather is not
 refreshed: no package carries it since #440.
+
+2.31.0 was published on 2026-12-25. Its release pull request #550 was
+merged at 10:00:56 UTC as `60ef1bd`. The tag workflow
+([run 51778878876](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/51778878876)) refused that commit:
+the merge had brought back three record files that the release had
+deleted. #553 deleted them again, as `b071b6c`. CI on `b071b6c`
+([run 51779380283](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/51779380283)) passed at 12:21. The tag workflow
+([run 51784320558](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/51784320558)) passed the release
+check and tagged `b071b6c` at 12:22:55. The release workflow
+([run 51784429953](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/51784429953)) passed at the first
+attempt, attached the 11 files and published the release at 13:10:19.
+The record of the publication sets the front-page `README.md` to
+2.31.0.
 
 <!-- check-writing: on -->
 
