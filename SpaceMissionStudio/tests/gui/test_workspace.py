@@ -100,8 +100,10 @@ def test_the_areas_and_what_they_hold(window):
     assert window.shell.page("scenario").header.isAncestorOf(window.scenario_editor.mode_toggle)  # Form · JSON
     # History: M5a; Run: M5b; Thermal: SRS-F-29; Plan: SRS-F-30
     # Budget moved to the Budgets area as Propellant (owner decision Q3, 2026-11-17); Pipeline: TR-R2-13
-    # Design Checks moved to the Spacecraft model area (workspaces review 2026-12, slice M-1)
-    assert _tab_texts(window.run_views) == ["Run", "End of Life", "Thermal", "Plan", "Pipeline", "History", "Log"]
+    # Design Checks moved to the Spacecraft model area (workspaces review 2026-12, slice M-1);
+    # End of Life to Orbit › Lifetime and disposal (slice O-2, decision ORB-6)
+    assert _tab_texts(window.run_views) == ["Run", "Thermal", "Plan", "Pipeline", "History", "Log"]
+    assert window.orbit_workspace.lifetime_page is window.lifetime_scroll
     assert window.model_workspace.checks_page.widget() is window.design_checks_widget
     assert _tab_texts(window.results_views) == ["Overview", "Plots", "3D View", "Dashboard", "Output", "Thermal",
                                                 "Compare"]  # Overview: M6a; 3D View: SRS-F-16; Thermal: TF-3
@@ -119,9 +121,10 @@ def test_the_areas_and_what_they_hold(window):
 
 def test_show_view_selects_every_level(window):
     """show_view() reaches a page wherever it is: a page in a scroll area
-    in the Run area, a Results view, a side panel page."""
+    in a workspace (Orbit › Lifetime and disposal), a Results view, a side
+    panel page."""
     window.show_view(window.lifetime_widget)
-    assert window.shell.current_area() == "run"
+    assert window.shell.current_area() == "orbit"
     assert window.current_view() is window.lifetime_widget
     window.show_view(window.mission_output_widget)
     assert window.shell.current_area() == "results"
