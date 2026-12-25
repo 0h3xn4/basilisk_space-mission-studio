@@ -1308,6 +1308,18 @@ attempt, attached the 11 files and published the release at 22:44:03.
 The record of the publication sets the front-page `README.md` to
 2.30.0.
 
+2.31.0 was prepared on 2026-12-25 by this checklist, on the release
+pull request's branch from `develop`: the work since the 2.30.0 tag,
+#520, #522, #524, #526 to #538, #541, #542 and #547 (the `dp87`
+integrator, the mid-step environment for rkf78 and rkf45, attitude gains
+from a bandwidth, the Orbit and Power areas, the Model area's Overview,
+the 3D view tools, plot frames, the thermal plots and the Monte Carlo
+later items). It is a minor release because it adds features. The
+scenario file goes from schema version 14 to 16. Results of existing
+rkf78 and rkf45 runs can change, and the golden files of 41 templates
+are recorded again (`docs/changes.md`). The space weather is not
+refreshed: no package carries it since #440.
+
 <!-- check-writing: on -->
 
 ---
