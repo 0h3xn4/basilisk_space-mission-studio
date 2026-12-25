@@ -2756,10 +2756,11 @@ condition stops"). **Overview** shows the same.
 
 **Integrator and step.** The integrators:
 
-* rkf45 and rkf78 adapt their steps in each dynamics step to a
-  relative error of 1e-10. The run's provenance records this value. A
-  project configuration can change it
-  (`dynamics.integrator_relative_tolerance`).
+* rkf78 adapts its steps in each dynamics step to a relative error of
+  1e-10. The run's provenance records this value. A project
+  configuration can change it (`dynamics.integrator_relative_tolerance`).
+* rkf45 adapts its steps to a relative error of 1e-12
+  (`dynamics.rkf45_relative_tolerance`).
 * Prince-Dormand 8(7) (dp87, orbit-only runs) also adapts its steps,
   to a relative error of 1e-12
   (`dynamics.prince_dormand_relative_tolerance`). It is the integrator
@@ -2770,7 +2771,7 @@ condition stops"). **Overview** shows the same.
 With rkf78 (the default), keep the dynamics step at 60 s or less. Above
 60 s the orbit loses accuracy, and **Problems** says so. A test ran one
 day in a 7000 km orbit. The orbit was 2 cm wrong at 60 s, 11 m at 300 s
-and 8.6 km at 1800 s. rkf45 was 3.8 m wrong at 60 s and 2 cm at 10 s.
+and 8.6 km at 1800 s. rkf45 was 6 cm wrong at 60 s and 2 cm at 10 s.
 
 The limit is 600 s when every spacecraft flies a Sun-Earth
 libration-point orbit (`checks.long_step_libration_s`). Ten days on an
