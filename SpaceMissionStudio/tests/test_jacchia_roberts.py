@@ -37,6 +37,8 @@ _TEMPLATES = Path(__file__).resolve().parent.parent / "spacemissionstudio" / "sc
 
 
 def test_the_density_is_gmats_to_1e_12():
+    """The port gives GMAT's own densities, from GMAT's code compiled unchanged, to a relative 1e-12
+    in all 36 cases."""
     cases = json.loads(_DATA.read_text(encoding="utf-8"))["cases"]
     assert len(cases) == 36
     for case in cases:
@@ -50,6 +52,7 @@ def test_the_density_is_gmats_to_1e_12():
 
 
 def test_the_density_falls_with_height_and_grows_with_the_sun():
+    """The density falls with height and grows with the solar flux and the geomagnetic index."""
     def at(height, f107=150.0, kp=2.0):
         return jr.density(height, (7000.0, 0.0), (1.0, 0.0, 0.0), 0.3, 31000.0, f107, f107, kp).density_kg_m3
 
@@ -80,6 +83,8 @@ def test_the_guards_where_gmat_throws_or_divides_by_zero():
 
 
 def test_kp_from_ap_and_the_inputs_of_a_day(tmp_path):
+    """Kp comes from ap on the standard table, and a space weather file gives the day before's
+    F10.7, the 81-day centred mean and Kp from 6.7 hours earlier."""
     assert jr.kp_from_ap(0.0) == 0.0 and jr.kp_from_ap(400.0) == 9.0
     assert math.isclose(jr.kp_from_ap(15.0), 3.0) and math.isclose(jr.kp_from_ap(13.5), 2.0 + 5.0 / 6.0)
     csv_path = tmp_path / "sw.csv"
@@ -96,6 +101,8 @@ def test_kp_from_ap_and_the_inputs_of_a_day(tmp_path):
 
 
 def test_the_gmat_date_and_the_sun():
+    """GMAT's modified Julian date starts on 1941-01-05 12:00, and the Sun's declination at the
+    June solstice is the obliquity, 23.44 deg."""
     assert jr.gmat_mjd(datetime(1941, 1, 5, 12)) == 0.0
     assert math.isclose(jr.gmat_mjd(datetime(2000, 1, 1, 12)), 21545.0)
     sun = jr.sun_direction_eci(datetime(2030, 6, 21, 12))
@@ -103,6 +110,7 @@ def test_the_gmat_date_and_the_sun():
 
 
 def test_the_step_to_20_only_sets_the_version():
+    """The migration to schema 20 changes only the version number."""
     from spacemissionstudio.schema import migrations
 
     data = json.loads((_TEMPLATES / "01_two_body_circular_orbit.json").read_text(encoding="utf-8"))
@@ -111,6 +119,7 @@ def test_the_step_to_20_only_sets_the_version():
 
 
 def test_a_run_decays_close_to_nrlmsise_00():
+    """A one-day run with Jacchia-Roberts decays close to the same run with NRLMSISE-00."""
     pytest.importorskip("Basilisk")
     from spacemissionstudio.engine.service import SimulationService
     from spacemissionstudio.schema import load_scenario

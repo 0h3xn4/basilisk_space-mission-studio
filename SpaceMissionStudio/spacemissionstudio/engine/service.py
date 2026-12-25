@@ -1920,7 +1920,7 @@ class SimulationService:
                 atmo_module.planetPosInMsg.subscribeTo(central_body_state_out_msg)
                 if self._sun_state_out_msg is not None:
                     atmo_module.sunPosInMsg.subscribeTo(self._sun_state_out_msg)
-                self.scSim.AddModelToTask(dyn_task_name, atmo_module, 390)
+                self._sim().AddModelToTask(dyn_task_name, atmo_module, 390)
             elif scenario.space_weather.atmosphere_model == "nrlmsise00":
                 from Basilisk.simulation import msisAtmosphere, spaceWeatherData
 
