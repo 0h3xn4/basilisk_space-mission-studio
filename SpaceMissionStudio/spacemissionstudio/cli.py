@@ -1094,6 +1094,7 @@ def cmd_sil(args: argparse.Namespace) -> int:
             # What the run measured before it failed, for the CI log and its artifacts (FSW-UX-08).
             print("\n".join(exc.report.summary_lines()))
             _write_sil_outputs(args, exc.report, partial=True)  # the reason is the JSON's first warning
+            _sil_failed_run(args, exc.report, str(exc))
         return 1
     except SilError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
@@ -1108,21 +1109,25 @@ def cmd_sil(args: argparse.Namespace) -> int:
 
 def _sil_verdict(args: argparse.Namespace, scenario, result, report) -> int:
     """A completed SIL run: its requirement criteria judged (FSW review
-    slice SW-11), the summary printed, the outputs written; the exit
-    status of ``--max-error`` and of the criteria."""
+    slice SW-11), the summary printed, the outputs written, the test files
+    run (slice SW-13); exit status 5 when a check did not pass."""
+    from .commands import sil_tests
     from .fil.sil_checks import apply as judge_sil
 
     judge_sil(report, scenario, result)
     print("\n".join(report.summary_lines()))
     _write_sil_outputs(args, report, partial=False)
-    if args.max_error is not None and (report.max_abs_error > args.max_error or report.signals_missing):
-        print(f"FAIL: largest residual {report.max_abs_error:.6g} is over {args.max_error:g}"
-              if report.max_abs_error > args.max_error else "FAIL: some outputs were never written", file=sys.stderr)
-        return EXIT_CHECK_FAILED
-    if report.criteria_failed:
-        print(f"FAIL: the requirement criteria {report.criteria['verdict']}", file=sys.stderr)
-        return EXIT_CHECK_FAILED
-    return 0
+    cases = sil_tests.checks(args, scenario, result, report)
+    sil_tests.write_outputs(args, report, cases)
+    failed = sil_tests.failures(cases)
+    sil_tests.print_failures(failed)
+    return EXIT_CHECK_FAILED if failed else 0
+
+
+def _sil_failed_run(args: argparse.Namespace, report, message: str) -> None:
+    from .commands.sil_tests import failed_run
+
+    failed_run(args, report, message)
 
 
 def _sil_runner(args: argparse.Namespace, scenario, run_sil):
@@ -1816,6 +1821,13 @@ def _add_exchange_commands(subparsers) -> None:
                        help="record the run in DIR, also when it fails: inputs.trace, outputs.trace and "
                             "reference.trace (the export's trace format), report.json and fsw.log; replay it with "
                             "<binary> replay DIR/inputs.trace DIR/replayed.trace --expect DIR/outputs.trace")
+    p_sil.add_argument("--tests", type=Path, nargs="+", default=None, metavar="FILE",
+                       help="Python test files: each test_<name>(sil) function gets the run (SilRun) and checks it; "
+                            "running them runs their code")
+    p_sil.add_argument("--junit", type=Path, default=None, metavar="PATH",
+                       help="write the checks (criteria, --max-error, --tests) as JUnit XML, also when the run fails")
+    p_sil.add_argument("--summary-md", type=Path, default=None, metavar="PATH",
+                       help="write the checks as a Markdown table (for a CI job summary)")
     p_sil.set_defaults(func=cmd_sil)
 
 

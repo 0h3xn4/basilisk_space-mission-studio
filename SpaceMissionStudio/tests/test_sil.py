@@ -301,7 +301,7 @@ def test_the_scenarios_requirement_criteria_judge_the_sil_run(built_07, tmp_path
         saved = json.loads(report_path.read_text())["criteria"]
         assert saved["verdict"] == verdict.lower() and len(saved["rows"]) == 2
         assert saved["rows"][0]["value"] == pytest.approx(worst, rel=1e-9)
-    assert "FAIL: the requirement criteria failed" in out.err
+    assert "FAIL: 1 requirement criteria did not pass" in out.err
 
 
 def _with_faults(scenario, *faults):
@@ -379,6 +379,71 @@ def test_a_fault_on_a_port_the_program_lacks_stops_before_the_start(built_07):
     faulty = _with_faults(_template("07", 1), {"kind": "frozen", "signal": "noSuchMsg.value"})
     with pytest.raises(SilError, match="no input port 'noSuchMsg'; the input ports are simpleNav_attOutMsg"):
         run_sil(faulty, "sat-1", SilOptions(str(_program(built_07, "fsw_host"))))
+
+
+def test_the_test_api_runs_until_a_time_and_checks_signals(built_07):
+    """FSW review slice SW-13: run_until stops at the time asked; the
+    checks hold or fail with the time and value that broke them, and
+    await_signal gives the first time a condition holds."""
+    from spacemissionstudio.sil.testing import SignalError, run_until
+
+    run = run_until(_template("07", 2), "sat-1", _program(built_07, "fsw_host"), until_s=30.0)
+    assert run.report.steps == 31 and run.report.completed
+    assert {"pointing_error_deg", "result:rw_speeds.wheel_0"} <= set(run.names())
+    assert any(name.startswith("residual:") for name in run.names()) or not run.report.residuals
+    t, error = run.signal("pointing_error_deg")
+    run.assert_signal("pointing_error_deg", "<=", float(error.max()))
+    run.assert_signal("pointing_error_deg", ">=", float(error[-1]), mode="final")
+    with pytest.raises(SignalError, match=r"first broken at t = "):
+        run.assert_signal("pointing_error_deg", "<", float(error.max()) * 0.5)
+    level = float(error[10])
+    first = run.await_signal("pointing_error_deg", "<=" if error[-1] < error[0] else ">=", level)
+    assert t[0] <= first <= t[10]
+    with pytest.raises(SignalError, match="did not reach"):
+        run.await_signal("pointing_error_deg", ">", 1e6, within_s=10.0)
+    with pytest.raises(SignalError, match="no signal 'pointing_eror'"):
+        run.signal("pointing_eror")
+
+
+_TEST_FILE = """
+def test_the_run_has_every_step(sil):
+    assert sil.report.steps == 61
+
+
+def test_the_error_stays_tiny(sil):
+    sil.assert_signal("pointing_error_deg", "<", 1e-9)
+
+
+def test_a_broken_test(sil):
+    raise RuntimeError("broken on purpose")
+"""
+
+
+def test_sil_runs_test_files_and_writes_junit_and_a_summary(built_07, tmp_path, capsys):
+    """``sil --tests`` calls each test function with the run; ``--junit``
+    and ``--summary-md`` hold one case per function (passed, failed,
+    error), and a test that does not pass gives exit status 5."""
+    import xml.etree.ElementTree as ET
+
+    from spacemissionstudio import cli
+
+    scenario_path, tests = tmp_path / "s.json", tmp_path / "checks.py"
+    _template("07", 1).save(scenario_path)
+    tests.write_text(_TEST_FILE)
+    status = cli.main(["sil", str(scenario_path), "--spacecraft", "sat-1", "--binary",
+                       str(_program(built_07, "fsw_host")), "--tests", str(tests), "--junit", str(tmp_path / "j.xml"),
+                       "--summary-md", str(tmp_path / "s.md")])
+    out = capsys.readouterr()
+    assert status == cli.EXIT_CHECK_FAILED and "FAIL: 2 test(s) of --tests did not pass" in out.err
+    assert "test PASSED  checks::test_the_run_has_every_step" in out.out
+    suite = ET.parse(tmp_path / "j.xml").getroot().find("testsuite")
+    assert (suite.get("tests"), suite.get("failures"), suite.get("errors")) == ("3", "1", "1")
+    outcomes = {case.get("name"): [child.tag for child in case] for case in suite.iter("testcase")}
+    assert outcomes["test_the_run_has_every_step"] == []
+    assert outcomes["test_the_error_stays_tiny"][0] == "failure"
+    assert outcomes["test_a_broken_test"][0] == "error"
+    summary = (tmp_path / "s.md").read_text()
+    assert summary.startswith("## SIL run of sat-1: FAILED") and "1 passed, 1 failed, 1 errors" in summary
 
 
 def test_the_report_records_the_tool_the_scenario_and_the_run(built_07, tmp_path):

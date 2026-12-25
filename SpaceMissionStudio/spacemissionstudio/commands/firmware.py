@@ -69,6 +69,10 @@ def add_fil_command(subparsers) -> None:
     p_test.add_argument("--out", type=Path, metavar="DIR",
                         help="write the evidence folder here: fil_report.json, fil_report.html, cases/<id>.csv, "
                              "build.json, interface/, provenance.json, scenario_as_run.json")
+    p_test.add_argument("--junit", type=Path, metavar="PATH",
+                        help="write each case as a JUnit XML test case (for CI), as `sil --junit` does")
+    p_test.add_argument("--summary-md", type=Path, metavar="PATH",
+                        help="write the cases as a Markdown table (for a CI job summary)")
     p_report = actions.add_parser("report", help="print a fil_report.json (reads only)")
     p_report.add_argument("report", type=Path)
     p_report.add_argument("--html", type=Path, metavar="FILE", help="also write the report's offline HTML page")
@@ -329,5 +333,38 @@ def _test(args, scenario, where, interface, result, sha) -> int:
                                             scenario_as_run=scenario_text(scenario),
                                             drive_current_max_A=where.project.drive_parameters().current_max_A)
         print(f"wrote {len(written)} files to {args.out}")
+    _write_junit(args, where, results)
     counts = report["summary"]["counts"]
     return EXIT_CHECK_FAILED if counts["failed"] or counts["error"] else 0
+
+
+def junit_cases(where, results) -> list:
+    """Each case of a firmware test as a JUnit test case (FSW review slice
+    SW-13 and the FIL plan change 4: one writer for ``sil`` and ``fil``)."""
+    from ..fil.cases import ERROR, FAILED
+    from ..junit import TestCase
+
+    cases = []
+    for result in results:
+        name = result.case.id + (f" {result.case.title}" if result.case.title else "")
+        case = TestCase(name, f"fil.{where.project.id}.{where.device}")
+        if result.verdict == ERROR:
+            case.error = result.error or "the case ended in an error"
+        elif result.verdict == FAILED:
+            case.failure = "; ".join(f"{c.criterion.metric}({c.criterion.signal}) {c.criterion.comparator} "
+                                     f"{c.limit:g}: {c.verdict}, value {c.value}" for c in result.criteria
+                                     if c.verdict != "passed") or "no criterion passed"
+        case.output = (result.bench.program_output if result.bench is not None else "")[-4000:]
+        cases.append(case)
+    return cases
+
+
+def _write_junit(args, where, results) -> None:
+    from ..junit import junit_xml, markdown_summary, write
+
+    title = f"Firmware tests of {where.project.id} on {where.device}"
+    if getattr(args, "junit", None):
+        write(args.junit, junit_xml(title, junit_cases(where, results)))
+        print(f"wrote {args.junit}")
+    if getattr(args, "summary_md", None):
+        write(args.summary_md, markdown_summary(title, junit_cases(where, results)))

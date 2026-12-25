@@ -361,6 +361,7 @@ A run, an analysis and a Monte Carlo batch write the files below.
 | Calculation report (`calculation_report.md`, `calculation_report.html`) | `run --out-dir DIR --explain`; **Reports › Exports › Calculation report...** | 5.3.3.11 |
 | `pipeline.json` | `run --out-dir`, `monte-carlo --case N --out-dir`; `pipeline --format json` prints the same record | 5.3.3.12 |
 | Firmware test evidence (`fil_report.json`, `fil_report.html`, `cases/<id>.csv`) | `fil test --out DIR` | 5.3.3.13 |
+| JUnit XML and Markdown test summary | `sil --junit`, `sil --summary-md`, `fil test --junit`, `fil test --summary-md` | 5.3.3.14 |
 
 ##### 5.3.3.1 Series CSV files
 
@@ -834,6 +835,25 @@ The folder also holds these files:
 A number that JSON cannot hold (NaN, infinite) is `null`. The command
 `fil test --out DIR` writes the folder, and `fil report` reads the
 report back. The app's **Export Evidence...** comes in a later slice.
+
+##### 5.3.3.14 JUnit XML and Markdown test summary
+
+The checks of `sil` and `fil test` as test results for CI (`junit`,
+slice SW-13). The XML has a `testsuites` root with one `testsuite`. It
+has the counts `tests`, `failures`, `errors` and `skipped`, and `time`
+(s). Each check is a `testcase` with `name`, `classname` and `time`. A
+check that did not pass has a `failure` or an `error`, with the first
+line as `message` and the whole text as its content. The program's
+output is in `system-out`.
+
+The `sil` suite has `properties`:
+`spacecraft`, `binary`, `binary_sha256`, `scenario_sha256` and `steps`.
+
+`sil` groups its checks by `classname`. `sil.<spacecraft>` holds
+`--max-error` and a run that failed, and `criteria.<requirement>` the
+scenario's criteria. Each test file's functions have the file's name.
+The `fil test` cases have `fil.<project>.<device>`. The Markdown summary
+is a heading with the verdict, the counts and one table row per check.
 
 #### 5.3.4 CCSDS orbit data messages (ICD-04)
 

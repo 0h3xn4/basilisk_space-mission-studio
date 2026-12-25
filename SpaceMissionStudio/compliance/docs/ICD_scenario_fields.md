@@ -301,12 +301,13 @@ One flat plate of the spacecraft's outer surface, for attitude -dependent drag a
 
 ## FirmwareConfig
 
-The section: its version and the projects.
+The section: its version, the projects and the SIL criteria.
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
 | `version` | int | `1` |  |
 | `projects` | list | `[]` | list[FirmwareProject] |
+| `sil` | list | `[]` | list[SilSetup]; written only when there are some (SW-11, SW-14) |
 
 ## FirmwareProject
 
@@ -974,6 +975,31 @@ One sensor instance. ``kind`` is one of :data:`SUPPORTED_SENSOR_KINDS` (see the 
 | `name` | str | `required` |  |
 | `params` | dict | `{}` |  |
 | `mount` | MountConfig / None | `None` | where it sits on the 3D model; written only when set |
+
+## SilFault
+
+One fault at the SIL boundary on a schedule (FSW review slice SW-14): ``kind`` on ``signal`` from ``start_s`` to ``end_s`` (None: to the end), in seconds from the scenario's start. ``signal`` names an input port, a field or one element of it (an output port for ``stuck_command``; "" for ``dropped_step``). ``value`` is the bias or the noise's 1-sigma, in the field's unit; ``steps`` the delay in program steps; ``seed`` the noise's.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `kind` | str | `required` | one of SIL_FAULT_KINDS |
+| `signal` | str | `''` |  |
+| `start_s` | float | `0.0` | [s] |
+| `end_s` | float / None | `None` | [s] |
+| `value` | float | `0.0` |  |
+| `steps` | int | `1` | [-] delay |
+| `seed` | int | `0` |  |
+
+## SilSetup
+
+What a SIL run of one spacecraft is judged on and the faults it is run with (FSW review slices SW-11 and SW-14). Each criterion is ``metric(signal) comparator limit`` on a series of :data:`SIL_SIGNALS`, its window in seconds from the scenario's start. Each fault is a :class:`SilFault`.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `spacecraft` | str | `required` |  |
+| `criteria` | list | `[]` | list[CriterionConfig] |
+| `requirement` | str | `''` | the user's own requirement ID or text |
+| `faults` | list | `[]` | list[SilFault] |
 
 ## SimSettings
 

@@ -4415,6 +4415,33 @@ still get the true inputs, so the residuals show what each fault
 changed. A run with faults says so in its warnings. The report lists
 each fault with the steps it acted under `faults`.
 
+**Write your own checks in Python.** A test file holds functions named
+`test_<name>(sil)`. `sil --tests FILE` runs the scenario once and calls
+each function with the run. The run's checks read its signals by name:
+the criteria signals above, each result column as
+`result:<series>.<column>` and each residual as `residual:<signal>`.
+
+```python
+def test_the_error_settles(sil):
+    t = sil.await_signal("pointing_error_deg", "<=", 0.5, within_s=600)
+    sil.assert_signal("pointing_error_deg", "<=", 0.5, after_s=t)
+
+def test_the_wheels_stay_below_their_limit(sil):
+    sil.assert_signal("wheel_speed_fraction", "<", 0.9)
+```
+
+`assert_signal` checks every sample of a window (`mode="always"`), one
+sample (`"eventually"`) or the last (`"final"`). `await_signal` gives
+the first time a condition holds. A failed check names the time and the
+value. Running a test file runs its code, so run only files you trust.
+
+`--junit PATH` writes the criteria, `--max-error` and each test as
+JUnit XML, which CI systems show as test results. `--summary-md PATH`
+writes the same as a Markdown table. `fil test` takes both options too.
+With pytest, add `pytest_plugins = ["spacemissionstudio.sil.pytest_plugin"]`
+to a `conftest.py`. The fixture `sil_run(scenario, spacecraft, binary,
+until_s)` then gives the same run object.
+
 When a run fails, `sil` still writes the `--report` and
 `--residuals-csv` files, for the steps run before the failure. The
 report then has `"completed": false`, and its first warning gives the

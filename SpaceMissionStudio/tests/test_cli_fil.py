@@ -136,10 +136,18 @@ def test_sil_flies_the_attitude_program_with_the_wheel_firmware(home, tmp_path, 
 
 
 def test_a_failing_case_gives_exit_status_5(home, tmp_path, capsys):
-    """The broken firmware fails RW-03, and fil test exits with status 5."""
-    status = cli.main(["fil", "test", str(_scenario(tmp_path, "rw_broken")), "--case", "RW-03"])
+    """The broken firmware fails RW-03, and fil test exits with status 5.
+    ``--junit`` and ``--summary-md`` give the case as a failure (slice
+    SW-13: the writer ``sil`` uses)."""
+    import xml.etree.ElementTree as ET
+
+    status = cli.main(["fil", "test", str(_scenario(tmp_path, "rw_broken")), "--case", "RW-03", "--junit",
+                       str(tmp_path / "j.xml"), "--summary-md", str(tmp_path / "s.md")])
     assert status == 5
     assert "RW-03    FAILED" in capsys.readouterr().out
+    case = ET.parse(tmp_path / "j.xml").getroot().find("testsuite/testcase")
+    assert case.get("name").startswith("RW-03") and case.find("failure") is not None
+    assert "| failed | RW-03" in (tmp_path / "s.md").read_text()
 
 
 def test_expect_sources_refuses_changed_code_before_it_compiles(home, tmp_path, capsys):
