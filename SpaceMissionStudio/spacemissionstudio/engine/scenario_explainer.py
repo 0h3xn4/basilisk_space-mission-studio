@@ -805,8 +805,18 @@ def _simulation_settings(scenario) -> list[tuple[str, str, str]]:
                         ("Flight software every", settings.fsw_task_rate_s)):
         if settings.separate_task(rate):
             rows.append((title, f"{rate:g}", "s"))
+    if settings.ephemeris != "DE430":  # the planetary ephemeris (decision EPH-1): shown when not the default
+        rows.append(("Ephemeris", settings.ephemeris, ""))
     rows.append(("Random seed", str(settings.seed), ""))
     return rows
+
+
+def _third_bodies(names: str, ephemeris: str) -> str:
+    """The third-body force as set: "Sun, Moon: point masses", with the
+    ephemeris named when it is not the default (decision EPH-1)."""
+    if not names:
+        return "Off"
+    return f"{names}: point masses" + ("" if ephemeris == "DE430" else f", {ephemeris}")
 
 
 def _pipeline_matches(scenario, pipeline: dict) -> bool:
@@ -946,7 +956,7 @@ def force_model(scenario) -> list[ForceTerm]:
     third = ", ".join(name.capitalize() for name in gravity.third_body_perturbers)
     terms = [ForceTerm(EVERY_SPACECRAFT, f"Gravity of {title}", _gravity_model(gravity),
                        "gravity.polyhedral_gravity" if body is not None else "gravity.central_body_degree"),
-             ForceTerm(EVERY_SPACECRAFT, "Third-body gravity", f"{third}: point masses" if third else "Off",
+             ForceTerm(EVERY_SPACECRAFT, "Third-body gravity", _third_bodies(third, scenario.sim_settings.ephemeris),
                        "gravity.third_body_perturbers")]
     atmosphere = _atmosphere_name(scenario.space_weather)
     attitude = scenario.simulation_mode == "full_attitude"

@@ -89,6 +89,7 @@ PURPOSES: dict[str, Purpose] = {p.key: p for p in (
             ("celestrak.org", "www.nasa.gov")),
     Purpose("earth_orientation", "Earth orientation files (NAIF)", ("naif.jpl.nasa.gov",)),
     Purpose("small_bodies", "Small-body ephemerides (NAIF)", ("naif.jpl.nasa.gov",)),
+    Purpose("planetary_ephemeris", "Planetary ephemeris DE440 (NAIF)", ("naif.jpl.nasa.gov",)),
     Purpose("itu_p676", "ITU-R P.676 tables (ITU)", ("www.itu.int",)),
     Purpose("ae8", "Trapped electron maps AE8 (NASA's package on PyPI)", ("files.pythonhosted.org",)),
 )}

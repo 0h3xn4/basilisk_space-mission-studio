@@ -733,6 +733,8 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self._set_scenario_open(False)  # the landing page: Home, with nothing open
         self._restore_splitters()
         self.data_panel_widget.refreshed.connect(self._on_reference_data_read)
+        self.data_panel_widget.refreshed.connect(self.scenario_editor.refresh_reference_data)
+        self.scenario_editor.download_requested.connect(self._download_reference_data)
         self.data_panel_widget.read_failed.connect(self.status_items.show_data_read_failure)
         self.load_scenario_widget.reference_card.fetched.connect(self.data_panel_widget.refresh_in_background)
         # The files are read in a worker once the window is up (M9: 1.5 s
@@ -1666,6 +1668,12 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
     def _show_data_panel(self) -> None:
         self.data_panel_widget.refresh_in_background()  # the dialog shows at once, the table follows
         self.show_view(self.data_panel_widget)
+
+    def _download_reference_data(self, key: str) -> None:
+        """A page asked for a download (decision EPH-3): Reference data shows
+        and asks first, naming the source, the files and the size."""
+        self._show_data_panel()
+        self.data_panel_widget.download(key)
 
     def _on_reference_data_read(self) -> None:
         """The reference data panel read the files: the status bar's summary, from the same list."""

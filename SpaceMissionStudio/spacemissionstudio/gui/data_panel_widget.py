@@ -225,6 +225,13 @@ def _fetch_small_bodies():
         small_bodies.fetch_shape(body)
 
 
+def _fetch_planetary_ephemeris():
+    from ..engine import ephemerides
+
+    for ephemeris in ephemerides.DOWNLOADABLE.values():
+        ephemerides.fetch(ephemeris.name)
+
+
 def _fetch_itu_p676():
     from ..engine import gaseous_attenuation
 
@@ -242,6 +249,7 @@ _DOWNLOAD_TASKS: dict[str, Callable[[], object]] = {
     "space_weather": _fetch_space_weather,
     "earth_orientation": _fetch_earth_orientation,
     "small_bodies": _fetch_small_bodies,
+    "planetary_ephemeris": _fetch_planetary_ephemeris,
     "itu_p676": _fetch_itu_p676,
     "ae8": _fetch_ae8,
 }
@@ -307,6 +315,7 @@ class DataPanelWidget(QWidget):
             [("Space-weather file (CelesTrak CSV or TXT)...", self.import_space_weather),
              ("Earth orientation files (NAIF Earth PCKs)...", self.import_earth_orientation),
              ("433 Eros ephemeris (eros_1900_2100.bsp)...", self.import_small_body),
+             ("Planetary ephemeris DE440 (de440.bsp)...", self.import_planetary_ephemeris),
              ("ITU-R P.676-13 Part 1 (R-REC-P.676-13-Part1.txt)...", self.import_itu_p676),
              ("Trapped electron maps (ae8min.asc and ae8max.asc)...", self.import_ae8)])
         self.rollback_button = self._menu_button(
@@ -490,6 +499,14 @@ class DataPanelWidget(QWidget):
             from ..engine import small_bodies
 
             self._start(lambda: small_bodies.import_file(path), "Importing the 433 Eros ephemeris...")
+
+    def import_planetary_ephemeris(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, "Import the planetary ephemeris DE440", "",
+                                              "NAIF SPK kernel (*.bsp)")
+        if path and not self._busy():
+            from ..engine import ephemerides
+
+            self._start(lambda: ephemerides.import_file(path), "Importing the planetary ephemeris DE440...")
 
     def import_itu_p676(self) -> None:
         path, _ = QFileDialog.getOpenFileName(self, "Import ITU-R P.676-13 Part 1", "", "Text (*.txt)")

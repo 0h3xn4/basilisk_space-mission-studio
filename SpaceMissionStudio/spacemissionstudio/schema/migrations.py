@@ -364,6 +364,16 @@ def _migrate_26_to_27(data: dict) -> dict:
     return data
 
 
+def _migrate_27_to_28(data: dict) -> dict:
+    """v27 -> v28: ``sim_settings`` can hold ``ephemeris``, the planetary
+    ephemeris the run reads: "DE430" (the default, as before) or "DE440"
+    (transparency R4-15, decisions EPH-1 to EPH-5). Written only when not
+    DE430, so a version 27 file has none and reads DE430, as it always
+    did. The step only sets the version, as the steps 6 to 27 did."""
+    data["schema_version"] = 28
+    return data
+
+
 #: Fields this version no longer has, dropped on load whatever the file's
 #: version (step "retired fields"): a spacecraft's and its 3D model's.
 #: Files without them also open in versions that still had them (they had
@@ -425,6 +435,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {
     24: _migrate_24_to_25,
     25: _migrate_25_to_26,
     26: _migrate_26_to_27,
+    27: _migrate_27_to_28,
 }
 
 

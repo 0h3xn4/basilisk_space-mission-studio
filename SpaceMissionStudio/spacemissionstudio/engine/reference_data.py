@@ -95,6 +95,9 @@ DOWNLOADS: dict[str, Download] = {
         "small_bodies", "Small bodies (433 Eros: ephemeris and shape model)",
         "NAIF, https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/asteroids/a_old_versions/ (ephemeris), "
         "the Basilisk repository (shape)", ["eros_1900_2100.bsp", "eros007790.tab"], "about 5 MB"),
+    "planetary_ephemeris": Download(
+        "planetary_ephemeris", "Planetary ephemeris DE440 (JPL, 2020)",
+        "NAIF, https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/", ["de440.bsp"], "114 MiB"),
     "itu_p676": Download(
         "itu_p676", "Gaseous attenuation (ITU-R P.676-13, data file Part 1)",
         "ITU, https://www.itu.int/oth/R1101000002/en", ["R-REC-P.676-13-Part1.txt"], "44 kB"),
@@ -290,6 +293,25 @@ def _small_body_files() -> list[ReferenceFile]:
     return files
 
 
+def _ephemeris_files() -> list[ReferenceFile]:
+    from . import ephemerides
+
+    files = []
+    for ephemeris in ephemerides.DOWNLOADABLE.values():
+        found = ephemerides.installed(ephemeris.name)
+        covers = ephemeris.covers.replace("/", " to ")
+        if found is None:
+            files.append(ReferenceFile("planetary ephemeris", ephemeris.file_name, NOT_DOWNLOADED, ephemeris.url,
+                                       covers=covers,
+                                       note=f"Optional: needed only for runs with Ephemeris {ephemeris.name}. "
+                                            f"Download... > {DOWNLOADS['planetary_ephemeris'].title} installs it."))
+        else:
+            files.append(ReferenceFile("planetary ephemeris", Path(found.path).name, "ok", found.source, found.path,
+                                       found.size_bytes, found.sha256, found.installed_utc, covers,
+                                       "checksum checked"))
+    return files
+
+
 def _itu_files() -> list[ReferenceFile]:
     from . import gaseous_attenuation as gases
 
@@ -338,7 +360,7 @@ def inventory(now: datetime | None = None) -> list[ReferenceFile]:
     now = now or datetime.now(UTC).replace(tzinfo=None)
     files: list[ReferenceFile] = []
     for part, args in ((_support_files, ()), (_space_weather_files, (now.date(),)), (_earth_orientation_files, (now,)),
-                       (_small_body_files, ()), (_itu_files, ()), (belt_files, ())):
+                       (_small_body_files, ()), (_ephemeris_files, ()), (_itu_files, ()), (belt_files, ())):
         try:
             files += part(*args)
         except Exception as exc:  # noqa: BLE001 -- the panel must show the rest

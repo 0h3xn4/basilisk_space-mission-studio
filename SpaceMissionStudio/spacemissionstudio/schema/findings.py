@@ -473,6 +473,9 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
     Rule("schema.constant_density", "The constant atmosphere needs a density above 0 and at most 10 kg/m^3.",
          "Sea level is about 1.2 kg/m^3: a larger value is a mistyped one (decision AT-2).",
          "Set space_weather.constant_density_kg_m3.", override=_REFUSED),
+    Rule("schema.ephemeris", "The planetary ephemeris is DE430 or DE440.",
+         "The run reads the Sun, Moon and planets from one of these two JPL files (decision EPH-1).",
+         "Set sim_settings.ephemeris to DE430 (the default) or DE440.", override=_REFUSED),
     Rule("schema.gravity_order", "The order of the gravity field is from 0 to its degree, or empty for the "
          "degree.", "A field has no term of an order above its degree (decision GO-1).",
          "Clear the order, or set it from 0 (zonal terms only) to the degree.", override=_REFUSED),
@@ -485,7 +488,7 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
          "The tasks then run on the same ticks as the dynamics, so a held value always covers whole steps "
          "(decision TRATE-1).", "Set the rate to a multiple of the dynamics step.", override=_REFUSED),
     Rule("schema.ephemeris_span", "A run with bodies other than the central one stays inside the planetary "
-         "ephemeris (DE430): 1550-01-01 to 2650-01-24.",
+         "ephemeris (DE430 or DE440): 1550-01-01 to 2650-01-24.",
          "Outside it SPICE stops the whole process, the window with it, and unsaved work is lost (audit SIM-02).",
          "Check the epoch's year; or shorten the run; or remove the third bodies.", override=_REFUSED),
     Rule("schema.spacecraft_max", "A scenario has at most 1000 spacecraft.",

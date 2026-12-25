@@ -2767,6 +2767,13 @@ The **Environment** page holds these settings:
 **Gravity.** The gravity model of Earth uses spherical harmonics up to
 degree 180. That of Mars goes up to degree 80.
 
+**Ephemeris** sets where the run reads the Sun, the Moon and the
+planets. **DE430** comes with the app; **DE440** is JPL's newer fit
+(114 MiB). Both cover 1550 to 2650. While DE440 is not installed, a
+note under the field says so and **Download DE440...** opens
+**Reference data**, which asks before it downloads. The run records the
+file and its hash in its provenance.
+
 **Atmosphere model**: NRLMSISE-00 with real space weather, the simple
 exponential model, **Tabular**, **Jacchia-Roberts** (GMAT's model, with
 the same space weather as NRLMSISE-00) or **Constant**. **Tabular** uses one of the
@@ -2920,7 +2927,7 @@ software every 3 s. It took two thirds of the time, and the orbit moved
 less than 1 mm.
 
 **The epoch and the ephemeris.** The positions of the Sun, the Moon and
-the planets come from the planetary ephemeris DE430. A run with any of
+the planets come from the planetary ephemeris, DE430 or DE440. A run with any of
 them as third bodies must stay from 1550-01-01 to 2650-01-24. Outside
 these dates the app does not load the scenario: SPICE would stop the
 whole app. A Mission Sequence that runs past the Duration stops with an
