@@ -26,6 +26,12 @@ TCL
 OFL-1.1
 CC0-1.0
 
+# Attribution only, for data. Read on 2026-12-25 for the coefficients of
+# IGRF-14: it permits redistribution, changed or not, with the credit, the
+# licence and a note of changes. Those are in the component's entry
+# (components.json) and in THIRD_PARTY_NOTICES (decision RAD-6).
+CC-BY-4.0
+
 # Weak copyleft. Obligations: docs/legal/OBLIGATIONS.md.
 MPL-2.0
 LGPL-3.0-only

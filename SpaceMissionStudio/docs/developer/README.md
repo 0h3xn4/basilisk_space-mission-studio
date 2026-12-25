@@ -41,6 +41,12 @@ sudo apt-get install libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libdbus-1-3
     libxcomposite1 libxdamage1 libxrandr2 libxtst6 libasound2t64
 ```
 
+CI installs them with `scripts/install_qt_runtime.sh`. Each `apt-get`
+command there has a time limit of 120 s, and a failed attempt starts
+again, three attempts in all. One apt-get hang held a test shard for an
+hour (decision CI-8). The script holds the package list; change it
+there.
+
 Without the support data (`kernels-status`) about 300 tests fail with
 "support-data file ... is not installed", which looks like a bug. So
 `tests/conftest.py` checks both at the start and stops once with the
@@ -279,10 +285,18 @@ and the same with `--platform windows <Windows logs>`. A new test that
 the file does not know still runs in exactly one shard. It only makes
 the shards less even until the next refresh.
 
-**Reference data downloads.** The `test` and `platforms` jobs download
-four sets of data, each in its own step. They are the support data
-(`kernels-status`), the Earth orientation files, the 433 Eros files and
-the ITU-R P.676-13 data file. Each step uses
+**Reference data downloads.** The `test` and `platforms` jobs need
+four sets of data. They are the support data (`kernels-status`), the
+Earth orientation files, the 433 Eros files and the ITU-R P.676-13 data
+file. The first three come through the action
+[`.github/actions/sms-reference-data`](../../../.github/actions/sms-reference-data/action.yml)
+(decision CI-9). It restores them from this repository's Actions cache
+and checks each file against its checksum
+([`scripts/ci_reference_data.py`](../../scripts/ci_reference_data.py)).
+It deletes a file that differs and downloads only what is missing. The
+cache key changes each ISO week, so the Earth orientation files are at
+most a week old. The crash loop and the latest-dependencies run use the
+same action. Each download uses
 [`scripts/retry_download.py`](../../scripts/retry_download.py). A failed
 download runs again, four attempts in all, 60 s apart. Thus a source
 that is away for a few minutes does not stop CI.

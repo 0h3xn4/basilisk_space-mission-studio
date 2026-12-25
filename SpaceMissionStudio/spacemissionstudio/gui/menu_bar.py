@@ -52,7 +52,8 @@ Entry = Union[str, tuple[str, Sequence["Entry"]]]
 MENUS: tuple[tuple[str, tuple[Entry, ...]], ...] = (
     ("&File", ("file.new", "file.open", ("Open &Recent", (RECENT,)), "file.continue", "-",
                "file.save", "file.save_as", "-",
-               "file.change_history", "tools.ccsds_export", "file.export_oem", "file.export_bundle",
+               "file.change_history", "file.export_script", "file.import_script", "-",
+               "tools.ccsds_export", "file.export_oem", "file.export_bundle",
                "file.export_comparison", "-", "file.export_project", "file.import_project",
                "file.open_ephemeris", "-",
                "file.reproduce_bundle", "-",

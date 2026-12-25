@@ -50,7 +50,7 @@ def _orbit(editor):
 def _compute_inclination(editor, qtbot):
     orbit = _orbit(editor)
     orbit.sma_km.setValue(7000.0)  # [km] away from the template's own value
-    orbit._on_compute_sso_inclination()
+    orbit.sso_inclination_button.click()
     editor.flush_forms()
     editor.revalidate()
     return orbit
@@ -201,7 +201,7 @@ def test_a_generated_constellation_is_marked_computed(qtbot, monkeypatch):
     editor = ScenarioEditorWidget()
     qtbot.addWidget(editor)
     editor.from_scenario(load_scenario(next(_TEMPLATES.glob("01_*.json"))))  # two-body: no J2
-    editor.spacecraft_list._on_generate_constellation()
+    editor.spacecraft_list.generate_constellation_button.click()
     editor.revalidate()
     marks = {mark.path: mark for mark in editor.to_scenario().value_marks}
     assert marks["spacecraft[walker-02-01].orbit.raan_deg"].value == 180.0
@@ -257,7 +257,7 @@ def test_new_from_template_records_the_preset(qtbot, monkeypatch):
     editor = ScenarioEditorWidget()
     qtbot.addWidget(editor)
     editor.from_scenario(load_scenario(next(_TEMPLATES.glob("19_*.json"))))
-    editor.spacecraft_list._on_new_from_template()
+    editor.spacecraft_list.new_from_template_button.click()
     qtbot.waitUntil(lambda: editor._spacecraft_nodes[-1].form is not None)
     editor.revalidate()
     (record,) = editor.draft_scenario().presets

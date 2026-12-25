@@ -122,3 +122,29 @@ Deep Star Maps 2020), in the repository, the wheel and the installers.
 * The pages of the two visualizations (<https://svs.gsfc.nasa.gov/2915>, <https://svs.gsfc.nasa.gov/4851>; their API records `/api/2915`, `/api/4851`, read 2026-11-10) note no exception. The only exception the help page names is licensed music in some videos; these are still images.
 * Credits asked: "NASA Goddard Space Flight Center Scientific Visualization Studio"; Blue Marble: "The Blue Marble data is courtesy of Reto Stockli (NASA/GSFC)"; the star map names its catalogues (Hipparcos, Tycho-2, UCAC3, Gaia DR2). All are in `NASA_IMAGES.txt` beside the images and in `THIRD_PARTY_NOTICES`.
 * **What the project does:** ships resized JPEG copies made by `scripts/prepare_mission_view_textures.py` from originals checked by SHA-256 (`docs/THIRD_PARTY_ASSETS.md`); does not use the NASA insignia; does not suggest NASA endorsement.
+
+## 11. NASA trapped proton maps AP8 MIN and AP8 MAX: VERIFIED
+
+Used: `spacemissionstudio/data/radiation/ap8min.txt` and `ap8max.txt`, in
+the repository, the wheel and the installers.
+
+* Source: the tape files `DC019260_EXTRACTED_TAPE-READ00003.dat` and `-READ00004.dat` in <https://spdf.gsfc.nasa.gov/pub/data/aaa_special-purpose-datasets/trapped_radiation_coefficients/ap8min/DC019260/tap/>, NASA's Space Physics Data Facility (SPDF).
+* Terms: <https://spdf.gsfc.nasa.gov/data_use_policy.html>, read 2026-12-25: "Unless otherwise noted, the content, data, documentation, code, and related materials associated with HDRL, SDAC, and SPDF and its services is public domain and made available with a Creative Commons Zero (CC0) dedication." "You can copy, modify, distribute, and perform the work, even for commercial purposes, all without asking permission." (quotations). The folder of the tape notes nothing else.
+* The policy asks for a citation of the data and of the original publication: Sawyer and Vette, 1976, NSSDC/WDC-A-R&S 76-06. Both are in `THIRD_PARTY_NOTICES`.
+* **What the project does:** `scripts/build_radiation_data.py` checks the tape files by SHA-256, puts one card on a line and sorts the cards by their printed number. It changes no value.
+
+## 12. IGRF-14 coefficients: VERIFIED
+
+Used: `spacemissionstudio/data/radiation/igrf14coeffs.txt`, in the
+repository, the wheel and the installers. The file is not changed.
+
+* Source: <https://www.ngdc.noaa.gov/IAGA/vmod/coeffs/igrf14coeffs.txt> (NOAA NCEI hosts it for IAGA Division V, Working Group V-MOD).
+* Terms: IAGA's own release, <https://zenodo.org/records/14012303> (Version v1, 22 November 2024), has the file `igrf14coeffs.txt` under "Creative Commons Attribution 4.0 International" (read 2026-12-25 from a stored copy of the page). NCEI's page states no terms for the coefficients.
+* CC BY 4.0 permits redistribution with the credit, the licence and a note of changes. The credit, the DOI and the text of the licence are in `THIRD_PARTY_NOTICES`; the text is also beside the file.
+* **Open (small):** compare the checksum with the file on Zenodo. The host was not reachable from the build environment.
+
+## 13. NASA trapped electron maps AE8 MIN and AE8 MAX: never bundled
+
+* SPDF's public catalogue does not have them (its whole file list was searched on 2026-12-25). The folders beside AP8 have older maps only.
+* NASA's package `radbelt` 0.1.8 (<https://pypi.org/project/radbelt/>) contains them, under the NASA Open Source Agreement 1.3. That agreement keeps its own terms on each copy, which do not agree with the EUPL. So the files are in no package and not in the repository, tests included.
+* **What the project does:** the app downloads the two files, and none of the package's code, when the user asks. It shows the source and the licence first, and accepts only files with the pinned SHA-256. Without them the analysis works for protons and says that the electrons are missing. `ELECTRON_SOURCE` in `engine/radiation_belts.py` is the one place that names the source.

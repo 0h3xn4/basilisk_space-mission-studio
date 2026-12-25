@@ -25,7 +25,7 @@ samples). A timer drains the feed 20 times a second, a few hundred
 samples at most each time. One serial worker then does the work of a
 tick, off the GUI thread:
 
-* the first samples build the scene (``mission_view_widget.live_scene``:
+* the first samples build the scene (``mission_view_payload.live_scene``:
   the spacecraft's models, the stations) and the page's ``MV.load`` data;
 * later samples extend it (``mission_view_widget.live_frames``, that is
   ``engine.scene3d.extend_scene``: the Earth rotation, the Sun, the Moon,
@@ -49,6 +49,7 @@ import json
 from PySide6.QtCore import QObject, QThreadPool, QTimer, Signal
 
 from ..engine import live_view, scene3d
+from .mission_view_payload import frames_payload, live_frames, live_scene, scene_payload
 
 LIVE_TICK_MS = 50  # [ms] the feed is drained this often (20 times a second)
 LIVE_BATCH = 400  # [-] at most this many samples drained, and frames made, per tick
@@ -168,8 +169,6 @@ class LiveScene(QObject):
 
     # -- the worker -------------------------------------------------------------------
     def _build(self, samples) -> None:
-        from .mission_view_widget import live_scene, scene_payload
-
         try:
             scene = live_scene(self._scenario, self.feed, samples, self._base_dir)
             payload = scene_payload(scene)
@@ -181,8 +180,6 @@ class LiveScene(QObject):
         self._send(self._built, scene, text)
 
     def _grow(self, scene, samples) -> None:
-        from .mission_view_widget import frames_payload, live_frames
-
         try:
             start = len(scene.times_s)
             grown = live_frames(snapshot(scene), self.feed, samples)

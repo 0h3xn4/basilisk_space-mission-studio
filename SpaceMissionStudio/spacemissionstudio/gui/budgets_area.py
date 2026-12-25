@@ -71,7 +71,7 @@ from .. import output_provenance
 from ..schema.budgets import (MASS_COLUMNS, BudgetBusConfig, BudgetEquipmentConfig, BudgetModeConfig,
                               BudgetPowerModeConfig, BudgetsConfig, PowerMarginConfig, SourcedValue, mass_policy_of,
                               powered)
-from . import trace_affordance
+from . import copy_as_script, trace_affordance
 from .badges import DANGER, SUCCESS, WARNING, set_badge
 from .data_table import DataTable, Row, fit_widths, text_elided
 from .feedback import show_toast
@@ -1225,6 +1225,8 @@ class PowerPage(QWidget):
         self.status_badge = _status_badge()
         self.top_row.addWidget(self.status_badge)
         self.top_row.addStretch(1)
+        self.copy_script_button = copy_as_script.button(self, self.script_text)
+        self.top_row.addWidget(self.copy_script_button)
         layout.addLayout(self.top_row)
         self.findings = NoteList("finding")
         layout.addWidget(self.findings)
@@ -1316,6 +1318,23 @@ class PowerPage(QWidget):
             return [f"{key}average/{_FLOW_KEYS[column - 2]}"]
         return [key + ("peak/source_margined" if column == 7 else "average/source_margined")]
 
+    def script_text(self) -> str | None:
+        """The budget shown as a Python program (Copy as script): the
+        scenario's values with the spacecraft computed and
+        ``api.power_budget``."""
+        from ..engine.analysis_script import Figure, analysis_script, value, with_spacecraft
+
+        if self.budget is None or self._scenario is None:
+            return None
+        sc = self._shown[0]
+        figures = []
+        for index, mode in enumerate(self.budget.modes):
+            figures += [Figure(f"{mode.mode}: average load [W]", f"found.modes[{index}].average.load_w"),
+                        Figure(f"{mode.mode}: peak load [W]", f"found.modes[{index}].peak.load_w")]
+        scenario = with_spacecraft(self._scenario, sc)
+        return analysis_script("the power budget", scenario, getattr(self._scenario, "_base_dir", None),
+                               "api.power_budget", {"spacecraft": value(sc.name)}, figures)
+
     def set_copy_action(self, action: QAction) -> None:
         self.copy_action = action
         self.copy_button = _text_button(action)
@@ -1344,6 +1363,7 @@ class PowerPage(QWidget):
                                                          "Spacecraft model › Equipment list.")
         else:
             self.budget = power_budget(sc)
+        copy_as_script.turn(self.copy_script_button, self.budget is not None and scenario is not None)
         if self.budget is None:
             self.stack.setCurrentWidget(self.empty_state)
             return
@@ -1469,6 +1489,8 @@ class MassPage(QWidget):
         self.status_badge = _status_badge()
         self.top_row.addWidget(self.status_badge)
         self.top_row.addStretch(1)
+        self.copy_script_button = copy_as_script.button(self, self.script_text)
+        self.top_row.addWidget(self.copy_script_button)
         layout.addLayout(self.top_row)
         self.table = _fitted(DataTable("No mass line."))
         self.table.view.setAccessibleName("Mass budget lines")
@@ -1481,6 +1503,25 @@ class MassPage(QWidget):
         self.stack.addWidget(_scroll(body))
         _install_table(self.table, lambda: self.explanation(self._line_keys(*_cell(self.table))),
                        self.calculation_requested.emit)
+
+    def script_text(self) -> str | None:
+        """The budget shown as a Python program (Copy as script): the
+        scenario's values with the spacecraft computed and the mass budget
+        of ``analyses.mass_budget``."""
+        from ..engine.analysis_script import Figure, analysis_script, value, with_spacecraft
+
+        if self.budget is None or self._scenario is None:
+            return None
+        sc = self._shown[0]
+        figures = [Figure("Basic dry mass [kg]", "found.basic_dry_kg"),
+                   Figure("Dry mass with margins [kg]", "found.dry_with_margins_kg"),
+                   Figure("Launch mass [kg]", "found.launch_mass_kg"),
+                   Figure("Headroom [kg]", "found.headroom_kg")]
+        scenario = with_spacecraft(self._scenario, sc)
+        return analysis_script("the mass budget", scenario, getattr(self._scenario, "_base_dir", None),
+                               "mass_budget.mass_budget", {}, figures,
+                               prelude=["from spacemissionstudio.analyses import common, mass_budget"],
+                               subject=f"common.spacecraft(scenario, {value(sc.name)})")
 
     def set_copy_action(self, action: QAction) -> None:
         self.copy_action = action
@@ -1503,6 +1544,7 @@ class MassPage(QWidget):
             self.empty_state.set_text("No spacecraft", "The scenario has no spacecraft.")
         else:
             self.budget = mass_budget(sc)
+        copy_as_script.turn(self.copy_script_button, self.budget is not None and scenario is not None)
         if self.budget is None:
             self.stack.setCurrentWidget(self.empty_state)
             return
@@ -1671,6 +1713,8 @@ class PointingPage(QWidget):
             self.line_of_sight_combo.addItem(text, axis)
         self.line_of_sight_combo.currentIndexChanged.connect(self._on_line_of_sight)
         self.top_row.addWidget(self.line_of_sight_combo)
+        self.copy_script_button = copy_as_script.button(self, self.script_text)
+        self.top_row.addWidget(self.copy_script_button)
         layout.addLayout(self.top_row)
         # The time between attitude fixes (PE-21): a sourced number; empty is TBD.
         self.fix_row = QHBoxLayout()
@@ -1772,6 +1816,23 @@ class PointingPage(QWidget):
         action.triggered.connect(handler)
         return action
 
+    def script_text(self) -> str | None:
+        """The budget shown as a Python program (Copy as script): the
+        scenario's values with the section computed and
+        ``api.pointing_budget``."""
+        from ..engine.analysis_script import Figure, analysis_script, value, with_spacecraft
+
+        holder = getattr(self, "_computed_holder", None)
+        if self.budget is None or self._scenario is None or holder is None:
+            return None
+        figures = [Figure(f"{result.requirement}: value [rad]", f"found.results[{index}].value_rad")
+                   for index, result in enumerate(self.budget.results)]
+        figures += [Figure(f"{result.requirement}: status", f"found.results[{index}].status")
+                    for index, result in enumerate(self.budget.results)]
+        scenario = with_spacecraft(self._scenario, holder)
+        return analysis_script("the pointing budget", scenario, getattr(self._scenario, "_base_dir", None),
+                               "api.pointing_budget", {"spacecraft": value(holder.name)}, figures)
+
     def set_copy_action(self, action: QAction) -> None:
         self.copy_action = action
         self.top_row.addWidget(_text_button(action))
@@ -1846,6 +1907,7 @@ class PointingPage(QWidget):
         from ..engine.pointing_budget import pointing_budget
 
         self.budget = None
+        copy_as_script.turn(self.copy_script_button, False)
         if self.pointing is None:
             return
         if self._invalid:
@@ -1863,6 +1925,8 @@ class PointingPage(QWidget):
         holder = copy.copy(self._sc)
         holder.budgets = self.section
         self.budget = budget = pointing_budget(holder)
+        self._computed_holder = holder
+        copy_as_script.turn(self.copy_script_button, self._scenario is not None)
         self.title_label.setText(f"Pointing budget of {self.spacecraft_name}")
         statuses = [result.status for result in budget.results]
         if "not met" in statuses:

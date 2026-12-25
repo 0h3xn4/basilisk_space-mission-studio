@@ -172,11 +172,15 @@ class RunProvenance:
     # (archive_dir), the case number, the batch's scenario_sha256 and the case's rng_seeds from its
     # run<N>.json. Empty for every other run, and in a record from before.
     monte_carlo_case: dict[str, object] = field(default_factory=dict)
+    # The values set by hand while a debug run was paused (engine.run_control.set_state and
+    # set_message_field, slice TR-R5-19): each one's mission time and UTC, kind ("state" or "message"),
+    # target, field, index, value before and after, unit. Empty for every other run, and in a record from before.
+    debug_edits: list[dict[str, object]] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         record = asdict(self)
         for key in ("value_marks", "presets", "imports", "models", "plugins",
-                    "monte_carlo_case"):  # recorded only when there are some: a run's record is as before
+                    "monte_carlo_case", "debug_edits"):  # recorded only when there are some: a run's record is as before
             if not record[key]:
                 del record[key]
         return record
@@ -358,6 +362,9 @@ class ResultSet:
     # SimulationService._extract_results; empty for a hand-built ResultSet
     # and for a simulation without a connection graph.
     pipeline: dict = field(default_factory=dict)
+    # The controllers' decisions in a debug run (engine.decision_log, slice TR-R5-17), in time order;
+    # empty in every other run. Point traces of a logged series show them (TR-R5-18).
+    decisions: list = field(default_factory=list)
     # Whether the app's editor holds the scenario this run was made from
     # (audit HF-05 (b)): set by the GUI while it shows the run, so an export
     # of a run older than the editor says so; None (the command line, the

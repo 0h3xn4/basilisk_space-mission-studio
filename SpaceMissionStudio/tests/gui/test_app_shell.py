@@ -98,15 +98,17 @@ def test_the_chip_follows_a_finished_run(window):
 
     chip = window.run_chip
     assert (chip.state, chip.text()) == ("idle", "No run yet")
-    window._start_busy("Running")
+    from run_driver import start_run
+
+    window.live_plot_action.setChecked(False)  # as the busy state this test used: no live fraction, a clock
+    worker = start_run(window)  # Run, without its thread (audit CQ-10)
     assert chip.state == "running"
     window._run_started_s = time.monotonic() - 65.0  # [s] a run that took a little over a minute
     window._busy_elapsed.restart()
     window._update_busy_elapsed()
     assert chip.text() == "Running 0:00"
 
-    window._last_run_scenario = window.scenario_editor.to_scenario()
-    window._on_run_finished(ResultSet(scenario_name=window._last_run_scenario.name))
+    worker.finished_ok.emit(ResultSet(scenario_name=window._last_run_scenario.name), None)
     assert (chip.state, chip.text()) == ("done", "Run 1: done in 1 min 5 s")
     assert "Run 1 at " in window.top_bar.detail_label.text()
     assert ", done, 1 min 5 s" in window.top_bar.detail_label.text()
@@ -203,12 +205,13 @@ def test_the_chip_shows_failed_and_cancelled_runs(window, handler, state, text):
     top bar's last-run text."""
     from spacemissionstudio.engine.results import ResultSet
 
-    window._start_busy("Running")
-    window._last_run_scenario = window.scenario_editor.to_scenario()
+    from run_driver import start_run
+
+    worker = start_run(window)  # Run, without its thread (audit CQ-10)
     if handler == "failed":
-        window._on_run_failed("boom")
+        worker.failed.emit("boom")
     else:
-        window._on_run_cancelled(ResultSet(scenario_name=window._last_run_scenario.name))
+        worker.cancelled.emit(ResultSet(scenario_name=window._last_run_scenario.name), None)
     assert (window.run_chip.state, window.run_chip.text()) == (state, text)
     assert f", {state}, " in window.top_bar.detail_label.text()
 
