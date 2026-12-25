@@ -331,7 +331,7 @@ class InspectPanel(QWidget):
         column.addWidget(set_role(QLabel("Set a state"), role="section-title"))
         form = QFormLayout()
         self.state_spacecraft_combo = ComboBox()
-        form.addRow("Spacecraft", self.state_spacecraft_combo)
+        form.addRow("Of spacecraft", self.state_spacecraft_combo)
         self.state_combo = ComboBox()
         for _attribute, label, unit in rc.HUB_STATES:
             self.state_combo.addItem(label, (label, unit))

@@ -66,6 +66,7 @@ from __future__ import annotations
 
 import math
 from collections import deque
+from typing import Any
 
 import numpy as np
 from Basilisk.architecture import messaging, sysModel
@@ -155,7 +156,7 @@ class GeoStationKeepingController(sysModel.SysModel):
 
         self.logThinner = LogThinner()  # see sim_settings.record_interval_s
         self._ewHeldLogged = False  # the decision log said "no east-west burn" already
-        self.decisionLog = None  # a debug run's engine.decision_log.DecisionLog (TR-R5-17); None otherwise
+        self.decisionLog: Any = None  # a debug run's engine.decision_log.DecisionLog (TR-R5-17); None otherwise
         self._ewSinceLog = self._nsSinceLog = False
         self.tLog: list = []
         self.lonLog: list = []

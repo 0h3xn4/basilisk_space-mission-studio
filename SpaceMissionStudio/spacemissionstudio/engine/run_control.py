@@ -850,6 +850,7 @@ def set_message_field(session: DebugSession, module: str, message: str, field: s
     (as it is read, :func:`read_message`). Returns the edit, kept in the
     run's provenance (decision DR-20)."""
     number = _number(value)
+    msg: Any
     msg, payload_type = watch_probe.output_messages(session.service.scSim).get((module, message), (None, ""))
     watch_probe.check_linked(msg, f"{module}.{message}")
     payload = watch_probe.payload_of(msg)

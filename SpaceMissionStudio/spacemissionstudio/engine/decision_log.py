@@ -45,6 +45,7 @@ series (``engine.point_trace``).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 
 #: The most decisions one log keeps; later ones are counted, not kept.
 MAX_DECISIONS = 10_000
@@ -101,7 +102,7 @@ class DecisionLog:
                                        rule, outcome, tuple((n, float(v), u) for n, v, u in values)))
 
 
-def _controllers(handle) -> list[tuple[str, object]]:
+def _controllers(handle) -> list[tuple[str, Any]]:
     found = [("station_keeping", getattr(handle, "station_keeping_controller", None)),
              ("geo_station_keeping", getattr(handle, "geo_station_keeping_controller", None))]
     phasing = getattr(handle, "phasing_keeping_controller", None)

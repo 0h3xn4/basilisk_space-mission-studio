@@ -119,6 +119,7 @@ development sandbox.
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 import numpy as np
 
@@ -454,7 +455,7 @@ class StationKeepingController(sysModel.SysModel):
         # Python-side telemetry (cheap; avoids extra BSK messages/recorders
         # for what is ultimately just a handful of scalars per tick).
         self.logThinner = LogThinner()  # see sim_settings.record_interval_s
-        self.decisionLog = None  # a debug run's engine.decision_log.DecisionLog (TR-R5-17); None otherwise
+        self.decisionLog: Any = None  # a debug run's engine.decision_log.DecisionLog (TR-R5-17); None otherwise
         self._burnedSinceLog = False
         self.tLog: list = []
         self.altLog: list = []
@@ -945,7 +946,7 @@ class PhasingKeepingController(sysModel.SysModel):
         self.suspendedDueToNonConvergence = False
 
         self.logThinner = LogThinner()  # see sim_settings.record_interval_s
-        self.decisionLog = None  # a debug run's engine.decision_log.DecisionLog (TR-R5-17); None otherwise
+        self.decisionLog: Any = None  # a debug run's engine.decision_log.DecisionLog (TR-R5-17); None otherwise
         self.tLog: list = []
         self.errorDegLog: list = []
         self.stateLog: list = []

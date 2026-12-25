@@ -70,6 +70,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import asdict, dataclass, field
+from typing import Any
 
 import numpy as np
 from Basilisk.architecture import messaging, sysModel
@@ -126,7 +127,7 @@ class _DownlinkGate(sysModel.SysModel):
         self.atmosphericLoss = link_budget.atmospheric_loss_function(rf_link, scenario)
         self.stationLatitudes = station_latitudes or [None] * len(stations)  # [rad] (geocentric, geodetic)
         self.logThinner = LogThinner(record_interval_s)
-        self.decisionLog = None  # a debug run's engine.decision_log.DecisionLog (TR-R5-17); None otherwise
+        self.decisionLog: Any = None  # a debug run's engine.decision_log.DecisionLog (TR-R5-17); None otherwise
         self._closed: list[bool] = [False] * len(stations)  # for the decision log: the link closed last step
         self.tLog: list = []
         self.marginDbLog: list[list] = [[] for _ in stations]  # [dB] NaN outside access
@@ -212,7 +213,7 @@ class _DataLedger(sysModel.SysModel):
         self.lost = 0.0  # [bit] refused by a full memory
         self.downlinked = 0.0  # [bit]
         self.logThinner = LogThinner(record_interval_s)
-        self.decisionLog = None  # a debug run's engine.decision_log.DecisionLog (TR-R5-17); None otherwise
+        self.decisionLog: Any = None  # a debug run's engine.decision_log.DecisionLog (TR-R5-17); None otherwise
         self._losing = False  # for the decision log: the memory refused data last step
         self._transmitting = False
         self.tLog: list = []
