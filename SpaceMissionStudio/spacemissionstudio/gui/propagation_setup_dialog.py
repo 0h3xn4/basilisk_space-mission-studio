@@ -793,7 +793,7 @@ class PropagationSetupDialog(QDialog):
         self.atmosphere_table_file_edit = QLineEdit(space_weather.atmosphere_table_file or "")
         self.atmosphere_table_file_edit.setPlaceholderText("only used with Your own table")
         self.atmosphere_table_file_edit.setToolTip(
-            "Your atmosphere table: a CSV or text file with one row per altitude -- the altitude [km], the "
+            "Your atmosphere table: a CSV or text file with one row per altitude: the altitude [km], the "
             "density [kg/m^3] and optionally the temperature [K]. Altitudes rise from row to row; a header line "
             "and lines starting with # are skipped. Drag is 0 outside the table. A relative path is read from "
             "the scenario file's folder.")
