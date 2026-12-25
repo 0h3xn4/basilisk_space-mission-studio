@@ -3306,7 +3306,7 @@ class SimulationService:
     def _run_segmented(self, on_progress=None, should_cancel=None) -> ResultSet:
         try:
             return long_run.run_segmented(self.scenario, on_progress, should_cancel, self.model_base_dir,
-                                          live_feed=self.live_feed, debug=self.debug)
+                                          live_feed=self.live_feed, debug=self.debug, service_class=type(self))
         except long_run.LongRunError as exc:
             raise SimulationServiceError(str(exc)) from None
 
@@ -3593,6 +3593,8 @@ class SimulationService:
             imports=import_records(self.scenario),
             models=dict(self._run_models),
             plugins=plugins.records(self.scenario),
+            # Values set by hand in a debug run (TR-R5-19); a run that is not a debug run has none.
+            debug_edits=[dict(edit) for edit in getattr(self.debug, "edits", ())] if self.debug is not None else [],
         )
 
     def nominal_provenance(self) -> RunProvenance:
@@ -3695,7 +3697,17 @@ class SimulationService:
         result.lineage = lineage.for_result(result, self.scenario, self.pipeline_snapshot(), self.journal)
         # The modules, tasks and connections of this run, for pipeline.json (slice TR-R2-12).
         result.pipeline = pipeline_export.build(self.pipeline_snapshot(), self.scenario, self.journal)
+        result.decisions = self._debug_decisions()
         return result
+
+    def _debug_decisions(self) -> list[dict]:
+        """The controllers' decisions of a debug run, in time order; none
+        in any other run (TR-R5-17)."""
+        if self.debug is None:
+            return []
+        from . import decision_log
+
+        return decision_log.records(self.debug.decision_logs)
 
     def _add_orbit_results(self, result: ResultSet, name: str, handle, spacecraft_by_name: dict) -> np.ndarray:
         """The spacecraft's state, re-entry, Kepler check and orbit elements. Returns the state's times [s]."""

@@ -51,6 +51,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from . import mass_properties as mp
+from .part_frames import placements
 
 
 @dataclass
@@ -90,8 +91,6 @@ def _unit(vector) -> np.ndarray | None:
 def part_pose(model, part_name: str, configuration: str):
     """``(R, p)`` of a part in ``configuration`` (``x_B = R x_local + p``),
     or None when the model has no such part."""
-    from .model import placements
-
     part = next((p for p in model.parts if p.name == part_name), None) if model is not None else None
     if part is None:
         return None

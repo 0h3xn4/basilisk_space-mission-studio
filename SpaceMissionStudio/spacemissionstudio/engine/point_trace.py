@@ -186,11 +186,31 @@ def sample_at(result, name: str, column: int, index: int, scenario=None) -> Trac
                           made.message and f"{made.message}.{made.field}", made.function) if part)]
     if made is not None and made.note:
         notes.append(made.note)
+    decisions, intermediates = _decisions(result, name, float(series.time_s[index]))
+    notes.extend(decisions)
     return Trace(f"{name} [{label}]", "y", float(values[index]), unit,
                  f"y = {how} {index} of {name}, column {label}, at t = {float(series.time_s[index]):.9g} s",
                  "the run", inputs=(_sample_input(series, column, index, f"{label} at sample {index}", "y_k", unit),),
+                 intermediates=intermediates,
                  notes=tuple(notes), equation_id="point.recorded_sample", kind="sample",
                  id=f"sample/{name}/{column}/{index}")
+
+
+def _decisions(result, name: str, time_s: float) -> tuple[list[str], tuple[Quantity, ...]]:
+    """The decisions of a debug run's controller that made a sample of a
+    series it logs (``engine.decision_log``, slice TR-R5-18): one note
+    each (the rule and the outcome), and the values it compared. None in
+    a run that is not a debug run."""
+    from . import decision_log
+
+    found = decision_log.for_series(getattr(result, "decisions", None) or [], name, time_s)
+    notes = [f"Decision of {d['controller']} at t = {d['t_s']:.9g} s: {d['outcome']}, because {d['rule']}."
+             for d in found]
+    values = tuple(Quantity(f"{v['name']} (decision: {d['outcome']})", v["name"].replace(" ", "_"), v["value"],
+                            f"[{v['unit'] or '-'}]",
+                            f"last run: decision log of {d['controller']}, t = {d['t_s']:.9g} s")
+                   for d in found for v in d["values"])
+    return notes, values
 
 
 def _at_index(result, name: str, column: int, index: int, scenario=None) -> Trace:

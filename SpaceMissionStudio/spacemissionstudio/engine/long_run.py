@@ -69,6 +69,7 @@ from . import libration_series, time_system
 from .findings import Finding
 from .results import ResultSet, TimeSeries
 from .seeds import derived_seed
+from .service_errors import SimulationCancelled
 from .value_consequences import value_mark_records
 
 SEGMENT_DAYS = 90.0  # [day] safely under Basilisk's ~104.25-day nanoToSec() limit
@@ -223,6 +224,8 @@ def _append(merged: ResultSet | None, part: ResultSet, offset_s: float,
     for warning in part.warnings:
         if warning not in merged.warnings:
             merged.warnings.append(warning)
+    if part.decisions:  # a debug run's: one session keeps every segment's, in mission time (TR-R5-17)
+        merged.decisions = list(part.decisions)
     for name, ts in part.series.items():
         time_s = ts.time_s + offset_s
         data = ts.data + dv_offsets.get(name, 0.0) if _is_cumulative(name) else ts.data
@@ -254,15 +257,17 @@ def _seed_segment(scenario: Scenario, segment: Scenario, index: int) -> None:
 
 def run_segmented(scenario: Scenario, on_progress: Callable[[ResultSet, float], None] | None = None,
                   should_cancel: Callable[[], bool] | None = None, model_base_dir: str | None = None,
-                  live_feed=None, debug=None) -> ResultSet:
+                  live_feed=None, debug=None, *, service_class) -> ResultSet:
     """Runs ``scenario`` as a chain of segments (see this module's
     docstring). ``on_progress(partial, fraction)`` and ``should_cancel``
     behave as for :meth:`SimulationService.run_live`, over the whole run;
     ``model_base_dir`` and ``live_feed`` (``engine.live_view``: each
     segment's probe adds the segment's start to its times) and ``debug``
     (``engine.run_control``: one debug session across the segments, slice
-    TR-R5-04) as for :class:`SimulationService`."""
-    from .service import SimulationCancelled, SimulationService
+    TR-R5-04) as for :class:`SimulationService`. ``service_class`` is the
+    class that runs each segment, ``engine.service.SimulationService``: the
+    service hands itself in, so this module does not import it (audit
+    CQ-04)."""
 
     check_segmentable(scenario)
     lengths = segment_lengths_s(scenario)
@@ -283,7 +288,7 @@ def run_segmented(scenario: Scenario, on_progress: Callable[[ResultSet, float], 
         segment.epoch_utc = time_system.elapsed_to_utc(epoch, [offset_s])[0].isoformat()
         segment.sim_settings.duration_days = length_s / 86400.0  # [day]
         _seed_segment(scenario, segment, index)
-        service = SimulationService(segment, model_base_dir=model_base_dir)
+        service = service_class(segment, model_base_dir=model_base_dir)
         service.mission_elapsed_offset_s = offset_s  # the solar panels' time in orbit (power.degradation)
         if live_feed is not None:
             live_feed.offset_s = offset_s
@@ -382,14 +387,16 @@ def _whole_run_provenance(scenario: Scenario, provenances: list, weather):
         if weather.forecast_file is not None:
             data_files["space_weather_forecast"] = dependencies.file_record(weather.forecast_file)
     # The marks of the scenario as given: a segment's copy has its own length (Phase 5b).
+    last = provenances[-1] if provenances[-1] is not None else first
     return dataclasses.replace(first, scenario_sha256=output_provenance.scenario_sha256(scenario),
                                rng_seeds=seeds, data_files=data_files, value_marks=value_mark_records(scenario),
-                               presets=preset_records(scenario), imports=import_records(scenario))
+                               presets=preset_records(scenario), imports=import_records(scenario),
+                               debug_edits=list(last.debug_edits))  # one debug session keeps every segment's
 
 
 def _shallow(result: ResultSet) -> ResultSet:
     """A copy whose series dict can be extended without touching ``result``."""
     copied = ResultSet(scenario_name=result.scenario_name, provenance=result.provenance,
-                       warnings=list(result.warnings), pipeline=result.pipeline)
+                       warnings=list(result.warnings), pipeline=result.pipeline, decisions=list(result.decisions))
     copied.series = dict(result.series)
     return copied

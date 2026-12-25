@@ -671,14 +671,14 @@ class PlanWidget(QWidget):
 
     def delete(self, activity_id: str) -> None:
         """Take the activity out of the plan shown (its lock goes too)."""
-        from ..operations import analysis
+        from ..operations import robustness
 
         activity = self.plan.find(activity_id) if self.plan is not None else None
         if activity is None or self.planning is None:
             return
         if activity.locked:
             self.unlock(activity_id)
-        self._set_plan(analysis.without(self.planning, self.plan, activity_id))
+        self._set_plan(robustness.without(self.planning, self.plan, activity_id))
         self.status_label.setText(f"Deleted {activity_id}; the other activities were checked again.")
 
     def move_activity(self, activity_id: str, start_s: float) -> None:

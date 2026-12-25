@@ -101,16 +101,15 @@ def test_a_finished_run_says_its_name_length_and_events(window, toasts, monkeypa
     the chip and the status bar name the run too."""
     from spacemissionstudio.gui import main_window_run  # the code moved there (audit 2026-12 CQ-08)
     monkeypatch.setattr(main_window_run, "events_summary", lambda result: "4 passes, 15 eclipses")
-    window._start_busy("Running")
-    window._last_run_scenario = window.scenario_editor.to_scenario()
-    window._on_run_finished(_result(window._last_run_scenario.name))
+    from run_driver import start_run
+
+    start_run(window).finished_ok.emit(_result(window._last_run_scenario.name), None)  # no thread (audit CQ-10)
     message, kind = toasts[-1]
     assert message.startswith("Run 1 complete in ") and message.endswith(": 4 passes, 15 eclipses")
     assert kind == "success"
     assert window.run_chip.text().startswith("Run 1: done in ")
     assert window.statusBar().currentMessage().startswith("Run 1 complete")
-    window._start_busy("Running")
-    window._on_run_cancelled(_result(window._last_run_scenario.name))
+    start_run(window).cancelled.emit(_result(window._last_run_scenario.name), None)
     assert toasts[-1] == ("Run 2 cancelled: what was computed is shown", "info")
 
 
@@ -178,8 +177,9 @@ def test_toasts_sit_above_the_status_bar(window):
 
 def test_a_failed_run_opens_the_log_at_its_errors(window, toasts):
     """A failed run says so in a toast and opens the Log at its errors."""
-    window._start_busy("Running")
-    window._on_run_failed("boom")
+    from run_driver import start_run
+
+    start_run(window).failed.emit("boom")  # Run, without its thread (audit CQ-10)
     assert toasts[-1] == ("Run failed: boom", "error")
     assert window.current_view() is window.log_widget
     assert window.run_chip.state == "failed"

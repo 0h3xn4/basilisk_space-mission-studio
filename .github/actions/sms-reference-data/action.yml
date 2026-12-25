@@ -1,0 +1,74 @@
+# SpaceMissionStudio's reference data for a CI job, from this repository's
+# Actions cache first (decision CI-9). On 2026-12-25 two test jobs stopped
+# before any test: raw.githubusercontent.com answered HTTP 503 and
+# naif.jpl.nasa.gov did not answer, while every job downloaded the same
+# files again. Now a job restores Basilisk's support data, the Earth
+# orientation files and the 433 Eros files from the cache, checks each one
+# against its SHA-256 (scripts/ci_reference_data.py verify), and downloads
+# only what is missing. The cache key changes each ISO week, so the Earth
+# orientation files (NAIF updates them) are at most a week old; when NAIF
+# does not answer in a new week, the job uses the restored files of the
+# week before, with a warning. Only this repository's workflow runs read
+# the cache; nothing is published or checked in.
+#
+# Use it after the tool and Basilisk are installed:
+#     - uses: ./.github/actions/sms-reference-data
+name: SpaceMissionStudio reference data
+description: Restore the support data, Earth orientation and small-body files from the Actions cache, check them and download what is missing
+
+runs:
+  using: composite
+  steps:
+    - name: Where the reference data lives, and this ISO week
+      id: where
+      shell: bash
+      working-directory: SpaceMissionStudio
+      run: |
+        python scripts/ci_reference_data.py paths
+        echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+    - name: Reference data from this repository's Actions cache
+      id: cache
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25  # v5
+      with:
+        path: |
+          ${{ steps.where.outputs.support_data }}
+          ${{ steps.where.outputs.earth_orientation }}
+          ${{ steps.where.outputs.small_bodies }}
+        key: sms-reference-data-v1-${{ runner.os }}-${{ hashFiles('SpaceMissionStudio/spacemissionstudio/engine/kernels.py', 'SpaceMissionStudio/spacemissionstudio/engine/small_bodies.py', 'SpaceMissionStudio/packaging/constraints.txt') }}-${{ steps.where.outputs.week }}
+        restore-keys: |
+          sms-reference-data-v1-${{ runner.os }}-${{ hashFiles('SpaceMissionStudio/spacemissionstudio/engine/kernels.py', 'SpaceMissionStudio/spacemissionstudio/engine/small_bodies.py', 'SpaceMissionStudio/packaging/constraints.txt') }}-
+    - name: Check the restored files against their SHA-256 (a file that differs is deleted)
+      shell: bash
+      working-directory: SpaceMissionStudio
+      run: python scripts/ci_reference_data.py verify
+    # Each download runs again after a failure, up to four times a minute
+    # apart (scripts/retry_download.py). kernels-status downloads only the
+    # files that are not in Basilisk's cache.
+    - name: Support data (SPICE kernels, gravity field, magnetic model), fetched once as the installers do
+      shell: bash
+      working-directory: SpaceMissionStudio
+      run: python scripts/retry_download.py -- spacemissionstudio kernels-status
+    - name: IERS-based Earth orientation files for the validation cases (SVS VP-1)
+      shell: bash
+      working-directory: SpaceMissionStudio
+      run: |
+        if [ "${{ steps.cache.outputs.cache-hit }}" = "true" ] && spacemissionstudio earth-orientation; then
+          exit 0  # downloaded this week
+        fi
+        if ! python scripts/retry_download.py -- spacemissionstudio earth-orientation --fetch; then
+          spacemissionstudio earth-orientation || exit 1
+          echo "::warning::NAIF did not answer: this job uses the Earth orientation files of an earlier week from the Actions cache"
+        fi
+    - name: 433 Eros ephemeris (NAIF) and shape model for the small-body runs
+      shell: bash
+      working-directory: SpaceMissionStudio
+      run: spacemissionstudio small-bodies || python scripts/retry_download.py -- spacemissionstudio small-bodies --fetch
+    - name: Keep the reference data in this repository's Actions cache
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25  # v5
+      with:
+        path: |
+          ${{ steps.where.outputs.support_data }}
+          ${{ steps.where.outputs.earth_orientation }}
+          ${{ steps.where.outputs.small_bodies }}
+        key: ${{ steps.cache.outputs.cache-primary-key }}

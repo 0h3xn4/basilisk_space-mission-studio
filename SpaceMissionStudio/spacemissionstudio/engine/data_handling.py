@@ -70,6 +70,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import asdict, dataclass, field
+from typing import Any
 
 import numpy as np
 from Basilisk.architecture import messaging, sysModel
@@ -126,6 +127,8 @@ class _DownlinkGate(sysModel.SysModel):
         self.atmosphericLoss = link_budget.atmospheric_loss_function(rf_link, scenario)
         self.stationLatitudes = station_latitudes or [None] * len(stations)  # [rad] (geocentric, geodetic)
         self.logThinner = LogThinner(record_interval_s)
+        self.decisionLog: Any = None  # a debug run's engine.decision_log.DecisionLog (TR-R5-17); None otherwise
+        self._closed: list[bool] = [False] * len(stations)  # for the decision log: the link closed last step
         self.tLog: list = []
         self.marginDbLog: list[list] = [[] for _ in stations]  # [dB] NaN outside access
         self.offBoresightDegLog: list[list] = [[] for _ in stations]  # [deg] NaN outside access
@@ -163,6 +166,19 @@ class _DownlinkGate(sysModel.SysModel):
                     margin_db -= self.atmosphericLoss(
                         link_budget.access_elevation_deg(access, self.stationLatitudes[index]))  # [dB]
                 closed = link_budget.link_closes(margin_db, required_margin_db=self.requiredMarginDb)
+            if self.decisionLog is not None and closed != self._closed[index]:  # a debug run only (TR-4)
+                name = self.stations[index].name
+                if closed:
+                    rule = "the station is in access and the link margin reaches the required margin"
+                elif access.hasAccess:
+                    rule = "the link margin fell below the required margin"
+                else:
+                    rule = "the station is out of access"
+                self.decisionLog.record(t, rule, f"link {'closes' if closed else 'opens'} to {name}",
+                                        ("link margin", margin_db, "dB"),
+                                        ("required margin", self.requiredMarginDb, "dB"),
+                                        ("off boresight", angle_deg, "deg"))
+            self._closed[index] = closed
             out = messaging.AccessMsgPayload()
             out.hasAccess = 1 if closed else 0
             out.slantRange = access.slantRange
@@ -197,6 +213,9 @@ class _DataLedger(sysModel.SysModel):
         self.lost = 0.0  # [bit] refused by a full memory
         self.downlinked = 0.0  # [bit]
         self.logThinner = LogThinner(record_interval_s)
+        self.decisionLog: Any = None  # a debug run's engine.decision_log.DecisionLog (TR-R5-17); None otherwise
+        self._losing = False  # for the decision log: the memory refused data last step
+        self._transmitting = False
         self.tLog: list = []
         self.downlinkRateLog: list = []  # [bit/s] over the last step
         self.downlinkedLog: list = []  # [bit] cumulative
@@ -214,6 +233,7 @@ class _DataLedger(sysModel.SysModel):
         if self.previousT is not None and t > self.previousT:
             dt = t - self.previousT  # [s]
             total = self.previousLevel  # [bit]
+            lost_before = self.lost  # [bit]
             for index, rate in enumerate(self.rates):
                 reader = self.switchedInMsgs.get(index)
                 if reader is not None:
@@ -224,6 +244,13 @@ class _DataLedger(sysModel.SysModel):
                     total += delta
                 else:
                     self.lost += delta
+            losing = self.lost > lost_before
+            if self.decisionLog is not None and losing != self._losing:  # a debug run only (TR-4)
+                self.decisionLog.record(t, "the memory is full: what the instruments make does not fit"
+                                        if losing else "the memory has room again",
+                                        "data lost" if losing else "no more data lost",
+                                        ("stored", level, "bit"), ("capacity", self.capacityBits, "bit"))
+            self._losing = losing
             removed = max(0.0, total - level)  # [bit]
             self.downlinked += removed
             downlink_rate = removed / dt
@@ -231,6 +258,12 @@ class _DataLedger(sysModel.SysModel):
         self.previousLevel = level
         if self.transmitterSink is not None:  # only built together with a transmitter
             transmitting = float(self.transmitterInMsg().baudRate) < 0.0
+            if self.decisionLog is not None and transmitting != self._transmitting:
+                self.decisionLog.record(t, "the transmitter's data rate is negative (it downlinks)" if transmitting
+                                        else "the transmitter stopped downlinking",
+                                        "transmitter on" if transmitting else "transmitter off",
+                                        ("stored", level, "bit"))
+            self._transmitting = transmitting
             self.transmitterSink.nodePowerOut = -self.transmitterPowerW if transmitting else 0.0
         if self.logThinner.due(t):
             self.tLog.append(t)

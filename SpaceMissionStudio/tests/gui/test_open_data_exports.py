@@ -84,7 +84,7 @@ def test_the_lifetime_estimate_is_exported_as_its_record(qtbot, tmp_path):
     qtbot_patch = pytest.MonkeyPatch()
     qtbot_patch.setattr(QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: (str(target), "")))
     try:
-        widget._on_export()
+        widget.export_button.click()
     finally:
         qtbot_patch.undo()
     assert target.is_file() and export_log.last("lifetime_json")[1] == str(target)
