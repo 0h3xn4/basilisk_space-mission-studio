@@ -7,7 +7,7 @@ numbers below are AD10's.
 
 - **Code:** `spacemissionstudio/engine/propellant_budget.py`.
 - **In the app:** the inputs are on **Scenario › Spacecraft ›
-  Orbit control and propulsion**. The budget is on **Budgets › Propellant**.
+  Orbit control and propulsion**. The budget is on **Orbit › Delta-V and propellant**.
 - **How to use it:** [Lifetime and propellant budget](../user-manual/lifetime-and-budget.md).
 
 ## What it computes
@@ -53,7 +53,7 @@ the dry mass already includes one.
   - When a run is shorter than the mission by more than
     `scaled_run_ratio` (1.05), the budget scales it up to the mission
     (`last run, scaled`), with a note.
-  - **Budgets › Propellant** lists what the last run gives before it
+  - **Orbit › Delta-V and propellant** lists what the last run gives before it
     computes (`engine.chained_inputs.budget_inputs`, from the same
     `run_contributors`). The list holds the length of the run, its scale
     to the mission, and each contributor flown with its source.
@@ -232,7 +232,7 @@ the row and the trace of the exhaust speed are its inputs.
 Where to see the traces:
 
 - `budget --explain` prints every trace, and `budget --out` writes them.
-- In the app, select a row on **Budgets › Propellant** and click **Show
+- In the app, select a row on **Orbit › Delta-V and propellant** and click **Show
   calculation**. With no row selected, it shows the total.
 - The **Trace** panel shows the trace, with **Open** to each number
   that it is built from.
@@ -242,7 +242,7 @@ Where to see the traces:
 
 ## Outputs and records
 
-**Budgets › Propellant** and `spacemissionstudio budget` print one row
+**Orbit › Delta-V and propellant** and `spacemissionstudio budget` print one row
 per contributor, and the notes. Each row has its phase, delta-V,
 propellant, margin and source. `budget --explain` adds the trace of each
 number.

@@ -14,17 +14,17 @@ cursor and the exported files.
 | **Results › Output** | What each `report` command of a Mission Sequence recorded | Yes |
 | **Results › Compare** | Two or more saved runs: a summary with the differences, the inputs that differ, the events, the plots | Two runs |
 | **Results › Monte Carlo** | The spread of a batch. Shown when the scenario has Monte Carlo on, or a batch is open | A batch |
-| **Results › Model Analyses** | Disturbance torques, blinding, shading and the other analyses of the 3D model. Shown after a run that asked for them ([Analyses of a run](model-analyses.md#analyses-of-a-run)) | Yes |
 | **Timeline** | The passes, eclipses, burns and mode changes, as a timeline and a table | Yes |
 | **Run › Run** | What the next run uses, for the run mode beside **Run** (**Single run**, **Monte Carlo** or **SIL**) | No |
 | **Run › History** | Every kept run, newest first, with its status, start and duration. **Show everything recorded** opens the full record of a run | Yes |
 | **Run › Log** | What the app logged in this session, with each message of a notification. A failed run opens it | No |
 | **Orbit › Lifetime and disposal** | The orbital lifetime and the deorbit check ([Lifetime](lifetime-and-budget.md)) | No |
+| **Spacecraft model › Results** | The surface exposure and the brightness of the 3D model, after a run that asked for them. The other analyses of the 3D model are in the **Attitude**, **Power** and **Comms** areas ([Analyses of a run](model-analyses.md#analyses-of-a-run)) | Yes |
 | **Spacecraft model › Design checks** | The fields of view, thrusters and plumes, mass budget and launcher envelope of the 3D model ([Check the design](model-analyses.md#check-the-design-no-run)) | No |
 | **Run › Thermal** | The thermal analysis of the last run ([Thermal analysis](thermal.md)), also on **Thermal › Solve** and **Results** | Yes |
 | **Run › Plan** | The operations plan ([Operations planning](operations.md)) | No |
 | **Spacecraft model › Equipment list** | The equipment list, the power modes, the system modes and the power settings, as tables that you edit ([Equipment list and power budget](budgets.md)) | No |
-| **Budgets › Power** | The power budget of each system mode: by item, subsystem and bus, with margins and losses | No |
+| **Power › Power budget** | The power budget of each system mode: by item, subsystem and bus, with margins and losses | No |
 | **Spacecraft model › Mass budget** | The mass budget with the equipment list and the AIAA S-120 growth allowances | No |
 | **Attitude › Pointing budget** | The pointing error budget | No |
 | **Orbit › Delta-V and propellant** | The delta-V and propellant budget | No (better after a run) |

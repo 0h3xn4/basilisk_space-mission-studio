@@ -125,6 +125,8 @@ PARAMETER_LABELS = {
     "results.battery_critical_fraction": "Battery critical fraction",
     "dynamics.integrator_relative_tolerance": "Integrator relative tolerance",
     "dynamics.integrator_absolute_tolerance": "Integrator absolute tolerance",
+    "dynamics.rkf45_relative_tolerance": "RKF45 relative tolerance",
+    "dynamics.rkf45_absolute_tolerance": "RKF45 absolute tolerance",
     "dynamics.prince_dormand_relative_tolerance": "Prince-Dormand relative tolerance",
     "dynamics.prince_dormand_absolute_tolerance": "Prince-Dormand absolute tolerance",
     "dynamics.reentry_altitude_km": "Re-entry altitude",

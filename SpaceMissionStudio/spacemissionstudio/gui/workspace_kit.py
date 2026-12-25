@@ -168,6 +168,7 @@ class SpacecraftPicker(QWidget):
         row.addWidget(self.label)
         self.combo = ComboBox()
         self.combo.setSizeAdjustPolicy(ComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.combo.setAccessibleName("Spacecraft")  # what a screen reader says (X-1: the Budgets picker had one)
         if tip:
             self.combo.setToolTip(tip)
         self.label.setBuddy(self.combo)
@@ -256,6 +257,11 @@ class BorrowedSectionPage(QWidget):
         self.picker = picker if picker is not None else SpacecraftPicker(tip)
         if self.own_picker:
             self.header.addWidget(self.picker)
+        else:  # the picker is in the area's header: the row says what the page is, so it starts at the inset
+            self.note_label = QLabel(f"The {section} section of the spacecraft's form: an edit here is an edit "
+                                     "of the scenario.")
+            set_role(self.note_label, tone="secondary")
+            self.header.addWidget(self.note_label)
         self.header.addStretch(1)
         layout.addLayout(self.header)
         self.stack = QStackedWidget()
