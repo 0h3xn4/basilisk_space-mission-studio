@@ -704,6 +704,68 @@ def test_a_custom_outcome_is_added_edited_and_removed_through_its_form(qtbot):
     assert widget.to_list() == []
 
 
+def test_a_custom_outcome_picks_its_series_from_what_the_spacecraft_records(qtbot):
+    """Backlog item MC-L3 (decision MC-57): the Series field lists the
+    series that a run records for the spacecraft picked (by their names
+    after "<spacecraft>."), follows a change of spacecraft, and still keeps
+    a typed name, with a note when the scenario does not record it. A name
+    the list does not offer is its first entry, so picking another series
+    and back restores it."""
+    from spacemissionstudio.gui.monte_carlo_editor import _OutcomeEditorDialog
+    from spacemissionstudio.schema.scenario import MonteCarloOutcomeConfig
+
+    recorded = ["gs.access_to_sat-1.elevation", "sat-1.body_rate_omega_BN_B", "sat-1.rw_speeds",
+                "sat-2.attitude_sigma_BN", "sat-2.battery_charge"]
+    saved = MonteCarloOutcomeConfig("peak", "sat-1", "rw_speeds", "maximum_magnitude")
+    dialog = _OutcomeEditorDialog(["sat-1", "sat-2"], saved, series_names=recorded)
+    qtbot.addWidget(dialog)
+    combo = dialog.series_combo
+    assert [combo.itemText(k) for k in range(combo.count())] == ["body_rate_omega_BN_B", "rw_speeds"]
+    assert combo.currentText() == "rw_speeds" and dialog.series_note.isHidden()
+    assert dialog.to_dataclass() == saved
+
+    dialog.spacecraft_combo.setCurrentIndex(dialog.spacecraft_combo.findData("sat-2"))
+    assert [combo.itemText(k) for k in range(combo.count())] == ["rw_speeds", "attitude_sigma_BN", "battery_charge"]
+    assert combo.currentText() == "rw_speeds" and not dialog.series_note.isHidden()  # kept, flagged
+    assert "sat-2 does not record \"rw_speeds\"" in dialog.series_note.text()
+    combo.setCurrentIndex(combo.findText("battery_charge"))
+    assert dialog.series_note.isHidden()
+    combo.setEditText("my_series")
+    assert dialog.to_dataclass().series == "my_series" and not dialog.series_note.isHidden()
+
+    unknown = _OutcomeEditorDialog(["sat-1"], saved)  # no prediction: no list, no note
+    qtbot.addWidget(unknown)
+    assert unknown.series_combo.count() == 1 and unknown.series_text() == "rw_speeds"
+    assert unknown.series_note.isHidden()
+
+
+def test_the_scenario_editor_offers_the_series_of_its_spacecraft_to_a_custom_outcome(qtbot):
+    """The Monte Carlo page's outcome form lists what the scenario's runs
+    record (engine.series_names), not a list of its own."""
+    from pathlib import Path
+
+    from spacemissionstudio.engine.series_names import expected_series_names
+    from spacemissionstudio.gui.scenario_editor import ScenarioEditorWidget
+    from spacemissionstudio.schema import load_scenario
+    from spacemissionstudio.schema.scenario import MonteCarloConfig, MonteCarloOutcomeConfig
+
+    editor = ScenarioEditorWidget()
+    qtbot.addWidget(editor)
+    scenario = load_scenario(Path(__file__).resolve().parents[2] / "spacemissionstudio" / "scenarios" / "templates"
+                             / "25_monte_carlo_orbit_and_drag_dispersions.json")
+    name = scenario.spacecraft[0].name
+    scenario.monte_carlo = MonteCarloConfig(enabled=True, outcomes=[
+        MonteCarloOutcomeConfig("final_sma", name, "orbit_elements.semi_major_axis", "final")])
+    editor.from_scenario(scenario)
+    outcomes = editor.monte_carlo_group.outcome_list
+    outcomes.list_widget.setCurrentRow(0)
+    form = outcomes.inline.form
+    expected = [series.removeprefix(f"{name}.") for series in expected_series_names(editor.to_scenario())
+                if series.startswith(f"{name}.")]
+    assert form.series_offered() == expected and "orbit_elements.semi_major_axis" in expected
+    assert form.series_combo.currentText() == "orbit_elements.semi_major_axis"
+
+
 def test_the_sampling_is_chosen_on_the_page_and_kept(qtbot):
     """The Monte Carlo page's Sampling (decision MC-52) offers Random and
     Latin hypercube; it starts at the scenario's and saves what is chosen."""

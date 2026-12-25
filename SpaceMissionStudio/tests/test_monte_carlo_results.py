@@ -116,8 +116,9 @@ def test_result_set_has_per_run_series_and_the_spread(monkeypatch):
     batch = _circular_batch(np.linspace(-1e-3, 1e-3, 9))
     result = mcr.to_result_set(batch)
     assert sorted(result.series) == [f"sat-1.monte_carlo.{field}" for field in
-                                     ("along_track_offset", "altitude", "cross_track_offset", "radial_offset",
-                                      "spread")]
+                                     ("along_track_offset", "along_track_offset_envelope", "altitude",
+                                      "altitude_envelope", "cross_track_offset", "cross_track_offset_envelope",
+                                      "radial_offset", "radial_offset_envelope", "spread")]
     assert list(result.series["sat-1.monte_carlo.altitude"].columns) == ["run_0", "run_1", "run_2", "run_3"]
     altitude = result.series["sat-1.monte_carlo.altitude"].data
     assert altitude == pytest.approx(_R_M - 6378.1366e3)  # [m] above Earth's equatorial radius
@@ -378,3 +379,25 @@ def test_the_envelope_is_the_runs_percentiles_at_each_sample(tmp_path):
     np.testing.assert_allclose(series.data[:, 2], np.median(soc, axis=0))
     labels, data = mcr.percentile_envelope(soc, [], "linear")
     assert labels == [] and data.shape == (7, 0)
+
+
+def test_an_orbit_batch_has_envelopes_of_its_altitude_and_offsets(monkeypatch):
+    """Backlog item MC-L1 (decision MC-54): an orbit batch's altitude and
+    its three offsets get an ``_envelope`` series, the runs' percentiles at
+    each sample over EVERY run (not only the plotted ones), by the batch's
+    percentiles and method; no percentile shown, no envelope."""
+    monkeypatch.setattr(mcr, "MAX_PLOTTED_RUNS", 3)
+    batch = _circular_batch(np.linspace(-1e-3, 1e-3, 9))
+    batch.percentiles, batch.percentile_method = [90.0, 10.0], "nearest"
+    result = mcr.to_result_set(batch)
+    radius_m = 6378.1366e3
+    altitude = np.linalg.norm(batch.positions["sat-1"], axis=2) - radius_m
+    series = result.series["sat-1.monte_carlo.altitude_envelope"]
+    assert list(series.columns) == ["P10", "P90"] and series.units == "m"
+    np.testing.assert_allclose(series.data, np.percentile(altitude, [10.0, 90.0], axis=0, method="nearest").T)
+    along = mcr.offsets(batch.positions["sat-1"], batch.velocities["sat-1"])[:, :, 1]
+    np.testing.assert_allclose(result.series["sat-1.monte_carlo.along_track_offset_envelope"].data,
+                               np.percentile(along, [10.0, 90.0], axis=0, method="nearest").T)
+    assert result.series["sat-1.monte_carlo.along_track_offset_envelope"].data[-1, 1] > 0.0  # all 9 runs
+    batch.percentiles = []
+    assert not [name for name in mcr.to_result_set(batch).series if name.endswith("_envelope")]
