@@ -572,15 +572,15 @@ def test_a_wrong_message_connection_is_a_difference():
 
 
 def test_the_power_data_and_comms_calls_are_shown_and_match():
-    """The battery, the storage unit and the transmitter of an
-    observation template have their create calls, their values and the
-    add methods that connect them; the check finds no difference."""
+    """The battery of an observation template has its create call, its
+    values and the add methods that connect it; the storage unit and the
+    transmitter come from the app's data handling builder, which gets the
+    battery; the check finds no difference."""
     path = api.template("26_earth_observation_data_downlink")
     text = se.export(load_scenario(path), path.parent, path.name)
     for call in ("eo_sat_battery.addPowerNodeToModel(eo_sat_solar_panel.nodePowerOutMsg)",
-                 'eo_sat_data_storage.addPartition("camera")',
-                 "eo_sat_transmitter.addStorageUnitToTransmitter(eo_sat_data_storage.storageUnitDataOutMsg)",
-                 "eo_sat_data_storage.addDataNodeToModel("):
+                 "eo_sat_data_handling = data_handling.build_data_handling(",
+                 "        eo_sat_battery,"):
         assert call in text, call
     report = _check(text, path.parent)
     assert report.ok, report.differences
@@ -714,9 +714,83 @@ def test_spacemissionstudio_modules_are_built_by_the_apps_builders_and_match(nam
 
 def test_a_module_the_calls_do_not_make_is_named_in_the_check():
     """A module in a task that the calls do not make yet is named in the
-    check's summary, with or without journal entries."""
-    path = api.template("30_mars_optical_navigation")
+    check's summary, with or without journal entries (a flown plan's data
+    ledger comes with the mission sequence)."""
+    path = api.template("35_eo_operations_week")
     report = _check(se.export(load_scenario(path), path.parent, path.name), path.parent)
     assert report.ok, report.differences
-    assert "probe-1OpNavCamera" in report.modules_not_shown
-    assert "Not shown: " in report.summary and "probe-1OpNavCamera" in report.summary
+    assert "eo-microDataLedger" in report.modules_not_shown
+    assert "Not shown: " in report.summary and "eo-microDataLedger" in report.summary
+
+
+def test_the_recorders_are_made_by_the_apps_record_function_where_the_app_adds_them():
+    """Each recorder of the app's build is in the calls: the app's record
+    function at sim_settings.record_interval_s, on the message it records,
+    added to its task in the app's order; none is left out."""
+    path = api.template("26_earth_observation_data_downlink")
+    text = se.export(load_scenario(path), path.parent, path.name)
+    assert "record = script_calls.recorder(scenario)" in text
+    assert "rec_eo_sat_scstates = record(eo_sat.scStateOutMsg)" in text
+    assert "rec_eclipse_eclipse = record(eclipse.eclipseOutMsgs[0])" in text
+    report = _check(text, path.parent)
+    assert report.ok, report.differences
+    assert report.modules_not_shown == []
+
+
+def test_a_recorder_left_out_of_its_task_is_a_difference():
+    """A recorder that the calls make but do not add to its task is a
+    difference of the task's modules."""
+    path = api.template("01_two_body_circular_orbit")
+    text = se.export(load_scenario(path), path.parent, path.name)
+    line = next(line for line in text.splitlines() if "sim.AddModelToTask" in line and "rec_" in line)
+    report = _check(text.replace(line + "\n", ""), path.parent)
+    assert not report.ok
+    assert any(difference.startswith("task dynTask: the script adds") for difference in report.differences)
+
+
+def test_the_record_function_samples_as_the_app_records():
+    """script_calls.recorder samples every record_interval_s, and every
+    step when it is 0, as engine.service makes its recorders."""
+    from types import SimpleNamespace
+
+    from Basilisk.architecture import messaging
+    from Basilisk.utilities import SimulationBaseClass, macros
+
+    from spacemissionstudio.engine import script_calls
+
+    for interval_s, samples in ((5.0, 3), (0.0, 11)):
+        sim = SimulationBaseClass.SimBaseClass()
+        sim.CreateNewProcess("process").addTask(sim.CreateNewTask("task", macros.sec2nano(1.0)))
+        message = messaging.SCStatesMsg().write(messaging.SCStatesMsgPayload())
+        scenario = SimpleNamespace(sim_settings=SimpleNamespace(record_interval_s=interval_s))
+        recorder = script_calls.recorder(scenario)(message)
+        sim.AddModelToTask("task", recorder)
+        sim.InitializeSimulation()
+        sim.ConfigureStopTime(macros.sec2nano(10.0))
+        sim.ExecuteSimulation()
+        assert len(recorder.times()) == samples, interval_s
+
+
+@pytest.mark.parametrize("name, calls", [
+    ("26_earth_observation_data_downlink", ["data_handling.build_data_handling(", "        record,"]),
+    ("30_mars_optical_navigation", ["optical_navigation.build_optical_navigation(",
+                                    "    probe_1_opnav = optical_navigation"]),
+    ("31_eros_landmark_navigation", ["landmark_navigation.build_landmark_navigation(",
+                                     "shape = polyhedron.load(small_bodies.shape_path(small_body))",
+                                     'planet_rotation.RenamedPlanetState("shadow_eros", "custom")']),
+])
+def test_data_handling_and_navigation_are_built_by_the_apps_builders_and_match(name, calls,
+                                                                               eros_files_if_installed):
+    """The data handling, optical navigation and landmark navigation come
+    from the app's builders, which make their own tasks and recorders;
+    every module of the app's build is in the calls and matches. (The Eros
+    template builds only with the Eros files.)"""
+    if name.startswith("31_") and not eros_files_if_installed:
+        pytest.skip("the Eros ephemeris and shape are not installed")
+    path = next(api.template(name).parent.glob(name[:3] + "*.json"))
+    text = se.export(load_scenario(path), path.parent, path.name)
+    for call in calls:
+        assert call in text, call
+    report = _check(text, path.parent)
+    assert report.ok, report.differences
+    assert report.modules_not_shown == []

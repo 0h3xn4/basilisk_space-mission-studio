@@ -253,7 +253,7 @@ def export(scenario, base_dir=None, source: str = "", service=None, warnings: li
     try:
         if service is None:
             service = script_calls.app_build(scenario, base_dir)
-        build = script_calls.calls(service.journal.entries, script_calls.layout(service.scSim), data, parameters)
+        build = script_calls.calls(service.journal.entries, script_calls.app_layout(service), data, parameters)
     except Exception as error:  # noqa: BLE001 -- any build failure is reported with its message
         reason = f"the build failed when the script was written: {error or type(error).__name__}"
         build = script_calls.unavailable(reason)

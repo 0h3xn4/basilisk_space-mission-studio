@@ -16,8 +16,9 @@
   constellation, albedo and sensor faults, the flexible solar arrays,
   and the flight software with its configuration messages (TR-R3-10 to
   TR-R3-12), and SpaceMissionStudio's own modules through the app's
-  builders (TR-R3-13). The check names each module that the calls do
-  not make yet. A
+  builders (TR-R3-13), and the recorders at the recording interval,
+  the data handling and optical and landmark navigation (TR-R3-14).
+  The check names each module that the calls do not make yet. A
   value comes from `SCENARIO` or `PARAMETERS` where the build journal
   names its source, else it is a literal with a comment that names the
   source. Before the run, the script builds with these calls and

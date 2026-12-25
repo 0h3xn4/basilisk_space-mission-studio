@@ -135,3 +135,39 @@
   names each module in a task that the calls do not make yet (data
   handling, optical and landmark navigation, with their recorders:
   TR-R3-14).
+- **Decision TR-129: the recorders come from the app's record function,
+  named by the message they record.** `script_calls.app_build` notes
+  each recorder that `engine.service` makes with its `_record` and the
+  message it records; the message is named as `tag.member` (or
+  `tag.member[k]`) by the address of the Basilisk object, among the
+  modules in the tasks and the devices that the service keeps. The
+  script makes the same recorder with `script_calls.recorder(scenario)`
+  (the interval rule of `engine.service`: every
+  `sim_settings.record_interval_s`, every step when it is 0) and adds it
+  to its task where the app adds it. Recorders share their `ModelTag`,
+  so the calls and the check name a recorder `record:<message>`. A
+  recorder of an output that an add method makes waits for that add.
+  A device in no task (a hinged array) is written where the app built
+  it, by the order of the journal, so its recorder finds it. A builder
+  that makes its own recorders (data handling, optical navigation)
+  keeps them, named by the builder.
+- **Decision TR-130: a builder that makes its own task makes it in the
+  script too.** Optical and landmark navigation run on a task that
+  their builder adds to the process; the script calls the builder with
+  the process and does not make that task itself. The landmark filter
+  gets the small body's shape as the polyhedral gravity loads it. The
+  small body's shadow copy for eclipse
+  (`planet_rotation.RenamedPlanetState`) is written as the service
+  makes it. A flown plan's data handling (the device messages of
+  `operations`) comes with the mission sequence (TR-R3-16).
+- **Decision TR-131: the check finds the message connections by asking
+  each input.** Basilisk's `GetMessageConnectionGraph` walks the
+  modules with a set of `id()` values of short-lived Python objects; an
+  id used again makes it skip a module's outputs (seen as a lost
+  `SpiceInterfaceData.planetStateOutMsgs` after many builds in one
+  process). The check therefore asks each input of a compiled module
+  whether it reads each output of the same payload type
+  (`isSubscribedTo`), keeping every object it reads until the end. The
+  rule of TR-122 stays: Python modules and inputs that an add method
+  fills are not compared. Basilisk is not changed; the Pipeline view
+  still uses Basilisk's graph (a backlog item).

@@ -49,6 +49,7 @@ import keyword
 import math
 import re
 from dataclasses import dataclass, field
+from typing import Any
 
 from . import build_journal
 
@@ -67,6 +68,16 @@ class Model:
     class_name: str
     priority: int
     module: str = ""  # the Python module of the class, e.g. "Basilisk.simulation.eclipse"
+    source: str = ""  # a recorder: the message it records ("tag.member"), when known
+
+    @property
+    def key(self) -> str:
+        """The module's name in the calls and the check: its tag, or
+        ``record:<message>`` for a recorder (recorders share their tags)."""
+        return f"{RECORD_PREFIX}{self.source}" if self.source else self.tag
+
+
+RECORD_PREFIX = "record:"
 
 
 @dataclass(frozen=True)
@@ -89,9 +100,11 @@ class Process:
     tasks: tuple[Task, ...] = ()
 
 
-def layout(sim) -> tuple[Process, ...]:
+def layout(sim, sources: dict[int, str] | None = None) -> tuple[Process, ...]:
     """The processes of ``sim`` (a Basilisk ``SimBaseClass``), with their
-    tasks and the modules of each task."""
+    tasks and the modules of each task; ``sources`` names the message of
+    each recorder by the recorder's address (:func:`recorded_messages`)."""
+    sources = sources or {}
     tasks = {task.Name: task for task in sim.TaskList}
     found = []
     for process in sim.procList:
@@ -100,14 +113,98 @@ def layout(sim) -> tuple[Process, ...]:
         for pair in data.processTasks:
             name = str(pair.TaskPtr.TaskName)
             task = tasks.get(name)
-            models = ()
+            models: tuple[Model, ...] = ()
             if task is not None:
                 models = tuple(Model(str(getattr(model, "ModelTag", "")), type(model).__name__, int(priority),
-                                     type(model).__module__)
+                                     type(model).__module__, sources.get(_address(model) or 0, ""))
                                for model, priority in zip(task.TaskModels, task.TaskModelPriorities, strict=False))
             process_tasks.append(Task(name, int(pair.TaskPtr.TaskPeriod), int(pair.taskPriority), models))
         found.append(Process(str(process.Name), int(data.processPriority), tuple(process_tasks)))
     return tuple(found)
+
+
+def _address(item) -> int | None:
+    """The address of a Basilisk (SWIG) object, the same for every
+    Python object that wraps it; ``None`` for another object."""
+    pointer = getattr(item, "this", None)
+    try:
+        return int(pointer) if pointer is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def app_layout(service) -> tuple[Process, ...]:
+    """The layout of the app's build in ``service``, with the message of
+    each recorder that :func:`app_build` saw made."""
+    return layout(service.scSim, recorded_messages(service))
+
+
+def recorded_messages(service) -> dict[int, str]:
+    """The message of each recorder that the app's ``_record`` made in
+    ``service`` (see :func:`app_build`), as ``"tag.member"`` or
+    ``"tag.member[k]"``, by the recorder's address (TR-R3-14)."""
+    recordings = getattr(service, "script_recordings", None)
+    if not recordings:
+        return {}
+    names = _message_names(_app_modules(service))
+    found: dict[int, str] = {}
+    for msg, recorder in recordings:
+        name, address = names.get(_address(msg) or 0), _address(recorder)
+        if name is not None and address is not None:
+            found[address] = name
+    return found
+
+
+def _app_modules(service) -> list:
+    """The Basilisk modules of ``service``: those in its tasks, then the
+    devices in no task that the service keeps (hinged arrays, CSS in their
+    constellation, fuel tanks), found in its handles."""
+    modules = [model for task in service.scSim.TaskList for model in task.TaskModels
+               if not type(model).__module__.startswith("Basilisk.architecture")]
+    seen = {id(service)}
+    todo = [(value, 0) for value in vars(service).values()]
+    while todo:
+        value, depth = todo.pop()
+        if id(value) in seen or depth > 4:
+            continue
+        seen.add(id(value))
+        if hasattr(value, "ModelTag") and _address(value) is not None:
+            modules.append(value)
+        elif isinstance(value, dict):
+            todo += [(item, depth + 1) for item in value.values()]
+        elif isinstance(value, (list, tuple)):
+            todo += [(item, depth + 1) for item in value]
+        elif type(value).__module__.startswith("spacemissionstudio.") and hasattr(value, "__dict__"):
+            todo += [(item, depth + 1) for item in vars(value).values()]
+    return modules
+
+
+def _message_names(modules: list) -> dict[int, str]:
+    """``"tag.member"`` (or ``"tag.member[k]"``) of each output message of
+    ``modules``, by the message's address; the first module wins."""
+    names: dict[int, str] = {}
+    for module in modules:
+        tag = str(getattr(module, "ModelTag", ""))
+        for member in dir(module):
+            if member.startswith("_") or "OutMsg" not in member:
+                continue
+            try:
+                value = getattr(module, member)
+            except Exception:  # noqa: BLE001, S112 -- a SWIG member that cannot be read is no message
+                continue
+            address = _address(value)
+            if address is not None and not hasattr(value, "__getitem__"):  # one message
+                names.setdefault(address, f"{tag}.{member}")
+                continue
+            try:
+                items = list(value)
+            except TypeError:
+                continue
+            for k, item in enumerate(items):
+                item_address = _address(item)
+                if item_address is not None:
+                    names.setdefault(item_address, f"{tag}.{member}[{k}]")
+    return names
 
 
 # -- the values in the calls -------------------------------------------------
@@ -314,7 +411,7 @@ class _Writer:
         self.modules: dict[str, str] = {}  # tag -> Python name
         self.integrators: dict[str, str] = {}
         self.needs_scenario = False
-        self.by_module: dict[str, dict[str, object]] = {}
+        self.by_module: dict[str, dict[str, build_journal.Entry]] = {}
         self.all_by_module: dict[str, list] = {}
         self.spacecraft_by_index: dict[int, str] = {}
         self.spacecraft_tags: dict[str, str] = {}
@@ -323,13 +420,16 @@ class _Writer:
         self.payload_inputs: list[tuple[str, str]] = []  # (tag, input) whose payload the check compares
         self.group_of: dict[str, tuple] = {}  # tag of a module an SMS builder makes -> (its leader, task)
         self.tried: set[str] = set()  # leaders whose builder the calls tried
+        self.process_names: dict[str, str] = {}  # process name -> its Python name
         self.classes = {model.tag: model.class_name for process in processes for task in process.tasks
                         for model in task.models}
         self.shown: set[int] = set()  # id() of each entry the calls show
         self.unread: set[int] = set()  # ... of those that the check cannot read back
-        for entry in self.entries:
+        self.first_entry: dict[str, int] = {}  # tag -> the index of its first journal entry (the build's order)
+        for index, entry in enumerate(self.entries):
             self.by_module.setdefault(entry.module, {})[entry.attribute] = entry  # the last one holds
             self.all_by_module.setdefault(entry.module, []).append(entry)
+            self.first_entry.setdefault(entry.module, index)
 
     # -- helpers --
 
@@ -401,8 +501,12 @@ class _Writer:
         for process in self.processes:
             for task in process.tasks:
                 for model in task.models:
-                    if model.tag in self.modules:
+                    if model.key in self.modules:
                         continue
+                    if model.source:
+                        _record_add(self, model, task)
+                        continue
+                    _hinged_arrays(self, before=model.tag)
                     leader = self.group_of.get(model.tag)
                     if leader is not None and leader[0].tag not in self.tried:
                         self.tried.add(leader[0].tag)
@@ -424,9 +528,12 @@ class _Writer:
                         if entry.module_class == "" and entry.attribute == "TaskData.TaskPeriod"}
         for process in self.processes:
             process_name = identifier(process.name, self.taken)
+            self.process_names[process.name] = process_name
             priority = "" if process.priority == -1 else f", {process.priority}"
             self.emit(f"{process_name} = sim.CreateNewProcess({_text(process.name)}{priority})")
             for task in process.tasks:
+                if task.models and task.models[0].class_name in _MAKE_THEIR_TASK:
+                    continue  # its builder makes the task (TR-R3-14)
                 entry = task_entries.get(task.name)
                 if entry is not None and entry.value == task.period_ns:
                     value = self.value(entry)
@@ -453,6 +560,7 @@ class _Writer:
         if small:
             name = small[0]
             self.imports.add("from spacemissionstudio.engine import small_bodies")
+            self.taken.add("small_body")
             self.emit(f"small_body = small_bodies.body({_text(name)})", "engine.small_bodies: GM, radius, frame")
             self.emit("grav_bodies = {small_body.name: grav_factory.createCustomGravObject(")
             self.emit("    small_body.name, mu=small_body.gm_m3_s2, radEquator=small_body.mean_radius_m,")
@@ -936,17 +1044,17 @@ def _sms_helper(writer: _Writer, model: Model, task: Task) -> None:
         if spacecraft_tag not in writer.modules or atmosphere is None:
             return
         writer.imports.add("from spacemissionstudio.engine import geodetic_atmosphere")
-        central = writer.central_name()
+        central = writer.central_name() or ""
         orientation = writer.modules.get(f"midStepOrientation_{central}")
-        planet = (f"{orientation}.planetOutMsg" if orientation
-                  else f"spice.planetStateOutMsgs[{writer.body_index(central)}]")
+        planet_code = (f"{orientation}.planetOutMsg" if orientation
+                       else f"spice.planetStateOutMsgs[{writer.body_index(central)}]")
         variable = identifier(tag, writer.taken)
         writer.modules[tag] = variable
         writer.body.append("")
         writer.emit(f"{variable} = geodetic_atmosphere.attach(sim, {_text(task.name)}, {_text(spacecraft_tag)}, "
                     f"{_environment_state(writer, spacecraft_tag)},",
                     "engine.geodetic_atmosphere: the density at the WGS-84 altitude")
-        writer.emit(f"    {planet}, {writer.modules[atmosphere]}.planetRadius)")
+        writer.emit(f"    {planet_code}, {writer.modules[atmosphere]}.planetRadius)")
         writer.show_all(tag)
 
 
@@ -1023,16 +1131,17 @@ def _add_lines(writer: _Writer, entry, target: str, match) -> list[str] | None:
                     return None  # the mid-step copy comes later
                 source = _environment_state(writer, spacecraft_tag)
         return [_line(f"{target}.{method}({source})", entry.detail)]
-    sources = [_source(writer, item) for item in entry.value]
-    if any(source is None for source in sources):
+    found = [_source(writer, item) for item in entry.value]
+    linked: list[str] = [code for code in found if code is not None]
+    if len(linked) != len(found):
         return None
     if entry.attribute == "planetInMsgs":
-        return [_line(f"{target}.addPlanetToModel({source})") for source in sources]
-    if len(sources) > 3 and all(source.endswith(f"[{k}]") and source[:-len(f"[{k}]")] == sources[0][:-3]
-                                for k, source in enumerate(sources)):
-        return [_line(f"for k in range({len(sources)}):", entry.detail),
-                _line(f"    {target}.{entry.attribute}[k].subscribeTo({sources[0][:-3]}[k])")]
-    return [_line(f"{target}.{entry.attribute}[{k}].subscribeTo({source})") for k, source in enumerate(sources)]
+        return [_line(f"{target}.addPlanetToModel({code})") for code in linked]
+    if len(linked) > 3 and all(code.endswith(f"[{k}]") and code[:-len(f"[{k}]")] == linked[0][:-3]
+                               for k, code in enumerate(linked)):
+        return [_line(f"for k in range({len(linked)}):", entry.detail),
+                _line(f"    {target}.{entry.attribute}[k].subscribeTo({linked[0][:-3]}[k])")]
+    return [_line(f"{target}.{entry.attribute}[{k}].subscribeTo({code})") for k, code in enumerate(linked)]
 
 
 def _flush_adds(writer: _Writer, final: bool = False) -> None:
@@ -1128,7 +1237,10 @@ def _configuration_messages(writer: _Writer, configs: list) -> list[str]:
                 message = identifier(name.removesuffix("_factory") + "_config", writer.taken)
                 lines.append(_line(f"{message} = {name}.getConfigMessage()", f"the {factory.group('factory')}'s devices"))
             else:
-                kind = _STAND_ALONE.match(entry.value).group("type")
+                stand_alone = _STAND_ALONE.match(entry.value)
+                if stand_alone is None:
+                    continue
+                kind = stand_alone.group("type")
                 fields = _payload_fields(writer, owner, entry.value, entry.attribute)
                 if fields is None:
                     continue
@@ -1250,10 +1362,12 @@ def _factory_kwargs(class_name: str, params: dict) -> list[tuple[str, str]]:
     ``params`` the same way (a float where the app makes one)."""
     from . import fsw
 
+    floats: tuple[str, ...]
+    lists: tuple[str, ...]
     if class_name == "ReactionWheelStateEffector":
-        kwargs, floats, lists = fsw._coerce_rw_kwargs(params), fsw._RW_FLOAT_KWARGS, ("rWB_B",)
+        kwargs, floats, lists = fsw._coerce_rw_kwargs(params), tuple(fsw._RW_FLOAT_KWARGS), ("rWB_B",)
     else:
-        kwargs, floats, lists = fsw._coerce_thruster_kwargs(params), fsw._THRUSTER_FLOAT_KWARGS, ()
+        kwargs, floats, lists = fsw._coerce_thruster_kwargs(params), tuple(fsw._THRUSTER_FLOAT_KWARGS), ()
     found = []
     for key in kwargs:
         if key in floats:
@@ -1353,8 +1467,10 @@ def _css_wls_est(writer: _Writer, model: Model, task: Task) -> None:
     directions, biases = entries.get("cssConfigInMsg.nHat_B"), entries.get("cssConfigInMsg.CBias")
     if directions is None or biases is None:
         return
-    paths = [_sensor_path(part) for part in _paths(directions.detail)]
-    if len(paths) != len(directions.value) or None in paths or not isinstance(biases.value, list):
+    found = [_sensor_path(part) for part in _paths(directions.detail)]
+    paths = [keys for keys in found if keys is not None]
+    if (not isinstance(directions.value, list) or len(paths) != len(directions.value) or len(paths) != len(found)
+            or not isinstance(biases.value, list)):
         return
     name = _create(writer, model)
     _plain(writer, name, model.tag)
@@ -1385,8 +1501,9 @@ def _albedo(writer: _Writer, model: Model, task: Task) -> None:
     if planet is None or not isinstance(planet.value, list) or len(planet.value) != 2:
         return
     source = _source(writer, planet.value[0])
-    paths = [_sensor_path(entry.detail) for entry in instruments]
-    if source is None or None in paths or _at(writer.data, ("gravity", "central_body")) is _MISSING:
+    found = [_sensor_path(entry.detail) for entry in instruments]
+    paths = [keys for keys in found if keys is not None]
+    if source is None or len(paths) != len(found) or _at(writer.data, ("gravity", "central_body")) is _MISSING:
         return
     name = _create(writer, model)
     writer.imports.add("from spacemissionstudio.engine import kernels")
@@ -1417,8 +1534,9 @@ def _fuel_tank(writer: _Writer, model: Model, task: Task) -> None:
     thrusters = entries.get("addThrusterSet")
     position = entries.get("setR_TB_B")
     block = re.match(r"^(spacecraft\[(\d+)\]\.fuel_tank)\.", getattr(position, "detail", "") or "")
-    thruster_name = writer.modules.get(getattr(thrusters, "value", None))
-    if owner is None or block is None or thruster_name is None or entries.get("setTankModel") is None:
+    thruster_name = writer.modules.get(str(getattr(thrusters, "value", "")))
+    if (owner is None or block is None or thrusters is None or thruster_name is None
+            or entries.get("setTankModel") is None):
         return
     keys = ("spacecraft", int(block.group(2)), "fuel_tank")
     if not isinstance(_at(writer.data, keys), dict):
@@ -1440,17 +1558,26 @@ def _fuel_tank(writer: _Writer, model: Model, task: Task) -> None:
     writer.kept.append(model_name)
     # Basilisk gives the tank's model back only through the thrusters' propellant mass (compared).
     writer.show_all(model.tag, unread=tuple(attribute for attribute in entries if attribute != "setR_TB_B"))
-    for entry in writer.all_by_module.get(thrusters.value, ()):
+    for entry in writer.all_by_module.get(str(thrusters.value), ()):
         if entry.attribute == "fuelMass":
             writer.show(entry)
 
 
-def _hinged_arrays(writer: _Writer) -> None:
+def _hinged_arrays(writer: _Writer, before: str | None = None, through: str | None = None) -> None:
     """The flexible solar arrays without a drive
     (``engine.solar_arrays.build_solar_arrays``): a hinged panel on each
-    spacecraft, in no task, with the app's own plate formulas."""
+    spacecraft, in no task, with the app's own plate formulas. ``before``:
+    only the arrays that the app built before the module of that tag (by
+    the order of the journal), so they are where the app adds them;
+    ``through``: those up to the array of that tag."""
+    limit = len(writer.entries)
+    if before is not None:
+        limit = writer.first_entry.get(before, limit)
+    elif through is not None:
+        limit = writer.first_entry.get(through, -1) + 1
     tags = [tag for tag, entries in writer.all_by_module.items()
-            if entries and entries[0].module_class == "HingedRigidBodyStateEffector" and tag not in writer.modules]
+            if entries and entries[0].module_class == "HingedRigidBodyStateEffector" and tag not in writer.modules
+            and writer.first_entry.get(tag, 0) < limit]
     for tag in tags:
         entries = writer.by_module[tag]
         found = re.match(r"^spacecraft\[(\d+)\]\.solar_arrays\[(\d+)\]\.", getattr(entries.get("mass"), "detail", ""))
@@ -1481,6 +1608,41 @@ def _hinged_arrays(writer: _Writer) -> None:
 # -- TR-R3-13: SpaceMissionStudio's own modules -------------------------------
 
 
+def _record_add(writer: _Writer, model: Model, task: Task) -> None:
+    """A recorder of the app's build (TR-R3-14): ``record(message)``, the
+    app's recorder function at sim_settings.record_interval_s, added to its
+    task where the app adds it. A recorder of a message that the calls do
+    not make yet is left out (the check names it)."""
+    source = _source(writer, model.source)
+    if source is None:
+        _hinged_arrays(writer, through=model.source.split(".", 1)[0])  # the app records an array once it is built
+        source = _source(writer, model.source)
+    if source is None or _output_pending(writer, model.source):
+        return
+    record = _recorder(writer)
+    name = identifier(f"rec_{model.source.split('.', 1)[0]}_{model.class_name.removesuffix('MsgRecorder')}",
+                      writer.taken)
+    writer.modules[model.key] = name
+    writer.emit(f"{name} = {record}({source})")
+    writer.emit(f"sim.AddModelToTask({_text(task.name)}, {name}, {model.priority})")
+
+
+def _output_pending(writer: _Writer, message: str) -> bool:
+    """Whether the output ``message`` (``"tag.member[k]"``) waits for an
+    add that the calls have not written yet: one with no index, or with an
+    index up to ``k`` (the k-th add makes the k-th output)."""
+    found = re.match(r"^(?P<owner>.+)\.\w+\[(?P<k>\d+)\]$", message)
+    if found is None:
+        return False
+    for entry in writer.all_by_module.get(found.group("owner"), ()):
+        if id(entry) in writer.shown or _add_kind(writer, entry)[0] != "add":
+            continue
+        index = re.search(r"\[(\d+)\]$", entry.attribute)
+        if index is None or int(index.group(1)) <= int(found.group("k")):
+            return True
+    return False
+
+
 def _builder_groups(writer: _Writer) -> None:
     """Each module that an SMS builder makes with its leader (the SMS
     module whose builder the calls call), so the builder is called where
@@ -1496,15 +1658,15 @@ def _builder_groups(writer: _Writer) -> None:
                     writer.group_of.setdefault(sub, (model, task))
 
 
-def _builder_call(writer: _Writer, model: Model, call: str, arguments: list[str], comment: str = "") -> str:
+def _builder_call(writer: _Writer, model: Model, call: str, arguments: list[str], comment: str = "",
+                  variable: str = "", returns: str = "") -> str:
     """``name = call(arguments)``, the builder's module registered under
     its tag and each module it makes (its class's ``made``: tag -> the
     leader's attribute); all their journal entries shown (read where they
     are plain values, the builder makes the messages)."""
-    name = identifier(model.tag, writer.taken)
-    writer.modules[model.tag] = name
+    name = identifier(variable or model.tag, writer.taken)
+    writer.modules[model.tag] = f"{name}.{returns}" if returns else name
     writer.needs_scenario = True
-    package, _, module = model.module.rpartition(".")
     builder_module, _, _ = call.partition(".")
     writer.imports.add(f"from spacemissionstudio.engine import {builder_module}")
     writer.body.append("")
@@ -1517,10 +1679,10 @@ def _builder_call(writer: _Writer, model: Model, call: str, arguments: list[str]
     entries = writer.by_module.get(model.tag, {})
     thinner = entries.get("logThinner.intervalS")
     if thinner is not None and thinner.detail.startswith("sim_settings.record_interval_s"):
-        writer.assign(name, thinner)  # engine.service: every controller's log, after the builders
+        writer.assign(writer.modules[model.tag], thinner)  # engine.service: every controller's log, after the builders
     made = _SMS_BUILDERS[model.class_name][1](writer, model)
     for sub, member in made.items():
-        writer.modules[sub] = f"{name}.{member}"
+        writer.modules[sub] = member if "(" in member else f"{name}.{member}"  # an expression, or an attribute
         writer.show_all(sub, unread=tuple(a for a, e in writer.by_module.get(sub, {}).items()
                                           if not _readable(e) or _is_link(e)))
     writer.show_all(model.tag, unread=tuple(attribute for attribute, entry in entries.items()
@@ -1791,6 +1953,186 @@ def station_latitudes(scenario, equatorial_radius_m: float) -> dict[str, tuple[f
     return found
 
 
+_DATA_MODULES = re.compile(r"^(DataStorage|Instrument_.+|Transmitter|InstrumentPowerSink_.+|InstrumentsPowerSink|"
+                           r"TransmitterPowerSink)$")
+
+
+def _made_by_data_handling(writer: _Writer, model: Model) -> dict[str, str]:
+    """The instruments, storage, transmitter and power sinks that
+    ``data_handling.build_data_handling`` makes with the ledger; the calls
+    find each one in the simulation by its tag."""
+    prefix = model.tag.removesuffix("DataLedger")
+    made = {tag: f"script_calls.model(sim, {_text(tag)})" for tag in writer.classes
+            if tag.startswith(prefix) and _DATA_MODULES.match(tag[len(prefix):])}
+    made[f"{RECORD_PREFIX}{prefix}DataStorage.storageUnitDataOutMsg"] = "storage_recorder"
+    return made
+
+
+def _data_handling(writer: _Writer, model: Model, task: Task) -> None:
+    """``data_handling.build_data_handling``: a spacecraft's instruments,
+    storage, transmitter, power sinks and data ledger, with the battery,
+    the link gate and the recorder function that ``engine.service`` gives it."""
+    index = _sms_index(writer, model)
+    prefix = model.tag.removesuffix("DataLedger")
+    if index is None or _at(writer.data, ("operations",)) not in (None, _MISSING):
+        return  # a flown plan's device messages come with the mission sequence (TR-R3-16)
+    made = _made_by_data_handling(writer, model)
+    battery = "None"
+    for entry in writer.entries:
+        if entry.attribute == "addPowerNodeToModel" and str(entry.value).split(".", 1)[0] in made:
+            if entry.module not in writer.modules:
+                return
+            battery = writer.modules[entry.module]
+    gate = f"{prefix}DownlinkGate"
+    if gate in writer.classes and gate not in writer.modules:
+        return
+    craft = f"scenario.spacecraft[{index}]"
+    record = _recorder(writer)
+    _builder_call(writer, model, "data_handling.build_data_handling", [
+        "sim", _text(task.name), f"{craft}.name", f"{craft}.data_handling",
+        writer.modules[gate] if gate in writer.classes else "None",
+        f"{craft}.rf_link.data_rate_bps if {craft}.rf_link is not None else 0.0", battery, record,
+        "scenario.sim_settings.record_interval_s", "scenario", f"sc_index={index}"],
+        f"spacecraft[{index}].data_handling: instruments, storage, transmitter, power sinks and "
+        "SpaceMissionStudio's data ledger", variable=f"{prefix}_data_handling", returns="ledger")
+    for entry in writer.entries:  # the builder adds its sinks to the battery itself
+        if entry.attribute == "addPowerNodeToModel" and str(entry.value).split(".", 1)[0] in made:
+            writer.show(entry, read=False)
+
+
+def _recorder(writer: _Writer) -> str:
+    """The name of the recorder function of the calls (``record(msg)``,
+    as ``engine.service`` makes its recorders), written once."""
+    if "record" not in writer.taken:
+        writer.taken.add("record")
+        writer.needs_scenario = True
+        writer.emit("record = script_calls.recorder(scenario)",
+                    "a recorder at sim_settings.record_interval_s, as the app records")
+    return "record"
+
+
+def recorder(scenario):
+    """``record(msg)``: a recorder for ``msg`` sampling every
+    ``sim_settings.record_interval_s`` (0: every dynamics step), as
+    ``engine.service`` makes its recorders."""
+    from Basilisk.utilities import macros
+
+    interval_s = scenario.sim_settings.record_interval_s  # [s]
+
+    def record(msg):
+        return msg.recorder(macros.sec2nano(interval_s)) if interval_s > 0.0 else msg.recorder()
+    return record
+
+
+def model(sim, tag: str):
+    """The module ``tag`` in a task of ``sim`` (a module that a builder made)."""
+    for task in sim.TaskList:
+        for found in task.TaskModels:
+            if getattr(found, "ModelTag", None) == tag:
+                return found
+    raise LookupError(f"no module {tag!r} in the simulation's tasks")
+
+
+# The SMS modules whose builder makes their task (``process.addTask``).
+_MAKE_THEIR_TASK = frozenset({"OpNavCamera", "LandmarkCameraInputs"})
+
+
+def _process_of(writer: _Writer, task: Task) -> str:
+    """The Python name of the process that holds ``task``."""
+    return next(writer.process_names[process.name] for process in writer.processes
+                if any(other.name == task.name for other in process.tasks))
+
+
+def _spice_state(writer: _Writer, body: str) -> str | None:
+    """The code of SPICE's state message of ``body``, or ``None``."""
+    try:
+        index = writer.body_index(body)
+    except ValueError:
+        return None
+    return _source(writer, f"SpiceInterfaceData.planetStateOutMsgs[{index}]")
+
+
+def _shadow_copy(writer: _Writer, model: Model, task: Task) -> None:
+    """``planet_rotation.RenamedPlanetState``: a small body's state under
+    the planet name ``"custom"``, the only name of another body that
+    Basilisk's eclipse takes (with its ``rEqCustom``)."""
+    planet = _spice_state(writer, model.tag.removeprefix("shadow_"))
+    if planet is None:
+        return
+    writer.imports.add("from spacemissionstudio.engine import planet_rotation")
+    name = identifier(model.tag, writer.taken)
+    writer.modules[model.tag] = name
+    writer.body.append("")
+    writer.emit(f'{name} = planet_rotation.RenamedPlanetState({_text(model.tag)}, "custom")',
+                "engine.service: the small body casts the shadow of a sphere of its mean radius")
+    writer.emit(f"{name}.planetInMsg.subscribeTo({planet})")
+    writer.emit(f"sim.AddModelToTask({_text(task.name)}, {name}, {model.priority})")
+
+
+def _made_by_optical_navigation(writer: _Writer, model: Model) -> dict[str, str]:
+    """The converter, the filter and the three recorders that
+    ``optical_navigation.build_optical_navigation`` makes with the camera."""
+    prefix = model.tag.removesuffix("OpNavCamera")
+    return {f"{prefix}PixelLineConverter": "converter", f"{prefix}RelativeODuKF": "filter",
+            "Rec:NavTransMsg": "navRecorder", "Rec:OpNavFilterMsg": "filterRecorder", "Rec:OpNavMsg": "opNavRecorder"}
+
+
+def _optical_navigation(writer: _Writer, model: Model, task: Task) -> None:
+    """``optical_navigation.build_optical_navigation``: the camera model,
+    Basilisk's pixelLineConverter and relativeODuKF, and their recorders,
+    on a task that the builder makes at the measurement interval."""
+    index = _sms_index(writer, model)
+    if index is None:
+        return
+    sun_entry = writer.by_module.get(model.tag, {}).get("sunStateInMsg")
+    sun = _source(writer, sun_entry.value) if sun_entry is not None else "None"
+    if sun is None:
+        return
+    craft = f"scenario.spacecraft[{index}]"
+    arguments = ["sim", _process_of(writer, task), f"{craft}.name", writer.spacecraft_by_index[index], sun,
+                 f"{craft}.optical_navigation", "scenario.gravity.central_body",
+                 'ideal_pointing=scenario.simulation_mode == "orbit_only"', "scenario=scenario", f"sc_index={index}"]
+    if sun_entry is not None:
+        arguments.append(f"sun_link={_text(str(sun_entry.value))}")
+    _builder_call(writer, model, "optical_navigation.build_optical_navigation", arguments,
+                  f"spacecraft[{index}].optical_navigation: camera model, pixelLineConverter, relativeODuKF, "
+                  "on a task of their own", variable=f"{model.tag.removesuffix('OpNavCamera')}_opnav",
+                  returns="camera")
+
+
+def _made_by_landmark_navigation(writer: _Writer, model: Model) -> dict[str, str]:
+    """The camera and the filter that
+    ``landmark_navigation.build_landmark_navigation`` makes with the inputs."""
+    prefix = model.tag.removesuffix("LandmarkCameraInputs")
+    return {f"{prefix}PinholeCamera": "camera", f"{prefix}LandmarkNavFilter": "filter"}
+
+
+def _landmark_navigation(writer: _Writer, model: Model, task: Task) -> None:
+    """``landmark_navigation.build_landmark_navigation``: the camera's
+    inputs, Basilisk's pinholeCamera and SpaceMissionStudio's landmark
+    filter, on a task that the builder makes; it needs the small body's
+    shape model (as the polyhedral gravity loads it)."""
+    prefix = model.tag.removesuffix("LandmarkCameraInputs")
+    owner = writer.modules.get(prefix)
+    index = next((k for k, name in writer.spacecraft_by_index.items() if name == owner), None)
+    central = writer.central_name()
+    sun = _spice_state(writer, "sun")
+    body = _spice_state(writer, central) if central else None
+    if owner is None or index is None or sun is None or body is None or "small_body" not in writer.taken:
+        return
+    writer.imports.add("from spacemissionstudio.engine import polyhedron")
+    if "shape" not in writer.taken:
+        writer.taken.add("shape")
+        writer.emit("shape = polyhedron.load(small_bodies.shape_path(small_body))",
+                    "the small body's shape model, as the polyhedral gravity loads it")
+    craft = f"scenario.spacecraft[{index}]"
+    _builder_call(writer, model, "landmark_navigation.build_landmark_navigation", [
+        "sim", _process_of(writer, task), f"{craft}.name", owner, sun, body, f"{craft}.landmark_navigation",
+        "small_body", "shape", 'ideal_pointing=scenario.simulation_mode == "orbit_only"', "scenario=scenario"],
+        f"spacecraft[{index}].landmark_navigation: camera inputs, pinholeCamera, landmark filter, on a task of "
+        "their own", variable=f"{prefix}_landmarks", returns="inputs")
+
+
 def _mean_elements_j2(writer: _Writer) -> bool:
     """``engine.service`` sets the J2 of the mean elements: the Earth with
     a spherical-harmonics field of degree 2 or more."""
@@ -1836,6 +2178,9 @@ _SMS_BUILDERS = {
     "DisturbanceRecorderModule": (_disturbance_recorder, _made_by_journal()),
     "_CommsPointingArbitrator": (_comms_pointing, _made_by_journal()),
     "_DownlinkGate": (_link_gate, _made_by_journal()),
+    "_DataLedger": (_data_handling, _made_by_data_handling),
+    "OpNavCamera": (_optical_navigation, _made_by_optical_navigation),
+    "LandmarkCameraInputs": (_landmark_navigation, _made_by_landmark_navigation),
 }
 
 
@@ -1856,6 +2201,7 @@ _MODULE_WRITERS = {
     **{name: _effector for name in _EFFECTORS},
     **{name: _environment for name in _ENVIRONMENT},
     **{name: _sms_helper for name in _SMS_HELPERS},
+    "RenamedPlanetState": _shadow_copy,
 }
 
 
@@ -1868,7 +2214,7 @@ class Built:
     modules by tag, and the integrators by the tag of their spacecraft
     (Basilisk gives an integrator back only as its base class)."""
 
-    sim: object
+    sim: Any
     modules: dict = field(default_factory=dict)
     integrators: dict = field(default_factory=dict)
     keep: list = field(default_factory=list)  # the factories and stand-alone messages the modules read
@@ -1930,6 +2276,16 @@ def app_build(scenario, base_dir=None):
     from .service import SimulationService
 
     service = SimulationService(scenario, model_base_dir=None if base_dir is None else str(base_dir), journal=True)
+    recordings: list = []
+    service.script_recordings = recordings
+    app_record = service._record
+
+    def record(msg):  # the app's own recorder, and which message it records (TR-R3-14)
+        recorder = app_record(msg)
+        recordings.append((msg, recorder))
+        return recorder
+
+    service._record = record
     service.build(initialize=False)
     return service
 
@@ -1942,8 +2298,10 @@ def check_build(built: Built, scenario, base_dir=None, service=None) -> CheckRep
     again from the app's build, which marks them."""
     service = service if service is not None else app_build(scenario, base_dir)
     report = CheckReport()
-    app_layout, script_layout = layout(service.scSim), layout(built.sim)
-    _compare_layout(app_layout, script_layout, set(built.modules), report)
+    app_build_layout = app_layout(service)
+    script_layout = layout(built.sim, {_address(module) or 0: key.removeprefix(RECORD_PREFIX)
+                                       for key, module in built.modules.items() if key.startswith(RECORD_PREFIX)})
+    _compare_layout(app_build_layout, script_layout, set(built.modules), report)
     script_tasks = {task.Name: task for task in built.sim.TaskList}
     app_modules = {str(getattr(model, "ModelTag", "")): model for task in service.scSim.TaskList
                    for model in task.TaskModels}
@@ -1951,7 +2309,7 @@ def check_build(built: Built, scenario, base_dir=None, service=None) -> CheckRep
     entries = service.journal.entries
     from .script_export import parameters_of
 
-    writer = _Writer(entries, app_layout, scenario.to_dict(), parameters_of(scenario))
+    writer = _Writer(entries, app_build_layout, scenario.to_dict(), parameters_of(scenario))
     writer.lines()
     for entry in entries:
         if id(entry) not in writer.shown:
@@ -1983,13 +2341,14 @@ def check_build(built: Built, scenario, base_dir=None, service=None) -> CheckRep
     for tag, attribute in writer.payload_inputs:
         report.checked += 1
         _compare_payloads(tag, attribute, "a stand-alone message", app_modules, built, report)
-    for process in app_layout:  # modules in a task that the calls do not make (recorders: TR-R3-14)
+    for process in app_build_layout:  # modules in a task that the calls do not make
         for task in process.tasks:
             for model in task.models:
-                if model.tag not in built.modules and not model.module.startswith("Basilisk.architecture"):
-                    not_shown[model.tag or model.class_name] = None
+                if model.key not in built.modules and (model.source or not model.module.startswith(
+                        "Basilisk.architecture")):
+                    not_shown[model.key or model.class_name] = None
     report.modules_not_shown = list(not_shown)
-    _compare_connections(service.scSim, built, report)
+    _compare_connections(service, built, report)
     return report
 
 
@@ -2035,41 +2394,83 @@ def _payload(payload, depth: int = 0) -> dict:
 _FIXED_INPUT_ARRAYS = frozenset({"swDataInMsgs"})
 
 
-def _compare_connections(app_sim, built: Built, report: CheckReport) -> None:
-    """Compare the message connections between the script's modules with
-    the app's (Basilisk's connection graph, ``engine.pipeline``)."""
-    from . import pipeline
-
-    try:
-        app, script = pipeline.snapshot(app_sim), pipeline.snapshot(built.sim)
-    except Exception:  # noqa: BLE001 -- a Basilisk without the graph: nothing to compare
-        return
-    tags = {_path(module, "ModelTag") for module in built.modules.values() if hasattr(module, "ModelTag")}
-
-    def edges(found: dict) -> set[tuple]:
-        modules = found.get("modules", {})
-        result = set()
-        for connection in found.get("connections", ()):
-            (source, out), (target, into) = connection["source"], connection["target"]
-            source_tag, target_tag = modules[source]["tag"], modules[target]["tag"]
-            # Basilisk's graph does not always list a connection from or to a Python module, or into
-            # an input that an add method fills (a vector that grows): those are not compared (TR-122).
-            if any(modules[key].get("class_module", "").startswith("spacemissionstudio")
-                   for key in (source, target)):
-                continue
-            base = into.split("[", 1)[0]
-            if "[" in into and base.endswith("Msgs") and base not in _FIXED_INPUT_ARRAYS:
-                continue
-            if source_tag in tags and target_tag in tags:
-                result.add((source_tag, out, target_tag, into))
-        return result
-
-    app_edges, script_edges = edges(app), edges(script)
+def _compare_connections(service, built: Built, report: CheckReport) -> None:
+    """Compare the message connections between the script's compiled
+    modules with the app's (TR-122). Each input is asked whether it reads
+    each output of the same message type: Basilisk's own connection graph
+    walks the modules by ``id()`` of short-lived objects and can miss a
+    module's outputs (TR-R3-14)."""
+    script_modules = {str(module.ModelTag): module for module in built.modules.values() if _compiled(module)}
+    app_modules: dict[str, object] = {}
+    for module in _app_modules(service):
+        if _compiled(module):
+            app_modules.setdefault(str(module.ModelTag), module)
+    tags = script_modules.keys() & app_modules.keys()
+    app_edges = _connections({tag: app_modules[tag] for tag in tags})
+    script_edges = _connections({tag: script_modules[tag] for tag in tags})
     for source, out, target, into in sorted(app_edges - script_edges):
         report.differences.append(f"message {source}.{out} -> {target}.{into}: the app connects it, the script not")
     for source, out, target, into in sorted(script_edges - app_edges):
         report.differences.append(f"message {source}.{out} -> {target}.{into}: the script connects it, the app not")
     report.connections = len(script_edges & app_edges)
+
+
+def _compiled(module) -> bool:
+    """A compiled Basilisk module (not a recorder, not a Python module)."""
+    kind = type(module).__module__
+    return (hasattr(module, "ModelTag") and kind.startswith("Basilisk.") and not kind.startswith("Basilisk.architecture")
+            and not str(module.ModelTag).startswith("Rec:"))
+
+
+def _message_type(message) -> str:
+    """The payload type of a message, reader or C message (``SCStatesMsg``)."""
+    name = type(message).__name__
+    return name.removesuffix("Reader").removesuffix("_C")
+
+
+def _connections(modules: dict[str, object]) -> set[tuple[str, str, str, str]]:
+    """``(source tag, output, target tag, input)`` of each connection
+    between ``modules``; an input that an add method fills (a vector that
+    grows) is left out (TR-122). Every object read is kept until the end,
+    so no address is used twice."""
+    keep: list = []
+    inputs: list[tuple[str, str, Any]] = []
+    outputs: list[tuple[str, str, Any]] = []
+    for tag, module in modules.items():
+        for member in dir(module):
+            if member.startswith("_") or ("InMsg" not in member and "OutMsg" not in member):
+                continue
+            try:
+                value = getattr(module, member)
+            except Exception:  # noqa: BLE001, S112 -- a SWIG member that cannot be read is no message
+                continue
+            keep.append(value)
+            if hasattr(value, "isSubscribedTo") or hasattr(value, "addSubscriber") or not hasattr(value, "__iter__"):
+                found = [(member, value)]
+            else:
+                if "InMsg" in member and member not in _FIXED_INPUT_ARRAYS:
+                    continue
+                try:
+                    found = [(f"{member}[{k}]", item) for k, item in enumerate(value)]
+                except TypeError:
+                    continue
+                keep.append(found)
+            (inputs if "InMsg" in member else outputs).extend((tag, name, item) for name, item in found)
+    edges = set()
+    for target, into, reader in inputs:
+        if not hasattr(reader, "isSubscribedTo"):
+            continue
+        kind = _message_type(reader)
+        for source, out, message in outputs:
+            if _message_type(message) != kind:
+                continue
+            try:
+                linked = bool(reader.isSubscribedTo(message))
+            except Exception:  # noqa: BLE001 -- a reader that cannot take this message is not linked to it
+                linked = False
+            if linked:
+                edges.add((source, out, target, into))
+    return edges
 
 
 def _compare_layout(app: tuple[Process, ...], script: tuple[Process, ...], tags: set[str],
@@ -2088,8 +2489,8 @@ def _compare_layout(app: tuple[Process, ...], script: tuple[Process, ...], tags:
         if (a.period_ns, a.priority) != (s.period_ns, s.priority):
             report.differences.append(f"task {name}: the script has period {s.period_ns} ns and priority "
                                       f"{s.priority}, the app {a.period_ns} ns and {a.priority}")
-        app_models = [(model.tag, model.priority) for model in a.models if model.tag in tags]
-        script_models = [(model.tag, model.priority) for model in s.models]
+        app_models = [(model.key, model.priority) for model in a.models if model.key in tags]
+        script_models = [(model.key, model.priority) for model in s.models]
         if app_models != script_models:
             report.differences.append(f"task {name}: the script adds {script_models}, the app {app_models}")
 
@@ -2147,6 +2548,7 @@ _GETTERS = {
     "setR_TB_B": lambda module, entry: module.getR_TB_B(),
     "setFaultState": _fault_state,
     ("_DownlinkGate", "stations"): lambda module, entry: [station.name for station in module.stations],
+    ("OpNavCamera", "rng"): lambda module, entry: module.config.seed,  # the generator's seed
 }
 
 

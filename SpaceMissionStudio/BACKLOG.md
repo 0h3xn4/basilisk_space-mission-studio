@@ -14,13 +14,6 @@ of the owner. A slice runs only when each slice in its "After:" is in
 
 About 170 hours. The script shows the Basilisk calls (TR-2), reproduces the run within 1e-6 (TR-3), and refuses custom code outside its marked blocks (TR-5).
 
-- **TR-R3-14: Recording and results.** About 8 hours. After: TR-R3-13.
-  Goal: Recorders at the recording interval; the post-processing calls
-  that make the series; the output folder. Files:
-  `engine/script_export.py`. Tests: `tests/test_script_export.py`. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated.
-
 - **TR-R3-15: Run loop and segments.** About 8 hours. After: TR-R3-14.
   Goal: The run loop, long runs in segments, re-entry checks; live
   probes left out. Files: `engine/script_export.py`. Tests:
@@ -766,6 +759,15 @@ in review.
 
 ## Later
 
+### Pipeline view: outputs that Basilisk's graph misses
+
+`engine.pipeline.snapshot` takes Basilisk's `GetMessageConnectionGraph`,
+which walks the modules with a set of `id()` values of short-lived
+objects and can skip a module's outputs when an id is used again
+(decision TR-131). The script check no longer uses it. The Pipeline
+view should find the outputs itself in the same way, and the flaw
+should be reported to Basilisk (an outside post needs the owner).
+
 ### From the December 2026 reviews: not built yet
 
 The reviews of December 2026 proposed these slices. The owner approved
@@ -863,6 +865,16 @@ owner has answered the plan's open questions.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **TR-R3-14: Recording and results.** Done on
+  `claude/project-thread-fo118a` (2026-12-25, decisions TR-129 to
+  TR-131). The recorders of the app's build at the recording interval,
+  named by the message they record; the data handling and optical and
+  landmark navigation through the app's builders, which make their own
+  tasks and recorders. The series, the post-processing and the output
+  folder are the app's runner's (`api.run`, decision TR-115). The check
+  finds the message connections by asking each input. Tests:
+  `tests/test_script_export.py`.
 
 - **TR-R3-13: SpaceMissionStudio's own modules.** Done on
   `claude/project-thread-fo118a` (2026-12-20, decision TR-128). Orbit,
