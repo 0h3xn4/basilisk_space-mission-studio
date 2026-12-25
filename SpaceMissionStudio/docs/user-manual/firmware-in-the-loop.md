@@ -190,6 +190,36 @@ bit 2) and leave that cell out. A case of your own can use the
 sensors' faults: `sensor_off` and `sensor_stuck` (with an optional
 `unit`, the cell), and `bit_flip`.
 
+## The magnetometer's interface
+
+A spacecraft with one magnetometer can test the code that calibrates
+its readings. Your code gets each axis's raw count and the converter's
+sample counter. It returns the field in the body frame.
+
+| Inputs | Outputs |
+|---|---|
+| `time_ns`, `field_counts[3]` (signed), `sample_count` | `field_B_T[3]`, `valid`, `status_flags` |
+
+The configuration holds the calibration: each axis's tesla per count,
+the offset in the sensor frame and the sensor-to-body rotation
+`dcm_BS`. It also gives the plausible field's band and the converter's
+full scale. Subtract the offset from the scaled counts, then turn the
+result into the body frame.
+
+The bench samples the field with Basilisk's `Magnetometer`, with the
+scenario's noise and bias. It adds the plant's offset and turns the
+sensor by the plant's mount. Set them in the project's `plant`: `lsb_T`,
+`range_T`, `offset_x_T` to `offset_z_T`, `mount_yaw_deg`,
+`mount_pitch_deg`, `mount_roll_deg`, `field_min_T`, `field_max_T` and
+`noise_scale`.
+
+The standard cases are TAM-01 to TAM-05. They check the field along
+each axis, a tumble, a saturated converter, a field too weak to be real
+and the step time. The faults TAM-06 and TAM-07 stop the readings and
+flip a bit of a count. Your code should set status bit 0 at full scale
+and bit 1 outside the band. Bit 2 means the sample counter did not move.
+A fault's `unit` is the axis, 0 to 2.
+
 ## The cases
 
 A project without cases of its own runs the standard bench cases RW-01

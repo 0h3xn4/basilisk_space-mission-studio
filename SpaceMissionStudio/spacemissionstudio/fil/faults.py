@@ -62,14 +62,20 @@ import struct
 from copy import copy
 from collections.abc import Callable, Sequence
 
-_INTEGER_INPUTS = ("cmd_mode", "cmd_seq", "encoder_count", "valve_state")
+_INTEGER_INPUTS = ("cmd_mode", "cmd_seq", "encoder_count", "valve_state", "sample_count", "frame_count", "st_status")
+_SIGNED_INPUTS = ("field_counts", "rate_counts", "accel_counts")  # int32_t
 
 
 def flip_bit(name: str, value, bit: int):
     """``value`` of the input ``name`` with ``bit`` flipped in its 32-bit
-    form: an unsigned integer, or a float (``float`` in the interface)."""
-    if name.split("[")[0] in _INTEGER_INPUTS:
+    form: an unsigned or signed integer, or a float (``float`` in the
+    interface)."""
+    base = name.split("[")[0]
+    if base in _INTEGER_INPUTS:
         return (int(value) ^ (1 << bit)) & 0xFFFFFFFF
+    if base in _SIGNED_INPUTS:
+        word = (int(value) & 0xFFFFFFFF) ^ (1 << bit)
+        return word - (1 << 32) if word & 0x80000000 else word
     word = struct.unpack("<I", struct.pack("<f", float(value)))[0] ^ (1 << bit)
     return struct.unpack("<f", struct.pack("<I", word))[0]
 
@@ -275,8 +281,12 @@ class SensorFaults:
 
     @staticmethod
     def _reading(fault, value, held):
-        """One reading with the fault: 0 (off) or its value at the start (stuck)."""
+        """One reading with the fault: 0 (off) or its value at the start
+        (stuck). A scalar (a sample counter) changes only when the fault
+        hits every element."""
         if not isinstance(value, list):
+            if fault.unit is not None:
+                return value
             return 0 if fault.kind == "sensor_off" else held
         units = range(len(value)) if fault.unit is None else (fault.unit,)
         out = list(value)

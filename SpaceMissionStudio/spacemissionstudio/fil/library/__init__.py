@@ -44,4 +44,8 @@ def standard_cases(interface, wheel) -> list:
         from .sun_sensor import standard_cases as sun_cases
 
         return sun_cases()
+    if interface.kind == "magnetometer" and interface.version == 1:
+        from .magnetometer import standard_cases as magnetometer_cases
+
+        return magnetometer_cases()
     raise ValueError(f"no standard cases for {interface.kind} version {interface.version}")

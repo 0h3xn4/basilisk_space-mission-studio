@@ -59,3 +59,32 @@
   Its plots show both errors, the direction, the cells used and the
   flags. **Why:** a reviewer compares the firmware with the reference
   at a glance.
+- **SN-11 The magnetometer interface, version 1, calibrates raw
+  counts.** In: each axis's signed count and the converter's sample
+  counter. Out: the field in the body frame, its validity and the
+  status bits. The configuration holds each axis's tesla per count, the
+  offset, the sensor-to-body rotation, the plausible band and the full
+  scale. **Why:** design section 15.1, P2d. A calibration error is the
+  bug such code most often has.
+- **SN-12 Basilisk's `Magnetometer` makes the reading.** It has the
+  scenario's noise and bias, the plant's offset on top and the plant's
+  range as its limit. The plant's 3-2-1 mount turns the sensor frame.
+  The bench rounds the sensor-frame field to counts. **Why:** design
+  section 15.1 names this module. A default mount that is not the body
+  frame catches a firmware that skips the rotation.
+- **SN-13 The reference is the exact calibration.** The bench
+  calibrates the same counts in double precision with the
+  configuration's values. The tumble judges the firmware's error less
+  the reference's, within 1 nT. **Why:** Basilisk has no flight module
+  that calibrates raw counts; this one leaves only the firmware's own
+  error.
+- **SN-14 A fault's `unit` is one axis of the magnetometer.** With a
+  unit, `sensor_off` and `sensor_stuck` change that axis's count only.
+  Without one they also stop the sample counter. A bit flip of a signed
+  count stays a signed count. **Why:** a lost axis keeps the converter
+  running, and a hung converter stops its counter.
+- **SN-15 The magnetometer's cases.** TAM-01 to TAM-05 check the field
+  along each axis, a tumble, saturation, a field too weak to be real
+  and the step time. TAM-06 stops the readings and TAM-07 flips bit 30
+  of a count. The error limit of 25 nT suits a 5 nT step and 1 nT of
+  noise. **Why:** these show a missing calibration or a missing check.

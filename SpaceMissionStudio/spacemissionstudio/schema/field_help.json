@@ -147,6 +147,7 @@
   "axes": "[-] a fault's unit is one of this many axes; 0: one of the units themselves",
   "collection": "where the spacecraft lists them: \"actuators\" or \"sensors\"",
   "device": "the one device's name",
+  "fault_unit": "a fault's unit in words; empty: ``unit``",
   "maximum": "[-] the interface's array size",
   "plant": "the plant's parameters",
   "truth_signals": "what a case's profile may set beside the interface's inputs",
@@ -301,6 +302,12 @@
  "MagneticMomentumManagementConfig": {
   "c_gain": "[-] control gain mapping wheel speed error to desired magnetic torque",
   "wheel_speed_biases_rad_s": "[rad/s] one entry per reaction_wheel actuator, in listed order"
+ },
+ "MagnetometerParameters": {
+  "mount_pitch_deg": "[deg]",
+  "mount_roll_deg": "[deg]",
+  "mount_yaw_deg": "[deg]",
+  "noise_scale": "[-]"
  },
  "MassBudgetConfig": {
   "limit_source": "where the limit comes from (a launcher's guide, a port's rating)",

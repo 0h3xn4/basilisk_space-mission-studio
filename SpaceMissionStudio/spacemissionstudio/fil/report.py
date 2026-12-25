@@ -349,6 +349,10 @@ _SENSOR_PLOTS = {
                            ("sun_error_deg", "wls_error_deg"), ()),
                           ("Sun direction from the firmware, x and y", "-", ("sun_vector_B[0]", "sun_vector_B[1]"), ()),
                           ("Cells used and validity", "-", ("cells_used", "valid"), ())),
+    "magnetometer": (("Field: error of the firmware and of the exact calibration", "nT",
+                      ("field_error_nT", "ref_error_nT"), ()),
+                     ("Field from the firmware, body frame", "T", ("field_B_T[0]", "field_B_T[1]", "field_B_T[2]"), ()),
+                     ("Validity", "-", ("valid",), ())),
 }
 _SENSOR_COMMON = (("Status bits", "-", ("status_flags",), ()), ("The program's step time", "us", ("step_time_us",), ()))
 _SPACECRAFT_PLOTS = (("Torque on the hub, x and y", "N*m", ("torque_Nm[0]", "torque_Nm[1]"), ()),

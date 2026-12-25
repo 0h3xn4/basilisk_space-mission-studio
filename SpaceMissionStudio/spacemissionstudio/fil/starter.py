@@ -44,10 +44,11 @@ from ..schema import firmware as firmware_schema
 #: The interfaces the wizard offers for a device, newest version first (decision FW-1).
 DEVICE_INTERFACES = (("reaction_wheel", 1, "Reaction wheel, version 1"),)
 #: The interfaces the wizard offers for a group of a spacecraft's actuators driven as one device: the torque
-#: rods (slice FIL-30) and the thrusters (slice FIL-31); by the actuators' kind.
+#: rods (slice FIL-30), the thrusters (slice FIL-31) and the sensors (slice FIL-32); by their kind.
 GROUP_INTERFACES = {"magnetic_torque_rod": (("magnetorquer", 1, "Magnetorquer, version 1"),),
                     "thruster": (("thruster_valve", 1, "Thruster valves, version 1"),),
-                    "coarse_sun_sensor": (("sun_sensor", 1, "Sun sensors, version 1"),)}
+                    "coarse_sun_sensor": (("sun_sensor", 1, "Sun sensors, version 1"),),
+                    "magnetometer": (("magnetometer", 1, "Magnetometer, version 1"),)}
 
 
 @dataclass(frozen=True)
@@ -100,9 +101,13 @@ def _group_choices(spacecraft) -> list[Choice]:
     found = []
     for group in firmware_schema.DEVICE_GROUPS.values():
         count = group.count(spacecraft)
-        if 1 <= count <= group.maximum:
-            found += [Choice(f"{spacecraft.name}: {title}, {count} {group.unit}{'s' if count > 1 else ''}",
-                             kind, version, spacecraft.name) for kind, version, title in GROUP_INTERFACES[group.actuator]]
+        if not 1 <= count <= group.maximum:
+            continue
+        what = f"{count} {group.unit}{'s' if count > 1 else ''}"
+        if group.maximum == 1:  # the one sensor by its name
+            what = next(u.name for u in getattr(spacecraft, group.collection) if u.kind == group.actuator)
+        found += [Choice(f"{spacecraft.name}: {title}, {what}", kind, version, spacecraft.name)
+                  for kind, version, title in GROUP_INTERFACES[group.actuator]]
     return found
 
 

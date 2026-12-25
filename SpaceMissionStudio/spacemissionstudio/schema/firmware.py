@@ -62,6 +62,7 @@ THRUSTERS_MAX = 8  # [-] fil.interfaces.thruster_valve.THRUSTERS_MAX
 SUN_SENSOR = "sun_sensor"
 SUN_SENSORS_DEVICE = "sun_sensors"
 CELLS_MAX = 8  # [-] fil.interfaces.sun_sensor.CELLS_MAX
+MAGNETOMETER = "magnetometer"
 #: The truth a sensor case's profile sets, beside the interface's inputs
 #: (fil.sensor_bench): the body rate, the acceleration at B, the Sun's and
 #: the field's direction in the inertial frame, the light (1 lit, 0 in
@@ -134,7 +135,8 @@ BIT_FLIP_INPUTS = ("cmd_mode", "cmd_seq", "cmd_torque_Nm", "cmd_speed_rad_s", "s
                    *(f"{name}[{i}]" for name in ("dipole_cmd_Am2", "field_meas_T", "coil_current_meas_A")
                      for i in range(3)),
                    *(f"{name}[{i}]" for name in ("on_time_cmd_s", "valve_state") for i in range(THRUSTERS_MAX)),
-                   *(f"cell_current_A[{i}]" for i in range(CELLS_MAX)))
+                   *(f"cell_current_A[{i}]" for i in range(CELLS_MAX)),
+                   *(f"field_counts[{i}]" for i in range(3)), "sample_count")
 DISPERSION_KINDS = ("normal", "uniform")
 #: Plant values a bench case can spread, beyond the motor drive's own
 #: parameters (design section 9.6).
@@ -211,6 +213,9 @@ INTERFACE_FACTS = {
     "sun_sensor.v1": InterfaceFacts(
         min_rate_hz=0.1, max_rate_hz=100.0, default_rate_hz=5.0,
         inputs=("time_ns", *(f"cell_current_A[{i}]" for i in range(CELLS_MAX)))),
+    "magnetometer.v1": InterfaceFacts(
+        min_rate_hz=1.0, max_rate_hz=1000.0, default_rate_hz=10.0,
+        inputs=("time_ns", *(f"field_counts[{i}]" for i in range(3)), "sample_count")),
     "reaction_wheel.v1": InterfaceFacts(
         min_rate_hz=10.0, max_rate_hz=10000.0, default_rate_hz=100.0,
         inputs=("time_ns", "cmd_mode", "cmd_seq", "cmd_torque_Nm", "cmd_speed_rad_s", "speed_meas_rad_s",
@@ -374,6 +379,45 @@ class SunSensorParameters:
 
 
 @dataclass(frozen=True)
+class MagnetometerParameters:
+    """The magnetometer's converter and calibration on the sensor bench
+    (slice FIL-32, ``fil.sensors.magnetometer``), with their defaults: a
+    fluxgate with a +/-800 uT range. The offset is the sensor's own,
+    which the calibration found: the bench adds it to the field, and the
+    firmware's configuration gives it. The mount is the sensor frame's
+    3-2-1 turn from the body frame. Each axis's noise and bias come from
+    the scenario's sensor (``noise_std_tesla``, ``bias_tesla``), the
+    noise times ``noise_scale``."""
+
+    lsb_T: float = 5.0e-9  # [T] per count
+    range_T: float = 8.0e-4  # [T] the converter's full scale
+    offset_x_T: float = 2.0e-6  # [T] sensor frame
+    offset_y_T: float = -1.5e-6  # [T]
+    offset_z_T: float = 0.8e-6  # [T]
+    mount_yaw_deg: float = 90.0  # [deg]
+    mount_pitch_deg: float = 0.0  # [deg]
+    mount_roll_deg: float = 180.0  # [deg]
+    field_min_T: float = 1.5e-5  # [T] the weakest plausible field
+    field_max_T: float = 7.0e-5  # [T] the strongest plausible field
+    noise_scale: float = 1.0  # [-]
+
+    def check(self) -> list[str]:
+        """The values that cannot run, in words; empty when all can."""
+        problems = ["lsb_T must be more than 0"] if not self.lsb_T > 0.0 else []
+        if not self.range_T > 0.0 or (self.lsb_T > 0.0 and not self.range_T / self.lsb_T < 2.0**31 - 1):
+            problems.append("range_T must be more than 0 and less than 2^31 counts")
+        if not 0.0 <= self.field_min_T < self.field_max_T:
+            problems.append("field_min_T must be 0 or more and less than field_max_T")
+        return problems + (["noise_scale must be 0 or more"] if not self.noise_scale >= 0.0 else [])
+
+    def offset_T(self) -> tuple[float, float, float]:
+        return (self.offset_x_T, self.offset_y_T, self.offset_z_T)
+
+    def range_counts(self) -> int:
+        return int(round(self.range_T / self.lsb_T))
+
+
+@dataclass(frozen=True)
 class DeviceGroup:
     """A device interface whose one firmware drives a group of the
     spacecraft's actuators as one device: the magnetorquer (slice FIL-30)
@@ -388,6 +432,11 @@ class DeviceGroup:
     collection: str = "actuators"  # where the spacecraft lists them: "actuators" or "sensors"
     axes: int = 0  # [-] a fault's unit is one of this many axes; 0: one of the units themselves
     truth_signals: tuple[str, ...] = ()  # what a case's profile may set beside the interface's inputs
+    fault_unit: str = ""  # a fault's unit in words; empty: ``unit``
+
+    @property
+    def verb(self) -> str:
+        return "reads" if self.collection == "sensors" else "drives"
 
     def count(self, spacecraft) -> int:
         """How many of the group's units ``spacecraft`` has."""
@@ -406,7 +455,16 @@ DEVICE_GROUPS = {
     SUN_SENSOR: DeviceGroup(SUN_SENSORS_DEVICE, "coarse_sun_sensor", "Sun sensor cell", CELLS_MAX,
                             SunSensorParameters, SENSOR_FAULT_KINDS, collection="sensors",
                             truth_signals=SENSOR_TRUTH_SIGNALS),
+    MAGNETOMETER: DeviceGroup(MAGNETOMETER, "magnetometer", "magnetometer", 1, MagnetometerParameters,
+                              SENSOR_FAULT_KINDS, collection="sensors", axes=3, truth_signals=SENSOR_TRUTH_SIGNALS,
+                              fault_unit="magnetometer axis"),
 }
+
+
+def _fault_unit(group: DeviceGroup | None) -> str:
+    if group is None:
+        return "rod or thruster"
+    return group.fault_unit or group.unit
 
 
 @dataclass
@@ -800,9 +858,10 @@ class FirmwareProject:
         group = self.group()
         if group is not None:
             firmware = f"the {self.interface.kind.replace('_', ' ')} firmware"
-            _require(not self.devices, f"{where}: {firmware} drives all the {group.unit}s: no devices")
+            _require(not self.devices, f"{where}: {firmware} {group.verb} all the {group.unit}s: no devices")
             count = group.count(sc)
-            _require(1 <= count <= group.maximum, f"{where}: {firmware} drives 1 to {group.maximum} {group.unit}s; "
+            wanted = f"1 to {group.maximum} {group.unit}s" if group.maximum > 1 else f"one {group.unit}"
+            _require(1 <= count <= group.maximum, f"{where}: {firmware} {group.verb} {wanted}; "
                                                   f"spacecraft {sc.name!r} has {count}")
             return
         wheels = [a.name for a in sc.actuators if a.kind == "reaction_wheel"]
@@ -824,7 +883,7 @@ class FirmwareProject:
             _require(fault.kind != "bit_flip" or inputs is None or fault.signal in inputs,
                      f"{here}: signal {fault.signal!r} is not an input of {self.interface.kind}")
             _require(fault.unit is None or fault.unit < count,
-                     f"{here}: unit {fault.unit} is not a {group.unit if group else 'rod or thruster'} of {sc.name!r}")
+                     f"{here}: unit {fault.unit} is not a {_fault_unit(group)} of {sc.name!r}")
 
     def _check_plant(self, where: str) -> set[str]:
         """The plant's values; the names a dispersion may spread."""

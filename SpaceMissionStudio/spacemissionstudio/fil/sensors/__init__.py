@@ -32,4 +32,8 @@ def kit(kind: str) -> type:
         from .sun import SunKit
 
         return SunKit
+    if kind == "magnetometer":
+        from .magnetometer import MagnetometerKit
+
+        return MagnetometerKit
     raise ValueError(f"no sensor kit for {kind}")

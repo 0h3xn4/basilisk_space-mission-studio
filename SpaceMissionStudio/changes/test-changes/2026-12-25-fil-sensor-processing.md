@@ -12,3 +12,14 @@
   template 23's cells and writes the report.
 - `test_fil_interfaces.py`: the layout, ICD and stub tests also run for
   the Sun sensors, and the padding test checks their header.
+- New `test_fil_magnetometer.py`: the interface's signals and sizes, a
+  bit flip of a signed count and a fault on one axis. The counts follow
+  Basilisk's magnetometer, and a sensor case refuses an actuator's
+  scale.
+- With a compiler, the reference firmware passes TAM-01 to TAM-07, and
+  a firmware without calibration or checks fails the cases that say so.
+  The mount and the offset reach the firmware.
+- New in it: a magnetometer project is checked against its spacecraft,
+  and the wizard offers the magnetometer by name. `fil test` runs two
+  cases and writes the report.
+- `test_fil_sun_sensor.py`: a sensor project "reads" its sensors.

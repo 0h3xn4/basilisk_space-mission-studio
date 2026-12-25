@@ -287,7 +287,7 @@ def test_a_sun_sensor_project_is_checked_against_the_spacecraft():
         {"signal": "rate_rad_s[2]", "kind": "hold", "value": 0.1}]))).firmware.projects[0]
     assert project.devices_on(None) == ["sun_sensors"] and project.plant_parameters().noise_scale == 0.0
     refused = [
-        (_data(devices=["css-1"]), "drives all the Sun sensor cells: no devices"),
+        (_data(devices=["css-1"]), "reads all the Sun sensor cells: no devices"),
         (_data(plant={"full_sun_current_A": 0.0}), "full_sun_current_A must be more than 0"),
         (_without_cells(), "1 to 8 Sun sensor cells; spacecraft"),
         (_data(cases=case(profile=[{"signal": "dipole_cmd_Am2[0]", "kind": "hold", "value": 1.0}])),
