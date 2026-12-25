@@ -104,15 +104,15 @@ def test_the_radio_column_says_what_each_spacecraft_can_send():
 
 # -- the area ------------------------------------------------------------------------------------------------------
 
-def test_the_comms_area_is_on_the_rail_with_its_four_pages(window, qtbot):
-    """Comms sits between Budgets and Thermal (the five workspaces' place),
+def test_the_comms_area_is_on_the_rail_with_its_pages(window, qtbot):
+    """Comms sits between Power and Thermal (the five workspaces' place),
     with its Go command (Ctrl+Shift+5) in the Go menu and the palette, the
     header "Communications", the list in the order of the work, and the
     empty state while no scenario is open."""
     from spacemissionstudio.gui.comms_workspace import PAGES
 
     order = [area.id for area in window.shell.page_areas()]
-    assert order.index("comms") == order.index("thermal") - 1 and order.index("comms") > order.index("budgets")
+    assert order.index("comms") == order.index("thermal") - 1 and order.index("comms") > order.index("results")
     action = window.commands.action("go.comms")
     assert action.text() == "Go to Communications" and action.shortcut().toString() == "Ctrl+Shift+5"
     assert action in window.menus["Go"].actions()
@@ -201,23 +201,26 @@ def test_a_stations_edit_opens_its_form_in_the_scenario_area(window, qtbot):
     assert item.text(0).startswith("berlin-gs")
 
 
-def test_edit_radio_and_data_opens_the_rf_link_of_the_spacecraft(window, qtbot):
-    """Template 26: Edit radio and data shows Scenario › Spacecraft ›
-    eo-sat at its RF link's frequency field."""
-    from spacemissionstudio.gui.main_window_comms import RADIO_FIELD
-
+def test_edit_radio_and_data_opens_the_radio_page_of_the_spacecraft(window, qtbot):
+    """Template 26: Edit radio and data shows Comms › Spacecraft radio and
+    data for eo-sat, the form's own Communications section (it opened the
+    Scenario area until slice C-2)."""
     assert window.open_path(_T26)
     _go_comms(window, qtbot)
-    overview = window.comms_workspace.overview_page
+    workspace = window.comms_workspace
+    overview = workspace.overview_page
     assert overview.picked() == "eo-sat" and overview.edit_button.isEnabled()
     assert "eo-sat" in overview.edit_button.toolTip()
     overview.edit_button.click()
-    assert window.shell.current_area() == "scenario"
-    node = window.scenario_editor._spacecraft_nodes[0]
-    field = node.form.field_widget(RADIO_FIELD)
-    assert field is not None
-    qtbot.waitUntil(field.isVisible, timeout=2000)
-    assert window.scenario_editor.page_tree.current_page() is node.holder
+    assert window.shell.current_area() == "comms" and workspace.current_page() is workspace.radio_page
+    page = workspace.radio_page
+    qtbot.waitUntil(lambda: page.form() is not None)
+    assert page.picked() == "eo-sat"
+    assert page.form() is window.scenario_editor.section_form("eo-sat", "Communications")
+    assert page.holder.indexOf(page.share().widget) >= 0
+    form = page.form()
+    window.shell.show_area("scenario")
+    assert form.tabs.indexOf(page.share().widget) >= 0
 
 
 def test_the_link_budget_is_a_page_of_comms_that_the_tools_command_opens(window, qtbot):
@@ -234,7 +237,8 @@ def test_the_link_budget_is_a_page_of_comms_that_the_tools_command_opens(window,
     assert window.shell.current_area() == "comms" and workspace.current_page() is page and page.isVisible()
     assert page is window._link_budget_window and page.budget is not None
     assert page.inputs()["spacecraft"] == "leo-comms-1" and page.inputs()["station"] == "berlin-gs"
-    assert "Results › Plots" in page.intro_label.text()  # not the Dashboard, empty without Comms pointing (WK-05)
+    # Not the Dashboard, empty without Comms pointing (WK-05): the run's margins have a page of their own (C-3).
+    assert "Comms › Results › Link margins" in page.intro_label.text()
     window.commands.action("go.results").trigger()
     window.on_link_budget_what_if({"spacecraft": "leo-comms-1", "station": "berlin-gs", "range_km": 1500.04,
                                    "elevation_deg": 20.0, "pointing_deg": 1.0})
@@ -244,3 +248,73 @@ def test_the_link_budget_is_a_page_of_comms_that_the_tools_command_opens(window,
     workspace.set_scenario(None, problems=True)
     assert workspace.overview_page.table.empty_label.text() == cw._NOT_VALID
     assert workspace.overview_page.network.rows == []
+
+
+# -- wave 3: Results (C-3) ---------------------------------------------------------------------------------------
+
+def test_link_margins_lists_every_rf_link_and_reads_the_run(window, qtbot):
+    """Template 49 before a run: a row per link, none recorded. With a run
+    that recorded one link: its passes and margins, the lowest margin in
+    the summary; the other links still say they were not recorded."""
+    import numpy as np
+
+    from spacemissionstudio.engine.results import ResultSet, TimeSeries
+    from spacemissionstudio.schema import load_scenario
+
+    assert window.open_path(_T49)
+    _go_comms(window, qtbot)
+    workspace = window.comms_workspace
+    page = workspace.margins_page
+    workspace.tree.setCurrentItem(workspace.node_of(workspace.results_page, "Link margins"))
+    scenario = load_scenario(_T49)
+    names = [link.name for link in scenario.links]
+    qtbot.waitUntil(lambda: page.table.row_count() == len(names))
+    assert [page.table.cell(row, 0) for row in range(page.table.row_count())] == names
+    assert page.summary_label.text().startswith("No run yet")
+    time_s = np.arange(6) * 10.0  # [s]
+    result = ResultSet(scenario_name="test")
+    for leaf, values in (("in_view", [0, 1, 1, 1, 1, 0]), ("margin", [np.nan, 5.0, 4.0, -2.0, 1.0, np.nan]),
+                         ("link_closed", [0, 1, 1, 0, 1, 0])):
+        result.add(TimeSeries(f"link.{names[0]}.{leaf}", time_s, (leaf,), np.asarray(values, dtype=float)[:, None],
+                              "-"))
+    workspace.set_run(scenario, result, "Run 1")
+    qtbot.waitUntil(lambda: page.table.cell(0, 4) == "1")
+    assert page.table.cell(0, 6) == "-2.00"
+    assert page.summary_label.text() == f"Run 1: the lowest margin is -2.00 dB, on {names[0]}."
+    assert page.table.cell(1, 4) == ""  # not recorded
+
+
+def test_the_comms_results_show_its_plots_events_and_obstruction(window, qtbot):
+    """Comms › Results: the Plots view on the Link and Data groups, a
+    Timeline of passes, downlinks and antenna obstructions, Link margins,
+    and the model analyses' antenna obstruction table, fed with the run
+    as the other model analyses views are."""
+    from spacemissionstudio.engine import events as event_model
+
+    assert window.open_path(_T26)
+    workspace = window.comms_workspace
+    page = workspace.results_page
+    assert page.keys() == ["Plots", "Events", "Link margins", "Antenna obstruction"]
+    results = workspace.results_item
+    assert [results.child(i).text(0) for i in range(results.childCount())] == page.keys()
+    assert set(workspace.obstruction_view.groups) == {"antenna_obstruction"}
+    assert workspace.obstruction_view in window.model_analyses_views
+    _go_comms(window, qtbot)
+    workspace.tree.setCurrentItem(workspace.node_of(page, "Plots"))
+    qtbot.waitUntil(lambda: page.plots_page.holds(window.results_widget))
+    assert window.results_widget.catalog.groups() == ("Link", "Data")
+    workspace.tree.setCurrentItem(workspace.node_of(page, "Events"))
+    qtbot.waitUntil(lambda: page.events_page.timeline is not None)
+    assert set(page.events_page.timeline.kinds) == {event_model.ACCESS, event_model.DOWNLINK,
+                                                    event_model.OBSTRUCTION}
+
+
+def test_the_palette_goes_to_each_page_of_the_comms_area(window, qtbot):
+    """Go to > Communications > <page> for each page and Results tab."""
+    assert window.open_path(_T26)
+    labels = {entry.label: entry for entry in window.palette_entries()}
+    for title in ("Spacecraft radio and data", "Link budget", "Results > Link margins"):
+        assert f"Go to > Communications > {title}" in labels
+    labels["Go to > Communications > Spacecraft radio and data"].run()
+    workspace = window.comms_workspace
+    assert window.shell.current_area() == "comms" and workspace.current_page() is workspace.radio_page

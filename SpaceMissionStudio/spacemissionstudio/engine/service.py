@@ -132,7 +132,11 @@ MID_STEP_INTEGRATORS = (integrators.NAME, "rkf78", "rkf45")
 # template uses, the default was met in one step already and results are
 # unchanged. The values are the parameters dynamics.integrator_relative_tolerance
 # (1e-10) and dynamics.integrator_absolute_tolerance (1e-8, Basilisk's
-# default), which a project configuration can change.
+# default), which a project configuration can change. rkf45 has its own
+# pair since 2026-12-25, dynamics.rkf45_relative_tolerance (1e-12) and
+# dynamics.rkf45_absolute_tolerance (1e-8): at 1e-10 its own error showed
+# at 30-60 s steps once the eclipse and density read the mid-step state
+# (decisions MSE-4, RKT-1). dp87 has its own as well (decision LRI-3).
 
 
 def rule(name: str, scenario=None):
@@ -152,7 +156,7 @@ def _integrator(integrator_cls, sc_object, scenario=None):
     build_journal.record(sc_object, "integrator", integrators.JOURNAL_NAME if dp87 else integrator_cls.__name__,
                          build_journal.FIELD, "sim_settings.integrator")
     if hasattr(integrator, "setRelativeTolerance"):
-        name = integrators.NAME if dp87 else "rkf78"
+        name = next(key for key, cls in _INTEGRATORS.items() if cls is integrator_cls)
         relative, absolute = integrator_tolerances(name, scenario)
         parameters = INTEGRATOR_TOLERANCE_PARAMETERS[name]
         integrator.setRelativeTolerance(relative)
@@ -1134,6 +1138,9 @@ class SimulationService:
         # probe (live_view.attach) is added by initialize(), only then.
         self.live_feed = None
         self._live_probe = None
+        # An engine.run_control.DebugSession: a debug run (decision TR-4, slice TR-R5-01). Its parts (the
+        # watch probe, the Cancel event) are added by initialize(), only then; a normal run builds none.
+        self.debug = None
         # (spacecraft name, t [s]) once a spacecraft with drag re-entered;
         # the run stopped there rather than integrate it through the Earth
         self.reentry: tuple | None = None
@@ -3172,6 +3179,8 @@ class SimulationService:
             from . import live_view
 
             self._live_probe = live_view.attach(self, self.live_feed)
+        if self.debug is not None:  # after the seeds and the live probe: last in the task, not in the provenance
+            self.debug.attach(self)
         self.scSim.InitializeSimulation()
         for sc_object, thermal_models in self._sensor_thermal_models:
             if not thermal_models:
@@ -3274,7 +3283,7 @@ class SimulationService:
     def _run_segmented(self, on_progress=None, should_cancel=None) -> ResultSet:
         try:
             return long_run.run_segmented(self.scenario, on_progress, should_cancel, self.model_base_dir,
-                                          live_feed=self.live_feed, service_class=type(self))
+                                          live_feed=self.live_feed, debug=self.debug, service_class=type(self))
         except long_run.LongRunError as exc:
             raise SimulationServiceError(str(exc)) from None
 

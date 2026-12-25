@@ -56,7 +56,8 @@ from ..schema.scenario import FacetConfig
 from . import mass_properties as mp
 from . import mesh_files, obj_io, shapes, surfaces
 from .geometry import Mesh
-from .part_frames import CONFIGURATIONS, group_frame, placements, poses  # noqa: F401 -- public names (audit CQ-04)
+from .part_frames import (CONFIGURATIONS, axis_rotation, group_frame, joint_angles,  # noqa: F401 -- public names (audit CQ-04)
+                          placements, poses)
 
 # Applied values that differ from the model's by less than this are the
 # same (rounding in the saved file).
@@ -200,17 +201,20 @@ def _typed(model) -> mp.MassProperties | None:
     return mp.MassProperties(typed.mass_kg, typed.center_of_mass_b_m, np.reshape(typed.inertia_kg_m2, (3, 3)))
 
 
-def derive(model, base_dir=None, cache: MeshCache | None = None, configuration: str = "deployed") -> DerivedModel:
+def derive(model, base_dir=None, cache: MeshCache | None = None, configuration: str = "deployed",
+           joint_angles: dict | None = None) -> DerivedModel:
     """See the module docstring. ``base_dir`` resolves relative mesh paths.
     ``configuration`` places the parts as deployed (their own placement)
     or stowed (``model.stowed`` poses): meshes, faces and the computed
-    mass properties all follow it. Mounted equipment with a mass
+    mass properties all follow it. The joints (slice S13) turn their
+    parts by the configuration's angles, or by ``joint_angles``
+    (``{joint name: deg}``) where given. Mounted equipment with a mass
     (``model.equipment``) adds a point mass at its mount."""
     cache = cache or MeshCache()
     with cache.lock:
         cache.start_derive()
         try:
-            return _derive(model, base_dir, cache, configuration)
+            return _derive(model, base_dir, cache, configuration, joint_angles)
         finally:
             cache.end_derive()
 
@@ -265,8 +269,8 @@ def _built_part(part, placed: tuple, files: dict, cache: MeshCache) -> tuple:
     return body_mesh, faces, rotation, position, local_mass, None
 
 
-def _derive(model, base_dir, cache: MeshCache, configuration: str) -> DerivedModel:
-    placed = placements(model, configuration)
+def _derive(model, base_dir, cache: MeshCache, configuration: str, angles: dict | None = None) -> DerivedModel:
+    placed = placements(model, configuration, angles)
     result = DerivedModel()
     files: dict[int, tuple[tuple, obj_io.ObjFile]] = {}
     for index, mesh_config in enumerate(model.meshes):

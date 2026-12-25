@@ -796,24 +796,25 @@ def test_a_budget_cell_opens_the_trace_of_its_figure(qtbot):
         f"/APE x/term/{pointing.budget.results[0].terms[0].contributor}/share")
 
 
-def test_the_budgets_area_sends_its_pages_explanations(qtbot):
-    """BudgetsViews passes a page's explanation on (the window connects
-    it to the Calculation panel, as the other pages'). The Mass page moved
-    to the Spacecraft model area (slice M-1), which passes it on the same
+def test_the_budget_pages_send_their_explanations(qtbot):
+    """The Power area passes its Power budget page's explanation on (the
+    window connects it to the Calculation panel, as the other pages'; it
+    was the Budgets area's page until slice X-1). The Mass page moved to
+    the Spacecraft model area (slice M-1), which passes it on the same
     way."""
     from spacemissionstudio.gui import trace_affordance
-    from spacemissionstudio.gui.budgets_area import BudgetsViews
     from spacemissionstudio.gui.model_workspace import ModelWorkspace
+    from spacemissionstudio.gui.power_workspace import PowerWorkspace
 
     import budgets_fixtures as fx
 
-    views = BudgetsViews()
-    qtbot.addWidget(views)
+    power = PowerWorkspace()
+    qtbot.addWidget(power)
     scenario = fx.scenario()
-    views.power_page.set_spacecraft(scenario.spacecraft[0], scenario)
-    _at(views.power_page.totals_table, 0, 2)
-    with qtbot.waitSignal(views.calculation_requested, timeout=2000) as sent:
-        assert trace_affordance.request(views.power_page.totals_table.view)
+    power.budget_page.set_spacecraft(scenario.spacecraft[0], scenario)
+    _at(power.budget_page.totals_table, 0, 2)
+    with qtbot.waitSignal(power.calculation_requested, timeout=2000) as sent:
+        assert trace_affordance.request(power.budget_page.totals_table.view)
     assert sent.args[0].traces
     workspace = ModelWorkspace()
     qtbot.addWidget(workspace)

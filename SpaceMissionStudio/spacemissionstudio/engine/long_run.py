@@ -255,15 +255,17 @@ def _seed_segment(scenario: Scenario, segment: Scenario, index: int) -> None:
 
 def run_segmented(scenario: Scenario, on_progress: Callable[[ResultSet, float], None] | None = None,
                   should_cancel: Callable[[], bool] | None = None, model_base_dir: str | None = None,
-                  live_feed=None, *, service_class) -> ResultSet:
+                  live_feed=None, debug=None, *, service_class) -> ResultSet:
     """Runs ``scenario`` as a chain of segments (see this module's
     docstring). ``on_progress(partial, fraction)`` and ``should_cancel``
     behave as for :meth:`SimulationService.run_live`, over the whole run;
     ``model_base_dir`` and ``live_feed`` (``engine.live_view``: each
-    segment's probe adds the segment's start to its times) as for
-    :class:`SimulationService`. ``service_class`` is the class that runs
-    each segment, ``engine.service.SimulationService``: the service hands
-    itself in, so this module does not import it (audit CQ-04)."""
+    segment's probe adds the segment's start to its times) and ``debug``
+    (``engine.run_control``: one debug session across the segments, slice
+    TR-R5-04) as for :class:`SimulationService`. ``service_class`` is the
+    class that runs each segment, ``engine.service.SimulationService``: the
+    service hands itself in, so this module does not import it (audit
+    CQ-04)."""
 
     check_segmentable(scenario)
     lengths = segment_lengths_s(scenario)
@@ -289,6 +291,7 @@ def run_segmented(scenario: Scenario, on_progress: Callable[[ResultSet, float], 
         if live_feed is not None:
             live_feed.offset_s = offset_s
             service.live_feed = live_feed
+        service.debug = debug
         if on_progress is None and should_cancel is None:
             part = service.run()
         else:

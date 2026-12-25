@@ -15,20 +15,20 @@
 #
 #
 #
-"""The Budgets area (System Budget Studio merge, phase 1;
+"""The budgets' pages (System Budget Studio merge, phase 1;
 ``docs/developer/system-budget-phase1-design.md``, section 8): a
 spacecraft's equipment list, its static power budget per system mode, its
-mass budget and, moved from Run › Budget, the delta-V and propellant
-budget.
+mass budget and its pointing error budget. They were the tabs of the
+Budgets area; the workspaces review 2026-12 moved each into its subject's
+area, and slice X-1 removed the Budgets area itself.
 
-* :class:`BudgetsViews` -- the area's tabs (Power and, added by the
-  window, Propellant) and the spacecraft picker of the area's header;
 * :class:`EquipmentPage` -- the ``budgets`` section as editable tables:
   the items, the power modes of the item picked, the system modes and the
   power settings (buses, distribution loss, margins). It is a page of the
   Spacecraft model area now (``gui.model_workspace``, workspaces review
   2026-12, slice M-1);
-* :class:`PowerPage` -- ``analyses.power_budget`` of the spacecraft;
+* :class:`PowerPage` -- ``analyses.power_budget`` of the spacecraft (Power
+  › Power budget, ``gui.power_workspace``);
 * :class:`MassPage` -- ``analyses.mass_budget`` of the spacecraft (the
   Mass budget group of Spacecraft model › Design checks, with the
   equipment list). A page of the Spacecraft model area too (slice M-1);
@@ -48,9 +48,9 @@ any other edit, and a problem shows in the Problems panel. A placeholder
 (a null value or the source "TBD") reads "TBD" behind a caution icon.
 
 The budgets are small (tens to hundreds of items) and are computed on the
-GUI thread, only for the page shown, only when the area is shown, and
+GUI thread, only for the page shown, only when its area is shown, and
 only when the spacecraft changed: an edit elsewhere in the scenario costs
-the area nothing (decision B-23).
+the pages nothing (decision B-23).
 """
 
 from __future__ import annotations
@@ -75,10 +75,9 @@ from . import trace_affordance
 from .badges import DANGER, SUCCESS, WARNING, set_badge
 from .data_table import DataTable, Row, fit_widths, text_elided
 from .feedback import show_toast
-from .field_paths import scope
 from .theme import SPACE, icon, numeric_font, set_role
 from .value_sheet import NoteList, ValueSheet
-from .widgets import ComboBox, EmptyState, TabWidget, connect_while_alive, exact_number_text, set_table_look
+from .widgets import ComboBox, EmptyState, TabWidget, exact_number_text, set_table_look
 
 PLACEHOLDER_TEXT = "TBD"  # what a placeholder reads in a table cell
 UNKNOWN_TEXT = "unknown"  # a result a placeholder or a missing number leaves unknown
@@ -592,7 +591,7 @@ class EquipmentPage(QWidget):
         self.remove_system_mode_action = self._action("Remove System Mode", "circle-minus", self.remove_system_mode)
         self.add_bus_action = self._action("Add Bus", "file-plus", self.add_bus)
         self.remove_bus_action = self._action("Remove Bus", "circle-minus", self.remove_bus)
-        self.copy_action: QAction | None = None  # the area's Copy as CSV (BudgetsViews), shown here as a button
+        self.copy_action: QAction | None = None  # the window's Copy as CSV, shown here as a button
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(SPACE["lg"], SPACE["md"], SPACE["lg"], SPACE["md"])
@@ -1150,10 +1149,10 @@ def _scroll(widget: QWidget) -> QScrollArea:
     return scroll
 
 
-# Two lines where a heading is long: the line breaks before the word with the unit, as units.label
-# joins a unit to its word ("Load [W]" stays one line).
-_FLOW_HEADERS = ("Load [W]", "With unit\nmargins [W]", "With system\nmargin [W]", "Source [W]",
-                 "Source with\nmargins [W]")
+# The unit on a line of its own, as in the table of the items: the nine columns of the totals fit
+# beside the page list and the Inspector at 1280 x 720 (slice X-1: the page is in the Power area).
+_FLOW_HEADERS = ("Load\n[W]", "With unit\nmargins\n[W]", "With system\nmargin\n[W]", "Source\n[W]",
+                 "Source with\nmargins\n[W]")
 
 
 def _flow_cells(flow) -> tuple:
@@ -1319,7 +1318,7 @@ class PowerPage(QWidget):
 
     def set_copy_action(self, action: QAction) -> None:
         self.copy_action = action
-        self.copy_button = _text_button(action)  # hidden while the Power area shows the page (power_workspace)
+        self.copy_button = _text_button(action)
         self.top_row.addWidget(self.copy_button)
 
     def set_spacecraft(self, sc, scenario=None, invalid: bool = False) -> None:
@@ -1360,7 +1359,7 @@ class PowerPage(QWidget):
         average = budget.duty_cycle_average()
         if average is not None and rows:
             rows.append(Row(("Duty-cycle average", "1", *_flow_cells(average), "", ""), bold=True))
-        self.totals_table.set_table(("Mode", "Duty [-]", *_FLOW_HEADERS, "Peak [W]", "Peak source\nwith margins [W]"),
+        self.totals_table.set_table(("Mode", "Duty\n[-]", *_FLOW_HEADERS, "Peak\n[W]", "Peak source\nwith margins\n[W]"),
                                     rows, numeric=range(1, 9), stretch=0)
         _fit(self.totals_table)
         current = self.mode_combo.currentText()
@@ -1401,7 +1400,7 @@ class PowerPage(QWidget):
             [Row((s.subsystem or "(none)", _w(s.effective_w), _w(s.margined_w), _w(s.peak_w), _w(s.margined_peak_w)))
              for s in (mode.subsystems if mode is not None else ())], numeric=range(1, 5), stretch=0)
         self.buses_table.set_table(
-            ("Bus", "Efficiency [-]", *_FLOW_HEADERS, "Peak source\nwith margins [W]"),
+            ("Bus", "Efficiency\n[-]", *_FLOW_HEADERS, "Peak source\nwith margins\n[W]"),
             [Row((b.bus, _ratio(b.converter_efficiency), *_flow_cells(b.average), _w(b.peak.source_margined_w)))
              for b in (mode.buses if mode is not None else ())], numeric=range(1, 8), stretch=0)
         for table in (self.items_table, self.subsystems_table, self.buses_table):
@@ -2304,168 +2303,3 @@ def _two_lines(header: str) -> str:
 
 
 # -- the area -------------------------------------------------------------------------------------------------------
-
-class BudgetsViews(TabWidget):
-    """The Budgets area's tabs and the spacecraft picker of its header.
-    :attr:`budgets_edited` carries (spacecraft name, section) after an edit
-    on a page; :attr:`spacecraft_changed` the spacecraft picked. The
-    Equipment and Mass pages moved to the Spacecraft model area (workspaces
-    review 2026-12, slice M-1: ``gui.model_workspace``), the Pointing page to
-    the Attitude area (slice A-1: ``gui.attitude_workspace``)."""
-
-    budgets_edited = Signal(str, object)
-    spacecraft_changed = Signal(str)
-    calculation_requested = Signal(object)  # a page's "How was this computed?" (TR-R1b-04)
-
-    def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self.setObjectName("budgetsViews")
-        self._scenario = None
-        self._draft = None
-        self._stale = False  # a scenario came while the area was not shown: shown, it refreshes
-        self._pending: dict = {}  # page -> the arguments of its set_spacecraft, until it is shown
-        # The spacecraft picker, in the area's header (MainWindow), shown when there are several.
-        self.selector = QWidget()
-        row = QHBoxLayout(self.selector)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(SPACE["sm"])
-        label = QLabel("Spacecraft")
-        self.spacecraft_combo = ComboBox()
-        self.spacecraft_combo.setAccessibleName("Spacecraft")
-        self.spacecraft_combo.setToolTip("The spacecraft whose budgets the pages show")
-        label.setBuddy(self.spacecraft_combo)
-        row.addWidget(label)
-        row.addWidget(self.spacecraft_combo)
-        self.selector.setVisible(False)
-        self.spacecraft_combo.currentTextChanged.connect(self._on_spacecraft_picked)
-
-        self.power_page = PowerPage()
-        self.addTab(self.power_page, "Power")
-        self.power_page.calculation_requested.connect(self.calculation_requested)
-        # Copy as CSV: the table of the page shown (the window's Budgets › Copy Budget as CSV).
-        self.copy_action = QAction(icon("file-output", "text.secondary"), "Copy as CSV", self)
-        self.copy_action.setShortcut(QKeySequence("Ctrl+Shift+C"))  # the window's (Budgets › Copy as CSV)
-        self.copy_action.triggered.connect(self.copy_csv)
-        for page in (self.power_page,):
-            page.set_copy_action(self.copy_action)
-        self.propellant_widget = None  # BudgetWidget, given by add_propellant
-        connect_while_alive(self.currentChanged, self._apply_pending)  # sent when a page is deleted (K-44)
-        # The tab bar's right corner: the window's Open in own window button (gui.breakout) and, while the
-        # area is in a window of its own, the spacecraft picker (the area's header stays in the main window).
-        self.corner = QWidget()
-        self.corner_layout = QHBoxLayout(self.corner)
-        self.corner_layout.setContentsMargins(0, 0, SPACE["sm"], 0)
-        self.corner_layout.setSpacing(SPACE["sm"])
-        self.setCornerWidget(self.corner, Qt.Corner.TopRightCorner)
-
-    def add_tool_button(self, button: QWidget) -> None:
-        """A button of the window's in the tab bar's corner (it moves with the area)."""
-        self.corner_layout.addWidget(button)
-
-    def add_propellant(self, scroll: QScrollArea, budget_widget) -> None:
-        """The delta-V and propellant budget, moved from Run › Budget (Q3)."""
-        self.propellant_widget = budget_widget
-        self.addTab(scroll, "Propellant")
-
-    # -- the scenario ---------------------------------------------------------------------------------------------
-    def set_scenario(self, scenario, draft=None) -> None:
-        """``scenario``: the edited scenario when it validates, else None;
-        ``draft``: the scenario as edited, valid or not (the Pointing page
-        edits it either way)."""
-        self._scenario = scenario
-        self._draft = draft if draft is not None else scenario
-        names = [sc.name for sc in self._draft.spacecraft] if self._draft is not None else []
-        if names != [self.spacecraft_combo.itemText(i) for i in range(self.spacecraft_combo.count())]:
-            current = self.spacecraft_combo.currentText()
-            self.spacecraft_combo.blockSignals(True)
-            self.spacecraft_combo.clear()
-            self.spacecraft_combo.addItems(names)
-            if current in names:
-                self.spacecraft_combo.setCurrentText(current)
-            self.spacecraft_combo.blockSignals(False)
-        self.selector.setVisible(len(names) > 1)
-        self.refresh()
-
-    def spacecraft_name(self) -> str:
-        return self.spacecraft_combo.currentText()
-
-    def show_spacecraft(self, name: str) -> None:
-        if self.spacecraft_combo.findText(name) >= 0:
-            self.spacecraft_combo.setCurrentText(name)
-
-    def _on_spacecraft_picked(self, name: str) -> None:
-        self.refresh()
-        self.spacecraft_changed.emit(name)
-
-    @staticmethod
-    def _named(scenario, name: str):
-        if scenario is None:
-            return None
-        return next((sc for sc in scenario.spacecraft if sc.name == name), None)
-
-    def shown(self) -> bool:
-        """The area is the one shown (in its window, shown or not)."""
-        return self.isVisibleTo(self.window())
-
-    def refresh(self) -> None:
-        """The pages from the scenario: the page shown now, the others when
-        they are shown; nothing while the area is not shown."""
-        if not self.shown():
-            self._stale = True
-            return
-        self._stale = False
-        name = self.spacecraft_name()
-        names = [sc.name for sc in self._draft.spacecraft] if self._draft is not None else []
-        scope(self, f"spacecraft[{names.index(name)}].budgets" if name in names else "")
-        draft_sc = self._named(self._draft, name)
-        valid_sc = self._named(self._scenario, name)
-        invalid = self._scenario is None and self._draft is not None and draft_sc is not None
-        self._pending = {self.power_page: (valid_sc, self._scenario, invalid)}
-        self._apply_pending()
-
-    def refresh_if_stale(self, *_args) -> None:
-        if self._stale:
-            self.refresh()
-
-    def showEvent(self, event) -> None:  # noqa: N802 -- Qt API name
-        super().showEvent(event)
-        self.refresh_if_stale()
-
-    def _apply_pending(self, *_args) -> None:
-        if self._stale:
-            self.refresh()
-            return
-        page = self.currentWidget()
-        arguments = self._pending.pop(page, None)
-        if arguments is not None:
-            page.set_spacecraft(*arguments)
-
-    # -- edits ------------------------------------------------------------------------------------------------------
-    def _on_edited(self, section) -> None:
-        self.budgets_edited.emit(self.spacecraft_name(), section)
-
-    # -- copy -------------------------------------------------------------------------------------------------------
-    def _current_csv_page(self):
-        page = self.currentWidget()
-        return page if page is self.power_page else None
-
-    def copy_csv(self) -> str:
-        """The table of the page shown, as CSV, to the clipboard (Propellant:
-        its own Copy as CSV). Returns the text copied; nothing while the
-        area is not shown (the window shows it)."""
-        if not self.isVisibleTo(self.window()):
-            return ""
-        page = self._current_csv_page()
-        if page is None:
-            if self.propellant_widget is not None and self.propellant_widget.copy_button.isEnabled():
-                self.propellant_widget.copy_button.click()
-                return QGuiApplication.clipboard().text()
-            show_toast(self.window(), "Compute the propellant budget first: nothing to copy yet.", kind="info")
-            return ""
-        text = page.csv_text()
-        if not text:
-            show_toast(self.window(), "Nothing to copy on this page yet.", kind="info")
-            return ""
-        QGuiApplication.clipboard().setText(text)
-        show_toast(self.window(), f"Copied the {self.tabText(self.currentIndex()).lower()} budget as CSV.")
-        return text

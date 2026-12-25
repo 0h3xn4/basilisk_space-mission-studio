@@ -80,14 +80,14 @@ def test_the_areas_and_what_they_hold(window):
     screens. Home is the Templates; Scenario the scenario tree (U-01) with
     the scenario's own nodes, one per spacecraft (one under it per tab of
     its editor) and ground station; Run the analyses and the log; Results
-    the run's plots, 3D view, dashboard, output and Compare; Budgets the
-    equipment list and the power, mass and propellant budgets (Q3); Timeline
+    the run's plots, 3D view, dashboard, output and Compare (no Budgets
+    area: its pages are in the subject areas, slice X-1); Timeline
     the events; Exports the exports; Thermal and Software their workspaces (thermal review R2, FSW review SW-10);
     Model the 3D model editor's pages (workspaces review M-2); Comms its workspace (C-1).
     Help opens the manual; Explain is the
     Scenario tree's first node, Overview (M4b)."""
     assert [area.label for area in window.shell.page_areas()] == [
-        "Home", "Scenario", "Run", "Results", "Budgets", "Model", "Orbit", "Attitude", "Power", "Comms", "Thermal",
+        "Home", "Scenario", "Run", "Results", "Model", "Orbit", "Attitude", "Power", "Comms", "Thermal",
         "Software", "Timeline", "Exports", "Settings"]
     assert window.shell.page("comms").content is window.comms_workspace
     assert window.shell.areas["help"].page is None and window.shell.areas["help"].action is window.manual_action
@@ -101,7 +101,8 @@ def test_the_areas_and_what_they_hold(window):
         "Ground stations > berlin-gs", "Links", "Mission sequence", "Monte Carlo", "Assumptions"]  # Assumptions: Phase 3d
     assert window.shell.page("scenario").header.isAncestorOf(window.scenario_editor.mode_toggle)  # Form · JSON
     # History: M5a; Run: M5b; Thermal: SRS-F-29; Plan: SRS-F-30
-    # Budget moved to the Budgets area as Propellant (owner decision Q3, 2026-11-17); Pipeline: TR-R2-13
+    # Budget moved to the Budgets area as Propellant (owner decision Q3, 2026-11-17), then to Orbit (O-2);
+    # Pipeline: TR-R2-13
     # Design Checks moved to the Spacecraft model area (workspaces review 2026-12, slice M-1);
     # End of Life to Orbit › Lifetime and disposal (slice O-2, decision ORB-6)
     assert _tab_texts(window.run_views) == ["Run", "Thermal", "Plan", "Pipeline", "History", "Log"]

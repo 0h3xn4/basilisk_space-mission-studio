@@ -30,6 +30,7 @@ Each rule is a named parameter.
 | A Monte Carlo batch's offsets, the statistic of its spread, the bound on the probability of not meeting a requirement, its outcome statistics and its sensitivity | [Monte Carlo statistics](monte-carlo-statistics.md) | `monte_carlo.*` |
 | Analyses built on the 3D model: fields of view, thrusters, mass budget, launcher, disturbance torques, blinding, shading, exposure, brightness | [Analyses built on the 3D model](model-analyses.md) | `analyses.*` |
 | The pointing jitter of the reaction wheels' imbalance: the model, the rigid-hub swing, the check run | [Wheel imbalance jitter](wheel-jitter.md) | none (the wheels' `U_s`, `U_d` and speeds) |
+| The flux of the trapped protons and electrons along a run: the AP8 and AE8 maps, the magnetic coordinates, the choices | [Trapped radiation belts](trapped-radiation.md) | none (the choices of the page) |
 | The preliminary re-entry casualty estimate: break-up, demise, casualty area, risk | [Preliminary re-entry casualty estimate](reentry.md) | `reentry.*` |
 | The thermal model: nodes, conductors, heat pipes, heaters, the environment on every face, cases, the solver | [Thermal model](thermal.md) | none (the scenario's `thermal` section) |
 | Operations planning: geometry, opportunities, slews, resources, the scheduler and its score, flying and verifying a plan, the plan file, activity timeline and command schedule | [Operations planning](operations.md) | `results.pointing_converged_deg` (and the scenario's `operations` section) |
@@ -61,11 +62,11 @@ run.
 
 | Where | What to do |
 |---|---|
-| **Budgets › Propellant** | Click **Show calculation** |
-| **Run › End of Life** | Click **Show calculation** |
+| **Orbit › Delta-V and propellant** | Click **Show calculation** |
+| **Orbit › Lifetime and disposal** | Click **Show calculation** |
 | **Results › Dashboard** | Click **Show calculation** (the link, the **Power** card) |
 | **Timeline** | Select an event and click **Show calculation** |
-| **Budgets › Power, Mass, Pointing** | Right-click a figure and click **How was this computed?**, or press `Ctrl+Shift+I` |
+| **Power › Power budget**, **Spacecraft model › Mass budget**, **Attitude › Pointing budget** | Right-click a figure and click **How was this computed?**, or press `Ctrl+Shift+I` |
 | **Run › Thermal** | Right-click a cell of a table and click **How was this computed?**, or press `Ctrl+Shift+I` |
 | **Results › Overview** | Click a card |
 
