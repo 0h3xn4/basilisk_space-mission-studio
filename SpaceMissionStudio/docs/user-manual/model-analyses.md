@@ -112,7 +112,7 @@ spacemissionstudio model-analyses my_mission.json --out analyses.json --tables a
 ## Re-entry casualty (preliminary)
 
 1. Give the parts of the 3D model their materials.
-2. Click **Run** on the navigation rail, then the tab **End of Life**.
+2. Click **Orbit** on the navigation rail, then **Lifetime and disposal**.
 3. In the group **Re-entry casualty (preliminary)**, tick
    **Population density** and type a value, if you want the risk.
 4. Click **Estimate**.
