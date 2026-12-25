@@ -52,6 +52,11 @@ ATTITUDE_FSW_RATE_HZ = (0.1, 1000.0)  # [Hz] the flight software's step rate
 MAGNETORQUER = "magnetorquer"
 RODS_DEVICE = "torque_rods"
 RODS_MAX = 3  # [-] fil.interfaces.magnetorquer.RODS_MAX
+#: The thruster valve interface (slice FIL-31): one firmware drives all the
+#: spacecraft's thrusters' valves, as the one device of this name.
+THRUSTER_VALVE = "thruster_valve"
+THRUSTERS_DEVICE = "thrusters"
+THRUSTERS_MAX = 8  # [-] fil.interfaces.thruster_valve.THRUSTERS_MAX
 #: The source's C standards and warning profiles (decision FS-10).
 C_STANDARDS = c_flags.STANDARDS
 WARNING_PROFILES = c_flags.PROFILES
@@ -60,8 +65,10 @@ SEGMENT_KINDS = ("hold", "step", "ramp", "sine")
 #: A profile value or a criterion's limit given as a fraction of the
 #: wheel's own limit or the drive's current limit (design section 8.7:
 #: "a command 10 % over Omega_max"); "" is absolute. ``dipole_max`` is
-#: the torque rod's largest dipole (the magnetorquer, slice FIL-30).
-SCALES = ("", "torque_max", "speed_max", "current_max", "dipole_max")
+#: the torque rod's largest dipole (the magnetorquer, slice FIL-30);
+#: ``thrust_max`` a thruster's full thrust and ``period`` the device period
+#: (the thruster valves, slice FIL-31).
+SCALES = ("", "torque_max", "speed_max", "current_max", "dipole_max", "thrust_max", "period")
 COMPARATORS = ("<=", "<", ">=", ">")
 #: The metric library of design section 9.2 (fil.metrics, slice FIL-16),
 #: with three that the standard cases need (decision FS-9): ``change``
@@ -94,17 +101,22 @@ MAX_FAULT_DELAY_STEPS = 1000  # [-]
 #: start), a bias on the current sensor, more friction on the wheel, a
 #: seized wheel, and one bit of an input flipped for one step. The rods
 #: (slice FIL-30) add the magnetometer off (it reads 0) or stuck, and an
-#: open coil (no current, no dipole).
+#: open coil (no current, no dipole). The thrusters (slice FIL-31) add a
+#: valve stuck shut or stuck open.
 BENCH_FAULT_KINDS = ("encoder_off", "encoder_stuck", "current_bias", "friction", "seized", "bit_flip",
-                     "magnetometer_off", "magnetometer_stuck", "coil_open")
+                     "magnetometer_off", "magnetometer_stuck", "coil_open", "valve_stuck_closed", "valve_stuck_open")
 WHEEL_FAULT_KINDS = BENCH_FAULT_KINDS[:6]
 ROD_FAULT_KINDS = ("current_bias", "bit_flip", "magnetometer_off", "magnetometer_stuck", "coil_open")
+THRUSTER_FAULT_KINDS = ("bit_flip", "valve_stuck_closed", "valve_stuck_open")
+#: The faults whose ``unit`` names one rod or one thruster (None: each).
+UNIT_FAULT_KINDS = ("current_bias", "coil_open", "valve_stuck_closed", "valve_stuck_open")
 #: The inputs a bit flip can hit: each but the time and the reserved word,
-#: of the wheel and of the rods.
+#: of the wheel, of the rods and of the thrusters.
 BIT_FLIP_INPUTS = ("cmd_mode", "cmd_seq", "cmd_torque_Nm", "cmd_speed_rad_s", "speed_meas_rad_s", "encoder_count",
                    "current_meas_A", "bus_voltage_V", "temperature_degC",
                    *(f"{name}[{i}]" for name in ("dipole_cmd_Am2", "field_meas_T", "coil_current_meas_A")
-                     for i in range(3)))
+                     for i in range(3)),
+                   *(f"{name}[{i}]" for name in ("on_time_cmd_s", "valve_state") for i in range(THRUSTERS_MAX)))
 DISPERSION_KINDS = ("normal", "uniform")
 #: Plant values a bench case can spread, beyond the motor drive's own
 #: parameters (design section 9.6).
@@ -174,6 +186,10 @@ INTERFACE_FACTS = {
         inputs=("time_ns", "cmd_seq", "dipole_cmd_Am2[0]", "dipole_cmd_Am2[1]", "dipole_cmd_Am2[2]",
                 "field_meas_T[0]", "field_meas_T[1]", "field_meas_T[2]", "bus_voltage_V", "coil_current_meas_A[0]",
                 "coil_current_meas_A[1]", "coil_current_meas_A[2]", "temperature_degC")),
+    "thruster_valve.v1": InterfaceFacts(
+        min_rate_hz=1.0, max_rate_hz=1000.0, default_rate_hz=10.0,
+        inputs=("time_ns", "cmd_seq", *(f"on_time_cmd_s[{i}]" for i in range(THRUSTERS_MAX)),
+                *(f"valve_state[{i}]" for i in range(THRUSTERS_MAX)), "bus_voltage_V")),
     "reaction_wheel.v1": InterfaceFacts(
         min_rate_hz=10.0, max_rate_hz=10000.0, default_rate_hz=100.0,
         inputs=("time_ns", "cmd_mode", "cmd_seq", "cmd_torque_Nm", "cmd_speed_rad_s", "speed_meas_rad_s",
@@ -279,6 +295,66 @@ class CoilParameters:
         default temperature): R_20 (1 + alpha (T - 20 degC))."""
         t = self.temperature_degC if temperature_degC is None else float(temperature_degC)
         return self.coil_resistance_ohm * max(1.0 + self.resistance_tempco_per_K * (t - 20.0), 1e-3)
+
+
+@dataclass(frozen=True)
+class ValveParameters:
+    """The thrusters' valve and driver values of the thruster plant
+    (slice FIL-31, ``fil.plants.valve``), with their defaults: a small
+    thruster's solenoid valve on a 28 V bus. Every thruster has the same
+    valve; each thruster's thrust, place and direction are the
+    scenario's. ``tick_s`` is the valve driver's timer tick and the
+    bench's dynamics step: the device period must be a whole number of
+    ticks."""
+
+    open_delay_s: float = 0.005  # [s] from the driver's open edge to the valve open
+    close_delay_s: float = 0.002  # [s] from the driver's close edge to the valve shut
+    on_ramp_s: float = 0.002  # [s] the thrust's rise once open (Basilisk's on ramp)
+    off_ramp_s: float = 0.003  # [s] the thrust's fall once shut (Basilisk's off ramp)
+    min_on_time_s: float = 0.010  # [s] the shortest on-time the valve's maker allows
+    pull_in_voltage_V: float = 20.0  # [V] below it a valve does not open
+    bus_voltage_V: float = 28.0  # [V]
+    tick_s: float = 0.0005  # [s]
+
+    def check(self) -> list[str]:
+        """The values that cannot run, in words; empty when all can."""
+        delays = ("open_delay_s", "close_delay_s", "on_ramp_s", "off_ramp_s", "min_on_time_s")
+        problems = [f"{name} must be 0 to 1 s" for name in delays if not 0.0 <= getattr(self, name) <= 1.0]
+        problems += [f"{name} must be 0 or more" for name in ("pull_in_voltage_V", "bus_voltage_V")
+                     if not getattr(self, name) >= 0.0]
+        if not 1e-6 <= self.tick_s <= 0.01:
+            problems.append("tick_s must be 1 us to 10 ms")
+        return problems
+
+    def ticks_per_step(self, rate_hz: float) -> int | None:
+        """The ticks in one device period at ``rate_hz``; None when the
+        period is not a whole number of ticks (to the nanosecond)."""
+        period_ns, tick_ns = round(1e9 / rate_hz), round(self.tick_s * 1e9)
+        if tick_ns <= 0 or period_ns % tick_ns:
+            return None
+        return period_ns // tick_ns
+
+
+@dataclass(frozen=True)
+class DeviceGroup:
+    """A device interface whose one firmware drives a group of the
+    spacecraft's actuators as one device: the magnetorquer (slice FIL-30)
+    and the thruster valves (slice FIL-31)."""
+
+    device: str  # the one device's name
+    actuator: str  # the actuators' kind in the scenario
+    unit: str  # one of them in words
+    maximum: int  # [-] the interface's array size
+    plant: type  # the plant's parameters
+    fault_kinds: tuple[str, ...]
+
+
+DEVICE_GROUPS = {
+    MAGNETORQUER: DeviceGroup(RODS_DEVICE, "magnetic_torque_rod", "torque rod", RODS_MAX, CoilParameters,
+                              ROD_FAULT_KINDS),
+    THRUSTER_VALVE: DeviceGroup(THRUSTERS_DEVICE, "thruster", "thruster", THRUSTERS_MAX, ValveParameters,
+                                THRUSTER_FAULT_KINDS),
+}
 
 
 @dataclass
@@ -510,7 +586,7 @@ class BenchFault:
     value: float = 0.0  # [A] or [N*m]
     signal: str = ""  # bit_flip: one of BIT_FLIP_INPUTS
     bit: int = 0  # bit_flip: 0 to 31 of the input's 32-bit word
-    rod: int | None = None  # the rods' current_bias and coil_open: the rod, from 0; None: every rod
+    unit: int | None = None  # UNIT_FAULT_KINDS of the rods or thrusters: the one, from 0; None: each
 
     def validate(self, where: str, duration_s: float) -> None:
         _require(self.kind in BENCH_FAULT_KINDS,
@@ -529,10 +605,11 @@ class BenchFault:
             _require(self.end_s is None, f"{where}: a bit flip lasts one step: no end_s")
         else:
             _require(self.signal == "" and self.bit == 0, f"{where}: signal and bit are for a bit_flip only")
-        _require(self.rod is None or (isinstance(self.rod, int) and not isinstance(self.rod, bool)
-                                      and 0 <= self.rod < RODS_MAX), f"{where}: rod must be 0 to {RODS_MAX - 1}")
-        _require(self.rod is None or self.kind in ("current_bias", "coil_open"),
-                 f"{where}: rod is for the rods' current_bias and coil_open only")
+        largest = max(group.maximum for group in DEVICE_GROUPS.values())
+        _require(self.unit is None or (isinstance(self.unit, int) and not isinstance(self.unit, bool)
+                                       and 0 <= self.unit < largest), f"{where}: unit must be 0 to {largest - 1}")
+        _require(self.unit is None or self.kind in UNIT_FAULT_KINDS,
+                 f"{where}: unit is for {', '.join(UNIT_FAULT_KINDS)} only")
 
     def active(self, t: float) -> bool:
         """The fault acts at ``t`` [s]."""
@@ -587,28 +664,32 @@ class FirmwareProject:
         facts = self.interface_facts()
         return facts.default_rate_hz if facts is not None else 10.0
 
-    def is_rods(self) -> bool:
-        """The magnetorquer: one firmware for all the torque rods (slice FIL-30)."""
-        return self.interface.kind == MAGNETORQUER
+    def group(self) -> DeviceGroup | None:
+        """The :class:`DeviceGroup` whose actuators the firmware drives as
+        one device (the rods, the thrusters); None for a wheel's or the
+        attitude flight software."""
+        return DEVICE_GROUPS.get(self.interface.kind)
 
     def plant_type(self) -> type:
-        """:class:`CoilParameters` for the rods, :class:`DriveParameters` for a wheel."""
-        return CoilParameters if self.is_rods() else DriveParameters
+        """The group's plant parameters, :class:`DriveParameters` for a wheel."""
+        group = self.group()
+        return group.plant if group is not None else DriveParameters
 
     def drive_parameters(self):
         """The motor drive's parameters: the defaults with ``plant`` on top."""
         return DriveParameters(**self.plant)
 
     def plant_parameters(self):
-        """The plant's parameters, the wheel's drive or the rods' coil:
-        the defaults with ``plant`` on top."""
+        """The plant's parameters, the wheel's drive, the rods' coil or the
+        thrusters' valve: the defaults with ``plant`` on top."""
         return self.plant_type()(**self.plant)
 
     def devices_on(self, spacecraft) -> list[str]:
         """The wheel names the project runs on (``devices``, or each), or
-        the rods' one device."""
-        if self.is_rods():
-            return [RODS_DEVICE]
+        the group's one device."""
+        group = self.group()
+        if group is not None:
+            return [group.device]
         wheels = [a.name for a in spacecraft.actuators if a.kind == "reaction_wheel"]
         return list(self.devices) if self.devices else wheels
 
@@ -636,8 +717,8 @@ class FirmwareProject:
             case.validate(f"{where}.cases[{k}]", inputs, parameters)
             _require(not self.is_attitude() or case.kind == "closed_loop",
                      f"{where}.cases[{k}]: the attitude flight software has closed-loop cases only")
-            _require(not self.is_rods() or case.kind == "bench",
-                     f"{where}.cases[{k}]: the magnetorquer firmware has bench cases only")
+            _require(self.group() is None or case.kind == "bench",
+                     f"{where}.cases[{k}]: the {self.interface.kind.replace('_', ' ')} firmware has bench cases only")
             self._check_faults(f"{where}.cases[{k}]", case, inputs, sc)
             ids.append(case.id)
         _require(len(ids) == len(set(ids)), f"{where}: a case id is used more than once")
@@ -661,11 +742,13 @@ class FirmwareProject:
         if self.is_attitude():
             _require(not self.devices, f"{where}: the attitude flight software runs on the spacecraft: no devices")
             return
-        if self.is_rods():
-            _require(not self.devices, f"{where}: the magnetorquer firmware drives all the torque rods: no devices")
-            rods = [a for a in sc.actuators if a.kind == "magnetic_torque_rod"]
-            _require(1 <= len(rods) <= RODS_MAX, f"{where}: the magnetorquer firmware drives 1 to {RODS_MAX} torque "
-                                                 f"rods; spacecraft {sc.name!r} has {len(rods)}")
+        group = self.group()
+        if group is not None:
+            firmware = f"the {self.interface.kind.replace('_', ' ')} firmware"
+            _require(not self.devices, f"{where}: {firmware} drives all the {group.unit}s: no devices")
+            count = sum(1 for a in sc.actuators if a.kind == group.actuator)
+            _require(1 <= count <= group.maximum, f"{where}: {firmware} drives 1 to {group.maximum} {group.unit}s; "
+                                                  f"spacecraft {sc.name!r} has {count}")
             return
         wheels = [a.name for a in sc.actuators if a.kind == "reaction_wheel"]
         _require(bool(wheels), f"{where}: spacecraft {sc.name!r} has no reaction wheel for the firmware")
@@ -675,17 +758,18 @@ class FirmwareProject:
 
     def _check_faults(self, where: str, case, inputs: set[str] | None, sc) -> None:
         """The case's faults suit the device: the kinds, the inputs a bit
-        flip hits and the rod a fault names."""
-        kinds = ROD_FAULT_KINDS if self.is_rods() else WHEEL_FAULT_KINDS
-        rods = sum(1 for a in sc.actuators if a.kind == "magnetic_torque_rod")
+        flip hits and the rod or thruster a fault names."""
+        group = self.group()
+        kinds = group.fault_kinds if group is not None else WHEEL_FAULT_KINDS
+        count = sum(1 for a in sc.actuators if group is not None and a.kind == group.actuator)
         for n, fault in enumerate(case.faults):
             here = f"{where}.faults[{n}]"
             _require(fault.kind in kinds, f"{here}: kind {fault.kind!r} is not a fault of {self.interface.kind} "
                                           f"({', '.join(kinds)})")
             _require(fault.kind != "bit_flip" or inputs is None or fault.signal in inputs,
                      f"{here}: signal {fault.signal!r} is not an input of {self.interface.kind}")
-            _require(fault.rod is None or (self.is_rods() and fault.rod < rods),
-                     f"{here}: rod {fault.rod} is not a torque rod of {sc.name!r}")
+            _require(fault.unit is None or fault.unit < count,
+                     f"{here}: unit {fault.unit} is not a {group.unit if group else 'rod or thruster'} of {sc.name!r}")
 
     def _check_plant(self, where: str) -> set[str]:
         """The plant's values; the names a dispersion may spread."""
@@ -700,9 +784,14 @@ class FirmwareProject:
         for name, value in self.plant.items():
             _require(name in names, f"{where}: plant.{name} is not a plant parameter ({', '.join(sorted(names))})")
             _require(_number(value), f"{where}: plant.{name} must be a finite number")
-        problems = kind(**self.plant).check()
+        parameters = kind(**self.plant)
+        problems = parameters.check()
         _require(not problems, f"{where}: plant: {'; '.join(problems)}")
-        return names if self.is_rods() else names | set(EXTRA_DISPERSED)
+        if kind is ValveParameters:
+            _require(parameters.ticks_per_step(self.rate()) is not None,
+                     f"{where}: the device period (1 / {self.rate():g} Hz) must be a whole number of "
+                     f"plant.tick_s ({parameters.tick_s:g} s)")
+        return names if self.group() is not None else names | set(EXTRA_DISPERSED)
 
 
 @dataclass
@@ -920,11 +1009,11 @@ def _drop_defaults(item: dict, defaults: dict, keep: tuple[str, ...] = ()) -> di
 def compact(section: dict) -> dict:
     """The saved form of a section (``dataclasses.asdict``): values left at
     their defaults, plant values equal to the plant's defaults (the motor
-    drive's, or the rods' coil's), and an unset last build left out
+    drive's, the rods' coil's or the thrusters' valve's), and an unset last build left out
     (design section 13.2)."""
     from dataclasses import asdict
 
-    plant_defaults = {False: asdict(DriveParameters()), True: asdict(CoilParameters())}
+    plant_defaults = {kind: asdict(group.plant()) for kind, group in DEVICE_GROUPS.items()}
     source_defaults = asdict(_DEFAULT_SOURCE)
     case_defaults = asdict(_DEFAULT_CASE)
     segment_defaults = asdict(_DEFAULT_SEGMENT)
@@ -937,7 +1026,7 @@ def compact(section: dict) -> dict:
         if entry:
             source["entry"] = entry
         project["source"] = source
-        defaults = plant_defaults[project["interface"]["kind"] == MAGNETORQUER]
+        defaults = plant_defaults.get(project["interface"]["kind"]) or asdict(DriveParameters())
         project["plant"] = {k: v for k, v in project["plant"].items() if defaults.get(k) != v}
         cases = []
         for case in project["cases"]:
@@ -947,7 +1036,7 @@ def compact(section: dict) -> dict:
             case["dispersions"] = [_drop_defaults(d, {"std_deviation": None, "bounds": None})
                                    for d in case["dispersions"]]
             case["faults"] = [_drop_defaults(f, {"start_s": 0.0, "end_s": None, "value": 0.0, "signal": "", "bit": 0,
-                                                 "rod": None}) for f in case["faults"]]
+                                                 "unit": None}) for f in case["faults"]]
             cases.append(_drop_defaults(case, case_defaults, keep=("id", "kind", "duration_s", "criteria")))
         project["cases"] = cases
         project = _drop_defaults(project, {"devices": [], "rate_hz": None, "plant": {}, "cases": [],

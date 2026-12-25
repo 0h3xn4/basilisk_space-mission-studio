@@ -368,7 +368,7 @@ def test_the_rods_faults_change_what_the_firmware_reads_and_not_the_truth(progra
     from spacemissionstudio.fil.mtb_bench import MtbBenchSetup, run_mtb_bench
     from spacemissionstudio.schema.firmware import BenchFault
 
-    faults = (BenchFault("magnetometer_stuck", start_s=0.5, end_s=1.0), BenchFault("current_bias", value=0.01, rod=2),
+    faults = (BenchFault("magnetometer_stuck", start_s=0.5, end_s=1.0), BenchFault("current_bias", value=0.01, unit=2),
               BenchFault("bit_flip", start_s=0.2, signal="dipole_cmd_Am2[1]", bit=31))
 
     def commands(t):
@@ -384,7 +384,7 @@ def test_the_rods_faults_change_what_the_firmware_reads_and_not_the_truth(progra
     assert np.all(s["coil_current_meas_A[2]"] >= 0.0095) and np.all(np.abs(s["coil_current_meas_A[0]"]) < 0.001)
     flipped = np.flatnonzero(s["dipole_cmd_Am2[1]"] < 0.0)
     assert s["time_s"][flipped].tolist() == pytest.approx([0.2])  # the sign bit, for one step
-    assert [row["steps_applied"] for row in result.faults] == [25, 51, 1] and result.faults[1]["rod"] == 2
+    assert [row["steps_applied"] for row in result.faults] == [25, 51, 1] and result.faults[1]["unit"] == 2
 
 
 def test_an_open_coil_is_found_by_the_reference_and_missed_by_the_naive_driver(programs, tmp_path):
@@ -420,17 +420,18 @@ def test_a_dispersed_rods_case_runs_its_monte_carlo(programs, tmp_path):
 
 def test_the_rods_faults_are_checked_against_the_device():
     """A wheel's fault on the rods, a rods' fault on a wheel, a rod the
-    spacecraft lacks and a bit flip of the wheel's input are refused."""
+    spacecraft lacks, a unit past every array and a bit flip of the wheel's input are refused."""
     from spacemissionstudio.schema.base import ScenarioValidationError
 
     def case(fault: dict) -> list:
         return [{"id": "F", "kind": "bench", "duration_s": 1.0, "faults": [fault], "criteria": [
             {"metric": "max", "signal": "status_flags", "comparator": "<=", "limit": 0.0}]}]
 
-    assert _check(_rods_data(cases=case({"kind": "coil_open", "rod": 2}))).firmware.projects[0].cases[0].faults[0].rod == 2
+    assert _check(_rods_data(cases=case({"kind": "coil_open", "unit": 2}))).firmware.projects[0].cases[0].faults[0].unit == 2
     for fault, reason in (({"kind": "encoder_off"}, "is not a fault of magnetorquer"),
                           ({"kind": "bit_flip", "signal": "cmd_torque_Nm", "bit": 3}, "is not an input of magnetorquer"),
-                          ({"kind": "coil_open", "rod": 3}, "rod must be 0 to 2"),
-                          ({"kind": "seized", "rod": 0}, "rod is for the rods' current_bias and coil_open only")):
+                          ({"kind": "coil_open", "unit": 3}, "unit 3 is not a torque rod of"),
+                          ({"kind": "coil_open", "unit": 8}, "unit must be 0 to 7"),
+                          ({"kind": "seized", "unit": 0}, "unit is for current_bias, coil_open")):
         with pytest.raises(ScenarioValidationError, match=re.escape(reason)):
             _check(_rods_data(cases=case(fault)))

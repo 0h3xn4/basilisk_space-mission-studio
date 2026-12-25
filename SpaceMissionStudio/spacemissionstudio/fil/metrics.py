@@ -55,7 +55,10 @@ COMMAND_OF = {"motor_torque_Nm": "cmd_torque_Nm", "wheel_speed_rad_s": "cmd_spee
               # The magnetorquer's rods (slice FIL-30): each rod's dipole and coil current.
               **{f"dipole_Am2[{i}]": f"dipole_cmd_Am2[{i}]" for i in range(3)},
               **{f"coil_current_A[{i}]": f"current_cmd_A[{i}]" for i in range(3)},
-              **{f"coil_current_mean_A[{i}]": f"current_cmd_A[{i}]" for i in range(3)}}
+              **{f"coil_current_mean_A[{i}]": f"current_cmd_A[{i}]" for i in range(3)},
+              # The thrusters (slice FIL-31): each one's impulse in a step and in all.
+              **{f"impulse_Ns[{i}]": f"impulse_cmd_Ns[{i}]" for i in range(8)},
+              **{f"impulse_total_Ns[{i}]": f"impulse_cmd_total_Ns[{i}]" for i in range(8)}}
 #: Metrics that read a fixed series, whatever the criterion's signal.
 FIXED_SIGNAL = {"step_time_p99": "step_time_us", "dropped_steps": "dropped", "unwritten_steps": "unwritten",
                 "target_step_time_p99": "step_time_us", "budget_overruns": "step_time_us"}

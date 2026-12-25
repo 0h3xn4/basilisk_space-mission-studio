@@ -132,6 +132,20 @@ def _rod_limit_steps(series: dict, count: int) -> dict:
     return out
 
 
+def _thruster_limit_steps(series: dict, count: int) -> dict:
+    """How many steps each thruster's valve was open the whole step, and
+    its valve's cycles (slice FIL-31)."""
+    t = np.asarray(series.get("time_s", []), dtype=float)
+    period = float(t[1] - t[0]) if len(t) > 1 else math.inf
+    out = {}
+    for unit in range(count):
+        open_s = np.asarray(series.get(f"valve_open_s[{unit}]", []), dtype=float)
+        cycles = np.asarray(series.get(f"valve_cycles[{unit}]", []), dtype=float)
+        out[f"thruster {unit} open all step"] = int(np.count_nonzero(open_s >= 0.999 * period))
+        out[f"thruster {unit} valve cycles"] = int(cycles[-1]) if len(cycles) else 0
+    return out
+
+
 def _limit_steps(series: dict, wheel) -> dict:
     """How many steps each limit of the plant acted (design section 9.4)."""
     out = {}
@@ -164,8 +178,13 @@ def _case(result: CaseResult) -> dict:
                       "unwritten_steps": bench.unwritten_steps, "isolation": list(bench.measures),
                       "program_output": bench.program_output[-OUTPUT_TAIL:]})
         rods = getattr(bench, "rods", None)
+        thrusters = getattr(bench, "thrusters", None)
         if rods is not None:  # the magnetorquer's rods (slice FIL-30) in place of the wheel
             entry["rods"] = {"axes": [list(a) for a in rods.axes], "dipole_max_Am2": list(rods.dipole_max_Am2)}
+        elif thrusters is not None:  # the thrusters (slice FIL-31)
+            entry["thrusters"] = {"names": list(thrusters.names), "places_m": [list(p) for p in thrusters.places_m],
+                                  "directions": [list(d) for d in thrusters.directions],
+                                  "thrust_max_N": list(thrusters.thrust_max_N)}
         else:
             entry["wheel"] = {"inertia_kg_m2": bench.wheel.inertia_kg_m2,
                               "speed_max_rad_s": _number(bench.wheel.speed_max_rad_s),
@@ -175,7 +194,8 @@ def _case(result: CaseResult) -> dict:
         if _has_series(result):
             entry["series_file"] = f"cases/{case.id}.csv"
             entry["limits_applied"] = (_rod_limit_steps(bench.series, rods.count) if rods is not None
-                                       else _limit_steps(bench.series, bench.wheel))
+                                       else _thruster_limit_steps(bench.series, thrusters.count)
+                                       if thrusters is not None else _limit_steps(bench.series, bench.wheel))
     if getattr(result, "monte_carlo", None) is not None:
         entry["monte_carlo"] = _monte_carlo(result.monte_carlo)
     return entry
@@ -313,6 +333,12 @@ _ROD_PLOTS = (("Rod {i}: dipole command and dipole", "A*m^2", ("dipole_cmd_Am2[{
                ("dipole_max_Am2[{i}]",)),
               ("Rod {i}: coil current and its limit", "A", ("coil_current_A[{i}]",), ("current_max_A",)),
               ("Rod {i}: coil voltage and the bus", "V", ("coil_voltage_V[{i}]", "bus_voltage_V"), ()))
+#: The thrusters' plots (slice FIL-31), per thruster that was asked to fire or fired: ``{i}`` is the thruster.
+_THRUSTER_PLOTS = (("Thruster {i}: impulse asked and given", "N*s",
+                    ("impulse_cmd_total_Ns[{i}]", "impulse_total_Ns[{i}]"), ()),
+                   ("Thruster {i}: valve open time in each step", "s", ("valve_open_s[{i}]",), ()))
+_HUB_FORCE_PLOTS = (("Force on the hub, x and y", "N", ("force_N[0]", "force_N[1]"), ()),
+                    ("Force on the hub, z", "N", ("force_N[2]",), ()))
 _SPACECRAFT_PLOTS = (("Torque on the hub, x and y", "N*m", ("torque_Nm[0]", "torque_Nm[1]"), ()),
                      ("Torque on the hub, z", "N*m", ("torque_Nm[2]",), ()),
                      ("Status bits", "-", ("status_flags",), ()),
@@ -406,6 +432,8 @@ def plots(series: dict, case: dict, drive_current_max_A: float | None = None) ->
                        tuple(n.format(i=i) for n in limits))
                       for i in range(len(rods["dipole_max_Am2"])) for title, unit, names, limits in _ROD_PLOTS)
         specs += _SPACECRAFT_PLOTS
+    elif case.get("thrusters") is not None:
+        specs = _thruster_specs(series, len(case["thrusters"]["thrust_max_N"])) + _HUB_FORCE_PLOTS + _SPACECRAFT_PLOTS
     out = []
     for title, unit, names, limit_names in specs:
         lines = [(n, np.asarray(series[n], dtype=float)) for n in names if n in series]
@@ -414,6 +442,15 @@ def plots(series: dict, case: dict, drive_current_max_A: float | None = None) ->
         limits = [float(limit_values[n]) for n in limit_names if limit_values.get(n) is not None]
         out.append(_svg(title, unit, t, lines, limits))
     return out
+
+
+def _thruster_specs(series: dict, count: int) -> tuple:
+    """The per-thruster plots of the thrusters that were asked to fire or fired."""
+    used = [i for i in range(count)
+            if np.nanmax(np.abs(np.asarray(series.get(f"impulse_total_Ns[{i}]", [0.0]), dtype=float))) > 0.0
+            or np.nanmax(np.abs(np.asarray(series.get(f"impulse_cmd_total_Ns[{i}]", [0.0]), dtype=float))) > 0.0]
+    return tuple((title.format(i=i), unit, tuple(n.format(i=i) for n in names), limits)
+                 for i in used for title, unit, names, limits in _THRUSTER_PLOTS)
 
 
 def _cell(value) -> str:

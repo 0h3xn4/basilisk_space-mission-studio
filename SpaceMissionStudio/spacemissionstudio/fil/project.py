@@ -52,18 +52,19 @@ class ProjectError(ValueError):
 
 @dataclass(frozen=True)
 class Target:
-    """The project, its spacecraft and the wheel it runs on, or its
-    torque rods (the magnetorquer, slice FIL-30: ``wheel`` is None)."""
+    """The project, its spacecraft and the wheel it runs on, or the group
+    of actuators it drives as one device (the torque rods, slice FIL-30;
+    the thrusters, slice FIL-31: ``wheel`` is None)."""
 
     project: object  # schema.firmware.FirmwareProject
     spacecraft: object  # schema.scenario.SpacecraftConfig
-    wheel: object  # its ActuatorConfig of kind "reaction_wheel"; None for the rods
+    wheel: object  # its ActuatorConfig of kind "reaction_wheel"; None for a group
     wheel_index: int  # among the spacecraft's reaction wheels, from 0
-    rods: object = None  # fil.mtb_bench.Rods of the magnetorquer
+    units: object = None  # the group's actuators: fil.mtb_bench.Rods, fil.thr_bench.Thrusters
 
     @property
     def device(self) -> str:
-        return self.wheel.name if self.wheel is not None else firmware_schema.RODS_DEVICE
+        return self.wheel.name if self.wheel is not None else self.project.group().device
 
     @property
     def rate_ns(self) -> int:
@@ -92,8 +93,8 @@ def target(scenario, project, device: str | None = None) -> Target:
         raise ProjectError(f"project {project.id!r} is the attitude flight software: it runs in a SIL run, not "
                            "on the wheel bench (fil.attitude builds it)")
     spacecraft = next(sc for sc in scenario.spacecraft if sc.name == project.spacecraft)
-    if project.is_rods():
-        return _rods_target(project, spacecraft, device)
+    if project.group() is not None:
+        return _group_target(project, spacecraft, device)
     wheels = [a for a in spacecraft.actuators if a.kind == "reaction_wheel"]
     names = project.devices_on(spacecraft)
     name = device if device is not None else names[0]
@@ -103,17 +104,31 @@ def target(scenario, project, device: str | None = None) -> Target:
     return Target(project, spacecraft, wheels[index], index)
 
 
-def _rods_target(project, spacecraft, device: str | None) -> Target:
-    from .mtb_bench import rods_of
+def _group_bench(kind: str) -> tuple[Callable, Callable]:
+    """(the group's actuators from the scenario's, the case runner) of
+    the device group ``kind``."""
+    if kind == firmware_schema.MAGNETORQUER:
+        from .mtb_bench import rods_of
+        from .mtb_cases import run_mtb_case
 
-    if device not in (None, firmware_schema.RODS_DEVICE):
-        raise ProjectError(f"project {project.id!r} drives all the torque rods as one device, "
-                           f"{firmware_schema.RODS_DEVICE!r}, not {device!r}")
+        return rods_of, run_mtb_case
+    from .thr_bench import thrusters_of
+    from .thr_cases import run_thr_case
+
+    return thrusters_of, run_thr_case
+
+
+def _group_target(project, spacecraft, device: str | None) -> Target:
+    group = project.group()
+    if device not in (None, group.device):
+        raise ProjectError(f"project {project.id!r} drives all the {group.unit}s as one device, "
+                           f"{group.device!r}, not {device!r}")
+    units_of, _ = _group_bench(project.interface.kind)
     try:
-        rods = rods_of(spacecraft.actuators)
+        units = units_of(spacecraft.actuators)
     except ValueError as exc:
         raise ProjectError(f"project {project.id!r}: {exc}") from None
-    return Target(project, spacecraft, None, 0, rods)
+    return Target(project, spacecraft, None, 0, units)
 
 
 def selected_sources(folder: Path, source) -> list[str]:
@@ -265,11 +280,10 @@ def _run_one(case, where: Target, program: Path, interface, seed: int, run_dir: 
     from .closed_loop import Firmware
     from .monte_carlo import run_bench_case
 
-    if where.rods is not None:
-        from .mtb_cases import run_mtb_case
-
-        return run_mtb_case(case, program, interface, where.rods, where.device, where.rate_ns,
-                            where.project.plant_parameters(), seed=seed, run_dir=run_dir)
+    if where.units is not None:
+        _, run_case = _group_bench(where.project.interface.kind)
+        return run_case(case, program, interface, where.units, where.device, where.rate_ns,
+                        where.project.plant_parameters(), seed=seed, run_dir=run_dir)
     drive = where.project.drive_parameters()
     if case.kind != "closed_loop":
         return run_bench_case(case, program, interface, where.wheel, where.device, where.rate_ns, drive,

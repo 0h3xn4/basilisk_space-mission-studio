@@ -38,9 +38,9 @@
   "bit": "bit_flip: 0 to 31 of the input's 32-bit word",
   "end_s": "[s]",
   "kind": "one of BENCH_FAULT_KINDS",
-  "rod": "the rods' current_bias and coil_open: the rod, from 0; None: every rod",
   "signal": "bit_flip: one of BIT_FLIP_INPUTS",
   "start_s": "[s]",
+  "unit": "UNIT_FAULT_KINDS of the rods or thrusters: the one, from 0; None: each",
   "value": "[A] or [N*m]"
  },
  "BudgetBusConfig": {
@@ -141,6 +141,13 @@
   "field_of_view_deg": "[deg] full cone, for polygon coverage",
   "focal_length_mm": "[mm]",
   "pixel_pitch_um": "[um]"
+ },
+ "DeviceGroup": {
+  "actuator": "the actuators' kind in the scenario",
+  "device": "the one device's name",
+  "maximum": "[-] the interface's array size",
+  "plant": "the plant's parameters",
+  "unit": "one of them in words"
  },
  "DispersionConfig": {
   "angle_std_deg": "[deg] \"inertia_kg_m2\": 1-sigma rotation that mixes in off-diagonal terms",
@@ -869,6 +876,14 @@
   "source": "what computed or suggested it",
   "time_utc": "ISO 8601 UTC",
   "value": "the value computed or suggested, in the field's own unit"
+ },
+ "ValveParameters": {
+  "close_delay_s": "[s] from the driver's close edge to the valve shut",
+  "min_on_time_s": "[s] the shortest on-time the valve's maker allows",
+  "off_ramp_s": "[s] the thrust's fall once shut (Basilisk's off ramp)",
+  "on_ramp_s": "[s] the thrust's rise once open (Basilisk's on ramp)",
+  "open_delay_s": "[s] from the driver's open edge to the valve open",
+  "tick_s": "[s]"
  },
  "VerificationConfig": {
   "memory_fraction": "[-] of the capacity",

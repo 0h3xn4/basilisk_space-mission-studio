@@ -112,9 +112,49 @@ and bias rod 0's current sensor. The last flips a bit of a dipole
 command. Your
 code should flag the open coil (status bit 5) and keep each rod within
 its limits. A case of your own can use the rods' faults: `coil_open`
-and `current_bias` (with an optional `rod`), `magnetometer_off`,
+and `current_bias` (with an optional `unit`, the rod), `magnetometer_off`,
 `magnetometer_stuck` and `bit_flip`. The coil's values can be spread
 over many runs, as for the wheel.
+
+## The thrusters' interface
+
+A spacecraft with one to eight thrusters can test the code that drives
+their valves. One firmware drives all the valves; each per-thruster
+field is an array of eight, and `num_thrusters` says how many are
+fitted.
+
+| Inputs | Outputs |
+|---|---|
+| `time_ns`, `cmd_seq`, `on_time_cmd_s[8]` | `open_at_ns[8]`, `close_at_ns[8]` |
+| `valve_state[8]` (each valve's position switch), `bus_voltage_V` | `status_flags` |
+
+Each step, your code says when each valve's driver opens and closes,
+in nanoseconds from the step's start. A time at or past the step's end
+is no edge: `FIL_THR_NEVER` keeps the driver open into the next step.
+
+The valve opens 5 ms after its driver and shuts 2 ms after it.
+Basilisk's `thrusterDynamicEffector` then ramps the thrust: 2 ms up and
+3 ms down, by default. A driver opened for only the on-time thus gives
+about 5 % too little impulse on a 50 ms pulse. A pulse shorter than the open
+delay never opens the valve. Below 20 V on the bus, no valve opens.
+
+Set the valve in the project's `plant`: `open_delay_s`, `close_delay_s`,
+`on_ramp_s`, `off_ramp_s`, `min_on_time_s`, `pull_in_voltage_V`,
+`bus_voltage_V` and `tick_s`. The tick is the valve timer's step, 0.5 ms
+by default. The device period must be a whole number of ticks.
+
+The standard cases are THR-01 to THR-08. They check a pulse train's
+impulse and on-times under the minimum. They also check on-times longer
+than the period, steady firing, two thrusters at once, a lost command,
+a bus drop and the step time. An impulse is judged against the impulse
+the commands asked. An on-time with the scale `period` is a fraction of
+the device period.
+
+The fault cases THR-09 to THR-11 stick one valve shut or open and flip
+a bit of an on-time. Your code should flag a stuck valve (status bit 3)
+from its position switch. A case of your own can use the thrusters'
+faults: `valve_stuck_closed` and `valve_stuck_open` (with an optional
+`unit`, the thruster), and `bit_flip`.
 
 ## The cases
 

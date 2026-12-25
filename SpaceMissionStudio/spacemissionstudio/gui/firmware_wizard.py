@@ -19,8 +19,9 @@ the four steps of design section 5.2, in one modal dialog (a multi-step
 wizard is the one place for a modal dialog).
 
 1. **What to test**: the attitude flight software of a spacecraft, the
-   reaction wheel interface for its wheels, or the magnetorquer interface
-   for its torque rods (:func:`..fil.starter.choices`).
+   reaction wheel interface for its wheels, the magnetorquer interface for
+   its torque rods, or the thruster valve interface for its thrusters
+   (:func:`..fil.starter.choices`).
 2. **Your code**: the folder, the ``.c`` and ``.h`` files in it, and
    **Create Starter Files** (never over a file that is there).
 3. **Entry functions and flags**: the names the glue calls, include
@@ -147,7 +148,8 @@ class FirmwareWizard(QDialog):
         self.choice_list.currentRowChanged.connect(lambda _row: self._update())
         column.addWidget(self.choice_list, 1)
         self.choice_empty = set_role(QLabel("This scenario has nothing to test yet. Give a spacecraft a reaction "
-                                            "wheel, torque rods, or flight software that the export can write."),
+                                            "wheel, torque rods, thrusters, or flight software that the export "
+                                            "can write."),
                                      tone="secondary")
         self.choice_empty.setWordWrap(True)
         self.choice_empty.setVisible(not self.choices)

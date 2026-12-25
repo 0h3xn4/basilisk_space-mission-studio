@@ -39,11 +39,16 @@ The motor drive and the recorded motor torque are the drive's own: a
 fault acts on the sensors and on the wheel.
 
 The rods' bench (slice FIL-30) has :class:`RodFaults`: ``current_bias``
-on one rod's measured current (``rod``) or on each, ``magnetometer_off``
+on one rod's measured current (``unit``) or on each, ``magnetometer_off``
 (the field reads 0) and ``magnetometer_stuck`` (it keeps its value at the
 start), ``coil_open`` (the rod's coil carries no current and makes no
 dipole) and ``bit_flip`` of one input, an array's element as
 ``name[i]``. ``MtbEffector`` always gets the true field.
+
+The thrusters' bench (slice FIL-31) has :class:`ValveFaults`:
+``valve_stuck_closed`` and ``valve_stuck_open`` on one thruster's valve
+(``unit``) or on each, and ``bit_flip`` of one input. A stuck valve's
+position switch tells the truth: the firmware can see the fault.
 """
 from __future__ import annotations
 
@@ -51,7 +56,7 @@ import math
 import struct
 from collections.abc import Callable, Sequence
 
-_INTEGER_INPUTS = ("cmd_mode", "cmd_seq", "encoder_count")
+_INTEGER_INPUTS = ("cmd_mode", "cmd_seq", "encoder_count", "valve_state")
 
 
 def flip_bit(name: str, value, bit: int):
@@ -151,7 +156,7 @@ class RodFaults:
         self.steps_active = [0] * len(self.faults)
 
     def _rods_of(self, fault) -> range | tuple[int, ...]:
-        return range(self.rods) if fault.rod is None else (fault.rod,)
+        return range(self.rods) if fault.unit is None else (fault.unit,)
 
     def inputs(self, t: float, values: dict, period_s: float) -> dict:
         """The inputs of the step at ``t`` [s] with the faults that act; the
@@ -189,7 +194,45 @@ class RodFaults:
     def rows(self) -> list[dict]:
         """Each fault and the steps it acted, for the report."""
         return [{"kind": f.kind, "start_s": f.start_s, "end_s": f.end_s, "value": f.value, "signal": f.signal,
-                 "bit": f.bit, "rod": f.rod, "steps_applied": n}
+                 "bit": f.bit, "unit": f.unit, "steps_applied": n}
+                for f, n in zip(self.faults, self.steps_active, strict=True)]
+
+
+class ValveFaults:
+    """The faults of one case on the thrusters' bench (slice FIL-31):
+    :meth:`inputs` changes the firmware's inputs of a step, :meth:`stuck`
+    names the valves stuck shut or open."""
+
+    def __init__(self, faults: Sequence, thrusters: int):
+        self.faults = list(faults)
+        self.thrusters = thrusters
+        self.steps_active = [0] * len(self.faults)
+
+    def inputs(self, t: float, values: dict, period_s: float) -> dict:
+        """The inputs of the step at ``t`` [s] with the bit flips that act;
+        the arrays are copies, ``values`` stays as it is."""
+        out = {k: list(v) if isinstance(v, list) else v for k, v in values.items()}
+        for index, fault in enumerate(self.faults):
+            if fault.kind == "bit_flip" and fault.start_s <= t < fault.start_s + period_s:
+                _flip(out, fault.signal, fault.bit)
+                self.steps_active[index] += 1
+        return out
+
+    def stuck(self, t: float) -> dict[int, str]:
+        """{thruster: "closed" or "open"} of the valves stuck in the step
+        at ``t`` [s]; a later fault wins."""
+        found: dict[int, str] = {}
+        for index, fault in enumerate(self.faults):
+            if fault.kind in ("valve_stuck_closed", "valve_stuck_open") and fault.active(t):
+                self.steps_active[index] += 1
+                units = range(self.thrusters) if fault.unit is None else (fault.unit,)
+                found.update(dict.fromkeys(units, fault.kind.rsplit("_", 1)[1]))
+        return found
+
+    def rows(self) -> list[dict]:
+        """Each fault and the steps it acted, for the report."""
+        return [{"kind": f.kind, "start_s": f.start_s, "end_s": f.end_s, "value": f.value, "signal": f.signal,
+                 "bit": f.bit, "unit": f.unit, "steps_applied": n}
                 for f, n in zip(self.faults, self.steps_active, strict=True)]
 
 

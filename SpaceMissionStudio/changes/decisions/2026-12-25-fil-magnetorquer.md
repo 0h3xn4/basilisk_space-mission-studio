@@ -43,7 +43,7 @@
   and timeout cases. **Why:** the design's "done when the cases run with
   a reference firmware".
 - **MT-8 The rods have faults of their own.** They are `coil_open`, a
-  `current_bias` on one rod (`rod`) or on each, `magnetometer_off`,
+  `current_bias` on one rod (`unit`) or on each, `magnetometer_off`,
   `magnetometer_stuck` and `bit_flip` of one input element. The
   firmware reads the faulted inputs, while the coils and `MtbEffector`
   get the truth. A project refuses a fault of the other device. **Why:**
