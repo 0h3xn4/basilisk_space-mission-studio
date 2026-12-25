@@ -695,4 +695,3 @@ def compact_into(data: dict) -> None:
 def section_from_dict(data, record, records, fields_of):
     """The ``firmware`` section of a scenario file, or None without one."""
     return None if data is None else from_dict(data, "firmware", record, records, fields_of)
-
