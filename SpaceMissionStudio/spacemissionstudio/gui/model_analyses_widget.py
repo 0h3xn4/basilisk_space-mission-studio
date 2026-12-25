@@ -190,7 +190,7 @@ class ModelAnalysesWidget(QWidget):
         sc = next((s for s in self._scenario.spacecraft if s.name == name), None) if self._scenario else None
         self.report = run_analyses.report(self._result, self._scenario, sc, self._base_dir) if sc and self._result else None
         self.save_button.setEnabled(self.report is not None)
-        self.copy_script_button.setEnabled(self.report is not None)
+        copy_as_script.turn(self.copy_script_button, self.report is not None)
         if self.report is None:
             self.summary_label.setText("Run a scenario whose spacecraft set model analyses to see them here.")
             for group in self.groups.values():

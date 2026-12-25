@@ -465,7 +465,7 @@ class BudgetWidget(QWidget):
         a trade the sweep and the budget too."""
         mode, key, scenario = self._pending_stamp
         self._script_inputs = self._pending_script
-        self.copy_script_button.setEnabled(_result is not None)
+        copy_as_script.turn(self.copy_script_button, _result is not None)
         # The Overview's delta-V: the budget of Compute budget only (a sweep or a trade fills the table with others).
         self._nominal = (self._started_for, float(_result.total_delta_v_m_s)) \
             if mode == "budget" and _result is not None else None

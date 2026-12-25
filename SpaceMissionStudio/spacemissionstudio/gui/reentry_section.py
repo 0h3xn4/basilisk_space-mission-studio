@@ -246,7 +246,7 @@ class ReentrySection(QGroupBox):
         set_role(self.result_label, role="strong", tone=self._verdict[1])
         self.notes_label.set_notes(estimate.notes)
         set_off_reason(self.save_button, True, "")
-        self.copy_script_button.setEnabled(True)
+        copy_as_script.turn(self.copy_script_button, True)
         self._apply_staleness()  # the scenario may have changed while it computed
 
     # -- How was this computed? (TR-R1b-09) --

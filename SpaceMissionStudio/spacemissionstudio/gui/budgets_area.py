@@ -1364,7 +1364,7 @@ class PowerPage(QWidget):
                                                          "Spacecraft model › Equipment list.")
         else:
             self.budget = power_budget(sc)
-        self.copy_script_button.setEnabled(self.budget is not None and scenario is not None)
+        copy_as_script.turn(self.copy_script_button, self.budget is not None and scenario is not None)
         if self.budget is None:
             self.stack.setCurrentWidget(self.empty_state)
             return
@@ -1545,7 +1545,7 @@ class MassPage(QWidget):
             self.empty_state.set_text("No spacecraft", "The scenario has no spacecraft.")
         else:
             self.budget = mass_budget(sc)
-        self.copy_script_button.setEnabled(self.budget is not None and scenario is not None)
+        copy_as_script.turn(self.copy_script_button, self.budget is not None and scenario is not None)
         if self.budget is None:
             self.stack.setCurrentWidget(self.empty_state)
             return
@@ -1908,7 +1908,7 @@ class PointingPage(QWidget):
         from ..engine.pointing_budget import pointing_budget
 
         self.budget = None
-        self.copy_script_button.setEnabled(False)
+        copy_as_script.turn(self.copy_script_button, False)
         if self.pointing is None:
             return
         if self._invalid:
@@ -1927,7 +1927,7 @@ class PointingPage(QWidget):
         holder.budgets = self.section
         self.budget = budget = pointing_budget(holder)
         self._computed_holder = holder
-        self.copy_script_button.setEnabled(self._scenario is not None)
+        copy_as_script.turn(self.copy_script_button, self._scenario is not None)
         self.title_label.setText(f"Pointing budget of {self.spacecraft_name}")
         statuses = [result.status for result in budget.results]
         if "not met" in statuses:

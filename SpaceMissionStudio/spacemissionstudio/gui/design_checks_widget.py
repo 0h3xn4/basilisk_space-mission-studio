@@ -368,7 +368,7 @@ class DesignChecksWidget(QWidget):
         self.notes_label.set_notes(notes + [STIFFNESS_NOTE])
         self.status_label.setText(f"{report.spacecraft}: checked with {report.samples} rays per cone.")
         self.save_button.setEnabled(True)
-        self.copy_script_button.setEnabled(True)
+        copy_as_script.turn(self.copy_script_button, True)
         self._apply_staleness()  # the scenario may have changed while it checked
 
     def _save_clicked(self) -> None:

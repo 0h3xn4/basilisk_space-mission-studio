@@ -251,7 +251,7 @@ class ControlMarginsPage(QWidget):
             return
         self._computed_key = scenario_key(self._scenario)
         self._tested = (self._scenario, self._name(), self.max_gain_spin.value(), self.min_gain_spin.value())
-        self.copy_script_button.setEnabled(False)
+        copy_as_script.turn(self.copy_script_button, False)
         self._worker = _MarginsWorker(self._scenario, self._name(), self.max_gain_spin.value(),
                                       self.min_gain_spin.value())  # no parent (K-44)
         connect_while_alive(self._worker.finished_ok, self._done)
@@ -304,7 +304,7 @@ class ControlMarginsPage(QWidget):
         failed_text = self.status_label.text() if self.result is None else ""
         self._update_enabled()
         self._show_result()
-        self.copy_script_button.setEnabled(self.result is not None)
+        copy_as_script.turn(self.copy_script_button, self.result is not None)
         if failed_text.startswith(("Test cancelled", "Could not test")):
             self.status_label.setText(failed_text)
 

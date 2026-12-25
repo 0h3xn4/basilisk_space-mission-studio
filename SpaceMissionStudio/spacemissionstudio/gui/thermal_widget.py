@@ -1276,7 +1276,7 @@ class ThermalWidget(QWidget):
         had = self.analysis is not None
         self.analysis = None
         self._solved_inputs = None
-        self.copy_script_button.setEnabled(False)
+        copy_as_script.turn(self.copy_script_button, False)
         self._export_cache = (None, "", "")
         self.viewer.set_case(None, None)
         self._plot_number += 1  # a picture still being made is not wanted
@@ -1391,7 +1391,7 @@ class ThermalWidget(QWidget):
         self.log_button.setVisible(True)
         self.show_analysis(analysis)
         self._solved_inputs = getattr(self, "_solving_inputs", None)
-        self.copy_script_button.setEnabled(self._solved_inputs is not None)
+        copy_as_script.turn(self.copy_script_button, self._solved_inputs is not None)
         self.show_results()
         if self._solve_failures:
             self.status_label.setText(self._solved_text() + " " + self.monitor.outcome)

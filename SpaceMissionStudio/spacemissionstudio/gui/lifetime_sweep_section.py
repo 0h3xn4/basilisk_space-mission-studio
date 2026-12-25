@@ -351,7 +351,7 @@ class AltitudeSweepSection(QGroupBox):
 
     def _show(self, sweep) -> None:
         self.sweep = sweep
-        self.copy_script_button.setEnabled(True)
+        copy_as_script.turn(self.copy_script_button, True)
         orbit_note = "kept Sun-synchronous" if sweep.sun_synchronous else "inclination kept"
         self.status_label.setText(f"{len(sweep.points)} altitudes for {sweep.spacecraft}, {orbit_note}. "
                                   "Pick a row and press Ctrl+Shift+I to see how its lifetime was computed.")

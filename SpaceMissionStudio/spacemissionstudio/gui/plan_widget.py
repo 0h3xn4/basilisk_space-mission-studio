@@ -87,6 +87,9 @@ from .theme import set_role
 from .value_sheet import NoteList
 from .widgets import EmptyState, PreciseDoubleSpinBox, SpinBox, set_off_reason
 
+_PLAN_EDITED = ("Off: this is not the plan that Plan scheduled: it was edited or opened from a file. Press Plan "
+                "to copy a script of a new plan.")
+
 # The template the empty state opens: a week of an Earth observation microsatellite (User Manual, operations).
 PLAN_TEMPLATE = "35_eo_operations_week.json"
 
@@ -550,7 +553,7 @@ class PlanWidget(QWidget):
         self.draws = self.batch = None
         self._set_plan(planning.plan)
         self._planned_inputs = getattr(self, "_planning_inputs", None)
-        self.copy_script_button.setEnabled(self._planned_inputs is not None)  # the plan as scheduled
+        copy_as_script.turn(self.copy_script_button, self._planned_inputs is not None)  # the plan as scheduled
         seconds = planning.seconds or {}
         self.status_label.setText(
             f"{len(planning.plan.activities)} activities planned, {len(planning.plan.unscheduled)} requests not "
@@ -575,7 +578,7 @@ class PlanWidget(QWidget):
 
     def _set_plan(self, plan) -> None:
         self.plan = plan
-        self.copy_script_button.setEnabled(False)  # an edit: the script would give the plan before it
+        copy_as_script.turn(self.copy_script_button, False, _PLAN_EDITED)  # the script would give the plan before
         floors = {}
         section = getattr(self.planning.scenario, "operations", None) if self.planning is not None else None
         if section is not None:
