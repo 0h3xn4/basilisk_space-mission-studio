@@ -49,7 +49,7 @@ import math
 import multiprocessing
 import time
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Callable
 
 import numpy as np
 
@@ -256,6 +256,83 @@ def goal_values(scenario: Scenario, summary, goals: list) -> dict[str, float]:
     return out
 
 
+class _Evaluator:
+    """The ``evaluate`` of :func:`newton` for one solve: flies each point as
+    a run in ``executor``, keeps every try in ``tries`` and returns each
+    point's misses in tolerances (or None and why)."""
+
+    def __init__(self, scenario: Scenario, config, executor, run_options: tuple,
+                 on_try: Callable[[SolveTry], None] | None, should_cancel: Callable[[], bool] | None) -> None:
+        self.scenario, self.config, self.executor = scenario, config, executor
+        self.allow_scripts, self.model_base_dir = run_options
+        self.on_try, self.should_cancel = on_try, should_cancel
+        self.keys = [variable.key() for variable in config.variables]
+        self.tolerances = np.array([goal.tolerance for goal in config.goals], float)
+        self.tries: list[SolveTry] = []
+
+    def __call__(self, points: list[np.ndarray], kinds: list[str]) -> list[tuple[np.ndarray | None, str]]:
+        attempts = [SolveTry(len(self.tries) + k + 1, kinds[k], dict(zip(self.keys, (float(v) for v in x))))
+                    for k, x in enumerate(points)]
+        self.tries.extend(attempts)
+        self._wait(self._submit(points, attempts))
+        out = []
+        for attempt in attempts:
+            out.append(self._score(attempt))
+            if self.on_try is not None:
+                self.on_try(attempt)
+        self._check_cancel()
+        return out
+
+    def _submit(self, points: list[np.ndarray], attempts: list[SolveTry]) -> dict:
+        """Start a run for each point whose scenario is valid; the others
+        fail their try at once."""
+        jobs: dict = {}
+        for x, attempt in zip(points, attempts):
+            try:
+                flown, settings = point_scenario(self.scenario, list(zip(self.config.variables, x)))
+            except (ScenarioValidationError, SweepValueError) as exc:
+                attempt.error = str(exc)
+                continue
+            flown.solve = None
+            job = (flown, settings, self.config.goals, self.allow_scripts, self.model_base_dir)
+            jobs[self.executor.submit(fly_try, job)] = attempt
+        return jobs
+
+    def _wait(self, jobs: dict) -> None:
+        """Wait for the runs, writing each result or error into its try."""
+        pending = set(jobs)
+        while pending:
+            finished, pending = concurrent.futures.wait(pending, timeout=0.5,
+                                                        return_when=concurrent.futures.FIRST_COMPLETED)
+            for future in finished:
+                try:
+                    flown = future.result()
+                except Exception as exc:  # noqa: BLE001 -- a child that died fails its try only
+                    flown = {"error": f"the run's process ended: {type(exc).__name__}: {exc}"}
+                if "error" in flown:
+                    jobs[future].error = flown["error"]
+                else:
+                    jobs[future].achieved = flown["achieved"]
+            if pending:
+                self._check_cancel()
+
+    def _score(self, attempt: SolveTry) -> tuple[np.ndarray | None, str]:
+        """``attempt``'s misses in tolerances, and its worst; or None and why."""
+        if attempt.error:
+            return None, attempt.error
+        misses = np.array([difference(goal.quantity, attempt.achieved[goal.key()], goal.target)
+                           for goal in self.config.goals]) / self.tolerances
+        if not np.all(np.isfinite(misses)):
+            attempt.worst = math.inf
+            return None, "a goal's value is not a number"
+        attempt.worst = _worst(misses)
+        return misses, ""
+
+    def _check_cancel(self) -> None:
+        if self.should_cancel is not None and self.should_cancel():
+            raise _Cancelled
+
+
 def solve(scenario: Scenario, allow_scripts: bool = False, thread_count: int | None = None,
           model_base_dir: str | None = None, on_try: Callable[[SolveTry], None] | None = None,
           should_cancel: Callable[[], bool] | None = None) -> SolveResult:
@@ -276,59 +353,12 @@ def solve(scenario: Scenario, allow_scripts: bool = False, thread_count: int | N
         raise SolveError(str(exc)) from exc
     started = time.monotonic()
     keys = [variable.key() for variable in config.variables]
-    tolerances = np.array([goal.tolerance for goal in config.goals], float)
-    targets = [goal.target for goal in config.goals]
-    tries: list[SolveTry] = []
     processes = usable_thread_count(thread_count if thread_count is not None else config.thread_count)
     context = multiprocessing.get_context("spawn")
     executor = concurrent.futures.ProcessPoolExecutor(max_workers=processes, mp_context=context)
 
-    def evaluate(points: list[np.ndarray], kinds: list[str]) -> list[tuple[np.ndarray | None, str]]:
-        jobs: dict = {}
-        out: list[Any] = [None] * len(points)
-        for k, x in enumerate(points):
-            attempt = SolveTry(len(tries) + 1, kinds[k], dict(zip(keys, (float(v) for v in x))))
-            tries.append(attempt)
-            try:
-                flown, settings = point_scenario(scenario, list(zip(config.variables, x)))
-            except (ScenarioValidationError, SweepValueError) as exc:
-                attempt.error = str(exc)
-                continue
-            flown.solve = None
-            jobs[executor.submit(fly_try, (flown, settings, config.goals, allow_scripts, model_base_dir))] = k
-        pending = set(jobs)
-        while pending:
-            finished, pending = concurrent.futures.wait(pending, timeout=0.5,
-                                                        return_when=concurrent.futures.FIRST_COMPLETED)
-            for future in finished:
-                k = jobs[future]
-                attempt = tries[len(tries) - len(points) + k]
-                try:
-                    flown = future.result()
-                except Exception as exc:  # noqa: BLE001 -- a child that died fails its try only
-                    flown = {"error": f"the run's process ended: {type(exc).__name__}: {exc}"}
-                if "error" in flown:
-                    attempt.error = flown["error"]
-                else:
-                    attempt.achieved = flown["achieved"]
-            if pending and should_cancel is not None and should_cancel():
-                raise _Cancelled
-        for k, x in enumerate(points):
-            attempt = tries[len(tries) - len(points) + k]
-            if attempt.error:
-                out[k] = (None, attempt.error)
-            else:
-                misses = np.array([difference(goal.quantity, attempt.achieved[goal.key()], targets[g])
-                                   for g, goal in enumerate(config.goals)]) / tolerances
-                attempt.worst = _worst(misses) if np.all(np.isfinite(misses)) else math.inf
-                out[k] = (misses if np.all(np.isfinite(misses)) else None,
-                          "" if np.all(np.isfinite(misses)) else "a goal's value is not a number")
-            if on_try is not None:
-                on_try(attempt)
-        if should_cancel is not None and should_cancel():
-            raise _Cancelled
-        return out
-
+    evaluate = _Evaluator(scenario, config, executor, (allow_scripts, model_base_dir), on_try, should_cancel)
+    tries = evaluate.tries
     x0 = [start[key] for key in keys]
     limits = [variable.limits() for variable in config.variables]
     perturbations = [_perturbation(variable, start[variable.key()]) for variable in config.variables]
