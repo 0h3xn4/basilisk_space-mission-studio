@@ -159,16 +159,7 @@ def _carry_state(segment: Scenario, service, result: ResultSet) -> dict[str, flo
             wheels = [a for a in sc.actuators if a.kind == "reaction_wheel"]
             for index, wheel in enumerate(wheels):
                 wheel.params["Omega"] = float(speeds[index]) * _RAD_S_TO_RPM  # [RPM]
-        if handle.station_keeping_controller is not None:
-            sc.station_keeping.propellant_kg = float(handle.station_keeping_controller.propellant)
-        if handle.geo_station_keeping_controller is not None:
-            sc.geo_station_keeping.propellant_kg = float(handle.geo_station_keeping_controller.propellant)
-        if handle.libration_station_keeping_controller is not None:
-            sc.libration_station_keeping.propellant_kg = float(handle.libration_station_keeping_controller.propellant)
-        if handle.constant_thrust_controller is not None:
-            sc.constant_thrust.propellant_kg = float(handle.constant_thrust_controller.propellant)
-        if handle.fuel_tank_effector is not None:
-            sc.fuel_tank.propellant_mass_kg = float(handle.fuel_tank_effector.fuelTankOutMsg.read().fuelMass)
+        _carry_propellant(sc, handle)
         if handle.battery_module is not None and sc.power is not None:
             stored_j = float(handle.battery_module.batPowerOutMsg.read().storageLevel)  # [J]
             sc.power.battery_initial_soc = min(1.0, max(0.0, stored_j / (sc.power.battery_capacity_wh * 3600.0)))
@@ -191,6 +182,21 @@ def _carry_state(segment: Scenario, service, result: ResultSet) -> dict[str, flo
                 actuator.params["motor_thermal_initial_temp_c"] = float(series.data[-1, 0])  # [C]
     return {name: float(ts.data[-1, 0]) for name, ts in result.series.items()
             if _is_cumulative(name) and len(ts.data)}
+
+
+def _carry_propellant(sc, handle) -> None:
+    """The propellant each controller and the fuel tank of ``sc`` hold at
+    the end of a segment, as the next segment's."""
+    if handle.station_keeping_controller is not None:
+        sc.station_keeping.propellant_kg = float(handle.station_keeping_controller.propellant)
+    if handle.geo_station_keeping_controller is not None:
+        sc.geo_station_keeping.propellant_kg = float(handle.geo_station_keeping_controller.propellant)
+    if handle.libration_station_keeping_controller is not None:
+        sc.libration_station_keeping.propellant_kg = float(handle.libration_station_keeping_controller.propellant)
+    if handle.constant_thrust_controller is not None:
+        sc.constant_thrust.propellant_kg = float(handle.constant_thrust_controller.propellant)
+    if handle.fuel_tank_effector is not None:
+        sc.fuel_tank.propellant_mass_kg = float(handle.fuel_tank_effector.fuelTankOutMsg.read().fuelMass)
 
 
 def _carry_array_state(array, effector) -> None:

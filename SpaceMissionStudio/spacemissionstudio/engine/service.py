@@ -1096,6 +1096,28 @@ class _SpacecraftBuild:
     fsw_links: Any = None  # the journal's names of the flight software's inputs
 
 
+def _station_keeping_warnings(name: str, handle) -> list:
+    """The findings of a spacecraft's station keeping controllers: each one
+    that ran out of propellant, and a libration station keeping's planned
+    times with no burn (LP-22)."""
+    found = []
+    for what, controller in (("station keeping", handle.station_keeping_controller),
+                             ("GEO station keeping", handle.geo_station_keeping_controller),
+                             ("libration station keeping", handle.libration_station_keeping_controller)):
+        depleted_at_s = getattr(controller, "depletedAtS", None)
+        if depleted_at_s is not None:
+            found.append(Finding(f"{name}: {what} ran out of propellant at t = {depleted_at_s / 86400.0:.2f} days; "
+                                 "no further burns were made", "run.propellant_depleted",
+                                 actual=f"empty at {depleted_at_s / 86400.0:.2f} days"))
+    failures = getattr(handle.libration_station_keeping_controller, "planningFailures", [])
+    if failures:
+        first_s, reason = failures[0]
+        found.append(Finding(f"{name}: libration station keeping planned no burn {len(failures)} time(s), first at "
+                             f"t = {first_s / 86400.0:.2f} days ({reason})", "libration.station_keeping_unplanned",
+                             actual=f"{len(failures)}"))
+    return found
+
+
 class SimulationService:
     """One instance per run -- create a fresh :class:`SimulationService`
     for each :class:`Scenario` you execute rather than reusing one across
@@ -3618,21 +3640,7 @@ class SimulationService:
         result.warnings.extend(self._model_warnings)
         result.warnings.extend(dependencies.changed_since_install(self._data_files))
         for name, handle in self._handles.items():
-            for what, controller in (("station keeping", handle.station_keeping_controller),
-                                     ("GEO station keeping", handle.geo_station_keeping_controller),
-                                     ("libration station keeping", handle.libration_station_keeping_controller)):
-                depleted_at_s = getattr(controller, "depletedAtS", None)
-                if depleted_at_s is not None:
-                    result.warnings.append(Finding(f"{name}: {what} ran out of propellant at t = "
-                                                   f"{depleted_at_s / 86400.0:.2f} days; no further burns were made",
-                                                   "run.propellant_depleted",
-                                                   actual=f"empty at {depleted_at_s / 86400.0:.2f} days"))
-            failures = getattr(handle.libration_station_keeping_controller, "planningFailures", [])
-            if failures:  # a planned time with no burn (LP-22)
-                first_s, reason = failures[0]
-                result.warnings.append(Finding(f"{name}: libration station keeping planned no burn {len(failures)} "
-                                               f"time(s), first at t = {first_s / 86400.0:.2f} days ({reason})",
-                                               "libration.station_keeping_unplanned", actual=f"{len(failures)}"))
+            result.warnings.extend(_station_keeping_warnings(name, handle))
         # Every note, the predicted (low-accuracy) Earth orientation too: in
         # 1.3.1 and earlier that one reached only the Explain tab, never the
         # run (audit 3.6).

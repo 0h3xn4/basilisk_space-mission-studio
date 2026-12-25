@@ -1,29 +1,29 @@
 {
  "date": "2026-12-25",
  "size": {
-  "sloc_total": 158548,
+  "sloc_total": 161556,
   "sloc_by_package": {
-   "(top level)": 7211,
-   "analyses": 4101,
-   "commands": 1805,
-   "config": 1495,
-   "engine": 36245,
+   "(top level)": 7221,
+   "analyses": 4102,
+   "commands": 1833,
+   "config": 1518,
+   "engine": 38051,
    "fil": 1444,
-   "fsw_export": 1996,
-   "gui": 77768,
+   "fsw_export": 1997,
+   "gui": 78616,
    "idm": 1464,
    "model3d": 4334,
    "operations": 3699,
-   "scenarios": 165,
-   "schema": 8979,
+   "scenarios": 168,
+   "schema": 9254,
    "sil": 1869,
-   "thermal": 5973
+   "thermal": 5986
   },
-  "test_sloc": 108376
+  "test_sloc": 109886
  },
  "complexity": {
   "tool": "ruff C901 (mccabe)",
-  "functions": 9545,
+  "functions": 9703,
   "median": 2,
   "max": 50,
   "limit": 15,
@@ -53,11 +53,11 @@
     39
    ],
    [
-    "spacemissionstudio/engine/series_names.py::_spacecraft_series",
-    36
+    "spacemissionstudio/commands/planning.py::cmd_plan",
+    35
    ],
    [
-    "spacemissionstudio/commands/planning.py::cmd_plan",
+    "spacemissionstudio/engine/series_names.py::_spacecraft_series",
     35
    ],
    [
@@ -189,10 +189,6 @@
     17
    ],
    [
-    "spacemissionstudio/engine/long_run.py::_carry_state",
-    17
-   ],
-   [
     "spacemissionstudio/engine/monte_carlo.py::add_cases",
     17
    ],
@@ -247,11 +243,11 @@
   ]
  },
  "tests": {
-  "test_functions": 5596,
+  "test_functions": 5665,
   "requirement_tagged_tests": 140
  },
  "fault_density": {
-  "corrective_commits": 40,
+  "corrective_commits": 41,
   "per_ksloc": 0.25,
   "note": "proxy: commit subjects starting with 'Fix' (no problem-report system yet, H05)"
  }

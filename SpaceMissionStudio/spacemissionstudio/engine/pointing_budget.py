@@ -1190,6 +1190,46 @@ def _run_values(requirement: Requirement, series: ErrorSeries) -> tuple[np.ndarr
     return (_window_values(requirement.index, parts) if parts else np.zeros(0)), len(parts)
 
 
+def _batch_unjudged(requirement: Requirement, has_errors: bool, any_rows: bool,
+                    crashed: int) -> tuple[str, str] | None:
+    """``(status, note)`` when a batch cannot judge ``requirement``
+    (:func:`batch_measure`): an index a run does not measure, no series,
+    or a TBD window or probability; None when it can."""
+    if requirement.kind != "performance" or requirement.index not in MEASURED_INDICES:
+        return NOT_MEASURED, f"a run does not measure the {requirement.kind} {requirement.index} index"
+    if not has_errors:
+        return NOT_MEASURED, ("the batch keeps no attitude error series of this spacecraft: a batch made before "
+                              "2.31, or runs without a Mission Plan or comms pointing; run the batch again")
+    if not any_rows and not crashed:
+        return NOT_MEASURED, "no run of the batch recorded the attitude error series"
+    if requirement.index != "absolute" and requirement.window_for(requirement.index) is None:
+        what = "stability time or observation period" if requirement.index == "relative" else "observation period"
+        return TBD, f"the {what} of {requirement.name} is TBD"
+    if requirement.probability is None:
+        return TBD, f"the probability of {requirement.name} is TBD"
+    return None
+
+
+def _batch_notes(requirement: Requirement, interpretation: str, value: float | None, status: str,
+                 crashed: int) -> list:
+    """The notes :func:`batch_measure` adds after the value: the crashed
+    runs, what the series is, the batch rule and a reinterpretation."""
+    notes = []
+    if crashed and (value is not None or status == NOT_MET):
+        notes.append(f"{crashed} crashed run(s) count as not meeting {requirement.name}")
+    if value is not None and requirement.index == "relative":
+        notes.append("the series is the angle of the error, not its direction: a change of direction at the same "
+                     "angle does not show, so the true relative error can be larger")
+    elif value is not None:
+        notes.append("the series is the angle of the whole attitude error: about one axis or across the line "
+                     "of sight the error is at most this angle")
+    if status != NOT_MEASURED and requirement.kind == "performance" and requirement.probability is not None:
+        notes.append(f"{interpretation}: {BATCH_RULES[interpretation]}")
+    if interpretation != requirement.interpretation:
+        notes.append(f"the interpretation {requirement.interpretation!r} is read as temporal")
+    return notes
+
+
 def batch_measure(requirement: Requirement, time_s: np.ndarray | None, errors_rad: np.ndarray | None,
                   runs: list, crashed: int, series_name: str = "",
                   budget_rad: float | None = None) -> BatchMeasured:
@@ -1205,25 +1245,13 @@ def batch_measure(requirement: Requirement, time_s: np.ndarray | None, errors_ra
     probability = requirement.probability
     interpretation = requirement.interpretation if requirement.interpretation in BATCH_RULES else "temporal"
     rows = [] if errors_rad is None else [k for k in range(errors_rad.shape[0]) if np.isfinite(errors_rad[k]).any()]
-    if requirement.kind != "performance" or requirement.index not in MEASURED_INDICES:
-        notes.append(f"a run does not measure the {requirement.kind} {requirement.index} index")
-        status = NOT_MEASURED
-    elif errors_rad is None:
-        notes.append("the batch keeps no attitude error series of this spacecraft: a batch made before 2.31, or "
-                     "runs without a Mission Plan or comms pointing; run the batch again")
-        status = NOT_MEASURED
-    elif not rows and not crashed:
-        notes.append("no run of the batch recorded the attitude error series")
-        status = NOT_MEASURED
-    elif requirement.index != "absolute" and requirement.window_for(requirement.index) is None:
-        what = "stability time or observation period" if requirement.index == "relative" else "observation period"
-        notes.append(f"the {what} of {requirement.name} is TBD")
-        status = TBD
-    elif probability is None:
-        notes.append(f"the probability of {requirement.name} is TBD")
-        status = TBD
+    unjudged = _batch_unjudged(requirement, errors_rad is not None, bool(rows), crashed)
+    if unjudged is not None:
+        status, note = unjudged
+        notes.append(note)
     else:
-        assert time_s is not None, "a batch with errors has their times"  # noqa: S101 -- for the type checker
+        # for the type checker: _batch_unjudged lets only a batch with errors, times and a probability on
+        assert time_s is not None and errors_rad is not None and probability is not None  # noqa: S101
         per_run = []
         for k in rows:
             finite = np.isfinite(errors_rad[k])
@@ -1259,18 +1287,7 @@ def batch_measure(requirement: Requirement, time_s: np.ndarray | None, errors_ra
 
                 not_met = sum(1 for v, _run in own if v > requirement.limit_rad) + crashed
                 bound = clopper_pearson_upper(not_met, judged, probability)
-    if crashed and (value is not None or status == NOT_MET):
-        notes.append(f"{crashed} crashed run(s) count as not meeting {requirement.name}")
-    if value is not None and requirement.index == "relative":
-        notes.append("the series is the angle of the error, not its direction: a change of direction at the same "
-                     "angle does not show, so the true relative error can be larger")
-    elif value is not None:
-        notes.append("the series is the angle of the whole attitude error: about one axis or across the line "
-                     "of sight the error is at most this angle")
-    if status != NOT_MEASURED and requirement.kind == "performance" and probability is not None:
-        notes.append(f"{interpretation}: {BATCH_RULES[interpretation]}")
-    if interpretation != requirement.interpretation:
-        notes.append(f"the interpretation {requirement.interpretation!r} is read as temporal")
+    notes += _batch_notes(requirement, interpretation, value, status, crashed)
     limit = requirement.limit_rad
     if value is not None and limit is None:
         notes.append(f"the limit of {requirement.name} is TBD")

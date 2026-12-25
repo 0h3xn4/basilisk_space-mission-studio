@@ -225,6 +225,27 @@ def _watts(value, unit: str = "") -> str:
     return "unknown" if value is None else f"{value:.6g}{unit}"
 
 
+def _pointing_only_error(args: argparse.Namespace, batch_dir) -> str:
+    """What is wrong with ``--run`` or ``--batch`` given without
+    ``--pointing`` (both measure pointing errors), or ""."""
+    if args.run is not None and not args.pointing:
+        return "--run needs --pointing: it measures the pointing errors of a saved run"
+    if batch_dir is not None and not args.pointing:
+        return "--batch needs --pointing: it measures the pointing errors over a Monte Carlo batch"
+    return ""
+
+
+def _print_power_budget_csv(budget) -> None:
+    """The power budget's totals per mode as CSV on standard output."""
+    import csv
+
+    rows = budget.mode_rows()
+    names = list(rows[0]) if rows else ["mode", "duty_cycle"]
+    writer = csv.DictWriter(sys.stdout, fieldnames=names, lineterminator="\n")
+    writer.writeheader()
+    writer.writerows({k: ("" if v is None else v) for k, v in row.items()} for row in rows)
+
+
 def cmd_budgets(args: argparse.Namespace) -> int:
     """The static power budget of a spacecraft's ``budgets`` section per
     system mode (analyses.power_budget): the totals, each bus, the
@@ -244,25 +265,16 @@ def cmd_budgets(args: argparse.Namespace) -> int:
         print(f"ERROR: {sc.name} has no budgets section (idm-import --budgets makes one from an IDM-CIC model)",
               file=sys.stderr)
         return 1
-    if args.run is not None and not args.pointing:
-        print("ERROR: --run needs --pointing: it measures the pointing errors of a saved run", file=sys.stderr)
-        return 1
     batch_dir = getattr(args, "batch", None)
-    if batch_dir is not None and not args.pointing:
-        print("ERROR: --batch needs --pointing: it measures the pointing errors over a Monte Carlo batch",
-              file=sys.stderr)
+    wrong = _pointing_only_error(args, batch_dir)
+    if wrong:
+        print(f"ERROR: {wrong}", file=sys.stderr)
         return 1
     if args.pointing:
         return _print_pointing_budget(sc, args.csv, args.run, args.store, batch_dir)
     budget = power_budget.power_budget(sc)
     if args.csv:
-        import csv
-
-        rows = budget.mode_rows()
-        names = list(rows[0]) if rows else ["mode", "duty_cycle"]
-        writer = csv.DictWriter(sys.stdout, fieldnames=names, lineterminator="\n")
-        writer.writeheader()
-        writer.writerows({k: ("" if v is None else v) for k, v in row.items()} for row in rows)
+        _print_power_budget_csv(budget)
         return 0
     items = sum(1 for m in budget.modes[:1] for _ in m.rows)
     print(f"{sc.name}: power budget, {len(budget.modes)} system mode(s), {items} item(s) with power modes"

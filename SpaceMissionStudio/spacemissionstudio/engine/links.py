@@ -256,6 +256,35 @@ def forwarded(time_s: np.ndarray, closed: np.ndarray, rate_bps: float, received_
     return sent, stored
 
 
+def _pointing_loss(result: ResultSet, link: LinkConfig, unit: np.ndarray, t: np.ndarray, scenario) -> np.ndarray:
+    """[dB] The pointing loss of the link's body-fixed antennas, both ends
+    added (decision XL-7), on ``t``; ``unit`` points from the transmitter
+    to the receiver."""
+    pointing = np.zeros(len(t))
+    for end in link.antenna_ends:
+        terminal = link.transmitter if end == "tx" else link.receiver
+        toward = unit if end == "tx" else -unit  # from this end to the other
+        off = off_boresight_deg(result, terminal, getattr(link, f"{end}_antenna_boresight_b"), toward, t)
+        pointing += pointing_loss_db(off, getattr(link, f"{end}_antenna_beamwidth_deg"), scenario)
+    return pointing
+
+
+def _data_volume(link: LinkConfig, t: np.ndarray, closed: np.ndarray,
+                 received: TimeSeries | None) -> tuple[np.ndarray, np.ndarray | None]:
+    """[bit] The data the link has sent by each time of ``t``, and its
+    store (None unless it forwards another link's data, decision XL-8)."""
+    n = len(t)
+    if link.forward_from is not None:
+        if received is None:
+            raise ResultsError(f"link {link.name!r} forwards {link.forward_from!r}, whose data volume is missing")
+        incoming = np.interp(t, received.time_s, received.data[:, 0]) if n else np.zeros(0)  # [bit]
+        return forwarded(t, closed, link.data_rate_bps, incoming)
+    volume = np.zeros(n)
+    if n > 1:
+        volume[1:] = np.cumsum(link.data_rate_bps * np.diff(t) * closed[:-1])  # [bit]
+    return volume, None
+
+
 def link_series(result: ResultSet, link: LinkConfig, spacecraft_names, central_radius_m: float,
                 scenario=None, received: TimeSeries | None = None) -> list[TimeSeries]:
     """The series of one link (:func:`schema.links.leaves`), named
@@ -315,25 +344,12 @@ def link_series(result: ResultSet, link: LinkConfig, spacecraft_names, central_r
             if elevation is None:
                 raise ResultsError(f"link {link.name!r}: link.atmospheric_loss needs the station's elevation")
             margin[seen] -= np.array([loss(float(elevation[i])) for i in seen])
-    pointing = np.zeros(n)  # [dB] a body-fixed antenna's loss, both ends (decision XL-7)
-    for end in link.antenna_ends:
-        terminal = link.transmitter if end == "tx" else link.receiver
-        toward = unit if end == "tx" else -unit  # from this end to the other
-        off = off_boresight_deg(result, terminal, getattr(link, f"{end}_antenna_boresight_b"), toward, t)
-        pointing += pointing_loss_db(off, getattr(link, f"{end}_antenna_beamwidth_deg"), scenario)
+    pointing = _pointing_loss(result, link, unit, t, scenario)
     margin -= pointing
     required = link_budget.rule("required_margin_db", scenario)  # [dB]
     with np.errstate(invalid="ignore"):
         closed = in_view & (margin >= required)
-    volume = np.zeros(n)
-    stored = None
-    if link.forward_from is not None:
-        if received is None:
-            raise ResultsError(f"link {link.name!r} forwards {link.forward_from!r}, whose data volume is missing")
-        incoming = np.interp(t, received.time_s, received.data[:, 0]) if n else np.zeros(0)  # [bit]
-        volume, stored = forwarded(t, closed, link.data_rate_bps, incoming)
-    elif n > 1:
-        volume[1:] = np.cumsum(link.data_rate_bps * np.diff(t) * closed[:-1])  # [bit]
+    volume, stored = _data_volume(link, t, closed, received)
     rate = _derivative(t, doppler) if n else np.zeros(0)  # [Hz/s]
     prefix = f"{SERIES_PREFIX}.{link.name}"
     values: list[tuple[str, np.ndarray, str]] = [

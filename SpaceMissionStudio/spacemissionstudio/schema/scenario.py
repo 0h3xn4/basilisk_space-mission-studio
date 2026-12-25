@@ -1932,6 +1932,23 @@ class SpacecraftConfig:
             _require(not needs_model or self.model is not None,
                      f"{self.name}: model_analyses: {', '.join(needs_model)} need a 3D model")
 
+    def _validate_libration_station_keeping(self) -> None:
+        """``libration_station_keeping``: its own checks, an orbit around
+        L1, L2 or L3, and no other station keeping (LP-19 to LP-21); nothing
+        without it."""
+        if self.libration_station_keeping is None:
+            return
+        self.libration_station_keeping.validate(self.name)
+        reference = libration_reference(self)
+        _require(reference.type == "libration_point",
+                  f"{self.name}: libration_station_keeping needs a libration_point orbit, not {reference.type!r}")
+        _require(reference.libration_point in LIBRATION_COLLINEAR_POINTS,
+                  f"{self.name}: libration_station_keeping works on orbits around L1, L2 or L3; the orbits "
+                  f"around {reference.libration_point} are stable and need none")
+        _require(self.station_keeping is None and self.geo_station_keeping is None and self.phasing_keeping is None,
+                  f"{self.name}: libration_station_keeping replaces station_keeping, geo_station_keeping and "
+                  "phasing_keeping -- set only one of them")
+
     def validate(self) -> None:
         _require(name_error("spacecraft", self.name) is None, name_error("spacecraft", self.name) or "")
         # Generous plausibility ceiling (docs/ux_audit.md, "units
@@ -2108,19 +2125,7 @@ class SpacecraftConfig:
             _require(self.station_keeping is None and self.phasing_keeping is None,
                       f"{self.name}: geo_station_keeping replaces station_keeping and phasing_keeping -- "
                       "set only one of them")
-        if self.libration_station_keeping is not None:
-            self.libration_station_keeping.validate(self.name)
-            reference = libration_reference(self)
-            _require(reference.type == "libration_point",
-                      f"{self.name}: libration_station_keeping needs a libration_point orbit, not "
-                      f"{reference.type!r}")
-            _require(reference.libration_point in LIBRATION_COLLINEAR_POINTS,
-                      f"{self.name}: libration_station_keeping works on orbits around L1, L2 or L3; the orbits "
-                      f"around {reference.libration_point} are stable and need none")
-            _require(self.station_keeping is None and self.geo_station_keeping is None
-                      and self.phasing_keeping is None,
-                      f"{self.name}: libration_station_keeping replaces station_keeping, geo_station_keeping and "
-                      "phasing_keeping -- set only one of them")
+        self._validate_libration_station_keeping()
         facet_names = [f.name for f in self.facets]
         _require(len(facet_names) == len(set(facet_names)),
                   f"{self.name}: facet names must be unique, got {facet_names}")
@@ -3550,11 +3555,7 @@ class Scenario:
         validate_links(self.links, [sc.name for sc in self.spacecraft], gs_names,
                        [body for body in self.gravity.third_body_perturbers if body != self.gravity.central_body],
                        SUPPORTED_CENTRAL_BODIES)  # each has a radius in constants (tests/test_links.py)
-        if self.simulation_mode == "orbit_only":  # a body-fixed antenna needs the attitude (decision XL-7)
-            for link in self.links:
-                _require(not link.antenna_ends,
-                         f"links[{link.name}]: a body-fixed antenna needs the spacecraft's attitude; an orbit-only "
-                         "run has none -- set simulation_mode to full_attitude, or clear the antenna's boresight")
+        _require_attitude_for_body_fixed_antennas(self.links, self.simulation_mode)
         # local import: schema.references only imports schema.scenario
         # under TYPE_CHECKING (never at runtime), so this has no real
         # import cycle to avoid -- kept local anyway, matching
@@ -3659,17 +3660,8 @@ class Scenario:
             del data["operations"]
         else:
             data["operations"] = operations_schema.compact(data["operations"])
-        for sc in data["spacecraft"]:  # a mass properties file's path: written only when recorded (Phase 8c)
-            _drop_unset_libration_fields(sc["orbit"])
-            _compact_solar_arrays(sc)
-            mass = (sc.get("model") or {}).get("mass_properties")
-            if mass is not None and not mass.get("source_path"):
-                mass.pop("source_path", None)
-            _drop_unset_model_analyses(sc)
-            _drop_unset_timeline(sc)
-            _drop_unset_control_design(sc)
-            if sc.get("libration_station_keeping") is None:  # written only when set (schema 18, decision LP-21)
-                sc.pop("libration_station_keeping", None)
+        for sc in data["spacecraft"]:
+            _compact_spacecraft(sc)
         return data
 
     @staticmethod
@@ -3835,6 +3827,32 @@ def _items(data, where: str) -> list:
 def _compact(record: dict) -> dict:
     """``record`` without its None values (the analyses' optional fields)."""
     return {key: value for key, value in record.items() if value is not None}
+
+
+def _require_attitude_for_body_fixed_antennas(links: list, simulation_mode: str) -> None:
+    """A body-fixed antenna needs the spacecraft's attitude, which an
+    orbit-only run has not (decision XL-7)."""
+    if simulation_mode != "orbit_only":
+        return
+    for link in links:
+        _require(not link.antenna_ends,
+                 f"links[{link.name}]: a body-fixed antenna needs the spacecraft's attitude; an orbit-only run has "
+                 "none -- set simulation_mode to full_attitude, or clear the antenna's boresight")
+
+
+def _compact_spacecraft(sc: dict) -> None:
+    """A saved spacecraft (in place) without the optional fields left
+    unset, so a file that does not use them saves, and hashes, as before."""
+    _drop_unset_libration_fields(sc["orbit"])
+    _compact_solar_arrays(sc)
+    mass = (sc.get("model") or {}).get("mass_properties")
+    if mass is not None and not mass.get("source_path"):  # a mass properties file's path: only when recorded (8c)
+        mass.pop("source_path", None)
+    _drop_unset_model_analyses(sc)
+    _drop_unset_timeline(sc)
+    _drop_unset_control_design(sc)
+    if sc.get("libration_station_keeping") is None:  # written only when set (schema 18, decision LP-21)
+        sc.pop("libration_station_keeping", None)
 
 
 def _drop_unset_libration_fields(orbit: dict) -> None:
