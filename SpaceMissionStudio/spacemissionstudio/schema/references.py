@@ -192,6 +192,9 @@ def find_spacecraft_references(scenario: Scenario, name: str) -> list[Reference]
     refs.extend(Reference(path=path, resource_kind="spacecraft", name=name)
                 for path in overrides.references(getattr(scenario, "overrides", None), "spacecraft", name,
                                                  [sc.name for sc in scenario.spacecraft]))
+    refs.extend(Reference(path=path, resource_kind="spacecraft", name=name)  # an attribute draw's module (schema 20)
+                for path in overrides.dispersion_references(scenario.monte_carlo.dispersions, "spacecraft", name,
+                                                            [sc.name for sc in scenario.spacecraft]))
     return refs
 
 
@@ -257,6 +260,8 @@ def find_ground_station_references(scenario: Scenario, name: str) -> list[Refere
 
     refs.extend(Reference(path=path, resource_kind="ground_station", name=name)
                 for path in overrides.references(getattr(scenario, "overrides", None), "ground_station", name))
+    refs.extend(Reference(path=path, resource_kind="ground_station", name=name)
+                for path in overrides.dispersion_references(scenario.monte_carlo.dispersions, "ground_station", name))
     return refs
 
 
@@ -316,6 +321,8 @@ def rename_spacecraft(scenario: Scenario, old_name: str, new_name: str) -> int:
 
     updated += overrides.rename(getattr(scenario, "overrides", None), "spacecraft", old_name, new_name,
                                 [sc.name for sc in scenario.spacecraft])
+    updated += overrides.rename_dispersions(scenario.monte_carlo.dispersions, "spacecraft", old_name, new_name,
+                                            [sc.name for sc in scenario.spacecraft])
 
     target.name = new_name
     return updated
@@ -351,6 +358,7 @@ def rename_ground_station(scenario: Scenario, old_name: str, new_name: str) -> i
     from . import overrides
 
     updated += overrides.rename(getattr(scenario, "overrides", None), "ground_station", old_name, new_name)
+    updated += overrides.rename_dispersions(scenario.monte_carlo.dispersions, "ground_station", old_name, new_name)
 
     target.name = new_name
     return updated

@@ -384,6 +384,16 @@ def _migrate_28_to_29(data: dict) -> dict:
     return data
 
 
+def _migrate_29_to_30(data: dict) -> dict:
+    """v29 -> v30: a Monte Carlo dispersion can draw a module attribute,
+    quantity ``attribute`` with its ``target`` as Run › Pipeline names it
+    (transparency R6-19, decision MCA-1). Both are new and optional, so a
+    version 29 file has none and runs as before. The step only sets the
+    version, as the steps 6 to 29 did."""
+    data["schema_version"] = 30
+    return data
+
+
 #: Fields this version no longer has, dropped on load whatever the file's
 #: version (step "retired fields"): a spacecraft's and its 3D model's.
 #: Files without them also open in versions that still had them (they had
@@ -447,6 +457,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {
     26: _migrate_26_to_27,
     27: _migrate_27_to_28,
     28: _migrate_28_to_29,
+    29: _migrate_29_to_30,
 }
 
 

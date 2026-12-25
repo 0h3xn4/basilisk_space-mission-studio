@@ -497,6 +497,10 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
     Rule("schema.override_twice", "A target has one override, and a replaced module has no other.",
          "Two overrides of one target leave it unclear which one the run used (decision OV-3).",
          "Keep one override of the target.", override=_REFUSED),
+    Rule("schema.dispersion_attribute", "A module attribute has one dispersion, and no override sets it.",
+         "A draw writes after the build, so it would write over the override; two draws of one target leave it "
+         "unclear which one the run used (decision MCA-2).",
+         "Keep one dispersion of the attribute, or remove its override.", override=_REFUSED),
     Rule("schema.ephemeris", "The planetary ephemeris is DE430 or DE440.",
          "The run reads the Sun, Moon and planets from one of these two JPL files (decision EPH-1).",
          "Set sim_settings.ephemeris to DE430 (the default) or DE440.", override=_REFUSED),

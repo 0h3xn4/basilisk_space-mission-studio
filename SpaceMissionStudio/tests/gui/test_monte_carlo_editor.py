@@ -782,3 +782,41 @@ def test_the_sampling_is_chosen_on_the_page_and_kept(qtbot):
     with qtbot.waitSignal(widget.changed):
         widget.sampling_combo.setCurrentIndex(0)
     assert widget.to_dataclass().sampling == "random"
+
+
+# -- A module attribute (transparency R6-19, decision MCA-1) -----------------------------------------
+
+
+def test_an_attribute_dispersion_names_its_target_and_has_no_spacecraft(qtbot):
+    """The attribute quantity hides the spacecraft row and shows the
+    Attribute field; the dispersion keeps the target and an empty
+    spacecraft, and the list names it by its target."""
+    from spacemissionstudio.gui.monte_carlo_editor import DispersionListWidget, _DispersionEditorDialog
+
+    dialog = _DispersionEditorDialog(["sat-1"])
+    qtbot.addWidget(dialog)
+    dialog.show()
+    assert not dialog.target_edit.isVisible()
+    dialog.quantity_combo.setCurrentText("attribute")
+    assert dialog.target_edit.isVisible() and not dialog.spacecraft_combo.isVisible()
+    assert "Basilisk" in dialog.units_label.text()
+    dialog.kind_combo.setCurrentText("uniform")
+    with pytest.raises(ValueError, match="<module tag>.<attribute>"):
+        dialog.to_dataclass()
+    dialog.target_edit.setText(" sat-1_mrpFeedback.K ")
+    dialog.bounds_lo_spin.setValue(0.05)
+    dialog.bounds_hi_spin.setValue(0.09)
+    config = dialog.to_dataclass()
+    assert (config.spacecraft, config.quantity, config.target, config.bounds) == (
+        "", "attribute", "sat-1_mrpFeedback.K", [0.05, 0.09])
+    dialog.quantity_combo.setCurrentText("drag_coeff")
+    assert dialog.to_dataclass().target == ""
+
+    again = _DispersionEditorDialog(["sat-1"], item=config)
+    qtbot.addWidget(again)
+    assert again.spacecraft_combo.count() == 1 and again.to_dataclass() == config
+    widget = DispersionListWidget()
+    qtbot.addWidget(widget)
+    widget.set_spacecraft_names(["sat-1"])
+    widget.from_list([config])
+    assert widget.list_widget.item(0).text() == "sat-1_mrpFeedback.K: attribute (uniform)"

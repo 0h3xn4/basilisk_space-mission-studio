@@ -59,6 +59,12 @@ _MODULE = re.compile(rf"^{_TAG}$")
 _PLUGIN = re.compile(r"^[a-z][a-z0-9_]*:[a-z][a-z0-9_]*$")
 
 
+def is_attribute_path(target: str) -> bool:
+    """True for ``<module tag>.<attribute>`` as Run › Pipeline names it
+    (a value override's target, an attribute dispersion's, schema 20)."""
+    return isinstance(target, str) and bool(_PATH.match(target))
+
+
 @dataclass
 class OverrideConfig:
     """One override: ``kind`` (see :data:`OVERRIDE_KINDS`), ``target``
@@ -178,6 +184,27 @@ def rename(overrides, kind: str, old_name: str, new_name: str, names=()) -> int:
         tag = _renamed_tag(override.module, kind, old_name, new_name, names)
         if tag is not None:
             override.target = tag + override.target[len(override.module):]
+            updated += 1
+    return updated
+
+
+def dispersion_references(dispersions, kind: str, name: str, names=()) -> list[str]:
+    """The paths of the Monte Carlo dispersions of a module attribute
+    whose module is the ``kind`` ``name``'s (schema 20, decision MCA-1)."""
+    return [f"monte_carlo.dispersions[{index}].target" for index, dispersion in enumerate(dispersions or ())
+            if dispersion.target and _renamed_tag(dispersion.target.split(".", 1)[0], kind, name, name, names)
+            is not None]
+
+
+def rename_dispersions(dispersions, kind: str, old_name: str, new_name: str, names=()) -> int:
+    """Rename the ``kind`` ``old_name`` in the targets of the dispersions
+    of a module attribute; returns how many changed."""
+    updated = 0
+    for dispersion in dispersions or ():
+        module = dispersion.target.split(".", 1)[0]
+        tag = _renamed_tag(module, kind, old_name, new_name, names) if dispersion.target else None
+        if tag is not None:
+            dispersion.target = tag + dispersion.target[len(module):]
             updated += 1
     return updated
 

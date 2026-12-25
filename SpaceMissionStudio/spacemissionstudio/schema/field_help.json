@@ -172,7 +172,8 @@
   "mean": "required for \"normal\" on dry_mass_kg, drag_coeff, srp_coeff, density_scale, burn_magnitude_error, thruster_force_error, wheel_coulomb_friction, wheel_torque_bias, propellant_mass_kg required for \"normal\": kg, [-], kg*m^2 (each diagonal element of the inertia), deg/s (each axis of the initial rate), % (a burn's magnitude, a thruster's force), deg (a burn's or a thruster's direction, about each axis across it), N*m (a wheel's friction or torque bias), m (each axis of the centre of mass)",
   "quantity": "one of DISPERSION_QUANTITIES",
   "spacecraft": "must match a SpacecraftConfig.name in this scenario; empty for density_scale (the atmosphere's)",
-  "std_deviation": "1-sigma in the quantity's unit (User Manual chapter 11)"
+  "std_deviation": "1-sigma in the quantity's unit (User Manual chapter 11)",
+  "target": "\"attribute\": the module attribute, \"<module tag>.<attribute>\" as Run › Pipeline names it (schema 20, decision MCA-1); its bounds, mean and std_deviation are in Basilisk's unit of it. Written only when set."
  },
  "DispersionSpec": {
   "bounds": "\"uniform\": [lo, hi] added to the value, in its unit",

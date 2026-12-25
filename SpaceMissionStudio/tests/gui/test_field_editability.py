@@ -47,7 +47,7 @@ from pathlib import Path
 import pytest
 
 from spacemissionstudio.schema import firmware as firmware_schema
-from spacemissionstudio.schema.scenario import SpaceWeatherConfig
+from spacemissionstudio.schema.scenario import DispersionConfig, SpaceWeatherConfig
 from spacemissionstudio.schema.thermal import ThermalGenerationConfig, ThermalGenerationPartConfig
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -429,6 +429,15 @@ def _second_spacecraft(scenario) -> None:
     scenario.spacecraft.append(extra)
 
 
+def _attribute_dispersion_first(scenario) -> None:
+    """A dispersion of a module attribute, first, as the page shows the first
+    row's form, so its target can be set (decision MCA-1)."""
+    from spacemissionstudio.schema.scenario import DispersionConfig
+
+    scenario.monte_carlo.dispersions.insert(0, DispersionConfig("", "attribute", "uniform", bounds=[0.05, 0.09],
+                                                                target="sat-1_mrpFeedback.K"))
+
+
 def _second_station_and_a_gain_table(scenario) -> None:
     """A second ground station to point at, and an antenna given by its gain table."""
     station = copy.deepcopy(scenario.ground_stations[0])
@@ -602,7 +611,10 @@ PAGES: dict[str, tuple] = {
     "sequence": ("editor", "46", ("sequence",), None,
          ("Scenario.mission_sequence", "Command")),
     "monte_carlo": ("editor", "37", ("monte_carlo",), _second_spacecraft,
-         ("MonteCarloConfig", "DispersionConfig", "MonteCarloRequirementConfig", "MonteCarloOutcomeConfig")),
+         ("MonteCarloConfig", *(f"DispersionConfig.{f.name}" for f in dataclasses.fields(DispersionConfig)
+                                if f.name != "target"), "MonteCarloRequirementConfig", "MonteCarloOutcomeConfig")),
+    "monte_carlo_attribute": ("editor", "37", ("monte_carlo",), _attribute_dispersion_first,
+         ("DispersionConfig.target",)),
     "operations": ("editor", "35", ("operations",), _locks_and_what_ifs,
          ("Scenario.operations", "HorizonConfig", "GeometryConfig", "OperationsConfig.targets",
           "OperationsConfig.activity_types", "OperationsConfig.requests", "OperationsConfig.stations",

@@ -53,6 +53,7 @@ runs stay in the folder, and **Results › Monte Carlo** opens on them.
 | `wheel_torque_bias` | A constant torque added to each reaction wheel's command [N m] | normal, uniform |
 | `propellant_mass_kg` | The propellant in the fuel tank at the start [kg] | uniform, normal |
 | `center_of_mass_b_m` | The centre of mass of the hub, each axis [m], added to the configured one | normal, uniform |
+| `attribute` | One attribute of a module, named as Run › Pipeline names it, in Basilisk's unit | uniform, normal |
 
 The inertia and the body rate need **Full attitude**. The coefficients
 need drag or solar pressure on.
@@ -70,6 +71,22 @@ scale.
   uniform from 0.7 to 1.3.
 - The **Runs** table shows the drawn scale as "atmospheric density
   scale [-]".
+
+**A module attribute** is any number that a module of the built
+simulation holds, for example the gain `K` of `sat-1_mrpFeedback`. Use it
+for what no other quantity covers.
+
+- Choose the quantity `attribute`, then type the target as
+  `<module tag>.<attribute>`. Run › Pipeline names the modules and their
+  attributes.
+- The draw replaces the value as built, in Basilisk's own unit.
+- The attribute must hold one number with a fraction. An element of a
+  list is refused.
+- A scenario draws each attribute at most once. An attribute that an
+  override sets cannot be drawn.
+- A target whose module the build does not make stops each run with the
+  reason. The batch lists the runs as failed.
+- The **Runs** table names the draw by its target.
 
 **The burn errors** are the execution errors of a spacecraft's burns in
 the Mission Sequence: each `maneuver` and each `lambert_transfer` of that

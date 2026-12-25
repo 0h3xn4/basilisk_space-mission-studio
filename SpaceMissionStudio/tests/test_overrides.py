@@ -31,11 +31,11 @@ import numpy as np
 import pytest
 
 from spacemissionstudio.schema import load_scenario
-from spacemissionstudio.schema.base import ScenarioValidationError
+from spacemissionstudio.schema.base import CURRENT_SCHEMA_VERSION, ScenarioValidationError
 from spacemissionstudio.schema.migrations import migrate
 from spacemissionstudio.schema.overrides import OverrideConfig, validate_overrides
 from spacemissionstudio.schema.references import find_spacecraft_references, rename_spacecraft
-from spacemissionstudio.schema.scenario import Scenario, scenario_text
+from spacemissionstudio.schema.scenario import DispersionConfig, Scenario, scenario_text
 
 _TEMPLATES = Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates"
 
@@ -60,7 +60,7 @@ def test_a_scenario_without_overrides_writes_none_and_a_version_18_file_opens():
     assert "overrides" not in json.loads(scenario_text(scenario))
     data = json.loads((_TEMPLATES / next(p.name for p in _TEMPLATES.glob("06_*.json"))).read_text(encoding="utf-8"))
     data["schema_version"] = 18
-    assert migrate(data)["schema_version"] == 19
+    assert migrate(data)["schema_version"] == CURRENT_SCHEMA_VERSION
 
 
 def test_each_kind_saves_its_own_source_and_reads_back():
@@ -612,3 +612,69 @@ def test_the_pipeline_record_names_the_overrides_only_when_there_are_some():
     assert [m["target"] for m in pipeline_export.overrides_of(record, "sat_hill")] == ["sat_hill.attRefOutMsg",
                                                                                        "sat_hill"]
     assert pipeline_export.overrides_of(record, "sat") == [] and pipeline_export.overrides_of(plain, "sat_hill") == []
+
+
+# --- A Monte Carlo draw of any module attribute (R6-19, schema 20) ----------
+
+
+def _attribute(target="sat-1_mrpFeedback.K", **fields) -> DispersionConfig:
+    return DispersionConfig(fields.pop("spacecraft", ""), "attribute", "uniform", bounds=[0.05, 0.09],
+                            target=target, **fields)
+
+
+def test_an_attribute_dispersion_saves_its_target_and_a_version_19_file_opens():
+    """The target is saved for an attribute dispersion only; a version 19
+    file opens as version 20 with its dispersions as they were."""
+    scenario = _template("07_")
+    scenario.monte_carlo.dispersions = [_attribute()]
+    scenario.validate()
+    saved = json.loads(scenario_text(scenario))
+    assert saved["monte_carlo"]["dispersions"][-1]["target"] == "sat-1_mrpFeedback.K"
+    assert Scenario.from_dict(saved).monte_carlo.dispersions == scenario.monte_carlo.dispersions
+    plain = json.loads(scenario_text(_template("37_")))
+    assert all("target" not in d for d in plain["monte_carlo"]["dispersions"])
+    plain["schema_version"] = 19
+    assert migrate(plain)["schema_version"] == 20
+
+
+@pytest.mark.parametrize("dispersion, words", [
+    (DispersionConfig("sat-1", "dry_mass_kg", "uniform", bounds=[90.0, 110.0], target="sat-1_hub.mHub"),
+     "target is for an 'attribute' dispersion only"),
+    (_attribute(""), r"target is <module tag>.<attribute>"),
+    (_attribute("sat-1_mrpFeedback"), r"target is <module tag>.<attribute>"),
+    (_attribute("sat-1_hub.r_BcB_B[0]"), "not an element of a list"),
+    (_attribute(spacecraft="sat-1"), "leave spacecraft empty"),
+])
+def test_a_bad_attribute_dispersion_is_refused(dispersion, words):
+    """Each field of an attribute dispersion is checked."""
+    with pytest.raises(ScenarioValidationError, match=words):
+        dispersion.validate()
+
+
+def test_an_attribute_drawn_twice_or_set_by_an_override_is_refused():
+    """One dispersion per attribute, and none of an attribute that an
+    override sets or of a module that a module override replaces: the draw
+    would write over the override (decision MCA-2)."""
+    scenario = _template("07_")
+    scenario.monte_carlo.dispersions = [_attribute(), _attribute()]
+    with pytest.raises(ScenarioValidationError, match="has 2 dispersions of it") as error:
+        scenario.validate()
+    assert _rule(error) == "schema.dispersion_attribute"
+    scenario.monte_carlo.dispersions = [_attribute()]
+    for override in (OverrideConfig("value", "sat-1_mrpFeedback.K", "r", value=1.0),
+                     OverrideConfig("module", "sat-1_mrpFeedback", "r", plugin="a:b")):
+        scenario.overrides = [override]
+        with pytest.raises(ScenarioValidationError, match=r"overrides\[0\] already sets it") as error:
+            scenario.validate()
+        assert _rule(error) == "schema.dispersion_attribute"
+
+
+def test_renaming_a_spacecraft_renames_the_module_of_an_attribute_draw():
+    """An attribute draw's target follows its spacecraft's rename, as an
+    override's does, and is listed as one of its references."""
+    scenario = _template("07_")
+    scenario.monte_carlo.dispersions = [_attribute()]
+    paths = [r.path for r in find_spacecraft_references(scenario, "sat-1")]
+    assert "monte_carlo.dispersions[0].target" in paths
+    rename_spacecraft(scenario, "sat-1", "probe")
+    assert scenario.monte_carlo.dispersions[0].target == "probe_mrpFeedback.K"

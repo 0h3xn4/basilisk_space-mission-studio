@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `29` |  |
+| `schema_version` | int | `30` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -305,6 +305,7 @@ One dispersed quantity for one spacecraft in a Monte Carlo batch, or for the atm
 | `std_deviation` | float / None | `None` | 1-sigma in the quantity's unit (User Manual chapter 11) |
 | `element_spread` | dict / None | `None` | "orbit_elements": {element key: spread} |
 | `angle_std_deg` | float / None | `None` | [deg] "inertia_kg_m2": 1-sigma rotation that mixes in off-diagonal terms |
+| `target` | str | `''` |  |
 
 ## DispersionSpec
 

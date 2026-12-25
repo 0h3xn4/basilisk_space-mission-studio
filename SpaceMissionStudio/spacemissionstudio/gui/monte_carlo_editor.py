@@ -69,6 +69,7 @@ from PySide6.QtWidgets import (
 
 from ..schema.scenario import (
     ATMOSPHERE_DISPERSION_QUANTITIES,
+    ATTRIBUTE_DISPERSION_QUANTITIES,
     SPREAD_ONLY_DISPERSION_QUANTITIES,
     DISPERSION_KINDS_BY_QUANTITY,
     DISPERSION_QUANTITIES,
@@ -125,6 +126,7 @@ _UNITS = {
                          "draws its own, once per run",
     "propellant_mass_kg": "kg of propellant in the spacecraft's fuel tank at the start, from 0 to the tank's capacity",
     "center_of_mass_b_m": "m on each axis, added to the hub's configured centre of mass",
+    "attribute": "the module attribute's own value, in the unit Basilisk keeps it in; the draw replaces it",
 }
 # The unit the mean, standard deviation and bounds fields carry for each
 # quantity (orbit_elements has a field per element, with its own unit).
@@ -176,7 +178,10 @@ def dispersion_nominals(sc) -> dict:
 
 
 def dispersion_owner(item: DispersionConfig) -> str:
-    """What ``item`` disperses: its spacecraft, or the atmosphere (decision MC-37)."""
+    """What ``item`` disperses: its spacecraft, the atmosphere (decision
+    MC-37), or a module attribute named by its path (decision MCA-1)."""
+    if item.quantity in ATTRIBUTE_DISPERSION_QUANTITIES:
+        return item.target
     return ATMOSPHERE_OWNER if item.quantity in ATMOSPHERE_DISPERSION_QUANTITIES else item.spacecraft
 
 
@@ -197,7 +202,8 @@ class _DispersionEditorDialog(QDialog):
         self.spacecraft_combo = ComboBox()
         for name in spacecraft_names:
             self.spacecraft_combo.addItem(name, userData=name)
-        if item is not None and item.quantity not in ATMOSPHERE_DISPERSION_QUANTITIES:  # the atmosphere's has none
+        if item is not None and item.quantity not in (*ATMOSPHERE_DISPERSION_QUANTITIES,
+                                                      *ATTRIBUTE_DISPERSION_QUANTITIES):  # these have none
             index = self.spacecraft_combo.findData(item.spacecraft)
             if index >= 0:
                 self.spacecraft_combo.setCurrentIndex(index)
@@ -233,6 +239,13 @@ class _DispersionEditorDialog(QDialog):
         self.quantity_combo.currentTextChanged.connect(lambda _text: self._refresh_rows())
         self.quantity_combo.currentTextChanged.connect(self._on_quantity_picked)
         form.addRow("Quantity", self.quantity_combo)
+
+        # An attribute dispersion names a module attribute, "<module tag>.<attribute>" (decision MCA-1).
+        self.target_edit = QLineEdit(item.target if item is not None else "")
+        self.target_edit.setPlaceholderText("sat-1_mrpFeedback.K")
+        self.target_edit.setToolTip("The module attribute each run draws, as <module tag>.<attribute>. "
+                                    "Run › Pipeline names the modules and their attributes.")
+        form.addRow("Attribute", self.target_edit)
 
         self.kind_combo = ComboBox()
         self.kind_combo.setToolTip(
@@ -380,7 +393,10 @@ class _DispersionEditorDialog(QDialog):
         quantity, kind = self.quantity_combo.currentText(), self.kind_combo.currentText()
         orbit = quantity == "orbit_elements"
         # The atmosphere's quantity has no spacecraft: one scale for every spacecraft with drag (MC-37).
-        self._set_row_visible(self.spacecraft_combo, quantity not in ATMOSPHERE_DISPERSION_QUANTITIES)
+        attribute = quantity in ATTRIBUTE_DISPERSION_QUANTITIES
+        self._set_row_visible(self.spacecraft_combo,
+                              quantity not in ATMOSPHERE_DISPERSION_QUANTITIES and not attribute)
+        self._set_row_visible(self.target_edit, attribute)
         self._set_row_visible(self._bounds_row, kind in ("uniform", "uniform_euler_mrp") and not orbit)
         self._set_row_visible(self.mean_spin, kind == "normal" and quantity not in SPREAD_ONLY_DISPERSION_QUANTITIES)
         self._set_row_visible(self.std_spin, kind == "normal" and not orbit)
@@ -419,14 +435,14 @@ class _DispersionEditorDialog(QDialog):
         return read if shown is not None and spin.value() == shown else math.radians(spin.value())
 
     def to_dataclass(self) -> DispersionConfig:
-        if not self.spacecraft_combo.count():
-            raise ValueError("this scenario has no spacecraft to disperse yet – add one first")
         kind = self.kind_combo.currentText()
         quantity = self.quantity_combo.currentText()
         orbit = quantity == "orbit_elements"
-        atmosphere = quantity in ATMOSPHERE_DISPERSION_QUANTITIES
+        no_spacecraft = quantity in (*ATMOSPHERE_DISPERSION_QUANTITIES, *ATTRIBUTE_DISPERSION_QUANTITIES)
+        if not no_spacecraft and not self.spacecraft_combo.count():
+            raise ValueError("this scenario has no spacecraft to disperse yet – add one first")
         config = DispersionConfig(
-            spacecraft="" if atmosphere else self.spacecraft_combo.currentData(),
+            spacecraft="" if no_spacecraft else self.spacecraft_combo.currentData(),
             quantity=quantity,
             kind=kind,
             bounds=[self._bound(self.bounds_lo_spin, quantity), self._bound(self.bounds_hi_spin, quantity)]
@@ -436,6 +452,7 @@ class _DispersionEditorDialog(QDialog):
             element_spread={key: spin.value() for key, spin in self.element_spins.items() if spin.value() > 0}
             if orbit else None,
             angle_std_deg=self.angle_std_spin.value() if quantity == "inertia_kg_m2" else None,
+            target=self.target_edit.text().strip() if quantity in ATTRIBUTE_DISPERSION_QUANTITIES else "",
         )
         config.validate()
         return config
@@ -533,7 +550,7 @@ class DispersionListWidget(QWidget):
                                        nominals=self._nominals)
         tag_fields(form, {"spacecraft_combo": "spacecraft", "quantity_combo": "quantity", "kind_combo": "kind",
                           "bounds_lo_spin": "bounds[0]", "bounds_hi_spin": "bounds[1]", "mean_spin": "mean",
-                          "std_spin": "std_deviation", "angle_std_spin": "angle_std_deg"})
+                          "std_spin": "std_deviation", "angle_std_spin": "angle_std_deg", "target_edit": "target"})
         for key, spin in form.element_spins.items():
             tag(spin, f"element_spread.{key}")
         return form

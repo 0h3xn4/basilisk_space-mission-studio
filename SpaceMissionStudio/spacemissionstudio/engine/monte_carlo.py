@@ -288,7 +288,7 @@ from Basilisk.utilities.MonteCarlo.RetentionPolicy import RetentionPolicy
 from .. import output_provenance
 from ..config import models, registry
 from ..schema.command import runs_sequence, script_blocks
-from ..schema.scenario import (BURN_DISPERSION_QUANTITIES, MAX_MONTE_CARLO_RUNS, MONTE_CARLO_SAMPLING, MIN_BURN_MAGNITUDE_ERROR_PCT, THRUSTER_DISPERSION_QUANTITIES,
+from ..schema.scenario import (ATTRIBUTE_DISPERSION_QUANTITIES, BURN_DISPERSION_QUANTITIES, MAX_MONTE_CARLO_RUNS, MONTE_CARLO_SAMPLING, MIN_BURN_MAGNITUDE_ERROR_PCT, THRUSTER_DISPERSION_QUANTITIES,
                                WHEEL_DISPERSION_QUANTITIES, DispersionConfig, MonteCarloConfig, Scenario, SimSettings,
                                burn_error_refusal, density_scale_refusal, propellant_refusal, thruster_error_refusal,
                                usable_thread_count, wheel_error_refusal)
@@ -315,6 +315,8 @@ _QUANTITY_PATHS = {
 _EFFECTOR_ACCESSORS = {"drag_coeff": "get_drag_", "srp_coeff": "get_srp_"}
 # The atmosphere's density scale (decision MC-37): one per run, not a spacecraft's (see _create_sim).
 DENSITY_SCALE_ACCESSOR = "get_density_scale"
+# A module whose attribute a dispersion draws (schema 20, decision MCA-3): "get_module_<tag>()".
+MODULE_ACCESSOR_PREFIX = "get_module_"
 DENSITY_SCALE_PATH = f"{DENSITY_SCALE_ACCESSOR}().scale"
 # Its drawn value's label in the summary, the Runs table and the report.
 DENSITY_SCALE_LABEL = "atmospheric density scale [-]"
@@ -664,7 +666,18 @@ def _build_dispersions(dispersion: DispersionConfig, scenario: Scenario) -> list
         return _thruster_dispersions(dispersion, scenario)
     if dispersion.quantity in WHEEL_DISPERSION_QUANTITIES:
         return _wheel_dispersions(dispersion, scenario)
+    if dispersion.quantity in ATTRIBUTE_DISPERSION_QUANTITIES:
+        return [_attribute_dispersion(dispersion)]
     return [_build_dispersion(dispersion, scenario)]
+
+
+def _attribute_dispersion(dispersion: DispersionConfig):
+    """The draw of a module attribute: one number in Basilisk's unit (decision MCA-3)."""
+    path = attribute_path(dispersion.target)
+    if dispersion.kind == "uniform":
+        return _UniformDispersion(path, bounds=dispersion.bounds)
+    return NormalDispersion(path, mean=dispersion.mean, stdDeviation=dispersion.std_deviation,
+                            bounds=dispersion.bounds)
 
 
 def _wheel_biased(scenario: Scenario) -> tuple:
@@ -709,6 +722,19 @@ def _orbit_dispersion(dispersion: DispersionConfig, scenario: Scenario, sc_confi
 def disperses_density(scenario: Scenario) -> bool:
     """Whether the scenario's batch disperses the atmospheric density (decision MC-37)."""
     return any(d.quantity == "density_scale" for d in scenario.monte_carlo.dispersions)
+
+
+def _module_accessor(tag: str) -> str:
+    """The accessor name of the module ``tag``: Basilisk's paths take an
+    identifier, so each other character becomes "_"."""
+    return MODULE_ACCESSOR_PREFIX + re.sub(r"\W", "_", tag)
+
+
+def attribute_path(target: str) -> str:
+    """The Controller's path of an attribute dispersion's ``target``
+    ("<tag>.<attribute>"): the module's accessor, then the attribute."""
+    tag, member = target.split(".", 1)
+    return f"{_module_accessor(tag)}().{member}"
 
 
 def _build_dispersion(dispersion: DispersionConfig, scenario: Scenario):
@@ -974,6 +1000,7 @@ def _create_sim(scenario: Scenario, folders: dict[str, str] | None = None, seed:
             if effector is not None:
                 setattr(sim, accessor.replace("get_spacecraft_", prefix, 1), (lambda effector=effector: effector))
 
+    _attribute_accessors(sim, scenario)
     # The burn errors the Mission Sequence draws (decision MC-42); the Controller sets their seeds.
     service.burn_errors = burn_errors.from_scenario(scenario)
     for name, errors in service.burn_errors.items():
@@ -1012,6 +1039,39 @@ def _create_sim(scenario: Scenario, folders: dict[str, str] | None = None, seed:
     if designed:  # the designed dispersions read their case of the design (decision MC-51)
         setattr(sim, CASE_INDEX_ATTRIBUTE, index)
     return sim
+
+
+def _attribute_accessors(sim, scenario: Scenario) -> None:
+    """The accessor of each module an attribute dispersion draws (decision
+    MCA-3). The attribute must hold one number that is not a whole
+    number: the draw writes a float, and Basilisk refuses one for an
+    integer. Raises :class:`MonteCarloError` naming what is wrong."""
+    from .overrides import modules_by_tag, resolve
+
+    modules = None
+    accessors: dict[str, str] = {}
+    for dispersion in scenario.monte_carlo.dispersions:
+        if dispersion.quantity not in ATTRIBUTE_DISPERSION_QUANTITIES:
+            continue
+        if modules is None:
+            modules = modules_by_tag(sim)
+        tag, member = dispersion.target.split(".", 1)
+        where = f"monte_carlo dispersion of {dispersion.target}"
+        if accessors.setdefault(_module_accessor(tag), tag) != tag:
+            raise MonteCarloError(f"{where}: the modules {accessors[_module_accessor(tag)]!r} and {tag!r} differ only "
+                                  "in characters that are not letters, digits or \"_\"; disperse one of them")
+        if tag not in modules:
+            raise MonteCarloError(f"{where}: the build makes no module {tag!r}; Run › Pipeline names its modules")
+        module = modules[tag][0]
+        try:
+            owner, name, item = resolve(module, member)
+            value = owner[item] if name is None else getattr(owner, name)
+        except (AttributeError, IndexError) as error:
+            raise MonteCarloError(f"{where}: {type(module).__name__} has no attribute {member!r} ({error})") from None
+        if not isinstance(value, float):
+            raise MonteCarloError(f"{where}: the attribute holds {value!r}; only an attribute that holds one number "
+                                  "with a fraction can be dispersed")
+        setattr(sim, _module_accessor(tag), (lambda module=module: module))
 
 
 def _execute_sim(sim, allow_scripts: bool = False) -> None:
@@ -1660,10 +1720,15 @@ def _drawn_values(params: dict[str, str], scenario: Scenario, mu: float) -> dict
     by_accessor = {_accessor_name(sc.name): sc for sc in scenario.spacecraft}
     spread_keys = {d.spacecraft: list(d.element_spread or {}) for d in scenario.monte_carlo.dispersions
                    if d.quantity == "orbit_elements"}
+    # The draws of no spacecraft: the atmosphere's density scale (decision MC-37) and each module
+    # attribute, named by its target in Basilisk's unit (decision MCA-3).
+    named = {DENSITY_SCALE_PATH: DENSITY_SCALE_LABEL,
+             **{attribute_path(d.target): d.target for d in scenario.monte_carlo.dispersions
+                if d.quantity in ATTRIBUTE_DISPERSION_QUANTITIES}}
     drawn: dict[str, float] = {}
     for key, text in params.items():
-        if key == DENSITY_SCALE_PATH:  # the atmosphere's, not a spacecraft's (decision MC-37)
-            drawn[DENSITY_SCALE_LABEL] = float(json.loads(text))
+        if key in named:
+            drawn[named[key]] = float(json.loads(text))
             continue
         accessor, _, path = key.partition("().")
         wheel_prefix = next((p for p in (WHEEL_BIAS_ACCESSOR_PREFIX, WHEELS_ACCESSOR_PREFIX)
