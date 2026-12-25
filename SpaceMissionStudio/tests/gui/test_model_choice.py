@@ -50,6 +50,8 @@ def _project(tmp_path, text="format: 1\nparameters:\n"):
 
 
 def test_a_choice_is_written_into_the_configuration_and_back_to_the_default(qtbot, tmp_path):
+    """A choice goes into the project's configuration file, and choosing
+    the default takes it out again (MIP-1, MIP-2)."""
     from spacemissionstudio.gui.model_choice import ModelChoiceField
 
     path = _project(tmp_path)
@@ -72,6 +74,8 @@ def test_a_choice_is_written_into_the_configuration_and_back_to_the_default(qtbo
 
 
 def test_without_a_configuration_file_the_field_shows_the_default_and_where_to_name_one(qtbot):
+    """Without a configuration file the field shows the default, is off,
+    and says where to name a file (MIP-3)."""
     from spacemissionstudio.gui.model_choice import NO_CONFIGURATION, ModelChoiceField
 
     field = ModelChoiceField("link.atmospheric_loss")

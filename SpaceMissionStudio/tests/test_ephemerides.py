@@ -59,6 +59,8 @@ def _serve(monkeypatch, payload: bytes, seen: list):
 
 
 def test_de440_is_downloaded_checked_and_installed(tmp_path, fake, monkeypatch):
+    """DE440 is downloaded from NAIF, checked and installed with a manifest
+    entry, and no partial file stays (EPH-2)."""
     seen = []
     _serve(monkeypatch, _KERNEL, seen)
     found = ephemerides.fetch("DE440", tmp_path)
@@ -78,6 +80,8 @@ def test_de440_is_downloaded_checked_and_installed(tmp_path, fake, monkeypatch):
     (_KERNEL[:-1] + b"x", "its SHA-256 differs"),
 ])
 def test_a_file_that_is_not_nasas_is_refused_and_nothing_is_installed(tmp_path, fake, monkeypatch, payload, words):
+    """A file of another size, header or hash is refused with the reason,
+    and nothing is left installed (EPH-2)."""
     _serve(monkeypatch, payload, [])
     with pytest.raises(ephemerides.EphemerisError, match=words):
         ephemerides.fetch("DE440", tmp_path)
@@ -86,6 +90,7 @@ def test_a_file_that_is_not_nasas_is_refused_and_nothing_is_installed(tmp_path, 
 
 
 def test_a_copy_on_disk_is_imported_and_checked_the_same_way(tmp_path, fake):
+    """A copy on disk is imported with the same checks as a download."""
     copy = tmp_path / "media" / "de440.bsp"
     copy.parent.mkdir()
     copy.write_bytes(_KERNEL)
@@ -97,6 +102,7 @@ def test_a_copy_on_disk_is_imported_and_checked_the_same_way(tmp_path, fake):
 
 
 def test_a_file_cut_short_after_its_install_is_no_longer_installed(tmp_path, fake, monkeypatch):
+    """An installed file that was cut short later counts as not installed."""
     _serve(monkeypatch, _KERNEL, [])
     found = ephemerides.fetch("DE440", tmp_path)
     Path(found.path).write_bytes(_KERNEL[:100])
@@ -125,6 +131,8 @@ def _scenario(ephemeris="DE430"):
 
 
 def test_the_choice_is_written_only_when_it_is_not_de430(tmp_path):
+    """The ephemeris is saved only when it is not DE430, reads back, and
+    another name is refused with its rule (EPH-1)."""
     assert "ephemeris" not in _scenario().to_dict()["sim_settings"]
     chosen = _scenario("DE440")
     chosen.save(tmp_path / "s.json")
@@ -137,6 +145,8 @@ def test_the_choice_is_written_only_when_it_is_not_de430(tmp_path):
 
 
 def test_the_step_from_27_to_28_only_sets_the_version():
+    """The migration from 27 to 28 sets only the version and reports no
+    change."""
     data = {"schema_version": 27, "name": "x", "sim_settings": {"duration_days": 1.0}}
     assert migrations.MIGRATIONS[27](json.loads(json.dumps(data))) == {**data, "schema_version": 28}
     changes: list = []
@@ -145,6 +155,7 @@ def test_the_step_from_27_to_28_only_sets_the_version():
 
 
 def test_a_run_outside_the_span_names_the_ephemeris_chosen():
+    """A run outside the chosen ephemeris's span is refused, naming DE440."""
     scenario = _scenario("DE440")
     scenario.epoch_utc = "2700-01-01T00:00:00"
     with pytest.raises(ScenarioValidationError, match=r"the planetary ephemeris \(DE440\) that gives moon, sun"):
@@ -152,6 +163,8 @@ def test_a_run_outside_the_span_names_the_ephemeris_chosen():
 
 
 def test_explain_names_de440_and_leaves_de430_as_before():
+    """Explain names DE440 where it is chosen and shows DE430 scenarios as
+    before."""
     from spacemissionstudio.engine import scenario_explainer
 
     assert scenario_explainer._third_bodies("Sun, Moon", "DE430") == "Sun, Moon: point masses"
@@ -163,6 +176,8 @@ def test_explain_names_de440_and_leaves_de430_as_before():
 
 
 def test_reference_data_lists_de440_and_offers_its_download(monkeypatch):
+    """Reference data lists DE440 as not downloaded, with its span and the
+    download that installs it (EPH-3)."""
     from spacemissionstudio.engine import reference_data
 
     monkeypatch.setattr(ephemerides, "installed", lambda name=None, directory=None: None)
@@ -184,6 +199,8 @@ def _run(scenario):
 
 @pytest.mark.requires_basilisk
 def test_without_de440_installed_the_build_stops_and_says_how_to_get_it(monkeypatch):
+    """Without DE440 installed the build stops and says how to get it
+    (EPH-4)."""
     from spacemissionstudio.engine.service import SimulationService, SimulationServiceError
 
     monkeypatch.setattr(ephemerides, "installed", lambda name=None, directory=None: None)
@@ -213,6 +230,8 @@ def test_a_de440_run_reads_the_installed_file_in_place_of_de430(tmp_path, monkey
 
 
 def test_the_command_line_says_what_is_installed_and_how_to_get_it(tmp_path, fake, monkeypatch, capsys):
+    """The ephemeris command says what is missing and how to fetch it, and
+    imports a copy (EPH-5)."""
     import argparse
 
     from spacemissionstudio import cli
