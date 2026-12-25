@@ -324,7 +324,7 @@ CLI's parser. The commands are:
 | Design | `generate-constellation`, `generate-phasing-formation`, `generate-roe-formation` |
 | Reference data | `kernels-status`, `earth-orientation` (status, `--fetch`, `--import`, `--rollback`), `small-bodies`, `gaseous-attenuation`, `spaceweather-download` |
 | Exchange | `ccsds-validate`, `ccsds-export`, `ccsds-import`, `idm-info`, `idm-import` |
-| Flight software | `export-fsw`, `fsw-status`, `sil`, `control-margins` |
+| Flight software | `export-fsw`, `fsw-status`, `sil`, `fil`, `control-margins` |
 | Network and plugins | `network`, `plugins` |
 | GUI | `gui` |
 
