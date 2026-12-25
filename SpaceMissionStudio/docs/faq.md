@@ -67,7 +67,8 @@ offline:
   source, the files and the size. The default answer is No.
 - On the command line, only these commands download: `kernels-status`,
   `earth-orientation --fetch`, `small-bodies --fetch`,
-  `gaseous-attenuation --fetch` and `spaceweather-download`.
+  `gaseous-attenuation --fetch`, `radiation-maps --fetch` and
+  `spaceweather-download`.
 - You can install each file from disk, for a computer that is never
   online.
 - Offline mode stops all downloads: **Settings › Network › Work offline:

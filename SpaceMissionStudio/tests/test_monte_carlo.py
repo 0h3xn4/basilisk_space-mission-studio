@@ -2106,6 +2106,44 @@ def test_cases_are_added_only_to_a_batch_whose_summary_holds_its_cases(tmp_path)
     assert not list(folder.glob("*.added-*.data"))
 
 
+def test_the_windows_check_of_added_cases_agrees_with_add_cases_and_an_added_case_runs_again(tmp_path):
+    """Backlog item MC-L2 (decision MC-55): the window's check before Add
+    cases... (no Basilisk) passes for a batch of the scenario as it is and
+    refuses a changed scenario, a Latin hypercube batch and too many cases,
+    as add_cases does. A case added counts as a case of the batch for Run
+    this case, although the scenario keeps its own number of runs (it was
+    refused as "the batch has no case 2")."""
+    import dataclasses
+    import json
+
+    from spacemissionstudio.engine import monte_carlo_case
+    from spacemissionstudio.engine.monte_carlo import ADDING_FOLDER, add_cases, run_monte_carlo
+    from spacemissionstudio.gui import monte_carlo_process
+    from spacemissionstudio.schema.scenario import MAX_MONTE_CARLO_RUNS
+
+    assert monte_carlo_process.ADDING_FOLDER == ADDING_FOLDER
+    scenario = _mass_batch()
+    scenario.monte_carlo.num_runs = 2
+    folder = tmp_path / "b"
+    assert run_monte_carlo(scenario, scenario.monte_carlo, folder) == []
+    assert monte_carlo_case.add_cases_refusal(scenario, folder, 1) == ""
+    assert "at most" in monte_carlo_case.add_cases_refusal(scenario, folder, MAX_MONTE_CARLO_RUNS)
+    changed = dataclasses.replace(scenario, name="changed")
+    assert "the scenario changed since the batch" in monte_carlo_case.add_cases_refusal(changed, folder, 1)
+    assert "has no archive.provenance.json" in monte_carlo_case.add_cases_refusal(scenario, tmp_path / "none", 1)
+    assert monte_carlo_case.case_refusal(scenario, folder, 2).startswith("the batch has no case 2")
+
+    assert add_cases(scenario, folder, 1) == []
+    assert monte_carlo_case.batch_case_count(folder) == 3 and scenario.monte_carlo.num_runs == 2
+    assert monte_carlo_case.case_refusal(scenario, folder, 2) == ""
+    assert monte_carlo_case.case_refusal(scenario, folder, 3).startswith("the batch has no case 3")
+
+    record = json.loads((folder / "archive.provenance.json").read_text())
+    record["monte_carlo_settings"]["sampling"] = "latin_hypercube"
+    (folder / "archive.provenance.json").write_text(json.dumps(record))
+    assert "Latin hypercube" in monte_carlo_case.add_cases_refusal(scenario, folder, 1)
+
+
 def test_added_cases_that_cannot_be_read_leave_the_batch_as_it_was(tmp_path, monkeypatch):
     """Audit 2026-12 BLD-01 review: the summary is the only source of a
     batch's cases when cases are added, so it and the provenance must count

@@ -1,8 +1,14 @@
 ## The two-body drift check for the adaptive integrators (DEC-11445, 2026-12-25)
 
 F6 left the 1 % tolerance for every integrator. It noted that a tighter
-one changes the status of runs. The owner was asked on a card, with 1e-6
-for the adaptive integrators recommended.
+one changes the status of runs. Burki was asked on a card, with 1e-6 for
+the adaptive integrators recommended. The coordinator took the
+recommendation on 2026-12-25 and withdrew the card: it changes no
+result and is easy to undo. Burki was told.
+
+At 7000 km, an energy drift of 1e-6 moves the semi-major axis by 7 m.
+An angular momentum drift of 1e-6 moves it by about 14 m. The card said
+"about a metre", which was wrong.
 
 - **DEC-11445 `dynamics.conservation_tolerance` is 1e-6 and applies to
   rkf45, rkf78 and dp87.** Measured on a 700 km circular orbit, two-body

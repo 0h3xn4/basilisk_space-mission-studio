@@ -226,10 +226,11 @@ COUPLED: dict[str, tuple] = {
     r"^model\.materials\[\d+\]\.name$": (r"^model\.(face_properties\[\d+\]|parts\[\d+\])\.material$",
                                          "a renamed material is renamed where a part or a face names it"),
     r"^model\.parts\[\d+\]\.name$": (r"^(model\.(face_properties|stowed)\[\d+\]\.part|"
-                                     r".*\.mount\.part)$",
-                                     "a renamed part is renamed where a face, a pose or a mount names it"),
-    r"^model\.groups\[\d+\]\.name$": (r"^model\.(parts\[\d+\]\.group|groups\[\d+\]\.parent)$",
-                                      "a renamed group is renamed where a part or a group names it"),
+                                     r".*\.mount\.part|model\.joints\[\d+\]\.parts\[\d+\])$",
+                                     "a renamed part is renamed where a face, a pose, a mount or a joint names it"),
+    r"^model\.groups\[\d+\]\.name$": (r"^model\.(parts\[\d+\]\.group|groups\[\d+\]\.parent|"
+                                      r"joints\[\d+\]\.groups\[\d+\])$",
+                                      "a renamed group is renamed where a part, a group or a joint names it"),
     r"^model\.parts\[\d+\]\.group$": (r"^model\.stowed\[\d+\]\.(position_b_m|rotation_deg)(\[\d\])?$",
                                       "a part put in a group keeps its stowed pose where it is, in the group's frame"),
     r"\.control_design(\.\w+)?$": (r"\.control_params\.(K|P)$",

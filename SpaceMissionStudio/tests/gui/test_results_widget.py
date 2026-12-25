@@ -205,7 +205,7 @@ def test_export_writes_csv_files(widget, tmp_path, monkeypatch, reported, qtbot)
     widget.set_result(_sample_result_set())
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", staticmethod(lambda *a, **k: str(tmp_path)))
 
-    widget._on_export()
+    widget.export_button.trigger()  # Export > CSV...
     qtbot.waitUntil(lambda: bool(reported), timeout=10000)
 
     written = sorted(p.name for p in Path(tmp_path).glob("*.csv"))
@@ -219,7 +219,8 @@ def test_export_with_no_result_is_a_no_op(widget, monkeypatch):
 
     calls = []
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", staticmethod(lambda *a, **k: calls.append(1) or ""))
-    widget._on_export()  # self._result is None
+    assert not widget.export_button.isEnabled()  # no result: Export is off
+    widget.export_button.trigger()
     assert calls == []
 
 
@@ -240,7 +241,7 @@ def test_a_page_reload_during_a_save_still_saves(widget, tmp_path, monkeypatch, 
     monkeypatch.setattr(QMessageBox, "information", staticmethod(lambda *a, **k: None))
 
     _to_front(qtbot, widget)
-    widget._on_save_plot_png()
+    widget.save_png_button.trigger()
     with qtbot.waitSignal(widget.plot_drawn, timeout=_PAGE_LOAD_TIMEOUT_MS):
         widget._redraw()  # a new page while the first render is pending
     qtbot.waitUntil(lambda: out_path.exists() or bool(errors), timeout=_SAVE_TIMEOUT_MS)
@@ -266,7 +267,7 @@ def test_save_plot_as_png_writes_a_real_png_file(widget, tmp_path, monkeypatch, 
     monkeypatch.setattr(QFileDialog, "getSaveFileName",
                          staticmethod(lambda *a, **k: (str(out_path), "PNG images (*.png)")))
     _to_front(qtbot, widget)
-    widget._on_save_plot_png()
+    widget.save_png_button.trigger()
     _wait_for_saved_file(qtbot, widget, out_path)
 
     png_bytes = out_path.read_bytes()
@@ -287,7 +288,7 @@ def test_save_plot_as_png_appends_extension_if_missing(widget, tmp_path, monkeyp
     monkeypatch.setattr(QMessageBox, "information", staticmethod(lambda *a, **k: None))
 
     _to_front(qtbot, widget)
-    widget._on_save_plot_png()
+    widget.save_png_button.trigger()
     expected_path = tmp_path / "plot.png"
     _wait_for_saved_file(qtbot, widget, expected_path)
     assert not out_path_no_ext.exists()
@@ -300,7 +301,7 @@ def test_save_plot_as_png_with_no_result_is_a_no_op(widget, monkeypatch):
     assert not widget.save_png_button.isEnabled()
     calls = []
     monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: calls.append(1) or ("", "")))
-    widget._on_save_plot_png()  # self.figure is None
+    widget.save_png_button.trigger()  # self.figure is None
     assert calls == []
 
 
@@ -311,7 +312,7 @@ def test_save_plot_as_png_cancelled_dialog_is_a_no_op(widget, tmp_path, monkeypa
     widget.set_result(_sample_result_set())
     monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: ("", "")))
 
-    widget._on_save_plot_png()  # must not raise, must not create anything
+    widget.save_png_button.trigger()  # must not raise, must not create anything
 
     assert list(tmp_path.iterdir()) == []
 
@@ -353,7 +354,7 @@ def test_save_plot_as_png_is_a_no_op_while_a_poll_is_already_in_flight(widget, q
     monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: calls.append(1) or ("", "")))
     widget._png_poll_state = {"path": "/dev/null", "timer": QTimer(widget), "attempts": 0}
 
-    widget._on_save_plot_png()  # must return immediately, never even open the Save dialog
+    widget.save_png_button.trigger()  # must return immediately, never even open the Save dialog
 
     assert calls == []
 
@@ -374,7 +375,7 @@ def test_save_plot_as_png_poll_state_resets_after_completion_allowing_a_later_sa
     monkeypatch.setattr(QMessageBox, "information", staticmethod(lambda *a, **k: None))
 
     _to_front(qtbot, widget)
-    widget._on_save_plot_png()
+    widget.save_png_button.trigger()
     _wait_for_saved_file(qtbot, widget, first_path)
     qtbot.waitUntil(lambda: widget._png_poll_state is None, timeout=5000)
     assert widget.save_png_button.isEnabled()
@@ -384,7 +385,7 @@ def test_save_plot_as_png_poll_state_resets_after_completion_allowing_a_later_sa
                          staticmethod(lambda *a, **k: (str(second_path), "PNG images (*.png)")))
 
     _to_front(qtbot, widget)
-    widget._on_save_plot_png()
+    widget.save_png_button.trigger()
     _wait_for_saved_file(qtbot, widget, second_path)
 
 
@@ -405,7 +406,7 @@ def test_save_plot_as_svg_writes_a_real_svg_file(widget, tmp_path, monkeypatch, 
     monkeypatch.setattr(QFileDialog, "getSaveFileName",
                          staticmethod(lambda *a, **k: (str(out_path), "SVG images (*.svg)")))
     _to_front(qtbot, widget)
-    widget._on_save_plot_svg()
+    widget.save_svg_button.trigger()
     _wait_for_saved_file(qtbot, widget, out_path)
 
     svg_text = out_path.read_text(encoding="utf-8")
@@ -426,7 +427,7 @@ def test_save_plot_as_svg_appends_extension_if_missing(widget, tmp_path, monkeyp
     monkeypatch.setattr(QMessageBox, "information", staticmethod(lambda *a, **k: None))
 
     _to_front(qtbot, widget)
-    widget._on_save_plot_svg()
+    widget.save_svg_button.trigger()
     expected_path = tmp_path / "plot.svg"
     _wait_for_saved_file(qtbot, widget, expected_path)
     assert not out_path_no_ext.exists()
@@ -439,7 +440,7 @@ def test_save_plot_as_svg_with_no_result_is_a_no_op(widget, monkeypatch):
     assert not widget.save_svg_button.isEnabled()
     calls = []
     monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: calls.append(1) or ("", "")))
-    widget._on_save_plot_svg()  # self.figure is None
+    widget.save_svg_button.trigger()  # self.figure is None
     assert calls == []
 
 
@@ -447,7 +448,7 @@ def test_save_png_and_save_svg_share_the_same_re_entrancy_guard(widget, qtbot, m
     """Clicking "Save plot as SVG..." while a PNG save poll (or vice
     versa) is already in flight must be a no-op too -- both buttons
     drive the same self._png_poll_state/page-global JS result variable
-    (see _on_save_plot_png's own re-entrancy-guard comment), so a second
+    (see the PNG save's own re-entrancy-guard comment), so a second
     concurrent poll from EITHER button would orphan the first timer.
     """
     from PySide6.QtCore import QTimer
@@ -460,7 +461,7 @@ def test_save_png_and_save_svg_share_the_same_re_entrancy_guard(widget, qtbot, m
     monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: calls.append(1) or ("", "")))
     widget._png_poll_state = {"path": "/dev/null", "fmt": "png", "timer": QTimer(widget), "attempts": 0}
 
-    widget._on_save_plot_svg()  # must return immediately, never even open the Save dialog
+    widget.save_svg_button.trigger()  # must return immediately, never even open the Save dialog
 
     assert calls == []
 
@@ -637,7 +638,7 @@ def test_save_plot_default_name_is_access_timeline_in_that_view(widget, tmp_path
         return "", ""
 
     monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(_fake_get_save_file_name))
-    widget._on_save_plot_png()
+    widget.save_png_button.trigger()
 
     assert captured["default_name"] == "access_timeline.png"
 
@@ -1502,7 +1503,7 @@ def test_an_export_runs_off_the_gui_thread_with_progress_and_cancel(widget, tmp_
 
     monkeypatch.setattr(rw.TimeSeries, "to_csv", slow_write)
     widget.show()
-    widget._on_export()
+    widget.export_button.trigger()  # Export > CSV...
     try:
         qtbot.waitUntil(lambda: bool(threads), timeout=10000)
         assert threads[0] is not threading.main_thread()  # the GUI thread is free while it writes

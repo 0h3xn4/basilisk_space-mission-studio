@@ -134,7 +134,7 @@ def test_the_plot_units_leave_the_exported_data_unchanged(qtbot, tmp_path, monke
         widget.show_series("sat-1.position_N")
         monkeypatch.setattr(QFileDialog, "getExistingDirectory", staticmethod(lambda *a, f=folder, **k: str(f)))
         count = len(reported)
-        widget._on_export()
+        widget.export_button.trigger()  # Export > CSV...
         qtbot.waitUntil(lambda c=count: len(reported) > c, timeout=10000)
         for path in sorted(reference.glob("*.csv")):
             assert (folder / path.name).read_bytes() == path.read_bytes(), (choice, path.name)

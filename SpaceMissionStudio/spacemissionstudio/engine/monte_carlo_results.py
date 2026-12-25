@@ -175,6 +175,16 @@ class MonteCarloBatch:
         return list(self.temperatures_c) if self.kind == "thermal" else self.spacecraft
 
 
+
+def percentile_title(percentile: float) -> str:
+    """A percentile's column heading: "P5" for the 5th."""
+    return f"P{percentile:g}"
+
+
+def shown_percentiles(percentiles) -> tuple[float, ...]:
+    """The percentiles [%] to show: each once, in ascending order."""
+    return tuple(sorted({float(p) for p in percentiles}))
+
 def _require(condition: bool, message: str) -> None:
     if not condition:
         raise MonteCarloResultsError(message)
@@ -480,8 +490,6 @@ def percentile_envelope(values: np.ndarray, percentiles, method: str = "linear")
     shape (samples, percentiles), by ``numpy.percentile(..., method=method)``
     over the runs at each sample. Empirical: a band of what the runs did,
     not a probability bound on what another run would do."""
-    from .monte_carlo_statistics import percentile_title, shown_percentiles
-
     shown = shown_percentiles(percentiles)
     values = np.asarray(values, dtype=float)
     if not shown or values.ndim != 2 or values.shape[0] == 0:
@@ -498,7 +506,12 @@ def to_result_set(batch: MonteCarloBatch) -> ResultSet:
     * ``<sc>.monte_carlo.radial_offset``, ``.along_track_offset``,
       ``.cross_track_offset`` [m]: each run against the batch mean;
     * ``<sc>.monte_carlo.spread`` [m]: the 1-sigma of the three offsets
-      over all runs, by the batch's statistic (:func:`spread`).
+      over all runs, by the batch's statistic (:func:`spread`);
+    * ``<sc>.monte_carlo.altitude_envelope`` and
+      ``.radial_offset_envelope``, ``.along_track_offset_envelope``,
+      ``.cross_track_offset_envelope`` [m]: the runs' percentiles at each
+      sample, over every run, as a thermal batch's envelope (backlog item
+      MC-L1, decision MC-54).
 
     A thermal or operations batch has, per node or profile, every run's
     series, the mean with its band, and ``.envelope``: the runs'
@@ -546,13 +559,24 @@ def to_result_set(batch: MonteCarloBatch) -> ResultSet:
         r, v = batch.positions[name], batch.velocities[name]
         altitude = np.linalg.norm(r, axis=2) - radius_m  # (runs, samples)
         result.add(TimeSeries(f"{name}.monte_carlo.altitude", batch.time_s, columns, altitude[:shown].T, "m"))
+        _add_envelope(result, batch, f"{name}.monte_carlo.altitude_envelope", altitude, "m")
         rel = offsets(r, v)
         for index, component in enumerate(OFFSET_COMPONENTS):
             result.add(TimeSeries(f"{name}.monte_carlo.{component}_offset", batch.time_s, columns,
                                   rel[:shown, :, index].T, "m"))
+            _add_envelope(result, batch, f"{name}.monte_carlo.{component}_offset_envelope", rel[:, :, index], "m")
         result.add(TimeSeries(f"{name}.monte_carlo.spread", batch.time_s, list(OFFSET_COMPONENTS),
                               spread(rel, batch.spread_statistic), "m"))
     return result
+
+
+def _add_envelope(result: ResultSet, batch: MonteCarloBatch, name: str, values: np.ndarray, unit: str) -> None:
+    """``name``: the runs' percentiles of ``values`` (runs, samples) at each
+    sample, over every run (:func:`percentile_envelope`); none when the
+    batch shows no percentile."""
+    labels, envelope = percentile_envelope(values, batch.percentiles, batch.percentile_method)
+    if labels:
+        result.add(TimeSeries(name, batch.time_s, labels, envelope, unit))
 
 
 @dataclass(frozen=True)

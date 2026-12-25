@@ -225,7 +225,7 @@ def test_the_area_headers_commands_draw_a_frame(window, qtbot, mode):
     _theme(QApplication.instance(), mode)
     try:
         checked = 0
-        for area_id in ("scenario", "run", "results", "budgets", "reports"):
+        for area_id in ("scenario", "run", "results", "reports"):
             window.shell.show_area(area_id)
             page = window.shell.page(area_id)
             _settle(qtbot, page)
@@ -437,7 +437,7 @@ def test_closing_during_a_compiler_search_stops_the_compiler_at_once(window, qtb
     monkeypatch.setattr(compilers, "probe_command", lambda compiler, source, program: [sys.executable, "-c", probe])
 
     page = settings_page.SettingsPage(window.commands)  # not the window's: the test deletes it
-    page._on_compiler_search()
+    page.compiler_search_button.click()
     worker = page._compiler_search
     assert worker is not None and worker.parent() is None
     qtbot.waitUntil(lambda: pid_file.exists() and pid_file.read_text() != "", timeout=20000)
@@ -472,7 +472,7 @@ def test_a_page_deleted_during_a_compiler_search_does_not_end_the_process(window
 
     monkeypatch.setattr(compilers, "find_compilers", find)
     page = settings_page.SettingsPage(window.commands)
-    page._on_compiler_search()
+    page.compiler_search_button.click()
     worker = page._compiler_search
     assert worker is not None and worker.isRunning()
     page.deleteLater()

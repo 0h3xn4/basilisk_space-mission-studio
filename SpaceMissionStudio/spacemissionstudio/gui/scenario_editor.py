@@ -248,8 +248,8 @@ class ScenarioEditorWidget(QWidget):
         self.mission_sequence_page = QWidget()
         QVBoxLayout(self.mission_sequence_page).addWidget(self._build_mission_sequence_group())
         self.monte_carlo_page = _page(self._build_monte_carlo_group(), top=True)
-        self.sweep_page = _page(self._build_sweep_group(), top=True)  # schema 18 (UXR-S4)
-        self.solve_page = _page(self._build_solve_group(), top=True)  # schema 19 (UXR-S6)
+        self.sweep_page = _page(self._build_sweep_group(), top=True)  # schema 19 (UXR-S4)
+        self.solve_page = _page(self._build_solve_group(), top=True)  # schema 20 (UXR-S6)
         # The project configuration (transparency plan, Phase 3d): its own
         # table scrolls, so the page is not put in a scroll area.
         self.assumptions_page = AssumptionsPage()
@@ -556,6 +556,7 @@ class ScenarioEditorWidget(QWidget):
     def _build_monte_carlo_group(self) -> MonteCarloGroupWidget:
         self.monte_carlo_group = MonteCarloGroupWidget()
         self.monte_carlo_group.changed.connect(self.changed)
+        self.monte_carlo_group.set_series_names_provider(self._expected_series_names)
         self._refresh_monte_carlo_spacecraft_names()
         return self.monte_carlo_group
 
@@ -917,14 +918,14 @@ class ScenarioEditorWidget(QWidget):
 
             operations_schema.rename(self._operations, "spacecraft" if kind == "spacecraft" else "ground_station",
                                      node.config.name, config.name)
-            from ..schema import sweep as sweep_schema  # a sweep variable's target follows (schema 18)
+            from ..schema import sweep as sweep_schema  # a sweep variable's target follows (schema 19)
 
             sweep = self.sweep_group.to_dataclass()
             if sweep is not None:
                 sweep_schema.rename(sweep, "spacecraft" if kind == "spacecraft" else "ground_station",
                                     node.config.name, config.name)
                 self.sweep_group.from_dataclass(sweep)
-            from ..schema import solve as solve_schema  # a solve's variables and goals follow (schema 19)
+            from ..schema import solve as solve_schema  # a solve's variables and goals follow (schema 20)
 
             solve = self.solve_group.to_dataclass()
             if solve is not None:

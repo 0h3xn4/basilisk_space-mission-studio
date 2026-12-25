@@ -25,6 +25,9 @@ chosen, on one page instead of menus and dialogs.
 - SIL: the spacecraft whose flight software runs, and the run's options
   (the SIL dialog's form, embedded), remembered per scenario and
   spacecraft once a run starts (review FSW-UX-14, slice SW-09).
+- Debug run: the run's controls (Continue, Pause, Step, Run to) and the
+  Inspect panel (``inspect_panel``): messages, states, watches and
+  breakpoints at a stop (transparency R5).
 
 The mode is chosen beside the top bar's Run, the one place to choose it
 (audit 2026-12 UX-12); the page names it. The main window owns the run;
@@ -36,15 +39,16 @@ from __future__ import annotations
 from pathlib import Path
 from collections.abc import Callable
 
-from PySide6.QtCore import QSettings, Signal
+from PySide6.QtCore import QSettings, Qt, Signal
 from PySide6.QtWidgets import (QCheckBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
-                               QLineEdit, QPushButton, QScrollArea, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
+                               QLineEdit, QPushButton, QScrollArea, QSizePolicy, QStackedWidget, QToolButton, QVBoxLayout,
+                               QWidget)
 
 from ..engine.live_view import PACING
 from .page_tree import embed_dialog
 from .shell import INSET_INSIDE
 from .theme import CONTENT_MAX_WIDTH_PX, PAGE_INSET, set_role
-from .widgets import ComboBox, finish_form, set_off_reason
+from .widgets import ComboBox, NumberField, finish_form, set_off_reason
 
 _LIVE_VIEW_KEY = "run/live_3d"  # QSettings: Show in 3D View while running
 _LIVE_PACING_KEY = "run/live_3d_pacing"  # QSettings: its pace, simulated seconds per real second (0: as fast as possible)
@@ -92,6 +96,7 @@ class RunPage(QWidget):
         self._build_sil()
         self._build_sweep()
         self._build_solve()
+        self._build_debug()
         self.sil_form = None
         self._sil_names: list[str] = []
         self._sil_key = ""  # the scenario's identity: the form's remembered choices are this scenario's
@@ -270,6 +275,58 @@ class RunPage(QWidget):
         if chosen:
             self.sweep_edit.setText(chosen)
 
+    def _build_debug(self) -> None:
+        from .inspect_panel import InspectPanel
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        _section("Controls", layout)
+        self.debug_controls = QHBoxLayout()
+        self.debug_controls.setContentsMargins(0, 0, 0, 0)
+        self.debug_buttons: dict[str, QToolButton] = {}
+        layout.addLayout(self.debug_controls)
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        self.run_to_label = QLabel("Run to")
+        row.addWidget(self.run_to_label)
+        self.run_to_combo = ComboBox()
+        for text, kind in (("A mission time", "time"), ("The next event", "event"),
+                           ("The next Mission Sequence command", "command")):
+            self.run_to_combo.addItem(text, kind)
+        self.run_to_combo.setToolTip("Where Run to stops the paused run.")
+        self.run_to_label.setBuddy(self.run_to_combo)
+        row.addWidget(self.run_to_combo)
+        self.run_to_time = NumberField("s", 0.0, 1.0e10, decimals=3, step=60.0)
+        self.run_to_time.setToolTip("The mission time: the run stops at the first task step at or after it.")
+        row.addWidget(self.run_to_time)
+        row.addStretch(1)
+        layout.addLayout(row)
+        self.run_to_combo.currentIndexChanged.connect(
+            lambda _i: self.run_to_time.setVisible(self.run_to_combo.currentData() == "time"))
+        _section("Inspect", layout)
+        self.inspect_panel = InspectPanel()
+        self.inspect_panel.setMinimumHeight(480)  # [px] the tables and the plot at a readable height
+        layout.addWidget(self.inspect_panel, 1)
+        self.stack.addWidget(page)
+        self.pages["debug"] = page
+
+    def set_debug_actions(self, actions: list) -> None:
+        """The debug run's commands (Continue, Pause, Step, Run to), as
+        buttons: the window owns them, their shortcuts and when they work."""
+        for action in actions:
+            button = QToolButton()
+            button.setDefaultAction(action)
+            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+            self.debug_controls.addWidget(button)
+            self.debug_buttons[action.data() or action.text()] = button
+        self.debug_controls.addStretch(1)
+
+    def run_to_choice(self) -> tuple[str, float]:
+        """Run to's target: ``("time", t_s)``, ``("event", 0)`` or ``("command", 0)``."""
+        kind = str(self.run_to_combo.currentData())
+        return kind, (float(self.run_to_time.value()) if kind == "time" else 0.0)
+
     def set_monte_carlo_enabled(self, enabled: bool) -> None:
         """Show the "Monte Carlo is off" note with Enable while it is off."""
         self.monte_carlo_off.setVisible(not enabled)
@@ -288,6 +345,9 @@ class RunPage(QWidget):
             "sil": "Run runs the scenario with a spacecraft's flight software as a program in the loop.",
             "sweep": "Run flies the scenario once per point of its sweep.",
             "solve": "Run finds the values of the scenario's solve that meet its goals.",
+            "debug": "Run runs the scenario once, stopped at its start: continue, pause, step or run to a time, an "
+                     "event or a command, and look at its messages and states at each stop. The results are the "
+                     "same as a single run's.",
         }[mode]
         self.mode_label.setText(f"Mode: {label}, chosen beside Run in the top bar. {doing}" if label else doing)
 

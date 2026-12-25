@@ -268,13 +268,23 @@ register(
 
 register(
     Parameter("dynamics.integrator_relative_tolerance", 1e-10, "[-]",
-              "The relative error tolerance of the adaptive integrators (rkf45, rkf78).",
+              "The relative error tolerance of the rkf78 integrator (rkf45 and dp87 have their own).",
               "SpaceMissionStudio's own choice (audit E3)",
               "Basilisk's 1e-4 let a 300 s step pass unrefined: a one-day two-body run was 384 m off Kepler's "
               "solution; at 1e-10 it is 11 m. Steps of 30 s or less are unaffected.",
               minimum=1e-14, maximum=1e-3),
     Parameter("dynamics.integrator_absolute_tolerance", 1e-8, "[m, m/s, rad]",
-              "The absolute error tolerance of the adaptive integrators, one value for every state.",
+              "The absolute error tolerance of the rkf78 integrator, one value for every state.",
+              "Basilisk's default", minimum=1e-14, maximum=1e-2),
+    Parameter("dynamics.rkf45_relative_tolerance", 1e-12, "[-]",
+              "The relative error tolerance of the rkf45 integrator.",
+              "SpaceMissionStudio's measurement (decision RKT-1, 2026-12-25)",
+              "Ten days of a 700 km Sun-synchronous orbit with degree-8 gravity, drag, SRP, the Sun and the Moon, "
+              "against dp87 at a 10 s step: at 1e-10, the rkf78 value, rkf45 was 286 m off at a 30 s step and "
+              "305 m at 60 s; at 1e-12, 2.5 m and 1.5 m. At 10 s both were 1.2 m off.",
+              minimum=1e-14, maximum=1e-3),
+    Parameter("dynamics.rkf45_absolute_tolerance", 1e-8, "[m, m/s, rad]",
+              "The absolute error tolerance of the rkf45 integrator, one value for every state.",
               "Basilisk's default", minimum=1e-14, maximum=1e-2),
     Parameter("dynamics.prince_dormand_relative_tolerance", 1e-12, "[-]",
               "The relative error tolerance of the Prince-Dormand 8(7) integrator (dp87).",

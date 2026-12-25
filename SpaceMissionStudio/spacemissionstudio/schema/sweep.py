@@ -14,7 +14,7 @@
 #
 #
 #
-"""The scenario's ``sweep`` section (schema 18, UXR-S4, decision PS-1):
+"""The scenario's ``sweep`` section (schema 19, UXR-S4, decision PS-1):
 a grid of chosen values, each point flown as a run of its own
 (``engine.sweep``).
 

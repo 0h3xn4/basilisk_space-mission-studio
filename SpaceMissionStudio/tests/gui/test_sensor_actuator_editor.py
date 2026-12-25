@@ -22,6 +22,7 @@ import json
 import math
 
 import pytest
+from controls import press_ok  # OK through its button (audit CQ-10)
 
 pytestmark = pytest.mark.requires_gui
 
@@ -167,7 +168,7 @@ def test_item_editor_dialog_accept_blocks_and_keeps_dialog_open_on_duplicate_nam
     qtbot.addWidget(dialog)
     dialog.name_edit.setText("st-1")
 
-    dialog._on_accept()
+    press_ok(dialog)
 
     assert dialog.result() == 0
     assert dialog.name_edit.property("state") == "error"
@@ -227,7 +228,7 @@ def test_switching_kind_does_not_clobber_params_until_reset_clicked(qtbot):
     dialog.kind_combo.setCurrentIndex(dialog.kind_combo.findData("star_tracker"))
     assert dialog.param_form.params() == {"noise_arcsec": 7.5, "hand_typed": True}
 
-    dialog._on_reset_template()
+    dialog.reset_template_button.click()
     assert dialog.param_form.params() == {}
     assert not dialog.param_form.include_box("noise_arcsec").isChecked()
 
@@ -297,7 +298,7 @@ def test_reset_to_template_button_overwrites_params(qtbot):
     qtbot.addWidget(dialog)
     assert dialog.params_edit.toPlainText() == json.dumps({"stale": True}, indent=2)
 
-    dialog._on_reset_template()
+    dialog.reset_template_button.click()
     config = dialog.to_dataclass()
     assert "gsHat_B" in config.params
     assert "stale" not in config.params
@@ -340,7 +341,7 @@ def test_thruster_kind_is_implemented_and_round_trips(qtbot):
     assert "not simulated yet" not in dialog.hint_label.text()
 
     dialog.name_edit.setText("thr-1")
-    dialog._on_reset_template()
+    dialog.reset_template_button.click()
     config = dialog.to_dataclass()
     assert config.params["r_B"] == [1.0, 0.0, 0.0]
     assert config.params["tHat_B"] == [1.0, 0.0, 0.0]
@@ -509,7 +510,7 @@ def test_applying_a_catalog_entry_fills_real_device_params(qtbot):
     entry = catalog_entries_for_kind("coarse_sun_sensor")[0]
     dialog.catalog_combo.setCurrentIndex(1)
 
-    dialog._on_apply_catalog_entry()
+    dialog.apply_catalog_button.click()
 
     dialog.name_edit.setText("css-1")
     config = dialog.to_dataclass()
@@ -533,7 +534,7 @@ def test_applying_a_catalog_entry_leaves_the_result_freely_editable(qtbot):
     dialog.kind_combo.setCurrentIndex(index)
     entry = catalog_entries_for_kind("reaction_wheel")[0]
     dialog.catalog_combo.setCurrentIndex(1)
-    dialog._on_apply_catalog_entry()
+    dialog.apply_catalog_button.click()
 
     x, y, z = dialog._vector_boxes["gsHat_B"]
     assert [x.value(), y.value(), z.value()] == entry.params["gsHat_B"]
@@ -591,7 +592,7 @@ def test_every_catalog_entry_applies_and_validates(qtbot, entry_index):
     info = dialog.catalog_info_label.text()
     assert html.escape(entry.heritage) in info and html.escape(entry.procurement_status) in info
 
-    dialog._on_apply_catalog_entry()
+    dialog.apply_catalog_button.click()
     dialog.name_edit.setText("device-1")
     config = dialog.to_dataclass()
     for key, value in entry.params.items():

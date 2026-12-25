@@ -97,11 +97,26 @@ def window(_shared_window, qtbot):
     _shared_window.problems_dock.hide()
     _shared_window.calculation_dock.hide()
     _settle(qtbot)
+    _dismiss_the_toasts(_shared_window)
     yield _shared_window
     for dock in (_shared_window.side_dock, _shared_window.problems_dock, _shared_window.calculation_dock):
         dock.setFloating(False)
     _shared_window._mark_clean()
     _shared_window.resize(1280, 720)  # [px]
+
+
+def _dismiss_the_toasts(window) -> None:
+    """Hide the toasts still showing on the module's window: those of the
+    scenario the fixture opened and of earlier tests (a report of an
+    export, 3 s). Toasts stack, and a stack of four, 360 px wide, found no
+    place free of the page's controls, so it stayed at the bottom over a
+    Go to ... button until the older ones went: whether a toast test
+    passed depended on how long ago the earlier tests had shown theirs."""
+    from spacemissionstudio.gui.feedback import _TOAST_STACK_ATTR
+
+    for toast in getattr(window, _TOAST_STACK_ATTR, []):
+        toast.hide()
+    setattr(window, _TOAST_STACK_ATTR, [])
 
 
 def _settle(qtbot, ms: int = 30) -> None:
@@ -446,6 +461,26 @@ def test_the_new_scenario_toast_covers_no_guide_link(window, qtbot):
     assert _rect(window.centralWidget(), window).contains(toast.geometry())
     assert toast.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
     assert toast.height() < 2 * toast.fontMetrics().lineSpacing() + 2 * 16  # one line: it fits its width
+
+
+def test_a_test_starts_with_no_toast_of_an_earlier_one(_shared_window, qtbot, request, tmp_path):
+    """The module's window is shared, and a toast stays for 2.6 s or more:
+    the ``window`` fixture hides those still showing
+    (:func:`_dismiss_the_toasts`), so a test sees only its own. Before it
+    did, the test above failed after the status bar test on CI (develop
+    eae4f41): its export report, 166 px tall, stacked with two "Opened"
+    toasts and the new one, the stack found no free place and stayed over
+    Go to Ground stations, which a 1 px wider column had moved under it."""
+    from PySide6.QtWidgets import QLabel
+
+    from spacemissionstudio.gui.feedback import _TOAST_STACK_ATTR, report
+
+    path = tmp_path.joinpath(*(["a-folder-with-a-long-name"] * 12), "output.csv")  # as the status bar test
+    report(_shared_window, f"Exported the mission output to {path}", kind="success")
+    window = request.getfixturevalue("window")
+    assert getattr(window, _TOAST_STACK_ATTR) == []
+    assert not any(label.isVisible() and label.text().startswith("Exported the mission output")
+                   for label in window.findChildren(QLabel))
 
 
 def test_a_toast_stays_off_the_panels_and_follows_them(window, qtbot):

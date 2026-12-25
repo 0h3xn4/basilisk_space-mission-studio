@@ -14,7 +14,7 @@
 #
 #
 #
-"""Scenario › Solve: the scenario's ``solve`` section (schema 19, UXR-S6,
+"""Scenario › Solve: the scenario's ``solve`` section (schema 20, UXR-S6,
 decisions TG-1 and TG-9).
 
 Two lists, each with the selected row's form under it (``gui.inline_form``),

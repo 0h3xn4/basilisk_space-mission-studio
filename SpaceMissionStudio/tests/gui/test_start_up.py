@@ -31,7 +31,7 @@ import pytest
 pytestmark = pytest.mark.requires_gui
 
 # Views of the other areas: none exists while only the first screen is built.
-_VIEWS = ("scenario_editor", "results_widget", "budgets_views", "run_views", "thermal_workspace",
+_VIEWS = ("scenario_editor", "results_widget", "power_workspace", "run_views", "thermal_workspace",
           "software_workspace", "settings_page", "data_panel_widget")
 
 
