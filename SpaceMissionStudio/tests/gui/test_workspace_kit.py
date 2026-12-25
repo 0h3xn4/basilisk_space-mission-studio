@@ -437,3 +437,110 @@ def test_the_events_page_makes_its_timeline_when_shown_with_its_kinds_only(qtbot
     assert not timeline.kind_boxes[event_model.ECLIPSE].isHidden()
     page.set_extra_events(found[1:], "test")
     assert [event.kind for event in timeline.events] == [event_model.MODE]
+
+
+# -- wave 3: a page added later, the borrower, the events that follow the Timeline ----------------------------------
+
+def test_a_plots_page_added_later_takes_the_view_and_its_groups(qtbot):
+    """add_plots_page gives the shared Plots view one more place (a workspace
+    built after the sharing began): the view moves there with that page's
+    groups, and home with every group."""
+    from PySide6.QtWidgets import QLabel, QTabWidget, QVBoxLayout, QWidget
+
+    from spacemissionstudio.gui.workspace_kit import GroupPlotsPage, add_plots_page, share_plots
+
+    class View(QWidget):
+        groups = "never set"
+
+        def set_plot_groups(self, groups=None):
+            self.groups = groups
+
+    host = QWidget()
+    qtbot.addWidget(host)
+    layout = QVBoxLayout(host)
+    results = QTabWidget()
+    results.addTab(QLabel("overview"), "Overview")
+    layout.addWidget(results)
+    view = View()
+    share = share_plots(view, "Plots", (results, 1), [], parent=host)
+    orbit = GroupPlotsPage(("Orbit", "Propellant"))
+    layout.addWidget(orbit)
+    add_plots_page(share, orbit)
+    add_plots_page(share, orbit)  # twice: one place
+    assert orbit.holder.count() == 1 and not orbit.holds(view)
+    share.move_to(orbit.holder)
+    assert orbit.holds(view) and view.groups == ("Orbit", "Propellant") and results.indexOf(view) < 0
+    share.move_to(results)
+    assert results.indexOf(view) == 1 and view.groups is None
+
+
+def test_the_borrower_keeps_its_pages_on_one_spacecraft_and_gives_them_back(qtbot):
+    """A SectionBorrower binds the page shown, keeps every page on the
+    spacecraft picked on any of them, and gives every section back to its
+    form when another area shows."""
+    from PySide6.QtWidgets import QLabel
+
+    from spacemissionstudio.gui.workspace_area import Workspace
+    from spacemissionstudio.gui.workspace_kit import BorrowedSectionPage, SectionBorrower
+
+    workspace = Workspace("Test")
+    qtbot.addWidget(workspace)
+    orbit, power = BorrowedSectionPage("Orbit"), BorrowedSectionPage("Power")
+    borrower = SectionBorrower(workspace, "test")
+    workspace.add_page("Overview", QLabel("overview"))
+    workspace.add_page("Orbit", borrower.add(orbit))
+    workspace.add_page("Power", borrower.add(power))
+    forms = {name: _form() for name in ("sat-1", "sat-2")}
+    for form in forms.values():
+        form.tabs.setTabText(0, "Orbit")  # the stand-in's first tab is its Orbit section
+        qtbot.addWidget(form)
+    asked = []
+
+    def provider(name, section):
+        asked.append((name, section))
+        return forms.get(name)
+
+    borrower.set_form_provider(provider)
+    borrower.set_names(["sat-1", "sat-2"])
+    assert orbit.names() == power.names() == ["sat-1", "sat-2"]
+    borrower.on_area_changed("test")
+    borrower.show(orbit)
+    qtbot.waitUntil(lambda: orbit.form() is forms["sat-1"])
+    assert ("sat-1", "Orbit") in asked
+    assert orbit.holder.count() == 1 and forms["sat-1"].tabs.indexOf(orbit.holder.widget(0)) < 0
+
+    power.pick("sat-2")
+    assert orbit.picked() == "sat-2"  # one spacecraft for every page
+    qtbot.waitUntil(lambda: orbit.form() is forms["sat-2"])  # the page shown follows the pick
+    assert forms["sat-1"].tabs.count() == 2  # the first spacecraft's section went back
+
+    workspace.show_page(power)
+    qtbot.waitUntil(lambda: power.form() is forms["sat-2"])
+    borrower.on_area_changed("scenario")
+    assert forms["sat-2"].tabs.count() == 2  # both sections back in their form
+    assert orbit.holder.indexOf(forms["sat-2"].tabs.widget(0)) < 0
+
+
+def test_the_events_page_follows_the_timelines_run(qtbot):
+    """EventsPage.follow: the page shows the followed Timeline's run and
+    its added events, read each time it shows, so the window needs no hook
+    for it."""
+    from spacemissionstudio.engine import events as event_model
+    from spacemissionstudio.gui.event_timeline_widget import EventTimelineWidget
+    from spacemissionstudio.gui.workspace_kit import EventsPage
+
+    timeline = EventTimelineWidget()
+    qtbot.addWidget(timeline)
+    page = EventsPage((event_model.ECLIPSE,))
+    qtbot.addWidget(page)
+    page.follow(timeline)
+    found = [event_model.Event(event_model.ECLIPSE, "sat-1", 0.0, 60.0, "Eclipse"),
+             event_model.Event(event_model.ACCESS, "sat-1", 10.0, 70.0, "Pass", other="Kiruna")]
+    timeline.set_extra_events(found, "plan")
+    page.show()
+    qtbot.waitUntil(lambda: page.timeline is not None)
+    assert [event.kind for event in page.timeline.events] == [event_model.ECLIPSE]
+    page.hide()
+    timeline.set_result(None)  # a new run: the added events go
+    page.show()
+    qtbot.waitUntil(lambda: page.timeline.events == [])
