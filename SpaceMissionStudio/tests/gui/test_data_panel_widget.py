@@ -233,7 +233,10 @@ def test_a_failed_read_is_shown_with_retry_and_retry_reads_again(panel, monkeypa
     items = StatusBarItems(panel)
     panel.read_failed.connect(items.show_data_read_failure)
     panel.show()
-    panel._on_read_failed(messages[0])
+    monkeypatch.setattr(dp, "_start", lambda thread: None)  # the panel's own read, not started
+    panel.refresh_in_background()
+    reader = panel._reader
+    reader.failed.emit(messages[0])  # as its thread would
     assert "Could not read the reference data files" in panel.status_label.text()
     assert "exit code -9" in panel.status_label.text()
     assert panel.retry_button.isVisible()
@@ -245,7 +248,7 @@ def test_a_failed_read_is_shown_with_retry_and_retry_reads_again(panel, monkeypa
     panel.retry_button.click()
     assert reads == [False] and not panel.retry_button.isVisible()
     assert panel.status_label.text() == "Reading the reference data files..."
-    panel._on_read_failed(messages[0])
+    reader.failed.emit(messages[0])
     panel.show_files(list(_FILES), "2.12.0")
     assert not panel.retry_button.isVisible()
     items.refresh(list(_FILES), "2.12.0")

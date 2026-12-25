@@ -35,7 +35,7 @@ from pathlib import Path
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QFileDialog, QGroupBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from . import analysis_traces, export_log, trace_affordance
+from . import analysis_traces, copy_as_script, export_log, trace_affordance
 from .data_table import DataTable, Row
 from .theme import set_role
 from .value_sheet import NoteList, ValueSheet, ValueTable
@@ -71,15 +71,24 @@ def _text(value) -> str:
 
 class ModelAnalysesWidget(QWidget):
     """The Model Analyses tab of Results. ``calculation_requested(Explanation)``:
-    How was this computed? on a figure."""
+    How was this computed? on a figure.
+
+    A subject workspace shows its own part (workspaces review 2026-12, wave
+    3): ``tables`` the keys of the tables it shows (None: all of them),
+    ``sizing`` the momentum and the actuator sizing, ``lazy`` computes the
+    report only while the widget shows (a page nobody opens costs nothing)."""
 
     calculation_requested = Signal(object)  # a gui.calculation_panel.Explanation
 
-    def __init__(self, parent: QWidget | None = None):
+    def __init__(self, parent: QWidget | None = None, tables=None, sizing: bool = True, lazy: bool = False):
         super().__init__(parent)
         self._scenario = None
         self._result = None
         self._base_dir = None  # set_run
+        self._shown_tables = tuple(key for key, _title in _TABLES if tables is None or key in tables)
+        self._sizing_shown = sizing
+        self._lazy = lazy
+        self._dirty = False  # lazy: a run came while hidden
         self.report = None
         layout = QVBoxLayout(self)
         top = QHBoxLayout()
@@ -92,7 +101,8 @@ class ModelAnalysesWidget(QWidget):
                                     "provenance, to a folder")
         self.save_button.clicked.connect(self._save_clicked)
         top.addWidget(self.save_button)
-        layout.addLayout(top)
+        self.copy_script_button = copy_as_script.button(self, self.script_text)
+        layout.addLayout(copy_as_script.row(top, self.copy_script_button))
         self.summary_label = set_role(QLabel(""), tone="secondary")
         self.summary_label.setWordWrap(True)
         layout.addWidget(self.summary_label)
@@ -132,6 +142,8 @@ class ModelAnalysesWidget(QWidget):
         self.tables: dict = {}
         self.groups: dict = {}
         for key, title in _TABLES:
+            if key not in self._shown_tables:
+                continue
             table = DataTable()
             group = QGroupBox(title)
             QVBoxLayout(group).addWidget(table)
@@ -157,15 +169,47 @@ class ModelAnalysesWidget(QWidget):
         self.spacecraft_combo.clear()
         self.spacecraft_combo.addItems(names)
         self.spacecraft_combo.blockSignals(False)
+        if self._lazy and not self.isVisible():
+            self._dirty = True
+            return
         self._show()
+
+    def showEvent(self, event) -> None:  # noqa: N802 -- Qt API name
+        super().showEvent(event)
+        if self._dirty:
+            self._show()
+
+    def script_text(self) -> str | None:
+        """The analyses shown as a Python program (Copy as script): the
+        run's scenario run again and ``api.model_analyses`` on it."""
+        from ..engine.analysis_script import Figure, analysis_script, value
+
+        if self.report is None or self._scenario is None:
+            return None
+        figures = [Figure(f"{key.capitalize()}: rows", f"len(found.{key})")
+                   for key in ("blinding", "obstruction", "shading", "exposure", "brightness")]
+        budget = self.report.disturbances
+        if budget is not None and budget.momentum_n_m_s is not None:
+            figures += [Figure(f"Momentum at the end, {axis} [N·m·s]",
+                               f"float(found.disturbances.momentum_n_m_s[-1, {index}])")
+                        for index, axis in enumerate("xyz")]
+        if budget is not None and budget.momentum_per_orbit_n_m_s is not None:
+            figures += [Figure(f"Momentum per orbit, {axis} [N·m·s]",
+                               f"float(found.disturbances.momentum_per_orbit_n_m_s[{index}])")
+                        for index, axis in enumerate("xyz")]
+        return analysis_script("the model analyses", self._scenario, self._base_dir, "api.model_analyses",
+                               {"result": "result", "spacecraft": value(self.report.spacecraft),
+                                "base_dir": "SCENARIO_FOLDER"}, figures, run=self._scenario)
 
     def _show(self) -> None:
         from ..analyses import run_analyses
 
+        self._dirty = False
         name = self.spacecraft_combo.currentText()
         sc = next((s for s in self._scenario.spacecraft if s.name == name), None) if self._scenario else None
         self.report = run_analyses.report(self._result, self._scenario, sc, self._base_dir) if sc and self._result else None
         self.save_button.setEnabled(self.report is not None)
+        copy_as_script.turn(self.copy_script_button, self.report is not None)
         if self.report is None:
             self.summary_label.setText("Run a scenario whose spacecraft set model analyses to see them here.")
             for group in self.groups.values():
@@ -184,7 +228,7 @@ class ModelAnalysesWidget(QWidget):
                 table.set_table(columns, [Row(tuple(_text(r.get(c)) for c in columns)) for r in rows],
                                 numeric=range(1, len(columns)), stretch=0)
                 table.fit_rows()
-        budget = self.report.disturbances
+        budget = self.report.disturbances if self._sizing_shown else None
         if budget is not None:
             per_orbit = budget.required_momentum_n_m_s()
             span = "per orbit" if budget.momentum_per_orbit_n_m_s is not None else "over the run"
@@ -198,10 +242,17 @@ class ModelAnalysesWidget(QWidget):
             self._show_sizing()
             self.sizing_group.setVisible(True)
             self.summary_label.setText("From the disturbance torques of the run, in the body frame.")
-        else:
+        elif self._sizing_shown:
             self.momentum_table.setVisible(False)
             self.sizing_group.setVisible(False)
             self.summary_label.setText("No disturbance torques recorded (model_analyses.disturbance_torques).")
+        else:
+            self.momentum_table.setVisible(False)
+            self.sizing_group.setVisible(False)
+            shown = [title for key, title in _TABLES if key in self._shown_tables and tables.get(key)]
+            self.summary_label.setText("From the run's model analyses." if shown else
+                                       "The run's model analyses have none of these tables: set them on the "
+                                       "spacecraft's model analyses, then run again.")
         findings = self.report.findings()
         self.findings_label.set_notes(findings)
         notes = list(self.report.notes) + (list(budget.notes) if budget is not None else [])
@@ -209,7 +260,7 @@ class ModelAnalysesWidget(QWidget):
 
     def _show_sizing(self) -> None:
         """The actuator sizing at the margin of the spin box."""
-        budget = self.report.disturbances if self.report is not None else None
+        budget = self.report.disturbances if self.report is not None and self._sizing_shown else None
         if budget is None:
             return
         sizing = budget.sizing(self.wheel_margin_spin.value() / 100.0)

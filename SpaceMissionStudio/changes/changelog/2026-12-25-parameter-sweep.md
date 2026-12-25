@@ -12,5 +12,5 @@
   `sweep --summarize DIR --point N` flies one point again as a normal
   run. The outcomes and requirements are the scenario's Monte Carlo
   ones. A point the scenario cannot take is kept as an invalid row with
-  its reason. The scenario file moves to schema version 18 (`sweep`);
+  its reason. The scenario file moves to schema version 19 (`sweep`);
   older files open unchanged, and their results do not move.

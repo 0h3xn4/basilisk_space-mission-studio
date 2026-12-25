@@ -25752,3 +25752,76 @@ and `sha256sum -c` passed for `SHA256SUMS-linux` (4 files),
 The records: SRelD issue 84 ("How 2.30.0 was tagged and published", the
 change record), `compliance/human_actions.md` H05, the SDP,
 `releasing.md` and the front-page `README.md` (2.30.0).
+
+## Release 2.31.0 prepared (2026-12-25)
+
+A minor release: it adds features. The scenario file goes from schema
+version 14 to 16. **Results of existing rkf78 and rkf45 runs with an
+eclipse or drag can change** (decisions MSE-1 to MSE-4).
+
+Contents since 2.30.0 (`git log c445c89..develop`), the pull requests
+#520, #522, #524, #526 to #538, #541, #542 and #547:
+- workspaces: the Orbit area (#520) with its sections, lifetime,
+  propellant and results (#542), the Power area (#522), the Model area's
+  Overview, equipment list, mass budget and design checks (#524), and
+  the spacecraft form cut by subject (#526);
+- attitude gains from a bandwidth and a damping ratio, schema 15 (#530);
+- the Prince-Dormand 8(7) integrator `dp87` for long orbit-only runs,
+  schema 16 (#531), and the eclipse and the air density at mid-step for
+  rkf78 (#532) and rkf45 (#535);
+- section, labels, grid and handles in the 3D model view, and new parts
+  at 0 kg (#536);
+- plots in the Earth-fixed or the orbit frame (#537);
+- read-out, zoom and eclipses on the thermal plots (#538);
+- Monte Carlo orbit envelopes, Add cases in the window and the series
+  list (#541);
+- tests and CI: the Monte Carlo cancel test (#527), full tests on every
+  push to `develop` (#529) and two order-dependent GUI tests (#533);
+- the record of the 2.30.0 publication (#528), the backlog refresh
+  (#534) and pillow's CVE-2026-137940 (#547).
+
+These have no entries of their own here. Their story is in
+`docs/DECISIONS.md`, in `docs/changes.md` (every changed result) and in
+the descriptions of the pull requests.
+
+Prepared by `docs/developer/releasing.md` sections 1 to 4. The version
+is 2.31.0 in `pyproject.toml`, `__init__.py` and the Inno Setup script.
+`packaging/records.py release 2.31.0` moved the waiting entries under
+2.31.0, appended the decisions and test changes, and regenerated the
+SUITP, SVS and SDD listings. The section has an introduction, Who should
+update and Known limits. SRelD issue 85 records the release. The SDP,
+SRS, ICD (a change record row), CSD, SUM, `releasing.md` and
+`SpaceMissionStudio/README.md` name 2.31.0. The PDF editions are rebuilt.
+
+The space weather is not refreshed: no package carries it since #440,
+and the app fetches it on its first start.
+
+## Release 2.31.0 published (2026-12-25)
+
+2.31.0 is published:
+<https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.31.0>.
+
+- The release pull request #550 was merged at 10:00:56 UTC as
+  `60ef1bd`, with a merge commit. On its head `4c849b7`, the pull
+  request's run of "SpaceMissionStudio" (run 51759143211) passed. It
+  held #541, which was merged into `develop` just before it.
+- The tag workflow (run 51778878876) refused `60ef1bd`: the merge had
+  brought back three record files of #541. #553 deleted them and was
+  merged at 11:40:42 UTC as `b071b6c`, with the tree of `4c849b7`.
+- CI on `b071b6c` (run 51779380283) passed at 12:21 UTC.
+- The tag workflow (run 51784320558) passed the release check and
+  tagged `spacemissionstudio-v2.31.0` on `b071b6c` at 12:22:55 UTC. The
+  tag is annotated and not signed (tag object `82b2f2e`).
+- The release workflow (run 51784429953) passed at the first attempt.
+  It attached the 11 files and published the release at 13:10:19 UTC.
+  It was never public without its files.
+
+The release was checked after the publication: all 11 files were
+downloaded into an empty folder, their sizes and SHA-256 equal GitHub's,
+and `sha256sum -c` passed for `SHA256SUMS-linux` (4 files),
+`SHA256SUMS-windows` (2) and `SHA256SUMS-sources` (2).
+
+The records: SRelD issue 86 ("How 2.31.0 was tagged and published", the
+change record), `compliance/human_actions.md` H05, the SDP,
+`releasing.md` (also a new check in section 6) and the front-page
+`README.md` (2.31.0).

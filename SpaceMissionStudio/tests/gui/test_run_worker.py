@@ -515,6 +515,40 @@ def test_monte_carlo_worker_reports_the_batch_error(qtbot, tmp_path):
 
 
 @pytest.mark.requires_basilisk
+def test_the_monte_carlo_worker_adds_cases_to_a_batch_or_leaves_it_as_it_was(qtbot, tmp_path):
+    """Add cases... (backlog item MC-L2, decision MC-55): the worker adds
+    the cases in a child process (Basilisk's controller needs a main
+    thread) and the summary holds them. Cancelled, the batch is as it was
+    and the folder of the cases being added is gone."""
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+    from spacemissionstudio.gui.monte_carlo_process import ADDING_FOLDER
+    from spacemissionstudio.gui.run_worker import MonteCarloWorker
+
+    scenario, mc_config = _short_batch()
+    folder = tmp_path / "mc"
+    worker = MonteCarloWorker(scenario, mc_config, folder)
+    with qtbot.waitSignal(worker.finished_ok, timeout=600000):  # [ms]
+        worker.start()
+    assert worker.wait(60000)  # [ms]
+
+    adding = MonteCarloWorker(scenario, mc_config, folder, add_count=1)
+    failed = []
+    adding.failed.connect(failed.append)
+    with qtbot.waitSignal(adding.finished_ok, timeout=600000) as blocker:  # [ms]
+        adding.start()
+    assert adding.wait(60000) and not failed  # [ms]
+    assert blocker.args[0] == [] and mcr.load(folder).runs == [0, 1, 2]
+
+    cancelled = MonteCarloWorker(scenario, mc_config, folder, add_count=2)
+    with qtbot.waitSignal(cancelled.cancelled, timeout=120000):  # [ms]
+        cancelled.start()
+        cancelled.request_cancel()  # long before the child has imported Basilisk
+    assert cancelled.wait(60000)  # [ms]
+    assert mcr.load(folder).runs == [0, 1, 2] and not (folder / ADDING_FOLDER).exists()
+    assert mcr.folder_state(folder) == "batch"
+
+
+@pytest.mark.requires_basilisk
 def test_monte_carlo_child_logs_reach_this_process(tmp_path, caplog):
     """An unexpected error in the child process comes back as a
     BatchProcessError, and the child's log record of it reaches this

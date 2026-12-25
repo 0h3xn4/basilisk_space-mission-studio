@@ -45,9 +45,11 @@ Basilisk's:
 
       absolute + relative * |state|
 
-  with `integrator_relative_tolerance` (1e-10) and
+  RKF78 takes `integrator_relative_tolerance` (1e-10) and
   `integrator_absolute_tolerance` (1e-8, in the state's own unit: m, m/s,
-  rad, ...).
+  rad, ...). RKF45 takes its own pair, `rkf45_relative_tolerance`
+  (1e-12) and `rkf45_absolute_tolerance` (1e-8), since 2026-12-25
+  (decision RKT-1).
 
 - **Prince-Dormand 8(7) (`dp87`, orbit-only runs, schema 16)** is the
   integrator for long runs. It is the 13-stage embedded pair RK8(7)13M
@@ -128,8 +130,13 @@ days of the test orbit at a 10 s step were then 1.2 m off dp87 at
 10 s, against 55 m before. At 30 s and 60 s it is now about 300 m off,
 against 118 m and 33 m before. That is rkf45's own error at the
 relative tolerance of 1e-10 (0.7 m at 30 s and 4.2 m at 60 s with
-1e-13); the half-step lag pulled the other way and hid part of it. For
-steps above 10 s, use rkf78.
+1e-13); the half-step lag pulled the other way and hid part of it.
+
+So rkf45 got its own relative tolerance of 1e-12 on 2026-12-25, with
+Burki's yes (decision RKT-1). In the same ten days it is now 2.5 m off
+at 30 s and 1.5 m at 60 s; at 10 s it stays 1.2 m. A run takes about
+1.3 times as long at 30 s and 60 s, and 1.07 times at 10 s. rkf78 keeps
+1e-10, so its results do not change.
 
 dp87 is refused for full-attitude runs (decision LRI-4). The attitude
 controllers and sensors run once per dynamics step, so a long step
@@ -142,7 +149,8 @@ would skip them.
   Kepler's solution. At 1e-10 it is 11 m off (audit E3).
 - Above a 60 s step, the remaining error comes from what the run refreshes
   only once per step. Thus Explain and `validate` give a warning there
-  (for RKF45 and RKF78; RKF45 was 3.8 m off at 60 s and 2 cm at 10 s).
+  (for RKF45 and RKF78). RKF45 was 3.8 m off at 60 s at 1e-10; at its
+  own 1e-12 it is 6 cm off at 60 s and 2 cm at 10 s.
 - Steps of 30 s or less, which every template uses, met the Basilisk
   default in one step already. Thus 28 of the 31 templates of 2.0.0 gave
   the same results to the last digit with the new tolerance.
@@ -394,8 +402,10 @@ Each rule is a named parameter, `dynamics.<name>`.
 
 | Parameter | Default | Unit | What it changes | Source |
 |---|---|---|---|---|
-| `integrator_relative_tolerance` | 1e-10 | [-] | The adaptive integrators' relative tolerance | SpaceMissionStudio's own choice (audit E3) |
-| `integrator_absolute_tolerance` | 1e-8 | [m, m/s, rad] | Their absolute tolerance, one value for every state | Basilisk's default |
+| `integrator_relative_tolerance` | 1e-10 | [-] | The relative tolerance of rkf78 | SpaceMissionStudio's own choice (audit E3) |
+| `integrator_absolute_tolerance` | 1e-8 | [m, m/s, rad] | Its absolute tolerance, one value for every state | Basilisk's default |
+| `rkf45_relative_tolerance` | 1e-12 | [-] | The relative tolerance of rkf45 | SpaceMissionStudio's measurement (decision RKT-1): ten days of a 700 km orbit with drag, SRP, the Sun and the Moon were 305 m off at a 60 s step at 1e-10 and 1.5 m at 1e-12, for about 1.3 times the work |
+| `rkf45_absolute_tolerance` | 1e-8 | [m, m/s, rad] | Its absolute tolerance, one value for every state | Basilisk's default |
 | `prince_dormand_relative_tolerance` | 1e-12 | [-] | The relative tolerance of dp87 (Prince-Dormand 8(7)) | SpaceMissionStudio's measurement (decision LRI-3): ten two-body days at a 600 s step were 24 m off Kepler at 1e-10 and 0.40 m at 1e-12, for about 1.5 times the work |
 | `prince_dormand_absolute_tolerance` | 1e-8 | [m, m/s] | Its absolute tolerance, one value for every state | Basilisk's default |
 | `reentry_altitude_km` | 100 | [km] | The altitude below which a run counts a spacecraft as re-entered | SpaceMissionStudio's own choice |

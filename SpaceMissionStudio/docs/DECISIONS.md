@@ -15045,3 +15045,671 @@ that move. No file format, command line or result changes.
   subject of this area (WK-02); Software keeps the flight software
   projects and the SIL runs. The Overview has no gains columns: the
   Control margins page shows the read-out per axis.
+
+## Every push to develop runs the full tests (CI-7, 2026-12-19)
+
+- **Decision CI-7: the `changes` job of `spacemissionstudio.yml` skips
+  the tests for a docs-only change on a pull request only. A push to
+  `develop` always takes the full path (test shards, quality, Windows
+  platforms).** The push's previous commit stays the base of the
+  `pre-commit` job. `tests/test_workflow_changes.py` runs the job's
+  bash step in a small repository for each event. **Why:** a push was
+  classified by its diff against the previous push, and that commit may
+  never have been tested. The release check takes any successful run on
+  the head of `develop`, so a docs-only run could also clear a release.
+- **The case.** On 2026-12-19 #520 merged (c56a207). The docs-only
+  records PR #528 merged minutes later (622de83). Its run cancelled the
+  run of c56a207 (concurrency) and then skipped every test shard. So
+  `develop` showed green with #520 untested.
+- **Rejected: develop runs that do not cancel each other.** GitHub
+  still cancels a waiting run when a third run arrives. A failed run
+  followed by a docs-only merge also still shows green.
+- **Rejected: a diff against the last tested `develop` commit.** It
+  needs the Actions API and `actions: read` in the calling release
+  workflow. It also needs a fallback for API errors.
+- **The cost is small.** From 2026-12-12 to 2026-12-19, 3 of the 61
+  pushes to `develop` that touched SpaceMissionStudio were docs-only.
+  Pull requests keep the docs-only path.
+
+## Attitude gains from bandwidth and damping (GD-1 to GD-6, 2026-12-19)
+
+42 review I42-02 step 2. The owner answered "yes but fully implement
+please" (2026-12-19) to a helper that fills K and P without a format
+change; the full version keeps the design in the file too, so schema
+version 15.
+
+- **GD-1: a spacecraft's optional `control_design` (`natural_frequency_hz`,
+  `damping_ratio`, `inertia_axis`) keeps the design; `control_params` K
+  and P stay what the run applies, and a file with a design must hold
+  both.** Written only when set; the step 14 to 15 only sets the version.
+  **Why:** the owner asked for the full version, so the file remembers
+  what was typed; K and P authoritative means no existing result moves
+  and a design never changes a run without new gains in the file.
+- **GD-2: K = 4 I w_n² and P = 2 ζ I w_n, the exact inverse of the
+  read-out (`engine.control_gains.gains_for`), to six significant
+  figures.** **Why:** one loop model for both directions; six figures
+  keep the files readable and the read-out within 1e-5 of the design.
+- **GD-3: one moment of inertia to design on, the largest by default
+  (or the mean or the smallest of the hub's diagonal).** **Why:** K and P
+  are scalars; on the largest moment every axis gets at least the
+  bandwidth and the damping asked for, since a smaller moment gives a
+  faster and better damped axis. The mean matches how the reference
+  gains are scaled.
+- **GD-4: the design uses the hub's moments, as the page's read-out does,
+  not the flight software's inertia with the solar arrays.** Control
+  margins notes the difference for a spacecraft with arrays. **Why:** the
+  form edits the hub's moments; the arrays are on another page and built
+  lazily, and the design must not change when an unrelated section is
+  built.
+- **GD-5: on the page, K and P follow the design and the inertia while the
+  design is on, and cannot be typed. A design opened with gains that no
+  longer match it keeps the stored gains until Apply design or an edit of
+  the design.** Turning the design on starts it from what the gains in
+  force give (to four figures). **Why:** opening and saving a form must
+  never change a run unasked; starting from the gains in force means
+  turning the design on changes nothing by itself.
+- **GD-6: gains that differ from the design by more than 1 part in 10,000
+  are a plausibility warning (`attitude.design_stale`), not an error.**
+  **Why:** the inertia can change elsewhere (the 3D model); refusing the
+  file would block work, and the run is well defined by K and P.
+
+## The Spacecraft model area's Overview, budgets and checks (MDL-1 to MDL-6, 2026-12-19)
+
+Slice M-1 of the workspaces review
+(`/mnt/project-files/reviews/workspaces-2026-12.md`, §5.5 and §7). The
+owner chose "All five, Budgets folded in" on 2026-12-19, which approves
+the pages that move. No file format, command line or simulation result
+changes.
+
+- **MDL-1: the Equipment and Mass pages move; they do not show in two
+  places.** Budgets › Equipment and Budgets › Mass are gone; Spacecraft
+  model › Equipment list and Mass budget are the same `EquipmentPage` and
+  `MassPage`, each under a spacecraft picker. The Budgets area keeps
+  Power, Pointing and Propellant until their slices move them and X-1
+  removes it. **Why:** the review folds Budgets into the workspaces
+  (D-4), as the Pointing page did (AW-1); one place is easier to find
+  than two.
+- **MDL-2: Design Checks moves from Run to Spacecraft model › Design
+  checks.** The Run area keeps Run, End of Life, Plan, Thermal, Pipeline,
+  History and Log. `analyses.design_checks` keeps its id and its menu
+  place and now leads to the new page. **Why:** WK-11 and WK-12: the
+  checks are of the 3D model, and Run is about running.
+- **MDL-3: the command ids stay.** `budgets.add_item` and
+  `budgets.remove_item` keep their ids, keys (`Ctrl+Shift+N`, `Ctrl+Del`),
+  menu (Tools › Budgets) and palette group, and their area is the
+  Spacecraft model now. `budgets.copy_csv` (`Ctrl+Shift+C`) copies the
+  Equipment list or Mass budget page while one is shown in the Spacecraft
+  model area, and the Budgets page shown otherwise. A Problems entry or a
+  trace of a `budgets.*` field (not a pointing one) opens Spacecraft
+  model › Equipment list of its spacecraft. **Why:** the ids are in saved
+  keyboard settings and in the docs; only where the commands lead
+  changes.
+- **MDL-4: the Overview computes nothing new.** Its row per spacecraft has
+  the model's state ("Modelled", "No model", "Model problems"), the parts,
+  the mass and centre of mass the model gives (`model3d.derive`), the
+  facets, whether the spacecraft's values match the model
+  (`model3d.stale_fields`: "Match", "Differ: ...", "Not applied") and the
+  launcher check (`analyses.launcher.launcher_check`: "Fits",
+  "Outside: N parts", "Over limits: N", "No launcher"). A status is a
+  word with an icon, never a colour alone. **Why:** the same functions as
+  the Problems panel's `model.stale` and `design.envelope_protrusion`
+  checks and the Design checks page, so the numbers agree.
+- **MDL-5: the pages fill from the scenario only while they are shown**
+  (as the Budgets area, B-23), and the Overview reads mesh files through
+  one `model3d.MeshCache` of its own. **Why:** deriving a mesh model and
+  checking the launcher can take a while; an edit elsewhere should cost
+  nothing.
+- **MDL-6: the spacecraft picked on one page of the area is picked on the
+  others** (Overview, Parts and the editor's pages, Equipment list, Mass
+  budget). Design checks keeps its own list, because changing it there
+  would drop the report shown. **Why:** the pages are one subject; moving
+  between them should not change the spacecraft.
+
+## Orbit workspace (ORB-1 to ORB-5, 2026-12-19)
+
+Slice O-1 of the workspaces review
+(`/mnt/project-files/reviews/workspaces-2026-12.md`, §5.4 and §7). The
+owner chose "All five, Budgets folded in" on 2026-12-19.
+
+- **ORB-1: the Overview computes no lifetime and no budget; it shows the
+  latest estimate of Run › End of Life and of Budgets › Propellant
+  (Compute budget) for a spacecraft while it is current, else "Not
+  estimated" and "Not computed" with the page that makes it.** New
+  read-outs `LifetimeWidget.current_lifetime(name)` and
+  `BudgetWidget.current_delta_v(name)` give them; "current" is the
+  pages' own staleness test (HF-02). **Why:** a lifetime or a budget
+  takes up to minutes and depends on the choices on its page; a table
+  must not freeze the window or show a figure made with choices nobody
+  sees. A launch-delay sweep or an altitude trade leaves the Overview
+  without a delta-V: the budget its table shows is not the nominal one.
+- **ORB-2: a, e and i of a Cartesian state or a TLE are the osculating
+  elements at the scenario epoch; the period is 2π √(a³/μ) with the
+  central body's μ from Basilisk (a small body's from
+  `engine.small_bodies`); a libration-point orbit shows its name and its
+  three-body period, without elements.** **Why:** the same state the run
+  starts from; a halo orbit has no Keplerian elements about one body.
+- **ORB-3: the table fills while the Overview shows, not on every edit
+  made elsewhere.** **Why:** the TLE propagation and a new halo
+  orbit's correction cost time; nobody sees the table meanwhile.
+- **ORB-4: the generator buttons press the Scenario area's own buttons;
+  their dialogs open over the Orbit area, which stays shown.** The
+  phasing and ROE buttons are off, with the reason, while the scenario
+  has no spacecraft (a formation follows one). **Why:** one code path
+  for the three generators (Undo, the toast, the value marks); the
+  Tools › Scenario commands still go to Scenario › Spacecraft as before.
+- **ORB-5: the area is built by `orbit_workspace.install_orbit_area`,
+  called once at the end of `MainWindow._fill_areas`.** Its links hold
+  the window weakly. **Why:** wave 2 adds
+  five workspaces in parallel; a short hook in `main_window.py` keeps
+  their changes apart, and a closure over the window would keep a
+  dropped window alive (`test_menu_bar`).
+
+## Power workspace (PWR-1 to PWR-6, 2026-12-19)
+
+Slice P-1 of the workspaces review
+(`/mnt/project-files/reviews/workspaces-2026-12.md`, §5.2 and §7). The
+owner chose "All five, Budgets folded in" on 2026-12-19. The area is
+built from the workspace kit (`gui/workspace_kit.py`, decisions WSK-1 to
+WSK-6).
+
+- **PWR-1: Power budget shows the Budgets › Power page itself, shared
+  (`gui.shared_tab.SharedTab`), not moved out of the Budgets area.** The
+  page moves to the area that shows it, as the thermal page does between
+  Run, Results and Thermal. Back in Budgets, that area fills it for its
+  own spacecraft again. **Why:** one widget and one computation. The
+  Budgets area stays whole until slice X-1 removes it, with its tests
+  and documents, in one step. The sibling slices that move Pointing,
+  Equipment and Mass do not edit the same lines of `budgets_area.py`.
+- **PWR-2: Power modes is read only.** It lists the power side of the
+  equipment list (each powered item's power modes and the system modes
+  that use each one); **Edit equipment list** opens Budgets › Equipment.
+  **Why:** one editor of the equipment list; slice M-1 moves that editor
+  to the Spacecraft model area.
+- **PWR-3: the Overview computes nothing new.** Its figures are the
+  spacecraft's own fields, `analyses.power_budget` (Power budget's bold
+  duty-cycle average row) and the last run's recorded series. The lowest
+  charge is a percentage of the battery capacity of the spacecraft as
+  run. The eclipse share counts each sample in shade (illumination factor
+  below 1) from midway after the sample before it. It counts to midway
+  before the next sample, the rule of the eclipses in `engine.events`. **Why:** the same numbers
+  as Results › Overview and Power budget, with no second model.
+- **PWR-4: while the Power page is in the Power area, its Copy as CSV is
+  the area's own (no shortcut); the Budgets area's Copy button is hidden
+  there.** `PowerPage.copy_button` names that button. **Why:** the
+  Budgets area's Copy copies the page that area shows and shows the area
+  first, so in the Power area it jumped away. `Ctrl+Shift+C` stays the
+  Budgets command it is.
+- **PWR-5: Edit power system opens the spacecraft's power fields in the
+  Scenario area** (`ScenarioEditorWidget.show_field` with the path
+  `power`). **Why:** slice P-2 borrows the Power section into the area
+  once W0-1 has cut it out of "Power / propulsion / link budget"; until
+  then the fields are only there.
+- **PWR-6: the window side is in `gui/main_window_power.py`**
+  (`build_power_area`, `add_power_area`). The breadcrumbs name the page
+  of any workspace area (`Workspace.current_path`), not only of Thermal
+  and Software. **Why:** `main_window.py` gains four short lines,
+  next to the ones the other wave 2 slices add, and no branch per area.
+  The pages fill only while the area shows (decision B-23).
+
+## The spacecraft form cut by subject (workspaces review W0-1, 2026-12-19)
+
+Burki approved the cut with the workspaces review's card ("All five,
+Budgets folded in", decision D-3). The sections and their groups are the
+review's table (`reviews/workspaces-2026-12.md` §5.0).
+
+- **SF-1. One build step per section, in an order of their own.** The
+  sections are built Orbit, Mass and drag, Sensors and actuators,
+  Attitude, Navigation, Power, Communications, Orbit control and
+  propulsion, 3D model, Thermal model; the tabs show the review's order.
+  Showing a section builds the ones before it in the build order.
+  Rationale: Attitude reads the inertia (Mass and drag) and the wheels
+  (Sensors and actuators), and each page stays complete when it is built,
+  so `section_built` still comes once per page.
+- **SF-2. Comms pointing refreshes the Attitude hint.** It is built after
+  Attitude; until then the hint takes it as off, and it refreshes the
+  hint when it is built and when it is ticked. The hint now names
+  "Comms pointing (Communications section)". Rationale: comms pointing
+  is a subject of Communications in the review, and the hint keeps the
+  link to the FSW mode it replaces.
+- **SF-3. Name stays on Orbit, the first section.** Dry mass goes to Mass
+  and drag. Rationale: the page opens on Orbit, and a problem with the
+  name opens the first section as before.
+- **SF-4. Orbit only hides comms pointing and the navigation errors.**
+  They were on the hidden Attitude control section; their sections are
+  shown in Orbit only now, so the groups are hidden (and stay off) there.
+  Power shows "Power needs the attitude" with **Switch to Full attitude**,
+  as Thermal model does (TH-03). Rationale: no section is a blank page,
+  and nothing that Orbit only cannot run becomes visible.
+- **SF-5. Magnetic momentum management goes with momentum dumping to
+  Attitude.** The review's table names only momentum dumping; the two are
+  the alternatives for unloading the wheels. The gravity-gradient tick
+  stays in the inertia group (Mass and drag). Rationale: one place for
+  wheel unloading; the inertia group is where the torque's input is.
+- **SF-6. The places in texts follow the sections.** Tooltips, messages,
+  the flight-software export's TRACEABILITY.md, the bundled templates'
+  descriptions (07, 23, 26, 27) and the user manual name the new
+  sections. `tests/test_place_names.py` now also rejects the old section
+  names. The golden files do not change (the descriptions are not in
+  them).
+- **SF-7. The spacecraft dialog is at most 90 % of the screen wide.** Ten
+  tabs make the tab bar about 1020 px; past that width the bar scrolls.
+  Rationale: the dialog still opens with every tab label in view on a
+  1280 px screen, and never wider than the screen.
+- **SF-8. The form grid counts a widget in the label column that is no
+  label.** The orbit's anomaly choice (a drop-down in the label column)
+  is wider than the Orbit page's labels; the grid could not widen it, so
+  Name and the orbit's fields started at two x
+  (`test_form_grid::test_the_fields_of_a_page_start_at_one_x`). On the
+  old "Orbit / mass" page a longer label hid this. Rationale: the column
+  must hold what is in it; the fix is in `FormGrid.column_x`.
+- **SF-9. Five thermal help labels are cut to 160 characters.** With
+  Thermal model as the last section, `test_label_text` walks the thermal
+  editor's tabs while they are shown and found five help labels of 187 to
+  302 characters (Faces, Cases, Solver margins and ray tracing, Mesh).
+  They are shorter now, the longest notes as two or three lines of their
+  own. Rationale: the design rule the test keeps (no cramped help
+  paragraphs); the words keep their meaning.
+- **SF-10. The saved-text and scenario hashes of templates 07, 23, 26
+  and 27 are recorded again** (`tests/data/scenario_hashes.json`, 8
+  values). Only their descriptions changed (SF-6); the description is a
+  part of the saved text and of the scenario hash. No golden file holds
+  the hash. Rationale: as for template 32's description in PR 513.
+- **SF-11. The Orbit control and propulsion builder is split in three**
+  (`_build_propulsion_section`, `_build_keeping_groups`,
+  `_build_formation_groups`), so it stays under the complexity limit
+  C-7 (15). The Power builder's old baseline entry (18) is gone: it now
+  scores 2. Rationale: C-7 counts the whole builder; the split keeps the
+  group order on the page.
+- **SF-12. Orbit › Edit orbit opens the form's "Orbit" section by its
+  name** (`orbit_workspace.OrbitWorkspace.open_orbit`), no longer the
+  first section whose name starts with "Orbit", which PR 520 used while
+  the section was still "Orbit / mass". Rationale: "Orbit control and
+  propulsion" also starts with "Orbit".
+
+## 3D view tools and new part masses (S4-9 to S4-15, 2026-12-20)
+
+The rest of the model editor review's slice S4 and the open part of
+ME-14 (backlog package P9). No scenario field, no engine change, no
+schema step.
+
+- **S4-9 New parts start at 0 kg.** The review's fix was "start new
+  parts at 0 kg with a needs-a-mass marker, or ask". Asking adds a
+  dialog to every Add; the marker is quieter and the 0 kg note on the
+  form already existed (MR, S7). The row of a part that counts toward
+  the mass with 0 kg ends in "needs a mass". Two tests that read the old
+  default masses now set those masses (80 kg and 6 kg) before they
+  check the same totals (test changes of the same name).
+- **S4-10 A second menu, Tools.** The Display menu keeps its three
+  switches (a test names them). Labels, grid, section, handles and
+  Larger view go in a Tools menu beside it, so the bar keeps its width
+  at the editor's smallest size. The keys L, G, H and M work, as 1 to 7
+  and F do, only while the view has the focus.
+- **S4-11 The grid is the body x-y plane through B.** That is the plane
+  the positions are measured from. The spacing is 1, 2 or 5 times a
+  power of ten, about ten lines across the model, and its value is
+  written at a corner. It is no snap grid: the handles move by their own
+  step.
+- **S4-12 The section is a view of the meshes only.**
+  `model3d/section.py` cuts each shown part's triangles at the plane and
+  keeps one side, in the same winding; the cut is outlined, not capped.
+  The plane starts at the middle of the model along its axis. Facets,
+  mass properties and results always use the full meshes.
+- **S4-13 Handles are clickable markers, not drags.** Plotly's 3D scene
+  has no drag of a trace, so the move handles are cones on the six sides
+  of the selected part's box and the turn handles are a ring about each
+  body axis with a + and a − marker. A click moves or turns the part by
+  a step set under the bar (0.05 m and 15 deg at first) in the body
+  frame, through the S5 placement helpers, so a part in a group moves
+  along the body axes too. Each click is one undo step.
+- **S4-14 No handles on the stowed model.** They change the deployed
+  placement; while the Stowed tab shows the stowed model they are not
+  drawn. The thermal views, which share the widget, get labels, grid and
+  section but no handles and no Larger view.
+- **S4-15 Larger view hides the parts list, the form and the bottom
+  tabs** and gives them back; the tabs stay hidden when the Spacecraft
+  model area asked for that (its Parts page). The default share of the
+  view grows from 570 to 610 of 1,280 px; the form keeps its 460 px
+  minimum and scrolls.
+
+## Monte Carlo "Later" items MC-L1 to MC-L3 (2026-12-20)
+
+The three Monte Carlo items of `BACKLOG.md` "Later". The work ran under
+the owner's standing permission (2026-12-13). The scenario file and the
+batch summary do not change. The golden files are byte-identical.
+
+- **Decision MC-54: an orbit batch has envelopes of its altitude and
+  offsets.**
+  - `to_result_set` adds `<sc>.monte_carlo.altitude_envelope` and
+    `<sc>.monte_carlo.<radial|along_track|cross_track>_offset_envelope`:
+    `percentile_envelope` over every run, by the batch's percentiles and
+    method. **Why:** the same function and model as the thermal and
+    operations envelopes (MC-50), so a P95 means the same on every page.
+  - Every run, not only the first `MAX_PLOTTED_RUNS`. **Why:** the
+    plotted runs are a display limit; a percentile of a part of the runs
+    would be another number.
+  - The Plots tab features the along-track and altitude envelopes. The
+    spread (1-sigma) stays the first plot. **Why:** a user who reads the
+    spread keeps it; the envelope adds what it cannot say.
+- **Decision MC-55: Add cases... in the window runs `add_cases` in a
+  child process.**
+  - Results › Monte Carlo has **Add cases...**. It asks for the number
+    of cases (a number dialog; the default is the most that a
+    requirement with an allowed probability still needs,
+    `runs_to_show` minus the runs evaluated, else as many cases as the
+    batch has). The main window runs `engine.monte_carlo.add_cases` in
+    a spawned child (`gui.monte_carlo_process.run_addition`), as a batch
+    runs. **Why:** Basilisk's Controller needs a main thread (as for a
+    batch); the dialog is one number, and the default is the number a
+    user needs to choose.
+  - `monte_carlo_case.add_cases_refusal` checks first, on the GUI
+    thread, without Basilisk: the batch's scenario hash, random
+    sampling, an orbit batch with its summary, and the case limit. The
+    refusal is a row of the Problems panel, as a refused case's.
+    `add_cases` checks again. **Why:** a refusal before anything runs
+    leaves the views as they are; the engine stays the backstop.
+  - The progress counts the files in `.adding-cases`. Cancel ends the
+    child and its processes and deletes `.adding-cases`; the batch stays
+    as it was. **Why:** `add_cases` changes the batch only after every
+    added case ran and was read (MC-53), so there is nothing to keep.
+  - Run this case takes the batch's number of cases from its
+    provenance (`monte_carlo_settings.num_runs`), not from the scenario.
+    **Why:** an added case is a case of the batch, and adding cases does
+    not change the scenario (its hash must stay the batch's).
+  - Only an orbit batch of random draws. **Why:** `add_cases` refuses
+    the others (MC-51, MC-53).
+- **Decision MC-56: the Requirements tab plots a requirement's
+  convergence.**
+  - Picking a requirement plots `requirement_convergence`: the
+    estimate k/N and the upper bound after each case, in case order,
+    as step lines, and the allowed probability as a dashed line. The
+    subtitle gives `runs_to_show` and the runs evaluated now. **Why:**
+    the command line's convergence table (MC-49) in the window; the last
+    point is the table's row.
+  - The first requirement is picked only when the tab is shown. **Why:**
+    a plot's web view costs a Chromium renderer.
+- **Decision MC-57: a custom outcome's series is picked from what the
+  spacecraft records.**
+  - The Series field is an editable list of
+    `engine.series_names.expected_series_names` for the spacecraft
+    picked, by their names after `"<spacecraft>."`. It follows a change
+    of spacecraft. **Why:** the same prediction as the Report step's
+    list; a Basilisk test compares it with real runs of every template.
+    This replaces the reason of MC-48 for a typed name.
+  - A typed name stays allowed; a note under the field says when the
+    prediction does not list it. **Why:** the prediction can miss a
+    series that a plug-in adds; a run without the series gives no value,
+    as before (MC-48).
+
+## Orbit workspace, wave 3 (ORB-6 to ORB-10, 2026-12-20)
+
+Slices O-2, O-3 and O-4 of the workspaces review
+(`/mnt/project-files/reviews/workspaces-2026-12.md`, §5.4 and §7),
+which the owner approved on 2026-12-19 ("All five, Budgets folded in").
+They are the first wave 3 slices, so they also add the kit parts that
+the other workspaces' wave 3 slices use.
+
+- **ORB-6: End of Life and the propellant budget move; they are not
+  shared.** `MainWindow.lifetime_scroll` and `budget_scroll` are pages
+  of the Orbit list only; Run loses its End of Life tab and Budgets its
+  Propellant tab. Command ids (`analyses.end_of_life`,
+  `analyses.budget`), the page widgets and their exports stay; their
+  area is "orbit". **Why:** the review's slice table ("pages move"), as
+  A-1 moved the pointing budget; one place per page. The engine's
+  provenance texts that say "the End of Life page" stay, so no record
+  or result changes.
+- **ORB-7: a borrowed section is the spacecraft form's own section,
+  through `workspace_kit.SectionBorrower` and
+  `ScenarioEditorWidget.section_form(name, section)`.** The page shown
+  binds right after it shows; any other area gives every section back
+  (`on_area_changed`); a new pick on one page picks it on every page
+  and gives the old spacecraft's sections back at once; a form built
+  again (Undo) binds again while its page shows. `thermal_form` is now
+  `section_form(name, "Thermal model")`. **Why:** one editor per field
+  (Undo, Problems, the Inspector), as the Thermal area's Model page
+  (TC-07); one borrower for the five workspaces instead of five copies
+  of the thermal code.
+- **ORB-8: the workspaces' Results pages share the one Results Plots
+  view.** `MainWindow.plots_share` (`share_plots` with no page at
+  first) and `add_plots_page` give it a place on each Results page;
+  `SharedTab.add_place` adds a place after the sharing began.
+  `show_view(results_widget)` brings the view home first, so a "show
+  the plots" from a run or a link always means Results › Plots.
+  **Why:** no new plotting code (§2 of the review), one plot state; a
+  workspace built later than the window's Results tabs still joins.
+- **ORB-9: a workspace's Events page follows the Timeline area's run
+  (`EventsPage.follow`, `EventTimelineWidget.shown_run`), read when the
+  page shows.** **Why:** no run hook per workspace in
+  `main_window_run.py`, and nothing is computed for a page nobody opens.
+- **ORB-10: Edit orbit opens Orbit › Orbit, not the Scenario area.**
+  **Why:** the borrowed section is the same editor; staying in the area
+  keeps the work in one place, as Thermal's Edit thermal model does.
+
+## Plot views in other frames (PF-1 to PF-6, 2026-12-20)
+
+Backlog slices TR-R4-17 (ECEF), TR-R4-18 (RTN/LVLH) and TR-R4-19 (the
+frame choice on the plots), in one pull request. No schema step, no
+change to a run or a golden file.
+
+- **PF-1 Own module `engine/plot_frames.py`.** The backlog named
+  `engine/frames.py`. The Earth's orientation comes from
+  `operations.geometry`, which imports the engine; in `engine/frames.py`
+  that made a new import cycle (`tests/test_import_layers.py`). Nothing
+  in the engine imports the new module, only the GUI.
+- **PF-2 ECEF is the run's frame P.** The plot turns N into the frame
+  the run used for the Earth, as `operations.geometry.earth_dcm`
+  chooses it: ITRF93 (ERFA IAU 2006/2000A, UT1 as UTC, no polar motion)
+  when the IERS files cover the run, else IAU_EARTH. The ITRS is built
+  as `c2t06a` builds it, with the precession-nutation matrix taken hourly
+  and interpolated: within 1e-10 of `c2t06a` (under 5 mm at the
+  geostationary radius) and 0.12 s instead of 7 s for 259 200 samples
+  (30 days at 10 s), so a plot redraw stays short. Other central bodies:
+  no ECEF (the plot stays as recorded); their run records no orientation
+  at the plot's samples.
+- **PF-3 A velocity in ECEF is relative to P:** `[PN] v + [PN]' r`, the
+  rate from a central difference of +-30 s (truncation and the round-off
+  of the float time each under 1e-5 m/s at the geostationary radius). A
+  delta-V is only turned.
+- **PF-4 One orbit frame, RTN = the Hill frame H.** R radial out, N
+  along r x v, T = N x R, as frame H of `engine.frames` and the RTN of
+  manoeuvres. A separate LVLH with z to nadir is not offered: the same
+  axes in another order would read as a different answer. A velocity in
+  RTN is the inertial velocity in RTN components (radial and horizontal
+  speed), not the velocity seen from the turning frame. The orbit frame
+  is the spacecraft's own state at the same samples; burn series use the
+  position and velocity at the burn. Stations and planets have none.
+- **PF-5 Display only.** The run, the golden files, Export CSV, reports
+  and the reproduction bundle stay in N. **Export all** writes the CSV
+  of each shown plot as before and, for a plot in another frame, also
+  the shown values (`<spacecraft>.position_ECEF.csv` and the like) with
+  a `# frame:` line that names the frame and the recorded series. The
+  readout shows the framed values; **Why this value?** is off for them
+  (no recorded trace). A compared run is shown in the same frame, or not
+  at all when the frame cannot be computed for it.
+- **PF-6 A record without its central body** (1.3.1 and earlier, and
+  hand-built results) counts as Earth-centred: every run of those
+  versions was.
+
+## Prince-Dormand 8(7) integrator for long orbit-only runs (LRI-1 to LRI-6, 2026-12-20)
+
+Burki asked (2026-12-19) for an integrator that runs orbit-only
+simulations of up to ten years in reasonable time, and picked a
+high-order variable-step integrator such as Dormand-Prince 8(7) or a
+multistep method. Mean-element propagation was not picked. Splitting
+the attitude from the orbit was rejected and is not built.
+
+- **LRI-1 Prince-Dormand 8(7) on Basilisk's generic class.** Basilisk
+  2.12 ships `svIntegratorAdaptiveRungeKutta` (here with 13 stages),
+  which takes any embedded Butcher table. The app gives it the RK8(7)13M
+  table of Prince and Dormand (J. Comput. Appl. Math. 7(1), 1981),
+  checked against GMAT's `PrinceDormand78` (Apache-2.0; numbers only, no
+  code used) and by its order conditions in exact arithmetic. No
+  Basilisk code changes. Basilisk keeps the solution of its `b_star`
+  weights, so `b` is the 7th-order and `b_star` the 8th-order set;
+  swapped, a ten-day two-body test was 21 m off instead of 0.40 m. A
+  multistep method was not taken: Basilisk has none, and one would mean
+  new C++ in Basilisk. Why not RKF78 alone: its error estimate belongs
+  to the 7th-order solution; at relative tolerance 1e-12 and a 600 s
+  step it was 20 m off Kepler in ten days where Prince-Dormand was
+  0.40 m, in the same time.
+- **LRI-2 Mid-step environment, for dp87 only.** A long step moved the
+  orbit through what Basilisk refreshes once per step, not through the
+  integrator. (a) The gravity model's mid-step orientation was the
+  linear extrapolation made orthonormal by one Newton step: 8.6 km in
+  a two-body day at 1800 s, whatever the tolerance. dp87 turns the
+  orientation exactly about its spin axis: within 0.5 m at 600 s and
+  1800 s. (b) The eclipse and the air density come from the state at
+  the start of the step and lag the orbit by half a step. The lag is a
+  bias (the eclipse arc and the density pattern move along the orbit):
+  in ten days, SRP alone moved the orbit 4.2 km at a 600 s step. dp87
+  gives the eclipse model, the atmosphere's geodetic proxy and the wind
+  model the state moved half a step forward on a Kepler orbit
+  (`engine/mid_step.py`), and the proxy the mid-step orientation:
+  426 m in the same ten days. rkf45 and rkf78 keep the old behaviour so
+  that no existing result changes (the golden files are byte for byte
+  the same). The same lag is in their results: rkf78 at 60 s was 334 m
+  off a 10 s run in those ten days; changing that needs its own
+  decision, because it moves every result.
+- **LRI-3 Own tolerances, 1e-12.** `dynamics.prince_dormand_relative_tolerance`
+  (1e-12) and `..._absolute_tolerance` (1e-8, Basilisk's default), so
+  that tuning dp87 leaves rkf45 and rkf78 runs as they were. Ten
+  two-body days at 600 s: 24 m off Kepler at 1e-10, 0.40 m at 1e-12,
+  for about 1.5 times the work; in a perturbed run 1e-10 is about 12 %
+  faster and no more accurate, as the step's remaining error dominates.
+- **LRI-4 Orbit-only runs only.** The attitude controllers, sensors and
+  flight software run once per dynamics step, so a long step would skip
+  them; validation refuses dp87 when `simulation_mode` is not
+  `orbit_only`.
+- **LRI-5 Step: 300 s advised, flagged above 600 s.** Thirty days,
+  700 km Sun-synchronous, degree 8, drag (95th percentile), SRP, Sun and
+  Moon, against dp87 at 10 s: dp87 58 m off at 120 s, 479 m at 300 s,
+  1.4 km at 600 s, 10.9 km at 900 s; rkf78 585 m at 10 s, 3.5 km at
+  60 s. 300 s is closer than rkf78 at 10 s; 600 s is closer than rkf78
+  at 60 s (today's limit `checks.long_step_s`). Above 600 s the
+  tesseral terms' frozen orientation, eclipse edges inside a step and
+  the Kepler shift grow fast. `checks.long_step_prince_dormand_s`
+  = 600 s. Ten years of that orbit (four runs at once on 4 CPUs):
+  13.5 min at 300 s, 9.0 min at 600 s, rkf78 at 60 s 29 min. Against
+  dp87 at 60 s over the ten years (the semi-major axis decays 33.5 km):
+  dp87 at 300 s was 4.4 km off along the orbit after one year and
+  ended with the semi-major axis 0.2 km off; at 600 s 8.0 km and
+  0.8 km; rkf78 at 60 s was already 499 km off after one year.
+- **LRI-6 Scenario schema 16.** The integrator lives in the scenario's
+  simulation settings, so the new value is a schema step, as steps 5 to
+  15 were for their new options (Burki, decision card, 2026-12-20, which
+  said 15; the gains-from-bandwidth step took 15 first, so this one is
+  16). `_migrate_15_to_16` only sets the version; the templates change only
+  on their `schema_version` line.
+
+## Mid-step eclipse and density for rkf45 (2026-12-20)
+
+- **MSE-4 rkf45 takes the mid-step environment.** Burki asked on
+  2026-12-20 that no open item is left. The coordinator then asked for
+  the rkf78 fix (MSE-1, MSE-2) to be given to rkf45 as well. rkf45 is
+  now one of `service.MID_STEP_INTEGRATORS`. Its eclipse, atmosphere
+  proxy and wind read the state moved half a step on, and its series
+  take the half-step stamps. It keeps the one-step planet orientation,
+  as rkf78 does.
+
+  The test orbit is a 700 km Sun-synchronous orbit with degree-8
+  gravity, drag, SRP, the Sun and the Moon. Ten days, against dp87 at
+  10 s:
+
+  | Step | Before | After |
+  |---|---|---|
+  | 10 s | 54.8 m | 1.2 m |
+  | 30 s | 117.9 m | 286.2 m |
+  | 60 s | 32.8 m | 304.6 m |
+
+  The rise at 30 s and 60 s is not from the fix. It is rkf45's own
+  error at the relative tolerance of 1e-10, which it shares with rkf78.
+  At 1e-13, rkf45 was 0.7 m off at 30 s and 4.2 m at 60 s. The half-step
+  lag pulled the other way, so the old values were small partly by
+  chance. The tolerance stays as it is: changing it would move rkf78
+  results too. For steps above 10 s, the docs advise rkf78.
+
+  Euler and RK2 keep the start-of-step environment. Their error at any
+  useful step is far larger than the lag.
+
+## Mid-step eclipse and density for rkf78 (MSE-1, MSE-2, 2026-12-20)
+
+The Prince-Dormand thread found that the eclipse model and the
+atmosphere read the spacecraft state of the start of the step. That
+state is half a step behind the orbit they act on (decision LRI-2). For
+rkf78 the lag is a bias, as it was for dp87. Ten days of a 700 km
+Sun-synchronous orbit at a 60 s step were 338 m from dp87 at 10 s.
+Burki agreed (2026-12-20) that rkf78 results may move to fix it. No
+Basilisk code changes.
+
+- **MSE-1 rkf78 reads the environment at mid-step.** rkf78 now builds
+  what dp87 builds (`engine/mid_step.py`). The eclipse model, the
+  atmosphere's geodetic proxy and the wind model read the state moved
+  half a step forward on a Kepler orbit. The proxy also reads the
+  mid-step planet orientation. The same ten days at 60 s are then 0.5 m
+  from the reference, and at 10 s 0.0 m (56 m before).
+
+  rkf78 keeps the one-step planet orientation. Its error, about
+  `(omega h / 2)^4`, is negligible at the steps rkf78 is checked for.
+  rkf45, RK2 and Euler stay as they were, so their results do not move:
+  Burki's yes named rkf78. The golden outputs of every rkf78 template
+  are recorded again.
+- **MSE-2 Mid-step series are stamped half a step earlier.** Some
+  modules run before the spacecraft: the eclipse, the atmosphere and the
+  panels. Their series were stamped one step before their step (SIM-06).
+  That was the time of the state they read. With dp87 and rkf78 that
+  state is half a step on. So the series are stamped half a step before
+  their step.
+
+  At t = 0 the mid-step state is the initial state, unmoved: no step
+  integrates with it. So the first sample stays at 0, and an eclipse at
+  the start still starts at 0. The panels' power takes the eclipse's stamp.
+  Their Sun angle comes from the start-of-step attitude, which changes
+  slowly. This also fixes dp87: since it was added, its series were
+  stamped a full step early. At a 600 s step its eclipse edges were
+  300 s early.
+- **MSE-3 The mid-step model has no random seed.** Basilisk's Monte Carlo
+  Controller draws a seed for every model that has `RNGSeed`. It does so
+  before the dispersions, from the same generator. A seed for the
+  mid-step model would move every dispersion of the rkf78 Monte Carlo
+  templates, and with them their stated outcomes. The model draws no
+  random numbers, so it has no `RNGSeed`. Every Monte Carlo draw stays
+  as it was, and the provenance lists no seed for it.
+
+## Reading the thermal plots (TPR-1 to TPR-6, 2026-12-20)
+
+Thermal review TH-10 (Low): the thermal plots were static pictures. Two
+array nodes had the same curve, there was no read-out, zoom, series
+toggle or eclipse shading. Package P8 of the backlog inventory.
+
+- **TPR-1 The view reads a frame; the plots stay SVG.** The plots stay
+  the SVG pictures of T-31/T-40 (no plotting library, no web view).
+  `thermal.plots.temperature_figure` and `heat_flow_figure` return the
+  screen copy with a `Frame`: the plot area, the axis ranges, the legend
+  entries and each line at full resolution. `SvgPlotView.set_frame`
+  paints the cursor, the dots and the read-out over the picture. It asks
+  the owner for a new picture to zoom or hide.
+- **TPR-2 The exported files do not change.** `temperature_svg` and
+  `heat_flow_svg` call the figure functions with their old defaults, so
+  the 2.11.0 hashes of `test_thermal_plot_style.py` hold. Eclipse bands,
+  zoom and hidden lines are screen options only.
+- **TPR-3 Eclipse is the run's eclipse factor below 0.5.** Each
+  `CaseResult` now keeps the pass's eclipse factor and orbit period
+  (`sunlight`, `period_s`; not compared, not in any record). A case
+  flown on its own pass (R6) keeps that pass's. Penumbra counts as
+  eclipse past its midpoint. The band is the theme's secondary text
+  colour, see-through, named "Eclipse" in the legend (never colour
+  alone).
+- **TPR-4 "Orbit phase" is an orbit count.** The review proposed orbit
+  phase as an x axis option. **Time axis › Orbits** shows time over the
+  orbit period (0 to N orbits). A peak's place in its orbit is the
+  fraction, and the orbits stay apart. A phase folded to
+  0..1 would draw the orbits on top of each other. It is off, with the
+  reason, when the case does not know its period.
+- **TPR-5 One zoom for both plots, reset per case.** A drag zooms the
+  time span of the temperature and the heat-flow plots together. Another
+  case clears the zoom, as a case flown on its own pass has its own
+  times. Hidden lines are kept by name over cases.
+- **TPR-6 Click to pick, not to cursor.** A click near a line (8 px) on
+  the all-nodes temperature plot picks that node in the **Node** list:
+  its ranges and heat flows show. The read-out has at most 12 rows (the
+  highest values) and then "N more", so a 39-node model stays readable;
+  `Ctrl+C` copies every row.

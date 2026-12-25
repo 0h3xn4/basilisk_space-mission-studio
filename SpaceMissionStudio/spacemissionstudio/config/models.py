@@ -98,22 +98,30 @@ def model(choice: str, name: str) -> Model:
     return _MODELS[choice][name]
 
 
+#: The registry's ``value`` and ``default`` (``registry.value(name,
+#: scenario)``, ``registry.default(name)``), given by the package's
+#: ``__init__``: the registry checks the models, so this module does not
+#: import it (audit CQ-04).
+_values = {}
+
+
+def bind(value, default) -> None:
+    """The registry's lookups, which :func:`active` and :func:`set_by` use."""
+    _values.update(value=value, default=default)
+
+
 def active(choice: str, scenario=None) -> Model:
     """The model in effect for ``scenario``: the one its configuration
     selects, else the default."""
-    from . import registry
-
-    return model(choice, registry.value(choice, scenario))
+    return model(choice, _values["value"](choice, scenario))
 
 
 def set_by(name: str, chosen: dict) -> Model | None:
     """The model in effect that sets parameter ``name``, given the values
     ``chosen`` ({parameter: value}, a configuration's overrides; a choice
     not in it has its default); None when none does."""
-    from . import registry
-
     for choice in choices():
-        found = model(choice, chosen.get(choice, registry.default(choice)))
+        found = model(choice, chosen.get(choice, _values["default"](choice)))
         if name in dict(found.sets):
             return found
     return None
@@ -253,7 +261,8 @@ register(
            "The percentiles to show, monte_carlo.percentiles [%]"),
           ("The Statistics table of Results > Monte Carlo: each outcome's percentiles, in its unit",
            "The batch report's outcome statistics and the command line's table",
-           "A thermal or operations batch's envelope series: the runs' percentiles at each sample"),
+           "A batch's envelope series (a thermal node, an operations profile, an orbit's altitude and offsets): the "
+           "runs' percentiles at each sample"),
           ("The runs are all that is described: a percentile of these N runs, not a bound on the distribution "
            "they were drawn from. With few runs a 1st or 99th percentile is the minimum or maximum, or "
            "between the two most extreme runs.",),
@@ -261,7 +270,8 @@ register(
            "1996, pp. 361-365, definition 7.", "NumPy reference, numpy.percentile: the method argument."),
           ("tests/test_monte_carlo_statistics.py::test_the_percentiles_are_numpys_by_the_method",
            "tests/test_monte_carlo_statistics.py::test_a_batch_reads_with_the_choices_it_was_run_with",
-           "tests/test_monte_carlo_results.py::test_the_envelope_is_the_runs_percentiles_at_each_sample"),
+           "tests/test_monte_carlo_results.py::test_the_envelope_is_the_runs_percentiles_at_each_sample",
+           "tests/test_monte_carlo_results.py::test_an_orbit_batch_has_envelopes_of_its_altitude_and_offsets"),
           "monte_carlo"),
 )
 
