@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 229 |
+| OK | 230 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 248 |
+| All | 249 |
 
 The audit fixed these items:
 
@@ -412,6 +412,7 @@ result in another way. No command is CLI only (FA-15).
 | `fsw-status` | none | **Software › Projects**: each card's status (up to date, stale) | `tests/gui/test_fsw_workbench_widget.py` | OK |
 | `fil build` | `--project` `--device` `--compiler` `--expect-sources` | **Software › Firmware** › Build (Ctrl+B there; the palette's Build firmware): the project picked in the list (`--project`), on its first wheel (`--device`), with the compiler of Settings › Firmware (`--compiler`); `--expect-sources` is the command line's alone, for scripted checks | `tests/gui/test_firmware_page.py`, `tests/test_cli_fil.py` | OK |
 | `fil test` | `--project` `--device` `--compiler` `--expect-sources` `--case` `--seed` `--out` `--junit` `--summary-md` | **Software › Firmware** › Tests › Run Tests (Ctrl+Shift+B there; the palette's Run firmware tests): every case of the project with seed 0 (`--case`, `--seed` are the command line's alone); Report › Export Evidence... (`--out`); `--junit` and `--summary-md` are the command line's alone, for CI (slice SW-13) | `tests/gui/test_firmware_page.py`, `tests/test_cli_fil.py` | OK |
+| `fil size` | `--project` `--device` `--target` `--zig` `--max-flash` | Command line only for now: the size needs zig, which the installers do not carry yet (slice FIL-22) | `tests/test_fil_budget.py` | OK |
 | `fil report` | `--html` | **Software › Firmware** › Report › Open Report... (a saved `fil_report.json`); Export Evidence... writes its HTML page (`--html`) | `tests/gui/test_firmware_page.py`, `tests/test_cli_fil.py` | OK |
 | `sil` | `--spacecraft` `--binary` `--transport` `--deadline-ms` `--step-timeout` `--handshake-timeout` `--report` `--residuals-csv` `--max-error` `--debug` `--wrapper` `--wheel-firmware` `--trace-dir` `--tests` `--junit` `--summary-md` `--pace` | Run Mode › SIL; **Run › Run** (spacecraft, program, options, Pace); Software › SIL runs › Save report...; **Run › Run** › Debug mode and Start through (`--debug`, `--wrapper`); Software › SIL runs › Program output › Replay Offline (each run is recorded: `--trace-dir`); `--wheel-firmware` only on the command line for now (slice FIL-19); the test files and their JUnit and Markdown outputs (`--tests`, `--junit`, `--summary-md`, slice SW-13) are for scripted checks in CI; **Run › Run** › Checks runs one test file after its own tick, and the SIL runs page shows the scenario's criteria verdicts and the checks' | `tests/gui/test_sil_widgets.py` | OK |
 | `spaceweather-resolve` | none | **Scenario › Environment**: the file the run reads, its days, the data file and the notes (Tools › Space-weather file of the run) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |

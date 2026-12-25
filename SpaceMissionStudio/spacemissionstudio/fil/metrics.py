@@ -45,14 +45,16 @@ EQUATIONS = {
     "step_time_p99": "fil.step_time_p99", "dropped_steps": "fil.dropped_steps",
     "unwritten_steps": "fil.unwritten_steps", "max_residual": "fil.max_residual",
     "ratio_to_reference": "fil.ratio_to_reference", "change": "fil.change", "mean": "fil.mean",
-    "longest_near_zero": "fil.longest_near_zero",
+    "longest_near_zero": "fil.longest_near_zero", "target_step_time_p99": "fil.target_step_time_p99",
+    "budget_overruns": "fil.budget_overruns",
 }
 #: The command that a recorded signal follows (rms_error, steady_state_error).
 COMMAND_OF = {"motor_torque_Nm": "cmd_torque_Nm", "wheel_speed_rad_s": "cmd_speed_rad_s",
               "speed_meas_rad_s": "cmd_speed_rad_s", "motor_current_A": "current_cmd_A",
               "motor_current_mean_A": "current_cmd_A", "motor_voltage_V": "voltage_cmd_V"}
 #: Metrics that read a fixed series, whatever the criterion's signal.
-FIXED_SIGNAL = {"step_time_p99": "step_time_us", "dropped_steps": "dropped", "unwritten_steps": "unwritten"}
+FIXED_SIGNAL = {"step_time_p99": "step_time_us", "dropped_steps": "dropped", "unwritten_steps": "unwritten",
+                "target_step_time_p99": "step_time_us", "budget_overruns": "step_time_us"}
 FINAL_FRACTION = 0.1  # [-] the final value: the mean over the last 10 % of the window (design section 9.2)
 DEFAULT_BAND = 0.02  # [-] settling_time's band: 2 % of the step
 DEFAULT_ZERO_BAND = 0.1  # longest_near_zero's band about zero, in the signal's unit
@@ -315,6 +317,58 @@ def step_time_p99(win: Window, y: np.ndarray, signal: str, unit: str, options: d
                                            notes=("the step time depends on the host's CPU and the compiler",)))
 
 
+def _budget_scale(options: dict) -> float:
+    """The host-to-target factor of the step-time budget (slice FIL-41):
+    the device takes ``scale`` times the host's step time; 1 by default."""
+    scale = float(options.get("scale", 1.0))
+    if not scale > 0.0:
+        raise MetricError(f"the budget's scale must be over 0, not {scale:g}")
+    return scale
+
+
+def _answered(y: np.ndarray) -> np.ndarray:
+    answered = y[~np.isnan(y)]
+    if answered.size == 0:
+        raise MetricError("no step was answered in the window")
+    return answered
+
+
+def target_step_time_p99(win: Window, y: np.ndarray, signal: str, unit: str, options: dict,
+                         context: dict) -> MetricValue:
+    """The program's own step time, 99th percentile, times the budget's
+    host-to-target ``scale`` (slice FIL-41)."""
+    scale = _budget_scale(options)
+    host = float(np.percentile(_answered(y), 99.0))
+    value = host * scale
+    return MetricValue(value, None, _trace("target_step_time_p99", "The step time on the target, 99th percentile",
+                                           "t_99,target", value, "[us]", "t_99,target = S * percentile(step time, 99)",
+                                           [_q("host step time, 99th percentile", "t_99", host, "[us]"),
+                                            _q("host-to-target scale", "S", scale, "[-]")],
+                                           notes=("an estimate: the host's time times the scale you set",)))
+
+
+def budget_overruns(win: Window, y: np.ndarray, signal: str, unit: str, options: dict, context: dict) -> MetricValue:
+    """The steps whose step time on the target (the host's times the
+    budget's ``scale``) is over the device period, or over ``period_us``
+    when the options give it (slice FIL-41): the steps a device of that
+    speed would drop."""
+    scale = _budget_scale(options)
+    answered = _answered(y)
+    if "period_us" in options:
+        period = float(options["period_us"])
+    elif win.t.size >= 2:
+        period = float(np.median(np.diff(win.t))) * 1e6
+    else:
+        raise MetricError("the window has one step: give the device period as the option period_us")
+    value = float(np.count_nonzero(answered * scale > period))
+    return MetricValue(value, None, _trace("budget_overruns", "Steps over the budget on the target", "N_over", value,
+                                           "[-]", "N_over = the count of steps with S * step time > T",
+                                           [_q("host-to-target scale", "S", scale, "[-]"),
+                                            _q("budget: the device period", "T", period, "[us]"),
+                                            _q("answered steps", "N", int(answered.size), "[-]")],
+                                           notes=("an estimate: the host's time times the scale you set",)))
+
+
 @helper
 def _count(metric: str, win: Window, y: np.ndarray) -> MetricValue:
     value = float(np.nansum(y))
@@ -392,7 +446,8 @@ METRICS = {
     "rms_error": rms_error, "flag_latency": flag_latency, "sign_changes_rate": sign_changes_rate,
     "step_time_p99": step_time_p99, "dropped_steps": dropped_steps, "unwritten_steps": unwritten_steps,
     "max_residual": max_residual, "ratio_to_reference": ratio_to_reference, "change": change, "mean": mean,
-    "longest_near_zero": longest_near_zero,
+    "longest_near_zero": longest_near_zero, "target_step_time_p99": target_step_time_p99,
+    "budget_overruns": budget_overruns,
 }
 
 

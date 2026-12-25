@@ -111,7 +111,8 @@ def standard_cases(wheel: WheelLimits) -> list[CaseConfig]:
                              _c("flag_latency", "status_flags", "<=", 0.5, "[s]", options={"bit": 4, "event_s": 2.0})]),
         CaseConfig("RW-11", "bench", 10.0, title="Step time budget", profile=_speed_step_profile(), criteria=[
             _c("step_time_p99", "", "<=", 50.0, "[us]"),
-            _c("dropped_steps", "", "<=", 0.0, "[-]")]),
+            _c("dropped_steps", "", "<=", 0.0, "[-]"),
+            _c("budget_overruns", "", "<=", 0.0, "[-]", options={"scale": 1.0})]),
     ]
 
 

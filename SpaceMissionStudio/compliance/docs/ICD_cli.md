@@ -443,7 +443,7 @@ firmware in the loop: build the scenario's firmware projects and test them on th
 
 | Argument | Help |
 |---|---|
-| `action {build,test,report}` |  |
+| `action {build,test,size,report}` |  |
 
 ## `spaceweather-resolve`
 

@@ -74,6 +74,13 @@ most 1.1 times that of the scenario's own run. The wheel speeds must
 stay within their limit. Your command timeout must be longer than the
 scenario's step.
 
+**Step-time budget.** Your computer is faster than the device. Give a
+criterion the option `scale`: how many times slower the device runs
+your code. `target_step_time_p99` is then the step time on the device,
+and `budget_overruns` counts the steps that would not fit in one device
+period. RW-11 checks `budget_overruns` with a scale of 1. `fil size`
+gives the code size on a microcontroller.
+
 A case with spread plant values (`dispersions`) runs `runs` times. Each
 criterion shows its pass rate, its worst run and percentiles. The app
 also flies the first run again: your code must repeat bit for bit and
@@ -85,6 +92,7 @@ keep no state across a reset.
 |---|---|
 | `spacemissionstudio fil build scenario.json` | Builds the firmware, or reuses the same build |
 | `spacemissionstudio fil test scenario.json --out evidence` | Builds, runs the cases and writes the evidence |
+| `spacemissionstudio fil size scenario.json --target cortex-m4` | Prints your code's size on a microcontroller (needs zig) |
 | `spacemissionstudio fil report evidence/fil_report.json --html page.html` | Prints a report again and writes its page |
 | `spacemissionstudio sil scenario.json --spacecraft sat-1 --binary fsw_host --wheel-firmware wheel-fw` | Flies your attitude flight software and your wheel firmware together |
 

@@ -45,7 +45,7 @@ _INVALID, _MISSING, _FAILED = 1, 2, 3
 
 
 def add_fil_command(subparsers) -> None:
-    """``fil build``, ``fil test`` and ``fil report``."""
+    """``fil build``, ``fil test``, ``fil size`` and ``fil report``."""
     p_fil = subparsers.add_parser("fil", help="firmware in the loop: build the scenario's firmware projects and test "
                                               "them on the wheel bench (needs a C compiler and Basilisk)")
     actions = p_fil.add_subparsers(dest="action", required=True)
@@ -73,16 +73,69 @@ def add_fil_command(subparsers) -> None:
                         help="write each case as a JUnit XML test case (for CI), as `sil --junit` does")
     p_test.add_argument("--summary-md", type=Path, metavar="PATH",
                         help="write the cases as a Markdown table (for a CI job summary)")
+    _add_size_command(actions)
     p_report = actions.add_parser("report", help="print a fil_report.json (reads only)")
     p_report.add_argument("report", type=Path)
     p_report.add_argument("--html", type=Path, metavar="FILE", help="also write the report's offline HTML page")
     p_fil.set_defaults(func=cmd_fil)
 
 
+def _add_size_command(actions) -> None:
+    from ..fil.target_size import DEFAULT_TARGET, TARGETS
+
+    p_size = actions.add_parser("size", help="the firmware's code and data size on a microcontroller: its own C "
+                                             "files compiled with zig for the target, not linked (slice FIL-41)")
+    p_size.add_argument("scenario", type=Path)
+    p_size.add_argument("--project", help="the project's id (needed when the scenario has more than one)")
+    p_size.add_argument("--device", help="the wheel the interface header is made for (default: the project's first)")
+    p_size.add_argument("--target", choices=sorted(TARGETS), default=DEFAULT_TARGET,
+                        help=f"the microcontroller (default {DEFAULT_TARGET})")
+    p_size.add_argument("--zig", help="the zig to compile with (default: the chosen compiler when it is zig, else zig "
+                                      "on the PATH, else the installers' own)")
+    p_size.add_argument("--max-flash", type=int, default=None, metavar="BYTES",
+                        help="exit status 5 when code, constants and initial data need more flash than this")
+
+
 def cmd_fil(args: argparse.Namespace) -> int:
     if args.action == "report":
         return _report(args)
+    if args.action == "size":
+        return _size(args)
     return _build_and_test(args)
+
+
+def _size(args: argparse.Namespace) -> int:
+    """``fil size``: the project's own files measured on ``--target``."""
+    from ..fil import codegen
+    from ..fil.compilers import chosen_compiler
+    from ..fil.project import ProjectError, entry_points, flag_options, selected_sources
+    from ..fil.target_size import TargetSizeError, find_zig, measure
+    from ..schema import firmware as firmware_schema
+
+    prepared = _prepare(args)
+    if isinstance(prepared, int):
+        return prepared
+    _, _, project, where, interface = prepared
+    if where is None:
+        print("ERROR: fil size measures device firmware; the attitude flight software is the export's",
+              file=sys.stderr)
+        return _INVALID
+    try:
+        folder = firmware_schema.source_folder(project, args.scenario)
+        options = flag_options(project.source)
+        files = codegen.device_files(interface, entry_points(project, interface), where.rate_ns, where.device,
+                                     codegen.GENERATED_FOLDER)
+        size = measure(folder, selected_sources(folder, project.source), target=args.target,
+                       zig=find_zig(args.zig, chosen_compiler()), standard=options.standard, defines=options.defines,
+                       include_dirs=options.include_dirs, extra_files=files)
+    except (ProjectError, TargetSizeError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return _MISSING if "needs zig" in str(exc) else _FAILED
+    print("\n".join(size.lines()))
+    if args.max_flash is not None and size.total.flash > args.max_flash:
+        print(f"FAIL: {size.total.flash} B of flash is over --max-flash {args.max_flash} B", file=sys.stderr)
+        return EXIT_CHECK_FAILED
+    return 0
 
 
 def _report(args: argparse.Namespace) -> int:

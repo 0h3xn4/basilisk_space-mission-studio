@@ -61,10 +61,13 @@ COMPARATORS = ("<=", "<", ">=", ">")
 #: with three that the standard cases need (decision FS-9): ``change``
 #: (last minus first value, case RW-03's sign), ``mean`` and
 #: ``longest_near_zero`` (the longest time inside a band about zero, case
-#: RW-04's stiction).
+#: RW-04's stiction). The step-time budget (slice FIL-41) adds
+#: ``target_step_time_p99`` and ``budget_overruns``: the program's own step
+#: time times the host-to-target ``scale`` of the criterion's options.
 METRICS = ("rise_time", "overshoot", "settling_time", "steady_state_error", "max_abs", "min", "max",
            "rms_error", "flag_latency", "sign_changes_rate", "step_time_p99", "dropped_steps",
-           "unwritten_steps", "max_residual", "ratio_to_reference", "change", "mean", "longest_near_zero")
+           "unwritten_steps", "max_residual", "ratio_to_reference", "change", "mean", "longest_near_zero",
+           "target_step_time_p99", "budget_overruns")
 #: The series a SIL run is judged on (FSW review slice SW-11,
 #: fil.sil_checks): the pointing and rate error the flight software was
 #: given, and the wheels' largest speed, its fraction of the wheel's limit

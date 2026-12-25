@@ -53,6 +53,8 @@ from `t_0` to `t_1`. The final value `y_f` is the mean over the last
 | `flag_latency` | [s] | From the event to the first sample with bit `options.bit` set. The event is `options.event_s`, or the time the wheel speed's magnitude first passes `options.speed_above` |
 | `sign_changes_rate` | [1/s] | Sign changes (zeros skipped) over the window's duration |
 | `step_time_p99` | [us] | The 99th percentile of the program's own step time, over the answered steps |
+| `target_step_time_p99` | [us] | `t_99,target = S * t_99`: the host's step time times the host-to-target scale `S` (`options.scale`, default 1) |
+| `budget_overruns` | [-] | The steps with `S * step time > T`. `T` is the device period, or `options.period_us` |
 | `dropped_steps`, `unwritten_steps` | [-] | Counts over the window |
 | `max_residual` | the signal's unit | `max abs(y - y_ref)`, with the reference run linear between its samples |
 | `ratio_to_reference` | [-] | `abs(y(t_1))` over the reference run's, or `max abs(y)` over the reference run's with `options.of_max` |
