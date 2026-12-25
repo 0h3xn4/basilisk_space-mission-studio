@@ -42,3 +42,9 @@ end-of-life optics.
   written only when set, as for the groups (GR-1). Files without them
   stay byte-identical. 2.30 and earlier refuse a file with them as
   "unexpected field" and never read it wrongly.
+- **ML-08 The record table is its own module.** The window edits its
+  materials in the thermal editor's record table, and the editor opens
+  the window. So `gui/record_table.py` now holds the table, and both
+  import it from there. The editors add their heading tips to its
+  `HEADING_TIPS`. **Why:** no import cycle (the import layers test), and
+  the table needs nothing from the editor.

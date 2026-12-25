@@ -39,7 +39,7 @@ from ..config import material_library as ml
 from ..schema.scenario import MaterialConfig
 from .theme import set_role
 from .theme.dialogs import prepare
-from .thermal_editor import RecordTable
+from .record_table import RecordTable
 
 #: The table's columns: every field of a library material, so a file reads and saves whole.
 COLUMNS = (("name", "Name", "s"), ("solar_absorptance", "α BOL [-]", "f?"),
