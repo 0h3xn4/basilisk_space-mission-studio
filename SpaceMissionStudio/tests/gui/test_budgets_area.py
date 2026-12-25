@@ -105,11 +105,11 @@ def _items(window):
 
 # -- the area -----------------------------------------------------------------------------------
 
-def test_the_budgets_area_follows_results_with_its_four_pages(window):
-    """Budgets is after Results in the rail, Ctrl+5 (B-11), with Power,
-    Pointing and Propellant (Equipment and Mass moved to the Spacecraft
-    model area, M-1); the propellant budget moved there from Run › Budget
-    (Q3) and Analyses › Budget shows it there."""
+def test_the_budgets_area_follows_results_with_its_power_page(window):
+    """Budgets is after Results in the rail, Ctrl+5 (B-11), with Power
+    only: Equipment and Mass moved to the Spacecraft model area (M-1),
+    Pointing to Attitude (A-1), Propellant to Orbit (O-2), where
+    Analyses › Budget shows it."""
     assert [area.id for area in window.shell.page_areas()] == [
         "home", "scenario", "run", "results", "budgets", "model", "orbit", "attitude", "power", "comms", "thermal",
         "software", "timeline", "reports", "settings"]  # Power: workspaces review P-1
@@ -118,13 +118,12 @@ def test_the_budgets_area_follows_results_with_its_four_pages(window):
     assert window.shell.rail.buttons["budgets"].toolTip() == "Budgets (Ctrl+5)"
     assert window.shell.page("budgets").content is window.budgets_views
     views = window.budgets_views
-    assert [views.tabText(i) for i in range(views.count())] == ["Power", "Propellant"]
-    # Equipment and Mass moved to the Spacecraft model area (slice M-1), Pointing to the Attitude area (slice A-1).
+    assert [views.tabText(i) for i in range(views.count())] == ["Power"]
     assert "Budget" not in [window.run_views.tabText(i) for i in range(window.run_views.count())]
-    assert window.commands["analyses.budget"].area == "budgets"
+    assert window.commands["analyses.budget"].area == "orbit"
     window.commands.action("analyses.budget").trigger()
-    assert window.shell.current_area() == "budgets" and window.current_view() is window.budget_widget
-    assert window.top_bar.breadcrumb_label.text() == "Budgets › Propellant"
+    assert window.shell.current_area() == "orbit" and window.current_view() is window.budget_widget
+    assert window.top_bar.breadcrumb_label.text() == "Orbit and lifetime › Delta-V and propellant"
     action.trigger()
     assert window.shell.current_area() == "budgets"
 
@@ -135,8 +134,8 @@ def test_the_go_menu_palette_and_breadcrumbs_name_each_page(window):
     placed = command_ids()
     assert placed.index("go.budgets") == placed.index("go.results") + 1
     labels = {entry.label: entry for entry in window.palette_entries()}
-    for page in ("Power", "Propellant"):
-        assert f"Go to > Budgets > {page}" in labels
+    assert "Go to > Budgets > Power" in labels
+    assert "Go to > Orbit > Delta-V and propellant" in labels  # moved to the Orbit area (O-2)
     for page in ("Equipment list", "Mass budget"):  # moved to the Spacecraft model area (M-1)
         assert f"Go to > Spacecraft model > {page}" in labels
     assert "Go to > Budgets" in labels and "power budget" in labels["Go to > Budgets"].keywords
@@ -423,7 +422,7 @@ def test_the_exports_page_says_where_the_propellant_budget_is_copied():
     from spacemissionstudio.gui.exports_page import EXPORTS
 
     budget = next(export for export in EXPORTS if export.key == "budget_csv")
-    assert budget.made_in == "Budgets › Propellant › Copy as CSV"
+    assert budget.made_in == "Orbit › Delta-V and propellant › Copy as CSV"
 
 
 # -- the keyboard ------------------------------------------------------------------------------

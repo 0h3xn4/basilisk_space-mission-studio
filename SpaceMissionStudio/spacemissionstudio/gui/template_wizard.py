@@ -2255,7 +2255,7 @@ _SPECS: dict[str, TemplateWizardSpec] = {
                         "its total with it.",
                         lambda s: _sc(s).propellant_budget.tank_capacity_kg,
                         lambda s, v: setattr(_sc(s).propellant_budget, "tank_capacity_kg", v),
-                        0.0, 100.0, decimals=1, step=1.0, suffix=" kg", hint="Budgets › Propellant compares",
+                        0.0, 100.0, decimals=1, step=1.0, suffix=" kg", hint="Orbit › Delta-V and propellant compares",
                     ),
                 ],
             ),
