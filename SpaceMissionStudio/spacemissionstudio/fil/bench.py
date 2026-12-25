@@ -89,6 +89,7 @@ class BenchSetup:
     run_dir: Path | None = None
     deadline_s: float | None = None  # [s] a later OUTPUT is a dropped step; None: no deadline
     step_timeout_s: float = 10.0  # [s] no answer at all: the run fails
+    link: DeviceLink | None = None  # a started link to reuse (a second RESET; fil.monte_carlo); None: a new process
 
 
 @dataclass
@@ -159,8 +160,9 @@ def run_bench(setup: BenchSetup) -> BenchResult:
     sensor.rwSpeedInMsg.subscribeTo(wheels.rwSpeedOutMsg)
     sim.AddModelToTask("filBenchTask", sensor, 6)
 
-    link = DeviceLink(setup.program, setup.interface, setup.device, period_ns, setup.limits, setup.run_dir,
-                      _timeouts(setup))
+    owned = setup.link is None
+    link = setup.link if not owned else DeviceLink(setup.program, setup.interface, setup.device, period_ns,
+                                                   setup.limits, setup.run_dir, _timeouts(setup))
     recorder = _Recorder(steps + 1)
     drive = MotorDrive(setup.drive)
     rng = np.random.default_rng(derived_seed(int(setup.seed), f"filBench_{setup.device}_current"))
@@ -221,11 +223,7 @@ def run_bench(setup: BenchSetup) -> BenchResult:
 
     device = Device()
     sim.AddModelToTask("filBenchTask", device, 5)
-    error: str | None = None
-    try:
-        link.start()
-    except DeviceError as exc:
-        error = str(exc)
+    error = _start(link) if owned else None
     if error is None:
         sim.InitializeSimulation()
         for k in range(1, steps + 1):  # step by step, so a failure stops the run at once
@@ -236,10 +234,26 @@ def run_bench(setup: BenchSetup) -> BenchResult:
         error = device.failure
     output = link.output_tail()
     measures = list(link.guarded.measures) if link.guarded is not None else []
+    if owned:
+        error = _close(link, error)
+    return BenchResult(recorder.series(), error, limits, recorder.count, recorder.dropped, recorder.unwritten, output, measures)
+
+
+def _start(link: DeviceLink) -> str | None:
+    """Starts the program: None, or why it did not start."""
+    try:
+        link.start()
+    except DeviceError as exc:
+        return str(exc)
+    return None
+
+
+def _close(link: DeviceLink, error: str | None) -> str | None:
+    """Stops the program: the run's error, or one when it did not end cleanly."""
     reason = link.close()
     if error is None and link.guarded is not None and link.guarded.process.returncode not in (0, None):
-        error = f"the firmware did not end cleanly: {reason}"
-    return BenchResult(recorder.series(), error, limits, recorder.count, recorder.dropped, recorder.unwritten, output, measures)
+        return f"the firmware did not end cleanly: {reason}"
+    return error
 
 
 def _timeouts(setup: BenchSetup):

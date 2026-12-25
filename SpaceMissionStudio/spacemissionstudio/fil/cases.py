@@ -111,6 +111,7 @@ class CaseResult:
     bench: BenchResult | None
     criteria: list[CriterionResult] = field(default_factory=list)
     error: str | None = None
+    monte_carlo: object | None = None  # fil.monte_carlo.MonteCarloResult of a dispersed case (slice FIL-20)
 
     @property
     def verdict(self) -> str:

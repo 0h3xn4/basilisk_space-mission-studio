@@ -157,7 +157,18 @@ def _case(result: CaseResult) -> dict:
         if _has_series(result):
             entry["series_file"] = f"cases/{case.id}.csv"
             entry["limits_applied"] = _limit_steps(bench.series, bench.wheel)
+    if getattr(result, "monte_carlo", None) is not None:
+        entry["monte_carlo"] = _monte_carlo(result.monte_carlo)
     return entry
+
+
+def _monte_carlo(mc) -> dict:
+    """A dispersed case's runs, draws, findings and statistics (slice FIL-20)."""
+    return {"runs": len(mc.runs), "seed": mc.seed, "between_runs": mc.case.between_runs,
+            "passed_runs": mc.passed_runs, "findings": list(mc.findings), "draws": [dict(d) for d in mc.draws],
+            "criteria": [{"metric": s.criterion.metric, "signal": s.criterion.signal, "pass_rate": s.pass_rate,
+                          "worst_run": s.worst_run, "worst_value": _number(s.worst_value), "percentiles": {f"p{p:g}": _number(v) for p, v in s.percentiles.items()}}
+                         for s in mc.stats]}
 
 
 def _findings(context: ReportContext, cases: list[dict]) -> list[dict]:

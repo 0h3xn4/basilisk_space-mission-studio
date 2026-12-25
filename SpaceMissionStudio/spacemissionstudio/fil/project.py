@@ -240,13 +240,14 @@ def run_project(where: Target, program: Path, interface, *, case_ids: Sequence[s
 
 def _run_one(case, where: Target, program: Path, interface, seed: int, run_dir: Path, scenario, programs,
              model_base_dir):
-    from .cases import CaseResult, run_case, run_closed_loop_case
+    from .cases import CaseResult, run_closed_loop_case
     from .closed_loop import Firmware
+    from .monte_carlo import run_bench_case
 
     drive = where.project.drive_parameters()
     if case.kind != "closed_loop":
-        return run_case(case, program, interface, where.wheel, where.device, where.rate_ns, drive,
-                        wheel_index=where.wheel_index, seed=seed, run_dir=run_dir)
+        return run_bench_case(case, program, interface, where.wheel, where.device, where.rate_ns, drive,
+                              wheel_index=where.wheel_index, seed=seed, run_dir=run_dir)
     if scenario is None or not programs:
         return CaseResult(case, None, error="a closed-loop case needs the scenario and a build for each wheel")
     firmware = [Firmware(name, Path(path)) for name, path in programs.items()]
