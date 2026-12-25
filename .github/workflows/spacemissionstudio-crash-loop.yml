@@ -79,12 +79,10 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -c packaging/constraints.txt "bsk==2.12.0"
           python -m pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt -e ".[dev,gui]"
-      - name: Support data
-        shell: bash
-        run: |
-          set -e
-          python scripts/retry_download.py -- spacemissionstudio kernels-status
-          python scripts/retry_download.py -- spacemissionstudio earth-orientation --fetch
+      # Restored from this repository's Actions cache first, checked against
+      # their SHA-256, downloaded only when missing (decision CI-9).
+      - name: Reference data (support data, Earth orientation, 433 Eros) from the Actions cache, else downloaded
+        uses: ./.github/actions/sms-reference-data
       - name: Keep crash evidence of test processes (Windows)
         if: runner.os == 'Windows'
         run: pwsh scripts/windows_crash_evidence.ps1
@@ -163,14 +161,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Basilisk install failed" }
           python -m pip install -c packaging/constraints.txt -c packaging/constraints-dev.txt -e ".[dev,gui]"
           if ($LASTEXITCODE -ne 0) { throw "pip install failed" }
-      - name: Support data
-        run: |
-          python scripts/retry_download.py -- spacemissionstudio kernels-status
-          if ($LASTEXITCODE -ne 0) { throw "kernels-status failed" }
-          python scripts/retry_download.py -- spacemissionstudio earth-orientation --fetch
-          if ($LASTEXITCODE -ne 0) { throw "earth-orientation --fetch failed" }
-          python scripts/retry_download.py -- spacemissionstudio small-bodies --fetch
-          if ($LASTEXITCODE -ne 0) { throw "small-bodies --fetch failed" }
+      # Restored from this repository's Actions cache first, checked against
+      # their SHA-256, downloaded only when missing (decision CI-9).
+      - name: Reference data (support data, Earth orientation, 433 Eros) from the Actions cache, else downloaded
+        uses: ./.github/actions/sms-reference-data
       # itu.int answers some GitHub runners with a 246-byte page instead of
       # the Part 1 file (2026-12-14, every attempt on the runner). The file is
       # kept in this repository's Actions cache, which only its own workflow

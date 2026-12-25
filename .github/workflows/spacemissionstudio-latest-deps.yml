@@ -65,11 +65,10 @@ jobs:
                      if tested[n] != newest[n]]
           print("\n".join(changed) or "no differences")
           PY
-      - name: Reference data
-        run: |
-          python scripts/retry_download.py -- spacemissionstudio kernels-status
-          python scripts/retry_download.py -- spacemissionstudio earth-orientation --fetch
-          python scripts/retry_download.py -- spacemissionstudio small-bodies --fetch
+      # Restored from this repository's Actions cache first, checked against
+      # their SHA-256, downloaded only when missing (decision CI-9).
+      - name: Reference data (support data, Earth orientation, 433 Eros) from the Actions cache, else downloaded
+        uses: ./.github/actions/sms-reference-data
       # The ITU-R P.676-13 Part 1 file comes from this repository's Actions
       # cache first, as in spacemissionstudio.yml (decision F12-12): itu.int
       # answers some runners with a 246-byte page instead of the file.
