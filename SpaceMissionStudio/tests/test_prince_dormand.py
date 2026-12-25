@@ -79,7 +79,9 @@ def test_a_dp87_scenario_saves_and_opens_with_its_integrator(tmp_path):
     scenario.sim_settings.integrator = "dp87"
     path = tmp_path / "dp87.json"
     path.write_text(scenario_text(scenario), encoding="utf-8")
-    assert json.loads(path.read_text(encoding="utf-8"))["schema_version"] == 16
+    from spacemissionstudio.schema.base import CURRENT_SCHEMA_VERSION
+
+    assert json.loads(path.read_text(encoding="utf-8"))["schema_version"] == CURRENT_SCHEMA_VERSION
     assert load_scenario(path).sim_settings.integrator == "dp87"
 
 
