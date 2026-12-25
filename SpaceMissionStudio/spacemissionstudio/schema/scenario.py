@@ -102,6 +102,7 @@ from .formations import (LandmarkNavigationConfig, OpticalNavigationConfig, PHAS
 from .references import rename_in_value_marks  # noqa: F401 -- re-exported
 from .links import LINK_KINDS, LinkConfig, validate_links  # noqa: F401 -- re-exported (schema 12, decision XL-1)
 from .links import compact as compact_link
+from .overrides import OVERRIDE_KINDS, OverrideConfig, validate_overrides  # noqa: F401 -- re-exported (schema 19, OV-1)
 from .tle_format import TLEError, check_lines
 from .command import Command, command_dict, report_before_propagate_errors, runs_sequence
 
@@ -3503,6 +3504,12 @@ class Scenario:
     # not written.
     firmware: firmware_schema.FirmwareConfig | None = None
 
+    # Values, messages and modules of the built simulation replaced on
+    # purpose, each with its reason (schema.overrides.OverrideConfig;
+    # schema 19, transparency R6-01, decision OV-1). The build applies them
+    # (engine.overrides). Written only when there is one.
+    overrides: list = field(default_factory=list)  # list[OverrideConfig]
+
     def _validate_small_body(self) -> None:
         """Checks for a run around a small body (``SMALL_BODY_CENTRAL_BODIES``)."""
         body = self.gravity.central_body
@@ -3919,6 +3926,8 @@ class Scenario:
                        [body for body in self.gravity.third_body_perturbers if body != self.gravity.central_body],
                        SUPPORTED_CENTRAL_BODIES)  # each has a radius in constants (tests/test_links.py)
         _require_attitude_for_body_fixed_antennas(self.links, self.simulation_mode)
+        _require(isinstance(self.overrides, list), "overrides must be a list")
+        validate_overrides(self.overrides)
         # local import: schema.references only imports schema.scenario
         # under TYPE_CHECKING (never at runtime), so this has no real
         # import cycle to avoid -- kept local anyway, matching
@@ -4030,11 +4039,15 @@ class Scenario:
             del data["monte_carlo"]["outcomes"]
         if data["monte_carlo"]["sampling"] == "random":  # the same (schema 9, decision MC-52)
             del data["monte_carlo"]["sampling"]
-        for key in ("value_marks", "presets", "imports", "links"):  # the same (links: schema 12, decision XL-1)
+        for key in ("value_marks", "presets", "imports", "links", "overrides"):  # the same (overrides: schema 19)
             if not data[key]:
                 del data[key]
         for record in data.get("links", []):  # a link's schema 25 fields: written only when set (XL-7, XL-8)
             compact_link(record)
+        for record in data.get("overrides", []):  # an override's own source only (decision OV-1)
+            for key, empty in (("value", None), ("file", ""), ("plugin", "")):
+                if record[key] == empty:
+                    del record[key]
         for record in data.get("imports", []):  # an import record's details: written only when set
             if not record.get("details"):
                 record.pop("details", None)
@@ -4146,6 +4159,7 @@ class Scenario:
         presets = _records(PresetRecord, data.pop("presets", []), "presets")
         imports = _records(ImportRecord, data.pop("imports", []), "imports")
         links = _records(LinkConfig, data.pop("links", []), "links")
+        overrides = _records(OverrideConfig, data.pop("overrides", []), "overrides")
         if data.get("operations") is not None:
             data["operations"] = operations_schema.from_dict(data["operations"], "operations", _record, _records,
                                                              _fields_of)
@@ -4154,7 +4168,7 @@ class Scenario:
         data.update(gravity=gravity, sim_settings=sim_settings, space_weather=space_weather,
                     ground_stations=ground_stations, spacecraft=spacecraft, monte_carlo=monte_carlo,
                     mission_sequence=mission_sequence, fsw_exports=fsw_exports, value_marks=value_marks,
-                    presets=presets, imports=imports, links=links)
+                    presets=presets, imports=imports, links=links, overrides=overrides)
         return _record(Scenario, data, "the scenario")
 
     def save(self, path: str | Path) -> None:

@@ -725,6 +725,35 @@ def _value_marks_section(scenario) -> ExplanationSection | None:
     )
 
 
+def override_lines(overrides) -> list[str]:
+    """One line per override of the scenario (schema 19, decision OV-8):
+    what it replaces, with what, and why."""
+    lines = []
+    for override in overrides:
+        if override.kind == "value":
+            given = override.value if not isinstance(override.value, list) else (
+                "[" + ", ".join(f"{item:g}" for item in override.value) + "]")
+            what = f"set to {given:g}" if not isinstance(given, str) else f"set to {given}"
+        elif override.kind == "message":
+            what = f"from the file {override.file}"
+        else:
+            what = f"replaced by the plugin's {override.plugin}"
+        lines.append(f"{override.target}: {what} ({override.reason})")
+    return lines
+
+
+def _overrides_section(scenario) -> ExplanationSection | None:
+    """The values, messages and modules the scenario replaces on purpose
+    (transparency R6-02, decision OV-8): the build applies them last."""
+    overrides = getattr(scenario, "overrides", None) or []
+    if not overrides:
+        return None
+    badges = [Badge(f"{count} {kind}" + ("s" if count > 1 else ""), "accent")
+              for kind in ("value", "message", "module")
+              if (count := sum(override.kind == kind for override in overrides))]
+    return ExplanationSection(title="Overrides", badges=badges, notes=override_lines(overrides))
+
+
 def _formation_diagrams(scenario) -> list[FormationDiagram]:
     diagrams = []
     for sc in scenario.spacecraft:
@@ -1044,8 +1073,8 @@ def _explain(scenario) -> ScenarioExplanation:
     # One section that fails (a half-edited scenario) is left out and
     # logged; it used to blank the whole tab, with nothing logged (L21).
     sections = []
-    for build in (_checks_section, _value_marks_section, _formation_section, _attitude_section, _environment_section,
-                  _power_comms_section, _data_handling_section, _solar_array_section,
+    for build in (_checks_section, _value_marks_section, _overrides_section, _formation_section, _attitude_section,
+                  _environment_section, _power_comms_section, _data_handling_section, _solar_array_section,
                   _optical_navigation_section, _small_body_section, _ground_stations_section,
                   _monte_carlo_section):
         try:

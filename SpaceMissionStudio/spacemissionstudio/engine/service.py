@@ -98,6 +98,7 @@ from .findings import Finding
 from .initial_orbit import orbit_ic_to_rv as _orbit_ic_to_rv
 from .mean_elements import cl_mean_osc_map
 from .value_consequences import value_mark_records
+from .overrides import provenance as overrides_provenance
 from .results import ResultSet, RunProvenance, TimeSeries, conservation_drift_warnings
 from .seeds import RNG_SEED_NOTE, assign_rng_seeds, link_seeds
 from .sensor_models import SMS_SENSOR_KINDS
@@ -1490,8 +1491,25 @@ class SimulationService:
         self.dyn_task_name = ctx.dyn_task_name
         self.env_task_name = ctx.env_task_name
         self.fsw_task_name = ctx.fsw_task_name
+        self._apply_overrides()
         if initialize:
             self.initialize()
+
+    def _apply_overrides(self) -> None:
+        """Apply ``scenario.overrides`` to the built simulation, last, so
+        each replaces what the build made (transparency R6, decisions OV-1
+        to OV-9). ``override_records`` keeps what each did."""
+        self.override_records: list[dict] = []
+        if not self.scenario.overrides:
+            return
+        from . import overrides as override_engine
+
+        try:
+            self.override_records = override_engine.apply(
+                self.scSim, self.scenario.overrides, self._model_base_dir() or ".",
+                self.scenario.sim_settings.duration_days * 86400.0)  # [s]
+        except override_engine.OverrideError as error:
+            raise SimulationServiceError(str(error)) from None
 
     def _build_simulation(self, ctx: _BuildContext) -> None:
         """Create the simulation, its dynamics process and the dynamics task."""
@@ -4086,6 +4104,7 @@ class SimulationService:
             plugins=plugins.records(self.scenario),
             # Values set by hand in a debug run (TR-R5-19); a run that is not a debug run has none.
             debug_edits=[dict(edit) for edit in getattr(self.debug, "edits", ())] if self.debug is not None else [],
+            overrides=overrides_provenance(getattr(self, "override_records", [])),
         )
 
     def nominal_provenance(self) -> RunProvenance:

@@ -186,6 +186,12 @@ def find_spacecraft_references(scenario: Scenario, name: str) -> list[Reference]
 
     refs.extend(Reference(path=path, resource_kind="spacecraft", name=name)
                 for path in firmware.references(getattr(scenario, "firmware", None), name))
+
+    from . import overrides  # an override's module (schema 29)
+
+    refs.extend(Reference(path=path, resource_kind="spacecraft", name=name)
+                for path in overrides.references(getattr(scenario, "overrides", None), "spacecraft", name,
+                                                 [sc.name for sc in scenario.spacecraft]))
     return refs
 
 
@@ -247,6 +253,10 @@ def find_ground_station_references(scenario: Scenario, name: str) -> list[Refere
 
     refs.extend(Reference(path=path, resource_kind="ground_station", name=name)
                 for path in links.references(getattr(scenario, "links", None), name))
+    from . import overrides  # an override's module (schema 19)
+
+    refs.extend(Reference(path=path, resource_kind="ground_station", name=name)
+                for path in overrides.references(getattr(scenario, "overrides", None), "ground_station", name))
     return refs
 
 
@@ -302,6 +312,11 @@ def rename_spacecraft(scenario: Scenario, old_name: str, new_name: str) -> int:
 
     updated += firmware.rename(getattr(scenario, "firmware", None), old_name, new_name)
 
+    from . import overrides
+
+    updated += overrides.rename(getattr(scenario, "overrides", None), "spacecraft", old_name, new_name,
+                                [sc.name for sc in scenario.spacecraft])
+
     target.name = new_name
     return updated
 
@@ -333,6 +348,9 @@ def rename_ground_station(scenario: Scenario, old_name: str, new_name: str) -> i
     from . import links
 
     updated += links.rename(getattr(scenario, "links", None), old_name, new_name)
+    from . import overrides
+
+    updated += overrides.rename(getattr(scenario, "overrides", None), "ground_station", old_name, new_name)
 
     target.name = new_name
     return updated

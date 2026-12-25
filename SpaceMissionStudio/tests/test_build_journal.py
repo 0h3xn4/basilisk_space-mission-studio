@@ -60,11 +60,11 @@ def test_an_entry_keeps_module_class_attribute_value_and_source():
 
 
 def test_each_source_kind_is_known_and_another_is_refused():
-    """The four source kinds record; a fifth is a fault of the code that
-    records."""
+    """The five source kinds record (the override since schema 19,
+    decision OV-8); another is a fault of the code that records."""
     journal = build_journal.BuildJournal()
     for kind in (build_journal.FIELD, build_journal.PARAMETER, build_journal.ENGINE_DEFAULT,
-                 build_journal.BASILISK_DEFAULT):
+                 build_journal.BASILISK_DEFAULT, build_journal.OVERRIDE):
         journal.record("m", kind, 1.0, kind)
     assert [entry.source for entry in journal.entries] == list(build_journal.SOURCE_KINDS)
     with pytest.raises(ValueError, match="unknown source kind 'scenario'"):

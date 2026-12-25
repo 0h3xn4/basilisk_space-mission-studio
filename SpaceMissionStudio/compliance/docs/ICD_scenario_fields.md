@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `28` |  |
+| `schema_version` | int | `29` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -30,6 +30,7 @@ Top-level scenario object (the JSON file's root).
 | `operations` | operations_schema.OperationsConfig / None | `None` |  |
 | `links` | list | `[]` | list[LinkConfig] |
 | `firmware` | firmware_schema.FirmwareConfig / None | `None` |  |
+| `overrides` | list | `[]` | list[OverrideConfig] |
 
 ## ActuatorConfig
 

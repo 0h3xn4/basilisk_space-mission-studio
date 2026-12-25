@@ -1,0 +1,554 @@
+#
+#  SpaceMissionStudio
+#
+#  Licensor: 0h3xn4 (https://github.com/0h3xn4)
+#
+#  Licensed under the EUPL
+#
+#  SPDX-License-Identifier: EUPL-1.2
+#
+#  The European Union Public Licence v. 1.2 is in the files LICENSE
+#  (English) and LICENSE.de (German) of the SpaceMissionStudio folder and
+#  of every package. Third-party components, each under its own licence,
+#  are listed in THIRD_PARTY_NOTICES.
+#
+#
+#
+#
+
+"""The scenario's overrides, applied to the built simulation
+(transparency R6-03 to R6-07, decisions OV-1 to OV-9).
+
+The build makes every module first, as the scenario says; then
+:func:`apply` replaces what ``scenario.overrides`` names, before
+``InitializeSimulation()``:
+
+* **a value** (``kind`` "value"): the module's attribute gets the number
+  or the list of numbers. The attribute must exist and hold a number, or
+  a list of numbers of the same length; the value is read back after it
+  is set. The build journal records it with the source "override" and
+  the reason.
+* **a message** (``kind`` "message"): a CSV time series
+  (:func:`read_series`) drives the output message in place of its module.
+  A :class:`MessagePlayback` module writes a message of the same payload
+  type, first in the producer's task, and every module that reads the
+  output subscribes to it again (Basilisk's public ``subscribeTo``). The
+  producer still runs: its other outputs are still read (decision OV-5).
+  A message that no module reads through a subscription is refused,
+  because a value read inside a module (a C effector) cannot be replaced
+  from outside (decision OV-7).
+
+**The CSV file** (decision OV-6)::
+
+    # payload: AttGuidMsgPayload
+    time_s,sigma_BR[0],sigma_BR[1],sigma_BR[2],omega_BR_B[0] (rad/s)
+    0,0.1,0,0,0
+    600,0.2,0,0,0
+
+The first comment line names the payload type, which must be the
+message's. Then a header: ``time_s`` (seconds from the start of the run)
+and one column per payload field or element, in Basilisk's units; a unit
+in parentheses is checked against Basilisk's header of the payload where
+the app has it. Each row holds until the next (zero-order hold: no
+interpolation, so a flag or an MRP switch is not blended). The first
+time is 0 or less, the times rise, the last time is at or after the end
+of the run. A field without a column keeps the payload's default (0).
+
+Module overrides (``kind`` "module") come from a plugin's
+``add_module_override`` (slice TR-R6-08 onward): until then the build
+refuses them with that reason.
+"""
+
+from __future__ import annotations
+
+import csv
+import math
+import re
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from . import build_journal
+
+#: The payload line: the first line of the file.
+PAYLOAD_LINE = re.compile(r"^#\s*payload\s*:\s*([A-Za-z_][A-Za-z0-9_]*)\s*$")
+#: The time column.
+TIME_COLUMN = "time_s"
+#: The largest file read: 200 MiB.
+MAX_FILE_BYTES = 200 * 1024 * 1024
+# A column: a field, its indexes, then an optional unit ("omega_BR_B[0] (rad/s)").
+_COLUMN = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)((?:\[\d+\])*)\s*(?:\(([^()]*)\))?$")
+# A part of an attribute path: a name and its indexes ("gravBodies[0]").
+_PART = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)((?:\[\d+\])*)$")
+#: The priority of a playback module above the highest of its task:
+#: it runs first, so every reader gets the row of this time.
+PRIORITY_STEP = 1
+
+
+class OverrideError(ValueError):
+    """An override that the build cannot apply, with the reason; the
+    message names the override (``overrides[i] (target)``)."""
+
+
+@dataclass(frozen=True)
+class Series:
+    """A message time series read from a CSV file.
+
+    ``times_s``: the row times [s] from the start of the run, rising.
+    ``columns``: ``(field, indexes)`` per column, in the file's order.
+    ``rows``: per row, the column values in Basilisk's units."""
+
+    payload_type: str
+    times_s: tuple[float, ...]
+    columns: tuple[tuple[str, tuple[int, ...]], ...]
+    rows: tuple[tuple[float, ...], ...]
+    path: str
+
+    def row_at(self, time_s: float) -> int:
+        """The index of the row that holds at ``time_s`` (the last row at
+        or before it; the first row before the first time)."""
+        low, high = 0, len(self.times_s) - 1
+        while low < high:
+            middle = (low + high + 1) // 2
+            if self.times_s[middle] <= time_s + 1e-9:  # [s] a step time equal to a row time takes that row
+                low = middle
+            else:
+                high = middle - 1
+        return low
+
+
+def _payload_class(payload_type: str):
+    from Basilisk.architecture import messaging
+
+    payload = getattr(messaging, payload_type, None)
+    message = getattr(messaging, payload_type.removesuffix("Payload"), None) if payload_type.endswith(
+        "Payload") else None
+    if payload is None or message is None:
+        raise OverrideError(f"Basilisk has no message type {payload_type!r}")
+    return payload, message
+
+
+def _header_units(payload_type: str) -> dict[str, str]:
+    """``field -> unit`` from Basilisk's C header of the payload, where the
+    app vendors it; empty otherwise."""
+    from ..fsw_export import cdecl
+
+    try:
+        return {field.name: field.unit for field in cdecl.vendored_struct(payload_type) if field.unit}
+    except (LookupError, OSError, ValueError):
+        return {}
+
+
+# Spellings of one unit in Basilisk's headers and in a file, to one form.
+_UNIT_SPELLINGS = {"sec": "s", "r/s": "rad/s", "rad/sec": "rad/s", "r/s2": "rad/s^2", "rad/s2": "rad/s^2",
+                   "rad/sec^2": "rad/s^2", "r/s^2": "rad/s^2", "m/sec": "m/s", "m/s2": "m/s^2", "m/sec^2": "m/s^2",
+                   "nm": "n*m", "n-m": "n*m", "kgm2": "kg*m^2", "kgm^2": "kg*m^2", "kg-m2": "kg*m^2",
+                   "a-m2": "a*m^2", "am2": "a*m^2", "am^2": "a*m^2", "tesla": "t", "-": "", "none": ""}
+
+
+def _same_unit(given: str, declared: str) -> bool:
+    def plain(unit: str) -> str:
+        unit = unit.strip().lower().replace(" ", "")
+        return _UNIT_SPELLINGS.get(unit, unit)
+
+    return plain(given) == plain(declared)
+
+
+def _indexes(text: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in re.findall(r"\[(\d+)\]", text))
+
+
+def _shape(value) -> tuple[int, ...]:
+    """The shape of a payload field's default value: () for a number."""
+    if isinstance(value, (list, tuple)):
+        return (len(value),) + (_shape(value[0]) if value else ())
+    return ()
+
+
+def read_series(path: str | Path, payload_type: str | None = None) -> Series:
+    """Read the CSV time series at ``path`` (see the module's docstring).
+    With ``payload_type``, the file's payload type must be that one.
+    Raises :class:`OverrideError` with the line number of a bad line."""
+    path = Path(path)
+    try:
+        size = path.stat().st_size
+    except OSError as error:
+        raise OverrideError(f"cannot read {path}: {error.strerror or error}") from None
+    if size > MAX_FILE_BYTES:
+        raise OverrideError(f"{path.name} is {size / 2**20:.0f} MiB; the limit is {MAX_FILE_BYTES // 2**20} MiB")
+    with path.open(encoding="utf-8", newline="") as handle:
+        lines = list(csv.reader(handle))
+    first = PAYLOAD_LINE.match(lines[0][0].strip()) if lines and len(lines[0]) == 1 else None
+    if first is None:
+        raise OverrideError(f"{path.name} line 1: give the payload type first, as \"# payload: "
+                            f"{payload_type or 'AttGuidMsgPayload'}\"")
+    found_type = first.group(1)
+    if payload_type is not None and found_type != payload_type:
+        raise OverrideError(f"{path.name} holds {found_type}, but the message is {payload_type}")
+    payload_class, _ = _payload_class(found_type)
+    defaults = payload_class()
+    fields = [name for name in dir(defaults) if not name.startswith("_") and name not in ("this", "thisown")
+              and not callable(getattr(defaults, name, None))]
+    units = _header_units(found_type)
+    if len(lines) < 3:
+        raise OverrideError(f"{path.name}: give a header line and at least one row after the payload line")
+    header = [cell.strip() for cell in lines[1]]
+    if not header or header[0] != TIME_COLUMN:
+        raise OverrideError(f"{path.name} line 2: the first column is {TIME_COLUMN!r}, got {header[:1]}")
+    columns: list[tuple[str, tuple[int, ...]]] = []
+    for cell in header[1:]:
+        match = _COLUMN.match(cell)
+        if match is None:
+            raise OverrideError(f"{path.name} line 2: {cell!r} is not a field, as \"sigma_BR[0]\" or "
+                                "\"omega_BR_B[1] (rad/s)\"")
+        name, indexes, unit = match.group(1), _indexes(match.group(2)), match.group(3)
+        if name not in fields:
+            raise OverrideError(f"{path.name} line 2: {found_type} has no field {name!r}; its fields: "
+                                f"{', '.join(sorted(fields))}")
+        shape = _shape(getattr(defaults, name))
+        if not isinstance(getattr(defaults, name), (int, float, list, tuple)) or isinstance(
+                getattr(defaults, name), bool):
+            raise OverrideError(f"{path.name} line 2: {found_type}.{name} is not a number or an array of numbers")
+        if len(indexes) != len(shape) or any(i >= n for i, n in zip(indexes, shape)):
+            wanted = "".join(f"[0..{n - 1}]" for n in shape) or "no index"
+            raise OverrideError(f"{path.name} line 2: {cell!r}: {name} takes {wanted}")
+        if unit is not None and name in units and not _same_unit(unit, units[name]):
+            raise OverrideError(f"{path.name} line 2: {cell!r}: Basilisk gives {name} in {units[name]!r}, not "
+                                f"{unit!r}; write the values in Basilisk's unit")
+        if (name, indexes) in columns:
+            raise OverrideError(f"{path.name} line 2: {cell!r} is there twice")
+        columns.append((name, indexes))
+    times: list[float] = []
+    rows: list[tuple[float, ...]] = []
+    for number, line in enumerate(lines[2:], start=3):
+        if not line or all(not cell.strip() for cell in line):
+            continue
+        if len(line) != len(header):
+            raise OverrideError(f"{path.name} line {number}: {len(line)} values, the header has {len(header)}")
+        try:
+            values = [float(cell) for cell in line]
+        except ValueError:
+            raise OverrideError(f"{path.name} line {number}: every value must be a number") from None
+        if not all(math.isfinite(value) for value in values):
+            raise OverrideError(f"{path.name} line {number}: every value must be finite")
+        if times and values[0] <= times[-1]:
+            raise OverrideError(f"{path.name} line {number}: the time {values[0]:g} s does not rise after "
+                                f"{times[-1]:g} s")
+        times.append(values[0])
+        rows.append(tuple(values[1:]))
+    if not rows:
+        raise OverrideError(f"{path.name}: no row after the header")
+    for column, (name, _) in enumerate(columns):
+        if isinstance(_leaf(getattr(defaults, name)), int):
+            for number, row in enumerate(rows, start=3):
+                if row[column] != int(row[column]):
+                    raise OverrideError(f"{path.name}: {name} is a whole number, got {row[column]:g} (row "
+                                        f"{number - 2})")
+    return Series(found_type, tuple(times), tuple(columns), tuple(rows), str(path))
+
+
+def _leaf(value):
+    while isinstance(value, (list, tuple)) and value:
+        value = value[0]
+    return value
+
+
+def payload_at(series: Series, index: int):
+    """The payload of the row ``index`` of ``series``."""
+    payload_class, _ = _payload_class(series.payload_type)
+    payload = payload_class()
+    values: dict = {}
+    for (name, indexes), value in zip(series.columns, series.rows[index]):
+        if not indexes:
+            values[name] = int(value) if isinstance(getattr(payload, name), int) else value
+            continue
+        target: list = values.setdefault(name, _plain_copy(getattr(payload, name)))
+        for i in indexes[:-1]:
+            target = target[i]
+        target[indexes[-1]] = int(value) if isinstance(_leaf(getattr(payload, name)), int) else value
+    for name, value in values.items():
+        setattr(payload, name, value)
+    return payload
+
+
+def _plain_copy(value):
+    return [_plain_copy(item) for item in value] if isinstance(value, (list, tuple)) else value
+
+
+def template_text(payload_type: str) -> str:
+    """A CSV file for ``payload_type`` with every numeric field's column
+    and one row of the defaults at time 0: a start for an override file."""
+    payload_class, _ = _payload_class(payload_type)
+    payload = payload_class()
+    units = _header_units(payload_type)
+    header, row = [TIME_COLUMN], ["0"]
+    for name in sorted(dir(payload)):
+        value: Any = getattr(payload, name, None)
+        if name.startswith("_") or name in ("this", "thisown") or callable(value) or isinstance(value, bool):
+            continue
+        if not isinstance(_leaf(value), (int, float)) or isinstance(_leaf(value), bool):
+            continue
+        unit = f" ({units[name]})" if units.get(name) else ""
+        for indexes in _all_indexes(_shape(value)):
+            header.append(name + "".join(f"[{i}]" for i in indexes) + unit)
+            item = value
+            for i in indexes:
+                item = item[i]
+            row.append(repr(item))
+    return f"# payload: {payload_type}\n" + ",".join(header) + "\n" + ",".join(row) + "\n"
+
+
+def _all_indexes(shape: tuple[int, ...]) -> list[tuple[int, ...]]:
+    if not shape:
+        return [()]
+    return [(i,) + rest for i in range(shape[0]) for rest in _all_indexes(shape[1:])]
+
+
+def _playback_class():
+    from Basilisk.architecture import sysModel
+
+    class MessagePlayback(sysModel.SysModel):
+        """Writes a stand-alone message of ``series``' payload type, each
+        row from its time until the next (decision OV-6)."""
+
+        def __init__(self, tag: str, series: Series):
+            super().__init__()
+            self.ModelTag = tag
+            self.series = series
+            _, message_class = _payload_class(series.payload_type)
+            self.outMsg = message_class()
+            self._payloads: dict[int, object] = {}
+            self.row = -1  # the row written last
+
+        def _payload(self, index: int):
+            if index not in self._payloads:
+                self._payloads[index] = payload_at(self.series, index)
+            return self._payloads[index]
+
+        def Reset(self, CurrentSimNanos):  # noqa: N802, N803 - Basilisk's names
+            self.UpdateState(CurrentSimNanos)
+
+        def UpdateState(self, CurrentSimNanos):  # noqa: N802, N803 - Basilisk's names
+            self.row = self.series.row_at(CurrentSimNanos * 1e-9)  # [s]
+            self.outMsg.write(self._payload(self.row), CurrentSimNanos, self.moduleID)
+
+    return MessagePlayback
+
+
+def MessagePlayback(tag: str, series: Series):  # noqa: N802 - a class, made when Basilisk is imported
+    """A :class:`MessagePlayback` module (a Basilisk ``SysModel``) that
+    writes ``series``."""
+    return _playback_class()(tag, series)
+
+
+def modules_by_tag(sim) -> dict[str, tuple[object, object]]:
+    """``tag -> (module, task)`` of the modules that ``AddModelToTask``
+    keeps in ``sim.TaskList`` (the first of a repeated tag)."""
+    found: dict[str, tuple[object, object]] = {}
+    for task in getattr(sim, "TaskList", ()):
+        for model in getattr(task, "TaskModels", ()):
+            found.setdefault(str(getattr(model, "ModelTag", "")), (model, task))
+    return found
+
+
+def resolve(obj, member: str):
+    """``(owner, name, index)`` of the attribute path ``member`` of
+    ``obj`` ("a.b[0].c"): ``owner.name`` (``[index]`` when the last part
+    has one) is the attribute. Raises ``AttributeError`` or
+    ``IndexError``."""
+    parts = member.split(".")
+    for number, part in enumerate(parts):
+        match = _PART.match(part)
+        if match is None:
+            raise AttributeError(f"{part!r} is not an attribute name")
+        name, indexes = match.group(1), _indexes(match.group(2))
+        if not hasattr(obj, name):
+            raise AttributeError(name)
+        last = number == len(parts) - 1
+        if last and not indexes:
+            return obj, name, None
+        value = getattr(obj, name)
+        for depth, i in enumerate(indexes):
+            if last and depth == len(indexes) - 1:
+                if i >= len(value):
+                    raise IndexError(f"{name}[{i}]: it has {len(value)} items")
+                return value, None, i
+            value = value[i]
+        obj = value
+    raise AttributeError(member)
+
+
+def _where(index: int, override) -> str:
+    return f"overrides[{index}] ({override.target})"
+
+
+def _public_names(obj) -> list[str]:
+    return sorted(name for name in dir(obj) if not name.startswith("_") and name not in ("this", "thisown"))
+
+
+def _close_names(name: str, names: list[str]) -> str:
+    import difflib
+
+    close = difflib.get_close_matches(name, names, n=3)
+    return f"; close: {', '.join(close)}" if close else ""
+
+
+def _module_of(modules: dict, index: int, override):
+    if override.module not in modules:
+        tags = sorted(modules)
+        raise OverrideError(f"{_where(index, override)}: the build makes no module {override.module!r}"
+                            f"{_close_names(override.module, tags)} -- Run › Pipeline lists the modules")
+    return modules[override.module]
+
+
+def _is_number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def apply_value(modules: dict, index: int, override) -> dict:
+    """Set one value override; returns its record."""
+    module, _ = _module_of(modules, index, override)
+    try:
+        owner, name, item = resolve(module, override.member)
+    except (AttributeError, IndexError) as error:
+        first = override.member.split(".")[0].split("[")[0]
+        raise OverrideError(f"{_where(index, override)}: {type(module).__name__} has no attribute "
+                            f"{override.member!r} ({error}){_close_names(first, _public_names(module))}") from None
+    before = owner[item] if name is None else getattr(owner, name)
+    before_plain = _plain_copy(before) if isinstance(before, (list, tuple)) else before
+    given = override.value
+    if isinstance(before_plain, list):
+        flat = _flatten(before_plain)
+        values = given if isinstance(given, list) else [given]
+        if not all(_is_number(v) for v in flat) or len(values) != len(flat):
+            raise OverrideError(f"{_where(index, override)}: the attribute holds {len(flat)} numbers "
+                                f"({before_plain!r}); give a list of {len(flat)}")
+        new = _shaped(values, before_plain)
+    elif _is_number(before_plain):
+        if isinstance(given, list):
+            raise OverrideError(f"{_where(index, override)}: the attribute holds one number ({before_plain!r}); "
+                                "give one number, not a list")
+        if isinstance(before_plain, int) and given != int(given):
+            raise OverrideError(f"{_where(index, override)}: the attribute is a whole number ({before_plain!r}); "
+                                f"got {given!r}")
+        new = int(given) if isinstance(before_plain, int) else float(given)
+    else:
+        raise OverrideError(f"{_where(index, override)}: the attribute is a {type(before).__name__}, not a number "
+                            "or a list of numbers -- only numbers can be overridden")
+    if name is None:
+        owner[item] = new
+        after = owner[item]
+    else:
+        setattr(owner, name, new)
+        after = getattr(owner, name)
+    after = _plain_copy(after) if isinstance(after, (list, tuple)) else after
+    if _flatten(after if isinstance(after, list) else [after]) != _flatten(new if isinstance(new, list) else [new]):
+        raise OverrideError(f"{_where(index, override)}: the attribute reads back {after!r} after it was set to "
+                            f"{new!r} -- Basilisk does not take the value this way")
+    build_journal.record(module, override.member, after, build_journal.OVERRIDE,
+                         f"overrides[{index}]: {override.reason}")
+    return {"kind": "value", "target": override.target, "before": before_plain, "after": after,
+            "reason": override.reason}
+
+
+def _flatten(value) -> list:
+    if isinstance(value, (list, tuple)):
+        return [item for part in value for item in _flatten(part)]
+    return [value]
+
+
+def _shaped(values: list, like: list):
+    flat = iter(float(v) if isinstance(_leaf(like), float) else v for v in values)
+
+    def build(model):
+        return [build(item) for item in model] if isinstance(model, list) else next(flat)
+
+    return build(like)
+
+
+def apply_message(sim, modules: dict, found: dict, index: int, override, base_dir: Path, end_s: float) -> dict:
+    """Drive one output message from its CSV file; returns its record and
+    keeps the playback module in it (``record["module"]``)."""
+    module, task = _module_of(modules, index, override)
+    key = override.module
+    entry = found["modules"].get(key, {})
+    message = override.member
+    if message not in entry.get("outputs", ()):
+        outputs = list(entry.get("outputs", ()))
+        raise OverrideError(f"{_where(index, override)}: {key} has no output message {message!r}; its outputs: "
+                            f"{', '.join(outputs) or 'none'}")
+    payload_type = entry.get("payloads", {}).get(message, "")
+    readers = [connection["target"] for connection in found["connections"]
+               if connection["source"] == [key, message]]
+    if not readers:
+        raise OverrideError(f"{_where(index, override)}: no module reads {message} through a subscription -- "
+                            f"{key} uses the value inside itself, so a file cannot replace it")
+    path = Path(override.file)
+    if not path.is_absolute():
+        path = base_dir / path
+    try:
+        series = read_series(path, payload_type)
+    except OverrideError as error:
+        raise OverrideError(f"{_where(index, override)}: {error}") from None
+    if series.times_s[0] > 0.0:
+        raise OverrideError(f"{_where(index, override)}: {path.name} starts at {series.times_s[0]:g} s; give a "
+                            "row at time 0")
+    if series.times_s[-1] < end_s - 1e-9:  # [s]
+        raise OverrideError(f"{_where(index, override)}: {path.name} ends at {series.times_s[-1]:g} s, the run at "
+                            f"{end_s:g} s; give a row at or after the end")
+    playback = MessagePlayback(f"playback_{key}_{message}".replace(".", "_").replace("[", "_").replace("]", ""),
+                               series)
+    priorities = list(getattr(task, "TaskModelPriorities", ()))
+    priority = (max(priorities) if priorities else 0) + PRIORITY_STEP
+    sim.AddModelToTask(str(getattr(task, "Name", "")), playback, priority)
+    for reader_key, reader_message in readers:
+        reader_module, _ = modules[found["modules"][reader_key]["tag"]]
+        owner, name, item = resolve(reader_module, reader_message)
+        target = owner[item] if name is None else getattr(owner, name)
+        target.subscribeTo(playback.outMsg)
+        build_journal.record(reader_module, reader_message, f"{playback.ModelTag}.outMsg", build_journal.OVERRIDE,
+                             f"overrides[{index}]: {override.reason}")
+    return {"kind": "message", "target": override.target, "file": str(path), "sha256": _sha256(path),
+            "payload": payload_type,
+            "rows": len(series.rows), "readers": [f"{k}.{m}" for k, m in readers], "reason": override.reason,
+            "module": playback}
+
+
+def apply(sim, overrides: list, base_dir: str | Path, end_s: float, snapshot=None) -> list[dict]:
+    """Apply ``overrides`` (``scenario.overrides``) to the built ``sim``;
+    returns one record per override, in order. ``base_dir``: the folder
+    of a relative file; ``end_s``: the end of the run [s]. Values come
+    first, then messages. Raises :class:`OverrideError`."""
+    if not overrides:
+        return []
+    modules = modules_by_tag(sim)
+    records: list[dict | None] = [None] * len(overrides)
+    for index, override in enumerate(overrides):
+        if override.kind == "module":
+            raise OverrideError(f"{_where(index, override)}: a module override needs a plugin's "
+                                "add_module_override, which this version does not have yet")
+        if override.kind == "value":
+            records[index] = apply_value(modules, index, override)
+    if any(override.kind == "message" for override in overrides):
+        from . import pipeline
+
+        found = snapshot if snapshot is not None else pipeline.snapshot(sim)
+        for index, override in enumerate(overrides):
+            if override.kind == "message":
+                records[index] = apply_message(sim, modules, found, index, override, Path(base_dir), end_s)
+    return [record for record in records if record is not None]
+
+
+def _sha256(path: Path) -> str:
+    import hashlib
+
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def provenance(records: list[dict]) -> list[dict]:
+    """The records as plain data for the run's provenance (no module)."""
+    return [{key: value for key, value in record.items() if key != "module"} for record in records]

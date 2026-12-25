@@ -111,6 +111,10 @@ def check_segmentable(scenario: Scenario) -> None:
     if any(sc.roe_formation is not None or sc.optical_navigation is not None for sc in scenario.spacecraft):
         raise LongRunError(f"ROE formations and optical navigation run as one simulation, at most "
                            f"{SimSettings._MAX_SINGLE_RUN_DAYS:g} days (their state is not carried between segments)")
+    if any(override.kind == "message" for override in getattr(scenario, "overrides", ())):
+        raise LongRunError(f"a message from a file runs as one simulation, at most "
+                           f"{SimSettings._MAX_SINGLE_RUN_DAYS:g} days (its times count from the start of the run; "
+                           "decision OV-9)")
     if scenario.gravity.central_body in SMALL_BODY_CENTRAL_BODIES:
         raise LongRunError(f"a run around a small body is one simulation, at most {SimSettings._MAX_SINGLE_RUN_DAYS:g} "
                            "days (longer, segmented runs are not verified around small bodies)")

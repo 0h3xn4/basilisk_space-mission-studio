@@ -632,7 +632,8 @@ PARAMETER_HEADERS = ("Attribute", "Value", "Unit", "Source", "From")
 MESSAGE_HEADERS = ("Direction", "Message", "Payload", "Connected")
 SOURCE_TEXT = {  # a journal entry's source kind, as the inspector says it
     build_journal.FIELD: "Scenario field", build_journal.PARAMETER: "Parameter",
-    build_journal.ENGINE_DEFAULT: "Engine default", build_journal.BASILISK_DEFAULT: "Basilisk default"}
+    build_journal.ENGINE_DEFAULT: "Engine default", build_journal.BASILISK_DEFAULT: "Basilisk default",
+    build_journal.OVERRIDE: "Override"}
 NO_JOURNAL = ("This run kept no build journal, so the parameters as built are not known here. "
               "The command spacemissionstudio pipeline --format json lists them.")
 NO_ENTRIES = "The build journal has no parameter of this module."
