@@ -76,11 +76,11 @@ class NumberListEditor(QWidget):
         self.add_button = QPushButton(f"Add {row_label.lower()}")
         self.add_button.setAutoDefault(False)
         self.add_button.clicked.connect(self._on_add)
-        self.add_button.setVisible(growable)
         add_row = QHBoxLayout()
         add_row.addWidget(self.add_button)
         add_row.addStretch(1)
-        layout.addLayout(add_row)
+        layout.addLayout(add_row)  # parent it first: shown parentless it would be a window
+        self.add_button.setVisible(growable)
 
     # -- public API ----------------------------------------------------
     def set_values(self, values) -> None:

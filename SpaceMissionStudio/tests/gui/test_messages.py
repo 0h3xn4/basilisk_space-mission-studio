@@ -131,7 +131,7 @@ def test_confirmations_name_the_object_and_the_consequence(qtbot, monkeypatch):
     window._mark_clean()
 
 
-def test_a_long_path_is_reported_whole_and_wraps_in_the_toast(qtbot, reported):
+def test_a_long_path_is_reported_whole_and_wraps_in_the_toast(app_look, qtbot, reported):
     """A path longer than a toast line (macOS temporary folders are) is
     not cut: the message keeps it whole, and the toast breaks it after its
     separators so it wraps inside the toast's width."""

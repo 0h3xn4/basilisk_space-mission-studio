@@ -109,6 +109,20 @@ def counts(findings: Iterable[Finding]) -> dict[str, int]:
     return result
 
 
+def build_summary(result) -> str:
+    """One line on a build: what, with which compiler, how long, how many
+    findings; or why it failed."""
+    found = counts(result.findings)
+    issues = ", ".join(f"{n} {kind}{'s' if n != 1 else ''}" for kind, n in found.items() if n and kind != "note")
+    if not result.succeeded:
+        return f"Build failed: {result.error}"
+    name = result.record.get("compiler", {}).get("name") or "the compiler"
+    programs = " and ".join(sorted(result.programs))
+    if result.reused:
+        return f"Up to date: {programs} were built from these same files and flags with {name}."
+    return f"Built {programs} with {name} in {result.seconds:.1f} s: {issues or 'no warnings'}."
+
+
 def record(findings: Iterable[Finding]) -> list[dict]:
     """The findings as JSON data, for ``build.json``."""
     return [asdict(f) for f in findings]

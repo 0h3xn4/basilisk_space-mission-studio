@@ -153,7 +153,7 @@ def _not_centred(view) -> bool:
 # -- UI-27: Exports › All exports --------------------------------------------------------------------
 
 @pytest.mark.parametrize("inspector", _INSPECTOR)
-def test_the_exports_fit_the_page_with_every_heading_whole(window, qtbot, inspector):
+def test_the_exports_fit_the_page_with_every_heading_whole(app_look, window, qtbot, inspector):
     """At 1280 x 720 the table does not scroll sideways, the last column is
     in view, no heading is cut, and the rows are at least the table-row
     height. No cell is elided: since UI audit B12 the text columns wrap and
@@ -248,7 +248,7 @@ def test_no_thermal_heading_is_cut(window, qtbot, inspector):
     the page never scrolls sideways."""
     from PySide6.QtWidgets import QScrollArea
 
-    from spacemissionstudio.gui.thermal_editor import RecordTable
+    from spacemissionstudio.gui.record_table import RecordTable
 
     _inspector(window, qtbot, inspector)
     editor = window.scenario_editor
@@ -275,7 +275,8 @@ def test_a_short_thermal_heading_has_its_full_name_on_hover():
     """A heading shortened to fit ("C [J/K]") gives its full name on hover."""
     from PySide6.QtCore import Qt
 
-    from spacemissionstudio.gui.thermal_editor import TABLES, RecordModel
+    from spacemissionstudio.gui.record_table import RecordModel
+    from spacemissionstudio.gui.thermal_editor import TABLES
 
     for _key, _title, _cls, columns in TABLES:
         model = RecordModel(columns)

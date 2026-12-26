@@ -248,7 +248,7 @@ class WorkflowStrip(QWidget):
 
     step_clicked = Signal(str)  # a Step's key
     action_requested = Signal(str)  # a NextStep's key
-    restore_requested = Signal(object)  # a kept solve (thermal_solves.SolveSnapshot)
+    restore_requested = Signal(object)  # a kept solve (thermal_solves.SolveSnapshot) or a StoredSolve (S6)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -273,8 +273,8 @@ class WorkflowStrip(QWidget):
             self.step_buttons[key] = button
         row.addStretch(1)
         self.kept_button = QPushButton("Kept solves")
-        self.kept_button.setToolTip("The solves of this session, one per run and spacecraft: show one again "
-                                    "without solving (they are not saved)")
+        self.kept_button.setToolTip("The solves of this session, one per run and spacecraft, and those stored "
+                                    "with saved runs: show one again without solving")
         self.kept_menu = QMenu(self.kept_button)
         self.kept_menu.setToolTipsVisible(True)
         self.kept_button.setMenu(self.kept_menu)
@@ -307,6 +307,9 @@ class WorkflowStrip(QWidget):
             if snapshot is shown:
                 action.setEnabled(False)
                 action.setToolTip("Shown now")
+            elif snapshot.analysis is None:  # stored with a saved run (S6): read back, not solved again
+                action.setToolTip("Read this solve back from its saved run and show it, with the run")
+                action.triggered.connect(lambda _checked=False, s=snapshot: self.restore_requested.emit(s))
             else:
                 action.setToolTip("Show this solve again on the thermal page, with its run")
                 action.triggered.connect(lambda _checked=False, s=snapshot: self.restore_requested.emit(s))

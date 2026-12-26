@@ -6,7 +6,7 @@ the first of its four parts: the engine and the command. The design is
 the P14 design document of the "Close the remaining audit items"
 thread.
 
-- **PS-1 A `sweep` section in the scenario (schema 19).** It holds the
+- **PS-1 A `sweep` section in the scenario (schema 29).** It holds the
   variables, the design (grid or paired), a process count and a point
   limit. It is written only when set, so older files save and hash as
   before. A variable names a value of a fixed list

@@ -16,6 +16,7 @@
 #
 """Tests for gui.sensor_actuator_editor.SensorActuatorListWidget."""
 
+import dataclasses
 import html
 import json
 
@@ -372,7 +373,7 @@ def test_thruster_position_vector_row_has_no_normalize_button(qtbot):
     assert len(t_hat_row_widget.findChildren(QPushButton)) == 1, "tHat_B (a direction) must keep its Normalize button"
 
 
-def test_item_editor_dialog_opens_at_least_at_its_size_hint(qtbot):
+def test_item_editor_dialog_opens_at_least_at_its_size_hint(app_look, qtbot):
     """See test_constellation_dialog.py's sizeHint test for why. This
     dialog opens a little larger than its hint, so the parameter form and
     the device card are readable without scrolling."""
@@ -608,6 +609,8 @@ def test_every_catalog_entry_applies_and_validates(qtbot, entry_index):
                                        "maxMomentum": 100.0})
         devices = {"actuators": [config, wheel],
                    "magnetic_momentum_management": MagneticMomentumManagementConfig(wheel_speed_biases_rad_s=[0.0])}
+    if entry.kind == "control_moment_gyro":  # CMGs come at least in pairs (decision ATM-6)
+        devices = {"actuators": [config, dataclasses.replace(config, name="device-2")], "fsw_mode": "inertial3D"}
     SpacecraftConfig(name="sat-1", orbit=orbit, **devices).validate()
 
 

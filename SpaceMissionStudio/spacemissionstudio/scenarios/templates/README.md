@@ -118,6 +118,7 @@ The spacecraft as designed: 3D model, equipment, flexible arrays, thermal and bu
 | 32 | `32_smallsat_design_checks.json` | Design checks on a 3D model: fields of view, a thruster plume, disturbance torques and array shading. |
 | 38 | `38_budgets_equipment_power_mass_propellant.json` | The **Budgets** area: an equipment list, system modes, and the power, mass, pointing and propellant budgets. |
 | 27 | `27_flexible_solar_arrays.json` | Flexible solar arrays: two wings on spring-damper hinges that act back on the attitude. |
+| 51 | `51_sun_tracking_solar_arrays.json` | Solar array drives: one axis on a slip ring, and two axes with end stops that turn back the long way. |
 | 20 | `20_thermal_simulation.json` | Sensor and wheel-motor temperatures: a panel sensor that heats in the Sun and cools in eclipse, and a wheel motor model (no thermal model: see 33 and 34). |
 | 33 | `33_microsat_thermal.json` | A thermal model on a 3D model: hot, cold and nominal cases, heaters and a radiator. |
 | 34 | `34_microsat_flexible_thermal.json` | Template 33 with flexible arrays as thermal nodes, and thermal studies with a Monte Carlo. |

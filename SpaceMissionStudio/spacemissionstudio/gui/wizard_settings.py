@@ -192,10 +192,18 @@ _META: dict[str, SettingMeta] = {
     "initial_rate_deg_s": SettingMeta("Initial deflection rate", " deg/s"),
     "generates_power": SettingMeta("Generates power"),
     "drive": SettingMeta("Drive", "", "Sun tracking turns the array about the direction it extends toward, so its "
-                         "cell side faces the Sun as well as one axis allows; fixed holds it at its initial angle."),
+                         "cell side faces the Sun as well as one axis allows; with two axes it also tips the array "
+                         "about its hinge line; fixed holds it at its initial angle."),
     "drive_max_rate_deg_s": SettingMeta("Drive max rate", " deg/s"),
     "drive_initial_angle_deg": SettingMeta("Drive initial angle", " deg", "About the direction the array extends "
                                            "toward, right hand."),
+    "drive_min_angle_deg": SettingMeta("Drive end stop, low", " deg", "With the high one, the drive turns only "
+                                       "between them; neither set: no end stops (a slip ring)."),
+    "drive_max_angle_deg": SettingMeta("Drive end stop, high", " deg"),
+    "drive_elevation_limit_deg": SettingMeta("Drive elevation limit", " deg", "Two axes: the farthest the drive "
+                                             "tips the array about its hinge line."),
+    "drive_initial_elevation_deg": SettingMeta("Drive initial elevation", " deg", "Two axes: the tip at the start."),
+    "drive_power_w": SettingMeta("Drive power", " W", "Drawn from the battery while the drive tracks the Sun."),
     # Mounts on the 3D model (model analyses)
     "position_m": SettingMeta("Mount position (on its part)", " m"),
     "boresight": SettingMeta("Boresight (on its part)"),

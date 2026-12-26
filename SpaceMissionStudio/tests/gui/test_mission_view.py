@@ -298,6 +298,39 @@ def test_an_instrument_view_takes_the_instrument_s_field_of_view(qtbot):
     assert state["crafts"][0]["cones"].count(False) == 1 and "st-1" in view.scale_note.text()
 
 
+def test_a_driven_solar_array_turns_with_its_recorded_drive(qtbot):
+    """Decision SAD-11, template 51: the page turns each wing's triangles
+    to the frame's recorded drive angle (wing-2 also tipped by its
+    elevation), as engine.scene3d.turned_vertices does; the bus stays."""
+    from spacemissionstudio import api
+    from spacemissionstudio.engine import scene3d
+    from spacemissionstudio.engine.results import ResultSet, TimeSeries
+
+    scenario = api.load(api.template("51_sun_tracking_solar_arrays"))
+    name = scenario.spacecraft[0].name
+    t = np.linspace(0.0, 600.0, 61)
+    result = ResultSet(scenario_name=scenario.name)
+    result.add(TimeSeries(f"{name}.position_N", t, ("x", "y", "z"),
+                          np.column_stack([_RADIUS_M + 0 * t, 7.5e3 * t, 0 * t]), units="m"))
+    for array, rate in (("wing-1", 0.15), ("wing-2", -0.05)):
+        result.add(TimeSeries(f"{name}.solar_array.{array}.drive_angle", t, ("drive_angle",),
+                              np.radians(rate * t), units="rad"))
+    result.add(TimeSeries(f"{name}.solar_array.wing-2.drive_elevation", t, ("drive_elevation",),
+                          np.radians(0.03 * t), units="rad"))
+    view, cursor = _open(qtbot, (scenario, result))
+    cursor.set_time(600.0)
+    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.frame") == 60, timeout=10000)
+    qtbot.waitUntil(lambda: _state(qtbot, view)["crafts"][0]["turned"] == ["90 0", "-30 18"], timeout=10000)
+    drawn = np.array(json.loads(_js(qtbot, view, "JSON.stringify(Array.from("
+                                                 "MV.crafts[0].mesh.geometry.getAttribute('position').array))")))
+    craft = view.scene.crafts[0]
+    expected, _normals = scene3d.turned_vertices(craft, 60)
+    np.testing.assert_allclose(drawn.reshape(-1, 3), expected, atol=2e-8)  # [km] page rounding, float32
+    built, _ = scene3d.mesh_normals(craft.vertices_km, craft.triangles)
+    wing = np.repeat(craft.part_of_triangle, 3) == craft.part_names.index("wing-1")
+    assert np.abs(expected[wing] - built[wing]).max() > 1e-4  # [km] the wing has turned
+
+
 def test_the_show_menu_switches_what_is_drawn_and_remembers_it(shown, qtbot):
     """Each item of Show hides its part of the scene in the page, and is
     remembered for the next view."""
@@ -547,3 +580,133 @@ def test_a_quality_chosen_in_the_menu_is_kept_over_the_page_s_own(qtbot):
     view, _cursor = _open(qtbot, _run())
     qtbot.waitUntil(lambda: _state(qtbot, view)["quality"] == "full", timeout=10000)
     assert not view.quality_action.isChecked() and _js(qtbot, view, "MV.autoQuality") is False
+
+
+def _run_with_estimates():
+    """``_run()`` plus what the flight software believes: an attitude a
+    quarter turn ahead about z, and a Sun heading along +y_B."""
+    from spacemissionstudio.engine.results import TimeSeries
+
+    scenario, result = _run()
+    name = scenario.spacecraft[0].name
+    t = np.linspace(0.0, 5800.0, 300)
+    angle = 2.0 * math.pi * t / 5800.0 + math.pi / 2.0
+    result.add(TimeSeries(f"{name}.navigation_error.believed_attitude_sigma_BN", t, ("s1", "s2", "s3"),
+                          np.column_stack([0 * t, 0 * t, np.tan(angle / 4.0)])))
+    result.add(TimeSeries(f"{name}.navigation_error.believed_sun_heading_body", t, ("x", "y", "z"),
+                          np.column_stack([0 * t, 2.0 + 0 * t, 0 * t])))
+    return scenario, result
+
+
+def test_the_on_board_estimates_are_drawn_beside_the_truth(qtbot):
+    """42 review I42-19: a run with navigation error draws a ghost of the
+    body at the believed attitude and the estimated Sun heading from the
+    true body; Show › On-board estimates hides both, and a run without
+    estimates draws neither."""
+    view, _cursor = _open(qtbot, _run_with_estimates())
+    craft = view.scene.crafts[0]
+    assert craft.believed_dcm_BN is not None
+    np.testing.assert_allclose(craft.estimated_sun_B[0], [0.0, 1.0, 0.0])  # normalised
+    view.show_frame(0)
+    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.frame") == 0, timeout=10000)
+    state = _state(qtbot, view)["crafts"][0]
+    assert state["ghost"] is True and state["estimatedSun"] is True
+    np.testing.assert_allclose(state["ghostX"][:2], [0.0, 1.0], atol=0.02)  # a quarter turn ahead of x_N
+    view.toggle_actions["estimates"].setChecked(False)
+    qtbot.waitUntil(lambda: _state(qtbot, view)["crafts"][0]["ghost"] is False, timeout=10000)
+    assert _state(qtbot, view)["crafts"][0]["estimatedSun"] is False
+    view.toggle_actions["estimates"].setChecked(True)
+    plain, _cursor = _open(qtbot, _run())
+    state = _state(qtbot, plain)["crafts"][0]
+    assert state["ghost"] is None and state["estimatedSun"] is None
+
+
+def test_frame_indices_spread_the_frames_and_drop_repeats():
+    """Export frames picks the nearest frame to each evenly spread time and
+    drops repeats; a picture comes only from a PNG data URL."""
+    from spacemissionstudio.gui.frame_export import frame_indices, frame_name, png_bytes
+
+    times = np.linspace(0.0, 100.0, 11)  # a frame every 10 s
+    assert frame_indices(times, 0.0, 100.0, 3) == [0, 5, 10]
+    assert frame_indices(times, 100.0, 0.0, 3) == [0, 5, 10]  # either order
+    assert frame_indices(times, 0.0, 20.0, 10) == [0, 1, 2]  # fewer frames than asked: no repeats
+    assert frame_name("demo", 7) == "demo_0007.png"
+    assert png_bytes("data:image/png;base64,iVBORw0KGgo=") == b"\x89PNG\r\n\x1a\n"
+    assert png_bytes(None) is None and png_bytes("data:,") is None
+
+
+def test_export_frames_writes_the_view_s_pictures(shown, qtbot, tmp_path):
+    """42 review I42-20: Export frames writes each chosen frame as a PNG of
+    the view's canvas, numbered, and shows the frame shown before."""
+    view, _cursor = shown
+    view.show_frame(42)
+    done = []
+    exporter = view.write_frames(0.0, 5800.0, 4, tmp_path / "frames")
+    exporter.finished.connect(done.append)
+    exporter.failed.connect(lambda message: done.append(message))
+    qtbot.waitUntil(lambda: bool(done), timeout=60000)
+    paths = done[0]
+    assert isinstance(paths, list), paths
+    assert [path.name for path in paths] == [f"{view._shown_result.scenario_name}_000{k}.png".replace(" ", "_")
+                                             for k in range(1, 5)]
+    assert all(path.read_bytes().startswith(b"\x89PNG") for path in paths)
+    assert view.slider.value() == 42 and view.exporter is None
+
+
+def test_snapshot_writes_stills_at_the_times_asked(qtbot, tmp_path):
+    """``spacemissionstudio snapshot`` (I42-20): one PNG of the asked size
+    per time, named by the time, and a camera the run lacks is refused with
+    the run's cameras."""
+    import struct
+
+    from spacemissionstudio.gui.stills import write_stills
+
+    scenario, result = _run()
+    paths = write_stills(scenario, result, [0.0, 2900.0], tmp_path, size=(640, 360))
+    prefix = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in result.scenario_name)
+    assert [path.name for path in paths] == [f"{prefix}_t000000.png", f"{prefix}_t002900.png"]
+    head = paths[0].read_bytes()[:24]
+    assert head.startswith(b"\x89PNG") and struct.unpack(">II", head[16:24]) == (640, 360)
+    with pytest.raises(RuntimeError, match="Whole orbit"):
+        write_stills(scenario, result, [0.0], tmp_path, camera="From the Moon")
+
+
+def test_the_snapshot_arguments_are_checked():
+    """``snapshot --size`` takes WIDTHxHEIGHT of 64 to 4096 pixels and
+    ``--at`` times of 0 s or more."""
+    import argparse
+
+    from spacemissionstudio.commands.views import _seconds_arg, _size_arg
+
+    assert _size_arg("1280x720") == (1280, 720) and _seconds_arg("90.5") == 90.5
+    for bad in ("1280", "10x10", "axb"):
+        with pytest.raises(argparse.ArgumentTypeError):
+            _size_arg(bad)
+    for bad in ("-1", "nan", "soon"):
+        with pytest.raises(argparse.ArgumentTypeError):
+            _seconds_arg(bad)
+
+
+def test_the_sun_centred_camera_shows_the_planets(shown, qtbot):
+    """42 review I42-21: the Sun-centred camera draws the planets' orbits
+    and names, the run's spacecraft by its label at the Earth, and hides the
+    stations; Whole orbit hides the planets again."""
+    from spacemissionstudio.engine import orrery
+
+    view, _cursor = shown
+    texts = [view.view_combo.itemText(k) for k in range(view.view_combo.count())]
+    assert "Sun-centred (planets)" in texts
+    earth = view.scene.body_helio_km[0]
+    assert 0.98 * orrery.AU_KM < np.linalg.norm(earth) < 1.02 * orrery.AU_KM
+    view.view_combo.setCurrentIndex(texts.index("Sun-centred (planets)"))
+    qtbot.waitUntil(lambda: _state(qtbot, view)["view"].get("mode") == "orrery", timeout=10000)
+    qtbot.waitUntil(lambda: _js(qtbot, view, "MV.dirty") is False, timeout=10000)
+    state = _state(qtbot, view)
+    assert state["orrery"]["visible"] is True
+    assert state["orrery"]["cameraDistance"] > orrery.AU_KM
+    assert {"Mercury", "Venus", "Earth", "Mars"} <= set(state["labels"])
+    assert state["crafts"][0]["visible"] is False
+    view.view_combo.setCurrentIndex(0)
+    qtbot.waitUntil(lambda: _state(qtbot, view)["orrery"]["visible"] is False, timeout=10000)
+    # The labels follow on the next drawn frame.
+    qtbot.waitUntil(lambda: "Mars" not in _state(qtbot, view)["labels"], timeout=10000)

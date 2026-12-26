@@ -145,7 +145,7 @@ class MeshModel:
         return [self.elements[k] for k in self.by_part.get(part, [])]
 
 
-ELEMENT_TYPES = ("quad", "triangle")
+ELEMENT_TYPES = ("quad", "triangle", "imported")  # "imported": an imported mesh's own triangles (EE-03)
 
 
 @dataclass(frozen=True)
@@ -195,7 +195,8 @@ def combine(a, b):
     faces = dict(a.face_sizes)
     for key, size in b.face_sizes:
         faces[key] = min(size, faces.get(key, size))
-    kind = "triangle" if "triangle" in (a.element_type, b.element_type) else "quad"
+    kinds = (a.element_type, b.element_type)
+    kind = "imported" if "imported" in kinds else "triangle" if "triangle" in kinds else "quad"
     return Cut(min(a.size_m, b.size_m), kind, tuple(sorted(faces.items())))
 
 
@@ -482,9 +483,10 @@ def _array_pieces(array, size):
 
 def _array_frame(array) -> tuple[np.ndarray, np.ndarray]:
     """``(rotation, hinge)`` placing :func:`_array_pieces` at the array's
-    initial deflection and initial drive angle (schema 11)."""
+    initial deflection and initial drive angle (schema 11), and a two-axis
+    drive's initial tip (decision SAD-9)."""
     e, n = geometry_module.array_axes(array)
-    theta = math.radians(float(array.initial_deflection_deg))
+    theta = math.radians(geometry_module.hinge_angle_deg(array))
     tip = math.cos(theta) * e + math.sin(theta) * n
     normal = math.cos(theta) * n - math.sin(theta) * e
     across = np.cross(tip, normal)
@@ -518,28 +520,19 @@ def build(model, sizes: dict, arrays=(), derived=None, base_dir=None) -> MeshMod
             continue
         rotation = rotation_matrix(part.rotation_deg)
         position = np.asarray(part.position_b_m, dtype=float)
-        local_faces = local_mesh = None
         if part.shape == "mesh":
             # The imported mesh is placed already: cut it in the body frame by its surface faces.
-            local_faces = surface_faces.get(part.name)
-            local_mesh = placed.mesh
             rotation, position = np.eye(3), np.zeros(3)
-            if not local_faces:
-                tri = np.stack(placed.mesh.corners(), axis=1)
-                piece = ([("mesh", "mesh", np.zeros(3), tri, float(_triangle_area(tri)))], float(_triangle_area(tri)),
-                         tri)
-                pieces = [piece]
-            else:
-                pieces = _local_pieces(part, size, local_faces, local_mesh)
-            if size is not None and as_cut(size).element_type != "triangle":
-                notes.append(f"{part.name}: an imported mesh is cut once per face ({len(pieces)} elements; "
-                             "element type triangle cuts it to size)")
+            pieces = _mesh_part_pieces(part, size, placed, surface_faces.get(part.name), notes)
         else:
+            if size is not None and as_cut(size).element_type == "imported":
+                raise MeshError(f"part {part.name!r}: element type imported keeps an imported mesh's own "
+                                f"triangles, but it is a {part.shape}: use quad or triangle")
             pieces = _local_pieces(part, size)
         cut = as_cut(size)
         if cut is not None and cut.element_type == "triangle":
             pieces = _triangulated(pieces, cut)
-        if cut is not None and (cut.face_sizes or cut.element_type == "triangle"):
+        if cut is not None and (cut.face_sizes or cut.element_type in ("triangle", "imported")):
             irregular.add(part.name)
         if len(pieces) > MAX_ELEMENTS_PER_PART:
             raise MeshError(f"part {part.name!r}: an element size of {cut.smallest_m:g} m cuts it into {len(pieces)} "
@@ -561,6 +554,49 @@ def build(model, sizes: dict, arrays=(), derived=None, base_dir=None) -> MeshMod
             elements.append(_element_from_piece(name, len(elements), piece, rotation, hinge, array=array.name))
         by_part[name] = list(range(start, len(elements)))
     return MeshModel(elements, by_part, {p: sizes.get(p) for p in by_part}, notes, irregular)
+
+
+def _mesh_part_pieces(part, size, placed, local_faces, notes: list) -> list:
+    """The pieces of an imported mesh part (placed already, in the body
+    frame): cut by its surface faces, each of its triangles with element
+    type imported; a note when it is cut once per face."""
+    if not local_faces:
+        tri = np.stack(placed.mesh.corners(), axis=1)
+        pieces = [([("mesh", "mesh", np.zeros(3), tri, float(_triangle_area(tri)))], float(_triangle_area(tri)), tri)]
+    else:
+        pieces = _local_pieces(part, size, local_faces, placed.mesh)
+    if size is not None and as_cut(size).element_type == "imported":
+        return _each_triangle(pieces)
+    if size is not None and as_cut(size).element_type != "triangle":
+        notes.append(f"{part.name}: an imported mesh is cut once per face ({len(pieces)} elements; "
+                     "element type triangle cuts it to size)")
+    return pieces
+
+
+def _each_triangle(pieces: list) -> list:
+    """An imported mesh's pieces with each of its own triangles an element
+    (element type imported, EE-03): nothing is cut or joined."""
+    out = []
+    for piece in pieces:
+        triangles = np.asarray(piece[2], dtype=float)
+        if triangles.ndim != 3:
+            out.append(piece)
+            continue
+        out += _split_triangles(piece, Cut(math.inf, "imported"))
+    return out
+
+
+def fingerprint(elements) -> str:
+    """12 hexadecimal characters that change when ``elements`` (a node's,
+    in order) are cut otherwise: their count and their centroids to
+    0.1 mm (element moves, EE-02). The same cut gives the same
+    fingerprint on every machine."""
+    import hashlib
+
+    digest = hashlib.sha256(str(len(elements)).encode())
+    for element in elements:
+        digest.update(np.round(np.asarray(element.centroid_b, dtype=float) * 1.0e4).astype(np.int64).tobytes())
+    return digest.hexdigest()[:12]
 
 
 # --- triangles (MW-02) -------------------------------------------------------------------------------------

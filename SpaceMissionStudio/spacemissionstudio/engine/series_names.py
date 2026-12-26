@@ -34,17 +34,62 @@ import re
 
 
 from ..schema.scenario import SMALL_BODY_CENTRAL_BODIES, Scenario
-from . import libration_series, link_budget
+from . import attitude_modes, cmg, facet_shadowing, libration_series, link_budget, slosh
 
 _ELEMENTS = ("semi_major_axis", "eccentricity", "inclination", "raan", "arg_periapsis", "true_anomaly")
 
 
 def _array_drive_series(name: str, array) -> list[str]:
     """A solar array's drive series (schema 11, engine.array_drive): its
-    angle with a drive, and its Sun angle when it tracks the Sun."""
+    angle with a drive, its Sun angle when it tracks the Sun, and its tip
+    with two axes (SAD-9)."""
     names = [f"{name}.solar_array.{array.name}.drive_angle"] if array.has_drive else []
-    if array.drive == "sun_tracking":
+    if array.drive in ("sun_tracking", "sun_tracking_two_axis"):
         names.append(f"{name}.solar_array.{array.name}.sun_angle")
+    if array.drive == "sun_tracking_two_axis":
+        names.append(f"{name}.solar_array.{array.name}.drive_elevation")
+    return names
+
+
+def _solar_array_series(sc) -> list[str]:
+    """Each flexible solar array's deflection, its power with a power
+    model, and its drive's series (:func:`_array_drive_series`)."""
+    names = []
+    for array in sc.solar_arrays:
+        prefix = f"{sc.name}.solar_array.{array.name}"
+        names += [f"{prefix}.deflection", f"{prefix}.deflection_rate"]
+        if array.generates_power and sc.power is not None:
+            names.append(f"{prefix}.power")
+        names += _array_drive_series(sc.name, array)
+    return names
+
+
+# A sensor kind's series, after "<sc>.sensor.<name>" ("" is that name itself).
+_SENSOR_SERIES = {"imu": (".accel", ".gyro"), "accelerometer": (".accel",),
+                  "gnss_receiver": (".position", ".velocity", ".valid"),  # engine.sensor_models
+                  "fine_sun_sensor": ("", ".valid"), "star_tracker": ("",), "coarse_sun_sensor": ("",),
+                  "magnetometer": ("",), "thermal": ("",)}
+
+
+def _sensor_series(name: str, sensor, albedo: bool) -> list[str]:
+    """A sensor's series; a coarse sun sensor's albedo with the albedo on
+    (validation requires the Sun then)."""
+    series = f"{name}.sensor.{sensor.name}"
+    names = [series + suffix for suffix in _SENSOR_SERIES.get(sensor.kind, ())]
+    if sensor.kind == "coarse_sun_sensor" and albedo:
+        names.append(f"{series}.albedo")
+    return names
+
+
+def _schema_18_series(name: str, sc) -> list[str]:
+    """The series of a ``spinStabilised`` or ``momentumBias`` controller,
+    a momentum-bias spacecraft's torque rods and control moment gyros
+    (schema 19)."""
+    names = attitude_modes.series_names(name, sc.fsw_mode)
+    if sc.fsw_mode == "momentumBias" and any(a.kind == "magnetic_torque_rod" for a in sc.actuators):
+        names.append(f"{name}.mtb_dipole_commanded")
+    if any(a.kind == cmg.KIND for a in sc.actuators):
+        names += [f"{name}.{suffix}" for suffix in cmg.SERIES_SUFFIXES]
     return names
 
 
@@ -65,6 +110,7 @@ def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
             names.append(f"{name}.sun_heading_body_estimated")
         wheels = [a for a in sc.actuators if a.kind == "reaction_wheel"]
         thrusters = [a for a in sc.actuators if a.kind == "thruster"]
+        names += _schema_18_series(name, sc)
         if wheels:
             names.append(f"{name}.rw_speeds")
             names += [f"{name}.actuator.{wheel.name}.motor_temperature" for wheel in wheels
@@ -89,16 +135,13 @@ def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
     if (sc.fsw_mode is not None or sc.comms_pointing is not None) and sc.navigation_error is not None \
             and sc.navigation_error.any_error:
         names += [f"{name}.navigation_error.{part}" for part in ("attitude", "rate", "sun_heading", "position",
-                                                                 "velocity")]
+                                                                 "velocity", "believed_attitude_sigma_BN",
+                                                                 "believed_sun_heading_body")]
+        if sc.navigation_error.blinded_drift_deg_h > 0.0:  # engine.blinded_navigation
+            names += [f"{name}.navigation_error.all_trackers_blinded", f"{name}.navigation_error.blinding_drift"]
 
     for sensor in sc.sensors:
-        series = f"{name}.sensor.{sensor.name}"
-        if sensor.kind == "imu":
-            names += [f"{series}.accel", f"{series}.gyro"]
-        elif sensor.kind in ("star_tracker", "coarse_sun_sensor", "magnetometer", "thermal"):
-            names.append(series)
-        if sensor.kind == "coarse_sun_sensor" and gravity.albedo:  # validation requires the Sun then
-            names.append(f"{series}.albedo")
+        names += _sensor_series(name, sensor, gravity.albedo)
 
     analyses = sc.model_analyses
     if analyses is not None and analyses.disturbance_torques:  # engine.disturbance_recorder (model analyses)
@@ -122,6 +165,8 @@ def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
         names += [f"{name}.geo_station_keeping.{part}"
                   for part in ("longitude", "inclination", "burn_on", "propellant_remaining", "delta_v",
                                "east_west.delta_v", "north_south.delta_v")]
+    if sc.libration_station_keeping is not None:
+        names += [f"{name}.libration_station_keeping.{part}" for part in ("burn_on", "propellant_remaining", "delta_v")]
     if sc.phasing_keeping is not None:
         names += [f"{name}.phasing_keeping.{part}"
                   for part in ("separation_error", "state", "delta_v", "relative_semi_major_axis")]
@@ -146,11 +191,9 @@ def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
         names += [f"{name}.constant_thrust.propellant_remaining", f"{name}.constant_thrust.delta_v"]
     if sc.comms_pointing is not None:
         names += [f"{name}.comms_pointing.active_mode", f"{name}.comms_pointing.pointing_error_deg"]
-    for array in sc.solar_arrays:
-        names += [f"{name}.solar_array.{array.name}.deflection", f"{name}.solar_array.{array.name}.deflection_rate"]
-        if array.generates_power and sc.power is not None:
-            names.append(f"{name}.solar_array.{array.name}.power")
-        names += _array_drive_series(name, array)
+    names += _solar_array_series(sc)
+    names += slosh.series_names(name, sc)  # propellant slosh (engine.slosh)
+    names += facet_shadowing.series_names(name, sc)  # the shaded facets (engine.facet_shadowing)
     if sc.data_handling is not None:
         names += [f"{name}.data_handling.{part}"
                   for part in ("stored", "downlink_rate", "data_generated", "data_downlinked", "data_lost")]
@@ -299,6 +342,11 @@ def device_column_labels(scenario: Scenario | dict) -> dict[str, dict[str, str]]
         named = {f"wheel_{index}": str(wheel) for index, wheel in enumerate(wheels) if wheel}
         if named and _field(sc, "name"):
             labels[f"{_field(sc, 'name')}.rw_speeds"] = named
+        gyros = [_field(a, "name") for a in _field(sc, "actuators") or [] if _field(a, "kind") == "control_moment_gyro"]
+        named = {f"cmg_{index}": str(gyro) for index, gyro in enumerate(gyros) if gyro}
+        if named and _field(sc, "name"):
+            for suffix in ("cmg_gimbal_angles", "cmg_gimbal_rates", "cmg_wheel_speeds"):
+                labels[f"{_field(sc, 'name')}.{suffix}"] = named
     return labels
 
 

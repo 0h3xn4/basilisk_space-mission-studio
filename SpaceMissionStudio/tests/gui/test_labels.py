@@ -88,7 +88,8 @@ def test_the_device_list_names_the_kind_and_keeps_the_device_s_own_name(qtbot):
     form = widget.inline.form
     combo = form.kind_combo
     assert [combo.itemText(i) for i in range(combo.count())] == [
-        "Star tracker", "Gyro / IMU", "Sun sensor", "Magnetometer", "Thermal sensor"]
+        "Star tracker", "Gyro / IMU", "Sun sensor", "Magnetometer", "Thermal sensor", "GNSS receiver",
+        "Fine sun sensor", "Accelerometer"]
     assert combo.currentText() == "Star tracker" and form.kind() == "star_tracker"
     assert widget.to_list() == devices  # the codes the file writes, unchanged
 
@@ -118,7 +119,7 @@ def test_the_guidance_modes_are_named_and_the_code_is_kept(qtbot):
     combo = dialog.fsw_mode_combo
     shown = [combo.itemText(i) for i in range(1, combo.count())]
     assert shown == ["Inertial hold", "Orbit-frame (nadir) pointing", "Velocity pointing", "Sun pointing",
-                     "Attitude timeline", "Target pointing"]
+                     "Attitude timeline", "Target pointing", "Spin-stabilised", "Momentum bias (nadir)"]
     assert combo.currentData() == config.fsw_mode and combo.currentText() != config.fsw_mode
     assert dialog.to_dataclass().fsw_mode == config.fsw_mode
 
@@ -373,7 +374,7 @@ def test_the_panel_is_a_table_of_words_with_status_icons(qtbot, restored_theme):
     assert covers not in panel.table.shown_columns()  # no file has dates: no empty column
 
 
-def test_the_reference_data_window_has_no_sideways_scroll_at_1280_by_720(qtbot, monkeypatch):
+def test_the_reference_data_window_has_no_sideways_scroll_at_1280_by_720(app_look, qtbot, monkeypatch):
     """The Reference data window, opened in a 1280 x 720 window, shows
     every column without a horizontal scroll bar; a long name, date range
     or source is elided and whole on hover."""
