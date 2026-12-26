@@ -269,3 +269,19 @@ def test_the_window_applies_setup_and_undo_takes_it_back(qtbot, monkeypatch, tmp
                     timeout=5000)
     window.on_undo()
     qtbot.waitUntil(lambda: window.scenario_editor.firmware().projects[0].source.defines == {}, timeout=5000)
+
+
+def test_setup_edits_the_projects_own_build(qtbot, home, tmp_path):
+    """One command per line and the program they make; both empty: the
+    app's own build again. A program without commands is refused."""
+    _page, setup, scenario, applied = _setup(qtbot, tmp_path)
+    setup.build_commands.setPlainText("cmake -S . -B out\n\n  cmake --build out  \n")
+    setup.build_program.setText("out/firmware")
+    assert setup.apply(), setup.bar.message.text()
+    build = applied[-1].project("wheel-fw").source.build
+    assert build == fw.BuildCommands(["cmake -S . -B out", "cmake --build out"], "out/firmware")
+    fw.validate_section(applied[-1], scenario)
+    setup.build_commands.setPlainText("")
+    assert not setup.apply() and "commands" in setup.bar.message.text()
+    setup.build_program.setText("")
+    assert setup.apply() and applied[-1].project("wheel-fw").source.build is None

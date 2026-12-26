@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import math
 import re
+import shlex
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
@@ -186,6 +187,7 @@ DISPERSION_KINDS = ("normal", "uniform")
 #: parameters (design section 9.6).
 EXTRA_DISPERSED = ("initial_speed_rad_s",)
 BETWEEN_RUNS = ("new_process", "reset")
+MAX_BUILD_COMMANDS = 20  # [-] commands of a project's own build system
 MAX_CASE_DURATION_S = 86400.0  # [s] one bench case at most a day long
 MAX_CASE_RUNS = 10000  # [-] runs of one dispersed case
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
@@ -223,6 +225,14 @@ def _texts(value, where: str, name: str) -> None:
     _require(isinstance(value, list), f"{where}: {name} must be a list of texts")
     for k, item in enumerate(value):
         _text(item, where, f"{name}[{k}]", empty=False)
+
+
+def _readable(command: str) -> bool:
+    """``command`` can be split into its words, as a shell does."""
+    try:
+        return bool(shlex.split(command))
+    except ValueError:
+        return False
 
 
 def _relative(text: str, where: str, name: str) -> None:
@@ -775,6 +785,26 @@ class BusConfig:
 
 
 @dataclass
+class BuildCommands:
+    """The project's own build system (FSW review slice SW-20): commands
+    that make the program, in place of the app's own compile and link.
+    They run on a copy of the source folder, without a shell, and only
+    after the user has agreed to them on the computer they run on."""
+
+    commands: list  # each a command line, such as "cmake --build out"; run in order in the source folder
+    program: str  # the program they make, relative to the source folder
+
+    def validate(self, where: str) -> None:
+        _texts(self.commands, where, "commands")
+        _require(1 <= len(self.commands) <= MAX_BUILD_COMMANDS,
+                 f"{where}: give 1 to {MAX_BUILD_COMMANDS} commands")
+        for command in self.commands:
+            _require(_readable(command), f"{where}: command {command!r} cannot be read: check its quotes")
+        _text(self.program, where, "program", empty=False)
+        _relative(self.program, where, "program")
+
+
+@dataclass
 class SourceConfig:
     """The user's code and how to build it (design section 11)."""
 
@@ -790,6 +820,7 @@ class SourceConfig:
     warnings: str = "embedded"  # one of WARNING_PROFILES
     warnings_as_errors: bool = False
     extra_flags: list = field(default_factory=list)  # each checked by c_flags.refusal
+    build: BuildCommands | None = None  # the project's own build system; None: the app compiles and links
 
     def validate(self, where: str) -> None:
 
@@ -818,6 +849,9 @@ class SourceConfig:
         for flag in self.extra_flags:
             why = c_flags.refusal(flag)
             _require(not why, f"{where}: source.extra_flags: {why}")
+        if self.build is not None:
+            _require(isinstance(self.build, BuildCommands), f"{where}: source.build must be an object")
+            self.build.validate(f"{where}: source.build")
 
 
 @dataclass
@@ -1422,6 +1456,8 @@ def _project(item, here: str, record, records, fields_of) -> FirmwareProject:
     item["interface"] = record(InterfaceRef, item["interface"], f"{here}.interface")
     source = fields_of(item["source"], f"{here}.source")
     source["entry"] = record(EntryConfig, source.get("entry") or {}, f"{here}.source.entry")
+    if source.get("build") is not None:
+        source["build"] = record(BuildCommands, source["build"], f"{here}.source.build")
     item["source"] = record(SourceConfig, source, f"{here}.source")
     cases = []
     case_items = item.pop("cases", [])

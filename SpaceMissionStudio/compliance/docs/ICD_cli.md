@@ -522,6 +522,7 @@ run a spacecraft's flight software as an external program in the loop and compar
 | `--debug` | debug mode: no handshake or step time limit and no deadline; prints the program's process id and a command to attach a debugger, and waits for Enter before the run |
 | `--wrapper` | start the program through this command, such as "gdb --args", "lldb --" or "valgrind"; implies --debug; the command gets this terminal |
 | `--wheel-firmware` | also fly this firmware project on the spacecraft's wheels: the app builds it for each wheel, and the run steps at its rate (firmware in the loop, slice FIL-19) |
+| `--run-build-commands` | with --wheel-firmware: run the project's own build commands, if it has any, with your rights |
 | `--trace-dir` | record the run in DIR, also when it fails: inputs.trace, outputs.trace and reference.trace (the export's trace format), report.json and fsw.log; replay it with <binary> replay DIR/inputs.trace DIR/replayed.trace --expect DIR/outputs.trace |
 | `--pace` | hold each step to the host's clock: 1 is real time, 2 twice as fast; without it the run goes as fast as the program answers |
 | `--telemetry-port` | send the run's messages live as CCSDS space packets to this UDP port of this computer (127.0.0.1), for ground software that reads the export's icd.xtce.xml; each other spacecraft of --also has the next port |

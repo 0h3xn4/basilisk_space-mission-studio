@@ -144,6 +144,15 @@ A spacecraft's equipment list, system modes and power budget numbers (module doc
 | `modes` | list | `[]` | list[BudgetModeConfig] |
 | `pointing` | PointingConfig / None | `None` | the pointing error budget (version 2 on); absent: none |
 
+## BuildCommands
+
+The project's own build system (FSW review slice SW-20): commands that make the program, in place of the app's own compile and link. They run on a copy of the source folder, without a shell, and only after the user has agreed to them on the computer they run on.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `commands` | list | `required` | each a command line, such as "cmake --build out"; run in order in the source folder |
+| `program` | str | `required` | the program they make, relative to the source folder |
+
 ## BusConfig
 
 The bus whose frames carry the inputs to the firmware (slice FIL-43). ``can_id`` is used on a CAN bus, ``apid`` in a space packet.
@@ -1324,6 +1333,7 @@ The user's code and how to build it (design section 11).
 | `warnings` | str | `'embedded'` | one of WARNING_PROFILES |
 | `warnings_as_errors` | bool | `False` |  |
 | `extra_flags` | list | `[]` | each checked by c_flags.refusal |
+| `build` | BuildCommands / None | `None` | the project's own build system; None: the app compiles and links |
 
 ## SourcedValue
 

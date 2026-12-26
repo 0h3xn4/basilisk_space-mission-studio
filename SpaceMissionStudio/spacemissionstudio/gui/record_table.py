@@ -129,10 +129,9 @@ def _read(text: str, kind: str, where: str, section: str = "thermal"):
             if text.lower() in ("", "no", "false", "0", "off"):
                 return False
             raise ValueError(f"'{text}' is not yes or no")
-        if kind == "L":
-            return [name.strip() for name in text.split(",") if name.strip()]
-        if kind == "A":
-            return [float(v) for v in text.split(",") if v.strip()]
+        if kind in ("L", "A"):
+            parts = [part.strip() for part in text.split(",") if part.strip()]
+            return parts if kind == "L" else [float(part) for part in parts]
         if kind == "N":
             return _numbers(text)
         if kind in ("J", "H"):

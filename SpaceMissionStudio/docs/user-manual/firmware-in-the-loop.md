@@ -498,11 +498,69 @@ criterion shows its pass rate, its worst run and percentiles. The app
 also flies the first run again: your code must repeat bit for bit and
 keep no state across a reset.
 
+## Build with your own Makefile or CMake project
+
+The app compiles and links your files itself. Your firmware can also be
+built by the build system you already have:
+
+1. On the **Setup** tab, write the commands in **Own build commands**,
+   one per line.
+2. In **Program they make**, give the program's path in your folder.
+3. Click **Apply**, then **Build**.
+4. Read the commands and the folder that the app shows.
+5. Click **Run the commands** if you trust them.
+
+The commands run in a copy of your folder, so your own files do not
+change. Hidden folders and folders whose name starts with `build` are not
+copied. Each command starts a program directly, without a shell: put
+pipes and `&&` in a script of your own.
+
+The program must contain the app's files too: they hold the exchange with
+the simulation. The app writes two lists of them for each build, in the
+folder that the variable `SMS_FIRMWARE_DIR` names. A CMake project uses
+the first one:
+
+```cmake
+include($ENV{SMS_FIRMWARE_DIR}/sms_firmware.cmake)
+add_executable(firmware src/wheel.c ${SMS_SOURCES})
+target_include_directories(firmware PRIVATE ${SMS_INCLUDE_DIRS})
+target_compile_definitions(firmware PRIVATE ${SMS_DEFINES})
+target_link_libraries(firmware PRIVATE ${SMS_LIBRARIES})
+```
+
+A Makefile uses the second one:
+
+```make
+include $(SMS_FIRMWARE_DIR)/sms_firmware.mk
+firmware: src/wheel.c $(SMS_SOURCES)
+	$(CC) $(SMS_CPPFLAGS) $^ -o $@ $(SMS_LDLIBS)
+```
+
+Compile the app's files as C11. `CC` names the compiler of
+**Settings › Firmware**, unless you have set it yourself.
+
+**Your agreement.** The commands come from the scenario file, and that
+file can come from someone else. The app therefore asks before it runs
+them. It asks again when a command, the program or the folder changes.
+It does not ask again when a file that the commands read changes, such as
+the Makefile.
+
+The agreement stays on this computer
+(`~/.spacemissionstudio/fil/build-commands.json`), never in the scenario
+file. In a terminal, `--run-build-commands` agrees for that one command.
+
+**What stays the same.** The cases, the report and the build record are
+those of the app's own build. The record also names the commands and keeps
+the end of their output. The app always runs the commands, because it
+cannot see all that they depend on. `fil test --also-32-bit` needs the
+app's own build.
+
 ## In a terminal
 
 | Command | What it does |
 |---|---|
 | `spacemissionstudio fil build scenario.json` | Builds the firmware, or reuses the same build |
+| `spacemissionstudio fil build scenario.json --run-build-commands` | Also runs the project's own build commands |
 | `spacemissionstudio fil test scenario.json --out evidence` | Builds, runs the cases and writes the evidence |
 | `spacemissionstudio fil test scenario.json --also-32-bit` | Also runs the cases with a 32-bit build of your code |
 | `spacemissionstudio fil size scenario.json --target cortex-m4` | Prints your code's size on a microcontroller (needs zig) |

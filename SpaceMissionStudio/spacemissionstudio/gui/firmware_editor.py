@@ -42,8 +42,8 @@ import copy
 import dataclasses
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import (QCheckBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
+                               QScrollArea, QVBoxLayout, QWidget)
 
 from ..schema import firmware as fw
 from .firmware_wizard import parse_defines
@@ -258,6 +258,16 @@ class ProjectEditor(QWidget):
         self.include_dirs.setPlaceholderText("include, lib/include")
         self.extra_flags = QLineEdit()
         self.extra_flags.setPlaceholderText("-DEXTRA=2 -fno-common")
+        self.build_commands = QPlainTextEdit()
+        self.build_commands.setPlaceholderText("Empty: the app compiles and links the files.\ncmake -S . -B out\n"
+                                               "cmake --build out")
+        self.build_commands.setToolTip("Your own build system, one command per line, run in a copy of the folder. "
+                                       "Build shows the commands and asks before it runs them.")
+        self.build_commands.setTabChangesFocus(True)
+        self.build_commands.setFixedHeight(4 * self.build_commands.fontMetrics().lineSpacing())
+        self.build_program = QLineEdit()
+        self.build_program.setPlaceholderText("out/firmware")
+        self.build_program.setToolTip("The program that your build commands make, relative to the folder.")
         form.addRow("Name", self.name)
         form.addRow("Rate [Hz]", self.rate)
         form.addRow("Folder", self.folder)
@@ -272,6 +282,8 @@ class ProjectEditor(QWidget):
         form.addRow("Defines", self.defines)
         form.addRow("Include folders", self.include_dirs)
         form.addRow("Extra flags", self.extra_flags)
+        form.addRow("Own build commands", self.build_commands)
+        form.addRow("Program they make", self.build_program)
         return box
 
     def _bus_form(self) -> QWidget:
@@ -382,6 +394,8 @@ class ProjectEditor(QWidget):
         self.defines.setText(defines_text(source.defines))
         self.include_dirs.setText(", ".join(source.include_dirs))
         self.extra_flags.setText(" ".join(source.extra_flags))
+        self.build_commands.setPlainText("\n".join(source.build.commands) if source.build is not None else "")
+        self.build_program.setText(source.build.program if source.build is not None else "")
         self._show_bus(project.bus if project is not None else None)
         self._show_plant(project)
         self._show_cases(project)
@@ -520,6 +534,9 @@ class ProjectEditor(QWidget):
         source.defines = parse_defines(self.defines.text())
         source.include_dirs = _words(self.include_dirs.text())
         source.extra_flags = self.extra_flags.text().split()  # one flag per word: a Windows path keeps its backslashes
+        commands = [line.strip() for line in self.build_commands.toPlainText().splitlines() if line.strip()]
+        program = self.build_program.text().strip()
+        source.build = fw.BuildCommands(commands, program) if commands or program else None
         kind = self.bus_kind.currentText()
         project.bus = None if kind == _NO_BUS else fw.BusConfig(
             kind=kind, can_id=self.can_id.value(), extended=self.extended.isChecked(), apid=self.apid.value())

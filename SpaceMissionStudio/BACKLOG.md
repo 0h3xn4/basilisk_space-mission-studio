@@ -232,10 +232,9 @@ release.
   - phase 6: the import of a System Budget Studio project;
   - phase 7: a last System Budget Studio release, then its repository is
     archived.
-- **Flight software and SIL, SW-20 to SW-23.** In progress. Later ideas of
+- **Flight software and SIL, SW-22 and SW-23.** In progress. Later ideas of
   the December 2026 review. SW-16, a flight software period of its own,
   is done (TR-R4-06 and TR-R4-07).
-  - SW-20: your own build system (Make, CMake); needs a security decision
   - SW-22: a composer for the flight software chain, with a mode manager
   - SW-23: a trial of firmware in the Renode emulator
 - **Earth albedo and infrared pressure on the orbit.** In progress.

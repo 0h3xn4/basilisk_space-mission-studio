@@ -74,6 +74,10 @@
   "power_margins": "list[PowerMarginConfig]",
   "system_power_margin_percent": "[%] 0 to 1000, on the sum of the margined loads"
  },
+ "BuildCommands": {
+  "commands": "each a command line, such as \"cmake --build out\"; run in order in the source folder",
+  "program": "the program they make, relative to the source folder"
+ },
  "BusConfig": {
   "apid": "the space packets' application process identifier: 0 to 2046",
   "can_id": "the CAN identifier of the frames: 0 to 2047, or 0 to 536870911 when extended",
@@ -772,6 +776,7 @@
   "width_m": "[m] along the hinge"
  },
  "SourceConfig": {
+  "build": "the project's own build system; None: the app compiles and links",
   "c_standard": "one of C_STANDARDS",
   "defines": "{NAME: value}; \"\" defines NAME alone",
   "exclude": "glob patterns in the folder",

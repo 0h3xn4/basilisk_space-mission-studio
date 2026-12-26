@@ -47,6 +47,7 @@ from ..schema import firmware as firmware_schema
 from .build import BuildResult, BuildSpec, Target, build
 from .codegen import GENERATED_FOLDER
 from .project import ProjectError, builds_root, flag_options, selected_sources
+from .recipe import Recipe, with_recipe
 
 PROGRAM = "fsw_adapter_host"
 #: Where the adapter part goes in the snapshot (the device builds' folder: a user file there is refused).
@@ -95,7 +96,8 @@ def spec(project, scenario_path: str | Path | None, capture) -> BuildSpec:
 
     check_project(project)
     folder = firmware_schema.source_folder(project, scenario_path)
-    own = selected_sources(folder, project.source)
+    recipe = Recipe.of(project.source)
+    own = selected_sources(folder, project.source) if recipe is None else []
     files = tuple((_flat(path), text) for path, text in adapter_part(capture).items())
     windows = sys.platform == "win32"
     target = Target(PROGRAM, tuple(own) + tuple(_flat(p) for p in ADAPTER_PART_SOURCES),
@@ -103,21 +105,23 @@ def spec(project, scenario_path: str | Path | None, capture) -> BuildSpec:
     options = flag_options(project.source)
     if windows:
         options = replace(options, libraries=(*options.libraries, "ws2_32"))
-    return BuildSpec(folder, (target,), options, generated=(f"{FOLDER}/",),
-                     interface={"name": "SIL contract", "kind": firmware_schema.ATTITUDE_FSW,
-                                "version": CONTRACT_VERSION},
-                     extra_files=files)
+    built = BuildSpec(folder, (target,), options, generated=(f"{FOLDER}/",),
+                      interface={"name": "SIL contract", "kind": firmware_schema.ATTITUDE_FSW,
+                                 "version": CONTRACT_VERSION},
+                      extra_files=files)
+    return with_recipe(built, recipe) if recipe is not None else built
 
 
 def build_attitude(scenario, project, scenario_path: str | Path | None, compiler, *,
                    expect: dict[str, str] | None = None, root: Path | None = None, capture=None,
                    progress: Callable[[str, float], None] | None = None,
-                   cancelled: Callable[[], bool] | None = None) -> BuildResult:
+                   cancelled: Callable[[], bool] | None = None, run_commands: bool = False) -> BuildResult:
     """Build the project's ``fsw_adapter_host`` (``capture``: the ports, or
     None to capture them now). With ``expect``, the build stops before it
-    compiles when the snapshot's sources differ from it."""
+    compiles when the snapshot's sources differ from it. ``run_commands`` as
+    :func:`.project.build_project`'s."""
     check_project(project)
     if capture is None:
         capture = ports(scenario, project.spacecraft)
     return build(spec(project, scenario_path, capture), compiler, root or builds_root(project, scenario_path),
-                 progress=progress, cancelled=cancelled, expected_sources=expect)
+                 progress=progress, cancelled=cancelled, expected_sources=expect, run_commands=run_commands)

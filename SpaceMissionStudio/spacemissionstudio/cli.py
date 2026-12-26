@@ -2098,6 +2098,9 @@ def _add_exchange_commands(subparsers) -> None:
     p_sil.add_argument("--wheel-firmware", metavar="PROJECT", default=None,
                        help="also fly this firmware project on the spacecraft's wheels: the app builds it for each "
                             "wheel, and the run steps at its rate (firmware in the loop, slice FIL-19)")
+    p_sil.add_argument("--run-build-commands", action="store_true",
+                       help="with --wheel-firmware: run the project's own build commands, if it has any, with your "
+                            "rights")
     p_sil.add_argument("--trace-dir", type=Path, default=None, metavar="DIR",
                        help="record the run in DIR, also when it fails: inputs.trace, outputs.trace and "
                             "reference.trace (the export's trace format), report.json and fsw.log; replay it with "
