@@ -32,6 +32,7 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 typedef SOCKET FswSocket;
+typedef int FswLength; /* send() and recv() take an int length on Windows */
 #define FSW_BAD_SOCKET INVALID_SOCKET
 #define fswCloseSocket closesocket
 #else
@@ -44,6 +45,7 @@ typedef SOCKET FswSocket;
 #include <sys/un.h>
 #include <unistd.h>
 typedef int FswSocket;
+typedef size_t FswLength;
 #define FSW_BAD_SOCKET (-1)
 #define fswCloseSocket close
 #endif
@@ -59,7 +61,7 @@ static int socketSend(FswTransport *transport, const void *data, size_t size)
     const char *at = (const char *)data;
     FswSocket s = (FswSocket)transport->handle;
     while (size > 0) {
-        int chunk = size > 65536 ? 65536 : (int)size;
+        FswLength chunk = (FswLength)(size > 65536 ? 65536 : size);
         int sent = (int)send(s, at, chunk, FSW_SEND_FLAGS);
         if (sent <= 0) {
 #ifndef _WIN32
@@ -80,7 +82,7 @@ static int socketReceive(FswTransport *transport, void *data, size_t size)
     char *at = (char *)data;
     FswSocket s = (FswSocket)transport->handle;
     while (size > 0) {
-        int chunk = size > 65536 ? 65536 : (int)size;
+        FswLength chunk = (FswLength)(size > 65536 ? 65536 : size);
         int got = (int)recv(s, at, chunk, 0);
         if (got <= 0) {
 #ifndef _WIN32
@@ -205,6 +207,10 @@ int fsw_transport_connect(FswTransport *transport, const char *address, char *er
 {
     FswSocket s = FSW_BAD_SOCKET;
     int status;
+    if (strncmp(address, "pipe:", 5) == 0) {
+        /* Two inherited handles, no socket (fsw_transport_pipe.c). */
+        return fsw_transport_pipe_connect(transport, address + 5, error, errorSize);
+    }
 #ifdef _WIN32
     WSADATA wsa;
     if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
@@ -222,7 +228,7 @@ int fsw_transport_connect(FswTransport *transport, const char *address, char *er
         status = connectUnix(address + 5, &s, error, errorSize);
 #endif
     } else {
-        snprintf(error, errorSize, "address \"%s\" is neither unix:<path> nor tcp:127.0.0.1:<port>", address);
+        snprintf(error, errorSize, "address \"%s\" is not unix:<path>, tcp:127.0.0.1:<port> or pipe:<read>,<write>", address);
         status = -1;
     }
     if (status != 0) {

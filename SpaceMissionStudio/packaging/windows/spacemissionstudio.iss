@@ -47,6 +47,11 @@
 #ifndef PythonDir
   #define PythonDir "python"
 #endif
+; The C compiler of firmware in the loop (packaging\bundle_zig.py, slice
+; FIL-22); CI passes a short path too (ISCC /DZigDir=...).
+#ifndef ZigDir
+  #define ZigDir "zig"
+#endif
 ; The committed PDF editions (scripts/build_pdf_docs.py --list names them;
 ; the release workflow checks the installed set with packaging/pdf_editions.py).
 #ifndef PdfDir
@@ -106,6 +111,8 @@ Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription
 [Files]
 ; The bundled Python (packaging\bundle_python.py), copied as it is.
 Source: "{#PythonDir}\*"; DestDir: "{app}\python"; Flags: ignoreversion recursesubdirs createallsubdirs
+; The C compiler, found by the app at {app}\compiler\zig\zig.exe.
+Source: "{#ZigDir}\*"; DestDir: "{app}\compiler\zig"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "spacemissionstudio.ico"; DestDir: "{app}"; Flags: ignoreversion
 ; The PDF editions of the documents (decision PDF-29).
 Source: "{#PdfDir}\SMS-*.pdf"; DestDir: "{app}\docs"; Flags: ignoreversion
@@ -115,6 +122,7 @@ Source: "{#PdfDir}\SMS-*.pdf"; DestDir: "{app}\docs"; Flags: ignoreversion
 ; left: a virtual environment built at install time, the wheel, the
 ; bootstrap script and the constraints file.
 Type: filesandordirs; Name: "{app}\python"
+Type: filesandordirs; Name: "{app}\compiler"
 ; Only this release's PDF editions: none of an older set is left.
 Type: filesandordirs; Name: "{app}\docs"
 Type: filesandordirs; Name: "{app}\venv"
@@ -154,5 +162,6 @@ Filename: "{app}\python\python.exe"; Parameters: "-I -c ""import json, pathlib, 
 Filename: "{app}\python\pythonw.exe"; Parameters: "-I -m spacemissionstudio.cli gui"; WorkingDir: "{app}"; Description: "Launch SpaceMissionStudio now"; Flags: postinstall skipifsilent nowait unchecked
 
 [UninstallDelete]
-; Bytecode written by the step above is not in [Files].
+; Bytecode written by the step above is not in [Files]; zig's cache is
+; outside {app} (fil.compilers.zig_cache_dir).
 Type: filesandordirs; Name: "{app}\python"

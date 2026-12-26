@@ -65,6 +65,7 @@ _RUN_ANALYSES = "docs/models/model-analyses.md#how-each-model-analysis-figure-wa
 _REENTRY = "docs/models/reentry.md#how-each-figure-was-computed"
 _PLAN = "docs/models/operations.md#how-each-resource-figure-was-computed"
 _DAS = "NASA DAS 3.0 User's Guide (NASA/TP-2019-220300), simplified"
+_FIL = "docs/models/firmware-in-the-loop.md#how-each-test-metric-is-computed"
 
 
 @dataclass(frozen=True)
@@ -443,6 +444,40 @@ _ENTRIES = (
     Equation("plan.interpolated", "A planned resource at a time",
              "y = k (y_0 + (t - t_0) / (t_1 - t_0) (y_1 - y_0))", "y", "[-]", _OWN, _PLAN),
     Equation("plan.time_to_next", "Time to the next activity", "dt = (t_a - t) / 60", "dt", "[min]", _OWN, _PLAN),
+    # Firmware in the loop: the test metrics (fil.metrics, design section 9.2).
+    Equation("fil.rise_time", "Rise time of a step", "t_r = t(y_0 + 0.9 (y_f - y_0)) - t(y_0 + 0.1 (y_f - y_0))",
+             "t_r", "[s]", _OWN, _FIL),
+    Equation("fil.overshoot", "Overshoot of a step", "OS = 100 max(0, max(sign(y_f - y_0) (y - y_f))) / |y_f - y_0|",
+             "OS", "[%]", _OWN, _FIL),
+    Equation("fil.settling_time", "Settling time of a step", "t_s = (first sample after the last one outside y_f +- b) - t_0",
+             "t_s", "[s]", _OWN, _FIL),
+    Equation("fil.steady_state_error", "Steady-state error", "e_ss = |mean(c - y)| over the last 10 % of the window",
+             "e_ss", "[-]", _OWN, _FIL),
+    Equation("fil.max_abs", "Largest magnitude", "y_max = max |y|", "y_max", "[-]", _OWN, _FIL),
+    Equation("fil.min", "Smallest value", "y_min = min y", "y_min", "[-]", _OWN, _FIL),
+    Equation("fil.max", "Largest value", "y_max = max y", "y_max", "[-]", _OWN, _FIL),
+    Equation("fil.mean", "Mean value", "y_mean = sum(y) / N", "y_mean", "[-]", _OWN, _FIL),
+    Equation("fil.change", "Change over the window", "dy = y(t_1) - y(t_0)", "dy", "[-]", _OWN, _FIL),
+    Equation("fil.rms_error", "RMS error against the command", "e_rms = sqrt(mean((c - y)^2))", "e_rms", "[-]", _OWN,
+             _FIL),
+    Equation("fil.flag_latency", "Latency of a status bit", "t_lat = t(first sample with bit b set, at or after t_e) - t_e",
+             "t_lat", "[s]", _OWN, _FIL),
+    Equation("fil.sign_changes_rate", "Sign changes per second", "f_sc = n / T", "f_sc", "[1/s]", _OWN, _FIL),
+    Equation("fil.step_time_p99", "The program's own step time, 99th percentile", "t_99 = percentile(step time, 99)",
+             "t_99", "[us]", _OWN, _FIL),
+    Equation("fil.target_step_time_p99", "The step time on the target, 99th percentile",
+             "t_99,target = S * percentile(step time, 99)", "t_99,target", "[us]", _OWN, _FIL),
+    Equation("fil.budget_overruns", "Steps over the budget on the target",
+             "N_over = the count of steps with S * step time > T", "N_over", "[-]", _OWN, _FIL),
+    Equation("fil.dropped_steps", "Dropped steps", "N = the count of steps later than the deadline", "N", "[-]", _OWN,
+             _FIL),
+    Equation("fil.unwritten_steps", "Steps with an output not written", "N = the count of such steps", "N", "[-]",
+             _OWN, _FIL),
+    Equation("fil.max_residual", "Largest difference from the reference run", "r_max = max |y - y_ref|", "r_max",
+             "[-]", _OWN, _FIL),
+    Equation("fil.ratio_to_reference", "Ratio to the reference run", "k = a / a_ref", "k", "[-]", _OWN, _FIL),
+    Equation("fil.longest_near_zero", "Longest time near zero", "T_0 = the longest run of samples with |y| <= b", "T_0",
+             "[s]", _OWN, _FIL),
 )
 
 #: The catalogue: ``equation_id`` to its entry.

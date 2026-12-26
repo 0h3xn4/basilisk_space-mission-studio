@@ -58,6 +58,8 @@ LATEST_NAME = "latest.json"
 _SUPPORT = ("generated/fsw_compare.c", "generated/fsw_trace.c", "generated/fsw_leaves.c",
             "generated/fsw_transport_socket.c")
 _HOST = ("host/fsw_host.c", "generated/fsw_sil.c")
+# The pipe link (slice FIL-06): in exports written since then; an older export builds without it.
+_OPTIONAL_SUPPORT = ("generated/fsw_transport_pipe.c",)
 GENERATED = ("generated/", "basilisk/", "host/")  # written by the export: a finding there is the app's
 
 
@@ -81,8 +83,8 @@ def export_spec(export_folder: Path, adapter: bool = True) -> BuildSpec:
     if missing:
         raise BuildError(f"the export in {export_folder} is incomplete ({missing[0]} is missing): export it again")
     library = [p for p in _sources(folder, "basilisk/**/*.c") + _sources(folder, "generated/**/*.c")
-               if p not in _SUPPORT and p not in _HOST]
-    support = list(_SUPPORT)
+               if p not in _SUPPORT and p not in _HOST and p not in _OPTIONAL_SUPPORT]
+    support = list(_SUPPORT) + [p for p in _OPTIONAL_SUPPORT if (folder / p).is_file()]
     targets = [Target("fsw_host", tuple(support + library + list(_HOST)), defines=("FSW_HAVE_BSK_LOG",),
                       include_dirs=("basilisk", "generated"), probe=("info",))]
     if adapter:

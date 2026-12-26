@@ -629,6 +629,7 @@ def _blinding_display(name: str) -> SeriesDisplay | None:
 
 _SIL_RESIDUAL = ".sil_residual."
 _SIL_COMMAND = ".sil_command."  # the program's commands while a SIL run goes (sil.report.Comparator.live_result)
+_SIL_DEBUG = ".sil_debug."  # the program's own values, fsw_debug() (sil.debug, slice SW-12)
 
 
 def _sil_residual_display(name: str, series: TimeSeries) -> SeriesDisplay | None:
@@ -638,7 +639,13 @@ def _sil_residual_display(name: str, series: TimeSeries) -> SeriesDisplay | None
     FSW-UX-11). The unit is the fields' own when the table knows it; else
     the axis points to the comparison table, which has each signal's.
     The program's commands of the live panel
-    (``<spacecraft>.sil_command.<port>``, slice SW-15) are titled alike."""
+    (``<spacecraft>.sil_command.<port>``, slice SW-15) are titled alike,
+    and the program's own debug values (``<spacecraft>.sil_debug.<name>``,
+    slice SW-12) by their name."""
+    if _SIL_DEBUG in name:
+        label = name.split(_SIL_DEBUG, 1)[1]
+        return SeriesDisplay(title=f"Debug value {label}", y_label=f"{label} (from fsw_debug)", unit=series.units or "-",
+                             columns={"value": label})
     marker = next((m for m in (_SIL_RESIDUAL, _SIL_COMMAND) if m in name), None)
     if marker is None:
         return None
@@ -668,7 +675,7 @@ def plot_group(name: str, series: TimeSeries) -> str:
     Results plot catalog."""
     if ".monte_carlo." in name:
         return "Monte Carlo"
-    if _SIL_RESIDUAL in name or _SIL_COMMAND in name:
+    if _SIL_RESIDUAL in name or _SIL_COMMAND in name or _SIL_DEBUG in name:
         return "Flight software"
     if name.endswith(_PROPELLANT_ENDINGS):
         return "Propellant"

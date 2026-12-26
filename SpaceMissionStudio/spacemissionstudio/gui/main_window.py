@@ -478,6 +478,11 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         # was Exports › Flight Software; Exports › All exports still names where each of its exports is made.
         self.software_workspace = SoftwareWorkspace(self.flight_software_widget)
         self.software_workspace.sil_runs_page.setup_requested.connect(self._prepare_sil_run)
+        self.firmware_page = self.software_workspace.firmware_page  # Software › Firmware (slice FIL-09)
+        # The scenario file as it is when the page looks (a weak reference: see the editor's provider).
+        owner = weakref.ref(self)
+        self.firmware_page.set_path_provider(lambda: owner()._current_path if owner() else None)
+        self.firmware_page.new_requested.connect(self.on_new_firmware_test)
         # The Spacecraft model area (workspaces review slice M-2): the 3D model editor as pages. The spacecraft
         # list still owns the editors; Tools › 3D Model... still opens one in a window of its own.
         self.model_workspace = ModelWorkspace()
@@ -838,6 +843,8 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
          "Plan the scenario's operations: activities, passes, resources; fly, verify and export the plan."),
         ("tools.flight_software", "Tools", "&Flight Software", "flight_software_widget", "software",
          "Export the flight software, run SIL: Software › Projects."),
+        ("tools.firmware", "Tools", "F&irmware", "firmware_page", "software",
+         "Build and test your C firmware against the scenario's devices: Software › Firmware."),
         ("tools.reference_data", "Tools", "&Reference Data...", "data_panel_widget", "settings",
          "The data files, downloads and imports."))
     # The Budgets area's commands that are its views' own actions: id, the text until the view is built, tip.
@@ -1041,6 +1048,16 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
             # A bound method, not a lambda holding the window (see the status bar's). The page as its data once
             # it is built (START-1, _fill_commands).
             add(command_id, label, self._on_page_action, category=category, area=area, tip=tip)
+        # Software › Firmware's jobs (slice FIL-09, decision FT-5): the page shows, then its button acts.
+        for command_id, label, handler, tip in (
+                ("software.new_firmware_test", "New firmware test...", self.on_new_firmware_test,
+                 "Add a firmware project to the scenario: what it tests, your folder, its entry functions."),
+                ("software.build_firmware", "Build firmware", self._on_build_firmware,
+                 "Build the firmware project shown on Software › Firmware (Ctrl+B there)."),
+                ("software.run_firmware_tests", "Run firmware tests", self._on_run_firmware_tests,
+                 "Build the firmware project shown if needed, then run its cases (Ctrl+Shift+B on the page).")):
+            add(command_id, label, handler, category="Software", area="software", tip=tip,
+                keywords=("firmware in the loop", "FIL", "bench"))
         # The Budgets area's commands: the Equipment page's and the area's own actions. Their
         # shortcuts are the window's; Remove and Copy act on the page shown, else show it.
         # Their places now, the views' actions once the Budgets area is built (START-1, _fill_commands).
@@ -1970,6 +1987,37 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.show_view(workspace)
         workspace.tree.setCurrentItem(item)
 
+    def on_new_firmware_test(self) -> bool:
+        """New Firmware Test... (slice FIL-10): the wizard on the scenario as
+        edited; Create puts the new project into the scenario (Undo takes
+        it back) and shows it on Software › Firmware."""
+        from .firmware_wizard import FirmwareWizard
+
+        self.finish_building()
+        self._show_page(self.firmware_page)
+        wizard = FirmwareWizard(self.scenario_editor.draft_scenario(), self._current_path, self)
+        accepted = self.exec_firmware_wizard(wizard)
+        wizard.wait()
+        if not accepted or wizard.section is None:
+            return False
+        self.scenario_editor.set_firmware(wizard.section)
+        self.firmware_page.show_project_id(wizard.project.id)
+        return True
+
+    def exec_firmware_wizard(self, wizard) -> bool:
+        """Runs the wizard (a test replaces this)."""
+        return wizard.exec() == wizard.DialogCode.Accepted
+
+    def _on_build_firmware(self) -> None:
+        self.finish_building()
+        self._show_page(self.firmware_page)
+        self.firmware_page.build_button.click()
+
+    def _on_run_firmware_tests(self) -> None:
+        self.finish_building()
+        self._show_page(self.firmware_page)
+        self.firmware_page.run_button.click()
+
     def _on_page_action(self) -> None:
         self.finish_building()  # the page is the action's data once built (START-1)
         self._show_page(self.sender().data())
@@ -2594,6 +2642,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
             scenario, self._current_path.parent if self._current_path else None)
         self.flight_software_widget.set_base_dir(self._current_path.parent if self._current_path else None)
         self.flight_software_widget.set_scenario(scenario)
+        self.software_workspace.firmware_page.set_scenario(scenario, None)
         # Thermal › Overview's table, Model's spacecraft and the workflow strip (thermal coherence S2).
         self.thermal_workspace.set_scenario(scenario, problems=scenario is None and self._scenario_open)
         self._thermal_strip_later()

@@ -46,6 +46,7 @@ from pathlib import Path
 
 import pytest
 
+from spacemissionstudio.schema import firmware as firmware_schema
 from spacemissionstudio.schema.thermal import ThermalGenerationConfig, ThermalGenerationPartConfig
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -705,6 +706,11 @@ PAGES: dict[str, tuple] = {
 
 # Fields no page proves, each with its reason (the page's table "Scenario fields without a form" says the
 # same). A reason names the test that drives the field's own dialog or action, or the backlog item.
+#: The firmware section's records (schema.firmware), by their names.
+#: Every record of the section the scenario file holds; the plants' parameter records are not (``plant`` is a dict).
+_FIRMWARE_RECORDS = [(name, cls) for name, cls in vars(firmware_schema).items()
+                     if isinstance(cls, type) and dataclasses.is_dataclass(cls)
+                     and any(record == name for record, _ in _scenario_fields())]
 _RECORD = "a record the app writes, not an input"
 NOT_IN_A_FORM: dict[tuple, str] = {
     ("Scenario", "schema_version"): "the file format's version, written on save",
@@ -820,6 +826,10 @@ NOT_IN_A_FORM: dict[tuple, str] = {
     **{("LockedActivityConfig", f): "Run › Plan's Lock writes it from the plan (decision FA-19; "
                                     "tests/gui/test_plan_page.py::test_lock_unlock_delete_and_move)"
        for f in ("id", "spacecraft", "activity", "start_utc", "end_utc", "target", "station", "request")},
+    # The firmware projects (schema 23): their page comes with the firmware tab and its wizard.
+    **{(record, f.name): "the Firmware tab will edit it (backlog item \"FIL-09: The Firmware tab\")"
+       for record, cls in _FIRMWARE_RECORDS for f in dataclasses.fields(cls)},
+    ("Scenario", "firmware"): "the Firmware tab will edit it (backlog item \"FIL-09: The Firmware tab\")",
 }
 
 

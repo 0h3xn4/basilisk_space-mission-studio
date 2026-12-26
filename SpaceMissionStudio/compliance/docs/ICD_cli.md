@@ -471,7 +471,7 @@ run a spacecraft's flight software as an external program in the loop and compar
 | `scenario` |  |
 | `--spacecraft` |  |
 | `--binary` | the program: an export's fsw_host or fsw_adapter_host, or any program following SIL_CONTRACT.md; it is run as <binary> sil <address> |
-| `--transport {auto,unix,tcp}` |  |
+| `--transport {auto,unix,tcp,pipe}` | the link: auto (a Unix socket, TCP on Windows), unix, tcp, or pipe (two inherited pipes, no socket; programs exported or built by this version and later) |
 | `--deadline-ms` | an answer later than this counts as a dropped step (default: none, pure lock-step) |
 | `--step-timeout` | seconds without any answer before failing |
 | `--handshake-timeout` | seconds to connect and say HELLO |
@@ -480,7 +480,20 @@ run a spacecraft's flight software as an external program in the loop and compar
 | `--max-error` | exit with status 5 if any residual is larger, or an output was never written |
 | `--debug` | debug mode: no handshake or step time limit and no deadline; prints the program's process id and a command to attach a debugger, and waits for Enter before the run |
 | `--wrapper` | start the program through this command, such as "gdb --args", "lldb --" or "valgrind"; implies --debug; the command gets this terminal |
+| `--wheel-firmware` | also fly this firmware project on the spacecraft's wheels: the app builds it for each wheel, and the run steps at its rate (firmware in the loop, slice FIL-19) |
 | `--trace-dir` | record the run in DIR, also when it fails: inputs.trace, outputs.trace and reference.trace (the export's trace format), report.json and fsw.log; replay it with <binary> replay DIR/inputs.trace DIR/replayed.trace --expect DIR/outputs.trace |
+| `--pace` | hold each step to the host's clock: 1 is real time, 2 twice as fast; without it the run goes as fast as the program answers |
+| `--tests` | Python test files: each test_<name>(sil) function gets the run (SilRun) and checks it; running them runs their code |
+| `--junit` | write the checks (criteria, --max-error, --tests) as JUnit XML, also when the run fails |
+| `--summary-md` | write the checks as a Markdown table (for a CI job summary) |
+
+## `fil`
+
+firmware in the loop: build the scenario's firmware projects and test them on the wheel bench (needs a C compiler and Basilisk)
+
+| Argument | Help |
+|---|---|
+| `action {build,test,size,report}` |  |
 
 ## `spaceweather-resolve`
 
