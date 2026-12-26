@@ -31,8 +31,11 @@ _SIZE = re.compile(r"(minimumSizeHint|sizeHint\(\)|\.width\(\)|\.height\(\)|font
 # A check that holds or not by the look alone: a scroll bar with room to scroll, a text cut short.
 _FIT = re.compile(r"ScrollBar\(\)\.(maximum|isVisible)\(\)|elided|[Ss]crolls?_?[Ss]ideways|scrolling")
 _CHECK = re.compile(r"^\s*(assert\b|return\b|pytest\.fail|.*waitUntil)")
-# Tests that measure no look-dependent size: a height above 0, or a pixel's colour.
+# Tests that measure no look-dependent size: a height above 0, a pixel's colour, or a list that lines up
+# with the Scenario tree (row heights compared with each other, left edges compared with each other).
 _NOT_LOOK_DEPENDENT = {
+    "test_orbit_workspace.py::test_the_orbit_list_has_the_scenario_trees_rows_and_edge",
+    "test_workspace_kit.py::test_every_workspace_list_has_the_scenario_trees_rows_and_edge",
     "test_formation_diagram_widget.py::test_setting_a_diagram_gives_the_widget_real_height",
     "test_formation_diagram_widget.py::test_constructor_accepts_an_initial_diagram",
     "test_scenario_explainer_widget.py::test_rich_scenario_renders_a_formation_diagram",
