@@ -16,9 +16,10 @@
 #
 #
 
-"""Three things the window's background threads must not do on their own
+"""Four things the window's background threads must not do on their own
 (SRelD K-44, K-40): collect garbage, make the heavy first imports
-together, and take the processors from the GUI thread. And one thing a
+together, take the processors from the GUI thread, and keep the
+interpreter from it. And one thing a
 widget must not do with its worker: own it (:func:`start_detached`).
 
 **Garbage collection on the GUI thread only.** Python's cyclic garbage
@@ -74,6 +75,18 @@ before: the GUI thread and the window's workers keep their order. Workers
 kept at normal priority were tried and dropped: Windows runs the higher
 priority first, so a busy GUI thread could starve them, and both Windows
 CI runs with them lost a test process (none in the 19 runs before).
+
+**The interpreter lock handed over quickly** (decision RESP-1). Python runs
+one thread at a time. A thread that wants the interpreter while a worker
+calculates in Python waits for Python's switch interval, 5 ms, before the
+worker gives it up; on Windows that wait is rounded up to the system
+timer's tick, up to 15.6 ms. Qt calls Python back many times while it
+draws (a style, an icon, a table's cells, an event filter), and gives the
+interpreter up between two calls, so each call waited again: while a
+thermal case was solved, one repaint of the window took 0.6 s instead of
+9 ms. :func:`install` shortens the interval to :data:`SWITCH_INTERVAL_S`.
+A worker alone loses nothing (measured); two that calculate in Python at
+once lose about 8 %.
 """
 
 from __future__ import annotations
@@ -101,6 +114,10 @@ GUI_THREAD_PRIORITY = QThread.Priority.HighPriority
 #: gives its display threads this one when the process may (as root), and
 #: the software rasteriser's threads take it from its GPU thread (measured).
 GUI_THREAD_NICE = -8
+
+#: How long a thread waits for the interpreter before the thread that has it must give it up
+#: (``sys.setswitchinterval``; Python's own is 0.005 s). Below 1 ms Windows does not wait for its timer's tick.
+SWITCH_INTERVAL_S = 0.0001  # [s]
 
 # Held for a heavy first import made off the GUI thread (the warm-ups, a run's engine, pandas).
 FIRST_IMPORTS = threading.Lock()
@@ -133,7 +150,7 @@ def wait_for_pandas() -> None:
 
 # The collector object, kept so that its Python wrapper lives as long as the
 # application (a child of it: Qt deletes it with the application).
-_state: dict = {"collector": None, "was_enabled": None, "nice": None}
+_state: dict = {"collector": None, "was_enabled": None, "nice": None, "switch_interval": None}
 
 
 def collect_due() -> int | None:
@@ -188,8 +205,9 @@ def _live_collector() -> _Collector | None:
 def install(app: QCoreApplication | None = None) -> None:
     """Collect garbage on the GUI thread only, from now on: turn the
     automatic collection off and start the collector, a child of ``app``
-    (the running application by default), and give the GUI thread
-    :data:`GUI_THREAD_PRIORITY`. Call it on the GUI thread; a second call
+    (the running application by default), give the GUI thread
+    :data:`GUI_THREAD_PRIORITY`, and have the interpreter handed over
+    within :data:`SWITCH_INTERVAL_S`. Call it on the GUI thread; a second call
     changes nothing but turns the automatic collection off again if
     something turned it on."""
     app = app or QCoreApplication.instance()
@@ -202,6 +220,9 @@ def install(app: QCoreApplication | None = None) -> None:
             _state["was_enabled"] = gc.isenabled()
         _state["collector"] = _Collector(app)
     gc.disable()
+    if _state["switch_interval"] is None:
+        _state["switch_interval"] = sys.getswitchinterval()  # [s]
+    sys.setswitchinterval(SWITCH_INTERVAL_S)
     QThread.currentThread().setPriority(GUI_THREAD_PRIORITY)
     if _LINUX:
         if _state["nice"] is None:
@@ -211,9 +232,14 @@ def install(app: QCoreApplication | None = None) -> None:
 
 def uninstall() -> None:
     """Stop the collector and give the automatic collection back as it was
-    before :func:`install`, and the GUI thread its normal priority (the
-    tests' fixture: the tests without a window run as before)."""
+    before :func:`install`, the GUI thread its normal priority, and
+    Python its switch interval (the tests' fixture: the tests without a
+    window run as before)."""
     from shiboken6 import delete
+
+    if _state["switch_interval"] is not None:
+        sys.setswitchinterval(_state["switch_interval"])
+        _state["switch_interval"] = None
 
     QThread.currentThread().setPriority(QThread.Priority.NormalPriority)
     if _state["nice"] is not None:

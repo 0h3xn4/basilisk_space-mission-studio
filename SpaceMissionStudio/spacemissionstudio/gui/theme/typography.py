@@ -44,6 +44,7 @@ WEIGHT = {"regular": 400, "medium": 500, "semibold": 600}
 
 # Spacing, the 4 px grid [px].
 SPACE = {"xs": 4, "sm": 8, "md": 12, "lg": 16, "xl": 24, "xxl": 32}  # [px]
+MESSAGE_ICON_PX = SPACE["xxl"]  # [px] a message box's icon: 32 px, two lines of its text
 CONTROL_HEIGHT = {"compact": 28, "default": 32}  # [px]
 ROW_HEIGHT = 26  # [px] table rows
 RADIUS = {"control": 6, "panel": 8}  # [px] controls; panels, popovers and dialogs

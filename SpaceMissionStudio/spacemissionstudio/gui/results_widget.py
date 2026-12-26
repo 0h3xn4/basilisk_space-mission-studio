@@ -316,18 +316,16 @@ def _display_indices(values: np.ndarray, max_points: int = _MAX_PLOT_POINTS_PER_
         return np.arange(n)
     buckets = max(1, (max_points - 2) // 2)
     edges = np.linspace(0, n, buckets + 1).astype(int)
-    keep = [0, n - 1]
-    finite = np.where(np.isfinite(values), values, np.nan)
-    for start, end in zip(edges[:-1], edges[1:]):
-        if end <= start:
-            continue
-        chunk = finite[start:end]
-        if np.all(np.isnan(chunk)):
-            keep.append(start)
-            continue
-        keep.append(start + int(np.nanargmin(chunk)))
-        keep.append(start + int(np.nanargmax(chunk)))
-    return np.unique(np.asarray(keep))
+    starts, lengths = edges[:-1], np.diff(edges)
+    # All stretches at once, one per row (decision RESP-3: a loop over them took 70 ms for each line, on
+    # every update of a live plot). A shorter stretch repeats its first sample at the end of its row; of
+    # equal samples the first counts, so the repeats change nothing.
+    offsets = np.arange(int(lengths.max()))
+    rows = np.asarray(values)[starts[:, None] + np.where(offsets < lengths[:, None], offsets, 0)]
+    finite = np.isfinite(rows)
+    lowest = starts + np.where(finite, rows, np.inf).argmin(axis=1)
+    highest = starts + np.where(finite, rows, -np.inf).argmax(axis=1)
+    return np.unique(np.concatenate(([0, n - 1], lowest, highest)))
 
 
 def _wrapping_display_indices(n: int, max_points: int = _MAX_PLOT_POINTS_PER_LINE) -> np.ndarray:

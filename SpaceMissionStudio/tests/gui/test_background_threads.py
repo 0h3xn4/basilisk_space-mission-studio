@@ -324,3 +324,61 @@ def test_a_detached_worker_outlives_the_widget_that_started_it(qtbot):
     gate.set()
     qtbot.waitUntil(lambda: worker not in background_threads._DETACHED, timeout=10000)  # [ms]
     assert worker.isFinished() and received == []
+
+
+def test_a_waiting_window_gets_the_interpreter_within_a_tenth_of_a_millisecond(qapp):
+    """A calculation in a worker thread must give the interpreter up
+    quickly (decision RESP-1): with Python's own 5 ms, each callback of a
+    repaint waited that long, and a repaint took 0.6 s during a thermal
+    solve. Under 1 ms Windows does not round the wait up to its timer's
+    tick. The tests' fixture gives Python's own interval back."""
+    import sys
+
+    from spacemissionstudio.gui import background_threads
+
+    background_threads.uninstall()
+    before = sys.getswitchinterval()  # [s]
+    background_threads.install(qapp)
+    background_threads.install(qapp)  # a second call keeps the interval to give back
+    assert sys.getswitchinterval() == pytest.approx(background_threads.SWITCH_INTERVAL_S)
+    assert background_threads.SWITCH_INTERVAL_S <= 0.0002  # [s]
+    background_threads.uninstall()
+    assert sys.getswitchinterval() == before
+    background_threads.install(qapp)  # as the fixture left it
+
+
+def test_qt_draws_a_form_without_asking_the_python_style(app_look, qtbot):
+    """Qt asks the style for sizes and hints hundreds of times for one
+    repaint. Each question to a Python method waits for the interpreter
+    while a calculation runs, so the app's style answers none in Python
+    (decision RESP-2: 346 of the 399 Python calls of one repaint of the
+    Environment page were these)."""
+    import sys
+
+    from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QWidget
+
+    form = QWidget()
+    qtbot.addWidget(form)
+    layout = QFormLayout(form)
+    for row in range(4):
+        combo = QComboBox()
+        combo.addItems(["one", "two"])
+        layout.addRow(f"Choice {row}", combo)
+        layout.addRow(f"Value {row}", QDoubleSpinBox())
+        layout.addRow(QCheckBox(f"Option {row}"))
+    form.show()
+    qtbot.waitExposed(form)
+    calls: list[str] = []
+
+    def note(frame, event, _arg):
+        if event == "call" and frame.f_code.co_filename.replace("\\", "/").endswith("gui/theme/style.py"):
+            calls.append(frame.f_code.co_name)
+
+    sys.setprofile(note)
+    try:
+        form.repaint()
+        form.resize(form.width() + 40, form.height() + 40)
+        form.repaint()
+    finally:
+        sys.setprofile(None)
+    assert calls == []
