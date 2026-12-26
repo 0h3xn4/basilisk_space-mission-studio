@@ -523,9 +523,12 @@ integrators, and more Monte Carlo data for each run.
   data?** card on **Home**, **Settings › Reference data**, or
   `spacemissionstudio spaceweather-download`. The copy in a source
   checkout has observations to 2026-12-07.
-* **Firmware in the loop is not finished.** **Settings › Firmware**
-  finds and tests a C compiler, but the app does not build or run your
-  firmware yet.
+* **Firmware in the loop runs on your computer, not on your board.**
+  **Software › Firmware** builds your C code for this computer and runs
+  it against the app's models. It shows errors in the code's logic. It
+  does not show the timing, the registers or the drivers of the target
+  processor. `fil size` gives the code size on a microcontroller, and a
+  32-bit build shows a type that wraps there.
 * **A Monte Carlo batch has no signature.** `--case`, `--summarize` and
   `--add-cases` read only the pickle-free summary of a batch, never its
   `.data` pickle files (audit 2026-12 BLD-01). The app reads only the
@@ -622,8 +625,13 @@ items:
   analysis gives a warning that names those faces and the parts that
   can shade them. The opt-in ray-traced shading and exchange (section
   version 4) trace only the outer faces of the 3D model and only the
-  direct sunlight; albedo and planetary infrared are not shaded, and the
-  view factors carry Monte Carlo noise (a fixed seed).
+  direct sunlight. The view factors carry Monte Carlo noise (a fixed
+  seed).
+
+  Section version 11 adds three options:
+  * **Planet shading** also lowers the albedo and the planetary infrared.
+  * **Arrays** traces the solar arrays without a drive.
+  * **Inner ε** adds the exchange inside a bus.
 * **Specular and spectral radiation.** Surfaces are diffuse and grey
   (one solar absorptance, one infrared emissivity).
 * **Fluid loops**, **phase-change materials** and **thermoelectric
@@ -640,13 +648,14 @@ items:
 * **End-of-life optics.** The library has no sourced end-of-life values
   for the duration of a mission. Three coatings have the values measured
   after ultraviolet exposure (NASA RP-1121). A case can override the
-  optics of each face.
+  optics of each face, and your own material library can hold end-of-life
+  values with a mission age.
 * **Library conductivities and honeycomb properties.** No readable source
   gave them. A conductor takes its conductance, a conductivity or a
   conductivity table in the thermal model.
 * **Flexible arrays.** Their faces turn with the hinge angle that the run
-  records. But their albedo is taken at the initial angle, and they do
-  not shade and are not shaded. The analysis does not subtract the
+  records. But their albedo is taken at the initial angle. Without the
+  option **Arrays**, they do not shade and are not shaded. The analysis does not subtract the
   electrical power that the cells take from the sunlight. Arrays that a
   drive turns are not modelled.
 * **Thermostat cycles longer than an orbit** have no orbit-periodic

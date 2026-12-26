@@ -222,7 +222,7 @@ Use it for a radiator that is larger or smaller than the 3D model. It
 is 1 by default.
 
 Parameters and an area scale make the file use thermal section version
-9. SpaceMissionStudio 2.30 and earlier cannot open such a file.
+9. SpaceMissionStudio 2.31.0 and earlier cannot open such a file.
 
 ### Share materials and end-of-life optics in a library
 
@@ -256,7 +256,7 @@ override `environment.age_years`, for example a hot case at end of life:
 ```
 
 The notes of the case say how far each material has moved. A mission age
-makes the file use thermal section version 10. SpaceMissionStudio 2.30
+makes the file use thermal section version 10. SpaceMissionStudio 2.31.0
 and earlier cannot open such a file.
 
 ### Fly a case at its own epoch, beta angle or attitude

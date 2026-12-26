@@ -439,7 +439,7 @@ def test_every_customize_button_is_inside_the_list(app_look, qtbot):
     assert button.mapTo(details, button.rect().topRight()).x() < details.width()
 
 
-def test_the_details_buttons_go_one_above_the_other_when_they_do_not_fit(qtbot):
+def test_the_details_buttons_go_one_above_the_other_when_they_do_not_fit(app_look, qtbot):
     """The details column's Open template and Customize and open... sit side
     by side while they fit. When they are wider than the column (a larger
     font; on the Windows runner a worker without the style sheet gave 169
