@@ -282,23 +282,27 @@ def test_closing_the_scenario_and_quitting_bring_every_view_back(window, qtbot, 
 
 # -- geometry ---------------------------------------------------------------------------------------------
 
-def test_the_thermal_page_is_narrow_enough_for_the_geometry_test(window):
-    """The Thermal page's least width stays well under the 760 px window of
-    the test below, so Windows' wider fonts (about 8 % here) fit too: a row
-    of the Studies page grew it to 778 px there (the correlation row, now
-    two rows)."""
-    assert window.thermal_widget.minimumSizeHint().width() <= 680
+def test_the_thermal_page_is_narrow_enough_for_the_geometry_test(app_look, window):
+    """The Thermal page's least width stays under the 740 px window of the
+    test below. Elsewhere it stays under 680 px, so Windows' wider fonts
+    (about 8 % here) fit too: a row of the Studies page grew it to 778 px
+    there (the correlation row, now two rows). Measured in the app's own
+    look (``app_look``): in the look an earlier test in the worker left it
+    was 739 px on Linux and 914 px on Windows (develop, 2026-12-26)."""
+    limit = 740 if sys.platform == "win32" else 680  # [px]
+    assert window.thermal_widget.minimumSizeHint().width() <= limit
 
 
-def test_the_geometry_is_kept_per_view_and_used_again(window):
+def test_the_geometry_is_kept_per_view_and_used_again(app_look, window):
     """Kept when the view comes back, and the window opens there again;
     written to layout.ini on quit (no move writes the file: a write stops
-    the GUI thread), and read at start."""
+    the GUI thread), and read at start. In the app's own look: in a wider
+    one the Thermal page's least size is over the rectangles below."""
     from PySide6.QtCore import QRect
 
     from spacemissionstudio.gui.breakout import settings_key
 
-    rect = QRect(10, 20, 760, 500)  # [px] inside the offscreen screen, over the Thermal page's least size
+    rect = QRect(10, 20, 760, 560)  # [px] inside the screen, over the Thermal page's least size
     view = window.breakouts.detach("thermal")
     view.setGeometry(rect)
     window.breakouts.attach("thermal")
@@ -306,7 +310,7 @@ def test_the_geometry_is_kept_per_view_and_used_again(window):
     assert window._layout_settings().value(settings_key("thermal")) is None  # not written by the move
     window.breakouts.detach("thermal")
     assert view.geometry() == rect
-    moved = QRect(20, 30, 740, 480)  # [px]
+    moved = QRect(20, 30, 740, 580)  # [px] over it too (486 px high on Linux, more on Windows)
     view.setGeometry(moved)
     window.close()  # quitting
     assert (Path.home() / ".spacemissionstudio" / "layout.ini").is_file()
