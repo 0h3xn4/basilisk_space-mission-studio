@@ -57,6 +57,7 @@ import functools
 import math
 from dataclasses import dataclass, fields, replace
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -157,9 +158,10 @@ class EffectiveLink(RFLinkConfig):
     tables: str = ""  # the path of the tables in the scenario
 
 
-def effective_link(sc_config) -> RFLinkConfig | None:
+def effective_link(sc_config) -> Any:
     """The downlink of ``sc_config`` as every link budget uses it: its
-    ``rf_link`` itself when its link tables choose nothing."""
+    ``rf_link`` itself when its link tables choose nothing (None without a
+    downlink), an :class:`EffectiveLink` when they choose one."""
     rf_link = sc_config.rf_link
     section = getattr(sc_config, "budgets", None)
     tables = section.link_tables if section is not None else None
@@ -356,7 +358,7 @@ def margin_at_one_metre_db(rf_link: RFLinkConfig, ground_station: GroundStationC
     margin_at_one_metre_db(...) - 20 log10(r) - pointing loss -
     elevation_loss_function(...)(elevation)``. For callers evaluating the
     margin every simulation step (``engine.data_handling``)."""
-    if getattr(rf_link, "path_table", None) is not None:
+    if isinstance(rf_link, EffectiveLink):
         rf_link = replace(rf_link, path_table=None)
     return link_budget_breakdown(1.0, rf_link, ground_station, 0.0).margin_db
 
@@ -461,9 +463,10 @@ def link_budget_traces(range_m: float, rf_link: RFLinkConfig, ground_station: Gr
                                                  equation_id="link.pointing_loss_pattern")
     traces["pointing_loss"] = pointing
     zenith_terms = atmospheric_zenith(rf_link, scenario)
-    losses = (Quantity("EIRP", "EIRP", b.eirp_dbw, "[dBW]", "trace: EIRP"),
-              Quantity("free-space path loss", "FSPL", b.fspl_db, "[dB]", "trace: Free-space path loss"),
-              Quantity("pointing loss", "L_point", b.pointing_loss_db, "[dB]", "trace: Pointing loss"))
+    losses: tuple[Quantity, ...] = (
+        Quantity("EIRP", "EIRP", b.eirp_dbw, "[dBW]", "trace: EIRP"),
+        Quantity("free-space path loss", "FSPL", b.fspl_db, "[dB]", "trace: Free-space path loss"),
+        Quantity("pointing loss", "L_point", b.pointing_loss_db, "[dB]", "trace: Pointing loss"))
     received_equation = "C = EIRP - FSPL - L_point + G_rx"
     if zenith_terms is not None:
         traces["atmospheric_loss"] = _atmospheric_trace(b.atmospheric_loss_db, rf_link, zenith_terms, elevation_deg,
@@ -524,13 +527,13 @@ def link_budget_traces(range_m: float, rf_link: RFLinkConfig, ground_station: Gr
     return traces
 
 
-def _path_table_trace(value_db: float, rf_link, elevation_deg: float, elevation_source: str) -> Trace:
+def _path_table_trace(value_db: float, rf_link, elevation_deg: float | None, elevation_source: str) -> Trace:
     """How the chosen attenuation table gave its loss."""
     table = rf_link.path_table
     where = f"{rf_link.tables}.attenuation[{table.name}]"
     lowest_deg, lowest_db = table.rows[0]
-    notes = ()
-    if elevation_deg < lowest_deg:
+    notes: tuple[str, ...] = ()
+    if elevation_deg is not None and elevation_deg < lowest_deg:
         notes = (f"The elevation is below the table's lowest row ({lowest_deg:g} deg): its loss ({lowest_db:g} dB) "
                  "grows as 1 / sin(elevation), the cosecant law.",)
     return Trace(

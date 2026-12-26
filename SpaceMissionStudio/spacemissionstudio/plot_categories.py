@@ -145,6 +145,21 @@ def _believed_display(name: str) -> SeriesDisplay | None:
     return None
 
 
+# The series of a spacecraft's battery and of its bus load (engine.service).
+_POWER_ENDINGS = (".battery_charge", ".battery_net_power", ".power.bus_load", ".power.mode")
+
+
+def _power_display(name: str) -> SeriesDisplay:
+    """The display of a series that ends in one of :data:`_POWER_ENDINGS`."""
+    if name.endswith(".battery_charge"):
+        return SeriesDisplay("Battery State of Charge", "Charge", "W*hr", 1.0, {"charge": "Charge"})
+    if name.endswith(".battery_net_power"):
+        return SeriesDisplay("Battery Net Power", "Net power", "W", 1.0, {"net_power": "Net power"})
+    if name.endswith(".power.bus_load"):
+        return SeriesDisplay("Bus Load (Power Modes)", "Bus load", "W", 1.0, {"bus_load": "Bus load"})
+    return SeriesDisplay("System Mode (0 the first of the budget)", "Mode", "-", 1.0, {"mode": "System mode"})
+
+
 def _vector_display(name: str) -> SeriesDisplay | None:
     """State-vector and attitude/actuator vector series -- every one of
     these already has ("x","y","z") or equivalent columns in
@@ -194,14 +209,8 @@ def _vector_display(name: str) -> SeriesDisplay | None:
                               {"fuel_mass_remaining": "Remaining"})
     if name.endswith(".mtb_dipole_commanded"):
         return SeriesDisplay("Magnetic Torque Rod Commanded Dipole", "Dipole moment", "A*m^2")
-    if name.endswith(".battery_charge"):
-        return SeriesDisplay("Battery State of Charge", "Charge", "W*hr", 1.0, {"charge": "Charge"})
-    if name.endswith(".battery_net_power"):
-        return SeriesDisplay("Battery Net Power", "Net power", "W", 1.0, {"net_power": "Net power"})
-    if name.endswith(".power.bus_load"):
-        return SeriesDisplay("Bus Load (Power Modes)", "Bus load", "W", 1.0, {"bus_load": "Bus load"})
-    if name.endswith(".power.mode"):
-        return SeriesDisplay("System Mode (0 the first of the budget)", "Mode", "-", 1.0, {"mode": "System mode"})
+    if name.endswith(_POWER_ENDINGS):
+        return _power_display(name)
     if name.endswith(".eclipse.illumination_factor"):
         return SeriesDisplay("Sunlight (Eclipse)", "Fraction of full Sun", "-", 1.0,
                               {"illumination_factor": "Sunlight"})
@@ -701,7 +710,7 @@ def plot_group(name: str, series: TimeSeries) -> str:
         return "Sensors"
     if ".solar_array." in name:
         return "Power" if name.endswith(".power") else "Attitude"
-    if name.endswith((".battery_charge", ".battery_net_power", ".power.bus_load", ".power.mode")):
+    if name.endswith(_POWER_ENDINGS):
         return "Power"
     if name.endswith(_ATTITUDE_ENDINGS) or ".comms_pointing." in name:
         return "Attitude"

@@ -94,6 +94,15 @@ def _schema_18_series(name: str, sc) -> list[str]:
     return names
 
 
+def _power_series(name: str, sc) -> list[str]:
+    if sc.power is None:
+        return []
+    names = [f"{name}.battery_charge", f"{name}.battery_net_power"]
+    if follows_budget(sc):
+        names += [f"{name}.power.bus_load", f"{name}.power.mode"]
+    return names
+
+
 def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
     name = sc.name
     names = [f"{name}.position_N", f"{name}.velocity_N"]
@@ -157,10 +166,7 @@ def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
     tracked = {gravity.central_body, *gravity.third_body_perturbers}
     if "sun" in tracked and gravity.central_body != "sun":  # engine.service records every eclipse then
         names.append(f"{name}.eclipse.illumination_factor")
-    if sc.power is not None:
-        names += [f"{name}.battery_charge", f"{name}.battery_net_power"]
-        if follows_budget(sc):
-            names += [f"{name}.power.bus_load", f"{name}.power.mode"]
+    names += _power_series(name, sc)
     if sc.station_keeping is not None:
         names += [f"{name}.station_keeping.{part}"
                   for part in ("altitude", "burn_on", "propellant_remaining", "delta_v")]

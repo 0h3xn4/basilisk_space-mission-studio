@@ -2479,7 +2479,8 @@ class SimulationService:
         if handle.run_power is None or not handle.run_power.loads.holds:
             return
         handle.bus_load_driver = power_modes.make_driver(f"{name}BusLoadDriver", handle.run_power, attitude_mode)
-        self.scSim.AddModelToTask(dyn_task_name, handle.bus_load_driver, power_modes.DRIVER_PRIORITY)
+        sim: Any = self.scSim  # built by now
+        sim.AddModelToTask(dyn_task_name, handle.bus_load_driver, power_modes.DRIVER_PRIORITY)
 
     def _build_power(self, ctx: _BuildContext, craft: _SpacecraftBuild) -> None:
         """Build the spacecraft's power system and solar arrays."""
@@ -2531,13 +2532,11 @@ class SimulationService:
             # this tick's fresh generation/load values, not last tick's.
             self.scSim.AddModelToTask(dyn_task_name, battery, 40)
 
-            handle.battery_recorder = self._record(battery.batPowerOutMsg)
-            self.scSim.AddModelToTask(dyn_task_name, handle.battery_recorder)
+            handle.battery_recorder = self._record_on(dyn_task_name, battery.batPowerOutMsg)
             handle.battery_module = battery
             handle.solar_panels.append(panel)
             if handle.run_power is not None:
-                handle.bus_load_recorder = self._record(bus_sink.nodePowerOutMsg)
-                self.scSim.AddModelToTask(dyn_task_name, handle.bus_load_recorder)
+                handle.bus_load_recorder = self._record_on(dyn_task_name, bus_sink.nodePowerOutMsg)
 
         # Flexible solar arrays (engine.solar_arrays): after the power
         # budget, so a power-generating array can feed its battery.
@@ -3857,6 +3856,12 @@ class SimulationService:
         ``sim_settings.record_interval_s`` (0: every dynamics step)."""
         interval_s = self.scenario.sim_settings.record_interval_s  # [s]
         return msg.recorder(macros.sec2nano(interval_s)) if interval_s > 0.0 else msg.recorder()
+
+    def _record_on(self, task_name: str, msg):
+        """:meth:`_record`'s recorder for ``msg``, on the task ``task_name``."""
+        recorder = self._record(msg)
+        self.scSim.AddModelToTask(task_name, recorder)
+        return recorder
 
     def _run_segmented(self, on_progress=None, should_cancel=None) -> ResultSet:
         try:

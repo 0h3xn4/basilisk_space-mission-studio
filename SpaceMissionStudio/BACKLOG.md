@@ -219,19 +219,6 @@ release.
 - **Magnetometers and gravity beyond Earth (LIM-1).** In progress.
   Magnetometers work around Earth only. Spherical-harmonics gravity is
   for Earth and Mars only.
-- **System Budget Studio merge, phases 2 to 7.** In progress. The owner
-  accepted the plan on 2026-11-17
-  (`docs/developer/system-budget-merge-design.md`). Phase 1 is in 2.11.0.
-  The phases left:
-  - phase 2: the power modes become a load in the run, switched by the
-    mission sequence;
-  - phase 3: Eb/N0 and attenuation tables for the link budget;
-  - phase 4: the hold power of each attitude mode in its power mode;
-  - phase 5: one budget report in CSV and Markdown (PDF and XLSX are
-    decided then);
-  - phase 6: the import of a System Budget Studio project;
-  - phase 7: a last System Budget Studio release, then its repository is
-    archived.
 - **Flight software and SIL, SW-17 to SW-25.** In progress. Later ideas of
   the December 2026 review. SW-16, a flight software period of its own,
   is done (TR-R4-06 and TR-R4-07).
@@ -308,6 +295,21 @@ release.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **System Budget Studio merge, phases 2 to 7.** Done for release 2.34.0
+  (2026-12-26). Decisions B-27 to B-40
+  (`docs/developer/system-budget-decisions.md`). Tests:
+  `tests/test_power_modes.py`, `tests/test_link_tables.py`,
+  `tests/test_budget_report.py`. Golden files unchanged.
+  - phase 2: the power modes are the bus load of a run, when the scenario
+    says so, and a Mission Sequence step switches them;
+  - phase 3: Eb/N0 values and attenuation tables for the downlink;
+  - phase 4: the hold power of each attitude mode;
+  - phase 5: one budget report in CSV, Markdown and PDF. XLSX and DOCX
+    are left out;
+  - phase 6, the import of a System Budget Studio project, is dropped.
+    The repository of the old tool is deleted, and no project is left;
+  - phase 7: the documents say that the old tool no longer exists.
 
 - **Transparency R5: step and inspect in a debug run.** Done in pull
   requests #543 (`e958e642`) and #557 (`79e3ffb1`), 2026-12-25, in

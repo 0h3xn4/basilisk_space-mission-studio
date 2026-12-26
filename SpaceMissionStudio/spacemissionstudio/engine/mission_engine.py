@@ -833,8 +833,9 @@ class MissionEngine:
         if handle.run_power is None:
             raise MissionEngineError(f"{path}: the run of {spacecraft_name!r} does not follow its power budget "
                                      "(budgets.run), so it has no system mode to set")
+        sim: Any = self.service.scSim  # built: a command runs in the simulation
         try:
-            handle.run_power.set_mode(mode, self.service.scSim.TotalSim.CurrentNanos * macros.NANO2SEC)
+            handle.run_power.set_mode(mode, sim.TotalSim.CurrentNanos * macros.NANO2SEC)
         except PowerModeError as exc:
             raise MissionEngineError(f"{path}: {exc}") from exc
 

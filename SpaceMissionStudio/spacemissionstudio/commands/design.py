@@ -323,16 +323,21 @@ def cmd_budgets(args: argparse.Namespace) -> int:
     if average is not None:
         print(f"  duty-cycle average: load {_watts(average.load_w, ' W')}, at the source with margins "
               f"{_watts(average.source_margined_w, ' W')}")
-    for finding in budget.findings:
+    _print_budget_findings(budget.findings, args.explain)
+    return 0
+
+
+def _print_budget_findings(findings, explain: bool) -> None:
+    """The findings of a power budget, with ``explain`` also their rules."""
+    for finding in findings:
         print(f"FINDING: {finding}")
-    if args.explain:
+    if explain:
         from ..engine.findings import explanation_lines
 
-        for finding in budget.findings:
+        for finding in findings:
             print(f"{finding}:")
             for line in explanation_lines(finding):
                 print(f"  {line}")
-    return 0
 
 
 def _print_pointing_budget(sc, as_csv: bool, run: int | None = None, store=None, batch_dir=None) -> int:
