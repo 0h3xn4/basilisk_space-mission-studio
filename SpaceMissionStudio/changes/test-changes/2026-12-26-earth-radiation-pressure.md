@@ -1,4 +1,4 @@
-## Earth albedo and infrared pressure (ERP-1 to ERP-8, 2026-12-26)
+## Earth albedo and infrared pressure (ERP-1 to ERP-9, 2026-12-26)
 
 - New `tests/test_earth_radiation_pressure.py` (19 tests). A patch sum
   of the Knocke model checks the net flux factor at four altitudes for
@@ -15,3 +15,7 @@
   shows and gives back the value.
 - `tests/gui/test_field_editability.py`: the field is claimed on template
   26's spacecraft page.
+- `tests/test_scenario_explainer.py` (decision ERP-9): a new test checks
+  that the force is **Off** and under **Not modelled** until it is on. It
+  failed before the fix. The list of what no run models no longer has to
+  name the albedo pressure, as a spacecraft can now turn it on.

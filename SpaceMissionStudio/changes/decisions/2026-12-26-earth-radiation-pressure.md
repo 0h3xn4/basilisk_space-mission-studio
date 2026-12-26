@@ -1,4 +1,4 @@
-## Earth albedo and infrared pressure (ERP-1 to ERP-8, 2026-12-26)
+## Earth albedo and infrared pressure (ERP-1 to ERP-9, 2026-12-26)
 
 The owner asked for it on 2026-12-26, for release 2.34.0. It was left
 out before because Basilisk has no module that turns the flux into a
@@ -49,3 +49,10 @@ force (`docs/reference/limitations.md`, earlier text).
   of its mean solar pressure. Vielberg and Kusche (2020, J. Geodesy 94:43)
   give about 1.4e-8 against 3.7e-8 m/s^2 (38 %) for GRACE in January
   2010. **Why:** the user asked for a check of the effect's size.
+- **ERP-9 The Force model lists it as each spacecraft's choice.** The
+  Environment page and Explain show a row for it around the Earth, and
+  **Not modelled** names the spacecraft without it. Around the other
+  planets, the Moon and the small bodies, **Not modelled** says that
+  their albedo and infrared are left out. **Why:** the list of what no
+  run models still named it, which was wrong once a spacecraft could
+  turn it on.

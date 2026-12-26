@@ -24,14 +24,15 @@ Basilisk 2.12.0, the ``gui`` extra and the reference data installed::
 
 It opens templates 22, 18 and 07 (22 also on its JSON page, a key
 misspelt), opens the Help menu at Template files, runs template 22 for
-one day and then two (Compare), runs the firmware tests of a wheel
-project on template 07, runs template 25's Monte Carlo batch
-into a temporary folder, estimates template 22's lifetime and sweeps it
-over four altitudes, estimates template 18's propellant budget, opens
-template 33's Generate dialog, runs template 33 and solves its meshed
-thermal model, and saves each view at 1600 x 900 pixels, and the 3D model
-editor with an octagonal bus. The thermal solve and the batch take the
-longest (a few minutes each).
+one day and then two (Compare), shows the radiation dose of the first
+run, fills Software › Modules and modes for template 07, runs the
+firmware tests of a wheel project on template 07, runs template 25's
+Monte Carlo batch into a temporary folder, estimates template 22's
+lifetime and sweeps it over four altitudes, estimates template 18's
+propellant budget, opens template 33's Generate dialog, runs template 33
+and solves its meshed thermal model, and saves each view at 1600 x 900
+pixels, and the 3D model editor with an octagonal bus. The thermal solve
+and the batch take the longest (a few minutes each).
 
 On the offscreen platform, the script gives Qt a screen of at least
 1920 x 1080 pixels (a configuration file in a temporary folder). The
@@ -165,6 +166,7 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     window.show_view(window.event_timeline_widget)
     spin(2.0)  # [s]
     save("events_tab.png")
+    capture_radiation_dose(window, out, spin, wait)
 
     # Compare: the same template again, two days long (the manual's caption).
     scenario = window.scenario_editor.to_scenario()
@@ -213,6 +215,7 @@ def main(out: Path, theme: str = "light", size: tuple = WINDOW_SIZE) -> int:
     window.show_view(window.flight_software_widget)
     spin(1.5)  # [s]
     save("flight_software_tab.png")
+    capture_modules_and_modes(window, out, spin)
     capture_firmware(window, out, spin, wait)
     capture_thermal(window, out, spin, wait, open_template)
 
@@ -298,6 +301,47 @@ def capture_help_menu(window, out: Path, spin) -> None:
     menu.close()
     bar.setActiveAction(None)
     spin(0.5)  # [s]
+
+
+def capture_radiation_dose(window, out: Path, spin, wait) -> None:
+    """``radiation_dose.png``: Orbit › Radiation belts › Dose for the run
+    of template 22. Without NASA's electron maps (AE8), which a user
+    downloads, it shows the protons only and says so."""
+    page = window.orbit_workspace.belts_page
+    window.show_view(page)
+    page.tabs.setCurrentWidget(page.dose_view)
+    wait(lambda: page.found is not None, 300.0, "the radiation belts of template 22")  # [s]
+    page.dose_view.wait()
+    spin(1.5)  # [s]
+    window.grab().save(str(out / "radiation_dose.png"))
+    print(f"wrote {out / 'radiation_dose.png'}")
+
+
+def capture_modules_and_modes(window, out: Path, spin) -> None:
+    """``modules_and_modes.png``: Software › Modules and modes for template
+    07 with the User Manual's example: a steering law with its rate servo,
+    a safe mode and the change to it when the body turns too fast."""
+    page = window.software_workspace.modules_page
+    window.show_view(page)
+
+    def fill(group, row: int, **cells) -> None:
+        for name, text in cells.items():
+            group.table.set_cell(row, group.table.column(name), text)
+
+    page.modules.add_button.click()
+    page.modules.add_button.click()
+    fill(page.modules, 0, params="K1=0.04, omega_max=0.01")
+    fill(page.modules, 1, module="rateServoFullNonlinear", params="P=2.5")
+    page.modes.add_button.click()
+    fill(page.modes, 0, fsw_params="sHatBdyCmd=1 0 0")
+    page.transitions.add_button.click()
+    fill(page.transitions, 0, signal="body_rate_deg_s", value="2", hold_s="30")
+    if not page.apply():
+        raise SystemExit(f"Modules and modes: {page.bar.message.text()}")
+    page.modules.table.selectRow(0)
+    spin(TOAST_S)
+    window.grab().save(str(out / "modules_and_modes.png"))
+    print(f"wrote {out / 'modules_and_modes.png'}")
 
 
 def capture_lifetime_sweep(window, out: Path, spin, wait) -> None:

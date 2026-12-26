@@ -543,8 +543,8 @@ The app shell (`gui/shell.py`, `gui/app_shell.py`; M2a) has a menu bar
   The axis is UTC with `Z` when the run has an epoch. Zoom: the
   wheel, `+`/`-`; pan: Shift+wheel, a right or middle drag, the arrow keys;
   fit: `0` or Home.
-- **Reports › Exports (M8):** `gui.exports_page`, the first page of
-  Reports. It shows every export (`EXPORTS`) in a `DataTable` with its
+- **Exports › All exports (M8):** `gui.exports_page`, the page of
+  the Exports area. It shows every export (`EXPORTS`) in a `DataTable` with its
   format, view, destination, provenance and the last time written. Each
   export records that time with `gui.export_log.record(key, path)` when
   its files are written. A new export adds a row to `EXPORTS` and records itself.
@@ -584,7 +584,7 @@ The app shell (`gui/shell.py`, `gui/app_shell.py`; M2a) has a menu bar
   **Settings › Keyboard** and the **Reference data** window use it.
 - **A table that fits its width (UI audit B9):** a `DataTable` with
   `set_fit_width()` shares the view's width among its columns
-  (`data_table.fit_widths`). Examples: **Reports › Exports**, the
+  (`data_table.fit_widths`). Examples: **Exports › All exports**, the
   **Reference data** window. When they all fit, each column gets its
   content's width, and the stretch column (or the last) takes the rest.
   Else the longest texts are cut to one width, never below their
@@ -1296,7 +1296,7 @@ Where the app does not meet `docs/ui/UI_OVERHAUL.md` after the overhaul
   - at the end of a run that ends in the first seconds after start-up
     (up to 0.3 s; 27-52 ms otherwise).
 - **Tables:** Output, Monte Carlo, Budget, Compare, the Timeline,
-  Reports › Exports, Settings › Keyboard and the Reference data window
+  Exports › All exports, Settings › Keyboard and the Reference data window
   are `DataTable`s. These are still `QTableWidget`s:
   - the readouts, the scenario overview's table, the SIL comparison;
   - the facet and data-handling editors;

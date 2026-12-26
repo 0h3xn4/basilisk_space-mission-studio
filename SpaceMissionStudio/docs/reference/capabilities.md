@@ -502,8 +502,14 @@ and shows their output.
   pattern of a patch antenna applies to the real attitude (template 26,
   User Manual chapter 14).
 - **Monte Carlo batches** (`Basilisk.utilities.MonteCarlo`). They
-  disperse the dry mass, attitude, orbital elements, inertia, body rate,
-  and the drag and SRP coefficients.
+  disperse:
+  - the orbital elements, the attitude and the body rate;
+  - the dry mass, the inertia, the centre of mass and the propellant;
+  - the drag and SRP coefficients, and the density of the atmosphere;
+  - the size and the direction of the burns;
+  - the force and the direction of the thrusters;
+  - the friction and the torque bias of the wheels;
+  - any number of a module of the simulation.
 
 The batch results open in **Results › Monte Carlo** (template 37):
 

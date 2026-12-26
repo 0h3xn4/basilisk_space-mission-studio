@@ -136,7 +136,7 @@ Yes, through standard files:
 | 3D shapes, in and out | Wavefront `.obj` | [3D model](user-manual/3d-model.md) |
 | Results | CSV in SI units | [Read the results](user-manual/read-the-results.md) |
 | Scenarios | JSON | [Build your own scenario](user-manual/build-your-own-scenario.md) |
-| Attitude flight software | A C project with an interface control document | [Flight software and SIL](user-manual/flight-software-and-sil.md) |
+| Attitude flight software | A C project with an interface control document (Markdown, JSON and XTCE), and starters in C, C++ and Python | [Flight software and SIL](user-manual/flight-software-and-sil.md) |
 
 There is no direct link to other applications. [Tips](tips.md#files-the-app-reads-and-writes)
 lists each file that the app reads and writes.

@@ -20,12 +20,14 @@ SIL below take the modules, but not further pointing modes. **More
 detail:** User Manual chapter 16,
 [Choosing modules and pointing modes](../../USER_MANUAL.md#choosing-modules-and-pointing-modes).
 
+![Software › Modules and modes for template 07: a steering law with its rate servo, a safe mode that points at the Sun, and the change to it when the body rate stays above 2 deg/s for 30 s](../images/modules_and_modes.png)
+
 ## Export the flight software
 
 **Before you start:** the spacecraft needs an **FSW mode**
 ([Attitude and hardware](attitude-and-hardware.md)). To build the
-result, you need a C compiler. CMake is needed only to build in a
-terminal.
+result, you need a C compiler. The Python starter needs none. CMake is
+needed only to build in a terminal.
 
 1. Click **Software** on the navigation rail, then **Projects** in its
    list (or **Tools › Flight Software**).

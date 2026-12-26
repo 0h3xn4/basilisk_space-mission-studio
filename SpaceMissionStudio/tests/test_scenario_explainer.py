@@ -721,7 +721,8 @@ def test_the_simulation_section_lists_what_is_not_modelled():
     scenario = _single_spacecraft_scenario()
     assert simulation_summary(scenario).not_modelled == [
         "The gravity harmonics of Earth: its gravity is a point mass", "Third-body gravity (Sun, Moon, planets)",
-        "Atmospheric drag", "Solar radiation pressure", "Gravity-gradient torque"]
+        "Atmospheric drag", "Solar radiation pressure", "Earth albedo and infrared pressure",
+        "Gravity-gradient torque"]
     scenario.simulation_mode = "orbit_only"
     assert simulation_summary(scenario).not_modelled[-1] == "Attitude dynamics: orbit only"
     pair = _template_scenario("05")
@@ -730,7 +731,7 @@ def test_the_simulation_section_lists_what_is_not_modelled():
     full = _single_spacecraft_scenario()
     full.gravity = GravityConfig(central_body="earth", central_body_degree=4, third_body_perturbers=["sun", "moon"])
     sc = full.spacecraft[0]
-    sc.enable_drag = sc.enable_srp = sc.enable_gravity_gradient = True
+    sc.enable_drag = sc.enable_srp = sc.earth_radiation_pressure = sc.enable_gravity_gradient = True
     assert simulation_summary(full).not_modelled == ["Drag and solar radiation pressure torques (no facets)"]
 
 
@@ -784,7 +785,7 @@ def test_the_force_model_lists_each_force_with_its_model_and_field():
 
 def test_the_simulation_section_has_the_force_model_and_what_is_never_modelled():
     """The Simulation section carries the force rows and the effects no run
-    models (relativity, tides, albedo pressure on the orbit), for Explain and
+    models (relativity, tides), for Explain and
     the Environment page; the scenario's own Not modelled list is as before."""
     from spacemissionstudio.engine.scenario_explainer import FORCE_HEADERS, NEVER_MODELLED
 
@@ -793,4 +794,25 @@ def test_the_simulation_section_has_the_force_model_and_what_is_never_modelled()
     assert summary.never_modelled == list(NEVER_MODELLED)
     assert any("relativity" in line for line in NEVER_MODELLED)
     assert any("tides" in line for line in NEVER_MODELLED)
-    assert any("Albedo" in line for line in NEVER_MODELLED)
+
+
+def test_the_earths_albedo_and_infrared_pressure_follows_the_spacecrafts_choice():
+    """The force is a choice of each spacecraft (schema 34): Off and in the
+    Not modelled list until it is on, never in the list of what no run
+    models. Around another body the list names that body's own pressure."""
+    from spacemissionstudio.engine.scenario_explainer import NEVER_MODELLED, force_model
+
+    scenario = _single_spacecraft_scenario()
+    sc, name = scenario.spacecraft[0], "Earth albedo and infrared pressure"
+    assert not any("lbedo" in line for line in NEVER_MODELLED)
+    term = next(term for term in force_model(scenario) if term.force == name)
+    assert term.model == "Off" and term.path == f"spacecraft[{sc.name}].earth_radiation_pressure"
+    assert name in simulation_summary(scenario).not_modelled
+    sc.enable_srp = sc.earth_radiation_pressure = True
+    term = next(term for term in force_model(scenario) if term.force == name)
+    assert term.model == "cannonball, on the area and coefficient of the solar pressure"
+    assert name not in simulation_summary(scenario).not_modelled
+    sc.earth_radiation_pressure = False
+    scenario.gravity = GravityConfig(central_body="mars", central_body_degree=0, third_body_perturbers=[])
+    assert not any(term.force == name for term in force_model(scenario))
+    assert "Albedo and infrared pressure of the central body" in simulation_summary(scenario).not_modelled

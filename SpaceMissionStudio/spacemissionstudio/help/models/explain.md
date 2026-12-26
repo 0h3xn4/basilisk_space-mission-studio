@@ -62,7 +62,7 @@ define.
 | Settings | The integrator, the integration step, the two tolerances of an adaptive integrator, the recording interval and the random seed | The scenario ([Integration](dynamics-run-control.md#integration)) |
 | Tasks | Each task with its process, rate, period, priority and number of modules | The pipeline record of the last run |
 | Modules | The number of modules and of flight software modules of each spacecraft, and of the shared modules | The pipeline record of the last run |
-| Not modelled | Each force or model that the scenario leaves out: the gravity terms, third bodies, drag, solar radiation pressure, attitude | The scenario |
+| Not modelled | Each force or model that the scenario leaves out: the gravity terms, third bodies, drag, solar radiation pressure, the Earth's albedo and infrared pressure, attitude | The scenario |
 
 - **The tasks and the modules** come from the record of `pipeline.json`
   ([The pipeline](dynamics-run-control.md#the-pipeline)). Thus they

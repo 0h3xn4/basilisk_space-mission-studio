@@ -8,5 +8,7 @@
   come from Basilisk's `earthRadiationModel`. The force uses the solar
   pressure's area and coefficient, or its facets and their shadows.
 
+  **Scenario › Environment › Force model** and **Explain** list it.
+
   Two new series give the fluxes and the force. In a 550 km orbit the push is about 36 % of the mean solar
-  pressure, near the 38 % published for GRACE (ERP-1 to ERP-8).
+  pressure, near the 38 % published for GRACE (ERP-1 to ERP-9).

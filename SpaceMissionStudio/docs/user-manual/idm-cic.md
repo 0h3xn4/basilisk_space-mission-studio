@@ -277,7 +277,7 @@ On the tab **Power**, tick what you want to set:
 
 | Check box | What it sets |
 |---|---|
-| **Set the bus load from** a system mode (or the duty-cycle average) | The constant bus load of the power budget becomes that total. The power budget has one constant load, so choose the mode that matters for the run: the mode that it spends the most time in, or the worst case |
+| **Set the bus load from** a system mode (or the duty-cycle average) | The constant bus load of the power budget becomes that total. Choose the mode that matters for the run: the mode that it spends the most time in, or the worst case. To change the mode during the run, see [Use the system modes in a run](budgets.md#use-the-system-modes-in-a-run) |
 | **Set the panel area and normal** | From the solar arrays found by name. The area is the largest flat face of each panel (a thin box or a flat surface; the other flat shapes of the panel are its layers), added up for the panels along one normal line. The normal is that line in the body frame. The file does not tell which side has the cells, so you choose it (+ or -). The import leaves out the panels along other lines, and the summary tells how many lines there were |
 | **Set the battery capacity from the batteries' capacity property** | The sum of the capacity property of the batteries, after you map it on the tab **Properties** ([Values from your team's properties](#values-from-your-teams-properties)) |
 

@@ -41,7 +41,7 @@ setting reaches the Basilisk module that uses it.
 | A point of a plot | Click the point, then **Why this value?** in the plot's context menu: the sample, the series' trace and how the series was made | `trace.json` holds each series' lineage |
 | An input of the scenario | Click into the field: the **Inspector** gives its unit, default, allowed values, help and where its value came from; **Used by** names the module attributes that it sets | `spacemissionstudio history` lists its changes |
 | A module of the simulation and its settings | **Run › Pipeline**, then click the module: the module inspector gives each parameter as built with its source (scenario field, parameter, engine default or Basilisk default) | `pipeline --format json` (the build journal); `pipeline.json` in every run folder |
-| Every figure of a run at once | **Reports › Exports › Calculation report...** (Markdown and HTML) | `run --out-dir DIR --explain` writes the report; `trace.json` in every run folder |
+| Every figure of a run at once | **Exports › All exports › Calculation report...** (Markdown and HTML) | `run --out-dir DIR --explain` writes the report; `trace.json` in every run folder |
 | Run warnings | Each warning with its rule, why, the value found, the limit and the fix | Printed with its rule |
 
 ### The timing (the team's)
