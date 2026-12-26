@@ -232,10 +232,6 @@ release.
   - phase 6: the import of a System Budget Studio project;
   - phase 7: a last System Budget Studio release, then its repository is
     archived.
-- **Flight software and SIL, SW-23.** In progress. The last later idea of
-  the December 2026 review: a trial of firmware in the Renode emulator.
-  SW-16, a flight software period of its own, is done (TR-R4-06 and
-  TR-R4-07).
 - **Earth albedo and infrared pressure on the orbit.** In progress.
   Basilisk computes the flux, but has no force model for it
   (`docs/reference/limitations.md`).
