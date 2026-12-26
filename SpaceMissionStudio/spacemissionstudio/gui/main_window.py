@@ -256,6 +256,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.tabifyDockWidget(self.side_dock, self.calculation_dock)
         self.calculation_panel.source_requested.connect(self.open_source)
         self.calculation_panel.model_page_requested.connect(self.open_model_page)
+        self.calculation_panel.override_requested.connect(self._override_value)  # its Override... (TR-R6-16)
         # The Problems panel, at the bottom (M2b): what does not validate or
         # looks implausible, as a table; Enter or a double-click goes to the field.
         self._error_count: int | None = None  # the errors last counted: None until the first count
@@ -623,6 +624,9 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.pipeline_view = PipelineView()
         self.pipeline_view.run_requested.connect(self.on_run)
         self.pipeline_view.model_page_requested.connect(self.open_model_page)  # its module inspector (TR-R2-16)
+        self.pipeline_view.override_requested.connect(self._override_value)  # its Override... (TR-R6-15)
+        self.pipeline_view.message_override_requested.connect(self._override_message)  # (TR-R6-17)
+        self.pipeline_view.module_override_requested.connect(self._override_module)
         # The run views' empty states lead to what fills them (FA-6): Run, the Mission Sequence, a template.
         for view in (self.results_widget, self.mission_view_widget, self.mission_view_widget.ground_map,
                      self.event_timeline_widget, self.compare_widget, self.mission_dashboard_widget,

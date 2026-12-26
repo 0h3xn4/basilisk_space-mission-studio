@@ -82,6 +82,7 @@ from .engine.run_folder import SCENARIO_AS_RUN  # noqa: F401
 from .logging_setup import configure_logging, get_log_file_path
 from .schema import ScenarioValidationError, load_scenario
 from .schema.command import runs_sequence, script_blocks
+from .schema import overrides as overrides_schema
 from .schema.migrations import RETIRED_STEP
 from .schema.scenario import PHASING_CONTROL_LAWS, ROE_CONTROL_LAWS
 # The command groups (audit CQ-08); the parser below names their commands,
@@ -143,6 +144,10 @@ def cmd_validate(args: argparse.Namespace) -> int:
     if blocks:
         print(f"NOTE: {len(blocks)} script_block(s) ({', '.join(path for path, _ in blocks)}) run unrestricted "
               "Python; 'run' and 'monte-carlo' need --allow-scripts to run them")
+    plugin_code = overrides_schema.consent_text(getattr(scenario, "overrides", None))
+    if plugin_code:  # decision OV-13
+        print(f"NOTE: the module override(s) {plugin_code} run an installed plugin's Python; 'run' and "
+              "'monte-carlo' need --allow-scripts to run them")
     for warning in warnings:
         print(f"{'ERROR' if any(warning is e for e in errors) else 'WARNING'}: {warning}")
         if getattr(args, "explain", False):  # the rule behind it (engine.findings)
@@ -159,6 +164,10 @@ def _run_argument_error(scenario, args: argparse.Namespace):
     if blocks and not args.allow_scripts:
         return (f"{len(blocks)} script_block(s) ({', '.join(path for path, _ in blocks)}) run unrestricted "
                 "Python from the scenario file. Read the code first, then pass --allow-scripts to run it.")
+    plugin_code = overrides_schema.consent_text(getattr(scenario, "overrides", None))
+    if plugin_code and not args.allow_scripts:  # decision OV-13
+        return (f"the module override(s) {plugin_code} run an installed plugin's Python in the simulation. "
+                "Check the plugin first, then pass --allow-scripts to run it.")
     return None
 
 

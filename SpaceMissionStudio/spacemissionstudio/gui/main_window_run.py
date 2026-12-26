@@ -328,6 +328,33 @@ class RunMixin:
         box.setDefaultButton(QMessageBox.StandardButton.No)
         return box.exec() == QMessageBox.StandardButton.Yes
 
+    def _confirm_module_overrides(self, scenario) -> bool:
+        """Ask before a run whose overrides put an installed plugin's
+        Python in place of a module (decision OV-13): it runs inside the
+        simulation at the scenario's request. Names each plugin with its
+        distribution and version; the default answer is No. True when
+        there is none."""
+        from ..schema import overrides as overrides_schema
+
+        found = overrides_schema.module_overrides(getattr(scenario, "overrides", None))
+        if not found:
+            return True
+        from .. import plugins
+
+        versions = {p.name: f"{p.distribution} {p.version}".strip() for p in plugins.loaded()}
+        listing = "\n".join(
+            f"{path}: {override.plugin} in place of {override.target} "
+            f"({versions.get(override.plugin.split(':', 1)[0], 'not loaded')}): {override.reason}"
+            for path, override in found)
+        box = QMessageBox(QMessageBox.Icon.Warning, "Run a plugin's code in the simulation?",
+                          f"This scenario puts {len(found)} module(s) of the simulation in a plugin's hands. "
+                          "The plugin's Python runs at each step, with your user's access to files and the "
+                          "network. Run it only if you trust the plugin (Show Details).",
+                          QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, self)
+        box.setDetailedText(listing)
+        box.setDefaultButton(QMessageBox.StandardButton.No)
+        return box.exec() == QMessageBox.StandardButton.Yes
+
     @property
     def run_mode(self) -> str:
         """``"single"``, ``"monte_carlo"``, ``"sil"`` or ``"sweep"``: what Run starts."""
@@ -484,6 +511,8 @@ class RunMixin:
             return
         blocks = [] if sil is not None else script_blocks(scenario.mission_sequence)  # SIL leaves the sequence out
         if blocks and not self._confirm_script_blocks(blocks):
+            return
+        if not self._confirm_module_overrides(scenario):
             return
 
         # engine.mission_engine.MissionEngine (used when scenario.
@@ -971,6 +1000,8 @@ class RunMixin:
         blocks = script_blocks(scenario.mission_sequence)
         if blocks and not self._confirm_script_blocks(blocks):
             return
+        if not self._confirm_module_overrides(scenario):
+            return
         # The folder on Run > Run (M5b), remembered for the scenario; asked for when it is empty.
         archive_dir_str = self.run_page.archive_dir() or QFileDialog.getExistingDirectory(
             self, "Monte Carlo archive directory")
@@ -1003,7 +1034,7 @@ class RunMixin:
                          scenario.monte_carlo.num_runs, archive_dir)
         self._mc_poll.start()
         self._mc_worker = MonteCarloWorker(scenario, scenario.monte_carlo, archive_dir,
-                                           allow_scripts=bool(blocks), overwrite=overwrite,
+                                           allow_scripts=bool(blocks) or _has_module_overrides(scenario), overwrite=overwrite,
                                            scenario_file=self._unchanged_file_record())
         self._mc_worker.finished_ok.connect(self._on_monte_carlo_finished)
         self._mc_worker.failed.connect(self._on_monte_carlo_failed)
@@ -1164,3 +1195,9 @@ class RunMixin:
         box.setDefaultButton(keep)
         box.exec()
         return box.clickedButton() is cancel_and_close
+
+
+def _has_module_overrides(scenario) -> bool:
+    """True when the scenario puts a plugin's code in place of a module;
+    the user consented before the batch starts (decision OV-13)."""
+    return any(override.kind == "module" for override in getattr(scenario, "overrides", None) or ())

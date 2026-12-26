@@ -104,6 +104,8 @@ from .formations import (LandmarkNavigationConfig, OpticalNavigationConfig, PHAS
 from .references import rename_in_value_marks  # noqa: F401 -- re-exported
 from .links import LINK_KINDS, LinkConfig, validate_links  # noqa: F401 -- re-exported (schema 12, decision XL-1)
 from .links import compact as compact_link
+from .overrides import OVERRIDE_KINDS, OverrideConfig, validate_overrides  # noqa: F401 -- re-exported (schema 32, OV-1)
+from .overrides import is_attribute_path
 from .tle_format import TLEError, check_lines
 from .command import Command, command_dict, report_before_propagate_errors, runs_sequence
 
@@ -408,7 +410,7 @@ DISPERSION_QUANTITIES = ("dry_mass_kg", "attitude_sigma_bn", "orbit_elements", "
                          "angular_rate_bn_b", "drag_coeff", "srp_coeff", "density_scale",
                          "burn_magnitude_error", "burn_direction_error", "thruster_force_error",
                          "thruster_misalignment", "wheel_coulomb_friction", "wheel_torque_bias",
-                         "propellant_mass_kg", "center_of_mass_b_m")
+                         "propellant_mass_kg", "center_of_mass_b_m", "attribute")
 DISPERSION_KINDS_BY_QUANTITY = {
     "dry_mass_kg": ("uniform", "normal"),
     "attitude_sigma_bn": ("uniform_euler_mrp",),
@@ -426,6 +428,7 @@ DISPERSION_KINDS_BY_QUANTITY = {
     "wheel_torque_bias": ("normal", "uniform"),
     "propellant_mass_kg": ("uniform", "normal"),
     "center_of_mass_b_m": ("normal", "uniform"),
+    "attribute": ("uniform", "normal"),
 }
 # Execution errors of a spacecraft's burns (schema 9, decision MC-42): the
 # Mission Sequence draws them for each executed burn (BURN_COMMAND_KINDS) of
@@ -455,6 +458,9 @@ PERCENT_ERROR_QUANTITIES = ("burn_magnitude_error", "thruster_force_error")
 # DispersionConfig.spacecraft is empty, and one draw per run scales the density that every spacecraft
 # with drag reads (engine.density_scale).
 ATMOSPHERE_DISPERSION_QUANTITIES = ("density_scale",)
+# A module attribute as Run › Pipeline names it (``DispersionConfig.target``; schema 33, decision MCA-1):
+# no spacecraft, the value written absolutely in Basilisk's unit.
+ATTRIBUTE_DISPERSION_QUANTITIES = ("attribute",)
 # The atmosphere models a density scale applies to (decision MC-37): it scales the density each model
 # gives, so it applies to every model a run with drag can use. A model not listed here is refused.
 DENSITY_SCALE_ATMOSPHERE_MODELS = ("nrlmsise00", "exponential", "tabular", "jacchia_roberts", "constant")
@@ -2894,11 +2900,26 @@ class DispersionConfig:
     # [-] or deg; elements left out are not dispersed
     element_spread: dict | None = None  # "orbit_elements": {element key: spread}
     angle_std_deg: float | None = None  # [deg] "inertia_kg_m2": 1-sigma rotation that mixes in off-diagonal terms
+    # "attribute": the module attribute, "<module tag>.<attribute>" as Run › Pipeline names it (schema 33,
+    # decision MCA-1); its bounds, mean and std_deviation are in Basilisk's unit of it. Written only when set.
+    target: str = ""
 
     def validate(self) -> None:
         _require(self.quantity in DISPERSION_QUANTITIES,
                   f"dispersion.quantity {self.quantity!r} must be one of {DISPERSION_QUANTITIES}")
-        if self.quantity in ATMOSPHERE_DISPERSION_QUANTITIES:
+        _require(self.quantity in ATTRIBUTE_DISPERSION_QUANTITIES or not self.target,
+                 f"dispersion on {self.spacecraft}.{self.quantity}: target is for an 'attribute' dispersion only, "
+                 f"got {self.target!r}")
+        if self.quantity in ATTRIBUTE_DISPERSION_QUANTITIES:
+            where = f"dispersion of {self.target or 'an attribute'}"
+            _require(is_attribute_path(self.target),
+                     f"{where}: target is <module tag>.<attribute>, as Run › Pipeline names it, got {self.target!r}")
+            _require("[" not in self.target,
+                     f"{where}: give an attribute that holds one number, not an element of a list: Basilisk sets "
+                     "the element in a copy of the list")
+            _require(self.spacecraft == "",
+                     f"{where}: leave spacecraft empty, got {self.spacecraft!r}: the target names the module")
+        elif self.quantity in ATMOSPHERE_DISPERSION_QUANTITIES:
             where = f"dispersion of the atmosphere's {self.quantity}"
             _require(self.spacecraft == "",
                      f"{where}: leave spacecraft empty, got {self.spacecraft!r}: the scale applies to the atmosphere "
@@ -3531,6 +3552,12 @@ class Scenario:
     # not written.
     firmware: firmware_schema.FirmwareConfig | None = None
 
+    # Values, messages and modules of the built simulation replaced on
+    # purpose, each with its reason (schema.overrides.OverrideConfig;
+    # schema 32, transparency R6-01, decision OV-1). The build applies them
+    # (engine.overrides). Written only when there is one.
+    overrides: list = field(default_factory=list)  # list[OverrideConfig]
+
     def _validate_small_body(self) -> None:
         """Checks for a run around a small body (``SMALL_BODY_CENTRAL_BODIES``)."""
         body = self.gravity.central_body
@@ -3888,8 +3915,7 @@ class Scenario:
         self.monte_carlo.validate()
         by_name = {sc.name: sc for sc in self.spacecraft}
         for dispersion in self.monte_carlo.dispersions:
-            if dispersion.quantity in ATMOSPHERE_DISPERSION_QUANTITIES:
-                self._validate_atmosphere_dispersion(dispersion)
+            if self._validate_dispersion_of_no_spacecraft(dispersion):
                 continue
             _require(dispersion.spacecraft in names,
                       f"monte_carlo dispersion.spacecraft {dispersion.spacecraft!r} is not one of "
@@ -3950,6 +3976,8 @@ class Scenario:
                        [body for body in self.gravity.third_body_perturbers if body != self.gravity.central_body],
                        SUPPORTED_CENTRAL_BODIES)  # each has a radius in constants (tests/test_links.py)
         _require_attitude_for_body_fixed_antennas(self.links, self.simulation_mode)
+        _require(isinstance(self.overrides, list), "overrides must be a list")
+        validate_overrides(self.overrides)
         # local import: schema.references only imports schema.scenario
         # under TYPE_CHECKING (never at runtime), so this has no real
         # import cycle to avoid -- kept local anyway, matching
@@ -3963,6 +3991,34 @@ class Scenario:
             _require(ref.name in known,
                       f"{ref.path}: {ref.resource_kind} {ref.name!r} is not one of this scenario's "
                       f"{_PLURAL[ref.resource_kind]} {sorted(known)}")
+
+    def _validate_dispersion_of_no_spacecraft(self, dispersion) -> bool:
+        """Check a dispersion of the atmosphere or of a module attribute;
+        False for a spacecraft's, which the caller checks."""
+        if dispersion.quantity in ATMOSPHERE_DISPERSION_QUANTITIES:
+            self._validate_atmosphere_dispersion(dispersion)
+        elif dispersion.quantity in ATTRIBUTE_DISPERSION_QUANTITIES:
+            self._validate_attribute_dispersion(dispersion)
+        else:
+            return False
+        return True
+
+    def _validate_attribute_dispersion(self, dispersion) -> None:
+        """A dispersion of a module attribute (schema 33, decision MCA-2):
+        at most one per target, and none of a target that an override sets
+        or of a module that a module override replaces, since the draw
+        would write over the override."""
+        where = f"monte_carlo dispersion of {dispersion.target}"
+        count = sum(d.quantity in ATTRIBUTE_DISPERSION_QUANTITIES and d.target == dispersion.target
+                    for d in self.monte_carlo.dispersions)
+        _require(count == 1, f"{where}: the scenario has {count} dispersions of it; give one",
+                 "schema.dispersion_attribute")
+        module = dispersion.target.split(".", 1)[0]
+        clash = next((f"overrides[{index}]" for index, override in enumerate(self.overrides)
+                      if override.target == dispersion.target or (override.kind == "module"
+                                                                  and override.target == module)), None)
+        _require(clash is None, f"{where}: {clash} already sets it; a draw would write over the override -- keep one",
+                 "schema.dispersion_attribute")
 
     def _validate_atmosphere_dispersion(self, dispersion) -> None:
         """A dispersion of the atmosphere (decision MC-37): the run must have
@@ -4070,11 +4126,12 @@ class Scenario:
             del data["monte_carlo"]["outcomes"]
         if data["monte_carlo"]["sampling"] == "random":  # the same (schema 9, decision MC-52)
             del data["monte_carlo"]["sampling"]
-        for key in ("value_marks", "presets", "imports", "links"):  # the same (links: schema 12, decision XL-1)
+        for key in ("value_marks", "presets", "imports", "links", "overrides"):  # the same (overrides: schema 32)
             if not data[key]:
                 del data[key]
         for record in data.get("links", []):  # a link's schema 25 fields: written only when set (XL-7, XL-8)
             compact_link(record)
+        _compact_overrides(data.get("overrides", []))
         for record in data.get("imports", []):  # an import record's details: written only when set
             if not record.get("details"):
                 record.pop("details", None)
@@ -4183,13 +4240,14 @@ class Scenario:
         presets = _records(PresetRecord, data.pop("presets", []), "presets")
         imports = _records(ImportRecord, data.pop("imports", []), "imports")
         links = _records(LinkConfig, data.pop("links", []), "links")
+        overrides = _records(OverrideConfig, data.pop("overrides", []), "overrides")
         _optional_sections_from_dict(data)
         data["firmware"] = firmware_schema.section_from_dict(data.get("firmware"), _record, _records, _fields_of)
 
         data.update(gravity=gravity, sim_settings=sim_settings, space_weather=space_weather,
                     ground_stations=ground_stations, spacecraft=spacecraft, monte_carlo=monte_carlo,
                     mission_sequence=mission_sequence, fsw_exports=fsw_exports, value_marks=value_marks,
-                    presets=presets, imports=imports, links=links)
+                    presets=presets, imports=imports, links=links, overrides=overrides)
         return _record(Scenario, data, "the scenario")
 
     def save(self, path: str | Path) -> None:
@@ -4308,6 +4366,15 @@ def _drop_unset_libration_fields(orbit: dict) -> None:
             orbit.pop(name, None)
 
 
+def _compact_overrides(records: list) -> None:
+    """Each override written with its own source only (schema 32,
+    decision OV-1): the empty ``value``, ``file`` and ``plugin`` left out."""
+    for record in records:
+        for key, empty in (("value", None), ("file", ""), ("plugin", "")):
+            if record[key] == empty:
+                del record[key]
+
+
 def _drop_unset_models(data: dict) -> None:
     """Leave out of a scenario dict the model settings that are not set,
     so a file without them saves, and hashes, as before: the environment
@@ -4322,6 +4389,9 @@ def _drop_unset_models(data: dict) -> None:
         del data["sim_settings"]["ephemeris"]
     if data["gravity"]["central_body_order"] is None:
         del data["gravity"]["central_body_order"]
+    for dispersion in data["monte_carlo"]["dispersions"]:  # an attribute dispersion's target only (schema 33)
+        if not dispersion["target"]:
+            del dispersion["target"]
     weather = data["space_weather"]
     if weather["atmosphere_model"] != "tabular":
         del weather["atmosphere_table"]

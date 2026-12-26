@@ -83,6 +83,12 @@ value, unit and source, from the record's build journal; and its messages
 with their payloads and connections. A run of the app keeps the journal
 (decision TR-99); a Monte Carlo case and a segmented run over 100 days
 keep none, so there the inspector says where the parameters are.
+**Override...** under the parameters replaces the picked value that an
+engine default or Basilisk gives with a value override in the scenario,
+with a reason (slice TR-R6-15, :mod:`.override_dialog`). **Drive from
+a file...** under the messages drives the picked output message from a
+CSV file, and **Replace with a plugin...** puts an installed plugin's
+function in place of the module (slice TR-R6-17).
 
 :func:`module_rows` gives the rows, :func:`lane_layout` the graph's
 layout, and :func:`module_facts`, :func:`parameter_rows` and
@@ -105,6 +111,7 @@ from PySide6.QtWidgets import (QApplication, QGraphicsItem, QGraphicsPathItem, Q
 from .. import output_provenance
 from ..engine import build_journal, pipeline_export
 from . import theme
+from . import override_dialog
 from .data_table import DataTable, LazyRows, Row
 from .theme import INSPECTOR_WIDTH, RADIUS, SPACE, set_role
 from .value_sheet import ValueSheet
@@ -150,15 +157,28 @@ _SORT_KEYS = {  # the value a header click sorts a column by: numbers by value, 
     RATE: lambda m: -1.0 if m["rate_hz"] is None else float(m["rate_hz"]), PRIORITY: itemgetter("priority")}
 
 
+OVERRIDE_NOTE = "overridden"  # under the tag of a module with an override (slice TR-R6-18, decision OV-26)
+_KIND_TEXT = {"value": "value", "message": "message from a file", "module": "plugin's function"}
+
+
+def override_lines(marks: list[dict]) -> list[str]:
+    """One line per override of a module (the record's ``overrides``):
+    what it replaces, with what, and why."""
+    return [f"Overridden: {mark['target']} by {_KIND_TEXT.get(mark['kind'], mark['kind'])} {mark['by']} "
+            f"({mark['reason']})" for mark in marks]
+
+
 class _ModuleRows(LazyRows):
     """The table's rows, made when the view shows them, so a record of a
     thousand spacecraft fills the table at once (slice TR-R2-15); sorted
-    by each column's values."""
+    by each column's values. A module with an override has
+    :data:`OVERRIDE_NOTE` under its tag and says what in its tooltip."""
 
-    def __init__(self, modules: list[dict]) -> None:
+    def __init__(self, modules: list[dict], record: dict | None = None) -> None:
         super().__init__(len(modules))
         self.modules = modules
         self.order = list(range(len(modules)))
+        self.record = record or {}
 
     def module(self, index: int) -> dict:
         """The module of row ``index`` in the order shown."""
@@ -167,7 +187,11 @@ class _ModuleRows(LazyRows):
     def make(self, index: int) -> Row:
         module = self.module(index)
         # The class's Python module on hover (the record's class_module), when it is known.
-        return Row(_cells(module), tooltips={CLASS: module["class_module"]} if module.get("class_module") else {})
+        tooltips = {CLASS: module["class_module"]} if module.get("class_module") else {}
+        marks = pipeline_export.overrides_of(self.record, module["tag"]) if self.record.get("overrides") else []
+        if marks:
+            tooltips[TAG] = "\n".join(override_lines(marks))
+        return Row(_cells(module), tooltips=tooltips, notes={TAG: OVERRIDE_NOTE} if marks else {})
 
     def sort(self, column: int, descending: bool) -> None:
         key = _SORT_KEYS.get(column)
@@ -395,10 +419,11 @@ def _module_tooltip(module: dict) -> str:
 
 class ModuleItem(QGraphicsPathItem):
     """A module of the lane graph: a raised box with its tag (monospace)
-    and its class, ``FSW`` after the class for flight software. It can be
-    selected; it shows the hover background under the pointer."""
+    and its class, ``FSW`` after the class for flight software and
+    ``Override`` for a module with an override (``marks``, decision OV-26).
+    It can be selected; it shows the hover background under the pointer."""
 
-    def __init__(self, box: Box, module: dict) -> None:
+    def __init__(self, box: Box, module: dict, marks: list[dict] | None = None) -> None:
         super().__init__()
         self.key = box.key
         self.module = module
@@ -409,7 +434,8 @@ class ModuleItem(QGraphicsPathItem):
         self.setPos(x, y)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable)
         self.setAcceptHoverEvents(True)
-        self.setToolTip(_module_tooltip(module))
+        self.marks = list(marks or ())
+        self.setToolTip("\n".join([_module_tooltip(module), *override_lines(self.marks)]))
         self.hovered = False
         inner = w - 2 * TEXT_PAD
         self.tag_text = QGraphicsSimpleTextItem(self)
@@ -418,8 +444,8 @@ class ModuleItem(QGraphicsPathItem):
         self.class_text = QGraphicsSimpleTextItem(self)
         self.class_text.setFont(theme.ui_font("caption"))
         kind = module["class"] or "-"
-        self.class_text.setText(_elided(f"{kind} · FSW" if module.get("flight_software") else kind,
-                                        self.class_text.font(), inner))
+        kind = f"{kind} · FSW" if module.get("flight_software") else kind
+        self.class_text.setText(_elided(f"{kind} · Override" if self.marks else kind, self.class_text.font(), inner))
         line = h / 2
         for number, text in enumerate((self.tag_text, self.class_text)):
             text.setPos(TEXT_PAD, number * line + (line - text.boundingRect().height()) / 2)
@@ -544,7 +570,8 @@ class LaneGraph(QGraphicsView):
             scene.addItem(band)
             self.lane_items.append((band, title, detail))
         for key, box in data.boxes.items():
-            item = ModuleItem(box, data.modules[key])
+            item = ModuleItem(box, data.modules[key], pipeline_export.overrides_of(self.record,
+                                                                                 data.modules[key]["tag"]))
             scene.addItem(item)
             self.modules[key] = item
         for link in data.links:
@@ -632,7 +659,8 @@ PARAMETER_HEADERS = ("Attribute", "Value", "Unit", "Source", "From")
 MESSAGE_HEADERS = ("Direction", "Message", "Payload", "Connected")
 SOURCE_TEXT = {  # a journal entry's source kind, as the inspector says it
     build_journal.FIELD: "Scenario field", build_journal.PARAMETER: "Parameter",
-    build_journal.ENGINE_DEFAULT: "Engine default", build_journal.BASILISK_DEFAULT: "Basilisk default"}
+    build_journal.ENGINE_DEFAULT: "Engine default", build_journal.BASILISK_DEFAULT: "Basilisk default",
+    build_journal.OVERRIDE: "Override"}
 NO_JOURNAL = ("This run kept no build journal, so the parameters as built are not known here. "
               "The command spacemissionstudio pipeline --format json lists them.")
 NO_ENTRIES = "The build journal has no parameter of this module."
@@ -682,17 +710,24 @@ def module_facts(module: dict) -> list[tuple[str, str, str]]:
             ("Flight software", "yes" if module["flight_software"] else "no", "")]
 
 
-def parameter_rows(record: dict, module: dict) -> list[tuple[str, ...]] | None:
-    """The module's parameters as built (:data:`PARAMETER_HEADERS`): each
-    entry of the record's build journal for the module's tag, in the
-    order the build recorded them. None when the record has no journal (a
-    Monte Carlo case or a segmented run: their builds keep none)."""
+def parameter_entries(record: dict, module: dict) -> list[dict] | None:
+    """The build journal's entries of the module's tag, in the order the
+    build recorded them; None when the record has no journal (a Monte
+    Carlo case or a segmented run: their builds keep none)."""
     journal = record.get("journal")
     if journal is None:
         return None
+    return [entry for entry in journal if entry["module"] == module["tag"]]
+
+
+def parameter_rows(record: dict, module: dict) -> list[tuple[str, ...]] | None:
+    """The module's parameters as built (:data:`PARAMETER_HEADERS`): each
+    of :func:`parameter_entries`, or None when the record has no journal."""
+    entries = parameter_entries(record, module)
+    if entries is None:
+        return None
     return [(entry["attribute"], value_text(entry["value"]), entry["unit"] or "",
-             SOURCE_TEXT.get(entry["source"], entry["source"]), entry["detail"] or "")
-            for entry in journal if entry["module"] == module["tag"]]
+             SOURCE_TEXT.get(entry["source"], entry["source"]), entry["detail"] or "") for entry in entries]
 
 
 def _joined(ends: list[str]) -> str:
@@ -700,6 +735,24 @@ def _joined(ends: list[str]) -> str:
         return "-"
     more = len(ends) - CONNECTED_SHOWN
     return ", ".join(ends[:CONNECTED_SHOWN]) + (f" and {more} more" if more > 0 else "")
+
+
+def message_entries(record: dict, module: dict) -> list[dict]:
+    """The module's messages as :func:`message_rows` lists them, each a
+    dict: ``direction`` ("In" or "Out"), ``message``, ``payload`` ("-"
+    when not known) and ``readers`` (for an output: the
+    ``<module>.<message>`` inputs connected to it)."""
+    key = module["key"]
+    readers: dict[str, list[str]] = {}
+    for connection in record.get("connections", ()):
+        (source, out_message), (target, in_message) = connection["source"], connection["target"]
+        if source == key:
+            readers.setdefault(out_message, []).append(f"{target}.{in_message}")
+    payloads = module.get("payloads", {})
+    return ([{"direction": "In", "message": message, "payload": payloads.get(message, "-"), "readers": []}
+             for message in module["inputs"]]
+            + [{"direction": "Out", "message": message, "payload": payloads.get(message, "-"),
+                "readers": readers.get(message, [])} for message in module["outputs"]])
 
 
 def message_rows(record: dict, module: dict) -> list[tuple[str, ...]]:
@@ -747,10 +800,21 @@ class ModuleInspector(QWidget):
     its parameters as built with the source of each (from the build
     journal) and its messages with their connections.
     ``model_page_requested(str)``: Open model page, with
-    ``"docs/models/<page>.md#<anchor>"``; ``closed``: Close."""
+    ``"docs/models/<page>.md#<anchor>"``; ``closed``: Close;
+    ``override_requested(dict)``: **Override...** on the picked parameter,
+    with its journal entry (slice TR-R6-15: offered where
+    :func:`override_dialog.offer` allows it);
+    ``message_override_requested(dict)``: **Drive from a file...** on the
+    picked output message (``tag``, ``message``, ``payload``,
+    ``readers``); ``module_override_requested(dict)``: **Replace with a
+    plugin...**, with the module and the outputs other modules read
+    (``read_outputs``; slice TR-R6-17)."""
 
     model_page_requested = Signal(str)
     closed = Signal()
+    override_requested = Signal(dict)
+    message_override_requested = Signal(dict)
+    module_override_requested = Signal(dict)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -780,15 +844,46 @@ class ModuleInspector(QWidget):
         column.addWidget(self.model_page_button, 0, Qt.AlignmentFlag.AlignLeft)
         self.facts = ValueSheet("Module", wrap=True)
         column.addWidget(self.facts)
+        self.overrides_sheet = ValueSheet("Overrides", wrap=True)  # what the scenario replaces here (OV-26)
+        self.overrides_sheet.setVisible(False)
+        column.addWidget(self.overrides_sheet)
         self.parameters_title = set_role(QLabel("Parameters as built"), role="heading")
         column.addWidget(self.parameters_title)
         self.parameters = DataTable(NO_JOURNAL)
         self.parameters.empty_label.setWordWrap(True)
+        self.parameters.set_single_pick()
+        self.parameters.row_chosen.connect(self._offer_override)
         column.addWidget(self.parameters, 2)
+        self._entries: list[dict] = []  # the journal entries of the parameter rows, in their order
+        self.override_button = set_role(QPushButton("Override..."), variant="ghost")
+        self.override_button.setToolTip("Replace the picked value in the scenario, with a reason: every run then "
+                                        "sets it after the build")
+        self.override_button.clicked.connect(self._request_override)
+        set_off_reason(self.override_button, False, override_dialog.PICK_FIRST)
+        column.addWidget(self.override_button, 0, Qt.AlignmentFlag.AlignLeft)
         self.messages_title = set_role(QLabel("Messages"), role="heading")
         column.addWidget(self.messages_title)
         self.messages = DataTable("This module has no messages.")
+        self.messages.set_single_pick()
+        self.messages.row_chosen.connect(self._offer_message_override)
         column.addWidget(self.messages, 1)
+        self._messages: list[dict] = []  # message_entries of the message rows, in their order
+        replace = QHBoxLayout()
+        replace.setSpacing(SPACE["sm"])
+        self.message_override_button = set_role(QPushButton("Drive from a file..."), variant="ghost")
+        self.message_override_button.setToolTip("Replace the picked output message with the rows of a CSV file, "
+                                                "with a reason")
+        self.message_override_button.clicked.connect(self._request_message_override)
+        set_off_reason(self.message_override_button, False, override_dialog.PICK_MESSAGE)
+        replace.addWidget(self.message_override_button)
+        self.module_override_button = set_role(QPushButton("Replace with a plugin..."), variant="ghost")
+        self.module_override_button.setToolTip("Put an installed plugin's function in place of this module, with "
+                                               "a reason")
+        self.module_override_button.clicked.connect(self._request_module_override)
+        replace.addWidget(self.module_override_button)
+        replace.addStretch(1)
+        column.addLayout(replace)
+        self._record: dict = {}
 
     def show_module(self, record: dict, module: dict) -> None:
         """Show ``module`` of the ``pipeline.json`` record ``record``."""
@@ -797,19 +892,74 @@ class ModuleInspector(QWidget):
         self.class_label.setText(f"{module['class'] or 'Unknown class'} · {pipeline_export.owner_text(module)}")
         set_off_reason(self.model_page_button, model_page_of(module) is not None, NO_MODEL_PAGE)
         self.facts.update_values(module_facts(module))  # the same nine rows: only their values change
+        marks = pipeline_export.overrides_of(record, module["tag"])
+        self.overrides_sheet.set_rows([(mark["target"], mark["by"], "") for mark in marks],
+                                      sources=[f"{_KIND_TEXT.get(mark['kind'], mark['kind'])}: {mark['reason']}"
+                                               for mark in marks])
+        self.overrides_sheet.setVisible(bool(marks))
         parameters = parameter_rows(record, module)
+        self._entries = parameter_entries(record, module) or []
+        set_off_reason(self.override_button, False, override_dialog.PICK_FIRST)
         if parameters:
             self.parameters.set_table(PARAMETER_HEADERS, [Row(cells, tooltips={1: cells[1], 4: cells[4]})
                                                          for cells in parameters], stretch=4, code=(0,))
         else:
             self.parameters.clear()
             self.parameters.set_empty_text(NO_JOURNAL if parameters is None else NO_ENTRIES)
+        self._record = record
+        self._messages = message_entries(record, module)
+        set_off_reason(self.message_override_button, False, override_dialog.PICK_MESSAGE)
+        from .. import plugins  # the loaded plugins' functions (loaded once; slice TR-R6-17)
+
+        set_off_reason(self.module_override_button, bool(plugins.available_module_overrides()),
+                       override_dialog.NO_PLUGIN_OVERRIDES)
         messages = message_rows(record, module)
         if messages:
-            self.messages.set_table(MESSAGE_HEADERS, [Row(cells, tooltips={3: cells[3]}) for cells in messages],
-                                    stretch=3, code=(1, 2))
+            files = {mark["target"].split(".", 1)[1]: mark["by"] for mark in marks if mark["kind"] == "message"}
+            self.messages.set_table(MESSAGE_HEADERS, [
+                Row(cells, tooltips={3: cells[3]},
+                    notes={3: f"overridden by {files[cells[1]]}"} if cells[0] == "Out" and cells[1] in files else {})
+                for cells in messages], stretch=3, code=(1, 2))
         else:
             self.messages.clear()
+
+    def _offer_override(self, row: int) -> None:
+        """Override... is on for the picked row when its value can be
+        overridden; off, its tooltip says why."""
+        reason = override_dialog.offer(self._entries[row]) if 0 <= row < len(self._entries) else \
+            override_dialog.PICK_FIRST
+        set_off_reason(self.override_button, not reason, reason)
+
+    def picked_entry(self) -> dict | None:
+        """The journal entry of the picked parameter row, or None."""
+        row = self.parameters.chosen_row()
+        return self._entries[row] if row is not None and 0 <= row < len(self._entries) else None
+
+    def _request_override(self) -> None:
+        entry = self.picked_entry()
+        if entry is not None and not override_dialog.offer(entry):
+            self.override_requested.emit(dict(entry))
+
+    def _offer_message_override(self, row: int) -> None:
+        reason = override_dialog.message_offer(self._messages[row]) if 0 <= row < len(self._messages) else \
+            override_dialog.PICK_MESSAGE
+        set_off_reason(self.message_override_button, not reason, reason)
+
+    def picked_message(self) -> dict | None:
+        """The picked message row (:func:`message_entries`), or None."""
+        row = self.messages.chosen_row()
+        return self._messages[row] if row is not None and 0 <= row < len(self._messages) else None
+
+    def _request_message_override(self) -> None:
+        picked = self.picked_message()
+        if self.module is not None and picked is not None and not override_dialog.message_offer(picked):
+            self.message_override_requested.emit(dict(picked, tag=self.module["tag"]))
+
+    def _request_module_override(self) -> None:
+        if self.module is not None:
+            read = {entry["message"] for entry in message_entries(self._record, self.module)
+                    if entry["direction"] == "Out" and entry["readers"]}
+            self.module_override_requested.emit(dict(self.module, read_outputs=sorted(read)))
 
     def _open_model_page(self) -> None:
         page = model_page_of(self.module) if self.module is not None else None
@@ -828,7 +978,11 @@ class PipelineView(QWidget):
     "All spacecraft" up to :data:`ALL_LIMIT` modules, else one spacecraft
     at a time with the shared modules. A module chosen in the table or the
     graph shows in :attr:`inspector` beside them (slice TR-R2-16);
-    ``model_page_requested(str)``: its Open model page.
+    ``model_page_requested(str)``: its Open model page;
+    ``override_requested(dict)``: its Override... (slice TR-R6-15), with
+    the journal entry; ``message_override_requested(dict)`` and
+    ``module_override_requested(dict)``: its Drive from a file... and
+    Replace with a plugin... (slice TR-R6-17).
 
     Before a run (slice TR-R2-17, decision TR-106): while the page shows
     and :meth:`hold` is off (no run going), a scenario (:meth:`set_scenario`)
@@ -839,6 +993,9 @@ class PipelineView(QWidget):
 
     run_requested = Signal()
     model_page_requested = Signal(str)
+    override_requested = Signal(dict)
+    message_override_requested = Signal(dict)
+    module_override_requested = Signal(dict)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -912,6 +1069,9 @@ class PipelineView(QWidget):
         self.splitter.addWidget(views)
         self.inspector = ModuleInspector()
         self.inspector.model_page_requested.connect(self.model_page_requested)
+        self.inspector.override_requested.connect(self.override_requested)  # Override... (TR-R6-15)
+        self.inspector.message_override_requested.connect(self.message_override_requested)  # (TR-R6-17)
+        self.inspector.module_override_requested.connect(self.module_override_requested)
         self.inspector.closed.connect(self.close_inspector)
         self.inspector_area = ScrollBody(self.inspector)
         self.inspector_area.setMinimumWidth(INSPECTOR_WIDTH)
@@ -1179,7 +1339,7 @@ class PipelineView(QWidget):
         if not 0 <= column < len(HEADERS):
             column, order = ORDER, Qt.SortOrder.AscendingOrder
         # Sorted before the table gets them: one model reset and one repaint, not two (design rule 6).
-        rows = _ModuleRows(modules)
+        rows = _ModuleRows(modules, self.record)
         rows.sort(column, order == Qt.SortOrder.DescendingOrder)
         self.table.set_table(HEADERS, rows, numeric=_NUMERIC, stretch=TAG, code=_CODE)
         if (header.sortIndicatorSection(), header.sortIndicatorOrder()) != (column, order):

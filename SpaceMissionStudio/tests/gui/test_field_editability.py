@@ -48,7 +48,7 @@ import pytest
 
 from spacemissionstudio.schema.solve import SolveConfig, SolveGoalConfig, SolveVariableConfig
 from spacemissionstudio.schema import firmware as firmware_schema
-from spacemissionstudio.schema.scenario import SpaceWeatherConfig
+from spacemissionstudio.schema.scenario import DispersionConfig, SpaceWeatherConfig
 from spacemissionstudio.schema.thermal import ThermalGenerationConfig, ThermalGenerationPartConfig
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -441,6 +441,15 @@ def _second_spacecraft(scenario) -> None:
     scenario.spacecraft.append(extra)
 
 
+def _attribute_dispersion_first(scenario) -> None:
+    """A dispersion of a module attribute, first, as the page shows the first
+    row's form, so its target can be set (decision MCA-1)."""
+    from spacemissionstudio.schema.scenario import DispersionConfig
+
+    scenario.monte_carlo.dispersions.insert(0, DispersionConfig("", "attribute", "uniform", bounds=[0.05, 0.09],
+                                                                target="sat-1_mrpFeedback.K"))
+
+
 def _second_station_and_a_gain_table(scenario) -> None:
     """A second ground station to point at, and an antenna given by its gain table."""
     station = copy.deepcopy(scenario.ground_stations[0])
@@ -616,7 +625,10 @@ PAGES: dict[str, tuple] = {
     "sweep": ("editor", "01", ("sweep",), _a_sweep,
          ("Scenario.sweep", "SweepConfig", "SweepVariableConfig")),
     "monte_carlo": ("editor", "37", ("monte_carlo",), _second_spacecraft,
-         ("MonteCarloConfig", "DispersionConfig", "MonteCarloRequirementConfig", "MonteCarloOutcomeConfig")),
+         ("MonteCarloConfig", *(f"DispersionConfig.{f.name}" for f in dataclasses.fields(DispersionConfig)
+                                if f.name != "target"), "MonteCarloRequirementConfig", "MonteCarloOutcomeConfig")),
+    "monte_carlo_attribute": ("editor", "37", ("monte_carlo",), _attribute_dispersion_first,
+         ("DispersionConfig.target",)),
     "operations": ("editor", "35", ("operations",), _locks_and_what_ifs,
          ("Scenario.operations", "HorizonConfig", "GeometryConfig", "OperationsConfig.targets",
           "OperationsConfig.activity_types", "OperationsConfig.requests", "OperationsConfig.stations",
@@ -778,6 +790,12 @@ NOT_IN_A_FORM: dict[tuple, str] = {
     ("Scenario", "configuration"): "not in the file: read from the configuration file config_file names",
     ("Scenario", "config_file"): "Scenario › Assumptions picks the file in a file dialog "
                                  "(tests/gui/test_assumptions_page.py::test_the_editor_takes_the_pages_file_and_its_values)",
+    **{(record, f): ("Run › Pipeline's module inspector writes each kind of override (decisions OV-18, OV-22, "
+                     "OV-23; tests/gui/test_pipeline_view.py::test_override_puts_the_value_in_the_scenario_and_undo_"
+                     "takes_it_back and ::test_message_and_module_overrides_go_into_the_scenario); the build, "
+                     "Explain and the provenance show each override (tests/test_overrides.py)")
+       for record, f in [("Scenario", "overrides")] + [("OverrideConfig", f) for f in (
+           "kind", "target", "reason", "value", "file", "plugin")]},
     **{("Scenario", f): f"{_RECORD}: Software › Projects › Export... (tests/gui/test_fsw_workbench_widget.py::"
                         "test_export_from_the_tab_records_it)" for f in ("fsw_exports",)},
     **{("FswExportRecord", f): f"{_RECORD}: Export... writes it (tests/gui/test_fsw_workbench_widget.py::"

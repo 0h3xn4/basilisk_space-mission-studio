@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 251 |
+| OK | 252 |
 | Fixed | 19 |
 | Backlog | 1 |
 | CLI only | 0 |
-| All | 271 |
+| All | 272 |
 
 The audit fixed these items:
 
@@ -115,6 +115,7 @@ targets from a CSV or GeoJSON file.
 | Environment (gravity, space weather, atmosphere) | **Scenario › Environment** | [§12](../../USER_MANUAL.md#environment) | `tests/gui/test_propagation_setup_dialog.py` | OK |
 | Task rates, gravity order, your own atmosphere table, constant density, ephemeris | **Scenario › Environment** | [§12](../../USER_MANUAL.md#environment) | `tests/gui/test_dynamics_fields.py` | OK |
 | A selectable model where it is used: shadowing bodies, atmospheric gases, margin policy | **Scenario › Environment**; **Comms › Link budget**; the propellant budget | [§12](../../USER_MANUAL.md#environment) | `tests/gui/test_model_choice.py` | OK |
+| Overrides: a value, a message from a file or a plugin's module in place of what the build makes, with a reason | **Run › Pipeline** › module › **Override...** (a value), **Drive from a file...** (a message) and **Replace with a plugin...** (a module); the Trace panel's **Override...**; **Scenario › JSON** (the `overrides` list); Run asks before a plugin's module runs | [Overrides](../user-manual/overrides.md) | `tests/test_overrides.py`, `tests/gui/test_override_consent.py`, `tests/gui/test_pipeline_view.py`, `tests/gui/test_calculation_panel.py` | OK |
 | The space-weather file the run reads, before the run | Tools › Space-weather file of the run (`tools.space_weather_file`); **Scenario › Environment** (under the space-weather fields) | [§12](../../USER_MANUAL.md#environment) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
 | Mission sequence | **Scenario › Mission sequence** | [Mission sequence](../user-manual/mission-sequence.md) | `tests/gui/test_mission_sequence_editor.py` | OK |
 | Ground stations | **Scenario › Ground stations** | [§12](../../USER_MANUAL.md#ground-stations) | `tests/gui/test_ground_station_editor.py` | OK |
@@ -292,7 +293,7 @@ targets from a CSV or GeoJSON file.
 
 | Feature | GUI path | Manual | Test | Status |
 |---|---|---|---|---|
-| Dispersions, runs, processes, seed, requirements | **Scenario › Monte Carlo** | [§11](../../USER_MANUAL.md#run-a-batch) | `tests/gui/test_monte_carlo_editor.py` | OK |
+| Dispersions (also of any module attribute, with the Basilisk paths each one writes), runs, processes, seed, requirements | **Scenario › Monte Carlo** | [§11](../../USER_MANUAL.md#run-a-batch) | `tests/gui/test_monte_carlo_editor.py` | OK |
 | Run the batch | Run › Run Mode › Monte Carlo, then Run | [§11](../../USER_MANUAL.md#run-a-batch) | `tests/gui/test_run_page.py` | OK |
 | Open a saved batch | Run › Open Monte Carlo results... (`run.open_monte_carlo`) | [§11](../../USER_MANUAL.md#open-earlier-results) | `tests/gui/test_monte_carlo_results_widget.py::test_a_saved_batch_shows_tiles_plots_and_a_sortable_run_table` | OK |
 | Run one case again | Run › Run this case (`run.monte_carlo_case`, `Ctrl+Shift+R`) | [§11](../../USER_MANUAL.md#run-one-case-again) | `tests/gui/test_monte_carlo_results_widget.py::test_the_main_window_runs_a_case_again_or_says_why_not` | OK |

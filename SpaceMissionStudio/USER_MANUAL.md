@@ -1826,8 +1826,15 @@ a graph ([The pipeline of a run](#the-pipeline-of-a-run)).
   one spacecraft at a time; the table lists every module.
 - **The module inspector:** click a module. It shows the facts of the
   module, its messages and **Open model page**. **Parameters as built**
-  lists each setting with its value, unit and source: a scenario field,
-  a parameter, an engine default or a Basilisk default.
+  lists each setting with its value, unit and source. The source is a
+  scenario field, a parameter, an engine default, a Basilisk default or
+  an override.
+- **Overrides:** the inspector's **Override...**, **Drive from a
+  file...** and **Replace with a plugin...** replace a value, a message
+  or the module, with a reason. Each override is marked in the table,
+  the graph and the inspector. The how-to
+  [Override a value, a message or a module](docs/user-manual/overrides.md)
+  gives each step.
 
 A Monte Carlo case and a run over 100 days keep no build journal, so
 their modules have no parameters as built. The how-to
@@ -2671,7 +2678,7 @@ the same summary.
 ### What can vary
 
 What can vary, for each spacecraft alone (the density scale is for the
-full atmosphere):
+full atmosphere, and an attribute is a module's):
 
 | Quantity | Varies | Kinds |
 |---|---|---|
@@ -2690,6 +2697,7 @@ full atmosphere):
 | `wheel_torque_bias` | a constant torque [N·m] added to each reaction wheel's commanded torque: each wheel draws its own, once per run | normal, uniform |
 | `propellant_mass_kg` | the propellant in the spacecraft's fuel tank at the start [kg], from 0 to the tank's capacity | uniform, normal |
 | `center_of_mass_b_m` | the hub's centre of mass, each axis [m], on top of the configured one | normal, uniform |
+| `attribute` | one attribute of a module of the built simulation, as Run › Pipeline names it (`sat-1_mrpFeedback.K`), in Basilisk's unit, in place of the value as built | uniform, normal |
 
 The rules:
 
@@ -2733,6 +2741,15 @@ The rules:
   numbers in the order of the run: "sat-1 burn 1 magnitude error [%]",
   "sat-1 burn 1 direction error [deg]". A run that fails before a burn
   has no value for it.
+- An attribute names no spacecraft: its **Attribute** field holds the
+  target. The attribute must hold one number with a fraction, not an
+  element of a list. A scenario draws each attribute once at most, and
+  never one that an override sets. The Runs table names the draw by its
+  target
+  ([Override a value, a message or a module](docs/user-manual/overrides.md)).
+- The form's **Writes** row lists the Basilisk paths that the dispersion
+  sets in each run, as each run's `runN.json` names them. When the batch
+  cannot draw the dispersion, the row gives the reason.
 
 ### Parameter sweeps
 

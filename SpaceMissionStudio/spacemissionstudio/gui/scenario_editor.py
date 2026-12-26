@@ -415,6 +415,7 @@ class ScenarioEditorWidget(QWidget):
         self._value_marks: list = []
         self._presets: list = []  # PresetRecord list: spacecraft made from a preset (Phase 5b)
         self._imports: list = []  # ImportRecord list: values read from a file (Phase 8c)
+        self._overrides: list = []  # OverrideConfig list, kept as loaded (schema 32, decision OV-16)
         # The project configuration file the scenario names: the Assumptions
         # page sets it (and the JSON view); read again at each to_scenario().
         self._config_file: str | None = None
@@ -609,8 +610,21 @@ class ScenarioEditorWidget(QWidget):
         self.monte_carlo_group = MonteCarloGroupWidget()
         self.monte_carlo_group.changed.connect(self.changed)
         self.monte_carlo_group.set_series_names_provider(self._expected_series_names)
+        self.monte_carlo_group.set_paths_source(self._dispersion_paths)
         self._refresh_monte_carlo_spacecraft_names()
         return self.monte_carlo_group
+
+    def _dispersion_paths(self, dispersion) -> tuple[list, str]:
+        """The Basilisk paths ``dispersion`` writes in each run, with what
+        each accessor gives, or the reason the batch cannot draw it
+        (TR-R6-20, decision MCP-1)."""
+        from ..engine.monte_carlo import path_object, written_paths
+
+        try:
+            paths = written_paths(dispersion, self.draft_scenario())
+        except Exception as exc:  # noqa: BLE001 -- shown as the reason; the run refuses it the same way
+            return [], str(exc)
+        return [(path, path_object(path, dispersion)) for path in paths], ""
 
     def _build_sweep_group(self) -> SweepGroupWidget:
         self.sweep_group = SweepGroupWidget()
@@ -948,6 +962,10 @@ class ScenarioEditorWidget(QWidget):
             renamed = copy.deepcopy(self.link_list.to_list())
             if links_schema.rename(renamed, node.config.name, config.name):
                 self.link_list.from_list(renamed)
+            from ..schema import overrides as overrides_schema  # an override's module follows (schema 32)
+
+            overrides_schema.rename(self._overrides, "spacecraft" if kind == "spacecraft" else "ground_station",
+                                    node.config.name, config.name, [sc.name for sc in self.spacecraft_list.to_list()])
         node.config = config
         self._applying = True
         try:
@@ -1333,6 +1351,7 @@ class ScenarioEditorWidget(QWidget):
         names = {sc.name for sc in scenario.spacecraft}
         scenario.presets = [copy.copy(record) for record in self._presets if record.spacecraft in names]
         scenario.imports = [copy.copy(record) for record in self._imports if record.spacecraft in names]
+        scenario.overrides = [copy.deepcopy(override) for override in self._overrides]
         return scenario
 
     @property
@@ -1374,6 +1393,34 @@ class ScenarioEditorWidget(QWidget):
     def operations(self):
         """The operations section as edited (a copy; None when the scenario has none)."""
         return copy.deepcopy(self._operations)
+
+    def overrides(self) -> list:
+        """The scenario's overrides as edited (copies; schema 32)."""
+        return [copy.deepcopy(override) for override in self._overrides]
+
+    def set_override(self, override) -> None:
+        """Puts ``override`` in the scenario's overrides, in place of the
+        one with the same target, else at the end (Run › Pipeline's
+        Override..., slice TR-R6-15)."""
+        self.flush_forms()
+        kept = next((index for index, old in enumerate(self._overrides) if old.target == override.target), None)
+        if kept is None:
+            self._overrides.append(copy.deepcopy(override))
+        else:
+            self._overrides[kept] = copy.deepcopy(override)
+        self.changed.emit()
+        self.revalidate()
+
+    def remove_override(self, target: str) -> bool:
+        """Removes the override of ``target``; True when there was one."""
+        self.flush_forms()
+        count = len(self._overrides)
+        self._overrides = [override for override in self._overrides if override.target != target]
+        if len(self._overrides) == count:
+            return False
+        self.changed.emit()
+        self.revalidate()
+        return True
 
     def has_operations(self) -> bool:
         return self._operations is not None
@@ -1531,6 +1578,7 @@ class ScenarioEditorWidget(QWidget):
         self._value_marks = [copy.copy(mark) for mark in scenario.value_marks]
         self._presets = [copy.copy(record) for record in scenario.presets]
         self._imports = [copy.copy(record) for record in scenario.imports]
+        self._overrides = [copy.deepcopy(override) for override in getattr(scenario, "overrides", [])]
         self._config_file = scenario.config_file
         self._scenario_id = scenario.scenario_id
         self.assumptions_page.set_config_file(scenario.config_file)

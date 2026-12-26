@@ -174,6 +174,11 @@ class RunProvenance:
     # Empty when every model is its default, and in a record from before.
     models: dict[str, object] = field(default_factory=dict)
     plugins: list = field(default_factory=list)  # the plugins loaded (spacemissionstudio.plugins), when any
+    # The scenario's overrides as the build applied them (engine.overrides,
+    # schema 32, decision OV-8): kind, target, reason and, by kind, the
+    # value before and after, or the file with its SHA-256 and the readers
+    # subscribed again. Empty without overrides, and in a record from before.
+    overrides: list = field(default_factory=list)
     # A Monte Carlo case run again (engine.monte_carlo.replay_case, plan A3): the batch folder
     # (archive_dir), the case number, the batch's scenario_sha256 and the case's rng_seeds from its
     # run<N>.json. Empty for every other run, and in a record from before.
@@ -189,7 +194,7 @@ class RunProvenance:
 
     def to_dict(self) -> dict:
         record = asdict(self)
-        for key in ("value_marks", "presets", "imports", "models", "plugins",
+        for key in ("value_marks", "presets", "imports", "models", "plugins", "overrides",
                     "monte_carlo_case", "firmware", "debug_edits"):  # recorded only when there are some: a run's record is as before
             if not record[key]:
                 del record[key]
@@ -205,6 +210,9 @@ class RunProvenance:
                  f"({qualified})",
                  f"Run {self.run_started_utc}, {self.integrator}, step {self.dynamics_task_rate_s:g} s",
                  f"Scenario SHA-256 {self.scenario_sha256 or 'not recorded'}"]
+        if self.overrides:  # decision OV-8: an output says that its run was overridden
+            lines.append(f"Overrides {len(self.overrides)}: "
+                         + ", ".join(f"{record.get('kind')} {record.get('target')}" for record in self.overrides))
         for key, record in sorted(self.data_files.items()):
             name = Path(str(record.get("path", key))).name
             digest = record.get("sha256")

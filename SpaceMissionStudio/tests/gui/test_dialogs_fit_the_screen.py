@@ -220,6 +220,15 @@ _FACTORIES = {
     "project_file_dialogs.ProjectImportReport": _project_report,
     "script_export_dialog.ScriptImportDialog": _script_import,
     "frame_export.ExportFramesDialog": _simple("frame_export", "ExportFramesDialog", 5400.0, 541, str(Path.home())),
+    "override_dialog.OverrideValueDialog": _simple("override_dialog", "OverrideValueDialog", {
+        "module": "sat-1", "attribute": "hub.r_BcB_B", "value": [0.0, 0.0, 0.25], "source": "basilisk_default",
+        "unit": "m"}),
+    "override_dialog._OverrideDialog": _simple("override_dialog", "_OverrideDialog", "Override", "Why.", None, None),
+    "override_dialog.OverrideMessageDialog": lambda p: importlib.import_module(
+        "spacemissionstudio.gui.override_dialog").OverrideMessageDialog(
+            "sat-1_hillPoint.attRefOutMsg", "AttRefMsgPayload", base_dir=str(p)),
+    "override_dialog.OverrideModuleDialog": _simple("override_dialog", "OverrideModuleDialog", {
+        "tag": "sat-1_hillPoint", "inputs": ["transNavInMsg"], "outputs": ["attRefOutMsg"]}, [], {"attRefOutMsg"}),
 }
 
 

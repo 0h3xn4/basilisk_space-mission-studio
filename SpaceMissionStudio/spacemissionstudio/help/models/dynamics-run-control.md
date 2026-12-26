@@ -368,6 +368,35 @@ modules, the tasks that run them, and the messages between them.
   In the templates, these are configuration messages that the build
   writes once.
 
+### Overrides
+
+The scenario's `overrides` list replaces parts of the built pipeline on
+purpose (schema 32, decisions OV-1 to OV-9, `engine/overrides.py`).
+Each override names its target as Run › Pipeline does, and gives its
+reason. The build applies them last, before the simulation starts.
+
+- **A value** (`"kind": "value"`) sets a module's attribute, for example
+  `sat-1_mrpFeedback.K`. The attribute must hold a number, or a list of
+  numbers of the same length. The build reads the value back after it
+  sets it.
+- **A message** (`"kind": "message"`) comes from a CSV file. A playback
+  module takes the place of the producer in its task. It runs the
+  producer, then writes the file's row into the producer's message. So
+  every reader and recorder gets the file's value, in the same order.
+- **A module** (`"kind": "module"`) names a plugin's function. The build
+  refuses it until the plugin interface is in place.
+
+The message file starts with `# payload: AttRefMsgPayload` (the type of
+the message). Then come `time_s` and one column per payload field, such
+as `sigma_RN[0]`, in Basilisk's units. Each row holds until the next.
+The rows start at time 0 and reach the end of the run. A message that
+no module reads through a subscription is refused: the module uses that
+value inside itself.
+
+The build journal records each override with the source `override` and
+its reason. The run's provenance lists them, with the SHA-256 of each
+file, and Explain shows an Overrides section.
+
 ### The build journal
 
 The build journal has one entry for each module attribute that the

@@ -172,7 +172,8 @@
   "mean": "required for \"normal\" on dry_mass_kg, drag_coeff, srp_coeff, density_scale, burn_magnitude_error, thruster_force_error, wheel_coulomb_friction, wheel_torque_bias, propellant_mass_kg required for \"normal\": kg, [-], kg*m^2 (each diagonal element of the inertia), deg/s (each axis of the initial rate), % (a burn's magnitude, a thruster's force), deg (a burn's or a thruster's direction, about each axis across it), N*m (a wheel's friction or torque bias), m (each axis of the centre of mass)",
   "quantity": "one of DISPERSION_QUANTITIES",
   "spacecraft": "must match a SpacecraftConfig.name in this scenario; empty for density_scale (the atmosphere's)",
-  "std_deviation": "1-sigma in the quantity's unit (User Manual chapter 11)"
+  "std_deviation": "1-sigma in the quantity's unit (User Manual chapter 11)",
+  "target": "\"attribute\": the module attribute, \"<module tag>.<attribute>\" as Run › Pipeline names it (schema 33, decision MCA-1); its bounds, mean and std_deviation are in Basilisk's unit of it. Written only when set."
  },
  "DispersionSpec": {
   "bounds": "\"uniform\": [lo, hi] added to the value, in its unit",
@@ -689,6 +690,7 @@
   "links": "list[LinkConfig]",
   "mission_sequence": "list[Command]",
   "operations": "The operations planner's inputs (schema.operations.OperationsConfig; the user manual, chapter 14, \"Operations planning\"); None, as every scenario before it, and then not written.",
+  "overrides": "list[OverrideConfig]",
   "presets": "list[PresetRecord]",
   "scenario_id": "Which study this file is (audit HF-06, schema 10): a random ID (:func:`new_scenario_id`) the app writes on a file's first save and gives anew on Save As, so a copy is a study of its own. The app lists a file's earlier runs by it, not by the scenario's name. Written only when set; left out of the scenario's hash and of comparisons, as it says nothing about what is flown.",
   "simulation_mode": "Chosen up front (the GUI's scenario editor puts it at the top of the form, \"before starting with anything else\" per the feature request this responds to): \"full_attitude\" (the default, and everything this schema always supported) simulates attitude/sensors/actuators/FSW/ power normally. \"orbit_only\" is a beginner-friendly, deliberately STRICTER mode for pure orbit-propagation questions (delta-V budgets, orbit lifetime, station-keeping cadence, ...) where attitude doesn't matter and modeling it is only friction: no spacecraft may set fsw_mode/sensors/actuators/power in this mode (Scenario.validate() rejects it with a specific error naming the offending spacecraft and field, same \"don't let something look configured that isn't\" honesty as everywhere else in this schema) -- the spacecraft is simulated as a cannonball with SpacecraftConfig.drag_area_m2/srp_area_m2 as its average cross-section. station_keeping/phasing_keeping/ constant_thrust remain available in EITHER mode: none of them need attitude knowledge (their thrust directions are prograde or orbit-frame-relative, not a commanded body axis).",
