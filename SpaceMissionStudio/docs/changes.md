@@ -17,9 +17,9 @@ case; and how it was checked.
 
 Newest first.
 
-## 2026-12-26: schema version 30, solving for values (UXR-S6, decision TG-1)
+## 2026-12-26: schema version 31, solving for values (UXR-S6, decision TG-1)
 
-**No number changes for an existing scenario.** Schema version 30 adds
+**No number changes for an existing scenario.** Schema version 31 adds
 the optional `solve` section and the command `spacemissionstudio solve`,
 which finds values that meet goals after labelled Mission Sequence
 commands. A scenario without the section saves and runs as before.

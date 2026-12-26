@@ -210,6 +210,8 @@ class ScenarioEditorWidget(QWidget):
     mode_changed = Signal(bool)
     # The scenario has an operations section (Scenario › Operations) or not.
     operations_presence_changed = Signal(bool)
+    # A reference-data download a page asks for (engine.reference_data.DOWNLOADS key, decision EPH-3).
+    download_requested = Signal(str)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -249,7 +251,7 @@ class ScenarioEditorWidget(QWidget):
         QVBoxLayout(self.mission_sequence_page).addWidget(self._build_mission_sequence_group())
         self.monte_carlo_page = _page(self._build_monte_carlo_group(), top=True)
         self.sweep_page = _page(self._build_sweep_group(), top=True)  # schema 29 (UXR-S4)
-        self.solve_page = _page(self._build_solve_group(), top=True)  # schema 30 (UXR-S6)
+        self.solve_page = _page(self._build_solve_group(), top=True)  # schema 31 (UXR-S6)
         # The project configuration (transparency plan, Phase 3d): its own
         # table scrolls, so the page is not put in a scroll area.
         self.assumptions_page = AssumptionsPage()
@@ -458,8 +460,20 @@ class ScenarioEditorWidget(QWidget):
         form.set_configuration(self.assumptions_page)
         form.configuration_edited.connect(self._on_dynamics_configuration_edited)
         form.field_requested.connect(self._on_force_field_requested)
+        form.download_requested.connect(self.download_requested)
         self._show_sequence_length()
         self._show_force_model(self._draft_scenario())
+
+    def refresh_reference_data(self) -> None:
+        """The reference data were read again: the Environment page's note on
+        a missing ephemeris follows (decision EPH-3)."""
+        if self._environment_form is not None:
+            self._environment_form.refresh_ephemeris_note()
+
+    def reread_configuration(self) -> None:
+        """A page wrote the project configuration file (a model chosen in
+        place, slice TR-R4-20): read it again, as after a tolerance."""
+        self._on_dynamics_configuration_edited()
 
     def _on_dynamics_configuration_edited(self) -> None:
         """A tolerance on the Environment page went into the configuration
@@ -965,7 +979,7 @@ class ScenarioEditorWidget(QWidget):
                 sweep_schema.rename(sweep, "spacecraft" if kind == "spacecraft" else "ground_station",
                                     node.config.name, config.name)
                 self.sweep_group.from_dataclass(sweep)
-            from ..schema import solve as solve_schema  # a solve's variables and goals follow (schema 30)
+            from ..schema import solve as solve_schema  # a solve's variables and goals follow (schema 31)
 
             solve = self.solve_group.to_dataclass()
             if solve is not None:

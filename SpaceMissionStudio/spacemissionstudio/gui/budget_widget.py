@@ -55,6 +55,7 @@ from .data_table import DataTable, Row
 from .field_paths import tag
 from .theme import SPACE, set_role
 from .value_sheet import NoteList, ValueSheet
+from .model_choice import ModelChoiceField
 from .widgets import ComboBox, precise_spin, set_off_reason
 
 _DISPOSAL_LABELS = {
@@ -305,6 +306,8 @@ class BudgetWidget(QWidget):
     the selected row or, with none selected, the propellant total."""
 
     calculation_requested = Signal(object)
+    # The margin policy chosen on the page went into the project configuration file (slice TR-R4-20).
+    configuration_edited = Signal()
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -352,6 +355,14 @@ class BudgetWidget(QWidget):
         self.trade_button.clicked.connect(self._trade_clicked)
         trade_row.addWidget(self.trade_button)
         layout.addLayout(trade_row)
+        # The margin policy, a model chosen in the project configuration, offered where the budget uses it
+        # (slice TR-R4-20).
+        policy_row = QHBoxLayout()
+        policy_row.addWidget(QLabel("Margin policy"))
+        self.margin_policy_field = ModelChoiceField("propellant_budget.margin_policy")
+        self.margin_policy_field.edited.connect(lambda _choice: self.configuration_edited.emit())
+        policy_row.addWidget(self.margin_policy_field, 1)
+        layout.addLayout(policy_row)
         self.status_label = QLabel("Inputs: the spacecraft's Orbit control and propulsion section in the Scenario area. The last run supplies "
                                    "orbit control and formation keeping.")
         self.status_label.setWordWrap(True)
@@ -428,8 +439,14 @@ class BudgetWidget(QWidget):
         table.view.selectionModel().blockSignals(False)
         table.fit_rows()
 
+    def set_configuration(self, configuration) -> None:
+        """Where the margin policy is read and written: ``configuration``
+        (the Assumptions page: ``file_path()``, ``overrides()``)."""
+        self.margin_policy_field.set_source(configuration)
+
     def set_scenario(self, scenario) -> None:
         self._scenario = scenario
+        self.margin_policy_field.refresh()
         current = self.spacecraft_combo.currentText()
         names = [sc.name for sc in scenario.spacecraft] if scenario is not None else []
         if names != [self.spacecraft_combo.itemText(i) for i in range(self.spacecraft_combo.count())]:

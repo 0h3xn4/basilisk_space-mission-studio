@@ -14,7 +14,7 @@
 #
 #
 #
-"""The scenario's ``solve`` section (schema 30, UXR-S6, decision TG-1):
+"""The scenario's ``solve`` section (schema 31, UXR-S6, decision TG-1):
 values to change, and goals the state must meet right after labelled
 Mission Sequence commands. ``engine.solve`` finds the values, flying the
 scenario as a whole run for each try, and proposes them; the scenario
