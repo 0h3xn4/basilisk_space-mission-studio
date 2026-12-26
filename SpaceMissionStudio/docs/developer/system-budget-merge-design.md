@@ -1,13 +1,16 @@
 # System Budget Studio in SpaceMissionStudio: merge plan
 
 **Status:** accepted by the owner on 2026-11-17 (#270), with the answers
-to the open questions in section 7. Phase 0 (the decisions in
-`docs/DECISIONS.md`, CLAUDE.md's hard rule replaced, System Budget
-Studio's README) is under way.
+to the open questions in section 7. **All phases are finished** except
+phase 6, which is dropped (2026-12-26, section 5).
 
-System Budget Studio (`0h3xn4/system-budget-studio`, Apache-2.0, last
-release 2.15.1) is an offline tool for the system budgets of a satellite.
-The budgets are power, mass, link, thermal, delta-v, pointing and slews,
+This plan is the record of the merge as it was planned. System Budget
+Studio no longer exists: its repository is deleted for good, with its
+code, its reference cases and its example projects (decision B-40). The
+text below names its files and decisions as they were in November 2026.
+
+System Budget Studio (Apache-2.0, last release 2.15.1) was an offline tool for the system budgets of a satellite.
+The budgets were power, mass, link, thermal, delta-v, pointing and slews,
 each with margins and a source for every number. SpaceMissionStudio covers a much
 larger part of mission analysis, and several of its models overlap with
 System Budget Studio. The owner decided (2026-11-17) to stop the two-tool
@@ -25,8 +28,10 @@ approach: System Budget Studio becomes a feature of SpaceMissionStudio.
    the app (section 6).
 4. **Existing projects open.** A one-way import reads a System Budget
    Studio project folder into a SpaceMissionStudio scenario (phase 6).
+   **Dropped on 2026-12-26** (B-40).
 5. **System Budget Studio is frozen at 2.15.1.** It gets fixes only, and
    no new features, until the merge is done. It is then retired (phase 7).
+   Its repository was deleted before the last phases were built.
 
 ## 2. Why
 
@@ -125,6 +130,19 @@ leaves the golden files unchanged.
 | 6 | **Import of a System Budget Studio project.** `spacemissionstudio import-sbs <folder>` and a menu entry. It reads the YAML files read-only with PyYAML, maps the orbit, the sites, the equipment, the modes, the links and the tables, and writes a list of what it cannot map. It never guesses a missing number: a missing value becomes a placeholder. The five System Budget Studio example projects are the test cases. | 1–3 |
 | 7 | **Retire System Budget Studio.** A last release (2.16.0) that points to SpaceMissionStudio, then the repository is archived. | 6 |
 
+**State (2026-12-26).** The table above is the plan. This is what was
+built:
+
+| Phase | State |
+| --- | --- |
+| 0, 1 | Done in 2.11.0 (2026-11-17) |
+| 2 | Done for 2.34.0: `budgets.run`, `engine/power_modes.py` (B-27 to B-30, B-33) |
+| 3 | Done for 2.34.0: `budgets.link_tables`, `engine/link_tables.py` (B-34 to B-37). The old tool's tables are lost, so the tables have their own design. Published standards give the values, and the tests check them |
+| 4 | Done for 2.34.0: `budgets.run.pointing_loads` (B-31, B-32) |
+| 5 | Done for 2.34.0: `analyses/budget_report.py` in CSV, Markdown and PDF (B-38, B-39) |
+| 6 | **Dropped** (B-40): no project of the old tool is left to import or to test with, and no document here describes its file format |
+| 7 | Done for 2.34.0: there is no last release and no repository to archive. The documents here say that the tool no longer exists |
+
 **Size.** Phases 1 and 2 are the large ones. Each is about the size of a
 thermal milestone. Phases 3, 4, 5 and 7 are small. Phase 6 is medium.
 
@@ -146,7 +164,7 @@ thermal milestone. Phases 3, 4, 5 and 7 are small. Phase 6 is medium.
 | # | Question | Recommendation | Owner's answer |
 | --- | --- | --- | --- |
 | Q1 | Licence of the moved code | EUPL-1.2, as in section 6. | **EUPL-1.2** (decision 3). |
-| Q2 | PDF, XLSX and DOCX reports need reportlab, openpyxl and python-docx (BSD and MIT). | Not in phases 1–4. CSV and Markdown first. Decide in phase 5. | **As recommended:** CSV and Markdown in phases 1–4; PDF, XLSX and DOCX are decided in phase 5. |
+| Q2 | PDF, XLSX and DOCX reports need reportlab, openpyxl and python-docx (BSD and MIT). | Not in phases 1–4. CSV and Markdown first. Decide in phase 5. | **As recommended:** CSV and Markdown in phases 1–4; PDF, XLSX and DOCX are decided in phase 5. **Phase 5 (2026-12-26):** CSV, Markdown and PDF. Qt writes the PDF, so there is no new dependency (B-39). |
 | Q3 | Where the budgets live in the window | A new **Budgets** area in the navigation rail, between Results and Timeline. It holds Equipment, Power, Mass (the existing mass budget), Link and Propellant (the existing Run › Budget tab moves there). | **As recommended.** |
 | Q4 | The hard rule "UI only during the overhaul" in `SpaceMissionStudio/CLAUDE.md` forbids changes to the engine and the file formats. | Replace it: engine and format changes are allowed for the merge, with a schema migration, unchanged golden files, and a decisions entry. | **Replace it** (phase 0): engine and format changes are allowed, each with a schema migration, unchanged golden files for existing scenarios and a decisions entry. Basilisk stays untouched. |
 | Q5 | The "TBD" placeholder state | Add it to the sourced values of the `budgets` section only. A budget with a placeholder shows "unknown", never zero. | **As recommended:** in the `budgets` section only. A budget with a placeholder shows "unknown" and a problem; a run never starts with a placeholder in an input it uses. |

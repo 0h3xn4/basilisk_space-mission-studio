@@ -44,6 +44,16 @@ Version 3 adds the optional ``pointing.attitude_fix_interval_s``: the time
 between attitude fixes, from which Add Scenario Sensors gives a gyroscope
 an angle error (decision PE-21). A version 2 section has none; it opens as
 version 3 with nothing else changed.
+
+Version 4 adds the optional ``run`` subsection (merge phases 2 and 4,
+decisions B-27 to B-33): the system mode the run starts in, whether its
+load has the margins, and the hold power of each attitude mode. With it the
+run draws the mode's load in place of ``power.bus_idle_power_w``, and the
+Mission Sequence switches the mode (``schema.power_modes``). It also adds
+the optional ``link_tables`` subsection (merge phase 3, decisions B-34 to
+B-37): the Eb/N0 a modulation and coding need, the attenuation over
+elevation, and the entry of each that the downlink uses. A version 3
+section has neither, so its run is as before.
 """
 
 from __future__ import annotations
@@ -52,8 +62,9 @@ import math
 from dataclasses import MISSING, dataclass, field, fields
 
 from ..config.materials import S120_SUBSYSTEMS
+from .attitude_names import HOLD_MODES
 
-BUDGETS_VERSION = 3
+BUDGETS_VERSION = 4
 #: The S-120 columns an item's mass can take its growth allowance from
 #: ("" takes the largest of the row, as for a part without a column).
 MASS_COLUMNS = ("",) + S120_SUBSYSTEMS
@@ -405,6 +416,160 @@ class PointingConfig:
             _sourced(self.attitude_fix_interval_s, f"{where}: attitude_fix_interval_s", low=0.0, low_open=True)
 
 
+# -- the run's use of the budget (version 4, B-27 to B-33) ----------------------------------------------------------
+
+@dataclass
+class PointingLoadConfig:
+    """The power the attitude control draws while it holds one attitude
+    mode (merge phase 4, decision B-31), on top of the system mode's load."""
+
+    attitude_mode: str  # an fsw_mode, or "sun", "nadir", "target", "station", "inertial" (a plan's, comms pointing's)
+    power_w: SourcedValue  # [W] at least 0, at the loads: the bus converter and the losses are added
+    bus: str = ""  # the name of an entry of buses it draws from
+
+    def validate(self, where: str, buses: set) -> None:
+        _require(self.attitude_mode in HOLD_MODES,
+                 f"{where}: attitude_mode {self.attitude_mode!r} must be one of {list(HOLD_MODES)}")
+        here = f"{where}[{self.attitude_mode}]"
+        _sourced(self.power_w, f"{here}: power_w", low=0.0)
+        _require(self.bus in buses,
+                 f"{here}: bus {self.bus!r} must name one of buses ({', '.join(sorted(buses)) or 'none given'})")
+
+
+@dataclass
+class RunPowerConfig:
+    """How the run uses the power budget (merge phase 2, decision B-27):
+    its bus load is the source power of the system mode it is in, in place
+    of ``power.bus_idle_power_w``. It starts in ``initial_mode``; an
+    ``assignment`` step of the Mission Sequence to
+    ``<spacecraft>.power.mode`` changes it."""
+
+    initial_mode: str  # the system mode of budgets.modes the run starts in
+    margins: bool = False  # true: the source power with the unit and system margins; false: without them
+    pointing_loads: list = field(default_factory=list)  # list[PointingLoadConfig], the hold power per attitude mode
+
+    def pointing_load(self, attitude_mode: str) -> PointingLoadConfig | None:
+        return next((p for p in self.pointing_loads if p.attitude_mode == attitude_mode), None)
+
+    def validate(self, where: str, modes: list, buses: set, spacecraft) -> None:
+        where = f"{where}.run"
+        _require(getattr(spacecraft, "power", None) is not None,
+                 f"{where}: the run's bus load needs a power system (spacecraft.power): the budget's load draws from "
+                 "its battery")
+        _require(self.initial_mode in modes, f"{where}: initial_mode {self.initial_mode!r} is not a system mode of "
+                                             f"budgets.modes ({', '.join(modes) or 'none given'})")
+        _require(isinstance(self.margins, bool), f"{where}: margins must be true or false")
+        _require(isinstance(self.pointing_loads, list)
+                 and all(isinstance(item, PointingLoadConfig) for item in self.pointing_loads),
+                 f"{where}: each entry of pointing_loads must be an object")
+        for item in self.pointing_loads:
+            item.validate(f"{where}.pointing_loads", buses)
+        _unique([item.attitude_mode for item in self.pointing_loads], where, "pointing load attitude mode")
+
+
+# -- the link tables (version 4, B-34 to B-37) -----------------------------------------------------------------------
+
+ERROR_KINDS = ("ber", "fer")  # a bit error rate, a frame (codeword) error rate
+
+
+@dataclass
+class EbnoRequirementConfig:
+    """One row of the Eb/N0 table (decision B-34): the Eb/N0 a modulation and
+    coding need for an error rate, ``Eb`` the energy per information bit."""
+
+    name: str
+    modulation: str  # for the reader, e.g. "BPSK"
+    coding: str  # for the reader, e.g. "convolutional 1/2, K=7"; "none" for uncoded
+    error_rate: float  # [-] the error rate the value is for, above 0 and below 1
+    required_ebno_db: SourcedValue  # [dB] energy per information bit over the noise density
+    error_kind: str = "ber"  # "ber" (bits) or "fer" (frames, codewords)
+
+    def validate(self, where: str) -> None:
+        _name(self.name, where, "Eb/N0 row")
+        here = f"{where}[{self.name}]"
+        for key in ("modulation", "coding"):
+            _require(isinstance(getattr(self, key), str) and bool(getattr(self, key).strip()),
+                     f"{here}: {key} needs a text")
+        _require(_number(self.error_rate) and 0.0 < self.error_rate < 1.0,
+                 f"{here}: error_rate must be above 0 and below 1")
+        _require(self.error_kind in ERROR_KINDS, f"{here}: error_kind {self.error_kind!r} must be one of "
+                                                 f"{list(ERROR_KINDS)}")
+        _sourced(self.required_ebno_db, f"{here}: required_ebno_db", low=-10.0, high=50.0)
+
+
+@dataclass
+class AttenuationTableConfig:
+    """What the path takes from a link at each elevation (decision B-35):
+    gases, rain, clouds or all, whatever its source states."""
+
+    name: str
+    source: str  # where the rows come from; "TBD" marks a placeholder
+    rows: list = field(default_factory=list)  # [[elevation deg, loss dB], ...], elevations rising
+    frequency_hz: float | None = None  # [Hz] the frequency the rows are for; absent: not stated
+    includes_gases: bool = False  # the rows hold the gases' loss: link.atmospheric_loss would count it twice
+
+    @property
+    def placeholder(self) -> bool:
+        return not self.rows or self.source.strip().upper() == PLACEHOLDER_SOURCE
+
+    def validate(self, where: str) -> None:
+        _name(self.name, where, "attenuation table")
+        here = f"{where}[{self.name}]"
+        _require(isinstance(self.source, str) and bool(self.source.strip()),
+                 f"{here}: the rows need a source (write \"{PLACEHOLDER_SOURCE}\" for a placeholder)")
+        _require(isinstance(self.includes_gases, bool), f"{here}: includes_gases must be true or false")
+        _require(self.frequency_hz is None or (_number(self.frequency_hz) and self.frequency_hz > 0.0),
+                 f"{here}: frequency_hz must be above 0")
+        _require(isinstance(self.rows, list) and all(isinstance(row, (list, tuple)) and len(row) == 2
+                                                     and all(_number(v) for v in row) for row in self.rows),
+                 f"{here}: each entry of rows must be [elevation deg, loss dB]")
+        elevations = [row[0] for row in self.rows]
+        _require(all(0.0 < e <= 90.0 for e in elevations), f"{here}: rows: elevations must be above 0 and at most 90 deg")
+        _require(all(a < b for a, b in zip(elevations, elevations[1:])), f"{here}: rows: elevations must rise")
+        _require(all(0.0 <= row[1] <= 200.0 for row in self.rows), f"{here}: rows: losses must be 0 to 200 dB")
+
+
+@dataclass
+class LinkTablesConfig:
+    """The Eb/N0 and attenuation tables of the spacecraft's downlink, and
+    the entry of each that its ``rf_link`` uses (merge phase 3, decisions
+    B-34 to B-37). With neither chosen the link is as without the tables."""
+
+    ebn0: list = field(default_factory=list)  # list[EbnoRequirementConfig]
+    attenuation: list = field(default_factory=list)  # list[AttenuationTableConfig]
+    use_ebn0: str = ""  # the row in place of rf_link.required_ebno_db; "": that number
+    use_attenuation: str = ""  # the table whose loss the downlink takes; "": none
+
+    def ebn0_row(self) -> EbnoRequirementConfig | None:
+        return next((row for row in self.ebn0 if row.name == self.use_ebn0), None) if self.use_ebn0 else None
+
+    def attenuation_table(self) -> AttenuationTableConfig | None:
+        return (next((table for table in self.attenuation if table.name == self.use_attenuation), None)
+                if self.use_attenuation else None)
+
+    def validate(self, where: str, spacecraft) -> None:
+        where = f"{where}.link_tables"
+        for group, cls in (("ebn0", EbnoRequirementConfig), ("attenuation", AttenuationTableConfig)):
+            items = getattr(self, group)
+            _require(isinstance(items, list) and all(isinstance(item, cls) for item in items),
+                     f"{where}: each entry of {group} must be an object")
+            for item in items:
+                item.validate(f"{where}.{group}")
+            _unique([item.name for item in items], where, f"{group} entry")
+        for key, chosen, unknown in (
+                ("use_ebn0", self.ebn0_row(), lambda row: row.required_ebno_db.placeholder),
+                ("use_attenuation", self.attenuation_table(), lambda table: table.placeholder)):
+            name = getattr(self, key)
+            _require(isinstance(name, str), f"{where}: {key} must be text")
+            if not name:
+                continue
+            _require(chosen is not None, f"{where}: {key} {name!r} is not an entry of the table")
+            _require(getattr(spacecraft, "rf_link", None) is not None,
+                     f"{where}: {key} needs a downlink (spacecraft.rf_link)")
+            _require(not unknown(chosen), f"{where}: {key} {name!r} is a placeholder: give its numbers and their "
+                                          "source, or choose another entry")
+
+
 @dataclass
 class BudgetsConfig:
     """A spacecraft's equipment list, system modes and power budget numbers
@@ -418,6 +583,8 @@ class BudgetsConfig:
     equipment: list = field(default_factory=list)  # list[BudgetEquipmentConfig]
     modes: list = field(default_factory=list)  # list[BudgetModeConfig]
     pointing: PointingConfig | None = None  # the pointing error budget (version 2 on); absent: none
+    run: RunPowerConfig | None = None  # the run draws the system modes' loads (version 4 on); absent: it does not
+    link_tables: LinkTablesConfig | None = None  # the downlink's Eb/N0 and attenuation tables (version 4 on)
 
     def item(self, name: str) -> BudgetEquipmentConfig | None:
         return next((item for item in self.equipment if item.name == name), None)
@@ -460,6 +627,12 @@ class BudgetsConfig:
         if self.pointing is not None:
             _require(isinstance(self.pointing, PointingConfig), f"{where}: pointing must be an object")
             self.pointing.validate(where, {mode.name for mode in self.modes}, set(items))
+        if self.run is not None:
+            _require(isinstance(self.run, RunPowerConfig), f"{where}: run must be an object")
+            self.run.validate(where, [mode.name for mode in self.modes], buses, spacecraft)
+        if self.link_tables is not None:
+            _require(isinstance(self.link_tables, LinkTablesConfig), f"{where}: link_tables must be an object")
+            self.link_tables.validate(where, spacecraft)
 
 
 def mass_policy_of(spacecraft):
@@ -504,8 +677,19 @@ def _migrate_2_to_3(data: dict) -> dict:
     return data
 
 
+def _migrate_3_to_4(data: dict) -> dict:
+    """Section version 3 -> 4: a section can hold ``run`` (the run draws
+    the system modes' loads, B-27) and ``link_tables`` (the downlink's
+    Eb/N0 and attenuation tables, B-34). Both are new and optional, so a
+    version 3 section has neither and its run is as before: the step only
+    sets the version. Version 4 marks the sections that 2.33.0 and earlier
+    cannot read."""
+    data["version"] = 4
+    return data
+
+
 #: The steps of the section's own version, {old version: step}, as ``schema.migrations.MIGRATIONS``.
-SECTION_MIGRATIONS = {1: _migrate_1_to_2, 2: _migrate_2_to_3}
+SECTION_MIGRATIONS = {1: _migrate_1_to_2, 2: _migrate_2_to_3, 3: _migrate_3_to_4}
 
 
 def migrate_section(data: dict) -> dict:
@@ -586,8 +770,39 @@ def from_dict(data, where: str, record, records, fields_of) -> BudgetsConfig:
         data[name] = _sourced_from(data.get(name), f"{where}.{name}", record)
     if data.get("pointing") is not None:
         data["pointing"] = _pointing_from(data["pointing"], f"{where}.pointing", record, fields_of)
+    if data.get("run") is not None:
+        data["run"] = _run_from(data["run"], f"{where}.run", record, fields_of)
+    if data.get("link_tables") is not None:
+        data["link_tables"] = _link_tables_from(data["link_tables"], f"{where}.link_tables", record, records, fields_of)
     data.update(buses=buses, power_margins=margins, equipment=equipment)
     return record(BudgetsConfig, data, where)
+
+
+def _run_from(data, where: str, record, fields_of) -> RunPowerConfig:
+    data = fields_of(data, where)
+    loads = []
+    for k, item in enumerate(_list(data.pop("pointing_loads", []), f"{where}.pointing_loads")):
+        here = f"{where}.pointing_loads[{k}]"
+        item = fields_of(item, here)
+        if "power_w" in item:
+            item["power_w"] = record(SourcedValue, item["power_w"], f"{here}.power_w")
+        loads.append(record(PointingLoadConfig, item, here))
+    data["pointing_loads"] = loads
+    return record(RunPowerConfig, data, where)
+
+
+def _link_tables_from(data, where: str, record, records, fields_of) -> LinkTablesConfig:
+    data = fields_of(data, where)
+    rows = []
+    for k, item in enumerate(_list(data.pop("ebn0", []), f"{where}.ebn0")):
+        here = f"{where}.ebn0[{k}]"
+        item = fields_of(item, here)
+        if "required_ebno_db" in item:
+            item["required_ebno_db"] = record(SourcedValue, item["required_ebno_db"], f"{here}.required_ebno_db")
+        rows.append(record(EbnoRequirementConfig, item, here))
+    data["ebn0"] = rows
+    data["attenuation"] = records(AttenuationTableConfig, data.pop("attenuation", []), f"{where}.attenuation")
+    return record(LinkTablesConfig, data, where)
 
 
 def _list(data, where: str) -> list:
@@ -640,6 +855,19 @@ def compact(section: dict) -> dict:
         out["modes"] = [_compact_record(mode, BudgetModeConfig) for mode in section["modes"]]
     if section.get("pointing") is not None:
         out["pointing"] = _compact_pointing(section["pointing"])
+    if section.get("run") is not None:
+        out["run"] = _compact_record(section["run"], RunPowerConfig)
+    if section.get("link_tables") is not None:
+        out["link_tables"] = _compact_link_tables(section["link_tables"])
+    return out
+
+
+def _compact_link_tables(tables: dict) -> dict:
+    """The saved form of the ``link_tables`` subsection, as :func:`compact`."""
+    out = _compact_record(tables, LinkTablesConfig)
+    for group, cls in (("ebn0", EbnoRequirementConfig), ("attenuation", AttenuationTableConfig)):
+        if group in out:
+            out[group] = [_compact_record(item, cls) for item in out[group]]
     return out
 
 

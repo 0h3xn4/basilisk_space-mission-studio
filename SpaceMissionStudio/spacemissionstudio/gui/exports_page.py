@@ -90,6 +90,9 @@ EXPORTS = (
            "In the file", "In the file: the inputs, rules, traces, decay curve, data files and the scenario's SHA-256"),
     Export("budget_csv", "Budget", "CSV text", "Orbit › Delta-V and propellant › Copy as CSV", "Clipboard", "Its last lines",
            "Its last lines: the versions, the scenario's SHA-256 and the time"),
+    Export("budget_report", "Budget report", "PDF, Markdown or CSV", "File › Export budget report...", "budget_report.pdf",
+           "Its last lines", "Its last lines: the versions, the scenario's SHA-256 and the time. It holds the mass, "
+           "power, pointing and link budgets of every spacecraft"),
     Export("relative_motion_csv", "Relative motion", "CSV", "Results › Relative Motion › Save CSV...",
            "File chosen", "<file>.provenance.json", "<file>.provenance.json beside it; the frame and t0 in the "
            "file's first lines"),

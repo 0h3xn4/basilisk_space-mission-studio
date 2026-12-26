@@ -75,6 +75,7 @@ from .findings import Finding
 from .base import (CURRENT_SCHEMA_VERSION, MAX_NAME_CHARS, ScenarioValidationError, _NAME_FORBIDDEN,  # noqa: F401
                    _StructureError, _WINDOWS_RESERVED, _finite_vector, _is_direction_vector, _is_finite_number,
                    _prefixed, _require, name_error, problem_text)
+from .attitude_names import SCHEMA_18_FSW_MODES, SUPPORTED_FSW_MODES
 from .epochs import parse_epoch_utc
 from . import budgets as budgets_schema
 from . import firmware as firmware_schema
@@ -83,7 +84,7 @@ from . import solve as solve_schema
 from . import sweep as sweep_schema
 from . import thermal as thermal_schema
 from .budgets import BudgetsConfig
-from .budgets import PointingConfig, SourcedValue  # noqa: F401 -- the section's type hints resolve in this module's namespace
+from .budgets import LinkTablesConfig, PointingConfig, RunPowerConfig, SourcedValue  # noqa: F401 -- the section's type hints resolve in this module's namespace
 from .thermal import ThermalConfig
 from .model import (EQUIPMENT_KINDS, FacePropertyConfig, JOINT_ANGLE_LIMIT_DEG, LAUNCHER_SHAPES,  # noqa: F401
                     LauncherConfig, MASS_PROPERTIES_SOURCES, MassBudgetConfig, MATERIAL_FIELDS,
@@ -384,11 +385,6 @@ def thruster_param_errors(where: str, params: dict) -> list:
 # params set the motor_thermal_* group below -- a reaction wheel's spin
 # losses/friction generate real heat, independent of whether this
 # spacecraft has any "thermal" sensor configured at all.
-SUPPORTED_FSW_MODES = ("inertial3D", "hillPoint", "velocityPoint", "sunSafePoint", "locationPointing",
-                       "attitudeTimeline", "spinStabilised", "momentumBias")
-# Schema 19 (42 review I42-09, engine.attitude_modes): the two modes whose
-# controller is SMS's own instead of mrpFeedback.
-SCHEMA_18_FSW_MODES = ("spinStabilised", "momentumBias")
 SUPPORTED_ANTENNA_PATTERNS = ("fixed", "cosine", "table")
 _MIN_COSINE_GAIN_DBI = 10.0 * math.log10(2.0) - 1e-9  # [dBi] cos^0 over a hemisphere, the least a "cosine" pattern can have
 
@@ -3984,6 +3980,7 @@ class Scenario:
         # load_scenario()'s own "from . import migrations" precedent, so
         # a future change to that TYPE_CHECKING guard can't silently
         # create one here.
+        from .power_modes import power_mode_errors
         from .references import _PLURAL, _command_references
 
         for ref in _command_references(self.mission_sequence, "mission_sequence"):
@@ -3991,6 +3988,8 @@ class Scenario:
             _require(ref.name in known,
                       f"{ref.path}: {ref.resource_kind} {ref.name!r} is not one of this scenario's "
                       f"{_PLURAL[ref.resource_kind]} {sorted(known)}")
+        mode_errors = power_mode_errors(self)
+        _require(not mode_errors, "; ".join(mode_errors))
 
     def _validate_dispersion_of_no_spacecraft(self, dispersion) -> bool:
         """Check a dispersion of the atmosphere or of a module attribute;

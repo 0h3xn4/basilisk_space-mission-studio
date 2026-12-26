@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 257 |
+| OK | 260 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 276 |
+| All | 279 |
 
 The audit fixed these items:
 
@@ -190,6 +190,8 @@ targets from a CSV or GeoJSON file.
 | Copy a budget as CSV | Tools › Budgets › Copy as CSV (`budgets.copy_csv`, `Ctrl+Shift+C`) | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
 | Power budget per system mode | **Power › Power budget** | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
 | The power area: each spacecraft's power, its power system, the power modes, the power budget, the energy balance, the power results | Go › Go to Power (`go.power`, `Ctrl+Shift+4`) › Overview, Power system, Power modes, Power budget, Energy balance, Results | [Budgets](../user-manual/budgets.md#the-power-area) | `tests/gui/test_power_workspace.py` | OK |
+| The system modes as the run's bus load, with the hold power per attitude mode | **Power › Power modes** › Bus load in the run; **Scenario › Mission Sequence** › Assignment, controller power | [Budgets](../user-manual/budgets.md#use-the-system-modes-in-a-run) | `tests/gui/test_power_workspace.py` | OK |
+| The budget report as PDF, Markdown or CSV | File › Export budget report... (`file.export_budget_report`) | [Budgets](../user-manual/budgets.md#export-one-budget-report) | `tests/gui/test_ccsds_gui.py::test_export_budget_report_writes_the_format_chosen` | OK |
 | Mass budget | **Spacecraft model › Mass budget** | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
 | Add a pointing budget | Tools › Pointing Budget › Add pointing budget (`budgets.pointing.add_budget`) | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_feature_access_gui.py::test_the_pointing_commands_show_the_page_and_act` | Fixed (FA-2) |
 | Add a pointing requirement | Tools › Pointing Budget › Add pointing requirement (`budgets.pointing.add_requirement`, `Ctrl+Shift+E`) | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_feature_access_gui.py::test_the_pointing_commands_show_the_page_and_act` | Fixed (FA-2) |
@@ -274,7 +276,8 @@ targets from a CSV or GeoJSON file.
 | The 3D View in its own window | View › Own Windows › Open 3D View in own window (`view.window.3d_view`) | [§4](../../USER_MANUAL.md#open-a-view-in-its-own-window) | `tests/gui/test_own_windows.py` | OK |
 | The map in its own window | View › Own Windows › Open map in own window (`view.window.map`) | [§4](../../USER_MANUAL.md#open-a-view-in-its-own-window) | `tests/gui/test_own_windows.py` | OK |
 | Live status readouts | **Results › Dashboard**; empty: Run, Open Template 19 | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_mission_dashboard_widget.py` | Fixed (FA-6) |
-| The Comms area: each spacecraft's radio, the ground stations, the links, the link budget, the link margins of the run | Go › Go to Communications (`go.comms`, `Ctrl+Shift+5`) › Overview, Ground stations, Links, Spacecraft radio and data, Link budget, Results | [§4](../../USER_MANUAL.md#the-comms-area) | `tests/gui/test_comms_workspace.py` | OK |
+| The Comms area: each spacecraft's radio, the ground stations, the links, the link budget, the link margins of the run | Go › Go to Communications (`go.comms`, `Ctrl+Shift+5`) › Overview, Ground stations, Links, Spacecraft radio and data, Eb/N0 and attenuation, Link budget, Results | [§4](../../USER_MANUAL.md#the-comms-area) | `tests/gui/test_comms_workspace.py` | OK |
+| The downlink's Eb/N0 table and attenuation table | **Comms › Eb/N0 and attenuation** | [Power, link and data](../user-manual/power-link-and-data.md#use-an-ebn0-table-and-an-attenuation-table) | `tests/gui/test_comms_workspace.py::test_the_downlink_takes_a_published_eb_n0_and_an_attenuation_table` | OK |
 | The link budget at a chosen geometry | **Comms › Link budget**; Tools › Link budget at a geometry... (`tools.link_budget`); **Results › Dashboard** › What if...; its Show calculation | [§14](../../USER_MANUAL.md#data-handling-and-the-downlink) | `tests/gui/test_cli_features_gui.py::test_the_link_budget_window_gives_link_budgets_numbers` | OK |
 | Mission output (Report steps) | **Results › Output**; empty: Go to Mission Sequence | [§7](../../USER_MANUAL.md#the-output-view) | `tests/gui/test_feature_access_gui.py::test_the_run_views_empty_states_lead_to_their_action` | Fixed (FA-6) |
 | Compare runs | **Results › Compare** | [§7](../../USER_MANUAL.md#compare-runs) | `tests/gui/test_compare_tab.py` | OK |
@@ -401,7 +404,7 @@ result in another way. No command is CLI only (FA-15).
 | `lifetime` | `--spacecraft` `--deorbit-perigee-km` `--max-years` `--forecast-percentile` `--drag-coeff` `--out` `--explain` | **Orbit › Lifetime and disposal**: its fields, Export JSON..., Show calculation | `tests/test_lifetime.py` | OK |
 | `model` | `--spacecraft` `--apply` `--export-obj` `--export-gltf` `--export-stk-gltf` | Tools › 3D Model...; Apply the model; Export mesh... (glTF for STK) | `tests/test_model3d.py` | OK |
 | `check-design` | `--spacecraft` `--samples` `--explain` `--out` `--tables` | **Spacecraft model › Design checks**: Check, Save...; each finding's rule; the samples are the parameter in **Scenario › Assumptions** | `tests/test_design_checks.py` | OK |
-| `budgets` | `--spacecraft` `--csv` `--explain` `--pointing` `--run` `--store` `--batch` | **Power › Power budget**; **Spacecraft model › Mass budget**; **Attitude › Pointing budget**; Copy as CSV; the findings with their rules; **Measured from Run N** (the last run; `--run` reads a saved run, `--store` the run store); **Measured over the Monte Carlo batch** (the batch shown; `--batch` reads a batch's folder) | `tests/test_budgets_import_and_cli.py` | OK |
+| `budgets` | `--spacecraft` `--csv` `--explain` `--pointing` `--run` `--store` `--batch` `--report` | **Power › Power budget**; **Spacecraft model › Mass budget**; **Attitude › Pointing budget**; Copy as CSV; the findings with their rules; **Measured from Run N** (the last run; `--run` reads a saved run, `--store` the run store); **Measured over the Monte Carlo batch** (the batch shown; `--batch` reads a batch's folder); File › Export budget report... (`--report`) | `tests/test_budgets_import_and_cli.py` | OK |
 | `wheel-jitter` | `--spacecraft` `--run` `--speed` `--spectrum` | **Attitude › Pointing budget › Add Wheel Jitter** (the estimate per wheel; the check run is for the command line, its result is the same within a few per cent) | `tests/test_wheel_jitter.py` | OK |
 | `model-analyses` | `--spacecraft` `--out` `--tables` `--wheel-margin` | **Spacecraft model › Results** › Save...; Margin on the cyclic momentum (`--wheel-margin`, also on **Attitude › Actuator sizing**) | `tests/test_run_analyses.py` | OK |
 | `thermal` | `--spacecraft` `--case` `--no-sizing` `--out` `--tables` `--network` `--generate` `--replace` `--element-size` `--sweep` `--sensitivity` `--relative` `--monte-carlo` `--seek` `--goal` `--measured` `--fit` | **Run › Thermal**: the case, Size the heaters, Save... (Thermal network for other tools...), Studies, Goal seek, Measured temperatures (Compare, Fit); Thermal model › Generate from the 3D model | `tests/test_thermal_studies.py` | OK |

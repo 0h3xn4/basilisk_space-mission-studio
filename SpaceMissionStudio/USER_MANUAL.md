@@ -731,7 +731,7 @@ The **menu bar** at the top holds every command:
 
 | Menu | Items |
 |---|---|
-| **File** | **New scenario**, **Open...**, **Open Recent** (the recent scenarios of Home), **Continue last scenario** (`Ctrl+Shift+O`), **Save**, **Save as...**, **Change History...**, **Export orbits as CCSDS...**, **Export ephemeris as CCSDS OEM...** and **Export reproduction bundle...** (of the run shown, as **Results › Plots › Export... › Export all** does), **Export run comparison...** (the **Export JSON...** of **Results › Compare**), **Reproduce a bundle...** ([Reproduce a bundle](#reproduce-a-bundle)) and **Quit** |
+| **File** | **New scenario**, **Open...**, **Open Recent** (the recent scenarios of Home), **Continue last scenario** (`Ctrl+Shift+O`), **Save**, **Save as...**, **Change History...**, **Export orbits as CCSDS...**, **Export budget report...** (the budgets of every spacecraft as PDF, Markdown or CSV), **Export ephemeris as CCSDS OEM...** and **Export reproduction bundle...** (of the run shown, as **Results › Plots › Export... › Export all** does), **Export run comparison...** (the **Export JSON...** of **Results › Compare**), **Reproduce a bundle...** ([Reproduce a bundle](#reproduce-a-bundle)) and **Quit** |
 | **Edit** | **Undo**, **Redo** and **Settings...** (`Ctrl+,`) |
 | **View** | The **Inspector**, **Trace** and **Problems** panels, **How was this computed?**, **Explain**, **Own Windows** (a view in a window of its own, below), **3D View** (**Show globe**, **Show map**, **Show globe and map**), **Menu bar**, **Status bar: all details**, **Navigation: icons only**, the four theme choices, **Reset layout** and **Command palette...** |
 | **Go** | The nine areas (`Ctrl+1` to `Ctrl+9`) and the **Time Cursor** commands of the **Results** area |
@@ -3904,8 +3904,10 @@ Not modelled:
 
 - rates that change over an orbit;
 - more than one transmitter, or adaptive coding;
-- atmosphere, rain and polarisation losses in the link budget (add them
-  to the implementation loss);
+- rain, cloud and polarisation losses in the link budget. Give them as
+  an attenuation table
+  ([Power, link and data](docs/user-manual/power-link-and-data.md#use-an-ebn0-table-and-an-attenuation-table)),
+  or add them to the implementation loss;
 - the pointing of the ground antenna, which the app takes as perfect.
 
 ### The link budget at a geometry
@@ -3926,6 +3928,10 @@ how the app computed each figure. The numbers are the same as those of
 model of the loss in the atmosphere (none, or ITU-R P.676). The choice
 goes into the project configuration file, as on **Scenario ›
 Assumptions**.
+
+**Comms › Eb/N0 and attenuation** holds the Eb/N0 values and the path
+losses that the downlink can use instead of its own number
+([Power, link and data](docs/user-manual/power-link-and-data.md#use-an-ebn0-table-and-an-attenuation-table)).
 
 ### Antenna pattern
 
@@ -4494,6 +4500,12 @@ With more than one spacecraft, choose one at the top of the page.
 | Power budget | **Power › Power budget**, for each system mode |
 | Pointing error budget | **Attitude › Pointing budget** ([The pointing error budget](#the-pointing-error-budget)) |
 | Delta-V and propellant | **Orbit › Delta-V and propellant** ([The delta-V and propellant budget](#the-delta-v-and-propellant-budget)) |
+
+**File › Export budget report...** writes the mass, power, pointing and
+link budgets of every spacecraft to one PDF, Markdown or CSV file. The
+run can draw the power budget's system modes as its load: choose it on
+**Power › Power modes**
+([Use the system modes in a run](docs/user-manual/budgets.md#use-the-system-modes-in-a-run)).
 
 Version 2.31.0 and earlier had a **Budgets** area for them. Its pages
 moved into these areas.

@@ -244,8 +244,34 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
          "A placeholder (no number, or the source TBD) makes every total that needs it unknown; it is never "
          "counted as zero.",
          "Give the number and its source in the spacecraft's budgets section.",
-         override="A warning does not stop the run: the budget shows the totals as unknown. No run uses the "
-                  "budget yet."),
+         override="A warning does not stop the run: the budget shows the totals as unknown. A run that follows the "
+                  "budget (budgets.run) and needs the number does not start (budget.run_unknown_load)."),
+    Rule("budget.run_unknown_load", "A run that follows the power budget knows the load of every system mode and "
+         "attitude mode it uses.", "An unknown load is never counted as zero, so the run does not start: the battery "
+         "would look better than it is.",
+         "Give the numbers the mode needs (Power › Power budget lists them), start in another mode, or let the run "
+         "use the constant bus load.", override="None: the run stops with the same message."),
+    Rule("budget.run_counted_twice", "A load of the run is in one place: in the system modes, or in the instruments, "
+         "the transmitter, comms pointing, the array drives or the operations activities.",
+         "The run draws each of them from the battery on top of the system mode's load, so an item in both counts "
+         "twice.", "Leave the item out of the system modes (0 W while the run draws it), or set the other power to 0.",
+         override="A warning does not stop the run: accept it when the modes leave these loads out."),
+    Rule("budget.link_table_frequency", "The attenuation table a downlink uses is for the downlink's frequency.",
+         "Attenuation by gases, clouds and rain changes with the frequency: at another one the link margin is wrong.",
+         "Use a table for the downlink's frequency, or correct the frequency the table states.",
+         override="A warning does not stop the run: the table's loss is used as it is."),
+    Rule("budget.link_table_gases", "The atmospheric gases' loss is counted once.",
+         "The attenuation table states that it includes the gases, and link.atmospheric_loss adds their loss again.",
+         "Choose link.atmospheric_loss none, or a table without the gases.",
+         override="A warning does not stop the run: both losses are taken."),
+    Rule("budget.link_table_range", "The attenuation table a downlink uses has a row at each station's lowest "
+         "elevation.", "Below its first row the loss is not the source's: it is the first row's, grown as the path "
+         "through the atmosphere grows.", "Add a row at the lowest elevation, or raise the station's minimum elevation.",
+         override="A warning does not stop the run."),
+    Rule("budget.run_no_hold_power", "When one attitude mode has a hold power, each attitude mode the run holds has "
+         "one.", "A mode without one adds nothing to the bus load, so its hold looks free beside the others.",
+         "Give the attitude mode a hold power (0 W with its source when it needs none).",
+         override="A warning does not stop the run."),
     Rule("budget.unit_not_in_mode", "Each system mode gives every equipment item with power modes one of them.",
          "An item a mode does not list has an unknown power in it, and so do the mode's totals; an IDM-CIC "
          "file can leave units unstated.",

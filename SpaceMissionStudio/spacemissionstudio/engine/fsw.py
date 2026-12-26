@@ -762,6 +762,7 @@ class _CommsPointingArbitrator(sysModel.SysModel):
         # means "model the attitude switch only, no extra power draw").
         self.commsPowerSink = None
         self.commsPowerW = comms_power_w  # [W]
+        self.activeComms = False  # whether the station is tracked now (engine.power_modes reads it)
 
         # Python-side telemetry -- same convention as
         # engine.orbit_maintenance's controllers (see class docstring).
@@ -778,6 +779,7 @@ class _CommsPointingArbitrator(sysModel.SysModel):
         t = CurrentSimNanos * macros.NANO2SEC  # [s]
         access_payload = self.accessInMsg()
         active_comms = bool(access_payload.hasAccess)
+        self.activeComms = active_comms
 
         guid = self.commsGuidInMsg() if active_comms else self.sunGuidInMsg()
         self.attGuidOutMsg.write(guid, CurrentSimNanos, self.moduleID)

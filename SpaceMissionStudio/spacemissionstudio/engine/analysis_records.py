@@ -231,8 +231,10 @@ def link_budget_record(scenario, spacecraft_name: str, station_name: str, range_
     model = {"method": "free-space Eb/N0 link equation (engine.link_budget)",
              "rules": {p.name: registry.value(p.name, scenario) for p in registry.parameters("link")}}
     data_files = {}
-    if link_budget.atmospheric_model(scenario) != "none":
+    link = link_budget.effective_link(next(sc for sc in scenario.spacecraft if sc.name == spacecraft_name))
+    if link_budget.takes_elevation(link, scenario):
         inputs["elevation_deg"] = elevation_deg
+    if link_budget.atmospheric_model(scenario) != "none":
         model["models"] = {gaseous_attenuation.CHOICE: models.record(models.active(gaseous_attenuation.CHOICE,
                                                                                    scenario))}
         found = gaseous_attenuation.installed() if link_budget.atmospheric_model(scenario) == "itu_r_p676" else None

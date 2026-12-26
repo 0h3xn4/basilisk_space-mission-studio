@@ -21,13 +21,15 @@ receive gain and noise temperature of the station.
 
     EIRP    = 10 log10(P_tx) + G_tx - L_impl                       [dBW]
     FSPL    = 20 log10(4 pi R f / c)                                [dB]
-    C/N0    = EIRP - FSPL - L_point - A_gas + G_rx - (k + 10 log10(T_sys))  [dB-Hz]
+    C/N0    = EIRP - FSPL - L_point - A_gas - A_table + G_rx - (k + 10 log10(T_sys))  [dB-Hz]
     Eb/N0   = C/N0 - 10 log10(data rate)                            [dB]
     margin  = Eb/N0 - required Eb/N0                                [dB]
 
 - **R** is the slant range from Basilisk's `groundLocation`.
 - **A_gas** is the attenuation of the atmospheric gases: 0 by default
   (below).
+- **A_table** is the loss of the spacecraft's attenuation table: 0
+  without one ([The link tables](#the-link-tables-budgetslink_tables)).
 - **k** is Boltzmann's constant, -228.6 dBW/K/Hz.
 - **c** is 299 792 458 m/s.
 
@@ -168,6 +170,52 @@ For a gain table, the app finds the half-power beamwidth on a 0.05° grid.
   `tests/test_gaseous_attenuation.py` computes again its specific
   attenuation at 1 to 350 GHz and its slant paths, to 1e-12.
 
+## The link tables (`budgets.link_tables`)
+
+A spacecraft's `budgets` section can hold two kinds of tables for its
+downlink (`engine.link_budget.effective_link`, `engine/link_tables.py`):
+
+- **Eb/N0 rows:** the Eb/N0 that a modulation and coding need for an
+  error rate. The row that `use_ebn0` names takes the place of
+  `rf_link.required_ebno_db`.
+- **Attenuation tables:** the loss on the path over the elevation. The
+  table that `use_attenuation` names gives A_table.
+
+With neither chosen, the link is exactly as without the tables. The
+choices hold for every budget of the downlink. These are the run's
+margin, the gate of the data downlink, the predicted margin of the
+operations plan, **Comms › Link budget** and the Dashboard. A link of the scenario's
+`links` keeps its own `required_ebno_db`.
+
+**The loss between the rows** is linear in the elevation. The loss of a
+real path falls with a curve that bends upward, so the straight line is
+never below it. Above the last row, the loss is the last row's. Below
+the first row (theta_1, A_1):
+
+    A_table = A_1 sin(theta_1) / sin(max(theta, 1 deg))
+
+This is the cosecant law of ITU-R P.676 and P.618 for a flat atmosphere.
+The real path is shorter than that at a low elevation, so the law gives
+more loss than the path has. A finding says when a station works below
+the first row.
+
+**Eb is the energy per information bit.** So `rf_link.data_rate_bps` must
+be the information rate.
+
+**The published values** (**Add published values**) are for BPSK, and for
+QPSK with Gray coding, with an ideal decoder in white noise:
+
+| Values | Source | Checked against (`tests/test_link_tables.py`) |
+|---|---|---|
+| Uncoded, bit error rates 1e-5 and 1e-6: 9.59 and 10.53 dB | BER = Q(sqrt(2 Eb/N0)), solved | The textbook values |
+| Convolutional (7, 1/2) and its punctured codes, Reed-Solomon (255,223), both together, turbo 1/2 and 1/4, at a frame error rate of 1e-4 | [ECSS-E-ST-50-01C](https://ecss.nl/wp-content/uploads/standards/ecss-e/ECSS-E-ST-50-01C31July2008.pdf) (2008) Table D-2: the coding gain, taken from the 11.9 dB of its note c for uncoded frames of 8920 bits | The 11.9 dB from the closed form (within 0.05 dB); the convolutional code's union bound (within 0.3 dB); the Reed-Solomon code's count of symbol errors (within 0.1 dB); the capacity of the channel, which no code beats |
+| LDPC 1/2, 2/3 and 4/5 with 1024, 4096 and 16384 information bits, at a codeword error rate of about 1e-4 | J. Hamkins, [IPN Progress Report 42-184](https://ipnpr.jpl.nasa.gov/progress_report/42-184/184D.pdf) (2011) Table 2 | The capacity of the channel; the order by length and rate |
+
+The table does not have the values of ECSS-E-ST-50-01C at a frame error
+rate of 1e-6. For the concatenated code they give a lower Eb/N0 than at
+1e-4, which is not possible, so the reading of that column is in doubt.
+DVB-S2 is not in the table either: type its values with their source.
+
 ## Links between two terminals
 
 A scenario's `links` (schema 12, decision XL-1) join any two terminals:
@@ -302,7 +350,8 @@ the degradation of the panels, which is off by default (below).
   - n is the panel normal and s the direction to the Sun, both in the
     body frame.
 - **Loads** (`simplePowerSink`):
-  - the constant idle power of the bus;
+  - the load of the bus: its constant idle power, or the load of the
+    system mode (below);
   - the power of the instruments;
   - the power of the transmitter while it sends;
   - the comms power while the spacecraft points at a station.
@@ -316,6 +365,39 @@ the degradation of the panels, which is off by default (below).
   it is the charge after the battery added that power over the step.
 
 Flexible solar arrays can feed the same battery from their own cells.
+
+### The bus load from the power budget (`budgets.run`)
+
+By default, the bus draws `power.bus_idle_power_w` all the time. With
+`budgets.run` set, it draws the load of the system mode that the
+spacecraft is in, plus the hold power of the attitude mode
+(`engine/power_modes.py`):
+
+    P_bus = P_mode + P_hold
+
+- **P_mode** is the average power at the source in the static power
+  budget. Each item gives its average power times its duty cycle, through
+  the converter of its bus and the distribution loss. With
+  `budgets.run.margins`, it is the source power with the unit and system
+  margins.
+- **P_hold** is the power of the attitude mode's entry in
+  `budgets.run.pointing_loads`, through the same converter and losses.
+  With `margins`, it has the system margin. It has no unit margin,
+  because it is not an item of the list. An attitude mode without an
+  entry adds nothing.
+
+The run starts in `budgets.run.initial_mode`. A Mission Sequence step
+(controller `power`, parameter `mode`) changes the mode at its time. The
+attitude mode is the `fsw_mode`, the pointing mode of the operations plan
+in force, or "sun" and "station" with comms pointing.
+
+The run records `<spacecraft>.power.bus_load` [W] and
+`<spacecraft>.power.mode`, the place of the mode in the section's list (0
+is the first).
+
+A mode that needs a placeholder has an unknown load. A run that can use
+that mode does not start. The checks, the operations planner, the
+thermal model and the firmware bench read the same numbers.
 
 ### Solar-array degradation (`degradation`)
 
@@ -432,9 +514,10 @@ defaults.
     asks for the apparent elevation, which refraction gives. The two are
     different by less than 0.2° above 5°.
 
-  In both cases: no rain, cloud, fog, scintillation (ITU-R P.618, P.840),
-  polarisation or coding gain. The noise temperature does not change with
-  elevation.
+  In both cases: no model of rain, cloud, fog, scintillation (ITU-R
+  P.618, P.840) or polarisation. An attenuation table can hold such a
+  loss, and an Eb/N0 row holds the gain of a code. The noise temperature
+  does not change with elevation.
 - **Data:** the instruments make data at a constant rate and are always
   on. There is no downlink schedule: the transmitter sends when the link
   closes, to any station in view.
@@ -488,7 +571,9 @@ dashboard compute with:
   - the elevation, frequency and surface conditions;
   - Part 1 with its SHA-256;
   - gamma_o, h_o, gamma_w and h_w on the way;
-- the received power, the noise density, C/N0, Eb/N0 and the margin;
+- with an attenuation table, its rows, their source and the elevation;
+- the received power, the noise density, C/N0, Eb/N0 and the margin. With
+  an Eb/N0 row, the margin names the row and its source;
 - whether the link closes against `required_margin_db`.
 
 Each input says where it came from:

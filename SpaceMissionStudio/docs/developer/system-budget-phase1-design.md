@@ -3,7 +3,8 @@
 Status: design accepted under the owner's standing instruction (2026-11-17).
 Plan: [system-budget-merge-design.md](system-budget-merge-design.md), phase 1.
 Decisions: [system-budget-decisions.md](system-budget-decisions.md) (B-01 to
-B-14). The System Budget Studio (SBS) code, tests and reference cases are
+B-14). The System Budget Studio (SBS) code, tests and reference cases (its
+repository was deleted in December 2026, B-40) are
 the specification. SpaceMissionStudio (SMS) wins every overlap.
 
 ## 1. Scope

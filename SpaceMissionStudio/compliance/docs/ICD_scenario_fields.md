@@ -45,6 +45,18 @@ One actuator instance. ``kind`` is one of :data:`SUPPORTED_ACTUATOR_KINDS`. See 
 | `params` | dict | `{}` |  |
 | `mount` | MountConfig / None | `None` | where it sits on the 3D model; written only when set |
 
+## AttenuationTableConfig
+
+What the path takes from a link at each elevation (decision B-35): gases, rain, clouds or all, whatever its source states.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `source` | str | `required` | where the rows come from; "TBD" marks a placeholder |
+| `rows` | list | `[]` | [[elevation deg, loss dB], ...], elevations rising |
+| `frequency_hz` | float / None | `None` | [Hz] the frequency the rows are for; absent: not stated |
+| `includes_gases` | bool | `False` | the rows hold the gases' loss: link.atmospheric_loss would count it twice |
+
 ## AttitudeEntryConfig
 
 One entry of a spacecraft's attitude timeline (``SpacecraftConfig.attitude_timeline``, ``fsw_mode "attitudeTimeline"``; ``engine.attitude_timeline``, decisions AT-1 to AT-6).
@@ -136,7 +148,7 @@ A spacecraft's equipment list, system modes and power budget numbers (module doc
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `version` | int | `3` |  |
+| `version` | int | `4` |  |
 | `buses` | list | `[]` | list[BudgetBusConfig] |
 | `distribution_loss` | SourcedValue / None | `None` | [-] ratio in [0, 1), lost between source and loads |
 | `power_margins` | list | `[]` | list[PowerMarginConfig] |
@@ -144,6 +156,8 @@ A spacecraft's equipment list, system modes and power budget numbers (module doc
 | `equipment` | list | `[]` | list[BudgetEquipmentConfig] |
 | `modes` | list | `[]` | list[BudgetModeConfig] |
 | `pointing` | PointingConfig / None | `None` | the pointing error budget (version 2 on); absent: none |
+| `run` | RunPowerConfig / None | `None` | the run draws the system modes' loads (version 4 on); absent: it does not |
+| `link_tables` | LinkTablesConfig / None | `None` | the downlink's Eb/N0 and attenuation tables (version 4 on) |
 
 ## BusConfig
 
@@ -338,6 +352,19 @@ The plant parameters of design section 8.4, with their defaults (a small wheel l
 | `current_step_A` | float | `0.001` |  |
 | `encoder_counts_per_rev` | int | `1024` | [counts] |
 | `temperature_degC` | float | `20.0` |  |
+
+## EbnoRequirementConfig
+
+One row of the Eb/N0 table (decision B-34): the Eb/N0 a modulation and coding need for an error rate, ``Eb`` the energy per information bit.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `modulation` | str | `required` | for the reader, e.g. "BPSK" |
+| `coding` | str | `required` | for the reader, e.g. "convolutional 1/2, K=7"; "none" for uncoded |
+| `error_rate` | float | `required` | [-] the error rate the value is for, above 0 and below 1 |
+| `required_ebno_db` | SourcedValue | `required` | [dB] energy per information bit over the noise density |
+| `error_kind` | str | `'ber'` | "ber" (bits) or "fer" (frames, codewords) |
 
 ## EntryConfig
 
@@ -614,6 +641,17 @@ Station keeping on a libration-point orbit (``engine.libration_station_keeping``
 | `propellant_kg` | float | `required` | [kg] initial propellant, on top of dry_mass_kg |
 | `min_delta_v_m_s` | float | `0.0` | [m/s] smaller planned burns are skipped |
 | `maneuver_interval_days` | float / None | `None` |  |
+
+## LinkTablesConfig
+
+The Eb/N0 and attenuation tables of the spacecraft's downlink, and the entry of each that its ``rf_link`` uses (merge phase 3, decisions B-34 to B-37). With neither chosen the link is as without the tables.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `ebn0` | list | `[]` | list[EbnoRequirementConfig] |
+| `attenuation` | list | `[]` | list[AttenuationTableConfig] |
+| `use_ebn0` | str | `''` | the row in place of rf_link.required_ebno_db; "": that number |
+| `use_attenuation` | str | `''` | the table whose loss the downlink takes; "": none |
 
 ## MagneticMomentumManagementConfig
 
@@ -1003,6 +1041,16 @@ A source of pointing error: its ``kind`` (the indices of performance, of knowled
 | `equipment` | str | `''` | the equipment item it comes from (budgets.equipment); "" another source |
 | `sensor` | str | `''` | the scenario sensor it was made from (Add Scenario Sensors); "" none |
 
+## PointingLoadConfig
+
+The power the attitude control draws while it holds one attitude mode (merge phase 4, decision B-31), on top of the system mode's load.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `attitude_mode` | str | `required` | an fsw_mode, or "sun", "nadir", "target", "station", "inertial" (a plan's, comms pointing's) |
+| `power_w` | SourcedValue | `required` | [W] at least 0, at the loads: the bus converter and the losses are added |
+| `bus` | str | `''` | the name of an entry of buses it draws from |
+
 ## PointingRequirementConfig
 
 A pointing requirement: the error ``index`` of the pointing (or of its knowledge) about one ``axis`` must stay within ``limit_arcsec`` with the ``probability`` given. The windows are the observation period (mean, relative, drift and reproducibility) and, for relative, the shorter stability time. ``modes`` names the system modes it applies to (a record: the budget does not depend on them).
@@ -1150,6 +1198,16 @@ One ROE target of a :class:`RoeFormationConfig`: from ``start_day`` (days after 
 |---|---|---|---|
 | `start_day` | float | `0.0` | [day] from the epoch |
 | `roe_m` | list | `[0.0, 0.0, 0.0, 0.0, 0.0, 0.0]` |  |
+
+## RunPowerConfig
+
+How the run uses the power budget (merge phase 2, decision B-27): its bus load is the source power of the system mode it is in, in place of ``power.bus_idle_power_w``. It starts in ``initial_mode``; an ``assignment`` step of the Mission Sequence to ``<spacecraft>.power.mode`` changes it.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `initial_mode` | str | `required` | the system mode of budgets.modes the run starts in |
+| `margins` | bool | `False` | true: the source power with the unit and system margins; false: without them |
+| `pointing_loads` | list | `[]` | list[PointingLoadConfig], the hold power per attitude mode |
 
 ## SegmentConfig
 

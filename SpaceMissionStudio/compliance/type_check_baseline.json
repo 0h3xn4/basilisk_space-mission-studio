@@ -1,6 +1,6 @@
 {
  "note": "mypy 2.4.1 errors in schema/ and engine/ per file and error code when the type check began (audit CQ-14); written by compliance/tools/type_check.py --write-baseline. The counts only go down: the check fails for a new error and for a fixed one until the baseline is written again.",
- "total": 425,
+ "total": 421,
  "errors": {
   "spacemissionstudio/engine/analysis_records.py [index]": 2,
   "spacemissionstudio/engine/ccsds_adm.py [arg-type]": 1,
@@ -41,7 +41,7 @@
   "spacemissionstudio/engine/lineage.py [return-value]": 1,
   "spacemissionstudio/engine/lineage.py [type-var]": 1,
   "spacemissionstudio/engine/link_budget.py [arg-type]": 2,
-  "spacemissionstudio/engine/link_budget.py [assignment]": 4,
+  "spacemissionstudio/engine/link_budget.py [assignment]": 2,
   "spacemissionstudio/engine/long_run.py [arg-type]": 1,
   "spacemissionstudio/engine/long_run.py [return-value]": 1,
   "spacemissionstudio/engine/long_run.py [union-attr]": 3,

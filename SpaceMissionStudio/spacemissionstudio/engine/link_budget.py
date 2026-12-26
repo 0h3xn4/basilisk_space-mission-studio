@@ -22,9 +22,11 @@ budget, ported directly from ``../missionAnalysis``'s
 ``run_constellation_mission.py::_rf_link_margin_db()`` -- EIRP - FSPL
 (- an optional antenna-pointing-loss term, see
 :func:`link_budget_breakdown`; - the atmospheric gases' attenuation with
-``link.atmospheric_loss: itu_r_p676``, :mod:`.gaseous_attenuation`) + G/T
-against the required Eb/N0 for the assumed data rate (still no
-rain/cloud/coding-gain terms). See
+``link.atmospheric_loss: itu_r_p676``, :mod:`.gaseous_attenuation`; - the
+loss of a chosen attenuation table) + G/T against the required Eb/N0 for the
+assumed data rate. No rain or cloud model: a table (``budgets.link_tables``,
+:func:`effective_link`) can hold one's figures, and another the Eb/N0 of the
+modulation and coding. See
 ``schema.scenario.RFLinkConfig``'s docstring for what this does and does
 NOT feed into.
 
@@ -53,8 +55,9 @@ from __future__ import annotations
 
 import functools
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, replace
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -67,6 +70,7 @@ from .trace import ModelChoice, Quantity, Trace
 
 _C_LIGHT_M_S = constants.SPEED_OF_LIGHT_M_S  # [m/s]
 _K_BOLTZMANN_DBW_HZ = -228.6  # [dBW/K/Hz] 10*log10(1.380649e-23)
+MIN_TABLE_ELEVATION_DEG = 1.0  # [deg] the cosecant law below an attenuation table's first row stops here
 
 
 def rule(name: str, scenario=None):
@@ -144,6 +148,52 @@ def antenna_gain_dbi(rf_link: RFLinkConfig, off_boresight_deg):
 
 
 @dataclass
+class EffectiveLink(RFLinkConfig):
+    """A spacecraft's downlink with the entries its link tables choose
+    (``budgets.link_tables``, decisions B-34 to B-37): ``required_ebno_db``
+    is the Eb/N0 row's, and ``path_table`` the attenuation table."""
+
+    path_table: object | None = None  # schema.budgets.AttenuationTableConfig
+    required_source: str = ""  # where required_ebno_db comes from, for the traces
+    tables: str = ""  # the path of the tables in the scenario
+
+
+def effective_link(sc_config) -> Any:
+    """The downlink of ``sc_config`` as every link budget uses it: its
+    ``rf_link`` itself when its link tables choose nothing (None without a
+    downlink), an :class:`EffectiveLink` when they choose one."""
+    rf_link = sc_config.rf_link
+    section = getattr(sc_config, "budgets", None)
+    tables = section.link_tables if section is not None else None
+    if rf_link is None or tables is None:
+        return rf_link
+    row, path_table = tables.ebn0_row(), tables.attenuation_table()
+    if row is None and path_table is None:
+        return rf_link
+    where = "scenario: budgets.link_tables"
+    values = {f.name: getattr(rf_link, f.name) for f in fields(RFLinkConfig)}
+    source = ""
+    if row is not None:
+        values["required_ebno_db"] = row.required_ebno_db.known
+        source = (f"{where}.ebn0[{row.name}]: {row.modulation}, {row.coding}, {row.error_kind.upper()} "
+                  f"{row.error_rate:g} ({row.required_ebno_db.source})")
+    return EffectiveLink(**values, path_table=path_table, required_source=source, tables=where)
+
+
+def path_table_loss_db(table, elevation_deg: float) -> float:
+    """[dB] The loss of attenuation table ``table`` at ``elevation_deg``:
+    linear between its rows, the last row's above it. Below the first row
+    the first row's loss grows as the path through the atmosphere does,
+    ``1 / sin(elevation)`` (the cosecant law of ITU-R P.676 and P.618), the
+    elevation taken as at least :data:`MIN_TABLE_ELEVATION_DEG`."""
+    lowest_deg, lowest_db = table.rows[0]
+    if elevation_deg < lowest_deg:
+        used_deg = min(lowest_deg, max(elevation_deg, MIN_TABLE_ELEVATION_DEG))
+        return lowest_db * math.sin(math.radians(lowest_deg)) / math.sin(math.radians(used_deg))
+    return float(np.interp(elevation_deg, [row[0] for row in table.rows], [row[1] for row in table.rows]))
+
+
+@dataclass
 class LinkBudgetBreakdown:
     """Every intermediate quantity :func:`link_budget_breakdown` computes
     on the way to the final margin -- for telemetry/display (e.g.
@@ -160,6 +210,7 @@ class LinkBudgetBreakdown:
     ebno_db: float
     margin_db: float
     atmospheric_loss_db: float = 0.0  # 0 with link.atmospheric_loss: none
+    path_table_loss_db: float = 0.0  # 0 without a chosen attenuation table (budgets.link_tables)
 
 
 def atmospheric_model(scenario=None) -> str:
@@ -186,6 +237,25 @@ def atmospheric_zenith(rf_link: RFLinkConfig, scenario=None) -> gases.Zenith | N
 @functools.lru_cache(maxsize=64)
 def _zenith(frequency_hz: float, conditions: gases.Surface, part1_path: str) -> gases.Zenith:
     return gases.zenith(frequency_hz, conditions, gases.load_part1(Path(part1_path)))
+
+
+def takes_elevation(rf_link: RFLinkConfig, scenario=None) -> bool:
+    """Whether a budget of ``rf_link`` needs the station's elevation: with a
+    ``link.atmospheric_loss`` model or a chosen attenuation table."""
+    return atmospheric_model(scenario) != "none" or getattr(rf_link, "path_table", None) is not None
+
+
+def elevation_loss_function(rf_link: RFLinkConfig, scenario=None):
+    """``loss(elevation_deg) -> [dB]``: the atmosphere's
+    (:func:`atmospheric_loss_function`) and the chosen attenuation table's,
+    added; None with neither."""
+    model = atmospheric_loss_function(rf_link, scenario)
+    table = getattr(rf_link, "path_table", None)
+    if table is None:
+        return model
+    if model is None:
+        return functools.partial(path_table_loss_db, table)
+    return lambda elevation_deg: model(elevation_deg) + path_table_loss_db(table, elevation_deg)
 
 
 def atmospheric_loss_function(rf_link: RFLinkConfig, scenario=None):
@@ -263,6 +333,13 @@ def link_budget_breakdown(range_m: float, rf_link: RFLinkConfig, ground_station:
     pointing_loss = pointing_loss_db(rf_link, pointing_error_deg, scenario)
     atmospheric_loss = atmospheric_loss_db(rf_link, elevation_deg, scenario)
     received_dbw = eirp_dbw - fspl_db - pointing_loss - atmospheric_loss + ground_station.rx_antenna_gain_dbi
+    path_loss = 0.0  # [dB] the chosen attenuation table's (budgets.link_tables)
+    table = getattr(rf_link, "path_table", None)
+    if table is not None:
+        if elevation_deg is None:
+            raise ValueError("the attenuation table of budgets.link_tables needs the station's elevation")
+        path_loss = path_table_loss_db(table, elevation_deg)
+        received_dbw = received_dbw - path_loss
     n0_dbw_hz = _K_BOLTZMANN_DBW_HZ + 10.0 * np.log10(ground_station.system_noise_temp_k)
     cn0_db_hz = received_dbw - n0_dbw_hz
     ebno_db = cn0_db_hz - 10.0 * np.log10(rf_link.data_rate_bps)
@@ -271,15 +348,18 @@ def link_budget_breakdown(range_m: float, rf_link: RFLinkConfig, ground_station:
         eirp_dbw=float(eirp_dbw), fspl_db=float(fspl_db), pointing_loss_db=float(pointing_loss),
         received_dbw=float(received_dbw), n0_dbw_hz=float(n0_dbw_hz), cn0_db_hz=float(cn0_db_hz),
         ebno_db=float(ebno_db), margin_db=float(margin_db), atmospheric_loss_db=float(atmospheric_loss),
+        path_table_loss_db=path_loss,
     )
 
 
 def margin_at_one_metre_db(rf_link: RFLinkConfig, ground_station: GroundStationConfig) -> float:
     """Every range-, pointing- and elevation-independent term of the
     margin [dB]: ``link_margin_db(r, ..., angle, scenario, elevation) ==
-    margin_at_one_metre_db(...) - 20 log10(r) - pointing loss - atmospheric
-    loss``. For callers evaluating the margin
-    every simulation step (``engine.data_handling``)."""
+    margin_at_one_metre_db(...) - 20 log10(r) - pointing loss -
+    elevation_loss_function(...)(elevation)``. For callers evaluating the
+    margin every simulation step (``engine.data_handling``)."""
+    if isinstance(rf_link, EffectiveLink):
+        rf_link = replace(rf_link, path_table=None)
     return link_budget_breakdown(1.0, rf_link, ground_station, 0.0).margin_db
 
 
@@ -383,9 +463,10 @@ def link_budget_traces(range_m: float, rf_link: RFLinkConfig, ground_station: Gr
                                                  equation_id="link.pointing_loss_pattern")
     traces["pointing_loss"] = pointing
     zenith_terms = atmospheric_zenith(rf_link, scenario)
-    losses = (Quantity("EIRP", "EIRP", b.eirp_dbw, "[dBW]", "trace: EIRP"),
-              Quantity("free-space path loss", "FSPL", b.fspl_db, "[dB]", "trace: Free-space path loss"),
-              Quantity("pointing loss", "L_point", b.pointing_loss_db, "[dB]", "trace: Pointing loss"))
+    losses: tuple[Quantity, ...] = (
+        Quantity("EIRP", "EIRP", b.eirp_dbw, "[dBW]", "trace: EIRP"),
+        Quantity("free-space path loss", "FSPL", b.fspl_db, "[dB]", "trace: Free-space path loss"),
+        Quantity("pointing loss", "L_point", b.pointing_loss_db, "[dB]", "trace: Pointing loss"))
     received_equation = "C = EIRP - FSPL - L_point + G_rx"
     if zenith_terms is not None:
         traces["atmospheric_loss"] = _atmospheric_trace(b.atmospheric_loss_db, rf_link, zenith_terms, elevation_deg,
@@ -403,6 +484,12 @@ def link_budget_traces(range_m: float, rf_link: RFLinkConfig, ground_station: Gr
             model=ModelChoice(gases.CHOICE, found.name, found.plugin))
         losses += (Quantity("atmospheric gases", "A_gas", b.atmospheric_loss_db, "[dB]", "trace: Atmospheric gases"),)
         received_equation = "C = EIRP - FSPL - L_point - A_gas + G_rx"
+    table = getattr(rf_link, "path_table", None)
+    if table is not None:
+        traces["path_attenuation"] = _path_table_trace(b.path_table_loss_db, rf_link, elevation_deg, elevation_source)
+        losses += (Quantity("attenuation table", "A_table", b.path_table_loss_db, "[dB]",
+                            "trace: Attenuation table"),)
+        received_equation = received_equation.replace(" + G_rx", " - A_table + G_rx")
     traces["received"] = Trace(
         "Received power", "C", b.received_dbw, "[dBW]", received_equation, _LINK_EQUATION,
         inputs=losses + (Quantity("station receive gain", "G_rx", ground_station.rx_antenna_gain_dbi, "[dBi]",
@@ -429,7 +516,7 @@ def link_budget_traces(range_m: float, rf_link: RFLinkConfig, ground_station: Gr
         inputs=(Quantity("energy per bit to noise density", "Eb/N0", b.ebno_db, "[dB]",
                          "trace: Energy per bit to noise density"),
                 Quantity("required Eb/N0", "(Eb/N0)_req", rf_link.required_ebno_db, "[dB]",
-                         f"{rf}.required_ebno_db")), equation_id="link.margin")
+                         getattr(rf_link, "required_source", "") or f"{rf}.required_ebno_db")), equation_id="link.margin")
     required = rule("required_margin_db", scenario)  # [dB]
     traces["closes"] = Trace(
         "The link closes", "closes", "yes" if link_closes(b.margin_db, scenario) else "no", "[-]",
@@ -438,6 +525,24 @@ def link_budget_traces(range_m: float, rf_link: RFLinkConfig, ground_station: Gr
                 Quantity("required margin", "M_req", required, "[dB]", "parameter: link.required_margin_db")),
                 equation_id="link.closes")
     return traces
+
+
+def _path_table_trace(value_db: float, rf_link, elevation_deg: float | None, elevation_source: str) -> Trace:
+    """How the chosen attenuation table gave its loss."""
+    table = rf_link.path_table
+    where = f"{rf_link.tables}.attenuation[{table.name}]"
+    lowest_deg, lowest_db = table.rows[0]
+    notes: tuple[str, ...] = ()
+    if elevation_deg is not None and elevation_deg < lowest_deg:
+        notes = (f"The elevation is below the table's lowest row ({lowest_deg:g} deg): its loss ({lowest_db:g} dB) "
+                 "grows as 1 / sin(elevation), the cosecant law.",)
+    return Trace(
+        "Attenuation table", "A_table", value_db, "[dB]", "A_table = the rows, linear in the elevation",
+        f"the scenario's table ({table.source})",
+        inputs=(Quantity("elevation", "theta", elevation_deg, "[deg]", elevation_source),
+                Quantity("rows", "(theta_i, A_i)", "; ".join(f"{e:g} deg {a:g} dB" for e, a in table.rows), "[-]",
+                         where)),
+        notes=notes, equation_id="link.path_attenuation_table")
 
 
 def _atmospheric_trace(value_db: float, rf_link: RFLinkConfig, zenith_terms: gases.Zenith, elevation_deg: float,
@@ -555,10 +660,10 @@ def link_margin_series(result: ResultSet, ground_station_name: str, spacecraft_n
     pointing_error_series = _held_on(pointing_error_series, range_series.time_s, prefix)
 
     elevation_series = None
-    if atmospheric_model(scenario) != "none":
+    if takes_elevation(rf_link, scenario):
         elevation_series = result.series.get(f"{prefix}.elevation")
         if elevation_series is None or len(elevation_series.time_s) != len(range_series.time_s):
-            raise ResultsError(f"{prefix}: link.atmospheric_loss needs the elevation series {prefix}.elevation, "
+            raise ResultsError(f"{prefix}: link.atmospheric_loss or an attenuation table needs the elevation series {prefix}.elevation, "
                                "on the slant range's time grid")
 
     has_access = access_series.data[:, 0] > 0.5
@@ -637,6 +742,7 @@ def budget_at_geometry(scenario, spacecraft: str | None = None, station: str | N
         else next((s for s in scenario.spacecraft if s.rf_link is not None), None)
     if sc is None or sc.rf_link is None:
         raise GeometryError(f"{spacecraft or 'no spacecraft'}: no rf_link to budget", 3)
+    rf_link = effective_link(sc)
     gs = next((g for g in scenario.ground_stations if g.name == station), None) if station \
         else (scenario.ground_stations[0] if scenario.ground_stations else None)
     if gs is None:
@@ -647,9 +753,9 @@ def budget_at_geometry(scenario, spacecraft: str | None = None, station: str | N
     if range_km is not None:
         range_m, range_source = range_km * 1e3, inputs["range_source"]
         where = f"at {range_km:g} km"
-        if elevation_deg is None and atmospheric_model(scenario) != "none":
-            raise GeometryError(f"give {inputs['elevation']} with {inputs['range']}: link.atmospheric_loss takes "
-                                "the elevation", 2)
+        if elevation_deg is None and takes_elevation(rf_link, scenario):
+            taker = "link.atmospheric_loss" if atmospheric_model(scenario) != "none" else "the attenuation table"
+            raise GeometryError(f"give {inputs['elevation']} with {inputs['range']}: {taker} takes the elevation", 2)
     else:
         if sc.orbit.type != "classical_elements":
             raise GeometryError(f"give {inputs['range']}: the minimum-elevation range needs the orbit's classical "
@@ -666,7 +772,7 @@ def budget_at_geometry(scenario, spacecraft: str | None = None, station: str | N
                         f"R = R_E + {gs.altitude_m:g} m")
         where = f"at {range_m / 1e3:,.1f} km, the slant range at {elevation:g} deg elevation"
     try:
-        traces = link_budget_traces(range_m, sc.rf_link, gs, pointing_deg, scenario, range_source,
+        traces = link_budget_traces(range_m, rf_link, gs, pointing_deg, scenario, range_source,
                                     inputs["pointing_source"], elevation, elevation_source)
     except gases.GaseousAttenuationError as exc:
         raise GeometryError(str(exc), 2) from exc
@@ -674,4 +780,4 @@ def budget_at_geometry(scenario, spacecraft: str | None = None, station: str | N
 
 
 # The figures the command line prints, in its order (each where the budget has it).
-FIGURES = ("eirp", "fspl", "pointing_loss", "atmospheric_loss", "received", "n0", "cn0", "ebno", "margin")
+FIGURES = ("eirp", "fspl", "pointing_loss", "atmospheric_loss", "path_attenuation", "received", "n0", "cn0", "ebno", "margin")
