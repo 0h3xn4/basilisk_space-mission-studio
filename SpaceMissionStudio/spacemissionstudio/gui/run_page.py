@@ -95,6 +95,7 @@ class RunPage(QWidget):
         self._build_monte_carlo()
         self._build_sil()
         self._build_sweep()
+        self._build_solve()
         self._build_debug()
         self.sil_form = None
         self._sil_names: list[str] = []
@@ -249,6 +250,20 @@ class RunPage(QWidget):
         self.stack.addWidget(page)
         self.pages["sweep"] = page
 
+    def _build_solve(self) -> None:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        _section("Solve", layout)
+        note = set_role(QLabel("The variables and goals are on Scenario › Solve. Each try flies the whole "
+                               "scenario; Results › Solve lists the runs and applies the values found."),
+                        tone="secondary")
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        layout.addStretch(1)
+        self.stack.addWidget(page)
+        self.pages["solve"] = page
+
     def sweep_dir(self) -> str:
         return self.sweep_edit.text().strip()
 
@@ -329,6 +344,7 @@ class RunPage(QWidget):
             "monte_carlo": "Run runs the scenario's Monte Carlo batch.",
             "sil": "Run runs the scenario with a spacecraft's flight software as a program in the loop.",
             "sweep": "Run flies the scenario once per point of its sweep.",
+            "solve": "Run finds the values of the scenario's solve that meet its goals.",
             "debug": "Run runs the scenario once, stopped at its start: continue, pause, step or run to a time, an "
                      "event or a command, and look at its messages and states at each stop. The results are the "
                      "same as a single run's.",
