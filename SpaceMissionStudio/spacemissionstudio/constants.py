@@ -73,6 +73,6 @@ CENTRAL_BODY_J2 = {  # [-] of the bodies a run can give spherical-harmonics grav
     # older than MESSENGER.
     "moon": 2.033690e-4,
     "venus": 4.403271e-6,
-    "mercury": 5.034627e-5,
+    "mercury": 5.030380e-5,
     "jupiter barycenter": 1.469651e-2,
 }

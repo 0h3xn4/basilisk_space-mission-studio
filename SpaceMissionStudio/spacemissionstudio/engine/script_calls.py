@@ -1022,7 +1022,7 @@ def _sms_helper(writer: _Writer, model: Model, task: Task) -> None:
         turned = any(writer.by_module.get(m.tag, {}).get("frame_turn") for m in orientations)
         writer.emit('                                     exact=SCENARIO["sim_settings"]["integrator"] == "dp87"'
                     + ("," if turned else ")"))
-        if turned:  # the Moon's gravity field in its principal axes (decision GF-2)
+        if turned:  # the Moon's or Mercury's gravity field in its own axes (decision GF-2)
             writer.imports.add("from spacemissionstudio.engine import gravity_field")
             writer.emit('                                     turns=gravity_field.frame_turns('
                         'SCENARIO["gravity"]["central_body"],')

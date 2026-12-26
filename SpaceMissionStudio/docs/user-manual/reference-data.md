@@ -9,7 +9,7 @@ disk on a computer without internet, and undo an update.
 |---|---|---|---|
 | SPICE kernels (leap seconds, planet positions, masses, orientations) | Time, Sun and Moon positions | NAIF | about 116 MB with the next three |
 | Gravity fields (GGM03S, GGM2B) | The detailed gravity of Earth and Mars | the Basilisk repository | |
-| Gravity fields of the Moon, Venus, Mercury and Jupiter | The detailed gravity of these bodies | in the app (NASA's GMAT, published values, NAIF) | about 1 MB |
+| Gravity fields of the Moon, Venus, Mercury and Jupiter | The detailed gravity of these bodies | in the app (NASA's GMAT and Planetary Data System, NAIF) | about 1.3 MB |
 | Magnetic model (WMM2025) | Torque rods, magnetometers around the Earth | the Basilisk repository | |
 | Albedo maps (Earth CERES, Mars TES) | Reflected sunlight on the sun sensors | the Basilisk repository | |
 | Atmosphere profiles (U.S. Standard Atmosphere 1976, Earth-GRAM 2016 and NRLMSISE-00 nominal profiles) | The tabular atmosphere (`atmosphere_model` "tabular") | the Basilisk repository | |

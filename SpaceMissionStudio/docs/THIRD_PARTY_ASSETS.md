@@ -22,7 +22,8 @@ recorded here and in `docs/DECISIONS.md`.
 | NASA trapped proton maps AP8 MIN and MAX | 1976 | public domain, CC0-1.0 (`CC0-1.0.txt`) | `data/radiation/ap8min.txt`, `ap8max.txt` | NASA SPDF, tape DC019260 (`scripts/build_radiation_data.py`; `docs/legal/DATA_TERMS.md` item 11) |
 | IGRF-14 coefficients (IAGA V-MOD) | 14, 2024 | CC-BY-4.0 (`CC-BY-4.0.txt`) | `data/radiation/igrf14coeffs.txt` | <https://www.ngdc.noaa.gov/IAGA/vmod/coeffs/igrf14coeffs.txt>, doi:10.5281/zenodo.14012303 (item 12) |
 | Gravity fields GRGM900C (Moon) and MGNP180U (Venus) from GMAT | GMAT R2026a | Apache-2.0 (`engine/GMAT_LICENSE.txt`) | `data/gravity/grgm900c.txt`, `mgnp180u.txt` | GMAT, `application/data/gravity` (`scripts/build_gravity_data.py`; item 14) |
-| Gravity terms of Mercury (HgMUCLA40x40) and Jupiter (JUP365) | 2016; 2021 | published values; NAIF's rules | `data/gravity/hgmucla40x40.txt`, `jup365.txt` | doi:10.1002/2016JE005037, Table 3; NAIF `jup365.cmt` (same script; item 14) |
+| Gravity field HgM008 of Mercury (NASA GSFC) | 2019 | public domain (NASA's Planetary Data System) | `data/gravity/hgm008.txt` | `ggmes_100v08_sha.tab`, PDS Geosciences Node (same script; item 14) |
+| Zonal gravity terms of Jupiter (JUP365) | 2021 | NAIF's rules | `data/gravity/jup365.txt` | NAIF `jup365.cmt` (same script; item 14) |
 
 - **Unmodified.** The font files are the release's own TTFs (the one
   change to a licence text: a trailing space on line 21 of JetBrains Mono's

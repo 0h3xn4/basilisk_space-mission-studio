@@ -328,7 +328,7 @@ def test_mars_offers_harmonics_up_to_the_ggm2b_degree(dialog):
 
 
 @pytest.mark.parametrize("body, field, degree", [("moon", "GRGM900C", 180), ("venus", "MGNP180U", 70),
-                                                 ("mercury", "HgMUCLA40x40", 6), ("jupiter barycenter", "JUP365", 10)])
+                                                 ("mercury", "HgM008", 100), ("jupiter barycenter", "JUP365", 10)])
 def test_the_moon_and_the_other_planets_offer_harmonics_up_to_their_fields_degree(dialog, body, field, degree):
     """The Moon, Venus, Mercury and Jupiter keep spherical harmonics on: the
     degree box stops at their field's degree and the tooltip names it."""

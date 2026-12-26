@@ -45,7 +45,7 @@ within 2 cm of a 0.25 s reference (66 m without the workaround).
 Ground stations, the atmosphere and attitude guidance keep reading the
 unmodified SPICE message. So a gravity field that belongs to another
 body-fixed frame than SPICE's gets its rotation here, in ``frame_turn``: the
-Moon's principal axes (:func:`engine.gravity_field.frame_turns`).
+Moon's and Mercury's (:func:`engine.gravity_field.frame_turns`).
 """
 
 from __future__ import annotations

@@ -228,7 +228,7 @@ def test_a_run_turns_the_node_about_the_bodys_pole_at_the_fields_j2_rate(body, o
     assert node_rate == pytest.approx(expected, rel=tolerance)
 
 
-# -- the Moon's principal axes (decision GF-2) ----------------------------
+# -- the axes of the Moon's and Mercury's fields (decision GF-2) -----------
 
 
 @pytest.mark.requires_basilisk
@@ -238,35 +238,58 @@ def test_the_moons_turn_is_spices_rotation_to_the_principal_axes():
     1e-9."""
     from spacemissionstudio.engine import gravity_field
 
-    np.testing.assert_allclose(gravity_field.moon_principal_axes(), [
+    np.testing.assert_allclose(gravity_field.field_axes("moon"), [
         [0.999999873255, 0.000329286000, -0.000380869119],
         [-0.000329285422, 0.999999945784, 0.000001579856],
         [0.000380869619, -0.000001454441, 0.999999927468]], rtol=0.0, atol=1e-9)
     assert gravity_field.frame_turns("moon", 0) == gravity_field.frame_turns("earth", 20) == {}
 
 
+def _dcm(right_ascension_deg: float, declination_deg: float, meridian_deg: float) -> np.ndarray:
+    """J2000 to the body-fixed axes with this pole and prime meridian."""
+    def turn(axis: int, angle_deg: float) -> np.ndarray:
+        c, s = math.cos(math.radians(angle_deg)), math.sin(math.radians(angle_deg))
+        rows = {1: [[1.0, 0.0, 0.0], [0.0, c, s], [0.0, -s, c]], 3: [[c, s, 0.0], [-s, c, 0.0], [0.0, 0.0, 1.0]]}
+        return np.array(rows[axis])
+
+    return turn(3, meridian_deg) @ turn(1, 90.0 - declination_deg) @ turn(3, 90.0 + right_ascension_deg)
+
+
 @pytest.mark.requires_basilisk
-def test_only_the_moons_gravity_reads_the_principal_axes():
-    """A lunar run with a gravity field: the orientation the gravity body
-    reads is SPICE's turned by the constant rotation, while SPICE's own
-    message, which the stations and the sensors read, keeps IAU_MOON. A
-    point-mass Moon and a field of Mars have no turn."""
+def test_mercurys_turn_is_the_difference_of_the_two_prime_meridians():
+    """HgM008's label gives the orientation of its axes, pck00010 that of
+    IAU_MERCURY. On 2013-04-09 the rotation between them is the constant one
+    to 5e-5 (its poles are 4e-5 rad apart), and in 2050 to 8e-4: the spin
+    rates differ."""
+    from spacemissionstudio.engine import gravity_field
+
+    for day, tolerance in ((4846.0, 5e-5), (18262.0, 8e-4)):  # [day] from J2000
+        century = day / 36525.0
+        field = _dcm(281.0082 - 0.0328 * century, 61.4164 - 0.0049 * century, 329.75 + 6.138505441 * day)
+        spice = _dcm(281.0097 - 0.0328 * century, 61.4143 - 0.0049 * century, 329.5469 + 6.1385025 * day)
+        np.testing.assert_allclose(gravity_field.field_axes("mercury"), field @ spice.T, rtol=0.0, atol=tolerance)
+
+
+@pytest.mark.requires_basilisk
+@pytest.mark.parametrize("body, orbit_km", [("moon", 1837.4), ("mercury", 2639.7)])
+def test_only_the_gravity_reads_the_axes_of_the_field(body, orbit_km):
+    """A run around the Moon or Mercury with a gravity field: the
+    orientation the gravity body reads is SPICE's turned by the constant
+    rotation, while SPICE's own message, which the stations and the sensors
+    read, keeps the IAU frame. A point mass has no turn."""
     from spacemissionstudio.engine import gravity_field
     from spacemissionstudio.engine.service import SimulationService
 
-    scenario = _scenario("moon", 4, 1837.4, 90.0, 0.0)
+    scenario = _scenario(body, 4, orbit_km, 90.0, 0.0)
     scenario.sim_settings.dynamics_task_rate_s = 1.0  # [s]
     service = SimulationService(scenario)
     service.build()
-    turned, = [m for m in service._planet_orientation_modules if m.ModelTag == "midStepOrientation_moon"]
-    spice = np.array(service._planet_state_out_msgs["moon"].read().J20002Pfix)
+    turned, = [m for m in service._planet_orientation_modules if m.ModelTag == f"midStepOrientation_{body}"]
+    spice = np.array(service._planet_state_out_msgs[body].read().J20002Pfix)
     gravity = np.array(turned.planetOutMsg.read().J20002Pfix)
-    # Half a 1 s step turns the Moon by 1.3e-6 rad; the constant rotation is 5e-4 rad.
-    np.testing.assert_allclose(gravity @ spice.T, gravity_field.moon_principal_axes(), rtol=0.0, atol=2e-6)
-    for body, degree in (("moon", 0), ("mars barycenter", 4)):
-        plain = SimulationService(_scenario(body, degree, 3900.0, 90.0, 0.0))
-        plain.build()
-        assert [m.frame_turn for m in plain._planet_orientation_modules if body in m.ModelTag] == [None]
+    # Half a 1 s step turns the Moon by 1.3e-6 rad and Mercury by 6e-7; the rotations are 5e-4 and 3.8e-3 rad.
+    np.testing.assert_allclose(gravity @ spice.T, gravity_field.field_axes(body), rtol=0.0, atol=2e-6)
+    assert gravity_field.frame_turns(body, 0) == gravity_field.frame_turns("mars barycenter", 4) == {}
 
 
 # -- the package's own files (decision GF-1) ------------------------------
@@ -281,14 +304,20 @@ def test_the_field_files_are_the_ones_the_records_name():
     assert {path.name for path in reference_data.GRAVITY_DIR.glob("*.txt")} == set(reference_data.GRAVITY_FILES)
 
 
+def _build_script():
+    """scripts/build_gravity_data.py as a module."""
+    path = Path(__file__).resolve().parents[1] / "scripts" / "build_gravity_data.py"
+    spec = importlib.util.spec_from_file_location("build_gravity_data", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def test_a_cof_file_is_copied_without_changing_a_number():
     """The build script reads GMAT's fixed columns, also where an S follows
     its C without a space or a zonal term has no S, and stops at the degree
     asked for."""
-    path = Path(__file__).resolve().parents[1] / "scripts" / "build_gravity_data.py"
-    spec = importlib.util.spec_from_file_location("build_gravity_data", path)
-    build_gravity_data = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(build_gravity_data)
+    build_gravity_data = _build_script()
     text = ("C a comment\n"
             "POTFIELD  3  3  0 3.24858592079000e+14 6.05100000000000e+06 1.00000000000000e+00\n"
             "RECOEF    2  0   -1.96972335776000e-06\n"
@@ -302,6 +331,26 @@ def test_a_cof_file_is_copied_without_changing_a_number():
         "2, 2, 8.57779845809000e-07, -9.55361638001000e-08\n")
     with pytest.raises(ValueError, match="a term is missing"):
         build_gravity_data.from_cof(text, 3)
+
+
+def test_a_table_of_the_planetary_data_system_is_copied_without_changing_a_term():
+    """The build script reads a SHADR table: the radius and the GM go to m
+    and m^3/s^2, the coefficients are copied as text, the uncertainties and
+    degree 1 are left out, and a table with a missing term is refused."""
+    lines = [" 2.4400000000000000e+03, 2.2031863566000000E+04, 0.0000000000000000e+00,    2,    2,    1, 0.0, 0.0   ",
+             "    1,    0, 0.0000000000000000e+00, 0.0000000000000000e+00, 0.0000000000000000e+00, 0.0   ",
+             "    1,    1, 0.0000000000000000e+00, 0.0000000000000000e+00, 0.0000000000000000e+00, 0.0   ",
+             "    2,    0,-2.2491009859417000E-05, 0.0000000000000000E+00, 3.7200000000000000E-10, 0.0   ",
+             "    2,    1,-2.7282758752507000E-08,-1.9888560668829000E-08, 2.1600000000000000E-10, 2.2E-10",
+             "    2,    2, 1.2457857052116000E-05,-4.2084297779026000E-09, 2.1000000000000000E-10, 2.1E-10"]
+    build_gravity_data = _build_script()
+    assert build_gravity_data.from_pds_table("\r\n".join(lines)) == (
+        "2440000.0, 2.2031863566000e+13, 0.0, 2, 2, 1, 0.0, 0.0\n"
+        "2, 0, -2.2491009859417000E-05, 0.0000000000000000E+00\n"
+        "2, 1, -2.7282758752507000E-08, -1.9888560668829000E-08\n"
+        "2, 2, 1.2457857052116000E-05, -4.2084297779026000E-09\n")
+    with pytest.raises(ValueError, match="a term is missing"):
+        build_gravity_data.from_pds_table("\n".join(lines[:-1]))
 
 
 @pytest.mark.requires_basilisk

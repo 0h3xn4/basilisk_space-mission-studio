@@ -2919,8 +2919,8 @@ The **Environment** page holds these settings:
 
 **Gravity.** Each central body but the Sun and Eros has a field of
 spherical harmonics. The highest degree is 180 for Earth and the Moon, 80
-for Mars, 70 for Venus, 10 for Jupiter and 6 for Mercury. Jupiter's field
-has the zonal terms only, and so has Mercury's above degree 2.
+for Mars, 100 for Mercury, 70 for Venus and 10 for Jupiter. Jupiter's
+field has the zonal terms only.
 
 **Magnetic field.** Magnetometers and torque rods work around Earth (the
 World Magnetic Model), Mercury and Jupiter (a dipole at the centre of the

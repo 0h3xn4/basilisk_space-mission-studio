@@ -14,8 +14,8 @@
   field that the run loads.
 - `tests/test_gravity_field.py`: the comparison with the independent
   evaluation covers all six fields, and the node-rate run also flies
-  around Jupiter. New tests: the Moon's principal axes, the files' hashes
-  and the build script.
+  around Jupiter. New tests: the axes of the Moon's and Mercury's fields, the
+  files' hashes and the build script.
 - New: `tests/test_magnetic_dipole.py`, a test of the script of a run
   around the Moon and Mercury in `tests/test_script_export.py`, and one of
   Explain's words in `tests/test_gravity_order.py`.

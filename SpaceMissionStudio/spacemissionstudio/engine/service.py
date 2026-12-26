@@ -1792,8 +1792,8 @@ class SimulationService:
                                      "mid-step)", unit="s")
                 if orientation.frame_turn is not None:
                     build_journal.record(orientation, "frame_turn", orientation.frame_turn,
-                                         build_journal.ENGINE_DEFAULT, "engine.gravity_field.frame_turns: IAU_MOON's "
-                                         "axes to the principal axes of the Moon's gravity field")
+                                         build_journal.ENGINE_DEFAULT, "engine.gravity_field.frame_turns: the axes "
+                                         "of SPICE's IAU frame to those of the body's gravity field")
 
     def _build_ground_stations(self, ctx: _BuildContext) -> None:
         """Keep the SPICE messages of the tracked bodies and build every ground station."""

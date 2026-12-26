@@ -192,6 +192,22 @@
       ]
     },
     {
+      "name": "Gravity field HgM008 of Mercury, from NASA's Planetary Data System",
+      "version": "ggmes_100v08, 2019",
+      "licence": "LicenseRef-NASA-public-work",
+      "copyright": "NASA Goddard Space Flight Center, MESSENGER radio science: Genova et al. 2019, doi:10.1029/2018GL081135. Changed: Basilisk's file format, without the uncertainties (scripts/build_gravity_data.py); no coefficient is changed.",
+      "holder": "NASA",
+      "url": "https://pds-geosciences.wustl.edu/messenger/mess-h-rss_mla-5-sdp-v1/messrs_1001/data/shadr/",
+      "type": "data",
+      "licence_basis": "PDS Geosciences Node, FAQ: 'Data sets archived in the PDS are in the public domain', https://pds-geosciences.wustl.edu/faq.html, read 2026-12-26; docs/legal/DATA_TERMS.md item 14",
+      "redistribution": "Public domain; a citation is asked for",
+      "redistribution_status": "verified",
+      "text_source": "docs/legal/DATA_TERMS.md",
+      "match": [
+        "*spacemissionstudio/data/gravity/hgm008.txt"
+      ]
+    },
+    {
       "name": "Jupiter's zonal gravity terms, from the comments of NAIF's kernel jup365.bsp",
       "version": "JUP365, 2021",
       "licence": "LicenseRef-NAIF-terms",

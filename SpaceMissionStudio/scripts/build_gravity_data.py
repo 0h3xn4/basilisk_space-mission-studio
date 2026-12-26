@@ -19,18 +19,20 @@
 decision GF-1): the Moon, Venus, Mercury and Jupiter, in the comma-separated
 format that Basilisk's ``loadGravFromFileToList`` reads.
 
-    python scripts/build_gravity_data.py GMAT_FOLDER JUPITER_COMMENTS
+    python scripts/build_gravity_data.py GMAT_FOLDER JUPITER_COMMENTS MERCURY_TABLE
 
 ``GMAT_FOLDER`` is GMAT's source tree (https://github.com/0h3xn4/GMAT_forked),
 which has the fields of the Moon and Venus as COF files.
 ``JUPITER_COMMENTS`` is the comment file of NAIF's Jupiter satellite
 ephemeris,
 https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/jup365.cmt.
+``MERCURY_TABLE`` is the table of HgM008 in NASA's Planetary Data System,
+https://pds-geosciences.wustl.edu/messenger/mess-h-rss_mla-5-sdp-v1/messrs_1001/data/shadr/ggmes_100v08_sha.tab.
 
-The Moon and Venus: each number is copied as text, and the terms above the
-degree kept are left out. Jupiter: the kernel's unnormalised J2 to J10 are
-divided by ``-sqrt(2n + 1)``. Mercury: the values of Table 3 of Verma and
-Margot 2016, typed in :data:`MERCURY`."""
+The Moon, Venus and Mercury: each number is copied as text, and the terms
+above the degree kept are left out. Mercury's radius and GM are written in m
+and m^3/s^2. Jupiter: the kernel's unnormalised J2 to J10 are divided by
+``-sqrt(2n + 1)``."""
 
 from __future__ import annotations
 
@@ -53,20 +55,7 @@ COF_FILES = {
                      "29f09ed492961277befa9bfb99e5d5e7d09b39aceb7ad7c86bbb13ae92b983c1", 70),
 }
 JUPITER_SHA256 = "3c851a4b5d1223e155320e7f63558ebcc81908c8f68fb1c7b43985a69663e08a"
-#: Mercury, field HgMUCLA40x40: A. K. Verma and J.-L. Margot, "Mercury's gravity, tides, and spin from MESSENGER
-#: radio science data", J. Geophys. Res. Planets 121 (2016), doi:10.1002/2016JE005037, arXiv:1608.01360, Table 3.
-#: Fully normalised; the text gives the reference radius. The table has no other term.
-MERCURY_GM_KM3_S2 = 22031.87404
-MERCURY_RADIUS_KM = 2440.0
-MERCURY = (  # degree, order, C, S
-    (2, 0, "-2.25100e-05", "0.0"),
-    (2, 1, "-9.11665e-09", "5.63022e-09"),
-    (2, 2, "1.24973e-05", "8.52067e-09"),
-    (3, 0, "-4.71444e-06", "0.0"),
-    (4, 0, "-5.89291e-06", "0.0"),
-    (5, 0, "2.98686e-07", "0.0"),
-    (6, 0, "1.90218e-06", "0.0"),
-)
+MERCURY_SHA256 = "f81b33663ced0c6e05c775aa2d8c6c8eb99c41a20d4063d240fed536e45058fd"
 
 
 def table(radius_m: str, gm_m3_s2: str, degree: int, terms) -> str:
@@ -106,6 +95,20 @@ def from_jupiter_comments(text: str) -> str:
     return table(f"{constant('RADIUS') * 1e3:.1f}", f"{constant('Jupiter    599') * 1e9:.15e}", 10, terms)
 
 
+def from_pds_table(text: str) -> str:
+    """All terms from degree 2 of a table of spherical harmonics of the
+    Planetary Data System (SHADR): a header with the radius [km], the GM
+    [km^3/s^2] and the degree, then ``degree, order, C, S`` and their
+    uncertainties, which are left out."""
+    header, *lines = text.splitlines()
+    radius_km, gm_km3_s2, _, degree = (float(value) for value in header.split(",")[:4])
+    terms = [(int(n), int(m), c, s) for n, m, c, s in
+             ([value.strip() for value in line.split(",")[:4]] for line in lines if line.strip()) if int(n) >= 2]
+    if len(terms) != (degree + 1) * (degree + 2) // 2 - 3:
+        raise ValueError("a term is missing")
+    return table(f"{radius_km * 1e3:.1f}", f"{gm_km3_s2 * 1e9:.13e}", int(degree), terms)
+
+
 def _known(path: Path, sha256: str) -> Path:
     if file_sha256(path) != sha256:
         raise ValueError(f"{path} is not the file this script knows (SHA-256 differs)")
@@ -113,13 +116,13 @@ def _known(path: Path, sha256: str) -> Path:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 2:
+    if len(argv) != 3:
         print(__doc__, file=sys.stderr)
         return 2
     fields = {name: from_cof(_known(Path(argv[0]) / source, sha256).read_text(encoding="ascii"), degree)
               for name, (source, sha256, degree) in COF_FILES.items()}
     fields["jup365.txt"] = from_jupiter_comments(_known(Path(argv[1]), JUPITER_SHA256).read_text(encoding="ascii"))
-    fields["hgmucla40x40.txt"] = table(f"{MERCURY_RADIUS_KM * 1e3:.1f}", f"{MERCURY_GM_KM3_S2 * 1e9:.10e}", 6, MERCURY)
+    fields["hgm008.txt"] = from_pds_table(_known(Path(argv[2]), MERCURY_SHA256).read_text(encoding="ascii"))
     for name, text in fields.items():
         (OUT / name).write_text(text, encoding="ascii", newline="\n")
         print(f"{name}: {len(text.splitlines()) - 1} terms")

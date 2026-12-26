@@ -117,13 +117,11 @@ def test_explain_names_the_order():
 
 @pytest.mark.parametrize("body, degree, words", [
     ("moon", 60, "GRGM900C, degree and order 60"),
-    ("mercury", 2, "HgMUCLA40x40, degree and order 2"),
-    ("mercury", 6, "HgMUCLA40x40, degree 6, zonal terms only above degree 2"),
+    ("mercury", 100, "HgM008, degree and order 100"),
     ("jupiter barycenter", 10, "JUP365, degree 10, zonal terms only"),
 ])
 def test_explain_says_where_a_field_has_the_zonal_terms_only(body, degree, words):
-    """The published terms of Mercury's field are zonal above degree 2, and
-    Jupiter's all are: Explain says so (GF-1)."""
+    """Jupiter's field has no tesseral terms: Explain says so (GF-1)."""
     from spacemissionstudio.engine.scenario_explainer import _gravity_model
 
     assert _gravity_model(GravityConfig(central_body=body, central_body_degree=degree)) == words

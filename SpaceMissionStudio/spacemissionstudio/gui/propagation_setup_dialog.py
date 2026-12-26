@@ -297,8 +297,7 @@ class PropagationSetupDialog(QDialog):
             "already captures J2 (by far the dominant term); low double digits (e.g. 8-10) is "
             "a common practical choice for most mission-design work.\n"
             "ECSS-E-ST-10-04C 4.2.2a: Earth orbits need degree and order 70 or more. The highest degree depends on "
-            f"the central body: {_FIELD_DEGREES}. Mercury's field has the zonal terms only above degree 2, "
-            "Jupiter's throughout. "
+            f"the central body: {_FIELD_DEGREES}. Jupiter's field has the zonal terms only. "
             "Explain (Scenario › Overview) notes when the degree leaves out more than the SRP acceleration (4.2.1b)."
         )
         form.addRow("Degree/order", self.central_body_degree_spin)

@@ -82,9 +82,9 @@ See [Exchange orbits with other tools](../user-manual/orbit-files.md).
   - Earth: GGM03S, 180;
   - Moon: GRGM900C, 180;
   - Mars: GGM2B, 80;
+  - Mercury: HgM008, 100;
   - Venus: MGNP180U, 70;
-  - Jupiter: JUP365, 10;
-  - Mercury: HgMUCLA40x40, 6.
+  - Jupiter: JUP365, 10.
 
   Each uses the reference radius of its own file (`engine.gravity_field`).
 - **Magnetic field:** the World Magnetic Model for Earth, and a centred

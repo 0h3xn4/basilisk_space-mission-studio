@@ -207,7 +207,7 @@ def test_spherical_harmonics_on_a_body_without_a_field_rejected():
 
 
 @pytest.mark.parametrize("body, field, degree", [("moon", "GRGM900C", 180), ("venus", "MGNP180U", 70),
-                                                 ("mercury", "HgMUCLA40x40", 6), ("jupiter barycenter", "JUP365", 10)])
+                                                 ("mercury", "HgM008", 100), ("jupiter barycenter", "JUP365", 10)])
 def test_the_moon_and_the_other_planets_take_their_fields_up_to_their_degree(body, field, degree):
     """The Moon, Venus, Mercury and Jupiter take spherical harmonics up to
     the degree of their field's file, not beyond."""

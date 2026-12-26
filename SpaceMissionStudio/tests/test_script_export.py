@@ -513,12 +513,13 @@ def test_a_gravity_field_and_a_small_body_have_their_calls(name, calls, eros_fil
 @pytest.mark.parametrize("body, order, calls", [
     ("moon", 3, ['gravity_field.attach(moon_body, "moon", SCENARIO["gravity"]["central_body_degree"], '
                  'SCENARIO["gravity"]["central_body_order"])', "turns=gravity_field.frame_turns("]),
-    ("mercury", None, ["magneticFieldCenteredDipole.g10 = -2e-07",
-                       'gravity_field.attach(mercury_body, "mercury", SCENARIO["gravity"]["central_body_degree"])']),
+    ("mercury", None, ["magnetic_field_centered_dipole.g10 = -2e-07",
+                       'gravity_field.attach(mercury_body, "mercury", SCENARIO["gravity"]["central_body_degree"])',
+                       "turns=gravity_field.frame_turns("]),
 ])
 def test_the_calls_of_a_field_beyond_the_earth_match_the_app_build(body, order, calls):
     """Template 13 around the Moon (its gravity field in the principal axes,
-    with an order below the degree) and Mercury (the dipole field): the
+    with an order below the degree) and Mercury (its gravity field turned to its long axis, and the dipole field): the
     calls name the order, the rotation and the dipole, and what they build
     matches the app's build."""
     path = api.template("13_magnetic_torque_rod_momentum_management")

@@ -361,8 +361,8 @@ GRAVITY_FILES = {
                      "699363aa3281894b0b95a9c82a9f11d3805f3609087e7f667da69fc7b1f1c69b"),
     "mgnp180u.txt": ("Venus, MGNP180U to degree 70 (JPL, from GMAT's data)",
                      "4ee0c1b9fb24d5109ac2f47a9fb2e43bb9b76fdc8ac19535883662054e594a90"),
-    "hgmucla40x40.txt": ("Mercury, the published terms of HgMUCLA40x40 (Verma and Margot 2016)",
-                         "de74e99a82ba2f6df0845f4973029932c73d42a50fae8c45ebeb79c225df32fe"),
+    "hgm008.txt": ("Mercury, HgM008 to degree 100 (NASA GSFC, Planetary Data System)",
+                   "fab279faddc9fe3ea8fab4a301bd9df23333b45a918dc4d500cbe472ea5cfb06"),
     "jup365.txt": ("Jupiter, the zonal terms J2 to J10 of JUP365 (JPL, NAIF)",
                    "8093b424e709b1388a303357d8a5ca71e2eaa25e301a549ad10e1329eae88c96"),
 }

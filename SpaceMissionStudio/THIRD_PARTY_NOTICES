@@ -16,6 +16,12 @@ packaging/legal/licences.py from the package's contents; do not edit it by hand.
   Source: https://github.com/0h3xn4/GMAT_forked/blob/cecc225/src/base/solarsys/JacchiaRobertsAtmosphere.cpp
   Licence text: spacemissionstudio/engine/GMAT_LICENSE.txt
 
+* Gravity field HgM008 of Mercury, from NASA's Planetary Data System ggmes_100v08, 2019
+  Licence: LicenseRef-NASA-public-work
+  Copyright: NASA Goddard Space Flight Center, MESSENGER radio science: Genova et al. 2019, doi:10.1029/2018GL081135. Changed: Basilisk's file format, without the uncertainties (scripts/build_gravity_data.py); no coefficient is changed.
+  Source: https://pds-geosciences.wustl.edu/messenger/mess-h-rss_mla-5-sdp-v1/messrs_1001/data/shadr/
+  Redistribution: Public domain; a citation is asked for
+
 * Gravity fields GRGM900C (Moon) and MGNP180U (Venus), from GMAT GMAT R2026a, 0h3xn4/GMAT_forked cecc225
   Licence: Apache-2.0
   Copyright: GMAT: 2002-2026 United States Government as represented by the Administrator of the National Aeronautics and Space Administration. GRGM900C: Lemoine et al. 2014, NASA GSFC, doi:10.1002/2014GL060027. MGNP180U: Konopliv, Banerdt and Sjogren 1999, JPL, doi:10.1006/icar.1999.6086. Changed: Basilisk's file format, cut to degree 180 and 70 (scripts/build_gravity_data.py); no number is changed.

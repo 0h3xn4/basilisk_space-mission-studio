@@ -2738,9 +2738,9 @@ class GroundStationConfig:
 #: Central body -> (gravity field, its maximum degree and order); the files are
 #: Basilisk's support data and the package's data/gravity (engine.gravity_field).
 GRAVITY_FIELDS = {"earth": ("GGM03S", 180), "mars barycenter": ("GGM2B", 80), "moon": ("GRGM900C", 180),
-                  "venus": ("MGNP180U", 70), "mercury": ("HgMUCLA40x40", 6), "jupiter barycenter": ("JUP365", 10)}
+                  "venus": ("MGNP180U", 70), "mercury": ("HgM008", 100), "jupiter barycenter": ("JUP365", 10)}
 #: Central body -> the highest degree with tesseral terms, where its field has the zonal terms only above it.
-ZONAL_ABOVE_DEGREE = {"mercury": 2, "jupiter barycenter": 1}
+ZONAL_ABOVE_DEGREE = {"jupiter barycenter": 1}
 #: Central body -> its magnetic field model: Basilisk's World Magnetic Model of the Earth, or its centred dipole
 #: (engine.magnetic_dipole). A magnetometer, magnetic momentum management, a residual dipole and momentum-bias torque
 #: rods need one.

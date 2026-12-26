@@ -25,11 +25,12 @@ item was checked against Basilisk's own source.
     after one day. That is with degree 60, against the lunar orientation
     of DE421.
   * **Venus** (MGNP180U): degree 70 of 180.
-  * **Mercury** (HgMUCLA40x40): only the terms that the paper prints, to
-    degree 6. These are degree 2, and the zonal terms of degrees 3 to 6.
-    The full field of 40 degrees is not in the app. The paper puts the
-    longitude of its field about 0.2 deg from that of SPICE's
-    `IAU_MERCURY`; the app does not correct this.
+  * **Mercury** (HgM008): degree 100, all that the field has. The app
+    turns the field by 0.216 deg about the pole, because SPICE's
+    `IAU_MERCURY` follows a crater and not the long axis of the planet.
+    The turn is right for the years of MESSENGER. The spin rate of the
+    field is not the one of SPICE, so the difference grows. In 2026, it
+    moves a polar orbit at 200 km by 23 m in one day, and in 2050 by 61 m.
   * **Jupiter** (JUP365): the zonal terms J2 to J10. The planet's field
     is centred on the Jupiter barycentre (see below).
 * **Small bodies and landmark navigation (`engine.small_bodies`,

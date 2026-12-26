@@ -23,19 +23,20 @@ and Jupiter from the package's own ``data/gravity`` (written by
 ``scripts/build_gravity_data.py``; the README there gives the sources).
 
 **What the four fields hold (decision GF-1).** The Moon: GRGM900C to degree
-and order 180. Venus: MGNP180U to 70. Mercury: the terms that the paper of
-HgMUCLA40x40 prints, which are degree 2 complete and the zonal terms of
-degrees 3 to 6; the other terms of degrees 3 to 6 are 0. Jupiter: the zonal
-terms J2 to J10 of NAIF's ephemeris JUP365.
+and order 180. Venus: MGNP180U to 70. Mercury: HgM008, all of its 100.
+Jupiter: the zonal terms J2 to J10 of NAIF's ephemeris JUP365.
 
-**The Moon's frame (decision GF-2).** GRGM900C belongs to the Moon's
-principal axes. The simulation turns the Moon with SPICE's IAU_MOON, which
-follows its mean-Earth axes, about 870 m away on the surface.
-:func:`frame_turns` gives the constant rotation between the two, from NAIF's
-frame kernel, and :mod:`engine.planet_rotation` applies it to the orientation
-that the gravity model alone reads. What IAU_MOON leaves out stays: up to
-137 m on the surface between 2000 and 2050 (measured against the principal
-axes of DE421).
+**The frames of the Moon's and Mercury's fields (decision GF-2).** GRGM900C
+belongs to the Moon's principal axes. The simulation turns the Moon with
+SPICE's IAU_MOON, which follows its mean-Earth axes, about 870 m away on the
+surface. HgM008 belongs to Mercury's long axis, which points at the Sun at
+perihelion. SPICE's IAU_MERCURY follows a crater instead, 0.216 deg from it,
+which is 9 km on the equator. :func:`frame_turns` gives the constant rotation
+between the two frames, and :mod:`engine.planet_rotation` applies it to the
+orientation that the gravity model alone reads. What a constant rotation
+leaves out stays: at the Moon up to 137 m on the surface between 2000 and 2050
+(measured against the principal axes of DE421), at Mercury up to 1.7 km in the
+same years (its spin rate in HgM008 is not SPICE's).
 
 **Reference radius (SRelD K-04).** A field's normalised coefficients
 belong to the reference radius in its file header (GGM03S 6378136.3 m,
@@ -82,12 +83,16 @@ FIELD_FILES = {
     "mars barycenter": DataFile.LocalGravData.GGM2BData,
     "moon": DATA_DIR / "grgm900c.txt",
     "venus": DATA_DIR / "mgnp180u.txt",
-    "mercury": DATA_DIR / "hgmucla40x40.txt",
+    "mercury": DATA_DIR / "hgm008.txt",
     "jupiter barycenter": DATA_DIR / "jup365.txt",
 }
-#: The Moon's mean-Earth axes to its principal axes of DE421: the angles about the axes 3, 2 and 1 [arcsec] of
-#: NAIF's frame kernel moon_080317.tf (Williams, Boggs and Folkner 2008).
-MOON_PRINCIPAL_AXES_ARCSEC = (67.92, 78.56, 0.30)
+#: Central body -> the angles about the axes 3, 2 and 1 [arcsec] from the axes that SPICE's IAU frame follows to
+#: those of the body's field. The Moon: mean Earth to the principal axes of DE421, of NAIF's frame kernel
+#: moon_080317.tf (Williams, Boggs and Folkner 2008). Mercury: the difference of the prime meridian between
+#: HgM008's label (281.0082 deg right ascension, 61.4164 deg declination, 329.75 + 6.138505441 d deg) and
+#: IAU_MERCURY of pck00010, on 2013-04-09, the middle of MESSENGER's orbits of Mercury. The poles are 0.002 deg
+#: apart: that is left out.
+FIELD_AXES_ARCSEC = {"moon": (67.92, 78.56, 0.30), "mercury": (777.4, 0.0, 0.0)}
 
 
 @dataclass(frozen=True)
@@ -112,12 +117,12 @@ def field_path(body_name: str) -> Path:
     return file if isinstance(file, Path) else kernels.cached_path(file)
 
 
-def moon_principal_axes() -> np.ndarray:
-    """The rotation from the Moon's mean-Earth axes, which IAU_MOON follows,
-    to the principal axes of its gravity field: R3 R2 R1 with the angles of
-    :data:`MOON_PRINCIPAL_AXES_ARCSEC`, as SPICE turns MOON_ME_DE421 into
+def field_axes(central_body: str) -> np.ndarray:
+    """The rotation from the axes of SPICE's IAU frame to those of the
+    body's gravity field: R3 R2 R1 with the angles of
+    :data:`FIELD_AXES_ARCSEC`, as SPICE turns MOON_ME_DE421 into
     MOON_PA_DE421."""
-    a, b, c = (math.radians(angle / 3600.0) for angle in MOON_PRINCIPAL_AXES_ARCSEC)  # [rad]
+    a, b, c = (math.radians(angle / 3600.0) for angle in FIELD_AXES_ARCSEC[central_body])  # [rad]
     turn_3 = np.array([[math.cos(a), math.sin(a), 0.0], [-math.sin(a), math.cos(a), 0.0], [0.0, 0.0, 1.0]])
     turn_2 = np.array([[math.cos(b), 0.0, -math.sin(b)], [0.0, 1.0, 0.0], [math.sin(b), 0.0, math.cos(b)]])
     turn_1 = np.array([[1.0, 0.0, 0.0], [0.0, math.cos(c), math.sin(c)], [0.0, -math.sin(c), math.cos(c)]])
@@ -127,8 +132,9 @@ def moon_principal_axes() -> np.ndarray:
 def frame_turns(central_body: str, degree: int) -> dict[str, list[list[float]]]:
     """``{body: rotation}`` for :func:`engine.planet_rotation.attach`: the
     constant rotation from the body-fixed frame that SPICE gives to the
-    frame of the body's gravity field, where the two differ (the Moon)."""
-    return {"moon": moon_principal_axes().tolist()} if central_body == "moon" and degree > 0 else {}
+    frame of the body's gravity field, where the two differ (the Moon and
+    Mercury)."""
+    return {central_body: field_axes(central_body).tolist()} if central_body in FIELD_AXES_ARCSEC and degree > 0 else {}
 
 
 def field_model(path: Path, degree: int, body_radius_m: float, body_gm_m3_s2: float, order: int | None = None):
