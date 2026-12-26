@@ -62,6 +62,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog
                                QLineEdit, QPushButton, QVBoxLayout, QWidget)
 
 from ..sil.program import is_python
+from .sil_others import OtherPrograms
 from .theme import SPACE, set_role
 from .widgets import ComboBox, PreciseDoubleSpinBox
 
@@ -168,9 +169,10 @@ def _file_time(path: Path) -> str:
 
 class SilRunDialog(QDialog):
     def __init__(self, spacecraft_name: str, export_folder: Path | None = None, parent: QWidget | None = None,
-                 scenario_key: str = ""):
+                 scenario_key: str = "", others: dict[str, Path | None] | None = None):
         """``scenario_key``: the scenario's identity for the remembered
-        choices (SW-09); "" remembers nothing."""
+        choices (SW-09); "" remembers nothing. ``others``: the export
+        folders of the other spacecraft that can fly in the same run."""
         super().__init__(parent)
         self._scenario_key = scenario_key
         self._remembered_program = ""  # the program path taken from the settings, while it is the one shown
@@ -279,6 +281,12 @@ class SilRunDialog(QDialog):
         checks_row.addWidget(self.checks_edit, 1)
         checks_row.addWidget(checks_browse)
         form.addRow("Checks", checks_row)
+        # The other spacecraft's programs in the same run (slice SW-25, gui.sil_others).
+        folders = dict(others or {})
+        self.other_programs = OtherPrograms(folders, default_program)
+        self.other_programs.changed.connect(self._update_ok)
+        form.addRow("Also fly", self.other_programs)
+        form.setRowVisible(self.other_programs, bool(folders))
         layout.addLayout(form)
 
         self.consent_check = QCheckBox("I trust this program: it runs on this computer with my user's rights.")
@@ -338,6 +346,7 @@ class SilRunDialog(QDialog):
                 spin.setValue(value)
             self.wrapper_edit.setText(str(settings.value("wrapper", "") or ""))
             self.checks_edit.setText(str(settings.value("checks", "") or ""))
+            self.other_programs.set_text(str(settings.value("others", "") or ""))
             program = str(settings.value("program", "") or "")
         finally:
             settings.endGroup()
@@ -363,6 +372,7 @@ class SilRunDialog(QDialog):
         settings.setValue("pace", self.pace_spin.value())
         settings.setValue("wrapper", self.wrapper_edit.text().strip())
         settings.setValue("checks", self.checks_edit.text().strip())
+        settings.setValue("others", self.other_programs.to_text())
         settings.endGroup()
         settings.sync()
         self._remembered_program = program
@@ -607,7 +617,7 @@ class SilRunDialog(QDialog):
         if wrapper and shutil.which(wrapper[0]) is None:
             self.wrapper_edit.setFocus()
             return f"\"Start through\": {wrapper[0]} was not found. Give its full path, or install it."
-        return self._checks_refusal()
+        return self._checks_refusal() or self.other_programs.refusal()
 
     def _update_ok(self) -> None:
         checks_agreed = not self.checks_edit.text().strip() or self.checks_consent.isChecked()
@@ -629,4 +639,4 @@ class SilRunDialog(QDialog):
                           self.transport_combo.currentData(), expected_sha256=self._sha256,
                           debug=self.debug_check.isChecked(), wrapper=wrapper,
                           stop_above=stop_above if stop_above > 0.0 else None, test_files=self.test_files(),
-                          pace=pace if pace >= 1e-3 else None)
+                          pace=pace if pace >= 1e-3 else None, others=self.other_programs.programs())

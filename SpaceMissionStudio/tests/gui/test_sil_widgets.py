@@ -720,6 +720,61 @@ def test_the_panel_lists_the_commands_and_events_of_a_run(qtbot):
     assert [table.cell(1, k) for k in range(5)] == ["5", "Event, warning", "mode", "", "now 2"]
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX executable bit")
+def test_the_form_flies_other_spacecraft_too_with_their_own_trust(qtbot, tmp_path):
+    """Also fly (slice SW-25): a ticked spacecraft needs its program and
+    the user's trust; the options then name it with its hash. A rebuilt
+    program needs the trust again. The choices come back, the trust not."""
+    from spacemissionstudio.gui.sil_dialog import SilRunDialog
+
+    first, second = _program(tmp_path, "one"), _program(tmp_path, "two")
+
+    def form():
+        dialog = SilRunDialog("sat-1", None, scenario_key="also-fly", others={"sat-2": None, "sat-3": None})
+        qtbot.addWidget(dialog)
+        dialog.path_edit.setText(str(first))
+        dialog.consent_check.setChecked(True)
+        return dialog
+
+    dialog = form()
+    others = dialog.other_programs
+    assert dialog.refusal() == "" and dialog.to_options().others == () and others.trust.isHidden()
+    line = others.lines[0]
+    line.check.setChecked(True)
+    assert "No program for sat-2" in dialog.refusal()
+    line.path_edit.setText(str(second))
+    assert "I trust these programs" in dialog.refusal() and not others.trust.isHidden()
+    others.trust.setChecked(True)
+    assert dialog.refusal() == ""
+    [other] = dialog.to_options().others
+    assert (other.spacecraft, other.binary, other.expected_sha256) == ("sat-2", str(second), line.sha256)
+    dialog.remember()
+    second.write_bytes(b"#!/bin/sh\nexit 1\n")
+    assert "I trust these programs" in dialog.refusal()
+    again = form().other_programs
+    assert [entry.check.isChecked() for entry in again.lines] == [True, False] and not again.trust.isChecked()
+
+
+def test_each_spacecraft_of_a_run_is_listed_with_its_own_comparison(qtbot):
+    """A run with two programs gives two rows on SIL runs, the first
+    program's on top and shown (slice SW-25)."""
+    from spacemissionstudio.gui.fsw_workbench_widget import FlightSoftwareWidget
+    from spacemissionstudio.gui.software_workspace import SilRunsPage
+
+    widget = FlightSoftwareWidget()
+    qtbot.addWidget(widget)
+    page = SilRunsPage(widget.comparison)
+    qtbot.addWidget(page)
+    widget.sil_result.connect(page.add_run)
+    report, other = _report(), _report()
+    other.spacecraft, report.others = "sat-2", [other]
+    widget.show_sil_report(report)
+    assert [run.spacecraft for run in page.runs] == ["sat-1", "sat-2"]
+    assert widget.comparison.report is report and page.shown_run().report is report
+    page.table.view.selectRow(1)
+    assert widget.comparison.report is other
+
+
 def test_the_form_names_the_python_and_cpp_starters(tmp_path):
     """**Kind** tells an export's Python or C++ starter from another
     export's, and says who runs a Python file (slice SW-17)."""
@@ -730,3 +785,39 @@ def test_the_form_names_the_python_and_cpp_starters(tmp_path):
         assert title in program_kind(export / name, export) and "of this export" in program_kind(export / name, export)
         assert "from another export folder" in program_kind(elsewhere / name, export)
     assert "its own Python" in program_kind(elsewhere / "mine.py", export)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX executable bit")
+def test_a_batch_flies_the_confirmed_program_of_the_sil_form(qtbot, tmp_path):
+    """The Monte Carlo page's tick takes the program of the SIL form, and
+    says why it cannot until that program is confirmed (slice SW-24)."""
+    export = tmp_path / "export"
+    (export / "build").mkdir(parents=True)
+    program = _program(export / "build")
+    page = _sil_page(qtbot, export)
+    page.show_mode("monte_carlo")
+    assert not page.batch_sil_section.isHidden()
+    assert page.batch_flight_software(tmp_path) == (None, "")
+    page.batch_sil_check.setChecked(True)
+    assert not page.batch_sil_label.isHidden() and program.name in page.batch_sil_label.text()
+    flown, why = page.batch_flight_software(tmp_path)
+    assert flown is None and "tick" in why.lower()
+    page.sil_form.consent_check.setChecked(True)
+    flown, why = page.batch_flight_software(tmp_path)
+    assert why == "" and (flown.spacecraft, flown.options.binary) == ("sat-1", str(program))
+    page.sil_form.debug_check.setChecked(True)
+    flown, why = page.batch_flight_software(tmp_path)
+    assert flown is None and "debug mode" in why
+
+
+def test_a_case_of_a_sil_batch_runs_with_the_program_of_the_form(tmp_path):
+    """A batch flown with a program names it, so Run this case takes the
+    SIL form's program or says what is missing (slice SW-24)."""
+    from spacemissionstudio.engine.monte_carlo_case import batch_flight_software, needs_flight_software
+
+    assert batch_flight_software(tmp_path) == []
+    (tmp_path / "archive.provenance.json").write_text(json.dumps({"monte_carlo_settings": {"flight_software": [
+        {"spacecraft": "sat-1", "binary": "/x/fsw_host", "binary_sha256": "0" * 64}]}}), encoding="utf-8")
+    [flown] = batch_flight_software(tmp_path)
+    assert flown["spacecraft"] == "sat-1"
+    assert "/x/fsw_host as sat-1" in needs_flight_software(tmp_path, 3)

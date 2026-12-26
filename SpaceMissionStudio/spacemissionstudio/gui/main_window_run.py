@@ -260,9 +260,8 @@ class RunMixin:
     def _refresh_run_page(self, *_args) -> None:
         """The SIL spacecraft, when the Run page is shown in SIL mode; the
         scenario's breakpoints and spacecraft in debug-run mode."""
-        if self.run_mode not in ("sil", "debug") or not self.run_page.isVisibleTo(self):
+        if self.run_mode not in ("sil", "debug", "monte_carlo") or not self.run_page.isVisibleTo(self):
             return
-        from .fsw_workbench_widget import exportable_reason
 
         try:
             scenario = self.scenario_editor.to_scenario()
@@ -271,6 +270,12 @@ class RunMixin:
         if self.run_mode == "debug":
             self.run_page.inspect_panel.set_scenario(self._debug_key(scenario), [sc.name for sc in scenario.spacecraft])
             return
+        self._fill_sil_form(scenario)
+
+    def _fill_sil_form(self, scenario) -> None:
+        """The spacecraft of ``scenario`` that can fly in the loop, into Run's SIL form."""
+        from .fsw_workbench_widget import exportable_reason
+
         names = [sc.name for sc in scenario.spacecraft if exportable_reason(scenario, sc) is None]
         # The scenario's identity keys the choices remembered from its last SIL run (review FSW-UX-14, SW-09).
         key = getattr(scenario, "scenario_id", "") or (str(self._current_path.resolve()) if self._current_path else "")
@@ -442,15 +447,42 @@ class RunMixin:
         except ScenarioValidationError:
             scenario = None  # _launch_run reports the scenario's problem
         refusal = case_refusal(scenario, folder, int(case)) if scenario is not None else ""
+        sil = None
+        if not refusal:
+            sil, refusal = self._case_flight_software(scenario, folder, int(case))
         if refusal:
             self._refuse_case(refusal)
             return
         self.monte_carlo_results_widget.set_case_problem("")
+        if sil is not None:
+            self._launch_run(sil=sil, case=(folder, int(case)))
+            return
         # In debug-run mode the case runs in a debug run: stopped at its start (R5-20).
         if self.run_mode == "debug":
             self._launch_run(case=(folder, int(case)), debug=True)
         else:
             self._launch_run(case=(folder, int(case)))
+
+    def _case_flight_software(self, scenario, folder, case: int) -> tuple:
+        """((spacecraft, SIL options), "") for a case of a batch flown with
+        external flight software (slice SW-24): the program of the SIL form,
+        which can be a new build. (None, "") for any other batch, (None,
+        why) when the form has no program to run."""
+        from ..engine.monte_carlo_case import batch_flight_software, needs_flight_software
+
+        flown = batch_flight_software(folder)
+        if not flown or scenario is None:
+            return None, ""
+        from ..sil.trace import for_gui_run
+
+        self._fill_sil_form(scenario)
+        combo = self.run_page.sil_combo
+        if combo.findText(str(flown[0].get("spacecraft"))) >= 0:
+            combo.setCurrentText(str(flown[0].get("spacecraft")))
+        name, options = self.run_page.sil_choice()
+        if name is None:
+            return None, f"{needs_flight_software(folder, case)} {options}"
+        return (name, for_gui_run(options, name)), ""
 
     def _refuse_case(self, message: str) -> None:
         """A case not run again: the Problems panel says why and what to do;
@@ -464,6 +496,9 @@ class RunMixin:
         checks first). The run's busy state ends; :meth:`_refuse_case`."""
         self._end_debug()
         self._stop_busy("Case not run.", "failed", "Not run")
+        if getattr(self, "_last_run_sil", False):
+            self.flight_software_widget.set_sil_running(None)
+            self.software_workspace.sil_runs_page.run_ended()
         self._refuse_case(message)
 
     def _launch_run(self, sil=None, case=None, point=None, debug: bool = False) -> None:
@@ -985,6 +1020,10 @@ class RunMixin:
             self._report_run_problem(f"{archive_dir} holds other files: choose an empty folder for the Monte Carlo "
                                      "batch.", level=logging.WARNING)
             return
+        flight_software, why = self.run_page.batch_flight_software(archive_dir)
+        if why:
+            self._report_run_problem(f"The batch was not started. {why}", level=logging.WARNING)
+            return
         overwrite = state == "batch"
         if overwrite and QMessageBox.question(
                 self, "Replace the earlier batch?",
@@ -1004,7 +1043,8 @@ class RunMixin:
         self._mc_poll.start()
         self._mc_worker = MonteCarloWorker(scenario, scenario.monte_carlo, archive_dir,
                                            allow_scripts=bool(blocks), overwrite=overwrite,
-                                           scenario_file=self._unchanged_file_record())
+                                           scenario_file=self._unchanged_file_record(),
+                                           flight_software=flight_software)
         self._mc_worker.finished_ok.connect(self._on_monte_carlo_finished)
         self._mc_worker.failed.connect(self._on_monte_carlo_failed)
         self._mc_worker.cancelled.connect(self._on_monte_carlo_cancelled)

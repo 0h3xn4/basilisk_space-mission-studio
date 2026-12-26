@@ -99,6 +99,8 @@ run a Monte Carlo batch and archive retained results
 | `--runs` | run N cases instead of the scenario's monte_carlo.num_runs, for this batch only (the file is not changed; the batch's provenance records both) |
 | `--processes` | use N processes instead of the scenario's monte_carlo.thread_count, for this batch only (at most one per CPU is used; the batch's provenance records both) |
 | `--add-cases` | add M cases to the batch in --archive-dir, which must be of this scenario unchanged: each draws what a batch of the bigger size draws for it (not with --runs, --case or --overwrite) |
+| `--sil` | fly every case with PROGRAM as SPACECRAFT's flight software in the loop, as 'sil' does; repeat for more spacecraft. With --case, fly that case with it |
+| `--sil-step-timeout` | with --sil: seconds without any answer before a case fails (default: 10) |
 | `--summarize` | run nothing: print the batch an earlier run saved in DIR and write its Runs table (--csv; default monte_carlo_runs.csv); give no scenario |
 | `--csv` | write the batch's Runs table (its first spacecraft's) as CSV to FILE, with FILE.provenance.json beside it |
 | `--report` | write the batch report to FILE: JSON for a .json file, Markdown for a .md file (the settings, dispersions, requirements, outcome statistics, sensitivity, crashed runs and provenance) |
@@ -509,6 +511,7 @@ run a spacecraft's flight software as an external program in the loop and compar
 | `scenario` |  |
 | `--spacecraft` |  |
 | `--binary` | the program: an export's fsw_host or fsw_adapter_host, its python/fsw_starter.py (run with this Python), or any program following SIL_CONTRACT.md; it is run as <binary> sil <address> |
+| `--also` | also fly PROGRAM as SPACECRAFT's flight software in the same run; repeat for more spacecraft |
 | `--transport {auto,unix,tcp,pipe}` | the link: auto (a Unix socket, TCP on Windows), unix, tcp, or pipe (two inherited pipes, no socket; programs exported or built by this version and later) |
 | `--deadline-ms` | an answer later than this counts as a dropped step (default: none, pure lock-step) |
 | `--step-timeout` | seconds without any answer before failing |

@@ -8,7 +8,6 @@
   "spacemissionstudio/commands/design.py::cmd_check_design": 17,
   "spacemissionstudio/commands/design.py::cmd_model": 16,
   "spacemissionstudio/commands/design.py::cmd_model_analyses": 16,
-  "spacemissionstudio/commands/monte_carlo.py::cmd_monte_carlo": 18,
   "spacemissionstudio/commands/planning.py::cmd_plan": 35,
   "spacemissionstudio/engine/ccsds_adm.py::read": 26,
   "spacemissionstudio/engine/ccsds_odm.py::_check_oem": 22,
@@ -20,7 +19,6 @@
   "spacemissionstudio/engine/monte_carlo.py::_build_dispersion": 23,
   "spacemissionstudio/engine/monte_carlo.py::_create_sim": 16,
   "spacemissionstudio/engine/monte_carlo.py::_drawn_values": 27,
-  "spacemissionstudio/engine/monte_carlo.py::add_cases": 17,
   "spacemissionstudio/engine/orbit_maintenance.py::PhasingKeepingController.UpdateState": 34,
   "spacemissionstudio/engine/orbit_maintenance.py::StationKeepingController.UpdateState": 19,
   "spacemissionstudio/engine/pointing_budget.py::_requirement_traces": 17,
@@ -51,7 +49,6 @@
   "spacemissionstudio/schema/scenario.py::Scenario.from_dict": 22,
   "spacemissionstudio/schema/scenario.py::Scenario.validate": 45,
   "spacemissionstudio/schema/scenario.py::SpacecraftConfig.validate": 39,
-  "spacemissionstudio/sil/runner.py::run_sil": 18,
   "spacemissionstudio/thermal/checks.py::checks": 18
  }
 }

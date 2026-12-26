@@ -2617,6 +2617,7 @@ person's batch in other tools, such as Basilisk's or pandas.
 | Add `--report report.md` (or `.json`) | Writes the report |
 | Add `--csv runs.csv` | Writes the Runs table of the first spacecraft, with `runs.csv.provenance.json` beside it |
 | Add `--runs 200` and `--processes 8` | Changes the number of runs and of processes for this batch only. The scenario file does not change. The `archive.provenance.json` of the batch records the value of the file and the value used (`monte_carlo_settings`) |
+| Add `--sil sat-1=<program>` | Flies each case with that program in the loop ([chapter 16](#running-the-flight-software-in-the-loop)). Give it again for each other spacecraft. `--sil-step-timeout` sets how long a step can wait for the answer |
 | Add `--add-cases 50` | Adds 50 cases to the batch in `--archive-dir`. The batch must be of the same scenario, unchanged. Each new case draws what a bigger batch draws for it, so the result is the batch that one run of all the cases gives. The batch's summary (`batch_results.npz` and `.json`) must hold its cases. The added cases' message files go beside the batch's, as `<name>.added-<first case>.data`. `archive.provenance.json` lists each addition (`added_cases`) with those files. Not with `--runs`, `--case` or `--overwrite` |
 | `spacemissionstudio monte-carlo --summarize mc_results` | Runs nothing. It prints an earlier batch as above, and writes its Runs table to `monte_carlo_runs.csv` (or the `--csv` file). With `--report`, it writes its report. Nothing in the folder changes. It exits with 5 when a requirement is not shown met, as after the batch, and with 1 for a folder without a batch |
 
@@ -5131,6 +5132,70 @@ reason. The error names a crash by its signal or exception, such as
 It lists the inputs of that step and the file with the program's whole
 output.
 
+**Fly several spacecraft with programs.** One run can hold the program
+of more than one spacecraft. Each spacecraft has its own program, and its
+own link to the simulation. All programs step together.
+
+1. On **Run › Run**, choose the first spacecraft and its program as
+   above.
+2. At **Also fly**, tick each other spacecraft.
+3. Choose its program. The list starts from its export or its last
+   program.
+4. Tick that you trust it. Each program has its own box.
+5. Press **Run**.
+
+**Software › SIL runs** then lists one run for each spacecraft, with its
+own comparison and criteria. The link, the step deadline and the step
+timeout are the same for all. When one program fails, the whole run
+fails, and the reason names the spacecraft. On the command line:
+
+```sh
+spacemissionstudio sil scenario.json --spacecraft sat-1 --binary a/fsw_host \
+    --also sat-2=b/fsw_host --report sil.json
+```
+
+**Fly each case of a Monte Carlo batch with your program.** This shows if
+your program holds over the spread of masses, orbits and errors.
+
+1. Prepare the batch ([chapter 11](#11-monte-carlo-running-many-variations-at-once)).
+2. Beside **Run**, choose **SIL**. Choose the program and tick that you
+   trust it.
+3. Beside **Run**, choose **Monte Carlo**.
+4. Tick **Fly every case with your flight software in the loop**.
+5. Press **Run**.
+
+Each case starts the program again, and ends it. The batch changes the
+simulated world only: the program keeps the settings you built it with.
+The outcomes of the **Monte Carlo** view then have these values too, for
+each spacecraft with a program:
+
+| Outcome | What it is |
+|---|---|
+| `sil_largest_residual` | The largest difference between the program's and the modules' values |
+| `sil_dropped_steps` | The steps whose answer missed the deadline |
+| `sil_<metric>_<signal>` | The value of each requirement criterion of the scenario's `firmware.sil` entry |
+| `sil_failed_criteria` | How many criteria failed in this case; 0 is a pass |
+
+A case whose program fails is a failed case, and the batch goes on. The
+file `run<N>.flight-software.txt` in the archive folder says why, with
+the last output of the program. **Run this case** flies the case again
+with the program that the SIL form has now.
+
+A batch flies as fast as the programs answer, so debug mode, a wrapper
+and a pace are off. A batch does not record its steps: **Replay
+Offline** needs **Run this case**. Faults and commands of the scenario
+act in each case. A scenario with a Mission Sequence cannot fly this
+way. From the command line:
+
+```sh
+spacemissionstudio monte-carlo scenario.json --archive-dir mc \
+    --sil sat-1=<folder>/build/fsw_host
+spacemissionstudio monte-carlo scenario.json --archive-dir mc --case 7 \
+    --sil sat-1=<folder>/build/fsw_host --out-dir case7
+```
+
+The batch exits with status 5 when a criterion failed in a case.
+
 **Pace the run.** A SIL run goes as fast as the program answers. With
 `--pace 1` (Pace on the form), each step waits for its time on this
 computer's clock, so the run takes as long as the flight. `--pace 2`
@@ -5201,8 +5266,7 @@ settings do.
 same results as the normal run, bit for bit, with zero residuals. The
 attitude templates of the test were 06, 12 and 13. On the test computer,
 one step took 0.17 to 0.19 ms on average, there and back. SIL does not
-run the mission sequence or Monte Carlo: the scenario runs its set
-duration once.
+run the Mission Sequence: the scenario runs its set duration.
 
 The limits:
 

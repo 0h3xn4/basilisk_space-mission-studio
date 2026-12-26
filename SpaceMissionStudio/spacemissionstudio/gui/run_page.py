@@ -196,8 +196,48 @@ class RunPage(QWidget):
         row.addWidget(self.archive_edit, 1)
         row.addWidget(self.archive_browse)
         layout.addLayout(row)
+        # Flight software in the loop of every case (slice SW-24): the program of the SIL form.
+        self.batch_sil_section = QWidget()
+        sil_layout = QVBoxLayout(self.batch_sil_section)
+        sil_layout.setContentsMargins(0, 0, 0, 0)
+        _section("Flight software", sil_layout)
+        self.batch_sil_check = QCheckBox("Fly every case with your flight software in the loop")
+        self.batch_sil_check.setToolTip("Each case starts the program chosen in SIL mode. Its largest residual, "
+                                        "dropped steps and requirement criteria become outcomes of the batch.")
+        self.batch_sil_check.toggled.connect(lambda _checked: self._show_batch_sil())
+        sil_layout.addWidget(self.batch_sil_check)
+        self.batch_sil_label = set_role(QLabel(), tone="secondary")
+        self.batch_sil_label.setWordWrap(True)
+        sil_layout.addWidget(self.batch_sil_label)
+        self.batch_sil_section.setVisible(False)  # until set_sil_spacecraft gives it names
+        layout.addWidget(self.batch_sil_section)
         self.stack.addWidget(page)
         self.pages["monte_carlo"] = page
+
+    def _show_batch_sil(self) -> None:
+        """Which program the batch's cases would fly."""
+        self.batch_sil_section.setVisible(bool(self._sil_names))
+        self.batch_sil_label.setVisible(self.batch_sil_check.isChecked())
+        program = self.sil_form.path_edit.text().strip() if self.sil_form is not None else ""
+        self.batch_sil_label.setText(
+            f"{self.sil_combo.currentText()} flies {Path(program).name if program else 'no program yet'}. Choose the "
+            "program, and tick that you trust it, in SIL mode beside Run.")
+
+    def batch_flight_software(self, archive_dir: Path):
+        """(what every case of the batch flies, ""), None without the tick;
+        or (None, why it cannot fly)."""
+        if not self.batch_sil_check.isChecked() or not self._sil_names:
+            return None, ""
+        from ..sil.batch import for_batch
+        from ..sil.contract import SilError
+
+        name, options = self.sil_choice()
+        if name is None:
+            return None, options
+        try:
+            return for_batch(name, options, archive_dir), ""
+        except SilError as exc:
+            return None, str(exc)
 
     def _build_sil(self) -> None:
         page = QWidget()
@@ -382,11 +422,13 @@ class RunPage(QWidget):
             self.sil_form = None
         if not name:
             return
-        form = SilRunDialog(name, self._sil_folder(name), self, scenario_key=self._sil_key)
+        form = SilRunDialog(name, self._sil_folder(name), self, scenario_key=self._sil_key,
+                            others={other: self._sil_folder(other) for other in self._sil_names if other != name})
         embed_dialog(form)
         form.layout().setContentsMargins(0, 0, 0, 0)
         self.sil_holder.addWidget(form)
         self.sil_form = form
+        self._show_batch_sil()
         finish_form(self.pages["sil"])  # the spacecraft and the program's form on one label column, fields at width
 
     def showEvent(self, event):  # noqa: N802 -- Qt API name
@@ -395,6 +437,7 @@ class RunPage(QWidget):
         super().showEvent(event)
         if self.sil_form is not None:
             self.sil_form.refresh_program()
+            self._show_batch_sil()
 
     def sil_choice(self):
         """(spacecraft, options) for Run, or (None, why not): one reason

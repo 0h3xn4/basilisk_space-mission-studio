@@ -354,7 +354,7 @@ status is one of these:
 | 2 | A required component is missing (Basilisk, or PySide6 and plotly for `gui`), or a usage error (argparse). |
 | 3 | A run or analysis fails. A Monte Carlo batch with a failed run is included, and a sweep with a point that is invalid, fails or does not fly. |
 | 4 | An internal error: a fault in SpaceMissionStudio itself. Its traceback is written to the log file. |
-| 5 | The command ran and its check did not pass. `fsw-status`: an export is not current. `sil --max-error`: a residual over the limit. `sil`: a requirement criterion of the scenario (`firmware.sil`) failed or had no value. `fil test`: a case failed or ended in an error. `fil build` and `fil test`: the sources differ from `--expect-sources`. `reproduce`: a series differs by more than `--rtol`. `monte-carlo`: a requirement with an allowed probability is not shown met, when no run failed; also with `--summarize`, which runs nothing. `sweep`: a point does not meet a requirement, when every point flew; also with `--summarize`. `solve`: the solve stopped without meeting every goal. `validate`: an initial state cannot be flown (`orbit.inside_body`, `orbit.escape`, `orbit.perigee_below_surface`). |
+| 5 | The command ran and its check did not pass. `fsw-status`: an export is not current. `sil --max-error`: a residual over the limit. `sil`: a requirement criterion of the scenario (`firmware.sil`) failed or had no value. `fil test`: a case failed or ended in an error. `fil build` and `fil test`: the sources differ from `--expect-sources`. `reproduce`: a series differs by more than `--rtol`. `monte-carlo`: a requirement with an allowed probability is not shown met, when no run failed; also with `--summarize`, which runs nothing; or, with `--sil`, a requirement criterion of `firmware.sil` failed in a case. `sweep`: a point does not meet a requirement, when every point flew; also with `--summarize`. `solve`: the solve stopped without meeting every goal. `validate`: an initial state cannot be flown (`orbit.inside_body`, `orbit.escape`, `orbit.perigee_below_surface`). |
 | 6 | `run` ended and wrote its files, but a finding makes its results invalid or partial (`run.reentry_stopped`, `run.reentry_after`, `run.small_body_impact`). It prints `RESULTS AFFECTED:` on standard error. |
 
 #### 5.3.3 Results (ICD-03)
@@ -635,11 +635,17 @@ A Monte Carlo folder holds `archive.provenance.json`:
 | `seed` | The batch seed. |
 | `dispersions` | As the scenario file writes them. |
 | `overrides` | Each value that `monte-carlo --runs` or `--processes` changed, as `{"scenario": ..., "batch": ...}`. Empty without one. |
+| `flight_software` | Optional. For a batch flown with programs in the loop (`monte-carlo --sil`, slice SW-24): one entry per spacecraft, with `spacecraft`, `binary` (its path) and `binary_sha256`. |
 | `sampling` | `random` (Basilisk's draws) or `latin_hypercube` (decisions MC-51 and MC-52), from `monte_carlo.sampling`. Absent in a batch made before it. |
 
 `monte-carlo --case N` reads `scenario_sha256` and `run<N>.json` (JSON
 only, never the pickled run files). It refuses the case when the
 scenario's hash differs.
+
+A case of a batch with `flight_software` needs `--sil`, and such a batch
+takes no added cases. A case whose program failed leaves
+`run<N>.flight-software.txt` (UTF-8 text) in the folder: the reason, then
+the last output of each program.
 
 ##### 5.3.3.7 batch_results.json and batch_results.npz
 
@@ -654,7 +660,7 @@ The keys of `batch_results.json`:
 | `scenario_name`, `central_body`, `epoch_utc`, `spacecraft`, `runs`, `failed` | Always | The batch. |
 | `drawn` | Always | Per run, the values drawn by readable label, with the unit in the label. A density scale is `atmospheric density scale [-]`, with no spacecraft. A burn error is `<spacecraft> burn <n> magnitude error [%]` or `<spacecraft> burn <n> direction error [deg]`, for each burn the run executed (n from 1). A thruster error is `<spacecraft> thruster <thruster> force error [%]` or `<spacecraft> thruster <thruster> misalignment [deg]`. A wheel error is `<spacecraft> wheel <wheel> Coulomb friction [N*m]` or `<spacecraft> wheel <wheel> torque bias [N*m]`. A propellant load is `<spacecraft> propellant mass [kg]`; a centre of mass is `<spacecraft> centre of mass x [m]` (and y, z). |
 | `spread_statistic` | Always | The spread statistic. |
-| `outcomes`, `outcome_units` | Optional | Per successful run, its Overview figures by `<spacecraft>.<outcome>` or `run_length`, and their units; also the custom outcomes of `monte_carlo.outcomes` by `<spacecraft>.<name>`, with the unit of their series. |
+| `outcomes`, `outcome_units` | Optional | Per successful run, its Overview figures by `<spacecraft>.<outcome>` or `run_length`, and their units; also the custom outcomes of `monte_carlo.outcomes` by `<spacecraft>.<name>`, with the unit of their series. A batch with flight software in the loop adds `<spacecraft>.sil_largest_residual`, `.sil_dropped_steps`, `.sil_<metric>_<signal>` per requirement criterion and `.sil_failed_criteria`. |
 | `failed_drawn` | Optional | Per crashed run, its drawn values. |
 | `requirements`, `probability_bound` | Optional | `requirements`: the scenario's `monte_carlo.requirements`. `probability_bound`: its model. |
 | `data_files` | Optional | Per successful run, its reference data files by kind, with path and SHA-256. |
@@ -748,6 +754,11 @@ program that reported events adds `events`: per event `time_s` (s),
 `severity` (`debug`, `info`, `warning` or `error`), `name` and `text`. At
 most 10,000 events are kept; `events_left_out` counts the rest. Every
 other report has none of the three keys.
+
+A run with the programs of several spacecraft (`sil --also`, slice SW-25)
+adds `others`. It holds the report of each other spacecraft, with the
+same keys and without its own `provenance`. The report itself is that of
+`--spacecraft`. A run with one program has no `others` key.
 
 A program that calls `fsw_debug(name, value)` (slice SW-12) writes the
 line `SMSDBG <timeNs> <name> <value>` to its standard output for each
@@ -1184,7 +1195,8 @@ Errors: on any of these, `ERROR` carries the reason, and the run stops:
 SIL run in the app is recorded, also when it fails. `sil --trace-dir DIR`
 records a run from the command line. The app writes into
 `~/.spacemissionstudio/sil-runs/<UTC time>_<spacecraft>/` and keeps the
-newest 10 runs. Only the user can open the folder.
+newest 10 runs. Only the user can open the folder. A run with several
+programs records each other spacecraft in a subfolder with its name.
 
 | File | Content |
 |---|---|

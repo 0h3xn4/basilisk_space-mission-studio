@@ -158,6 +158,26 @@ spacemissionstudio sil scenario.json --spacecraft sat-1 --binary build/fsw_adapt
     --wrapper "gdb --args"
 ```
 
+To fly the programs of several spacecraft in one run, tick them at **Also
+fly** on the form, or add `--also sat-2=<program>`. Each spacecraft gets
+its own comparison in **Software › SIL runs**.
+
+## In a Monte Carlo batch
+
+A batch can fly each case with your program in the loop. In the run mode
+**Monte Carlo**, tick **Fly every case with your flight software in the
+loop**. The program is the one that you chose in SIL mode. From the
+command line:
+
+```sh
+spacemissionstudio monte-carlo scenario.json --archive-dir mc \
+    --sil sat-1=fsw_out/build/fsw_host
+```
+
+The **Monte Carlo** view then has the largest residual, the dropped steps
+and your requirement criteria for each case. A case whose program crashed
+is a failed case, and `run<N>.flight-software.txt` says why.
+
 ## Commands and events
 
 A scenario can send commands to your program at given times: the
@@ -184,9 +204,10 @@ a run with `--trace-dir DIR`.
 
 ## Limits
 
+- SIL does not run the Mission Sequence. It runs in a Monte Carlo batch
+  of a scenario without one.
 - One rate group: the dynamics step, or **Flight software every [s]** of
   **Scenario › Environment**.
-- SIL does not run the mission sequence or Monte Carlo.
 - The payloads are in the byte order of the host.
 - The link is a Unix-domain socket on Linux, and TCP on 127.0.0.1 on
   Windows.

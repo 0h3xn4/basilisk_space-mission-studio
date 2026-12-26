@@ -29,6 +29,7 @@ import sys
 from pathlib import Path
 
 from .. import dependencies
+from ..sil.contract import SilError
 from .support import (EXIT_CHECK_FAILED, _bounded_int, _load_hashed, _output_folder_error, _print_table,
                       _write_run_outputs)
 
@@ -44,8 +45,8 @@ def _monte_carlo_usage_error(args: argparse.Namespace) -> str:
         named = [flag for flag, value in (("--case", case), ("--out-dir", args.out_dir), ("--runs", args.runs),
                                           ("--processes", args.processes), ("--add-cases", args.add_cases))
                  if value is not None]
-        named += [flag for flag, value in (("--overwrite", args.overwrite), ("--allow-scripts", args.allow_scripts))
-                  if value]
+        named += [flag for flag, value in (("--overwrite", args.overwrite), ("--allow-scripts", args.allow_scripts),
+                                           ("--sil", args.sil)) if value]
         if named:
             return f"--summarize runs nothing: {', '.join(named)} cannot go with it"
     elif args.scenario is None:
@@ -54,7 +55,7 @@ def _monte_carlo_usage_error(args: argparse.Namespace) -> str:
         return "--out-dir is where --case writes its run: give --case N with it"
     if args.add_cases is not None:
         named = [flag for flag, value in (("--case", case), ("--runs", args.runs)) if value is not None]
-        named += ["--overwrite"] if args.overwrite else []
+        named += [flag for flag, value in (("--overwrite", args.overwrite), ("--sil", args.sil)) if value]
         if named:
             return (f"--add-cases adds cases to the batch in --archive-dir: {', '.join(named)} cannot go with it "
                     "(the batch has its own number of cases)")
@@ -94,7 +95,11 @@ def cmd_monte_carlo(args: argparse.Namespace) -> int:
         print("ERROR: scenario.monte_carlo.enabled is false in this scenario file -- "
               "set it true (and configure dispersions) before running Monte Carlo", file=sys.stderr)
         return 1
+    return _monte_carlo_batch(args, scenario, file_record)
 
+
+def _monte_carlo_batch(args: argparse.Namespace, scenario, file_record: dict) -> int:
+    """A new batch: runs it, prints it and writes its files."""
     try:
         from ..engine.monte_carlo import MonteCarloError, run_monte_carlo
     except ImportError as exc:
@@ -106,6 +111,46 @@ def cmd_monte_carlo(args: argparse.Namespace) -> int:
     mc_config = dataclasses.replace(
         scenario.monte_carlo, num_runs=args.runs if args.runs is not None else scenario.monte_carlo.num_runs,
         thread_count=args.processes if args.processes is not None else scenario.monte_carlo.thread_count)
+    _print_batch_start(scenario, mc_config)
+    try:
+        flight_software = _flight_software(args)
+        failures = run_monte_carlo(scenario, mc_config, args.archive_dir,
+                                   allow_scripts=args.allow_scripts, overwrite=args.overwrite,
+                                   scenario_file=file_record, flight_software=flight_software)
+    except SilError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    except MonteCarloError as exc:
+        print(f"ERROR: Monte Carlo run failed: {exc}", file=sys.stderr)
+        return 3
+    except OSError as exc:
+        print(f"ERROR: could not write the Monte Carlo results: {exc}", file=sys.stderr)
+        return 3
+
+    print(f"Archived results to {args.archive_dir}")
+    from ..engine import monte_carlo_results
+
+    not_shown, sil_failed = [], 0
+    if monte_carlo_results.has_summary(args.archive_dir):
+        batch = monte_carlo_results.load(args.archive_dir)
+        not_shown = _print_batch(batch)
+        sil_failed = _print_flight_software(batch)
+        if _write_batch_files(args, batch, args.archive_dir, args.csv):
+            return 3
+    if failures:
+        print(f"FAILED runs: {failures}", file=sys.stderr)
+        _print_program_failures(args.archive_dir, failures)
+        return 3  # runs failed (ICD-02); 4 in 1.3.1 and earlier, the status of an internal error (audit 3.2)
+    print(f"All {mc_config.num_runs} run(s) succeeded.")
+    if not_shown:  # the batch ran; its check did not pass (decision MC-10)
+        _print_not_shown(not_shown)
+    if sil_failed:
+        print(f"FAIL: a flight-software criterion failed in {sil_failed} run(s)", file=sys.stderr)
+    return EXIT_CHECK_FAILED if not_shown or sil_failed else 0
+
+
+def _print_batch_start(scenario, mc_config) -> None:
+    """What the batch runs with, and what differs from the scenario file."""
     print(f"Running {mc_config.num_runs} Monte Carlo case(s) of {scenario.name!r} "
           f"({len(mc_config.dispersions)} dispersion(s), {mc_config.thread_count} thread(s))...")
     for flag, key in (("--runs", "num_runs"), ("--processes", "thread_count")):
@@ -117,34 +162,44 @@ def cmd_monte_carlo(args: argparse.Namespace) -> int:
     if mc_config.sampling != "random":  # decision MC-52
         print(f"Sampling: {mc_config.sampling} (monte_carlo.sampling): one run in each stratum of each "
               "one-number uniform or normal dispersion")
-    try:
-        failures = run_monte_carlo(scenario, mc_config, args.archive_dir,
-                                   allow_scripts=args.allow_scripts, overwrite=args.overwrite,
-                                   scenario_file=file_record)
-    except MonteCarloError as exc:
-        print(f"ERROR: Monte Carlo run failed: {exc}", file=sys.stderr)
-        return 3
-    except OSError as exc:
-        print(f"ERROR: could not write the Monte Carlo results: {exc}", file=sys.stderr)
-        return 3
 
-    print(f"Archived results to {args.archive_dir}")
-    from ..engine import monte_carlo_results
 
-    not_shown = []
-    if monte_carlo_results.has_summary(args.archive_dir):
-        batch = monte_carlo_results.load(args.archive_dir)
-        not_shown = _print_batch(batch)
-        if _write_batch_files(args, batch, args.archive_dir, args.csv):
-            return 3
-    if failures:
-        print(f"FAILED runs: {failures}", file=sys.stderr)
-        return 3  # runs failed (ICD-02); 4 in 1.3.1 and earlier, the status of an internal error (audit 3.2)
-    print(f"All {mc_config.num_runs} run(s) succeeded.")
-    if not_shown:  # the batch ran; its check did not pass (decision MC-10)
-        _print_not_shown(not_shown)
-        return EXIT_CHECK_FAILED
-    return 0
+def _flight_software(args: argparse.Namespace):
+    """The programs of ``--sil`` for the batch (slice SW-24); None without."""
+    if not args.sil:
+        return None
+    from ..sil.batch import for_batch
+
+    return for_batch(args.sil[0][0], _sil_options(args), args.archive_dir)
+
+
+def _sil_options(args: argparse.Namespace):
+    from ..sil.runner import OtherProgram, SilOptions
+    from ..sil.session import Timeouts
+
+    return SilOptions(args.sil[0][1], Timeouts(step_s=args.sil_step_timeout),
+                      others=tuple(OtherProgram(name, program) for name, program in args.sil[1:]))
+
+
+def _print_flight_software(batch) -> int:
+    """The cases that passed the flight software's requirement criteria; how many did not."""
+    from ..sil.batch import criteria_line
+
+    line, failed = criteria_line(batch)
+    if line:
+        print(f"  {line}")
+    return failed
+
+
+def _print_program_failures(archive_dir, failures) -> None:
+    """Why a case's external flight software failed, one line per case."""
+    from ..sil.batch import failure_file
+
+    for case in failures:
+        path = failure_file(archive_dir, case)
+        if path.is_file():
+            first = (path.read_text(encoding="utf-8", errors="replace").splitlines() or [""])[0]
+            print(f"  run {case}: {first} (see {path.name})", file=sys.stderr)
 
 
 def _monte_carlo_add_cases(args: argparse.Namespace, scenario, file_record: dict) -> int:
@@ -319,7 +374,11 @@ def _monte_carlo_case(args: argparse.Namespace, scenario, file_record) -> int:
         return 3
     print(f"Running case {args.case} of the Monte Carlo batch in {args.archive_dir} again ({scenario.name!r})...")
     try:
-        result, command_summary = replay_case(scenario, args.archive_dir, args.case, allow_scripts=args.allow_scripts)
+        if args.sil:
+            result, command_summary = _fly_case(args, scenario), None
+        else:
+            result, command_summary = replay_case(scenario, args.archive_dir, args.case,
+                                                  allow_scripts=args.allow_scripts)
     except MonteCarloCaseRefused as exc:
         print(f"INVALID: {exc}", file=sys.stderr)
         return 1
@@ -339,6 +398,19 @@ def _monte_carlo_case(args: argparse.Namespace, scenario, file_record) -> int:
         return 3
     print(f"Case {args.case} ran again: the same draws and seeds as in the batch.")
     return 0
+
+
+def _fly_case(args: argparse.Namespace, scenario):
+    """``--case N --sil``: the case with external flight software in the
+    loop (slice SW-24), and the loop's summary printed."""
+    from ..fil.sil_checks import apply
+    from ..sil.runner import run_sil
+
+    result, report = run_sil(scenario, args.sil[0][0], _sil_options(args), case=(args.archive_dir, args.case))
+    for flown in (report, *report.others):
+        apply(flown, scenario, result)
+    print("\n".join(report.summary_lines()))
+    return result
 
 
 def _print_outcome_ranges(batch) -> None:

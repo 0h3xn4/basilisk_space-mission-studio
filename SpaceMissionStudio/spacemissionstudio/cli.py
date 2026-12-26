@@ -1228,7 +1228,7 @@ def cmd_sil(args: argparse.Namespace) -> int:
     import shlex
 
     from .sil.contract import SilError
-    from .sil.runner import SilOptions, SilRunError, run_sil
+    from .sil.runner import OtherProgram, SilOptions, SilRunError, run_sil
     from .sil.session import Timeouts
 
     try:
@@ -1245,7 +1245,8 @@ def cmd_sil(args: argparse.Namespace) -> int:
     timeouts = Timeouts(handshake_s=args.handshake_timeout, step_s=args.step_timeout,
                         deadline_s=args.deadline_ms * 1e-3 if args.deadline_ms else None)
     options = SilOptions(str(args.binary), timeouts, args.transport, debug=debug, wrapper=wrapper,
-                         trace_dir=str(args.trace_dir) if args.trace_dir else None, pace=args.pace)
+                         trace_dir=str(args.trace_dir) if args.trace_dir else None, pace=args.pace,
+                         others=tuple(OtherProgram(name, program) for name, program in args.also))
 
     def started(pid: int, text: str) -> None:
         if not text:
@@ -1288,6 +1289,14 @@ def cmd_sil(args: argparse.Namespace) -> int:
     return _sil_verdict(args, scenario, result, report)
 
 
+def _spacecraft_program_arg(text: str) -> tuple[str, str]:
+    """``SPACECRAFT=PROGRAM`` (``sil --also``, ``monte-carlo --sil``): the spacecraft and the program."""
+    name, separator, program = text.partition("=")
+    if not (separator and name.strip() and program.strip()):
+        raise argparse.ArgumentTypeError(f"{text!r} is not SPACECRAFT=PROGRAM")
+    return name.strip(), program.strip()
+
+
 def _sil_verdict(args: argparse.Namespace, scenario, result, report) -> int:
     """A completed SIL run: its requirement criteria judged (FSW review
     slice SW-11), the summary printed, the outputs written, the test files
@@ -1295,7 +1304,8 @@ def _sil_verdict(args: argparse.Namespace, scenario, result, report) -> int:
     from .commands import sil_tests
     from .fil.sil_checks import apply as judge_sil
 
-    judge_sil(report, scenario, result)
+    for flown in (report, *report.others):
+        judge_sil(flown, scenario, result)
     print("\n".join(report.summary_lines()))
     _write_sil_outputs(args, report, partial=False)
     cases = sil_tests.checks(args, scenario, result, report)
@@ -1552,6 +1562,12 @@ def _add_monte_carlo_command(subparsers) -> None:
                       help="add M cases to the batch in --archive-dir, which must be of this scenario unchanged: "
                            "each draws what a batch of the bigger size draws for it (not with --runs, --case or "
                            "--overwrite)")
+    p_mc.add_argument("--sil", type=_spacecraft_program_arg, action="append", default=[],
+                      metavar="SPACECRAFT=PROGRAM",
+                      help="fly every case with PROGRAM as SPACECRAFT's flight software in the loop, as 'sil' does; "
+                           "repeat for more spacecraft. With --case, fly that case with it")
+    p_mc.add_argument("--sil-step-timeout", type=_finite_float_arg, default=10.0, metavar="SECONDS",
+                      help="with --sil: seconds without any answer before a case fails (default: 10)")
     p_mc.add_argument("--summarize", type=Path, default=None, metavar="DIR",
                       help="run nothing: print the batch an earlier run saved in DIR and write its Runs table "
                            "(--csv; default monte_carlo_runs.csv); give no scenario")
@@ -2051,6 +2067,9 @@ def _add_exchange_commands(subparsers) -> None:
                        help="the program: an export's fsw_host or fsw_adapter_host, its python/fsw_starter.py (run with "
                             "this Python), or any program following SIL_CONTRACT.md; it is run as <binary> sil "
                             "<address>")
+    p_sil.add_argument("--also", type=_spacecraft_program_arg, action="append", default=[], metavar="SPACECRAFT=PROGRAM",
+                       help="also fly PROGRAM as SPACECRAFT's flight software in the same run; repeat for more "
+                            "spacecraft")
     p_sil.add_argument("--transport", choices=("auto", "unix", "tcp", "pipe"), default="auto",
                        help="the link: auto (a Unix socket, TCP on Windows), unix, tcp, or pipe (two inherited "
                             "pipes, no socket; programs exported or built by this version and later)")

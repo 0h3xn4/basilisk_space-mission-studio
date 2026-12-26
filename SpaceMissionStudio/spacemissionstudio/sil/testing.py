@@ -136,6 +136,14 @@ class SilRun:
                               f"{y[-1]:.6g})")
         return float(t[hit[0]])
 
+    def other(self, spacecraft: str) -> SilRun:
+        """The same run seen from another spacecraft whose program flew in
+        it (slice SW-25)."""
+        report = next((r for r in self.report.others if r.spacecraft == spacecraft), None)
+        if report is None:
+            raise ValueError(f"no program flew {spacecraft} in this run")
+        return sil_run(self.scenario, spacecraft, self.result, report)
+
     def _events(self, name: str | None, severity: str | None, after_s: float | None, before_s: float | None) -> list:
         levels = {s: k for k, s in enumerate(SEVERITIES)}
         if severity is not None and severity not in levels:

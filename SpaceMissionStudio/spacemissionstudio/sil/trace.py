@@ -202,10 +202,14 @@ def new_run_folder(spacecraft: str, now: datetime | None = None, root: Path | No
     root.mkdir(parents=True, exist_ok=True)
     _private(root)
     stamp = (now or datetime.now(timezone.utc)).strftime("%Y%m%dT%H%M%S_%fZ")
-    safe = re.sub(r"[^A-Za-z0-9._-]+", "_", spacecraft).strip("._") or "spacecraft"
     for old in recorded_runs(root)[max(0, keep - 1):]:
         shutil.rmtree(old, ignore_errors=True)
-    return root / f"{stamp}_{safe}"
+    return root / f"{stamp}_{folder_name(spacecraft)}"
+
+
+def folder_name(spacecraft: str) -> str:
+    """The spacecraft's name with only the characters every file system takes."""
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", spacecraft).strip("._") or "spacecraft"
 
 
 def for_gui_run(options, spacecraft: str):

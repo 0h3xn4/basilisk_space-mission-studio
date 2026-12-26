@@ -270,6 +270,7 @@ from pathlib import Path
 import math
 import os
 import stat
+from typing import Any
 
 import numpy as np
 
@@ -978,8 +979,32 @@ def _reseed(seed: int) -> int:
     return index
 
 
+def _case_index(seed: int | None, needed: bool) -> int | None:
+    """The number of the case that Basilisk's Controller builds now, and
+    the global generators reseeded with the batch ``seed``. None without a
+    seed, unless ``needed``."""
+    if seed is not None:
+        return _reseed(seed)
+    return basilisk_run_index() if needed else None
+
+
+def _built_service(scenario: Scenario, index: int | None, flight_software, service_class) -> SimulationService:
+    """The case's service, built and not initialized, with its flight if
+    external flight software flies it; the arguments are :func:`_create_sim`'s."""
+    flight = flight_software.case(scenario, index) if flight_software is not None else None
+    make = flight.service if flight is not None else service_class or SimulationService
+    service = make(scenario, density_scale=disperses_density(scenario), wheel_torque_bias=_wheel_biased(scenario))
+    service.build_summary_level = logging.DEBUG  # one build summary per case would fill Run > Log (TR-R2-12)
+    service.build(initialize=False)
+    if flight is not None:
+        flight.built(service)
+        sim: Any = service.scSim
+        sim._spacemissionstudio_flight = flight
+    return service
+
+
 def _create_sim(scenario: Scenario, folders: dict[str, str] | None = None, seed: int | None = None,
-                designed: bool = False):
+                designed: bool = False, flight_software=None, service_class=None):
     """Monte Carlo creation function (see module docstring for why
     ``initialize=False``). Module-level + ``functools.partial``-bound
     (never a closure) so it stays picklable for ``thread_count > 1``.
@@ -987,13 +1012,15 @@ def _create_sim(scenario: Scenario, folders: dict[str, str] | None = None, seed:
     are set first, so a worker process reads the same reference data.
     With the batch ``seed`` (``monte_carlo.seed``), the global generators
     are reseeded first (:func:`_reseed`); a case run again passes none.
+
+    ``flight_software`` (a ``sil.batch.BatchFlightSoftware``, slice SW-24)
+    flies the case with external flight software: it gives the case its
+    own service, and :func:`_execute_sim` flies it. ``service_class`` is
+    what makes the service instead of ``SimulationService``.
     """
-    index = _reseed(seed) if seed is not None else (basilisk_run_index() if designed else None)
+    index = _case_index(seed, designed or flight_software is not None)
     apply_data_folders(folders)
-    service = SimulationService(scenario, density_scale=disperses_density(scenario),
-                                wheel_torque_bias=_wheel_biased(scenario))
-    service.build_summary_level = logging.DEBUG  # one build summary per case would fill Run > Log (TR-R2-12)
-    service.build(initialize=False)
+    service = _built_service(scenario, index, flight_software, service_class)
     sim = service.scSim
     if service.density_scale is not None:  # the density dispersion's target (decision MC-37)
         setattr(sim, DENSITY_SCALE_ACCESSOR, (lambda module=service.density_scale: module))
@@ -1063,9 +1090,15 @@ def _execute_sim(sim, allow_scripts: bool = False) -> None:
     service = sim._spacemissionstudio_service
     # As built, before the flight: what prepare_case compares when the case runs again (MC-19).
     sim._spacemissionstudio_data_files = data_file_hashes(getattr(service, "_data_files", {}))
-    service.initialize()
-    result, _summary = _fly(service, allow_scripts)
-    sim._spacemissionstudio_outcomes = _outcomes_or_none(result, service.scenario.monte_carlo.outcomes)
+    flight = getattr(sim, "_spacemissionstudio_flight", None)
+    if flight is not None:  # external flight software (slice SW-24): it starts the programs, then the simulation
+        result, extra, extra_units = flight.fly(service)
+    else:
+        service.initialize()
+        result, _summary = _fly(service, allow_scripts)
+        extra, extra_units = {}, {}
+    values, units = _outcomes_or_none(result, service.scenario.monte_carlo.outcomes)
+    sim._spacemissionstudio_outcomes = {**values, **extra}, {**units, **extra_units}
     names = pointing_budget.pointing_spacecraft(service.scenario)
     if names:  # only a batch with a pointing budget keeps the errors (PEB-D, decision PE-38)
         sim._spacemissionstudio_pointing = _pointing_or_none(result, names)
@@ -1206,59 +1239,9 @@ def _check_script_consent(scenario: Scenario, allow_scripts: bool) -> None:
             "or confirm when asked (GUI)")
 
 
-def run_monte_carlo(scenario: Scenario, mc_config: MonteCarloConfig, archive_dir: str | Path,
-                    allow_scripts: bool = False, overwrite: bool = False,
-                    scenario_file: dict | None = None, sampling: str | None = None) -> list[int]:
-    """Runs ``mc_config.num_runs`` dispersed executions of ``scenario`` via
-    ``Basilisk.utilities.MonteCarlo.Controller``, archiving retained
-    position/velocity data (JSON per-run parameter files plus the
-    Controller's own pickled archive) to ``archive_dir``. Returns the list
-    of FAILED run indices, exactly as ``Controller.executeSimulations()``
-    does (empty list == every run succeeded).
-
-    Afterwards it reads those run files back (:func:`collect_batch`) and
-    writes the pickle-free summary of ``engine.monte_carlo_results``
-    (``batch_results.npz``/``.json``) next to them, which the GUI's Monte
-    Carlo tab and ``spacemissionstudio monte-carlo`` show. A failure there
-    is logged and does not fail the batch. Last, it writes the batch's
-    provenance, ``archive.provenance.json`` (:func:`archive_record`), with
-    ``scenario_file``: the record of the file the scenario was loaded from
-    (``output_provenance.scenario_file_record``), when it is that file
-    unchanged.
-
-    ``sampling`` (one of :data:`SAMPLING_DESIGNS`; by default the batch's
-    own, ``mc_config.sampling``, else ``"random"``) chooses how the
-    one-number uniform and normal dispersions get their values: Basilisk's
-    random draws, or a Latin hypercube design of the batch's runs
-    (:func:`latin_hypercube`, decision MC-51).
-
-    ``scenario`` must already be valid (``scenario.validate()`` -- this
-    function does not re-validate it, since :func:`SimulationService.build`
-    inside each run's creation function does, and a validation failure
-    there surfaces as a per-run failure rather than an upfront one).
-
-    Each run resolves its reference data from the folders of this process
-    (:func:`data_folders`, also in a worker process; decision MC-19) and
-    keeps the SHA-256 of its data files in the summary (``data_files``).
-
-    Each run executes the scenario's Mission Sequence when it has one, as
-    ``spacemissionstudio run`` does; its script blocks need
-    ``allow_scripts`` (the user's consent, SRS-S-03). ``archive_dir`` must
-    be empty or hold an earlier batch, which ``overwrite`` replaces: a
-    reused folder must never show the previous batch as this one.
-    """
-    if not mc_config.enabled:
-        raise MonteCarloError("monte_carlo.enabled is False -- set it True before calling run_monte_carlo()")
-    if scenario.sim_settings.duration_days > SimSettings._MAX_SINGLE_RUN_DAYS:
-        raise MonteCarloError(f"Monte Carlo runs at most {SimSettings._MAX_SINGLE_RUN_DAYS:g} days per run "
-                              "(sim_settings.duration_days) -- shorten the run")
-
-    _check_script_consent(scenario, allow_scripts)
-    sampling = sampling or getattr(mc_config, "sampling", "random")
-    if sampling not in SAMPLING_DESIGNS:
-        raise MonteCarloError(f"the sampling design must be one of {SAMPLING_DESIGNS}, got {sampling!r}")
-
-    archive_dir = Path(archive_dir)
+def _make_batch_folder(archive_dir: Path, overwrite: bool) -> None:
+    """``archive_dir``, empty for a new batch: an earlier batch in it goes
+    only with ``overwrite``, and a folder of anything else is refused."""
     if archive_dir.exists() and not archive_dir.is_dir():
         raise MonteCarloError(f"could not create Monte Carlo archive directory {archive_dir}: it is a file")
     state = monte_carlo_results.folder_state(archive_dir)
@@ -1285,8 +1268,72 @@ def run_monte_carlo(scenario: Scenario, mc_config: MonteCarloConfig, archive_dir
         # module's usual "ERROR: ..." + specific exit code convention.
         raise MonteCarloError(f"could not create Monte Carlo archive directory {archive_dir}: {exc}") from exc
 
+
+def run_monte_carlo(scenario: Scenario, mc_config: MonteCarloConfig, archive_dir: str | Path,
+                    allow_scripts: bool = False, overwrite: bool = False,
+                    scenario_file: dict | None = None, sampling: str | None = None,
+                    flight_software=None) -> list[int]:
+    """Runs ``mc_config.num_runs`` dispersed executions of ``scenario`` via
+    ``Basilisk.utilities.MonteCarlo.Controller``, archiving retained
+    position/velocity data (JSON per-run parameter files plus the
+    Controller's own pickled archive) to ``archive_dir``. Returns the list
+    of FAILED run indices, exactly as ``Controller.executeSimulations()``
+    does (empty list == every run succeeded).
+
+    Afterwards it reads those run files back (:func:`collect_batch`) and
+    writes the pickle-free summary of ``engine.monte_carlo_results``
+    (``batch_results.npz``/``.json``) next to them, which the GUI's Monte
+    Carlo tab and ``spacemissionstudio monte-carlo`` show. A failure there
+    is logged and does not fail the batch. Last, it writes the batch's
+    provenance, ``archive.provenance.json`` (:func:`archive_record`), with
+    ``scenario_file``: the record of the file the scenario was loaded from
+    (``output_provenance.scenario_file_record``), when it is that file
+    unchanged.
+
+    ``sampling`` (one of :data:`SAMPLING_DESIGNS`; by default the batch's
+    own, ``mc_config.sampling``, else ``"random"``) chooses how the
+    one-number uniform and normal dispersions get their values: Basilisk's
+    random draws, or a Latin hypercube design of the batch's runs
+    (:func:`latin_hypercube`, decision MC-51).
+
+    ``flight_software`` (a ``sil.batch.BatchFlightSoftware``) flies every
+    run with external programs in the loop (slice SW-24): the draws are
+    those of the same batch without it, and each run's outcomes gain the
+    loop's. A run whose program fails is a failed run.
+
+    ``scenario`` must already be valid (``scenario.validate()`` -- this
+    function does not re-validate it, since :func:`SimulationService.build`
+    inside each run's creation function does, and a validation failure
+    there surfaces as a per-run failure rather than an upfront one).
+
+    Each run resolves its reference data from the folders of this process
+    (:func:`data_folders`, also in a worker process; decision MC-19) and
+    keeps the SHA-256 of its data files in the summary (``data_files``).
+
+    Each run executes the scenario's Mission Sequence when it has one, as
+    ``spacemissionstudio run`` does; its script blocks need
+    ``allow_scripts`` (the user's consent, SRS-S-03). ``archive_dir`` must
+    be empty or hold an earlier batch, which ``overwrite`` replaces: a
+    reused folder must never show the previous batch as this one.
+    """
+    if not mc_config.enabled:
+        raise MonteCarloError("monte_carlo.enabled is False -- set it True before calling run_monte_carlo()")
+    if scenario.sim_settings.duration_days > SimSettings._MAX_SINGLE_RUN_DAYS:
+        raise MonteCarloError(f"Monte Carlo runs at most {SimSettings._MAX_SINGLE_RUN_DAYS:g} days per run "
+                              "(sim_settings.duration_days) -- shorten the run")
+
+    if flight_software is not None and runs_sequence(scenario.mission_sequence):
+        raise MonteCarloError("software-in-the-loop runs do not fly the Mission Sequence, so a batch of them cannot "
+                              "either: run the batch without the flight software, or a scenario without a sequence")
+    _check_script_consent(scenario, allow_scripts)
+    sampling = sampling or getattr(mc_config, "sampling", "random")
+    if sampling not in SAMPLING_DESIGNS:
+        raise MonteCarloError(f"the sampling design must be one of {SAMPLING_DESIGNS}, got {sampling!r}")
+
+    archive_dir = Path(archive_dir)
+    _make_batch_folder(archive_dir, overwrite)
     failures = _execute_batch(scenario, mc_config, archive_dir, mc_config.num_runs, allow_scripts,
-                              sampling=sampling)
+                              sampling=sampling, flight_software=flight_software)
     try:
         batch = collect_batch(scenario, archive_dir, mc_config.num_runs, failures, mc_config.seed)
         if batch.runs:
@@ -1295,6 +1342,8 @@ def run_monte_carlo(scenario: Scenario, mc_config: MonteCarloConfig, archive_dir
         _logger.exception("Monte Carlo batch finished, but its summary could not be written")
     record = archive_record(scenario, scenario_file, mc_config.seed, mc_config)
     record["monte_carlo_settings"]["sampling"] = sampling  # decision MC-51
+    if flight_software is not None:  # only a batch with it: every other record is as before
+        record["monte_carlo_settings"][monte_carlo_case.FLIGHT_SOFTWARE_KEY] = flight_software.record()
     try:
         output_provenance.write_sidecar(archive_dir / "archive", record)
     except OSError as exc:
@@ -1318,14 +1367,16 @@ class _CaseOffsetController(Controller):
 
 
 def _execute_batch(scenario: Scenario, mc_config: MonteCarloConfig, archive_dir: Path, count: int,
-                   allow_scripts: bool, first_case: int = 0, sampling: str = "random") -> list[int]:
+                   allow_scripts: bool, first_case: int = 0, sampling: str = "random",
+                   flight_software=None) -> list[int]:
     """Run cases ``first_case`` to ``first_case + count - 1`` of the batch
     with Basilisk's Controller into ``archive_dir`` (which the Controller
     empties first). Returns the failed cases by their case number."""
     controller = _CaseOffsetController()
     controller.first_case = first_case
     controller.setSimulationFunction(functools.partial(_create_sim, scenario, data_folders(), mc_config.seed,
-                                                       designed=sampling == "latin_hypercube"))
+                                                       designed=sampling == "latin_hypercube",
+                                                       flight_software=flight_software))
     controller.setExecutionFunction(functools.partial(_execute_sim, allow_scripts=allow_scripts))
     controller.setExecutionCount(count)
     controller.setShouldDisperseSeeds(True)
@@ -1478,6 +1529,19 @@ def batch_case_count(archive_dir: str | Path) -> int:
         raise MonteCarloError(f"could not read the number of cases from {sidecar}: {exc}") from exc
 
 
+def _check_addable(record: dict, scenario: Scenario, archive_dir: Path) -> None:
+    """Refuses a batch whose own ``record`` says that its cases could not
+    be those of one bigger batch."""
+    if (record.get("monte_carlo_settings") or {}).get("sampling", "random") != "random":
+        raise MonteCarloError(f"the batch in {archive_dir} has a Latin hypercube design of its own number of runs: "
+                              "a case added would fall outside its strata; run a new batch with more runs")
+    if record.get("scenario_sha256") != output_provenance.scenario_sha256(scenario):
+        raise AddCasesRefused(f"the batch in {archive_dir} was run from another scenario, or from this one before "
+                              "a change: cases can be added only to a batch of the scenario as it is")
+    if monte_carlo_case.batch_flight_software(archive_dir):
+        raise AddCasesRefused(monte_carlo_case.NO_ADDED_FLIGHTS)
+
+
 def add_cases(scenario: Scenario, archive_dir: str | Path, count: int, allow_scripts: bool = False,
               scenario_file: dict | None = None, thread_count: int | None = None) -> list[int]:
     """Add ``count`` cases to the batch of ``scenario`` in ``archive_dir``
@@ -1517,12 +1581,7 @@ def add_cases(scenario: Scenario, archive_dir: str | Path, count: int, allow_scr
         raise AddCasesRefused(f"the batch would have {first + count} cases; at most {MAX_MONTE_CARLO_RUNS} are "
                               "allowed")
     record = json.loads((archive_dir / "archive.provenance.json").read_text(encoding="utf-8"))
-    if (record.get("monte_carlo_settings") or {}).get("sampling", "random") != "random":
-        raise MonteCarloError(f"the batch in {archive_dir} has a Latin hypercube design of its own number of runs: "
-                              "a case added would fall outside its strata; run a new batch with more runs")
-    if record.get("scenario_sha256") != output_provenance.scenario_sha256(scenario):
-        raise AddCasesRefused(f"the batch in {archive_dir} was run from another scenario, or from this one before "
-                              "a change: cases can be added only to a batch of the scenario as it is")
+    _check_addable(record, scenario, archive_dir)
     _check_script_consent(scenario, allow_scripts)
     mc_config = dataclasses.replace(scenario.monte_carlo, num_runs=first + count,
                                     thread_count=thread_count or scenario.monte_carlo.thread_count)
@@ -2014,7 +2073,7 @@ def data_file_refusal(batch_files: dict, files_now: dict, archive_dir, case: int
             "or roll back the download in Reference data), or run the batch again.")
 
 
-def prepare_case(scenario: Scenario, archive_dir: str | Path, case: int, debug=None):
+def prepare_case(scenario: Scenario, archive_dir: str | Path, case: int, debug=None, service_class=None):
     """(an initialized ``SimulationService`` of ``case``, the record of the
     case): the run the batch's creation function builds (:func:`_create_sim`),
     each entry of ``run<case>.json`` applied in the file's order with the
@@ -2028,9 +2087,15 @@ def prepare_case(scenario: Scenario, archive_dir: str | Path, case: int, debug=N
     without that record (a batch made before it was kept) is not checked.
     ``debug``, an ``engine.run_control.DebugSession``: the case runs as a
     debug run, step and inspect (slice TR-R5-20), its parts added at the
-    start-up as in any run (``SimulationService.debug``)."""
+    start-up as in any run (``SimulationService.debug``).
+
+    A case of a batch with external flight software needs its programs
+    again: ``sil.runner.run_sil`` gives its ``service_class``, and starts
+    the service (built, the draws set, not initialized) itself."""
     params, record = case_parameters(scenario, archive_dir, case)
-    sim = _create_sim(scenario)
+    if service_class is None and monte_carlo_case.batch_flight_software(archive_dir):
+        raise MonteCarloCaseRefused(monte_carlo_case.needs_flight_software(archive_dir, case))
+    sim = _create_sim(scenario, service_class=service_class)
     batch_files = monte_carlo_results.case_data_files(archive_dir, case)
     if batch_files is not None:
         refusal = data_file_refusal(batch_files, data_file_hashes(sim._spacemissionstudio_service._data_files),
@@ -2041,7 +2106,8 @@ def prepare_case(scenario: Scenario, archive_dir: str | Path, case: int, debug=N
         SimulationExecutor.applyModification(sim, name, value)
     service = sim._spacemissionstudio_service
     service.debug = debug
-    service.initialize()
+    if service_class is None:
+        service.initialize()
     return service, record
 
 

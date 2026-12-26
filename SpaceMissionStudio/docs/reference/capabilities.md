@@ -427,6 +427,10 @@ flight-software program in lock-step (`spacemissionstudio.sil`):
 - The run compares each command with the modules of the simulation:
   residuals for each signal, round-trip and execution time, jitter,
   dropped steps.
+- One run can hold the programs of several spacecraft, each with its own
+  comparison (`sil --also`).
+- A Monte Carlo batch can fly each case with the programs, and gives the
+  residuals and the criteria as outcomes (`monte-carlo --sil`).
 - Each export includes the host harness and starters for third-party
   flight software in C, C++ and Python. The Python one needs no build.
 - The exported flight software in the loop reproduces the normal run bit

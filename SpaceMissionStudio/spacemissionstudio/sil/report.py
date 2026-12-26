@@ -26,7 +26,7 @@ from __future__ import annotations
 import csv
 import json
 import math
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from collections.abc import Sequence
 
@@ -166,6 +166,9 @@ class SilReport:
     commands: list = field(default_factory=list)
     events: list = field(default_factory=list)
     events_left_out: int = 0  # events beyond the number kept
+    # The reports of the other spacecraft whose programs flew in the same run (slice SW-25), in the order given.
+    # Written into the JSON only when there were some.
+    others: list = field(default_factory=list)  # list[SilReport]
     # The guidance message at each step (sil.guidance; slice SW-11): {"time_s", "sigma_BR", "omega_BR_B",
     # "source"}, arrays. In memory only, for judging the criteria: the JSON is as before.
     guidance: dict = field(default_factory=dict)
@@ -258,6 +261,8 @@ class SilReport:
             lines.append(f"  fault {fault['kind']} {fault['signal']} from {fault['start_s']:g} s to {until}: "
                          f"acted at {fault['steps_applied']} steps")
         lines += [f"  warning: {w}" for w in self.warnings]
+        for other in self.others:
+            lines += other.summary_lines()
         return lines
 
     def debug_lines(self) -> list[str]:
@@ -273,7 +278,13 @@ class SilReport:
     def to_json(self) -> str:
         """Strict JSON (for jq, browsers, CI): NaN as null, infinities as
         "inf"/"-inf"; :meth:`from_json` reads them back."""
-        data = asdict(self)
+        return json.dumps(_json_safe(self._json_data()), indent=1, sort_keys=True, allow_nan=False)
+
+    def _json_data(self) -> dict:
+        data = asdict(replace(self, others=[]))
+        del data["others"]
+        if self.others:
+            data["others"] = [report._json_data() for report in self.others]
         del data["failure"]
         del data["histograms"]
         del data["trace_dir"]
@@ -295,11 +306,15 @@ class SilReport:
         for stats in data["signals"]:  # a signal's unit is written only when it has one: a report is as before
             if not stats["unit"]:
                 del stats["unit"]
-        return json.dumps(_json_safe(data), indent=1, sort_keys=True, allow_nan=False)
+        return data
 
     @classmethod
     def from_json(cls, text: str) -> SilReport:
-        data = json.loads(text)
+        return cls._from_data(json.loads(text))
+
+    @classmethod
+    def _from_data(cls, data: dict) -> SilReport:
+        data["others"] = [cls._from_data(other) for other in data.get("others", [])]
         data["signals"] = [SignalStats(**{k: _number(v) if k in _STATS_NUMBERS else v for k, v in s.items()})
                            for s in data["signals"]]
         data["residuals"] = {k: [_number(v) for v in values] for k, values in data["residuals"].items()}
