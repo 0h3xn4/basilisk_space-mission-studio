@@ -4999,8 +4999,9 @@ by the flight software", not a residual of 0.
 
 **Judge the run against your requirements.** A scenario can hold
 requirement criteria for a spacecraft's SIL runs, in the `sil` list of
-its `firmware` section. Each criterion is a metric of a signal, a
-comparison and a limit. An example: "after 300 s, the pointing error
+its `firmware` section. **Software › SIL criteria** edits them: pick the
+spacecraft, add criteria and faults, then click **Apply**. Each
+criterion is a metric of a signal, a comparison and a limit. An example: "after 300 s, the pointing error
 stays at most 0.5 deg":
 
 ```json

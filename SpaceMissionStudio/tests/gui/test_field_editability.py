@@ -772,6 +772,27 @@ _FIRMWARE_RECORDS = [(name, cls) for name, cls in vars(firmware_schema).items()
                      if isinstance(cls, type) and dataclasses.is_dataclass(cls)
                      and any(record == name for record, _ in _scenario_fields())]
 _RECORD = "a record the app writes, not an input"
+_FIRMWARE_SETUP = ("Software › Firmware › Setup (tests/gui/test_firmware_editor.py::"
+                   "test_setup_edits_the_build_bus_plant_and_a_case_with_its_lists)")
+_FIRMWARE_SIL = ("Software › SIL criteria (tests/gui/test_firmware_editor.py::"
+                 "test_the_sil_criteria_page_edits_criteria_and_faults)")
+_FIRMWARE_WIZARD = ("New Firmware Test... sets it when it adds the project (tests/gui/test_firmware_wizard.py::"
+                    "test_the_steps_go_in_order_and_create_adds_a_wheel_project)")
+
+
+def _firmware_reason(record: str, name: str) -> str:
+    """Where a field of the firmware section is edited, and the test that drives it."""
+    if record == "LastBuild" or name == "last_build":
+        return (f"{_RECORD}: Build writes it (tests/gui/test_firmware_page.py::"
+                "test_build_then_run_tests_fill_the_tabs_and_the_evidence_reads_back)")
+    if record in ("SilSetup", "SilFault") or (record, name) == ("FirmwareConfig", "sil"):
+        return _FIRMWARE_SIL
+    if record == "InterfaceRef" or (record, name) in (("FirmwareProject", "id"), ("FirmwareProject", "spacecraft"),
+                                                      ("FirmwareProject", "devices"), ("FirmwareConfig", "projects")):
+        return _FIRMWARE_WIZARD
+    if (record, name) == ("FirmwareConfig", "version"):
+        return "the section's format version, written on save"
+    return _FIRMWARE_SETUP
 NOT_IN_A_FORM: dict[tuple, str] = {
     ("Scenario", "schema_version"): "the file format's version, written on save",
     ("Scenario", "scenario_id"): "which study the file is (audit HF-06): the app gives it, a save writes it",
@@ -897,10 +918,11 @@ NOT_IN_A_FORM: dict[tuple, str] = {
        for record, f in [("Scenario", "solve")] + [("SolveConfig", f.name) for f in dataclasses.fields(SolveConfig)]
        + [("SolveVariableConfig", f.name) for f in dataclasses.fields(SolveVariableConfig)]
        + [("SolveGoalConfig", f.name) for f in dataclasses.fields(SolveGoalConfig)]},
-    # The firmware projects (schema 23): their page comes with the firmware tab and its wizard.
-    **{(record, f.name): "the Firmware tab will edit it (backlog item \"FIL-09: The Firmware tab\")"
+    # The firmware section (schema 23): New Firmware Test... adds a project, Software › Firmware › Setup
+    # edits it and Software › SIL criteria the SIL entries (decisions FE-1 to FE-6); each has its own test.
+    **{(record, f.name): _firmware_reason(record, f.name)
        for record, cls in _FIRMWARE_RECORDS for f in dataclasses.fields(cls)},
-    ("Scenario", "firmware"): "the Firmware tab will edit it (backlog item \"FIL-09: The Firmware tab\")",
+    ("Scenario", "firmware"): _FIRMWARE_SETUP,
 }
 
 

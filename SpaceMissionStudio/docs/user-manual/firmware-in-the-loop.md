@@ -32,6 +32,25 @@ spacecraft's wheels.
    You should see the project in the list. The scenario is unsaved.
    **Edit › Undo** takes the project back.
 
+## Change a project
+
+1. Pick the project in the list, then click the **Setup** tab.
+2. Change what you need. The tab holds the source and build settings,
+   the bus, the plant values and the project's own test cases.
+3. Click a case to see its criteria, faults, profile and dispersions
+   below it. Each list has its own **Add** and **Remove** buttons.
+4. Click **Apply**.
+   You should see "Applied." under the tab. The scenario is unsaved.
+   **Edit › Undo** takes the change back.
+
+A value that the app refuses is named under the tab with its place,
+and the scenario does not change. **Revert** shows the scenario's
+values again. A blank plant value is the default.
+
+A project without cases of its own runs the standard cases. Click
+**Copy the standard cases** to make them the project's own and change
+them. The copied cases are the same as before until you change one.
+
 ## Build and run the tests
 
 1. Pick the project in the list.
@@ -393,7 +412,7 @@ asked for.
 
 On the spacecraft, a device often gets its commands as the bytes of a
 bus frame. Your parser decodes them. To test that code too, give the
-project a `bus` in the scenario file:
+project a bus on the **Setup** tab, or a `bus` in the scenario file:
 
 ```json
 "bus": {"kind": "can", "can_id": 801}
@@ -439,7 +458,8 @@ high, or one bit of the torque command flips. Each checks that the
 current and the wheel speed stay within their limits, or that the
 torque still follows the command.
 
-A case of your own can have `faults` too. Each has a `kind`, `start_s`
+A case of your own can have `faults` too, on the **Setup** tab or in
+the file. Each has a `kind`, `start_s`
 and an optional `end_s`. The kinds are `encoder_off`, `encoder_stuck`,
 `current_bias` (`value` in A), `friction` (`value` in N*m), `seized`
 and `bit_flip` (`signal` and `bit`, for one step). The report lists

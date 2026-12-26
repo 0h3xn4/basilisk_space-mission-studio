@@ -98,13 +98,14 @@ def test_software_holds_the_projects_and_exports_no_longer_does(qtbot, monkeypat
     """Software › Projects is the flight software page; Exports has only
     All exports, whose flight software rows lead to Software (SW-10,
     decision FIL-6). Tools › Flight Software and the palette go there.
-    Software › Firmware sits between Projects and SIL runs (FIL-09)."""
+    Software › Firmware sits between Projects and SIL runs (FIL-09), and
+    SIL criteria comes after SIL runs (FE-5)."""
     from spacemissionstudio.gui.command_palette import matches
     from spacemissionstudio.gui.exports_page import EXPORTS
 
     window = _window(qtbot, monkeypatch)
     workspace = window.software_workspace
-    assert _titles(workspace) == ["Projects", "Firmware", "SIL runs"]
+    assert _titles(workspace) == ["Projects", "Firmware", "SIL runs", "SIL criteria"]
     assert [window.reports_views.tabText(i) for i in range(window.reports_views.count())] == ["All exports"]
     assert window.reports_views.indexOf(window.flight_software_widget) < 0
     where = {export.key: export.made_in for export in EXPORTS}
