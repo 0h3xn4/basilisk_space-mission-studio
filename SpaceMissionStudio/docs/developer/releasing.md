@@ -1349,7 +1349,7 @@ The record of the publication sets the front-page `README.md` to
 
 2.32.0 was prepared on 2026-12-26 by this checklist, on the release
 pull request's branch from `develop` at `c4dfc7f`: the work since the
-2.31.0 tag, #539, #540, #543 to #546, #548, #549, #551, #552, #554, #555, #557, #558 and #560 to #567 (firmware in the loop, the debug run,
+2.31.0 tag, #539, #540, #543 to #546, #548, #549, #551, #552, #554, #555, #557, #558 and #560 to #568 (firmware in the loop, the debug run,
 the script export, the ideas from NASA's 42, the thermal roadmap, 3D
 model joints and the workspaces). It is a minor release because it adds
 features. The scenario file goes from schema version 16 to 28, and the

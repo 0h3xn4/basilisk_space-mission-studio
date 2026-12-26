@@ -25833,7 +25833,7 @@ version 16 to 28, and the thermal section goes up to version 11.
 **Results of existing rkf45 runs change slightly** (decision RKT-1).
 
 Contents since 2.31.0 (`git log b071b6c..develop`), the pull requests
-#539, #540, #543 to #546, #548, #549, #551, #552, #554, #555, #557, #558 and #560 to #567, with the work of #559 in #551:
+#539, #540, #543 to #546, #548, #549, #551, #552, #554, #555, #557, #558 and #560 to #568, with the work of #559 in #551:
 - firmware in the loop, phase 1, with the device interfaces and the SIL
   test tools (#540);
 - the script export with the Basilisk calls and Copy as script (#539),
@@ -25849,7 +25849,7 @@ Contents since 2.31.0 (`git log b071b6c..develop`), the pull requests
 - the subject workspaces, with the Budgets area folded in (#546);
 - the audit remnants (#544, #561);
 - rkf45 with its own tolerance (#554);
-- fixes, tests and CI (#552, #558, #560, #564, #565, #567);
+- fixes, tests and CI (#552, #558, #560, #564, #565, #567, #568);
 - the record of the 2.31.0 publication (#556).
 
 These have no entries of their own here. Their story is in
