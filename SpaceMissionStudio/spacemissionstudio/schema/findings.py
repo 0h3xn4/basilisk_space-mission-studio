@@ -293,6 +293,10 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
     Rule("thermal.step", "The solution changes by less than 0.5 K when the time step is halved.",
          "A larger change means the step is too long for the network's fastest node.",
          "Halve solver.time_step_s.", override=_RESULT),
+    Rule("thermal.heater_power", "The heaters' orbit-average power fits in the mean surplus of the run's power "
+         "budget.", "The run's power budget has no thermal heater in it: heaters that take more than its surplus "
+         "drain the battery orbit by orbit.",
+         "Lower the heaters' set points or power, insulate the node, or raise the power budget.", override=_RESULT),
     Rule("thermal.limit", "Each node stays within its operating and survival limits.",
          "A unit outside its operating range may not work, and outside its survival range may be damaged.",
          "Change the coatings, radiator area, conductors or heaters, and solve the case again.",

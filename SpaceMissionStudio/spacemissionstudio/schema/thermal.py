@@ -39,7 +39,17 @@ elements of their own temperature (meshed thermal models, decision
 TM-01), and version 6 a mesh's ``element_type`` (triangles) and
 ``face_sizes_m`` (a finer or coarser size on chosen faces) and the
 section's ``generation``, the Generate dialog's choices kept for the next
-Generate (mesh workbench, decision MW-01), so a model without them saves, and
+Generate (mesh workbench, decision MW-01), and version 7 a dissipation
+that follows a reaction wheel's motor heat (``source`` ``wheel:<name>``)
+and ``sensors``, the thermal sensors that read a node (thermal review R14,
+decision TT-01), and version 8 a dissipation's ``profile`` (its power
+over time: a table, sunlight and eclipse, the plan's pointing mode, ground
+contacts) and a heater's ``control`` (thermostat on another node, a backup
+thermostat in series, a failed thermostat, a duty cycle, set points per
+pointing mode; thermal review R7, decision TL-01), and version 9
+``parameters``, named values that set fields by path, and a face entry's
+``area_scale`` (thermal review R12, decision GS-01), so a model without
+them saves, and
 hashes, as version 1 did, and an older app refuses only a file that uses
 what it cannot read. Without numpy, Basilisk
 or the GUI, like the rest of the schema.
@@ -51,11 +61,17 @@ import math
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-THERMAL_VERSION = 6
+THERMAL_VERSION = 10
 #: What each section version added (:func:`required_version`).
 VERSION_FEATURES = {2: "margins", 3: "a case's epoch_utc, beta_extreme, beta_target_deg or attitude",
                     4: "radiation (ray-traced shading and exchange)", 5: "a node's mesh (meshed thermal model)",
-                    6: "a mesh's element_type or face_sizes_m, or the saved generation choices"}
+                    6: "a mesh's element_type or face_sizes_m, or the saved generation choices",
+                    7: "a dissipation from a wheel motor (source wheel:<name>) or a thermal sensor on a node",
+                    8: "a dissipation's profile or a heater's control",
+                    9: "named parameters or a face's area_scale",
+                    10: "the mission age of the optics (environment.age_years)"}
+#: The path of the mission age the optics are taken at (version 10, thermal review R10).
+AGE_PATH = "environment.age_years"
 #: The shapes of a mesh's elements (version 6, decision MW-02): quadrilaterals (version 5's) or triangles.
 ELEMENT_TYPES = ("quad", "triangle")
 #: A case's fields of version 3 (R6): where and how its orbit and attitude are flown.
@@ -73,6 +89,22 @@ THERMAL_CENTRAL_BODIES = ("earth", "mars barycenter")
 #: The power-budget loads a dissipation can follow (T-11); instruments are
 #: ``instrument:<name>``.
 POWER_LOADS = ("bus", "comms", "transmitter")
+#: A dissipation's source that follows the heat a reaction wheel's motor gives its mount over the run (version 7,
+#: R14): ``wheel:<actuator name>``, for a wheel with a motor-thermal model.
+WHEEL_SOURCE = "wheel:"
+#: How a dissipation's power changes over time (version 8, R7): factors on its power by a table of times, by
+#: sunlight and eclipse, by the plan's pointing mode, or by ground contact.
+PROFILE_KINDS = ("table", "eclipse", "modes", "contacts")
+#: The pointing modes a flown plan records (``operations.execution.MODES``, ``<spacecraft>.plan.mode``).
+PLAN_MODES = ("sun", "nadir", "target", "station", "inertial")
+#: The factor keys of each profile kind ("other": a mode not listed).
+PROFILE_KEYS = {"eclipse": ("sunlight", "eclipse"), "modes": PLAN_MODES + ("other",),
+                "contacts": ("contact", "other")}
+#: A heater's thermostat that failed (version 8, R7): stuck closed (always on, unless a backup thermostat opens) or
+#: stuck open (never on).
+THERMOSTAT_FAILURES = ("", "stuck_closed", "stuck_open")
+_MAX_FACTOR = 100.0  # [-] a plausibility ceiling for a profile's factor
+_MAX_AREA_SCALE = 100.0  # [-] a plausibility ceiling for a face's area scale
 
 _ABSOLUTE_ZERO_C = -273.15  # [degC]
 _MAX_TEMPERATURE_C = 2000.0  # [degC] a plausibility ceiling for limits and setpoints
@@ -227,6 +259,7 @@ class ThermalFaceConfig:
     emissivity: float | None = None  # [-] infrared, hemispherical
     mli_effective_emittance: float | None = None  # [-] e* of an MLI blanket on the face (T-09)
     radiator: bool = False
+    area_scale: float | None = None  # [-] the faces' radiating area times this (version 9, R12); None: 1
 
     @property
     def name(self) -> str:
@@ -242,6 +275,7 @@ class ThermalFaceConfig:
         _optional_range(self.emissivity, where, "emissivity", 0.0, 1.0)
         _optional_range(self.mli_effective_emittance, where, "mli_effective_emittance", 0.0, 1.0, closed_low=False)
         _require(isinstance(self.radiator, bool), f"{where}: radiator must be true or false")
+        _optional_range(self.area_scale, where, "area_scale", 0.0, _MAX_AREA_SCALE, closed_low=False)
         _require(not (self.radiator and self.mli_effective_emittance is not None),
                  f"{where}: a radiator face cannot be covered with MLI")
 
@@ -346,15 +380,68 @@ class ThermalRadiativeLinkConfig:
 
 
 @dataclass
+class ThermalProfileConfig:
+    """How a dissipation's power changes over time (version 8, thermal
+    review R7): the power times a factor [-]. ``kind`` "table": ``table``
+    ``[[time [s], factor], ...]`` from the run's start, linear between
+    rows, repeated every ``repeat_s`` (else the last factor holds);
+    "eclipse": ``factors`` ``{"sunlight": f, "eclipse": f}`` (partial
+    shadow in between); "modes": a factor per pointing mode of the flown
+    plan (:data:`PLAN_MODES`, ``"other"`` for the rest); "contacts":
+    ``{"contact": f, "other": f}``, by any ground station's access. A key
+    left out has the factor 1."""
+
+    kind: str
+    factors: dict | None = None  # {key: factor [-]} (PROFILE_KEYS)
+    table: list | None = None  # [[s, -], ...] for kind "table"
+    repeat_s: float | None = None  # [s] the table's period; None: no repeat
+
+    def validate(self, where: str) -> None:
+        where = f"{where}: profile"
+        _require(self.kind in PROFILE_KINDS, f"{where}: kind must be one of {list(PROFILE_KINDS)}")
+        if self.kind == "table":
+            _require(self.factors is None, f"{where}: a table profile takes table, not factors")
+            rows = self.table if isinstance(self.table, list) else []
+            _require(len(rows) >= 1 and all(
+                isinstance(r, list | tuple) and len(r) == 2 and _number(r[0]) and _number(r[1]) for r in rows),
+                f"{where}: table must be a list of [time s, factor] rows")
+            times = [float(r[0]) for r in rows]
+            _require(times[0] >= 0.0 and all(b > a for a, b in zip(times, times[1:], strict=False)),
+                     f"{where}: the table's times must start at 0 s or later and increase")
+            _require(all(0.0 <= float(r[1]) <= _MAX_FACTOR for r in rows),
+                     f"{where}: each factor must be from 0 to {_MAX_FACTOR:g}")
+            _optional_range(self.repeat_s, where, "repeat_s", 0.0, 1.0e9, closed_low=False)
+            _require(self.repeat_s is None or self.repeat_s > times[-1],
+                     f"{where}: repeat_s must be longer than the table's last time ({times[-1]:g} s)")
+            return
+        _require(self.table is None and self.repeat_s is None, f"{where}: only a table profile takes table and "
+                                                               "repeat_s")
+        _require(isinstance(self.factors, dict) and bool(self.factors),
+                 f"{where}: give factors, e.g. {{{', '.join(repr(k) + ': 1.0' for k in PROFILE_KEYS[self.kind][:2])}}}")
+        factors = self.factors if isinstance(self.factors, dict) else {}
+        for key, value in factors.items():
+            _require(key in PROFILE_KEYS[self.kind],
+                     f"{where}: {key!r} is not one of {list(PROFILE_KEYS[self.kind])}")
+            _require(_number(value) and 0.0 <= value <= _MAX_FACTOR,
+                     f"{where}: the factor of {key!r} must be from 0 to {_MAX_FACTOR:g}")
+
+    def factor(self, key: str) -> float:
+        """The factor of ``key`` (1 when not given)."""
+        return float((self.factors or {}).get(key, 1.0))
+
+
+@dataclass
 class ThermalDissipationConfig:
     """Heat a unit dissipates in a node: ``power_w``, or the power of the
     power-budget load ``source`` names (``bus``, ``comms``,
-    ``transmitter``, ``instrument:<name>``; T-11)."""
+    ``transmitter``, ``instrument:<name>``; T-11), constant or changed
+    over time by ``profile`` (version 8, R7)."""
 
     name: str
     node: str
     power_w: float | None = None  # [W]
     source: str = ""
+    profile: ThermalProfileConfig | None = None  # the power over time (version 8, R7); None: constant
 
     def validate(self, where: str) -> None:
         _name(self.name, where, "dissipation")
@@ -362,13 +449,106 @@ class ThermalDissipationConfig:
         _require((self.power_w is None) != (self.source == ""),
                  f"{where}: give either power_w or source (a power-budget load), not both")
         _optional_range(self.power_w, where, "power_w", 0.0, _MAX_POWER_W)
+        if self.profile is not None:
+            _require(isinstance(self.profile, ThermalProfileConfig), f"{where}: profile must be an object")
+            _require(not self.source.startswith(WHEEL_SOURCE),
+                     f"{where}: a wheel motor's heat already follows the run; it takes no profile")
+            self.profile.validate(where)
+
+
+@dataclass
+class ThermalParameterConfig:
+    """A named value of the thermal model (version 9, thermal review R12):
+    it sets every field of ``targets`` (paths, as a case's overrides name
+    them, such as ``faces[radiator].emissivity``) to ``value``. A case, a
+    sweep, a sensitivity, a Monte Carlo or a goal seek varies it by the
+    path ``parameters[<name>].value``, which moves all its targets at
+    once."""
+
+    name: str
+    value: float
+    targets: list = field(default_factory=list)  # paths in the thermal section
+    unit: str = ""  # shown beside the value; the targets' fields keep their own units
+
+    def validate(self, where: str) -> None:
+        _name(self.name, where, "parameter")
+        where = f"{where}: parameter {self.name!r}"
+        _require(_number(self.value), f"{where}: value must be a number")
+        _require(isinstance(self.targets, list) and bool(self.targets) and all(
+            isinstance(t, str) and t for t in self.targets), f"{where}: give its targets, paths such as "
+                                                             "faces[radiator].emissivity")
+        _require(not any(t.startswith("parameters[") for t in self.targets),
+                 f"{where}: a parameter cannot set another parameter")
+        _require(len(set(self.targets)) == len(self.targets), f"{where}: a target is given twice")
+        _require(isinstance(self.unit, str), f"{where}: unit must be text")
+
+
+@dataclass
+class ThermalSensorConfig:
+    """A thermal sensor of the spacecraft (``kind`` "thermal") that reads
+    a node (version 7, thermal review R14): the solve reports the node's
+    temperature beside the sensor's own reading over the run."""
+
+    name: str  # the sensor's name
+    node: str
+
+    def validate(self, where: str) -> None:
+        _require(isinstance(self.name, str) and bool(self.name.strip()),
+                 f"{where}: a thermal sensor entry needs the sensor's name")
+        _require(isinstance(self.node, str) and bool(self.node), f"{where}: thermal sensor {self.name!r} needs a node")
+
+
+@dataclass
+class ThermalHeaterControlConfig:
+    """How a heater is switched beyond one thermostat on its own node
+    (version 8, thermal review R7): the thermostat on ``sensor_node``; a
+    ``backup_c`` ``[on, off]`` thermostat in series, which opens when a
+    stuck-closed thermostat would overheat the node; a ``failure`` of the
+    main thermostat (:data:`THERMOSTAT_FAILURES`, for a failure case); a
+    ``duty`` cycle (the share of ``power_w`` delivered while on, as a
+    switched supply averages it); and ``mode_c`` ``{mode: [on, off]}``,
+    set points per pointing mode of the flown plan (:data:`PLAN_MODES`)."""
+
+    sensor_node: str = ""  # "": the heater's own node
+    backup_c: list | None = None  # [degC] [on, off] of a thermostat in series
+    failure: str = ""
+    duty: float | None = None  # [-] (0, 1]; None: 1
+    mode_c: dict | None = None  # {mode: [on degC, off degC]}
+
+    def validate(self, where: str) -> None:
+        where = f"{where}: control"
+        _require(isinstance(self.sensor_node, str), f"{where}: sensor_node must be a node name")
+        _require(self.failure in THERMOSTAT_FAILURES, f"{where}: failure must be one of "
+                                                      f"{[f for f in THERMOSTAT_FAILURES if f]} or empty")
+        _set_points(self.backup_c, f"{where}: backup_c")
+        _optional_range(self.duty, where, "duty", 0.0, 1.0, closed_low=False)
+        if self.mode_c is not None:
+            _require(isinstance(self.mode_c, dict) and bool(self.mode_c), f"{where}: mode_c must map modes to "
+                                                                          "[on, off]")
+            for mode, pair in self.mode_c.items():
+                _require(mode in PLAN_MODES, f"{where}: mode_c: {mode!r} is not one of {list(PLAN_MODES)}")
+                _set_points(pair, f"{where}: mode_c[{mode}]")
+
+    def is_default(self) -> bool:
+        return self == ThermalHeaterControlConfig()
+
+
+def _set_points(pair, where: str) -> None:
+    """``pair`` None, or ``[on, off]`` [degC] with on below off."""
+    if pair is None:
+        return
+    _require(isinstance(pair, list | tuple) and len(pair) == 2 and all(_number(v) for v in pair)
+             and _ABSOLUTE_ZERO_C < pair[0] < pair[1] <= _MAX_TEMPERATURE_C,
+             f"{where} must be [on, off] in degC with on below off")
 
 
 @dataclass
 class ThermalHeaterConfig:
     """A thermostatic heater: on below ``on_c``, off above ``off_c``
     (hysteresis), ``power_w`` while on. Sizing finds the least power that
-    holds the node at or above ``on_c`` (T-12)."""
+    holds the node at or above ``on_c`` (T-12). ``control`` (version 8,
+    R7) adds a thermostat elsewhere, a backup, a failure, a duty cycle and
+    set points per mode."""
 
     name: str
     node: str
@@ -376,6 +556,7 @@ class ThermalHeaterConfig:
     on_c: float  # [degC]
     off_c: float  # [degC]
     enabled: bool = True
+    control: ThermalHeaterControlConfig | None = None  # version 8 (R7); None: one thermostat on the node
 
     def validate(self, where: str) -> None:
         _name(self.name, where, "heater")
@@ -385,6 +566,9 @@ class ThermalHeaterConfig:
         _require(_number(self.on_c) and _number(self.off_c) and _ABSOLUTE_ZERO_C < self.on_c < self.off_c
                  <= _MAX_TEMPERATURE_C, f"{where}: on_c must be below off_c (degC, above -273.15)")
         _require(isinstance(self.enabled, bool), f"{where}: enabled must be true or false")
+        if self.control is not None:
+            _require(isinstance(self.control, ThermalHeaterControlConfig), f"{where}: control must be an object")
+            self.control.validate(where)
 
 
 @dataclass
@@ -398,9 +582,13 @@ class ThermalEnvironmentConfig:
     albedo: float | None = None  # [-] a constant albedo coefficient (the map's otherwise)
     planet_ir_w_m2: float | None = None  # [W/m^2] outgoing longwave radiation at the top of the atmosphere
     albedo_model: str = "map"  # "map" (Basilisk's CERES/TES data) or "average"
+    # [year] the mission age the optics are taken at (version 10, R10): a material with end-of-life optics
+    # (model.materials, eol_years) moves from its beginning-of-life values toward them. None: beginning of life.
+    age_years: float | None = None
 
     def validate(self, where: str) -> None:
         where = f"{where}: environment"
+        _optional_range(self.age_years, where, "age_years", 0.0, 100.0)
         _optional_range(self.solar_flux_w_m2, where, "solar_flux_w_m2", 0.0, 1.0e5, closed_low=False)
         _optional_range(self.albedo, where, "albedo", 0.0, 1.0)
         _optional_range(self.planet_ir_w_m2, where, "planet_ir_w_m2", 0.0, 2000.0)
@@ -683,6 +871,8 @@ class ThermalConfig:
     margins: ThermalMarginsConfig | None = None  # the worst case's uncertainty, acceptance and qualification margins
     radiation: ThermalRadiationConfig | None = None  # opt-in ray-traced shading and face exchange (R8)
     generation: ThermalGenerationConfig | None = None  # the Generate dialog's kept choices (version 6, MW-01)
+    sensors: list = field(default_factory=list)  # list[ThermalSensorConfig]: thermal sensors on nodes (version 7, R14)
+    parameters: list = field(default_factory=list)  # list[ThermalParameterConfig]: named values (version 9, R12)
 
     def ray_traced(self) -> ThermalRadiationConfig:
         """The radiation options (all off without them)."""
@@ -695,6 +885,28 @@ class ThermalConfig:
     def node_names(self) -> list[str]:
         return [node.name for node in self.nodes]
 
+    def _validate_faces(self, where: str, context: ThermalContext, nodes: set, owner: dict) -> None:
+        """Each face entry names a part, face, node and coating that exist,
+        once (``owner``: part -> its node)."""
+        keys = []
+        for entry in self.faces:
+            entry.validate(where)
+            _require(entry.part in context.parts, f"{where}: face {entry.name!r}: part {entry.part!r} is not in "
+                                                  "the 3D model")
+            allowed = context.parts[entry.part]
+            _require(entry.face == "" or allowed is None or entry.face in allowed,
+                     f"{where}: face {entry.name!r}: {entry.face!r} is not a face of {entry.part!r}"
+                     + (f" ({_shown(allowed)})" if allowed else " (an imported mesh takes optics per part, T-03)"))
+            _require(entry.node == "" or entry.node in nodes,
+                     f"{where}: face {entry.name!r}: node {entry.node!r} is not a node of the thermal model")
+            _require(entry.node != "" or entry.part in owner,
+                     f"{where}: face {entry.name!r}: part {entry.part!r} belongs to no node; name one with 'node'")
+            _require(not entry.coating or entry.coating in context.materials,
+                     f"{where}: face {entry.name!r}: coating {entry.coating!r} is not in the library or the model")
+            keys.append(entry.name)
+        repeated = sorted({k for k in keys if keys.count(k) > 1})
+        _require(not repeated, f"{where}: faces {', '.join(repeated)} are given more than once")
+
     def validate(self, where: str, context: ThermalContext) -> None:
         """Check the section against the spacecraft: every name it uses
         exists, every reference resolves (``context``)."""
@@ -704,7 +916,8 @@ class ThermalConfig:
                  f"{where}: version {self.version!r} is not one this version reads (it reads 1 to "
                  f"{THERMAL_VERSION}; a newer SpaceMissionStudio wrote it)")
         _require(bool(self.nodes), f"{where}: a thermal model needs at least one node")
-        for group in ("nodes", "conductors", "heat_pipes", "radiative_links", "dissipations", "heaters", "cases"):
+        for group in ("nodes", "conductors", "heat_pipes", "radiative_links", "dissipations", "heaters", "cases",
+                      "sensors", "parameters"):
             items = getattr(self, group)
             for item in items:
                 item.validate(where)
@@ -728,24 +941,7 @@ class ThermalConfig:
             _require(not node.material or node.material in context.materials,
                      f"{where}: node {node.name!r}: material {node.material!r} is not in the library or the model")
         self._validate_face_sizes(where, context)
-        keys = []
-        for entry in self.faces:
-            entry.validate(where)
-            _require(entry.part in context.parts, f"{where}: face {entry.name!r}: part {entry.part!r} is not in "
-                                                  "the 3D model")
-            allowed = context.parts[entry.part]
-            _require(entry.face == "" or allowed is None or entry.face in allowed,
-                     f"{where}: face {entry.name!r}: {entry.face!r} is not a face of {entry.part!r}"
-                     + (f" ({_shown(allowed)})" if allowed else " (an imported mesh takes optics per part, T-03)"))
-            _require(entry.node == "" or entry.node in nodes,
-                     f"{where}: face {entry.name!r}: node {entry.node!r} is not a node of the thermal model")
-            _require(entry.node != "" or entry.part in owner,
-                     f"{where}: face {entry.name!r}: part {entry.part!r} belongs to no node; name one with 'node'")
-            _require(not entry.coating or entry.coating in context.materials,
-                     f"{where}: face {entry.name!r}: coating {entry.coating!r} is not in the library or the model")
-            keys.append(entry.name)
-        repeated = sorted({k for k in keys if keys.count(k) > 1})
-        _require(not repeated, f"{where}: faces {', '.join(repeated)} are given more than once")
+        self._validate_faces(where, context, nodes, owner)
         for group, what in (("conductors", "conductor"), ("heat_pipes", "heat pipe"),
                             ("radiative_links", "radiative link")):
             for item in getattr(self, group):
@@ -758,10 +954,18 @@ class ThermalConfig:
         for item in self.dissipations:
             _require(item.node in nodes, f"{where}: dissipation {item.name!r}: {item.node!r} is not a node")
             _require(item.source == "" or item.source in context.power_loads,
-                     f"{where}: dissipation {item.name!r}: {item.source!r} is not a power-budget load of this "
-                     f"spacecraft ({_shown(context.power_loads) or 'it has none'})")
+                     f"{where}: dissipation {item.name!r}: {item.source!r} is not a power-budget load or a wheel "
+                     f"motor of this spacecraft ({_shown(context.power_loads) or 'it has none'})")
+        for item in self.sensors:
+            _require(item.name in context.thermal_sensors,
+                     f"{where}: sensor {item.name!r} is not a thermal sensor of this spacecraft "
+                     f"({_shown(context.thermal_sensors) or 'it has none'})")
+            _require(item.node in nodes, f"{where}: sensor {item.name!r}: {item.node!r} is not a node")
         for item in self.heaters:
             _require(item.node in nodes, f"{where}: heater {item.name!r}: {item.node!r} is not a node")
+            sensor = item.control.sensor_node if item.control is not None else ""
+            _require(sensor == "" or sensor in nodes,
+                     f"{where}: heater {item.name!r}: control: sensor_node {sensor!r} is not a node")
         self.environment.validate(where)
         self.solver.validate(where)
         for key, cls in (("margins", ThermalMarginsConfig), ("radiation", ThermalRadiationConfig),
@@ -797,11 +1001,13 @@ def _shown(names) -> str:
 class ThermalContext(NamedTuple):
     """What a thermal section is checked against: each part's face names
     (None for an imported mesh, which takes optics per part), the material
-    names and the power-budget loads."""
+    names, the power-budget loads (and wheel motors, R14) a dissipation can
+    follow, and the thermal sensors."""
 
     parts: dict  # part name -> tuple of face and face-group names, or None
     materials: set
     power_loads: tuple
+    thermal_sensors: tuple = ()
 
 
 def shape_face_names(part) -> tuple | None:
@@ -825,7 +1031,8 @@ def shape_face_names(part) -> tuple | None:
 
 
 def power_loads(spacecraft) -> tuple:
-    """The power-budget loads of ``spacecraft`` a dissipation can follow."""
+    """The power-budget loads of ``spacecraft`` a dissipation can follow,
+    then its wheel motors with a motor-thermal model (:data:`WHEEL_SOURCE`)."""
     loads = []
     if spacecraft.power is not None:
         loads.append("bus")
@@ -836,7 +1043,14 @@ def power_loads(spacecraft) -> tuple:
         if handling.transmitter_power_w > 0:
             loads.append("transmitter")
         loads += [f"instrument:{i.name}" for i in handling.instruments if i.power_w > 0]
+    loads += [f"{WHEEL_SOURCE}{a.name}" for a in getattr(spacecraft, "actuators", None) or []
+              if a.kind == "reaction_wheel" and "motor_thermal_initial_temp_c" in (a.params or {})]
     return tuple(loads)
+
+
+def thermal_sensors(spacecraft) -> tuple:
+    """The names of the thermal sensors (``kind`` "thermal") of ``spacecraft``."""
+    return tuple(s.name for s in getattr(spacecraft, "sensors", None) or [] if s.kind == "thermal")
 
 
 def context_for(spacecraft) -> ThermalContext:
@@ -848,13 +1062,13 @@ def context_for(spacecraft) -> ThermalContext:
     for array in getattr(spacecraft, "solar_arrays", None) or []:  # flexible arrays: a panel each (T-37)
         parts[f"solar array {array.name}"] = ("cells", "back")
     materials = set(MATERIALS) | ({m.name for m in model.materials} if model is not None else set())
-    return ThermalContext(parts, materials, power_loads(spacecraft))
+    return ThermalContext(parts, materials, power_loads(spacecraft), thermal_sensors(spacecraft))
 
 
 _LISTS = (("nodes", ThermalNodeConfig), ("faces", ThermalFaceConfig), ("conductors", ThermalConductorConfig),
           ("heat_pipes", ThermalHeatPipeConfig), ("radiative_links", ThermalRadiativeLinkConfig),
           ("dissipations", ThermalDissipationConfig), ("heaters", ThermalHeaterConfig),
-          ("cases", ThermalCaseConfig))
+          ("cases", ThermalCaseConfig), ("sensors", ThermalSensorConfig), ("parameters", ThermalParameterConfig))
 
 
 def from_dict(data, where: str, record, records, fields_of) -> ThermalConfig:
@@ -866,6 +1080,14 @@ def from_dict(data, where: str, record, records, fields_of) -> ThermalConfig:
         data["nodes"] = [dict(node, mesh=record(ThermalMeshConfig, node["mesh"], f"{where}.nodes[{k}].mesh"))
                          if isinstance(node, dict) and isinstance(node.get("mesh"), dict) else node
                          for k, node in enumerate(nodes)]
+    nested: type
+    for name, key, nested in (("dissipations", "profile", ThermalProfileConfig),
+                              ("heaters", "control", ThermalHeaterControlConfig)):
+        items = data.get(name)
+        if isinstance(items, list):
+            data[name] = [dict(item, **{key: record(nested, item[key], f"{where}.{name}[{k}].{key}")})
+                          if isinstance(item, dict) and isinstance(item.get(key), dict) else item
+                          for k, item in enumerate(items)]
     for name, cls in _LISTS:
         data[name] = records(cls, data.pop(name, []), f"{where}.{name}")
     for name, cls in (("environment", ThermalEnvironmentConfig), ("solver", ThermalSolverConfig)):
@@ -902,7 +1124,26 @@ _USES = {2: lambda section: section.get("margins") not in (None, {}), 3: _flies_
          5: lambda section: any(node.get("mesh") is not None for node in section.get("nodes") or []),
          6: lambda section: section.get("generation") is not None or any(
              (node.get("mesh") or {}).get("element_type", "quad") != "quad" or (node.get("mesh") or {}).get(
-                 "face_sizes_m") for node in section.get("nodes") or [])}
+                 "face_sizes_m") for node in section.get("nodes") or []),
+         7: lambda section: bool(section.get("sensors")) or any(
+             str(item.get("source") or "").startswith(WHEEL_SOURCE) for item in section.get("dissipations") or []),
+         8: lambda section: any(item.get("profile") is not None for item in section.get("dissipations") or [])
+         or any(item.get("control") not in (None, {}) and ThermalHeaterControlConfig(**item["control"]) !=
+                ThermalHeaterControlConfig() for item in section.get("heaters") or []),
+         9: lambda section: bool(section.get("parameters")) or any(
+             item.get("area_scale") is not None for item in section.get("faces") or []),
+         10: lambda section: _names_age(section)}
+
+
+def _names_age(section: dict) -> bool:
+    """Whether a section sets the mission age of its optics, or a case, a
+    dispersion or a parameter changes it (version 10)."""
+    if (section.get("environment") or {}).get("age_years") is not None:
+        return True
+    paths = [path for case in section.get("cases") or [] for path in (case.get("overrides") or {})]
+    paths += [item.get("path") for item in (section.get("monte_carlo") or {}).get("dispersions") or []]
+    paths += [target for item in section.get("parameters") or [] for target in item.get("targets") or []]
+    return AGE_PATH in paths
 
 
 def required_version(section: dict) -> int:
@@ -924,8 +1165,9 @@ def compact(section: dict) -> dict:
     section = dict(section, margins=margins, radiation=radiation)
     out: dict = {"version": required_version(section)}
     for name, _cls in _LISTS:
-        items = [{k: (_compact_mesh(v) if k == "mesh" else v)
-                  for k, v in item.items() if v is not None and v != "" and v != {}}
+        items = [{k: (_compact_mesh(v) if k == "mesh" else _compact_plain(v) if k in ("profile", "control") else v)
+                  for k, v in item.items() if v is not None and v != "" and v != {}
+                  and not (k == "control" and not _compact_plain(v))}
                  for item in section.get(name, [])]
         if items:
             out[name] = items
@@ -953,6 +1195,12 @@ def compact(section: dict) -> dict:
         if parts:
             out["generation"]["parts"] = parts
     return out
+
+
+def _compact_plain(value: dict) -> dict:
+    """A nested record's saved form (a dissipation's profile, a heater's
+    control): None and empty values left out."""
+    return {k: v for k, v in value.items() if v is not None and v != "" and v != {}}
 
 
 def _compact_mesh(mesh: dict) -> dict:

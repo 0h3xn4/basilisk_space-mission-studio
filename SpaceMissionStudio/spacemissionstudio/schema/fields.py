@@ -72,6 +72,8 @@ LIST_ITEMS = {
     ("ThermalConfig", "dissipations"): "ThermalDissipationConfig",
     ("ThermalConfig", "heaters"): "ThermalHeaterConfig",
     ("ThermalConfig", "cases"): "ThermalCaseConfig",
+    ("ThermalConfig", "sensors"): "ThermalSensorConfig",
+    ("ThermalConfig", "parameters"): "ThermalParameterConfig",
     ("ThermalMonteCarloConfig", "dispersions"): "ThermalDispersionConfig",
     ("ThermalGenerationConfig", "parts"): "ThermalGenerationPartConfig",
     ("BudgetsConfig", "buses"): "BudgetBusConfig",

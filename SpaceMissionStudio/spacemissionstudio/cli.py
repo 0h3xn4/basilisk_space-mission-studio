@@ -1641,6 +1641,9 @@ def _add_design_commands(subparsers) -> None:
     p_thermal.add_argument("--tables", type=Path, metavar="DIR",
                            help="write the tables and the temperature and heat-flow series as CSV and their plots "
                            "as SVG, with provenance")
+    p_thermal.add_argument("--network", type=Path, metavar="DIR",
+                           help="write each case's thermal network for other tools: nodes, conductors and loads as "
+                           "CSV, an ESATAN-style deck (.d) and a SINDA-style deck (.sinda)")
     p_thermal.add_argument("--generate", type=Path, metavar="OUT_JSON",
                            help="write the scenario with a thermal model generated from each 3D model; no run")
     p_thermal.add_argument("--replace", action="store_true", help="with --generate: replace an existing thermal model")
@@ -1656,6 +1659,18 @@ def _add_design_commands(subparsers) -> None:
                            "infrared) up and down by --relative")
     p_thermal.add_argument("--relative", type=float, default=0.1, help="the sensitivity's step, a fraction of each "
                            "value (default 0.1)")
+    p_thermal.add_argument("--seek", metavar="PATH=LOW,HIGH",
+                           help="goal seek in the first --case: the value of a parameter between LOW and HIGH at "
+                           "which --goal is met (e.g. faces[radiator].emissivity=0.2,0.9)")
+    p_thermal.add_argument("--goal", metavar="NODE:max|min|mean=DEGC",
+                           help="with --seek: a node's highest, lowest or mean temperature to reach (e.g. "
+                           "battery:max=30)")
+    p_thermal.add_argument("--measured", type=Path, metavar="CSV",
+                           help="compare the first --case with temperatures measured in a test or in flight: a "
+                           "time_s or time_utc column, then a column per node or thermal sensor in degC")
+    p_thermal.add_argument("--fit", action="append", metavar="PATH=LOW,HIGH",
+                           help="with --measured: fit a parameter between LOW and HIGH so the case comes closest "
+                           "to the measurements (repeatable; proposes values, changes no file)")
     p_thermal.add_argument("--monte-carlo", type=Path, metavar="DIR",
                            help="run the thermal model's monte_carlo section and save the batch in DIR (the Monte "
                            "Carlo view opens it)")

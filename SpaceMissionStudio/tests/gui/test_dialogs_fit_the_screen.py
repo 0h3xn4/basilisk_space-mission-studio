@@ -199,6 +199,7 @@ _FACTORIES = {
     "template_wizard.TemplateCustomizeWizard": _wizard("33"),
     "firmware_wizard.FirmwareWizard": _firmware_wizard,
     "thermal_generate_dialog.GenerateThermalDialog": _thermal_generate,
+    "material_library_dialog.MaterialLibraryDialog": _simple("material_library_dialog", "MaterialLibraryDialog"),
     "spacecraft_editor.SpacecraftEditorDialog": _spacecraft_editor,
     "ground_station_editor.GroundStationEditorDialog": lambda _p: importlib.import_module(
         "spacemissionstudio.gui.ground_station_editor").GroundStationEditorDialog(_template("19").ground_stations[0]),
