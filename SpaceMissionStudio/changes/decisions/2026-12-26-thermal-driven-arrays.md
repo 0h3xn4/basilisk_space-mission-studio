@@ -1,4 +1,4 @@
-## Driven solar arrays in the traced thermal scene (MA-01 to MA-04, 2026-12-26)
+## Driven solar arrays in the traced thermal scene (MA-01 to MA-05, 2026-12-26)
 
 Backlog item for 2.34.0. A Sun-tracking array's own faces already took
 their sunlight and infrared at the recorded drive angle (SAD-6). The
@@ -26,5 +26,11 @@ and saw nothing.
   model's parts that a joint naming a traced driven array carries leave
   the scene. **Why:** they stay at their drawn angle, so they would hide
   the panel inside them and shade the bus where the array no longer is.
-  A fixed array with `arrays` keeps the RT-02 scene. Its drawn parts are
-  still traced, so that its results do not change.
+  MA-05 does the same for a fixed array.
+- **MA-05 Drawn parts give way to every traced array.** With `arrays`,
+  the parts drawn for a fixed array leave the scene too. A joint naming
+  the array carries them, or they count toward no mass and overlap its
+  panel, like template 27's wings. The coordinator chose this under
+  Burki's standing permission. **Why:** the panels sat inside the drawn
+  wings, at -256 deg C in template 27 with all ray tracing on. They now
+  reach -72 to +90 deg C, and no shipped scenario traces arrays.

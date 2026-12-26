@@ -463,12 +463,11 @@ of its emission that reaches space.
 - **Inner ε** takes the parts inside as convex, seeing only the wall.
   The wall has the holder's area. A part inside takes its 3D-model
   material's emissivity, else the wall's, and a case note says so.
-- **Known problem:** leave **Arrays** off if the 3D model also draws the
-  fixed solar wings as parts. The panel and the drawn part shade each
-  other. The wings then come out near absolute zero, and the body about
-  20 K too cold.
 - Without **Arrays**, flexible solar arrays are not traced. They do not
   shade, are not shaded and radiate to space as before.
+- A traced array's panel takes the place of the 3D parts drawn for it.
+  These are the parts that a joint naming the array carries, and the
+  parts that count toward no mass and overlap the panel.
 - A driven array's own faces always follow the drive for their sunlight
   and infrared, with or without **Driven arrays**. The option adds what
   the turning array does to the other parts and what they do to it.

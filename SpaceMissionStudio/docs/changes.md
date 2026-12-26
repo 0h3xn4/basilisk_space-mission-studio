@@ -17,6 +17,19 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-26: ray-traced arrays without the wings drawn for them (known problem K-57, decision MA-05)
+
+**Results change only for a thermal model with ray-traced Arrays whose 3D
+model draws the same fixed solar wings.**
+The panel of the array was inside the drawn wing. It got no sunlight and
+saw no space. The parts drawn for a traced array now leave the scene.
+
+- Template 27 with all ray tracing on: the wings were at about -256 °C,
+  and are now between -72 °C and +90 °C.
+- No template uses the option, so the golden files are byte for byte the
+  same. The option is off by default.
+- Checked with `tests/test_thermal_moving_arrays.py`.
+
 ## 2026-12-26: schema version 36, a spacecraft's own flight software modules and modes (decisions FCM-1 to FCM-8)
 
 **No number changes for an existing scenario.** Schema version 36 marks the

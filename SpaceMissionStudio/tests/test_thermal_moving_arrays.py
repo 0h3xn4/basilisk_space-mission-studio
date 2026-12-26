@@ -175,9 +175,33 @@ def test_the_parts_drawn_for_a_driven_array_give_way_to_its_traced_panel():
         name="wing hinge", parts=["drawn wing"], origin_b_m=[0.0, 0.5, 0.0], axis_b=[0.0, 1.0, 0.0],
         solar_array="wing")])
     geom = geometry.build(model, arrays=[_wing()])
-    assert radiation.drawn_for(model, {"wing"}) == {"drawn wing"} and radiation.drawn_for(model, {"other"}) == set()
+    assert radiation.drawn_for(model, [_wing()]) == {"drawn wing"}
+    assert radiation.drawn_for(model, [_wing(name="other")]) == set()
     box, cells = _facet(geom, "box:-x"), _facet(geom, "solar array wing:cells")
     shade = radiation.lit_fractions(model, geom, np.array([[-1.0, 0.0, 0.0], [1.0, 0.0, 0.0]]), np.ones(2),
                                     samples=400, arrays=True, poses=_poses(90.0, 0.0))
     assert shade.lit[0, box] == pytest.approx(1.0, abs=0.02)
     assert shade.lit[1, cells] == pytest.approx(0.5, abs=0.05)
+
+
+def test_a_wing_drawn_without_a_joint_gives_way_to_a_fixed_arrays_panel():
+    """A fixed array traced with ``arrays`` (RT-02) and a wing drawn at its
+    place without a joint (no mass of its own, as in template 27): the
+    drawn wing leaves the scene, so the box still hides half of the
+    cells from a Sun on +x instead of all of them (decision MA-05). A
+    massless part away from the array, and a part with mass, stay."""
+    drawn = ModelPartConfig(name="drawn wing", shape="panel", dimensions_m={"width": 1.0, "length": 2.0,
+                                                                            "thickness": 0.025},
+                            position_b_m=[0.0, 1.5, 0.0], mass_kg=0.0, counts_toward_mass=False,
+                            rotation_deg=[0.0, 90.0, 0.0])
+    aside = ModelPartConfig(name="antenna", shape="box", dimensions_m={"x": 0.1, "y": 0.1, "z": 0.1},
+                            position_b_m=[0.0, -1.0, 0.0], counts_toward_mass=False)
+    model, _geom = _with_wing(_wing(drive="fixed"))
+    model = SpacecraftModelConfig(parts=[*model.parts, drawn, aside])
+    geom = geometry.build(model, arrays=[_wing(drive="fixed")])
+    scene = radiation._scene(model, geom, arrays=True)
+    assert "drawn wing" not in scene.names and {"bus", "box", "antenna", "solar array wing"} <= set(scene.names)
+    cells = _facet(geom, "solar array wing:cells")
+    shade = radiation.lit_fractions(model, geom, np.array([[1.0, 0.0, 0.0]]), np.ones(1), samples=400, arrays=True)
+    assert shade.lit[0, cells] == pytest.approx(0.5, abs=0.05)
+    assert "drawn wing" in radiation._scene(model, geom).names  # not traced: the model as drawn

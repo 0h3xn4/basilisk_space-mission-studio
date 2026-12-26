@@ -65,9 +65,11 @@ TW-10), opt-in through ``thermal.radiation``:
   scene of its own. The exchange takes the view factors of each pose
   rounded to :data:`VIEW_POSE_STEP_DEG`, averaged by the share of the
   time the array spends there: the solver's radiative links stay fixed
-  over a pass (MA-03). The 3D model's parts that a joint naming a traced
-  driven array carries leave the scene: the panel stands for them
-  (MA-04).
+  over a pass (MA-03).
+- **drawn parts** (:func:`drawn_for`, decisions MA-04 and MA-05): the 3D
+  model's parts drawn for a traced array leave the scene, and its panel
+  stands for them. These are the parts a joint naming the array carries,
+  and the parts that count toward no mass and overlap its panel.
 
 Only the outer faces of the 3D model are ray traced: what lies inside
 has typed radiative links, or inner exchange (RT-04). Flexible solar arrays are in the
@@ -165,20 +167,25 @@ class Poses:
         return index.ravel(), found
 
 
-def _scene(model, geometry, arrays: bool = False, pose: dict | None = None):
+def _scene(model, geometry, arrays: bool = False, driven: bool = False):
     """The ray-cast scene of the model's parts, and with ``arrays`` its
-    flexible arrays without a drive (RT-02) and the driven ones that
-    ``pose`` places (name -> (drive angle, hinge angle) [rad], MA-01)."""
+    flexible arrays without a drive (RT-02), less the parts drawn for the
+    traced arrays (:func:`drawn_for`, MA-05). ``driven``: the driven
+    arrays will be added at each pose (MA-01), so the parts drawn for
+    them leave too."""
     try:
         scene = raycast.scene_from_model(model, derived=geometry.derived)
     except (ValueError, KeyError, AttributeError) as exc:
         raise RadiationError(f"the 3D model cannot be ray traced: {exc}") from exc
     if not arrays:
         return scene
-    found = (getattr(geometry, "arrays", None) or {}).values()
-    extra = [array_scene_part(a) for a in found if traced_array(a)]
-    extra += [array_scene_part(a, *pose[a.name]) for a in found if not traced_array(a) and a.name in (pose or {})]
-    return raycast.Scene(list(scene.parts) + extra) if extra else scene
+    found = list((getattr(geometry, "arrays", None) or {}).values())
+    traced = [a for a in found if traced_array(a) or driven]
+    if not traced:
+        return scene
+    hidden = drawn_for(model, traced, scene)
+    extra = [array_scene_part(a) for a in traced if traced_array(a)]
+    return raycast.Scene([p for p in scene.parts if p.name not in hidden] + extra)
 
 
 def traced_array(array) -> bool:
@@ -272,31 +279,43 @@ def _whole_face_samples(chosen: dict, scene, count: int) -> dict:
     return found
 
 
-def drawn_for(model, names) -> set:
-    """The 3D model's parts that stand for the arrays ``names``: those a
-    joint naming one of them carries (MA-04). The traced panel takes
-    their place, as they do not turn with the recorded drive."""
+def drawn_for(model, arrays, scene=None) -> set:
+    """The 3D model's parts drawn for the flexible ``arrays``, which the
+    traced panels take the place of (MA-04, MA-05): those a joint naming
+    one of them carries, and, given the model's ``scene``, each part that
+    does not count toward the mass and overlaps an array's panel at its
+    initial pose (a wing drawn without a joint). Left in, they would hide
+    the panel inside them and shade where the array is not."""
+    names = {a.name for a in arrays}
     found: set = set()
     for joint in getattr(model, "joints", None) or ():
         if getattr(joint, "solar_array", "") in names:
             found |= model.joint_parts(joint)
+    uncounted = {p.name for p in getattr(model, "parts", ()) if not getattr(p, "counts_toward_mass", True)}
+    if scene is None or not uncounted or not arrays:
+        return found
+    panels = raycast.Scene([array_scene_part(a) for a in arrays]).parts
+    margin = ARRAY_THICKNESS_M
+    for part in scene.parts:
+        if part.name in uncounted and any(np.all(part.bounds_min <= panel.bounds_max + margin)
+                                          and np.all(panel.bounds_min <= part.bounds_max + margin) for panel in panels):
+            found.add(part.name)
     return found
 
 
-def _posed(base, geometry, pose: dict, hidden=frozenset()):
-    """``base`` (the scene with ``arrays``) without the parts ``hidden``
-    (:func:`drawn_for`) and with each driven array of ``pose`` added at its
-    pose (MA-01)."""
+def _posed(base, geometry, pose: dict):
+    """``base`` (the scene with ``arrays``, the parts drawn for the arrays
+    left out) with each driven array of ``pose`` added at its pose
+    (MA-01)."""
     found = getattr(geometry, "arrays", None) or {}
     extra = [array_scene_part(found[name], drive, hinge) for name, (drive, hinge) in pose.items() if name in found]
-    return raycast.Scene([p for p in base.parts if p.name not in hidden] + extra)
+    return raycast.Scene(list(base.parts) + extra)
 
 
-def _posed_samples(base_sampled: dict, scene, facets, count: int, names, hidden=frozenset()) -> dict:
+def _posed_samples(base_sampled: dict, scene, facets, count: int, names) -> dict:
     """The samples of ``base_sampled`` (of the scene without the driven
-    arrays), less the faces of the parts ``hidden``, with those of the
-    driven arrays ``names`` from ``scene``."""
-    sampled = {k: v for k, v in base_sampled.items() if facets[k].part not in hidden}
+    arrays) with those of the driven arrays ``names`` from ``scene``."""
+    sampled = dict(base_sampled)
     sampled.update(_whole_face_samples({k: f for k, f in enumerate(facets) if f.array in names}, scene, count))
     return sampled
 
@@ -335,8 +354,9 @@ def lit_fractions(model, geometry, sun_b: np.ndarray, sunlit: np.ndarray, sample
     facets = geometry.facets
     n = len(sun_b)
     lit = np.ones((n, len(facets)))
-    scene = _scene(model, geometry, arrays)
-    if len(scene.parts) < 2 and not (arrays and poses is not None and poses.drive_rad):
+    posed = arrays and poses is not None and bool(poses.drive_rad)
+    scene = _scene(model, geometry, arrays, posed)
+    if len(scene.parts) < 2 and not posed:
         return Shading(lit, 0, samples)
     sampled = _samples(scene, facets, samples)
     sun = np.asarray(sun_b, float)
@@ -345,18 +365,17 @@ def lit_fractions(model, geometry, sun_b: np.ndarray, sunlit: np.ndarray, sample
     worst: dict = {}
     if not len(lit_times):
         return Shading(lit, 0, samples)
-    if not arrays or poses is None or not poses.drive_rad:
+    if not posed:
         if not sampled:
             return Shading(lit, 0, samples)
         directions = _shade(scene, facets, sampled, sun, lit_times, lit, worst)
         return Shading(lit, directions, samples, worst)
     index, found = poses.grouped(POSE_STEP_DEG)
-    hidden = drawn_for(model, poses.drive_rad)
     directions = 0
     for p, pose in enumerate(found):
         times = lit_times[index[lit_times] == p]
-        posed = _posed(scene, geometry, pose, hidden)
-        posed_sampled = _posed_samples(sampled, posed, facets, samples, set(pose), hidden)
+        posed = _posed(scene, geometry, pose)
+        posed_sampled = _posed_samples(sampled, posed, facets, samples, set(pose))
         if len(times) and posed_sampled:
             directions += _shade(posed, facets, posed_sampled, sun, times, lit, worst)
     return Shading(lit, directions, samples, worst)
@@ -410,9 +429,9 @@ def planet_fractions(model, geometry, nadir_b: np.ndarray, half_angle_rad: np.nd
     facets = geometry.facets
     n = len(nadir_b)
     visible = np.ones((n, len(facets)))
-    scene = _scene(model, geometry, arrays)
-    count = max(8, samples // 4)  # fewer points than for the Sun: each casts PLANET_DIRECTIONS rays
     posed = arrays and poses is not None and bool(poses.drive_rad)
+    scene = _scene(model, geometry, arrays, posed)
+    count = max(8, samples // 4)  # fewer points than for the Sun: each casts PLANET_DIRECTIONS rays
     if (len(scene.parts) < 2 and not posed) or not n:
         return Shading(visible, 0, count)
     sampled = _samples(scene, facets, count)
@@ -426,12 +445,11 @@ def planet_fractions(model, geometry, nadir_b: np.ndarray, half_angle_rad: np.nd
         directions = _hide(scene, facets, sampled, nadir, half, np.arange(n), visible, worst)
         return Shading(visible, directions, count, worst)
     index, found = poses.grouped(PLANET_STEP_DEG)
-    hidden = drawn_for(model, poses.drive_rad)
     directions = 0
     for p, pose in enumerate(found):
         times = np.nonzero(index == p)[0]
-        scene_p = _posed(scene, geometry, pose, hidden)
-        sampled_p = _posed_samples(sampled, scene_p, facets, count, set(pose), hidden)
+        scene_p = _posed(scene, geometry, pose)
+        sampled_p = _posed_samples(sampled, scene_p, facets, count, set(pose))
         if len(times) and sampled_p:
             directions += _hide(scene_p, facets, sampled_p, nadir, half, times, visible, worst)
     return Shading(visible, directions, count, worst)
@@ -514,10 +532,11 @@ def view_factors(model, geometry, rays: int = 4000, seed: int = SEED, arrays: bo
         raise RadiationError("ray-traced exchange works on whole faces: it is not available for a meshed model "
                              "(turn exchange off, or make the nodes lumped); ray-traced shading works per element")
     f = len(facets)
-    scene = _scene(model, geometry, arrays)
+    posed = arrays and poses is not None and bool(poses.drive_rad)
+    scene = _scene(model, geometry, arrays, posed)
     count = max(16, rays // _PER_POINT)
     sampled = _samples(scene, facets, count)
-    if not (arrays and poses is not None and poses.drive_rad):
+    if not posed:
         if not sampled:
             return ViewFactors(np.zeros((f, f)), np.zeros(f, dtype=bool), rays, 0.0)
         matrix, traced, error = _factors(scene, facets, sampled, np.random.default_rng(seed))
@@ -525,10 +544,9 @@ def view_factors(model, geometry, rays: int = 4000, seed: int = SEED, arrays: bo
     index, found = poses.grouped(VIEW_POSE_STEP_DEG)
     share = np.bincount(index, minlength=len(found)) / max(len(index), 1)
     matrix, traced, error = np.zeros((f, f)), np.zeros(f, dtype=bool), 0.0
-    hidden = drawn_for(model, poses.drive_rad)
     for p, pose in enumerate(found):
-        scene_p = _posed(scene, geometry, pose, hidden)
-        sampled_p = _posed_samples(sampled, scene_p, facets, count, set(pose), hidden)
+        scene_p = _posed(scene, geometry, pose)
+        sampled_p = _posed_samples(sampled, scene_p, facets, count, set(pose))
         if not sampled_p or share[p] <= 0.0:
             continue
         m, t, e = _factors(scene_p, facets, sampled_p, np.random.default_rng(seed))
