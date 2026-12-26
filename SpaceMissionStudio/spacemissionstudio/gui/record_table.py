@@ -45,7 +45,7 @@ from .widgets import ComboBox, precise_spin
 
 _ABSOLUTE_ZERO_C = -273.15  # [degC]
 _MAX_RANGE_C = 2000.0  # [degC] the highest a range picker offers (the schema's plausibility ceiling)
-_NUMERIC_KINDS = ("f", "f?", "i")
+_NUMERIC_KINDS = ("f", "f?", "i", "i?")
 #: A heading's full name, on hover (UI audit B9); a heading not listed is its own. The editors add theirs.
 HEADING_TIPS: dict[str, str] = {}
 
@@ -118,7 +118,7 @@ def _number(value) -> str:
     return str(value)
 
 
-def _read(text: str, kind: str, where: str):
+def _read(text: str, kind: str, where: str, section: str = "thermal"):
     text = text.strip()
     try:
         if kind == "s":
@@ -141,7 +141,7 @@ def _read(text: str, kind: str, where: str):
             if kind.endswith("?"):
                 return None
             raise ValueError("a value is needed")
-        if kind == "i":
+        if kind in ("i", "i?"):
             return int(text)
         if kind in ("R", "R?"):
             values = [float(v) for v in text.split(",")]
@@ -150,7 +150,7 @@ def _read(text: str, kind: str, where: str):
             return values
         return float(text)
     except (ValueError, json.JSONDecodeError) as exc:
-        raise ValueError(f"thermal.{where}: {exc}") from exc
+        raise ValueError(f"{section}.{where}: {exc}") from exc
 
 
 def _ranges(numbers) -> str:
@@ -442,9 +442,10 @@ class RecordTable(QTableView):
     _DIALOG_TRIGGERS = (QAbstractItemView.EditTrigger.DoubleClicked, QAbstractItemView.EditTrigger.EditKeyPressed,
                         QAbstractItemView.EditTrigger.SelectedClicked)
 
-    def __init__(self, cls, columns, records=(), fixed_rows: bool = False, parent=None):
+    def __init__(self, cls, columns, records=(), fixed_rows: bool = False, parent=None, section: str = "thermal"):
         super().__init__(parent)
         self.cls, self.columns, self.fixed_rows = cls, columns, fixed_rows
+        self.section = section  # where a refused cell's place starts ("thermal.nodes[1].mass_kg")
         self.model_ = RecordModel(columns, self)
         self.setModel(self.model_)
         self.setShowGrid(False)  # surfaces, not lines
@@ -516,17 +517,31 @@ class RecordTable(QTableView):
     def record(self, row: int, where: str):
         """The record of row ``row``. A cell that does not read is refused
         with its place (``thermal.nodes[1].mass_kg``)."""
+        return self.record_of(self.model_.rows[row], f"{where}[{row}]")
+
+    def record_of(self, texts: list, where: str):
+        """The record of one row's cell texts ``texts`` (a row kept aside, as a
+        firmware case keeps its criteria's rows), refused with its place
+        ``where`` as :meth:`record` refuses."""
         values = {}
-        for (name, _label, kind), text in zip(self.columns, self.model_.rows[row]):
+        for (name, _label, kind), text in zip(self.columns, texts):
             if kind == "c":  # the solver's value, not a field
                 continue
-            value = _read(text, kind, f"{where}[{row}].{name}")
+            value = _read(text, kind, f"{where}.{name}", self.section)
             if value is not None or kind.endswith("?"):  # blank JSON: the field's default
                 values[name] = value
         try:
-            return self.cls(**_nested(values, f"{where}[{row}]"))
+            return self.cls(**_nested(values, where))
         except TypeError as exc:
-            raise ValueError(f"thermal.{where}[{row}]: {exc}") from exc
+            raise ValueError(f"{self.section}.{where}: {exc}") from exc
+
+    def rows_texts(self) -> list:
+        """Every row's cell texts (copies), to keep aside and give back with :meth:`set_rows_texts`."""
+        return [list(row) for row in self.model_.rows]
+
+    def set_rows_texts(self, rows: list) -> None:
+        """Show rows of cell texts kept with :meth:`rows_texts`."""
+        self.model_.set_rows([list(row) for row in rows])
 
     def column(self, name: str) -> int:
         """The index of column ``name``."""
