@@ -323,7 +323,7 @@ def _derive(model, base_dir, cache: MeshCache, configuration: str, angles: dict 
             result.facets = [FacetConfig(name=face.name, area_m2=float(face.area_m2),
                                          normal_b=[float(v) for v in face.normal],
                                          location_b=[float(v) for v in face.centroid_m],
-                                         **_coefficients(model, face.name)) for face in result.faces]
+                                         **_coefficients(model, face.name, face.group)) for face in result.faces]
 
     box = result.bounds()
     if box is not None and result.mass_properties is not None:
@@ -335,15 +335,16 @@ def _derive(model, base_dir, cache: MeshCache, configuration: str, angles: dict 
     return result
 
 
-def _coefficients(model, face_name: str) -> dict:
+def _coefficients(model, face_name: str, group: str | None = None) -> dict:
     """A facet's coefficients: its part's, or the part's face property for
-    that face (``model.face_properties``, by face group: ``side k`` belongs
-    to ``sides``) where one sets them."""
+    that face (``model.face_properties``, by face group ``group``: ``side
+    k`` belongs to ``sides``, a mesh's ``plane k`` to the axis its normal
+    points along, slice S14) where one sets them."""
     part_name, face = face_name.split(": ", 1)
     part = next(p for p in model.parts if p.name == part_name)
     values = {"drag_coeff": float(part.drag_coeff), "specular_coeff": float(part.specular_coeff),
               "diffuse_coeff": float(part.diffuse_coeff)}
-    override = face_property(model, part_name, face)
+    override = face_property(model, part_name, face, group)
     if override is not None:
         for name in ("specular_coeff", "diffuse_coeff"):
             if getattr(override, name) is not None:
@@ -357,10 +358,11 @@ def face_group(face: str) -> str:
     return "sides" if face.startswith("side ") else face
 
 
-def face_property(model, part_name: str, face: str):
+def face_property(model, part_name: str, face: str, group: str | None = None):
     """The :class:`~spacemissionstudio.schema.scenario.FacePropertyConfig`
-    for a face of a part, or None."""
-    group = face_group(face)
+    for a face of a part (in face group ``group``, else the group its name
+    gives), or None."""
+    group = group or face_group(face)
     return next((fp for fp in getattr(model, "face_properties", []) if fp.part == part_name and fp.face == group), None)
 
 

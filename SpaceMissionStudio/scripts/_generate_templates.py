@@ -268,6 +268,47 @@ def build_02_elliptical_orbit_with_perturbations() -> Scenario:
     )
 
 
+# Template 03's equipment list (follow-up FU-TD): a 500 kg geostationary communications satellite, 500 kg in
+# all (its dry mass, which the 3D model holds: mass_in_model). Same layout as _T23_EQUIPMENT; synthetic example
+# values, like template 38's.
+_T03_EQUIPMENT = {
+    "structure": ("structure", "structure", "layout", 110.0, ()),
+    "solar wings (2)": ("power", "solar_array", "pre_release", 24.0, ()),
+    "battery": ("power", "battery", "existing", 40.0, ()),
+    "PCDU": ("power", "electronics", "released", 14.0, (("on", 45.0, 55.0, 1.0),)),
+    "OBC": ("OBC", "electronics", "existing", 6.0, (("on", 20.0, 25.0, 1.0),)),
+    "star trackers (2)": ("AOCS", "electronics", "existing", 3.0, (("on", 8.0, 10.0, 1.0),)),
+    "Earth sensor": ("AOCS", "electronics", "existing", 2.5, (("on", 6.0, None, 1.0),)),
+    "sun sensors (4)": ("AOCS", "electronics", "existing", 0.4, (("on", 0.5, None, 1.0),)),
+    "IMU": ("AOCS", "electronics", "existing", 3.5, (("on", 12.0, 15.0, 1.0),)),
+    "reaction wheels (4)": ("AOCS", "mechanisms", "existing", 26.0, (("on", 30.0, 90.0, 1.0),)),
+    "propulsion (tank, thrusters, valves)": ("propulsion", "propulsion", "pre_release", 45.0,
+                                             (("standby", 5.0, None, 1.0), ("firing", 45.0, 60.0, 1.0))),
+    "TT&C transponders (2)": ("TT&C", "electronics", "existing", 8.0, (("on", 30.0, 35.0, 1.0),)),
+    "Ku-band amplifiers (12)": ("payload", "electronics", "pre_release", 66.0, (("off", 0.0, None, 1.0),
+                                                                               ("on", 1350.0, 1450.0, 1.0))),
+    "Ku-band receivers and multiplexers": ("payload", "electronics", "released", 42.0,
+                                           (("off", 0.0, None, 1.0), ("on", 90.0, 100.0, 1.0))),
+    "reflectors and feeds": ("payload", "structure", "pre_release", 24.0, ()),
+    "harness": ("harness", "wire_harness", "estimated", 40.0, ()),
+    "thermal hardware (heat pipes, radiators, heaters)": ("thermal", "thermal", "layout", 45.6,
+                                                         (("on", 80.0, 120.0, 1.0),)),
+}
+# mode: (duty cycle, {item: power mode}); the duty cycles add up to 1. North-south and east-west burns take
+# about 4 % of the time; safe mode is the small rest after an anomaly.
+_T03_ALWAYS_ON = {"PCDU": "on", "OBC": "on", "star trackers (2)": "on", "Earth sensor": "on",
+                  "sun sensors (4)": "on", "IMU": "on", "reaction wheels (4)": "on", "TT&C transponders (2)": "on",
+                  "thermal hardware (heat pipes, radiators, heaters)": "on"}
+_T03_MODES = {
+    "service": (0.95, {**_T03_ALWAYS_ON, "propulsion (tank, thrusters, valves)": "standby",
+                       "Ku-band amplifiers (12)": "on", "Ku-band receivers and multiplexers": "on"}),
+    "station keeping": (0.04, {**_T03_ALWAYS_ON, "propulsion (tank, thrusters, valves)": "firing",
+                               "Ku-band amplifiers (12)": "on", "Ku-band receivers and multiplexers": "on"}),
+    "safe": (0.01, {**_T03_ALWAYS_ON, "propulsion (tank, thrusters, valves)": "standby",
+                    "Ku-band amplifiers (12)": "off", "Ku-band receivers and multiplexers": "off"}),
+}
+
+
 def build_03_geo_station_keeping() -> Scenario:
     # A 500 kg spacecraft in the 10 deg E slot (a European one), held in a
     # +/-0.05 deg longitude box and below 0.05 deg inclination. It starts in
@@ -276,6 +317,8 @@ def build_03_geo_station_keeping() -> Scenario:
     # first real run showed as an immediate north-south burn. a = 42166.2 km
     # is the geosynchronous radius once J2 is included. Confirmed in a real
     # Basilisk run, see tests/test_template_claims.py.
+    from spacemissionstudio.schema.scenario import PropellantBudgetConfig
+
     epoch = "2030-01-01T00:00:00"
     inclination_deg, raan_deg, true_anomaly_deg = geostationary_elements_deg(epoch, 10.0)
     return Scenario(
@@ -300,6 +343,10 @@ def build_03_geo_station_keeping() -> Scenario:
                     target_longitude_deg=10.0, longitude_deadband_deg=0.05, inclination_max_deg=0.05,
                     thrust_n=1.0, isp_s=220.0, propellant_kg=50.0,  # [N], [s] (hydrazine), [kg]
                 ),
+                # A 15-year life ending in the graveyard orbit (follow-up FU-TD): the run's north-south and
+                # east-west delta-V scaled to 15 years, the disposal computed (AD10 Sec. 6.3.1.3).
+                propellant_budget=PropellantBudgetConfig(mission_years=15.0, disposal="graveyard"),  # [year]
+                budgets=_t23_budgets(_T03_EQUIPMENT, _T03_MODES, mass_in_model=True),
             ),
         ],
     )
@@ -1479,7 +1526,7 @@ _T26_MODES = {
 def _t23_budgets(equipment_list=None, system_modes=None, mass_in_model=False):
     """Template 23's budgets section: the equipment list of the microsatellite
     preset with three system modes and a power budget, each number with its
-    source (audit 2026-12 UX-18). Template 26 passes its own list and
+    source (audit 2026-12 UX-18). Templates 26 and 03 pass their own list and
     modes, with ``mass_in_model``: its 3D model's parts hold the mass, so
     the list must not add it a second time."""
     equipment_list = _T23_EQUIPMENT if equipment_list is None else equipment_list
@@ -1756,21 +1803,32 @@ def build_28_octagonal_bus_3d_model() -> Scenario:
     # momentum that drag and sunlight put in through the offset center of
     # mass.
     from spacemissionstudio.model3d import model as model3d
+    from spacemissionstudio.schema.scenario import MountConfig
 
     axes = (("x", [1.0, 0.0, 0.0]), ("y", [0.0, 1.0, 0.0]), ("z", [0.0, 0.0, 1.0]))
+    tilt = math.radians(10.0)  # [rad] the star tracker looks 10 deg below the bus's side, away from the Sun
     spacecraft = SpacecraftConfig(
         name="octa-sat",
         orbit=_starter_orbit(),
         enable_drag=True, enable_srp=True,
+        # Each unit mounted where the model puts it (follow-up FU-TD): the star tracker on its box, looking
+        # out of its free -x face; the IMU and the wheels inside the bus; the sun sensor on the top deck.
         sensors=[
-            SensorConfig(kind="star_tracker", name="st-1", params={"noise_arcsec": 5.0}),  # [arcsec]
-            SensorConfig(kind="imu", name="imu-1", params={"gyro_noise_rad_s": 1e-5}),  # [rad/s]
-            SensorConfig(kind="coarse_sun_sensor", name="css-1", params={"nHat_B": [0.0, 0.0, 1.0]}),
+            SensorConfig(kind="star_tracker", name="st-1", params={"noise_arcsec": 5.0},  # [arcsec]
+                         mount=MountConfig(part="star tracker", position_m=[-0.075, 0.0, 0.0],  # [m]
+                                           boresight=[-math.cos(tilt), 0.0, -math.sin(tilt)],
+                                           field_of_view_deg=20.0)),  # [deg] as template 32's
+            SensorConfig(kind="imu", name="imu-1", params={"gyro_noise_rad_s": 1e-5},  # [rad/s]
+                         mount=MountConfig(position_m=[-0.2, 0.2, 0.0])),  # [m] inside the bus
+            SensorConfig(kind="coarse_sun_sensor", name="css-1", params={"nHat_B": [0.0, 0.0, 1.0]},
+                         mount=MountConfig(position_m=[0.2, 0.2, _OCTA_BUS_HEIGHT_M / 2.0])),  # [m] top deck
         ],
         actuators=[ActuatorConfig(kind="reaction_wheel", name=f"rw-{axis_name}",
                                   params={"gsHat_B": axis, "rw_type": "Honeywell_HR12",
-                                          "maxMomentum": 12.0})  # [N*m*s]
-                   for axis_name, axis in axes],
+                                          "maxMomentum": 12.0},  # [N*m*s]
+                                  mount=MountConfig(position_m=position))  # [m] a cluster inside the bus
+                   for (axis_name, axis), position in zip(axes, ([0.0, -0.3, 0.2], [-0.25, -0.15, 0.2],
+                                                                 [0.0, -0.3, 0.45]), strict=True)],
         power=PowerConfig(panel_area_m2=4.0, panel_efficiency=0.29, panel_normal_b=[0.0, 0.0, 1.0],  # [m^2], [-]
                           bus_idle_power_w=150.0, battery_capacity_wh=700.0,  # [W], [W*h]
                           battery_initial_soc=0.9),  # [-]
@@ -1874,15 +1932,24 @@ def build_32_smallsat_design_checks() -> Scenario:
         sensors=[
             SensorConfig(kind="star_tracker", name="st-1", params={"noise_arcsec": 5.0},  # [arcsec]
                          # 20 deg circular field of view: the Terma T1's (NASA/TP-20250000142, Table 5-5)
+                         # and its exclusion angles, checked for blinding (decision SKY-8)
                          mount=MountConfig(part="star tracker", position_m=[0.0, 0.075, 0.0],
-                                           boresight=[0.0, math.cos(tilt), -math.sin(tilt)], field_of_view_deg=20.0)),
-            SensorConfig(kind="imu", name="imu-1", params={"gyro_noise_rad_s": 1e-5}),  # [rad/s]
-            SensorConfig(kind="coarse_sun_sensor", name="css-1", params={"nHat_B": [0.0, 0.0, 1.0]}),
+                                           boresight=[0.0, math.cos(tilt), -math.sin(tilt)], field_of_view_deg=20.0,
+                                           exclusion_sun_deg=30.0, exclusion_earth_deg=20.0,  # [deg]
+                                           exclusion_moon_deg=10.0, earth_atmosphere_km=100.0)),  # [deg], [km]
+            # The rest mounted too (follow-up FU-TD): the IMU and the wheels inside the bus, the sun sensor on
+            # the +z deck that faces the Sun.
+            SensorConfig(kind="imu", name="imu-1", params={"gyro_noise_rad_s": 1e-5},  # [rad/s]
+                         mount=MountConfig(position_m=[-0.2, -0.2, 0.0])),  # [m] inside the bus
+            SensorConfig(kind="coarse_sun_sensor", name="css-1", params={"nHat_B": [0.0, 0.0, 1.0]},
+                         mount=MountConfig(position_m=[-0.3, -0.3, 0.75])),  # [m] on the +z deck
         ],
         actuators=[ActuatorConfig(kind="reaction_wheel", name=f"rw-{axis_name}",
                                   params={"gsHat_B": axis, "rw_type": "Honeywell_HR12",
-                                          "maxMomentum": 12.0})  # [N*m*s]
-                   for axis_name, axis in axes],
+                                          "maxMomentum": 12.0},  # [N*m*s]
+                                  mount=MountConfig(position_m=position))  # [m] a cluster inside the bus
+                   for (axis_name, axis), position in zip(axes, ([0.3, -0.3, 0.3], [0.15, -0.45, 0.3],
+                                                                 [0.3, -0.3, 0.55]), strict=True)],
         power=PowerConfig(panel_area_m2=3.36, panel_efficiency=0.29, panel_normal_b=[0.0, 0.0, 1.0],  # [m^2], [-]
                           bus_idle_power_w=150.0, battery_capacity_wh=700.0,  # [W], [W*h]
                           battery_initial_soc=0.9),  # [-]
@@ -1892,7 +1959,7 @@ def build_32_smallsat_design_checks() -> Scenario:
         fsw_mode="sunSafePoint",
         fsw_params={"sHatBdyCmd": [0.0, 0.0, 1.0]},
         model=_smallsat_300_model(),
-        model_analyses=ModelAnalysesConfig(disturbance_torques=True, array_shading=True),
+        model_analyses=ModelAnalysesConfig(disturbance_torques=True, array_shading=True, sensor_blinding=True),
     )
     derived = model3d.derive(spacecraft.model)
     if derived.errors:
@@ -2897,13 +2964,23 @@ def _t43_model(mesh_sha256: str):
     """Template 43's model: a cylindrical bus with a spherical tank inside,
     a cylindrical boom with a spherical magnetometer at its tip, and the
     imported camera under the bus. Masses are illustrative."""
-    from spacemissionstudio.schema.scenario import ModelMeshConfig, ModelPartConfig, SpacecraftModelConfig
+    from spacemissionstudio.schema.scenario import (ModelMeshConfig, ModelPartConfig, MountConfig,
+                                                    MountedEquipmentConfig, SpacecraftModelConfig)
 
     common = dict(drag_coeff=OPERATIONS_DRAG_COEFF)
     bus_radius_m, bus_height_m = 0.45, 1.0  # [m]
     boom_length_m = 1.0  # [m]
+    hood_end_m = -(_T43_BODY_MM[2] + _T43_HOOD_MM[2]) / 1000.0  # [m] the hood's open end, in the camera's frame
     return SpacecraftModelConfig(
         meshes=[ModelMeshConfig(path=T43_MESH_FILE, sha256=mesh_sha256, units="mm", up_axis="z")],
+        # The magnetometer's sensing head and the camera's aperture (follow-up FU-TD); their mass is the parts'.
+        equipment=[
+            MountedEquipmentConfig("magnetometer head", "unit", MountConfig(
+                part="magnetometer", position_m=[0.0, 0.0, 0.0], boresight=[1.0, 0.0, 0.0])),
+            MountedEquipmentConfig("camera aperture", "camera", MountConfig(
+                part="camera body", position_m=[0.0, 0.0, hood_end_m], boresight=[0.0, 0.0, -1.0],
+                field_of_view_deg=10.0)),  # [deg] an illustrative field of view
+        ],
         parts=[
             ModelPartConfig(name="bus", shape="cylinder", dimensions_m={"diameter": 2 * bus_radius_m,
                                                                           "height": bus_height_m},
@@ -3313,6 +3390,74 @@ def build_50_sun_earth_l2_halo_orbit() -> Scenario:
     )
 
 
+def _hill_frame_start(orbit: OrbitIC) -> tuple[list[float], list[float]]:
+    """``(sigma_BN, omega_BN_B)`` [-], [rad/s] of a body held in the orbit
+    (Hill) frame at the epoch: x up, z along the orbit normal, turning at
+    the orbit's rate about z, rounded to six digits."""
+    import numpy as np
+    from Basilisk.utilities import RigidBodyKinematics as rbk
+
+    from spacemissionstudio.constants import EARTH_GM_M3_S2
+    from spacemissionstudio.engine.initial_orbit import orbit_ic_to_rv
+
+    r_n, v_n = (np.asarray(v, dtype=float) for v in orbit_ic_to_rv(EARTH_GM_M3_S2, orbit))
+    x = r_n / np.linalg.norm(r_n)
+    h = np.cross(r_n, v_n)
+    z = h / np.linalg.norm(h)
+    sigma = rbk.C2MRP(np.vstack([x, np.cross(z, x), z]))
+    rate = float(np.linalg.norm(h)) / float(r_n @ r_n)  # [rad/s]
+    return [round(float(v), 6) for v in sigma], [0.0, 0.0, round(rate, 9)]
+
+
+def build_51_sun_tracking_solar_arrays() -> Scenario:
+    # Template 27's 300 kg satellite held in the orbit frame (hillPoint:
+    # +x up, +z along the orbit normal), its two wings deployed along +-z,
+    # so the drive axis is the orbit normal, as on most Earth-pointing
+    # satellites (decisions SAD-1 to SAD-10). wing-1 is a one-axis drive on
+    # a slip ring that draws 5 W; wing-2 is a two-axis drive with end
+    # stops, which also takes out the beta angle.
+    from spacemissionstudio.engine.spacecraft_templates import SPACECRAFT_TEMPLATES
+
+    preset = next(t for t in SPACECRAFT_TEMPLATES if t.name == "Small satellite (300 kg)")
+    spacecraft = preset.build(with_model=False)  # its 3D model: _template_models
+    spacecraft.navigation_error = None  # the true attitude, as template 27
+    spacecraft.name = "track-sat"
+    spacecraft.orbit = _starter_orbit()
+    spacecraft.fsw_mode = "hillPoint"
+    spacecraft.fsw_params.pop("sHatBdyCmd", None)  # the preset's Sun-safe axis: hillPoint has no use for it
+    # Start in the orbit frame, turning with it, so the run shows the drives
+    # rather than an acquisition slew that would swing the wings.
+    spacecraft.sigma_bn_init, spacecraft.omega_bn_b_init_rad_s = _hill_frame_start(spacecraft.orbit)
+    span_m, width_m = _WING_SIZE_M
+    half_z = _SMALLSAT_SIZE_M[2] / 2.0  # [m] the +-z faces
+    common = dict(mass_kg=_WING_MASS_KG, span_m=span_m, width_m=width_m, normal_b=[1.0, 0.0, 0.0],  # cells up
+                  first_mode_hz=_WING_FIRST_MODE_HZ, damping_ratio=_WING_DAMPING_RATIO)
+    spacecraft.solar_arrays = [
+        SolarArrayConfig(name="wing-1", hinge_position_b=[0.0, 0.0, half_z], deploy_direction_b=[0.0, 0.0, 1.0],
+                         drive="sun_tracking", drive_power_w=5.0, **common),  # [m], [-], [W]
+        SolarArrayConfig(name="wing-2", hinge_position_b=[0.0, 0.0, -half_z], deploy_direction_b=[0.0, 0.0, -1.0],
+                         drive="sun_tracking_two_axis", drive_min_angle_deg=-170.0, drive_max_angle_deg=170.0,
+                         drive_elevation_limit_deg=45.0, **common),  # [m], [-], [deg]
+    ]
+    hub_mass_kg = _SMALLSAT_MASS_KG - 2 * _WING_MASS_KG  # [kg]
+    spacecraft.inertia_kg_m2 = _box_inertia(hub_mass_kg, _SMALLSAT_SIZE_M)
+    spacecraft.power.panel_area_m2 = 0.5  # [m^2] body cells on the +z face; the wings carry the rest
+    spacecraft.power.panel_normal_b = [1.0, 0.0, 0.0]  # [-] up, as the wings at drive angle 0
+    spacecraft.facets = box_facets(_SMALLSAT_SIZE_M, spacecraft.power.panel_area_m2,
+                                   spacecraft.power.panel_normal_b, drag_coeff=OPERATIONS_DRAG_COEFF)
+    return Scenario(
+        name="51 - Sun-tracking solar arrays",
+        description=DESCRIPTIONS["51"],
+        epoch_utc=_STARTER_EPOCH_UTC,
+        simulation_mode="full_attitude",
+        gravity=GravityConfig(central_body="earth", central_body_degree=_DETAILED_GRAVITY_DEGREE,
+                              third_body_perturbers=["sun", "moon"]),
+        sim_settings=SimSettings(duration_days=_FLEX_DURATION_DAYS, dynamics_task_rate_s=0.5, integrator="rkf78"),
+        space_weather=_real_space_weather(),
+        spacecraft=[spacecraft],
+    )
+
+
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     _save(build_01_two_body_circular_orbit(), "01_two_body_circular_orbit.json")
@@ -3367,6 +3512,7 @@ def main() -> None:
     _save(build_48_eo_detailed_thermal(), "48_eo_detailed_thermal.json")
     _save(build_49_relay_crosslinks_and_doppler(), "49_relay_crosslinks_and_doppler.json")
     _save(build_50_sun_earth_l2_halo_orbit(), "50_sun_earth_l2_halo_orbit.json")
+    _save(build_51_sun_tracking_solar_arrays(), "51_sun_tracking_solar_arrays.json")
 
 
 if __name__ == "__main__":

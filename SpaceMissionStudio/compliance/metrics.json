@@ -1,29 +1,29 @@
 {
- "date": "2026-12-25",
+ "date": "2026-12-26",
  "size": {
-  "sloc_total": 158548,
+  "sloc_total": 190774,
   "sloc_by_package": {
-   "(top level)": 7211,
-   "analyses": 4101,
-   "commands": 1805,
-   "config": 1495,
-   "engine": 36245,
-   "fil": 1444,
-   "fsw_export": 1996,
-   "gui": 77768,
-   "idm": 1464,
-   "model3d": 4334,
+   "(top level)": 7550,
+   "analyses": 4685,
+   "commands": 2541,
+   "config": 1725,
+   "engine": 46092,
+   "fil": 10018,
+   "fsw_export": 2088,
+   "gui": 84459,
+   "idm": 1477,
+   "model3d": 4502,
    "operations": 3699,
-   "scenarios": 165,
-   "schema": 8979,
-   "sil": 1869,
-   "thermal": 5973
+   "scenarios": 168,
+   "schema": 11396,
+   "sil": 2803,
+   "thermal": 7571
   },
-  "test_sloc": 108376
+  "test_sloc": 124426
  },
  "complexity": {
   "tool": "ruff C901 (mccabe)",
-  "functions": 9545,
+  "functions": 11503,
   "median": 2,
   "max": 50,
   "limit": 15,
@@ -41,20 +41,16 @@
     45
    ],
    [
-    "spacemissionstudio/engine/fsw.py::attach_sensors",
-    42
-   ],
-   [
-    "spacemissionstudio/schema/scenario.py::SpacecraftConfig.validate",
-    40
-   ],
-   [
     "spacemissionstudio/fsw_export/capture.py::read_graph",
     39
    ],
    [
-    "spacemissionstudio/engine/series_names.py::_spacecraft_series",
-    36
+    "spacemissionstudio/schema/scenario.py::SpacecraftConfig.validate",
+    39
+   ],
+   [
+    "spacemissionstudio/engine/fsw.py::attach_sensors",
+    38
    ],
    [
     "spacemissionstudio/commands/planning.py::cmd_plan",
@@ -63,6 +59,10 @@
    [
     "spacemissionstudio/engine/orbit_maintenance.py::PhasingKeepingController.UpdateState",
     34
+   ],
+   [
+    "spacemissionstudio/engine/series_names.py::_spacecraft_series",
+    33
    ],
    [
     "spacemissionstudio/engine/propellant_budget.py::compute_budget",
@@ -106,10 +106,6 @@
    ],
    [
     "spacemissionstudio/schema/operations.py::OperationsConfig.validate",
-    21
-   ],
-   [
-    "spacemissionstudio/sil/runner.py::_make_classes",
     21
    ],
    [
@@ -189,10 +185,6 @@
     17
    ],
    [
-    "spacemissionstudio/engine/long_run.py::_carry_state",
-    17
-   ],
-   [
     "spacemissionstudio/engine/monte_carlo.py::add_cases",
     17
    ],
@@ -221,10 +213,6 @@
     16
    ],
    [
-    "spacemissionstudio/commands/design.py::cmd_thermal",
-    16
-   ],
-   [
     "spacemissionstudio/engine/monte_carlo.py::_create_sim",
     16
    ],
@@ -247,12 +235,12 @@
   ]
  },
  "tests": {
-  "test_functions": 5596,
+  "test_functions": 6405,
   "requirement_tagged_tests": 140
  },
  "fault_density": {
-  "corrective_commits": 40,
-  "per_ksloc": 0.25,
+  "corrective_commits": 72,
+  "per_ksloc": 0.38,
   "note": "proxy: commit subjects starting with 'Fix' (no problem-report system yet, H05)"
  }
 }

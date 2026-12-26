@@ -359,3 +359,45 @@ def test_a_new_run_keeps_the_solve_and_kept_solves_shows_it_again(window, qtbot,
     assert window.thermal_workspace.tree.currentItem().parent() is window.thermal_workspace.analysis_item
     page.set_run(scenario, result, base_dir, "Run 1")  # cleared on Run 1 again: its solve comes back by itself
     qtbot.waitUntil(lambda: page.analysis is analysis, timeout=5000)
+
+
+# -- the solves stored with saved runs (S6, KS-01 to KS-07) ------------------------------------------------------
+
+@pytest.mark.requires_basilisk
+def test_a_solve_on_a_saved_run_is_stored_and_shown_again_in_a_later_session(window, qtbot, solved, monkeypatch):
+    """A solve on a saved run is stored in the run's folder. With the
+    session's kept solves gone (a later session), Kept solves lists it as
+    stored with the run and shows it again from disk: the same summaries,
+    said to be stored. Read by another version it is shown as out of date."""
+    from spacemissionstudio.engine import run_store
+    from spacemissionstudio.thermal import saved_solves
+
+    scenario, result, base_dir, analysis = solved
+    page, strip, history = window.thermal_widget, window.thermal_workspace.strip, window.run_history
+    assert not strip.kept_button.isVisibleTo(strip)  # no solve, none stored: as before
+    record = history.add(scenario.to_dict(), result, scenario.epoch_utc)
+    window._runs_since_open.add(record.number)
+    page.set_run(scenario, result, base_dir, f"Run {record.number}")
+    page.show_analysis(analysis)  # as a solve ends
+    history.wait_for_saves()
+    qtbot.waitUntil(lambda: record.saved is not None and run_store.load_thermal(
+        history.store_root, record.saved.run_id, "microsat-1") is not None, timeout=20000)
+    window.thermal_solves.clear()  # a later session: nothing kept in memory
+    window._thermal_stored.clear()
+    page.set_run(scenario, copy.copy(result), base_dir, "Run 9")
+    _settle(qtbot)
+    (action,) = strip.kept_menu.actions()
+    assert action.text() == f"{record.name} · microsat-1 · stored with the run" and action.isEnabled()
+    action.trigger()
+    qtbot.waitUntil(lambda: page.analysis is not None, timeout=60000)
+    assert [c.summary for c in page.analysis.cases] == [c.summary for c in analysis.cases]
+    text = page.status_label.text()
+    assert "Stored with the run, solved " in text and "Out of date" not in text, text
+    assert page.page_state()["run"] == f"Run {record.number}"
+    page.set_run(scenario, copy.copy(result), base_dir, "Run 10")
+    window.thermal_solves.clear()
+    monkeypatch.setattr(saved_solves, "__version__", "9.9.9")
+    _settle(qtbot)
+    strip.kept_menu.actions()[0].trigger()
+    qtbot.waitUntil(lambda: page.analysis is not None, timeout=60000)
+    assert "Out of date: it was solved by SpaceMissionStudio " in page.status_label.text()

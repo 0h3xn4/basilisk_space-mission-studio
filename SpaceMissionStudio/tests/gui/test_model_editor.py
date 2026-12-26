@@ -271,6 +271,7 @@ def test_a_devices_mount_is_edited_and_applied_back(qtbot):
     from spacemissionstudio.gui.model_editor_dialog import ModelEditorDialog, apply_device_mounts
 
     sc = _template_32()
+    next(a for a in sc.actuators if a.name == "rw-x").mount = None  # template 32 mounts its wheels
     dialog = ModelEditorDialog(sc.model, sc.name, devices=sc)
     qtbot.addWidget(dialog)
     tab = dialog.equipment_tab
@@ -350,6 +351,7 @@ def test_the_spacecraft_editor_keeps_the_antenna_mount_and_takes_the_devices_mou
     from spacemissionstudio.schema.scenario import MountConfig, RFLinkConfig
 
     sc = _template_32()
+    next(s for s in sc.sensors if s.name == "imu-1").mount = None  # template 32 mounts its IMU: the test mounts it
     sc.rf_link = sc.rf_link or RFLinkConfig(10.0, 8.0e9, 1.0e6)
     sc.rf_link.antenna_mount = MountConfig(part="dish", boresight=[1.0, 0.0, 0.0])
     dialog = SpacecraftEditorDialog(config=sc)

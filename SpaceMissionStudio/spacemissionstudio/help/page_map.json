@@ -70,7 +70,9 @@
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
    "part": "chapter 20, Build a 3D model of your spacecraft",
-   "sections": {}
+   "sections": {
+    "facet-shadowing": "Facet shadowing"
+   }
   },
   "docs/user-manual/README.md": {
    "pdf": "SMS-HOWTO.pdf",
@@ -107,7 +109,7 @@
   "docs/user-manual/lifetime-and-budget.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 28, Know when it comes down, and how much propellant it needs",
+   "part": "chapter 29, Know when it comes down, and how much propellant it needs",
    "sections": {}
   },
   "docs/user-manual/operations.md": {
@@ -125,7 +127,7 @@
   "docs/user-manual/orbit-files.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 31, Exchange orbits with other tools (CCSDS and TLE)",
+   "part": "chapter 33, Exchange orbits with other tools (CCSDS and TLE)",
    "sections": {}
   },
   "docs/user-manual/plugins.md": {
@@ -161,7 +163,7 @@
   "docs/user-manual/reference-data.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 32, Manage the reference data, and work offline",
+   "part": "chapter 34, Manage the reference data, and work offline",
    "sections": {
     "work-offline": "Work offline"
    }
@@ -203,7 +205,7 @@
   "docs/user-manual/sweep.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 27, Sweep a value over a range (parameter sweep)",
+   "part": "chapter 28, Sweep a value over a range (parameter sweep)",
    "sections": {}
   },
   "docs/user-manual/thermal.md": {

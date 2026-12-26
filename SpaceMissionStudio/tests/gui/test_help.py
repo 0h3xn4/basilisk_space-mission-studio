@@ -215,7 +215,7 @@ def _blocks(document):
         block = block.next()
 
 
-def test_the_page_is_styled_from_the_theme(qtbot):
+def test_the_page_is_styled_from_the_theme(app_look, qtbot):
     """Inter 13 px body at 150 % line height with space under each
     paragraph; headings 22/18 px semibold with space above; tables without
     a grid (a header on bg.raised, a line under each row, numbers
@@ -410,7 +410,7 @@ def test_back_forward_and_the_links_to_the_next_chapter(qtbot):
     assert dialog.current == 1
 
 
-def test_screenshots_are_crisp_and_open_at_full_size(qtbot, monkeypatch):
+def test_screenshots_are_crisp_and_open_at_full_size(app_look, qtbot, monkeypatch):
     """A screenshot is drawn from pixels at the screen's ratio, decoded in
     a worker; a click on it opens it at full size in a window of its own."""
     from PySide6.QtCore import QUrl
@@ -487,7 +487,7 @@ def test_help_pdf_documents_opens_the_installed_folder_or_says_why_it_is_off(qtb
     assert [Path(url.toLocalFile()) for url in opened] == [folder]
 
 
-def test_a_long_contents_title_wraps_instead_of_an_ellipsis(qtbot):
+def test_a_long_contents_title_wraps_instead_of_an_ellipsis(app_look, qtbot):
     """A chapter title wider than the contents pane takes a taller row
     (a second line) than a short one; none ends in "..."."""
     dialog = _shown(qtbot)

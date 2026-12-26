@@ -139,6 +139,30 @@ def apply(thermal, overrides: dict):
     return changed
 
 
+PARAMETER_PREFIX = "parameters["  # a parameter's path: parameters[<name>].value (R12)
+
+
+def apply_parameters(thermal):
+    """``thermal`` with each named parameter's value set on its targets
+    (version 9, thermal review R12, decision GS-02); the section itself
+    when it has none. Raises :class:`CaseError` naming the parameter and
+    the target that names no number."""
+    if not thermal.parameters:
+        return thermal
+    changed = copy.deepcopy(thermal)
+    for parameter in changed.parameters:
+        for path in parameter.targets:
+            try:
+                record, name = resolve_value_path(changed, path)
+            except ValueError as exc:
+                raise CaseError(f"parameter {parameter.name!r}: target {path!r}: {exc}") from exc
+            old = getattr(record, name)
+            if isinstance(old, bool) or not (old is None or isinstance(old, (int, float))):
+                raise CaseError(f"parameter {parameter.name!r}: target {path!r} is not a number field")
+            setattr(record, name, _typed(old, parameter.value, path))
+    return changed
+
+
 @dataclass
 class Case:
     """A case ready to solve: its name, the thermal section with its
@@ -164,7 +188,11 @@ def resolve(thermal, case: ThermalCaseConfig, central_body: str, band: str, mean
         albedo=own.albedo if own.albedo is not None else preset.albedo,
         planet_ir_w_m2=own.planet_ir_w_m2 if own.planet_ir_w_m2 is not None else preset.planet_ir_w_m2,
         albedo_model=preset.albedo_model if own.albedo_model == "map" else own.albedo_model)
-    changed = apply(base, case.overrides)
+    # Named parameters (R12): their own overrides first, then their values on their targets, then the other
+    # overrides, so a case can move a parameter and still set one of its targets on its own.
+    own = {p: v for p, v in case.overrides.items() if p.startswith(PARAMETER_PREFIX)}
+    changed = apply_parameters(apply(base, own))
+    changed = apply(changed, {p: v for p, v in case.overrides.items() if p not in own})
     if context is not None:
         changed.validate(where or "case", context)
     notes = list(env.notes)

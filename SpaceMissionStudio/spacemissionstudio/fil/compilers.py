@@ -146,6 +146,16 @@ def zig_cache_dir() -> Path:
     return data_dir() / "cache" / "zig"
 
 
+# The job's text while zig builds its C library into an empty cache (design section 16, decision FC3-3).
+FIRST_USE_TEXT = "Preparing the bundled compiler (first use): zig builds its C library once, about 40 s"
+
+
+def zig_first_use() -> bool:
+    """zig's cache is empty: its next compile builds the C library first."""
+    cache = zig_cache_dir()
+    return not cache.is_dir() or next(cache.iterdir(), None) is None
+
+
 # ---- the user's choice ---------------------------------------------------------------------------------------
 
 def chosen_compiler() -> str:
@@ -747,14 +757,21 @@ def identify(candidate: Candidate, cache: dict | None = None,
 
 # ---- the probe ---------------------------------------------------------------------------------------------
 
-def zig_target(machine: str | None = None, windows: bool | None = None) -> str | None:
+def zig_target(machine: str | None = None, windows: bool | None = None, bits: int = 0) -> str | None:
     """zig's target on this computer: a static musl program on Linux (the
-    owner's answer to Q3, decision FIL-1); on Windows zig's own default."""
+    owner's answer to Q3, decision FIL-1); on Windows zig's own default.
+    ``bits`` 32: the 32-bit target of the same processor family (slice
+    FIL-40): x86 or arm on Linux, x86 with MinGW's library on Windows."""
     windows = sys.platform == "win32" if windows is None else windows
-    if windows:
-        return None
     machine = (machine or platform.machine()).lower()
     arch = {"amd64": "x86_64", "x86_64": "x86_64", "arm64": "aarch64", "aarch64": "aarch64"}.get(machine, machine)
+    if bits == 32:
+        narrow = {"x86_64": "x86", "aarch64": "arm"}.get(arch, arch)
+        if windows:
+            return f"{narrow}-windows-gnu"
+        return f"{narrow}-linux-musleabihf" if narrow == "arm" else f"{narrow}-linux-musl"
+    if windows:
+        return None
     return f"{arch}-linux-musl"
 
 
@@ -879,7 +896,7 @@ def find_compilers(chosen: str | None = None, *, probe: bool = True,
             notes.append(result)
             continue
         if probe and result.kind != "unknown":
-            step(f"Probing {result.name}")
+            step(FIRST_USE_TEXT if result.kind == "zig" and zig_first_use() else f"Probing {result.name}")
             result = _with_probe(result, run_probe(result, cancelled=cancelled))
         compilers.append(result)
     _save_cache(cache)

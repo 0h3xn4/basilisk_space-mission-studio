@@ -178,7 +178,9 @@ boom. The parts are placed as usual: that is the joint at 0°.
    The hinge point starts at the position of the first part.
 3. Set the **Hinge point** and the **Hinge direction** in the body frame.
    Or take them from a solar array with **Solar array**. Its root hinge
-   folds the panel. Its drive axis turns it to the Sun.
+   folds the panel. Its drive axis turns it to the Sun. The joint then
+   names the array, and **Results › 3D View** turns the parts it carries
+   with the array's drive.
 4. Set the **Limits** and the **Deployed angle**.
 5. When the parts fold for launch, tick **Moves for launch** and set the
    **Stowed angle**.
@@ -235,7 +237,8 @@ spacecraft's mass**.
 ## Import a mesh file
 
 The editor reads Wavefront `.obj`, STL (`.stl`, binary or text) and
-glTF 2.0 (`.gltf` or `.glb`) files. It also reads STEP files (`.step`
+glTF 2.0 (`.gltf` or `.glb`) files. It reads the shell elements of
+Nastran bulk data files (`.bdf` or `.nas`). It also reads STEP files (`.step`
 or `.stp`) when the optional STEP reader is installed (see
 [STEP files](#step-files)).
 
@@ -248,9 +251,10 @@ or `.stp`) when the optional STEP reader is installed (see
    | `.stl` | `solid` (a binary file is one part) | grey |
    | `.gltf`, `.glb` | node with a mesh, placed as in the file | from its material |
    | `.step`, `.stp` | product of the assembly, placed as in the file | from the file |
+   | `.bdf`, `.nas` | shell property (`PID`), named by its HyperMesh or Femap comment | grey |
 
 2. Set the **Units**: metres, millimetres, centimetres or inches.
-   An `.obj` or STL file does not store a unit.
+   An `.obj`, STL or Nastran file does not store a unit.
    A glTF or STEP file is always read in metres.
 3. Set the **Up axis**: **Z up (as the body frame)**, or
    **Y up (most modelling tools)**.
@@ -299,6 +303,21 @@ Choose the up axis as for an `.obj` file. Curved faces become small flat
 facets, at most about 9° apart, so a cylinder has 42 sides. Each time
 the scenario opens, the editor reads the STEP file again in the
 background.
+
+### Nastran files
+
+A Nastran bulk data file brings a structural finite element mesh, so the
+thermal model can use the same mesh. The editor reads the `GRID` points
+and the shell elements `CTRIA3`, `CQUAD4`, `CTRIA6` and `CQUAD8`. Each
+quadrilateral becomes two triangles. Small field, large field and free
+field cards are all read.
+
+The editor names solid and beam elements as left out, because only shells
+make the surface. It refuses a `GRID` in a coordinate system other than
+the basic one, and an `INCLUDE`. Export the model as one file in the basic
+system. To keep the elements as they are in the thermal model, give the
+node the element type **Imported** on the Mesh tab
+([Thermal model](thermal.md)).
 
 To build the model from a concurrent-engineering model of IDM-CIC, click
 **Import IDM-CIC model...** instead
@@ -397,10 +416,35 @@ coefficients of the part.
 - Clear a face that touches another part, for example the face of a box
   on the bus. Then it does not count as exposed.
 - Curved shapes give one facet for each segment, with the true area.
-- An imported mesh gives one facet for each flat plane.
+- An imported mesh gives one facet for each flat plane. Its faces are
+  grouped by the axis of the part that they face most: **+x** to **-z**.
+  You clear them and give them properties by these groups, as for a box.
 - The tab **Surfaces** shows the number of facets and the area seen from
   each axis.
-- In the simulation, the parts do not shade each other.
+- In the simulation, the parts shade each other only when you tick
+  **Shadow the facets with the 3D model** on the **Mass and drag** page.
+  Then each facet pushes only with the part of it that the other parts
+  leave open to the Sun or to the flow
+  ([Facet shadowing](#facet-shadowing)).
+
+### Facet shadowing
+
+Before the run, rays from points on each facet go toward 400 directions
+spread over the sphere. They give the lit part of each facet from each
+direction. During the run, the part lit from the current Sun direction
+cuts the facet's area for the solar pressure. The part lit from the
+direction of the flow cuts it for the drag. The results add
+`<sc>.facet_shadowing.sun_shaded_fraction` and
+`<sc>.facet_shadowing.flow_shaded_fraction`: the part of the area turned
+toward the Sun or the flow that other parts shade.
+
+- Each facet must have the name of its face, `part: face`, as the facets
+  that the model gives have. A facet with another name is never shaded,
+  and the run warns (`run.facet_shadowing_unmatched`).
+- The force is worked out once in each dynamics step and held over it.
+- Light that one part reflects onto another is left out.
+- Moving parts stay where they are in the deployed state, as the facets
+  themselves do.
 
 ## What the model changes
 
@@ -504,7 +548,7 @@ The analyses of a run are chosen in the group **Model analyses** on the
 | **Stowed** | The pose of the selected part folded for launch: tick **This part moves for launch (it has a stowed pose)**, then set its position and rotation. The tab also switches the view between the deployed and the stowed configuration. Equipment on a part moves with it |
 | **Groups** | The groups of parts, each with its parts, and the name, group, position and rotation of the selected group. See [Groups of parts](#groups-of-parts) |
 | **Joints** | The hinges of the model, each with what it carries, its hinge line, its limits and its deployed and stowed angles, and the **Deploy** slider. See [Joints](#joints-hinges-that-turn-parts) |
-| **Materials** | The own materials of the model, with their values and their sources. When you rename one, the app renames it in the parts and faces that use it. You cannot delete a material in use |
+| **Materials** | The own materials of the model, with their values and their sources. The values include the conductivity and the optics at the end of life, with the mission age they are reached at. When you rename one, the app renames it in the parts and faces that use it. You cannot delete a material in use |
 | **Budget and launcher** | The mass budget (the margin policy, a system margin in place of the margin of the policy, the mass limit and its source), and the launcher envelope that the stowed configuration must fit: a cylinder, a box or a profile of heights and radii, its separation plane and axis, and its mass and centre-of-mass limits with their source |
 
 About the **Equipment** tab:
@@ -528,6 +572,11 @@ The part form also gives each part:
 - a **maturity** category and a **subsystem**, for the mass budget;
 - under **Per face**, a material and reflection coefficients for one
   face, in place of those of the part (blank keeps those of the part).
+  The column **Optics (BOL→EOL)** shows the solar absorptance α and the
+  emissivity ε that the thermal analysis takes from that material. For a
+  material with optics at the end of life it shows both ends and the
+  years. Thermal uses the same material for the face, so you set the
+  optics of a face in one place.
 
 When you rename a part, the app renames it everywhere it is named
 (mounts, stowed poses, face properties). You cannot delete a part that

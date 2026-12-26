@@ -245,22 +245,142 @@ def _migrate_16_to_17(data: dict) -> dict:
 
 
 def _migrate_17_to_18(data: dict) -> dict:
-    """v17 -> v18: a classical_elements orbit can have ``element_frame``
-    "body_equator", elements referred to the central body's equator
-    (audit 2026-12 SIM-07, decision EF-1). A version 17 file never holds
-    it: without the key the elements are EME2000 elements, as before, and
-    nothing else changes. Version 18 marks the files that the versions
-    before it cannot read."""
+    """v17 -> v18: three more sensor kinds, ``gnss_receiver``,
+    ``fine_sun_sensor`` and ``accelerometer`` (42 review I42-07), and a
+    navigation error's optional ``blinded_drift_deg_h``, the attitude drift
+    while every star tracker is blinded (I42-08; decisions SEN-1 to SEN-8).
+    A version 17 file has neither, and nothing else changes: the step only
+    sets the version. Version 18 marks the files that the versions before
+    it cannot read."""
     data["schema_version"] = 18
     return data
 
 
 def _migrate_18_to_19(data: dict) -> dict:
-    """v18 -> v19: a scenario can have a ``sweep`` section, a grid of
-    chosen values each flown as a run (UXR-S4, decision PS-1). A version
-    18 file never holds it, and without it nothing changes. Version 19
-    marks the files that the versions before it cannot read."""
+    """v18 -> v19: two attitude modes with SMS's own controllers,
+    ``fsw_mode`` ``spinStabilised`` and ``momentumBias`` (42 review I42-09),
+    and the actuator kind ``control_moment_gyro`` (I42-11; decisions ATM-1
+    to ATM-8). A version 18 file has none of them, and nothing else
+    changes: the step only sets the version. Version 19 marks the files
+    that the versions before it cannot read."""
     data["schema_version"] = 19
+    return data
+
+
+def _migrate_19_to_20(data: dict) -> dict:
+    """v19 -> v20: a spacecraft's optional ``slosh``, propellant slosh
+    modes as spring-mass or pendulum models (42 review I42-10; decisions
+    SL-1 to SL-6). A version 19 file has none, and nothing else changes:
+    the step only sets the version. Version 20 marks the files that the
+    versions before it cannot read."""
+    data["schema_version"] = 20
+    return data
+
+
+def _migrate_20_to_21(data: dict) -> dict:
+    """v20 -> v21: the ``space_weather.atmosphere_model`` value
+    ``"jacchia_roberts"`` (GMAT's Jacchia-Roberts, ported; 42 review
+    I42-14, decisions JR-1 to JR-7). A version 20
+    file has none of it, and nothing else changes: the step only sets the
+    version. Version 21 marks the files that the versions before it cannot
+    read."""
+    data["schema_version"] = 21
+    return data
+
+
+def _migrate_21_to_22(data: dict) -> dict:
+    """v21 -> v22: a spacecraft's ``facet_shadowing`` (the facets shaded by
+    the 3D model; 42 review I42-16, decisions FS-1 to FS-9). A version 21
+    file has none of it, and nothing else changes: the step only sets the
+    version. Version 22 marks the files that the versions before it cannot
+    read."""
+    data["schema_version"] = 22
+    return data
+
+
+def _migrate_22_to_23(data: dict) -> dict:
+    """v22 -> v23: the scenario can have a ``firmware`` section, the
+    firmware projects of the firmware-in-the-loop bench (schema.firmware,
+    decisions FWS-1 to FWS-9). A version 22 file never holds it, and an
+    empty section is not written: the step only sets the version, as the
+    steps to 6 to 22 did. Version 23 marks the files that the versions
+    before it cannot read."""
+    data["schema_version"] = 23
+    return data
+
+
+def _migrate_23_to_24(data: dict) -> dict:
+    """v23 -> v24: a libration-point orbit can be at L3, L4 or L5, and of
+    the "lissajous" or "short_period" family; a Lissajous orbit has the
+    new ``libration_y_amplitude_km`` and ``libration_z_phase_deg``
+    (follow-up FU-LP, decisions LP-15 to LP-17); a spacecraft can have a
+    ``libration_station_keeping`` block (LP-19 to LP-22). A version 23
+    file holds none of them, and nothing else changes: the step only sets
+    the version, as the steps to 6 to 23 did. Version 24 marks the files
+    that the versions before it cannot read."""
+    data["schema_version"] = 24
+    return data
+
+
+def _migrate_24_to_25(data: dict) -> dict:
+    """v24 -> v25: a link can have a body-fixed antenna at a spacecraft end
+    (``tx_``/``rx_antenna_boresight_b`` with ``tx_``/``rx_antenna_beamwidth_deg``)
+    and can forward another link's data (``forward_from``) (follow-up
+    FU-XL, decisions XL-7 and XL-8). A version 24 file holds none of them,
+    and nothing else changes: the step only sets the version, as the steps
+    to 6 to 24 did. Version 25 marks the files that the versions before it
+    cannot read."""
+    data["schema_version"] = 25
+    return data
+
+
+def _migrate_25_to_26(data: dict) -> dict:
+    """v25 -> v26: a Sun-tracking solar array can have end stops
+    (``drive_min_angle_deg``, ``drive_max_angle_deg``), the drive
+    ``sun_tracking_two_axis`` with ``drive_elevation_limit_deg`` and
+    ``drive_initial_elevation_deg``, and a ``drive_power_w`` (follow-up
+    FU-SAD, decisions SAD-8 to SAD-10). A version 25 file holds none of
+    them, and nothing else changes: the step only sets the version, as the
+    steps to 6 to 25 did. Version 26 marks the files that the versions
+    before it cannot read."""
+    data["schema_version"] = 26
+    return data
+
+
+def _migrate_26_to_27(data: dict) -> dict:
+    """v26 -> v27: ``sim_settings`` can hold ``environment_task_rate_s``
+    and ``fsw_task_rate_s``, the rates of the environment and of the
+    attitude flight software (transparency R4, decisions TRATE-1 to
+    TRATE-7), ``gravity`` can hold ``central_body_order``, the field's
+    order below its degree (decision GO-1), and ``space_weather`` can hold
+    ``atmosphere_table_file`` for the table ``user`` (decision AT-1) and
+    ``constant_density_kg_m3`` for the model ``constant`` (decision AT-2).
+    They are new, optional and written only when set; empty means every
+    dynamics step, a full field and the atmospheres as before. A version
+    26 file has none, and nothing else changes: the step only sets the
+    version. Version 27 marks the files that the versions before it cannot
+    read."""
+    data["schema_version"] = 27
+    return data
+
+
+def _migrate_27_to_28(data: dict) -> dict:
+    """v27 -> v28: a classical_elements orbit can have ``element_frame``
+    "body_equator", elements referred to the central body's equator
+    (audit 2026-12 SIM-07, decision EF-1). A version 27 file never holds
+    it: without the key the elements are EME2000 elements, as before, and
+    nothing else changes. Version 28 marks the files that the versions
+    before it cannot read."""
+    data["schema_version"] = 28
+    return data
+
+
+def _migrate_28_to_29(data: dict) -> dict:
+    """v28 -> v29: a scenario can have a ``sweep`` section, a grid of
+    chosen values each flown as a run (UXR-S4, decision PS-1). A version
+    28 file never holds it, and without it nothing changes. Version 29
+    marks the files that the versions before it cannot read."""
+    data["schema_version"] = 29
     return data
 
 
@@ -317,6 +437,16 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {
     16: _migrate_16_to_17,
     17: _migrate_17_to_18,
     18: _migrate_18_to_19,
+    19: _migrate_19_to_20,
+    20: _migrate_20_to_21,
+    21: _migrate_21_to_22,
+    22: _migrate_22_to_23,
+    23: _migrate_23_to_24,
+    24: _migrate_24_to_25,
+    25: _migrate_25_to_26,
+    26: _migrate_26_to_27,
+    27: _migrate_27_to_28,
+    28: _migrate_28_to_29,
 }
 
 

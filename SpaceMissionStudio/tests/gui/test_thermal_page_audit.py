@@ -117,7 +117,7 @@ def test_the_notes_say_each_thing_once_with_the_window_s_units(qtbot, solved):
 
 
 @pytest.mark.requires_basilisk
-def test_each_case_s_solution_is_a_table_and_the_status_is_one_short_line(qtbot, solved):
+def test_each_case_s_solution_is_a_table_and_the_status_is_one_short_line(app_look, qtbot, solved):
     """The status line was a sentence of every case's start and the beta
     angle (two lines at 1280 px). Now it says how many cases were solved;
     each case's start and checks are a value table, one value a cell, and
@@ -174,7 +174,7 @@ def test_the_summary_gives_each_node_its_status_behind_an_icon(qtbot, solved):
 # -- UI-21: Heat flows ---------------------------------------------------------------------------------------
 
 @pytest.mark.requires_basilisk
-def test_the_node_picker_is_a_compact_row_of_labels_and_lists(qtbot, solved):
+def test_the_node_picker_is_a_compact_row_of_labels_and_lists(app_look, qtbot, solved):
     """The spacecraft, case and node lists sit beside their labels at a
     drop-down list's width (the spacecraft list was 480 px wide)."""
     from spacemissionstudio.gui.theme import FIELD_WIDTH
@@ -188,7 +188,7 @@ def test_the_node_picker_is_a_compact_row_of_labels_and_lists(qtbot, solved):
 
 
 @pytest.mark.requires_basilisk
-def test_heat_flows_give_the_table_the_room_once_a_node_is_picked(qtbot, solved):
+def test_heat_flows_give_the_table_the_room_once_a_node_is_picked(app_look, qtbot, solved):
     """With a node picked the table showed two rows at 1280 x 720. Now it
     is as tall as its rows, as far as the plot's least height leaves room."""
     from spacemissionstudio.gui.thermal_widget import _FLOW_PLOT_MIN_PX
@@ -265,6 +265,65 @@ def test_studies_choose_a_parameter_by_its_label(qtbot, solved):
 
 
 @pytest.mark.requires_basilisk
+def test_goal_seek_finds_the_radiator_emissivity_for_a_temperature(qtbot, solved):
+    """Studies › Goal (thermal review R12): the radiator emissivity at
+    which the bus's mean temperature in the case shown is 1 K below its
+    mean at 0.8; the table lists each solve and the line says the value
+    found; a target out of reach says so."""
+    widget = _page(qtbot, solved)
+    case = widget.analysis.case(widget.case_combo.currentText())
+    assert [widget.seek_node.itemText(i) for i in range(widget.seek_node.count())] == [n.name for n in case.summary]
+    widget.choose_parameter("faces[radiator].emissivity")
+    widget.seek_node.setCurrentText("bus")
+    widget.seek_quantity.setCurrentIndex(widget.seek_quantity.findData("mean"))
+    widget.seek_low.setText("0.8")
+    widget.seek_high.setText("0.95")
+    widget.seek_target.setText("500")
+    widget.seek_button.click()
+    qtbot.waitUntil(lambda: widget._study_worker is None, timeout=120000)
+    assert "500 degC is not between them" in widget.study_label.text()
+    bus = next(n for n in case.summary if n.name == "bus")
+    widget.seek_target.setText(f"{bus.mean_c - 1.0:.3f}")
+    widget.seek_button.click()
+    qtbot.waitUntil(lambda: widget._study_worker is None and not widget.study_table.isHidden(), timeout=180000)
+    text = widget.study_label.text()
+    assert text.startswith("Goal seek in the nominal case: bus's mean temperature at") and "emissivity =" in text
+    assert widget.study_table.row_count() >= 3 and widget.study_table.header_text(2) == "bus\nmean\n[°C]"
+    assert widget.study["kind"] == "goal seek" and widget.study["parameter"] == "faces[radiator].emissivity"
+
+
+@pytest.mark.requires_basilisk
+def test_measured_temperatures_are_compared_and_a_parameter_fitted(qtbot, solved, tmp_path):
+    """Studies › Measured (thermal review R13): Compare and Fit are off
+    until a file is read and say so; the bus measured 2 K warmer than the
+    case shows the difference per column, and the fit of the radiator
+    emissivity proposes a value with the RMS before and after."""
+    widget = _page(qtbot, solved)
+    assert widget.compare_button.toolTip().startswith("Off: read the measured temperatures first.")
+    case = widget.analysis.case(widget.case_combo.currentText())
+    times = case.time_s[::20]
+    bus = case.temperature_c("bus")
+    path = tmp_path / "tvac.csv"
+    path.write_text("time_s,bus,ghost\n" + "".join(f"{t:.3f},{float(v) + 2.0:.4f},1\n" for t, v in
+                                                     zip(times, bus[::20])), encoding="utf-8")
+    assert widget.read_measured(path) and widget.measured_label.text().startswith("tvac.csv: 2 columns")
+    assert widget.compare_button.isEnabled() and widget.fit_button.isEnabled()
+    widget.compare_button.click()
+    qtbot.waitUntil(lambda: widget._study_worker is None and not widget.study_table.isHidden(), timeout=120000)
+    text = widget.study_label.text()
+    assert text.startswith("The nominal case against tvac.csv: RMS 2.00 K") and "ghost: no node" in text
+    assert widget.study_table.header_text(3) == "Mean\n[K]" and widget.study["kind"] == "comparison"
+    widget.choose_parameter("faces[radiator].emissivity")
+    widget.fit_low.setText("0.3")
+    widget.fit_high.setText("0.95")
+    widget.fit_button.click()
+    qtbot.waitUntil(lambda: widget._study_worker is None and widget.study["kind"] == "fit", timeout=300000)
+    text = widget.study_label.text()
+    assert "emissivity =" in text and "RMS 2.00 K before" in text and "not changed" in text
+    assert widget.study_table.row_count() >= 2
+
+
+@pytest.mark.requires_basilisk
 def test_monte_carlo_says_why_it_is_off_and_what_turns_it_on(qtbot, solved, monkeypatch):
     """Monte Carlo... was off with no reason. Off, its tooltip starts
     "Off:", says the thermal model has no Monte Carlo section and where to
@@ -326,7 +385,8 @@ def test_one_save_entry_point_writes_the_same_files(qtbot, solved, tmp_path, mon
     assert saves == [widget.save_button] and widget.save_button.isEnabled()
     menu = widget.save_button.menu()
     assert [a.text() for a in menu.actions() if not a.isSeparator()] == [
-        "Everything to a folder...", "Temperature plot as SVG...", "Temperature plot as PNG..."]
+        "Everything to a folder...", "Temperature plot as SVG...", "Temperature plot as PNG...",
+        "Thermal network for other tools..."]
     case = widget.analysis.case(widget.case_combo.currentText())
     for fmt, action in (("svg", widget.save_svg_action), ("png", widget.save_png_action)):
         target = tmp_path / f"menu.{fmt}"
@@ -340,6 +400,26 @@ def test_one_save_entry_point_writes_the_same_files(qtbot, solved, tmp_path, mon
     for path in direct:
         if path.suffix in (".csv", ".svg", ".png"):
             assert (tmp_path / "all" / path.name).read_bytes() == path.read_bytes(), path.name
+
+
+@pytest.mark.requires_basilisk
+def test_save_writes_the_case_network_for_other_tools(qtbot, solved, tmp_path, monkeypatch):
+    """Save... > Thermal network for other tools... writes the network of
+    the case shown (thermal review R11), each file with its provenance,
+    the files that thermal.exchange writes for that case."""
+    from PySide6.QtWidgets import QFileDialog
+
+    from spacemissionstudio.thermal import exchange
+
+    widget = _page(qtbot, solved)
+    case = widget.analysis.case(widget.case_combo.currentText())
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", staticmethod(lambda *a, **k: str(tmp_path / "menu")))
+    widget.save_network_action.trigger()
+    direct = exchange.write_network(case, tmp_path / "direct", spacecraft=widget.spacecraft_combo.currentText())
+    assert sorted(p.name for p in (tmp_path / "menu").iterdir()) == sorted(
+        [p.name for p in direct] + [p.name + ".provenance.json" for p in direct])
+    for path in direct:
+        assert (tmp_path / "menu" / path.name).read_bytes().splitlines()[1:] == path.read_bytes().splitlines()[1:]
 
 
 @pytest.mark.requires_basilisk
@@ -388,7 +468,7 @@ def _window(qtbot, monkeypatch, solved):
 
 # -- the page's least width (B11 CI on Windows) --------------------------------------------------------
 
-def test_no_tab_makes_the_page_wider_than_its_header(qtbot, solved):
+def test_no_tab_makes_the_page_wider_than_its_header(app_look, qtbot, solved):
     """No tab of the solved page needs more width than the header row
     (Spacecraft, Size the heaters, Solve, Save...): a tab wider than that
     widened the page and its own window. On Windows, with its wider fonts,

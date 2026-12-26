@@ -6,7 +6,7 @@ frame later" on 2026-12-12; the label is in since #436. This is the
 frame, under Burki's standing permission of 2026-12-13.
 
 - **EF-1 A per-orbit `element_frame`, "eme2000" or "body_equator"
-  (schema 17).** "eme2000" is the default and what every older file
+  (schema 28).** "eme2000" is the default and what every older file
   means. It is written only when it is "body_equator", so older files
   save and hash as before. It applies to classical elements only.
   **Why:** a file format change is the only way to say what the numbers

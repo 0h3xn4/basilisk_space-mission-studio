@@ -122,7 +122,9 @@ _READOUTS_WIDTH_PX = 460  # [px] the thermal readouts' widest
 SPEEDS = (1, 10, 60, 300, 1800, 3600, 21600, 86400)
 #: What the Show menu switches, in its order: key in the page, menu text.
 TOGGLES = (("paths", "Paths"), ("trails", "Trails"), ("axes", "Body axes"),
-           ("headings", "Sun, nadir and velocity arrows"), ("cones", "Fields of view and plumes"),
+           ("headings", "Sun, nadir and velocity arrows"),
+           ("estimates", "On-board estimates (believed attitude, estimated Sun)"),
+           ("cones", "Fields of view and plumes"),
            ("stations", "Ground stations and line of sight"), ("labels", "Labels"), ("stars", "Stars"),
            ("groundTrack", "Ground track (geocentric latitude)"))
 _TOGGLES_OFF = ()  # off until the user turns them on (the ground track is on by default since 2.12.0, Q1)
@@ -144,6 +146,8 @@ def views(scene: scene3d.Scene) -> list[tuple[str, dict]]:
     found += [(f"Follow {craft.name}", {"mode": "follow", "craft": n}) for n, craft in enumerate(scene.crafts)]
     if scene.body_rotation_rad is not None:
         found.append(("Earth-fixed", {"mode": "earth"}))
+    if scene.body_helio_km is not None:
+        found.append(("Sun-centred (planets)", {"mode": "orrery"}))
     for n, craft in enumerate(scene.crafts):
         found += [(f"From {craft.name} along {name}_B", {"mode": "instrument", "craft": n, "axis": list(axis)})
                   for name, axis in _AXES]
@@ -611,6 +615,10 @@ class MissionViewWidget(QWidget):
         self.reset_action.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
         self.reset_action.triggered.connect(lambda: self._call("MV.resetView();"))
         self.addAction(self.reset_action)
+        self.export_action = self.show_menu.addAction("Export frames…")
+        self.export_action.setToolTip("Write the view's frames as numbered PNG files (42 review I42-20)")
+        self.export_action.triggered.connect(self.export_frames)
+        self.exporter = None  # the FrameExporter writing, or None
         self.show_button.setMenu(self.show_menu)
         controls.addWidget(self.show_button)
         self._controls = controls  # add_tool_button: the window's Open in own window button goes last
@@ -1182,6 +1190,55 @@ class MissionViewWidget(QWidget):
         self.ground_map.set_time_text(self.time_label.text())
         if self._temperatures is not None and not self._readouts_timer.isActive():
             self._readouts_timer.start()  # at most every _READOUTS_MS while playing
+
+    # -- export frames (I42-20) ---------------------------------------------------------
+    def export_frames(self) -> None:
+        """Show › Export frames: ask for the span, the number of frames and
+        the folder, then write them."""
+        from .frame_export import ExportFramesDialog
+
+        if self.scene is None or self.exporter is not None:
+            return
+        times = self.scene.times_s
+        folder = str(_settings().value(f"{_SETTINGS_GROUP}/export_folder", str(Path.home())))
+        dialog = ExportFramesDialog(float(times[-1] - times[0]), len(times), folder, self)
+        if dialog.exec() != ExportFramesDialog.DialogCode.Accepted:
+            return
+        start_s, end_s, count, chosen = dialog.choice()
+        _settings().setValue(f"{_SETTINGS_GROUP}/export_folder", str(chosen))
+        self.write_frames(start_s, end_s, count, chosen)
+
+    def write_frames(self, start_s: float, end_s: float, count: int, folder: Path):
+        """Write ``count`` frames from ``start_s`` to ``end_s`` [s from the
+        run's start] into ``folder``; returns the :class:`FrameExporter`
+        (its ``finished`` and ``failed`` say when it is done), or None
+        without a scene."""
+        from .feedback import show_toast
+        from .frame_export import FrameExporter, frame_indices
+
+        if self.scene is None or self.exporter is not None:
+            return None
+        self.pause()
+        times = self.scene.times_s
+        frames = frame_indices(times, times[0] + start_s, times[0] + end_s, count)
+        named = getattr(self._shown_result, "scenario_name", "") or "frame"
+        prefix = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in named)
+        self.exporter = FrameExporter(self, frames, Path(folder), prefix, parent=self)
+
+        def finished(paths: list) -> None:
+            self.exporter = None
+            if paths:
+                show_toast(self.window(), f"Wrote {len(paths)} frame(s) to {Path(folder)}")
+
+        def failed(message: str) -> None:
+            self.exporter = None
+            show_toast(self.window(), f"Export frames: {message}", kind="error")
+
+        exporter = self.exporter
+        exporter.finished.connect(finished)
+        exporter.failed.connect(failed)
+        exporter.start()
+        return exporter
 
     def _set_controls_enabled(self, enabled: bool) -> None:
         for widget in (self.play_button, self.slider, self.speed_combo, self.view_combo, self.show_button):

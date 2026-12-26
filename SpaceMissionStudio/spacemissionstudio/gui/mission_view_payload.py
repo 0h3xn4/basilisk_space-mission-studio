@@ -43,6 +43,28 @@ def _rows(array, decimals: int) -> list:
     return np.round(np.asarray(array, dtype=float), decimals).tolist()
 
 
+def _triangle_runs(part_of_triangle, parts) -> list:
+    """``[[start, stop], ...]``: the runs of triangles (by index) whose
+    part is one of ``parts`` (a part's triangles are consecutive)."""
+    inside = np.isin(np.asarray(part_of_triangle), parts).astype(np.int8)
+    edges = np.flatnonzero(np.diff(np.concatenate([[0], inside, [0]])))
+    return edges.reshape(-1, 2).tolist()
+
+
+def turns_payload(craft) -> list:
+    """``craft``'s driven solar arrays as the page's ``MV.turnArrays``
+    takes them (decision SAD-11, ``engine.scene3d.array_turns``): the
+    triangle runs it turns, the hinge [km], the drive's axis, a two-axis
+    drive's hinge line, and the angles [deg] per frame (null: the start)."""
+    return [{"array": turn["array"], "runs": _triangle_runs(craft.part_of_triangle, turn["parts"]),
+             "o": _rows(turn["origin_km"], 8), "a": _rows(turn["axis"], 8),
+             "h": None if turn["tip_axis"] is None else _rows(turn["tip_axis"], 8),
+             "a0": turn["initial_deg"], "t0": turn["initial_tip_deg"],
+             "angle": None if turn["angle_deg"] is None else _rows(turn["angle_deg"], 3),
+             "tip": None if turn["tip_deg"] is None else _rows(turn["tip_deg"], 3)}
+            for turn in craft.turns]
+
+
 def scene_payload(scene: scene3d.Scene) -> dict:
     """``scene`` as the page's ``MV.load`` takes it: kilometres, seconds,
     plain lists. Colours are not in it (``MV.setStyle``), except each 3D
@@ -62,12 +84,15 @@ def scene_payload(scene: scene3d.Scene) -> dict:
             "mesh": {"p": _rows(positions.ravel(), 8), "n": _rows(normals.ravel(), 4),
                      "c": _rows(colours.ravel(), 4)},
             "path": _rows(craft.path_km, 3),
+            "bdcm": None if craft.believed_dcm_BN is None else _rows(craft.believed_dcm_BN.reshape(-1, 9), 6),
+            "esun": None if craft.estimated_sun_B is None else _rows(craft.estimated_sun_B, 5),
             "track": None if craft.ground_track_deg is None else _rows(craft.ground_track_deg, 3),
             "tt": None if craft.ground_track_deg is None or craft.path_times_s is None
             else _rows(craft.path_times_s, 3),
             "equipment": [{"name": item["name"], "kind": item["kind"], "p": _rows(item["position_km"], 8),
                            "b": _rows(item["boresight"], 6), "fov": item["fov_deg"], "plume": item["plume_half_deg"]}
-                          for item in craft.equipment]})
+                          for item in craft.equipment],
+            "turns": turns_payload(craft)})
     flattening = ellipsoid_for(scene.body, scene.body_radius_km * 1000.0).flattening if scene.body_radius_km else 0.0
     return {
         "epoch_ms": (epoch - datetime(1970, 1, 1)).total_seconds() * 1000.0, "times": _rows(scene.times_s, 3),
@@ -80,7 +105,11 @@ def scene_payload(scene: scene3d.Scene) -> dict:
         "stations": [{"name": name, "p": _rows(point, 4), "min_el": minimum,
                       "visible": scene.station_visible[n].astype(int).tolist()}
                      for n, ((name, point), minimum) in enumerate(zip(scene.stations, scene.station_min_elevation_deg))],
-        "extent": scene.extent_km, "orbit_fraction": _ORBIT_CRAFT_FRACTION}
+        "extent": scene.extent_km, "orbit_fraction": _ORBIT_CRAFT_FRACTION,
+        "orrery": None if scene.body_helio_km is None else {
+            "body": _rows(scene.body_helio_km, 0), "extent": scene.orrery_extent_km,
+            "planets": [{"name": name.title(), "pos": _rows(scene.planets_km[name], 0),
+                         "orbit": _rows(scene.planet_orbits_km[name], 0)} for name in scene.planets_km]}}
 
 
 def frames_payload(scene: scene3d.Scene, start: int, stop: int) -> dict:

@@ -66,10 +66,32 @@ def test_the_about_text_says_there_is_no_warranty():
     assert "without warranty" in text and "Articles 7 and 8 of the EUPL-1.2" in text and "independently" in text
 
 
+def _third_party_sources() -> dict:
+    """``relative path -> SPDX id`` of the source files that a component of
+    packaging/legal/components.json takes under its own licence (decision
+    JR-2: a port that keeps its original licence and notice)."""
+    import fnmatch
+    import json
+
+    data = json.loads((ROOT / "packaging" / "legal" / "components.json").read_text(encoding="utf-8"))
+    components = data if isinstance(data, list) else data.get("components", [])
+    found = {}
+    for folder in ("spacemissionstudio",):
+        for path in (ROOT / folder).rglob("*.py"):
+            relative = path.relative_to(ROOT).as_posix()
+            for component in components:
+                if component.get("licence") and any(fnmatch.fnmatch(relative, pattern) for pattern in
+                                                    component.get("match", ())):
+                    found[relative] = component["licence"]
+    return found
+
+
 def test_every_source_file_carries_the_eupl_notice():
     """Every Python and shell file of the app, its tests and tools names its licensor and its licence (SPDX). The flight-software templates are the generated project's text and
-    keep their notice (an output may not change without the owner's approval)."""
+    keep their notice (an output may not change without the owner's approval). A port that a component of
+    components.json takes under its own licence carries that licence's SPDX notice instead."""
     skip = ("spacemissionstudio/fsw_export/templates/", "tests/golden/", "tests/data/", "packaging/legal/texts/")
+    third_party = _third_party_sources()
     missing = []
     for folder in ("spacemissionstudio", "tests", "scripts", "packaging", "compliance", "examples"):
         for path in sorted((ROOT / folder).rglob("*")):
@@ -77,6 +99,10 @@ def test_every_source_file_carries_the_eupl_notice():
             if path.suffix not in (".py", ".sh") or relative.startswith(skip) or "__pycache__" in relative:
                 continue
             head = path.read_text(encoding="utf-8", errors="replace")[:1200]
+            if relative in third_party:
+                if f"SPDX-License-Identifier: {third_party[relative]}" not in head:
+                    missing.append(relative)
+                continue
             if "SPDX-License-Identifier: EUPL-1.2" not in head or "Licensed under the EUPL" not in head:
                 missing.append(relative)
     assert missing == []

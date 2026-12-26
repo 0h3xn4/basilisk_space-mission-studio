@@ -139,16 +139,16 @@ def test_the_section_saves_only_what_is_set_and_reads_back_the_same(tmp_path):
     assert load_scenario(path).sweep == scenario.sweep
 
 
-def test_a_version_18_file_opens_without_a_sweep_and_saves_as_the_current_version(tmp_path):
-    """Schema 18 -> 19 only sets the version (decision PS-1)."""
+def test_a_version_28_file_opens_without_a_sweep_and_saves_as_the_current_version(tmp_path):
+    """Schema 28 -> 29 only sets the version (decision PS-1)."""
     from spacemissionstudio.schema.base import CURRENT_SCHEMA_VERSION
 
     data = _scenario().to_dict()
-    data["schema_version"] = 18
+    data["schema_version"] = 28
     path = tmp_path / "old.json"
     path.write_text(json.dumps(data), encoding="utf-8")
     loaded = load_scenario(path)
-    assert loaded.sweep is None and loaded.to_dict()["schema_version"] == CURRENT_SCHEMA_VERSION >= 19
+    assert loaded.sweep is None and loaded.to_dict()["schema_version"] == CURRENT_SCHEMA_VERSION >= 29
 
 
 def test_a_renamed_spacecraft_or_station_takes_its_sweep_variables_along():

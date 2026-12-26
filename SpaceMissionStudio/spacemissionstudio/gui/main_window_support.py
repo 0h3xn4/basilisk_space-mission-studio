@@ -100,7 +100,9 @@ _EVENT_WORDS = {"pass": ("pass", "passes"), "eclipse": ("eclipse", "eclipses"), 
                 "thruster firing": ("thruster firing", "thruster firings"), "mode": ("mode change", "mode changes"),
                 "downlink": ("downlink", "downlinks"), "blinding": ("blinding", "blindings"),
                 "obstruction": ("antenna obstruction", "antenna obstructions"),
-                "visible": ("visible pass", "visible passes")}
+                "visible": ("visible pass", "visible passes"),
+                "close approach": ("close approach", "close approaches"),
+                "link contact": ("link contact", "link contacts")}
 
 
 def events_summary(result) -> str:

@@ -195,7 +195,8 @@ def graveyard_delta_v(a_m: float, srp_coeff: float, srp_area_m2: float, dry_mass
 
 
 def _orbit_thruster_isp(spacecraft) -> float | None:
-    for block in (spacecraft.station_keeping, spacecraft.geo_station_keeping, spacecraft.constant_thrust):
+    for block in (spacecraft.station_keeping, spacecraft.geo_station_keeping, spacecraft.libration_station_keeping,
+                  spacecraft.constant_thrust):
         if block is not None:
             return block.isp_s
     return None
@@ -266,6 +267,13 @@ def run_contributors(result, spacecraft_name: str, mission_years: float) -> RunC
                                                geo_used or 0.0, ew_share)
         contributors.flown_from["out_of_plane"] = (f"{prefix}.geo_station_keeping.north_south.delta_v", ns_dv, tank,
                                                    geo_used or 0.0, 1.0 - ew_share)
+    lib_dv = _final(result, f"{prefix}.libration_station_keeping.delta_v")
+    if lib_dv is not None:  # its burns are along any direction: all of it is the orbit's station keeping (LP-22)
+        lib_used = _used(result, f"{prefix}.libration_station_keeping.propellant_remaining")
+        contributors.in_plane = (lib_dv * scale, (lib_used or 0.0) * scale)
+        contributors.flown_from["in_plane"] = (f"{prefix}.libration_station_keeping.delta_v", lib_dv,
+                                               f"{prefix}.libration_station_keeping.propellant_remaining",
+                                               lib_used or 0.0, 1.0)
     return contributors
 
 
@@ -443,7 +451,8 @@ def compute_budget(scenario, spacecraft_name: str, result=None, run_scenario=Non
                           if config.dry_mass_includes_margin else (), equation_id="propellant_budget.dry_mass"),
     }
     isp_source = ("scenario: propellant_budget.isp_s" if config.isp_s
-                  else "scenario: the orbit thruster's isp_s (station_keeping, geo_station_keeping or constant_thrust)")
+                  else "scenario: the orbit thruster's isp_s (station_keeping, geo_station_keeping, "
+                  "libration_station_keeping or constant_thrust)")
     traces["exhaust_speed"] = Trace("Effective exhaust speed", "Ve", exhaust_m_s, _DELTA_V, "Ve = eta * Isp * g0",
                                     "ESA AD10 Sec. 5.11",
                                     inputs=(_of(traces["efficiency"]),
@@ -477,7 +486,8 @@ def compute_budget(scenario, spacecraft_name: str, result=None, run_scenario=Non
                          "an AD10 budget")
         settings = run_scenario or scenario
         run_sc = next((sc for sc in settings.spacecraft if sc.name == spacecraft_name), spacecraft)
-        if settings.space_weather.forecast_percentile != operations_percentile:
+        # The percentile only sets the density, so a run without drag (a GEO keeper's) is not told (FU-TD)
+        if run_sc.enable_drag and settings.space_weather.forecast_percentile != operations_percentile:
             notes.append(f"the last run used MSFC's {settings.space_weather.forecast_percentile:g}th percentile; "
                          f"AD10 Sec. 5.9 asks for the {operations_percentile:g}th for operations")
         if run_sc.enable_drag and run_sc.drag_coeff != operations_cd and not run_sc.facets:

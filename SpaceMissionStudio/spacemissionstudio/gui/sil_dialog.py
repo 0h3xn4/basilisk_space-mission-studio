@@ -41,6 +41,11 @@ the last SIL run, per scenario and spacecraft, in the app's settings (never in t
 scenario file). The tick is never remembered: each program is trusted
 again in each form. The **Kind** row says which program it is: the
 export's own ``fsw_host``, the user's adapter build or another program.
+
+**Built in the app** (slice FIL-08, decision FA8-5): a program of the
+app's own build, with the SHA-256 its build record holds, needs no tick;
+the form says so in place of the tick. A program picked or built
+elsewhere still needs it.
 """
 
 from __future__ import annotations
@@ -62,9 +67,11 @@ from .widgets import ComboBox, PreciseDoubleSpinBox
 _WATCH_DEBOUNCE_MS = 250  # a build writes many files: look once it pauses
 _MANUAL_SECTION = 'User Manual, "Running the flight software in the loop"'
 _TICK_REASON = "Tick \"I trust this program\" under the program to run it."
+_APP_BUILT = ("Built in the app from your sources, with the SHA-256 its build record holds: it runs without the "
+              "\"I trust this program\" tick.")
 
 _TRANSPORTS = (("Automatic (Unix socket, TCP on Windows)", "auto"), ("Unix-domain socket", "unix"),
-               ("TCP on 127.0.0.1", "tcp"))
+               ("TCP on 127.0.0.1", "tcp"), ("Pipe, no socket (new exports and app builds)", "pipe"))
 
 
 def default_program(export_folder: Path | None) -> Path | None:
@@ -227,6 +234,16 @@ class SilRunDialog(QDialog):
         self.stop_spin.setToolTip("Stop at the first step where a |residual| is over this, in that signal's own "
                                   "unit. The run then ends as a failed run, with that step's inputs. 0: never.")
         form.addRow("Stop above", self.stop_spin)
+        # Real-time pacing (idea I42-23, sil.pacing): each step held to this computer's clock.
+        self.pace_spin = PreciseDoubleSpinBox()
+        self.pace_spin.setRange(0.0, 1e6)
+        self.pace_spin.setDecimals(3)
+        self.pace_spin.setSuffix(" x real time")
+        self.pace_spin.setSpecialValueText("As fast as the program answers")
+        self.pace_spin.setToolTip("Hold each step to this computer's clock: 1 is real time, 2 twice as fast. A "
+                                  "program that cannot keep up falls behind; the summary says how far. 0: no "
+                                  "pacing.")
+        form.addRow("Pace", self.pace_spin)
         # Debug mode (review FSW-UX-16, slice SW-07): no time limits, so the program can sit at a breakpoint;
         # the progress strip gives its process ID and the command to attach a debugger.
         self.debug_check = QCheckBox("No time limits, to stop the program at a breakpoint")
@@ -241,11 +258,34 @@ class SilRunDialog(QDialog):
                                      "or a checker such as valgrind. Empty: the program starts as it is, and you "
                                      "attach a debugger to its process ID.")
         form.addRow("Start through", self.wrapper_edit)
+        # Checks of the user's own (FSW review slice SW-13): a Python test file run on the finished run.
+        checks_row = QHBoxLayout()
+        self.checks_edit = QLineEdit()
+        self.checks_edit.setPlaceholderText("Optional: a Python file with test_<name>(sil) functions")
+        self.checks_edit.setToolTip("After the run, each test_<name>(sil) function of this file is called with "
+                                    "the run. The comparison shows which passed.")
+        self.checks_edit.textChanged.connect(self._on_checks_changed)
+        checks_browse = QPushButton("Browse...")
+        checks_browse.clicked.connect(self._on_browse_checks)
+        checks_row.addWidget(self.checks_edit, 1)
+        checks_row.addWidget(checks_browse)
+        form.addRow("Checks", checks_row)
         layout.addLayout(form)
 
         self.consent_check = QCheckBox("I trust this program: it runs on this computer with my user's rights.")
         self.consent_check.toggled.connect(self._on_consent)
         layout.addWidget(self.consent_check)
+        self.checks_consent = QCheckBox("I trust this test file: its Python code runs inside the app with my "
+                                        "user's rights.")
+        self.checks_consent.toggled.connect(lambda _checked: self._update_ok())
+        self.checks_consent.setVisible(False)
+        layout.addWidget(self.checks_consent)
+        self.app_built_label = QLabel(_APP_BUILT)  # in place of the tick (FA8-5)
+        self.app_built_label.setWordWrap(True)
+        set_role(self.app_built_label, tone="secondary")
+        self.app_built_label.setVisible(False)
+        layout.addWidget(self.app_built_label)
+        self._app_built = False
         self.problem_label = QLabel("")
         self.problem_label.setWordWrap(True)
         set_role(self.problem_label, tone="critical")
@@ -281,13 +321,14 @@ class SilRunDialog(QDialog):
             if index >= 0:
                 self.transport_combo.setCurrentIndex(index)
             for key, spin in (("deadline_ms", self.deadline_spin), ("step_timeout_s", self.timeout_spin),
-                              ("stop_above", self.stop_spin)):
+                              ("stop_above", self.stop_spin), ("pace", self.pace_spin)):
                 try:
                     value = float(settings.value(key, spin.value()))
                 except (TypeError, ValueError):
                     continue
                 spin.setValue(value)
             self.wrapper_edit.setText(str(settings.value("wrapper", "") or ""))
+            self.checks_edit.setText(str(settings.value("checks", "") or ""))
             program = str(settings.value("program", "") or "")
         finally:
             settings.endGroup()
@@ -299,7 +340,7 @@ class SilRunDialog(QDialog):
     def remember(self) -> None:
         """Keep this form's program and options for the next SIL run of
         this scenario's spacecraft (Run calls it once the form is
-        accepted). Debug mode and the tick are not kept."""
+        accepted). Debug mode and the ticks are not kept."""
         if not self._scenario_key or self._sha256 is None:
             return
         program = str(Path(self.path_edit.text().strip()).expanduser().resolve())
@@ -310,7 +351,9 @@ class SilRunDialog(QDialog):
         settings.setValue("deadline_ms", self.deadline_spin.value())
         settings.setValue("step_timeout_s", self.timeout_spin.value())
         settings.setValue("stop_above", self.stop_spin.value())
+        settings.setValue("pace", self.pace_spin.value())
         settings.setValue("wrapper", self.wrapper_edit.text().strip())
+        settings.setValue("checks", self.checks_edit.text().strip())
         settings.endGroup()
         settings.sync()
         self._remembered_program = program
@@ -346,6 +389,37 @@ class SilRunDialog(QDialog):
         if chosen:
             self.path_edit.setText(chosen)
 
+    def _on_browse_checks(self) -> None:
+        start = self.checks_edit.text().strip() or str(self._export_folder or Path.home())
+        chosen, _ = QFileDialog.getOpenFileName(self, "The test file", start, "Python files (*.py)")
+        if chosen:
+            self.checks_edit.setText(chosen)
+
+    def _on_checks_changed(self) -> None:
+        """A changed test file needs the tick again: the user agreed to the
+        file they saw."""
+        self.checks_consent.setChecked(False)
+        self.checks_consent.setVisible(bool(self.checks_edit.text().strip()))
+        self._update_ok()
+
+    def test_files(self) -> tuple[str, ...]:
+        """The test file to run on the finished run, or none."""
+        text = self.checks_edit.text().strip()
+        return (str(Path(text).expanduser().resolve()),) if text else ()
+
+    def _checks_refusal(self) -> str:
+        """Why the test file stops Run, or ""."""
+        text = self.checks_edit.text().strip()
+        if not text:
+            return ""
+        if not Path(text).expanduser().is_file():
+            self.checks_edit.setFocus()
+            return f"\"Checks\": {text} is not a file. Choose the test file again, or clear the field."
+        if not self.checks_consent.isChecked():
+            self.checks_consent.setFocus()
+            return "Tick that you trust the test file: its Python code runs inside the app."
+        return ""
+
     def _on_path_changed(self) -> None:
         from ..sil.contract import SilError
         from ..sil.runner import check_binary, file_sha256
@@ -370,11 +444,26 @@ class SilRunDialog(QDialog):
                 self.hash_label.setText(self._sha256)
                 self.hash_label.setToolTip(str(path))
                 self.problem_label.setText("")
+        self._set_app_built()
         self._form.setRowVisible(self.hash_label, bool(self.hash_label.text()))  # no empty SHA-256 row
         self.problem_label.setVisible(bool(self.problem_label.text()))
         self._show_kind()
         self._watch()
         self._update_ok()
+
+    def _set_app_built(self) -> None:
+        """Whether the program shown is the app's own build: then the tick
+        gives way to a line that says so."""
+        from ..fil.build import built_by_app
+
+        text = self.path_edit.text().strip()
+        self._app_built = self._sha256 is not None and built_by_app(Path(text).expanduser() if text else None)
+        self.consent_check.setVisible(not self._app_built)
+        self.app_built_label.setVisible(self._app_built)
+
+    def consented(self) -> bool:
+        """The program may run: the app built it, or the user ticked it."""
+        return self._app_built or self.consent_check.isChecked()
 
     def _on_consent(self, checked: bool) -> None:
         if checked and self._rebuilt:  # the rebuild is confirmed: its note has done its job
@@ -464,9 +553,14 @@ class SilRunDialog(QDialog):
         self.hash_label.setToolTip(str(path))
         self._form.setRowVisible(self.hash_label, True)
         self.consent_check.setChecked(False)  # a new build needs a new consent
-        note = (f"Rebuilt: the program changed at {self._hashed_time} (you ticked the build of {before}). "
-                "Check its new SHA-256 and tick that you trust this build to run it.")
-        self._rebuilt = True
+        self._set_app_built()
+        if self._app_built:
+            note = (f"Rebuilt in the app: the program changed at {self._hashed_time} (the build of {before} was "
+                    "shown). The new build is the app's own, so it needs no tick.")
+        else:
+            note = (f"Rebuilt: the program changed at {self._hashed_time} (you ticked the build of {before}). "
+                    "Check its new SHA-256 and tick that you trust this build to run it.")
+        self._rebuilt = not self._app_built
         set_role(self.problem_label, tone="caution")
         self.problem_label.setText(note)
         self.problem_label.setVisible(True)
@@ -493,7 +587,7 @@ class SilRunDialog(QDialog):
         if self._sha256 is None:
             self.path_edit.setFocus()
             return _sentence_end(f"The program cannot be run: {self.problem_label.text()}")
-        if not self.consent_check.isChecked():
+        if not self.consented():
             self.consent_check.setFocus()
             return _TICK_REASON
         try:
@@ -504,10 +598,11 @@ class SilRunDialog(QDialog):
         if wrapper and shutil.which(wrapper[0]) is None:
             self.wrapper_edit.setFocus()
             return f"\"Start through\": {wrapper[0]} was not found. Give its full path, or install it."
-        return ""
+        return self._checks_refusal()
 
     def _update_ok(self) -> None:
-        self.run_button.setEnabled(self._sha256 is not None and self.consent_check.isChecked())
+        checks_agreed = not self.checks_edit.text().strip() or self.checks_consent.isChecked()
+        self.run_button.setEnabled(self._sha256 is not None and self.consented() and checks_agreed)
 
     def to_options(self):
         from ..sil.runner import SilOptions
@@ -520,7 +615,9 @@ class SilRunDialog(QDialog):
         except ValueError:
             wrapper = []  # refusal() has said why; Run does not start
         stop_above = self.stop_spin.value()
+        pace = self.pace_spin.value()
         return SilOptions(str(Path(self.path_edit.text().strip()).expanduser().resolve()), timeouts,
                           self.transport_combo.currentData(), expected_sha256=self._sha256,
                           debug=self.debug_check.isChecked(), wrapper=wrapper,
-                          stop_above=stop_above if stop_above > 0.0 else None)
+                          stop_above=stop_above if stop_above > 0.0 else None, test_files=self.test_files(),
+                          pace=pace if pace >= 1e-3 else None)

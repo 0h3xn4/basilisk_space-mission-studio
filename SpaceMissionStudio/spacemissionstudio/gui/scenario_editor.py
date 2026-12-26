@@ -86,7 +86,7 @@ from .monte_carlo_editor import MonteCarloGroupWidget, dispersion_nominals
 from .sweep_editor import SweepGroupWidget
 from .operations_editor import OperationsEditor, default_section
 from .problem_location import (GROUND_STATION, JSON_VIEW, MISSION_SEQUENCE, OPERATIONS, PROPAGATION, SCENARIO,
-                               SPACECRAFT, locate)
+                               SPACECRAFT, locate, locate_field)
 from .spacecraft_editor import (THERMAL_TAB, SpacecraftEditorDialog, SpacecraftLabels, SpacecraftListWidget,
                                 tab_titles)
 from .shell import INSET_INSIDE, inset_page, inset_stack
@@ -247,7 +247,7 @@ class ScenarioEditorWidget(QWidget):
         self.mission_sequence_page = QWidget()
         QVBoxLayout(self.mission_sequence_page).addWidget(self._build_mission_sequence_group())
         self.monte_carlo_page = _page(self._build_monte_carlo_group(), top=True)
-        self.sweep_page = _page(self._build_sweep_group(), top=True)  # schema 19 (UXR-S4)
+        self.sweep_page = _page(self._build_sweep_group(), top=True)  # schema 29 (UXR-S4)
         # The project configuration (transparency plan, Phase 3d): its own
         # table scrolls, so the page is not put in a scroll area.
         self.assumptions_page = AssumptionsPage()
@@ -405,6 +405,7 @@ class ScenarioEditorWidget(QWidget):
         source of truth for those three dataclasses."""
         self._gravity = GravityConfig()
         self._fsw_exports: list = []  # FswExportRecord list, kept as loaded (see set_fsw_exports)
+        self._firmware = None  # the firmware section (schema 23), kept as loaded (see set_firmware)
         self._operations = None  # schema.operations.OperationsConfig, kept as loaded (see set_operations)
         # The computed and overridden values (ValueMark list, Phase 5b): set by
         # a form's compute buttons and Give a reason..., kept with every edit.
@@ -449,7 +450,46 @@ class ScenarioEditorWidget(QWidget):
         self.environment_page.layout().addWidget(form)
         self._environment_form = form
         form.space_weather_file.set_inputs(self._space_weather_inputs)  # the file the run reads (FA-12)
+        # The integrator's tolerances from the project configuration, written into it (slice TR-R4-01); the
+        # force model's Go to (TR-R4-03).
+        form.set_configuration(self.assumptions_page)
+        form.configuration_edited.connect(self._on_dynamics_configuration_edited)
+        form.field_requested.connect(self._on_force_field_requested)
         self._show_sequence_length()
+        self._show_force_model(self._draft_scenario())
+
+    def _on_dynamics_configuration_edited(self) -> None:
+        """A tolerance on the Environment page went into the configuration
+        file: the Assumptions page and the page read it again."""
+        self.assumptions_page.refresh()
+        if self._environment_form is not None:
+            self._environment_form.set_configuration(self.assumptions_page)
+        self.changed.emit()
+
+    def _on_force_field_requested(self, path: str) -> None:
+        """A force's Go to on the Environment page: the field that sets it."""
+        spacecraft, stations = self._spacecraft_and_station_names()
+        self.show_field(locate_field(path, spacecraft, stations))
+
+    def _show_force_model(self, scenario) -> None:
+        """The Environment page's force model and Not modelled list (slice
+        TR-R4-03), as Explain gives them, for the scenario as edited."""
+        form = self._environment_form
+        if form is None:
+            return
+        from ..engine import scenario_explainer
+
+        from types import SimpleNamespace
+
+        draft = copy.copy(scenario)
+        # The values the configuration file sets, as the Assumptions page read them (no file read here).
+        draft.configuration = SimpleNamespace(overrides=self.assumptions_page.overrides())
+        try:
+            terms = scenario_explainer.force_model(draft)
+            not_modelled = scenario_explainer.not_modelled_lines(draft)
+        except Exception:  # noqa: BLE001 -- a half-edited scenario: the page says it shows once it can be read
+            terms, not_modelled = None, []
+        form.set_force_model(terms, not_modelled)
 
     def _space_weather_inputs(self) -> tuple:
         """What the Environment page's space-weather file is found for: the
@@ -695,7 +735,7 @@ class ScenarioEditorWidget(QWidget):
                 imports_provider=lambda: self._imports)
             form.import_recorded.connect(self._on_import_recorded)
             form.model_editor_opener = lambda node=node: self._open_model_editor_of(node)
-            form.set_fsw_step_provider(lambda: self._sim_settings.dynamics_task_rate_s)
+            form.set_fsw_step_provider(lambda: self._sim_settings.fsw_rate_s())
             kind = "spacecraft"
         else:
             from .ground_station_editor import GroundStationEditorDialog
@@ -877,7 +917,7 @@ class ScenarioEditorWidget(QWidget):
 
             operations_schema.rename(self._operations, "spacecraft" if kind == "spacecraft" else "ground_station",
                                      node.config.name, config.name)
-            from ..schema import sweep as sweep_schema  # a sweep variable's target follows (schema 19)
+            from ..schema import sweep as sweep_schema  # a sweep variable's target follows (schema 29)
 
             sweep = self.sweep_group.to_dataclass()
             if sweep is not None:
@@ -1214,6 +1254,8 @@ class ScenarioEditorWidget(QWidget):
     def _on_config_file_changed(self, config_file) -> None:
         """The Assumptions page named another configuration file (or none)."""
         self._config_file = config_file
+        if self._environment_form is not None:  # the tolerances it shows come from that file (TR-R4-01)
+            self._environment_form.set_configuration(self.assumptions_page)
         self.changed.emit()
 
     def set_base_dir_provider(self, provider) -> None:
@@ -1265,6 +1307,7 @@ class ScenarioEditorWidget(QWidget):
         )
         scenario.operations = copy.deepcopy(self._operations)
         scenario.sweep = copy.deepcopy(self.sweep_group.to_dataclass())
+        scenario.firmware = copy.deepcopy(self._firmware)
         # A mark goes with what it marked: a spacecraft removed, an orbit given another way.
         scenario.value_marks = [copy.copy(mark) for mark in live_value_marks(scenario, self._value_marks)]
         names = {sc.name for sc in scenario.spacecraft}
@@ -1287,6 +1330,17 @@ class ScenarioEditorWidget(QWidget):
         tab); they have no widget here but must survive every edit."""
         self._fsw_exports = list(records)
         self.changed.emit()
+
+    def set_firmware(self, section) -> None:
+        """Replaces the firmware section (Software › Firmware: the New
+        Firmware Test wizard); it has no form here but must survive every
+        edit (it was dropped on the first edit before, FIL-09)."""
+        self._firmware = copy.deepcopy(section)
+        self.changed.emit()
+
+    def firmware(self):
+        """The firmware section as edited (a copy; None when the scenario has none)."""
+        return copy.deepcopy(self._firmware)
 
     def set_operations(self, section) -> None:
         """Replaces the operations planner's section (Run › Plan: a lock, an
@@ -1452,6 +1506,7 @@ class ScenarioEditorWidget(QWidget):
         self.operations_editor.set_section(self._operations)
         self.sweep_group.from_dataclass(copy.deepcopy(getattr(scenario, "sweep", None)))
         self._refresh_sweep_targets()
+        self._firmware = copy.deepcopy(getattr(scenario, "firmware", None))
         self._value_marks = [copy.copy(mark) for mark in scenario.value_marks]
         self._presets = [copy.copy(record) for record in scenario.presets]
         self._imports = [copy.copy(record) for record in scenario.imports]
@@ -1584,6 +1639,7 @@ class ScenarioEditorWidget(QWidget):
         self.flush_forms()
         errors = list(self._form_errors.values())
         scenario = self._draft_scenario()
+        self._show_force_model(scenario)
         try:
             _validate(scenario)
         except ScenarioValidationError as exc:

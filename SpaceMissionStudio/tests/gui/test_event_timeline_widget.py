@@ -255,7 +255,7 @@ def test_arrow_keys_on_the_table_move_the_cursor_and_ctrl_f_finds(qtbot):
     assert widget.focusWidget() is widget.search
 
 
-def test_a_filter_shown_on_the_hidden_timeline_page_leaves_the_inspector_its_width(qtbot, qapp):
+def test_a_filter_shown_on_the_hidden_timeline_page_leaves_the_inspector_its_width(app_look, qtbot, qapp):
     """Run › Thermal's limit events show the "Thermal limits" filter on the
     Timeline page while that page is hidden. Qt neither counted the filter
     in the page's least width nor laid the window out again: the window

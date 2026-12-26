@@ -140,6 +140,24 @@ cannot import an OEM: it is a trajectory, not a start state. The
 [implementation conformance statement](../../compliance/ics_ccsds_502.csv)
 tells which parts of the standard the app covers.
 
+## Show an ephemeris as a run
+
+Look at an orbit from another tool or from real data in the views of the
+app, without simulating it. The file is a CCSDS OEM, with an optional
+AEM for the attitude.
+
+1. Click **File › Open ephemeris as run...**.
+2. Choose the OEM.
+3. Choose its AEM, or click **Cancel** for none.
+   You should see the run in **Results**, the **3D View**, the map and
+   the **Timeline**. Its scenario opens without a file.
+
+The run holds what the files hold: the positions, velocities and
+attitudes. An orbit around the Earth also gets its eclipses from the
+cylindrical shadow of the Earth. The app reads the frames EME2000, ICRF
+and GCRF, and the time systems UTC, TAI, TT and TDB. Each object of the
+OEM is one spacecraft.
+
 ## Results as CSV
 
 Each run also writes plain CSV files in SI units

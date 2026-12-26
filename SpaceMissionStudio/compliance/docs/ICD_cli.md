@@ -173,6 +173,7 @@ the static power budget of a spacecraft's budgets section per system mode: loads
 | `--pointing` | print the pointing error budget instead (budgets.pointing): per requirement the value at its probability, the limit and the margin in arcsec, its status, and the contributors that enter it with their share; with --csv, as CSV |
 | `--run` | with --pointing: also the absolute, mean and relative performance errors measured from saved run N ('runs' lists them), beside the budget's values |
 | `--store` | the run store's folder (default: the app's) |
+| `--batch` | with --pointing: also the absolute, mean and relative performance errors over the Monte Carlo batch in DIR (its summary), by each requirement's interpretation |
 
 ## `wheel-jitter`
 
@@ -210,12 +211,17 @@ run the scenario and solve each spacecraft's thermal model (nominal, hot and col
 | `--no-sizing` | do not size the heaters (faster) |
 | `--out` | write the record (one spacecraft) |
 | `--tables` | write the tables and the temperature and heat-flow series as CSV and their plots as SVG, with provenance |
+| `--network` | write each case's thermal network for other tools: nodes, conductors and loads as CSV, an ESATAN-style deck (.d) and a SINDA-style deck (.sinda) |
 | `--generate` | write the scenario with a thermal model generated from each 3D model; no run |
 | `--replace` | with --generate: replace an existing thermal model |
 | `--element-size` | with --generate: cut each part into elements of about M metres (default: suggested from the model's size) |
 | `--sweep` | solve the first --case (default nominal) at each value of a parameter (e.g. faces[radiator].absorptance=0.1,0.2,0.3); repeatable |
 | `--sensitivity` | one-at-a-time sensitivity of the first --case: each parameter (comma-separated paths; default: every face's optics, conductances, dissipation, heaters, sunlight and infrared) up and down by --relative |
 | `--relative` | the sensitivity's step, a fraction of each value (default 0.1) |
+| `--seek` | goal seek in the first --case: the value of a parameter between LOW and HIGH at which --goal is met (e.g. faces[radiator].emissivity=0.2,0.9) |
+| `--goal` | with --seek: a node's highest, lowest or mean temperature to reach (e.g. battery:max=30) |
+| `--measured` | compare the first --case with temperatures measured in a test or in flight: a time_s or time_utc column, then a column per node or thermal sensor in degC |
+| `--fit` | with --measured: fit a parameter between LOW and HIGH so the case comes closest to the measurements (repeatable; proposes values, changes no file) |
 | `--monte-carlo` | run the thermal model's monte_carlo section and save the batch in DIR (the Monte Carlo view opens it) |
 
 ## `plan`
@@ -482,7 +488,7 @@ run a spacecraft's flight software as an external program in the loop and compar
 | `scenario` |  |
 | `--spacecraft` |  |
 | `--binary` | the program: an export's fsw_host or fsw_adapter_host, or any program following SIL_CONTRACT.md; it is run as <binary> sil <address> |
-| `--transport {auto,unix,tcp}` |  |
+| `--transport {auto,unix,tcp,pipe}` | the link: auto (a Unix socket, TCP on Windows), unix, tcp, or pipe (two inherited pipes, no socket; programs exported or built by this version and later) |
 | `--deadline-ms` | an answer later than this counts as a dropped step (default: none, pure lock-step) |
 | `--step-timeout` | seconds without any answer before failing |
 | `--handshake-timeout` | seconds to connect and say HELLO |
@@ -491,7 +497,20 @@ run a spacecraft's flight software as an external program in the loop and compar
 | `--max-error` | exit with status 5 if any residual is larger, or an output was never written |
 | `--debug` | debug mode: no handshake or step time limit and no deadline; prints the program's process id and a command to attach a debugger, and waits for Enter before the run |
 | `--wrapper` | start the program through this command, such as "gdb --args", "lldb --" or "valgrind"; implies --debug; the command gets this terminal |
+| `--wheel-firmware` | also fly this firmware project on the spacecraft's wheels: the app builds it for each wheel, and the run steps at its rate (firmware in the loop, slice FIL-19) |
 | `--trace-dir` | record the run in DIR, also when it fails: inputs.trace, outputs.trace and reference.trace (the export's trace format), report.json and fsw.log; replay it with <binary> replay DIR/inputs.trace DIR/replayed.trace --expect DIR/outputs.trace |
+| `--pace` | hold each step to the host's clock: 1 is real time, 2 twice as fast; without it the run goes as fast as the program answers |
+| `--tests` | Python test files: each test_<name>(sil) function gets the run (SilRun) and checks it; running them runs their code |
+| `--junit` | write the checks (criteria, --max-error, --tests) as JUnit XML, also when the run fails |
+| `--summary-md` | write the checks as a Markdown table (for a CI job summary) |
+
+## `fil`
+
+firmware in the loop: build the scenario's firmware projects and test them on the wheel bench (needs a C compiler and Basilisk)
+
+| Argument | Help |
+|---|---|
+| `action {build,test,size,report}` |  |
 
 ## `spaceweather-resolve`
 
@@ -584,3 +603,16 @@ launch the PySide6 GUI shell
 | Argument | Help |
 |---|---|
 | `scenario` | a scenario file to open (what a file manager's Open with passes) |
+
+## `snapshot`
+
+run a scenario and write its 3D view at given times as PNG files, for reports (needs the GUI installed)
+
+| Argument | Help |
+|---|---|
+| `scenario` | the scenario file to run |
+| `--at` | the times of the stills, in seconds from the run's start |
+| `--out-dir` | the folder the PNG files go to |
+| `--camera` | a camera of the 3D view as its list names it, e.g. "Follow ..." (default: Whole orbit) |
+| `--size` | the picture's size in pixels (default 1280x720) |
+| `--allow-scripts` | run the scenario's script_block commands (only for files you trust) |

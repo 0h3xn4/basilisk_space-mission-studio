@@ -11,7 +11,8 @@ model and its mounted equipment, how, and from which sources.
 - **Basilisk is not changed.** The analyses read what the run computed,
   or compute from the model on their own. Basilisk computes drag, solar
   radiation pressure (SRP) and the rest as always. Drag and SRP have no
-  self-shadowing.
+  self-shadowing, unless the spacecraft has facet shadowing
+  ([Facet shadowing](../user-manual/3d-model.md#facet-shadowing)).
 
 ## Ray casting
 
