@@ -71,7 +71,8 @@ DISPERSION_UNITS = {"dry_mass_kg": "kg", "attitude_sigma_bn": "rad", "orbit_elem
                     "density_scale": "-", "burn_magnitude_error": "%", "burn_direction_error": "deg",
                     "thruster_force_error": "%", "thruster_misalignment": "deg",
                     "wheel_coulomb_friction": "N*m", "wheel_torque_bias": "N*m",
-                    "propellant_mass_kg": "kg", "center_of_mass_b_m": "m"}
+                    "propellant_mass_kg": "kg", "center_of_mass_b_m": "m",
+                    "attribute": "Basilisk's unit"}
 # What the report names as the owner of a dispersion of the atmosphere (its spacecraft is empty, MC-37).
 ATMOSPHERE_OWNER = "atmosphere"
 
@@ -300,7 +301,8 @@ def _dispersion_rows(dispersions: list[dict]) -> list[tuple]:
     for d in dispersions:
         bounds = d.get("bounds")
         spread = d.get("element_spread")
-        owner = d.get("spacecraft", "") or (ATMOSPHERE_OWNER if d.get("quantity") == "density_scale" else "")
+        owner = (d.get("spacecraft", "") or d.get("target", "")  # an attribute names its module (MCA-1)
+                 or (ATMOSPHERE_OWNER if d.get("quantity") == "density_scale" else ""))
         rows.append((owner, d.get("quantity", ""), d.get("kind", ""), d.get("unit", "-"),
                      "" if not bounds else f"{bounds[0]:g} to {bounds[1]:g}",
                      "" if d.get("mean") is None else f"{d['mean']:g}",

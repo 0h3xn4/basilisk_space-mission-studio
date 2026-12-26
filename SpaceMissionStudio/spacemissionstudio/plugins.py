@@ -35,12 +35,18 @@ The entry point names a function ``register(api)``. Through
   ``acme.<rule>`` and show with the other pre-run checks;
 * **models** (:meth:`PluginAPI.add_model`): another model of a choice that
   takes one (:data:`PLUGGABLE`), declared like the built-in ones (method,
-  inputs, outputs, assumptions, references, evidence).
+  inputs, outputs, assumptions, references, evidence);
+* **module overrides** (:meth:`PluginAPI.add_module_override`): a Python
+  function that takes the place of a module of the built simulation for
+  a scenario whose ``overrides`` name it (``"acme:guidance"``; schema 32,
+  transparency R6-08, decisions OV-10 to OV-15). It reads the module's
+  input messages and writes its output messages (``engine.overrides``).
 
-What a plugin cannot add is anything Basilisk must simulate (a sensor,
-an actuator, a flight-software mode, an atmosphere or shadow model):
-those are wired into the simulation and still need SpaceMissionStudio's
-code.
+What a plugin cannot add is a new kind of thing for Basilisk to simulate
+(a sensor, an actuator, a flight-software mode, an atmosphere or shadow
+model): those are wired into the simulation and still need
+SpaceMissionStudio's code. A module override replaces a module that the
+build makes; it adds none.
 
 Plugins are loaded once, at the first use of the parameters. Each run
 records the plugins loaded (name, distribution and version) and any model
@@ -86,6 +92,7 @@ class Plugin:
     parameters: list[str] = field(default_factory=list)
     rules: list[str] = field(default_factory=list)
     models: list[tuple[str, str]] = field(default_factory=list)  # (choice, model)
+    module_overrides: list[str] = field(default_factory=list)  # add_module_override's names
 
     def record(self, scenario=None) -> dict:
         """What a record keeps: the plugin, its parameters with the values
@@ -95,7 +102,8 @@ class Plugin:
         return {"name": self.name, "distribution": self.distribution, "version": self.version,
                 "parameters": {name: registry.value(name, scenario) for name in self.parameters},
                 "rules": list(self.rules),
-                "models": [f"{choice}: {name}" for choice, name in self.models]}
+                "models": [f"{choice}: {name}" for choice, name in self.models],
+                **({"module_overrides": list(self.module_overrides)} if self.module_overrides else {})}
 
 
 @dataclass(frozen=True)
@@ -112,7 +120,30 @@ _PLUGINS: dict[str, Plugin] = {}
 _PROBLEMS: list[str] = []
 _CHECKS: list[PluginCheck] = []
 _IMPLEMENTATIONS: dict[tuple[str, str], Callable] = {}
+_MODULE_OVERRIDES: dict[str, ModuleOverride] = {}  # "<plugin>:<name>" -> its declaration
 _loaded = False
+
+
+@dataclass(frozen=True)
+class ModuleOverride:
+    """A plugin's function that takes the place of a module (decision
+    OV-10). ``inputs``: the module's input messages it reads, by their
+    pipeline names (``"attNavInMsg"``); ``outputs``: the output messages
+    it writes. ``function(time_s, inputs, state)`` gets the time [s], a
+    dict of each input's payload fields (a dict of numbers and lists)
+    and a dict it may keep values in between steps; it returns a dict of
+    each output's fields (a field it leaves out is 0)."""
+
+    plugin: str
+    name: str
+    function: Callable
+    inputs: tuple[str, ...]
+    outputs: tuple[str, ...]
+    title: str = ""
+
+    @property
+    def key(self) -> str:
+        return f"{self.plugin}:{self.name}"
 
 
 class PluginAPI:
@@ -182,6 +213,32 @@ class PluginAPI:
         return name
 
 
+    def add_module_override(self, name: str, function: Callable, inputs, output, title: str = "") -> str:
+        """Declare the module override ``<plugin>:<name>`` (see
+        :class:`ModuleOverride`): ``inputs`` and ``output`` name the
+        replaced module's messages (``output`` one name or several).
+        Returns its key, as a scenario's override names it."""
+        name = _checked_name(name, "module override")
+        key = f"{self.name}:{name}"
+        if key in _MODULE_OVERRIDES:
+            raise PluginError(f"module override {key!r} is declared twice")
+        if not callable(function):
+            raise PluginError(f"module override {key!r}: give the function that replaces the module")
+        inputs = (inputs,) if isinstance(inputs, str) else tuple(inputs)
+        outputs = (output,) if isinstance(output, str) else tuple(output)
+        message = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\[\d+\])*(\.[A-Za-z_][A-Za-z0-9_]*(\[\d+\])*)*$")
+        for what, names in (("input", inputs), ("output", outputs)):
+            for item in names:
+                if not isinstance(item, str) or not message.match(item):
+                    raise PluginError(f"module override {key!r}: {item!r} is not a message name, as Run › "
+                                      f"Pipeline gives it ({what})")
+        if not outputs:
+            raise PluginError(f"module override {key!r} writes no output message")
+        _MODULE_OVERRIDES[key] = ModuleOverride(self.name, name, function, inputs, outputs, title)
+        self._plugin.module_overrides.append(name)
+        return key
+
+
 def _checked_name(name: str, what: str) -> str:
     if not isinstance(name, str) or not _NAME.match(name):
         raise PluginError(f"a {what}'s name is lower case letters, digits and underscores: {name!r}")
@@ -246,6 +303,8 @@ def _take_back(plugin: Plugin) -> None:
         models.unregister(choice, name)
         registry.replace_choices(choice, models.names(choice))
         _IMPLEMENTATIONS.pop((choice, name), None)
+    for name in plugin.module_overrides:
+        _MODULE_OVERRIDES.pop(f"{plugin.name}:{name}", None)
 
 
 def unload() -> None:
@@ -274,6 +333,28 @@ def records(scenario=None) -> list[dict]:
 def implementation(choice: str, model: str) -> Callable:
     """A plugin model's implementation. KeyError for a built-in model."""
     return _IMPLEMENTATIONS[(choice, model)]
+
+
+def available_module_overrides() -> list[ModuleOverride]:
+    """Every module override of the loaded plugins, by key (Run ›
+    Pipeline offers them, slice TR-R6-17)."""
+    load()
+    return [_MODULE_OVERRIDES[key] for key in sorted(_MODULE_OVERRIDES)]
+
+
+def module_override(key: str) -> ModuleOverride:
+    """The module override ``key`` ("<plugin>:<name>") of a loaded plugin.
+    Raises :class:`PluginError` saying what is missing."""
+    load()
+    if key in _MODULE_OVERRIDES:
+        return _MODULE_OVERRIDES[key]
+    plugin = key.split(":", 1)[0]
+    if plugin not in _PLUGINS:
+        why = next((problem for problem in _PROBLEMS if f"plugin {plugin!r}" in problem), "")
+        raise PluginError(f"the plugin {plugin!r} is not loaded" + (f" ({why})" if why else
+                          " -- install it (its entry point is in the group spacemissionstudio.models)"))
+    names = ", ".join(_PLUGINS[plugin].module_overrides) or "none"
+    raise PluginError(f"the plugin {plugin!r} has no module override {key.split(':', 1)[-1]!r}; it has: {names}")
 
 
 def check_findings(scenario) -> list:

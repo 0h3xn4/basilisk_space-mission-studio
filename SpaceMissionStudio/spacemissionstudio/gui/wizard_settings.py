@@ -40,7 +40,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from ..schema.scenario import ATMOSPHERE_DISPERSION_QUANTITIES, Scenario
+from ..schema.scenario import ATMOSPHERE_DISPERSION_QUANTITIES, ATTRIBUTE_DISPERSION_QUANTITIES, Scenario
 from . import units
 
 
@@ -422,11 +422,18 @@ def _page_and_label(path: Path, scenario: Scenario) -> tuple[str, str, str, str,
         if len(path) > 2 and path[1] == "dispersions":
             dispersion = scenario.monte_carlo.dispersions[path[2]]
             quantity = _DISPERSION_TITLES.get(dispersion.quantity, dispersion.quantity.replace("_", " "))
-            owner = "atmosphere" if dispersion.quantity in ATMOSPHERE_DISPERSION_QUANTITIES else dispersion.spacecraft
-            group = f"Dispersion: {owner} {quantity}"
+            group = f"Dispersion: {_dispersion_owner(dispersion)} {quantity}"
     else:
         page = "Environment & simulation"
     return page, group, label, units.suffix(suffix) if suffix.strip() else "", help_text
+
+
+def _dispersion_owner(dispersion) -> str:
+    """What a dispersion's group heading names: its spacecraft, the
+    atmosphere, or a module attribute by its target (decision MCA-1)."""
+    if dispersion.quantity in ATTRIBUTE_DISPERSION_QUANTITIES:
+        return dispersion.target
+    return "atmosphere" if dispersion.quantity in ATMOSPHERE_DISPERSION_QUANTITIES else dispersion.spacecraft
 
 
 # A dispersion's quantity as its group heading says it (UI audit B4: labels, not identifiers).

@@ -49,7 +49,7 @@ from __future__ import annotations
 import math
 import os
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -69,6 +69,7 @@ from PySide6.QtWidgets import (
 
 from ..schema.scenario import (
     ATMOSPHERE_DISPERSION_QUANTITIES,
+    ATTRIBUTE_DISPERSION_QUANTITIES,
     SPREAD_ONLY_DISPERSION_QUANTITIES,
     DISPERSION_KINDS_BY_QUANTITY,
     DISPERSION_QUANTITIES,
@@ -125,6 +126,7 @@ _UNITS = {
                          "draws its own, once per run",
     "propellant_mass_kg": "kg of propellant in the spacecraft's fuel tank at the start, from 0 to the tank's capacity",
     "center_of_mass_b_m": "m on each axis, added to the hub's configured centre of mass",
+    "attribute": "the module attribute's own value, in the unit Basilisk keeps it in; the draw replaces it",
 }
 # The unit the mean, standard deviation and bounds fields carry for each
 # quantity (orbit_elements has a field per element, with its own unit).
@@ -176,8 +178,29 @@ def dispersion_nominals(sc) -> dict:
 
 
 def dispersion_owner(item: DispersionConfig) -> str:
-    """What ``item`` disperses: its spacecraft, or the atmosphere (decision MC-37)."""
+    """What ``item`` disperses: its spacecraft, the atmosphere (decision
+    MC-37), or a module attribute named by its path (decision MCA-1)."""
+    if item.quantity in ATTRIBUTE_DISPERSION_QUANTITIES:
+        return item.target
     return ATMOSPHERE_OWNER if item.quantity in ATMOSPHERE_DISPERSION_QUANTITIES else item.spacecraft
+
+
+# The most paths the form lists before it says how many more (a spacecraft with many thrusters).
+MAX_PATHS_SHOWN = 6
+
+
+def writes_text(paths: list, reason: str = "") -> tuple[str, str]:
+    """(text, tooltip) of the paths a dispersion writes: ``paths`` holds
+    (path, what its accessor gives) pairs (TR-R6-20, decision MCP-2)."""
+    if reason:
+        return f"Not drawn: {reason}", ""
+    shown = [path for path, _what in paths[:MAX_PATHS_SHOWN]]
+    if len(paths) > MAX_PATHS_SHOWN:
+        shown.append(f"and {len(paths) - MAX_PATHS_SHOWN} more")
+    objects = dict.fromkeys(f"{path.split('(', 1)[0]}(): {what}" for path, what in paths if what)
+    tooltip = ("Each run's Basilisk Controller writes the draw to these paths; each run's runN.json names "
+               "them. " + "; ".join(objects)) if objects else ""
+    return "\n".join(shown), tooltip
 
 
 class _DispersionEditorDialog(QDialog):
@@ -197,7 +220,8 @@ class _DispersionEditorDialog(QDialog):
         self.spacecraft_combo = ComboBox()
         for name in spacecraft_names:
             self.spacecraft_combo.addItem(name, userData=name)
-        if item is not None and item.quantity not in ATMOSPHERE_DISPERSION_QUANTITIES:  # the atmosphere's has none
+        if item is not None and item.quantity not in (*ATMOSPHERE_DISPERSION_QUANTITIES,
+                                                      *ATTRIBUTE_DISPERSION_QUANTITIES):  # these have none
             index = self.spacecraft_combo.findData(item.spacecraft)
             if index >= 0:
                 self.spacecraft_combo.setCurrentIndex(index)
@@ -233,6 +257,13 @@ class _DispersionEditorDialog(QDialog):
         self.quantity_combo.currentTextChanged.connect(lambda _text: self._refresh_rows())
         self.quantity_combo.currentTextChanged.connect(self._on_quantity_picked)
         form.addRow("Quantity", self.quantity_combo)
+
+        # An attribute dispersion names a module attribute, "<module tag>.<attribute>" (decision MCA-1).
+        self.target_edit = QLineEdit(item.target if item is not None else "")
+        self.target_edit.setPlaceholderText("sat-1_mrpFeedback.K")
+        self.target_edit.setToolTip("The module attribute each run draws, as <module tag>.<attribute>. "
+                                    "Run › Pipeline names the modules and their attributes.")
+        form.addRow("Attribute", self.target_edit)
 
         self.kind_combo = ComboBox()
         self.kind_combo.setToolTip(
@@ -275,10 +306,16 @@ class _DispersionEditorDialog(QDialog):
                             "an along-track spread on the true anomaly only.")
             self.element_spins[key] = spin
             form.addRow(_ELEMENT_LABELS[key], spin)
+        # The Basilisk paths the dispersion writes, shown read-only (TR-R6-20); hidden until set.
+        self.writes_label = QLabel()
+        self.writes_label.setWordWrap(True)
+        set_role(self.writes_label, "mono")
+        self.writes_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)  # to copy a path
         self.angle_std_spin = _spin(0.0, 180.0, decimals=4, value=0.0)
         self.angle_std_spin.setToolTip("1-sigma of a small random rotation of the inertia tensor, which mixes "
                                        "in off-diagonal (product-of-inertia) terms. 0 disperses the diagonal only.")
         form.addRow("Off-diagonal angle 1-sigma [deg]", self.angle_std_spin)
+        form.addRow("Writes", self.writes_label)
         self._form = form
 
         layout.addLayout(form)
@@ -316,6 +353,7 @@ class _DispersionEditorDialog(QDialog):
         # would otherwise leave the row visibility out of sync with the
         # real selection.
         self._on_kind_changed(self.kind_combo.currentText())
+        self.show_writes(None)
         self._loading = False
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
@@ -329,6 +367,14 @@ class _DispersionEditorDialog(QDialog):
         # this project's own offscreen test rendering doesn't reproduce.
         finish_form(self)  # units in the fields, optional groups collapse (M4a)
         self.resize(self.sizeHint())
+
+    def show_writes(self, writes: tuple | None) -> None:
+        """Show the paths the saved dispersion writes: ``(paths, reason)`` as
+        :func:`writes_text` takes them, or None to hide the row."""
+        self._set_row_visible(self.writes_label, writes is not None)
+        text, tooltip = writes_text(*writes) if writes is not None else ("", "")
+        self.writes_label.setText(text)
+        self.writes_label.setToolTip(tooltip)
 
     def start_at(self, nominal: float) -> None:
         """A new dispersion starts at ``nominal``, the spacecraft's own value,
@@ -380,7 +426,10 @@ class _DispersionEditorDialog(QDialog):
         quantity, kind = self.quantity_combo.currentText(), self.kind_combo.currentText()
         orbit = quantity == "orbit_elements"
         # The atmosphere's quantity has no spacecraft: one scale for every spacecraft with drag (MC-37).
-        self._set_row_visible(self.spacecraft_combo, quantity not in ATMOSPHERE_DISPERSION_QUANTITIES)
+        attribute = quantity in ATTRIBUTE_DISPERSION_QUANTITIES
+        self._set_row_visible(self.spacecraft_combo,
+                              quantity not in ATMOSPHERE_DISPERSION_QUANTITIES and not attribute)
+        self._set_row_visible(self.target_edit, attribute)
         self._set_row_visible(self._bounds_row, kind in ("uniform", "uniform_euler_mrp") and not orbit)
         self._set_row_visible(self.mean_spin, kind == "normal" and quantity not in SPREAD_ONLY_DISPERSION_QUANTITIES)
         self._set_row_visible(self.std_spin, kind == "normal" and not orbit)
@@ -419,14 +468,14 @@ class _DispersionEditorDialog(QDialog):
         return read if shown is not None and spin.value() == shown else math.radians(spin.value())
 
     def to_dataclass(self) -> DispersionConfig:
-        if not self.spacecraft_combo.count():
-            raise ValueError("this scenario has no spacecraft to disperse yet – add one first")
         kind = self.kind_combo.currentText()
         quantity = self.quantity_combo.currentText()
         orbit = quantity == "orbit_elements"
-        atmosphere = quantity in ATMOSPHERE_DISPERSION_QUANTITIES
+        no_spacecraft = quantity in (*ATMOSPHERE_DISPERSION_QUANTITIES, *ATTRIBUTE_DISPERSION_QUANTITIES)
+        if not no_spacecraft and not self.spacecraft_combo.count():
+            raise ValueError("this scenario has no spacecraft to disperse yet – add one first")
         config = DispersionConfig(
-            spacecraft="" if atmosphere else self.spacecraft_combo.currentData(),
+            spacecraft="" if no_spacecraft else self.spacecraft_combo.currentData(),
             quantity=quantity,
             kind=kind,
             bounds=[self._bound(self.bounds_lo_spin, quantity), self._bound(self.bounds_hi_spin, quantity)]
@@ -436,6 +485,7 @@ class _DispersionEditorDialog(QDialog):
             element_spread={key: spin.value() for key, spin in self.element_spins.items() if spin.value() > 0}
             if orbit else None,
             angle_std_deg=self.angle_std_spin.value() if quantity == "inertia_kg_m2" else None,
+            target=self.target_edit.text().strip() if quantity in ATTRIBUTE_DISPERSION_QUANTITIES else "",
         )
         config.validate()
         return config
@@ -455,6 +505,8 @@ class DispersionListWidget(QWidget):
         self._items: list = []
         self._spacecraft_names: list = []
         self._nominals: dict = {}  # {spacecraft: {quantity: its own value}}
+        # dispersion -> (paths, reason) of what it writes (set_paths_source, TR-R6-20); None shows none.
+        self._paths_of = None
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -490,6 +542,18 @@ class DispersionListWidget(QWidget):
         self._spacecraft_names = list(names)
         if self.inline.form is not None:
             self.inline.show_row(self.inline.row)  # its spacecraft choice lists the new names
+
+    def set_paths_source(self, paths_of) -> None:
+        """``paths_of(dispersion)`` gives ``(paths, reason)``: the (path, what
+        its accessor gives) pairs the dispersion writes, or the reason the
+        batch cannot draw it. The form shows them (TR-R6-20)."""
+        self._paths_of = paths_of
+        self._show_writes()
+
+    def _show_writes(self) -> None:
+        form, row = self.inline.form, self.inline.row
+        if form is not None and self._paths_of is not None and 0 <= row < len(self._items):
+            form.show_writes(self._paths_of(self._items[row]))
 
     def _refresh_list(self) -> None:
         # Quiet while the rows are rebuilt (as the device list's).
@@ -533,9 +597,11 @@ class DispersionListWidget(QWidget):
                                        nominals=self._nominals)
         tag_fields(form, {"spacecraft_combo": "spacecraft", "quantity_combo": "quantity", "kind_combo": "kind",
                           "bounds_lo_spin": "bounds[0]", "bounds_hi_spin": "bounds[1]", "mean_spin": "mean",
-                          "std_spin": "std_deviation", "angle_std_spin": "angle_std_deg"})
+                          "std_spin": "std_deviation", "angle_std_spin": "angle_std_deg", "target_edit": "target"})
         for key, spin in form.element_spins.items():
             tag(spin, f"element_spread.{key}")
+        if self._paths_of is not None:
+            form.show_writes(self._paths_of(self._items[row]))
         return form
 
     def _on_applied(self, row: int, item) -> None:
@@ -544,6 +610,7 @@ class DispersionListWidget(QWidget):
         self._items[row] = item
         self.list_widget.item(row).setText(self._text(item))
         self.changed.emit()
+        self._show_writes()
 
     def _focus_form(self) -> None:
         if self.inline.form is not None:
@@ -1219,6 +1286,10 @@ class MonteCarloGroupWidget(QGroupBox):
         """For the Custom outcomes form's Series list
         (:meth:`OutcomeListWidget.set_series_names_provider`)."""
         self.outcome_list.set_series_names_provider(provider)
+
+    def set_paths_source(self, paths_of) -> None:
+        """What each dispersion writes (:meth:`DispersionListWidget.set_paths_source`)."""
+        self.dispersion_list.set_paths_source(paths_of)
 
     def set_spacecraft_names(self, names: list, nominals: dict | None = None) -> None:
         self.dispersion_list.set_spacecraft_names(names, nominals)

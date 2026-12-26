@@ -51,6 +51,15 @@ again, and how well they agree) and one value sheet per message that fed
 the series' module, field by field. **Copy JSON** and **Export...** then
 hold it too, under ``deep_trace``.
 
+A series whose module, message or values an override of the run shown
+replaces says so in an "Overridden by" row of its lineage (slice
+TR-R6-18). Under the lineage of a series that a module of the run shown makes,
+**Values the scenario does not give** lists the module's values from the
+run's build journal that an engine default, Basilisk or an override gave,
+each with **Override...** where a value override can replace it
+(``override_requested(dict)``: the journal entry; slice TR-R6-16,
+decision OV-21). The window opens the same dialog as Run › Pipeline's.
+
 An input that is another number of the same explanation (source
 ``trace: ...``) has **Open** to that number's trace; **Back** returns. An
 input whose source names a scenario field, a parameter, a constant, a
@@ -77,6 +86,7 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, Q
 from ..engine import equations
 from ..engine.reference_data import data_file_kind
 from ..engine.trace import Quantity, Ref, Trace
+from . import override_dialog
 from .feedback import report
 from .theme import SPACE, set_role
 from .value_sheet import NoteList, ValueSheet
@@ -137,6 +147,58 @@ def lineage_rows(lineage) -> list[tuple[str, str, str]]:
             ("Function", lineage.function, ""), ("Configured by", refs, ""), ("Model page", lineage.docs, ""),
             ("Note", lineage.note, "")]
     return [row for row in rows if row[1]]
+
+
+DEFAULT_SOURCE_TEXT = {"engine_default": "Engine default", "basilisk_default": "Basilisk default",
+                       "override": "Override"}
+
+
+def default_entries(lineage, record) -> list[dict]:
+    """The build journal entries of the module that made the series
+    (``lineage.model_tag``) in the ``pipeline.json`` record ``record`` (a
+    run's ``ResultSet.pipeline``) whose value the scenario does not give:
+    an engine default, a Basilisk default or an override; the last entry of
+    each attribute. Empty without a lineage, a tag or a journal."""
+    tag = getattr(lineage, "model_tag", "") if lineage is not None else ""
+    journal = (record or {}).get("journal") if isinstance(record, dict) else None
+    if not tag or not journal:
+        return []
+    last: dict[str, dict] = {}
+    for entry in journal:
+        if entry.get("module") == tag:
+            last[entry["attribute"]] = entry
+    return [entry for entry in last.values() if entry["source"] in override_dialog.OVERRIDABLE]
+
+
+def overridden_rows(lineage, record) -> list[tuple[str, str, str]]:
+    """The lineage's "Overridden by" rows (slice TR-R6-18, decision
+    OV-26): each override of the run shown (its ``pipeline.json``
+    record) of the module that made the series, of the message it is
+    recorded from, or of one of the module's values."""
+    tag = getattr(lineage, "model_tag", "") if lineage is not None else ""
+    if not tag or not isinstance(record, dict) or not record.get("overrides"):
+        return []
+    from ..engine import pipeline_export
+
+    rows = []
+    for mark in pipeline_export.overrides_of(record, tag):
+        kind = {"value": "value", "message": "file", "module": "plugin"}.get(mark["kind"], mark["kind"])
+        message_of_another = mark["kind"] == "message" and mark["target"] != f"{tag}.{lineage.message}"
+        if not message_of_another:
+            rows.append(("Overridden by", f"{mark['target']}: {kind} {mark['by']} ({mark['reason']})", ""))
+    return rows
+
+
+def default_rows(entries: list[dict]) -> list[tuple[str, str, str]]:
+    """The value-sheet rows (attribute, value, unit) of :func:`default_entries`."""
+    return [(entry["attribute"], value_text(entry["value"]) if entry["value"] is not None else "-",
+             entry.get("unit") or "") for entry in entries]
+
+
+def default_sources(entries: list[dict]) -> list[str]:
+    """The line under each row of :func:`default_entries`: where its value came from."""
+    return [": ".join(part for part in (DEFAULT_SOURCE_TEXT.get(entry["source"], entry["source"]),
+                                        entry.get("detail") or "") if part) for entry in entries]
 
 
 def header_rows(trace: Trace) -> list[tuple[str, str, str]]:
@@ -254,10 +316,13 @@ class CalculationPanel(QWidget):
     on an input whose source names a field, a parameter, a constant or a
     series, or on a data file.
     ``model_page_requested(str)``: **Open model page**, with the catalogue
-    entry's ``docs`` ("docs/models/<page>.md#<anchor>")."""
+    entry's ``docs`` ("docs/models/<page>.md#<anchor>").
+    ``override_requested(dict)``: **Override...** on a value the scenario
+    does not give, with its journal entry (slice TR-R6-16)."""
 
     source_requested = Signal(object)
     model_page_requested = Signal(str)
+    override_requested = Signal(dict)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -323,6 +388,9 @@ class CalculationPanel(QWidget):
         column.addWidget(self.data_files_sheet)
         self.lineage_sheet = ValueSheet("How the series was made", wrap=True)
         column.addWidget(self.lineage_sheet)
+        self.defaults_sheet = ValueSheet("Values the scenario does not give", wrap=True)
+        column.addWidget(self.defaults_sheet)
+        self.override_buttons: dict[str, QPushButton] = {}
         column.addWidget(self._make_deep_trace())
         self.notes_list = NoteList("note")
         column.addWidget(self.notes_list)
@@ -662,9 +730,18 @@ class CalculationPanel(QWidget):
         self.data_files_sheet.set_rows([(key, data_file_kind(key), "") for key in trace.data_files],
                                        actions=[self._go_to(Ref("data_file", key)) for key in trace.data_files])
         self.data_files_sheet.setVisible(bool(trace.data_files))
-        rows = lineage_rows(self._explanation.lineage if self._explanation is not None else None)
+        lineage = self._explanation.lineage if self._explanation is not None else None
+        rows = lineage_rows(lineage)
+        if rows and self._run is not None:
+            rows += overridden_rows(lineage, getattr(self._run[1], "pipeline", None))
         self.lineage_sheet.set_rows(rows)
         self.lineage_sheet.setVisible(bool(rows))
+        entries = default_entries(self._explanation.lineage if self._explanation is not None else None,
+                                  getattr(self._run[1], "pipeline", None) if self._run is not None else None)
+        self.override_buttons = {}
+        self.defaults_sheet.set_rows(default_rows(entries), sources=default_sources(entries),
+                                     actions=[self._override_button(entry) for entry in entries])
+        self.defaults_sheet.setVisible(bool(entries))
         if self._deep_for != trace.id:
             if self._deep_worker is not None:
                 self.cancel_deep_trace()
@@ -694,6 +771,19 @@ class CalculationPanel(QWidget):
         if link is not None and link.kind in NAVIGABLE:
             return self._go_to(link)
         return None
+
+    def _override_button(self, entry: dict) -> QPushButton | None:
+        """**Override...** at the end of a value's row, where a value
+        override can replace it (:func:`override_dialog.offer`)."""
+        if override_dialog.offer(entry):
+            return None
+        target = f"{entry['module']}.{entry['attribute']}"
+        button = set_role(QPushButton("Override..."), variant="ghost")
+        button.setToolTip(f"Replace the value of {target} in the scenario, with a reason")
+        button.setAccessibleName(f"Override {target}")
+        button.clicked.connect(lambda _checked=False, entry=dict(entry): self.override_requested.emit(entry))
+        self.override_buttons[entry["attribute"]] = button
+        return button
 
     def _go_to(self, ref: Ref) -> QPushButton:
         """**Go to** what ``ref`` names: the panel sends it, the window opens it."""
