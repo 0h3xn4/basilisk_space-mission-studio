@@ -38,7 +38,8 @@ the orbit work in one place, built from the workspace kit
   pages that were Run › End of Life and Budgets › Propellant, moved here
   as they are.
 * **Radiation belts** (idea I42-15): the trapped protons and electrons
-  along the last run's orbits (:mod:`gui.radiation_belts_page`).
+  along the last run's orbits, and their dose behind a shield
+  (:mod:`gui.radiation_belts_page`).
 * **Results** (O-4): the run's Orbit and Propellant plots (the Results
   Plots view, moved in) and its eclipses, burns and thruster firings, with
   links to Relative Motion and the 3D View.
@@ -442,7 +443,7 @@ class OrbitWorkspace(Workspace):
         self.lifetime_item = self.add_page(LIFETIME_PAGE, lifetime_page) if lifetime_page is not None else None
         self.propellant_item = (self.add_page(PROPELLANT_PAGE, propellant_page) if propellant_page is not None
                                 else None)
-        self.belts_item = self.add_page(BELTS_PAGE, self.belts_page)
+        self.belts_item = self.add_tabs_page(BELTS_PAGE, self.belts_page, self.belts_page.tabs)
         self.results_item = self.add_tabs_page(RESULTS_PAGE, self.results_page, self.results_page.tabs,
                                                keys=self.results_page.keys())
         for page in (self.orbit_page, self.control_page):

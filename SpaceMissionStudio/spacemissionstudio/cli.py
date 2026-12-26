@@ -85,7 +85,7 @@ from .schema.scenario import PHASING_CONTROL_LAWS, ROE_CONTROL_LAWS
 # The command groups (audit CQ-08); the parser below names their commands,
 # and tests and scripts reach them here.
 from .commands.analyses import (cmd_budget, cmd_control_margins, cmd_lifetime, cmd_link_budget, cmd_radiation_belts,
-                                cmd_reentry)
+                                cmd_radiation_dose, cmd_reentry)
 from .commands.design import cmd_budgets, cmd_check_design, cmd_model, cmd_model_analyses, cmd_thermal, cmd_wheel_jitter
 from .commands.generators import cmd_generate_constellation, cmd_generate_phasing_formation, cmd_generate_roe_formation
 from .commands.monte_carlo import _monte_carlo_processes_arg, _monte_carlo_runs_arg, cmd_monte_carlo
@@ -1583,7 +1583,8 @@ def _add_plan_command(subparsers) -> None:
 
 
 def _add_analysis_commands(subparsers) -> None:
-    """``reentry``, ``budget``, ``link-budget``, ``control-margins``, ``radiation-belts``."""
+    """``reentry``, ``budget``, ``link-budget``, ``control-margins``, ``radiation-belts``,
+    ``radiation-dose``."""
     p_reentry = subparsers.add_parser("reentry", help="a preliminary re-entry casualty estimate from the 3D model "
                                       "(DAS-like, simplified)")
     p_reentry.add_argument("scenario", type=Path)
@@ -1651,19 +1652,43 @@ def _add_analysis_commands(subparsers) -> None:
 
     p_belts = subparsers.add_parser("radiation-belts", help="the trapped protons and electrons (NASA AP8 and AE8) "
                                     "along a spacecraft's orbit: mean and peak flux and fluence per energy")
-    p_belts.add_argument("scenario", type=Path)
-    p_belts.add_argument("--spacecraft", help="spacecraft name (default: the first)")
-    p_belts.add_argument("--run", type=int, metavar="N", default=None,
-                         help="use saved run N of this scenario ('runs' lists them; default: run the scenario now)")
-    p_belts.add_argument("--store", type=Path, default=None, help="the run store's folder (default: the app's)")
-    p_belts.add_argument("--solar", choices=("worst", "minimum", "maximum"), default="worst",
-                         help="solar activity: worst takes AP8 MIN and AE8 MAX, the maps with more flux (default)")
-    p_belts.add_argument("--field", choices=("map", "date"), default="map",
-                         help="the magnetic field the maps are read in: their own, of 1960 or 1970 (default), or the "
-                              "run date's (too much flux in low orbits)")
+    _add_belts_options(p_belts)
     p_belts.add_argument("--out", type=Path, metavar="FILE.json", default=None,
                          help="also write the record: choices, maps, spectra, notes, provenance")
     p_belts.set_defaults(func=cmd_radiation_belts)
+
+    p_dose = subparsers.add_parser("radiation-dose", help="the dose of the trapped protons and electrons behind an "
+                                   "aluminium shield, per thickness (NIST SHIELDOSE-2 tables)")
+    _add_belts_options(p_dose)
+    p_dose.add_argument("--material", default="silicon", metavar="NAME",
+                        choices=("silicon", "silicon-dioxide", "gallium-arsenide", "aluminium", "graphite",
+                                 "lithium-fluoride", "calcium-fluoride", "water", "tissue", "bone", "air"),
+                        help="what the dose is in: silicon (default), silicon-dioxide, gallium-arsenide, aluminium, "
+                             "graphite, lithium-fluoride, calcium-fluoride, water, tissue, bone or air")
+    p_dose.add_argument("--shape", choices=("sphere", "slab", "medium"), default="sphere",
+                        help="the shield: the centre of a solid sphere, from all sides (default), behind a slab, or "
+                             "inside a thick slab, both from one side")
+    p_dose.add_argument("--shield", type=_finite_float_arg, nargs="+", metavar="MM", default=None,
+                        help="thicknesses of aluminium [mm], 0.05 to 100 (default: 18 of them)")
+    p_dose.add_argument("--years", type=_finite_float_arg, default=1.0,
+                        help="length of the mission [yr], at the run's mean flux (default: 1)")
+    p_dose.add_argument("--out", type=Path, metavar="FILE.json", default=None,
+                        help="also write the record: choices, dose per thickness, notes, provenance")
+    p_dose.set_defaults(func=cmd_radiation_dose)
+
+
+def _add_belts_options(parser: argparse.ArgumentParser) -> None:
+    """What ``radiation-belts`` and ``radiation-dose`` share: the scenario, the run and how the belt maps are read."""
+    parser.add_argument("scenario", type=Path)
+    parser.add_argument("--spacecraft", help="spacecraft name (default: the first)")
+    parser.add_argument("--run", type=int, metavar="N", default=None,
+                        help="use saved run N of this scenario ('runs' lists them; default: run the scenario now)")
+    parser.add_argument("--store", type=Path, default=None, help="the run store's folder (default: the app's)")
+    parser.add_argument("--solar", choices=("worst", "minimum", "maximum"), default="worst",
+                        help="solar activity: worst takes AP8 MIN and AE8 MAX, the maps with more flux (default)")
+    parser.add_argument("--field", choices=("map", "date"), default="map",
+                        help="the magnetic field the maps are read in: their own, of 1960 or 1970 (default), or the "
+                             "run date's (too much flux in low orbits)")
 
 
 def _add_data_commands(subparsers) -> None:
