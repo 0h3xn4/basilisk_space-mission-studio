@@ -25825,3 +25825,51 @@ The records: SRelD issue 86 ("How 2.31.0 was tagged and published", the
 change record), `compliance/human_actions.md` H05, the SDP,
 `releasing.md` (also a new check in section 6) and the front-page
 `README.md` (2.31.0).
+
+## Release 2.32.0 prepared (2026-12-26)
+
+A minor release: it adds features. The scenario file goes from schema
+version 16 to 28, and the thermal section goes up to version 11.
+**Results of existing rkf45 runs change slightly** (decision RKT-1).
+
+Contents since 2.31.0 (`git log b071b6c..develop`), the pull requests
+#539, #540, #543 to #546, #548, #549, #551, #552, #554, #555, #557, #558 and #560 to #567, with the work of #559 in #551:
+- firmware in the loop, phase 1, with the device interfaces and the SIL
+  test tools (#540);
+- the script export with the Basilisk calls and Copy as script (#539),
+  the debug run (#543, #557), and the dynamics model page with task
+  rates (#551);
+- the ideas from the review of NASA's 42: sensors, attitude modes, slosh,
+  Jacchia-Roberts, facet shadowing and views (#545), and the trapped
+  radiation belts (#555);
+- the follow-ups of libration orbits, links, array drives, proximity,
+  wheel jitter, pointing over a batch and template detail (#559);
+- the thermal roadmap (#549, #562, #566);
+- joints, glTF for STK and optical properties per face (#548, #563);
+- the subject workspaces, with the Budgets area folded in (#546);
+- the audit remnants (#544, #561);
+- rkf45 with its own tolerance (#554);
+- fixes, tests and CI (#552, #558, #560, #564, #565, #567);
+- the record of the 2.31.0 publication (#556).
+
+These have no entries of their own here. Their story is in
+`docs/DECISIONS.md`, in `docs/changes.md` (every changed result) and in
+the descriptions of the pull requests.
+
+Prepared by `docs/developer/releasing.md` sections 1 to 4. The version
+is 2.32.0 in `pyproject.toml`, `__init__.py` and the Inno Setup script.
+`packaging/records.py release 2.32.0` moved the waiting entries under
+2.32.0, appended the decisions and test changes, and regenerated the
+SUITP, SVS and SDD listings. The section has an introduction, Who should
+update and Known limits. SRelD issue 87 records the release. The SDP,
+SRS, ICD (a change record row), CSD, SUM, `releasing.md` and
+`SpaceMissionStudio/README.md` name 2.32.0. The PDF editions are rebuilt.
+
+Three texts were out of date and are corrected: the User Manual named
+2.30 as the newest version that cannot open the new thermal sections (it
+is 2.31.0), the ICD said the same of schema version 28, and
+`docs/reference/limitations.md` still said that the app does not build
+or run your firmware.
+
+The space weather is not refreshed: no package carries it since #440,
+and the app fetches it on its first start.

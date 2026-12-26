@@ -4843,3 +4843,950 @@ thread was waiting for the interpreter during the run.
 ## The ICD contents are read wherever they start (2026-12-25)
 
 - `tests/test_pdf_docs.py`: the helper `_contents` reads the contents from the page where they start. It stopped at page 7. The change record of the ICD grew by the 2.31.0 row, so its contents are now on pages 7 and 8. The checks of `test_the_contents_page_numbers_are_the_pages_of_the_headings` are the same.
+
+## Schema 19 attitude modes and control moment gyros (ATM-1, 2026-12-20)
+
+- `tests/data/scenario_hashes.json`: recorded again, since every template
+  changes on its `schema_version` line only (17 to 18). The golden files
+  do not change.
+- New `tests/test_attitude_modes.py`. None checks less than before.
+- `tests/gui/test_labels.py::test_the_guidance_modes_are_named_and_the_code_is_kept`:
+  the FSW mode field lists the two new modes last.
+- `tests/gui/test_sensor_actuator_editor.py::test_every_catalog_entry_applies_and_validates`:
+  a catalogue CMG is validated as a pair with an FSW mode, as CMGs come at
+  least in pairs (ATM-6).
+
+## Attitude workspace, wave 3 (workspaces review A-2 to A-4, 2026-12-20)
+
+The Attitude list has the new pages and Edit attitude control stays in
+the area (decision AW-10). None checks less than before.
+
+- `test_attitude_workspace.py::test_the_attitude_area_is_on_the_rail_with_its_pages_and_budgets_has_no_pointing_tab`:
+  the eight pages; Budgets has Power only (Propellant moved to Orbit,
+  ORB-6).
+- `test_attitude_workspace.py::test_open_pointing_budget_and_edit_attitude_control_go_where_they_say`:
+  Edit attitude control shows Attitude › Attitude for the spacecraft
+  picked.
+
+## GUI tests reach handlers through their controls (audit 2026-12 CQ-10, 2026-12-20)
+
+All 158 direct calls of `._on_...()` handlers in `tests/gui/` were changed to reach the handler
+through its control; no assertion was weakened. `HANDLER_CALLS` in `tests/test_gui_tests_use_controls.py`
+is now 0.
+
+- Run, failure, cancel and progress callbacks (`test_main_window`, `test_run_state`,
+  `test_run_identity`, `test_results_overview`, `test_run_record`, `test_stale_results_and_window_size`,
+  `test_workspace`, `test_budgets_pointing`, `test_run_messages`, `test_app_shell`, `test_pipeline_view`):
+  the test presses Run (`run_driver.start_run`, no thread) and emits the worker's signal. Tests that set
+  the busy state, `_last_run_scenario` or `_last_run_epoch_utc` by hand now let Run set them (the
+  epoch through the epoch field); a test whose editor could not run adds a valid spacecraft first.
+  Monte Carlo callbacks: `run_driver.start_batch`. The chip test turns the live plot off, as the busy
+  state it used had no fraction. `test_results_are_drawn_once_at_the_end_of_a_run` counts redraws after
+  Run starts (Run clears the views). `test_re_run_on_the_banner_starts_a_run` counts the run the button
+  starts instead of replacing `on_run`.
+- The window fixtures of `test_thermal_workspace` and `test_thermal_solve_current_model` count Run.
+  Each run gets a worker whose thread never starts (`run_driver.unstarted_runs`).
+- Dialog OK (`_on_accept`, `_on_ok`): `controls.press_ok`.
+- Buttons and actions: Reset to template, Apply catalogue entry, the generators, Edit, New from
+  template, Move up/down, Duplicate, Clear report, Remove stage, Compute SSO inclination/RAAN (the
+  inclination button is now kept as `OrbitICWidget.sso_inclination_button`), Browse, Open template,
+  Find compilers, Generate (thermal turned on first), Open 3D model editor, Apply model, Export CSV
+  and Save PNG/SVG (`trigger()` on the actions; a no-op test asserts the action is off first). The
+  events export test adds a shadow entry, as Export is off without an event.
+- Signals: Problems `activated`, the header and runs menus' `customContextMenuRequested`, the table's
+  `clicked`, the Gantt's `activity_selected`, the catalogue's `toggled`, the run store's `loaded`, the
+  Open Recent menu's `triggered`, the spacecraft list's `import_recorded`, the web view's
+  `titleChanged`, the autosave timer's `timeout`, the data panel reader's `failed` (the panel starts
+  its own reader, not run) and the FSW export worker's `finished_ok` (Export pressed, worker not run).
+- `test_a_mission_sequence_reports_its_steps` runs the worker with a stand-in Mission Sequence engine
+  that calls the step callback.
+
+Not GUI tests (audit CQ-04): `tests/test_import_layers.py` has no known cycle left and checks the
+local-import detection on a file of its own; `tests/test_solar_degradation.py` passes
+`service_class` to `long_run.run_segmented`.
+
+## Monte Carlo run files: owner check (AR-7, 2026-12-20)
+
+- `tests/test_monte_carlo.py`: new `test_a_run_file_another_account_could_have_written_is_never_unpickled` (POSIX only), three cases: a run file owned by another account (the test changes `os.getuid` in `engine.monte_carlo`), one writable by every account, and a link. Each holds a pickle that would leave a marker file; the marker must not appear and the case must count as failed. It fails on the old code (the payload ran in all three).
+
+## Orbit elements on the central body's equator (EF-1 to EF-5, 2026-12-20)
+
+- New `tests/test_body_frames.py` (10 tests): the schema's body list
+  matches the pole table; frame E is orthonormal with z on the pole and
+  x on the node; the pole read through SPICE is pck00010's at J2000 for
+  Mars, Eros and the Moon, and the Moon's moves over ten years; the
+  field is validated and written only when set; a polar Mars orbit on
+  Mars' equator has its normal square to Mars' pole; converting between
+  planes keeps the state; a run reports its elements in E and the
+  provenance says so; a Monte Carlo spread is drawn around the E
+  elements. They fail on the old code (no `element_frame`).
+- `tests/gui/test_orbit_ic_widget.py`: the frame-note test becomes
+  `test_the_frame_note_says_what_the_elements_are_measured_from_around_another_body`
+  (the note now names Element plane); new
+  `test_switching_the_element_plane_converts_the_elements_and_keeps_the_orbit`.
+- `tests/data/scenario_hashes.json` recorded again: the templates move
+  to `schema_version` 28, nothing else in them changes.
+- `tests/gui/test_field_editability.py`: `orbit.element_frame` joins
+  `NOT_IN_A_FORM`, with the test that drives Element plane. A switch
+  converts the other elements, so the strict one-field probe cannot
+  claim it. `docs/reference/feature-access.md` gives the same reason
+  and the field counts of today.
+- `tests/test_osculating_elements.py`: the bare service of
+  `test_live_extraction_computes_each_sample_once_and_matches_a_full_pass`
+  gets a scenario with no spacecraft record. The element series now ask
+  the scenario for the spacecraft's element plane; with none, they stay
+  EME2000, as before.
+
+## The Budgets area folded in (workspaces review X-1, 2026-12-20)
+
+The Budgets area, its own window and Results › Model Analyses are gone,
+so the tests that checked them check where their pages are now.
+
+- `test_budgets_area.py`: the area tests are replaced by
+  `test_the_budgets_area_is_folded_into_the_workspaces`,
+  `test_the_go_menu_palette_and_breadcrumbs_name_each_budget` and
+  `test_the_budgets_commands_are_off_with_no_scenario_open`. The
+  propellant test is replaced by
+  `test_each_budget_page_follows_its_areas_spacecraft`. The power page
+  tests use `power_workspace.budget_page`; the problem test waits for
+  the page to fill; `Ctrl+5` goes to the model area; the window fit test
+  is renamed `test_the_window_fits_1280_by_720_with_the_equipment_list`.
+- `test_breakout.py`: the views are the 3D View and Thermal; the
+  geometry and button tests use Thermal (a larger rectangle, over its
+  least size). `test_budgets_in_its_own_window_counts_as_shown` and
+  `test_the_budgets_area_shows_in_place_in_under_50_ms` are removed with
+  the area; `test_showing_an_area_asks_no_hidden_area_its_height` keeps
+  the K-40 check.
+- `test_home_palette_run.py::test_the_power_items_fit_beside_the_inspector`
+  runs with and without the Inspector; with it, the table of the items
+  may scroll sideways (decision X1-6).
+- `test_power_workspace.py`: the share test is replaced by
+  `test_power_budget_is_the_areas_own_page_with_the_windows_copy`.
+- `test_trace_affordance.py::test_the_budget_pages_send_their_explanations`
+  and `test_analysis_traces.py` use the Power area and the subject
+  areas' model analyses views.
+- `test_workspace_kit.py`, `test_attitude_workspace.py`,
+  `test_model_workspace.py`, `test_comms_workspace.py`,
+  `test_orbit_workspace.py`, `test_model_workspace_overview.py`,
+  `test_settings_page.py`, `test_keyboard_walk.py`, `test_start_up.py`,
+  `test_primary_action.py`, `test_feature_access_gui.py`,
+  `test_workspace.py::test_the_areas_and_what_they_hold`,
+  `test_shell.py::test_the_rail_follows_the_area_shown_and_keys_switch_areas`: the rail
+  without Budgets, `Ctrl+5` to the model area, `go.model` for
+  `go.budgets`.
+
+## Comms workspace, wave 3 (workspaces review C-2, C-3, 2026-12-20)
+
+Edit radio and data stays in the area (decision CW-4) and the link
+budget's hint names the new page. None checks less than before.
+
+- `test_comms_workspace.py::test_the_comms_area_is_on_the_rail_with_its_four_pages`
+  is now `test_the_comms_area_is_on_the_rail_with_its_pages` (six pages,
+  from `PAGES`).
+- `test_comms_workspace.py::test_edit_radio_and_data_opens_the_rf_link_of_the_spacecraft`
+  is now `test_edit_radio_and_data_opens_the_radio_page_of_the_spacecraft`:
+  the page and its borrowed Communications section, where it checked the
+  Scenario form's frequency field.
+- `test_comms_workspace.py::test_the_link_budget_is_a_page_of_comms_that_the_tools_command_opens`:
+  the hint names Comms › Results › Link margins, where it named Results ›
+  Plots.
+
+## The dynamics model on the Environment page (DM-1 to DM-5, 2026-12-20)
+
+New tests only; no existing test changed. `tests/gui/test_dynamics_model.py`
+(tolerances shown and written, the force model and its Go to, Explain's
+force table), two in `tests/test_scenario_explainer.py` (force terms,
+the never-modelled list) and one in `tests/test_config.py` (every
+default line reads back once uncommented; small floats written with
+their point).
+
+## Firmware in the loop: the wheel bench (FB15-1 to FB15-6, 2026-12-20)
+
+No test checks less than before.
+
+- New: `test_fil_bench.py`, with a C firmware built in the test. It
+  checks a torque command against `u t / Js` from Basilisk's wheel, the
+  encoder and the count, and a speed loop. It checks the bus, the
+  frozen command count and the current sensor's seed. A crash and a
+  hang are errors, and a good run follows them. It also checks a
+  deadline and a program for another device.
+
+## Firmware in the loop: cases, metrics and the standard wheel cases (FM-1 to FM-8, FL-1 to FL-6, 2026-12-20)
+
+No test checks less than before.
+
+- `tests/test_writing_style.py`: the new model page is in group 4.
+- New: `test_fil_metrics.py` checks each metric on series with known
+  answers, the catalogue entries, the profile and the verdicts.
+- New: `test_fil_rw_cases.py`. The reference firmware passes RW-01 to
+  RW-11, and the broken one fails RW-03, RW-08 and RW-10. It also
+  checks a missing program and the same series bit for bit.
+
+## Firmware in the loop: the command line (FC-1 to FC-8, 2026-12-20)
+
+No test checks less than before.
+
+- New: `test_cli_fil.py`. `fil build` prints the key, the program and
+  its hash, and reuses the build. `fil test` writes the evidence, and a
+  failed case gives status 5. `--expect-sources` refuses changed code
+  before it compiles. `fil report` prints a report and writes its page.
+
+- The refusals: an unknown project, device or case, a scenario without
+  a project, and no compiler (status 2).
+
+## The SIL pipe link (slice FIL-06, 2026-12-20)
+
+- `tests/test_sil.py::test_the_exported_flight_software_in_the_loop_reproduces_the_simulation_exactly`
+  gets one more case, template 06 over the pipe link. The three cases
+  over sockets are unchanged. No test is weakened.
+
+## Firmware in the loop: the report and the evidence (FR-1 to FR-7, 2026-12-20)
+
+No test checks less than before.
+
+- New: `test_fil_report.py`. The reference firmware's cases give one
+  verdict row and one trace per criterion. A case whose program is
+  missing is an error with no series. The evidence folder holds the
+  files of design section 9.5, and each CSV file has a row per step.
+  The HTML page fetches nothing and runs nothing. A file of another
+  format or a newer version is refused, and the plots keep a one-step
+  spike.
+
+## Firmware in the loop: the scenario section `firmware`, schema 23 (FWS-1 to FWS-9, 2026-12-20)
+
+No test checks less than before.
+
+- `tests/data/scenario_hashes.json`: recorded again (100 values), as at
+  every schema step: each template's `schema_version` line is 23.
+- `tests/gui/test_field_editability.py`: the firmware section's fields
+  are on `NOT_IN_A_FORM`, with the backlog item of the Firmware tab.
+- `tests/test_feature_access.py`: the firmware fields that no GUI code
+  names yet are on `_WITHOUT_FORM`; the page names them.
+- New: `test_fil_schema.py` (the design example read, checked and
+  saved; the compact saved form; each refused value with its place;
+  the attitude flight-software project; a spacecraft rename; the
+  source folder; the step from 22 to 23; the copied interface facts
+  and the shared `DriveParameters` class, decision FWS-10).
+
+## Device interfaces (slices FIL-12 to FIL-14, 2026-12-20)
+
+- New golden text `tests/data/fil/reaction_wheel_v1/*.txt`: the
+  generated files of the wheel interface, version 1. Regenerate them
+  only on purpose, with `python tests/test_fil_interfaces.py`.
+
+## Schema 21 Jacchia-Roberts atmosphere (JR-1, 2026-12-20)
+
+- `tests/data/scenario_hashes.json`: recorded again, since every template
+  changes on its `schema_version` line only (19 to 20). The golden files
+  do not change.
+- New `tests/test_jacchia_roberts.py` and its reference cases
+  `tests/data/jacchia_roberts_gmat.json`. None checks less than before.
+- `tests/test_scenario_schema.py::test_space_weather_rejects_unknown_atmosphere_model`:
+  `jacchia_roberts` is a model now, so the refused name is `jacchia71`.
+  The test checks the same refusal.
+- `tests/test_legal.py::test_every_source_file_carries_the_eupl_notice`:
+  a source file that a component of `packaging/legal/components.json`
+  takes under its own licence (the Jacchia-Roberts port, Apache-2.0) must
+  carry that licence's SPDX notice instead of the EUPL's. Every other file
+  is checked as before.
+
+## Libration-point orbits: L3 to L5, Lissajous orbits and the rotating-frame view (2026-12-20)
+
+- New `tests/test_libration_points_and_lissajous.py` (LP-15 to LP-17) and `tests/gui/test_libration_view_widget.py` (LP-18).
+- `tests/gui/test_orbit_ic_widget.py`: new `test_a_point_offers_only_its_families_and_a_lissajous_orbit_shows_its_own_fields`.
+- `tests/test_libration_scenario.py`: `test_invalid_libration_fields_are_refused` uses "L6" and "vertical" as the unknown point and family (L3 and "lissajous" are valid now). New `test_a_lissajous_or_l4_run_starts_on_its_three_body_orbit` (Basilisk) and `test_the_step_from_16_to_17_only_sets_the_version`.
+- `tests/test_prince_dormand.py`: `test_a_dp87_scenario_saves_and_opens_with_its_integrator` checks the saved version is the current one (at least 16), not 16 itself.
+- `tests/data/scenario_hashes.json`: recorded again for schema version 24 (100 values, the `schema_version` line only).
+
+## glTF for STK (GS-1 to GS-6, 2026-12-20)
+
+- New `tests/test_gltf_stk.py` (node tree, articulation stages and initial angle, attach points, solar panel groups, command line) and a new test in `tests/gui/test_model_editor_joints.py` (the editor writes glTF for STK).
+
+## Joints in the 3D model (ART-1 to ART-9, 2026-12-20)
+
+- New `tests/test_model_joints.py` (placements, nesting, stowed, file format, refusals, renames) and `tests/gui/test_model_editor_joints.py` (Joints tab, solar array line, Deploy slider, undo).
+- `tests/data/scenario_hashes.json`: every template's saved text and scenario hash recorded again; the only change in the templates is `schema_version` 16 to 17 (decision ART-9).
+- `tests/gui/test_field_editability.py`: page `model_28` adds a joint (`_model_groups_and_joint`) and claims `SpacecraftModelConfig.joints` and `ModelJointConfig`; a joint's `groups` (Groups menu) and `solar_array` (Solar array menu) are listed in `NOT_IN_A_FORM` with the joint tests that drive them. New test `test_the_groups_menu_adds_and_takes_away_a_carried_group`.
+- `tests/gui/test_field_paths.py`: `COUPLED` lets a part rename also rename `model.joints[i].parts[j]`, and a group rename `model.joints[i].groups[j]` (a joint names them, like a face or a pose).
+- `tests/test_prince_dormand.py::test_a_dp87_scenario_saves_and_opens_with_its_integrator`: a saved dp87 scenario is checked against `CURRENT_SCHEMA_VERSION` (and at least 16, which dp87 needs) instead of the literal 16, as `tests/test_migrations.py` does; schema 17 is written now.
+
+## Spacecraft model workspace, wave 3 (workspaces review M-3, M-4, 2026-12-20)
+
+The list has two more pages. None checks less than before.
+
+- `test_model_workspace.py::test_the_area_lists_parts_and_each_tab_of_the_editor`
+  and `test_model_workspace_overview.py::test_equipment_list_mass_budget_and_design_checks_moved_in`:
+  the list has Mass and drag before Equipment list and Results last.
+
+## Pointing error budget scope D (2026-12-20)
+
+- `tests/test_pointing_budget.py`: new `test_the_temporal_index_over_a_batch_is_the_worst_runs_own_value`, `test_the_ensemble_and_mixed_indices_over_a_batch`, `test_crashed_runs_count_as_not_meeting_and_a_run_without_the_series_is_not_judged`, `test_a_batch_index_without_its_inputs_says_why`, `test_the_batch_indices_of_a_spacecraft_round_trip_through_the_summary` and `test_a_run_keeps_its_errors_strided_to_the_summarys_samples` (PE-38 to PE-41).
+- `tests/test_budgets_import_and_cli.py`: new `test_the_budgets_command_prints_the_pointing_errors_over_a_monte_carlo_batch` (PE-42).
+- `tests/gui/test_budgets_pointing.py`: new `test_the_errors_over_the_monte_carlo_batch_shown_stand_beside_the_budget` (PE-43).
+- `tests/test_monte_carlo.py`: new `test_a_batch_with_a_pointing_budget_keeps_each_runs_attitude_error_and_added_cases_join_it` (Basilisk; PE-38).
+
+## Power workspace, wave 3 (workspaces review P-2 to P-4, 2026-12-20)
+
+Edit power system stays in the area (decision PWR-10). None checks less
+than before.
+
+- `test_power_workspace.py::test_the_buttons_lead_to_the_power_fields_and_the_equipment_list`
+  is now `test_the_buttons_lead_to_the_power_system_and_the_equipment_list`:
+  Edit power system shows Power › Power system with the spacecraft's
+  Power section, where it checked the Scenario area's breadcrumb.
+
+## Schema 20 propellant slosh (SL-1, 2026-12-20)
+
+- `tests/data/scenario_hashes.json`: recorded again, since every template
+  changes on its `schema_version` line only (18 to 19). The golden files
+  do not change.
+- New `tests/test_slosh.py` and `tests/gui/test_slosh_editor.py`. None
+  checks less than before.
+- `tests/gui/test_field_editability.py`: the template 27 case adds a slosh
+  mode and claims `SpacecraftConfig.slosh` and `SloshConfig`.
+
+## Schema 18 sensors and blinding drift (SEN-1, 2026-12-20)
+
+- `tests/gui/test_field_editability.py`: the spacecraft form's page lists
+  the new field `NavigationErrorConfig.blinded_drift_deg_h` (its
+  **Drift while blinded** box). It checks one field more.
+- `tests/test_prince_dormand.py::test_a_dp87_scenario_saves_and_opens_with_its_integrator`
+  compares the saved version with `CURRENT_SCHEMA_VERSION` instead of 16,
+  as the other schema steps' tests do.
+- `tests/test_device_catalog.py`: Switzerland is a European country of
+  manufacture. None checks less than before.
+- `tests/gui/test_labels.py` and `tests/test_json_assist.py` list the
+  three new sensor kinds among the choices. They check three choices more.
+- `tests/test_sensor_models.py`: each test has a docstring (rule C-9).
+
+## Stale mark in OEM and CSV exports (DEC-11546, 2026-12-20)
+
+- `tests/test_output_provenance.py`: new `test_an_oem_and_a_csv_of_a_run_older_than_the_editor_say_so`. A run marked older than the editor gets the STALE line first in its OEM COMMENT lines, its CSV comments and a written CSV file; with no mark or a True mark it gets none. It fails on the old code (no `STALE_LINE`, no line in the OEM).
+
+## Task rates (TR-R4-04 to TR-R4-09)
+
+- `tests/test_prince_dormand.py::test_a_dp87_scenario_saves_and_opens_with_its_integrator`:
+  the saved file's version is compared with `CURRENT_SCHEMA_VERSION`
+  (at least 16) instead of the literal 16, as the schema steps 13 to 15
+  did for their tests: schema 27 saves every file as 27.
+- New: `tests/test_task_rates.py` (the rules, the schema step, the tasks
+  and their models, an equal-rate run bit for bit, a run with rates, the
+  export, SIL rate, digest, margins and link margin),
+  `tests/gui/test_dynamics_fields.py` (the two fields).
+- `tests/data/scenario_hashes.json`: every template's saved text and
+  scenario hash, for the version 27 they now carry.
+- New: `tests/test_gravity_order.py` (rule, saving, coefficients, a
+  run at the full order bit for bit, Explain's words) and a gravity order
+  test in `tests/gui/test_dynamics_fields.py`.
+- `tests/test_atmosphere_tables.py::test_the_scenario_names_its_table_only_when_it_uses_one`:
+  `ATMOSPHERE_TABLES` is compared with the published tables plus `user`
+  (decision AT-1), which has no published file. The published tables
+  are checked as before.
+- New: `tests/test_user_atmosphere.py` (the table reader and its
+  refusals, the rules, saving only when used, a published table copied
+  as your own run bit for bit, the warning above your table, the
+  constant density at two altitudes, the lifetime, Explain's words) and
+  an atmosphere test in `tests/gui/test_dynamics_fields.py`.
+- `tests/gui/test_display_units.py`: the gravity field's **Order** joins
+  the number fields that have no unit, beside **Degree/order**: it is a
+  count (decision GO-1). Every other field still needs its unit.
+- `tests/gui/test_field_editability.py`: a page `general_own_table`
+  (template 23 on a table of your own) proves `atmosphere_table` and
+  `atmosphere_table_file`; the `general` page claims the other space
+  weather fields. Without a file, a scenario that picks the table
+  `user` is not valid, so no widget could pick it from another table.
+  Both fields are still proven through their widgets.
+
+## Time-varying loads and heater control (TL-01, 2026-12-20)
+
+- `tests/test_thermal_schema.py`: `test_each_rule_names_what_is_wrong` refuses section version 9 instead of 8, because version 8 is now read (decision TL-01). The rule and its message are unchanged.
+
+## Thermal network exchange (NX-01, 2026-12-20)
+
+- `tests/gui/test_thermal_page_audit.py`: `test_one_save_entry_point_writes_the_same_files` lists the new fourth item of the **Save...** menu, **Thermal network for other tools...** (decision NX-01). The three items it checked and the files they write are unchanged.
+
+## Named parameters and goal seek (GS-01, 2026-12-20)
+
+- `tests/test_thermal_schema.py`: `test_each_rule_names_what_is_wrong` refuses section version 10 instead of 9, because version 9 is now read (decision GS-01). The rule and its message are unchanged.
+
+## Thermal tie-ins (TT-01, 2026-12-20)
+
+- `tests/test_thermal_schema.py`: `test_each_rule_names_what_is_wrong` refuses section version 8 instead of 7, because version 7 is now read (decision TT-01). The rule and its message are unchanged.
+
+## Solar arrays turning in the 3D view (2026-12-25)
+
+- `tests/test_scene3d.py`: three new tests (the parts and angles of each driven array of template 51; the turned corners about the hinge with the bus left in place; the notes for an array with no joint and an angle not recorded) (SAD-11).
+- `tests/gui/test_mission_view.py`: one new test (the page turns template 51's wings to the frame's recorded drive angle and tip, as `engine.scene3d.turned_vertices` does).
+- `tests/data/scenario_hashes.json`: template 51 recorded again (its model's two joints, a description line, and the preset's Sun-safe `sHatBdyCmd` left out of its `fsw_params`: `hillPoint` does not use it, and `tests/gui/test_template_recreatability.py` found it left to the JSON box; the run and golden file do not change).
+
+## Solar array drive follow-ups (2026-12-25)
+
+- `tests/test_array_drive.py`: twelve new tests (end stops: the goal and the long way round, and a run that waits at the stop; the second axis's tip and a two-axis run that faces the Sun; the drive's power off the battery; the tip over long-run segments; the schema 26 fields, checks and compact saving; the build journal; the thermal faces with the tip) (SAD-8 to SAD-10).
+- `tests/test_array_drive.py::test_the_drives_cover_the_schema_choices`: the drives are now three ("sun_tracking_two_axis" added). Nothing is loosened.
+- `tests/gui/test_solar_array_drive_editor.py`: one new test (stops, two-axis drive and drive power round-trip in the table; bad stops named with the row).
+- `tests/data/scenario_hashes.json`: recorded again for schema version 26 (each template's version line), and template 51 added.
+- Template 51 (Sun-tracking solar arrays): `tests/test_template_claims.py::test_51_sun_tracking_arrays_do_what_the_description_says` and `tests/golden/51_sun_tracking_solar_arrays.json` are new. The template counts go from 50 to 51 in `tests/gui/test_home.py` and `tests/test_monte_carlo_statistics.py`, and the templates with a dry mass from 49 to 50 in `tests/test_schema_fields.py`.
+- `tests/gui/test_field_editability.py`: template 27's page puts its arrays on drives (`_tracking_arrays`: end stops and drive power on the first, two axes on the second), so the new drive cells are values a cell can change. The page claims the same fields as before.
+- `spacemissionstudio/engine/lineage.py` gains the rules of the drive series (`drive_angle`, `sun_angle`, `drive_elevation`), which `tests/test_lineage.py` asks of template 51, the first template with a drive.
+- `tests/golden_capture.py`: template 51's `mtb_dipole_commanded` and `rw_speeds` join `AMPLIFIED_SERIES` (1e-5 of scale, as templates 23, 27 and 33's wheel speeds). Its torque rods solve the same ill-conditioned field-rod system as 23's and 33's: on one Linux CI run they moved by up to 3.58e-6 and 1.04e-6 of their scale, while the recording machine and an earlier CI run matched within 1e-6.
+- `tests/gui/test_field_editability.py`: template 27's page puts its arrays on drives and adds develop's propellant slosh mode (`_tracking_arrays_and_slosh`), so both sets of cells are claimed.
+- `tests/test_script_export.py`: one new test (template 51's drives made from their arrays and wired to their effectors; the check finds every module). `test_every_template_has_every_module_in_its_calls` failed on template 51 before.
+
+## Two-body drift tolerance by integrator (DEC-11445, 2026-12-25)
+
+- `tests/test_results.py`: new `test_an_adaptive_integrator_gets_the_fine_tolerance_and_a_fixed_step_one_the_blow_up_one` and `test_a_small_drift_and_its_tolerance_read_as_numbers_not_as_zero_percent`. Both fail on the old code.
+- `tests/test_config.py`: `_DYNAMICS_CASES` has a case for `dynamics.conservation_tolerance_fixed_step` (an rk2 run at a 1 s step).
+
+## Crosslink follow-ups (2026-12-25)
+
+- `tests/test_links.py`: five new tests (a body-fixed antenna's pointing loss at 0, 15 and 90 deg; store-and-forward totals; the forwarding order and the store over a long run; the schema 25 checks and compact saving; link contacts as events with their trace) (XL-7 to XL-9).
+- `tests/golden/49_relay_crosslinks_and_doppler.json`: nine link contact events (docs/changes.md, 2026-12-25).
+- `tests/data/scenario_hashes.json`: recorded again for schema version 25 (each template's version line).
+- `tests/test_trace.py::test_every_event_is_found_again_from_its_trace`: the made-up run also has a link contact, so it again has an event of every kind. Nothing is loosened.
+- `tests/gui/test_link_editor.py::test_every_link_field_has_a_widget`: a boresight's components are edited by one widget each (`field[i]`), so the check compares field names without the index. Every field still needs a widget.
+
+## Schema 22 facet shadowing (FS-2, 2026-12-25)
+
+- `tests/data/scenario_hashes.json`: recorded again, since every template
+  changes on its `schema_version` line only (20 to 21). The golden files
+  do not change.
+- New `tests/test_facet_shadowing.py` and
+  `tests/gui/test_facet_shadowing_editor.py`. None checks less than
+  before.
+
+## The faceted radiation pressure's own solar flux (SIM-14, 2026-12-25)
+
+- New `tests/test_srp_flux.py` (4 tests): a black 1 m² plate at 1 AU
+  feels 1368 W/m² over c in the faceted SRP; a cannonball of 1 m² with
+  a reflection coefficient of 1 feels 1361 W/m²; a 1 m² panel of
+  efficiency 1 makes 1361 W; the run record names the flux of each
+  model (templates 26 and 03). Two of them fail on the old code.
+- `tests/test_build_journal.py`: template 26's flux must be 1368 W/m²,
+  not only above 1300.
+
+## Firmware 32-bit build (slice FIL-40)
+
+- New `test_fil_word_size.py`: zig's 32-bit targets, the `-m32` flags,
+  the build key that changes only for a 32-bit build, and MSVC's
+  refusal. Also the lines that name a case and a criterion whose
+  verdicts differ.
+- New in it, with zig and Basilisk: the test firmware
+  `tests/data/fil/rw_long_time` passes RW-02 in the 64-bit build. It
+  fails it in the 32-bit one, and the reference firmware passes both.
+- New `test_fil_fixed_point.py`: the names that do floating point and
+  the undefined names of an object. With zig: float code on a Cortex-M0+
+  calls helpers and has two conversions, and Q15 integer code passes.
+  `fil size --fixed-point` fails the reference firmware with status 5.
+
+## Firmware in the loop: phase 1 acceptance (slice FIL-25)
+
+- New `tests/gui/test_firmware_end_to_end.py`: New Firmware Test...
+  adds a wheel project for the reference firmware. Run Firmware Tests
+  builds it and passes every standard bench case. Export Evidence...
+  writes the folder, and its report reads back.
+- New in `test_fil_report.py`: each line's name in a plot has its x in
+  full, with no `dx`, and clears the time axis's first label.
+- `test_firmware_end_to_end.py` and the reference-firmware tests of the
+  magnetorquer, thruster, sensor and power interfaces leave out the
+  dropped steps of RW-11 and of their own cases. These count the host's
+  missed deadlines on a busy CI runner, not the firmware's, as RW-11 in
+  `test_fil_rw_cases.py` already did. The step time is still checked. A
+  failing verdict is now named in the message of the failed assertion.
+
+## Firmware in the loop: the attitude flight software built in the app (FA8-1 to FA8-6, 2026-12-25)
+
+No test checks less than before.
+
+- New: `test_fil_attitude.py`. Template 06 with a folder that wraps the
+  exported modules flies with zero residuals and every signal written.
+  The build leaves the folder as it was and is reused. The adapter part
+  equals the export's files.
+- The export's adapter template builds with a project's default flags,
+  and the app's files give no finding. `fil build` prints the `sil`
+  command, and `fil test` and `--device` are refused.
+- New in `gui/test_sil_widgets.py`: a program the app built runs
+  without the tick. With another hash in its record, or outside the
+  app's folder, it needs the tick again.
+
+## Firmware in the loop: inputs as bus frames (slice FIL-43)
+
+- New `test_fil_frames.py`: each bus's frames round trip and match the
+  byte layouts of their standards. Broken frames are refused, one test
+  per rule. The generated C decoder agrees with the Python one.
+- With a compiler, the power reference firmware passes PWR-04 over each
+  bus and with its own parser. A parser that refuses every frame makes
+  it fail. `fil test` runs a project with a space packet bus.
+- New in it: a project's bus is checked and saved without its defaults.
+- `test_sil_contract.py`: version 2 round trips, a version 2 session,
+  and a version 1 program refused where a variable port is needed. The
+  refusal of an unknown version now uses version 3.
+- `test_sil_transport.py`: a C program with variable ports speaks
+  version 2 and moves their lengths. A simulation that expects fixed
+  ports refuses it.
+
+## Firmware in the loop: the closed loop (FCL-1 to FCL-9, 2026-12-25)
+
+No test checks less than before.
+
+- New: `test_fil_closed_loop.py`, first the parts without a run. The
+  run copy and its refusal of a step that does not divide. The angle
+  and estimate helpers. Setups that cannot fly.
+- `test_fil_closed_loop.py`, the runs. The reference run equals a plain
+  run bit for bit. The reference firmware on four wheels passes RW-12,
+  with a new command every ten device steps. At a 1 s step its command
+  timeout acts. A program built for another wheel ends the case with
+  the reason.
+- `test_fil_closed_loop.py`: the exported attitude program and the
+  firmware on four wheels fly in one SIL run, each at its own period.
+- `test_cli_fil.py`: `fil test` builds a second wheel and passes RW-12.
+  `sil --wheel-firmware` builds the wheel and flies both.
+
+## Firmware in the loop: the bundled compiler spike (FC3-1 to FC3-3, 2026-12-25)
+
+No test changes: the slice is a measurement. The script
+`scripts/fil_compiler_spike.py` repeats it on any computer.
+
+## Firmware in the loop: data handling on Basilisk's store (slice FIL-35)
+
+- New `test_fil_data_handling.py`: the interface's signals and sizes,
+  the ledger's rule, and a bit flip in an integer input. Basilisk's
+  store fills at the instruments' rates and the link empties it; the
+  ledger follows it.
+- With a compiler, the reference firmware passes DHS-01 to DHS-06, one
+  test each, and deletes the least important partition to keep the
+  camera's data. A firmware that keeps everything fails the cases that
+  say so.
+- New in it: a data handling project is checked against its
+  spacecraft, and the wizard offers the data handling. `fil test` runs
+  two cases and writes the report.
+- `test_fil_interfaces.py`: the layout, ICD and stub tests also run for
+  the data handling.
+
+## Firmware fault injection (slice FIL-42)
+
+- New `test_fil_faults.py`: bit flips of integers and floats, and
+  encoder faults that hold or zero the readings. Also a current bias,
+  friction that never reverses the wheel, and the schema's refusals.
+- Changed in `test_fil_rw_cases.py`: the library has RW-13 to RW-16,
+  and the reference firmware passes them. New: on the bench, a stuck
+  encoder holds its readings and a seized wheel stands still. A bias
+  moves the measured current, and a bit flip corrupts one command.
+
+## Firmware in the loop: the Firmware page (FT-1 to FT-9, 2026-12-25)
+
+No test checks less than before.
+
+- New: `gui/test_firmware_page.py`. The empty state, the Source tab with
+  each file's hash, and a relative folder before the save. Build then
+  Run Tests with the report, its plot, Export Evidence... and Open
+  Report.... The attitude project without bench cases, and a report that
+  cannot be read.
+- `gui/test_workspaces.py`: Software has three pages, and the palette's
+  Firmware commands show the page. A scenario opened in the window shows
+  its project on the page.
+- New in `gui/test_scenario_editor.py`: the firmware section survives
+  the editor. It failed before the fix.
+- `test_feature_access.py`: seven firmware fields came off the list of
+  fields without a form field, since the page names them. `fil build`,
+  `fil test` and `fil report` are OK rows now.
+
+## Firmware in the loop: the New Firmware Test wizard (FW-1 to FW-7, 2026-12-25)
+
+No test checks less than before.
+
+- New: `test_fil_starter.py`. The choices of template 07 and none for
+  template 01. Starter files keep a file there, and a second write
+  changes nothing. Ids of their own and a relative folder. The wheel
+  starter builds without a warning, and the attitude starter builds.
+- New: `gui/test_firmware_wizard.py`. The steps go in order and Create
+  gives the project. A wrong entry name is refused, and the attitude
+  entry fields are off. A scenario with nothing to test says so. The
+  window adds the project and Undo takes it back.
+- Changed: `gui/test_dialogs_fit_the_screen.py` checks the wizard on a
+  small screen. `gui/test_feature_access_gui.py` reads the `software.`
+  command ids, and the feature-access page names the firmware commands.
+  The Tools menu holds them, as `gui/test_menu_bar.py` asks.
+
+## Firmware in the loop: heater control on the thermal model (slice FIL-34)
+
+- New `test_fil_heater.py`: the interface's signals and sizes. Stepped
+  period by period, the plant gives the thermal solver's own answer,
+  and the Sun loads a lit face's node with flux times absorptance times
+  area.
+- With a compiler, the reference firmware passes HTR-01 to HTR-08, one
+  test each, and hands a broken heater's demand to its twin. A plain
+  thermostat fails the cases that say so.
+- New in it: a thermal model that cannot be built ends the case with
+  its reason. A heater project is checked against its spacecraft, and
+  the wizard offers the heater control. `fil test` runs two cases and
+  writes the report.
+- `test_fil_interfaces.py`: the layout, ICD and stub tests also run for
+  the heater control.
+
+## Firmware in the loop: the compiler in the installers (slice FIL-22)
+
+- New `test_bundle_zig.py`: the Linux cut keeps musl and the kernel
+  headers and drops glibc, and the Windows cut keeps MinGW-w64 alone.
+  `NOTICES.txt` holds each licence text, a changed wheel is refused and
+  the pins are zig 0.17.1's. The installers and workflows carry and
+  check the compiler.
+- New in it, with Basilisk and zig: the installed check builds the
+  reference firmware and passes RW-01 and RW-02.
+- New in `test_fil_compilers.py`: zig's probe with an empty cache says
+  it is the first use.
+
+## Firmware in the loop: the magnetorquer (slice FIL-30)
+
+- New `test_fil_magnetorquer.py`: the interface's signals and sizes, the
+  coil plant in PWM and current mode, the rods from the scenario, and the
+  `dipole_max` scale. With a compiler, the reference firmware passes
+  MTB-01 to MTB-09 and a naive driver fails MTB-06 to MTB-08. The torque
+  is `MtbEffector`'s dipole cross field, and a wheel scale or a fault is
+  an error.
+- New in it: a rods project is checked against its spacecraft and its
+  coil. Its saved form leaves out the coil's defaults, and the wizard
+  offers the rods. `fil test` runs two cases on template 23's rods and
+  writes the report with the rods and their plots.
+- New in it: the rods' faults change what the firmware reads but not the
+  truth. The reference firmware finds an open coil and the naive driver
+  misses it. A dispersed rods' case runs its Monte Carlo, and the faults
+  are checked against the device.
+- `test_fil_schema.py`: a wheel case refuses the rods' faults.
+- `test_fil_interfaces.py`: the layout, ICD and stub tests also run for
+  the magnetorquer. The padding test checks both headers on 32-bit,
+  64-bit and Cortex-M4 targets.
+- `test_fil_schema.py`: the copied inputs list each array element.
+
+## Firmware in the loop: Monte Carlo of bench cases (FMC-1 to FMC-6, 2026-12-25)
+
+No test checks less than before.
+
+- New: `test_fil_monte_carlo.py`. The draws follow the seed and stay in
+  their bounds. The bit-for-bit check leaves out the host's timing. The
+  reference firmware passes every run, with statistics and no finding. A
+  firmware whose step counter survives a reset is found. The report
+  carries the runs, draws and statistics.
+- New data: `tests/data/fil/rw_static_state/rw_firmware.c`, the
+  reference firmware with that one fault.
+
+## Firmware in the loop: battery and solar charge control (slice FIL-33)
+
+- New `test_fil_power.py`: the interface's signals and sizes, the
+  cells' voltages and the bus's currents. The panel's power and the
+  stored energy are Basilisk's.
+- With a compiler, the reference firmware passes PWR-01 to PWR-08 and
+  holds the highest cell at its limit while the current tapers. A
+  firmware without control fails the cases that say so.
+- New in it: a power project is checked against its spacecraft, and the
+  wizard offers the power control. `fil test` runs two cases and writes
+  the report.
+- `test_fil_interfaces.py`: the layout, ICD and stub tests also run for
+  the magnetometer, the IMU, the star tracker and the power control.
+
+## Firmware in the loop: the sensor bench and the Sun sensors (slice FIL-32)
+
+- New `test_fil_sun_sensor.py`: the truth turns exactly at the body
+  rate, the sensors' faults act on the readings, and the cells come from
+  the scenario. A sensor case refuses an actuator's scale. The
+  interface has the design's signals and no padding.
+- With a compiler, the reference firmware passes CSS-01 to CSS-07 and
+  agrees with `cssWlsEst` on the tumble. A naive firmware fails the
+  cases that say so, and a dispersed case runs its Monte Carlo.
+- New in it: a Sun sensor project is checked against its spacecraft,
+  and the wizard offers the cells. `fil test` runs two cases on
+  template 23's cells and writes the report.
+- `test_fil_interfaces.py`: the layout, ICD and stub tests also run for
+  the Sun sensors, and the padding test checks their header.
+- New `test_fil_magnetometer.py`: the interface's signals and sizes, a
+  bit flip of a signed count and a fault on one axis. The counts follow
+  Basilisk's magnetometer, and a sensor case refuses an actuator's
+  scale.
+- With a compiler, the reference firmware passes TAM-01 to TAM-07, and
+  a firmware without calibration or checks fails the cases that say so.
+  The mount and the offset reach the firmware.
+- New in it: a magnetometer project is checked against its spacecraft,
+  and the wizard offers the magnetometer by name. `fil test` runs two
+  cases and writes the report.
+- `test_fil_sun_sensor.py`: a sensor project "reads" its sensors.
+- New `test_fil_imu.py`: the interface's signals and sizes, and the
+  velocity change of a step. The counts follow Basilisk's IMU. With a
+  compiler, the reference firmware passes IMU-01 to IMU-07, and a
+  firmware without calibration or checks fails the cases that say so.
+- New in it: the stale bit waits for the configured steps, and an IMU
+  project is checked against its spacecraft. The wizard offers the IMU,
+  `fil test` writes its report, and a dispersed bias is calibrated out.
+- New `test_fil_star_tracker.py`: the interface's signals and sizes,
+  the angle between attitudes and the frames from Basilisk's tracker.
+  With a compiler, the reference firmware links with the maths library,
+  as a project's build does, and passes ST-01 to ST-07. A firmware without the mount or checks
+  fails the cases that say so.
+- New in it: a tight jump limit flags each step, and a star tracker
+  project is checked against its spacecraft. The wizard offers the
+  tracker, and `fil test` writes its report.
+
+## Firmware step-time budget (slice FIL-41)
+
+- New `test_fil_budget.py`: the target step time is the host's times
+  the scale, and overruns count the steps over the period. RW-11 has
+  the budget criterion, and both metrics are in the catalogue. Section
+  sizes are read from the host's ELF objects. Where zig is found,
+  `fil size` measures the reference firmware on two microcontrollers
+  and gates on `--max-flash`.
+
+## Firmware in the loop: the thruster valves (slice FIL-31)
+
+- New `test_fil_thrusters.py`: the interface's signals and sizes, the
+  valve's delays, a short pulse, a low bus and a stuck valve. It also
+  checks the drivers' rounding, the thrusters from the scenario and the
+  scales.
+  With a compiler, the reference firmware passes THR-01 to THR-11 and a
+  naive driver fails the cases that say so. The impulse, force and
+  torque come from Basilisk's thrust, and another device's scale or
+  fault is an error.
+- New in it: a stuck valve's switch tells the truth, and a dispersed
+  case runs its Monte Carlo. A thruster project is checked against its
+  spacecraft and its valve, its saved form leaves out the valve's
+  defaults, and the wizard offers the thrusters. `fil test` runs two
+  cases on template 11's thrusters and writes the report.
+- `test_fil_interfaces.py`: the layout, ICD and stub tests also run for
+  the thruster valves, and the padding test checks their header.
+- `test_fil_magnetorquer.py` and `test_feature_access.py`: a bench
+  fault's `rod` is now `unit`.
+
+## Firmware in the loop: the transparency hooks (FT23-1 to FT23-5, 2026-12-25)
+
+No test checks less than before.
+
+- `test_fil_closed_loop.py`: the closed-loop run's record has the
+  firmware block, and the firmware's series name the program by its
+  SHA-256.
+- `test_fil_monte_carlo.py`: a run record without firmware has no
+  firmware block.
+- `test_fil_closed_loop.py`: the closed-loop run's journal names the
+  encoder's counts as the plant field and a drive default as the
+  default. Its pipeline record marks the firmware as an external
+  program, in JSON, text and DOT.
+
+## Libration station keeping (2026-12-25)
+
+- New `tests/test_libration_station_keeping.py` (LP-19 to LP-22).
+- `tests/gui/test_field_editability.py`: the page `spacecraft_50` also claims `OrbitIC.libration_y_amplitude_km`, `OrbitIC.libration_z_phase_deg` (schema 24, decision LP-17), `SpacecraftConfig.libration_station_keeping` and `LibrationStationKeepingConfig`. Only claims are added; no check changes.
+- `tests/test_config.py`: cases for the three `libration_station_keeping.*` parameters (the controller's burn interval, prediction horizon and step) and the area's models page. Only cases are added.
+
+## Optical properties per face for meshes (OP-1 to OP-5, 2026-12-25)
+
+- New `tests/test_mesh_face_optics.py` (direction groups, a face property and an excluded direction on a mesh part, thermal's face material, the mesh template's facets unchanged) and `tests/gui/test_model_face_optics.py` (the per-face table and tick boxes of a mesh part, the optics column).
+
+## Freed objects that share an id (2026-12-25)
+
+- New `tests/test_pipeline.py::test_the_snapshot_keeps_every_connection_when_freed_objects_share_an_id`
+  gives every object the same id in Basilisk's message walk. Template 01
+  must still have both connections and only the epoch input unresolved
+  (decision PG-1). It failed before the fix with no connection at all.
+  `tests/test_cli.py::test_pipeline_prints_the_modules_in_execution_order_as_text`
+  failed this way in CI twice in one shard of PR #549.
+
+## Project material library (ML-06, 2026-12-25)
+
+- `tests/test_thermal_schema.py`: `test_each_rule_names_what_is_wrong` refuses section version 11 instead of 10, because version 10 is now read (decision ML-06). The rule and its message are unchanged.
+- `tests/gui/test_dialogs_fit_the_screen.py`: `_FACTORIES` gets an entry for the new `MaterialLibraryDialog`, as `test_every_dialog_class_is_checked` asks for each new dialog. No check changes.
+
+## Proximity operations follow-ups (2026-12-25)
+
+- `tests/test_relative_motion.py`: three new tests (approach ellipsoid and corridor; the two-impulse plan against the Clohessy-Wiltshire solution and its refusals; a plan from a run flown on two-body orbits) (PX-9, PX-10).
+- `tests/test_events.py`: a new test for close approaches, their trace and `missing_kinds` (PX-11, PX-12).
+- `tests/gui/test_relative_motion_widget.py`: two new tests (the approach zones as view settings, the rendezvous plan from the cursor).
+- `tests/test_trace.py::test_every_event_is_found_again_from_its_trace`: the made-up run also has two spacecraft passing 400 m apart, so it has an event of every kind again, and the closest range is recomputed from its trace. Nothing is loosened.
+- `tests/golden/04_walker_constellation.json`, `21_disturbance_torques.json`, `40_continuous_low_thrust.json`, `47_sensor_faults.json`: one close approach event each (docs/changes.md, 2026-12-25).
+- `tests/test_config.py`: a case for `results.proximity_event_range_m` (the close approaches of two spacecraft passing 300 m apart). Only a case is added.
+
+## rkf45's own tolerance (RKT-1, 2026-12-25)
+
+- `tests/test_prince_dormand.py`: `test_the_adaptive_integrators_stay_close_to_a_short_step` also runs rkf45 at 60 s, which must be within 1 m of the reference over two days (measured 0.05 m; 13.0 m at 1e-10, so it fails on the old code). New `test_an_rkf45_run_takes_its_own_tolerances`: the provenance and the build journal name the rkf45 parameters, and rkf78's parameter leaves an rkf45 run alone.
+- `tests/test_config.py`: the cases for `dynamics.integrator_relative_tolerance` and `dynamics.integrator_absolute_tolerance` now run rkf78 at a 600 s step (they ran rkf45, which no longer reads them; at 60 s one rkf78 substep meets either tolerance). New cases for the two rkf45 parameters run rkf45 at 60 s.
+
+## Shell chrome tests: each starts with no toast of an earlier one (2026-12-25)
+
+`test_shell_chrome.py::test_the_new_scenario_toast_covers_no_guide_link`
+timed out in its 2 s wait on loaded machines, and passed alone. It
+failed on develop eae4f41 (test 4/4), in PR 545's CI and in a local full
+suite. It was not the
+load. The module's tests share one window, and a toast stays for 2.6 s
+or more. In CI's order, the status bar test had reported an export: a
+toast 166 px tall, with its long path. The fixture had also opened a
+scenario twice.
+
+With the new toast, the stack of four found no place free of the page's
+controls. So it stayed at the bottom, as designed, until the older ones
+went. In that run a column of the page's guide was 1 px wider, which moved
+Go to Ground stations under the stack. The CI worker's last 40 tests and
+the toast test, run in that order, failed every time. Narrowed to the
+templates editor test, the status bar test and the toast test. A toast
+shown alone moves off the button as the app intends.
+
+- The `window` fixture hides the toasts still showing on the module's
+  window before each test. The toast test itself is unchanged.
+- New `test_a_test_starts_with_no_toast_of_an_earlier_one` leaves the
+  export report showing and checks that the fixture gives a window with
+  no toast. It fails without the change.
+- No app code changes.
+
+## SIL boundary faults (slice SW-14)
+
+- New in `test_fil_schema.py`: a fault saves without its defaults and
+  needs no criterion. Unknown kinds, bad signals and values a fault
+  cannot use are refused.
+- New in `test_sil.py`: on template 07, a bias acts from its start, and
+  dropped steps are not sent. A stuck command changes the flight while
+  the residuals stay 0, and noise repeats with its seed. Frozen, delayed
+  and dropped inputs change the answers. A fault on a port the run lacks
+  stops before the program starts.
+
+## SIL debug telemetry (slice SW-12)
+
+- New in `test_sil.py`: template 07's exported flight software sends two
+  debug values each step. The run keeps both as series with the step
+  times and a cleaned name. The answers stay exact, the Program output
+  has no debug lines, and the values plot in the Flight software group.
+  The report's JSON reads them back.
+- New in `test_sil_contract.py`: the parser reads the debug lines,
+  counts broken ones and keeps to its limits.
+
+## SIL real-time pacing (idea I42-23)
+
+- New in `test_sil_contract.py`: the pacer waits for each step's time on
+  a fake clock and counts a late step.
+- New in `test_sil.py`: `sil --pace 30` holds a 60 s run of template 07
+  to about 2 s, with exact answers. The report and the summary give the
+  pace, and a pace of 0 is refused.
+- Changed in `gui/test_sil_widgets.py`: the form's Pace reaches the run
+  options.
+
+## SIL requirement criteria (slice SW-11)
+
+- New in `test_fil_schema.py`: SIL criteria read, save in their compact
+  form and follow a rename. Signals, metrics and scales of the bench are
+  refused, as are an unknown spacecraft, an empty list and a second
+  entry.
+- New in `test_sil.py`: the criteria judge a run of template 07. The
+  pointing error matches the guidance message, the report keeps the
+  verdicts, and a failed criterion gives exit status 5.
+- New in `gui/test_sil_widgets.py`: the verdict table shows the overall
+  verdict and one row per criterion above the tabs, and hides without
+  criteria.
+
+## SIL test API and CI outputs (slice SW-13)
+
+- New `test_junit.py`: the XML counts each outcome and keeps each
+  message. Characters XML cannot hold are left out, and the summary has
+  the verdict, the counts and one row per case.
+- New in `test_sil.py`: `run_until` stops at its time, and the checks
+  hold or name the sample that broke them. `sil --tests` writes JUnit
+  and a summary with a passed, a failed and a broken test, and exits 5.
+- Changed in `test_cli_fil.py`: the failing case is a JUnit failure and
+  a summary row.
+- New in `test_sil.py`: the app's run worker runs a test file on the
+  finished run and keeps each verdict; a file that cannot load is one
+  error, and the run stands.
+- New in `gui/test_sil_widgets.py`: a test file on the SIL form needs
+  its own tick, and the comparison lists the checks' verdicts.
+
+## Template detail follow-ups (2026-12-25)
+
+- New: `tests/test_template_claims.py::test_03_budgets_after_the_run`
+  (template 03's power and propellant budgets).
+- New: `tests/test_propellant_budget.py::test_a_run_without_drag_is_not_told_to_use_another_solar_activity_percentile`
+  (failed before the fix).
+- Template 03's golden file: the budget's disposal, residual and
+  uncertainty rows, iterations and notes (docs/changes.md). Template
+  46's golden file: its budget's percentile note (a run without drag).
+- `tests/gui/test_design_checks_page.py::test_the_page_shows_each_check_and_its_findings`:
+  template 28 now mounts its star tracker, whose rows come first in the
+  field of view table, so the test finds the camera's deployed row by
+  its name and configuration instead of taking row 0. The same value
+  (100.0 % blocked) is checked.
+- `tests/test_design_checks.py::test_a_panel_in_a_cameras_field_of_view_is_reported`:
+  the camera's obstructions and row are picked by its name, as template
+  28's star tracker is checked too. The same values are checked.
+- `tests/test_budgets_schema.py`: template 03 joins the templates made to
+  show the budgets section (TD-F-1).
+- `tests/gui/test_field_editability.py`: the page `model_28` unmounts
+  template 28's first sensor and first wheel (`_model_groups_and_joint`),
+  so the Equipment tab's Mount button has a unit to mount, as before the
+  template mounted them. The page claims the same fields.
+- `tests/gui/test_model_editor.py`: `test_a_devices_mount_is_edited_and_applied_back`
+  and `test_the_spacecraft_editor_keeps_the_antenna_mount_and_takes_the_devices_mounts`
+  unmount template 32's `rw-x` and `imu-1` first, as the template now
+  mounts them and the tests mount them. The same steps are checked.
+
+## Element moves and Nastran meshes (EE-01, 2026-12-25)
+
+- `tests/test_thermal_schema.py`: `test_each_rule_names_what_is_wrong` refuses section version 12 instead of 11, because version 11 is now read (decision EE-01). The rule and its message are unchanged.
+
+## Trapped radiation belts (2026-12-25)
+
+- New: `tests/test_magnetic_shell.py`, `tests/test_radiation_belts.py`,
+  `tests/test_trapped_radiation.py` and
+  `tests/gui/test_radiation_belts_page.py`.
+- `tests/conftest.py` keeps the user's downloaded AE8 maps out of every
+  test. The fixture `real_ae8` gives them to the tests that check the real
+  maps. Those tests skip when the maps are not on the computer, as in CI:
+  the files must not be in the repository (decision RAD-3).
+- `tests/test_network.py` and `tests/test_writing_style.py` list the new
+  download and the new model page.
+
+## The error of a field shows when the user leaves it (2026-12-25)
+
+- `tests/gui/test_typing_errors.py::test_leaving_the_field_shows_the_error_at_once`
+  failed once in CI (PR #555): the banner was there before the test left
+  the field. On the offscreen platform the window can lose its activation,
+  and a slow computer can reach the end of the pause of one second first.
+  Both show the banner, as they must. The test now keeps the user in the
+  field until it moves the focus, as the two tests before it do. It still
+  fails when leaving the field does not show the error.
+
+## Views from the 42 review (VW-1, 2026-12-25)
+
+- `tests/test_feature_access.py`: the page has two rows more, File ›
+  Open ephemeris as run and the `snapshot` command. The counts are 227
+  OK and 246 in all.
+- New: `tests/test_external_run.py`, `tests/gui/test_open_ephemeris_gui.py`
+  and six tests in `tests/gui/test_mission_view.py`.
+- `tests/golden/` of templates 07, 23, 26, 35, 36 and 41: written again;
+  each gains the two on-board estimate series and nothing else changes
+  (docs/changes.md, 2026-12-25).
+
+## Wheel jitter follow-ups (2026-12-25)
+
+- `tests/test_wheel_jitter.py`: five new tests (the swing with flexible arrays against the rigid spacecraft, the resonance, the antiresonance and the hinged panels; without a speed the hub's swing with a note; a harmonic's swing over its ratio squared; harmonic contributors and report rows; bad harmonics refused and kept out of the wheel factory) (WJ-9, WJ-10).
+
+## GUI size tests in the app's own look (STUDY-2, 2026-12-26)
+
+- 58 GUI tests in 32 files take `app_look`: each one that compares a
+  width, a height or a line count with a limit. Among them is
+  `test_template_wizard.py::test_a_hint_goes_under_its_field_rather_than_wrap_to_many_lines`,
+  which failed on develop's Windows 3/5 shard on fa7022d (4.5 lines
+  against 2.6 at 1000 px).
+- Before, these tests measured the font and style that earlier tests in
+  the worker had left. With Qt's own Windows style and another font
+  left in place, 5 of them failed locally; with `app_look` none does.
+- Left out: three tests that only check a height above 0, and the Sky
+  View test, which checks a pixel's colour.
+- New: `tests/test_gui_size_tests_use_app_look.py` finds each GUI test
+  that compares a size with a limit. It fails for one without
+  `app_look`, so a new one cannot slip in.
+
+## Thermal page sizes in the app's own look (STUDY-1, 2026-12-26)
+
+- `tests/gui/test_breakout.py`: the Thermal page width test and the
+  geometry test take `app_look`. The width limit stays 680 px, and on
+  Windows it is 740 px, the width of the geometry test's window. The
+  geometry test's rectangles are 560 px and 580 px high, over the page's
+  least height (486 px on Linux).
+- `tests/gui/test_thermal_views.py`: the screen plot test takes
+  `app_look`. Its copy that only added `app_look`
+  (`test_the_screen_plots_are_made_at_the_view_s_size_in_the_app_s_look`)
+  is removed.
+- Before, these tests measured the font and style that earlier tests in
+  the worker had left. That gave 739 px on Linux and 914 px on Windows
+  for a page of 641 px (develop run on f8bbff7, PR #565, PR #540).
