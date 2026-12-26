@@ -86,6 +86,10 @@ See [Exchange orbits with other tools](../user-manual/orbit-files.md).
   exponential model, a published density table or Jacchia-Roberts. Basilisk
   has no Jacchia-Roberts, so SMS ports GMAT's (schema 21).
 - **SRP,** for each spacecraft, on its own **Mass and drag** page.
+- **Earth albedo and infrared pressure,** for each spacecraft with SRP
+  around the Earth (schema 32, off by default). Basilisk's
+  `earthRadiationModel` gives the fluxes; see
+  [Environment data](../models/environment-and-data.md#earth-albedo-and-infrared-pressure).
 - **The integrator:** `euler`, `rk2`, `rkf45` or `rkf78`.
 - **Osculating Keplerian elements,** computed and exported with the
   inertial position and velocity at each sample.

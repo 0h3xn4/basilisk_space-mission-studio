@@ -17,6 +17,27 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-26: schema version 32, Earth albedo and infrared pressure (decisions ERP-1 to ERP-8)
+
+**No number changes for an existing scenario.** Schema version 32 adds a
+spacecraft's `earth_radiation_pressure`, the push of the sunlight the
+Earth reflects and of the infrared it emits. It is off unless set, and a
+scenario without it saves and runs as before.
+
+- The templates change only on their `schema_version` line, and
+  `tests/data/scenario_hashes.json` is recorded again, as at every
+  schema step. The golden files of the templates are byte for byte the
+  same.
+- The facets' radiation-pressure law moved into its own function
+  (`facet_shadowing.radiation_force_torque`), shared with the new force.
+  The arithmetic is the same, so the shadowed facets' results are the
+  same.
+- With it on, template 22 (550 km) gets a mean acceleration of
+  1.34e-8 m/s^2 (at most 2.33e-8), 36 % of its mean solar pressure. After
+  its one day the position differs by 0.53 m from the run without it.
+- Checked with `tests/test_earth_radiation_pressure.py` and the full
+  suite.
+
 ## 2026-12-26: schema version 31, solving for values (UXR-S6, decision TG-1)
 
 **No number changes for an existing scenario.** Schema version 31 adds

@@ -311,6 +311,17 @@ RULES: tuple[Rule, ...] = (
          "facet_shadowing.ShadowedFacetForce", "{sc}Drag / {sc}Srp", function="engine.facet_shadowing",
          docs="docs/user-manual/3d-model.md", note="the facets' area toward the flow or the Sun that the 3D model shades, from the "
          "lit-fraction table; stamped with the time of the state it read"),
+    Rule(rf"^{_SC}\.earth_radiation\.flux$", "sms_module", "earth_radiation_pressure.EarthRadiationForce",
+         "{sc}EarthRadiationPressure", configured_from=("{sc}EarthRadiation",),
+         function="engine.earth_radiation_pressure", docs=_DOCS_ENV,
+         note="albedoFlux and irFlux of Basilisk's earthRadiationModel ({sc}EarthRadiation, its "
+         "earthRadiationOutMsg), as the force read them: the sum of the patch fluxes; stamped with the time of "
+         "the state it read"),
+    Rule(rf"^{_SC}\.earth_radiation\.force_N$", "sms_module", "earth_radiation_pressure.EarthRadiationForce",
+         "{sc}EarthRadiationPressure", configured_from=("{sc}EarthRadiation",),
+         function="engine.earth_radiation_pressure", docs=_DOCS_ENV,
+         note="the force it writes into {sc}EarthRadiationPressureForce, inertial frame: the net flux factor "
+         "times each flux, along its direction (decision ERP-3)"),
     Rule(rf"^{_SC}\.solar_array\.(?P<name>[^.]+)\.power$", "basilisk_message", "simpleSolarPanel.SimpleSolarPanel",
          "{sc}ArrayPower_{name}", "nodePowerOutMsg", "netPower", docs=_DOCS_LINK,
          note="stamped with the time of the state it read, one step before the tick (audit 2026-12 SIM-06)"),

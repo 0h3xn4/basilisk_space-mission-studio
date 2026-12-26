@@ -88,7 +88,7 @@ from .. import constants, dependencies, output_provenance, plugins
 from ..config import models as model_registry, registry
 from ..schema.scenario import (ALBEDO_MAPS, INTEGRATOR_TOLERANCE_PARAMETERS, PLANETARY_EPHEMERIS_SPAN, SMALL_BODY_EPHEMERIS_SPAN, Scenario,
                                import_records, libration_reference, preset_records)
-from . import (atmosphere_tables, attitude_timeline, build_journal, data_handling, disturbance_recorder, earth_orientation, effective_config, environment_models, facet_shadowing, formation_control, frames, fsw,
+from . import (atmosphere_tables, attitude_timeline, build_journal, data_handling, disturbance_recorder, earth_orientation, earth_radiation_pressure, effective_config, environment_models, facet_shadowing, formation_control, frames, fsw,
                gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, integrators, kernels, landmark_navigation, libration_series, lineage, link_budget, links, long_run,
                mid_step,
                optical_navigation, orbit_maintenance, pipeline, pipeline_export, planet_rotation, polyhedron, roe_formation, seeds,
@@ -679,6 +679,35 @@ def _journal_shadowed(module, index: int, sc_config, links: dict) -> None:
     record(module, "scStateInMsg", f"{sc_config.name}.scStateOutMsg", build_journal.ENGINE_DEFAULT, "engine.service")
 
 
+def _journal_earth_radiation(model, module, index: int, sc_config, body_names) -> None:
+    """Record in the build journal the Earth radiation pressure of the
+    ``index``-th spacecraft (engine.earth_radiation_pressure): Basilisk's
+    earthRadiationModel, left at its defaults, and the force that reads it."""
+    record = build_journal.record
+    at = f"spacecraft[{index}]"
+    earth, sun = _spice_link(body_names, "earth"), _spice_link(body_names, "sun")
+    for attribute, unit in (("albedoAvg", ""), ("irFluxMean", "W/m^2"), ("defaultNumLat", ""),
+                            ("defaultNumLon", "")):
+        record(model, attribute, getattr(model, attribute), build_journal.BASILISK_DEFAULT,
+               "earthRadiationModel: the build leaves it as Basilisk sets it (decision ERP-2)", unit=unit)
+    record(model, "spacecraftStateInMsg", f"{sc_config.name}.scStateOutMsg", build_journal.FIELD,
+           f"{at}.earth_radiation_pressure")
+    record(model, "planetInMsg", earth, build_journal.ENGINE_DEFAULT, "engine.service: the Earth's SPICE state")
+    record(model, "sunPositionInMsg", sun, build_journal.ENGINE_DEFAULT, "engine.service: the Sun's SPICE state")
+    if sc_config.facets:
+        record(module, "facets", [facet.name for facet in sc_config.facets], build_journal.FIELD,
+               f"{at}.facets (each one's area, normal, location and coefficients)")
+    else:
+        record(module, "area", sc_config.srp_area_m2, build_journal.FIELD,
+               f"{at}.srp_area_m2 (read from {sc_config.name}Srp when the run starts)", unit="m^2")
+        record(module, "coefficientReflection", sc_config.srp_coeff, build_journal.FIELD,
+               f"{at}.srp_coeff (read from {sc_config.name}Srp when the run starts)")
+    record(module, "earthRadiationInMsg", f"{model.ModelTag}.earthRadiationOutMsg", build_journal.ENGINE_DEFAULT,
+           "engine.service")
+    record(module, "planetInMsg", earth, build_journal.ENGINE_DEFAULT, "engine.service: the Earth's centre")
+    record(module, "scStateInMsg", f"{sc_config.name}.scStateOutMsg", build_journal.ENGINE_DEFAULT, "engine.service")
+
+
 def _journal_drag_inputs(atmo_module, wind_model, proxy, sc_object, index: int, drag_index: int) -> None:
     """Record in the build journal the spacecraft that the build added to
     the shared atmosphere and wind models, as their ``drag_index``-th."""
@@ -1091,6 +1120,7 @@ class _SpacecraftHandle:
     constant_thrust_controller: object | None = None  # Phase 5: only set if sc_config.constant_thrust was configured
     drag_effector: object | None = None  # only set if sc_config.enable_drag
     srp_effector: object | None = None  # only set if sc_config.enable_srp
+    earth_radiation: object | None = None  # only set if sc_config.earth_radiation_pressure
     # comms_pointing (schema.scenario.CommsPointingConfig): the two
     # guidance chains + power sink are built in the main per-spacecraft
     # loop, but the arbitrator itself (needs accessOutMsg, which doesn't
@@ -2748,6 +2778,23 @@ class SimulationService:
                 _journal_srp(srp_effector, sc_index, sc_config, _spice_link(body_names, "sun"), eclipse_link)
             if not sc_config.facet_shadowing:
                 self._sim().AddModelToTask(dyn_task_name, srp_effector, 100)
+            if sc_config.earth_radiation_pressure:
+                self._build_earth_radiation_pressure(ctx, craft, srp_effector)
+
+    def _build_earth_radiation_pressure(self, ctx: _BuildContext, craft: _SpacecraftBuild, srp_effector) -> None:
+        """Build the spacecraft's Earth albedo and infrared pressure
+        (engine.earth_radiation_pressure, schema 32): Basilisk's
+        earthRadiationModel and the force that reads it, on the same area
+        and coefficient, or the same facets, as the solar pressure."""
+        sc_config = craft.sc_config
+        shaded = bool(sc_config.facets and sc_config.facet_shadowing)
+        model, module = earth_radiation_pressure.attach(
+            self._sim(), ctx.dyn_task_name, craft.sc_object, ctx.central_body_state_out_msg, self._sun_state_out_msg,
+            facets=sc_config.facets or None, table=self._lit_table(sc_config) if shaded else None,
+            srp_effector=srp_effector, record_interval_s=ctx.scenario.sim_settings.record_interval_s)
+        craft.handle.earth_radiation = module
+        if build_journal.enabled():
+            _journal_earth_radiation(model, module, craft.sc_index, sc_config, ctx.body_names)
 
         # -- gravity gradient torque (schema.scenario.SpacecraftConfig
         # .enable_gravity_gradient) -- reads the spacecraft's own
@@ -4438,6 +4485,8 @@ class SimulationService:
         shadowed = [effector if hasattr(effector, "shadedLog") else None
                     for effector in (handle.drag_effector, handle.srp_effector)]
         for series in facet_shadowing.series(name, *shadowed):
+            result.add(series)
+        for series in earth_radiation_pressure.series(name, handle.earth_radiation):
             result.add(series)
         if handle.panel_degradation is not None:
             result.add(TimeSeries(f"{name}.power.degradation_factor", np.asarray(handle.panel_degradation.tLog),

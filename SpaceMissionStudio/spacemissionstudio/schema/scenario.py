@@ -808,6 +808,17 @@ def _validate_facet_shadowing(sc) -> None:
              "radiation pressure: enable at least one of them")
 
 
+def _validate_earth_radiation_pressure(sc) -> None:
+    """``earth_radiation_pressure`` (schema 32, decision ERP-5): the
+    optical properties it pushes on are the solar radiation pressure's."""
+    if not sc.earth_radiation_pressure:
+        return
+    _require(isinstance(sc.earth_radiation_pressure, bool),
+             f"{sc.name}: earth_radiation_pressure must be true or false")
+    _require(sc.enable_srp, f"{sc.name}: earth_radiation_pressure pushes on the solar radiation pressure's area "
+             "and coefficient (or its facets): set enable_srp too")
+
+
 def _validate_slosh(sc) -> None:
     """A spacecraft's slosh modes (schema 20): each mode, unique names, and
     the arrays and slosh masses lighter than the whole dry spacecraft."""
@@ -2142,6 +2153,12 @@ class SpacecraftConfig:
     # part that the model's other parts leave open to the Sun or the flow
     # (engine.facet_shadowing; schema 22). Written only when set.
     facet_shadowing: bool = False
+    # The push of the sunlight the Earth reflects and of the infrared it
+    # emits (engine.earth_radiation_pressure; schema 32): Basilisk's
+    # earthRadiationModel, with the SRP area and coefficient or the facets
+    # above. Needs enable_srp and the Earth as the central body. Written
+    # only when set.
+    earth_radiation_pressure: bool = False
 
     # Torque from the central body's (and, if present, any third-body
     # perturber's) gravity gradient across the spacecraft's own mass
@@ -2586,6 +2603,7 @@ class SpacecraftConfig:
                   "whole dry spacecraft, arrays included")
         _validate_slosh(self)
         _validate_facet_shadowing(self)
+        _validate_earth_radiation_pressure(self)
         if self.data_handling is not None:
             self.data_handling.validate(self.name)
             _require(self.power is not None or not self.data_handling.needs_power,
@@ -3846,6 +3864,10 @@ class Scenario:
                 _require(sc.orbit.type != "tle",
                           f"{sc.name}: a TLE orbit describes an Earth orbit, but gravity.central_body is "
                           f"{self.gravity.central_body!r} -- give the orbit as cartesian or classical elements")
+                _require(not sc.earth_radiation_pressure,
+                          f"{sc.name}: earth_radiation_pressure is the Earth's albedo and infrared, but "
+                          f"gravity.central_body is {self.gravity.central_body!r} -- set it to 'earth', or turn "
+                          "earth_radiation_pressure off")
                 _require(not any(sensor.kind == "magnetometer" for sensor in sc.sensors),
                           f"{sc.name}: has a 'magnetometer' sensor, but gravity.central_body is "
                           f"{self.gravity.central_body!r}, not 'earth' -- magneticFieldWMM (the only "
@@ -4341,6 +4363,8 @@ def _compact_spacecraft(sc: dict) -> None:
         sc.pop("slosh", None)
     if not sc.get("facet_shadowing"):  # written only when set (schema 22)
         sc.pop("facet_shadowing", None)
+    if not sc.get("earth_radiation_pressure"):  # written only when set (schema 32)
+        sc.pop("earth_radiation_pressure", None)
     mass = (sc.get("model") or {}).get("mass_properties")
     if mass is not None and not mass.get("source_path"):
         mass.pop("source_path", None)
