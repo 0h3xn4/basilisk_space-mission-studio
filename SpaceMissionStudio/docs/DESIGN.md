@@ -427,7 +427,7 @@ The app shell (`gui/shell.py`, `gui/app_shell.py`; M2a) has a menu bar
   The grid lines up again
   when a section is built, a group opens or a row shows. A form inside
   another form's field keeps its own column. Every Scenario page and
-  Run › End of Life (its numbers are `NumberField`s) is checked at
+  Orbit › Lifetime and disposal (its numbers are `NumberField`s) is checked at
   1280 x 720.
 - **A disabled input says why (UI audit UI-42):** a field or button that
   is off has a tooltip that starts "Off:". It says why and names what
@@ -674,7 +674,7 @@ The app shell (`gui/shell.py`, `gui/app_shell.py`; M2a) has a menu bar
     three lines since 2.22.0).
 - **A heading in two lines:** a table heading may put its unit on a
   second line ("Conduction\n[W]"), so a table of many numbers fits;
-  `units.label` keeps it there. Budgets › Power's table of the items
+  `units.label` keeps it there. Power › Power budget's table of the items
   writes every number's heading so ("Average" over "[W]"; "With" over
   "margin" over "[W]"): its twelve columns fit beside the Inspector at
   1280 px (2.13.1). A fitted table whose headings still do not fit
@@ -1089,7 +1089,7 @@ writing check does not read the table.
 
 The view shown moves into a window of its own with **Open in Own
 Window** (in **View › Own Windows**). The views: **Results › 3D View**,
-**Run › Thermal**, **Budgets**. In that window, or on its placeholder, it reads Bring back. A view's window carries the global
+the thermal page and the 2D map. In that window, or on its placeholder, it reads Bring back. A view's window carries the global
 commands and those of its area, so their shortcuts work there too.
 
 Run this case acts on the run picked in Results › Monte Carlo › Runs;
@@ -1202,7 +1202,7 @@ An empty view says why it is empty and what fills it, for example:
 - **Log:** "Nothing logged yet in this session."
 - **Run › Plan:** what a plan is; with no operations section, Open
   Template 35 (the template that has one), else Plan.
-- **Run › Design Checks, before the first check:** "Not checked yet",
+- **Spacecraft model › Design checks, before the first check:** "Not checked yet",
   with Check; after a check without findings, "No design finding." once.
 - **Problems, with no scenario open:** "No scenario is open", never "the
   scenario is valid".

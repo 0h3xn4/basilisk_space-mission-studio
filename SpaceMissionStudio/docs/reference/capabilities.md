@@ -83,14 +83,16 @@ See [Exchange orbits with other tools](../user-manual/orbit-files.md).
   (`engine.gravity_field`).
 - **Third bodies:** point-mass perturbers.
 - **Atmospheric drag,** for Earth only. You select NRLMSISE-00, a simple
-  exponential model, a published density table or Jacchia-Roberts. Basilisk
-  has no Jacchia-Roberts, so SMS ports GMAT's (schema 21).
+  exponential model, a published density table, your own table, one
+  constant density or Jacchia-Roberts. Basilisk has no Jacchia-Roberts,
+  so SMS ports GMAT's (schema 21).
 - **SRP,** for each spacecraft, on its own **Mass and drag** page.
 - **Earth albedo and infrared pressure,** for each spacecraft with SRP
   around the Earth (schema 32, off by default). Basilisk's
   `earthRadiationModel` gives the fluxes; see
   [Environment data](../models/environment-and-data.md#earth-albedo-and-infrared-pressure).
-- **The integrator:** `euler`, `rk2`, `rkf45` or `rkf78`.
+- **The integrator:** `euler`, `rk2`, `rkf45`, `rkf78`, or
+  `dp87` for orbit-only runs.
 - **Osculating Keplerian elements,** computed and exported with the
   inertial position and velocity at each sample.
 
@@ -771,7 +773,7 @@ validation runs against GMAT, IERS and SOFA, and the compliance matrix.
   `tests/test_template_claims.py` runs templates 03, 07, 08, 10-14, 16,
   17, 19-24 and 26-47 in Basilisk. It checks the headline numbers that
   their descriptions quote. Template 25 runs in `tests/test_examples.py`.
-  `tests/test_golden_outputs.py` checks that all 48 templates still give
+  `tests/test_golden_outputs.py` checks that all 51 templates still give
   the outputs recorded in `tests/golden/`.
 - **The thermal model** is verified against closed forms, hand
   calculations and Basilisk's own `sensorThermal` module

@@ -22,13 +22,13 @@ Use the file list to move data to and from other tools.
 | `F1` | The User Manual |
 | `Ctrl+Z`, `Ctrl+Shift+Z` (`Ctrl+Y` on Windows) | **Undo**, **Redo** a scenario edit. The menu names the edit. |
 | `Ctrl+J`, `Ctrl+I` | Show or hide the **Problems** panel, the **Inspector** |
-| `Ctrl+1` to `Ctrl+7` | Go to **Home**, **Scenario**, **Run**, **Results**, **Budgets**, **Timeline**, **Exports** |
+| `Ctrl+1` to `Ctrl+7` | Go to **Home**, **Scenario**, **Run**, **Results**, **Spacecraft model**, **Timeline**, **Exports** |
 | `Ctrl+N`, `Ctrl+O`, `Ctrl+S`, `Ctrl+Shift+S` | **New scenario**, **Open...**, **Save**, **Save as...** |
 | `Alt+Backspace` (also `Esc` in the **Timeline**) | **Clear time cursor** |
 | `Alt+Right`, `Alt+Left` (with `Shift`: ten samples) | Move the time cursor one sample |
 | `Alt+PgDown`, `Alt+PgUp`, `Alt+Home`, `Alt+End` | Move the time cursor to the next event, the previous event, the start or the end of the run |
 | `Ctrl+Shift+N`, `Ctrl+Del` | **Add equipment item**, **Remove equipment item** (**Spacecraft model › Equipment list**) |
-| `Ctrl+Shift+C` | **Copy as CSV**: the **Budgets** page that shows |
+| `Ctrl+Shift+C` | **Copy as CSV**: the budget that shows (**Spacecraft model**, **Power** or **Attitude**) |
 | `Ctrl+Shift+D` | **Open in own window**: the view that shows |
 
 On the JSON page (**Scenario**, **JSON**), when the text has the focus:
