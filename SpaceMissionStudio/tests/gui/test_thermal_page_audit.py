@@ -600,5 +600,3 @@ def test_the_sweep_table_fits_the_page_at_1280(app_look, qtbot, monkeypatch, sol
     assert [(r, c) for r in range(table.row_count()) for c in range(table.column_count())
             if table.cell_elided(r, c)] == []
     window._mark_clean()
-
-
