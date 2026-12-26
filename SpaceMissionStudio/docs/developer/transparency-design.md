@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-01. **Base:** `develop` at `ac2fd0767` (2.18.0 and "Unreleased").
 **Status:** the owner answered the open questions on 2026-12-01 (section 1).
-Release R1a ("Trace every number, core") is in work. The decisions are
+Every release, R1a to R6, is built (2026-12-26). The decisions are
 TR-1 to TR-8 in [`docs/DECISIONS.md`](../DECISIONS.md). Each release is
 a list of slices of at most about 8 h in the backlog (section 9).
 
@@ -690,10 +690,10 @@ slice that needs an earlier one starts from its branch.
 ## 9. The slices in the backlog
 
 The owner's decision TR-8 (2026-12-01): each release R1a to R6 is a list
-of slices in `BACKLOG.md`. The slices are under "Next release", after
-the items that were there before. The scheduled weekly run works on
-them in order. Each
-slice:
+of slices in `BACKLOG.md`. A slice still to do is under "Next release",
+after the items that were there before. A finished slice is in "Done";
+since 2026-12-26 that is every slice. The scheduled weekly run worked on
+them in order. Each slice:
 
 - is about 8 h or less;
 - has an id `TR-<release>-<number>`, for example `TR-R2-03`;

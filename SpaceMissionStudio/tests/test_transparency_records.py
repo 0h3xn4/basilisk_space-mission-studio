@@ -55,6 +55,10 @@ def _done() -> str:
     return backlog.split("## Done", 1)[1].split("\n## ", 1)[0]
 
 
+# The slices of each release, in the releases' order (transparency-design.md, section 9).
+_SLICE_COUNTS = {"R1a": 28, "R1b": 17, "R2": 22, "R3": 22, "R4": 21, "R5": 21, "R6": 21}
+
+
 def _slices(text: str) -> dict[str, str]:
     """{slice id: its item text} of the transparency slices."""
     found = {}
@@ -70,13 +74,16 @@ def test_every_release_is_in_the_backlog_as_slices_of_at_most_8_hours():
     releases' order, each of at most about 8 hours, with a goal, files,
     tests, done criteria, and "After:" ids that exist (a done slice is
     named in "Done"). A release whose slices are all done leaves the list;
-    the releases still to do are the last ones of the order."""
+    the releases still to do, if any, are the last ones of the order. No
+    slice is lost: each is under "Next release" or in "Done"."""
     slices = _slices(_next_release())
     done = set(re.findall(r"TR-R\d[ab]?-\d\d", _done()))
     releases = [re.match(r"TR-(R\d[ab]?)-", sid).group(1) for sid in slices]
-    order = ["R1a", "R1b", "R2", "R3", "R4", "R5", "R6"]
+    order = list(_SLICE_COUNTS)
     left = sorted(set(releases), key=order.index)
-    assert left == order[order.index(left[0]):], "only finished releases leave the list"
+    assert left == order[len(order) - len(left):], "only finished releases leave the list"
+    every_slice = {f"TR-{name}-{n:02d}" for name, count in _SLICE_COUNTS.items() for n in range(1, count + 1)}
+    assert done | set(slices) == every_slice, "each slice is under Next release or in Done"
     assert releases == sorted(releases, key=order.index), "the releases are in order"
     for sid, item in slices.items():
         hours = int(re.search(r"About\s+(\d+)\s+hours", item).group(1))
@@ -93,9 +100,14 @@ def test_every_release_is_in_the_backlog_as_slices_of_at_most_8_hours():
 def test_the_transparency_slices_come_after_every_other_item():
     """The owner's order (TR-8): every other item of "Next release" comes
     before the first transparency slice; a slice marked as in progress
-    names its branch and date, so that the weekly run skips it."""
+    names its branch and date, so that the weekly run skips it. With every
+    slice done, the sentence about the slices below is gone too."""
     text = _next_release()
-    first = re.search(r"\*\*TR-R\d[ab]?-\d\d", text).start()  # the first slice still to do
+    match = re.search(r"\*\*TR-R\d[ab]?-\d\d", text)
+    if match is None:
+        assert "come after every item above" not in text
+        return
+    first = match.start()  # the first slice still to do
     assert "come after every item above" in text[:first]
     for sid, item in _slices(text).items():
         if "**In progress**" in item:  # a slice in work names its branch, so the weekly run skips it
