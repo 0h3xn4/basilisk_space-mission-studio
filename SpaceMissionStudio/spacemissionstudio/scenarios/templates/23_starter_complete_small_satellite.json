@@ -1537,7 +1537,7 @@
         }
       },
       "budgets": {
-        "version": 3,
+        "version": 4,
         "buses": [
           {
             "name": "platform",

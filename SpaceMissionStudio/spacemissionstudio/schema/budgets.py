@@ -44,6 +44,13 @@ Version 3 adds the optional ``pointing.attitude_fix_interval_s``: the time
 between attitude fixes, from which Add Scenario Sensors gives a gyroscope
 an angle error (decision PE-21). A version 2 section has none; it opens as
 version 3 with nothing else changed.
+
+Version 4 adds the optional ``run`` subsection (merge phases 2 and 4,
+decisions B-27 to B-33): the system mode the run starts in, whether its
+load has the margins, and the hold power of each attitude mode. With it the
+run draws the mode's load in place of ``power.bus_idle_power_w``, and the
+Mission Sequence switches the mode (``schema.power_modes``). A version 3
+section has none, so its run is as before.
 """
 
 from __future__ import annotations
@@ -52,8 +59,9 @@ import math
 from dataclasses import MISSING, dataclass, field, fields
 
 from ..config.materials import S120_SUBSYSTEMS
+from .attitude_names import HOLD_MODES
 
-BUDGETS_VERSION = 3
+BUDGETS_VERSION = 4
 #: The S-120 columns an item's mass can take its growth allowance from
 #: ("" takes the largest of the row, as for a part without a column).
 MASS_COLUMNS = ("",) + S120_SUBSYSTEMS
@@ -405,6 +413,57 @@ class PointingConfig:
             _sourced(self.attitude_fix_interval_s, f"{where}: attitude_fix_interval_s", low=0.0, low_open=True)
 
 
+# -- the run's use of the budget (version 4, B-27 to B-33) ----------------------------------------------------------
+
+@dataclass
+class PointingLoadConfig:
+    """The power the attitude control draws while it holds one attitude
+    mode (merge phase 4, decision B-31), on top of the system mode's load."""
+
+    attitude_mode: str  # an fsw_mode, or "sun", "nadir", "target", "station", "inertial" (a plan's, comms pointing's)
+    power_w: SourcedValue  # [W] at least 0, at the loads: the bus converter and the losses are added
+    bus: str = ""  # the name of an entry of buses it draws from
+
+    def validate(self, where: str, buses: set) -> None:
+        _require(self.attitude_mode in HOLD_MODES,
+                 f"{where}: attitude_mode {self.attitude_mode!r} must be one of {list(HOLD_MODES)}")
+        here = f"{where}[{self.attitude_mode}]"
+        _sourced(self.power_w, f"{here}: power_w", low=0.0)
+        _require(self.bus in buses,
+                 f"{here}: bus {self.bus!r} must name one of buses ({', '.join(sorted(buses)) or 'none given'})")
+
+
+@dataclass
+class RunPowerConfig:
+    """How the run uses the power budget (merge phase 2, decision B-27):
+    its bus load is the source power of the system mode it is in, in place
+    of ``power.bus_idle_power_w``. It starts in ``initial_mode``; an
+    ``assignment`` step of the Mission Sequence to
+    ``<spacecraft>.power.mode`` changes it."""
+
+    initial_mode: str  # the system mode of budgets.modes the run starts in
+    margins: bool = False  # true: the source power with the unit and system margins; false: without them
+    pointing_loads: list = field(default_factory=list)  # list[PointingLoadConfig], the hold power per attitude mode
+
+    def pointing_load(self, attitude_mode: str) -> PointingLoadConfig | None:
+        return next((p for p in self.pointing_loads if p.attitude_mode == attitude_mode), None)
+
+    def validate(self, where: str, modes: list, buses: set, spacecraft) -> None:
+        where = f"{where}.run"
+        _require(getattr(spacecraft, "power", None) is not None,
+                 f"{where}: the run's bus load needs a power system (spacecraft.power): the budget's load draws from "
+                 "its battery")
+        _require(self.initial_mode in modes, f"{where}: initial_mode {self.initial_mode!r} is not a system mode of "
+                                             f"budgets.modes ({', '.join(modes) or 'none given'})")
+        _require(isinstance(self.margins, bool), f"{where}: margins must be true or false")
+        _require(isinstance(self.pointing_loads, list)
+                 and all(isinstance(item, PointingLoadConfig) for item in self.pointing_loads),
+                 f"{where}: each entry of pointing_loads must be an object")
+        for item in self.pointing_loads:
+            item.validate(f"{where}.pointing_loads", buses)
+        _unique([item.attitude_mode for item in self.pointing_loads], where, "pointing load attitude mode")
+
+
 @dataclass
 class BudgetsConfig:
     """A spacecraft's equipment list, system modes and power budget numbers
@@ -418,6 +477,7 @@ class BudgetsConfig:
     equipment: list = field(default_factory=list)  # list[BudgetEquipmentConfig]
     modes: list = field(default_factory=list)  # list[BudgetModeConfig]
     pointing: PointingConfig | None = None  # the pointing error budget (version 2 on); absent: none
+    run: RunPowerConfig | None = None  # the run draws the system modes' loads (version 4 on); absent: it does not
 
     def item(self, name: str) -> BudgetEquipmentConfig | None:
         return next((item for item in self.equipment if item.name == name), None)
@@ -460,6 +520,9 @@ class BudgetsConfig:
         if self.pointing is not None:
             _require(isinstance(self.pointing, PointingConfig), f"{where}: pointing must be an object")
             self.pointing.validate(where, {mode.name for mode in self.modes}, set(items))
+        if self.run is not None:
+            _require(isinstance(self.run, RunPowerConfig), f"{where}: run must be an object")
+            self.run.validate(where, [mode.name for mode in self.modes], buses, spacecraft)
 
 
 def mass_policy_of(spacecraft):
@@ -504,8 +567,18 @@ def _migrate_2_to_3(data: dict) -> dict:
     return data
 
 
+def _migrate_3_to_4(data: dict) -> dict:
+    """Section version 3 -> 4: a section can hold ``run`` (the run draws
+    the system modes' loads, B-27). The subsection is new and optional, so
+    a version 3 section has none and its run is as before: the step only
+    sets the version. Version 4 marks the sections that 2.33.0 and earlier
+    cannot read."""
+    data["version"] = 4
+    return data
+
+
 #: The steps of the section's own version, {old version: step}, as ``schema.migrations.MIGRATIONS``.
-SECTION_MIGRATIONS = {1: _migrate_1_to_2, 2: _migrate_2_to_3}
+SECTION_MIGRATIONS = {1: _migrate_1_to_2, 2: _migrate_2_to_3, 3: _migrate_3_to_4}
 
 
 def migrate_section(data: dict) -> dict:
@@ -586,8 +659,23 @@ def from_dict(data, where: str, record, records, fields_of) -> BudgetsConfig:
         data[name] = _sourced_from(data.get(name), f"{where}.{name}", record)
     if data.get("pointing") is not None:
         data["pointing"] = _pointing_from(data["pointing"], f"{where}.pointing", record, fields_of)
+    if data.get("run") is not None:
+        data["run"] = _run_from(data["run"], f"{where}.run", record, fields_of)
     data.update(buses=buses, power_margins=margins, equipment=equipment)
     return record(BudgetsConfig, data, where)
+
+
+def _run_from(data, where: str, record, fields_of) -> RunPowerConfig:
+    data = fields_of(data, where)
+    loads = []
+    for k, item in enumerate(_list(data.pop("pointing_loads", []), f"{where}.pointing_loads")):
+        here = f"{where}.pointing_loads[{k}]"
+        item = fields_of(item, here)
+        if "power_w" in item:
+            item["power_w"] = record(SourcedValue, item["power_w"], f"{here}.power_w")
+        loads.append(record(PointingLoadConfig, item, here))
+    data["pointing_loads"] = loads
+    return record(RunPowerConfig, data, where)
 
 
 def _list(data, where: str) -> list:
@@ -640,6 +728,8 @@ def compact(section: dict) -> dict:
         out["modes"] = [_compact_record(mode, BudgetModeConfig) for mode in section["modes"]]
     if section.get("pointing") is not None:
         out["pointing"] = _compact_pointing(section["pointing"])
+    if section.get("run") is not None:
+        out["run"] = _compact_record(section["run"], RunPowerConfig)
     return out
 
 

@@ -86,6 +86,7 @@ LIST_ITEMS = {
     ("BudgetEquipmentConfig", "power_modes"): "BudgetPowerModeConfig",
     ("PointingConfig", "requirements"): "PointingRequirementConfig",
     ("PointingConfig", "contributors"): "PointingContributorConfig",
+    ("RunPowerConfig", "pointing_loads"): "PointingLoadConfig",
     ("Scenario", "spacecraft"): "SpacecraftConfig",
     ("Scenario", "ground_stations"): "GroundStationConfig",
     ("Scenario", "fsw_exports"): "FswExportRecord",
@@ -152,6 +153,7 @@ CHOICES = {
     ("SolarArrayConfig", "drive"): "SOLAR_ARRAY_DRIVES",
     ("ActuatorConfig", "kind"): "SUPPORTED_ACTUATOR_KINDS",
     ("SpacecraftConfig", "fsw_mode"): "SUPPORTED_FSW_MODES",
+    ("PointingLoadConfig", "attitude_mode"): "HOLD_MODES",
     ("RFLinkConfig", "antenna_pattern"): "SUPPORTED_ANTENNA_PATTERNS",
     ("ConstantThrustConfig", "frame"): "SUPPORTED_THRUST_FRAMES",
     ("PhasingKeepingConfig", "control_law"): "PHASING_CONTROL_LAWS",
@@ -470,8 +472,10 @@ COMMAND_PARAMS = {
                "check)."),
     ),
     "assignment": (
-        _param("target", "string", "", "A dotted path, e.g. \"sat-1.station_keeping.thrust_n\".", required=True),
-        _param("value", "any", "", "The value to set.", required=True),
+        _param("target", "string", "", "A dotted path, e.g. \"sat-1.station_keeping.thrust_n\", or "
+               "\"sat-1.power.mode\" for the system mode the run's bus load follows.", required=True),
+        _param("value", "any", "", "The value to set: a number, or the system mode's name for power.mode.",
+               required=True),
     ),
     "report": (
         _param("series", "array", "[]", "The series to record (names); empty: everything."),

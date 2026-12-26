@@ -198,6 +198,10 @@ def _vector_display(name: str) -> SeriesDisplay | None:
         return SeriesDisplay("Battery State of Charge", "Charge", "W*hr", 1.0, {"charge": "Charge"})
     if name.endswith(".battery_net_power"):
         return SeriesDisplay("Battery Net Power", "Net power", "W", 1.0, {"net_power": "Net power"})
+    if name.endswith(".power.bus_load"):
+        return SeriesDisplay("Bus Load (Power Modes)", "Bus load", "W", 1.0, {"bus_load": "Bus load"})
+    if name.endswith(".power.mode"):
+        return SeriesDisplay("System Mode (0 the first of the budget)", "Mode", "-", 1.0, {"mode": "System mode"})
     if name.endswith(".eclipse.illumination_factor"):
         return SeriesDisplay("Sunlight (Eclipse)", "Fraction of full Sun", "-", 1.0,
                               {"illumination_factor": "Sunlight"})
@@ -697,7 +701,7 @@ def plot_group(name: str, series: TimeSeries) -> str:
         return "Sensors"
     if ".solar_array." in name:
         return "Power" if name.endswith(".power") else "Attitude"
-    if name.endswith((".battery_charge", ".battery_net_power")):
+    if name.endswith((".battery_charge", ".battery_net_power", ".power.bus_load", ".power.mode")):
         return "Power"
     if name.endswith(_ATTITUDE_ENDINGS) or ".comms_pointing." in name:
         return "Attitude"

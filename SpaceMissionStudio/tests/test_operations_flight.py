@@ -21,11 +21,13 @@ plan's times, never the attitude; the flown resources follow the plan;
 the verification flags what is beyond its tolerances. A two-hour plan on
 the 150 kg template, with stiffer gains so the slews finish in time."""
 
+import budgets_fixtures
 import numpy as np
 import operations_fixtures as fixtures
 import pytest
 
 from spacemissionstudio.operations import analysis, execution, verify
+from spacemissionstudio.schema.scenario import Scenario
 
 _HORIZON = {"start_utc": "2030-01-01T08:30:00Z", "end_utc": "2030-01-01T10:30:00Z"}
 
@@ -150,3 +152,30 @@ def test_a_flight_can_be_stopped(flown):
     with pytest.raises(SimulationCancelled):
         analysis.fly(scenario, planning.plan, should_cancel=lambda: asked.append(1) or True)
     assert asked == [1]
+
+
+def test_a_flown_plan_draws_the_hold_power_of_the_pointing_it_is_in():
+    """With the bus load from the power budget (engine.power_modes) the run
+    draws the system mode's load plus the hold power of the plan's pointing
+    in force, and the planner's battery profile counts the same loads."""
+    data = fixtures.scenario_dict(horizon=_HORIZON)
+    chain = 0.9 * (1.0 - 0.02)  # [-]
+    watts = {"sun": 1.0, "target": 30.0, "station": 12.0, "inertial": 5.0}  # [W]
+    data["spacecraft"][0]["budgets"] = budgets_fixtures.section(
+        run={"initial_mode": "nominal", "pointing_loads": [
+            {"attitude_mode": mode, "power_w": budgets_fixtures.sourced(value), "bus": "main"}
+            for mode, value in watts.items()]})
+    scenario = Scenario.from_dict(data)
+    scenario.validate()
+    scenario.spacecraft[0].control_params = {"K": 1.0, "P": 8.0}  # [N*m], [N*m*s]
+    scenario.sim_settings.record_interval_s = 5.0
+    planning = analysis.plan(scenario)
+    result = analysis.fly(scenario, planning.plan)
+    load, mode = result.series["eo-sat.power.bus_load"], result.series["eo-sat.plan.mode"]
+    flown_mode = mode.data[np.clip(np.searchsorted(mode.time_s, load.time_s), 0, len(mode.time_s) - 1), 0]
+    expected = np.array([(4.0 + watts[execution.MODES[int(k)]]) / chain for k in flown_mode])
+    same = np.isclose(load.data[:, 0], expected)
+    assert set(np.unique(flown_mode)) >= {execution.MODES.index("sun"), execution.MODES.index("target")}
+    assert np.count_nonzero(~same) <= 2 * np.count_nonzero(np.diff(flown_mode))  # the samples at a switch
+    resources = verify.check(scenario, planning.plan, result).resources[0]
+    assert resources.soc_max_difference_points < 5.0

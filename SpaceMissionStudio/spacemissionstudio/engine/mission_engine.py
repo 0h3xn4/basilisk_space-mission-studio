@@ -83,6 +83,7 @@ import numpy as np
 
 from ..schema.epochs import parse_epoch_utc
 from ..schema.command import PASS_EVENT_KINDS, Command, evaluate_condition, script_blocks
+from ..schema import power_modes
 from ..schema.scenario import Scenario, SimSettings
 from . import time_system
 from .orbit_maintenance import _rtn_basis, _vnb_basis
@@ -781,7 +782,8 @@ class MissionEngine:
         ``_ASSIGNMENT_ATTRIBUTES`` (see that constant's comment for why
         this is a hand-listed whitelist rather than generic attribute
         access). ``assignment.target`` is ``"<spacecraft>.<controller>.<parameter>"``,
-        e.g. ``"sat-1.station_keeping.thrust_n"``.
+        e.g. ``"sat-1.station_keeping.thrust_n"``. ``"<spacecraft>.power.mode"``
+        sets the system mode the spacecraft is in (``schema.power_modes``).
         """
         target = command.params["target"]
         value = command.params["value"]
@@ -796,12 +798,15 @@ class MissionEngine:
         handle = self.service.spacecraft_handles.get(spacecraft_name)
         if handle is None:
             raise MissionEngineError(f"{path}: assignment.target names unknown spacecraft {spacecraft_name!r}")
+        if target == power_modes.mode_target(spacecraft_name):
+            self._set_power_mode(handle, spacecraft_name, value, path)
+            return
 
         controller_attr = _ASSIGNMENT_CONTROLLERS.get(controller_key)
         if controller_attr is None:
             raise MissionEngineError(
                 f"{path}: assignment.target names controller {controller_key!r}, must be one of "
-                f"{sorted(_ASSIGNMENT_CONTROLLERS)}"
+                f"{sorted([*_ASSIGNMENT_CONTROLLERS, power_modes.TARGET_CONTROLLER])}"
             )
         controller = getattr(handle, controller_attr)
         if controller is None:
@@ -817,6 +822,21 @@ class MissionEngine:
                 f"{sorted(_ASSIGNMENT_ATTRIBUTES)}"
             )
         setattr(controller, live_attr, float(value))
+
+    def _set_power_mode(self, handle, spacecraft_name: str, mode, path: str) -> None:
+        """Puts the spacecraft in the system mode ``mode`` of its power
+        budget from now on (``engine.power_modes``)."""
+        from Basilisk.utilities import macros
+
+        from .power_modes import PowerModeError
+
+        if handle.run_power is None:
+            raise MissionEngineError(f"{path}: the run of {spacecraft_name!r} does not follow its power budget "
+                                     "(budgets.run), so it has no system mode to set")
+        try:
+            handle.run_power.set_mode(mode, self.service.scSim.TotalSim.CurrentNanos * macros.NANO2SEC)
+        except PowerModeError as exc:
+            raise MissionEngineError(f"{path}: {exc}") from exc
 
     # -- report ----------------------------------------------------------------
 

@@ -39,6 +39,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from ..engine.power_modes import constant_load_w
 from ..schema import thermal as thermal_schema
 from . import conductors, library
 from . import geometry as geometry_module
@@ -308,7 +309,7 @@ def _load_power(spacecraft, source: str) -> float:
     if source.startswith(thermal_schema.WHEEL_SOURCE):
         return 0.0
     if source == "bus":
-        return float(spacecraft.power.bus_idle_power_w)
+        return constant_load_w(spacecraft)
     if source == "comms":
         return float(spacecraft.comms_pointing.comms_power_w)
     if source == "transmitter":

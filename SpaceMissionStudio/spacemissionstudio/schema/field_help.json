@@ -72,6 +72,7 @@
   "modes": "list[BudgetModeConfig]",
   "pointing": "the pointing error budget (version 2 on); absent: none",
   "power_margins": "list[PowerMarginConfig]",
+  "run": "the run draws the system modes' loads (version 4 on); absent: it does not",
   "system_power_margin_percent": "[%] 0 to 1000, on the sum of the margined loads"
  },
  "BusConfig": {
@@ -583,6 +584,11 @@
   "sensor": "the scenario sensor it was made from (Add Scenario Sensors); \"\" none",
   "spread_arcsec": "{axis: SourcedValue} [arcsec] at least 0; absent: no spread"
  },
+ "PointingLoadConfig": {
+  "attitude_mode": "an fsw_mode, or \"sun\", \"nadir\", \"target\", \"station\", \"inertial\" (a plan's, comms pointing's)",
+  "bus": "the name of an entry of buses it draws from",
+  "power_w": "[W] at least 0, at the loads: the bus converter and the losses are added"
+ },
  "PointingRequirementConfig": {
   "axis": "\"x\", \"y\", \"z\" or \"line_of_sight\" (a half-cone from the two axes across the line of sight)",
   "index": "one of POINTING_INDICES",
@@ -677,6 +683,11 @@
  "RoeTargetConfig": {
   "roe_m": "[m] a*(da, dlambda, dex, dey, dix, diy): relative semi-major axis, mean longitude, eccentricity vector, inclination vector",
   "start_day": "[day] from the epoch"
+ },
+ "RunPowerConfig": {
+  "initial_mode": "the system mode of budgets.modes the run starts in",
+  "margins": "true: the source power with the unit and system margins; false: without them",
+  "pointing_loads": "list[PointingLoadConfig], the hold power per attitude mode"
  },
  "Scenario": {
   "config_file": "The project configuration file this scenario uses (transparency audit, Phase 3b; spacemissionstudio.config.files): YAML naming parameters and the values the project gives them. Absolute, or relative to the scenario file's folder; None: every parameter has its default.",

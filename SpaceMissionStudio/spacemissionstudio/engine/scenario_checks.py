@@ -608,16 +608,20 @@ def _budget_warnings(scenario) -> list[str]:
     """The findings of each spacecraft's ``budgets`` section
     (``analyses.power_budget.findings``): placeholders and missing numbers
     the power budget uses, items without a power margin or left out of a
-    system mode, duty cycles that do not add up to one, placeholder masses.
+    system mode, duty cycles that do not add up to one, placeholder masses;
+    and what a run that follows the budget needs or counts twice
+    (``engine.power_modes.findings``).
     Nothing when no spacecraft has a section, so the warnings of a scenario
     without one are as before."""
     if not any(getattr(sc, "budgets", None) is not None for sc in scenario.spacecraft):
         return []
     from ..analyses import power_budget
+    from . import power_modes
 
     warnings: list[str] = []
     for sc in scenario.spacecraft:
         warnings += power_budget.findings(sc)
+    warnings += power_modes.findings(scenario)
     return warnings
 
 

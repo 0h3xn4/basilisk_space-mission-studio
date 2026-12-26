@@ -35,6 +35,7 @@ import re
 
 from ..schema.scenario import SMALL_BODY_CENTRAL_BODIES, Scenario
 from . import attitude_modes, cmg, facet_shadowing, libration_series, link_budget, slosh
+from .power_modes import follows_budget
 
 _ELEMENTS = ("semi_major_axis", "eccentricity", "inclination", "raan", "arg_periapsis", "true_anomaly")
 
@@ -158,6 +159,8 @@ def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
         names.append(f"{name}.eclipse.illumination_factor")
     if sc.power is not None:
         names += [f"{name}.battery_charge", f"{name}.battery_net_power"]
+        if follows_budget(sc):
+            names += [f"{name}.power.bus_load", f"{name}.power.mode"]
     if sc.station_keeping is not None:
         names += [f"{name}.station_keeping.{part}"
                   for part in ("altitude", "burn_on", "propellant_remaining", "delta_v")]

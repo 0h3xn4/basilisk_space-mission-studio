@@ -49,6 +49,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .. import constants
+from ..engine import power_modes
 from . import attitude
 from . import targets as target_files
 from .geometry import PlanningGeometry
@@ -291,6 +292,22 @@ class SpacecraftModel:
                 cosine[k] = float(np.dot(current.T @ self.panel_b, self.sun_unit[k]))
         return np.maximum(cosine, 0.0)
 
+    def bus_load(self, activities: list, timeline: list) -> np.ndarray:
+        """The bus load at each sample [W]: ``power.bus_idle_power_w``, or
+        when the run follows the power budget the load of the system mode it
+        starts in plus the hold power of the planned pointing (as
+        :meth:`panel_cosine` reads it). The Mission Sequence's mode changes
+        are not in the plan."""
+        n = len(self.t)
+        if not power_modes.follows_budget(self.sc):
+            return np.full(n, float(self.sc.power.bus_idle_power_w))
+        loads = power_modes.run_loads(self.sc)
+        load = np.full(n, loads.load_w(loads.initial_mode, self.settings.default_pointing))
+        for activity, entry in zip(activities, timeline):
+            k0, k1 = self.index(entry["point_from_s"]), self.index(activity.occupied[1])
+            load[k0:k1 + 1] = loads.load_w(loads.initial_mode, activity.pointing)
+        return load
+
     def link_fraction(self, activity, start: float, end: float) -> np.ndarray:
         """The share of each step a contact downlinks: inside it and where
         the predicted margin is at least the required margin."""
@@ -326,7 +343,7 @@ class SpacecraftModel:
             sunlight = self.track.sunlight
             generated = (self.flux * power.panel_area_m2 * power.panel_efficiency * sunlight
                          * self.panel_cosine(activities, timeline))
-            load += power.bus_idle_power_w
+            load += self.bus_load(activities, timeline)
         rate_in = np.zeros(n)  # [bit/s]
         rate_out = np.zeros(n)  # [bit/s]
         for instrument in self.always_on:

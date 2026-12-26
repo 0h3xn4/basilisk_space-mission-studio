@@ -69,6 +69,7 @@ import math
 import os
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, UTC
+from functools import partial
 from pathlib import Path
 from collections.abc import Callable
 from typing import Any
@@ -101,7 +102,7 @@ from .value_consequences import value_mark_records
 from .results import ResultSet, RunProvenance, TimeSeries, conservation_drift_warnings
 from .seeds import RNG_SEED_NOTE, assign_rng_seeds, link_seeds
 from .sensor_models import SMS_SENSOR_KINDS
-from . import attitude_modes, blinded_navigation, cmg
+from . import attitude_modes, blinded_navigation, cmg, power_modes
 from .sensor_models import series as sensor_series
 from .service_errors import SimulationCancelled, SimulationServiceError  # noqa: F401 -- re-exported
 
@@ -715,11 +716,17 @@ def _journal_disturbance_recorder(recorder, index: int, sc_config) -> None:
            "sim_settings.record_interval_s (0: every step)", unit="s")
 
 
+def _comms_attitude_mode(arbitrator) -> str:
+    """The attitude mode comms pointing holds now: "station" or "sun"."""
+    return "station" if arbitrator.activeComms else "sun"
+
+
 def _journal_power(panel, bus_sink, battery, index: int, power_config, sc_object, sun_link: str,
-                   eclipse_link: str | None) -> None:
+                   eclipse_link: str | None, run_power=None) -> None:
     """Record in the build journal the body solar panel, the bus load and
     the battery of the power budget of the ``index``-th spacecraft
-    (``spacecraft[i].power``), and the two battery inputs."""
+    (``spacecraft[i].power``), and the two battery inputs. ``run_power``:
+    the bus load that follows the spacecraft's budget, or None."""
     record, field_kind = build_journal.record, build_journal.FIELD
     power = f"spacecraft[{index}].power"
     record(panel, "nHat_B", [float(row[0]) for row in panel.nHat_B], field_kind, f"{power}.panel_normal_b")
@@ -731,8 +738,13 @@ def _journal_power(panel, bus_sink, battery, index: int, power_config, sc_object
     if eclipse_link is not None:
         record(panel, "sunEclipseInMsg", eclipse_link, build_journal.ENGINE_DEFAULT,
                "engine.service: the spacecraft's shadow")
-    record(bus_sink, "nodePowerOut", bus_sink.nodePowerOut, field_kind,
-           f"{power}.bus_idle_power_w (a load: negative)", unit="W")
+    if run_power is None:
+        record(bus_sink, "nodePowerOut", bus_sink.nodePowerOut, field_kind,
+               f"{power}.bus_idle_power_w (a load: negative)", unit="W")
+    else:
+        record(bus_sink, "nodePowerOut", bus_sink.nodePowerOut, field_kind,
+               f"spacecraft[{index}].budgets.run: the load of system mode {run_power.mode!r} at the start "
+               "(engine.power_modes; a load: negative)", unit="W")
     record(battery, "storageCapacity", battery.storageCapacity, field_kind,
            f"{power}.battery_capacity_wh (W*h to W*s)", unit="W*s")
     record(battery, "storedCharge_Init", battery.storedCharge_Init, field_kind,
@@ -1079,6 +1091,9 @@ class _SpacecraftHandle:
     albedo_msgs: dict[str, object] = field(default_factory=dict)
     battery_recorder: object | None = None  # Phase 4: only set if sc_config.power was configured
     battery_module: object | None = None  # Phase 4: the simpleBattery.SimpleBattery itself (power nodes, data handling)
+    run_power: object | None = None  # power_modes.RunPower, only when the bus load follows the budget (budgets.run)
+    bus_load_recorder: object | None = None  # set with run_power: the bus load the battery is given
+    bus_load_driver: object | None = None  # set with run_power when the run changes the attitude mode (kept alive)
     station_keeping_controller: object | None = None  # Phase 4: only set if sc_config.station_keeping was configured
     geo_station_keeping_controller: object | None = None  # only set if sc_config.geo_station_keeping is
     libration_station_keeping_controller: object | None = None  # only with sc_config.libration_station_keeping
@@ -2447,6 +2462,25 @@ class SimulationService:
         # model to gate them against).
         craft.sensor_models = sensor_models
 
+    def _run_power(self, sc_config, bus_sink) -> power_modes.RunPower:
+        """The bus load that follows the spacecraft's power budget
+        (``budgets.run``), on ``bus_sink``."""
+        try:
+            loads = power_modes.run_loads(sc_config)
+            power_modes.check_known(self.scenario, sc_config, loads)
+            return power_modes.RunPower(loads, bus_sink, power_modes.first_attitude_mode(sc_config))
+        except power_modes.PowerModeError as exc:
+            raise SimulationServiceError(f"{sc_config.name}: budgets.run: {exc}") from exc
+
+    def _drive_bus_load(self, dyn_task_name: str, name: str, handle, attitude_mode: Callable[[], str]) -> None:
+        """Let the bus load follow the attitude mode ``attitude_mode()``
+        gives, in a run that changes it. Without hold powers there is
+        nothing to follow, and no module is added."""
+        if handle.run_power is None or not handle.run_power.loads.holds:
+            return
+        handle.bus_load_driver = power_modes.make_driver(f"{name}BusLoadDriver", handle.run_power, attitude_mode)
+        self.scSim.AddModelToTask(dyn_task_name, handle.bus_load_driver, power_modes.DRIVER_PRIORITY)
+
     def _build_power(self, ctx: _BuildContext, craft: _SpacecraftBuild) -> None:
         """Build the spacecraft's power system and solar arrays."""
         scenario = ctx.scenario
@@ -2476,7 +2510,10 @@ class SimulationService:
 
             bus_sink = simplePowerSink.SimplePowerSink()
             bus_sink.ModelTag = f"{sc_config.name}BusPowerSink"
-            bus_sink.nodePowerOut = -power_config.bus_idle_power_w  # [W] static always-on load
+            if power_modes.follows_budget(sc_config):
+                handle.run_power = self._run_power(sc_config, bus_sink)
+            else:
+                bus_sink.nodePowerOut = -power_config.bus_idle_power_w  # [W] static always-on load
             self.scSim.AddModelToTask(dyn_task_name, bus_sink, 50)
 
             battery = simpleBattery.SimpleBattery()
@@ -2489,7 +2526,7 @@ class SimulationService:
             battery.addPowerNodeToModel(bus_sink.nodePowerOutMsg)
             if build_journal.enabled():
                 _journal_power(panel, bus_sink, battery, sc_index, power_config, sc_object,
-                               _spice_link(body_names, "sun"), eclipse_link)
+                               _spice_link(body_names, "sun"), eclipse_link, handle.run_power)
             # Lower priority than the panel/sink above (50) so it reads
             # this tick's fresh generation/load values, not last tick's.
             self.scSim.AddModelToTask(dyn_task_name, battery, 40)
@@ -2498,6 +2535,9 @@ class SimulationService:
             self.scSim.AddModelToTask(dyn_task_name, handle.battery_recorder)
             handle.battery_module = battery
             handle.solar_panels.append(panel)
+            if handle.run_power is not None:
+                handle.bus_load_recorder = self._record(bus_sink.nodePowerOutMsg)
+                self.scSim.AddModelToTask(dyn_task_name, handle.bus_load_recorder)
 
         # Flexible solar arrays (engine.solar_arrays): after the power
         # budget, so a power-generating array can feed its battery.
@@ -2919,6 +2959,8 @@ class SimulationService:
             handle.plan_executor = execution.build(self, dyn_task_name, sc_config, nav, mu, self.plan,
                                                    handle.battery_module)
             guid_msg = handle.plan_executor.arbitrator.attGuidOutMsg
+            writer = handle.plan_executor.writer
+            self._drive_bus_load(dyn_task_name, sc_config.name, handle, lambda: writer.mode)
             if fsw_links is not None:
                 fsw_links["guid"] = f"{handle.plan_executor.arbitrator.ModelTag}.attGuidOutMsg"
 
@@ -3592,6 +3634,7 @@ class SimulationService:
                 sc_index=sc_index, links=fsw_links,
             )
             handle.comms_pointing_arbitrator = arbitrator
+            self._drive_bus_load(dyn_task_name, sc_config.name, handle, partial(_comms_attitude_mode, arbitrator))
 
             mrp = fsw.build_mrp_feedback(
                 self.scSim, ctx.fsw_task_name, sc_config.name, arbitrator.attGuidOutMsg, handle.comms_veh_config_msg,
@@ -4453,6 +4496,12 @@ class SimulationService:
             result.add(TimeSeries(f"{name}.battery_net_power", power_t_s, ("net_power",),
                                    np.asarray(handle.battery_recorder.currentNetPower, dtype=float).reshape(-1)[kept],
                                    units="W"))
+        if handle.bus_load_recorder is not None:  # the bus load of the net power, on the same times
+            load_t_s, kept = self._state_times(handle.bus_load_recorder.times())
+            load_w = -np.asarray(handle.bus_load_recorder.netPower, dtype=float).reshape(-1)[kept]
+            result.add(TimeSeries(f"{name}.power.bus_load", load_t_s, ("bus_load",), load_w, units="W"))
+            result.add(TimeSeries(f"{name}.power.mode", load_t_s, ("mode",), handle.run_power.mode_index(load_t_s),
+                                   units="-"))
 
     def _add_controller_results(self, result: ResultSet, name: str, handle) -> None:
         """The spacecraft's orbit controllers and navigation filters."""

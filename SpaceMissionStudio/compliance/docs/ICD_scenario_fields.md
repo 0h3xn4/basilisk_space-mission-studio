@@ -135,7 +135,7 @@ A spacecraft's equipment list, system modes and power budget numbers (module doc
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `version` | int | `3` |  |
+| `version` | int | `4` |  |
 | `buses` | list | `[]` | list[BudgetBusConfig] |
 | `distribution_loss` | SourcedValue / None | `None` | [-] ratio in [0, 1), lost between source and loads |
 | `power_margins` | list | `[]` | list[PowerMarginConfig] |
@@ -143,6 +143,7 @@ A spacecraft's equipment list, system modes and power budget numbers (module doc
 | `equipment` | list | `[]` | list[BudgetEquipmentConfig] |
 | `modes` | list | `[]` | list[BudgetModeConfig] |
 | `pointing` | PointingConfig / None | `None` | the pointing error budget (version 2 on); absent: none |
+| `run` | RunPowerConfig / None | `None` | the run draws the system modes' loads (version 4 on); absent: it does not |
 
 ## BusConfig
 
@@ -1001,6 +1002,16 @@ A source of pointing error: its ``kind`` (the indices of performance, of knowled
 | `equipment` | str | `''` | the equipment item it comes from (budgets.equipment); "" another source |
 | `sensor` | str | `''` | the scenario sensor it was made from (Add Scenario Sensors); "" none |
 
+## PointingLoadConfig
+
+The power the attitude control draws while it holds one attitude mode (merge phase 4, decision B-31), on top of the system mode's load.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `attitude_mode` | str | `required` | an fsw_mode, or "sun", "nadir", "target", "station", "inertial" (a plan's, comms pointing's) |
+| `power_w` | SourcedValue | `required` | [W] at least 0, at the loads: the bus converter and the losses are added |
+| `bus` | str | `''` | the name of an entry of buses it draws from |
+
 ## PointingRequirementConfig
 
 A pointing requirement: the error ``index`` of the pointing (or of its knowledge) about one ``axis`` must stay within ``limit_arcsec`` with the ``probability`` given. The windows are the observation period (mean, relative, drift and reproducibility) and, for relative, the shorter stability time. ``modes`` names the system modes it applies to (a record: the budget does not depend on them).
@@ -1148,6 +1159,16 @@ One ROE target of a :class:`RoeFormationConfig`: from ``start_day`` (days after 
 |---|---|---|---|
 | `start_day` | float | `0.0` | [day] from the epoch |
 | `roe_m` | list | `[0.0, 0.0, 0.0, 0.0, 0.0, 0.0]` |  |
+
+## RunPowerConfig
+
+How the run uses the power budget (merge phase 2, decision B-27): its bus load is the source power of the system mode it is in, in place of ``power.bus_idle_power_w``. It starts in ``initial_mode``; an ``assignment`` step of the Mission Sequence to ``<spacecraft>.power.mode`` changes it.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `initial_mode` | str | `required` | the system mode of budgets.modes the run starts in |
+| `margins` | bool | `False` | true: the source power with the unit and system margins; false: without them |
+| `pointing_loads` | list | `[]` | list[PointingLoadConfig], the hold power per attitude mode |
 
 ## SegmentConfig
 
