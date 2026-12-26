@@ -50,8 +50,6 @@ release.
 - **Earth albedo and infrared pressure on the orbit.** In progress.
   Basilisk computes the flux, but has no force model for it
   (`docs/reference/limitations.md`).
-- **Solar arrays that a drive turns, in the thermal model.** In progress.
-  Today neither their heat nor their shading follows the drive.
 
 ### Not started
 
@@ -113,6 +111,12 @@ release.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **Solar arrays that a drive turns, in the thermal model.** Done in pull
+  request #589 (2026-12-26, for release 2.34.0, thermal section 12,
+  decisions MA-01 to MA-04). With **Driven arrays** on, the heat and the
+  shading of an array follow its drive. Off by default. Golden files
+  unchanged.
 
 - **Dose behind a shield.** Done in pull request #583 (2026-12-26, for
   release 2.34.0, decisions DOSE-1 to DOSE-10). **Orbit › Radiation

@@ -394,8 +394,8 @@ item was checked against Basilisk's own source.
   * Model parts do not move during a run. A joint of the model gives only
     its stowed and its deployed angle. The checks use both
     configurations, and the run analyses use the deployed one. Only the
-    3D View turns the solar arrays that a drive turns. The
-    analyses do not follow the deflection of a flexible array (decision
+    3D View and the ray-traced thermal model turn the solar arrays that
+    a drive turns. The analyses do not follow the deflection of a flexible array (decision
     D-04). There is no mass-property switch at a deployment in the
     Mission Sequence (D-05).
   * Ray-cast results are sampled, and each has its standard error. To
@@ -674,8 +674,10 @@ items:
 * **Flexible arrays.** Their faces turn with the hinge angle that the run
   records. But their albedo is taken at the initial angle. Without the
   option **Arrays**, they do not shade and are not shaded. The analysis does not subtract the
-  electrical power that the cells take from the sunlight. Arrays that a
-  drive turns are not modelled.
+  electrical power that the cells take from the sunlight.
+* **Arrays that a drive turns.** They turn only in the ray-traced model
+  with the option **Driven arrays**. Their exchange with other faces is
+  an average over the pass.
 * **Thermostat cycles longer than an orbit** have no orbit-periodic
   state. The start then reports that it did not converge.
 

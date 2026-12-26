@@ -373,7 +373,7 @@ class Scene:
         self.parts = list(parts)
         for part in self.parts:
             _place_bounds(part)
-            if part.shape == "mesh":
+            if part.shape == "mesh" and part._bvh is None:  # a part another scene holds keeps its hierarchy
                 part._bvh = _build_hierarchy(part.mesh)
         self.names = [p.name for p in self.parts]
         if self.parts:

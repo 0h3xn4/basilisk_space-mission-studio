@@ -498,7 +498,7 @@ def _thermal_wave2(scenario) -> None:
     thermal.cases[1].beta_extreme = "highest"
     thermal.cases[2].beta_target_deg = 10.0
     thermal.margins = ThermalMarginsConfig(2.0, 5.0, 3.0)
-    thermal.radiation = ThermalRadiationConfig(True, True, 32, 1000)
+    thermal.radiation = ThermalRadiationConfig(True, True, 32, 1000, arrays=True)  # driven_arrays needs arrays
 
 
 def _thermal_tables(scenario) -> None:

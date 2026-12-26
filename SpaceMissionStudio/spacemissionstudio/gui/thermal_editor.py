@@ -139,7 +139,7 @@ _MARGINS = (("uncertainty_k", "Uncertainty [K]", "f"), ("acceptance_k", "Accepta
             ("qualification_k", "Qualification [K]", "f?"))
 _RADIATION = (("shading", "Shading", "b"), ("exchange", "Exchange", "b"), ("shading_samples", "Shading rays", "i"),
               ("view_factor_rays", "View-factor rays", "i"), ("planet_shading", "Planet shading", "b"),
-              ("arrays", "Arrays", "b"), ("inner_emissivity", "Inner ε", "f?"))
+              ("arrays", "Arrays", "b"), ("driven_arrays", "Driven arrays", "b"), ("inner_emissivity", "Inner ε", "f?"))
 _SOLVER = (("time_step_s", "Time step [s]", "f"), ("start", "Start", "s"), ("tolerance_k", "Tolerance [K]", "f"),
            ("max_orbits", "Max orbits", "i"), ("initial_c", "Initial [°C]", "f?"))
 # A heading's full name, on hover (UI audit B9); a heading not listed is its own.
@@ -161,6 +161,8 @@ _HEADING_TIPS.update({
                 "heat with the wall (empty: none)"),
     "Arrays": ("Arrays: trace the flexible solar arrays without a drive too, at their initial deflection: they "
                "shade, are shaded and exchange heat"),
+    "Driven arrays": ("Driven arrays: with Arrays, trace the Sun-tracking arrays too, at the drive angle the run "
+                      "recorded; their exchange is averaged over the pass"),
     "Uncertainty [K]": ("Uncertainty [K]: the uncertainty margin, added to the hottest and taken from the coldest "
                         "computed temperature before they are held against the limits (0: the computed range)"),
     "Acceptance [K]": ("Acceptance [K]: the acceptance margin, which widens the operating range to the acceptance "
