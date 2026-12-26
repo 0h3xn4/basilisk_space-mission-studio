@@ -357,6 +357,13 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
     Rule("navigation.restart", "A long run in segments restarts each segment's navigation errors at zero.",
          "Basilisk keeps simpleNav's error state private and clears it at each reset.",
          "Accept it, or shorten the run so it needs no segments."),
+    Rule("navigation.blinding_no_tracker", "A drift while blinded needs a star tracker that can be blinded.",
+         "Without a star tracker with a mount boresight and an exclusion angle the drift never starts.",
+         "Give a star tracker a mount with a boresight and Sun, Earth or Moon exclusion angles, or set the drift to "
+         "Off."),
+    Rule("attitude.cmg_step_too_large", "Control moment gyros need a short dynamics step.",
+         "The gimbals and the body exchange momentum faster than a longer step can follow; the run stops.",
+         "Set the dynamics step at or below the size the message gives."),
     Rule("sensors.sun_sensor_facing", "A Sun-pointing spacecraft needs a sun sensor facing the Sun-pointing axis.",
          "Otherwise none sees the Sun once pointed.", "Turn a sun sensor's normal toward the axis.",
          parameter="checks.css_facing_min_cosine"),
@@ -399,6 +406,10 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
          "atmosphere's top has no drag there.", "Above its top the table's density is 0, so the orbit does not "
          "decay while it stays above.", "Use NRLMSISE-00 for an orbit, or a table that reaches its perigee "
          "(space_weather.atmosphere_table).", override=_RESULT),
+    Rule("run.facet_shadowing_unmatched", "With facet_shadowing, each facet must have the name of a face of "
+         "the 3D model, 'part: face'.", "A facet that matches no face is never shadowed: it pushes with its "
+         "whole area whenever it faces the Sun or the flow.", "Take the facets from the 3D model, or rename "
+         "the facet after its face.", override=_RESULT),
     Rule("run.cannot_shadow", "A tracked body whose radius Basilisk's eclipse does not know cannot shadow the "
          "spacecraft.", "Its shadow is left out of the sunlight, the eclipses, the solar panels and the "
          "solar radiation pressure.", "Accept it, or stop tracking the body (dynamics.shadowing_bodies).",

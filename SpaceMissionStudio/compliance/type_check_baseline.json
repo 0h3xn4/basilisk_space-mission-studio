@@ -106,7 +106,7 @@
   "spacemissionstudio/engine/service.py [assignment]": 3,
   "spacemissionstudio/engine/service.py [attr-defined]": 29,
   "spacemissionstudio/engine/service.py [operator]": 3,
-  "spacemissionstudio/engine/service.py [union-attr]": 50,
+  "spacemissionstudio/engine/service.py [union-attr]": 48,
   "spacemissionstudio/engine/service.py [var-annotated]": 1,
   "spacemissionstudio/engine/small_bodies.py [arg-type]": 2,
   "spacemissionstudio/engine/solar_degradation.py [operator]": 1,

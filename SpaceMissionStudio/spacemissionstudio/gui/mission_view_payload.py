@@ -62,6 +62,8 @@ def scene_payload(scene: scene3d.Scene) -> dict:
             "mesh": {"p": _rows(positions.ravel(), 8), "n": _rows(normals.ravel(), 4),
                      "c": _rows(colours.ravel(), 4)},
             "path": _rows(craft.path_km, 3),
+            "bdcm": None if craft.believed_dcm_BN is None else _rows(craft.believed_dcm_BN.reshape(-1, 9), 6),
+            "esun": None if craft.estimated_sun_B is None else _rows(craft.estimated_sun_B, 5),
             "track": None if craft.ground_track_deg is None else _rows(craft.ground_track_deg, 3),
             "tt": None if craft.ground_track_deg is None or craft.path_times_s is None
             else _rows(craft.path_times_s, 3),
@@ -80,7 +82,11 @@ def scene_payload(scene: scene3d.Scene) -> dict:
         "stations": [{"name": name, "p": _rows(point, 4), "min_el": minimum,
                       "visible": scene.station_visible[n].astype(int).tolist()}
                      for n, ((name, point), minimum) in enumerate(zip(scene.stations, scene.station_min_elevation_deg))],
-        "extent": scene.extent_km, "orbit_fraction": _ORBIT_CRAFT_FRACTION}
+        "extent": scene.extent_km, "orbit_fraction": _ORBIT_CRAFT_FRACTION,
+        "orrery": None if scene.body_helio_km is None else {
+            "body": _rows(scene.body_helio_km, 0), "extent": scene.orrery_extent_km,
+            "planets": [{"name": name.title(), "pos": _rows(scene.planets_km[name], 0),
+                         "orbit": _rows(scene.planet_orbits_km[name], 0)} for name in scene.planets_km]}}
 
 
 def frames_payload(scene: scene3d.Scene, start: int, stop: int) -> dict:

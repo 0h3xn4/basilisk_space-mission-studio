@@ -909,6 +909,10 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
             keywords=("project import", "smsproj", "unpack", "receive"),
             tip="Reads a .smsproj file into a folder you choose, after it checks every file in it; then it shows "
                 "what needs a look. It runs nothing.")
+        add("file.open_ephemeris", "Open &ephemeris as run...", self.on_open_ephemeris_as_run, category="File",
+            area="home", keywords=("oem", "aem", "ccsds", "telemetry", "external trajectory", "compare with real data"),
+            tip="Shows a CCSDS OEM, and an AEM for its attitude, as a run: Results, the 3D view, the map and the "
+                "Timeline, without simulating. Its scenario opens unsaved.")
         add("file.quit", "&Quit", self.close, category="File", area="global",
             shortcut=QKeySequence.StandardKey.Quit,
             tip="Closes SpaceMissionStudio, asking to save first if the scenario has unsaved changes.")
