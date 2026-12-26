@@ -22,3 +22,7 @@
   are unchanged.
 - `tests/gui/test_reports_and_settings.py`: the page of the exports has
   one more row, "Budget report", so the test expects 27 rows, not 26.
+- `tests/gui/test_field_editability.py`: two pages more, Power › Power
+  modes and Comms › Eb/N0 and attenuation, change each new field through
+  its widget. The list of the fields without a form has three new fields,
+  each with the test that proves it.

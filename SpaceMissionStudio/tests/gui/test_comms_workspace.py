@@ -339,7 +339,8 @@ def _budgets(window):
 def test_the_downlink_takes_a_published_eb_n0_and_an_attenuation_table(window, qtbot):
     """Add published values fills the table once; choosing a row and a table
     puts them in the scenario, and the RF link's own number stays; a renamed
-    row stays chosen, a removed one is no longer."""
+    row stays chosen, a removed one is no longer. Without an entry the
+    scenario has no tables."""
     page = _go_tables(window, qtbot)
     before = window.scenario_editor.to_scenario().spacecraft[0].rf_link.required_ebno_db
     assert page.ebn0_combo.currentText() == f"RF link: {before:g} dB" and page.attenuation_combo.currentText() == "None"
@@ -374,6 +375,12 @@ def test_the_downlink_takes_a_published_eb_n0_and_an_attenuation_table(window, q
     page.remove_ebn0_action.trigger()
     qtbot.waitUntil(lambda: _budgets(window).link_tables.use_ebn0 == "", timeout=3000)
     assert page.ebn0_combo.currentIndex() == 0
+
+    page.remove_table_action.trigger()
+    while page.ebn0_table.model.rowCount():
+        page.ebn0_table.select_row(0)
+        page.remove_ebn0_action.trigger()
+    qtbot.waitUntil(lambda: _budgets(window) is None or _budgets(window).link_tables is None, timeout=3000)
 
 
 def test_a_spacecraft_without_a_downlink_has_no_tables_to_choose(window, qtbot):
