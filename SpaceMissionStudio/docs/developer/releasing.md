@@ -1374,6 +1374,19 @@ because it adds features. The scenario file goes from schema version 28
 to 33, and no result changes. The space weather is not refreshed: no
 package carries it since #440.
 
+2.33.0 was published on 2026-12-26. Its release pull request #590 was
+merged at 19:46:58 UTC as `f4e36c9`. The new pictures then showed a
+fault: the firmware page opened the Tests tab after a test run, not the
+Report. #591 corrected it before the tag, and was merged at 20:41:31 as
+`4ee1a22`. CI on `4ee1a22` ([run 52005785642](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52005785642)) passed at 21:31. The tag
+workflow ([run 52011881254](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52011881254)) passed the release check and tagged
+`4ee1a22` at 21:34:47. The release workflow
+([run 52012006074](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/52012006074)) passed at the first attempt, attached the 11 files and
+published the release at 22:27:20. The record of the publication sets the
+front-page `README.md` to 2.33.0 and replaces six pictures of the
+documentation. Capture the pictures before the last head of the release
+branch: they show faults that the tests miss.
+
 <!-- check-writing: on -->
 
 ---

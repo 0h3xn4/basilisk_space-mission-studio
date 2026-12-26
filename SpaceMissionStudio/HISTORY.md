@@ -25955,3 +25955,41 @@ gives the thermal section's versions up to 11.
 
 The space weather is not refreshed: no package carries it since #440,
 and the app fetches it on its first start.
+
+## Release 2.33.0 published (2026-12-26)
+
+2.33.0 is published:
+<https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.33.0>.
+
+- The release pull request #590 was merged at 19:46:58 UTC as `f4e36c9`,
+  with a merge commit and the tree of its last head `00747c1`. On that
+  head, the pull request's run of "SpaceMissionStudio" (run
+  51993148155) passed. #587 (the firmware forms) landed with it.
+- `f4e36c9` was not tagged. The new pictures of the documentation showed
+  a fault: the firmware page opened the Tests tab after a test run, not
+  the Report. #587 had put a Setup tab in front, and the page went to its
+  tabs by number.
+- #591 corrected it, with a test, and was merged at 20:41:31 UTC as
+  `4ee1a22`. The run on its head `8122743` (run 51999697967) passed.
+- CI on `4ee1a22` (run 52005785642) passed at 21:31 UTC at its first attempt.
+- The tag workflow (run 52011881254) passed the release check and
+  tagged `spacemissionstudio-v2.33.0` on `4ee1a22` at 21:34:47 UTC. The
+  tag is annotated and not signed (tag object `d9567b7`).
+- The release workflow (run 52012006074) passed at the first attempt.
+  It attached the 11 files and published the release at 22:27:20 UTC.
+  It was never public without its files.
+
+The release was checked after the publication: all 11 files were
+downloaded into an empty folder, their sizes and SHA-256 equal GitHub's,
+and `sha256sum -c` passed for `SHA256SUMS-linux` (4 files),
+`SHA256SUMS-windows` (2) and `SHA256SUMS-sources` (2).
+
+The records: SRelD issue 90 ("How 2.33.0 was tagged and published", the
+change record), `compliance/human_actions.md` H05, the SDP,
+`releasing.md` and the front-page `README.md` (2.33.0).
+
+Six pictures in `docs/images/` are captured again from the released
+code (`scripts/capture_screenshots.py`). The captions still fit. The
+other 11 look the same apart from the time of a run, so they stay.
+The PDF editions get the new pictures with the next release (decision
+PDF-22).
