@@ -151,7 +151,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 35 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 36 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -190,7 +190,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 35,
+  "schema_version": 36,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -212,7 +212,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 
 ##### 5.3.1.2 Versioning
 
-The scenario file's `schema_version` is currently 35.
+The scenario file's `schema_version` is currently 36.
 `schema/migrations.py` upgrades older files on load.
 
 | `schema_version` | Adds | Does not open in |
@@ -248,6 +248,7 @@ The scenario file's `schema_version` is currently 35.
 | 33 | The Monte Carlo dispersion quantity `attribute` and a dispersion's optional `target`: one attribute of a module of the built simulation, `<module tag>.<attribute>` as Run › Pipeline names it, drawn `uniform` or `normal` in Basilisk's unit and written after the build. Its `spacecraft` is empty, and `target` is written only when set (decisions MCA-1 to MCA-4) | 2.32.0 or earlier |
 | 34 | A spacecraft's `earth_radiation_pressure`: the push of the sunlight the Earth reflects and of the infrared it emits, from Basilisk's `earthRadiationModel`, on the solar radiation pressure's area and coefficient or facets. Needs `enable_srp` and the Earth as `gravity.central_body`; written only when set (decisions ERP-1 to ERP-8) | 2.33.0 or earlier |
 | 35 | A `gravity.central_body_degree` above 0 around the Moon, Venus, Mercury and Jupiter, and magnetometers, magnetic torque rods, magnetic momentum management and `model_analyses.residual_dipole_a_m2` around Mercury and Jupiter. No new field; the step only sets the version (decisions GF-1 to GF-6) | 2.33.0 or earlier |
+| 36 | Three optional parts of the flight software. A spacecraft's `flight_software` (slice SW-22): `chain` (per module `module` and `params`), `modes` (per further pointing mode `name`, `fsw_mode` and `fsw_params`) and `transitions` (`from_mode`, `to_mode`, `signal`, `test` `above` or `below`, `value` in the signal's unit, `hold_s` [s]). `commands` of a `firmware.sil` entry (slice SW-19): `time_s` [s], `name` and `arguments`. `build` in the `source` of a firmware project (slice SW-20): `commands` and `program`. Each is written only when set, and the step only sets the version (decisions FCM-1 to FCM-8, CMD-1 to CMD-7, OBC-1 to OBC-9) | 2.33.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 4.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1, 2 or 3
@@ -360,7 +361,7 @@ status is one of these:
 | 2 | A required component is missing (Basilisk, or PySide6 and plotly for `gui`), or a usage error (argparse). |
 | 3 | A run or analysis fails. A Monte Carlo batch with a failed run is included, and a sweep with a point that is invalid, fails or does not fly. |
 | 4 | An internal error: a fault in SpaceMissionStudio itself. Its traceback is written to the log file. |
-| 5 | The command ran and its check did not pass. `fsw-status`: an export is not current. `sil --max-error`: a residual over the limit. `sil`: a requirement criterion of the scenario (`firmware.sil`) failed or had no value. `fil test`: a case failed or ended in an error. `fil build` and `fil test`: the sources differ from `--expect-sources`. `reproduce`: a series differs by more than `--rtol`. `monte-carlo`: a requirement with an allowed probability is not shown met, when no run failed; also with `--summarize`, which runs nothing. `sweep`: a point does not meet a requirement, when every point flew; also with `--summarize`. `solve`: the solve stopped without meeting every goal. `validate`: an initial state cannot be flown (`orbit.inside_body`, `orbit.escape`, `orbit.perigee_below_surface`). |
+| 5 | The command ran and its check did not pass. `fsw-status`: an export is not current. `sil --max-error`: a residual over the limit. `sil`: a requirement criterion of the scenario (`firmware.sil`) failed or had no value. `fil test`: a case failed or ended in an error. `fil build` and `fil test`: the sources differ from `--expect-sources`. `reproduce`: a series differs by more than `--rtol`. `monte-carlo`: a requirement with an allowed probability is not shown met, when no run failed; also with `--summarize`, which runs nothing; or, with `--sil`, a requirement criterion of `firmware.sil` failed in a case. `sweep`: a point does not meet a requirement, when every point flew; also with `--summarize`. `solve`: the solve stopped without meeting every goal. `validate`: an initial state cannot be flown (`orbit.inside_body`, `orbit.escape`, `orbit.perigee_below_surface`). |
 | 6 | `run` ended and wrote its files, but a finding makes its results invalid or partial (`run.reentry_stopped`, `run.reentry_after`, `run.small_body_impact`). It prints `RESULTS AFFECTED:` on standard error. |
 
 #### 5.3.3 Results (ICD-03)
@@ -641,11 +642,17 @@ A Monte Carlo folder holds `archive.provenance.json`:
 | `seed` | The batch seed. |
 | `dispersions` | As the scenario file writes them. |
 | `overrides` | Each value that `monte-carlo --runs` or `--processes` changed, as `{"scenario": ..., "batch": ...}`. Empty without one. |
+| `flight_software` | Optional. For a batch flown with programs in the loop (`monte-carlo --sil`, slice SW-24): one entry per spacecraft, with `spacecraft`, `binary` (its path) and `binary_sha256`. |
 | `sampling` | `random` (Basilisk's draws) or `latin_hypercube` (decisions MC-51 and MC-52), from `monte_carlo.sampling`. Absent in a batch made before it. |
 
 `monte-carlo --case N` reads `scenario_sha256` and `run<N>.json` (JSON
 only, never the pickled run files). It refuses the case when the
 scenario's hash differs.
+
+A case of a batch with `flight_software` needs `--sil`, and such a batch
+takes no added cases. A case whose program failed leaves
+`run<N>.flight-software.txt` (UTF-8 text) in the folder: the reason, then
+the last output of each program.
 
 ##### 5.3.3.7 batch_results.json and batch_results.npz
 
@@ -660,7 +667,7 @@ The keys of `batch_results.json`:
 | `scenario_name`, `central_body`, `epoch_utc`, `spacecraft`, `runs`, `failed` | Always | The batch. |
 | `drawn` | Always | Per run, the values drawn by readable label, with the unit in the label. A density scale is `atmospheric density scale [-]`, with no spacecraft. A burn error is `<spacecraft> burn <n> magnitude error [%]` or `<spacecraft> burn <n> direction error [deg]`, for each burn the run executed (n from 1). A thruster error is `<spacecraft> thruster <thruster> force error [%]` or `<spacecraft> thruster <thruster> misalignment [deg]`. A wheel error is `<spacecraft> wheel <wheel> Coulomb friction [N*m]` or `<spacecraft> wheel <wheel> torque bias [N*m]`. A propellant load is `<spacecraft> propellant mass [kg]`; a centre of mass is `<spacecraft> centre of mass x [m]` (and y, z). |
 | `spread_statistic` | Always | The spread statistic. |
-| `outcomes`, `outcome_units` | Optional | Per successful run, its Overview figures by `<spacecraft>.<outcome>` or `run_length`, and their units; also the custom outcomes of `monte_carlo.outcomes` by `<spacecraft>.<name>`, with the unit of their series. |
+| `outcomes`, `outcome_units` | Optional | Per successful run, its Overview figures by `<spacecraft>.<outcome>` or `run_length`, and their units; also the custom outcomes of `monte_carlo.outcomes` by `<spacecraft>.<name>`, with the unit of their series. A batch with flight software in the loop adds `<spacecraft>.sil_largest_residual`, `.sil_dropped_steps`, `.sil_<metric>_<signal>` per requirement criterion and `.sil_failed_criteria`. |
 | `failed_drawn` | Optional | Per crashed run, its drawn values. |
 | `requirements`, `probability_bound` | Optional | `requirements`: the scenario's `monte_carlo.requirements`. `probability_bound`: its model. |
 | `data_files` | Optional | Per successful run, its reference data files by kind, with path and SHA-256. |
@@ -747,6 +754,22 @@ nothing could be judged, else empty) and `rows`. Each row has `metric`,
 Every other report has no `criteria` key. A run with boundary faults
 (slice SW-14) adds `faults`: per fault `kind`, `signal`, `start_s`,
 `end_s`, `value`, `steps`, `seed` and `steps_applied`.
+
+A run that sent commands (slice SW-19) adds `commands`: per command
+`time_s` (s, of the step), `name`, `arguments`, `accepted` and `text`. A
+program that reported events adds `events`: per event `time_s` (s),
+`severity` (`debug`, `info`, `warning` or `error`), `name` and `text`. At
+most 10,000 events are kept; `events_left_out` counts the rest. Every
+other report has none of the three keys.
+
+A run that sent telemetry packets (`sil --telemetry-port`, slice SW-21)
+adds `telemetry_link`. Its keys are `address`, `interval_s` (s),
+`packets` (sent) and `not_sent`. Section 5.3.10 describes the packets.
+
+A run with the programs of several spacecraft (`sil --also`, slice SW-25)
+adds `others`. It holds the report of each other spacecraft, with the
+same keys and without its own `provenance`. The report itself is that of
+`--spacecraft`. A run with one program has no `others` key.
 
 A program that calls `fsw_debug(name, value)` (slice SW-12) writes the
 line `SMSDBG <timeNs> <name> <value>` to its standard output for each
@@ -1053,8 +1076,14 @@ basilisk/          the Basilisk 2.12.0 C sources that the modules need,
 generated/         C message interface, fsw_config.[ch], scheduler,
                    port tables, layout checks
 host/fsw_host.c
+adapter/           starter for flight software of the user's own in C
+python/            the same in Python: fsw_starter.py, fsw_ports.py
+                   (the ports), sms_sil.py (the SIL link)
+cpp/               the same in C++: fsw_starter.cpp, fsw_starter.hpp
 tests/             one C unit test per module, replay traces
 ICD.md
+icd.json           the interfaces as data
+icd.xtce.xml       the ports as CCSDS packets, XTCE 1.2
 TRACEABILITY.md
 README.md
 capture.json
@@ -1075,6 +1104,29 @@ manifest.json
 Trace files: magic `SMSFTRC1`, little-endian. They hold one record per
 step: the time in ns, the written flags and the raw payloads
 (`generated/fsw_trace.h`).
+
+`icd.json` (`fsw_export.machine_icd`) is one JSON object:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `format` | string | `sms-fsw-icd/1` |
+| `spacecraft`, `scenario`, `config_digest`, `basilisk_version`, `basilisk_revision`, `rate_ns` | string, integer | As in `manifest.json`. |
+| `byte_order` | string | `little`: the byte order of the C payloads. |
+| `ports` | object | `inputs`, `outputs` and `telemetry`: for each port its `name`, `message_type`, `producer`, `consumers` and `ccsds_apid`. |
+| `message_types` | object | For each type its `size_bytes`, `layout_hash` and `fields`: `name`, `type` (such as `float64`), `offset_bytes`, `count`, `shape`, `unit`, `description`. |
+| `configuration_messages` | list | Each fixed message: `name`, `message_type`, `consumers`, `scenario_path`, `value`. |
+| `modules` | list | Each module and its `parameters` with their values. |
+| `not_exported` | list | The flight software that runs in Python in the tool. |
+
+`icd.xtce.xml` describes one CCSDS space packet (133.0-B) per port, in
+XTCE 1.2 (`fsw_export.packets`). A packet has these parts:
+
+| Part | Size [byte] | Content |
+|---|---|---|
+| Primary header | 6 | Telemetry, unsegmented. The application process identifier is 256 plus the index of the port over the inputs, outputs and telemetry. |
+| Secondary header | 8 | The simulation time [ns], unsigned |
+| Written flag | 1 | 1 after the first write of the port |
+| Data | varies | Each scalar of the payload in the order of its fields, big-endian, without padding |
 
 **Build record** (`build.json`, slices FIL-04, FIL-05 and SW-06). **Build**
 on the export's card builds `fsw_host` and `fsw_adapter_host`. It builds
@@ -1099,6 +1151,7 @@ holds `src/` (the snapshot), `obj/`, `bin/` and `build.json`.
 | `source_folder` | string | The folder the snapshot came from. |
 | `programs` | object | Each program's name to its `path` (relative to the build's folder) and `sha256`. Empty for a failed build. |
 | `interface` | object | `name` (`SIL contract`) and `version` (1). |
+| `own_build` | object, optional | Only for a firmware project with its own build commands (slice SW-20): `commands` and `program` of the scenario, and `output`, the end of what the commands printed. `commands` above then holds these commands as run. Such a build is never reused. |
 | `built_utc`, `seconds`, `app_version` | string, number, string | ISO 8601 UTC time, the build's duration [s], the app's version. |
 
 #### 5.3.10 Software-in-the-loop link (ICD-10)
@@ -1117,7 +1170,7 @@ Each frame is a 28-byte little-endian header and a payload. The header
 | Offset [byte] | Size [byte] | Field |
 |---|---|---|
 | 0 | 4 | Magic, the ASCII bytes `SMSL` |
-| 4 | 2 | Contract version: 1 |
+| 4 | 2 | Contract version: 1, 2 (a port of variable length) or 3 (commands and events) |
 | 6 | 2 | Frame type |
 | 8 | 4 | Sequence number |
 | 12 | 4 | Payload length in bytes |
@@ -1128,7 +1181,7 @@ The frames and their payloads:
 
 | Frame | From | Payload |
 |---|---|---|
-| `HELLO` | Flight software | The token, name, configuration digest, step and every port (name, message type, size, 16-hex-digit layout hash). |
+| `HELLO` | Flight software | The token, name, configuration digest, step and every port (name, message type, size, 16-hex-digit layout hash). In version 3 also the commands it takes (name, how many numbers, description). |
 | `HELLO_ACK` | Simulation | Empty. |
 | `RESET` | Simulation | A written flag and the raw payload per input port. |
 | `RESET_ACK` | Flight software | Empty. |
@@ -1136,6 +1189,12 @@ The frames and their payloads:
 | `OUTPUT` | Flight software | The program's execution time, and a written flag and the raw payload per output and telemetry port. |
 | `ERROR` | Either | The reason. |
 | `BYE` | Simulation, then flight software | Empty. |
+| `COMMAND` (version 3) | Simulation | A command's name and up to 16 numbers, sent before the step it is due at. |
+| `COMMAND_ACK` (version 3) | Flight software | 0 (taken) or 1 (refused), and a text. |
+| `EVENT` (version 3) | Flight software | The severity (0 debug, 1 info, 2 warning, 3 error), a name and a text. It has no answer. |
+
+The program chooses the version in its `HELLO`. A version 1 or 2 session
+has no `COMMAND`, `COMMAND_ACK` or `EVENT` frame.
 
 Errors: on any of these, `ERROR` carries the reason, and the run stops:
 
@@ -1145,11 +1204,21 @@ Errors: on any of these, `ERROR` carries the reason, and the run stops:
 - a closed link;
 - an exited program.
 
+**Telemetry packets** (slice SW-21, module
+`spacemissionstudio.sil.telemetry_link`). With `--telemetry-port PORT`,
+the run sends CCSDS space packets (133.0-B) over UDP to
+127.0.0.1:PORT, one datagram per packet. A set has one packet per input,
+output and telemetry port, and goes out at most once per
+`--telemetry-interval` of simulation time. The export's `icd.xtce.xml`
+describes the packets. Each other spacecraft of the run has the next UDP
+port. Nothing is received.
+
 **Run record** (slice SW-08, module `spacemissionstudio.sil.trace`). Each
 SIL run in the app is recorded, also when it fails. `sil --trace-dir DIR`
 records a run from the command line. The app writes into
 `~/.spacemissionstudio/sil-runs/<UTC time>_<spacecraft>/` and keeps the
-newest 10 runs. Only the user can open the folder.
+newest 10 runs. Only the user can open the folder. A run with several
+programs records each other spacecraft in a subfolder with its name.
 
 | File | Content |
 |---|---|
@@ -1158,6 +1227,7 @@ newest 10 runs. Only the user can open the folder.
 | `reference.trace` | Trace kind 2: what the modules of the simulation computed for each step. |
 | `report.json` | The run's report, as `sil --report` writes it. |
 | `fsw.log` | The program's whole output. It is not written with a wrapper, which gets the terminal. |
+| `commands.txt` | The commands sent, one line each: the step's time [ns], the name, how many numbers and the numbers. Only when there were some. `replay --commands` reads it. |
 
 The trace files use the export's trace format (ICD-09). The header
 holds the record count of the steps written, also of a run that stopped.

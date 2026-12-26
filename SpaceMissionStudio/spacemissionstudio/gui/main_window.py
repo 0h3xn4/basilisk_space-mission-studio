@@ -539,6 +539,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         # Setup's and SIL criteria's Apply: the section as edited, one Undo step (decision FE-1).
         self.firmware_page.section_changed.connect(self.scenario_editor.set_firmware)
         self.software_workspace.sil_criteria_page.section_changed.connect(self.scenario_editor.set_firmware)
+        self.software_workspace.modules_page.section_changed.connect(self.scenario_editor.set_flight_software)
         yield
         # The Spacecraft model area (workspaces review slice M-2): the 3D model editor as pages. The spacecraft
         # list still owns the editors; Tools › 3D Model... still opens one in a window of its own.
@@ -2774,6 +2775,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.flight_software_widget.set_scenario(scenario)
         self.software_workspace.firmware_page.set_scenario(scenario, None)
         self.software_workspace.sil_criteria_page.set_scenario(scenario)
+        self.software_workspace.modules_page.set_scenario(scenario)
         # Thermal › Overview's table, Model's spacecraft and the workflow strip (thermal coherence S2).
         self.thermal_workspace.set_scenario(scenario, problems=scenario is None and self._scenario_open)
         self._thermal_strip_later()

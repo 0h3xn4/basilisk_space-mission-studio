@@ -356,6 +356,13 @@ The example prints the spread day by day. It ends with a line like
 `day 3.00: 1-sigma 447.9 km along track`. Its 20 runs took 2 to 3
 minutes in our clean-install tests.
 
+## With your flight software
+
+A batch can fly each case with your flight-software program in the loop.
+Tick **Fly every case with your flight software in the loop**, or add
+`--sil sat-1=<program>`. See
+[Flight software and SIL](flight-software-and-sil.md#in-a-monte-carlo-batch).
+
 ## Templates
 
 | Template | What it shows | Time |

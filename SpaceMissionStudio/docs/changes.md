@@ -17,6 +17,20 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-26: schema version 36, a spacecraft's own flight software modules and modes (decisions FCM-1 to FCM-8)
+
+**No number changes for an existing scenario.** Schema version 36 marks the
+scenarios that use one of three new optional parts: a spacecraft's
+`flight_software`, the `commands` of a software-in-the-loop run, and a
+firmware project's own build commands.
+
+- The templates change only on their `schema_version` line, and
+  `tests/data/scenario_hashes.json` is recorded again, as at every
+  schema step. The golden files of the templates are byte for byte the
+  same.
+- Checked with `tests/test_fsw_chain.py`, `tests/test_sil_commands.py`,
+  `tests/test_fil_own_build.py` and the full suite.
+
 ## 2026-12-26: schema version 35, gravity and magnetic fields beyond the Earth (decisions GF-1 to GF-6)
 
 **No number changes for an existing scenario around the Earth or Mars.**

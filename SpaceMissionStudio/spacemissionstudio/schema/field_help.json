@@ -82,6 +82,10 @@
   "run": "the run draws the system modes' loads (version 4 on); absent: it does not",
   "system_power_margin_percent": "[%] 0 to 1000, on the sum of the margined loads"
  },
+ "BuildCommands": {
+  "commands": "each a command line, such as \"cmake --build out\"; run in order in the source folder",
+  "program": "the program they make, relative to the source folder"
+ },
  "BusConfig": {
   "apid": "the space packets' application process identifier: 0 to 2046",
   "can_id": "the CAN identifier of the frames: 0 to 2047, or 0 to 536870911 when extended",
@@ -229,10 +233,24 @@
   "plant": "plant values that differ from their defaults (drive or coil)",
   "rate_hz": "[Hz] the device step; None: the interface's default"
  },
+ "FlightSoftwareConfig": {
+  "chain": "list[FswModuleConfig], in the order they run",
+  "modes": "list[FswModeConfig], beside the spacecraft's own fsw_mode",
+  "transitions": "list[ModeTransitionConfig]; the first that applies is made"
+ },
  "FswExportRecord": {
   "config_digest": "64 hex digits (fsw_export.digest.fsw_config_digest)",
   "parts": "setting group -> 16 hex digits",
   "path": "the export folder, absolute or relative to the scenario file"
+ },
+ "FswModeConfig": {
+  "fsw_mode": "the pointing mode",
+  "fsw_params": "its settings, as the spacecraft's fsw_params",
+  "name": "the mode's name, for the changes of mode"
+ },
+ "FswModuleConfig": {
+  "module": "the Basilisk module (CHAIN_MODULES)",
+  "params": "its values by name; one left out has its default"
  },
  "FuelTankConfig": {
   "max_propellant_mass_kg": "[kg] tank capacity -- propellant_mass_kg must not exceed this",
@@ -402,6 +420,14 @@
  "MaterialLibraryConfig": {
   "path": "absolute, or relative to the scenario file",
   "sha256": "[-] of the file when its materials were copied"
+ },
+ "ModeTransitionConfig": {
+  "from_mode": "the mode in force before: \"nominal\" (the spacecraft's own), a mode's name or \"any\"",
+  "hold_s": "[s] how long the signal must stay past the limit",
+  "signal": "what the change looks at (MODE_SIGNALS)",
+  "test": "\"above\" or \"below\" the value",
+  "to_mode": "the mode after: \"nominal\" or a mode's name",
+  "value": "the limit, in the signal's unit"
  },
  "ModelAnalysesConfig": {
   "antenna_obstruction": "parts between the antenna and the ground station during passes",
@@ -749,6 +775,10 @@
  "SensorConfig": {
   "mount": "where it sits on the 3D model; written only when set"
  },
+ "SilCommand": {
+  "arguments": "[-] numbers, in the units the program expects",
+  "time_s": "[s] from the scenario's start"
+ },
  "SilFault": {
   "end_s": "[s]",
   "kind": "one of SIL_FAULT_KINDS",
@@ -756,6 +786,7 @@
   "steps": "[-] delay"
  },
  "SilSetup": {
+  "commands": "list[SilCommand]",
   "criteria": "list[CriterionConfig]",
   "faults": "list[SilFault]",
   "requirement": "the user's own requirement ID or text"
@@ -800,6 +831,7 @@
   "width_m": "[m] along the hinge"
  },
  "SourceConfig": {
+  "build": "the project's own build system; None: the app compiles and links",
   "c_standard": "one of C_STANDARDS",
   "defines": "{NAME: value}; \"\" defines NAME alone",
   "exclude": "glob patterns in the folder",
@@ -836,6 +868,7 @@
   "enable_gravity_gradient": "Torque from the central body's (and, if present, any third-body perturber's) gravity gradient across the spacecraft's own mass distribution -- Basilisk's real GravityGradientEffector, not an approximation: it reads the spacecraft's actual simulated inertia/ position/attitude every tick (see engine.service), so it stays correct through inertia changes (e.g. FuelTank depletion, once that exists) rather than being computed once from initial conditions. Negligible in LEO for an actively-controlled spacecraft (the RW/MRP feedback loop simply rejects it as one more disturbance torque), but real for anything coasting without active control (fsw_mode=None) or in a large/elongated inertia configuration -- exactly the case this schema previously had no way to model at all. False by default: every scenario written before this field existed keeps its exact previous dynamics.",
   "facet_shadowing": "With facets taken from the 3D model: each facet's area is cut to the part that the model's other parts leave open to the Sun or the flow (engine.facet_shadowing; schema 22). Written only when set.",
   "facets": "Optional flat-plate model of the outer surface (list[FacetConfig]). When set, enabled drag and SRP use it (attitude-dependent forces plus their torques) instead of the sphere-like drag_area_m2/drag_coeff and srp_area_m2/srp_coeff above. Needs simulation_mode 'full_attitude'.",
+  "flight_software": "Modules of the user's in the attitude chain, and further pointing modes with the conditions that switch between them (schema.flight_software.FlightSoftwareConfig, slice SW-22). Written only when set.",
   "fsw_mode": "One of SUPPORTED_FSW_MODES, or None for no attitude control (attitude still integrates -- see engine.service -- it just isn't commanded).",
   "fsw_params": "Mode-specific settings engine.fsw needs to build the guidance chain, e.g. {\"sigma_R0N\": [...]} for \"inertial3D\" or {\"target_ground_station\": \"dsn-goldstone\", \"pHat_B\": [0, 0, 1]} for \"locationPointing\" -- see engine/fsw.py's per-mode builder docstrings for the full set each mode reads.",
   "landmark_navigation": "camera navigation from a small body's landmarks",

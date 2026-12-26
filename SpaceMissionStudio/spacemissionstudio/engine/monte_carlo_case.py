@@ -85,6 +85,29 @@ def batch_case_count(archive_dir: str | Path) -> int | None:
     return runs if isinstance(runs, int) and not isinstance(runs, bool) and runs > 0 else None
 
 
+#: The batch's external flight software in ``monte_carlo_settings`` (slice SW-24): a list, one entry per
+#: spacecraft, with ``spacecraft``, ``binary`` and ``binary_sha256``. Only a batch flown with it has the key.
+FLIGHT_SOFTWARE_KEY = "flight_software"
+NO_ADDED_FLIGHTS = ("No cases were added: the batch was flown with external flight software in the loop. Run a new "
+                    "batch with more runs.")
+
+
+def batch_flight_software(archive_dir: str | Path) -> list[dict]:
+    """The external programs the batch was flown with; [] for a batch
+    flown with the simulation's own flight software."""
+    settings = _record(Path(archive_dir)).get("monte_carlo_settings")
+    flown = settings.get(FLIGHT_SOFTWARE_KEY) if isinstance(settings, dict) else None
+    return [entry for entry in flown if isinstance(entry, dict)] if isinstance(flown, list) else []
+
+
+def needs_flight_software(archive_dir: str | Path, case: int) -> str:
+    """Why ``case`` of a batch with external programs cannot run without them."""
+    flown = ", ".join(f"{entry.get('binary', '?')} as {entry.get('spacecraft', '?')}"
+                      for entry in batch_flight_software(archive_dir))
+    return (f"Case {case} was not run: the batch in {archive_dir} was flown with external flight software in the "
+            f"loop ({flown}). Give the program again (--sil), or choose it under SIL mode.")
+
+
 def add_cases_refusal(scenario, archive_dir: str | Path, count: int = 1) -> str:
     """Why ``count`` cases cannot be added to the batch in ``archive_dir``
     with ``scenario`` (the window's Add cases..., backlog item MC-L2,
@@ -108,6 +131,8 @@ def add_cases_refusal(scenario, archive_dir: str | Path, count: int = 1) -> str:
         return (f"No cases were added: the scenario changed since the batch in {archive_dir} (scenario SHA-256 "
                 f"{digest} now, {batch_digest} at the batch). Cases drawn from another scenario are not the same "
                 f"batch. Open the batch's own scenario{named} as it was when the batch ran, then add the cases.")
+    if batch_flight_software(archive_dir):
+        return NO_ADDED_FLIGHTS
     settings = _record(archive_dir).get("monte_carlo_settings") or {}
     if settings.get("sampling", "random") != "random":
         return ("No cases were added: the batch has a Latin hypercube design of its own number of runs, and a case "

@@ -79,6 +79,7 @@ from .attitude_names import SCHEMA_18_FSW_MODES, SUPPORTED_FSW_MODES
 from .epochs import parse_epoch_utc
 from . import budgets as budgets_schema
 from . import firmware as firmware_schema
+from . import flight_software as flight_software_schema
 from . import operations as operations_schema
 from . import solve as solve_schema
 from . import sweep as sweep_schema
@@ -2198,6 +2199,11 @@ class SpacecraftConfig:
     # their start time or event (list[AttitudeEntryConfig]; schema 13,
     # decision AT-1). Written only when set.
     attitude_timeline: list = field(default_factory=list)
+    # Modules of the user's in the attitude chain, and further pointing
+    # modes with the conditions that switch between them
+    # (schema.flight_software.FlightSoftwareConfig, slice SW-22). Written
+    # only when set.
+    flight_software: flight_software_schema.FlightSoftwareConfig | None = None
 
     power: PowerConfig | None = None
     rf_link: RFLinkConfig | None = None
@@ -2382,6 +2388,7 @@ class SpacecraftConfig:
                       "fsw_params['target_ground_station'] or fsw_params['target_body']")
         timeline_errors = attitude_timeline_errors(self)
         _require(not timeline_errors, timeline_errors[0] if timeline_errors else "")
+        flight_software_schema.validate_spacecraft(self)
         if self.fsw_mode == "sunSafePoint" and self.fsw_params.get("use_css_estimation"):
             _require(any(s.kind == "coarse_sun_sensor" for s in self.sensors),
                       f"{self.name}: fsw_params['use_css_estimation'] is set but this spacecraft has no "
@@ -3745,7 +3752,8 @@ class Scenario:
                           f"{sc.name}: comms_pointing.target_ground_station "
                           f"{sc.comms_pointing.target_ground_station!r} is not one of this scenario's "
                           f"ground_stations {gs_names}")
-        problems = [p for sc in self.spacecraft for p in attitude_timeline_reference_errors(self, sc)]
+        problems = [p for sc in self.spacecraft for p in (*attitude_timeline_reference_errors(self, sc),
+                                                          *flight_software_schema.reference_problems(self, sc))]
         _require(not problems, problems[0] if problems else "")
         for sc in self.spacecraft:
             target_body = sc.fsw_params.get("target_body") if sc.fsw_mode == "locationPointing" else None
@@ -4196,6 +4204,8 @@ class Scenario:
                               ("solar_arrays", SolarArrayConfig), ("slosh", SloshConfig)):
                 sc[name] = _records(cls, sc.pop(name, []), f"{where}.{name}")
             sc["attitude_timeline"] = _attitude_timeline(sc.pop("attitude_timeline", []), f"{where}.attitude_timeline")
+            sc["flight_software"] = flight_software_schema.from_dict(
+                sc.pop("flight_software", None), f"{where}.flight_software", _record, _records, _fields_of)
             for name in ("sensors", "actuators"):
                 for k, item in enumerate(sc[name]):
                     if item.mount is not None:
@@ -4429,6 +4439,9 @@ def _compact_spacecraft(sc: dict) -> None:
     and the sections the helpers below name."""
     _compact_orbit(sc["orbit"])
     _compact_solar_arrays(sc)
+    section = flight_software_schema.compact(sc.pop("flight_software", None) or {})
+    if section:  # written only when set (slice SW-22)
+        sc["flight_software"] = section
     if not sc.get("slosh"):  # written only when set (schema 20)
         sc.pop("slosh", None)
     if not sc.get("facet_shadowing"):  # written only when set (schema 22)

@@ -27,9 +27,10 @@ import time
 from dataclasses import dataclass, field
 from collections.abc import Sequence
 
-from .contract import (CONTRACT_VERSIONS, HEADER_SIZE, ContractError, Frame, FrameType, Hello, PortSpec, SilError,
-                       check_crc, decode_header, decode_hello, decode_output, encode_frame, encode_payloads,
-                       error_text, frame_version, needed_version, port_mismatches)
+from .contract import (CONTRACT_VERSIONS, HEADER_SIZE, ContractError, Event, Frame, FrameType, Hello, PortSpec,
+                       SilError, check_crc, decode_command_ack, decode_event, decode_header, decode_hello,
+                       decode_output, encode_command, encode_frame, encode_payloads, error_text, frame_version,
+                       needed_version, port_mismatches)
 from .transport import SilLinkClosed, SilTimeout, Transport
 
 
@@ -48,6 +49,7 @@ class Timeouts:
         return cls(handshake_s=None, step_s=None, deadline_s=None)
 
 
+MAX_EVENTS = 10_000  # events kept of one run; later ones are counted
 _POLL_S = 0.25  # [s] how often a wait without a time limit asks whether to stop
 
 
@@ -80,6 +82,8 @@ class SimulationSide:
         self.timeouts = timeouts
         self.hello: Hello | None = None
         self.late_replies = 0  # OUTPUTs that arrived after their step's deadline
+        self.events: list[Event] = []  # what the program reported (contract version 3, slice SW-19)
+        self.events_left_out = 0
         self._seq = 0
         self._last_heard = time.perf_counter()
         self._header = None
@@ -149,6 +153,23 @@ class SimulationSide:
             raise SilError(f"the flight software reported an error: {error_text(payload)}")
         return Frame(kind, seq, time_ns, payload, self._header_version)
 
+    def _receive_answer(self, end: float | None) -> Frame:
+        """The next frame that is no EVENT, until ``end`` (a
+        ``perf_counter`` time; None: no limit). Events are kept."""
+        while True:
+            frame = self._receive(None if end is None else max(0.0, end - time.perf_counter()))
+            if frame.type != FrameType.EVENT:
+                return frame
+            try:
+                event = decode_event(frame.time_ns, frame.payload)
+            except ContractError as exc:
+                self.send_error(str(exc))
+                raise
+            if len(self.events) < MAX_EVENTS:
+                self.events.append(event)
+            else:
+                self.events_left_out += 1
+
     def _protocol_error(self, text: str) -> SilError:
         self.send_error(text)
         return ContractError(text)
@@ -198,7 +219,7 @@ class SimulationSide:
         keep the wait going (the step timeout is "no answer at all")."""
         end = None if timeout_s is None else time.perf_counter() + timeout_s
         while True:
-            frame = self._receive(None if end is None else max(0.0, end - time.perf_counter()))
+            frame = self._receive_answer(end)
             if frame.type == FrameType.OUTPUT and frame.seq < seq:
                 if while_answering and timeout_s is not None:
                     end = time.perf_counter() + timeout_s
@@ -217,6 +238,21 @@ class SimulationSide:
             self._await_reply(FrameType.RESET_ACK, seq, time_ns, self.timeouts.step_s)
         except SilTimeout:
             raise SilError(f"the flight software did not answer RESET within {self.timeouts.step_s:.3g} s") from None
+
+    def command(self, time_ns: int, name: str, arguments: Sequence[float]) -> tuple[bool, str]:
+        """Sends one command, to be followed by the step at ``time_ns``;
+        ``(taken, the program's text)``."""
+        seq = self._send(FrameType.COMMAND, time_ns, encode_command(name, arguments))
+        try:
+            frame = self._await_reply(FrameType.COMMAND_ACK, seq, time_ns, self.timeouts.step_s, while_answering=True)
+        except SilTimeout:
+            raise SilError(f"the flight software did not answer the command {name} within "
+                           f"{self.timeouts.step_s:.3g} s") from None
+        try:
+            return decode_command_ack(frame.payload)
+        except ContractError as exc:
+            self.send_error(str(exc))
+            raise
 
     def step(self, time_ns: int, inputs: Sequence[bytes | None]) -> StepReply | None:
         """The step's outputs, or ``None`` when they missed the deadline
@@ -255,7 +291,7 @@ class SimulationSide:
             seq = self._send(FrameType.BYE, 0)
             end = time.perf_counter() + self.timeouts.bye_s
             while True:
-                frame = self._receive(max(0.0, end - time.perf_counter()))
+                frame = self._receive_answer(end)
                 if frame.type == FrameType.BYE and frame.seq == seq:
                     return True
                 if frame.type != FrameType.OUTPUT:

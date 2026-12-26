@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `35` |  |
+| `schema_version` | int | `36` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -158,6 +158,15 @@ A spacecraft's equipment list, system modes and power budget numbers (module doc
 | `pointing` | PointingConfig / None | `None` | the pointing error budget (version 2 on); absent: none |
 | `run` | RunPowerConfig / None | `None` | the run draws the system modes' loads (version 4 on); absent: it does not |
 | `link_tables` | LinkTablesConfig / None | `None` | the downlink's Eb/N0 and attenuation tables (version 4 on) |
+
+## BuildCommands
+
+The project's own build system (FSW review slice SW-20): commands that make the program, in place of the app's own compile and link. They run on a copy of the source folder, without a shell, and only after the user has agreed to them on the computer they run on.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `commands` | list | `required` | each a command line, such as "cmake --build out"; run in order in the source folder |
+| `program` | str | `required` | the program they make, relative to the source folder |
 
 ## BusConfig
 
@@ -431,6 +440,16 @@ One firmware project (design section 13.2).
 | `last_build` | LastBuild / None | `None` | written only when there is one |
 | `bus` | BusConfig / None | `None` | the inputs arrive as frames of this bus (slice FIL-43); None: as a struct |
 
+## FlightSoftwareConfig
+
+A spacecraft's own chain and pointing modes (module docstring).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `chain` | list | `[]` | list[FswModuleConfig], in the order they run |
+| `modes` | list | `[]` | list[FswModeConfig], beside the spacecraft's own fsw_mode |
+| `transitions` | list | `[]` | list[ModeTransitionConfig]; the first that applies is made |
+
 ## FswExportRecord
 
 Where a spacecraft's flight software was last exported (``spacemissionstudio.fsw_export``): the folder, and the configuration hash it was exported with, so the GUI can say when the scenario's flight-software settings have changed since (a stale export). ``parts`` holds one short hash per setting group, to name what changed. The export folder's own ``manifest.json`` holds the full provenance.
@@ -443,6 +462,25 @@ Where a spacecraft's flight software was last exported (``spacemissionstudio.fsw
 | `exported_utc` | str | `''` |  |
 | `basilisk_revision` | str | `''` |  |
 | `parts` | dict | `{}` | setting group -> 16 hex digits |
+
+## FswModeConfig
+
+A further pointing mode: ``fsw_mode`` and ``fsw_params`` as the spacecraft's own.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` | the mode's name, for the changes of mode |
+| `fsw_mode` | str | `required` | the pointing mode |
+| `fsw_params` | dict | `{}` | its settings, as the spacecraft's fsw_params |
+
+## FswModuleConfig
+
+One module of the chain; ``params`` holds the values that differ from the catalogue's defaults.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `module` | str | `required` | the Basilisk module (CHAIN_MODULES) |
+| `params` | dict | `{}` | its values by name; one left out has its default |
 
 ## FuelTankConfig
 
@@ -720,6 +758,19 @@ The project material library file a model's materials come from (thermal review 
 |---|---|---|---|
 | `path` | str | `required` | absolute, or relative to the scenario file |
 | `sha256` | str | `''` | [-] of the file when its materials were copied |
+
+## ModeTransitionConfig
+
+Go to ``to_mode`` when ``signal`` has been ``test`` ``value`` for ``hold_s`` while ``from_mode`` is in force.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `from_mode` | str | `required` | the mode in force before: "nominal" (the spacecraft's own), a mode's name or "any" |
+| `to_mode` | str | `required` | the mode after: "nominal" or a mode's name |
+| `signal` | str | `required` | what the change looks at (MODE_SIGNALS) |
+| `test` | str | `required` | "above" or "below" the value |
+| `value` | float | `required` | the limit, in the signal's unit |
+| `hold_s` | float | `0.0` | [s] how long the signal must stay past the limit |
 
 ## ModelAnalysesConfig
 
@@ -1237,6 +1288,16 @@ One sensor instance. ``kind`` is one of :data:`SUPPORTED_SENSOR_KINDS` (see the 
 | `params` | dict | `{}` |  |
 | `mount` | MountConfig / None | `None` | where it sits on the 3D model; written only when set |
 
+## SilCommand
+
+One command to the program of a SIL run (FSW review slice SW-19): ``name`` with its ``arguments``, sent right before the first flight-software step at or after ``time_s``. The program declares the commands it takes; the run checks them before it starts.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `time_s` | float | `required` | [s] from the scenario's start |
+| `name` | str | `required` |  |
+| `arguments` | list | `[]` | [-] numbers, in the units the program expects |
+
 ## SilFault
 
 One fault at the SIL boundary on a schedule (FSW review slice SW-14): ``kind`` on ``signal`` from ``start_s`` to ``end_s`` (None: to the end), in seconds from the scenario's start. ``signal`` names an input port, a field or one element of it (an output port for ``stuck_command``; "" for ``dropped_step``). ``value`` is the bias or the noise's 1-sigma, in the field's unit; ``steps`` the delay in program steps; ``seed`` the noise's.
@@ -1253,7 +1314,7 @@ One fault at the SIL boundary on a schedule (FSW review slice SW-14): ``kind`` o
 
 ## SilSetup
 
-What a SIL run of one spacecraft is judged on and the faults it is run with (FSW review slices SW-11 and SW-14). Each criterion is ``metric(signal) comparator limit`` on a series of :data:`SIL_SIGNALS`, its window in seconds from the scenario's start. Each fault is a :class:`SilFault`.
+What a SIL run of one spacecraft is judged on, the faults it is run with and the commands its program gets (FSW review slices SW-11, SW-14 and SW-19). Each criterion is ``metric(signal) comparator limit`` on a series of :data:`SIL_SIGNALS`, its window in seconds from the scenario's start. Each fault is a :class:`SilFault`, each command a :class:`SilCommand`.
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
@@ -1261,6 +1322,7 @@ What a SIL run of one spacecraft is judged on and the faults it is run with (FSW
 | `criteria` | list | `[]` | list[CriterionConfig] |
 | `requirement` | str | `''` | the user's own requirement ID or text |
 | `faults` | list | `[]` | list[SilFault] |
+| `commands` | list | `[]` | list[SilCommand] |
 
 ## SimSettings
 
@@ -1373,6 +1435,7 @@ The user's code and how to build it (design section 11).
 | `warnings` | str | `'embedded'` | one of WARNING_PROFILES |
 | `warnings_as_errors` | bool | `False` |  |
 | `extra_flags` | list | `[]` | each checked by c_flags.refusal |
+| `build` | BuildCommands / None | `None` | the project's own build system; None: the app compiles and links |
 
 ## SourcedValue
 
@@ -1429,6 +1492,7 @@ See engine/spaceweather.py and engine/service.py. Real data only (user requireme
 | `control_params` | dict | `{}` |  |
 | `control_design` | ControlDesignConfig / None | `None` |  |
 | `attitude_timeline` | list | `[]` |  |
+| `flight_software` | flight_software_schema.FlightSoftwareConfig / None | `None` |  |
 | `power` | PowerConfig / None | `None` |  |
 | `rf_link` | RFLinkConfig / None | `None` |  |
 | `comms_pointing` | CommsPointingConfig / None | `None` |  |

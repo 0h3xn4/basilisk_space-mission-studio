@@ -29,6 +29,7 @@ import numpy as np
 import pytest
 
 from spacemissionstudio.fsw_export import cdecl, digest, generate, model, records, sources
+from spacemissionstudio.schema.flight_software import FlightSoftwareConfig, FswModuleConfig
 from spacemissionstudio.schema.scenario import (ActuatorConfig, FswExportRecord, OrbitIC, Scenario,
                                                 ScenarioValidationError, SensorConfig, SpacecraftConfig)
 
@@ -150,6 +151,9 @@ def test_the_digest_follows_flight_software_settings_only():
     assert changed(lambda s: s.spacecraft[1].control_params.update(K=9.0)) == []
     assert changed(lambda s: s.spacecraft[0].sensors[1].params.update(noise_arcsec=1.0)) == []
     assert changed(lambda s: setattr(s.sim_settings, "duration_days", 3.0)) == []
+    assert "flight software modules" not in parts  # named only when set: earlier exports stay current
+    assert changed(lambda s: setattr(s.spacecraft[0], "flight_software", FlightSoftwareConfig(
+        chain=[FswModuleConfig("mrpPD")]))) == ["flight software modules"]
     assert len(digest.fsw_config_digest(base, "sat-1")) == 64
     with pytest.raises(KeyError):
         digest.fsw_config_parts(base, "nobody")

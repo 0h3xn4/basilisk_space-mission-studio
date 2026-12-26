@@ -2626,6 +2626,7 @@ person's batch in other tools, such as Basilisk's or pandas.
 | Add `--report report.md` (or `.json`) | Writes the report |
 | Add `--csv runs.csv` | Writes the Runs table of the first spacecraft, with `runs.csv.provenance.json` beside it |
 | Add `--runs 200` and `--processes 8` | Changes the number of runs and of processes for this batch only. The scenario file does not change. The `archive.provenance.json` of the batch records the value of the file and the value used (`monte_carlo_settings`) |
+| Add `--sil sat-1=<program>` | Flies each case with that program in the loop ([chapter 16](#running-the-flight-software-in-the-loop)). Give it again for each other spacecraft. `--sil-step-timeout` sets how long a step can wait for the answer |
 | Add `--add-cases 50` | Adds 50 cases to the batch in `--archive-dir`. The batch must be of the same scenario, unchanged. Each new case draws what a bigger batch draws for it, so the result is the batch that one run of all the cases gives. The batch's summary (`batch_results.npz` and `.json`) must hold its cases. The added cases' message files go beside the batch's, as `<name>.added-<first case>.data`. `archive.provenance.json` lists each addition (`added_cases`) with those files. Not with `--runs`, `--case` or `--overwrite` |
 | `spacemissionstudio monte-carlo --summarize mc_results` | Runs nothing. It prints an earlier batch as above, and writes its Runs table to `monte_carlo_runs.csv` (or the `--csv` file). With `--report`, it writes its report. Nothing in the folder changes. It exits with 5 when a requirement is not shown met, as after the batch, and with 1 for a folder without a batch |
 
@@ -4873,13 +4874,15 @@ methods are in [Trapped radiation belts](docs/models/trapped-radiation.md) and
 ### Exporting the flight software
 
 The **Software** area on the navigation rail (`Ctrl+9`) holds the
-flight software. Its list at the left has three pages:
+flight software. Its list at the left has five pages:
 
 | Page | What it holds |
 |---|---|
 | **Projects** | A card for each spacecraft: the export of its flight software and its state |
 | **Firmware** | The scenario's firmware projects: their files, builds, test cases and reports |
 | **SIL runs** | The SIL runs of this session, newest first, and the comparison of the run that you pick |
+| **SIL criteria** | What the SIL runs are judged on, their faults and the commands to the program |
+| **Modules and modes** | The modules that you add to a spacecraft's flight software, and its further pointing modes |
 
 The **Projects** page writes
 the attitude flight software of a spacecraft as a standalone C project.
@@ -4926,10 +4929,14 @@ steps) and writes these files:
 | `generated/fsw_config.c` | Every module parameter and fixed configuration message, each with the scenario field and GUI control it comes from |
 | `generated/fsw_scheduler.c` | `fsw_init`, `fsw_reset` and `fsw_step`: the modules in the simulation's order, at its step |
 | `host/fsw_host.c` | `fsw_host info` lists the ports; `fsw_host replay` runs a recorded input trace; `fsw_host sil` runs it in the loop |
-| `adapter/` | A template that puts flight software of your own behind the same ports (`ADAPTER_GUIDE.md`) |
+| `adapter/` | A template in C that puts flight software of your own behind the same ports (`ADAPTER_GUIDE.md`) |
+| `python/` | The same in Python: `fsw_starter.py` is the file to edit, and it needs no build |
+| `cpp/` | The same in C++: `fsw_starter.cpp` is the file to edit |
 | `SIL_CONTRACT.md` | How the tool and a flight-software program talk in the loop |
 | `tests/` | One unit test per module and a replay of the recorded run |
 | `ICD.md` | Every input, output, telemetry and configuration message: fields, units, producer, consumers, rate |
+| `icd.json` | The same interfaces as data, for scripts |
+| `icd.xtce.xml` | Each input, output and telemetry message as a CCSDS packet in XTCE 1.2, for ground software such as Yamcs |
 | `TRACEABILITY.md` | GUI parameter, scenario field, symbol and line in `fsw_config.c`, Basilisk source file |
 | `manifest.json` | The configuration hash, the Basilisk revision, a SHA-256 of every file |
 
@@ -4966,6 +4973,42 @@ is Python), and a spacecraft without attitude flight software. Station
 keeping, phasing, formation control and the data-handling gate run in
 Python in the tool. The ICD lists them as not exported.
 
+### Choosing modules and pointing modes
+
+**Software › Modules and modes** adds modules of Basilisk's flight
+software to a spacecraft, and further pointing modes. The spacecraft needs
+an **FSW mode** first. A spacecraft without modules or modes flies as
+before.
+
+To add modules:
+
+1. Pick the spacecraft at the top.
+2. In **Modules, in the order they run**, select **Add module**.
+3. Pick the module, and type its values as `K1=0.04, omega_max=0.01`. The
+   text under the table lists the values, with their units.
+4. Select **Apply**.
+
+A module reads the newest message that it needs from the modules before
+it. If a module has no such message, Apply says which module to add. For
+example, `mrpSteering` needs `rateServoFullNonlinear` after it.
+
+To change the pointing mode during the run:
+
+1. In **Further pointing modes**, add a mode. Give it a name, a pointing
+   mode and its settings, such as `sHatBdyCmd=1 0 0`.
+2. In **Changes of mode**, add a change. Pick the two modes, the signal,
+   the limit and the time that the signal must stay past it.
+3. Select **Apply**.
+
+The spacecraft's own mode is called `nominal`, and `any` is every mode.
+The order of the changes counts: the run makes the first one that applies.
+**Results › Events** shows each time that a further mode is in force.
+
+The C export and SIL take the modules. They do not take further pointing
+modes, because the app switches these in Python. The method and each
+module's values are in
+[A spacecraft's own modules and pointing modes](docs/models/flight-software-and-navigation.md#a-spacecrafts-own-modules-and-pointing-modes).
+
 ### Running the flight software in the loop
 
 A **Run** in **SIL** mode runs the scenario with the flight software of
@@ -4984,8 +5027,7 @@ To run in the loop, do these steps:
 
 1. Export the flight software and build it (above).
    The program is `<folder>/build/fsw_host`. For flight software of your
-   own, build `fsw_adapter_host` from the `adapter/` folder of the export
-   (its `ADAPTER_GUIDE.md`).
+   own, use one of the three starters below.
 2. Choose **SIL** in the run mode beside **Run** in the top bar.
    The **Run** page lists the spacecraft whose flight software the app
    can export. With none, it tells you that **Software › Projects**
@@ -4995,8 +5037,8 @@ To run in the loop, do these steps:
    another program.
    The page shows the SHA-256 of the program. It finds a new build
    when the `build` folder changes, and each time you open the page.
-   **Kind** tells which program it is: the export's own `fsw_host`, your
-   adapter build, or a program of your own.
+   **Kind** tells which program it is: the export's own `fsw_host`, one
+   of its starters, or a program of your own.
 5. Tick that you trust the program. It runs with the rights of your
    user.
 6. Press **Run**.
@@ -5008,6 +5050,21 @@ To run in the loop, do these steps:
    the live plots, **Cancel**. At the end, **Software › SIL runs**
    shows the comparison. A line tells if the program came from the
    export of the spacecraft.
+
+**Flight software of your own.** The export has a starter in three
+languages. Each has the same ports, and each runs as generated, without
+a command. `ADAPTER_GUIDE.md` in the export tells how to use them.
+
+| Language | The file you edit | The program to choose |
+|---|---|---|
+| C | `adapter/fsw_adapter.c` | `fsw_adapter_host`. **Build** on the card builds it. |
+| Python | `python/fsw_starter.py` | The same file. The app runs it with its own Python, which has NumPy. |
+| C++ | `cpp/fsw_starter.cpp` | `fsw_cpp_host`. Build it with CMake and `-DFSW_BUILD_CPP=ON`. |
+
+Copy the file you edit to a folder of your own before you export again:
+a new export replaces it. A Python starter needs `sms_sil.py` and
+`fsw_ports.py` of the export beside it. The SHA-256 on the **Run** page
+is of the file you choose, not of the Python files it imports.
 
 **Remembered choices.** When a SIL run starts, the app keeps its
 program, link, step deadline, step timeout, **Stop above** and
@@ -5118,6 +5175,34 @@ still get the true inputs, so the residuals show what each fault
 changed. A run with faults says so in its warnings. The report lists
 each fault with the steps it acted under `faults`.
 
+**Command the program during the run.** The same entry can hold
+`commands`, such as a mode change in the middle of a manoeuvre.
+**Software › SIL criteria** edits them, in the table **Commands to the
+program**. In the file:
+
+```json
+"commands": [{"time_s": 600, "name": "set_mode", "arguments": [2]},
+             {"time_s": 900, "name": "set_gain", "arguments": [0.4, 12]}]
+```
+
+The program gets each command right before its first step at or after
+`time_s`. It must declare the commands it takes: a call in C or C++, a
+class attribute in Python. The section "Commands and events" of the
+export's `ADAPTER_GUIDE.md` shows each. A run with an unknown command,
+or with the wrong number of arguments, stops before its first step.
+
+The program can refuse a command and give the reason, which does not
+stop the run. The program can also report events, such as a mode change
+or a limit passed.
+
+After the run, the comparison's tab **Commands and events** lists both
+in the order of time. The `sil` summary prints them, and the report
+keeps them under `commands` and `events`. **Replay Offline** sends the
+commands of the recorded run again.
+
+An export's own program takes no commands. Its run leaves them out and
+says so in a warning.
+
 **Write your own checks in Python.** A test file holds functions named
 `test_<name>(sil)`. `sil --tests FILE` runs the scenario once and calls
 each function with the run. The run's checks read its signals by name:
@@ -5135,8 +5220,10 @@ def test_the_wheels_stay_below_their_limit(sil):
 
 `assert_signal` checks every sample of a window (`mode="always"`), one
 sample (`"eventually"`) or the last (`"final"`). `await_signal` gives
-the first time a condition holds. A failed check names the time and the
-value. Running a test file runs its code, so run only files you trust.
+the first time a condition holds. `await_event("mode_changed",
+within_s=700)` gives the first time the program reported an event, and
+`assert_no_event(severity="error")` checks that it reported none. A
+failed check names the time and the value. Running a test file runs its code, so run only files you trust.
 
 In the app, choose the file under Checks on the SIL form, then tick
 that you trust it. After the run, the comparison lists each check's
@@ -5169,12 +5256,101 @@ reason. The error names a crash by its signal or exception, such as
 It lists the inputs of that step and the file with the program's whole
 output.
 
+**Fly several spacecraft with programs.** One run can hold the program
+of more than one spacecraft. Each spacecraft has its own program, and its
+own link to the simulation. All programs step together.
+
+1. On **Run › Run**, choose the first spacecraft and its program as
+   above.
+2. At **Also fly**, tick each other spacecraft.
+3. Choose its program. The list starts from its export or its last
+   program.
+4. Tick that you trust it. Each program has its own box.
+5. Press **Run**.
+
+**Software › SIL runs** then lists one run for each spacecraft, with its
+own comparison and criteria. The link, the step deadline and the step
+timeout are the same for all. When one program fails, the whole run
+fails, and the reason names the spacecraft. On the command line:
+
+```sh
+spacemissionstudio sil scenario.json --spacecraft sat-1 --binary a/fsw_host \
+    --also sat-2=b/fsw_host --report sil.json
+```
+
+**Fly each case of a Monte Carlo batch with your program.** This shows if
+your program holds over the spread of masses, orbits and errors.
+
+1. Prepare the batch ([chapter 11](#11-monte-carlo-running-many-variations-at-once)).
+2. Beside **Run**, choose **SIL**. Choose the program and tick that you
+   trust it.
+3. Beside **Run**, choose **Monte Carlo**.
+4. Tick **Fly every case with your flight software in the loop**.
+5. Press **Run**.
+
+Each case starts the program again, and ends it. The batch changes the
+simulated world only: the program keeps the settings you built it with.
+The outcomes of the **Monte Carlo** view then have these values too, for
+each spacecraft with a program:
+
+| Outcome | What it is |
+|---|---|
+| `sil_largest_residual` | The largest difference between the program's and the modules' values |
+| `sil_dropped_steps` | The steps whose answer missed the deadline |
+| `sil_<metric>_<signal>` | The value of each requirement criterion of the scenario's `firmware.sil` entry |
+| `sil_failed_criteria` | How many criteria failed in this case; 0 is a pass |
+
+A case whose program fails is a failed case, and the batch goes on. The
+file `run<N>.flight-software.txt` in the archive folder says why, with
+the last output of the program. **Run this case** flies the case again
+with the program that the SIL form has now.
+
+A batch flies as fast as the programs answer, so debug mode, a wrapper
+and a pace are off. A batch does not record its steps: **Replay
+Offline** needs **Run this case**. Faults and commands of the scenario
+act in each case. A scenario with a Mission Sequence cannot fly this
+way. From the command line:
+
+```sh
+spacemissionstudio monte-carlo scenario.json --archive-dir mc \
+    --sil sat-1=<folder>/build/fsw_host
+spacemissionstudio monte-carlo scenario.json --archive-dir mc --case 7 \
+    --sil sat-1=<folder>/build/fsw_host --out-dir case7
+```
+
+The batch exits with status 5 when a criterion failed in a case.
+
 **Pace the run.** A SIL run goes as fast as the program answers. With
 `--pace 1` (Pace on the form), each step waits for its time on this
 computer's clock, so the run takes as long as the flight. `--pace 2`
 runs twice as fast. A program that cannot keep up falls behind but
 skips no step. The summary and the report (`pacing`) say how many steps
 were late and by how much.
+
+**Watch the run in ground software.** The run can send its messages live
+to a telemetry tool on this computer, such as Yamcs, COSMOS or Open MCT.
+They go out as CCSDS space packets over UDP, one packet for each input,
+output and telemetry message. `icd.xtce.xml` of the export describes the
+packets, so the tool needs no other definition.
+
+1. Load `icd.xtce.xml` in the telemetry tool, and let it listen on a UDP
+   port, such as 10015.
+2. On **Run › Run**, set **Telemetry to UDP port** to the same port.
+3. Set how often to send: **every 1 s** is one set of packets for each
+   simulated second.
+4. Set **Pace** to 1 to watch the run at its real speed.
+5. Press **Run**.
+
+The packets go to this computer only (127.0.0.1), and nothing comes back.
+Without a tool that listens, the packets are lost and the run stays the
+same. The outputs in the packets are those of your program, not of the
+modules. In a run with several programs, each other spacecraft has the
+next port: 10016 for the second. The summary and the report
+(`telemetry_link`) say how many packets the run sent. On the command
+line: `--telemetry-port 10015 --telemetry-interval 1`.
+
+The packets are tested with a reader that knows the XTCE file only. They
+are not tested with the telemetry tools themselves.
 
 **Debug the program.** `--debug` removes the handshake and step time
 limits and the deadline, so the program can stop at a breakpoint for as
@@ -5213,6 +5389,7 @@ From the command line, `sil --trace-dir DIR` records a run in `DIR`.
 | **Step deadline** (off by default) | A late answer counts as a dropped step, and the previous commands stay |
 | **Step timeout** (10 s) | The run stops when the program does not answer |
 | **Stop above** (never) | The run stops at the first residual larger than this value; the comparison keeps the steps before it |
+| **Telemetry to UDP port** (off) | The run sends its messages as CCSDS packets to ground software on this computer |
 | **Debug mode** (off) | No time limits, so the program can stop at a breakpoint. The progress strip gives its process ID and the command to attach a debugger |
 | **Start through** (debug mode only) | A command to start the program with, such as `xterm -e gdb --args` (a debugger in its own window) or `valgrind` |
 
@@ -5239,8 +5416,7 @@ settings do.
 same results as the normal run, bit for bit, with zero residuals. The
 attitude templates of the test were 06, 12 and 13. On the test computer,
 one step took 0.17 to 0.19 ms on average, there and back. SIL does not
-run the mission sequence or Monte Carlo: the scenario runs its set
-duration once.
+run the Mission Sequence: the scenario runs its set duration.
 
 The limits:
 

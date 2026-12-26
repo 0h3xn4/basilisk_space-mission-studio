@@ -228,6 +228,14 @@ def _rename_in_timeline(sc, kind: str, old_name: str, new_name: str) -> int:
     return updated
 
 
+def _mode_params(sc) -> list[tuple[str, dict]]:
+    """The settings of each further pointing mode that points at a location (slice SW-22), with its path."""
+    section = getattr(sc, "flight_software", None)
+    return [(f"flight_software.modes[{j}].fsw_params['target_ground_station']", mode.fsw_params)
+            for j, mode in enumerate(section.modes if section is not None else [])
+            if mode.fsw_mode == "locationPointing"]
+
+
 def find_ground_station_references(scenario: Scenario, name: str) -> list[Reference]:
     """Every place ``name`` is referenced from -- an empty list means it's
     safe to delete.
@@ -246,6 +254,8 @@ def find_ground_station_references(scenario: Scenario, name: str) -> list[Refere
             ))
         refs.extend(Reference(path=path, resource_kind="ground_station", name=name)
                     for path in _timeline_paths(sc, i, "ground_station", name))
+        refs.extend(Reference(path=f"spacecraft[{i}] ({sc.name!r}).{path}", resource_kind="ground_station", name=name)
+                    for path, params in _mode_params(sc) if params.get("target_ground_station") == name)
     refs.extend(r for r in _command_references(scenario.mission_sequence, "mission_sequence")
                 if r.resource_kind == "ground_station" and r.name == name)
     from . import operations  # local, as schema.scenario below
@@ -347,6 +357,10 @@ def rename_ground_station(scenario: Scenario, old_name: str, new_name: str) -> i
             sc.comms_pointing.target_ground_station = new_name
             updated += 1
         updated += _rename_in_timeline(sc, "ground_station", old_name, new_name)
+        for _path, params in _mode_params(sc):
+            if params.get("target_ground_station") == old_name:
+                params["target_ground_station"] = new_name
+                updated += 1
     updated += _rename_in_commands(scenario.mission_sequence, "ground_station", old_name, new_name)
     updated += rename_in_value_marks(scenario.value_marks, "ground_stations", old_name, new_name)
     from . import operations

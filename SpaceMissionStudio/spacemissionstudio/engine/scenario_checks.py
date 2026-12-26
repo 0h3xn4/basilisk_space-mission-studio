@@ -601,6 +601,18 @@ def _control_design_warnings(scenario) -> list[str]:
         message = control_gains.design_mismatch(sc.control_design, sc.control_params, sc.inertia_kg_m2)
         if message:
             warnings.append(Finding(f"{sc.name}: {message}", "attitude.design_stale"))
+        section = sc.flight_software
+        own = [m.module for m in section.modules("control")] if section is not None else []
+        if sc.control_params and own and own[0] != "lowPassFilterTorqueCommand":
+            warnings.append(Finding(
+                f"{sc.name}: the control gains {', '.join(sorted(sc.control_params))} are not used: the flight software "
+                f"chain has its own controller ({' and '.join(own)})", "attitude.gains_unused"))
+        if "rateServoFullNonlinear" in own and sc.inertia_kg_m2 and any(
+                control_gains.loop_gains(sc, sc.inertia_kg_m2, float(sc.inertia_kg_m2[k]))[0]["K"] <= 0.0
+                for k in (0, 4, 8)):
+            warnings.append(Finding(
+                f"{sc.name}: the steering law is too fast for the rate servo, so the attitude does not settle: make "
+                "the steering law's K1 smaller or the rate servo's P larger", "attitude.steering_too_fast"))
     return warnings
 
 

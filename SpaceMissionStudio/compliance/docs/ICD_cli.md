@@ -99,6 +99,8 @@ run a Monte Carlo batch and archive retained results
 | `--runs` | run N cases instead of the scenario's monte_carlo.num_runs, for this batch only (the file is not changed; the batch's provenance records both) |
 | `--processes` | use N processes instead of the scenario's monte_carlo.thread_count, for this batch only (at most one per CPU is used; the batch's provenance records both) |
 | `--add-cases` | add M cases to the batch in --archive-dir, which must be of this scenario unchanged: each draws what a batch of the bigger size draws for it (not with --runs, --case or --overwrite) |
+| `--sil` | fly every case with PROGRAM as SPACECRAFT's flight software in the loop, as 'sil' does; repeat for more spacecraft. With --case, fly that case with it |
+| `--sil-step-timeout` | with --sil: seconds without any answer before a case fails (default: 10) |
 | `--summarize` | run nothing: print the batch an earlier run saved in DIR and write its Runs table (--csv; default monte_carlo_runs.csv); give no scenario |
 | `--csv` | write the batch's Runs table (its first spacecraft's) as CSV to FILE, with FILE.provenance.json beside it |
 | `--report` | write the batch report to FILE: JSON for a .json file, Markdown for a .md file (the settings, dispersions, requirements, outcome statistics, sensitivity, crashed runs and provenance) |
@@ -527,7 +529,8 @@ run a spacecraft's flight software as an external program in the loop and compar
 |---|---|
 | `scenario` |  |
 | `--spacecraft` |  |
-| `--binary` | the program: an export's fsw_host or fsw_adapter_host, or any program following SIL_CONTRACT.md; it is run as <binary> sil <address> |
+| `--binary` | the program: an export's fsw_host or fsw_adapter_host, its python/fsw_starter.py (run with this Python), or any program following SIL_CONTRACT.md; it is run as <binary> sil <address> |
+| `--also` | also fly PROGRAM as SPACECRAFT's flight software in the same run; repeat for more spacecraft |
 | `--transport {auto,unix,tcp,pipe}` | the link: auto (a Unix socket, TCP on Windows), unix, tcp, or pipe (two inherited pipes, no socket; programs exported or built by this version and later) |
 | `--deadline-ms` | an answer later than this counts as a dropped step (default: none, pure lock-step) |
 | `--step-timeout` | seconds without any answer before failing |
@@ -538,8 +541,11 @@ run a spacecraft's flight software as an external program in the loop and compar
 | `--debug` | debug mode: no handshake or step time limit and no deadline; prints the program's process id and a command to attach a debugger, and waits for Enter before the run |
 | `--wrapper` | start the program through this command, such as "gdb --args", "lldb --" or "valgrind"; implies --debug; the command gets this terminal |
 | `--wheel-firmware` | also fly this firmware project on the spacecraft's wheels: the app builds it for each wheel, and the run steps at its rate (firmware in the loop, slice FIL-19) |
+| `--run-build-commands` | with --wheel-firmware: run the project's own build commands, if it has any, with your rights |
 | `--trace-dir` | record the run in DIR, also when it fails: inputs.trace, outputs.trace and reference.trace (the export's trace format), report.json and fsw.log; replay it with <binary> replay DIR/inputs.trace DIR/replayed.trace --expect DIR/outputs.trace |
 | `--pace` | hold each step to the host's clock: 1 is real time, 2 twice as fast; without it the run goes as fast as the program answers |
+| `--telemetry-port` | send the run's messages live as CCSDS space packets to this UDP port of this computer (127.0.0.1), for ground software that reads the export's icd.xtce.xml; each other spacecraft of --also has the next port |
+| `--telemetry-interval` | with --telemetry-port: the simulated time between two sets of packets (default 1; 0: each step) |
 | `--tests` | Python test files: each test_<name>(sil) function gets the run (SilRun) and checks it; running them runs their code |
 | `--junit` | write the checks (criteria, --max-error, --tests) as JUnit XML, also when the run fails |
 | `--summary-md` | write the checks as a Markdown table (for a CI job summary) |

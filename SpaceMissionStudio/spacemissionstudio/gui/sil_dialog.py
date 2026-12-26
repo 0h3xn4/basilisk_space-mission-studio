@@ -59,8 +59,11 @@ from pathlib import Path
 
 from PySide6.QtCore import QFileSystemWatcher, QSettings, QTimer
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
-                               QLineEdit, QPushButton, QVBoxLayout, QWidget)
+                               QLineEdit, QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
+from ..sil.program import is_python
+from ..sil.telemetry_link import DEFAULT_INTERVAL_S
+from .sil_others import OtherPrograms
 from .theme import SPACE, set_role
 from .widgets import ComboBox, PreciseDoubleSpinBox
 
@@ -141,6 +144,14 @@ def program_kind(path: Path | None, export_folder: Path | None) -> str:
     if stem == "fsw_adapter_host":
         return ("Your adapter build (fsw_adapter_host) of this export." if inside else
                 "An adapter build (fsw_adapter_host) from another export folder than this spacecraft's.")
+    if path.name == "fsw_starter.py":
+        return ("Your flight software in Python (python/fsw_starter.py) of this export." if inside else
+                "A Python starter (fsw_starter.py) from another export folder than this spacecraft's.")
+    if stem == "fsw_cpp_host":
+        return ("Your C++ build (fsw_cpp_host) of this export." if inside else
+                "A C++ build (fsw_cpp_host) from another export folder than this spacecraft's.")
+    if is_python(path):
+        return "Your own Python program: SpaceMissionStudio runs it with its own Python."
     return "Your own program: not built from this export."
 
 
@@ -159,9 +170,10 @@ def _file_time(path: Path) -> str:
 
 class SilRunDialog(QDialog):
     def __init__(self, spacecraft_name: str, export_folder: Path | None = None, parent: QWidget | None = None,
-                 scenario_key: str = ""):
+                 scenario_key: str = "", others: dict[str, Path | None] | None = None):
         """``scenario_key``: the scenario's identity for the remembered
-        choices (SW-09); "" remembers nothing."""
+        choices (SW-09); "" remembers nothing. ``others``: the export
+        folders of the other spacecraft that can fly in the same run."""
         super().__init__(parent)
         self._scenario_key = scenario_key
         self._remembered_program = ""  # the program path taken from the settings, while it is the one shown
@@ -188,7 +200,7 @@ class SilRunDialog(QDialog):
         form = QFormLayout()
         path_row = QHBoxLayout()
         self.path_edit = QLineEdit()
-        self.path_edit.setPlaceholderText("fsw_host or fsw_adapter_host from a built export")
+        self.path_edit.setPlaceholderText("fsw_host, fsw_adapter_host or fsw_starter.py")
         self.path_edit.ensurePolished()  # the style sheet's font
         # The whole placeholder in view (UI audit UI-46), with room for the field's padding.
         self.path_edit.setMinimumWidth(self.path_edit.fontMetrics().horizontalAdvance(
@@ -244,6 +256,25 @@ class SilRunDialog(QDialog):
                                   "program that cannot keep up falls behind; the summary says how far. 0: no "
                                   "pacing.")
         form.addRow("Pace", self.pace_spin)
+        # The run's messages as CCSDS packets for ground software on this computer (slice SW-21, sil.telemetry_link).
+        telemetry_row = QHBoxLayout()
+        self.telemetry_spin = QSpinBox()
+        self.telemetry_spin.setRange(0, 65535)
+        self.telemetry_spin.setSpecialValueText("Off")
+        self.telemetry_spin.setToolTip("A UDP port of this computer (127.0.0.1). The run sends its messages there as "
+                                       "CCSDS space packets, for ground software such as Yamcs, COSMOS or Open MCT. "
+                                       "icd.xtce.xml of the export describes them. 0: off.")
+        self.telemetry_interval_spin = PreciseDoubleSpinBox()
+        self.telemetry_interval_spin.setRange(0.0, 1e6)
+        self.telemetry_interval_spin.setDecimals(3)
+        self.telemetry_interval_spin.setValue(DEFAULT_INTERVAL_S)
+        self.telemetry_interval_spin.setPrefix("every ")
+        self.telemetry_interval_spin.setSuffix(" s")
+        self.telemetry_interval_spin.setSpecialValueText("each step")
+        self.telemetry_interval_spin.setToolTip("The simulated time between two sets of packets. 0: each step.")
+        telemetry_row.addWidget(self.telemetry_spin, 1)
+        telemetry_row.addWidget(self.telemetry_interval_spin, 1)
+        form.addRow("Telemetry to UDP port", telemetry_row)
         # Debug mode (review FSW-UX-16, slice SW-07): no time limits, so the program can sit at a breakpoint;
         # the progress strip gives its process ID and the command to attach a debugger.
         self.debug_check = QCheckBox("No time limits, to stop the program at a breakpoint")
@@ -270,6 +301,12 @@ class SilRunDialog(QDialog):
         checks_row.addWidget(self.checks_edit, 1)
         checks_row.addWidget(checks_browse)
         form.addRow("Checks", checks_row)
+        # The other spacecraft's programs in the same run (slice SW-25, gui.sil_others).
+        folders = dict(others or {})
+        self.other_programs = OtherPrograms(folders, default_program)
+        self.other_programs.changed.connect(self._update_ok)
+        form.addRow("Also fly", self.other_programs)
+        form.setRowVisible(self.other_programs, bool(folders))
         layout.addLayout(form)
 
         self.consent_check = QCheckBox("I trust this program: it runs on this computer with my user's rights.")
@@ -321,14 +358,18 @@ class SilRunDialog(QDialog):
             if index >= 0:
                 self.transport_combo.setCurrentIndex(index)
             for key, spin in (("deadline_ms", self.deadline_spin), ("step_timeout_s", self.timeout_spin),
-                              ("stop_above", self.stop_spin), ("pace", self.pace_spin)):
+                              ("stop_above", self.stop_spin), ("pace", self.pace_spin),
+                              ("telemetry_interval_s", self.telemetry_interval_spin)):
                 try:
                     value = float(settings.value(key, spin.value()))
                 except (TypeError, ValueError):
                     continue
                 spin.setValue(value)
+            port = str(settings.value("telemetry_port", "0"))
+            self.telemetry_spin.setValue(int(port) if port.isdigit() else 0)
             self.wrapper_edit.setText(str(settings.value("wrapper", "") or ""))
             self.checks_edit.setText(str(settings.value("checks", "") or ""))
+            self.other_programs.set_text(str(settings.value("others", "") or ""))
             program = str(settings.value("program", "") or "")
         finally:
             settings.endGroup()
@@ -352,8 +393,11 @@ class SilRunDialog(QDialog):
         settings.setValue("step_timeout_s", self.timeout_spin.value())
         settings.setValue("stop_above", self.stop_spin.value())
         settings.setValue("pace", self.pace_spin.value())
+        settings.setValue("telemetry_port", self.telemetry_spin.value())
+        settings.setValue("telemetry_interval_s", self.telemetry_interval_spin.value())
         settings.setValue("wrapper", self.wrapper_edit.text().strip())
         settings.setValue("checks", self.checks_edit.text().strip())
+        settings.setValue("others", self.other_programs.to_text())
         settings.endGroup()
         settings.sync()
         self._remembered_program = program
@@ -598,7 +642,7 @@ class SilRunDialog(QDialog):
         if wrapper and shutil.which(wrapper[0]) is None:
             self.wrapper_edit.setFocus()
             return f"\"Start through\": {wrapper[0]} was not found. Give its full path, or install it."
-        return self._checks_refusal()
+        return self._checks_refusal() or self.other_programs.refusal()
 
     def _update_ok(self) -> None:
         checks_agreed = not self.checks_edit.text().strip() or self.checks_consent.isChecked()
@@ -607,6 +651,7 @@ class SilRunDialog(QDialog):
     def to_options(self):
         from ..sil.runner import SilOptions
         from ..sil.session import Timeouts
+        from ..sil.telemetry_link import TelemetryLink
 
         deadline_ms = self.deadline_spin.value()
         timeouts = Timeouts(step_s=self.timeout_spin.value(), deadline_s=deadline_ms * 1e-3 if deadline_ms else None)
@@ -616,8 +661,10 @@ class SilRunDialog(QDialog):
             wrapper = []  # refusal() has said why; Run does not start
         stop_above = self.stop_spin.value()
         pace = self.pace_spin.value()
+        port = self.telemetry_spin.value()
+        telemetry = TelemetryLink(port, self.telemetry_interval_spin.value()) if port else None
         return SilOptions(str(Path(self.path_edit.text().strip()).expanduser().resolve()), timeouts,
                           self.transport_combo.currentData(), expected_sha256=self._sha256,
                           debug=self.debug_check.isChecked(), wrapper=wrapper,
                           stop_above=stop_above if stop_above > 0.0 else None, test_files=self.test_files(),
-                          pace=pace if pace >= 1e-3 else None)
+                          pace=pace if pace >= 1e-3 else None, telemetry=telemetry, others=self.other_programs.programs())

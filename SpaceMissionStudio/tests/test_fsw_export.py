@@ -171,17 +171,12 @@ def _cmake(*args, cwd=None):
     return subprocess.run(["cmake", *args], cwd=cwd, capture_output=True, text=True, timeout=1800)  # noqa: S603,S607
 
 
-@pytest.mark.requires_c_toolchain
-@pytest.mark.parametrize("template, spacecraft", _attitude_templates(), ids=lambda v: str(v)[:24])
-def test_every_attitude_template_exports_builds_and_reproduces_the_simulation(tmp_path, template, spacecraft):
-    """The export of each attitude template configures and builds with
-    CMake (the generated code without warnings under -Wall -Wextra on GCC
-    and Clang), and CTest passes: each module's unit test and the replay
-    of 60 recorded steps through the whole flight software."""
+def _builds_and_reproduces(tmp_path, scenario, spacecraft):
+    """Export, configure, build without a warning in the generated code, CTest passes."""
     from spacemissionstudio.fsw_export.records import export_flight_software
 
     out = tmp_path / "fsw"
-    export_flight_software(load_scenario(_TEMPLATES / template), spacecraft, out, steps=60)
+    export_flight_software(scenario, spacecraft, out, steps=60)
     build = tmp_path / "build"
     flags = [] if sys.platform == "win32" else ["-DCMAKE_C_FLAGS=-Wall -Wextra"]
     configured = _cmake("-S", str(out), "-B", str(build), "-DCMAKE_BUILD_TYPE=Release", *flags)
@@ -199,6 +194,64 @@ def test_every_attitude_template_exports_builds_and_reproduces_the_simulation(tm
 
 
 @pytest.mark.requires_c_toolchain
+
+
+@pytest.mark.requires_c_toolchain
+@pytest.mark.parametrize("template, spacecraft", _attitude_templates(), ids=lambda v: str(v)[:24])
+def test_every_attitude_template_exports_builds_and_reproduces_the_simulation(tmp_path, template, spacecraft):
+    """The export of each attitude template configures and builds with
+    CMake (the generated code without warnings under -Wall -Wextra on GCC
+    and Clang), and CTest passes: each module's unit test and the replay
+    of 60 recorded steps through the whole flight software."""
+    _builds_and_reproduces(tmp_path, load_scenario(_TEMPLATES / template), spacecraft)
+
+
+# Every module a chain can have, in chains that connect (schema.flight_software.CHAIN_MODULES).
+_CHAINS = {
+    "steering": [("eulerRotation", {"angleRates": [0.0, 0.0, 0.001]}), ("mrpSteering", {}),
+                 ("rateServoFullNonlinear", {})],
+    "prv": [("attRefCorrection", {"sigma_BcB": [0.0, 0.0, 0.1]}), ("prvSteering", {}),
+            ("rateServoFullNonlinear", {})],
+    "pd": [("mrpRotation", {"mrpSet": [0.0, 0.1, 0.0]}), ("mrpPD", {}),
+           ("lowPassFilterTorqueCommand", {"wc": 0.5})],
+}
+
+
+@pytest.mark.requires_c_toolchain
+@pytest.mark.parametrize("name", _CHAINS)
+def test_a_spacecrafts_own_chain_exports_builds_and_reproduces_the_simulation(tmp_path, name):
+    """SW-22: the modules a user adds go into the export as Basilisk's C,
+    connected as in the run, and the replay gives the recorded outputs."""
+    from spacemissionstudio.fsw_export.traceability import module_field_source
+    from spacemissionstudio.schema import flight_software as fs
+
+    scenario = _template("07")
+    scenario.spacecraft[0].fsw_mode, scenario.spacecraft[0].fsw_params = "hillPoint", {}
+    scenario.spacecraft[0].flight_software = fs.FlightSoftwareConfig(
+        chain=[fs.FswModuleConfig(kind, dict(params)) for kind, params in _CHAINS[name]])
+    scenario.validate()
+    _builds_and_reproduces(tmp_path, scenario, scenario.spacecraft[0].name)
+    table = (tmp_path / "fsw" / "TRACEABILITY.md").read_text(encoding="utf-8")
+    for kind, _params in _CHAINS[name]:
+        for parameter in fs.CHAIN_MODULES[kind].parameters:
+            assert module_field_source(kind, parameter.name).gui == "Software > Modules and modes"
+        assert f"flight_software.chain[module={kind}]" in table
+
+
+def test_an_export_with_further_pointing_modes_is_refused():
+    """The mode switch is a Python module: the export says so instead of
+    leaving the switch out."""
+    from spacemissionstudio.fsw_export.capture import CaptureError, capture
+    from spacemissionstudio.schema import flight_software as fs
+
+    scenario = _template("07")
+    scenario.spacecraft[0].flight_software = fs.FlightSoftwareConfig(
+        modes=[fs.FswModeConfig("safe", "sunSafePoint")],
+        transitions=[fs.ModeTransitionConfig("any", "safe", "time_s", "above", 100.0)])
+    with pytest.raises(CaptureError, match="further pointing modes"):
+        capture(scenario, scenario.spacecraft[0].name, steps=3)
+
+
 def test_names_from_a_shared_scenario_cannot_put_code_into_the_export(tmp_path):
     """A scenario named to start a CMake line, and a spacecraft named with
     the most hostile text a spacecraft name may still hold (quotes,

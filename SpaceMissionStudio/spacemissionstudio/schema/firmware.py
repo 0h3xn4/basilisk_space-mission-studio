@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import math
 import re
+import shlex
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
@@ -144,6 +145,7 @@ SIL_METRICS = ("rise_time", "overshoot", "settling_time", "max_abs", "min", "max
 #: at its value at the start.
 SIL_FAULT_KINDS = ("frozen", "dropped", "bias", "noise", "delay", "dropped_step", "stuck_command")
 MAX_FAULT_DELAY_STEPS = 1000  # [-]
+MAX_COMMAND_ARGUMENTS = 16  # [-] numbers one command to the flight software carries (sil.contract)
 #: Faults of a bench case (slice FIL-42, fil.faults): the encoder off (the
 #: speed reads 0, the count stops) or stuck (both keep their value at the
 #: start), a bias on the current sensor, more friction on the wheel, a
@@ -185,11 +187,14 @@ DISPERSION_KINDS = ("normal", "uniform")
 #: parameters (design section 9.6).
 EXTRA_DISPERSED = ("initial_speed_rad_s",)
 BETWEEN_RUNS = ("new_process", "reset")
+MAX_BUILD_COMMANDS = 20  # [-] commands of a project's own build system
 MAX_CASE_DURATION_S = 86400.0  # [s] one bench case at most a day long
 MAX_CASE_RUNS = 10000  # [-] runs of one dispersed case
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 _C_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,62}")
 _SIGNAL = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}(\[[0-9]{1,3}\])?")
+#: A command as the program declares it: "set_mode", "gnc.set_gain".
+_COMMAND_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_.]{0,62}")
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 #: A port, a field of it, or one element: "simpleNav_attOutMsg.sigma_BN[0]".
 _PORT_SIGNAL = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,127}(\.[A-Za-z_][A-Za-z0-9_]{0,63}(\[[0-9]{1,3}\])?)?")
@@ -220,6 +225,14 @@ def _texts(value, where: str, name: str) -> None:
     _require(isinstance(value, list), f"{where}: {name} must be a list of texts")
     for k, item in enumerate(value):
         _text(item, where, f"{name}[{k}]", empty=False)
+
+
+def _readable(command: str) -> bool:
+    """``command`` can be split into its words, as a shell does."""
+    try:
+        return bool(shlex.split(command))
+    except ValueError:
+        return False
 
 
 def _relative(text: str, where: str, name: str) -> None:
@@ -772,6 +785,26 @@ class BusConfig:
 
 
 @dataclass
+class BuildCommands:
+    """The project's own build system (FSW review slice SW-20): commands
+    that make the program, in place of the app's own compile and link.
+    They run on a copy of the source folder, without a shell, and only
+    after the user has agreed to them on the computer they run on."""
+
+    commands: list  # each a command line, such as "cmake --build out"; run in order in the source folder
+    program: str  # the program they make, relative to the source folder
+
+    def validate(self, where: str) -> None:
+        _texts(self.commands, where, "commands")
+        _require(1 <= len(self.commands) <= MAX_BUILD_COMMANDS,
+                 f"{where}: give 1 to {MAX_BUILD_COMMANDS} commands")
+        for command in self.commands:
+            _require(_readable(command), f"{where}: command {command!r} cannot be read: check its quotes")
+        _text(self.program, where, "program", empty=False)
+        _relative(self.program, where, "program")
+
+
+@dataclass
 class SourceConfig:
     """The user's code and how to build it (design section 11)."""
 
@@ -787,6 +820,7 @@ class SourceConfig:
     warnings: str = "embedded"  # one of WARNING_PROFILES
     warnings_as_errors: bool = False
     extra_flags: list = field(default_factory=list)  # each checked by c_flags.refusal
+    build: BuildCommands | None = None  # the project's own build system; None: the app compiles and links
 
     def validate(self, where: str) -> None:
 
@@ -815,6 +849,9 @@ class SourceConfig:
         for flag in self.extra_flags:
             why = c_flags.refusal(flag)
             _require(not why, f"{where}: source.extra_flags: {why}")
+        if self.build is not None:
+            _require(isinstance(self.build, BuildCommands), f"{where}: source.build must be an object")
+            self.build.validate(f"{where}: source.build")
 
 
 @dataclass
@@ -1253,25 +1290,48 @@ class SilFault:
 
 
 @dataclass
+class SilCommand:
+    """One command to the program of a SIL run (FSW review slice SW-19):
+    ``name`` with its ``arguments``, sent right before the first
+    flight-software step at or after ``time_s``. The program declares the
+    commands it takes; the run checks them before it starts."""
+
+    time_s: float  # [s] from the scenario's start
+    name: str
+    arguments: list = field(default_factory=list)  # [-] numbers, in the units the program expects
+
+    def validate(self, where: str, duration_s: float) -> None:
+        _require(_number(self.time_s) and 0.0 <= self.time_s <= duration_s,
+                 f"{where}: time_s must be inside the scenario (0 to {duration_s:g} s)")
+        _require(isinstance(self.name, str) and _COMMAND_NAME.fullmatch(self.name) is not None,
+                 f"{where}: name {self.name!r} must be letters, digits, '_' and '.', starting with a letter")
+        _require(isinstance(self.arguments, list) and len(self.arguments) <= MAX_COMMAND_ARGUMENTS
+                 and all(_number(a) for a in self.arguments),
+                 f"{where}: arguments must be a list of at most {MAX_COMMAND_ARGUMENTS} finite numbers")
+
+
+@dataclass
 class SilSetup:
-    """What a SIL run of one spacecraft is judged on and the faults it is
-    run with (FSW review slices SW-11 and SW-14). Each criterion is
+    """What a SIL run of one spacecraft is judged on, the faults it is
+    run with and the commands its program gets (FSW review slices SW-11,
+    SW-14 and SW-19). Each criterion is
     ``metric(signal) comparator limit`` on a series of
     :data:`SIL_SIGNALS`, its window in seconds from the scenario's start.
-    Each fault is a :class:`SilFault`."""
+    Each fault is a :class:`SilFault`, each command a :class:`SilCommand`."""
 
     spacecraft: str
     criteria: list = field(default_factory=list)  # list[CriterionConfig]
     requirement: str = ""  # the user's own requirement ID or text
     faults: list = field(default_factory=list)  # list[SilFault]
+    commands: list = field(default_factory=list)  # list[SilCommand]
 
     def validate(self, where: str, spacecraft_by_name: dict, duration_s: float) -> None:
         _require(self.spacecraft in spacecraft_by_name, f"{where}: no spacecraft {self.spacecraft!r}")
         _text(self.requirement, where, "requirement")
-        _require(isinstance(self.criteria, list) and isinstance(self.faults, list),
-                 f"{where}: criteria and faults must be lists")
-        _require(bool(self.criteria) or bool(self.faults),
-                 f"{where}: give at least one criterion or fault (else the entry does nothing)")
+        _require(all(isinstance(items, list) for items in (self.criteria, self.faults, self.commands)),
+                 f"{where}: criteria, faults and commands must be lists")
+        _require(bool(self.criteria) or bool(self.faults) or bool(self.commands),
+                 f"{where}: give at least one criterion, fault or command (else the entry does nothing)")
         for k, criterion in enumerate(self.criteria):
             here = f"{where}.criteria[{k}]"
             _require(isinstance(criterion, CriterionConfig), f"{here} must be an object")
@@ -1284,6 +1344,9 @@ class SilSetup:
         for k, fault in enumerate(self.faults):
             _require(isinstance(fault, SilFault), f"{where}.faults[{k}] must be an object")
             fault.validate(f"{where}.faults[{k}]", duration_s)
+        for k, command in enumerate(self.commands):
+            _require(isinstance(command, SilCommand), f"{where}.commands[{k}] must be an object")
+            command.validate(f"{where}.commands[{k}]", duration_s)
 
 
 @dataclass
@@ -1377,6 +1440,7 @@ def from_dict(data, where: str, record, records, fields_of) -> FirmwareConfig:
         item = fields_of(item, here)
         item["criteria"] = records(CriterionConfig, item.pop("criteria", []), f"{here}.criteria")
         item["faults"] = records(SilFault, item.pop("faults", []), f"{here}.faults")
+        item["commands"] = records(SilCommand, item.pop("commands", []), f"{here}.commands")
         entries.append(record(SilSetup, item, here))
     data["sil"] = entries
     return record(FirmwareConfig, data, where)
@@ -1392,6 +1456,8 @@ def _project(item, here: str, record, records, fields_of) -> FirmwareProject:
     item["interface"] = record(InterfaceRef, item["interface"], f"{here}.interface")
     source = fields_of(item["source"], f"{here}.source")
     source["entry"] = record(EntryConfig, source.get("entry") or {}, f"{here}.source.entry")
+    if source.get("build") is not None:
+        source["build"] = record(BuildCommands, source["build"], f"{here}.source.build")
     item["source"] = record(SourceConfig, source, f"{here}.source")
     cases = []
     case_items = item.pop("cases", [])
@@ -1458,8 +1524,9 @@ def compact(section: dict) -> dict:
     out = {"version": section["version"], "projects": out_projects}
     fault_defaults = {"signal": "", "start_s": 0.0, "end_s": None, "value": 0.0, "steps": 1, "seed": 0}
     sil = [_drop_defaults(dict(entry, criteria=[_criterion(c) for c in entry["criteria"]],
-                               faults=[_drop_defaults(f, fault_defaults) for f in entry["faults"]]),
-                          {"requirement": "", "criteria": [], "faults": []})
+                               faults=[_drop_defaults(f, fault_defaults) for f in entry["faults"]],
+                               commands=[_drop_defaults(c, {"arguments": []}) for c in entry["commands"]]),
+                          {"requirement": "", "criteria": [], "faults": [], "commands": []})
            for entry in section.get("sil", [])]
     if sil:
         out["sil"] = sil

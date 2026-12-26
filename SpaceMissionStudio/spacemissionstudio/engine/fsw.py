@@ -314,7 +314,8 @@ def guidance_link(tag: str, fsw_mode: str) -> str:
     return f"{tag}_attTrackingError.attGuidOutMsg"
 
 
-def _wrap_with_att_tracking_error(scSim, task_name: str, tag: str, att_ref_out_msg, nav, reference=None):
+def _wrap_with_att_tracking_error(scSim, task_name: str, tag: str, att_ref_out_msg, nav, reference=None,
+                                  references=None):
     """``inertial3D``/``hillPoint``/``velocityPoint`` only produce an
     ``AttRefMsg`` (a reference, not yet an error relative to the actual
     spacecraft attitude) -- ``mrpFeedback`` needs an ``AttGuidMsg``, so
@@ -322,8 +323,11 @@ def _wrap_with_att_tracking_error(scSim, task_name: str, tag: str, att_ref_out_m
     ``attTrackingError`` step. ``sunSafePoint``/``locationPointing``
     produce ``AttGuidMsg`` directly and skip this (see ``build_guidance``).
     ``reference`` (the module of ``att_ref_out_msg``) names the link in
-    the build journal.
+    the build journal. ``references``, called with both, puts the user's own
+    reference modules after them (engine.fsw_chain) and returns the last pair.
     """
+    if references is not None:
+        att_ref_out_msg, reference = references(att_ref_out_msg, reference)
     err = attTrackingError.attTrackingError()
     err.ModelTag = f"{tag}_attTrackingError"
     err.attNavInMsg.subscribeTo(nav.attOutMsg)
@@ -603,7 +607,7 @@ def build_ephemeris_converter(scSim, task_name: str, tag: str, body_name: str, p
 
 def build_guidance(scSim, task_name: str, tag: str, fsw_mode: str, fsw_params: dict, nav, mu: float,
                     ground_locations: dict[str, object], sun_direction_override_msg=None,
-                    target_body_eph_msg=None, sc_index: int = 0, param_paths: dict | None = None):
+                    target_body_eph_msg=None, sc_index: int = 0, param_paths: dict | None = None, references=None):
     """Builds the guidance mode named by ``fsw_mode`` (one of
     :data:`schema.scenario.SUPPORTED_FSW_MODES`) and returns its
     ``AttGuidMsg``-typed output message, ready for :func:`build_mrp_feedback`.
@@ -632,6 +636,7 @@ def build_guidance(scSim, task_name: str, tag: str, fsw_mode: str, fsw_params: d
             each key of ``fsw_params`` to its field path (``None``: an
             engine default), for keys that do not come from
             ``spacecraft[sc_index].fsw_params``.
+        references: see :func:`_wrap_with_att_tracking_error`.
     """
     if fsw_mode not in SUPPORTED_FSW_MODES:
         raise FswError(f"fsw_mode {fsw_mode!r} must be one of {SUPPORTED_FSW_MODES}")  # unreachable if validated
@@ -643,7 +648,7 @@ def build_guidance(scSim, task_name: str, tag: str, fsw_mode: str, fsw_params: d
         if build_journal.enabled():
             _journal_guidance(mod, fsw_mode, fsw_params, nav, tag, sc_index, param_paths, sun_direction_override_msg)
         scSim.AddModelToTask(task_name, mod)
-        return _wrap_with_att_tracking_error(scSim, task_name, tag, mod.attRefOutMsg, nav, mod)
+        return _wrap_with_att_tracking_error(scSim, task_name, tag, mod.attRefOutMsg, nav, mod, references)
 
     if fsw_mode == "hillPoint":
         mod = hillPoint.hillPoint()
@@ -652,7 +657,7 @@ def build_guidance(scSim, task_name: str, tag: str, fsw_mode: str, fsw_params: d
         if build_journal.enabled():
             _journal_guidance(mod, fsw_mode, fsw_params, nav, tag, sc_index, param_paths, sun_direction_override_msg)
         scSim.AddModelToTask(task_name, mod)
-        return _wrap_with_att_tracking_error(scSim, task_name, tag, mod.attRefOutMsg, nav, mod)
+        return _wrap_with_att_tracking_error(scSim, task_name, tag, mod.attRefOutMsg, nav, mod, references)
 
     if fsw_mode == "velocityPoint":
         mod = velocityPoint.velocityPoint()
@@ -662,7 +667,7 @@ def build_guidance(scSim, task_name: str, tag: str, fsw_mode: str, fsw_params: d
         if build_journal.enabled():
             _journal_guidance(mod, fsw_mode, fsw_params, nav, tag, sc_index, param_paths, sun_direction_override_msg)
         scSim.AddModelToTask(task_name, mod)
-        return _wrap_with_att_tracking_error(scSim, task_name, tag, mod.attRefOutMsg, nav, mod)
+        return _wrap_with_att_tracking_error(scSim, task_name, tag, mod.attRefOutMsg, nav, mod, references)
 
     if fsw_mode == "sunSafePoint":
         mod = sunSafePoint.sunSafePoint()

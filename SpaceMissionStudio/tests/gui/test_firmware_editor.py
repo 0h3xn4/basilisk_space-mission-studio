@@ -221,8 +221,15 @@ def test_the_sil_criteria_page_edits_criteria_and_faults(qtbot, tmp_path):
     assert not page.apply() and "faults[0]" in page.bar.message.text()
     _cell(page.faults.table, 0, "signal", "NavAtt.sigma_BN[0]")
     _cell(page.faults.table, 0, "value", "0.01")
+    page.commands.add_button.click()
+    _cell(page.commands.table, 0, "time_s", "5")
+    _cell(page.commands.table, 0, "name", "set_gain")
+    _cell(page.commands.table, 0, "arguments", "0.4, twelve")
+    assert not page.apply() and "commands[0].arguments" in page.bar.message.text()
+    _cell(page.commands.table, 0, "arguments", "0.4, 12")
     assert page.apply(), page.bar.message.text()
     (entry,) = applied[-1].sil
+    assert entry.commands == [fw.SilCommand(5.0, "set_gain", [0.4, 12.0])]
     assert entry.spacecraft == "sat-1" and entry.requirement == "AOCS-REQ-7"
     assert entry.criteria[0] == fw.CriterionConfig(metric="max_abs", signal="pointing_error_deg", comparator="<=",
                                                    limit=0.5, unit="deg")
@@ -234,6 +241,9 @@ def test_the_sil_criteria_page_edits_criteria_and_faults(qtbot, tmp_path):
     page.criteria.table.remove_current()
     page.faults.table.set_current_row(0)
     page.faults.table.remove_current()
+    assert page.apply() and [(e.criteria, e.faults, len(e.commands)) for e in applied[-1].sil] == [([], [], 1)]
+    page.commands.table.set_current_row(0)
+    page.commands.table.remove_current()
     assert page.apply() and applied[-1].sil == []
 
 
@@ -259,3 +269,19 @@ def test_the_window_applies_setup_and_undo_takes_it_back(qtbot, monkeypatch, tmp
                     timeout=5000)
     window.on_undo()
     qtbot.waitUntil(lambda: window.scenario_editor.firmware().projects[0].source.defines == {}, timeout=5000)
+
+
+def test_setup_edits_the_projects_own_build(qtbot, home, tmp_path):
+    """One command per line and the program they make; both empty: the
+    app's own build again. A program without commands is refused."""
+    _page, setup, scenario, applied = _setup(qtbot, tmp_path)
+    setup.build_commands.setPlainText("cmake -S . -B out\n\n  cmake --build out  \n")
+    setup.build_program.setText("out/firmware")
+    assert setup.apply(), setup.bar.message.text()
+    build = applied[-1].project("wheel-fw").source.build
+    assert build == fw.BuildCommands(["cmake -S . -B out", "cmake --build out"], "out/firmware")
+    fw.validate_section(applied[-1], scenario)
+    setup.build_commands.setPlainText("")
+    assert not setup.apply() and "commands" in setup.bar.message.text()
+    setup.build_program.setText("")
+    assert setup.apply() and applied[-1].project("wheel-fw").source.build is None

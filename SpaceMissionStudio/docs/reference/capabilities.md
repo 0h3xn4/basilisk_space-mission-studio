@@ -424,7 +424,8 @@ The project has these parts:
 - each parameter, traced to its scenario field and GUI control;
 - a scheduler;
 - a CMake build of a static library and a host program;
-- an interface control document;
+- an interface control document, also as JSON and as XTCE 1.2 (CCSDS
+  packets, for ground software);
 - unit and replay tests, recorded from the simulation.
 
 The export of each attitude template builds and reproduces the flight
@@ -444,8 +445,14 @@ flight-software program in lock-step (`spacemissionstudio.sil`):
 - The run compares each command with the modules of the simulation:
   residuals for each signal, round-trip and execution time, jitter,
   dropped steps.
-- Each export includes the host harness and an adapter template for
-  third-party C flight software.
+- The run can send its messages live as CCSDS space packets to ground
+  software on the same computer (`sil --telemetry-port`).
+- One run can hold the programs of several spacecraft, each with its own
+  comparison (`sil --also`).
+- A Monte Carlo batch can fly each case with the programs, and gives the
+  residuals and the criteria as outcomes (`monte-carlo --sil`).
+- Each export includes the host harness and starters for third-party
+  flight software in C, C++ and Python. The Python one needs no build.
 - The exported flight software in the loop reproduces the normal run bit
   for bit.
 

@@ -57,6 +57,7 @@ All SpaceMissionStudio documents, in groups. If you are new, start with
 | [UI overhaul brief](ui/UI_OVERHAUL.md), [plan](ui/UI_OVERHAUL_PLAN.md), [before and after](ui/BEFORE_AFTER.md) | See the 1.3.0 interface work |
 | [Decisions](DECISIONS.md) | See the choices made where a brief or a plan said nothing, each with its reason |
 | [Third-party assets](THIRD_PARTY_ASSETS.md) | See the fonts, icons and libraries of the GUI, with their licences |
+| [Firmware in Renode: trial](developer/renode-trial/README.md) | See what a trial of firmware on an emulated processor found |
 | [IDM-CIC import: design](developer/idm-cic-integration.md) | See how the IDM-CIC reader and import work |
 | [The JSON page as a code editor](developer/json-editor.md) | See how the JSON page marks, completes, explains and changes the text |
 | [Analyses built on the 3D model: design](developer/model-analyses-design.md) | See the design of the equipment, design checks and model analyses ([decisions](developer/model-analyses-decisions.md), [progress](developer/model-analyses-progress.md), [sources](developer/model-analyses-sources.md)) |

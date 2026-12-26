@@ -67,11 +67,15 @@ from pathlib import Path
 from ..hashing import file_sha256
 from . import compilers as _compilers
 from . import diagnostics
+from . import recipe as own_build
 from .compilers import Cancelled, Compiler
 from .flags import FlagOptions, check, compile_flags, link_flags
+from .recipe import Recipe
 
 MAX_FILES = 2000
 MAX_BYTES = 50 * 1024 * 1024  # [B]
+OWN_BUILD_FACTOR = 10  # a project with its own build system can hold this many times more of both
+KEPT_OUTPUT = 20_000  # [characters] of an own build's output, its end, in the record
 COMPILE_TIMEOUT_S = 60.0  # [s] one compile (design section 11.1)
 LINK_TIMEOUT_S = 120.0  # [s] one link
 PROBE_TIMEOUT_S = 20.0  # [s] the program's own "info"
@@ -86,6 +90,17 @@ RECORD_FORMAT = 1
 class BuildError(Exception):
     """The build cannot start: a refused flag, a path that leaves the
     folder, a snapshot over its limits, no compiler."""
+
+
+class NotAgreed(BuildError):
+    """The user has not agreed to run the project's own build commands
+    (:mod:`.recipe`)."""
+
+    def __init__(self, recipe: Recipe, folder: Path):
+        self.recipe, self.folder = recipe, folder
+        super().__init__("the project builds with commands of its own, which run on this computer with your rights: "
+                         + "; ".join(recipe.commands) + f" (on a copy of {folder}). Agree to them first: Build in "
+                         "Software › Firmware asks, or give --run-build-commands")
 
 
 @dataclass(frozen=True)
@@ -116,6 +131,9 @@ class BuildSpec:
     # interface header, the glue, the host and the harness). Hashed and keyed like the user's files; a user file of
     # the same path is refused.
     extra_files: tuple[tuple[str, str], ...] = ()
+    # The project's own build system (slice SW-20, fil.recipe) in place of the compile and link steps: its commands
+    # make the first target's program. None: the app compiles and links.
+    recipe: Recipe | None = None
 
 
 @dataclass
@@ -146,9 +164,14 @@ def left_out(relative: Path) -> bool:
         any(part.lower().startswith("build") for part in relative.parts[:-1])
 
 
-def snapshot(source_folder: Path, destination: Path, cancelled: Callable[[], bool] | None = None) -> dict[str, str]:
+def snapshot(source_folder: Path, destination: Path, cancelled: Callable[[], bool] | None = None,
+             own_build: bool = False) -> dict[str, str]:
     """Copy ``source_folder``'s files into ``destination`` (see the module
-    docstring); ``{relative path: SHA-256}``, the paths with ``/``."""
+    docstring); ``{relative path: SHA-256}``, the paths with ``/``.
+    ``own_build``: for the project's own build system, with the files'
+    permissions (its scripts) and room for a bigger project."""
+    max_files, max_bytes = ((OWN_BUILD_FACTOR * MAX_FILES, OWN_BUILD_FACTOR * MAX_BYTES) if own_build
+                            else (MAX_FILES, MAX_BYTES))
     root = source_folder.resolve()
     if not root.is_dir():
         raise BuildError(f"the source folder {source_folder} is not a folder")
@@ -166,11 +189,11 @@ def snapshot(source_folder: Path, destination: Path, cancelled: Callable[[], boo
             continue
         files.append((path, relative))
         total += path.stat().st_size
-        if len(files) > MAX_FILES:
-            raise BuildError(f"the source folder holds more than {MAX_FILES} files (hidden and build* folders "
+        if len(files) > max_files:
+            raise BuildError(f"the source folder holds more than {max_files} files (hidden and build* folders "
                              "left out): choose the folder of the code only")
-        if total > MAX_BYTES:
-            raise BuildError(f"the source folder holds more than {MAX_BYTES // (1024 * 1024)} MB: choose the folder of "
+        if total > max_bytes:
+            raise BuildError(f"the source folder holds more than {max_bytes // (1024 * 1024)} MB: choose the folder of "
                              "the code only")
     hashes: dict[str, str] = {}
     for path, relative in files:
@@ -179,6 +202,8 @@ def snapshot(source_folder: Path, destination: Path, cancelled: Callable[[], boo
         target = destination / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, target)
+        if own_build:
+            shutil.copymode(path, target)
         hashes[relative.as_posix()] = file_sha256(target)
     return hashes
 
@@ -230,6 +255,8 @@ def build_key(hashes: dict[str, str], spec: BuildSpec, compiler: Compiler) -> st
         del options["word_bits"]
     data = {"sources": hashes, "targets": [asdict(t) for t in spec.targets], "options": options,
             "interface": spec.interface, "compiler": compiler_identity(compiler), "format": RECORD_FORMAT}
+    if spec.recipe is not None:
+        data["own_build"] = asdict(spec.recipe)
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode("utf-8")).hexdigest()
 
 
@@ -351,14 +378,19 @@ def _app_version() -> str:
 
 def build(spec: BuildSpec, compiler: Compiler, builds_root: Path, *,
           progress: Callable[[str, float], None] | None = None, cancelled: Callable[[], bool] | None = None,
-          keep: int = KEEP_BUILDS, reuse: bool = True, expected_sources: dict[str, str] | None = None) -> BuildResult:
+          keep: int = KEEP_BUILDS, reuse: bool = True, expected_sources: dict[str, str] | None = None,
+          run_commands: bool = False) -> BuildResult:
     """Build ``spec`` with ``compiler`` into ``builds_root/<key>/`` (see the
     module docstring). :class:`BuildError` when it cannot start,
     :class:`.compilers.Cancelled` on cancel; a compile or link that fails
-    gives a result with ``error`` and the findings."""
+    gives a result with ``error`` and the findings. A project's own build
+    commands run only when the user has agreed to them (:class:`NotAgreed`) or, for this build alone, with ``run_commands``. Such a build is never
+    reused: its commands can read files that no key covers."""
     start = time.perf_counter()
     say = progress or (lambda text, fraction: None)
     root = spec.source_folder.resolve()
+    if spec.recipe is not None and not (run_commands or own_build.agreed(spec.recipe, root)):
+        raise NotAgreed(spec.recipe, root)
     check(spec.options, root)
     for target in spec.targets:
         for folder in target.include_dirs:
@@ -376,7 +408,7 @@ def build(spec: BuildSpec, compiler: Compiler, builds_root: Path, *,
     incoming = builds_root / f"incoming-{secrets.token_hex(6)}"
     try:
         say("Copying the sources into a snapshot", 0.0)
-        hashes = snapshot(root, incoming / "src", cancelled)
+        hashes = snapshot(root, incoming / "src", cancelled, own_build=spec.recipe is not None)
         if expected_sources is not None:
             _check_expected(hashes, expected_sources)
         _add_files(incoming / "src", spec.extra_files, hashes)
@@ -387,7 +419,7 @@ def build(spec: BuildSpec, compiler: Compiler, builds_root: Path, *,
                                      "folder)")
         key = build_key(hashes, spec, compiler)
         folder = builds_root / folder_name(key)
-        if reuse and (record := _reusable(folder, key)) is not None:
+        if reuse and spec.recipe is None and (record := _reusable(folder, key)) is not None:
             shutil.rmtree(incoming, ignore_errors=True)
             os.utime(folder / RECORD_NAME)  # the newest, for pruning
             say("Reused the build of the same sources and flags", 1.0)
@@ -401,7 +433,8 @@ def build(spec: BuildSpec, compiler: Compiler, builds_root: Path, *,
     except BaseException:
         shutil.rmtree(incoming, ignore_errors=True)
         raise
-    result = _compile_and_link(spec, compiler, folder, key, hashes, say, cancelled)
+    steps = _compile_and_link if spec.recipe is None else _run_own_build
+    result = steps(spec, compiler, folder, key, hashes, say, cancelled)
     result.seconds = time.perf_counter() - start
     result.record["seconds"] = round(result.seconds, 3)
     (folder / RECORD_NAME).write_text(json.dumps(result.record, indent=1, sort_keys=True) + "\n", encoding="utf-8")
@@ -497,13 +530,60 @@ def _link_all(spec: BuildSpec, compiler: Compiler, folder: Path, target_objects:
             lines = ran.output.strip().splitlines()
             return programs, findings, f"linking {target.program} failed: {lines[-1] if lines else 'no message'}"
         programs[target.program] = program
+    return programs, findings, _probe_all(spec, programs, say, cancelled)
+
+
+def _probe_all(spec: BuildSpec, programs: dict[str, Path], say: Callable[[str, float], None],
+               cancelled: Callable[[], bool] | None) -> str:
+    """Start each program that names a probe; "" when all start, else the first that does not and why."""
     for target in spec.targets:
         if target.probe:
             say(f"Starting {target.program} {' '.join(target.probe)}", 0.97)
             why = _probe(programs[target.program], target.probe, cancelled)
             if why:
-                return programs, findings, f"{target.program} was built but does not start: {why}"
-    return programs, findings, ""
+                return f"{target.program} was built but does not start: {why}"
+    return ""
+
+
+def _run_own_build(spec: BuildSpec, compiler: Compiler, folder: Path, key: str, hashes: dict[str, str],
+                   say: Callable[[str, float], None], cancelled: Callable[[], bool] | None) -> BuildResult:
+    """The project's own build commands in the snapshot (slice SW-20), and
+    the program they make taken as the first target's."""
+    recipe, src = spec.recipe, folder / "src"
+    (folder / "bin").mkdir(exist_ok=True)
+    env = own_build.environment(_environment(compiler), compiler, src, spec.generated[0].rstrip("/"))
+    commands, output, error = [], "", ""
+    for index, (text, arguments) in enumerate(zip(recipe.commands, recipe.arguments())):
+        say(f"Running {text}", 0.05 + 0.85 * index / len(recipe.commands))
+        commands.append(own_build.command_line(arguments, src, env))
+        try:
+            ran = _compilers._run(commands[-1], timeout=own_build.COMMAND_TIMEOUT_S, env=env, cwd=src,
+                                  cancelled=cancelled)
+        except subprocess.TimeoutExpired:
+            error = f"{text}: no answer in {own_build.COMMAND_TIMEOUT_S:.0f} s"
+            break
+        except OSError as exc:
+            error = f"{text}: cannot start: {exc.strerror or exc}"
+            break
+        output += f"$ {text}\n{ran.output}"
+        if ran.returncode != 0:
+            lines = ran.output.strip().splitlines()
+            error = f"{text}: exit status {ran.returncode}: {lines[-1] if lines else 'no message'}"
+            break
+    programs: dict[str, Path] = {}
+    if not error:
+        made = own_build.made_program(recipe, src)
+        if made is None:
+            error = f"the build commands ran, but made no {recipe.program}"
+        else:
+            name = spec.targets[0].program
+            programs[name] = folder / "bin" / _program_name(name)
+            shutil.copy2(made, programs[name])
+            error = _probe_all(spec, programs, say, cancelled)
+    findings = diagnostics.parse(output, spec.generated)
+    result = _result(spec, compiler, folder, key, hashes, commands, findings, programs, error)
+    result.record["own_build"] = {**asdict(recipe), "output": output[-KEPT_OUTPUT:]}
+    return result
 
 
 def _compile_and_link(spec: BuildSpec, compiler: Compiler, folder: Path, key: str, hashes: dict[str, str],
@@ -517,6 +597,12 @@ def _compile_and_link(spec: BuildSpec, compiler: Compiler, folder: Path, key: st
     if not error:
         programs, more, error = _link_all(spec, compiler, folder, target_objects, commands, say, cancelled)
         findings += more
+    return _result(spec, compiler, folder, key, hashes, commands, findings, programs, error)
+
+
+def _result(spec: BuildSpec, compiler: Compiler, folder: Path, key: str, hashes: dict[str, str],
+            commands: list[list[str]], findings: list, programs: dict[str, Path], error: str) -> BuildResult:
+    """The build's outcome with its record (``build.json``)."""
     if error:
         programs = {}
     record = {

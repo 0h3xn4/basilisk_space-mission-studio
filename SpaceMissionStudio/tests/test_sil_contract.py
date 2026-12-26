@@ -16,7 +16,7 @@
 #
 #
 
-"""The SIL transport contract, versions 1 and 2 (SRS-F-19, SIL_CONTRACT.md),
+"""The SIL transport contract, versions 1 to 3 (SRS-F-19, SIL_CONTRACT.md),
 without Basilisk: the frames, HELLO and the payload blocks, and the
 simulation side of a session over real sockets against a scripted flight
 software (handshake, lock-step steps, a deadline, timeouts, a closed link,
@@ -67,7 +67,7 @@ def test_frames_round_trip_and_broken_headers_are_named():
     with pytest.raises(c.ContractError, match="CRC"):
         c.check_crc(b"abd", crc)
     header = bytearray(data[:c.HEADER_SIZE])
-    for offset, value, reason in ((0, b"XXXX", "magic"), (4, struct.pack("<H", 3), "version 3"),
+    for offset, value, reason in ((0, b"XXXX", "magic"), (4, struct.pack("<H", 4), "version 4"),
                                   (6, struct.pack("<H", 99), "unknown frame type"),
                                   (12, struct.pack("<I", c.MAX_PAYLOAD + 1), "limit")):
         broken = bytearray(header)
@@ -266,10 +266,10 @@ def test_a_flight_software_that_does_not_match_is_refused_with_error(hello, reas
 
 
 def test_a_flight_software_speaking_another_contract_version_is_refused():
-    """A HELLO whose header says version 3 is refused at the first frame."""
-    listener, fake, side = _session(KINDS[0], {"version": 3})
+    """A HELLO whose header says version 4 is refused at the first frame."""
+    listener, fake, side = _session(KINDS[0], {"version": 4})
     try:
-        with pytest.raises(c.ContractError, match="version 3"):
+        with pytest.raises(c.ContractError, match="version 4"):
             side.handshake()
     finally:
         side.transport.close()

@@ -397,14 +397,22 @@ class FlightSoftwareWidget(QWidget):
                 f"{state}).", types)
 
     def show_sil_report(self, report, failure: str = "") -> None:
+        """The report of a SIL run that ended: shown, and listed on SIL runs
+        above those of the other spacecraft that flew in it (slice SW-25)."""
         self._sil_running = None
+        for other in reversed(report.others if report is not None else []):
+            self._list_run(other, other.failure.message if other.failure is not None else
+                           "" if other.completed else "the run stopped")
         origin, types = self._sil_origin(report) if report is not None else ("", {})
         self.comparison.show_report(report, failure, origin=origin, message_types=types)
         self._refresh()
         if report is not None:
-            from .software_workspace import SilRun
+            self._list_run(report, failure)
 
-            self.sil_result.emit(SilRun(report.spacecraft, report, failure, origin, types))
+    def _list_run(self, report, failure: str) -> None:
+        from .software_workspace import SilRun
+
+        self.sil_result.emit(SilRun(report.spacecraft, report, failure, *self._sil_origin(report)))
 
     def show_sil_refusal(self, name: str, reason: str) -> None:
         """A SIL run that did not start, with its reason (review FSW-UX-09)."""

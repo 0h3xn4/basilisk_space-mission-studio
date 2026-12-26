@@ -16,7 +16,7 @@
 #
 #
 
-"""The SIL transport contract, versions 1 and 2: frames and their payloads.
+"""The SIL transport contract, versions 1 to 3: frames and their payloads.
 
 The normative description is ``SIL_CONTRACT.md`` (in
 ``fsw_export/templates/`` and in every export); this module and the C
@@ -40,6 +40,12 @@ variable), and in a payload block a written variable port carries a
 uint32 length and that many bytes. A program speaks the version of its
 ``HELLO``, and the simulation answers in it, so a version 1 program runs
 as before.
+
+Version 3 (FSW review slice SW-19) adds commands and events to version 2:
+``HELLO`` ends with the commands the program takes, the simulation sends a
+``COMMAND`` before the step it is due at and the program answers it with
+``COMMAND_ACK``, and the program sends an ``EVENT`` whenever it has
+something to say.
 """
 
 from __future__ import annotations
@@ -52,7 +58,8 @@ from collections.abc import Sequence
 
 CONTRACT_VERSION = 1  # what a program without a variable-length port speaks
 VARIABLE_VERSION = 2  # what a program with one speaks (slice FIL-43)
-CONTRACT_VERSIONS = (CONTRACT_VERSION, VARIABLE_VERSION)
+COMMAND_VERSION = 3  # what a program that takes commands or sends events speaks (slice SW-19)
+CONTRACT_VERSIONS = (CONTRACT_VERSION, VARIABLE_VERSION, COMMAND_VERSION)
 VARIABLE_FLAG = 1  # bit 0 of a port's flags in a version 2 HELLO
 MAGIC = b"SMSL"
 HEADER = struct.Struct("<4sHHIIQI")
@@ -62,6 +69,9 @@ SESSION_VARIABLE = "SMS_SIL_TOKEN"  # the environment variable that carries the 
 TOKEN_LENGTH = 32  # hex characters
 DIGEST_LENGTH = 64  # hex characters; all zeros when the flight software has no SpaceMissionStudio configuration
 UNKNOWN_DIGEST = "0" * DIGEST_LENGTH
+MAX_COMMANDS = 1024  # commands a program may declare
+MAX_ARGUMENTS = 16  # numbers one command carries
+SEVERITIES = ("debug", "info", "warning", "error")  # an event's, by its number
 
 
 class FrameType(IntEnum):
@@ -73,6 +83,9 @@ class FrameType(IntEnum):
     OUTPUT = 6  # flight software -> simulation: the step's outputs and telemetry
     ERROR = 7  # either way: a message, then the sender closes
     BYE = 8  # simulation -> flight software, answered with BYE: the run is over
+    COMMAND = 9  # simulation -> flight software, before a STEP: one command (version 3)
+    COMMAND_ACK = 10  # flight software -> simulation: taken or refused (version 3)
+    EVENT = 11  # flight software -> simulation, not answered: something happened (version 3)
 
 
 class SilError(RuntimeError):
@@ -105,7 +118,9 @@ def frame_version(header: bytes) -> int:
 
 
 def _versions_text(versions: Sequence[int]) -> str:
-    return f"version {versions[0]}" if len(versions) == 1 else "versions " + " and ".join(map(str, versions))
+    if len(versions) == 1:
+        return f"version {versions[0]}"
+    return "versions " + ", ".join(map(str, versions[:-1])) + f" and {versions[-1]}"
 
 
 def decode_header(data: bytes, versions: Sequence[int] = CONTRACT_VERSIONS) -> tuple[FrameType, int, int, int, int]:
@@ -122,6 +137,9 @@ def decode_header(data: bytes, versions: Sequence[int] = CONTRACT_VERSIONS) -> t
         frame_type = FrameType(kind)
     except ValueError:
         raise ContractError(f"unknown frame type {kind}") from None
+    if frame_type >= FrameType.COMMAND and version < COMMAND_VERSION:
+        raise ContractError(f"{frame_type.name} needs SIL contract version {COMMAND_VERSION}, the session speaks "
+                            f"version {version}")
     if length > MAX_PAYLOAD:
         raise ContractError(f"frame payload of {length} bytes is over the {MAX_PAYLOAD}-byte limit")
     return frame_type, seq, length, time_ns, crc
@@ -146,6 +164,14 @@ class PortSpec:
     variable: bool = False
 
 
+@dataclass(frozen=True)
+class CommandSpec:
+    """A command the flight software takes (contract version 3)."""
+    name: str
+    arguments: int  # how many numbers it needs
+    description: str = ""
+
+
 @dataclass
 class Hello:
     token: str  # what the simulation put in SESSION_VARIABLE
@@ -156,6 +182,7 @@ class Hello:
     outputs: list[PortSpec] = field(default_factory=list)
     telemetry: list[PortSpec] = field(default_factory=list)
     version: int = CONTRACT_VERSION  # the contract version of its frame
+    commands: list[CommandSpec] = field(default_factory=list)  # version 3
 
 
 def needed_version(ports: Sequence[PortSpec]) -> int:
@@ -188,16 +215,29 @@ def encode_hello(hello: Hello) -> bytes:
         out += struct.pack("<I", port.size) + port.layout_hash.encode("ascii")
         if hello.version >= VARIABLE_VERSION:
             out += bytes([VARIABLE_FLAG if port.variable else 0])
+    return bytes(out) + _encode_command_specs(hello)
+
+
+def _encode_command_specs(hello: Hello) -> bytes:
+    """The commands at the end of a version 3 ``HELLO``."""
+    if hello.version < COMMAND_VERSION:
+        if hello.commands:
+            raise ContractError("commands need SIL contract version 3")
+        return b""
+    out = bytearray(struct.pack("<H", len(hello.commands)))
+    for command in hello.commands:
+        out += _short_text(command.name, "a command name") + bytes([command.arguments])
+        out += _short_text(command.description, "a command's description")
     return bytes(out)
 
 
 class _Reader:
-    def __init__(self, data: bytes):
-        self.data, self.at = data, 0
+    def __init__(self, data: bytes, what: str = "HELLO"):
+        self.data, self.at, self.what = data, 0, what
 
     def take(self, n: int) -> bytes:
         if self.at + n > len(self.data):
-            raise ContractError("HELLO is truncated")
+            raise ContractError(f"{self.what} is truncated")
         chunk = self.data[self.at:self.at + n]
         self.at += n
         return chunk
@@ -209,13 +249,27 @@ class _Reader:
         try:
             return self.take(n).decode("ascii")
         except UnicodeDecodeError:
-            raise ContractError("HELLO holds a non-ASCII token, digest or layout hash") from None
+            raise ContractError(f"{self.what} holds a non-ASCII token, digest or layout hash") from None
 
     def text(self, n: int) -> str:
         try:
             return self.take(n).decode("utf-8")
         except UnicodeDecodeError:
-            raise ContractError("HELLO holds a name that is not UTF-8") from None
+            raise ContractError(f"{self.what} holds a name that is not UTF-8") from None
+
+
+def _decode_command_specs(r: _Reader) -> list[CommandSpec]:
+    (count,) = r.unpack("<H")
+    if count > MAX_COMMANDS:
+        raise ContractError(f"HELLO declares more than {MAX_COMMANDS} commands")
+    commands = []
+    for _ in range(count):
+        name = r.text(r.unpack("<B")[0])
+        (arguments,) = r.unpack("<B")
+        if arguments > MAX_ARGUMENTS:
+            raise ContractError(f"HELLO: command {name} takes {arguments} numbers, at most {MAX_ARGUMENTS}")
+        commands.append(CommandSpec(name, arguments, r.text(r.unpack("<B")[0])))
+    return commands
 
 
 def decode_hello(data: bytes, version: int = CONTRACT_VERSION) -> Hello:
@@ -240,10 +294,11 @@ def decode_hello(data: bytes, version: int = CONTRACT_VERSION) -> Hello:
         if flags & ~VARIABLE_FLAG:
             raise ContractError(f"HELLO: port {port_name} has unknown flags {flags}")
         ports.append(PortSpec(port_name, message_type, size, layout, bool(flags & VARIABLE_FLAG)))
+    commands = _decode_command_specs(r) if version >= COMMAND_VERSION else []
     if r.at != len(data):
         raise ContractError(f"HELLO has {len(data) - r.at} bytes after its last port")
     return Hello(token, name, digest, rate_ns, ports[:n_in], ports[n_in:n_in + n_out], ports[n_in + n_out:],
-                 version)
+                 version, commands)
 
 
 def port_mismatches(expected: Sequence[PortSpec], actual: Sequence[PortSpec], kind: str) -> list[str]:
@@ -330,6 +385,60 @@ def decode_output(ports: Sequence[PortSpec], data: bytes) -> tuple[int, list[byt
         raise ContractError("OUTPUT is shorter than its execution-time field")
     (execution_ns,) = OUTPUT_PREFIX.unpack_from(data)
     return execution_ns, decode_payloads(ports, data[OUTPUT_PREFIX.size:], "OUTPUT")
+
+
+# ----------------------------------------------------------------------------- COMMAND, COMMAND_ACK, EVENT
+
+
+@dataclass(frozen=True)
+class Event:
+    """What the flight software reported: at ``time_s`` of the simulation,
+    its severity (one of :data:`SEVERITIES`), its name and a text."""
+    time_s: float  # [s]
+    severity: str
+    name: str
+    text: str = ""
+
+
+def encode_command(name: str, arguments: Sequence[float]) -> bytes:
+    """A command's payload: its name, then a count and that many doubles."""
+    if len(arguments) > MAX_ARGUMENTS:
+        raise ContractError(f"command {name}: {len(arguments)} numbers, at most {MAX_ARGUMENTS}")
+    return _short_text(name, "a command name") + struct.pack(f"<B{len(arguments)}d", len(arguments), *arguments)
+
+
+def decode_command(payload: bytes) -> tuple[str, list[float]]:
+    r = _Reader(payload, "COMMAND")
+    name = r.text(r.unpack("<B")[0])
+    (count,) = r.unpack("<B")
+    arguments = list(r.unpack(f"<{count}d"))
+    if r.at != len(payload):
+        raise ContractError("COMMAND has bytes after its last number")
+    return name, arguments
+
+
+def encode_command_ack(accepted: bool, text: str = "") -> bytes:
+    return bytes([0 if accepted else 1]) + text.encode("utf-8")
+
+
+def decode_command_ack(payload: bytes) -> tuple[bool, str]:
+    """``(taken, the program's text)``."""
+    if not payload or payload[0] > 1:
+        raise ContractError("COMMAND_ACK has no status of 0 (taken) or 1 (refused)")
+    return payload[0] == 0, error_text(payload[1:])
+
+
+def encode_event(severity: str, name: str, text: str = "") -> bytes:
+    return bytes([SEVERITIES.index(severity)]) + _short_text(name, "an event name") + text.encode("utf-8")
+
+
+def decode_event(time_ns: int, payload: bytes) -> Event:
+    r = _Reader(payload, "EVENT")
+    (severity,) = r.unpack("<B")
+    if severity >= len(SEVERITIES):
+        raise ContractError(f"EVENT has severity {severity}, the largest is {len(SEVERITIES) - 1}")
+    name = r.text(r.unpack("<B")[0])
+    return Event(time_ns / 1e9, SEVERITIES[severity], name, error_text(payload[r.at:]))
 
 
 def error_text(payload: bytes) -> str:

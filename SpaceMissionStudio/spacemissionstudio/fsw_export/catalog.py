@@ -83,6 +83,19 @@ _MODULES = (
             "thrMomentumManagementConfig", "thrMomentumManagement"),
     CModule("thrMomentumDumping", "fswAlgorithms/effectorInterfaces/thrMomentumDumping", "thrMomentumDumping",
             "thrMomentumDumpingConfig", "thrMomentumDumping"),
+    # The modules a spacecraft's own chain can have (schema.flight_software, slice SW-22).
+    CModule("eulerRotation", "fswAlgorithms/attGuidance/eulerRotation", "eulerRotation", "eulerRotationConfig",
+            "eulerRotation"),
+    CModule("mrpRotation", "fswAlgorithms/attGuidance/mrpRotation", "mrpRotation", "mrpRotationConfig", "mrpRotation"),
+    CModule("attRefCorrection", "fswAlgorithms/attGuidance/attRefCorrection", "attRefCorrection",
+            "attRefCorrectionConfig", "attRefCorrection"),
+    CModule("mrpPD", "fswAlgorithms/attControl/mrpPD", "mrpPD", "MrpPDConfig", "mrpPD"),
+    CModule("mrpSteering", "fswAlgorithms/attControl/mrpSteering", "mrpSteering", "mrpSteeringConfig", "mrpSteering"),
+    CModule("prvSteering", "fswAlgorithms/attControl/prvSteering", "prvSteering", "PrvSteeringConfig", "prvSteering"),
+    CModule("rateServoFullNonlinear", "fswAlgorithms/attControl/rateServoFullNonlinear", "rateServoFullNonlinear",
+            "rateServoFullNonlinearConfig", "rateServoFullNonlinear"),
+    CModule("lowPassFilterTorqueCommand", "fswAlgorithms/attControl/lowPassFilterTorqueCommand",
+            "lowPassFilterTorqueCommand", "lowPassFilterTorqueCommandConfig", "lowPassFilterTorqueCommand"),
 )
 
 MODULES: dict[str, CModule] = {m.python_name: m for m in _MODULES}
@@ -104,6 +117,7 @@ LICENSE_FILE = "LICENSE"  # at the top of the Basilisk tree
 # and so is not exported (listed in the ICD). Keyed by the Python class or
 # module that implements it.
 NOT_EXPORTED = {
+    "ModeManager": "pointing mode switch (Python, engine.mode_manager)",
     "_CommsPointingArbitrator": "comms-pointing mode switch (Python, engine.fsw)",
     "StationKeepingController": "station keeping (Python, engine.orbit_maintenance)",
     "PhasingKeepingController": "phasing keeping (Python, engine.orbit_maintenance)",

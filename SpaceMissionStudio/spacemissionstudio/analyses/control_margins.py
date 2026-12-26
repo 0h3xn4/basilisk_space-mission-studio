@@ -253,15 +253,19 @@ def prepare(scenario, name: str) -> ControlMargins:
                                   "full-attitude scenario)")
     sc = next(s for s in scenario.spacecraft if s.name == name)
     inertia = fsw_inertia_kg_m2(sc)
-    gains = control_gains.applied_gains(sc.control_params, inertia)
+    gains, chain_notes = control_gains.loop_gains(sc, inertia)
     result = ControlMargins(name, scenario.sim_settings.fsw_rate_s(), gains["K"], gains["P"])  # TRATE-5
-    result.responses = control_gains.gain_response(sc.control_params, inertia)
-    result.predictions = [p for p in (predicted_delay_margin(axis, gains["K"], gains["P"], float(inertia[k]))
-                                      for axis, k in (("x", 0), ("y", 4), ("z", 8))) if p is not None]
+    result.responses = control_gains.loop_response(sc, inertia)
+    axis_gains = [(axis, float(inertia[k]), control_gains.loop_gains(sc, inertia, float(inertia[k]))[0])
+                  for axis, k in (("x", 0), ("y", 4), ("z", 8))]
+    result.predictions = [p for p in (predicted_delay_margin(axis, of_axis["K"], of_axis["P"], moment)
+                                      for axis, moment, of_axis in axis_gains) if p is not None]
     if not result.responses or not result.predictions:
-        raise ControlMarginsError(f"{name}: K, P and the inertia must be positive for a margin test")
+        raise ControlMarginsError(f"{name}: K, P and the inertia must be positive for a margin test (a steering law with "
+                                  "too large a K1 for the rate servo's P gives a negative K)")
     if float(sc.control_params.get("Ki", -1.0)) >= 0.0:
         result.notes.append("integral feedback is on: the predicted delay margin leaves it out")
+    result.notes += chain_notes
     result.notes += control_gains.gain_warnings(result.responses, result.step_s)
     if sc.control_design is not None:  # the design is on the hub's inertia, as the spacecraft form works it out
         result.design = sc.control_design

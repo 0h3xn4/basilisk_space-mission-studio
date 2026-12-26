@@ -53,6 +53,7 @@ from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QPushButton, QS
 
 from .background_threads import start_detached
 from .badges import ACCENT, DANGER, MUTED, SUCCESS, WARNING, set_badge
+from .build_commands_dialog import may_build
 from .data_table import DataTable, Row
 from .run_worker import failure_text
 from .theme import SPACE, set_role
@@ -162,6 +163,7 @@ class _Job(QThread):
     cancelled = Signal()
 
     def __init__(self, scenario, project, scenario_path, tests: bool) -> None:
+        """The user has agreed to the project's own build commands, if it has any (slice SW-20)."""
         super().__init__()  # no parent (K-44): start_detached keeps it
         self.scenario, self.project, self.scenario_path, self.tests = scenario, project, scenario_path, tests
         self._cancel = False
@@ -196,7 +198,7 @@ class _Job(QThread):
             from ..fil.attitude import build_attitude
 
             result = build_attitude(self.scenario, self.project, self.scenario_path, finding.selected, progress=say,
-                                    cancelled=lambda: self._cancel)
+                                    cancelled=lambda: self._cancel, run_commands=True)
             self.built.emit(result)
             return
         from ..fil.frames import project_interface
@@ -206,7 +208,7 @@ class _Job(QThread):
         where = target(self.scenario, self.project)
         interface = project_interface(self.project, get(self.project.interface.kind, self.project.interface.version))
         result = build_project(where, self.scenario_path, interface, finding.selected, progress=say,
-                               cancelled=lambda: self._cancel)
+                               cancelled=lambda: self._cancel, run_commands=True)
         self.built.emit(result)
         if self.tests and result.succeeded and not self._cancel:
             programs = self._wheel_programs(where, interface, result, finding.selected, say)
@@ -232,7 +234,7 @@ class _Job(QThread):
             if other.device in programs or self._cancel:
                 continue
             built = build_project(other, self.scenario_path, interface, compiler, progress=say,
-                                  cancelled=lambda: self._cancel)
+                                  cancelled=lambda: self._cancel, run_commands=True)
             if not built.succeeded:
                 self.built.emit(built)
                 return False
@@ -599,6 +601,7 @@ class FirmwarePage(QWidget):
             ("Compiler", f"{compiler.get('name', '')} {compiler.get('version', '')}".strip(), ""),
             ("Target", str(compiler.get("target", "")), ""),
             ("C standard", str(options.get("standard", "")), ""), ("Warnings", str(options.get("warnings", "")), ""),
+            ("Built by", "its own commands" if "own_build" in record else "the app", ""),
             ("Build key", str(record.get("build_key", "")), ""), ("Built (UTC)", str(record.get("built_utc", "")), "")])
         if result is not None:
             self.build_status.setText(build_summary(result))
@@ -709,6 +712,9 @@ class FirmwarePage(QWidget):
             found = self._path_provider()
             self._path = Path(found) if found else None
         if project is None or self._folder(project) is None or (tests and project.is_attitude()):
+            return
+        if not may_build(project, self._folder(project), self):
+            self.job_line.setText("Not built: the project's own build commands were not agreed to.")
             return
         self._job = _Job(self._scenario, project, self._path, tests)
         self._job_project = project.id

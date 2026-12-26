@@ -51,6 +51,9 @@ from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .commands import FILE as COMMANDS_FILE
+from .program import program_command
+
 MAGIC = b"SMSFTRC1"
 KIND_INPUTS = 1
 KIND_OUTPUTS = 2
@@ -199,10 +202,14 @@ def new_run_folder(spacecraft: str, now: datetime | None = None, root: Path | No
     root.mkdir(parents=True, exist_ok=True)
     _private(root)
     stamp = (now or datetime.now(timezone.utc)).strftime("%Y%m%dT%H%M%S_%fZ")
-    safe = re.sub(r"[^A-Za-z0-9._-]+", "_", spacecraft).strip("._") or "spacecraft"
     for old in recorded_runs(root)[max(0, keep - 1):]:
         shutil.rmtree(old, ignore_errors=True)
-    return root / f"{stamp}_{safe}"
+    return root / f"{stamp}_{folder_name(spacecraft)}"
+
+
+def folder_name(spacecraft: str) -> str:
+    """The spacecraft's name with only the characters every file system takes."""
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", spacecraft).strip("._") or "spacecraft"
 
 
 def for_gui_run(options, spacecraft: str):
@@ -231,8 +238,9 @@ def replay_command(program: str, folder: Path) -> list[str]:
     """The command that replays the run in ``folder`` with ``program`` and
     compares it with what the program answered in the run."""
     folder = Path(folder)
-    return [str(program), "replay", str(folder / "inputs.trace"), str(folder / "replayed.trace"),
-            "--expect", str(folder / "outputs.trace")]
+    commands = folder / COMMANDS_FILE  # the commands of the run, sent at the same steps (slice SW-19)
+    return [*program_command(program), "replay", str(folder / "inputs.trace"), str(folder / "replayed.trace"),
+            "--expect", str(folder / "outputs.trace"), *(["--commands", str(commands)] if commands.is_file() else [])]
 
 
 def _private(path: Path) -> None:

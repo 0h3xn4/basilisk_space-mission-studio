@@ -45,6 +45,7 @@ from .build import BuildError, BuildResult, build, left_out
 from .codegen import GENERATED_FOLDER, EntryPoints
 from .compilers import data_dir
 from .flags import FlagOptions
+from .recipe import Recipe
 
 
 class ProjectError(ValueError):
@@ -205,9 +206,10 @@ def build_spec(where: Target, scenario_path: str | Path | None, interface):
 
     project = where.project
     folder = firmware_schema.source_folder(project, scenario_path)
-    sources = selected_sources(folder, project.source)
+    recipe = Recipe.of(project.source)
+    sources = selected_sources(folder, project.source) if recipe is None else ()
     return device_spec(folder, interface, sources, entry=entry_points(project, interface), rate_ns=where.rate_ns,
-                       device=where.device, options=flag_options(project.source))
+                       device=where.device, options=flag_options(project.source), recipe=recipe)
 
 
 def builds_root(project, scenario_path: str | Path | None) -> Path:
@@ -242,16 +244,21 @@ def expected_sources(path: str | Path) -> dict[str, str]:
 def build_project(where: Target, scenario_path: str | Path | None, interface, compiler, *,
                   expect: dict[str, str] | None = None, root: Path | None = None,
                   progress: Callable[[str, float], None] | None = None,
-                  cancelled: Callable[[], bool] | None = None, word_bits: int = 0) -> BuildResult:
+                  cancelled: Callable[[], bool] | None = None, word_bits: int = 0,
+                  run_commands: bool = False) -> BuildResult:
     """Build the firmware of ``where``. With ``expect``, the build stops
     before it compiles when the snapshot's sources differ from it
     (:class:`.build.BuildError`). ``word_bits`` 32: a 32-bit program
-    (slice FIL-40)."""
+    (slice FIL-40). ``run_commands``: the user agreed to the project's own
+    build commands for this build (slice SW-20)."""
     spec = build_spec(where, scenario_path, interface)
     if word_bits:
+        if spec.recipe is not None:
+            raise ProjectError(f"project {where.project.id!r} has its own build commands, so the app cannot build it "
+                               "for 32 bits")
         spec = replace(spec, options=replace(spec.options, word_bits=word_bits))
     return build(spec, compiler, root or builds_root(where.project, scenario_path), progress=progress,
-                 cancelled=cancelled, expected_sources=expect)
+                 cancelled=cancelled, expected_sources=expect, run_commands=run_commands)
 
 
 def device_targets(scenario, project) -> list[Target]:

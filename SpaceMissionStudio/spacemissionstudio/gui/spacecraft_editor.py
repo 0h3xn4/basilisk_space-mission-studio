@@ -658,6 +658,8 @@ class SpacecraftEditorDialog(QDialog):
         # The budgets section (equipment list, system modes): no form edits it
         # here, so a re-edit keeps it as it was.
         self._budgets = copy.deepcopy(config.budgets) if config is not None else None
+        # The flight software chain and the pointing modes: edited in Software › Modules and modes (slice SW-22).
+        self._flight_software = copy.deepcopy(config.flight_software) if config is not None else None
         self._full_inertia = list(config.inertia_kg_m2) if config is not None else list(
             self._fresh["inertia_kg_m2"])
         self._other_spacecraft_names = other_spacecraft_names or []
@@ -2628,6 +2630,7 @@ class SpacecraftEditorDialog(QDialog):
             fsw_mode=fsw_mode,
             fsw_params=fsw_params,
             attitude_timeline=attitude_timeline,
+            flight_software=copy.deepcopy(self._flight_software) if fsw_mode is not None else None,
             control_params=self._form_params(self.control_param_form, "Control gains"),
             control_design=self.control_design_group.to_config(),
             power=power,

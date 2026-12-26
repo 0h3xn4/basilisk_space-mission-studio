@@ -297,6 +297,8 @@ def _spacecraft_control_summary(sc) -> str:
     parts = []
     if sc.fsw_mode:
         parts.append(_mode_name(sc.fsw_mode))
+    if sc.flight_software is not None:
+        parts += _own_flight_software(sc.flight_software)
     if sc.station_keeping is not None:
         parts.append("station-keeping")
     if sc.geo_station_keeping is not None:
@@ -316,6 +318,14 @@ def _spacecraft_control_summary(sc) -> str:
     if not parts:
         return "none"
     return ", ".join(parts)
+
+
+def _own_flight_software(section) -> list[str]:
+    """The user's own flight software chain and pointing modes in words."""
+    parts = [f"modules {' > '.join(m.module for m in section.chain)}"] if section.chain else []
+    if section.modes:
+        parts.append("switches to " + ", ".join(f"{m.name} ({_mode_name(m.fsw_mode)})" for m in section.modes))
+    return parts
 
 
 def _spacecraft_propellant_kg(sc) -> float:

@@ -1,29 +1,29 @@
 {
  "date": "2026-12-26",
  "size": {
-  "sloc_total": 201583,
+  "sloc_total": 204969,
   "sloc_by_package": {
-   "(top level)": 7726,
-   "analyses": 5090,
-   "commands": 2911,
+   "(top level)": 7764,
+   "analyses": 5094,
+   "commands": 2974,
    "config": 1733,
-   "engine": 49675,
-   "fil": 10027,
-   "fsw_export": 2088,
-   "gui": 89350,
+   "engine": 50130,
+   "fil": 10243,
+   "fsw_export": 2953,
+   "gui": 89977,
    "idm": 1477,
    "model3d": 4520,
-   "operations": 3727,
+   "operations": 3732,
    "scenarios": 168,
-   "schema": 12551,
-   "sil": 2803,
+   "schema": 12988,
+   "sil": 3479,
    "thermal": 7737
   },
-  "test_sloc": 129671
+  "test_sloc": 131189
  },
  "complexity": {
   "tool": "ruff C901 (mccabe)",
-  "functions": 12236,
+  "functions": 12496,
   "median": 2,
   "max": 50,
   "limit": 15,
@@ -141,10 +141,6 @@
     18
    ],
    [
-    "spacemissionstudio/commands/monte_carlo.py::cmd_monte_carlo",
-    18
-   ],
-   [
     "spacemissionstudio/engine/propellant_budget.py::altitude_trade",
     18
    ],
@@ -165,10 +161,6 @@
     18
    ],
    [
-    "spacemissionstudio/sil/runner.py::run_sil",
-    18
-   ],
-   [
     "spacemissionstudio/thermal/checks.py::checks",
     18
    ],
@@ -178,10 +170,6 @@
    ],
    [
     "spacemissionstudio/engine/data_handling.py::build_data_handling",
-    17
-   ],
-   [
-    "spacemissionstudio/engine/monte_carlo.py::add_cases",
     17
    ],
    [
@@ -235,7 +223,7 @@
   ]
  },
  "tests": {
-  "test_functions": 6666,
+  "test_functions": 6734,
   "requirement_tagged_tests": 140
  },
  "fault_density": {

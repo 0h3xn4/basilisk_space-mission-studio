@@ -49,6 +49,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QFileDialog, QHBoxLayout, QHea
 from . import export_log
 from .app_shell import ElidedLabel
 from .scenario_explainer_widget import _stat_tile
+from .sil_messages import SilMessagesPage
 from .sil_replay import SilReplayPanel
 from .feedback import report
 from .theme import SPACE, set_role
@@ -298,6 +299,9 @@ class SilComparisonWidget(QWidget):
         inputs_scroll.setWidget(self.inputs_sheet)
         self._inputs_page = inputs_scroll
         self.views.addTab(inputs_scroll, "Last inputs")
+        # The commands sent and the events reported (slice SW-19); hidden for a run without any.
+        self.messages_page = SilMessagesPage()
+        self.views.addTab(self.messages_page, "Commands and events")
         # Timing (review FSW-UX-10, slice SW-04): p50, p99, max and a histogram, said to be host times.
         timing_page = QWidget()
         timing_layout = QVBoxLayout(timing_page)
@@ -357,6 +361,7 @@ class SilComparisonWidget(QWidget):
         self.origin_label.setText(origin if has else "")
         self.origin_label.setVisible(has and bool(origin))
         self._show_failure(report.failure if has else None)
+        self.views.setTabVisible(self.views.indexOf(self.messages_page), self.messages_page.show_report(report))
         self._show_criteria(report.criteria if has else {})
         if not has:
             self.title_label.setText("No SIL run yet")

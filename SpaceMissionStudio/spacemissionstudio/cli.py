@@ -98,7 +98,7 @@ from .commands.sweep import add_sweep_command, cmd_sweep  # noqa: F401 -- cmd_sw
 from .commands.solve import add_solve_command, cmd_solve  # noqa: F401 -- cmd_solve re-exported with the other commands
 from .commands.views import _seconds_arg, _size_arg, cmd_snapshot
 from .commands.support import (EXIT_CHECK_FAILED, EXIT_INTERNAL_ERROR, EXIT_RESULTS_AFFECTED,  # noqa: F401
-                               _copy_own_files, _load_hashed, _output_folder_error, _print_run_warnings, _save,
+                               _bounded_int, _copy_own_files, _load_hashed, _output_folder_error, _print_run_warnings, _save,
                                _saved_runs, _write_run_outputs)
 
 
@@ -642,6 +642,10 @@ def _pace_arg(text: str) -> float:
     if not MIN_FACTOR <= value <= MAX_FACTOR:
         raise argparse.ArgumentTypeError(f"{text!r}: from {MIN_FACTOR:g} to {MAX_FACTOR:g}")
     return value
+
+
+def _udp_port_arg(text: str) -> int:
+    return _bounded_int(text, 1, 65535)
 
 
 def _positive_int_arg(text: str) -> int:
@@ -1237,8 +1241,9 @@ def cmd_sil(args: argparse.Namespace) -> int:
     import shlex
 
     from .sil.contract import SilError
-    from .sil.runner import SilOptions, SilRunError, run_sil
+    from .sil.runner import OtherProgram, SilOptions, SilRunError, run_sil
     from .sil.session import Timeouts
+    from .sil.telemetry_link import TelemetryLink
 
     try:
         scenario = load_scenario(args.scenario)
@@ -1253,8 +1258,11 @@ def cmd_sil(args: argparse.Namespace) -> int:
         return 2  # a usage error (ICD-02), as argparse's own
     timeouts = Timeouts(handshake_s=args.handshake_timeout, step_s=args.step_timeout,
                         deadline_s=args.deadline_ms * 1e-3 if args.deadline_ms else None)
+    telemetry = TelemetryLink(args.telemetry_port, args.telemetry_interval) if args.telemetry_port else None
     options = SilOptions(str(args.binary), timeouts, args.transport, debug=debug, wrapper=wrapper,
-                         trace_dir=str(args.trace_dir) if args.trace_dir else None, pace=args.pace)
+                         trace_dir=str(args.trace_dir) if args.trace_dir else None, pace=args.pace,
+                         telemetry=telemetry,
+                         others=tuple(OtherProgram(name, program) for name, program in args.also))
 
     def started(pid: int, text: str) -> None:
         if not text:
@@ -1297,6 +1305,14 @@ def cmd_sil(args: argparse.Namespace) -> int:
     return _sil_verdict(args, scenario, result, report)
 
 
+def _spacecraft_program_arg(text: str) -> tuple[str, str]:
+    """``SPACECRAFT=PROGRAM`` (``sil --also``, ``monte-carlo --sil``): the spacecraft and the program."""
+    name, separator, program = text.partition("=")
+    if not (separator and name.strip() and program.strip()):
+        raise argparse.ArgumentTypeError(f"{text!r} is not SPACECRAFT=PROGRAM")
+    return name.strip(), program.strip()
+
+
 def _sil_verdict(args: argparse.Namespace, scenario, result, report) -> int:
     """A completed SIL run: its requirement criteria judged (FSW review
     slice SW-11), the summary printed, the outputs written, the test files
@@ -1304,7 +1320,8 @@ def _sil_verdict(args: argparse.Namespace, scenario, result, report) -> int:
     from .commands import sil_tests
     from .fil.sil_checks import apply as judge_sil
 
-    judge_sil(report, scenario, result)
+    for flown in (report, *report.others):
+        judge_sil(flown, scenario, result)
     print("\n".join(report.summary_lines()))
     _write_sil_outputs(args, report, partial=False)
     cases = sil_tests.checks(args, scenario, result, report)
@@ -1561,6 +1578,12 @@ def _add_monte_carlo_command(subparsers) -> None:
                       help="add M cases to the batch in --archive-dir, which must be of this scenario unchanged: "
                            "each draws what a batch of the bigger size draws for it (not with --runs, --case or "
                            "--overwrite)")
+    p_mc.add_argument("--sil", type=_spacecraft_program_arg, action="append", default=[],
+                      metavar="SPACECRAFT=PROGRAM",
+                      help="fly every case with PROGRAM as SPACECRAFT's flight software in the loop, as 'sil' does; "
+                           "repeat for more spacecraft. With --case, fly that case with it")
+    p_mc.add_argument("--sil-step-timeout", type=_finite_float_arg, default=10.0, metavar="SECONDS",
+                      help="with --sil: seconds without any answer before a case fails (default: 10)")
     p_mc.add_argument("--summarize", type=Path, default=None, metavar="DIR",
                       help="run nothing: print the batch an earlier run saved in DIR and write its Runs table "
                            "(--csv; default monte_carlo_runs.csv); give no scenario")
@@ -2085,8 +2108,12 @@ def _add_exchange_commands(subparsers) -> None:
     p_sil.add_argument("scenario", type=Path)
     p_sil.add_argument("--spacecraft", required=True)
     p_sil.add_argument("--binary", type=Path, required=True,
-                       help="the program: an export's fsw_host or fsw_adapter_host, or any program following "
-                            "SIL_CONTRACT.md; it is run as <binary> sil <address>")
+                       help="the program: an export's fsw_host or fsw_adapter_host, its python/fsw_starter.py (run with "
+                            "this Python), or any program following SIL_CONTRACT.md; it is run as <binary> sil "
+                            "<address>")
+    p_sil.add_argument("--also", type=_spacecraft_program_arg, action="append", default=[], metavar="SPACECRAFT=PROGRAM",
+                       help="also fly PROGRAM as SPACECRAFT's flight software in the same run; repeat for more "
+                            "spacecraft")
     p_sil.add_argument("--transport", choices=("auto", "unix", "tcp", "pipe"), default="auto",
                        help="the link: auto (a Unix socket, TCP on Windows), unix, tcp, or pipe (two inherited "
                             "pipes, no socket; programs exported or built by this version and later)")
@@ -2108,6 +2135,9 @@ def _add_exchange_commands(subparsers) -> None:
     p_sil.add_argument("--wheel-firmware", metavar="PROJECT", default=None,
                        help="also fly this firmware project on the spacecraft's wheels: the app builds it for each "
                             "wheel, and the run steps at its rate (firmware in the loop, slice FIL-19)")
+    p_sil.add_argument("--run-build-commands", action="store_true",
+                       help="with --wheel-firmware: run the project's own build commands, if it has any, with your "
+                            "rights")
     p_sil.add_argument("--trace-dir", type=Path, default=None, metavar="DIR",
                        help="record the run in DIR, also when it fails: inputs.trace, outputs.trace and "
                             "reference.trace (the export's trace format), report.json and fsw.log; replay it with "
@@ -2115,6 +2145,13 @@ def _add_exchange_commands(subparsers) -> None:
     p_sil.add_argument("--pace", type=_pace_arg, default=None, metavar="FACTOR",
                        help="hold each step to the host's clock: 1 is real time, 2 twice as fast; without it the "
                             "run goes as fast as the program answers")
+    p_sil.add_argument("--telemetry-port", type=_udp_port_arg, default=None, metavar="PORT",
+                       help="send the run's messages live as CCSDS space packets to this UDP port of this computer "
+                            "(127.0.0.1), for ground software that reads the export's icd.xtce.xml; each other "
+                            "spacecraft of --also has the next port")
+    p_sil.add_argument("--telemetry-interval", type=_rtol_arg, default=1.0, metavar="SECONDS",
+                       help="with --telemetry-port: the simulated time between two sets of packets (default 1; 0: "
+                            "each step)")
     p_sil.add_argument("--tests", type=Path, nargs="+", default=None, metavar="FILE",
                        help="Python test files: each test_<name>(sil) function gets the run (SilRun) and checks it; "
                             "running them runs their code")

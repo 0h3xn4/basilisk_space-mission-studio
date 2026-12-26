@@ -22,7 +22,8 @@ app; ``docs/reference/feature-access.md``; decisions FE-1..6).
   selected project's build settings, its bus, its plant values and its own
   test cases with their criteria, faults, profile and dispersions.
 * :class:`SilEditor` is Software › SIL criteria: what each spacecraft's
-  SIL runs are judged on and the faults they run with.
+  SIL runs are judged on, the faults they run with and the commands
+  their programs get.
 
 Both are pages, not dialogs (FE-1). An edit stays in the form until
 Apply, which checks the whole section as Validate does and hands it on
@@ -39,8 +40,8 @@ import copy
 import dataclasses
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import (QCheckBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
+                               QScrollArea, QVBoxLayout, QWidget)
 
 from ..schema import firmware as fw
 from .firmware_wizard import parse_defines
@@ -71,6 +72,7 @@ SIL_CRITERION_COLUMNS = [c for c in CRITERION_COLUMNS if c[0] != "scale"]  # a S
 SIL_FAULT_COLUMNS = [("kind", "Fault", "s"), ("signal", "Signal", "s"), ("start_s", "Start [s]", "f"),
                      ("end_s", "End [s]", "f?"), ("value", "Value", "f"), ("steps", "Delay steps", "i"),
                      ("seed", "Seed", "i")]
+SIL_COMMAND_COLUMNS = [("time_s", "Time [s]", "f"), ("name", "Command", "s"), ("arguments", "Numbers", "A")]
 _NO_BUS = "None (one struct)"
 #: A case's lists, each a table under the cases: (field, heading, record, columns, a new row).
 CASE_LISTS = (
@@ -97,14 +99,16 @@ class RecordList(QWidget):
     """A heading, a :class:`.record_table.RecordTable` and its Add and
     Remove buttons. ``new_record()`` gives the row Add adds."""
 
-    def __init__(self, title: str, cls, columns, new_record, noun: str, parent: QWidget | None = None) -> None:
-        """``new_record`` None: the owner connects Add and Remove itself."""
+    def __init__(self, title: str, cls, columns, new_record, noun: str, parent: QWidget | None = None,
+                 section: str = SECTION) -> None:
+        """``new_record`` None: the owner connects Add and Remove itself. ``section``: what the place of a
+        refused cell starts with."""
         super().__init__(parent)
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(SPACE["sm"])
         column.addWidget(_heading(title))
-        self.table = RecordTable(cls, columns, [], section=SECTION)
+        self.table = RecordTable(cls, columns, [], section=section)
         self.table.setAccessibleName(title)
         column.addWidget(self.table)
         self.add_button = QPushButton(f"Add {noun}")
@@ -254,6 +258,16 @@ class ProjectEditor(QWidget):
         self.include_dirs.setPlaceholderText("include, lib/include")
         self.extra_flags = QLineEdit()
         self.extra_flags.setPlaceholderText("-DEXTRA=2 -fno-common")
+        self.build_commands = QPlainTextEdit()
+        self.build_commands.setPlaceholderText("Empty: the app compiles and links the files.\ncmake -S . -B out\n"
+                                               "cmake --build out")
+        self.build_commands.setToolTip("Your own build system, one command per line, run in a copy of the folder. "
+                                       "Build shows the commands and asks before it runs them.")
+        self.build_commands.setTabChangesFocus(True)
+        self.build_commands.setFixedHeight(4 * self.build_commands.fontMetrics().lineSpacing())
+        self.build_program = QLineEdit()
+        self.build_program.setPlaceholderText("out/firmware")
+        self.build_program.setToolTip("The program that your build commands make, relative to the folder.")
         form.addRow("Name", self.name)
         form.addRow("Rate [Hz]", self.rate)
         form.addRow("Folder", self.folder)
@@ -268,6 +282,8 @@ class ProjectEditor(QWidget):
         form.addRow("Defines", self.defines)
         form.addRow("Include folders", self.include_dirs)
         form.addRow("Extra flags", self.extra_flags)
+        form.addRow("Own build commands", self.build_commands)
+        form.addRow("Program they make", self.build_program)
         return box
 
     def _bus_form(self) -> QWidget:
@@ -378,6 +394,8 @@ class ProjectEditor(QWidget):
         self.defines.setText(defines_text(source.defines))
         self.include_dirs.setText(", ".join(source.include_dirs))
         self.extra_flags.setText(" ".join(source.extra_flags))
+        self.build_commands.setPlainText("\n".join(source.build.commands) if source.build is not None else "")
+        self.build_program.setText(source.build.program if source.build is not None else "")
         self._show_bus(project.bus if project is not None else None)
         self._show_plant(project)
         self._show_cases(project)
@@ -516,6 +534,9 @@ class ProjectEditor(QWidget):
         source.defines = parse_defines(self.defines.text())
         source.include_dirs = _words(self.include_dirs.text())
         source.extra_flags = self.extra_flags.text().split()  # one flag per word: a Windows path keeps its backslashes
+        commands = [line.strip() for line in self.build_commands.toPlainText().splitlines() if line.strip()]
+        program = self.build_program.text().strip()
+        source.build = fw.BuildCommands(commands, program) if commands or program else None
         kind = self.bus_kind.currentText()
         project.bus = None if kind == _NO_BUS else fw.BusConfig(
             kind=kind, can_id=self.can_id.value(), extended=self.extended.isChecked(), apid=self.apid.value())
@@ -564,7 +585,7 @@ class ProjectEditor(QWidget):
 
 class SilEditor(QWidget):
     """Software › SIL criteria (module docstring): one spacecraft's
-    requirement, criteria and faults at a time. Each list is its own table
+    requirement, criteria, faults and commands at a time. Each list is its own table
     under the spacecraft, so a further list can go below (FE-5)."""
 
     section_changed = Signal(object)
@@ -573,14 +594,14 @@ class SilEditor(QWidget):
         super().__init__(parent)
         self._scenario = None
         self._loaded = None  # the section's SIL entries as the scenario has them
-        self._kept: dict[str, tuple] = {}  # spacecraft -> (requirement, criteria rows, fault rows) as edited
+        self._kept: dict[str, tuple] = {}  # spacecraft -> (requirement, rows of each table) as edited
         self._shown = ""
         body = QWidget()
         column = QVBoxLayout(body)
         column.setContentsMargins(0, 0, 0, 0)  # the Software area gives its pages theme.PAGE_INSET
         column.setSpacing(SPACE["md"])
-        column.addWidget(_note("What a spacecraft's SIL runs are judged on and the faults they run with. A SIL run "
-                               "reads them from the scenario: Apply puts them there."))
+        column.addWidget(_note("What a spacecraft's SIL runs are judged on, the faults they run with and the commands "
+                               "the program gets. A SIL run reads them from the scenario: Apply puts them there."))
         form = QFormLayout()
         self.spacecraft = ComboBox()
         self.requirement = QLineEdit()
@@ -597,14 +618,19 @@ class SilEditor(QWidget):
         self.faults = RecordList("Faults", fw.SilFault, SIL_FAULT_COLUMNS, lambda: fw.SilFault(kind="dropped_step"),
                                  "fault")
         self.faults.choices("kind", lambda: fw.SIL_FAULT_KINDS)
+        self.commands = RecordList("Commands to the program", fw.SilCommand, SIL_COMMAND_COLUMNS,
+                                   lambda: fw.SilCommand(time_s=0.0, name="command"), "command")
+        self.commands.setToolTip("Each command goes to the program at its time. The program declares the commands "
+                                 "that it takes, and how many numbers each has.")
         column.addWidget(self.criteria)
         column.addWidget(self.faults)
+        column.addWidget(self.commands)
         column.addStretch(1)
         finish_form(body)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(_scrolled(body), 1)
-        self.bar = _ApplyBar("Check the criteria and faults and put them into the scenario (Undo takes them back).")
+        self.bar = _ApplyBar("Check the values and put them into the scenario (Undo takes them back).")
         self.bar.apply_button.clicked.connect(self.apply)
         self.bar.revert_button.clicked.connect(self.revert)
         layout.addWidget(self.bar)
@@ -644,25 +670,27 @@ class SilEditor(QWidget):
     def _keep(self) -> None:
         if self._shown:
             self._kept[self._shown] = (self.requirement.text(), self.criteria.table.rows_texts(),
-                                       self.faults.table.rows_texts())
+                                       self.faults.table.rows_texts(), self.commands.table.rows_texts())
 
     def _show_spacecraft(self, name: str) -> None:
         self._keep()
         self._shown = name
         if name in self._kept:
-            requirement, criteria, faults = self._kept[name]
+            requirement, criteria, faults, commands = self._kept[name]
             self.requirement.setText(requirement)
             self.criteria.table.set_rows_texts(criteria)
             self.faults.table.set_rows_texts(faults)
+            self.commands.table.set_rows_texts(commands)
             return
         entry = next((e for e in self._loaded or [] if e.spacecraft == name), None)
         self.requirement.setText(entry.requirement if entry is not None else "")
         self.criteria.table.set_records(entry.criteria if entry is not None else [])
         self.faults.table.set_records(entry.faults if entry is not None else [])
+        self.commands.table.set_records(entry.commands if entry is not None else [])
 
     def edited_entries(self) -> list:
         """Each spacecraft's entry as edited, in the scenario's order and
-        then the spacecraft's; one with no criterion and no fault is left
+        then the spacecraft's; one with no criterion, fault or command is left
         out (it would do nothing)."""
         self._keep()
         entries = []
@@ -672,14 +700,16 @@ class SilEditor(QWidget):
             if name not in self._kept:
                 entries.append(next(e for e in self._loaded if e.spacecraft == name))
                 continue
-            requirement, criteria, faults = self._kept[name]
+            requirement, criteria, faults, commands = self._kept[name]
             where = f"sil[{len(entries)}]"
             entry = fw.SilSetup(spacecraft=name, requirement=requirement.strip(),
                                 criteria=[self.criteria.table.record_of(t, f"{where}.criteria[{n}]")
                                           for n, t in enumerate(criteria)],
                                 faults=[self.faults.table.record_of(t, f"{where}.faults[{n}]")
-                                        for n, t in enumerate(faults)])
-            if entry.criteria or entry.faults:
+                                        for n, t in enumerate(faults)],
+                                commands=[self.commands.table.record_of(t, f"{where}.commands[{n}]")
+                                          for n, t in enumerate(commands)])
+            if entry.criteria or entry.faults or entry.commands:
                 entries.append(entry)
         return entries
 

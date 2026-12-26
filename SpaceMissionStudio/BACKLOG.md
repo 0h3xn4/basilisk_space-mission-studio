@@ -15,22 +15,8 @@ those here and in "Next release".
 
 ### In progress for release 2.34.0
 
-The owner decided on 2026-12-26 that these planned items go into release
-2.34.0. The rebuild of the app's own part in C++ starts after that
-release.
-
-- **Flight software and SIL, SW-17 to SW-25.** In progress. Later ideas of
-  the December 2026 review. SW-16, a flight software period of its own,
-  is done (TR-R4-06 and TR-R4-07).
-  - SW-17: C++ and Python starters for the SIL contract
-  - SW-18: a machine-readable interface document (JSON, XTCE)
-  - SW-19: timed commands to the program, and events back
-  - SW-20: your own build system (Make, CMake); needs a security decision
-  - SW-21: telemetry to COSMOS, Yamcs or Open MCT
-  - SW-22: a composer for the flight software chain, with a mode manager
-  - SW-23: a trial of firmware in the Renode emulator
-  - SW-24: SIL in Monte Carlo batches
-  - SW-25: several spacecraft in one SIL run
+Nothing. The planned items of the release are done (in "Done"). The
+rebuild of the app's own part in C++ starts after that release.
 
 ### Not started
 
@@ -92,6 +78,15 @@ release.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **Flight software and SIL, SW-17 to SW-25.** Done in pull request #581
+  (2026-12-26, for release 2.34.0, scenario schema 36, decisions FSX,
+  CMD, OBC, TLM, FCM, SSC, SMC and RNT). Starters in C++ and Python, the
+  interfaces as JSON and XTCE, commands and events, your own build
+  commands, telemetry packets, modules and pointing modes, a trial of
+  the Renode emulator, Monte Carlo batches and several spacecraft in one
+  run. SW-16, a flight software period of its own, was done before
+  (TR-R4-06 and TR-R4-07). Golden files unchanged.
 
 - **Magnetometers and gravity beyond Earth (LIM-1).** Done in pull
   request #584 (2026-12-26, for release 2.34.0, scenario schema 35,

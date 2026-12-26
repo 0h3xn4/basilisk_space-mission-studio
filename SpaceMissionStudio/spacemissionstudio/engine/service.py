@@ -91,10 +91,10 @@ from .. import constants, dependencies, output_provenance, plugins
 from ..config import models as model_registry, registry
 from ..schema.scenario import (ALBEDO_MAPS, INTEGRATOR_TOLERANCE_PARAMETERS, MAGNETIC_FIELDS, PLANETARY_EPHEMERIS_SPAN, SMALL_BODY_EPHEMERIS_SPAN, Scenario,
                                import_records, libration_reference, preset_records)
-from . import (atmosphere_tables, attitude_timeline, build_journal, data_handling, disturbance_recorder, earth_orientation, earth_radiation_pressure, effective_config, environment_models, facet_shadowing, formation_control, frames, fsw,
+from . import (atmosphere_tables, attitude_timeline, build_journal, data_handling, disturbance_recorder, earth_orientation, earth_radiation_pressure, effective_config, environment_models, facet_shadowing, formation_control, frames, fsw, fsw_chain,
                gaseous_attenuation, geodesy, geodetic_access, geodetic_atmosphere, gravity_field, integrators, kernels, landmark_navigation, libration_series, lineage, link_budget, links, long_run,
                magnetic_dipole,
-               mid_step,
+               mid_step, mode_manager,
                optical_navigation, orbit_maintenance, pipeline, pipeline_export, planet_rotation, polyhedron, roe_formation, seeds,
                ephemerides, shadows, slosh, small_bodies, solar_arrays, solar_degradation, time_system, tle)
 from .attitude_timeline import AttitudeTimelineReference
@@ -1160,6 +1160,7 @@ class _SpacecraftHandle:
     comms_pointing_arbitrator: object | None = None  # set once the deferred pass runs; owns tLog/modeLog/pointingErrorDegLog
     plan_executor: object | None = None  # operations.execution.ExecutorHandle when the run flies a plan
     attitude_timeline: AttitudeTimelineReference | None = None  # only with fsw_mode attitudeTimeline
+    mode_manager: object | None = None  # engine.mode_manager, only with flight_software.modes
     # engine.data_handling: the live link gate (rf_link with data_handling or
     # an antenna pattern) and the data chain (data_handling), both built in
     # a deferred pass once the access messages exist.
@@ -1554,7 +1555,7 @@ class SimulationService:
                                handle.constant_thrust_controller,
                                handle.comms_pointing_arbitrator,
                                handle.plan_executor.arbitrator if handle.plan_executor is not None else None,
-                               handle.attitude_timeline):
+                               handle.attitude_timeline, handle.mode_manager):
                 if controller is not None:
                     controller.logThinner.intervalS = sim_settings.record_interval_s
                     if build_journal.enabled():
@@ -2955,7 +2956,7 @@ class SimulationService:
         """Build the spacecraft's flight software (fsw_mode): navigation, guidance, control and actuators.
         The navigation sensor and the actuators are in the dynamics task; guidance, the controller and the
         commands in the flight software's task (decision TRATE-3)."""
-        dyn_task_name, fsw_task_name, body_names, mu = ctx.dyn_task_name, ctx.fsw_task_name, ctx.body_names, ctx.mu
+        dyn_task_name, fsw_task_name, mu = ctx.dyn_task_name, ctx.fsw_task_name, ctx.mu
         sc_index = craft.sc_index
         sc_config = craft.sc_config
         sc_object = craft.sc_object
@@ -3009,32 +3010,14 @@ class SimulationService:
             handle.css_sun_estimate_recorder = self._record(sun_direction_override_msg)
             self.scSim.AddModelToTask(fsw_task_name, handle.css_sun_estimate_recorder)
 
-        target_body_eph_msg = None
-        target_body_name = sc_config.fsw_params.get("target_body")
-        if sc_config.fsw_mode == "locationPointing" and target_body_name:
-            # Scenario.validate() already guarantees target_body_name
-            # is one of self._planet_state_out_msgs's keys (gravity
-            # .central_body or a third_body_perturbers entry).
-            target_body_eph_msg = fsw.build_ephemeris_converter(
-                self.scSim, fsw_task_name, sc_config.name, target_body_name,
-                self._planet_state_out_msgs[target_body_name], sc_index=sc_index,
-                links={"planet": _spice_link(body_names, target_body_name)} if fsw_links is not None else None,
-            )
-
         if sc_config.fsw_mode == "attitudeTimeline":
             guid_msg = self._build_attitude_timeline(ctx, craft, nav)
         elif sc_config.fsw_mode in attitude_modes.SMS_ATTITUDE_MODES:
             guid_msg = None  # the controller writes it (engine.attitude_modes), built with the actuators
         else:
-            try:
-                guid_msg = fsw.build_guidance(
-                    self.scSim, fsw_task_name, sc_config.name, sc_config.fsw_mode, sc_config.fsw_params,
-                    nav, mu, self._ground_locations,
-                    sun_direction_override_msg=sun_direction_override_msg,
-                    target_body_eph_msg=target_body_eph_msg, sc_index=sc_index,
-                )
-            except fsw.FswError as exc:
-                raise SimulationServiceError(str(exc)) from exc
+            guid_msg = self._build_mode_guidance(
+                ctx, craft, nav, sc_config.name, sc_config.fsw_mode, sc_config.fsw_params,
+                sun_direction_override_msg=sun_direction_override_msg, references=self._references(ctx, craft))
 
         if self._flies_plan(sc_config):
             from ..operations import execution
@@ -3047,6 +3030,9 @@ class SimulationService:
             if fsw_links is not None:
                 fsw_links["guid"] = f"{handle.plan_executor.arbitrator.ModelTag}.attGuidOutMsg"
 
+        if sc_config.flight_software is not None and sc_config.flight_software.modes:
+            guid_msg = self._build_mode_manager(ctx, craft, nav, guid_msg)
+
         if sc_config.fsw_mode in attitude_modes.SMS_ATTITUDE_MODES:
             mrp = self._build_attitude_mode(ctx, craft, nav)
         else:
@@ -3057,6 +3043,102 @@ class SimulationService:
         handle.control_torque_recorder = self._record(mrp.cmdTorqueOutMsg)
         self.scSim.AddModelToTask(dyn_task_name, handle.nav_recorder)
         self.scSim.AddModelToTask(fsw_task_name, handle.control_torque_recorder)
+
+    def _build_mode_guidance(self, ctx: _BuildContext, craft: _SpacecraftBuild, nav, tag: str, fsw_mode: str,
+                             fsw_params: dict, **options):
+        """The guidance of one pointing mode (``fsw.build_guidance``, which takes ``options``), with the
+        ephemeris of the body it points at. Returns its guidance message."""
+        target_body = fsw_params.get("target_body")
+        eph_msg = None
+        if fsw_mode == "locationPointing" and target_body:
+            # Scenario.validate() already guarantees target_body
+            # is one of self._planet_state_out_msgs's keys (gravity
+            # .central_body or a third_body_perturbers entry).
+            eph_msg = fsw.build_ephemeris_converter(
+                self.scSim, ctx.fsw_task_name, tag, target_body, self._planet_state_out_msgs[target_body],
+                sc_index=craft.sc_index,
+                links={"planet": _spice_link(ctx.body_names, target_body)} if craft.fsw_links is not None else None)
+        try:
+            return fsw.build_guidance(self.scSim, ctx.fsw_task_name, tag, fsw_mode, fsw_params, nav, ctx.mu,
+                                      self._ground_locations, target_body_eph_msg=eph_msg, sc_index=craft.sc_index,
+                                      **options)
+        except fsw.FswError as exc:
+            raise SimulationServiceError(str(exc)) from exc
+
+    def _references(self, ctx: _BuildContext, craft: _SpacecraftBuild):
+        """What puts the spacecraft's own reference modules after the guidance's reference attitude
+        (engine.fsw_chain), or None without any."""
+        section = craft.sc_config.flight_software
+        if section is None or not section.modules("reference"):
+            return None
+        return lambda message, module: fsw_chain.build_references(
+            self.scSim, ctx.fsw_task_name, craft.sc_config.name, section, message, module, craft.sc_index)
+
+    def _build_mode_manager(self, ctx: _BuildContext, craft: _SpacecraftBuild, nav, guid_msg):
+        """The spacecraft's further pointing modes and the switch between them and ``guid_msg``, the
+        guidance of its own ``fsw_mode`` (engine.mode_manager). Returns the guidance message in force."""
+        sc_config, handle, index = craft.sc_config, craft.handle, craft.sc_index
+        section = sc_config.flight_software
+        manager = mode_manager.ModeManager(f"{sc_config.name}_modeManager", section.mode_names(), section.transitions,
+                                           float(ctx.scenario.sim_settings.record_interval_s or 0.0))
+        messages = [guid_msg]
+        for number, mode in enumerate(section.modes):
+            at = f"spacecraft[{index}].flight_software.modes[{number}].fsw_params"
+            messages.append(self._build_mode_guidance(
+                ctx, craft, nav, f"{sc_config.name}_mode{number + 1}", mode.fsw_mode, mode.fsw_params,
+                param_paths={key: f"{at}.{key}" for key in mode.fsw_params}))
+        for reader, message in zip(manager.guidInMsgs, messages):
+            reader.subscribeTo(message)
+        manager.navInMsg.subscribeTo(nav.attOutMsg)
+        signals = {t.signal for t in section.transitions}
+        if "battery_fraction" in signals:
+            battery: Any = handle.battery_module
+            manager.batteryInMsg.subscribeTo(battery.batPowerOutMsg)
+            manager.battery_capacity_ws = sc_config.power.battery_capacity_wh * 3600.0  # [W*s]
+        if "sunlight_fraction" in signals:
+            if craft.sc_eclipse_out_msg is None:
+                raise SimulationServiceError(f"{sc_config.name}: flight_software: sunlight_fraction needs the "
+                                             "spacecraft's shadow, and this run has none")
+            manager.eclipseInMsg.subscribeTo(craft.sc_eclipse_out_msg)
+        self._sim().AddModelToTask(ctx.fsw_task_name, manager)
+        handle.mode_manager = manager
+        if craft.fsw_links is not None:
+            craft.fsw_links["guid"] = f"{manager.ModelTag}.attGuidOutMsg"
+            build_journal.record(manager, "names", manager.names, build_journal.FIELD,
+                                 f"spacecraft[{index}].fsw_mode and flight_software.modes")
+            build_journal.record(manager, "transitions", [f"{t.from_mode} to {t.to_mode}" for t in section.transitions],
+                                 build_journal.FIELD, f"spacecraft[{index}].flight_software.transitions")
+        return manager.attGuidOutMsg
+
+    @staticmethod
+    def _give_wheel_speeds(craft: _SpacecraftBuild, wheels) -> None:
+        """The wheels are built after the mode manager, which may look at their speeds."""
+        manager: Any = craft.handle.mode_manager
+        if manager is None or not any(t.signal == "wheel_speed_fraction" for t in manager.transitions):
+            return
+        manager.rwSpeedsInMsg.subscribeTo(craft.handle.rw_speed_out_msg)
+        manager.wheel_limits_rad_s = [float(wheel.Omega_max) for wheel in wheels]
+        if min(manager.wheel_limits_rad_s) <= 0.0:
+            raise SimulationServiceError(f"{craft.sc_config.name}: flight_software: wheel_speed_fraction needs the "
+                                         "largest speed (Omega_max) of each wheel")
+
+    def _build_controller(self, craft: _SpacecraftBuild, task_name: str, guid_msg, veh_config_msg, step_s: float,
+                          rw_config_msg=None, rw_speed_msg=None):
+        """The attitude controller: mrpFeedback, or the spacecraft's own chain (engine.fsw_chain) with or
+        without it. Returns the module that writes the torque command."""
+        sc_config, links = craft.sc_config, craft.fsw_links
+        section = sc_config.flight_software
+        mrp = None
+        if fsw_chain.needs_app_controller(section):
+            mrp = fsw.build_mrp_feedback(
+                self.scSim, task_name, sc_config.name, guid_msg, veh_config_msg, sc_config.control_params,
+                rw_config_msg=rw_config_msg, rw_speed_out_msg=rw_speed_msg, inertia_kg_m2=craft.fsw_inertia,
+                sc_index=craft.sc_index, links=links)
+        if not fsw_chain.has_control(section):
+            return mrp
+        return fsw_chain.build_control(
+            self.scSim, task_name, sc_config.name, section, (guid_msg, (links or {}).get("guid", "")), veh_config_msg,
+            step_s, craft.fsw_inertia, craft.sc_index, mrp, rw_config_msg, rw_speed_msg)
 
     def _build_attitude_timeline(self, ctx: _BuildContext, craft: _SpacecraftBuild, nav):
         """The attitude timeline's reference (engine.attitude_timeline) and its attTrackingError; returns
@@ -3078,7 +3160,7 @@ class SimulationService:
             build_journal.record(module, "transInMsg", f"{nav.ModelTag}.transOutMsg", build_journal.ENGINE_DEFAULT,
                                  "engine.attitude_timeline: the navigation's position and velocity")
         return fsw._wrap_with_att_tracking_error(self.scSim, ctx.fsw_task_name, sc_config.name,
-                                                 module.attRefOutMsg, nav, module)
+                                                 module.attRefOutMsg, nav, module, self._references(ctx, craft))
 
     def _connect_attitude_timelines(self, ctx: _BuildContext) -> None:
         """Link each attitude timeline's spacecraft targets and pass events, now that every spacecraft
@@ -3233,6 +3315,7 @@ class SimulationService:
         scenario, dyn_task_name, fsw_task_name = ctx.scenario, ctx.dyn_task_name, ctx.fsw_task_name
         sc_index, sc_config, sc_object, handle = craft.sc_index, craft.sc_config, craft.sc_object, craft.handle
         fsw_inertia, sensor_models, fsw_links = craft.fsw_inertia, craft.sensor_models, craft.fsw_links
+        fsw_step_s = scenario.sim_settings.fsw_rate_s()  # [s]
         rw_actuators = [a for a in sc_config.actuators if a.kind == "reaction_wheel"]
         cmg_actuators = [a for a in sc_config.actuators if a.kind == cmg.KIND]
         if cmg_actuators:
@@ -3243,10 +3326,7 @@ class SimulationService:
                     f"{sc_config.name}: the control moment gyros need a dynamics step of at most {largest:.3g} s "
                     f"(sim_settings.dynamics_task_rate_s is {step:g} s): the gimbals and the body exchange momentum "
                     "faster than a larger step can follow (engine.cmg)")
-            mrp = fsw.build_mrp_feedback(
-                self.scSim, dyn_task_name, sc_config.name, guid_msg, veh_config_msg, sc_config.control_params,
-                inertia_kg_m2=fsw_inertia, sc_index=sc_index, links=fsw_links,
-            )
+            mrp = self._build_controller(craft, dyn_task_name, guid_msg, veh_config_msg, step)
             command = self._command_of(dyn_task_name, mrp, guid_msg, sc_config.name, handle)
             effector, steering, servo, config_msg = cmg.build(self.scSim, dyn_task_name, sc_config.name, sc_object,
                                                               cmg_actuators, command, nav, guid_msg)
@@ -3276,11 +3356,8 @@ class SimulationService:
                 effective_config.RW_ATTRIBUTES))
             handle.num_rw = len(rw_actuators)
             handle.rw_state_effector = rw_state_effector
-            mrp = fsw.build_mrp_feedback(
-                self.scSim, fsw_task_name, sc_config.name, guid_msg, veh_config_msg, sc_config.control_params,
-                rw_config_msg=rw_config_msg, rw_speed_out_msg=rw_state_effector.rwSpeedOutMsg,
-                inertia_kg_m2=fsw_inertia, sc_index=sc_index, links=fsw_links,
-            )
+            mrp = self._build_controller(craft, fsw_task_name, guid_msg, veh_config_msg, fsw_step_s, rw_config_msg,
+                                         rw_state_effector.rwSpeedOutMsg)
             command = self._command_of(fsw_task_name, mrp, guid_msg, sc_config.name, handle)
             rw_motor_torque_mod = fsw.build_rw_motor_torque(
                 self.scSim, fsw_task_name, sc_config.name, command, rw_config_msg, rw_state_effector
@@ -3288,6 +3365,7 @@ class SimulationService:
             handle.rw_speed_recorder = self._record(rw_state_effector.rwSpeedOutMsg)
             handle.rw_speed_out_msg = rw_state_effector.rwSpeedOutMsg
             self.scSim.AddModelToTask(dyn_task_name, handle.rw_speed_recorder)
+            self._give_wheel_speeds(craft, rw_factory.rwList.values())
 
             # Thermal simulation: an OPTIONAL motor-thermal model
             # (motorThermal.MotorThermal) for whichever wheels in
@@ -3378,10 +3456,7 @@ class SimulationService:
         else:
             thruster_actuators = [a for a in sc_config.actuators if a.kind == "thruster"]
             if thruster_actuators:
-                mrp = fsw.build_mrp_feedback(
-                    self.scSim, fsw_task_name, sc_config.name, guid_msg, veh_config_msg,
-                    sc_config.control_params, inertia_kg_m2=fsw_inertia, sc_index=sc_index, links=fsw_links,
-                )
+                mrp = self._build_controller(craft, fsw_task_name, guid_msg, veh_config_msg, fsw_step_s)
                 thruster_indices = _indices(sc_config.actuators, "thruster") if fsw_links is not None else None
                 thr_factory, thruster_effector, thr_config_msg = fsw.build_thrusters(
                     self.scSim, dyn_task_name, sc_config.name, sc_object, thruster_actuators,
@@ -3408,10 +3483,7 @@ class SimulationService:
                     handle.fuel_tank_recorder = self._record(fuel_tank_effector.fuelTankOutMsg)
                     self.scSim.AddModelToTask(dyn_task_name, handle.fuel_tank_recorder)
             else:
-                mrp = fsw.build_mrp_feedback(
-                    self.scSim, fsw_task_name, sc_config.name, guid_msg, veh_config_msg,
-                    sc_config.control_params, inertia_kg_m2=fsw_inertia, sc_index=sc_index, links=fsw_links,
-                )
+                mrp = self._build_controller(craft, fsw_task_name, guid_msg, veh_config_msg, fsw_step_s)
                 command = self._command_of(fsw_task_name, mrp, guid_msg, sc_config.name, handle)
                 fsw.build_idealized_actuation(self.scSim, dyn_task_name, sc_config.name, sc_object, command)
         return mrp
@@ -4747,6 +4819,9 @@ class SimulationService:
             result.add(TimeSeries(f"{name}.comms_pointing.pointing_error_deg", cp_t_s, ("pointing_error_deg",),
                                    np.asarray(arbitrator.pointingErrorDegLog), units="deg"))
 
+        if handle.mode_manager is not None:
+            for series in mode_manager.result_series(handle.mode_manager, name):
+                result.add(series)
         if handle.attitude_timeline is not None:
             for series in attitude_timeline.result_series(handle.attitude_timeline, name):
                 result.add(series)
