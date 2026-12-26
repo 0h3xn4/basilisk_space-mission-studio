@@ -635,6 +635,9 @@ items:
   Section version 11 adds three options:
   * **Planet shading** also lowers the albedo and the planetary infrared.
   * **Arrays** traces the solar arrays without a drive.
+    **Known problem:** the 3D model must not also draw such an array as
+    a part. If it does, the wings come out near absolute zero, and the
+    body about 20 K too cold. Leave **Arrays** off for such a model.
   * **Inner ε** adds the exchange inside a bus.
 * **Specular and spectral radiation.** Surfaces are diffuse and grey
   (one solar absorptance, one infrared emissivity).

@@ -58,7 +58,7 @@ from .run_worker import failure_text
 from .theme import SPACE, set_role
 from .value_sheet import FoldSection, NoteList, ValueSheet
 
-SOURCE_TAB, BUILD_TAB, TESTS_TAB, REPORT_TAB = "Source", "Build", "Tests", "Report"
+SOURCE_TAB, SETUP_TAB, BUILD_TAB, TESTS_TAB, REPORT_TAB = "Source", "Setup", "Build", "Tests", "Report"
 _PROJECT_HEADERS = ("Project", "Interface", "Spacecraft", "Devices", "Status")
 _FILE_HEADERS = ("File", "Size [B]", "SHA-256")
 _CASE_HEADERS = ("Case", "Title", "Kind", "Duration [s]", "Criteria", "Verdict")
@@ -258,9 +258,12 @@ class _SourceScan(QThread):
 
 class FirmwarePage(QWidget):
     """Software › Firmware (module docstring). ``new_requested``: New
-    Firmware Test... (the window opens the wizard, slice FIL-10)."""
+    Firmware Test... (the window opens the wizard, slice FIL-10).
+    ``section_changed``: Setup's Apply, the firmware section with the
+    project as edited (the window gives it to the Scenario editor)."""
 
     new_requested = Signal()
+    section_changed = Signal(object)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -324,6 +327,11 @@ class FirmwarePage(QWidget):
         column.addWidget(self.job_line)
         self.tabs = QTabWidget()
         self.tabs.addTab(self._source_tab(), SOURCE_TAB)
+        from .firmware_editor import ProjectEditor
+
+        self.setup = ProjectEditor()  # the build settings, bus, plant and own cases (decision FE-1)
+        self.setup.section_changed.connect(self.section_changed)
+        self.tabs.addTab(self.setup, SETUP_TAB)
         self.tabs.addTab(self._build_tab(), BUILD_TAB)
         self.tabs.addTab(self._tests_tab(), TESTS_TAB)
         self.tabs.addTab(self._report_tab(), REPORT_TAB)
@@ -489,6 +497,7 @@ class FirmwarePage(QWidget):
         self.tabs.setEnabled(shown)
         self.title.setText(project.name if shown else "No project")
         self._set_badge()
+        self.setup.set_project(project, self._scenario)
         if not shown:
             self.job_line.setText("")
             return

@@ -25909,3 +25909,49 @@ areas, Orbit and lifetime, the thermal 3D view with its readouts and the
 firmware report. The captions still fit. The IDM import and the
 Customize dialog look the same, so their pictures stay. The PDF editions
 get the new pictures with the next release (decision PDF-22).
+
+## Release 2.33.0 prepared (2026-12-26)
+
+A minor release: it adds features. The scenario file goes from schema
+version 28 to 33. No result changes. The owner asked for a smaller
+release with the lag fixes first (2026-12-26); the other planned items
+follow in 2.34.0.
+
+Contents since 2.32.0 (`git log 2270b6f..develop`), the pull requests
+#570 to #573, #575 to #580, #582, #586 and #587:
+- the lag fixes: a window that answers during a calculation, live plots,
+  the start, opening, undo and typing (#578, #586, decisions RESP-1 to
+  RESP-8);
+- the parameter sweep (#570) and solving for values (#575, #579);
+- overrides and the attribute dispersion (#576);
+- the DE440 ephemeris and three model choices in place (#571);
+- Copy as script on Compare and Monte Carlo (#580);
+- the forms of the firmware section (#587);
+- fixes and tests (#572, #573, #577) and the backlog refresh (#582);
+- the record of the 2.32.0 publication (#574).
+
+These have no entries of their own here. Their story is in
+`docs/DECISIONS.md`, in `docs/changes.md` and in the descriptions of the
+pull requests.
+
+Prepared by `docs/developer/releasing.md` sections 1 to 4. The version
+is 2.33.0 in `pyproject.toml`, `__init__.py` and the Inno Setup script.
+`packaging/records.py release 2.33.0` moved the waiting entries under
+2.33.0, appended the decisions and test changes, and regenerated the
+SUITP, SVS and SDD listings. The section has an introduction with the
+times before and after, Who should update and Known limits. SRelD issue
+89 records the release. The SDP, SRS, ICD (a change record row), CSD,
+SUM, `releasing.md` and `SpaceMissionStudio/README.md` name 2.33.0. The
+PDF editions are rebuilt.
+
+One known problem goes out with the release (SRelD K-57): ray-traced
+**Arrays** gives wrong temperatures when the 3D model also draws the
+fixed wings. The thermal how-to and `docs/reference/limitations.md` say
+to leave the option off for such a model.
+
+The ICD said that schema versions 30, 32 and 33 do not open in 2.31.0 or
+earlier. It is 2.32.0 or earlier. `SpaceMissionStudio/README.md` now
+gives the thermal section's versions up to 11.
+
+The space weather is not refreshed: no package carries it since #440,
+and the app fetches it on its first start.

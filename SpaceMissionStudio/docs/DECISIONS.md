@@ -19345,3 +19345,434 @@ after compression, over the limit of decision PDF-20 (10,000 KiB). It has
   was drawing that nobody can see. A split of the SUITP (PDF-30) is not
   necessary now. `tests/test_pdf_docs.py` checks that no rule of the
   style sheet uses `transform`.
+
+## Planetary ephemeris DE440 (TR-R4-14 to TR-R4-16)
+
+- **EPH-1 (the field):** `sim_settings.ephemeris`, `DE430` (the default)
+  or `DE440` (rule `schema.ephemeris`), written only when not DE430, in
+  schema step 30 (a step that only sets the version). The span check of
+  the third bodies keeps 1550-01-01 to 2650-01-24 for both: DE440 covers
+  1549-12-31 to 2650-01-25 (NAIF's summary), so the span written for
+  DE430 lies inside it; its message names the ephemeris chosen.
+- **EPH-2 (the run):** with DE440 the SPICE interface is built from the
+  cached kernels without `de430.bsp`, then loads `de440.bsp` from where
+  the user installed it, so the planets come from one ephemeris only. The
+  provenance records `spice:de440.bsp` with the hash read now and the
+  install hash; the build journal records the load. A missing file stops
+  the build and says how to get it. Measured with NAIF's file: a GPS-high
+  orbit pulled by the Sun and the Moon moved 46 micrometres in a day
+  against DE430.
+- **EPH-3 (the download):** `engine.ephemerides` downloads with the new
+  network purpose `planetary_ephemeris` (naif.jpl.nasa.gov only), 1 MiB
+  at a time to a `.part` file, never more bytes than NAIF's file has,
+  and installs only a DAF/SPK file with NAIF's size and SHA-256 (as for
+  the Eros kernel). The Environment page's **Download DE440...** asks
+  the main window's Reference data, which asks for consent first; the
+  page's note follows each read of the reference data.
+- **EPH-4 (what stays on DE430):** the libration-orbit design tools and
+  the rotating frame of a libration run read DE430, which comes with the
+  app, so they work without the download; their use (a first guess and a
+  plot frame) does not need DE440's difference.
+- **EPH-5 (installers):** the installers do not carry DE440 (114 MiB more
+  for an option); an install-wide copy in
+  `<prefix>/share/spacemissionstudio/ephemerides` is read when an
+  installer adds one later.
+
+## A selectable model in place (TR-R4-20)
+
+- **MIP-1 (one field):** `gui/model_choice.py` `ModelChoiceField` lists the
+  models of one choice (`config.models`) by title, with each model's
+  method and assumptions in its tooltip, and shows the one in effect
+  (`registry.effective`). It reads the file and its values from the
+  Assumptions page, so every page shows what that page shows.
+- **MIP-2 (writing):** a choice goes into the project configuration
+  file with `config.files.set_value`; the default choice comments its
+  line out (`reset_value`), as Reset on the Assumptions page does. The
+  page then sends `configuration_edited`, and the scenario editor reads
+  the file again (`reread_configuration`), so the next validation gives
+  every page the new value. Without a configuration file the field is
+  off and says where to name one; nothing is written outside that file.
+- **MIP-3 (where):** the three choices whose page computes with them:
+  `dynamics.shadowing_bodies` (Scenario › Environment, under the third
+  bodies), `link.atmospheric_loss` (Comms › Link budget) and
+  `propellant_budget.margin_policy` (the propellant budget). The power
+  degradation model and the Monte Carlo statistics stay on Scenario ›
+  Assumptions: no page of their own computes with them yet.
+- **MIP-4 (no file change):** the choices were already parameters of the
+  configuration file, so no format, schema or result changes.
+
+## A Monte Carlo draw of any module attribute (transparency R6-19)
+
+| ID | Decision | Rationale |
+|---|---|---|
+| MCA-1 | A dispersion of quantity `attribute` names one attribute of a module of the built simulation in `target`, as `<module tag>.<attribute>` as Run › Pipeline names it. Its `spacecraft` is empty, it is drawn `uniform` or `normal`, and `target` is written only when set (schema 33). A rename of a spacecraft or ground station renames the module in the target. | The path an override uses (OV-1) works for every module, so the batch can disperse what no other quantity covers. |
+| MCA-2 | One dispersion per attribute, and none of an attribute that an override sets or of a module that a module override replaces. | A draw would write over the override, so the run would not fly what the scenario says. |
+| MCA-3 | The draw is in Basilisk's own unit and replaces the value as built. The attribute must hold one number with a fraction; an element of a list is refused, since Basilisk's Controller sets it in a copy. The batch names the draw by its target. | The app knows no unit for an arbitrary attribute; refusing what the Controller cannot set keeps every draw real. |
+| MCA-4 | Each run's simulation gets an accessor for the module, with a name made of the tag where each character that is not a letter, digit or `_` becomes `_`. Basilisk's Controller writes the draw through it after the build and before initialization, as it writes every dispersion. A target whose module the build does not make stops that run with the reason. | The Controller takes a path of attributes and zero-argument method calls whose names are identifiers; a tag such as `sat-1_mrpFeedback` is not one. |
+
+## The paths each Monte Carlo dispersion writes (transparency R6-20)
+
+| ID | Decision | Rationale |
+|---|---|---|
+| MCP-1 | The dispersion form on **Scenario › Monte Carlo** has a read-only **Writes** row: the Controller paths that the selected dispersion writes in each run, as each run's `runN.json` names them. The app takes them from the dispersions the batch builds (`engine.monte_carlo.written_paths`), not from a second table. A dispersion that the batch refuses shows "Not drawn:" and the reason. | One source for the paths keeps the page and the batch in step; the refusal shows before the user runs the batch. |
+| MCP-2 | The row lists at most six paths, then how many more. Its tooltip says what each accessor gives, for example "the drag effector of sat-1". The text can be selected and copied. | A spacecraft with many thrusters or wheels would fill the page; the accessor names are the app's, so the tooltip says what each one stands for. |
+
+## Overrides (transparency R6-01 to R6-07)
+
+| ID | Decision | Rationale |
+|---|---|---|
+| OV-1 | `overrides` is a list in the scenario. Each entry has `kind` (`value`, `message`, `module`), `target` (the pipeline path), `reason` (required) and one source by kind: `value`, `file` or `plugin`. The file writes only the source of its kind, and the list only when there is one (schema 32). | The design's TR-R6-01 shape; one source per entry leaves no doubt what replaces the target, and older files stay as they are. |
+| OV-2 | A value override sets the attribute after the whole build, before `InitializeSimulation()`. The attribute must hold a number, or a list of numbers of the same length; a whole number takes a whole number. The value is read back after it is set. | The override replaces what the scenario's fields built; the read-back catches an attribute that SWIG takes in another form. |
+| OV-3 | One override per target, and no value or message override inside a module that a module override replaces. | Two overrides of one target leave it unclear which one ran. |
+| OV-4 | A rename of a spacecraft or a ground station renames the targets of its modules: the tag forms of `engine.pipeline.owner_of`, the longest spacecraft name first. | The overrides stay on the same modules after a rename, as the other references do. |
+| OV-5 | A message override puts a playback module in the producer's place in its task (same tag, same priority): it runs the producer, then writes the file's row into the producer's own output message (C messages through Basilisk's `XMsg_C_write`). The task's Python list keeps the producer, so the pipeline shows it as before. | Every reader and recorder of the message gets the file's value at the producer's place in the order, with no new subscription; the producer's other outputs are as built. A new message would leave the recorders on the old one. |
+| OV-6 | The message file is CSV: the first line `# payload: <Type>Payload`, then `time_s` and one column per payload field or element (`sigma_RN[0]`), in Basilisk's units; a unit in parentheses is checked against Basilisk's header where the app vendors it. Each row holds until the next (no interpolation). The first time is 0 or less, the times rise, and the last time is at or after the end of the run. | A self-describing file; a hold does not blend flags or an MRP switch; a file that does not cover the run is refused rather than held silently. |
+| OV-7 | A message that no module reads through a subscription is refused, with the reason. | A value read inside a module (a C effector) cannot be replaced from outside without changing Basilisk. |
+| OV-8 | The build journal records each override with the new source kind `override` and the detail `overrides[i]: <reason>`. The run's provenance gets `overrides` (value before and after, or the file with its SHA-256 and the readers), and its summary lines name them. Explain has an Overrides section. | Each override shows where the values are shown: the module inspector, the run record and Explain. |
+| OV-9 | A message override runs as one simulation: a segmented long run refuses it. | The file's times count from the start of the run; a segment would read them from its own start. |
+| OV-10 | A plugin declares `add_module_override(name, function, inputs, output, title="")`. The function is `function(time_s, inputs, state)`: the time [s], each input's payload fields as a dict (None for an input that is not linked) and a dict it may keep values in; it returns each output's fields (one output: its fields alone). The scenario names it `"<plugin>:<name>"`. | The design's TR-R6-08 call; plain dicts keep the plugin free of Basilisk's message classes. The scenario holds no code (TR-5). |
+| OV-11 | A module adapter takes the replaced module's place in its task, as the playback does (OV-5). It reads the module's own input messages and writes into its own output messages. The module does not run; only its `SelfInit` runs, which sets up its C messages. | No new subscription: the module's readers, writers and recorders stay as built, and the pipeline still shows the module. |
+| OV-12 | The plugin's inputs and outputs must be messages of the module, and it must write every output that another module reads. Otherwise the build stops, naming them. | An output that is read and no longer written would hold a stale value without a word. |
+| OV-13 | A module override needs the user's consent, as a script block does: Run asks (default No) and names each plugin with its distribution and version; `run` and `monte-carlo` need `--allow-scripts`; `validate` notes it. | The plugin's Python runs inside the simulation at the scenario's request. |
+| OV-14 | A plugin function that raises, or returns fields that do not fit the payload, stops the run: the message names the plugin, the module it replaces and the time. | Basilisk turns the exception into a bare RuntimeError; the service gives the reason instead. |
+| OV-15 | A force or torque model of a plugin replaces the module that commands Basilisk's `extForceTorque` (for example `mrpFeedback`'s `cmdTorqueOutMsg`); SpaceMissionStudio adds no effector for it. | The effector is already in the build where a scenario controls attitude; a new effector would be a new model, not an override. |
+| OV-16 | The **Scenario** area keeps a file's overrides as loaded and renames their targets with a spacecraft or a ground station. Run › Pipeline's module inspector makes each kind (OV-18, OV-22, OV-23); the JSON page edits them too. | Opening and saving a file in the app must not drop its overrides. |
+| OV-17 | Run › Pipeline offers **Override...** on a build journal entry that an engine default, a Basilisk default or an override gives, and only when its value is a number or a list of at most 36 numbers on an attribute path. A value that a scenario field or parameter gives is changed in its form. | Each value has one place where it is changed; an override of a field would hide the value that its form shows. |
+| OV-18 | **Override...** writes a value override into the scenario's `overrides` (OV-1), in place of the one with the same target. It does not write into a device's `params`, as the backlog text of TR-R6-15 says. | The attribute path is Basilisk's and works for every module; only some modules read `params`. The override keeps its reason, and the journal, the provenance and Explain name it (OV-8). |
+| OV-19 | The new value is typed as one number, or as the numbers of a list or a matrix in order (brackets, commas or spaces). The dialog checks the count and the whole numbers against the value as built, as the build does. | A saved override builds: the dialog makes the same checks as the build (OV-3). |
+| OV-20 | Save is an edit like any other: the scenario becomes modified, Undo takes it back, and Run › Pipeline builds again, so the entry shows the source Override. The dialog starts from the override of the attribute when there is one and offers **Remove override**. | The user sees the effect at once, and one dialog changes or removes the override. |
+| OV-21 | The Trace panel of a series of the run shown lists the values of the module that made it that the scenario does not give: the last journal entry of each attribute from an engine default, a Basilisk default or an override. Each has its source and, where OV-17 allows it, **Override...**, which opens the dialog of OV-18. | A trace's inputs name scenario fields and parameters, which their forms change; the values that only the build gives are the ones an override replaces. |
+| OV-22 | **Drive from a file...** in the module inspector is on for an output message that another module reads and whose payload is known (OV-6). The dialog chooses the CSV file or writes a template of the payload (one row of its defaults at time 0) in a worker. A file inside the scenario's folder is kept relative to it. The dialog does not read the file: the build checks it (OV-3). | The build already checks the file in full; the template gives the exact columns; a relative path moves with the scenario's folder. |
+| OV-23 | **Replace with a plugin...** lists the module overrides of the loaded plugins (`plugins.available_module_overrides`) and is off while there are none. Save stays off while the chosen function uses a message the module lacks or leaves out an output another module reads (OV-12). An override of a plugin that is not loaded now stays chosen. | The dialog makes the same checks as the build; opening and saving must not drop an override because its plugin is missing here. |
+| OV-24 | The three dialogs save through the same path: the override replaces the one with the same target, Remove override takes it out, the scenario becomes modified, and a toast names the change. | One behaviour for each kind of override; Undo works the same for all. |
+| OV-25 | `pipeline.json` adds `overrides`: each override's `kind`, `target`, `by` (the value as text, the file or the plugin) and `reason`. It is written only when the scenario has overrides, so a record without them is byte for byte as before, and `pipeline_format` stays 1. | The views read the record, not the scenario, so a kept run marks what it replaced; an optional key keeps every older reader working. |
+| OV-26 | The marks: "overridden" under the tag in Run › Pipeline's table, "Override" after the class in its graph, an Overrides sheet in the module inspector, "overridden by <file>" under an output's connections, and an "Overridden by" row in the Trace panel's lineage. Each mark is a word, not a colour. | Design rule 1: the word says it; the reason is one hover or one click away. |
+
+## Parameter sweeps (PS-1 to PS-8, 2026-12-25)
+
+The December 2026 user experience review asked for a sweep runner
+(UXR-S4). Burki chose "Sweep, then targeting" on 2026-12-20. This is
+the first of its four parts: the engine and the command. The design is
+the P14 design document of the "Close the remaining audit items"
+thread.
+
+- **PS-1 A `sweep` section in the scenario (schema 29).** It holds the
+  variables, the design (grid or paired), a process count and a point
+  limit. It is written only when set, so older files save and hash as
+  before. A variable names a value of a fixed list
+  (`schema.sweep.SWEEPABLE_VALUES`, 26 values), never any dotted path.
+  **Why:** a sweep is part of the study, so it belongs with the
+  scenario and its hash. A fixed list gives each value its unit, its
+  limits and the checks that this scenario can take it.
+- **PS-2 At most 400 points unless the sweep raises its limit (at most
+  10,000).** A sweep over its limit is refused with the count it would
+  make (rule `sweep.points`). **Why:** every point is a whole run, and
+  a grid multiplies its variables; a mistyped count should not start a
+  sweep of days.
+- **PS-3 The outcomes and requirements are the scenario's Monte Carlo
+  ones.** A point is judged met, not met or not evaluated against each
+  requirement; a point is one run, so confidence does not apply.
+  **Why:** one list of outcomes for both studies, and the targeter
+  (UXR-S6) can reuse the same case evaluator.
+- **PS-4 A point that cannot be flown stays in the table.** A point the
+  scenario cannot take, or whose orbit then starts below the surface,
+  inside the body or escaping, is `invalid` with the reason. A point
+  that fails in flight is `failed`. **Why:** the grid keeps its shape,
+  and the reason says where the design space ends.
+- **PS-5 `sweep.json` holds no pickle and no series.** A point is flown
+  again as an ordinary run to look at it. Its outcomes agree with the
+  kept ones to rounding (about 1e-12 relative between a child process
+  and the parent). **Why:** no unpickling of files (audit BLD-01), and
+  a few kilobytes per point instead of a run folder.
+- **PS-6 Points fly in `spawn` child processes, at most one per CPU.**
+  Cancel, or Ctrl+C, ends every child and keeps the finished points.
+  The file is written after each point. **Why:** the same isolation as
+  a Monte Carlo batch, and a stopped sweep keeps its work.
+- **PS-7 Exit statuses as for a Monte Carlo batch.** 0: every point
+  flew and met the requirements. 5: a point does not meet one. 3: a
+  point is invalid, failed or cancelled. 1: the sweep cannot start; 2:
+  a usage error. **Why:** a script reads a sweep as it
+  reads a batch.
+- **PS-8 An altitude is the semi-major axis less the central body's
+  equatorial radius.** A body without a known radius refuses the
+  altitude and points to the semi-major axis. **Why:** the same
+  altitude the Orbit page shows for a circular orbit, with no hidden
+  reference ellipsoid.
+
+## Solving for values (TG-1 to TG-8, 2026-12-25)
+
+The December 2026 user experience review asked for targeting (UXR-S6).
+Burki chose "Sweep, then targeting" on 2026-12-20. This is its third
+part of four: the solver and the command. The design is the P14 design
+document of the "Close the remaining audit items" thread.
+
+- **TG-1 A `solve` section in the scenario (schema 31).** It holds the
+  variables, the goals, a step limit and a process count, and is written
+  only when set. A variable names a value of the sweep's list that moves
+  a spacecraft (`schema.solve.SOLVABLE_VALUES`, 19 values). The power,
+  link and station values are left out, and so are the run's length and
+  step and the density scale. **Why:** a goal is a state, so only values
+  that move a spacecraft can meet it. The density scale is no scenario
+  field, so a solved one could not be applied.
+- **TG-2 A goal is judged right after a labelled command.** It names
+  the command's label, a spacecraft and one of 14 quantities. They are
+  the distance, altitude, speed, position components, the osculating
+  elements, and the periapsis and apoapsis altitudes. A Mission Sequence run keeps
+  each spacecraft's state, read from its integrator, after every
+  labelled command (`CommandSummary.command_states`). **Why:** a
+  recorder's last sample can be up to a record interval old. The
+  integrator's state is the state at that instant, and reading it
+  changes nothing in the run.
+- **TG-3 Every try flies the whole scenario.** There is no Target block
+  inside the Mission Sequence that restores Basilisk's state part way.
+  **Why:** Basilisk has no general state restore across its modules.
+  A whole run is the same run that `spacemissionstudio run` flies, so a
+  solved value means the same in both.
+- **TG-4 A damped Newton step with a Broyden update.** The misses are
+  scaled by their tolerances. The first Jacobian, and any after a step
+  that fails, is measured by forward differences (one run per variable,
+  in parallel). After a step that is taken, Broyden's rule updates it.
+  A step is cut to each `max_step`, kept inside the limits, and halved
+  up to three times until the misses fall.
+
+  With more goals than variables it is the least-squares step. **Why:** GMAT's
+  differential corrector works the same way on the same settings
+  (perturbation, limits, max step, tolerance). Broyden's rule makes most
+  steps one run instead of one per variable.
+- **TG-5 The solver proposes; it writes nothing.** `solve --apply FILE`
+  writes the scenario with the solved values, only when every goal is
+  met. **Why:** a solve is a study. The scenario keeps its own values
+  until a person takes the solved ones.
+- **TG-6 A solve that stops says why.** The reason is a value at its
+  limit, a goal no variable moves, a step no halving helps, or the step
+  limit (25). It keeps the best run it flew. **Why:**
+  each cause has a different fix: a wider limit, another variable, a
+  better start or more steps.
+- **TG-7 Validated against GMAT's sample and a Lambert transfer.** GMAT's
+  `Ex_HohmannTransfer.script` (GMAT fork) gives the two-body Hohmann
+  burns within 0.002 m/s. GMAT's Earth has the same gravitational
+  parameter. Three inertial burn components that meet a position 2400 s
+  later come out as the burn that made it. The app's `lambert_transfer`
+  command gives the same burn within 0.05 m/s. **Why:** both have an
+  answer known without this solver.
+- **TG-8 `solve --json FILE` keeps every run.** The record names the
+  scenario file and its hash, every run's values and goals, and the
+  result (ICD 5.3.3.17). **Why:** a solve's path, not only its answer,
+  shows whether it converged well or by luck.
+
+## Solving for values in the app (TG-9 to TG-12, 2026-12-25)
+
+The fourth and last part of "Sweep, then targeting" (UXR-S6), which
+Burki chose on 2026-12-20.
+
+- **TG-9 Scenario › Solve, after Scenario › Sweep.** Two lists, each with
+  the picked item's form under it: the variables and the goals. A
+  variable's optional numbers each have a tick, so "not set" stays
+  distinct from 0. Add gives the first burn's first component and a goal
+  after the last labelled command. **Why:** the same list and form as
+  the sweep's variables, so a user who knows one knows the other.
+- **TG-10 Solve is a run mode.** It runs as a sweep does: one at a time,
+  with the progress strip and Cancel. Each run is listed in **Results ›
+  Solve** as it ends. **Why:** a solve flies many runs, so
+  seeing them come in shows that it moves and where it goes.
+- **TG-11 Apply solved values is one edit, and only for a met solve.**
+  The values go into the edited scenario through the same writers the
+  solver used, and Undo takes them back. **Why:** a solve proposes
+  (TG-5). Applying a solve that missed its goals would put values in the
+  scenario that meet nothing.
+- **TG-12 Results › Solve shows the best run.** It lists the variables
+  (start, solved, change), the goals (target, achieved, tolerance, met)
+  and every run with its largest miss in tolerances. **Why:** the best
+  run is what Apply writes; the runs show how the solve got there.
+
+## Parameter sweeps in the app (PS-9 to PS-12, 2026-12-25)
+
+The second part of the parameter sweep (UXR-S4), after the engine and
+the `sweep` command (PS-1 to PS-8).
+
+- **PS-9 Scenario › Sweep comes after Monte Carlo, and does not repeat
+  its outcomes.** The page has the switch, the design, the processes,
+  the point limit and the variables. A variable's form is under the
+  list, as a Monte Carlo dispersion's. **Outcomes and requirements...**
+  opens the Monte Carlo page. **Why:** one list of outcomes and
+  requirements for both studies (PS-3).
+- **PS-10 The chart draws one outcome: a line for one variable, a heat
+  map for two.** The other variables are held at the values of the point
+  picked. A point that meets every requirement is filled, or framed in
+  the heat map; a requirement's limit is a dashed line. The chart starts
+  on the outcome of the first requirement. **Why:** a sweep is read as
+  "where does the requirement hold", so the chart shows that first.
+- **PS-11 Sweep is a run mode, one job at a time.** Run in Sweep mode
+  takes the folder on **Run › Run** and asks for one when it is empty.
+  It asks before it replaces an earlier sweep. **Cancel** ends the
+  points' processes and keeps the finished ones. **Why:** the same Run,
+  progress and Cancel as a Monte Carlo batch.
+- **PS-12 Fly this point flies the sweep's own scenario.** It is the
+  scenario kept in `sweep.json` with the point's values, not the
+  editor's. A density scale is built in as the sweep built it. The
+  run's scenario holds the values; its provenance has no record of the
+  sweep yet. **Why:** the point the user picked, as it flew, even after
+  the scenario was edited.
+
+## Copy as script on Compare and Monte Carlo (TR-135, 2026-12-26)
+
+Release R3, the backlog item "Compare and Monte Carlo: Copy as script"
+that decision TR-133 left.
+
+- **Decision TR-135: Compare and Monte Carlo copy scripts that run again.**
+  On Compare, the script holds each ticked run's scenario as it ran. It
+  also holds the project parameters from the run's provenance. It runs
+  each scenario with `api.run`. Then it calls `api.compare` of the
+  oldest ticked run (the base) with each other run, as the page does.
+- The Compare script prints each summary figure of the base and of the run, and their
+  difference. It also prints the count and total minutes of each event.
+  The button is off until two readable runs are ticked.
+- On Monte Carlo, the batch folder records only the SHA-256 of its
+  scenario. So the script takes the scenario open when its hash is the
+  batch's, the check of Run this case. For another scenario the button
+  is off.
+- The Monte Carlo script runs `api.monte_carlo` into a new temporary
+  folder. The work sits under `if __name__ == "__main__":`, because the worker
+  processes of the batch import the file again. The script prints the
+  runs and the failed runs. It prints the spreads and altitudes at the
+  end for each spacecraft, and the requirements met when the batch
+  judges any.
+- A thermal or operations batch has no script: their own pages run
+  them. Both buttons sit at the end of a row with `copy_as_script.row`
+  (TR-134), so neither page gets wider.
+
+## Start, open, undo and type without a pause (RESP-4 to RESP-8, 2026-12-26)
+
+After the calculations in the background (RESP-1 to RESP-3), these were the
+longest pauses with nothing else running. Times: offscreen, 4 processors.
+
+- **Decision RESP-4: the shading check casts all rays of a part at once**
+  (`raycast.Scene.face_shadings`). **Why:** one cast costs nearly the same
+  for 24 rays as for a thousand. Opening template 48 made hundreds of small
+  casts (1.1 s, now 0.1 s). The shaded faces of all 68 template
+  spacecraft are the same, number for number.
+- **Decision RESP-5: Undo and Redo keep a live form that stays right.** A
+  form is kept when its own part of the scenario is the same. What all
+  forms share must be the same too: the names of the spacecraft and ground
+  stations, the simulation mode and the environment's settings. A form with an edit
+  not applied yet, with an error or with a value out of its range is built
+  again, as before. Opening a file still builds every form.
+
+  **Why:** every
+  undo built the Environment form and each open spacecraft form again. The
+  tree's problem counts also made a spacecraft form build all its sections
+  at once. Now a section's problems are counted when it is built.
+- **Decision RESP-6: the rest of the window is built in steps.** START-1
+  shows Home first and then built the other areas in one go, which held the
+  window for about 2 s. `MainWindow._build_rest` is now a generator, and
+  the event loop takes its turn at each `yield`. A click, a key, a touch, a
+  drag or a close first builds what is left. So does code that asks for a
+  view. `MainWindow()` without
+  `defer_areas`, and a start with a file, still build in one go.
+
+  **Why not build each area at its first visit:** the areas share views and signals,
+  and each first visit would have its own pause.
+- **Decision RESP-7: a third warm-up loads Basilisk's orbit functions after
+  the start**, in a worker, in turn with the other two. **Why:** the Orbit
+  area needs a planet's gravitational parameter from Basilisk, and its
+  first import took 0.35 s on the GUI thread. In the worker, the longest
+  hold of the window was 24 ms.
+- **Decision RESP-8: the checks wait for a pause in typing on the General
+  page.** A letter typed in the name, the epoch or the description is kept
+  at once. The checks and the views that show the scenario follow 0.2 s
+  after the last letter, or before a save or a run. **Why:** they ran at
+  each letter, and eleven letters typed in a second held the window for
+  0.6 s. Now they hold it for 0.08 s in all. The other forms waited for a
+  pause already (0.3 s).
+
+## FE-1 to FE-6: forms for the firmware section (2026-12-26)
+
+**Context.** The owner's rule of 2026-11-29 is that every feature works
+from the app. Some values could only be edited in the scenario file
+(`docs/reference/feature-access.md` called it Backlog). They were a
+project's plant values, own cases, bus and some build flags. The SIL
+criteria and faults were the others. The interface
+is rebuilt in C++ after 2.33.0, so the forms are plain.
+
+**Decisions.**
+
+- FE-1: Software › Firmware gets a Setup tab, a page and not a dialog
+  (a wizard is the one place for a modal dialog). An edit stays in the
+  form until Apply. Apply checks the whole section as Validate does and
+  gives it to the **Scenario** area, one Undo step. A refused value is
+  named with its place, and nothing changes.
+- FE-2: the forms write only the fields the file already has. Neither
+  the file format nor a result changes. An Apply with no change gives
+  no new section, so no Undo step and no file change.
+- FE-3: the cases are one table; the selected case's criteria, faults,
+  profile and dispersions are tables below it. Each case keeps its own
+  rows while another case is shown. The page refreshes after every edit
+  elsewhere: the same project again keeps the edits not applied.
+- FE-4: Copy the standard cases makes the cases that run now the
+  project's own. They are the same cases until a value changes.
+- FE-5: the SIL criteria are a page of the Software area, one
+  spacecraft at a time. Its criteria and its faults are separate
+  tables, so a later list (the SIL commands) can go below them. An
+  entry with no criterion and no fault is left out, as it does nothing.
+- FE-6: a plant value left blank is the default and is not written. A
+  value is a whole number where the default is one.
+
+**Consequence.** The firmware row of the feature-access page is OK, and
+the strict editability test names the tests of these forms.
+
+## RAIL-1: the rail is laid out at once when it changes to icons (2026-12-26)
+
+**Context.** A window too short for the names of all areas shows the
+rail with icons only. The rail made that change when the window
+showed, but its layout and the scroll bar's range followed one pass of
+the event loop later. So the first frame had the names and a scroll
+bar, 39 px wider, and then the page jumped back.
+
+**Decision.** When the rail changes between names and icons, it
+activates its own layout and those above it at once. The rail's scroll
+area takes the scroll bar's width from the rail's least height, which
+is current at once, not from the bar's range.
+
+**Consequence.** The rail has its final width from the first frame.
+
+## The window stays usable during a calculation (RESP-1 to RESP-3, 2026-12-26)
+
+The owner reported that the app is very slow to use. Measured in a cloud
+container (offscreen, 4 processors), the pages, tabs and forms answer in
+5 to 50 ms with nothing else running. With a calculation in a worker
+thread, one repaint of the window took 0.6 s to 4.8 s.
+
+- **Decision RESP-1: Python hands its interpreter over after 0.1 ms, not
+  5 ms** (`sys.setswitchinterval`, set by `gui.background_threads.install`).
+  **Why:** Qt calls Python back many times in one repaint, and each call
+  waited the full interval for the worker. Windows rounds a wait of 1 ms
+  or more up to its timer's tick (up to 15.6 ms). Below 1 ms it does not
+  wait at all. One busy worker keeps its speed; two busy at once lose about
+  8 %, four about 21 %. 0.01 ms was tried and dropped: two busy workers
+  lost 17 %.
+- **Decision RESP-2: the app's style answers no question of Qt's drawing
+  in Python.** `AppStyle.pixelMetric` and `styleHint` are gone. The style
+  sheet had the combo box's rule already (`combobox-popup`), and it now
+  has the size of a message box's icon (`icon-size`). **Why:** 346 of the
+  399 calls into Python of one repaint of the Environment page were these
+  two methods, for two constant answers.
+- **Decision RESP-3: the thinning of a long line works on all stretches at
+  once.** The points kept are the same, bit by bit. **Why:** the loop over
+  5000 stretches took 70 ms for each line, on every update of a live plot.
+
+## STORE-1: a stored thermal solve is read again while another process holds it (2026-12-26)
+
+**Context.** On a Windows CI runner, a test read a stored thermal solve
+right after the store renamed it into place. Opening the JSON file
+failed with a permission error, though the solve was written only once.
+Another process, most likely the virus scanner, held the new file for a
+moment. A user's machine can do the same.
+
+**Decision.** `run_store.load_thermal` reads its two files through
+`_read_shared`. On Windows a permission error is tried again, up to 10
+times, 0.1 s apart. On other systems, and once the tries are used up,
+the error is raised as before.
+
+**Consequence.** A file held for a moment reads after a short wait. A
+file that stays refused still gives "does not read" after about a
+second.

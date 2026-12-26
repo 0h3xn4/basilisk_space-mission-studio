@@ -12,6 +12,292 @@ fixes bugs.
 
 The entries of the next release are files in [`changes/changelog/`](changes/changelog/), one per change ([`changes/README.md`](changes/README.md)). The release puts them here.
 
+## 2.33.0 (2026-12-26)
+
+SpaceMissionStudio 2.33.0 makes the app quicker to use. The window now
+answers while a calculation runs, right after the start, and when you
+open a detailed scenario, undo an edit or type.
+
+This table gives the longest time that the window did not answer. It was
+measured on Linux with 4 processors and without a graphics card. Windows
+and a computer with a graphics card were not measured.
+
+| Action | 2.32.0 | 2.33.0 |
+|---|---|---|
+| One repaint while a calculation runs | 0.6 s to 4.8 s | 0.012 s |
+| Time that a thermal solve blocks the window | 60 % | 16 % |
+| Right after the start, while the other areas are built | about 2.2 s | 0.25 s |
+| Open a detailed thermal scenario (template 48) | 1.3 s | 0.35 s |
+| Time that live plots of a long run block the window | 33 % | 4 % |
+| First visit to **Orbit** | 0.4 s | 0.03 s |
+| Undo an edit of the scenario's name | 0.4 s | 0.1 s |
+| Type 11 letters of the scenario's name | 0.6 s in all | 0.08 s in all |
+
+Some actions still take 0.2 s to 0.4 s: opening the 3D model editor or
+another template, the first visit to a spacecraft's page, and undo of a
+spacecraft value.
+
+The release also has new features. A parameter sweep flies one run for
+each value or combination of values. **Solve** finds the values that meet
+your goals, such as the burns that reach an orbit. An override replaces a
+value, a message or a module of the built simulation, with its reason. A
+run can read JPL's DE440 ephemeris.
+
+**No results change.** The stored reference results of the templates are
+the same as in 2.32.0.
+
+A scenario saved with 2.33.0 uses schema version 33 (2.32.0 used
+version 28). **2.32.0 and earlier cannot open it.** Every older file
+still opens.
+
+### Added
+
+- **A run can read JPL's DE440 planetary ephemeris** (scenario schema
+  30). Scenario › Environment has **Ephemeris**: DE430 (the default, as
+  before) or DE440. DE440 (`de440.bsp`, 114 MiB) is a download with
+  consent in **Reference data** (or `spacemissionstudio ephemeris
+  --fetch`), or an import of a copy; it is installed only when its size
+  and SHA-256 are NAIF's. While it is missing, a note under the field
+  offers the download. The run loads it in place of DE430 and records it
+  in the provenance; Explain names it (backlog slices TR-R4-14 to
+  TR-R4-16). A scenario without the field saves and runs as before.
+- **A model choice can be made on the page that uses it.** Scenario ›
+  Environment has **Shadowing bodies**, Comms › Link budget has
+  **Atmospheric gases** and the propellant budget has **Margin policy**.
+  Each shows the model in effect, its method in the tooltip, and writes
+  another choice into the project configuration file, as Scenario ›
+  Assumptions does (backlog slice TR-R4-20).
+- **Monte Carlo draws any module attribute:** a dispersion of quantity
+  `attribute` names a module attribute as Run › Pipeline does, for
+  example `sat-1_mrpFeedback.K`, and draws it `uniform` or `normal` in
+  Basilisk's unit. The scenario file goes to schema version 33; a
+  version 32 file opens as before (backlog slice TR-R6-19).
+- **The Monte Carlo page shows what each dispersion writes:** the
+  dispersion form's **Writes** row lists the Basilisk paths that each run
+  sets, as `runN.json` names them, or the reason the batch cannot draw
+  the dispersion (backlog slice TR-R6-20).
+- **Overrides in the scenario (schema 32):** the new `overrides` list
+  replaces a value, a message or a module of the built simulation.
+  Each override has its reason. A value override sets a module's
+  attribute (`sat-1_mrpFeedback.K`) after the build. A message override
+  drives an output message from a CSV time series. A playback module
+  takes the producer's place in its task and writes each row into the
+  producer's own message, so every reader and recorder gets it. The build journal, the run's provenance and Explain list each
+  override; a target the build does not make stops the build with the
+  reason (backlog slices TR-R6-01 to TR-R6-07).
+- **A plugin's function in place of a module:** a plugin declares
+  `add_module_override(name, function, inputs, output)`, and a scenario's
+  module override names it (`"acme:guidance"`). The function reads the
+  module's input messages and writes its outputs at each step; the
+  module does not run. Run asks before the plugin's code runs, and the
+  command line needs `--allow-scripts`. A function that fails stops the
+  run, naming the plugin, the module and the time. The provenance keeps
+  the plugin's distribution and version (backlog slices TR-R6-08 to
+  TR-R6-14).
+- **Override... in Run › Pipeline:** the module inspector replaces a
+  value that the engine or Basilisk gives with a value override in the
+  scenario. Pick the parameter, then type the new value and the reason.
+  Undo takes it back, and the same dialog changes or removes it
+  (backlog slice TR-R6-15).
+- **Override... in the Trace panel:** a series of the run shown lists
+  the values of its module that the scenario does not give, each with
+  its source. **Override...** on a value opens the same dialog (backlog
+  slice TR-R6-16).
+- **A message from a file and a plugin's function, in Run › Pipeline:**
+  **Drive from a file...** chooses the CSV file of an output message or
+  writes a template of its payload. **Replace with a plugin...** puts an
+  installed plugin's function in place of the module (backlog slice
+  TR-R6-17).
+- **Overrides are marked where they act:** Run › Pipeline marks each
+  module with an override in its table, its graph and its inspector. The
+  Trace panel gives an "Overridden by" row for a series that an override
+  changes. `pipeline.json` lists the run's overrides (backlog slice
+  TR-R6-18).
+- **Override a value, a message or a module:** a new how-to page,
+  `docs/user-manual/overrides.md`, in the How-to Guide.
+- **Parameter sweeps** (decisions PS-1 to PS-8, UXR-S4). A scenario can
+  hold a `sweep` section: one or more values from a fixed list, each
+  with the values it takes. Examples are an altitude, a dry mass, a burn
+  component or the run's epoch. A grid flies every combination; a
+  paired sweep flies the n-th values together. `spacemissionstudio
+  sweep SCENARIO --out DIR` flies one run per point, several at once.
+
+  It keeps every point's outcomes and requirement results in
+  `DIR/sweep.json` and can write them as a CSV table.
+  `sweep --summarize DIR --point N` flies one point again as a normal
+  run. The outcomes and requirements are the scenario's Monte Carlo
+  ones. A point the scenario cannot take is kept as an invalid row with
+  its reason. The scenario file moves to schema version 29 (`sweep`);
+  older files open unchanged, and their results do not move.
+- **Solving for values (targeting)** (decisions TG-1 to TG-8, UXR-S6).
+  A scenario can hold a `solve` section: values to change, such as burn
+  components, orbit elements or a time of flight, and goals. A goal
+  names a labelled Mission Sequence command, a spacecraft and a
+  quantity, such as the radius, the eccentricity or a position
+  component. `spacemissionstudio solve SCENARIO` flies the scenario
+  again and again and finds the values that meet every goal.
+
+  It prints each run and the values found, and `--apply FILE` writes
+  the scenario with them. On GMAT's Hohmann transfer sample it finds
+  the two-body Hohmann burns within 0.002 m/s. A Mission Sequence run
+  now also keeps each spacecraft's state after every labelled command.
+  The scenario file moves to schema version 31 (`solve`); older files
+  open unchanged, and their results do not move.
+- **Solving for values in the app** (decisions TG-9 to TG-12, UXR-S6).
+  The new **Scenario › Solve** page edits the solve section: the
+  variables with their optional limits, and the goals. Pick **Solve** in
+  the run mode beside **Run**. **Results › Solve** lists each run as it
+  ends, then the values found and the goals reached. **Apply solved
+  values** writes them into the scenario as one edit that **Undo** takes
+  back, and **Export JSON...** writes the solve record.
+- **Parameter sweeps in the app** (decisions PS-9 to PS-12, UXR-S4).
+  **Scenario › Sweep** edits the sweep: its variables, the design, the
+  processes and the point limit. **Sweep** is a new run mode beside
+  **Run**. It flies every point into the folder on **Run › Run**, with
+  progress and **Cancel**.
+
+  **Results › Sweep** shows the points: a table, and a chart of an
+  outcome against one variable (a line) or two (a heat map). **Fly this
+  point** flies a point again as an ordinary run. **Export CSV...**
+  writes the table, and **Open sweep...** reads a sweep folder.
+- **Copy as script on Results › Compare and Results › Monte Carlo.**
+  On Compare, the script runs each ticked run again. It uses the values
+  and the project parameters of each run. Then `api.compare` compares
+  the oldest run with each other run. The script prints each figure of
+  the summary and each event.
+
+  On Monte Carlo, the script runs the batch again with `api.monte_carlo`.
+  It prints the runs, the failed runs and the spreads at the end. The
+  button is on only while the scenario open is the batch's own (TR-135).
+- **Edit a firmware project in the app.** Software › Firmware has a new
+  Setup tab. It edits the selected project's source and build settings,
+  its bus, its plant values and its own test cases. Each case's
+  criteria, faults, profile and dispersions are tables below it.
+  Apply checks the values and puts them into the scenario, and Undo
+  takes them back. These values could only be edited in the scenario
+  file before (FE-1 to FE-4).
+- **Copy the standard firmware cases to change them.** Setup's Copy the
+  standard cases makes them the project's own (FE-4).
+- **Edit the SIL criteria in the app.** The new page Software › SIL
+  criteria edits what a spacecraft's SIL runs are judged on and the
+  faults they run with (FE-5). The file format and the results do not
+  change.
+
+### Fixed
+
+- **The window answers while it is still being built after the start.**
+  Home shows after about a second, and the other areas are built behind it.
+  That held the window for about 2 s. It is now done in about 45 short
+  steps, and the longest hold is about 0.25 s (4 processors). A click or a
+  key during that time first builds what is left.
+- **Detailed scenarios open faster.** The check for spacecraft faces in
+  shade casts all rays of a part at once. Opening the detailed thermal
+  example (template 48) took 1.3 s and takes about 0.35 s now. The result
+  is the same.
+- **Undo and redo are faster.** They keep the forms whose values do not
+  change. Undo of the scenario's name took about 0.4 s and takes about
+  0.1 s now.
+- **The first visit to Orbit no longer stops the window.** Basilisk's orbit
+  functions load in the background after the start, not in the first visit
+  (0.35 s before, 0.03 s now).
+- **Typing on the General page is smooth.** The checks ran at every letter
+  of the scenario's name, epoch or description. They now run once, when you
+  pause for 0.2 s, and before a save or a run.
+- **The rail no longer jumps when the window opens.** In a window too
+  short for the names of all areas, the rail first showed its names
+  and a scroll bar. A moment later it changed to icons only, and the
+  whole page jumped 39 px to the left. Now the rail shows icons only
+  from the first frame (RAIL-1).
+- **The window stays usable while something is calculated.** The window
+  froze again and again during a thermal solve, a run or another
+  calculation in the background. Each step of the drawing waited for the
+  calculation, so one repaint could take 0.6 s to several seconds instead
+  of 9 ms. The calculation now hands over in a tenth of a millisecond, and
+  Qt asks Python far less often while it draws. A thermal solve blocked
+  the window for 60 % of the time before, and for 16 % now (template 23,
+  4 processors).
+- **Live plots no longer stop the window during a long run.** Each update
+  took about 70 ms for every line with more than 10,000 samples, also
+  when Results was not shown. It takes about 1 ms now. The points drawn
+  are the same.
+- **A stored thermal solve reads even while a virus scanner checks it.**
+  On Windows, another program such as a virus scanner can hold a file
+  for a moment right after it is written. Showing a solve stored with
+  its run then failed with "does not read". Now the app tries again for
+  up to about a second (STORE-1).
+
+### Documentation
+
+- **The R4 options are in the model pages:** Dynamics and run control
+  gives the task rates, the gravity order, the planetary ephemeris and
+  the models chosen in place; Environment data gives the table of your
+  own and the constant atmosphere; Feature access lists the new fields,
+  the `ephemeris` command and the model choices (backlog slice TR-R4-21).
+- **Overrides in the User Manual:** "Read the pipeline" names the module
+  inspector's three override buttons and the source Override. Chapter 11
+  lists the `attribute` dispersion and the **Writes** row. The how-to
+  `docs/user-manual/overrides.md` explains how to vary a value in a
+  batch (backlog slice TR-R6-21).
+
+### Who should update
+
+- **Everyone who uses the window:** it answers much sooner while a
+  calculation runs, after the start, and when you open, undo or type.
+- **Everyone who compares designs:** **Scenario › Sweep** flies a grid or
+  a list of values, and **Results › Sweep** shows the points as a table
+  and a chart.
+- **Everyone who plans maneuvers:** **Scenario › Solve** finds the burns,
+  orbit elements or times that meet your goals.
+- **Everyone who wants to change the built simulation:** overrides
+  replace a value, a message or a module from **Run › Pipeline** or the
+  Trace panel. The run records each one with its reason.
+- **Compatibility:** the scenario file goes from schema version 28 to 33.
+  **A file saved with 2.33.0 does not open in 2.32.0 or earlier.** Every
+  file saved with an earlier version opens. A team that shares files
+  updates together.
+- **The installers:** on Linux, `apt install
+  ./spacemissionstudio_2.33.0_amd64.deb` replaces 2.32.0; on Windows, run
+  the 2.33.0 setup over 2.32.0. Check each file against `SHA256SUMS-linux`
+  or `SHA256SUMS-windows`, or its signed provenance with `gh attestation
+  verify <file> --repo 0h3xn4/basilisk_space-mission-studio`.
+
+### Known limits
+
+- **Known problem: ray-traced Arrays with drawn wings gives wrong
+  temperatures.** This is so when **Arrays** is on (**Thermal model ›
+  Solver › Ray-traced radiation**) and the 3D model also has the fixed
+  solar wings as parts. The wings then come out near absolute zero, and
+  the body about 20 K too cold. Leave **Arrays** off for such a model. It
+  is off by default, and no template uses it. 2.32.0 has the problem too.
+  The correction is planned for 2.34.0.
+- **The speed was measured on Linux without a graphics card.** The 3D
+  views on a graphics card, high-resolution screens and Windows were not
+  measured.
+- **The DE440 ephemeris is a download** (114 MiB). DE430 stays the
+  default.
+- **Firmware in the loop runs on your computer, not on your board.** It
+  shows errors in the code's logic. It does not show the timing, the
+  registers or the drivers of the target processor.
+- **`dp87` is for orbit-only runs.** A full-attitude run refuses it: it
+  needs short steps.
+- **The trapped radiation is a flux, not a dose.** The electron maps need
+  a download, because their licence does not let the app contain them.
+- **Meshed thermal solves take longer.** Template 33 with heater sizing
+  takes about 2 minutes (lumped: 17 s), and template 48 about 7 minutes
+  (lumped: about 4.5 minutes).
+- **Ray-traced radiation does not trace everything.** Solar arrays that a
+  drive turns are not traced, and the radiation exchange works on lumped
+  models only.
+- **STEP import needs the optional reader:** `pip install
+  "spacemissionstudio[step]"`. The installers do not carry it.
+- **A Monte Carlo batch has no signature.** The app cannot tell if
+  someone changed the numbers in the summary of a batch that you
+  received.
+- **The coarse sun sensors and the thermal sensor read the eclipse a
+  little behind their own time:** half a step with rkf78 and dp87, and a
+  whole step with the other integrators. Their output differs only in
+  the one step at a shadow entry or exit (decisions SIM6-1, AR-8).
+
 ## 2.32.0 (2026-12-26)
 
 SpaceMissionStudio 2.32.0 tests your own firmware on your computer. You
