@@ -19,6 +19,7 @@ small tree, and each way the check fails (milestone M1 of docs/legal/PHASE1_PLAN
 
 from __future__ import annotations
 
+import importlib.metadata
 import importlib.util
 import json
 from pathlib import Path
@@ -236,10 +237,11 @@ def test_the_basilisk_texts_are_of_the_pinned_version():
     assert BSK_TEXTS.is_dir() and f"bsk=={version}" in pins and f"bsk-opnav=={version}" in pins
 
 
+@pytest.mark.requires_basilisk
 def test_no_library_file_of_the_installed_basilisk_is_without_an_entry(licences):
     """Each file that the wheel tool put into ``bsk.libs`` belongs to a declared component. Microsoft's
     C++ runtime in the Windows wheels is left out: decision D10 names only ``vcruntime140*.dll``."""
-    distribution = pytest.importorskip("importlib.metadata").distribution("bsk")
+    distribution = importlib.metadata.distribution("bsk")
     files = [f.as_posix() for f in distribution.files or [] if f.parts[0] == "bsk.libs"]
     files = [f for f in files if not Path(f).name.startswith(("msvcp140", "concrt140", "vcruntime140", ".load-order"))]
     claimed = {f for component in licences.declared_components(files) for f in component["claims"]}
