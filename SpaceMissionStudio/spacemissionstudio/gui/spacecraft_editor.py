@@ -699,6 +699,7 @@ class SpacecraftEditorDialog(QDialog):
         self._orbit_only_done: set = set()
         self._finish_each_section = embedded
         self._building_section = False
+        self._only_built = False  # tab_of_field() is looking: a missing field builds nothing
         # The order the sections are built in, which is not their tab order: each may use the ones before
         # (Attitude's gains read the inertia of Mass and drag, its wheel biases the actuators; Communications'
         # comms pointing refreshes Attitude's hint). Showing a section builds the ones before it too.
@@ -2268,6 +2269,10 @@ class SpacecraftEditorDialog(QDialog):
             if title == through:
                 break
 
+    def all_sections_built(self) -> bool:
+        """Whether no section waits to be built."""
+        return not self._pending_sections
+
     def _build_next_section(self) -> None:
         """One more section, then the next on the following turn."""
         if self._pending_sections:
@@ -2285,7 +2290,7 @@ class SpacecraftEditorDialog(QDialog):
         # to_dataclass(), field_widget(), a signal handler -- sees the whole
         # form, as when it was built at once.
         state = self.__dict__
-        if state.get("_pending_sections") and not state.get("_building_section"):
+        if state.get("_pending_sections") and not state.get("_building_section") and not state.get("_only_built"):
             self.build_sections()
             return getattr(self, name)
         raise AttributeError(f"{type(self).__name__!r} object has no attribute {name!r}")
@@ -2406,6 +2411,21 @@ class SpacecraftEditorDialog(QDialog):
         """The page of the tab named ``title``, or None."""
         index = next((i for i in range(self.tabs.count()) if self.tabs.tabText(i) == title), -1)
         return self.tabs.widget(index) if index >= 0 else None
+
+    def tab_of_field(self, path: str) -> str | None:
+        """The title of the tab with the field at ``path``, or None: also
+        when its section is not built yet (this builds none, unlike
+        :meth:`field_widget`: the tree's counts can wait, decision
+        RESP-5)."""
+        self._only_built = True
+        try:
+            return self.tab_of(self.field_widget(path))
+        except AttributeError:  # a field of a section not built yet
+            if not self._pending_sections:
+                raise
+            return None
+        finally:
+            self._only_built = False
 
     def show_tab(self, title: str) -> None:
         page = self.tab_page(title)

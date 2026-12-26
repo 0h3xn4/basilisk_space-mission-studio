@@ -1438,14 +1438,16 @@ def test_the_figure_warm_up_loads_what_the_first_plot_needs():
 
 def test_the_figure_warm_up_starts_after_the_start_up_read(monkeypatch):
     """The start-up read's end starts the figure warm-up with the
-    space-weather one, in workers kept until they end."""
+    space-weather one and Basilisk's (RESP-7), in workers kept until they
+    end."""
     from spacemissionstudio.gui import data_panel_widget
 
     started = []
     monkeypatch.setattr(data_panel_widget, "_start", started.append)
     monkeypatch.setattr(data_panel_widget, "_start_up_read", None)
     data_panel_widget._remember_start_up_read([], None)
-    assert [type(thread).__name__ for thread in started] == ["_SpaceWeatherWarmUp", "_FigureWarmUp"]
+    assert [type(thread).__name__ for thread in started] == ["_SpaceWeatherWarmUp", "_FigureWarmUp",
+                                                                "_BasiliskWarmUp"]
 
 
 def test_an_export_that_ends_after_its_widget_is_gone_touches_nothing(qtbot):

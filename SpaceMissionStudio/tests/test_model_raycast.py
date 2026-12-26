@@ -171,6 +171,29 @@ def test_a_panel_shades_a_box_face_as_a_hand_calculation_gives():
     assert away.facing_fraction == 0.0 and away.shaded_fraction == 0.0
 
 
+def test_many_lights_on_a_part_are_cast_at_once_with_the_same_result(monkeypatch):
+    """face_shadings (RESP-4) gives what face_shading gives for each light
+    alone, the lights a face is turned away from included, and casts its
+    rays once. The thermal page's shading check asks for hundreds of lights
+    for each part when a scenario is opened."""
+    from spacemissionstudio.model3d.shapes import _fibonacci_directions
+
+    scene = _scene(("bus", "box", {"x": 1.0, "y": 1.0, "z": 1.0}, (0, 0, 0), (0, 0, 0), {}),
+                   ("shade", "panel", {"width": 0.5, "length": 1.0, "thickness": 0.01}, (0.25, 0, 1.5),
+                    (0, 0, 0), {}),
+                   ("mast", "cylinder", {"diameter": 0.2, "height": 2.0}, (0.8, 0, 0), (0, 0, 0), {}))
+    lights = [(face, direction) for face in ("+x", "+z", "-y") for direction in _fibonacci_directions(24)]
+    alone = [scene.face_shading("bus", face, direction, samples=64) for face, direction in lights]
+    assert any(0.0 < shading.shaded_fraction < 1.0 for shading in alone)
+    assert any(shading.facing_fraction == 0.0 for shading in alone)
+    casts = []
+    nearest = Scene.nearest
+    monkeypatch.setattr(Scene, "nearest", lambda self, *args: casts.append(1) or nearest(self, *args))
+    assert scene.face_shadings("bus", lights, samples=64) == alone
+    assert len(casts) == 1
+    assert scene.face_shadings("bus", []) == []
+
+
 def test_a_shaded_fraction_converges_with_sampling():
     """A panel covering a known 0.3 of a face: the error falls as the
     samples grow, and the reported standard error bounds it."""
