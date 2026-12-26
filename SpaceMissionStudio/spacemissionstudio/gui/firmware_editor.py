@@ -48,7 +48,7 @@ from ..schema import firmware as fw
 from .firmware_wizard import parse_defines
 from .record_table import RecordTable
 from .theme import SPACE, set_role
-from .widgets import ComboBox, SpinBox, connect_while_alive
+from .widgets import ComboBox, SpinBox, connect_while_alive, finish_form
 
 SECTION = "firmware"  # a refused cell's place starts with it
 
@@ -219,6 +219,7 @@ class ProjectEditor(QWidget):
         column.addWidget(self.plant)
         column.addWidget(self._cases_part())
         column.addStretch(1)
+        finish_form(body)  # the app's field widths and one label column (UI audit UI-26)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(_scrolled(body), 1)
@@ -600,6 +601,7 @@ class SilEditor(QWidget):
         column.addWidget(self.criteria)
         column.addWidget(self.faults)
         column.addStretch(1)
+        finish_form(body)
         layout = QVBoxLayout(self)
         layout.addWidget(_scrolled(body), 1)
         self.bar = _ApplyBar("Check the criteria and faults and put them into the scenario (Undo takes them back).")
