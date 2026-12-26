@@ -465,6 +465,9 @@ of its emission that reaches space.
   material's emissivity, else the wall's, and a case note says so.
 - Without **Arrays**, flexible solar arrays are not traced. They do not
   shade, are not shaded and radiate to space as before.
+- A traced array's panel takes the place of the 3D parts drawn for it.
+  These are the parts that a joint naming the array carries, and the
+  parts that count toward no mass and overlap the panel.
 - A driven array's own faces always follow the drive for their sunlight
   and infrared, with or without **Driven arrays**. The option adds what
   the turning array does to the other parts and what they do to it.

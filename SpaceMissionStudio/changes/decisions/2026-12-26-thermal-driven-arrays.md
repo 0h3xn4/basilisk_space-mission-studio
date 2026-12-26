@@ -28,3 +28,10 @@ and saw nothing.
   the panel inside them and shade the bus where the array no longer is.
   A fixed array with `arrays` keeps the RT-02 scene. Its drawn parts are
   still traced, so that its results do not change.
+- **MA-05 Drawn parts give way to every traced array.** With `arrays`,
+  the parts drawn for a fixed array leave the scene too. A joint naming
+  the array carries them, or they count toward no mass and overlap its
+  panel, like template 27's wings. The coordinator chose this under
+  Burki's standing permission. **Why:** the panels sat inside the drawn
+  wings, at -256 deg C in template 27 with all ray tracing on. They now
+  reach -72 to +90 deg C, and no shipped scenario traces arrays.
