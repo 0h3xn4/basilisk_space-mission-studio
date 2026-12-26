@@ -38,7 +38,7 @@ The entry point names a function ``register(api)``. Through
   inputs, outputs, assumptions, references, evidence);
 * **module overrides** (:meth:`PluginAPI.add_module_override`): a Python
   function that takes the place of a module of the built simulation for
-  a scenario whose ``overrides`` name it (``"acme:guidance"``; schema 19,
+  a scenario whose ``overrides`` name it (``"acme:guidance"``; schema 29,
   transparency R6-08, decisions OV-10 to OV-15). It reads the module's
   input messages and writes its output messages (``engine.overrides``).
 

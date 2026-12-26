@@ -315,7 +315,7 @@ _QUANTITY_PATHS = {
 _EFFECTOR_ACCESSORS = {"drag_coeff": "get_drag_", "srp_coeff": "get_srp_"}
 # The atmosphere's density scale (decision MC-37): one per run, not a spacecraft's (see _create_sim).
 DENSITY_SCALE_ACCESSOR = "get_density_scale"
-# A module whose attribute a dispersion draws (schema 20, decision MCA-3): "get_module_<tag>()".
+# A module whose attribute a dispersion draws (schema 30, decision MCA-3): "get_module_<tag>()".
 MODULE_ACCESSOR_PREFIX = "get_module_"
 DENSITY_SCALE_PATH = f"{DENSITY_SCALE_ACCESSOR}().scale"
 # Its drawn value's label in the summary, the Runs table and the report.

@@ -16,7 +16,7 @@
 #
 #
 
-"""Overrides in the scenario file (schema 19, transparency R6-01,
+"""Overrides in the scenario file (schema 29, transparency R6-01,
 decisions OV-1 to OV-4): a value, a message or a module of the built
 simulation replaced on purpose, each with its reason.
 ``schema.scenario`` re-exports every name (audit CQ-08).
@@ -61,7 +61,7 @@ _PLUGIN = re.compile(r"^[a-z][a-z0-9_]*:[a-z][a-z0-9_]*$")
 
 def is_attribute_path(target: str) -> bool:
     """True for ``<module tag>.<attribute>`` as Run › Pipeline names it
-    (a value override's target, an attribute dispersion's, schema 20)."""
+    (a value override's target, an attribute dispersion's, schema 30)."""
     return isinstance(target, str) and bool(_PATH.match(target))
 
 
@@ -190,7 +190,7 @@ def rename(overrides, kind: str, old_name: str, new_name: str, names=()) -> int:
 
 def dispersion_references(dispersions, kind: str, name: str, names=()) -> list[str]:
     """The paths of the Monte Carlo dispersions of a module attribute
-    whose module is the ``kind`` ``name``'s (schema 20, decision MCA-1)."""
+    whose module is the ``kind`` ``name``'s (schema 30, decision MCA-1)."""
     return [f"monte_carlo.dispersions[{index}].target" for index, dispersion in enumerate(dispersions or ())
             if dispersion.target and _renamed_tag(dispersion.target.split(".", 1)[0], kind, name, name, names)
             is not None]

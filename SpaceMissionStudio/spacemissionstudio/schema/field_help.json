@@ -173,7 +173,7 @@
   "quantity": "one of DISPERSION_QUANTITIES",
   "spacecraft": "must match a SpacecraftConfig.name in this scenario; empty for density_scale (the atmosphere's)",
   "std_deviation": "1-sigma in the quantity's unit (User Manual chapter 11)",
-  "target": "\"attribute\": the module attribute, \"<module tag>.<attribute>\" as Run › Pipeline names it (schema 20, decision MCA-1); its bounds, mean and std_deviation are in Basilisk's unit of it. Written only when set."
+  "target": "\"attribute\": the module attribute, \"<module tag>.<attribute>\" as Run › Pipeline names it (schema 30, decision MCA-1); its bounds, mean and std_deviation are in Basilisk's unit of it. Written only when set."
  },
  "DispersionSpec": {
   "bounds": "\"uniform\": [lo, hi] added to the value, in its unit",

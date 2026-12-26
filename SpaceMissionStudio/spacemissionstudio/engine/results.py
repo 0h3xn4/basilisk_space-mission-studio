@@ -169,7 +169,7 @@ class RunProvenance:
     models: dict[str, object] = field(default_factory=dict)
     plugins: list = field(default_factory=list)  # the plugins loaded (spacemissionstudio.plugins), when any
     # The scenario's overrides as the build applied them (engine.overrides,
-    # schema 19, decision OV-8): kind, target, reason and, by kind, the
+    # schema 29, decision OV-8): kind, target, reason and, by kind, the
     # value before and after, or the file with its SHA-256 and the readers
     # subscribed again. Empty without overrides, and in a record from before.
     overrides: list = field(default_factory=list)

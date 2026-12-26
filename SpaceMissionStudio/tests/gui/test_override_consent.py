@@ -16,7 +16,7 @@
 #
 #
 
-"""Overrides in the app (schema 19, decisions OV-13 and OV-16): the
+"""Overrides in the app (schema 29, decisions OV-13 and OV-16): the
 Scenario editor keeps a file's overrides, a rename follows them, and Run
 asks before a plugin's code takes a module's place."""
 

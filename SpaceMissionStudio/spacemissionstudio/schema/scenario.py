@@ -102,7 +102,7 @@ from .formations import (LandmarkNavigationConfig, OpticalNavigationConfig, PHAS
 from .references import rename_in_value_marks  # noqa: F401 -- re-exported
 from .links import LINK_KINDS, LinkConfig, validate_links  # noqa: F401 -- re-exported (schema 12, decision XL-1)
 from .links import compact as compact_link
-from .overrides import OVERRIDE_KINDS, OverrideConfig, validate_overrides  # noqa: F401 -- re-exported (schema 19, OV-1)
+from .overrides import OVERRIDE_KINDS, OverrideConfig, validate_overrides  # noqa: F401 -- re-exported (schema 29, OV-1)
 from .overrides import is_attribute_path
 from .tle_format import TLEError, check_lines
 from .command import Command, command_dict, report_before_propagate_errors, runs_sequence
@@ -445,7 +445,7 @@ PERCENT_ERROR_QUANTITIES = ("burn_magnitude_error", "thruster_force_error")
 # DispersionConfig.spacecraft is empty, and one draw per run scales the density that every spacecraft
 # with drag reads (engine.density_scale).
 ATMOSPHERE_DISPERSION_QUANTITIES = ("density_scale",)
-# A module attribute as Run › Pipeline names it (``DispersionConfig.target``; schema 20, decision MCA-1):
+# A module attribute as Run › Pipeline names it (``DispersionConfig.target``; schema 30, decision MCA-1):
 # no spacecraft, the value written absolutely in Basilisk's unit.
 ATTRIBUTE_DISPERSION_QUANTITIES = ("attribute",)
 # The atmosphere models a density scale applies to (decision MC-37): it scales the density each model
@@ -2878,7 +2878,7 @@ class DispersionConfig:
     # [-] or deg; elements left out are not dispersed
     element_spread: dict | None = None  # "orbit_elements": {element key: spread}
     angle_std_deg: float | None = None  # [deg] "inertia_kg_m2": 1-sigma rotation that mixes in off-diagonal terms
-    # "attribute": the module attribute, "<module tag>.<attribute>" as Run › Pipeline names it (schema 20,
+    # "attribute": the module attribute, "<module tag>.<attribute>" as Run › Pipeline names it (schema 30,
     # decision MCA-1); its bounds, mean and std_deviation are in Basilisk's unit of it. Written only when set.
     target: str = ""
 
@@ -3526,7 +3526,7 @@ class Scenario:
 
     # Values, messages and modules of the built simulation replaced on
     # purpose, each with its reason (schema.overrides.OverrideConfig;
-    # schema 19, transparency R6-01, decision OV-1). The build applies them
+    # schema 29, transparency R6-01, decision OV-1). The build applies them
     # (engine.overrides). Written only when there is one.
     overrides: list = field(default_factory=list)  # list[OverrideConfig]
 
@@ -3973,7 +3973,7 @@ class Scenario:
         return True
 
     def _validate_attribute_dispersion(self, dispersion) -> None:
-        """A dispersion of a module attribute (schema 20, decision MCA-2):
+        """A dispersion of a module attribute (schema 30, decision MCA-2):
         at most one per target, and none of a target that an override sets
         or of a module that a module override replaces, since the draw
         would write over the override."""
@@ -4086,7 +4086,7 @@ class Scenario:
             del data["monte_carlo"]["outcomes"]
         if data["monte_carlo"]["sampling"] == "random":  # the same (schema 9, decision MC-52)
             del data["monte_carlo"]["sampling"]
-        for key in ("value_marks", "presets", "imports", "links", "overrides"):  # the same (overrides: schema 19)
+        for key in ("value_marks", "presets", "imports", "links", "overrides"):  # the same (overrides: schema 29)
             if not data[key]:
                 del data[key]
         for record in data.get("links", []):  # a link's schema 25 fields: written only when set (XL-7, XL-8)
@@ -4297,7 +4297,7 @@ def _drop_unset_libration_fields(orbit: dict) -> None:
 
 
 def _compact_overrides(records: list) -> None:
-    """Each override written with its own source only (schema 19,
+    """Each override written with its own source only (schema 29,
     decision OV-1): the empty ``value``, ``file`` and ``plugin`` left out."""
     for record in records:
         for key, empty in (("value", None), ("file", ""), ("plugin", "")):
@@ -4319,7 +4319,7 @@ def _drop_unset_models(data: dict) -> None:
         del data["sim_settings"]["ephemeris"]
     if data["gravity"]["central_body_order"] is None:
         del data["gravity"]["central_body_order"]
-    for dispersion in data["monte_carlo"]["dispersions"]:  # an attribute dispersion's target only (schema 20)
+    for dispersion in data["monte_carlo"]["dispersions"]:  # an attribute dispersion's target only (schema 30)
         if not dispersion["target"]:
             del dispersion["target"]
     weather = data["space_weather"]

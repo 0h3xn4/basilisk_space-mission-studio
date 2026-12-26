@@ -411,7 +411,7 @@ class ScenarioEditorWidget(QWidget):
         self._value_marks: list = []
         self._presets: list = []  # PresetRecord list: spacecraft made from a preset (Phase 5b)
         self._imports: list = []  # ImportRecord list: values read from a file (Phase 8c)
-        self._overrides: list = []  # OverrideConfig list, kept as loaded (schema 19, decision OV-16)
+        self._overrides: list = []  # OverrideConfig list, kept as loaded (schema 29, decision OV-16)
         # The project configuration file the scenario names: the Assumptions
         # page sets it (and the JSON view); read again at each to_scenario().
         self._config_file: str | None = None
@@ -929,7 +929,7 @@ class ScenarioEditorWidget(QWidget):
             renamed = copy.deepcopy(self.link_list.to_list())
             if links_schema.rename(renamed, node.config.name, config.name):
                 self.link_list.from_list(renamed)
-            from ..schema import overrides as overrides_schema  # an override's module follows (schema 19)
+            from ..schema import overrides as overrides_schema  # an override's module follows (schema 29)
 
             overrides_schema.rename(self._overrides, "spacecraft" if kind == "spacecraft" else "ground_station",
                                     node.config.name, config.name, [sc.name for sc in self.spacecraft_list.to_list()])
@@ -1359,7 +1359,7 @@ class ScenarioEditorWidget(QWidget):
         return copy.deepcopy(self._operations)
 
     def overrides(self) -> list:
-        """The scenario's overrides as edited (copies; schema 19)."""
+        """The scenario's overrides as edited (copies; schema 29)."""
         return [copy.deepcopy(override) for override in self._overrides]
 
     def set_override(self, override) -> None:
