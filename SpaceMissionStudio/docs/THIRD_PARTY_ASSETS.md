@@ -21,6 +21,8 @@ recorded here and in `docs/DECISIONS.md`.
 | NASA Deep Star Maps 2020 (SVS 4851) | 2020 release | public domain (NASA SVS; credit in `NASA_IMAGES.txt`) | `gui/assets/mission_view/stars_4k.jpg`, `stars_2k.jpg`, `NASA_IMAGES.txt` | <https://svs.gsfc.nasa.gov/4851>: `starmap_2020_4k.exr` (same script) |
 | NASA trapped proton maps AP8 MIN and MAX | 1976 | public domain, CC0-1.0 (`CC0-1.0.txt`) | `data/radiation/ap8min.txt`, `ap8max.txt` | NASA SPDF, tape DC019260 (`scripts/build_radiation_data.py`; `docs/legal/DATA_TERMS.md` item 11) |
 | IGRF-14 coefficients (IAGA V-MOD) | 14, 2024 | CC-BY-4.0 (`CC-BY-4.0.txt`) | `data/radiation/igrf14coeffs.txt` | <https://www.ngdc.noaa.gov/IAGA/vmod/coeffs/igrf14coeffs.txt>, doi:10.5281/zenodo.14012303 (item 12) |
+| Gravity fields GRGM900C (Moon) and MGNP180U (Venus) from GMAT | GMAT R2026a | Apache-2.0 (`engine/GMAT_LICENSE.txt`) | `data/gravity/grgm900c.txt`, `mgnp180u.txt` | GMAT, `application/data/gravity` (`scripts/build_gravity_data.py`; item 14) |
+| Gravity terms of Mercury (HgMUCLA40x40) and Jupiter (JUP365) | 2016; 2021 | published values; NAIF's rules | `data/gravity/hgmucla40x40.txt`, `jup365.txt` | doi:10.1002/2016JE005037, Table 3; NAIF `jup365.cmt` (same script; item 14) |
 
 - **Unmodified.** The font files are the release's own TTFs (the one
   change to a licence text: a trailing space on line 21 of JetBrains Mono's

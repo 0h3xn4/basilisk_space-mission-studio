@@ -590,7 +590,10 @@ class _Writer:
             if degree is not None:
                 self.imports.add("from spacemissionstudio.engine import gravity_field")
                 value = self.value(degree)
-                self.emit(f"gravity_field.attach({variable}, {_text(name)}, {value.code})",
+                order = ""
+                if self.data["gravity"].get("central_body_order") is not None:  # decision GO-1
+                    order = ', SCENARIO["gravity"]["central_body_order"]'
+                self.emit(f"gravity_field.attach({variable}, {_text(name)}, {value.code}{order})",
                           "engine.gravity_field: the spherical-harmonics model and its coefficients")
 
     def _head(self) -> list[str]:
@@ -1016,7 +1019,14 @@ def _sms_helper(writer: _Writer, model: Model, task: Task) -> None:
                                   "(engine.planet_rotation).")]
         writer.emit(f"orientations = planet_rotation.attach(sim, {_text(task.name)}, spice, grav_bodies, "
                     f"{_list(bodies)}, {rate},")
-        writer.emit('                                     exact=SCENARIO["sim_settings"]["integrator"] == "dp87")')
+        turned = any(writer.by_module.get(m.tag, {}).get("frame_turn") for m in orientations)
+        writer.emit('                                     exact=SCENARIO["sim_settings"]["integrator"] == "dp87"'
+                    + ("," if turned else ")"))
+        if turned:  # the Moon's gravity field in its principal axes (decision GF-2)
+            writer.imports.add("from spacemissionstudio.engine import gravity_field")
+            writer.emit('                                     turns=gravity_field.frame_turns('
+                        'SCENARIO["gravity"]["central_body"],')
+            writer.emit('                                     SCENARIO["gravity"]["central_body_degree"]))')
         for position, other in enumerate(orientations):
             variable = identifier(other.tag, writer.taken)
             writer.modules[other.tag] = variable

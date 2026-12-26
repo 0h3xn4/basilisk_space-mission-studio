@@ -33,7 +33,9 @@ step and records, about the centre of mass and in the body frame:
   inertia about its centre of mass (NASA SP-8024's vector form), whether
   or not the run applies Basilisk's gravity-gradient effector;
 - **residual dipole**: ``T = m x B_B``, with ``m`` the user's dipole and
-  ``B`` the WMM field (Basilisk's ``magneticFieldWMM``) at the spacecraft.
+  ``B`` the central body's field at the spacecraft: the Earth's WMM
+  (Basilisk's ``magneticFieldWMM``), or the dipole of Mercury or Jupiter
+  (``engine.magnetic_dipole``).
 
 Nothing it records is fed back to the dynamics. The centre of mass and
 inertia are the hub's (the scenario's): moving propellant and flexible

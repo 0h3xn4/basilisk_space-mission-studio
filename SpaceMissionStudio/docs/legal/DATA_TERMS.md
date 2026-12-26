@@ -148,3 +148,14 @@ repository, the wheel and the installers. The file is not changed.
 * SPDF's public catalogue does not have them (its whole file list was searched on 2026-12-25). The folders beside AP8 have older maps only.
 * NASA's package `radbelt` 0.1.8 (<https://pypi.org/project/radbelt/>) contains them, under the NASA Open Source Agreement 1.3. That agreement keeps its own terms on each copy, which do not agree with the EUPL. So the files are in no package and not in the repository, tests included.
 * **What the project does:** the app downloads the two files, and none of the package's code, when the user asks. It shows the source and the licence first, and accepts only files with the pinned SHA-256. Without them the analysis works for protons and says that the electrons are missing. `ELECTRON_SOURCE` in `engine/radiation_belts.py` is the one place that names the source.
+
+## 14. Gravity fields of the Moon, Venus, Mercury and Jupiter: VERIFIED
+
+Used: the four files of `spacemissionstudio/data/gravity/`, in the
+repository, the wheel and the installers. The README beside them has the
+sources and the changes.
+
+* **Moon (GRGM900C, NASA GSFC) and Venus (MGNP180U, JPL).** Source: `application/data/gravity/luna/grgm900c.cof` and `venus/MGNP180U.cof` of NASA's General Mission Analysis Tool, <https://github.com/0h3xn4/GMAT_forked> at `cecc225`. Terms: GMAT's `License.txt`, the Apache License 2.0, read 2026-12-26. GMAT's repository states no other terms for its data folder, and the two files have no terms of their own. Apache-2.0 permits redistribution with the licence and a note of the changes: the text is `spacemissionstudio/engine/GMAT_LICENSE.txt`, and the changes are in the README.
+* **Mercury (HgMUCLA40x40).** Seven terms, the GM and the reference radius, typed from Table 3 and the text of Verma and Margot, 2016, J. Geophys. Res. Planets 121, doi:10.1002/2016JE005037 (arXiv:1608.01360). These are published measured values, not a copy of a data file. The authors put the full field on <https://escholarship.org/uc/item/74c8x8mj>. That page could not be read from the build environment, so its terms are not known and the full field is not in the app.
+* **Jupiter (JUP365, JPL).** Nine terms, the GM and the reference radius, from the comments of NAIF's kernel `jup365.bsp` (`jup365.cmt`, item 1). They are normalised, and the README names the change.
+* **What the project does:** `scripts/build_gravity_data.py` checks the source files by SHA-256 and writes the four files. The **Reference data** window checks them against their SHA-256.

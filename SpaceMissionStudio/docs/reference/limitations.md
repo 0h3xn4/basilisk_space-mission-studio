@@ -10,13 +10,28 @@ item was checked against Basilisk's own source.
   (`schema.scenario.SimSettings`, `engine.service._INTEGRATORS`).
   `"rkf78"` is the default. Basilisk 2.12.0 has more (RK4 and other
   Runge-Kutta variants). The app does not offer them.
-* **Spherical-harmonics gravity for Earth and Mars only**
-  (`engine.gravity_field`: GGM03S, GGM2B). The other central bodies are
-  point masses (`central_body_degree=0`). Eros can use its shape model
-  instead. The GM of the field is Basilisk's GM for the body, not the
-  file's (1.4e-8 apart for Earth, 1.4e-6 for Mars; deviation D-07). Mean
-  elements are for Earth only: they need the elements on the equator of
-  the body, and the frame of the run is Earth's.
+* **Spherical-harmonics gravity has a field for each central body but
+  the Sun and Eros** (`engine.gravity_field`). Eros can use its shape
+  model instead. The GM of the field is Basilisk's GM for the body, not
+  the file's (1.4e-8 apart for Earth, 1.4e-6 for Mars; deviation D-07).
+  Mean elements are for Earth only: they need the elements on the equator
+  of the body, and the frame of the run is Earth's. What each field
+  leaves out:
+  * **Moon** (GRGM900C): degree 180 of 900, which is about 30 km on the
+    surface. Very low orbits feel finer terms. The app turns the field
+    to the principal axes of the Moon. But SPICE's `IAU_MOON` leaves out
+    a part of the Moon's librations, up to 137 m on the surface between
+    2000 and 2050. For this reason, a polar orbit at 100 km is 4 m off
+    after one day. That is with degree 60, against the lunar orientation
+    of DE421.
+  * **Venus** (MGNP180U): degree 70 of 180.
+  * **Mercury** (HgMUCLA40x40): only the terms that the paper prints, to
+    degree 6. These are degree 2, and the zonal terms of degrees 3 to 6.
+    The full field of 40 degrees is not in the app. The paper puts the
+    longitude of its field about 0.2 deg from that of SPICE's
+    `IAU_MERCURY`; the app does not correct this.
+  * **Jupiter** (JUP365): the zonal terms J2 to J10. The planet's field
+    is centred on the Jupiter barycentre (see below).
 * **Small bodies and landmark navigation (`engine.small_bodies`,
   `engine.polyhedron`, `engine.landmarks`, `engine.landmark_navigation`).**
   * 433 Eros only, and only as the central body. One run of at most 100
@@ -57,10 +72,20 @@ item was checked against Basilisk's own source.
 
 ## Sensors, actuators and attitude control
 
-* **Magnetometer sensors are for Earth only** (`magneticFieldWMM`, for
-  the same reason as spherical-harmonics gravity). For a magnetometer on
-  a different central body, `engine.fsw` gives a clear error. It does not
-  make a sensor that has no field to read.
+* **A magnetic field for the Earth, Mercury and Jupiter only.** The
+  Earth's is the World Magnetic Model. Mercury's and Jupiter's are a
+  dipole at the centre of the planet (`engine.magnetic_dipole`). Basilisk
+  has no field for the Moon, Venus, Mars or the Sun. There, the app
+  refuses a magnetometer, magnetic momentum management, a residual dipole
+  and momentum-bias torque rods. What a dipole leaves out:
+  * Mercury's dipole is in truth 479 km north of the planet's centre.
+    400 km above the north pole the real field is about 1.7 times the
+    app's.
+  * The field at Jupiter's surface goes from about 2 to 22 gauss, the
+    dipole's from 4.2 to 8.4. The higher terms fall off faster than the
+    dipole, so the difference shrinks with the distance.
+  * The currents of the magnetosphere. At Jupiter they add about 100 nT,
+    as much as the dipole gives at the equator 16 radii out.
 * **Each actuator kind other than `"reaction_wheel"` has a specific
   role.**
   * `"thruster"` is either the primary attitude control (real
@@ -511,9 +536,8 @@ item was checked against Basilisk's own source.
 
 ## Planned, not yet built
 
-The lists above are the map. Examples: magnetometers away from Earth,
-spherical-harmonics gravity for bodies other than Earth and Mars, more
-integrators, and more Monte Carlo data for each run.
+The lists above are the map. Examples: the full gravity field of
+Mercury, more integrators, and more Monte Carlo data for each run.
 
 ## Known limits of this version
 

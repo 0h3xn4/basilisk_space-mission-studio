@@ -1020,7 +1020,7 @@ The quickest way to a mission of your own is a starter template (22 or
 4. If the mission needs attitude, sensors, actuators or power, change to
    *Full attitude*. Or press **Switch to Full attitude** in the guide.
 5. On **Environment**, for a satellite around Earth, tick **Enable
-   spherical-harmonics gravity (Earth, Mars)** with degree 10.
+   spherical-harmonics gravity** with degree 10.
 6. Tick **Sun** and **Moon** in **Third-body perturbers**.
 7. Start with a **Duration [days]** of 1. Keep the atmosphere on the
    bundled, real space-weather data.
@@ -2917,8 +2917,15 @@ The **Environment** page holds these settings:
 - the numerical integrator and the duration of the simulation;
 - the settings of the atmospheric drag and the space weather.
 
-**Gravity.** The gravity model of Earth uses spherical harmonics up to
-degree 180. That of Mars goes up to degree 80.
+**Gravity.** Each central body but the Sun and Eros has a field of
+spherical harmonics. The highest degree is 180 for Earth and the Moon, 80
+for Mars, 70 for Venus, 10 for Jupiter and 6 for Mercury. Jupiter's field
+has the zonal terms only, and so has Mercury's above degree 2.
+
+**Magnetic field.** Magnetometers and torque rods work around Earth (the
+World Magnetic Model), Mercury and Jupiter (a dipole at the centre of the
+planet). The app refuses them around the other bodies: they have no field
+model.
 
 **Ephemeris** sets where the run reads the Sun, the Moon and the
 planets. **DE430** comes with the app; **DE440** is JPL's newer fit

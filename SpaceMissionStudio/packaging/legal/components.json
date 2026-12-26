@@ -172,6 +172,42 @@
       ]
     },
     {
+      "name": "Gravity fields GRGM900C (Moon) and MGNP180U (Venus), from GMAT",
+      "version": "GMAT R2026a, 0h3xn4/GMAT_forked cecc225",
+      "licence": "Apache-2.0",
+      "copyright": "GMAT: 2002-2026 United States Government as represented by the Administrator of the National Aeronautics and Space Administration. GRGM900C: Lemoine et al. 2014, NASA GSFC, doi:10.1002/2014GL060027. MGNP180U: Konopliv, Banerdt and Sjogren 1999, JPL, doi:10.1006/icar.1999.6086. Changed: Basilisk's file format, cut to degree 180 and 70 (scripts/build_gravity_data.py); no number is changed.",
+      "holder": "NASA",
+      "url": "https://github.com/0h3xn4/GMAT_forked/tree/cecc225/application/data/gravity",
+      "type": "data",
+      "licence_basis": "GMAT's License.txt (Apache License 2.0), read 2026-12-26; docs/legal/DATA_TERMS.md item 14",
+      "redistribution": "Apache-2.0: permitted with the licence and a note of the changes",
+      "redistribution_status": "verified",
+      "text_source": "docs/legal/DATA_TERMS.md",
+      "match": [
+        "*spacemissionstudio/data/gravity/grgm900c.txt",
+        "*spacemissionstudio/data/gravity/mgnp180u.txt"
+      ],
+      "licence_match": [
+        "*spacemissionstudio/engine/GMAT_LICENSE.txt"
+      ]
+    },
+    {
+      "name": "Jupiter's zonal gravity terms, from the comments of NAIF's kernel jup365.bsp",
+      "version": "JUP365, 2021",
+      "licence": "LicenseRef-NAIF-terms",
+      "copyright": "NASA/JPL Solar System Dynamics, distributed by NAIF. Changed: normalised and written in Basilisk's file format (scripts/build_gravity_data.py).",
+      "holder": "NASA/JPL Navigation and Ancillary Information Facility",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/jup365.cmt",
+      "type": "data",
+      "licence_basis": "https://naif.jpl.nasa.gov/naif/rules.html, read 2026-11-09; docs/legal/DATA_TERMS.md items 1 and 14",
+      "redistribution": "NAIF rules: redistribution is permitted; a changed file names who changed it",
+      "redistribution_status": "verified",
+      "text_source": "docs/legal/DATA_TERMS.md",
+      "match": [
+        "*spacemissionstudio/data/gravity/jup365.txt"
+      ]
+    },
+    {
       "name": "CPython",
       "version": "3.14.8",
       "licence": "PSF-2.0 AND Python-2.0 AND CNRI-Python",

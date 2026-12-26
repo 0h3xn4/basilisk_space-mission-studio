@@ -535,6 +535,11 @@ size and source.
 
 ### Earlier items
 
+- **Mercury's full gravity field.** The app has the seven terms of
+  HgMUCLA40x40 that its paper prints (decision GF-1). The field of 40
+  degrees is on eScholarship (item 74c8x8mj), and HgM008 is in NASA's
+  Planetary Data System. Read their terms, then add one to
+  `scripts/build_gravity_data.py`.
 - **Monte Carlo: an envelope for an orbit batch.** MC-C4 (decision
   MC-50) gives the thermal and operations batches an envelope. The same
   for an orbit batch's altitude and offsets.

@@ -510,6 +510,34 @@ def test_a_gravity_field_and_a_small_body_have_their_calls(name, calls, eros_fil
     assert "cannot be read back" in report.summary
 
 
+@pytest.mark.parametrize("body, order, calls", [
+    ("moon", 3, ['gravity_field.attach(moon_body, "moon", SCENARIO["gravity"]["central_body_degree"], '
+                 'SCENARIO["gravity"]["central_body_order"])', "turns=gravity_field.frame_turns("]),
+    ("mercury", None, ["magneticFieldCenteredDipole.g10 = -2e-07",
+                       'gravity_field.attach(mercury_body, "mercury", SCENARIO["gravity"]["central_body_degree"])']),
+])
+def test_the_calls_of_a_field_beyond_the_earth_match_the_app_build(body, order, calls):
+    """Template 13 around the Moon (its gravity field in the principal axes,
+    with an order below the degree) and Mercury (the dipole field): the
+    calls name the order, the rotation and the dipole, and what they build
+    matches the app's build."""
+    path = api.template("13_magnetic_torque_rod_momentum_management")
+    scenario = load_scenario(path)
+    gravity, sc = scenario.gravity, scenario.spacecraft[0]
+    gravity.central_body, gravity.central_body_degree, gravity.central_body_order = body, 4, order
+    gravity.third_body_perturbers = ["sun"]
+    scenario.ground_stations, sc.enable_drag, sc.orbit.semi_major_axis_km = [], False, 2900.0
+    if body == "moon":
+        sc.magnetic_momentum_management = None
+        sc.actuators = [a for a in sc.actuators if a.kind != "magnetic_torque_rod"]
+    scenario.validate()
+    text = se.export(scenario, path.parent, path.name)
+    for call in calls:
+        assert call in text, call
+    report = _check(text, path.parent)
+    assert report.ok, report.differences
+
+
 def test_unit_conversions_and_columns_are_compared_as_the_app_sets_them():
     """A field in km set in m, in degrees set in radians, a 9-number
     inertia set as a matrix are live in the calls; a vector that Basilisk

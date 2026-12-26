@@ -137,6 +137,9 @@ SPACE_WEATHER_SOURCE_LABELS = {"bundled": "Bundled with the app", "local_file": 
 # while the degree spinner is still at 0, never enforced as a hard floor
 # (GravityConfig.validate() only requires >= 0).
 _DEFAULT_HARMONICS_DEGREE = 2
+#: The central bodies with a gravity field, and each one's field and highest degree, for the texts below.
+_FIELD_BODIES = ", ".join(body_label(body) for body in GRAVITY_FIELDS)
+_FIELD_DEGREES = ", ".join(f"{body_label(body)} {degree} ({name})" for body, (name, degree) in GRAVITY_FIELDS.items())
 
 # Wrap width for this dialog's explanatory labels -- keeps the dialog a
 # comfortable reading width instead of one label's single-line length.
@@ -278,7 +281,7 @@ class PropagationSetupDialog(QDialog):
         # bare spin box with no enable control meant unchecking it required
         # zeroing out (and losing) whatever degree/order the user had typed.
         # to_gravity() below folds this checkbox back into that one field.
-        self.enable_harmonics_check = QCheckBox("Enable spherical-harmonics gravity (Earth, Mars)")
+        self.enable_harmonics_check = QCheckBox("Enable spherical-harmonics gravity")
         self.enable_harmonics_check.setChecked(gravity.central_body_degree > 0)
         self.enable_harmonics_check.toggled.connect(self._on_harmonics_toggled)
         form.addRow(self.enable_harmonics_check)
@@ -293,8 +296,9 @@ class PropagationSetupDialog(QDialog):
             "mass-distribution detail at the cost of more compute per step. Degree 2 alone "
             "already captures J2 (by far the dominant term); low double digits (e.g. 8-10) is "
             "a common practical choice for most mission-design work.\n"
-            "ECSS-E-ST-10-04C 4.2.2a: Earth orbits need degree and order 70 or more (GGM03S goes to 180; "
-            "Mars's GGM2B to 80). "
+            "ECSS-E-ST-10-04C 4.2.2a: Earth orbits need degree and order 70 or more. The highest degree depends on "
+            f"the central body: {_FIELD_DEGREES}. Mercury's field has the zonal terms only above degree 2, "
+            "Jupiter's throughout. "
             "Explain (Scenario › Overview) notes when the degree leaves out more than the SRP acceleration (4.2.1b)."
         )
         form.addRow("Degree/order", self.central_body_degree_spin)
@@ -402,11 +406,11 @@ class PropagationSetupDialog(QDialog):
         self._refresh_third_body_choices()
         field = GRAVITY_FIELDS.get(text)
         # Spherical harmonics needs a gravity-field file for the central
-        # body (GRAVITY_FIELDS: Earth GGM03S, Mars GGM2B); the schema
+        # body (GRAVITY_FIELDS); the schema
         # refuses any other body with central_body_degree > 0. Disabling it
         # here means the GUI can never construct that invalid combination,
         # rather than letting the user discover it only when a run fails.
-        no_field = "Off: spherical-harmonics gravity needs a gravity field: Earth (GGM03S) or Mars (GGM2B). " \
+        no_field = f"Off: spherical-harmonics gravity needs a gravity field: {_FIELD_BODIES}. " \
                    "Choose one of them as the central body to turn it on."
         if field is None:
             self.enable_harmonics_check.setChecked(False)
@@ -438,7 +442,7 @@ class PropagationSetupDialog(QDialog):
     def _show_degree(self) -> None:
         """Degree/order: on with spherical-harmonics gravity, else off with the reason."""
         if not self.enable_harmonics_check.isEnabledTo(self):
-            reason = ("Off: spherical-harmonics gravity needs a gravity field: Earth (GGM03S) or Mars (GGM2B). "
+            reason = (f"Off: spherical-harmonics gravity needs a gravity field: {_FIELD_BODIES}. "
                       "Choose one of them as the central body, then tick Enable spherical-harmonics gravity.")
         else:
             reason = "Off: the central body is a point mass. Tick Enable spherical-harmonics gravity to set it."

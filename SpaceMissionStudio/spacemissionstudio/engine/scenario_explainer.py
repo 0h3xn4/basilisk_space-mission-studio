@@ -931,7 +931,7 @@ def _atmosphere_name(space_weather) -> str:
 
 def _gravity_model(gravity) -> str:
     """The central body's gravity model, as set."""
-    from ..schema.scenario import GRAVITY_FIELDS
+    from ..schema.scenario import GRAVITY_FIELDS, ZONAL_ABOVE_DEGREE
 
     if small_bodies.body(gravity.central_body) is not None:
         return "Polyhedron of the shape model" if gravity.polyhedral_gravity else "Point mass"
@@ -940,6 +940,10 @@ def _gravity_model(gravity) -> str:
         order = getattr(gravity, "central_body_order", None)
         if order is not None and order < gravity.central_body_degree:  # decision GO-1
             return f"{name}, degree {gravity.central_body_degree}, order {order}"
+        full = ZONAL_ABOVE_DEGREE.get(gravity.central_body, gravity.central_body_degree)
+        if full < gravity.central_body_degree:
+            return f"{name}, degree {gravity.central_body_degree}, zonal terms only" + (
+                f" above degree {full}" if full > 1 else "")
         return f"{name}, degree and order {gravity.central_body_degree}"
     return "Point mass"
 

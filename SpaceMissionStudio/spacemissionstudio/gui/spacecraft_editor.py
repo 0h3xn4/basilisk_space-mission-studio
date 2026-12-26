@@ -1162,11 +1162,11 @@ class SpacecraftEditorDialog(QDialog):
         self.magnetic_momentum_management_group.setToolTip(
             "Checking this ON continuously (not in discrete bursts, unlike 'Momentum dumping' "
             "above) biases the reaction wheels' commanded motor torque to drive each wheel's "
-            "speed toward a target bias, using whatever magnetic torque Earth's real geomagnetic "
-            "field (the WMM model) allows at the spacecraft's current position. The alternative "
+            "speed toward a target bias, using whatever magnetic torque the central body's magnetic "
+            "field allows at the spacecraft's current position. The alternative "
             "desaturation strategy to 'Momentum dumping' – use ONE or the other, never both. "
             "REQUIRES both 'reaction_wheel' and 'magnetic_torque_rod' actuators on this "
-            "spacecraft, and an Earth-centered scenario (the WMM field model is Earth-only)."
+            "spacecraft, and Earth, Mercury or Jupiter as the central body."
         )
         self.magnetic_momentum_management_group.setChecked(mmm0 is not None)
         mmm_form = QFormLayout(self.magnetic_momentum_management_group)

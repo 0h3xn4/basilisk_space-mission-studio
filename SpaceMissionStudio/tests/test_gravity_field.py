@@ -17,12 +17,13 @@
 #
 
 """engine.gravity_field: the central body's spherical-harmonics field
-(Earth GGM03S, Mars GGM2B) keeps the reference radius of its file (SRelD
+(Earth GGM03S, Mars GGM2B and the package's own files) keeps the reference radius of its file (SRelD
 K-04). The attached model matches an independent numpy evaluation of the
 file's field, Basilisk's own radius would differ from it by
 ``(R_body/R_file)^2 - 1`` on J2, and a Mars run turns the orbit's node
 about Mars's pole at the J2 rate of the file."""
 
+import importlib.util
 import math
 from pathlib import Path
 
@@ -37,14 +38,18 @@ _TEMPLATES = Path(__file__).resolve().parent.parent / "spacemissionstudio" / "sc
 _BODIES = {
     "earth": (6378136.6, 3.986004415e14),  # [m], [m^3/s^2]
     "mars barycenter": (3396190.0, 4.2828314e13),  # [m], [m^3/s^2]
+    "moon": (1737400.0, 4.902799e12),  # [m], [m^3/s^2]
+    "venus": (6051800.0, 3.24858599e14),  # [m], [m^3/s^2]
+    "mercury": (2439700.0, 2.203208e13),  # [m], [m^3/s^2]
+    "jupiter barycenter": (71492000.0, 1.26712767881e17),  # [m], [m^3/s^2]
 }
 _DEGREE = 4  # degree and order of the comparison: zonal, tesseral and sectorial terms
 
 
 def _field_path(body: str) -> Path:
-    from spacemissionstudio.engine import gravity_field, kernels
+    from spacemissionstudio.engine import gravity_field
 
-    return kernels.cached_path(gravity_field.FIELD_FILES[body])
+    return gravity_field.field_path(body)
 
 
 def _normalised_legendre(degree: int, sin_lat: float) -> np.ndarray:
@@ -125,7 +130,7 @@ def test_the_attached_model_is_the_field_of_the_file(body):
 
 
 @pytest.mark.requires_basilisk
-@pytest.mark.parametrize("body", sorted(_BODIES))
+@pytest.mark.parametrize("body", ["earth", "mars barycenter"])
 def test_the_body_radius_alone_would_rescale_the_field(body):
     """Basilisk's own setup puts the body's radius in place of the file's
     (initializeParameters(body), reproduced here by setting radEquator):
@@ -155,17 +160,16 @@ def test_the_body_radius_alone_would_rescale_the_field(body):
         assert relative == pytest.approx(scale, rel=0.1)
 
 
-def _mars_scenario(degree: int):
-    """Template 01 moved to a 500 km circular Mars orbit inclined about 45 deg
-    to Mars's equator (Mars's pole is at 37.1 deg inclination and 47.6 deg
-    node in N), for one day, recorded once a minute."""
+def _scenario(body: str, degree: int, semi_major_axis_km: float, inclination_deg: float, raan_deg: float):
+    """Template 01 moved to a circular orbit around ``body``, for one day,
+    recorded once a minute."""
     scenario = load_scenario(_TEMPLATES / "01_two_body_circular_orbit.json")
-    scenario.gravity.central_body = "mars barycenter"
+    scenario.gravity.central_body = body
     scenario.gravity.central_body_degree = degree
     orbit = scenario.spacecraft[0].orbit
-    orbit.semi_major_axis_km = 3900.0  # [km]
-    orbit.inclination_deg = 82.1  # [deg]
-    orbit.raan_deg = 47.6  # [deg]
+    orbit.semi_major_axis_km = semi_major_axis_km  # [km]
+    orbit.inclination_deg = inclination_deg  # [deg]
+    orbit.raan_deg = raan_deg  # [deg]
     scenario.sim_settings.duration_days = 1.0  # [day]
     scenario.sim_settings.record_interval_s = 60.0  # [s]
     scenario.validate()
@@ -173,27 +177,35 @@ def _mars_scenario(degree: int):
 
 
 @pytest.mark.requires_basilisk
-def test_a_mars_run_turns_the_node_about_mars_pole_at_the_ggm2b_j2_rate():
-    """A day around Mars with the GGM2B field to degree 2: the orbit's node
-    on Mars's equator (pole from the recorded planet orientation) turns at
-    -1.5 n J2 (R/a)^2 cos i, with GGM2B's J2 and reference radius and a the
-    mean of the osculating semi-major axis, within 1 % (first-order theory
-    fitted to osculating states; it agrees to 0.7 %). The run records the
-    field file as an input, and the field keeps its own radius."""
+@pytest.mark.parametrize("body, orbit, file_name, file_radius_m, tolerance", [
+    ("mars barycenter", (3900.0, 82.1, 47.6), "GGM2BData.txt", 3397e3, 0.01),
+    ("jupiter barycenter", (100000.0, 70.5, 358.1), "jup365.txt", 71492e3, 0.03),
+])
+def test_a_run_turns_the_node_about_the_bodys_pole_at_the_fields_j2_rate(body, orbit, file_name, file_radius_m,
+                                                                         tolerance):
+    """A day around Mars with GGM2B and around Jupiter with JUP365, to degree
+    2, in an orbit inclined about 45 deg to the body's equator (Mars's pole
+    is at 37.1 deg inclination and 47.6 deg node in N, Jupiter's at 25.5 and
+    358.1): the orbit's node on that equator (pole from the recorded planet
+    orientation) turns at -1.5 n J2 (R/a)^2 cos i, with the file's J2 and
+    reference radius and a the mean of the osculating semi-major axis,
+    within 1 % at Mars (first-order theory fitted to osculating states; it
+    agrees to 0.7 %) and 3 % at Jupiter, whose J2 is 7 times larger. The run
+    records the field file as an input, and the field keeps its own radius."""
     from Basilisk.simulation.gravityEffector import loadGravFromFileToList
 
     from spacemissionstudio.engine.service import SimulationService
 
-    service = SimulationService(_mars_scenario(degree=2))
+    service = SimulationService(_scenario(body, 2, *orbit))
     service.build(initialize=False)
-    recorder = service._planet_state_out_msgs["mars barycenter"].recorder()
+    recorder = service._planet_state_out_msgs[body].recorder()
     service.scSim.AddModelToTask(service.dyn_task_name, recorder)
     service.initialize()
     result = service.run()
 
-    assert service.gravity_field.path.name == "GGM2BData.txt"
-    assert service.gravity_field.reference_radius_m == 3397e3  # [m]
-    assert Path(service._data_files["gravity_field"]["path"]).name == "GGM2BData.txt"
+    assert service.gravity_field.path.name == file_name
+    assert service.gravity_field.reference_radius_m == file_radius_m  # [m]
+    assert Path(service._data_files["gravity_field"]["path"]).name == file_name
 
     t = result.series["sat-1.position_N"].time_s  # [s]
     r = result.series["sat-1.position_N"].data  # [m]
@@ -202,7 +214,7 @@ def test_a_mars_run_turns_the_node_about_mars_pole_at_the_ggm2b_j2_rate():
     h_hat = np.cross(r, v)
     h_hat /= np.linalg.norm(h_hat, axis=1)[:, None]
     cos_i = float(np.mean(h_hat @ pole))
-    assert 0.6 < cos_i < 0.8  # about 45 deg to Mars's equator
+    assert 0.6 < cos_i < 0.8  # about 45 deg to the body's equator
     x_axis = np.cross(pole, [1.0, 0.0, 0.0])
     x_axis /= np.linalg.norm(x_axis)
     y_axis = np.cross(pole, x_axis)
@@ -213,4 +225,93 @@ def test_a_mars_run_turns_the_node_about_mars_pole_at_the_ggm2b_j2_rate():
     j2 = -math.sqrt(5.0) * c_bar[2][0]  # [-]
     a = float(np.mean(result.series["sat-1.orbit_elements.semi_major_axis"].data))  # [m]
     expected = -1.5 * math.sqrt(service.mu / a ** 3) * j2 * (radius / a) ** 2 * cos_i  # [rad/s]
-    assert node_rate == pytest.approx(expected, rel=0.01)
+    assert node_rate == pytest.approx(expected, rel=tolerance)
+
+
+# -- the Moon's principal axes (decision GF-2) ----------------------------
+
+
+@pytest.mark.requires_basilisk
+def test_the_moons_turn_is_spices_rotation_to_the_principal_axes():
+    """The constant rotation equals SPICE's from MOON_ME_DE421 to
+    MOON_PA_DE421 with NAIF's kernel moon_080317.tf (pxform, 2026-12-26), to
+    1e-9."""
+    from spacemissionstudio.engine import gravity_field
+
+    np.testing.assert_allclose(gravity_field.moon_principal_axes(), [
+        [0.999999873255, 0.000329286000, -0.000380869119],
+        [-0.000329285422, 0.999999945784, 0.000001579856],
+        [0.000380869619, -0.000001454441, 0.999999927468]], rtol=0.0, atol=1e-9)
+    assert gravity_field.frame_turns("moon", 0) == gravity_field.frame_turns("earth", 20) == {}
+
+
+@pytest.mark.requires_basilisk
+def test_only_the_moons_gravity_reads_the_principal_axes():
+    """A lunar run with a gravity field: the orientation the gravity body
+    reads is SPICE's turned by the constant rotation, while SPICE's own
+    message, which the stations and the sensors read, keeps IAU_MOON. A
+    point-mass Moon and a field of Mars have no turn."""
+    from spacemissionstudio.engine import gravity_field
+    from spacemissionstudio.engine.service import SimulationService
+
+    scenario = _scenario("moon", 4, 1837.4, 90.0, 0.0)
+    scenario.sim_settings.dynamics_task_rate_s = 1.0  # [s]
+    service = SimulationService(scenario)
+    service.build()
+    turned, = [m for m in service._planet_orientation_modules if m.ModelTag == "midStepOrientation_moon"]
+    spice = np.array(service._planet_state_out_msgs["moon"].read().J20002Pfix)
+    gravity = np.array(turned.planetOutMsg.read().J20002Pfix)
+    # Half a 1 s step turns the Moon by 1.3e-6 rad; the constant rotation is 5e-4 rad.
+    np.testing.assert_allclose(gravity @ spice.T, gravity_field.moon_principal_axes(), rtol=0.0, atol=2e-6)
+    for body, degree in (("moon", 0), ("mars barycenter", 4)):
+        plain = SimulationService(_scenario(body, degree, 3900.0, 90.0, 0.0))
+        plain.build()
+        assert [m.frame_turn for m in plain._planet_orientation_modules if body in m.ModelTag] == [None]
+
+
+# -- the package's own files (decision GF-1) ------------------------------
+
+
+def test_the_field_files_are_the_ones_the_records_name():
+    """Each file of data/gravity has the SHA-256 that the Reference data
+    window checks, and there is no file it does not list."""
+    from spacemissionstudio.engine import reference_data
+
+    assert {file.status for file in reference_data.gravity_files()} == {"ok"}
+    assert {path.name for path in reference_data.GRAVITY_DIR.glob("*.txt")} == set(reference_data.GRAVITY_FILES)
+
+
+def test_a_cof_file_is_copied_without_changing_a_number():
+    """The build script reads GMAT's fixed columns, also where an S follows
+    its C without a space or a zonal term has no S, and stops at the degree
+    asked for."""
+    path = Path(__file__).resolve().parents[1] / "scripts" / "build_gravity_data.py"
+    spec = importlib.util.spec_from_file_location("build_gravity_data", path)
+    build_gravity_data = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(build_gravity_data)
+    text = ("C a comment\n"
+            "POTFIELD  3  3  0 3.24858592079000e+14 6.05100000000000e+06 1.00000000000000e+00\n"
+            "RECOEF    2  0   -1.96972335776000e-06\n"
+            "RECOEF    2  1    2.68026897805000e-08 1.32478025634000e-08\n"
+            "RECOEF    2  2    8.57779845809000e-07-9.55361638001000e-08\n"
+            "RECOEF    3  0    7.96824637191000e-07\n")
+    assert build_gravity_data.from_cof(text, 2) == (
+        "6.05100000000000e+06, 3.24858592079000e+14, 0.0, 2, 2, 1, 0.0, 0.0\n"
+        "2, 0, -1.96972335776000e-06, 0.0\n"
+        "2, 1, 2.68026897805000e-08, 1.32478025634000e-08\n"
+        "2, 2, 8.57779845809000e-07, -9.55361638001000e-08\n")
+    with pytest.raises(ValueError, match="a term is missing"):
+        build_gravity_data.from_cof(text, 3)
+
+
+@pytest.mark.requires_basilisk
+def test_jupiters_terms_are_the_kernels_normalised():
+    """J2 = 0.0146965063 of the kernel's comments becomes C20 =
+    -J2 / sqrt(5)."""
+    from Basilisk.simulation.gravityEffector import loadGravFromFileToList
+
+    c_bar, s_bar, gm, radius = loadGravFromFileToList(str(_field_path("jupiter barycenter")), 10)
+    assert -math.sqrt(5.0) * c_bar[2][0] == pytest.approx(1.469650630e-2, rel=1e-12)
+    assert -math.sqrt(9.0) * c_bar[4][0] == pytest.approx(-5.866085e-4, rel=1e-12)
+    assert (gm, radius) == (1.266865319003704e17, 71492e3)
+    assert not any(value for row in s_bar for value in row) and not any(row[m] for row in c_bar for m in range(1, len(row)))

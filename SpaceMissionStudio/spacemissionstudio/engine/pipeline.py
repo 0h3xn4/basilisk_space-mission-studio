@@ -168,7 +168,7 @@ def in_order(found: dict) -> list[dict]:
 #: The modules that belong to no spacecraft: the environment, the
 #: ephemerides and the ground stations. An exact tag, or a prefix that
 #: ends with ``_`` (slice TR-R2-02, decision TR-87).
-SHARED_TAGS = ("SpiceInterfaceData", "eclipse", "magneticFieldWMM", "msisAtmosphere", "spaceWeatherData",
+SHARED_TAGS = ("SpiceInterfaceData", "eclipse", "magneticFieldWMM", "magneticFieldCenteredDipole", "msisAtmosphere", "spaceWeatherData",
                "tabularAtmosphere", "jacchiaRobertsAtmosphere", "zeroWind", "midStepOrientation_", "groundStation_", "geodeticAccess_")
 
 #: Tag prefixes that come before the spacecraft's name, and the device

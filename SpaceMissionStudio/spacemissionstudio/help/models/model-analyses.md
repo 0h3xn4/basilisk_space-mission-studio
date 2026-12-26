@@ -144,7 +144,8 @@ torques at each step for the spacecraft (decisions D-07, D-19):
 - the aerodynamic and SRP torques that Basilisk's effectors computed,
   moved to the centre of mass;
 - the gravity gradient, `3 mu / R^5 r x (I r)`;
-- the residual dipole, `m x B`, with the World Magnetic Model (WMM).
+- the residual dipole, `m x B`, with the World Magnetic Model (WMM), or
+  around Mercury and Jupiter with the dipole field of the planet.
 
 The budget gives, for each source (`analyses/disturbances.py`):
 

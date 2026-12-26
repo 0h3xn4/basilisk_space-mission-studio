@@ -29,7 +29,7 @@ from an empty scenario.
 3. Keep **Simulation mode** at **Orbit only** for now.
 4. Click **Environment** in the scenario tree. For a satellite around the
    Earth:
-   - tick **Enable spherical-harmonics gravity (Earth, Mars)** and set
+   - tick **Enable spherical-harmonics gravity** and set
      **Degree/order** to 10;
    - tick **Sun** and **Moon** under **Third-body perturbers**;
    - set **Duration [days]** to 1.
