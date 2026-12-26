@@ -17,7 +17,7 @@
 #
 """**Override...** of a value the build gives (slice TR-R6-15, decisions
 OV-17 to OV-20): the dialog that asks for the new value and the reason,
-and makes the scenario's value override (``OverrideConfig``, schema 29).
+and makes the scenario's value override (``OverrideConfig``, schema 31).
 The dialogs of a message from a file and of a plugin's function in place
 of a module (slice TR-R6-17, decisions OV-22 to OV-24) make the other two
 kinds.

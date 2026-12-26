@@ -467,6 +467,15 @@ def _orbit_warnings(scenario) -> list[str]:
     return warnings
 
 
+def unflyable_orbits(scenario) -> list[Finding]:
+    """The initial orbits that cannot be flown (inside the body, below its
+    surface, escaping: ``NOT_FLYABLE_RULES``). A sweep point with one is
+    refused with its text (engine.sweep_values)."""
+    from .findings import not_flyable
+
+    return not_flyable(_orbit_warnings(scenario))
+
+
 def _inclination_warnings(scenario) -> list[str]:
     """An inclination outside 0 to 180 deg: the run flies the equivalent
     orbit, so its results show another inclination (audit SIM-11). Any
@@ -789,8 +798,8 @@ def _recording_warnings(scenario) -> list[str]:
 # as E3, 2026-12-12): rk2 was 130 km off at 10 s, 1.05 km at 1 s, 10 m at
 # 0.1 s and 0.9 m at 0.03 s (checks.long_step_rk2_s); euler was 16 000 km
 # off at 10 s and 8 900 km at 0.1 s, so no step this app allows makes it
-# accurate for an orbit. The run's energy check (dynamics.conservation_tolerance,
-# 1 %) catches euler but not rk2.
+# accurate for an orbit. The run's energy check for these two
+# (dynamics.conservation_tolerance_fixed_step, 1 %) catches euler but not rk2.
 
 
 def integrator_warnings(sim_settings, scenario=None) -> list[str]:

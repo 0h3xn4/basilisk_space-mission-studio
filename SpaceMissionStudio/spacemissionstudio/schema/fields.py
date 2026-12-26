@@ -57,6 +57,7 @@ from . import command as _command
 from . import firmware as _firmware
 from . import operations as _operations
 from . import scenario as _scenario
+from . import sweep as _sweep
 from . import thermal as _thermal
 
 HELP_FILE = Path(__file__).with_name("field_help.json")
@@ -119,6 +120,7 @@ LIST_ITEMS = {
     ("OperationsConfig", "spacecraft"): "SpacecraftPlanningConfig",
     ("OperationsConfig", "locked"): "LockedActivityConfig",
     ("OperationsConfig", "what_if"): "WhatIfConfig",
+    ("SweepConfig", "variables"): "SweepVariableConfig",
     ("FirmwareConfig", "projects"): "FirmwareProject",
     ("FirmwareConfig", "sil"): "SilSetup",
     ("SilSetup", "criteria"): "CriterionConfig",
@@ -164,6 +166,8 @@ CHOICES = {
     ("MonteCarloRequirementConfig", "outcome"): "MONTE_CARLO_OUTCOMES",
     ("MonteCarloOutcomeConfig", "reduction"): "MONTE_CARLO_REDUCTIONS",
     ("MonteCarloConfig", "sampling"): "MONTE_CARLO_SAMPLING",
+    ("SweepConfig", "design"): "SWEEP_DESIGNS",
+    ("SweepVariableConfig", "value"): "SWEEPABLE_VALUES",
     ("ValueMark", "state"): "VALUE_MARK_STATES",
     ("ImportRecord", "target"): "IMPORT_TARGETS",
     ("ImportRecord", "format"): "IMPORT_FORMATS",
@@ -239,14 +243,16 @@ def record(name: str) -> type | None:
     """The record class ``name`` of ``schema/scenario.py`` (or
     ``schema/command.py``'s ``Command``), or None."""
     cls = (getattr(_scenario, name, None) or getattr(_command, name, None) or getattr(_thermal, name, None)
-           or getattr(_budgets, name, None) or getattr(_operations, name, None) or getattr(_firmware, name, None))
+           or getattr(_budgets, name, None) or getattr(_operations, name, None) or getattr(_firmware, name, None)
+           or getattr(_sweep, name, None))
     return cls if isinstance(cls, type) and dataclasses.is_dataclass(cls) else None
 
 
 def constant(name: str):
     """The constant ``name`` of ``schema/scenario.py`` or ``schema/command.py``."""
     return (getattr(_scenario, name, None) or getattr(_command, name, None) or getattr(_thermal, name, None)
-            or getattr(_budgets, name, None) or getattr(_operations, name, None) or getattr(_firmware, name, ()))
+            or getattr(_budgets, name, None) or getattr(_operations, name, None) or getattr(_firmware, name, None)
+            or getattr(_sweep, name, ()))
 
 
 @cache

@@ -17,7 +17,7 @@
 #
 
 """Overrides (transparency R6-01 to R6-07, decisions OV-1 to OV-9): the
-``overrides`` section of the scenario (schema 29), the CSV reader, the
+``overrides`` section of the scenario (schema 31), the CSV reader, the
 message playback module, value overrides on the built modules and a
 template run with an attitude reference from a file."""
 
@@ -52,14 +52,14 @@ def _rule(error) -> str | None:
 # --- The section in the scenario (R6-01) -----------------------------------
 
 
-def test_a_scenario_without_overrides_writes_none_and_a_version_28_file_opens():
+def test_a_scenario_without_overrides_writes_none_and_a_version_30_file_opens():
     """No overrides, no key: the templates' files are as before but the
-    version. A version 28 file reads with an empty list."""
+    version. A version 30 file reads with an empty list."""
     scenario = _template("06_")
     assert scenario.overrides == []
     assert "overrides" not in json.loads(scenario_text(scenario))
     data = json.loads((_TEMPLATES / next(p.name for p in _TEMPLATES.glob("06_*.json"))).read_text(encoding="utf-8"))
-    data["schema_version"] = 28
+    data["schema_version"] = 30
     assert migrate(data)["schema_version"] == CURRENT_SCHEMA_VERSION
 
 
@@ -614,7 +614,7 @@ def test_the_pipeline_record_names_the_overrides_only_when_there_are_some():
     assert pipeline_export.overrides_of(record, "sat") == [] and pipeline_export.overrides_of(plain, "sat_hill") == []
 
 
-# --- A Monte Carlo draw of any module attribute (R6-19, schema 30) ----------
+# --- A Monte Carlo draw of any module attribute (R6-19, schema 32) ----------
 
 
 def _attribute(target="sat-1_mrpFeedback.K", **fields) -> DispersionConfig:
@@ -622,9 +622,9 @@ def _attribute(target="sat-1_mrpFeedback.K", **fields) -> DispersionConfig:
                             target=target, **fields)
 
 
-def test_an_attribute_dispersion_saves_its_target_and_a_version_29_file_opens():
-    """The target is saved for an attribute dispersion only; a version 29
-    file opens as version 30 with its dispersions as they were."""
+def test_an_attribute_dispersion_saves_its_target_and_a_version_31_file_opens():
+    """The target is saved for an attribute dispersion only; a version 31
+    file opens as version 32 with its dispersions as they were."""
     scenario = _template("07_")
     scenario.monte_carlo.dispersions = [_attribute()]
     scenario.validate()
@@ -633,8 +633,8 @@ def test_an_attribute_dispersion_saves_its_target_and_a_version_29_file_opens():
     assert Scenario.from_dict(saved).monte_carlo.dispersions == scenario.monte_carlo.dispersions
     plain = json.loads(scenario_text(_template("37_")))
     assert all("target" not in d for d in plain["monte_carlo"]["dispersions"])
-    plain["schema_version"] = 29
-    assert migrate(plain)["schema_version"] == 30
+    plain["schema_version"] = 31
+    assert migrate(plain)["schema_version"] == 32
 
 
 @pytest.mark.parametrize("dispersion, words", [

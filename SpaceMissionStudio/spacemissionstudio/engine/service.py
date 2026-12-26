@@ -299,6 +299,20 @@ def _unit_vector(values) -> list[float]:
     return list(vector / np.linalg.norm(vector))
 
 
+# The integrators that take one fixed step per dynamics step (schema.scenario.SUPPORTED_INTEGRATORS):
+# their two-body runs keep the 1 % blow-up check (decision DEC-11445).
+FIXED_STEP_INTEGRATORS = ("euler", "rk2")
+
+
+def conservation_tolerance(scenario: Scenario) -> float:
+    """The energy and momentum drift [-] at which a two-body run of
+    ``scenario`` warns: ``dynamics.conservation_tolerance`` (1e-6) for the
+    adaptive integrators, ``dynamics.conservation_tolerance_fixed_step``
+    (1 %) for euler and rk2 (decision DEC-11445)."""
+    fixed = scenario.sim_settings.integrator in FIXED_STEP_INTEGRATORS
+    return rule("conservation_tolerance_fixed_step" if fixed else "conservation_tolerance", scenario)
+
+
 def _is_two_body_only(scenario: Scenario, sc_config) -> bool:
     """``True`` only when NOTHING in this scenario/spacecraft can
     legitimately change this spacecraft's own orbital energy/angular
@@ -640,9 +654,16 @@ def _journal_srp(srp_effector, index: int, sc_config, sun_link: str, eclipse_lin
         record(srp_effector, "sunEphmInMsg", sun_link, build_journal.ENGINE_DEFAULT,
                "engine.service: the Sun's SPICE state")
         model = "radiationPressure"
-    # Not settable: Basilisk's constant at 1 AU, scaled by the square of the Sun's distance.
-    record(srp_effector, "SOLAR_FLUX_EARTH", float(astroConstants.SOLAR_FLUX_EARTH), build_journal.BASILISK_DEFAULT,
-           f"astroConstants, at 1 AU, times (1 AU / r_Sun)^2 ({model}, not settable)", unit="W/m^2")
+    # Not settable: the flux at 1 AU the module was compiled with, scaled by the square of the Sun's
+    # distance. The faceted model's is not astroConstants' (audit SIM-14: measured 1368 W/m^2).
+    if facets:
+        record(srp_effector, "SOLAR_FLUX_EARTH", environment_models.BASILISK_FACET_SRP_FLUX_W_M2,
+               build_journal.BASILISK_DEFAULT,
+               f"compiled into bsk 2.12.0's {model} (not astroConstants' {astroConstants.SOLAR_FLUX_EARTH:g}), "
+               "at 1 AU, times (1 AU / r_Sun)^2 (not settable)", unit="W/m^2")
+    else:
+        record(srp_effector, "SOLAR_FLUX_EARTH", float(astroConstants.SOLAR_FLUX_EARTH), build_journal.BASILISK_DEFAULT,
+               f"astroConstants, at 1 AU, times (1 AU / r_Sun)^2 ({model}, not settable)", unit="W/m^2")
     if eclipse_link is not None:
         record(srp_effector, "sunEclipseInMsg", eclipse_link, build_journal.ENGINE_DEFAULT,
                "engine.service: the spacecraft's shadow (dynamics.shadowing_bodies)")
@@ -2241,7 +2262,7 @@ class SimulationService:
         sc_object.hub.sigma_BNInit = [[v] for v in sc_config.sigma_bn_init]
         sc_object.hub.omega_BN_BInit = [[v] for v in sc_config.omega_bn_b_init_rad_s]
 
-        r_N, v_N = _orbit_ic_to_rv(mu, sc_config.orbit, scenario.epoch_utc)
+        r_N, v_N = _orbit_ic_to_rv(mu, sc_config.orbit, scenario.epoch_utc, scenario.gravity.central_body)
         if sc_config.orbit.type == "tle":
             age_days = tle.state_at(sc_config.orbit.tle_line1, sc_config.orbit.tle_line2,
                                     scenario.epoch_utc).age_days
@@ -4048,6 +4069,17 @@ class SimulationService:
         sc_config = next((sc for sc in self.scenario.spacecraft if sc.name == name), None)
         return sc_config is not None and sc_config.enable_drag
 
+    def _element_frame_dcm(self, name: str) -> np.ndarray | None:
+        """``dcm_NE`` when spacecraft ``name``'s elements are on the central
+        body's equator (``orbit.element_frame`` "body_equator", audit 2026-12
+        SIM-07), else None: its element series are then in E, as its inputs."""
+        sc_config = next((sc for sc in self.scenario.spacecraft if sc.name == name), None)
+        if sc_config is None:
+            return None
+        from . import body_frames
+
+        return body_frames.element_dcm(sc_config.orbit, self.scenario.gravity.central_body, self.scenario.epoch_utc)
+
     def _orbit_elements(self, name: str, r_bn_n: np.ndarray, v_bn_n: np.ndarray):
         """Osculating (and, when enabled, mean) elements for every recorded
         sample, computed only for samples not already computed by an
@@ -4059,6 +4091,9 @@ class SimulationService:
         the last progress steps took ~22 s each against ~3 s at the start.
         Both mappings are pointwise, so extending is exact.
         """
+        dcm = self._element_frame_dcm(name)
+        if dcm is not None:  # elements on the central body's equator (SIM-07): rows r_E = r_N dcm_NE
+            r_bn_n, v_bn_n = r_bn_n @ dcm, v_bn_n @ dcm
         count, oe, mean_oe = self._element_cache.get(name, (0, None, None))
         n = r_bn_n.shape[0]
         if n < count:  # fewer samples than before (a recorder was reset): start over
@@ -4209,7 +4244,8 @@ class SimulationService:
             run_analyses.add_to(result, self.scenario, self._model_base_dir())
         if result.provenance is not None:
             result.provenance = dataclasses.replace(result.provenance,
-                                                    series_frames=frames.series_frames(result.series))
+                                                    series_frames=frames.series_frames(
+                                                        result.series, frames.body_equator_spacecraft(self.scenario)))
         result.lineage = lineage.for_result(result, self.scenario, self.pipeline_snapshot(), self.journal)
         # The modules, tasks and connections of this run, for pipeline.json (slice TR-R2-12).
         result.pipeline = pipeline_export.build(self.pipeline_snapshot(), self.scenario, self.journal)
@@ -4260,7 +4296,7 @@ class SimulationService:
         # during build()'s gravity setup.
         sc_config = spacecraft_by_name.get(name)
         if sc_config is not None and self.mu is not None and _is_two_body_only(self.scenario, sc_config):
-            tolerance = rule("conservation_tolerance", self.scenario)  # [-]
+            tolerance = conservation_tolerance(self.scenario)  # [-]
             result.warnings.extend(conservation_drift_warnings(
                 name, self.mu, np.asarray(handle.recorder.r_BN_N), np.asarray(handle.recorder.v_BN_N),
                 tolerance, tolerance,

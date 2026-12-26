@@ -365,32 +365,52 @@ def _migrate_26_to_27(data: dict) -> dict:
 
 
 def _migrate_27_to_28(data: dict) -> dict:
-    """v27 -> v28: ``sim_settings`` can hold ``ephemeris``, the planetary
-    ephemeris the run reads: "DE430" (the default, as before) or "DE440"
-    (transparency R4-15, decisions EPH-1 to EPH-5). Written only when not
-    DE430, so a version 27 file has none and reads DE430, as it always
-    did. The step only sets the version, as the steps 6 to 27 did."""
+    """v27 -> v28: a classical_elements orbit can have ``element_frame``
+    "body_equator", elements referred to the central body's equator
+    (audit 2026-12 SIM-07, decision EF-1). A version 27 file never holds
+    it: without the key the elements are EME2000 elements, as before, and
+    nothing else changes. Version 28 marks the files that the versions
+    before it cannot read."""
     data["schema_version"] = 28
     return data
 
 
 def _migrate_28_to_29(data: dict) -> dict:
-    """v28 -> v29: a scenario can hold ``overrides``, values, messages and
-    modules of the built simulation replaced on purpose, each with its
-    reason (transparency R6-01, decision OV-1). The list is new and
-    optional, so a version 28 file has none and builds as before. The step
-    only sets the version, as the steps 6 to 28 did."""
+    """v28 -> v29: a scenario can have a ``sweep`` section, a grid of
+    chosen values each flown as a run (UXR-S4, decision PS-1). A version
+    28 file never holds it, and without it nothing changes. Version 29
+    marks the files that the versions before it cannot read."""
     data["schema_version"] = 29
     return data
 
 
 def _migrate_29_to_30(data: dict) -> dict:
-    """v29 -> v30: a Monte Carlo dispersion can draw a module attribute,
+    """v29 -> v30: ``sim_settings`` can hold ``ephemeris``, the planetary
+    ephemeris the run reads: "DE430" (the default, as before) or "DE440"
+    (transparency R4-15, decisions EPH-1 to EPH-5). Written only when not
+    DE430, so a version 29 file has none and reads DE430, as it always
+    did. The step only sets the version, as the steps 6 to 29 did."""
+    data["schema_version"] = 30
+    return data
+
+
+def _migrate_30_to_31(data: dict) -> dict:
+    """v30 -> v31: a scenario can hold ``overrides``, values, messages and
+    modules of the built simulation replaced on purpose, each with its
+    reason (transparency R6-01, decision OV-1). The list is new and
+    optional, so a version 30 file has none and builds as before. The step
+    only sets the version, as the steps 6 to 30 did."""
+    data["schema_version"] = 31
+    return data
+
+
+def _migrate_31_to_32(data: dict) -> dict:
+    """v31 -> v32: a Monte Carlo dispersion can draw a module attribute,
     quantity ``attribute`` with its ``target`` as Run › Pipeline names it
     (transparency R6-19, decision MCA-1). Both are new and optional, so a
-    version 29 file has none and runs as before. The step only sets the
-    version, as the steps 6 to 29 did."""
-    data["schema_version"] = 30
+    version 31 file has none and runs as before. The step only sets the
+    version, as the steps 6 to 31 did."""
+    data["schema_version"] = 32
     return data
 
 
@@ -458,6 +478,8 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {
     27: _migrate_27_to_28,
     28: _migrate_28_to_29,
     29: _migrate_29_to_30,
+    30: _migrate_30_to_31,
+    31: _migrate_31_to_32,
 }
 
 

@@ -604,7 +604,8 @@ def for_result(result, scenario=None, snapshot: dict | None = None, journal=None
     from the build ``journal`` when given."""
     from . import frames
 
-    series_frames = frames.series_frames(result.series)
+    series_frames = frames.series_frames(result.series,
+                                         frames.body_equator_spacecraft(scenario) if scenario is not None else ())
     modules = (snapshot or {}).get("modules", {})
     out = {}
     for name, series in result.series.items():

@@ -142,6 +142,7 @@ class EditorPage:
                 found.append({"general": editor.scenario_page, "environment": editor.environment_page,
                               "spacecraft": editor.spacecraft_page, "stations": editor.ground_station_page,
                               "sequence": editor.mission_sequence_page, "monte_carlo": editor.monte_carlo_page,
+                              "sweep": editor.sweep_page,
                               "assumptions": editor.assumptions_page, "links": editor.links_page}[kind])
         return found
 
@@ -403,6 +404,16 @@ def _third_spacecraft_and_a_second_target(scenario) -> None:
     roe.targets.append(later)
 
 
+def _a_sweep(scenario) -> None:
+    """A sweep of two variables, one a list and one evenly spaced."""
+    from spacemissionstudio.schema.sweep import SweepConfig, SweepVariableConfig
+
+    scenario.sweep = SweepConfig(variables=[
+        SweepVariableConfig(value="orbit.altitude_km", target=scenario.spacecraft[0].name, values=[400.0, 500.0]),
+        SweepVariableConfig(value="spacecraft.dry_mass_kg", target=scenario.spacecraft[0].name, start=50.0,
+                            stop=150.0, count=3)])
+
+
 def _own_atmosphere_table(scenario) -> None:
     """Template 23 with the tabular model on a table of your own, so the
     file field is on and the "user" table is the one chosen (decision
@@ -610,6 +621,8 @@ PAGES: dict[str, tuple] = {
          ("Scenario.links", "LinkConfig")),
     "sequence": ("editor", "46", ("sequence",), None,
          ("Scenario.mission_sequence", "Command")),
+    "sweep": ("editor", "01", ("sweep",), _a_sweep,
+         ("Scenario.sweep", "SweepConfig", "SweepVariableConfig")),
     "monte_carlo": ("editor", "37", ("monte_carlo",), _second_spacecraft,
          ("MonteCarloConfig", *(f"DispersionConfig.{f.name}" for f in dataclasses.fields(DispersionConfig)
                                 if f.name != "target"), "MonteCarloRequirementConfig", "MonteCarloOutcomeConfig")),
@@ -831,6 +844,10 @@ NOT_IN_A_FORM: dict[tuple, str] = {
                          "(tests/gui/test_mission_sequence_editor.py::test_kind_combo_disabled_when_editing_existing_command)",
     ("Command", "children"): "Add inside and Remove on the step picked (tests/gui/test_field_editability.py::"
                              "test_a_step_inside_another_is_added_and_removed)",
+    ("OrbitIC", "element_frame"): "Element plane converts the elements as it switches, so the orbit stays and the "
+                                  "other fields change with it; offered only around another body "
+                                  "(tests/gui/test_orbit_ic_widget.py::"
+                                  "test_switching_the_element_plane_converts_the_elements_and_keeps_the_orbit)",
     ("PartPoseConfig", "part"): "the part picked: a pose is given to the part selected in the list",
     ("ModelJointConfig", "groups"): "ticked in the joint's Groups menu (tests/gui/test_model_editor_joints.py::"
                                     "test_the_groups_menu_adds_and_takes_away_a_carried_group)",

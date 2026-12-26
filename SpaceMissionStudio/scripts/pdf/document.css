@@ -187,7 +187,10 @@ table.kv th {
   min-width: 6mm;
   margin: 0 1.5mm;
   border-bottom: 0.6pt dotted var(--border);
-  transform: translateY(-0.8mm);
+  /* Not "transform": Chromium then paints every leader on every page of the
+     PDF, out of sight, one square for each dot (decision PDF-31). */
+  position: relative;
+  top: -0.8mm;
 }
 
 .toc .p {

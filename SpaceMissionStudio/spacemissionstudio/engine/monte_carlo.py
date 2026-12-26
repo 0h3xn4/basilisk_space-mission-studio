@@ -268,6 +268,8 @@ import statistics
 from pathlib import Path
 
 import math
+import os
+import stat
 
 import numpy as np
 
@@ -315,7 +317,7 @@ _QUANTITY_PATHS = {
 _EFFECTOR_ACCESSORS = {"drag_coeff": "get_drag_", "srp_coeff": "get_srp_"}
 # The atmosphere's density scale (decision MC-37): one per run, not a spacecraft's (see _create_sim).
 DENSITY_SCALE_ACCESSOR = "get_density_scale"
-# A module whose attribute a dispersion draws (schema 30, decision MCA-3): "get_module_<tag>()".
+# A module whose attribute a dispersion draws (schema 32, decision MCA-3): "get_module_<tag>()".
 MODULE_ACCESSOR_PREFIX = "get_module_"
 DENSITY_SCALE_PATH = f"{DENSITY_SCALE_ACCESSOR}().scale"
 # Its drawn value's label in the summary, the Runs table and the report.
@@ -735,8 +737,39 @@ def nominal_elements(scenario: Scenario, sc_config):
     simulation frame, from the same position and velocity the service
     gives the run (so any orbit type, frame or anomaly works)."""
     mu = _central_body_mu(scenario)
-    r_n, v_n = _orbit_ic_to_rv(mu, sc_config.orbit, scenario.epoch_utc)
-    return orbitalMotion.rv2elem(mu, np.asarray(r_n, dtype=float), np.asarray(v_n, dtype=float))
+    r_n, v_n = _orbit_ic_to_rv(mu, sc_config.orbit, scenario.epoch_utc, scenario.gravity.central_body)
+    r_e, v_e = _to_element_frame(scenario, sc_config, np.asarray(r_n, dtype=float), np.asarray(v_n, dtype=float))
+    return orbitalMotion.rv2elem(mu, r_e, v_e)
+
+
+def _element_frame_dcm(scenario: Scenario, sc_config):
+    """``dcm_NE`` when the spacecraft's elements are on the central body's
+    equator (audit 2026-12 SIM-07, decision EF-1), else None."""
+    from . import body_frames
+
+    return body_frames.element_dcm(sc_config.orbit, scenario.gravity.central_body, scenario.epoch_utc)
+
+
+def _to_element_frame(scenario: Scenario, sc_config, r_n: np.ndarray, v_n: np.ndarray):
+    """``(r, v)`` in the frame of the spacecraft's elements: N as given, or E."""
+    dcm = _element_frame_dcm(scenario, sc_config)
+    return (r_n, v_n) if dcm is None else (dcm.T @ r_n, dcm.T @ v_n)
+
+
+class _ElementFrameOrbitDispersion(OrbitalElementDispersion):
+    """``OrbitalElementDispersion`` whose elements are in frame E (the central
+    body's equator, SIM-07): the same draws, the state turned into N before
+    the Controller writes it. ``dcm_ne`` is a nested list, so it pickles."""
+
+    def __init__(self, var_name_1: str, var_name_2: str, table: dict, dcm_ne) -> None:
+        super().__init__(var_name_1, var_name_2, table)
+        self.dcm_ne = [list(map(float, row)) for row in np.asarray(dcm_ne, dtype=float)]
+
+    def generate(self, sim=None):
+        super().generate(sim)
+        dcm = np.asarray(self.dcm_ne, dtype=float)
+        self.dispR = dcm @ np.asarray(self.dispR, dtype=float).reshape(3)
+        self.dispV = dcm @ np.asarray(self.dispV, dtype=float).reshape(3)
 
 
 def _orbit_dispersion(dispersion: DispersionConfig, scenario: Scenario, sc_config, accessor: str):
@@ -754,6 +787,10 @@ def _orbit_dispersion(dispersion: DispersionConfig, scenario: Scenario, sc_confi
             table[element] = ["normal", nominal, width]
         else:
             table[element] = ["uniform", nominal - width, nominal + width]
+    dcm = _element_frame_dcm(scenario, sc_config)
+    if dcm is not None:  # drawn around the elements the user gave, on the body's equator (SIM-07)
+        return _ElementFrameOrbitDispersion(f"{accessor}().hub.r_CN_NInit", f"{accessor}().hub.v_CN_NInit",
+                                            table, dcm)
     return OrbitalElementDispersion(f"{accessor}().hub.r_CN_NInit", f"{accessor}().hub.v_CN_NInit", table)
 
 
@@ -1818,8 +1855,8 @@ def _drawn_values(params: dict[str, str], scenario: Scenario, mu: float) -> dict
             velocity = params.get(key.replace("r_CN_NInit", "v_CN_NInit"))
             if velocity is None:
                 continue
-            elements = _elements_deg(orbitalMotion.rv2elem(
-                mu, value.ravel(), np.asarray(json.loads(velocity), dtype=float).ravel()))
+            elements = _elements_deg(orbitalMotion.rv2elem(mu, *_to_element_frame(
+                scenario, sc, value.ravel(), np.asarray(json.loads(velocity), dtype=float).ravel())))
             nominal = _elements_deg(nominal_elements(scenario, sc))
             for element in spread_keys.get(sc.name) or list(elements):
                 drawn_value = elements[element]
@@ -1860,6 +1897,25 @@ def _run_params(archive_dir: Path, run: int) -> dict:
     return params if isinstance(params, dict) else {}
 
 
+def unpickle_allowed(path: Path) -> bool:
+    """Whether :func:`collect_batch` may unpickle the run file ``path``
+    (audit 2026-12 BLD-01, decision AR-7): a regular file, not a link, owned
+    by this account and not writable by every account. Basilisk's data
+    writer, run by this account, writes exactly such files; a file another
+    account put or swapped into a shared batch folder while the batch ran is
+    owned by that account and is refused. Windows has no POSIX owner, so
+    there only the link check applies (security analysis S-04 residual)."""
+    try:
+        info = path.lstat()
+    except OSError:
+        return False
+    if not stat.S_ISREG(info.st_mode):
+        return False
+    if os.name != "posix":
+        return True
+    return info.st_uid == os.getuid() and not info.st_mode & stat.S_IWOTH
+
+
 def collect_batch(scenario: Scenario, archive_dir: str | Path, num_runs: int,
                   failures: list[int], seed: int | None = None, first_case: int = 0,
                   grid_s: np.ndarray | None = None,
@@ -1869,7 +1925,8 @@ def collect_batch(scenario: Scenario, archive_dir: str | Path, num_runs: int,
     -- read back from the files the calling :func:`run_monte_carlo` or
     :func:`add_cases` has just had the Controller write into ``archive_dir``.
     Only ever called on that call's own output: the run files are pickles
-    (security analysis S-04). Each such run also keeps its data files
+    (security analysis S-04), and one that :func:`unpickle_allowed` refuses
+    counts as not finished. Each such run also keeps its data files
     (:func:`data_file_hashes`, decision MC-19).
 
     It reads cases ``first_case`` to ``num_runs`` - 1. With ``grid_s`` (the
@@ -1889,6 +1946,10 @@ def collect_batch(scenario: Scenario, archive_dir: str | Path, num_runs: int,
     for run in range(first_case, num_runs):
         data_path = archive_dir / f"run{run}.data"
         if run in failures or not data_path.is_file():
+            continue
+        if not unpickle_allowed(data_path):
+            _logger.warning("Monte Carlo case %d: %s was not written by this account or others may change it, "
+                            "so it is not read and the case counts as not finished", run, data_path.name)
             continue
         try:
             with gzip.open(data_path) as handle:

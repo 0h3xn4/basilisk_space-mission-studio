@@ -40,12 +40,14 @@ reason.
 | `monte-carlo scenario.json --archive-dir mc --runs 200 --processes 8 --report mc.md --csv runs.csv` | Runs 200 cases on 8 processes for this batch only. The scenario file does not change; `archive.provenance.json` records both values (`monte_carlo_settings`). Then writes the batch report (Markdown for `.md`, JSON for `.json`) and the **Runs** table, with `runs.csv.provenance.json` beside it |
 | `monte-carlo scenario.json --archive-dir mc --add-cases 50` | Adds 50 cases to the batch in `mc`: cases N to N + 49, each with the draws that a batch of N + 50 cases gives it. The batch must be of the same scenario, unchanged, with a summary that holds its cases (status 1 if not). Then prints the bigger batch, with the convergence of each requirement. The added cases' message files go beside the batch's (`<name>.added-<first case>.data`). `archive.provenance.json` lists each addition (`added_cases`) with those files |
 | `monte-carlo --summarize mc --csv runs.csv --report mc.json` | Runs nothing. Prints the batch in `mc` (summary, requirements, outcome statistics, the strongest correlations). Writes its **Runs** table (default `monte_carlo_runs.csv`) and, with `--report`, its report |
+| `sweep scenario.json --out sweep1 --csv sweep1.csv` | Flies the scenario once for each point of its `sweep` section ([Sweep a value over a range](sweep.md)). Keeps the sweep in `sweep1/sweep.json` and writes the points table. `--processes N` changes the processes for this sweep only. Status 3 when a point is invalid or failed, 5 when a point does not meet a requirement |
+| `sweep --summarize sweep1 --point 4 --out-dir point4` | Flies point 4 of the kept sweep again as a plain run, and writes what `run --out-dir` writes. Without `--point`, prints the kept sweep |
 | `reproduce out --out-dir again` | Runs a reproduction bundle again and compares the results ([Reproduce a result](#reproduce-a-result)) |
 | `gui [scenario.json]` | Starts the app. With a file, opens it. A missing file stops with exit code 1 |
 
 ```console
 $ spacemissionstudio validate spacemissionstudio/scenarios/templates/22_starter_first_leo_satellite.json
-OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 26, epoch 2030-01-01T08:30:00
+OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 29, epoch 2030-01-01T08:30:00
 ```
 
 The options of `run`:
@@ -127,7 +129,7 @@ run records them (`scenario_file_migrations`):
 
 ```console
 $ spacemissionstudio validate old.json
-OK: 'old' -- 1 spacecraft, schema version 26, epoch 2030-01-01T00:00:00
+OK: 'old' -- 1 spacecraft, schema version 29, epoch 2030-01-01T00:00:00
 MIGRATED: schema 1 -> 2: space_weather.source 'celestrak' -> 'synthetic'
 MIGRATED: schema 2 -> 3: space_weather.source 'synthetic' -> 'bundled'
 ```

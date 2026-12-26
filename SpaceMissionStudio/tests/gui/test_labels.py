@@ -246,7 +246,7 @@ def test_area_rows_are_headings_not_a_selection_and_the_table_has_no_grid(assump
     assert not table.view.showGrid()
 
 
-def test_the_page_fits_1280_by_720_without_a_sideways_scroll(qtbot, tmp_path):
+def test_the_page_fits_1280_by_720_without_a_sideways_scroll(app_look, qtbot, tmp_path):
     """At 1280 x 720 the Assumptions page in the window shows every column
     without a horizontal scroll bar; a long name is whole on hover."""
     from spacemissionstudio.gui.main_window import MainWindow

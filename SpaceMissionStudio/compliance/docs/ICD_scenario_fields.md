@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `30` |  |
+| `schema_version` | int | `32` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -29,6 +29,7 @@ Top-level scenario object (the JSON file's root).
 | `imports` | list | `[]` | list[ImportRecord] |
 | `operations` | operations_schema.OperationsConfig / None | `None` |  |
 | `links` | list | `[]` | list[LinkConfig] |
+| `sweep` | sweep_schema.SweepConfig / None | `None` |  |
 | `firmware` | firmware_schema.FirmwareConfig / None | `None` |  |
 | `overrides` | list | `[]` | list[OverrideConfig] |
 
@@ -942,6 +943,7 @@ One spacecraft's orbit initial condition, in exactly one of four forms. Only the
 | `libration_phase_deg` | float | `0.0` | [deg] |
 | `libration_y_amplitude_km` | float / None | `None` | [km] Lissajous only |
 | `libration_z_phase_deg` | float | `0.0` | [deg] Lissajous only |
+| `element_frame` | str | `'eme2000'` | one of ELEMENT_FRAMES: "eme2000" or "body_equator" (schema 28) |
 
 ## PartPoseConfig
 
@@ -1414,6 +1416,30 @@ The Sun sensor cells' values of the sensor bench (slice FIL-32, ``fil.sensors.su
 |---|---|---|---|
 | `full_sun_current_A` | float | `0.001` |  |
 | `noise_scale` | float | `1.0` | [-] |
+
+## SweepConfig
+
+The sweep: its variables, how they combine and how it runs.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `variables` | list | `[]` | list[SweepVariableConfig], at least one |
+| `design` | str | `'grid'` | "grid": every combination; "paired": the n-th value of each variable together |
+| `thread_count` | int | `1` | processes the points fly in, at most one per CPU is used |
+| `point_limit` | int | `400` | the sweep is refused when it makes more points than this |
+
+## SweepVariableConfig
+
+One axis of the sweep: a value of :data:`SWEEPABLE_VALUES` and the values it takes, as a list or as ``count`` evenly spaced values from ``start`` to ``stop``.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `value` | str | `required` | one of SWEEPABLE_VALUES, e.g. "orbit.altitude_km" |
+| `target` | str / None | `None` | the spacecraft, ground station or command label it belongs to; none for run values |
+| `values` | list / None | `None` | the values, in the value's unit; or start, stop and count |
+| `start` | float / None | `None` | the first value of count evenly spaced ones, in the value's unit |
+| `stop` | float / None | `None` | the last value of count evenly spaced ones, in the value's unit |
+| `count` | int / None | `None` | how many evenly spaced values from start to stop, at least 2 |
 
 ## ThermalCaseConfig
 

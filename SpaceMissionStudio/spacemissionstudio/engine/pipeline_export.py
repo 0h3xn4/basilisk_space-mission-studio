@@ -42,7 +42,7 @@ One JSON object, format 1 (:func:`build`):
   is not a module (configuration messages that Python writes once);
 - ``journal``: the build journal's entries (``engine.build_journal``,
   decision TR-88), or null when the build kept none (a normal run, TR-4);
-- ``overrides``: only when the scenario has overrides (schema 29,
+- ``overrides``: only when the scenario has overrides (schema 31,
   decision OV-25): each one's ``kind``, ``target``, ``by`` (the value as
   text, the file or the plugin) and ``reason``, so that the views mark
   what they replace.

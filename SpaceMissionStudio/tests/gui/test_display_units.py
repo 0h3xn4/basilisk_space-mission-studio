@@ -59,6 +59,7 @@ _NO_UNIT = {
     "Initial attitude (MRP, body B relative to EME2000 N)": "an MRP [-]",
     "Number of runs": "a count",
     "Processes": "a count",
+    "Point limit": "a count of sweep points (decision PS-1)",
     "Batch seed": "a seed",
     "Degree/order": "a count",
     "Order": "the order of the gravity field, a count (decision GO-1)",

@@ -1,29 +1,29 @@
 {
  "date": "2026-12-26",
  "size": {
-  "sloc_total": 193243,
+  "sloc_total": 195656,
   "sloc_by_package": {
-   "(top level)": 7663,
+   "(top level)": 7665,
    "analyses": 4685,
-   "commands": 2541,
-   "config": 1725,
-   "engine": 47093,
+   "commands": 2737,
+   "config": 1733,
+   "engine": 47875,
    "fil": 10018,
    "fsw_export": 2088,
-   "gui": 85507,
+   "gui": 86621,
    "idm": 1477,
    "model3d": 4502,
    "operations": 3699,
    "scenarios": 168,
-   "schema": 11703,
+   "schema": 12014,
    "sil": 2803,
    "thermal": 7571
   },
-  "test_sloc": 125924
+  "test_sloc": 126776
  },
  "complexity": {
   "tool": "ruff C901 (mccabe)",
-  "functions": 11681,
+  "functions": 11843,
   "median": 2,
   "max": 50,
   "limit": 15,
@@ -33,11 +33,11 @@
     50
    ],
    [
-    "spacemissionstudio/schema/scenario.py::Scenario.validate",
-    46
+    "spacemissionstudio/idm/shapes.py::geometry",
+    45
    ],
    [
-    "spacemissionstudio/idm/shapes.py::geometry",
+    "spacemissionstudio/schema/scenario.py::Scenario.validate",
     45
    ],
    [
@@ -85,10 +85,6 @@
     23
    ],
    [
-    "spacemissionstudio/schema/scenario.py::Scenario.from_dict",
-    23
-   ],
-   [
     "spacemissionstudio/analyses/mass_budget.py::mass_budget",
     22
    ],
@@ -98,6 +94,10 @@
    ],
    [
     "spacemissionstudio/idm_import.py::apply_budgets",
+    22
+   ],
+   [
+    "spacemissionstudio/schema/scenario.py::Scenario.from_dict",
     22
    ],
    [
@@ -235,7 +235,7 @@
   ]
  },
  "tests": {
-  "test_functions": 6474,
+  "test_functions": 6510,
   "requirement_tagged_tests": 140
  },
  "fault_density": {

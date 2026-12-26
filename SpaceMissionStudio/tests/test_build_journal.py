@@ -60,7 +60,7 @@ def test_an_entry_keeps_module_class_attribute_value_and_source():
 
 
 def test_each_source_kind_is_known_and_another_is_refused():
-    """The five source kinds record (the override since schema 29,
+    """The five source kinds record (the override since schema 31,
     decision OV-8); another is a fault of the code that records."""
     journal = build_journal.BuildJournal()
     for kind in (build_journal.FIELD, build_journal.PARAMETER, build_journal.ENGINE_DEFAULT,
@@ -355,7 +355,7 @@ def test_template_26_records_facet_forces_atmosphere_space_weather_spice_and_mag
     assert diffuse.value == [facet.diffuse_coeff for facet in facets] and diffuse.source == build_journal.FIELD
     assert journal.last(f"{name}Srp", "sunEclipseInMsg").value == "eclipse.eclipseOutMsgs[0]"
     flux = journal.last(f"{name}Srp", "SOLAR_FLUX_EARTH")
-    assert (flux.source, flux.unit) == (build_journal.BASILISK_DEFAULT, "W/m^2") and flux.value > 1300.0
+    assert (flux.source, flux.unit) == (build_journal.BASILISK_DEFAULT, "W/m^2") and flux.value == 1368.0  # SIM-14
 
     weather = journal.last("spaceWeatherData", "loadSpaceWeatherFile")
     assert weather.source == build_journal.FIELD and weather.value.endswith(".csv")

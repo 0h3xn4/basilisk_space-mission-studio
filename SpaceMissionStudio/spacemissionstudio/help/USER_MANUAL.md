@@ -1364,9 +1364,9 @@ of the **Problems** panel, with the run as their object. Examples:
 - a re-entry;
 - no more propellant;
 - the forecast space weather that the run read;
-- an orbit-only run whose energy or angular momentum drifts by more
-  than 1 % (`dynamics.conservation_tolerance`). Try a smaller dynamics
-  step or a higher-order integrator.
+- a two-body run whose energy or angular momentum drifts by more than
+  1e-6 (`dynamics.conservation_tolerance`; 1 % with euler or rk2). Try
+  a smaller dynamics step or a higher-order integrator.
 
 Hold the pointer on a row to see the rule of the warning. The rule tells
 what it found against its limit, why it is important, and the fix. Double-click the
@@ -2751,6 +2751,100 @@ The rules:
   sets in each run, as each run's `runN.json` names them. When the batch
   cannot draw the dispersion, the row gives the reason.
 
+### Parameter sweeps
+
+A sweep flies the scenario once for each point of a grid of values that
+you choose. It shows each outcome and requirement against those values.
+Monte Carlo draws its values; a sweep takes the values you give, so each
+point answers "what if this value were X". The how-to page
+[Sweep a value over a range](docs/user-manual/sweep.md) has an example.
+
+To set one up, open **Scenario › Sweep** and tick **Sweep this
+scenario**. **Add** gives a variable, and its form opens under the list.
+Pick the **Value** and what it belongs to. Then give **Values** as a list
+("400, 500, 600") or **Evenly spaced values** from **From** to **To**.
+The line under the list counts the points.
+
+To run it, pick **Sweep** in the run mode beside **Run**, and press
+**Run**. The folder is on **Run › Run**; when it is empty, Run asks for
+one. The progress strip counts the points, and **Cancel** keeps the
+points that finished. **Results › Sweep** then opens on the sweep:
+
+- the table has a row per point, with its values, its outcomes, each
+  requirement, and its status;
+- the chart draws an **Outcome** against one variable (**Across**). With
+  two variables or more, **Up** picks a second, and the chart is a heat
+  map. A point that meets every requirement is filled, or framed in the
+  heat map. A requirement's limit is a dashed line;
+- **Fly this point** flies the point picked again as an ordinary run, so
+  its plots and views open as for any run;
+- **Export CSV...** writes the table, with its provenance beside it;
+- **Open sweep...** reads a sweep folder.
+
+The same runs from the command line: `spacemissionstudio sweep`. The
+section in the scenario file holds:
+
+- `variables`: each a `value` from the table below, its `target`, and
+  either `values` or `start`, `stop` and `count`;
+- `design`: `grid` (every combination) or `paired` (the n-th value of
+  each variable together);
+- `thread_count`: the points that fly at the same time, at most one per
+  CPU;
+- `point_limit` (400): a sweep with more points is refused, with the
+  count it would make.
+
+Each point is a copy of the scenario with its values written in. The
+scenario's own checks run on it. A point whose values the scenario
+cannot take is `invalid`, with the reason: for example an altitude below
+the surface. A point that fails in flight is `failed`. Both stay in the
+table, so the grid keeps its shape.
+
+The outcomes and requirements are those of the **Monte Carlo** section.
+A point is one run, so a requirement is met or not met on it; its
+confidence does not apply.
+
+| Value | What it changes | Unit | Target | Range |
+|---|---|---|---|---|
+| `orbit.altitude_km` | Altitude (semi-major axis less the body's radius) | km | A spacecraft | 0 to 1e+07 |
+| `orbit.semi_major_axis_km` | Semi-major axis | km | A spacecraft | 1 to 1e+09 |
+| `orbit.eccentricity` | Eccentricity | - | A spacecraft | 0 to 0.999 |
+| `orbit.inclination_deg` | Inclination | deg | A spacecraft | 0 to 180 |
+| `orbit.raan_deg` | RAAN | deg | A spacecraft | -360 to 360 |
+| `orbit.arg_periapsis_deg` | Argument of periapsis | deg | A spacecraft | -360 to 360 |
+| `orbit.anomaly_deg` | Anomaly (true or mean, as the orbit gives it) | deg | A spacecraft | -360 to 360 |
+| `spacecraft.dry_mass_kg` | Dry mass | kg | A spacecraft | 0.001 to 1e+06 |
+| `spacecraft.propellant_kg` | Propellant in the fuel tank | kg | A spacecraft | 0 to 1e+06 |
+| `spacecraft.drag_coeff` | Drag coefficient | - | A spacecraft | 0.1 to 10 |
+| `spacecraft.drag_area_m2` | Drag area | m^2 | A spacecraft | 0.0001 to 10000 |
+| `spacecraft.srp_coeff` | SRP coefficient | - | A spacecraft | 0 to 2 |
+| `spacecraft.srp_area_m2` | SRP area | m^2 | A spacecraft | 0.0001 to 10000 |
+| `power.battery_capacity_wh` | Battery capacity | Wh | A spacecraft | 0.001 to 1e+07 |
+| `power.panel_area_m2` | Solar panel area | m^2 | A spacecraft | 0.0001 to 10000 |
+| `rf_link.tx_power_w` | Transmit power | W | A spacecraft | 1e-06 to 100000 |
+| `rf_link.tx_antenna_gain_dbi` | Transmit antenna gain | dBi | A spacecraft | -50 to 80 |
+| `ground_station.min_elevation_deg` | Minimum elevation | deg | A ground station | 0 to 90 |
+| `maneuver.delta_v_x_m_s` | Burn delta-V, first component (in its frame) | m/s | A command label | -100000 to 100000 |
+| `maneuver.delta_v_y_m_s` | Burn delta-V, second component (in its frame) | m/s | A command label | -100000 to 100000 |
+| `maneuver.delta_v_z_m_s` | Burn delta-V, third component (in its frame) | m/s | A command label | -100000 to 100000 |
+| `lambert_transfer.time_of_flight_s` | Lambert time of flight | s | A command label | 1 to 1e+09 |
+| `propagate.duration_days` | Propagate duration | day | A command label | 1e-06 to 10000 |
+| `run.epoch_shift_days` | Epoch shift from the scenario's epoch | day | None | -36500 to 36500 |
+| `run.duration_days` | Run duration | day | None | 1e-06 to 36500 |
+| `run.dynamics_step_s` | Dynamics step | s | None | 0.001 to 86400 |
+| `environment.density_scale` | Scale on the atmospheric density | - | None | 0 to 100 |
+
+`orbit.altitude_km` writes the semi-major axis as the central body's
+equatorial radius plus the altitude. The orbit values need an orbit
+given by its classical elements. A sweep of the drag or SRP area needs a
+spacecraft without facets, as facets give the area. The density scale
+needs a spacecraft with drag.
+
+The sweep is kept in `sweep.json` in the folder of `--out`: the scenario
+as flown, the sweep, the provenance and one row per point. It holds no
+series. `spacemissionstudio sweep --summarize DIR --point N` flies a
+point again as a normal run; it gives the same outcomes, as a run is the
+same for the same scenario. Cancel (`Ctrl+C`) keeps the finished points.
+
 ## 12. The scenario pages, one by one
 
 This chapter describes each node of the scenario tree, in the order of
@@ -3017,14 +3111,27 @@ used), and the form tells why.
 
 **The frame of the elements.** The classical elements and the
 Cartesian state are in EME2000 (SPICE J2000): Earth's mean equator and
-equinox of J2000, centred on the central body. This is so for every
-central body, and for the `orbit_elements` result series.
+equinox of J2000, centred on the central body. The Cartesian state is
+always in EME2000.
 
-Around Mars, the Moon or Eros, the inclination is not measured from the
-body's own equator. Mars' pole is 37° from Earth's. Thus an orbit around
-Mars with an inclination of 90° and a RAAN of 0° is 66° from Mars'
-equator, not polar. For an orbit over the poles of the body, turn the
-plane to its pole by hand. Template 31 does this for Eros (RAAN 11.35°).
+Around another body than the Earth, **Element plane** chooses what the
+inclination, the RAAN and the argument of periapsis are measured from:
+
+* **Earth's equator (EME2000)**, the default. Mars' pole is 37° from
+  Earth's. An orbit around Mars with an inclination of 90° and a RAAN
+  of 0° is then 66° from Mars' equator, not polar.
+* **The body's equator at the epoch.** Its pole is the body's IAU
+  rotation pole at the scenario epoch (`pck00010`). The RAAN is counted
+  from where the body's equator crosses Earth's. An inclination of 90°
+  is then polar to the body.
+
+When you switch the plane, the app converts the elements, so the orbit
+stays where it was; the line under the box says so. The run's
+`orbit_elements` series use the same plane as the inputs, and its
+provenance names the frame (E for the body's equator). A Monte Carlo
+spread of the elements and a constellation or formation built from the
+orbit use that plane too. Template 31 keeps EME2000 elements turned to
+Eros' pole by hand (RAAN 11.35°).
 
 Use the form of the data that you have. When you change the form, the
 app asks first:
@@ -4125,7 +4232,7 @@ The model can also use two small thermal models of the run:
   the last orbit, and the difference.
 
 These make the file use thermal section version 7. SpaceMissionStudio
-2.30 and earlier cannot open such a file.
+2.31.0 and earlier cannot open such a file.
 
 A dissipation's **Profile** changes its power over time. The power is
 multiplied by a factor:
@@ -4149,7 +4256,7 @@ as `target=10/15`.
 Each case notes the heaters' orbit-average power beside the run's power
 budget. When they take more than its surplus, the case has a finding.
 A profile or a control makes the file use thermal section version 8.
-SpaceMissionStudio 2.30 and earlier cannot open such a file.
+SpaceMissionStudio 2.31.0 and earlier cannot open such a file.
 
 On the **Cases** tab, **Parameters** names values that set several
 fields at once. A parameter `radiator_eps` with **Sets**

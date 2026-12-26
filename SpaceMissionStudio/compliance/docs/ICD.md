@@ -4,7 +4,7 @@ DRD: ECSS-E-ST-40C Annex E
 Document: SMS-ICD, issue 1 (draft), 2026-10-08. Remediation R14.
 
 **Status:** draft, derived from the implemented interfaces of version
-2.31.0. It has not been reviewed (H01), and no IRD exists (waived, D-11).
+2.32.0. It has not been reviewed (H01), and no IRD exists (waived, D-11).
 The change record below lists the interface changes of each release.
 `CHANGELOG.md` lists every change of each release.
 
@@ -50,6 +50,7 @@ list, RD5 the command list (section 2).
 | 2.29.0 | The scenario file stays at `schema_version` 10. A spacecraft's `thermal` section moves to its own version 5 (RD1, decisions TW-01 and TM-01): version 2 adds the optional `margins`, 3 a case's `epoch_utc`, `beta_extreme`, `beta_target_deg` and `attitude`, 4 the optional `radiation`, and 5 a node's optional `mesh`. A model is saved at the lowest version that holds what it uses, and every earlier version opens; 2.28.0 and older open only version 1, and the meshed templates 33, 34 and 48 are at version 5. The 3D model adds the optional `groups` and a part's `group`, written only when set, and imports STL, glTF 2.0 and (with the optional reader) STEP files (5.3.11.4, 5.3.11.5). Adds `model --export-gltf`, `thermal --element-size` (with `--generate`, which now meshes) and `sil --trace-dir DIR` (RD5). `thermal.json` adds `results.worst_case`, each case's `flight`, `model.beta_year_deg` and `studies`; the thermal exports add `thermal_worst_case.csv` and, for a meshed case, `thermal_<case>_elements.csv` and `thermal_<case>_element_temperature.csv`. New files: the build record `build.json` (`fil.build`, format 1, ICD-09) and the SIL run record (ICD-10). The `sil --report` JSON keeps its keys (`jitter_s` stays the standard deviation). The `budgets` section stays at its own version 3, the batch summary at format 1, `trace.json` and `pipeline.json` at their formats, and the project file's manifest at version 1. |
 | 2.30.0 | Moves the scenario file to `schema_version` 14 (5.3.1.2, RD1): 11 adds a solar array's optional `drive`, `drive_max_rate_deg_s` and `drive_initial_angle_deg` (decisions SAD-1 to SAD-7); 12 the optional `links` between two terminals (XL-1); 13 a spacecraft's optional `attitude_timeline` for `fsw_mode` `attitudeTimeline` (AT-1 to AT-8); 14 an orbit's `type` `libration_point` with six `libration_*` fields (LP-1 to LP-14). Each migration only sets the version, so every older file opens; a file of version 11 or newer does not open in 2.29.0 or earlier. A spacecraft's `thermal` section moves to its own version 6, which adds `mesh.element_type`, `mesh.face_sizes_m` and `generation`, each written only when used, so a version 5 model saves byte for byte as before (MW-01). A run records `link.<name>.*` series for each link, `<sc>.attitude_timeline.entry`, `.primary_error_deg`, `.secondary_error_deg` and `.degenerate`, each array's drive angle and angle to the Sun, and `<name>.libration.position_R` with the distance from the point. A reaction wheel's actuator params take `U_s` [kg·m] and `U_d` [kg·m²], used with `RWModel` `JitterSimple`. Adds the commands `wheel-jitter` and `control-margins` (with `--gains-only`) and `model-analyses --wheel-margin`; `model_analyses.json` adds `disturbances.sizing` (RD5). Template 32's run adds the `<spacecraft>.blinding.*` series of its star tracker; templates 49 and 50 are new. The `budgets` section stays at its own version 3, the batch summary at format 1, `trace.json` and `pipeline.json` at their formats, and the project file's manifest at version 1. |
 | 2.31.0 | Moves the scenario file to `schema_version` 16 (5.3.1.2, RD1): 15 adds a spacecraft's optional `control_design`, the bandwidth, damping ratio and inertia axis that its attitude gains were worked out from (decisions GD-1 to GD-6); 16 adds the `sim_settings.integrator` value `dp87`, for orbit-only runs (LRI-1 to LRI-6). Each migration only sets the version, so every older file opens; a file of version 15 or newer does not open in 2.30.0 or earlier. With `rkf78`, `rkf45` and `dp87` the eclipse, the air density and the wind come from the state at mid-step. Thus the values of such runs can differ from 2.30.0's, and their sunlight, density and power series are stamped half a step before their step (MSE-1 to MSE-4, `docs/changes.md`). `control_margins.json` adds `design` for a spacecraft with one. An orbit batch's result set adds the altitude and offset `_envelope` series (MC-54). Results › Plots › Export all adds a CSV that names its frame for a plot shown in another frame (TR-R4-17 to TR-R4-19). The configuration adds `dynamics.prince_dormand_relative_tolerance`, `dynamics.prince_dormand_absolute_tolerance` and `checks.long_step_prince_dormand_s`. The `thermal` section stays at its own version 6, the `budgets` section at 3, the batch summary at format 1, `trace.json` and `pipeline.json` at their formats, and the project file's manifest at version 1. |
+| 2.32.0 | Moves the scenario file to `schema_version` 28 (5.3.1.2, RD1): 17 a 3D model's `joints`; 18 the sensors `gnss_receiver`, `fine_sun_sensor` and `accelerometer` and the blinded star tracker drift; 19 the `fsw_mode` values `spinStabilised` and `momentumBias` and the actuator `control_moment_gyro`; 20 `slosh`; 21 the atmosphere `jacchia_roberts`; 22 `facet_shadowing`; 23 the `firmware` section (its own version 1); 24 more libration-point orbits and `libration_station_keeping`; 25 body-fixed antennas and `forward_from` on links; 26 end stops, two axes and power of array drives; 27 the task rates, the gravity order and an atmosphere of your own; 28 an orbit's `element_frame`. Each migration only sets the version, so every older file opens; a file of version 17 or newer does not open in 2.31.0 or earlier. A spacecraft's `thermal` section moves to its own version 11, and a model is saved at the lowest version that holds what it uses. Adds the commands `export-script`, `import-script`, `fil`, `radiation-belts`, `radiation-maps` and `snapshot`, and options of `sil`, `thermal`, `budgets` and `spacecraft model` (RD5). New files: the script (5.3.3.13), the firmware test evidence `fil_report.json` (5.3.3.14, format 1), and JUnit XML and Markdown test summaries (5.3.3.15). The SIL contract adds version 2, for programs with variable-length ports; version 1 is unchanged. `rkf45` takes its own tolerances, so the values of rkf45 runs move (RKT-1, `docs/changes.md`). The configuration adds `dynamics.rkf45_relative_tolerance`, `dynamics.rkf45_absolute_tolerance`, `dynamics.conservation_tolerance_fixed_step`, `results.proximity_event_range_m` and three `libration_station_keeping.*` parameters, and the default of `dynamics.conservation_tolerance` is 1e-6. An OEM or CSV exported in the app from a run older than the editor starts with a STALE comment line (DEC-11546). The `budgets` section stays at its own version 3, the batch summary at format 1, and the project file's manifest at version 1. |
 
 ## 1 Introduction (E.2.1<1>)
 
@@ -149,7 +150,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 30 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 32 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -188,7 +189,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 30,
+  "schema_version": 32,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -210,7 +211,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 
 ##### 5.3.1.2 Versioning
 
-The scenario file's `schema_version` is currently 30.
+The scenario file's `schema_version` is currently 32.
 `schema/migrations.py` upgrades older files on load.
 
 | `schema_version` | Adds | Does not open in |
@@ -238,9 +239,11 @@ The scenario file's `schema_version` is currently 30.
 | 25 | A link's optional body-fixed antenna at a spacecraft end, `tx_antenna_boresight_b` [-] (body frame) with `tx_antenna_beamwidth_deg` [deg] and the `rx_` pair, and its optional `forward_from`, the link whose data it stores and forwards; each written only when set (decisions XL-7, XL-8) | 2.31.0 or earlier |
 | 26 | A Sun-tracking solar array's optional end stops `drive_min_angle_deg` and `drive_max_angle_deg` [deg], the drive `sun_tracking_two_axis` with `drive_elevation_limit_deg` [deg] and `drive_initial_elevation_deg` [deg], and `drive_power_w` [W]; each written only when set (decisions SAD-8 to SAD-10) | 2.31.0 or earlier |
 | 27 | The optional `sim_settings.environment_task_rate_s` and `sim_settings.fsw_task_rate_s` [s]: the rates of the environment (eclipse, atmosphere, space weather, wind, magnetic field, albedo) and of the attitude flight software, each a whole number of dynamics steps; empty = every dynamics step, in the dynamics task; and the optional `gravity.central_body_order`, the field's order from 0 to its degree, empty = the degree; the `space_weather.atmosphere_table` value `user` with `space_weather.atmosphere_table_file`, a CSV of altitude [km], density [kg/m^3] and optionally temperature [K]; and the `space_weather.atmosphere_model` value `constant` with `space_weather.constant_density_kg_m3` [kg/m^3]. Written only when set (decisions TRATE-1 to TRATE-7, GO-1, AT-1, AT-2) | 2.31.0 or earlier |
-| 28 | The optional `sim_settings.ephemeris`, the planetary ephemeris the run reads: `DE430` (the default, Basilisk's support data) or `DE440` (NAIF's `de440.bsp`, a consented download checked against its size and SHA-256). Written only when not `DE430` (decisions EPH-1 to EPH-5) | 2.31.0 or earlier |
-| 29 | The optional `overrides`, a list of values, messages and modules of the built simulation replaced on purpose: each with `kind` (`value`, `message` or `module`), `target` (its pipeline path), `reason`, and `value`, `file` (a CSV time series) or `plugin`, by kind. Written only when there is one (decisions OV-1 to OV-9) | 2.31.0 or earlier |
-| 30 | The Monte Carlo dispersion quantity `attribute` and a dispersion's optional `target`: one attribute of a module of the built simulation, `<module tag>.<attribute>` as Run › Pipeline names it, drawn `uniform` or `normal` in Basilisk's unit and written after the build. Its `spacecraft` is empty, and `target` is written only when set (decisions MCA-1 to MCA-4) | 2.31.0 or earlier |
+| 28 | A `classical_elements` orbit's optional `element_frame`: `eme2000` (the default) or `body_equator`, elements measured from the central body's equator at the scenario epoch (its IAU pole from SPICE `pck00010`), around the Sun, Mercury, Venus, the Moon, Mars, Jupiter or Eros; written only when `body_equator` (decisions EF-1 to EF-5) | 2.31.0 or earlier |
+| 29 | The optional `sweep` section: `variables` (each a `value` of `schema.sweep.SWEEPABLE_VALUES`, its `target` spacecraft, ground station or command label, and either `values` or `start`, `stop` and `count`), `design` (`grid` or `paired`), `thread_count` and `point_limit` (400). `spacemissionstudio sweep` flies one run per point; written only when set (decisions PS-1 to PS-8) | 2.32.0 or earlier |
+| 30 | The optional `sim_settings.ephemeris`, the planetary ephemeris the run reads: `DE430` (the default, Basilisk's support data) or `DE440` (NAIF's `de440.bsp`, a consented download checked against its size and SHA-256). Written only when not `DE430` (decisions EPH-1 to EPH-5) | 2.31.0 or earlier |
+| 31 | The optional `overrides`, a list of values, messages and modules of the built simulation replaced on purpose: each with `kind` (`value`, `message` or `module`), `target` (its pipeline path), `reason`, and `value`, `file` (a CSV time series) or `plugin`, by kind. Written only when there is one (decisions OV-1 to OV-9) | 2.31.0 or earlier |
+| 32 | The Monte Carlo dispersion quantity `attribute` and a dispersion's optional `target`: one attribute of a module of the built simulation, `<module tag>.<attribute>` as Run › Pipeline names it, drawn `uniform` or `normal` in Basilisk's unit and written after the build. Its `spacecraft` is empty, and `target` is written only when set (decisions MCA-1 to MCA-4) | 2.31.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 3.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1 or 2
@@ -332,7 +335,7 @@ CLI's parser. The commands are:
 
 | Group | Commands |
 |---|---|
-| Scenario and runs | `validate`, `run`, `pipeline`, `runs`, `compare`, `assumptions`, `reproduce`, `monte-carlo`, `history`, `project`, `export-script`, `import-script` |
+| Scenario and runs | `validate`, `run`, `pipeline`, `runs`, `compare`, `assumptions`, `reproduce`, `monte-carlo`, `sweep`, `history`, `project`, `export-script`, `import-script` |
 | Analyses | `lifetime`, `budget`, `link-budget`, `budgets`, `wheel-jitter`, `model-analyses`, `thermal`, `reentry`, `radiation-belts`, `plan`, `spaceweather-resolve` |
 | 3D model | `model`, `check-design` |
 | Design | `generate-constellation`, `generate-phasing-formation`, `generate-roe-formation` |
@@ -350,14 +353,14 @@ status is one of these:
 | 0 | Success. |
 | 1 | An input or validation error. |
 | 2 | A required component is missing (Basilisk, or PySide6 and plotly for `gui`), or a usage error (argparse). |
-| 3 | A run or analysis fails. A Monte Carlo batch with a failed run is included. |
+| 3 | A run or analysis fails. A Monte Carlo batch with a failed run is included, and a sweep with a point that is invalid, fails or does not fly. |
 | 4 | An internal error: a fault in SpaceMissionStudio itself. Its traceback is written to the log file. |
-| 5 | The command ran and its check did not pass. `fsw-status`: an export is not current. `sil --max-error`: a residual over the limit. `sil`: a requirement criterion of the scenario (`firmware.sil`) failed or had no value. `fil test`: a case failed or ended in an error. `fil build` and `fil test`: the sources differ from `--expect-sources`. `reproduce`: a series differs by more than `--rtol`. `monte-carlo`: a requirement with an allowed probability is not shown met, when no run failed; also with `--summarize`, which runs nothing. `validate`: an initial state cannot be flown (`orbit.inside_body`, `orbit.escape`, `orbit.perigee_below_surface`). |
+| 5 | The command ran and its check did not pass. `fsw-status`: an export is not current. `sil --max-error`: a residual over the limit. `sil`: a requirement criterion of the scenario (`firmware.sil`) failed or had no value. `fil test`: a case failed or ended in an error. `fil build` and `fil test`: the sources differ from `--expect-sources`. `reproduce`: a series differs by more than `--rtol`. `monte-carlo`: a requirement with an allowed probability is not shown met, when no run failed; also with `--summarize`, which runs nothing. `sweep`: a point does not meet a requirement, when every point flew; also with `--summarize`. `validate`: an initial state cannot be flown (`orbit.inside_body`, `orbit.escape`, `orbit.perigee_below_surface`). |
 | 6 | `run` ended and wrote its files, but a finding makes its results invalid or partial (`run.reentry_stopped`, `run.reentry_after`, `run.small_body_impact`). It prints `RESULTS AFFECTED:` on standard error. |
 
 #### 5.3.3 Results (ICD-03)
 
-A run, an analysis and a Monte Carlo batch write the files below.
+A run, an analysis, a Monte Carlo batch and a sweep write the files below.
 
 | File | Written by | Section |
 |---|---|---|
@@ -377,6 +380,7 @@ A run, an analysis and a Monte Carlo batch write the files below.
 | Script (`.py`) | `export-script SCENARIO --out FILE`; read back by `import-script SCRIPT SCENARIO` | 5.3.3.13 |
 | Firmware test evidence (`fil_report.json`, `fil_report.html`, `cases/<id>.csv`) | `fil test --out DIR` | 5.3.3.14 |
 | JUnit XML and Markdown test summary | `sil --junit`, `sil --summary-md`, `fil test --junit`, `fil test --summary-md` | 5.3.3.15 |
+| `sweep.json`; the sweep points table CSV | `sweep --out DIR`; `sweep --csv FILE` | 5.3.3.16 |
 
 ##### 5.3.3.1 Series CSV files
 
@@ -898,7 +902,8 @@ The folder also holds these files:
 
 A number that JSON cannot hold (NaN, infinite) is `null`. The command
 `fil test --out DIR` writes the folder, and `fil report` reads the
-report back. The app's **Export Evidence...** comes in a later slice.
+report back. The Report tab of **Software › Firmware** writes the same
+folder with **Export Evidence...**.
 
 ##### 5.3.3.15 JUnit XML and Markdown test summary
 
@@ -918,6 +923,44 @@ The `sil` suite has `properties`:
 scenario's criteria. Each test file's functions have the file's name.
 The `fil test` cases have `fil.<project>.<device>`. The Markdown summary
 is a heading with the verdict, the counts and one table row per check.
+
+##### 5.3.3.16 sweep.json and the sweep points table
+
+`sweep --out DIR` keeps a sweep in `DIR/sweep.json` (`engine.sweep`,
+decision PS-5). The file is written again after each point, so a sweep
+that stops keeps its finished points. It holds no pickle and no series:
+`sweep --summarize DIR --point N` flies a point again as a plain run.
+One JSON object, its keys:
+
+| Key | Type | Unit | Meaning |
+|---|---|---|---|
+| `format`, `format_version` | string, integer | - | `spacemissionstudio-sweep`, 1. |
+| `scenario` | object | - | The scenario as flown, with its `sweep` section (ICD-01). |
+| `sweep` | object | - | The `sweep` section, every field written. |
+| `variables` | array | - | Each variable: `key` (`<value>@<target>`, or the value alone), `value`, `target`, `title`, `unit`. |
+| `requirements` | array | - | The scenario's `monte_carlo.requirements`. |
+| `outcome_units` | object | - | The unit of each outcome, by its key (as a Monte Carlo batch's). |
+| `provenance` | object | - | As `archive.provenance.json` (5.3.3.6) without the nominal run, with `sweep_started_utc`, `sweep_finished_utc`, `processes`, `thread_count_override`, `finished` and `cancelled`. |
+| `points` | array | - | One object per point, in order (table below). |
+
+A point's keys:
+
+| Key | Type | Unit | Meaning |
+|---|---|---|---|
+| `index` | integer | - | Its place in the sweep, from 0. A grid changes the last variable fastest. |
+| `values` | object | the values' | Its value of each variable, by the variable's `key`. |
+| `status` | string | - | `ok`, `invalid` (the scenario cannot take the values, or an orbit then starts inside the body, below its surface or escaping), `failed` (the run failed), `cancelled` or `pending`. |
+| `reason` | string | - | Why it is `invalid`, `failed` or `cancelled`; `""` otherwise. |
+| `outcomes` | object | `outcome_units` | Its outcomes, by key; an outcome that is not a number is left out. |
+| `requirements` | object | - | `met`, `not met` or `not evaluated`, by requirement name. A point is one run, so a requirement's `confidence` and `max_probability` do not apply. |
+| `verdict` | string | - | `yes`, `no` or `not evaluated` against every requirement; `""` without requirements or for a point that did not fly. |
+| `warnings` | array | - | The run's warnings, as text. |
+| `seconds` | number | s | How long its run took. |
+
+`sweep --csv FILE` writes the points table: `point`, each variable and
+outcome with its unit, each requirement, `status`, `meets every
+requirement` and `reason`. Numbers have 10 significant digits. Its
+provenance is `<file>.provenance.json` beside it.
 
 #### 5.3.4 CCSDS orbit data messages (ICD-04)
 

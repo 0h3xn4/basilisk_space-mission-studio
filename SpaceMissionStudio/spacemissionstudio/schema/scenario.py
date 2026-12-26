@@ -79,6 +79,7 @@ from .epochs import parse_epoch_utc
 from . import budgets as budgets_schema
 from . import firmware as firmware_schema
 from . import operations as operations_schema
+from . import sweep as sweep_schema
 from . import thermal as thermal_schema
 from .budgets import BudgetsConfig
 from .budgets import PointingConfig, SourcedValue  # noqa: F401 -- the section's type hints resolve in this module's namespace
@@ -102,7 +103,7 @@ from .formations import (LandmarkNavigationConfig, OpticalNavigationConfig, PHAS
 from .references import rename_in_value_marks  # noqa: F401 -- re-exported
 from .links import LINK_KINDS, LinkConfig, validate_links  # noqa: F401 -- re-exported (schema 12, decision XL-1)
 from .links import compact as compact_link
-from .overrides import OVERRIDE_KINDS, OverrideConfig, validate_overrides  # noqa: F401 -- re-exported (schema 29, OV-1)
+from .overrides import OVERRIDE_KINDS, OverrideConfig, validate_overrides  # noqa: F401 -- re-exported (schema 31, OV-1)
 from .overrides import is_attribute_path
 from .tle_format import TLEError, check_lines
 from .command import Command, command_dict, report_before_propagate_errors, runs_sequence
@@ -144,7 +145,7 @@ ALBEDO_MAPS = {"earth": "Earth_ALB_2018_CERES_All_5x5", "mars barycenter": "Mars
 # asked for (audit SIM-02); a run that tracks the central body alone asks
 # for no state from the file.
 PLANETARY_EPHEMERIS_SPAN = ("1550-01-01T00:00:00", "2650-01-24T00:00:00")
-# The planetary ephemerides a run can read (sim_settings.ephemeris, schema 28, decision EPH-1): DE430 from
+# The planetary ephemerides a run can read (sim_settings.ephemeris, schema 30, decision EPH-1): DE430 from
 # Basilisk's support data, DE440 a consented download (engine.ephemerides). DE440 covers 1549-12-31 to
 # 2650-01-25, so the span above holds for both.
 EPHEMERIDES = ("DE430", "DE440")
@@ -207,6 +208,17 @@ LISSAJOUS_FIELDS = ("libration_y_amplitude_km", "libration_z_phase_deg")
 # not interchangeable inputs -- mean anomaly needs Kepler's equation solved
 # to get true anomaly, see engine.service._orbit_ic_to_rv).
 ANOMALY_TYPES = ("true", "mean")
+
+# classical_elements only (schema 28, audit 2026-12 SIM-07, decision EF-1):
+# the plane the elements are referred to. "eme2000": the Earth's mean equator
+# of J2000 (frame N), whatever the central body, as before; "body_equator":
+# the central body's equator at the scenario epoch (IAU pole, node on the
+# EME2000 equator; engine.body_frames). Written only when not "eme2000", so
+# older files and their hashes stay as they were.
+ELEMENT_FRAMES = ("eme2000", "body_equator")
+# The central bodies that offer "body_equator": every one but the Earth, whose
+# IAU pole at J2000 is N's own z axis (engine.body_frames.POLE_FRAMES).
+BODY_EQUATOR_CENTRAL_BODIES = ("sun", "mercury", "venus", "moon", "mars barycenter", "jupiter barycenter", "eros")
 
 # Sensor/actuator/FSW-mode kinds engine.service.SimulationService actually
 # wires up -- see that module's docstring for the exact Basilisk module
@@ -445,7 +457,7 @@ PERCENT_ERROR_QUANTITIES = ("burn_magnitude_error", "thruster_force_error")
 # DispersionConfig.spacecraft is empty, and one draw per run scales the density that every spacecraft
 # with drag reads (engine.density_scale).
 ATMOSPHERE_DISPERSION_QUANTITIES = ("density_scale",)
-# A module attribute as Run › Pipeline names it (``DispersionConfig.target``; schema 30, decision MCA-1):
+# A module attribute as Run › Pipeline names it (``DispersionConfig.target``; schema 32, decision MCA-1):
 # no spacecraft, the value written absolutely in Basilisk's unit.
 ATTRIBUTE_DISPERSION_QUANTITIES = ("attribute",)
 # The atmosphere models a density scale applies to (decision MC-37): it scales the density each model
@@ -561,9 +573,18 @@ class OrbitIC:
     libration_y_amplitude_km: float | None = None  # [km] Lissajous only
     libration_z_phase_deg: float = 0.0  # [deg] Lissajous only
 
+    # type == "classical_elements": the plane of the elements, one of
+    # ELEMENT_FRAMES (schema 28). Written only when not "eme2000".
+    element_frame: str = "eme2000"  # one of ELEMENT_FRAMES: "eme2000" or "body_equator" (schema 28)
+
     def validate(self) -> None:
         _require(self.type in ORBIT_IC_TYPES,
                   f"orbit.type {self.type!r} must be one of {ORBIT_IC_TYPES}")
+        _require(self.element_frame in ELEMENT_FRAMES,
+                 f"orbit.element_frame {self.element_frame!r} must be one of {ELEMENT_FRAMES}")
+        _require(self.element_frame == "eme2000" or self.type == "classical_elements",
+                 f"orbit.element_frame {self.element_frame!r} applies to classical_elements only; "
+                 f"a {self.type} orbit has no elements")
         if self.type == "classical_elements":
             # NaN and Infinity pass the comparisons below unnoticed (NaN) or
             # look valid (Infinity), and Basilisk then misbehaves (audit M16).
@@ -2878,7 +2899,7 @@ class DispersionConfig:
     # [-] or deg; elements left out are not dispersed
     element_spread: dict | None = None  # "orbit_elements": {element key: spread}
     angle_std_deg: float | None = None  # [deg] "inertia_kg_m2": 1-sigma rotation that mixes in off-diagonal terms
-    # "attribute": the module attribute, "<module tag>.<attribute>" as Run › Pipeline names it (schema 30,
+    # "attribute": the module attribute, "<module tag>.<attribute>" as Run › Pipeline names it (schema 32,
     # decision MCA-1); its bounds, mean and std_deviation are in Basilisk's unit of it. Written only when set.
     target: str = ""
 
@@ -3316,7 +3337,7 @@ class SimSettings:
     fsw_task_rate_s: float | None = None
     # The planetary ephemeris the run reads the Sun, Moon and planets from
     # (EPHEMERIDES): "DE430" (the default, Basilisk's) or "DE440" (JPL's of
-    # 2020, a download). Written only when not DE430 (schema 28, decision
+    # 2020, a download). Written only when not DE430 (schema 30, decision
     # EPH-1).
     ephemeris: str = "DE430"
 
@@ -3517,6 +3538,9 @@ class Scenario:
     # Doppler, line of sight, margin and data volume, evaluated after the
     # run (engine.links). Written only when there is one.
     links: list = field(default_factory=list)  # list[LinkConfig]
+    # The parameter sweep (schema 29, decision PS-1): schema.sweep.SweepConfig;
+    # None (the default) saves and hashes as before.
+    sweep: sweep_schema.SweepConfig | None = None
     # The firmware projects of the firmware-in-the-loop bench
     # (schema.firmware.FirmwareConfig; schema 23, decision FWS-1): device
     # firmware and the attitude flight software with their sources,
@@ -3526,7 +3550,7 @@ class Scenario:
 
     # Values, messages and modules of the built simulation replaced on
     # purpose, each with its reason (schema.overrides.OverrideConfig;
-    # schema 29, transparency R6-01, decision OV-1). The build applies them
+    # schema 31, transparency R6-01, decision OV-1). The build applies them
     # (engine.overrides). Written only when there is one.
     overrides: list = field(default_factory=list)  # list[OverrideConfig]
 
@@ -3612,6 +3636,11 @@ class Scenario:
             folded[key] = name
         for sc in self.spacecraft:
             sc.validate()
+            _require(sc.orbit.element_frame != "body_equator"
+                     or self.gravity.central_body in BODY_EQUATOR_CENTRAL_BODIES,
+                     f"spacecraft {sc.name!r}: orbit.element_frame 'body_equator' needs a central body other than "
+                     f"the Earth (the Earth's equator is EME2000's); the central body is "
+                     f"{self.gravity.central_body!r}")
         for record in self.fsw_exports:
             record.validate()
         exported = [record.spacecraft for record in self.fsw_exports]
@@ -3937,9 +3966,7 @@ class Scenario:
         order_errors = report_before_propagate_errors(self.mission_sequence)
         _require(not order_errors, "; ".join(order_errors))
         self._validate_sequence_time()
-        if self.operations is not None:
-            _require(isinstance(self.operations, operations_schema.OperationsConfig), "operations must be an object")
-            self.operations.validate(self)
+        self._validate_optional_sections()
         firmware_schema.validate_section(self.firmware, self)
         validate_links(self.links, [sc.name for sc in self.spacecraft], gs_names,
                        [body for body in self.gravity.third_body_perturbers if body != self.gravity.central_body],
@@ -3973,7 +4000,7 @@ class Scenario:
         return True
 
     def _validate_attribute_dispersion(self, dispersion) -> None:
-        """A dispersion of a module attribute (schema 30, decision MCA-2):
+        """A dispersion of a module attribute (schema 32, decision MCA-2):
         at most one per target, and none of a target that an override sets
         or of a module that a module override replaces, since the draw
         would write over the override."""
@@ -4069,6 +4096,15 @@ class Scenario:
                              "gravity.third_body_perturbers (it plans burns in the real Sun's and Moon's frame)")
 
     # -- (de)serialization -------------------------------------------------
+    def _validate_optional_sections(self) -> None:
+        """Each set optional section (operations, sweep) is its config
+        record, valid against this scenario."""
+        for name, _module, config_class in _optional_sections():
+            section = getattr(self, name)
+            if section is not None:
+                _require(isinstance(section, config_class), f"{name} must be an object")
+                section.validate(self)
+
     def to_dict(self) -> dict:
         data = asdict(self)
         data["mission_sequence"] = [command_dict(command) for command in self.mission_sequence]
@@ -4086,7 +4122,7 @@ class Scenario:
             del data["monte_carlo"]["outcomes"]
         if data["monte_carlo"]["sampling"] == "random":  # the same (schema 9, decision MC-52)
             del data["monte_carlo"]["sampling"]
-        for key in ("value_marks", "presets", "imports", "links", "overrides"):  # the same (overrides: schema 29)
+        for key in ("value_marks", "presets", "imports", "links", "overrides"):  # the same (overrides: schema 31)
             if not data[key]:
                 del data[key]
         for record in data.get("links", []):  # a link's schema 25 fields: written only when set (XL-7, XL-8)
@@ -4095,10 +4131,7 @@ class Scenario:
         for record in data.get("imports", []):  # an import record's details: written only when set
             if not record.get("details"):
                 record.pop("details", None)
-        if data["operations"] is None:  # the same
-            del data["operations"]
-        else:
-            data["operations"] = operations_schema.compact(data["operations"])
+        _compact_optional_sections(data)  # the same: operations, sweep (schema 29, decision PS-1)
         firmware_schema.compact_into(data)  # the same (schema 23, decision FWS-1)
         for sc in data["spacecraft"]:
             _compact_spacecraft(sc)
@@ -4204,9 +4237,7 @@ class Scenario:
         imports = _records(ImportRecord, data.pop("imports", []), "imports")
         links = _records(LinkConfig, data.pop("links", []), "links")
         overrides = _records(OverrideConfig, data.pop("overrides", []), "overrides")
-        if data.get("operations") is not None:
-            data["operations"] = operations_schema.from_dict(data["operations"], "operations", _record, _records,
-                                                             _fields_of)
+        _optional_sections_from_dict(data)
         data["firmware"] = firmware_schema.section_from_dict(data.get("firmware"), _record, _records, _fields_of)
 
         data.update(gravity=gravity, sim_settings=sim_settings, space_weather=space_weather,
@@ -4273,6 +4304,40 @@ def _compact(record: dict) -> dict:
     return {key: value for key, value in record.items() if value is not None}
 
 
+def _optional_sections() -> tuple:
+    """The scenario's optional sections, each ``(name, schema module, its
+    config class)``: None (the default) is left out of a saved file, so a
+    scenario without one saves, and hashes, as before."""
+    return (("operations", operations_schema, operations_schema.OperationsConfig),
+            ("sweep", sweep_schema, sweep_schema.SweepConfig))
+
+
+def _optional_sections_from_dict(data: dict) -> None:
+    """Read each optional section that ``data`` sets into its config record,
+    in place."""
+    for name, module, _config_class in _optional_sections():
+        if data.get(name) is not None:
+            data[name] = module.from_dict(data[name], name, _record, _records, _fields_of)
+
+
+def _compact_optional_sections(data: dict) -> None:
+    """Leave each unset optional section out of ``data``, and write each set
+    one in its compact form."""
+    for name, module, _config_class in _optional_sections():
+        if data[name] is None:
+            del data[name]
+        else:
+            data[name] = module.compact(data[name])
+
+
+def _compact_orbit(orbit: dict) -> None:
+    """Leave out of a saved orbit what it does not set: the ``libration_*``
+    fields of any other orbit, and ``element_frame`` when it is the default
+    "eme2000" (schema 28, audit SIM-07). An orbit without them saves, and
+    hashes, as before."""
+    _drop_unset_libration_fields(orbit)
+    if orbit.get("element_frame") == "eme2000":
+        orbit.pop("element_frame")
 def _require_attitude_for_body_fixed_antennas(links: list, simulation_mode: str) -> None:
     """A body-fixed antenna needs the spacecraft's attitude, which an
     orbit-only run has not (decision XL-7)."""
@@ -4297,7 +4362,7 @@ def _drop_unset_libration_fields(orbit: dict) -> None:
 
 
 def _compact_overrides(records: list) -> None:
-    """Each override written with its own source only (schema 29,
+    """Each override written with its own source only (schema 31,
     decision OV-1): the empty ``value``, ``file`` and ``plugin`` left out."""
     for record in records:
         for key, empty in (("value", None), ("file", ""), ("plugin", "")):
@@ -4309,17 +4374,17 @@ def _drop_unset_models(data: dict) -> None:
     """Leave out of a scenario dict the model settings that are not set,
     so a file without them saves, and hashes, as before: the environment
     and flight-software task rates (schema 27, decision TRATE-1), the
-    default ephemeris (schema 28, EPH-1), the gravity order (GO-1), the table of a non-tabular atmosphere, the file
+    default ephemeris (schema 30, EPH-1), the gravity order (GO-1), the table of a non-tabular atmosphere, the file
     of a table that is not your own (AT-1) and the density of a
     non-constant atmosphere (AT-2)."""
     for key in ("environment_task_rate_s", "fsw_task_rate_s"):
         if data["sim_settings"][key] is None:
             del data["sim_settings"][key]
-    if data["sim_settings"]["ephemeris"] == "DE430":  # the default (schema 28, decision EPH-1)
+    if data["sim_settings"]["ephemeris"] == "DE430":  # the default (schema 30, decision EPH-1)
         del data["sim_settings"]["ephemeris"]
     if data["gravity"]["central_body_order"] is None:
         del data["gravity"]["central_body_order"]
-    for dispersion in data["monte_carlo"]["dispersions"]:  # an attribute dispersion's target only (schema 30)
+    for dispersion in data["monte_carlo"]["dispersions"]:  # an attribute dispersion's target only (schema 32)
         if not dispersion["target"]:
             del dispersion["target"]
     weather = data["space_weather"]
@@ -4335,7 +4400,7 @@ def _compact_spacecraft(sc: dict) -> None:
     """Drop a saved spacecraft's fields that are written only when set: a
     mass properties file's path (Phase 8c), the blinded drift (schema 18)
     and the sections the helpers below name."""
-    _drop_unset_libration_fields(sc["orbit"])
+    _compact_orbit(sc["orbit"])
     _compact_solar_arrays(sc)
     if not sc.get("slosh"):  # written only when set (schema 20)
         sc.pop("slosh", None)

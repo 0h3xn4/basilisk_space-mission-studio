@@ -523,23 +523,40 @@ integrators, and more Monte Carlo data for each run.
   data?** card on **Home**, **Settings › Reference data**, or
   `spacemissionstudio spaceweather-download`. The copy in a source
   checkout has observations to 2026-12-07.
-* **Firmware in the loop is not finished.** **Settings › Firmware**
-  finds and tests a C compiler, but the app does not build or run your
-  firmware yet.
+* **Firmware in the loop runs on your computer, not on your board.**
+  **Software › Firmware** builds your C code for this computer and runs
+  it against the app's models. It shows errors in the code's logic. It
+  does not show the timing, the registers or the drivers of the target
+  processor. `fil size` gives the code size on a microcontroller, and a
+  32-bit build shows a type that wraps there.
 * **A Monte Carlo batch has no signature.** `--case`, `--summarize` and
   `--add-cases` read only the pickle-free summary of a batch, never its
-  `.data` pickle files (audit 2026-12 BLD-01). But it cannot tell if someone changed the summary of
-  a batch that you received. A signature (HMAC) is not done yet.
-* **The orbit elements around Mars, the Moon or Eros are Earth-equator
-  (EME2000) elements** (SIM-07). The Orbit page says so. An element
-  frame on the equator of the central body is not done yet.
-* **The coarse sun sensors and the thermal sensor read the eclipse of
-  the step before** (decision SIM6-1). Their output is different only in
-  the one step at a shadow entry or exit.
+  `.data` pickle files (audit 2026-12 BLD-01). The app reads only the
+  run files that a batch wrote itself. On Linux and macOS your account
+  must also own them (decision AR-7). But the
+  app cannot tell if someone changed the numbers in the summary of a
+  batch that you received. A key of your own (HMAC) would not show that
+  either, because the sender's key is not yours; it would need signed
+  batches with keys you exchange, which the app does not have.
+* **The element plane of the central body is its equator at the
+  epoch, not of date** (SIM-07, decision EF-1). With **Element plane**
+  set to the body's equator, the pole is read once, at the scenario
+  epoch, and kept for the whole run. The Moon's pole moves by a few
+  degrees over the years. In a long Moon run the elements drift a
+  little from the equator of the day.
+* **The coarse sun sensors and the thermal sensor read the eclipse a
+  little behind their own time** (decisions SIM6-1, AR-8). With rkf78
+  and dp87 the eclipse they read is the one of the middle of the last
+  step, half a step behind; with the other integrators it is a whole
+  step behind. Their output differs only in the one step at a shadow
+  entry or exit. At a 10 s step in low Earth orbit, a shadow edge
+  reaches them about 5 s late (10 s with rk4).
 * **Some actions hold the window for longer than the 50 ms that the
-  interface aims at** (SRelD K-19, K-23). These are a change of the
-  theme (about 0.4 s), the first visit to a spacecraft page and the
-  opening of a template.
+  interface aims at** (SRelD K-19, K-23). A change of the theme
+  takes about 1 s with a scenario open. The first visit to a spacecraft
+  page takes about 0.6 s, in blocks of up to 0.25 s. Opening a template
+  takes up to 0.5 s. These were measured on one Linux computer on
+  2026-12-25 (audit LIM-2).
 * **The installers ship pillow 12.2.0, which has published
   advisories.** All of them are about decoding crafted image files,
   which SpaceMissionStudio does not do (SRelD K-25). The qualified
@@ -608,8 +625,13 @@ items:
   analysis gives a warning that names those faces and the parts that
   can shade them. The opt-in ray-traced shading and exchange (section
   version 4) trace only the outer faces of the 3D model and only the
-  direct sunlight; albedo and planetary infrared are not shaded, and the
-  view factors carry Monte Carlo noise (a fixed seed).
+  direct sunlight. The view factors carry Monte Carlo noise (a fixed
+  seed).
+
+  Section version 11 adds three options:
+  * **Planet shading** also lowers the albedo and the planetary infrared.
+  * **Arrays** traces the solar arrays without a drive.
+  * **Inner ε** adds the exchange inside a bus.
 * **Specular and spectral radiation.** Surfaces are diffuse and grey
   (one solar absorptance, one infrared emissivity).
 * **Fluid loops**, **phase-change materials** and **thermoelectric
@@ -626,13 +648,14 @@ items:
 * **End-of-life optics.** The library has no sourced end-of-life values
   for the duration of a mission. Three coatings have the values measured
   after ultraviolet exposure (NASA RP-1121). A case can override the
-  optics of each face.
+  optics of each face, and your own material library can hold end-of-life
+  values with a mission age.
 * **Library conductivities and honeycomb properties.** No readable source
   gave them. A conductor takes its conductance, a conductivity or a
   conductivity table in the thermal model.
 * **Flexible arrays.** Their faces turn with the hinge angle that the run
-  records. But their albedo is taken at the initial angle, and they do
-  not shade and are not shaded. The analysis does not subtract the
+  records. But their albedo is taken at the initial angle. Without the
+  option **Arrays**, they do not shade and are not shaded. The analysis does not subtract the
   electrical power that the cells take from the sunlight. Arrays that a
   drive turns are not modelled.
 * **Thermostat cycles longer than an orbit** have no orbit-periodic
