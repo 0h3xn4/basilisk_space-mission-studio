@@ -60,9 +60,12 @@ _RUN_END_STEP_MS = 4  # [ms] between the steps that show a run's end (M6b)
 _NO_SCENARIO_OPEN = "No scenario is open. Open one on Home."
 _RUN_GOING = "A run is going. Wait for it to end, or cancel it (Esc)."
 _NO_RUN_GOING = "No run is going."
+_NO_DEBUG_RUN = "No debug run is going: choose Debug run beside Run, then Run."
+_DEBUG_RUNNING = "The debug run is running: pause it first (F6)."
+_DEBUG_PAUSED = "The debug run is paused already: continue it (F5) or step it (F10)."
 _NO_RUN_SHOWN = "No run is shown: run the scenario, or show a run from Run › History."
 _RUN_CANCELLING = "The run is being cancelled: it stops at its next checkpoint."
-_NO_OWN_WINDOW = "The view shown has no window of its own: show Results › 3D View, Thermal › Results or Budgets."
+_NO_OWN_WINDOW = "The view shown has no window of its own: show Results › 3D View or Thermal › Results."
 # [-] saveState() version: bump when the docks change, so an old layout is ignored. 6: the docks' own title
 # bars and the Inspector's width (UI audit B8); a layout of version 5 opens the default layout.
 _LAYOUT_VERSION = 6

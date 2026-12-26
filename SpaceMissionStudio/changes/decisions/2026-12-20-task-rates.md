@@ -2,7 +2,7 @@
 
 - **TRATE-1 (the fields and the tasks):** `sim_settings.environment_task_rate_s`
   and `sim_settings.fsw_task_rate_s`, empty by default and written only
-  when set (schema step 16 to 17, which only sets the version). Empty, or
+  when set (schema step 22 to 23, which only sets the version). Empty, or
   equal to the dynamics step, keeps every model in `dynTask` exactly as
   before: the golden files and an equal-rate run are bit-identical. A
   longer rate must be a whole number of dynamics steps (rules

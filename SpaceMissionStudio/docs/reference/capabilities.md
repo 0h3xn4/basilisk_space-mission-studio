@@ -83,9 +83,8 @@ See [Exchange orbits with other tools](../user-manual/orbit-files.md).
   (`engine.gravity_field`).
 - **Third bodies:** point-mass perturbers.
 - **Atmospheric drag,** for Earth only. You select NRLMSISE-00, a simple
-  exponential model or a published density table. The docstring of
-  `SpaceWeatherConfig.atmosphere_model` tells why there is no
-  Jacchia-Roberts: Basilisk has no such model.
+  exponential model, a published density table or Jacchia-Roberts. Basilisk
+  has no Jacchia-Roberts, so SMS ports GMAT's (schema 21).
 - **SRP,** for each spacecraft, on its own **Mass and drag** page.
 - **The integrator:** `euler`, `rk2`, `rkf45` or `rkf78`.
 - **Osculating Keplerian elements,** computed and exported with the
@@ -116,10 +115,18 @@ constant.
 ### Attitude, sensors & actuators
 
 - **Flight software:** each `fsw_mode` maps to a real Basilisk FSW module
-  chain (attitude navigation, guidance and control).
-- **Actuation:** idealized or real reaction-wheel actuation.
-- **Sensors:** star tracker, IMU, coarse sun sensor and magnetometer.
-  The magnetometer is for Earth only.
+  chain (attitude navigation, guidance and control). Two modes have SMS's
+  own controllers. `spinStabilised` holds a spin rate, damps nutation and
+  turns the spin axis. `momentumBias` holds nadir with a biased pitch
+  wheel, and torque rods steady roll and yaw.
+- **Actuation:** idealized, reaction wheels, thrusters or control moment
+  gyros (Basilisk's VSCMG with its velocity steering law).
+- **Sensors:** star tracker, IMU, coarse sun sensor, magnetometer, GNSS
+  receiver, fine sun sensor and accelerometer. The magnetometer and the
+  GNSS receiver are for Earth only.
+- **Star tracker blinding in the loop** (optional,
+  `navigation_error.blinded_drift_deg_h`). While every star tracker is
+  blinded, the flight software's attitude drifts at the gyros' rate.
 - **Coarse sun sensors** read zero in the shadow of a planet. With
   **Reflected sunlight on the sun sensors**, they also see the sunlight
   that Earth or Mars reflects. This uses Basilisk's `albedo` module,
@@ -149,6 +156,10 @@ Each array is a panel on a spring-damper hinge
 Its cells feed the power budget at the deflected attitude of the panel.
 See template 27 and the User Manual, chapter 12.
 
+Propellant can slosh (`SpacecraftConfig.slosh`, schema 20). Each mode is
+a spring-mass (`linearSpringMassDamper`) or a pendulum
+(`sphericalPendulum`) on the hub. Its motion acts back on the attitude.
+
 ### 3D spacecraft models
 
 A spacecraft can have a 3D model (`SpacecraftConfig.model`). You build
@@ -160,8 +171,9 @@ it from these parts:
 
 The tool computes the mass, the center of mass and the inertia from the
 parts. You can also type them, or read them from a JSON or CSV file. The
-outer faces of the parts become the drag and solar-pressure facets. The
-3D views draw the model.
+outer faces of the parts become the drag and solar-pressure facets. With
+facet shadowing, the parts shade each other's facets from the Sun and the
+flow (schema 22). The 3D views draw the model.
 
 The center of mass is Basilisk's hub offset (`hub.r_BcB_B`). Thus drag,
 sunlight and thrust act about it, not about the body origin. The **3D
@@ -229,8 +241,8 @@ sampling error:
   - plume impingement (geometry);
   - the mass budget, with AIAA S-120-2006 growth allowances;
   - the stowed spacecraft against a launcher envelope;
-- **in and after a run** (**Results › Model Analyses**,
-  `model-analyses`):
+- **in and after a run** (the **Results** pages of the **Attitude**,
+  **Power**, **Comms** and **Spacecraft model** areas, `model-analyses`):
   - the disturbance torques (aerodynamic and SRP as Basilisk computes
     them, gravity gradient, residual dipole), with the momentum and the
     wheel and magnetorquer sizing;
@@ -240,7 +252,7 @@ sampling error:
   - atomic-oxygen fluence and sun hours for each face;
   - the visual magnitude from the ground;
   - as series, **Timeline** events and tables;
-- **a preliminary re-entry casualty estimate** (**Run › End of Life**,
+- **a preliminary re-entry casualty estimate** (**Orbit › Lifetime and disposal**,
   `reentry`).
 
 Findings go to the **Problems** panel. Each table exports with its
@@ -449,6 +461,11 @@ and shows their output.
   (`link.atmospheric_loss`), and solar panels that degrade with time in
   orbit (`power.degradation`). See
   [RF link, data handling and power](../models/link-data-and-power.md).
+- **Trapped radiation belts:** the flux and the fluence of the protons
+  along the orbit (NASA AP8), on a map with the South Atlantic Anomaly.
+  The electrons (AE8) need a download, because of their licence. Flux
+  only, no dose. See
+  [Trapped radiation belts](../models/trapped-radiation.md).
 - **Onboard data handling:** instruments fill a memory, and a
   transmitter empties it while the link to a station is closed. The gain
   pattern of a patch antenna applies to the real attitude (template 26,
@@ -635,7 +652,7 @@ the archive folder, and the Monte Carlo view opens on them.
 
 - **Runs of up to about 10 years,** chained past the ~104-day limit of
   Basilisk. The **Record every [s]** setting keeps them in memory.
-- **The End of Life page** (**Run › End of Life**, and
+- **The End of Life page** (**Orbit › Lifetime and disposal**, and
   `spacemissionstudio lifetime`) estimates when a spacecraft re-enters,
   with or without a deorbit burn. It checks the result against the
   5-year and 25-year disposal rules.
@@ -645,7 +662,7 @@ the archive folder, and the Monte Carlo view opens on them.
 
 ### Propellant budgets (ESA AD10 style)
 
-The **Propellant** page (**Budgets › Propellant**) and
+The page **Orbit › Delta-V and propellant** and
 `spacemissionstudio budget` give these results:
 
 - delta-V and propellant for each mission phase, with the margins,

@@ -30,7 +30,8 @@ at a time:
 
 Density comes from the scenario's own model: Basilisk's ``msisAtmosphere``
 (NRLMSISE-00) driven by ``spaceWeatherData`` from the same space-weather
-file a simulation would use, or Basilisk's exponential model. Drag acts on
+file a simulation would use, GMAT's Jacchia-Roberts (``engine.jacchia_roberts``)
+from that file, or Basilisk's exponential model. Drag acts on
 the velocity relative to an atmosphere turning with the Earth, as in the
 simulations (``zeroWindModel``).
 
@@ -266,6 +267,30 @@ class MsisDensity:
         self._weather.UpdateState(nanos)
         self._atmosphere.UpdateState(nanos)
         return np.array([self._atmosphere.envOutMsgs[k].read().neutralDensity for k in range(len(r_m))])
+
+
+class JacchiaRobertsDensity:
+    """GMAT's Jacchia-Roberts density (``engine.jacchia_roberts``), from
+    the space-weather CSV at ``space_weather_path``. The Sun's direction is
+    the Astronomical Almanac's formula, the Earth turns at GMST (UT1 taken
+    as UTC), as for :class:`MsisDensity`."""
+
+    def __init__(self, space_weather_path, start_utc: datetime, data_files: dict | None = None):
+        from . import jacchia_roberts
+
+        self.start_utc = start_utc
+        self.data_files = dict(data_files or {})
+        self._jr = jacchia_roberts
+        self._weather = jacchia_roberts.SpaceWeather.load(space_weather_path)
+
+    def __call__(self, t_s: float, r_m: np.ndarray) -> np.ndarray:
+        when = self.start_utc + timedelta(seconds=t_s)
+        angle = _gmst_rad(when)
+        c, s = math.cos(angle), math.sin(angle)
+        dcm = np.array([[c, s, 0.0], [-s, c, 0.0], [0.0, 0.0, 1.0]])
+        sun = dcm @ np.asarray(self._jr.sun_direction_eci(when))
+        return np.array([self._jr.density_at(dcm @ np.asarray(r, dtype=float), sun, when, self._weather).density_kg_m3
+                         for r in np.atleast_2d(r_m)])
 
 
 def exponential_density(t_s: float, r_m: np.ndarray) -> np.ndarray:
@@ -506,6 +531,9 @@ def density_for_scenario(scenario, start_utc: datetime, max_years: float, points
                                             scenario=scenario)
     except spaceweather.SpaceWeatherError as exc:
         raise LifetimeError(str(exc)) from None
+    if sw_config.atmosphere_model == "jacchia_roberts":
+        return (JacchiaRobertsDensity(resolved.path, start_utc, space_weather_files(resolved)), max_years,
+                warnings + list(resolved.warnings))
     return (MsisDensity(resolved.path, start_utc, points, space_weather_files(resolved)), max_years,
             warnings + list(resolved.warnings))
 

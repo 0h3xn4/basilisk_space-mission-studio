@@ -107,6 +107,7 @@ from ..schema.scenario import (
     MAX_CONSTANT_DENSITY_KG_M3,
     MAX_GRAVITY_DEGREE,
     SMALL_BODY_CENTRAL_BODIES,
+    SPACE_WEATHER_ATMOSPHERE_MODELS,
     SUPPORTED_CENTRAL_BODIES,
     SUPPORTED_INTEGRATORS,
     SUPPORTED_SPACE_WEATHER_SOURCES,
@@ -144,7 +145,8 @@ def _sentence(text: str) -> str:
     """A warning as a sentence under a field: capital first letter, full stop."""
     text = str(text)
     return text[:1].upper() + text[1:] + ("" if text.endswith(".") else ".")
-_NOT_MSIS = ("Off: only NRLMSISE-00 reads space weather. Choose NRLMSISE-00 as the Atmosphere model to set it.")
+_NOT_MSIS = ("Off: only NRLMSISE-00 and Jacchia-Roberts read space weather. Choose one of them as the Atmosphere "
+             "model to set it.")
 
 
 _FIXED_STEP = ("Off: {integrator} takes fixed steps, without an error tolerance. Choose rkf45, rkf78 or dp87 to "
@@ -741,12 +743,11 @@ class PropagationSetupDialog(QDialog):
         group_layout.addLayout(form)
 
         self.atmosphere_model_combo = ComboBox()
-        # (display text, schema value) -- SpaceWeatherConfig.atmosphere_model's
-        # own docstring explains why these two and not, say, Jacchia-Roberts
-        # (Basilisk has no such model at all).
+        # (display text, schema value): SpaceWeatherConfig.atmosphere_model's docstring.
         self._atmosphere_model_items = [("NRLMSISE-00 (real space weather)", "nrlmsise00"),
                                          ("Exponential (simple, no space weather)", "exponential"),
                                          ("Tabular (a published profile, no space weather)", "tabular"),
+                                         ("Jacchia-Roberts (GMAT's, real space weather)", "jacchia_roberts"),
                                          ("Constant (one density everywhere)", "constant")]
         for label, _value in self._atmosphere_model_items:
             self.atmosphere_model_combo.addItem(label)
@@ -758,7 +759,8 @@ class PropagationSetupDialog(QDialog):
             "What atmospheric density model drag (see each spacecraft's own 'Enable "
             "atmospheric drag' checkbox) is actually computed from. NRLMSISE-00 is a real, "
             "physically-detailed density model that responds to solar/geomagnetic activity "
-            "(set via Source/Solar activity below); Exponential is a much simpler fallback with "
+            "(set via Source/Solar activity below); Jacchia-Roberts (GMAT's model) reads the same "
+            "space weather; Exponential is a much simpler fallback with "
             "no space-weather dependence at all – only use it when you specifically want to "
             "isolate drag's effect from solar-cycle variability."
         )
@@ -903,7 +905,7 @@ class PropagationSetupDialog(QDialog):
         return group
 
     def _on_atmosphere_model_changed(self, _index: int) -> None:
-        is_msis = self._selected_atmosphere_model() == "nrlmsise00"
+        is_msis = self._selected_atmosphere_model() in SPACE_WEATHER_ATMOSPHERE_MODELS
         # Exponential ignores source/local_file_path/solar activity entirely
         # (schema.scenario.SpaceWeatherConfig's own docstring) -- greyed
         # out rather than hidden, so switching back doesn't lose whatever
@@ -934,8 +936,8 @@ class PropagationSetupDialog(QDialog):
             set_off_reason(widget, tabular and self._selected_atmosphere_table() == atmosphere_tables.USER, reason)
 
     def _show_local_file(self, source: str) -> None:
-        """The local file and its Browse...: on for NRLMSISE-00 with the local_file source."""
-        is_msis = self._selected_atmosphere_model() == "nrlmsise00"
+        """The local file and its Browse...: on for a space-weather model with the local_file source."""
+        is_msis = self._selected_atmosphere_model() in SPACE_WEATHER_ATMOSPHERE_MODELS
         reason = _NOT_MSIS if not is_msis else (f"Off: the space weather comes from the Source chosen. Choose "
                                                 f"{SPACE_WEATHER_SOURCE_LABELS['local_file']} as the Source to give "
                                                 f"a file.")

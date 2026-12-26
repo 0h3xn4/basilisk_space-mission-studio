@@ -180,7 +180,7 @@ def test_open_recent_says_so_when_the_file_has_gone(window, tmp_path, reported):
 
     action = QAction("gone")
     action.setData(str(tmp_path / "gone.json"))
-    window._on_recent_menu(action)
+    window.menus["Open Recent"].triggered.emit(action)  # picked from the menu, then the file went
     assert not window.scenario_open
     assert any("is missing" in message for message, _kind in reported)
 

@@ -215,13 +215,11 @@ item was checked against Basilisk's own source.
 
 ## Environment models
 
-* **No Jacchia-Roberts atmosphere model, no Earth-albedo or IR radiation
-  pressure, no user-supplied density table.** Users asked for all three.
-  Each answer was checked against Basilisk's own source:
-  * Jacchia-Roberts is not in Basilisk. In
-    `src/simulation/environment/` there are only `ExponentialAtmosphere`,
-    `MsisAtmosphere` and `TabularAtmosphere`. `atmosphere_model` offers
-    those three (`nrlmsise00`, `exponential`, `tabular`; see
+* **No Earth-albedo or IR radiation pressure, no user-supplied density
+  table.** Users asked for both, and for Jacchia-Roberts. Each answer was
+  checked against Basilisk's own source:
+  * Jacchia-Roberts is not in Basilisk. Since schema 21 SMS has GMAT's,
+    ported (`atmosphere_model` `jacchia_roberts`; see
     [Orbital dynamics & propagation](capabilities.md#orbital-dynamics--propagation)).
   * Basilisk's `earthRadiationModel` module computes the Earth albedo
     and IR flux. Its payload comment names `facetERPDynamicEffector` as
@@ -349,14 +347,32 @@ item was checked against Basilisk's own source.
     eclipse waits for a different burn. The formation can move in that
     time (template 29's along-track offset slips 2 km this way).
 
+## Trapped radiation belts
+
+* **The flux on Orbit › Radiation belts is a long-term average.** It
+  is good to about a factor of 2. At the edges of the belts and in low
+  orbits, the error can be larger.
+  * There are no storms, no solar particles, no cosmic rays and no dose.
+  * The electron maps (AE8) are not in the app. The user downloads them,
+    because their licence does not let the app contain them.
+  * The maps are read in the magnetic field that they were made with. So
+    the South Atlantic Anomaly shows where it was in 1960 or 1970.
+  * For the Earth only.
+    See [Trapped radiation belts](../models/trapped-radiation.md).
+
 ## Analyses built on the 3D model
 
 * **Analyses built on the 3D model (`analyses/`, `model3d/raycast.py`).**
   Out of scope, by design:
-  * Any change to Basilisk. This includes self-shadowing in drag or solar
-    radiation pressure: these stay as Basilisk computes them. The
-    shadowing here is only for the app's own analyses.
-  * Radiation doses and effects.
+  * Any change to Basilisk. Self-shadowing in drag and solar radiation
+    pressure (facet shadowing, schema 22) is the app's own module in place
+    of Basilisk's facet effectors. It holds the force over each dynamics
+    step and keeps moving parts in their deployed state. It leaves out
+    light reflected from part to part and the flow's thermal spread.
+  * Radiation doses and effects. **Orbit › Radiation belts** gives the
+    flux of the trapped particles
+    ([Trapped radiation belts](../models/trapped-radiation.md)). A dose
+    needs the shielding and a transport model.
   * Structural analysis (the stiffness and the fundamental frequencies
     are not checked against a launcher).
   * Plume physics (the plume check is a cone of the user's half-angle).

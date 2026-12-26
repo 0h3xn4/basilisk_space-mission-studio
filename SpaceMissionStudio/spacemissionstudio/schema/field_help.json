@@ -151,7 +151,7 @@
  "GravityConfig": {
   "albedo": "Sunlight the central body reflects onto the coarse sun sensors (Basilisk's albedo module with the body's measured albedo map).",
   "central_body_degree": "0 == point-mass only",
-  "central_body_order": "The highest order of the field's terms, 0 to the degree: 0 keeps the zonal terms only (J2, J3, ...). Empty (the default) = the degree, a full field. Written only when set (schema 17, decision GO-1).",
+  "central_body_order": "The highest order of the field's terms, 0 to the degree: 0 keeps the zonal terms only (J2, J3, ...). Empty (the default) = the degree, a full field. Written only when set (schema 23, decision GO-1).",
   "polyhedral_gravity": "A small body's gravity from its shape model at constant density (Basilisk's polyhedralGravityModel) instead of a point mass.",
   "third_body_perturbers": "e.g. [\"sun\", \"moon\"]"
  },
@@ -252,6 +252,17 @@
   "position_b_m": "[m] in the parent's frame",
   "rotation_deg": "[deg] roll, pitch, yaw (3-2-1)"
  },
+ "ModelJointConfig": {
+  "angle_deg": "[deg] the deployed model's angle",
+  "axis_b": "[-] the hinge's direction (normalised when used)",
+  "groups": "names of the groups it carries (their parts and subgroups)",
+  "max_deg": "[deg]",
+  "min_deg": "[deg]",
+  "origin_b_m": "[m] a point on the hinge line",
+  "parts": "names of the parts it carries",
+  "solar_array": "the SolarArrayConfig it is, or \"\"",
+  "stowed_angle_deg": "[deg] the stowed configuration's angle; None: as deployed"
+ },
  "ModelMassPropertiesConfig": {
   "center_of_mass_b_m": "[m] from body point B",
   "inertia_kg_m2": "about it",
@@ -337,6 +348,7 @@
  "NavigationErrorConfig": {
   "attitude_bound_deg": "[deg] per axis",
   "attitude_step_deg": "[deg] 1-sigma change per step, per axis",
+  "blinded_drift_deg_h": "[deg/h] the gyros' drift while blinded; 0: off",
   "position_bound_m": "[m]",
   "position_step_m": "[m]",
   "rate_bound_deg_s": "[deg/s]",
@@ -536,11 +548,22 @@
   "mount": "where it sits on the 3D model; written only when set"
  },
  "SimSettings": {
-  "environment_task_rate_s": "[s] How often the environment is refreshed: the eclipse, the atmosphere, the space weather, the wind, the magnetic field and the albedo; a whole number of dynamics steps. Empty (the default) = every dynamics step, in the dynamics task; longer, they run in a task of their own and hold their values in between (decision TRATE-2). Written only when set (schema 17).",
+  "environment_task_rate_s": "[s] How often the environment is refreshed: the eclipse, the atmosphere, the space weather, the wind, the magnetic field and the albedo; a whole number of dynamics steps. Empty (the default) = every dynamics step, in the dynamics task; longer, they run in a task of their own and hold their values in between (decision TRATE-2). Written only when set (schema 23).",
   "fsw_task_rate_s": "[s] How often the attitude flight software runs: guidance, the attitude controller, the wheel and thruster commands, momentum management and the Sun estimator; a whole number of dynamics steps. Empty (the default) = every dynamics step; longer, its commands are held between its runs (decision TRATE-3). Written only when set.",
   "integrator": "see SUPPORTED_INTEGRATORS; \"dp87\" since schema 16",
   "record_interval_s": "[s] How often results are recorded; 0 = every dynamics step. Long runs need this: a 5-year run at a 30 s step is ~5 million samples per series. Controller burn flags record \"fired since the last sample\", so short burns still show; positions, angles and access flags are snapshots, so anything shorter than this (e.g. a ground-station pass) can fall between two samples.",
   "seed": "The run's random seed. Every model with a random generator (sensor noise, navigation error, faults) gets its own seed derived from this one and its name (engine.seeds.assign_rng_seeds), so two sensors never draw the same noise, and the same scenario gives the same run. Change it for another realisation of the noise."
+ },
+ "SloshConfig": {
+  "axis_b": "[-] spring axis, or the pendulum's rest direction",
+  "damping_n_s_m": "[N*s/m] pendulum: viscous damping of the mass's motion",
+  "damping_ratio": "[-] spring-mass: the damping ratio with the hub held",
+  "frequency_hz": "[Hz] spring-mass: the frequency with the hub held",
+  "initial_displacement_m": "[m] spring-mass: the offset at the start",
+  "length_m": "[m] pendulum: from the tank centre to the mass",
+  "mass_kg": "[kg] the liquid that sloshes",
+  "model": "one of SLOSH_MODELS",
+  "position_b_m": "[m] rest point (spring) or tank centre"
  },
  "SolarArrayConfig": {
   "damping_ratio": "[-] of that mode",
@@ -562,11 +585,11 @@
   "value": "the number, in the unit of the field that holds it; null for a placeholder"
  },
  "SpaceWeatherConfig": {
-  "atmosphere_model": "\"nrlmsise00\" | \"exponential\" | \"tabular\" | \"constant\"",
+  "atmosphere_model": "\"nrlmsise00\" | \"exponential\" | \"tabular\" | \"jacchia_roberts\" (schema 21) | \"constant\" (decision AT-2)",
   "atmosphere_table": "The profile \"tabular\" interpolates (ATMOSPHERE_TABLES); written only with \"tabular\": a scenario without it saves, and hashes, as before.",
-  "atmosphere_table_file": "Your own table of density against altitude for atmosphere_table \"user\": a CSV file of altitude [km], density [kg/m^3] and optionally temperature [K], absolute or relative to the scenario file. Written only with that table (schema 17, decision AT-1).",
+  "atmosphere_table_file": "Your own table of density against altitude for atmosphere_table \"user\": a CSV file of altitude [km], density [kg/m^3] and optionally temperature [K], absolute or relative to the scenario file. Written only with that table (schema 23, decision AT-1).",
   "cache_dir": "defaults to engine.spaceweather's own cache dir when None",
-  "constant_density_kg_m3": "[kg/m^3] The density everywhere for atmosphere_model \"constant\". Written only with that model (schema 17, decision AT-2).",
+  "constant_density_kg_m3": "[kg/m^3] The density everywhere for atmosphere_model \"constant\". Written only with that model (schema 23, decision AT-2).",
   "forecast_percentile": "[%] which of MSFC's predicted percentiles drives the days past the observations: 95 conservative (ESA AD10 Sec. 5.9, operations), 50 nominal (AD10, end of life), 5 low",
   "msfc_file_path": "your own MSFC prediction table; None = the one shipped with the app",
   "source": "\"bundled\" | \"local_file\""
@@ -581,6 +604,7 @@
   "dry_mass_kg": "[kg] The spacecraft's mass WITHOUT station-keeping propellant. With station_keeping unset (the default), this is simply the whole spacecraft's simulated mass, exactly as before StationKeepingConfig existed. With station_keeping set, engine.service initializes the simulated mass to dry_mass_kg + station_keeping.propellant_kg, and the station-keeping controller depletes it back toward dry_mass_kg as propellant burns -- see StationKeepingConfig's docstring.",
   "enable_drag": "Perturbations -- Phase 0's service only ever consumes central-body gravity; these flags are validated/round-tripped now and read starting Phase 1, matching the \"reserve the shape, don't wire it all up yet\" note.",
   "enable_gravity_gradient": "Torque from the central body's (and, if present, any third-body perturber's) gravity gradient across the spacecraft's own mass distribution -- Basilisk's real GravityGradientEffector, not an approximation: it reads the spacecraft's actual simulated inertia/ position/attitude every tick (see engine.service), so it stays correct through inertia changes (e.g. FuelTank depletion, once that exists) rather than being computed once from initial conditions. Negligible in LEO for an actively-controlled spacecraft (the RW/MRP feedback loop simply rejects it as one more disturbance torque), but real for anything coasting without active control (fsw_mode=None) or in a large/elongated inertia configuration -- exactly the case this schema previously had no way to model at all. False by default: every scenario written before this field existed keeps its exact previous dynamics.",
+  "facet_shadowing": "With facets taken from the 3D model: each facet's area is cut to the part that the model's other parts leave open to the Sun or the flow (engine.facet_shadowing; schema 22). Written only when set.",
   "facets": "Optional flat-plate model of the outer surface (list[FacetConfig]). When set, enabled drag and SRP use it (attitude-dependent forces plus their torques) instead of the sphere-like drag_area_m2/drag_coeff and srp_area_m2/srp_coeff above. Needs simulation_mode 'full_attitude'.",
   "fsw_mode": "One of SUPPORTED_FSW_MODES, or None for no attitude control (attitude still integrates -- see engine.service -- it just isn't commanded).",
   "fsw_params": "Mode-specific settings engine.fsw needs to build the guidance chain, e.g. {\"sigma_R0N\": [...]} for \"inertial3D\" or {\"target_ground_station\": \"dsn-goldstone\", \"pHat_B\": [0, 0, 1]} for \"locationPointing\" -- see engine/fsw.py's per-mode builder docstrings for the full set each mode reads.",
@@ -592,6 +616,7 @@
   "propellant_budget": "see engine/propellant_budget.py",
   "roe_formation": "formation in relative orbital elements",
   "sensors": "list[SensorConfig]",
+  "slosh": "SloshConfig: propellant slosh modes (schema 20); written only when set",
   "solar_arrays": "SolarArrayConfig: flexible, hinged arrays",
   "thermal": "the thermal model on the 3D model (schema/thermal.py, SRS-F-29)"
  },
@@ -599,6 +624,7 @@
   "equipment": "list[MountedEquipmentConfig]",
   "face_properties": "list[FacePropertyConfig]",
   "groups": "list[ModelGroupConfig]: assemblies (slice S12); written only when set",
+  "joints": "list[ModelJointConfig]: hinges (slice S13); written only when set",
   "mass_properties": "for \"typed\" and \"imported\"",
   "mass_properties_source": "one of MASS_PROPERTIES_SOURCES",
   "materials": "list[MaterialConfig]: the model's own",

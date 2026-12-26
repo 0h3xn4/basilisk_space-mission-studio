@@ -129,6 +129,7 @@ report a spacecraft's 3D model: mass properties and facets
 | `--apply` | write the model's mass properties and facets into the scenario file |
 | `--export-obj` | write the model as a Wavefront .obj (and .mtl) in the body frame |
 | `--export-gltf` | write the model as glTF 2.0 (.glb, or .gltf with its buffer inside), +y up |
+| `--export-stk-gltf` | write the model as glTF 2.0 for STK: joints as articulations, mounted equipment as attach points, solar arrays as solar panel groups |
 
 ## `check-design`
 
@@ -262,6 +263,20 @@ the attitude loop of a spacecraft: natural frequency, damping and settling time 
 | `--min-gain` | the smallest loop gain to try, between 0 and 1 (default: 0.25, that is -12 dB) |
 | `--out` | also write the record: the read-out, every run, the margins, the provenance |
 
+## `radiation-belts`
+
+the trapped protons and electrons (NASA AP8 and AE8) along a spacecraft's orbit: mean and peak flux and fluence per energy
+
+| Argument | Help |
+|---|---|
+| `scenario` |  |
+| `--spacecraft` | spacecraft name (default: the first) |
+| `--run` | use saved run N of this scenario ('runs' lists them; default: run the scenario now) |
+| `--store` | the run store's folder (default: the app's) |
+| `--solar {worst,minimum,maximum}` | solar activity: worst takes AP8 MIN and AE8 MAX, the maps with more flux (default) |
+| `--field {map,date}` | the magnetic field the maps are read in: their own, of 1960 or 1970 (default), or the run date's (too much flux in low orbits) |
+| `--out` | also write the record: choices, maps, spectra, notes, provenance |
+
 ## `network`
 
 the network policy: offline or online, what each download may contact, the log; --offline on/off
@@ -329,6 +344,36 @@ ITU-R P.676-13's data file Part 1 (link.atmospheric_loss): status, --fetch, --im
 |---|---|
 | `--fetch` | download Part 1 from the ITU (internet) |
 | `--import` | install Part 1 (R11010000020001TXTM.txt, the ITU's file) from disk |
+
+## `radiation-maps`
+
+the trapped radiation maps (AP8 in the package, AE8 on request): status, --fetch, --import
+
+| Argument | Help |
+|---|---|
+| `--fetch` | download the electron maps AE8 from NASA's package on PyPI (internet); shows their licence and asks first |
+| `--import` | install ae8min.asc and ae8max.asc from disk |
+| `--accept-licence` | with --fetch: accept the licence of the electron maps (NOSA-1.3) without being asked |
+
+## `export-script`
+
+write a scenario as a Python script; its values are in a marked block that import-script reads back
+
+| Argument | Help |
+|---|---|
+| `scenario` |  |
+| `--out` | the script file to write (.py) |
+
+## `import-script`
+
+bring the values of an exported script back into a scenario file (the script is read, never run)
+
+| Argument | Help |
+|---|---|
+| `script` | a script written by export-script |
+| `scenario` | the scenario file that the values go into |
+| `--out` | write the updated scenario here (default: overwrite) |
+| `--dry-run` | print the differences, write nothing |
 
 ## `ccsds-validate`
 
@@ -523,3 +568,16 @@ launch the PySide6 GUI shell
 | Argument | Help |
 |---|---|
 | `scenario` | a scenario file to open (what a file manager's Open with passes) |
+
+## `snapshot`
+
+run a scenario and write its 3D view at given times as PNG files, for reports (needs the GUI installed)
+
+| Argument | Help |
+|---|---|
+| `scenario` | the scenario file to run |
+| `--at` | the times of the stills, in seconds from the run's start |
+| `--out-dir` | the folder the PNG files go to |
+| `--camera` | a camera of the 3D view as its list names it, e.g. "Follow ..." (default: Whole orbit) |
+| `--size` | the picture's size in pixels (default 1280x720) |
+| `--allow-scripts` | run the scenario's script_block commands (only for files you trust) |

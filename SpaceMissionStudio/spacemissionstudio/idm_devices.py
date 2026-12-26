@@ -71,6 +71,7 @@ import numpy as np
 
 from .engine import device_catalog
 from .idm import frames
+from .idm.model import mounted_on, reaches
 from .schema.scenario import (SUPPORTED_ACTUATOR_KINDS, SUPPORTED_SENSOR_KINDS, ActuatorConfig, MountConfig,
                               MountedEquipmentConfig,
                               SensorConfig)
@@ -256,13 +257,11 @@ def detect(model, placement, body: str, mounted: dict | None = None) -> list[Dev
     """Every placed unit of the elements carried by ``body`` whose name
     names a device (:func:`classify`), in the placement's order."""
     from .idm.properties import equipment_properties
-    from .idm_import import _mounted_on, _reaches
-
-    mounted = _mounted_on(model) if mounted is None else mounted
+    mounted = mounted_on(model) if mounted is None else mounted
     body_inverse = frames.inverse(placement.element_frames[body])
     found = []
     for unit in placement.units:
-        if not _reaches(unit.element, body, mounted):
+        if not reaches(unit.element, body, mounted):
             continue
         eq = unit.equipment
         kind, phrase = classify(eq.name, unit.subsystem)

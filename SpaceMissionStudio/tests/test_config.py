@@ -597,8 +597,13 @@ _NEAR = {"dynamics.reentry_near_perigee_km": 500.0}  # [km] above the 400 km orb
 
 # name: (value to set, what to measure: called with the scenario's configuration, None for the defaults)
 _DYNAMICS_CASES = {
-    "dynamics.integrator_relative_tolerance": (1e-4, lambda c: _orbit_run(c)[1]),
-    "dynamics.integrator_absolute_tolerance": (1e-2, lambda c: _orbit_run(c)[1]),
+    # rkf78 at a 600 s step, where its error control splits the step (at 60 s one substep meets either tolerance).
+    "dynamics.integrator_relative_tolerance": (1e-4, lambda c: _orbit_run(c, integrator="rkf78",
+                                                                          step_s=600.0)[1]),  # [s]
+    "dynamics.integrator_absolute_tolerance": (1e-2, lambda c: _orbit_run(c, integrator="rkf78",
+                                                                          step_s=600.0)[1]),  # [s]
+    "dynamics.rkf45_relative_tolerance": (1e-4, lambda c: _orbit_run(c)[1]),
+    "dynamics.rkf45_absolute_tolerance": (1e-2, lambda c: _orbit_run(c)[1]),
     # dp87 at a 600 s step, where its error control splits the step (at 60 s one substep meets either tolerance).
     "dynamics.prince_dormand_relative_tolerance": (1e-4, lambda c: _orbit_run(c, integrator="dp87",
                                                                               step_s=600.0)[1]),  # [s]

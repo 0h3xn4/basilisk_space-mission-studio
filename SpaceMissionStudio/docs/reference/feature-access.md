@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 225 |
+| OK | 240 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 244 |
+| All | 259 |
 
 The audit fixed these items:
 
@@ -165,27 +165,27 @@ targets from a CSV or GeoJSON file.
 | Feature | GUI path | Manual | Test | Status |
 |---|---|---|---|---|
 | The 3D model editor | Tools › 3D Model... (`tools.model_3d`); **Scenario** header › 3D Model... | [§15](../../USER_MANUAL.md#a-3d-model-of-the-spacecraft) | `tests/gui/test_model_editor.py` | OK |
-| The 3D model editor as pages of the main window | Go › Go to Spacecraft model (`go.model`, `Ctrl+Shift+1`) › Parts, Mass properties, ..., Use; the rail's **Model** | [3D model](../user-manual/3d-model.md) | `tests/gui/test_model_workspace.py` | OK |
-| Each spacecraft's model at a glance (parts, mass, facets, values applied, launcher fit) | Go › Go to Spacecraft model (`go.model`, `Ctrl+Shift+1`) › Overview; Open 3D model | [§4](../../USER_MANUAL.md#the-spacecraft-model-area) | `tests/gui/test_model_workspace_overview.py` | OK |
+| The 3D model editor as pages of the main window | Go › Go to Spacecraft model (`go.model`, `Ctrl+5`) › Parts, Mass properties, ..., Use; the rail's **Model** | [3D model](../user-manual/3d-model.md) | `tests/gui/test_model_workspace.py` | OK |
+| Each spacecraft's model at a glance (parts, mass, facets, values applied, launcher fit) | Go › Go to Spacecraft model (`go.model`, `Ctrl+5`) › Overview; Open 3D model | [§4](../../USER_MANUAL.md#the-spacecraft-model-area) | `tests/gui/test_model_workspace_overview.py` | OK |
+| The spacecraft's mass and drag section, and the model's results (surface exposure, brightness) | Go › Go to Spacecraft model (`go.model`, `Ctrl+5`) › Mass and drag, Results | [§4](../../USER_MANUAL.md#the-spacecraft-model-area) | `tests/gui/test_model_workspace.py` | OK |
 | Parts, meshes (.obj), materials, faces | 3D Model... › its tabs | [3D model](../user-manual/3d-model.md) | `tests/gui/test_model_editor_window.py` | OK |
 | Mounted equipment | 3D Model... › Equipment | [Model analyses](../user-manual/model-analyses.md) | `tests/gui/test_model_analyses_pages.py` | OK |
 | Apply the model's mass properties | **3D model** › Apply the model | [§15](../../USER_MANUAL.md#a-3d-model-of-the-spacecraft) | `tests/gui/test_model_editor.py` | OK |
 | Export the model as .obj or glTF | 3D Model... › Export mesh...; palette "Export › 3D model" | [3D model](../user-manual/3d-model.md) | `tests/gui/test_export_files.py` | OK |
 | IDM-CIC import | 3D Model... › Import IDM-CIC model... | [IDM-CIC](../user-manual/idm-cic.md) | `tests/gui/test_idm_import_dialog.py` | OK |
 | Design checks | Analyses › Design Checks (`analyses.design_checks`); **Spacecraft model › Design checks** | [§15](../../USER_MANUAL.md#analyses-built-on-the-3d-model) | `tests/gui/test_design_checks_page.py` | OK |
-| Model analyses (shading, exposure, brightness, ...) | **3D model** › Model analyses; **Results › Model Analyses** after a run | [Model analyses](../user-manual/model-analyses.md) | `tests/gui/test_model_analyses_pages.py` | OK |
+| Model analyses (shading, exposure, brightness, ...) | **3D model** › Model analyses; after a run, the surface exposure and the brightness in **Spacecraft model › Results**, the array shading in **Power › Results**, the antenna obstruction in **Comms › Results**; the disturbance torques and the actuator sizing in **Attitude › Actuator sizing**, the sensor blinding in **Attitude › Results** | [Model analyses](../user-manual/model-analyses.md) | `tests/gui/test_model_analyses_pages.py` | OK |
 
 ## Budgets
 
 | Feature | GUI path | Manual | Test | Status |
 |---|---|---|---|---|
-| The Budgets area | Go › Go to Budgets (`go.budgets`, `Ctrl+5`) | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
-| The attitude area: each spacecraft's attitude, the pointing budget, the control margins | Go › Go to Attitude and pointing (`go.attitude`, `Ctrl+Shift+3`) › Overview, Pointing budget, Control margins | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_attitude_workspace.py` | OK |
+| The attitude area: each spacecraft's attitude, the pointing budget, the control margins | Go › Go to Attitude and pointing (`go.attitude`, `Ctrl+Shift+3`) › Overview, Attitude, Sensors and actuators, Navigation, Pointing budget, Control margins, Actuator sizing, Results | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_attitude_workspace.py` | OK |
 | Add an equipment item | Tools › Budgets › Add equipment item (`budgets.add_item`, `Ctrl+Shift+N`); **Spacecraft model › Equipment list** | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
 | Remove an equipment item | Tools › Budgets › Remove equipment item (`budgets.remove_item`, `Ctrl+Del`) | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
 | Copy a budget as CSV | Tools › Budgets › Copy as CSV (`budgets.copy_csv`, `Ctrl+Shift+C`) | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
-| Power budget per system mode | **Budgets › Power** | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
-| The power area: each spacecraft's power, the power modes, the power budget | Go › Go to Power (`go.power`, `Ctrl+Shift+4`) › Overview, Power modes, Power budget | [Budgets](../user-manual/budgets.md#the-power-area) | `tests/gui/test_power_workspace.py` | OK |
+| Power budget per system mode | **Power › Power budget** | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
+| The power area: each spacecraft's power, its power system, the power modes, the power budget, the energy balance, the power results | Go › Go to Power (`go.power`, `Ctrl+Shift+4`) › Overview, Power system, Power modes, Power budget, Energy balance, Results | [Budgets](../user-manual/budgets.md#the-power-area) | `tests/gui/test_power_workspace.py` | OK |
 | Mass budget | **Spacecraft model › Mass budget** | [Budgets](../user-manual/budgets.md) | `tests/gui/test_budgets_area.py` | OK |
 | Add a pointing budget | Tools › Pointing Budget › Add pointing budget (`budgets.pointing.add_budget`) | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_feature_access_gui.py::test_the_pointing_commands_show_the_page_and_act` | Fixed (FA-2) |
 | Add a pointing requirement | Tools › Pointing Budget › Add pointing requirement (`budgets.pointing.add_requirement`, `Ctrl+Shift+E`) | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_feature_access_gui.py::test_the_pointing_commands_show_the_page_and_act` | Fixed (FA-2) |
@@ -196,7 +196,6 @@ targets from a CSV or GeoJSON file.
 | Wheel imbalance jitter as contributors | Tools › Pointing Budget › Add wheel jitter to pointing budget (`budgets.pointing.add_wheel_jitter`) | [§15](../../USER_MANUAL.md#the-pointing-error-budget) | `tests/gui/test_budgets_pointing.py` | OK |
 | Delta-V and propellant budget | Analyses › Budget (`analyses.budget`); **Orbit › Delta-V and propellant** | [Lifetime and budget](../user-manual/lifetime-and-budget.md) | `tests/gui/test_budget_widget.py` | OK |
 | Launch delays and altitude trade | **Orbit › Delta-V and propellant** › Launch delays, Altitude trade | [Lifetime and budget](../user-manual/lifetime-and-budget.md) | `tests/gui/test_budget_widget.py` | OK |
-| Budgets in a window of its own | View › Own Windows › Open Budgets in own window (`view.window.budgets`) | [§4](../../USER_MANUAL.md#open-a-view-in-its-own-window) | `tests/gui/test_own_windows.py` | OK |
 
 ## Thermal
 
@@ -232,6 +231,11 @@ targets from a CSV or GeoJSON file.
 | Single run | Run › Run Mode › Single run (`run.mode.single`) | [§6](../../USER_MANUAL.md#start-a-run) | `tests/gui/test_run_page.py` | OK |
 | Monte Carlo batch | Run › Run Mode › Monte Carlo (`run.mode.monte_carlo`) | [§11](../../USER_MANUAL.md#run-a-batch) | `tests/gui/test_run_page.py` | OK |
 | Software in the loop | Run › Run Mode › SIL (`run.mode.sil`) | [§16](../../USER_MANUAL.md#running-the-flight-software-in-the-loop) | `tests/gui/test_sil_widgets.py` | OK |
+| Debug run (step and inspect) | Run › Debug › Debug run (step and inspect) (`run.mode.debug`) | [§6](../../USER_MANUAL.md#start-a-run) | `tests/gui/test_inspect_panel.py` | OK |
+| Continue a debug run | Run › Debug › Continue (`run.debug.continue`, `F5`) | [§6](../../USER_MANUAL.md#start-a-run) | `tests/gui/test_inspect_panel.py` | OK |
+| Pause a debug run | Run › Debug › Pause (`run.debug.pause`, `F6`) | [§6](../../USER_MANUAL.md#start-a-run) | `tests/gui/test_inspect_panel.py` | OK |
+| Step a debug run | Run › Debug › Step (`run.debug.step`, `F10`) | [§6](../../USER_MANUAL.md#start-a-run) | `tests/gui/test_inspect_panel.py` | OK |
+| Run a debug run to a time | Run › Debug › Run to (`run.debug.run_to`) | [§6](../../USER_MANUAL.md#start-a-run) | `tests/gui/test_inspect_panel.py` | OK |
 | Live plot while running | Run › Live plot (`run.live_plot`) | [§10](../../USER_MANUAL.md#while-it-runs) | `tests/gui/test_run_page.py` | OK |
 | The 3D View while running | **Run › Run** › Show in 3D View while running | [§10](../../USER_MANUAL.md#while-it-runs) | `tests/gui/test_live_run_3d.py` | OK |
 | Reference data check | Tools › Check reference data (`run.check_data`) | [Reference data](../user-manual/reference-data.md) | `tests/gui/test_data_panel_widget.py` | OK |
@@ -244,6 +248,7 @@ targets from a CSV or GeoJSON file.
 | The build summary of a run | **Run › Log** | [The pipeline](../models/dynamics-run-control.md#the-pipeline) | `tests/test_cli.py::test_a_run_writes_pipeline_json_and_logs_the_build_summary` | OK |
 | End of life: lifetime and deorbit | Analyses › End of Life (`analyses.end_of_life`); **Orbit › Lifetime and disposal** | [Lifetime and budget](../user-manual/lifetime-and-budget.md) | `tests/gui/test_lifetime_widget.py` | OK |
 | Lifetime against altitude (a sweep) | **Orbit › Lifetime and disposal › Lifetime against altitude**: Altitudes, Keep Sun-synchronous, Sweep altitudes | [Lifetime and budget](../user-manual/lifetime-and-budget.md#lifetime-against-altitude) | `tests/gui/test_lifetime_sweep_section.py` | OK |
+| Trapped radiation belts | **Orbit › Radiation belts**: Spacecraft, Solar activity, Magnetic field, Particle, Above, Get electron maps..., Save... | [Radiation belts](../user-manual/lifetime-and-budget.md#radiation-belts) | `tests/gui/test_radiation_belts_page.py` | OK |
 | Re-entry casualty estimate | **Orbit › Lifetime and disposal › Re-entry casualty (preliminary)** | [§15](../../USER_MANUAL.md#analyses-built-on-the-3d-model) | `tests/gui/test_lifetime_widget.py` | OK |
 | Every run, failed ones too | **Run › History** | [§6](../../USER_MANUAL.md#the-run-history) | `tests/gui/test_run_record.py` | OK |
 | The session's log | **Run › Log** | [§6](../../USER_MANUAL.md#the-log) | `tests/gui/test_run_messages.py` | OK |
@@ -262,7 +267,7 @@ targets from a CSV or GeoJSON file.
 | The 3D View in its own window | View › Own Windows › Open 3D View in own window (`view.window.3d_view`) | [§4](../../USER_MANUAL.md#open-a-view-in-its-own-window) | `tests/gui/test_own_windows.py` | OK |
 | The map in its own window | View › Own Windows › Open map in own window (`view.window.map`) | [§4](../../USER_MANUAL.md#open-a-view-in-its-own-window) | `tests/gui/test_own_windows.py` | OK |
 | Live status readouts | **Results › Dashboard**; empty: Run, Open Template 19 | [§7](../../USER_MANUAL.md#the-time-cursor) | `tests/gui/test_mission_dashboard_widget.py` | Fixed (FA-6) |
-| The Comms area: each spacecraft's radio, the ground stations, the links, the link budget | Go › Go to Communications (`go.comms`, `Ctrl+Shift+5`) › Overview, Ground stations, Links, Link budget | [§4](../../USER_MANUAL.md#the-comms-area) | `tests/gui/test_comms_workspace.py` | OK |
+| The Comms area: each spacecraft's radio, the ground stations, the links, the link budget, the link margins of the run | Go › Go to Communications (`go.comms`, `Ctrl+Shift+5`) › Overview, Ground stations, Links, Spacecraft radio and data, Link budget, Results | [§4](../../USER_MANUAL.md#the-comms-area) | `tests/gui/test_comms_workspace.py` | OK |
 | The link budget at a chosen geometry | **Comms › Link budget**; Tools › Link budget at a geometry... (`tools.link_budget`); **Results › Dashboard** › What if...; its Show calculation | [§14](../../USER_MANUAL.md#data-handling-and-the-downlink) | `tests/gui/test_cli_features_gui.py::test_the_link_budget_window_gives_link_budgets_numbers` | OK |
 | Mission output (Report steps) | **Results › Output**; empty: Go to Mission Sequence | [§7](../../USER_MANUAL.md#the-output-view) | `tests/gui/test_feature_access_gui.py::test_the_run_views_empty_states_lead_to_their_action` | Fixed (FA-6) |
 | Compare runs | **Results › Compare** | [§7](../../USER_MANUAL.md#compare-runs) | `tests/gui/test_compare_tab.py` | OK |
@@ -306,6 +311,11 @@ targets from a CSV or GeoJSON file.
 | A run comparison as JSON | File › Export run comparison... (`file.export_comparison`); **Results › Compare** › Export JSON...; Exports › All exports › Run comparison | [§7](../../USER_MANUAL.md#compare-runs) | `tests/gui/test_cli_features_gui.py::test_compare_export_writes_what_compare_out_writes` | OK |
 | A project file (.smsproj): the scenarios of a folder, their files and histories, the last runs on request | File › Export project... (`file.export_project`) | [Send or receive a project](../user-manual/project-file.md#export-a-project) | `tests/gui/test_project_file_gui.py::test_export_project_writes_the_file_project_export_writes` | OK |
 | Read a project file into a folder, with its report | File › Import project... (`file.import_project`) | [Send or receive a project](../user-manual/project-file.md#import-a-project) | `tests/gui/test_project_file_gui.py::test_import_project_reads_the_file_and_shows_its_report_as_a_note_list` | OK |
+| A scenario as a Python script: its values in a marked block, the script blocks in theirs | File › Export script... (`file.export_script`) | [Scenario scripts](../user-manual/scripts.md) | `tests/gui/test_script_export_gui.py::test_export_script_writes_what_export_script_writes` | OK |
+| The values of a script back into the scenario: the differences first, one undoable edit | File › Import script values... (`file.import_script`) | [Scenario scripts](../user-manual/scripts.md#bring-the-values-back) | `tests/gui/test_script_export_gui.py::test_import_shows_the_differences_and_apply_is_one_undoable_edit` | OK |
+| A round trip through a script changes exactly the values edited in its blocks | File › Export script..., then File › Import script values... | [Scenario scripts](../user-manual/scripts.md#bring-the-values-back) | `tests/gui/test_script_export_gui.py::test_a_round_trip_changes_exactly_the_values_edited_in_the_blocks` | OK |
+| An analysis page's numbers as a Python script | **Copy as script** on the lifetime, propellant budget, link budget, design checks, re-entry, power, mass and pointing budget, Lifetime against altitude, thermal, model analyses, control margins and plan pages | [Scenario scripts](../user-manual/scripts.md#copy-an-analysis-as-a-script) | `tests/gui/test_copy_as_script.py` | OK |
+| Show a CCSDS OEM, and an AEM for its attitude, as a run without simulating | File › Open ephemeris as run... (`file.open_ephemeris`) | [Orbit files](../user-manual/orbit-files.md#show-an-ephemeris-as-a-run) | `tests/gui/test_open_ephemeris_gui.py::test_an_ephemeris_opens_as_a_run_of_an_unsaved_scenario` | OK |
 | Run a reproduction bundle again and compare | File › Reproduce a bundle... (`file.reproduce_bundle`); **Exports** › Reproduce a bundle...; the report and both runs in **Results › Compare** | [§9](../../USER_MANUAL.md#reproduce-a-bundle) | `tests/gui/test_cli_features_gui.py::test_reproduce_a_bundle_prints_reproduces_lines_and_compares_the_runs` | OK |
 
 ## Settings
@@ -369,17 +379,19 @@ result in another way. No command is CLI only (FA-15).
 | `validate` | `--explain` | The Problems panel (`Ctrl+J`); a problem's rule in its tooltip | `tests/test_cli.py` | OK |
 | `run` | `--out-dir` `--oem` `--oem-stride` `--oem-interpolation` `--allow-scripts` `--bundle` `--explain` `--save` `--store` | Run (`Ctrl+R`); Results › Plots › Export... › Export all (CSV, bundle, OEM with its stride and interpolation); the run's script steps ask first; Show calculation; every run is kept (Run › History). `--store` (another run store) is for scripts | `tests/test_cli.py` | OK |
 | `pipeline` | `--format` | **Run › Pipeline**: the table (`text`), the graph (`dot`), and the module inspector's parameters as built (the journal of `json`). Run › Log shows the build summary of each run | `tests/test_cli.py` | OK |
+| `export-script` | `--out` | File › Export script...: the file that `--out` names | `tests/gui/test_script_export_gui.py::test_export_script_writes_what_export_script_writes` | OK |
+| `import-script` | `--out` `--dry-run` | File › Import script values...: the differences first (`--dry-run`), then Apply into the open scenario, saved with File › Save or Save as (`--out`) | `tests/gui/test_script_export_gui.py::test_import_shows_the_differences_and_apply_is_one_undoable_edit` | OK |
 | `runs` | `--store` | **Run › History** | `tests/test_cli.py` | OK |
 | `compare` | `--store` `--out` | **Results › Compare**; Export JSON... (File › Export run comparison...) writes the `--out` file. `--store` (another run store) is for scripts | `tests/gui/test_cli_features_gui.py::test_compare_export_writes_what_compare_out_writes` | OK |
 | `assumptions` | `--area` `--changed` `--yaml` | **Scenario › Assumptions** (the areas, the changed ones in bold, New... writes a configuration file) | `tests/test_cli.py` | OK |
 | `reproduce` | `--out-dir` `--rtol` `--allow-scripts` | Exports › Reproduce a bundle... (File menu): the check, the run with progress and Cancel, the report, both runs in Results › Compare; script blocks run only after the dialog (`--allow-scripts`). The new run is kept in Run › History, not in a folder (`--out-dir`); the tolerance is the default 1e-6 (`--rtol` is for scripts) | `tests/gui/test_cli_features_gui.py::test_reproduce_a_bundle_prints_reproduces_lines_and_compares_the_runs` | OK |
 | `monte-carlo` | `--archive-dir` `--overwrite` `--allow-scripts` `--case` `--out-dir` `--runs` `--processes` `--add-cases` `--summarize` `--csv` `--report` | Run Mode › Monte Carlo (archive folder on **Run › Run**, runs and processes in **Scenario › Monte Carlo**); Run this case; Open Monte Carlo results...; Export table CSV..., Export report...; `--add-cases` is for the command line only (decision MC-49) | `tests/test_monte_carlo_report.py` | OK |
 | `lifetime` | `--spacecraft` `--deorbit-perigee-km` `--max-years` `--forecast-percentile` `--drag-coeff` `--out` `--explain` | **Orbit › Lifetime and disposal**: its fields, Export JSON..., Show calculation | `tests/test_lifetime.py` | OK |
-| `model` | `--spacecraft` `--apply` `--export-obj` `--export-gltf` | Tools › 3D Model...; Apply the model; Export mesh... | `tests/test_model3d.py` | OK |
+| `model` | `--spacecraft` `--apply` `--export-obj` `--export-gltf` `--export-stk-gltf` | Tools › 3D Model...; Apply the model; Export mesh... (glTF for STK) | `tests/test_model3d.py` | OK |
 | `check-design` | `--spacecraft` `--samples` `--explain` `--out` `--tables` | **Spacecraft model › Design checks**: Check, Save...; each finding's rule; the samples are the parameter in **Scenario › Assumptions** | `tests/test_design_checks.py` | OK |
-| `budgets` | `--spacecraft` `--csv` `--explain` `--pointing` `--run` `--store` | **Budgets › Power**; **Spacecraft model › Mass budget**; **Attitude › Pointing budget**; Copy as CSV; the findings with their rules; **Measured from Run N** (the last run; `--run` reads a saved run, `--store` the run store) | `tests/test_budgets_import_and_cli.py` | OK |
+| `budgets` | `--spacecraft` `--csv` `--explain` `--pointing` `--run` `--store` | **Power › Power budget**; **Spacecraft model › Mass budget**; **Attitude › Pointing budget**; Copy as CSV; the findings with their rules; **Measured from Run N** (the last run; `--run` reads a saved run, `--store` the run store) | `tests/test_budgets_import_and_cli.py` | OK |
 | `wheel-jitter` | `--spacecraft` `--run` `--speed` `--spectrum` | **Attitude › Pointing budget › Add Wheel Jitter** (the estimate per wheel; the check run is for the command line, its result is the same within a few per cent) | `tests/test_wheel_jitter.py` | OK |
-| `model-analyses` | `--spacecraft` `--out` `--tables` `--wheel-margin` | **Results › Model Analyses** › Save...; Margin on the cyclic momentum (`--wheel-margin`) | `tests/test_run_analyses.py` | OK |
+| `model-analyses` | `--spacecraft` `--out` `--tables` `--wheel-margin` | **Spacecraft model › Results** › Save...; Margin on the cyclic momentum (`--wheel-margin`, also on **Attitude › Actuator sizing**) | `tests/test_run_analyses.py` | OK |
 | `thermal` | `--spacecraft` `--case` `--no-sizing` `--out` `--tables` `--generate` `--replace` `--element-size` `--sweep` `--sensitivity` `--relative` `--monte-carlo` | **Run › Thermal**: the case, Size the heaters, Save..., Studies; Thermal model › Generate from the 3D model | `tests/test_thermal_studies.py` | OK |
 | `plan opportunities` | `--geometry` `--from-run` `--csv` | **Run › Plan** › Plan (Geometry from the last run); the windows on the Timeline and in Export... | `tests/test_operations_opportunities.py` | OK |
 | `plan schedule` | `--geometry` `--from-run` `--seed` `--iterations` `--plan-out` `--out` | **Run › Plan** › Plan, Save plan..., Export...; the seed and iterations are on **Scenario › Operations › Scheduler** | `tests/test_operations_scheduler.py` | OK |
@@ -390,6 +402,7 @@ result in another way. No command is CLI only (FA-15).
 | `plan compare` | `--out` | **Run › Plan** › Compare with... | `tests/test_operations_phase3.py` | OK |
 | `reentry` | `--spacecraft` `--population-density` `--out` | **Orbit › Lifetime and disposal › Re-entry casualty (preliminary)**: Population density, Save... | `tests/test_reentry.py` | OK |
 | `budget` | `--spacecraft` `--run` `--launch-delays` `--altitudes` `--out` `--explain` | **Orbit › Delta-V and propellant**: Compute budget (after a run for orbit control), Launch delays, Altitude trade, Show calculation, Copy as CSV. `--out` (JSON) is for scripts | `tests/test_propellant_budget.py` | OK |
+| `radiation-belts` | `--spacecraft` `--run` `--store` `--solar` `--field` `--out` | **Orbit › Radiation belts**: Spacecraft, Solar activity, Magnetic field, Save... (the last run, or the run opened) | `tests/test_trapped_radiation.py` | OK |
 | `control-margins` | `--spacecraft` `--gains-only` `--max-gain` `--min-gain` `--out` | **Attitude › Control margins**: Spacecraft, Gains from ... to ..., Run the test, Save...; the read-out shows without a run (`--gains-only`) | `tests/gui/test_attitude_control_tools.py` | OK |
 | `link-budget` | `--spacecraft` `--station` `--range-km` `--elevation-deg` `--pointing-deg` `--explain` `--out` | Comms › Link budget, also Tools › Link budget at a geometry... (Results › Dashboard › What if...): Spacecraft, Ground station, Range or the orbit's slant range, Elevation, Pointing error; Show calculation (`--explain`). `--out` (JSON) is for scripts | `tests/gui/test_cli_features_gui.py::test_the_link_budget_window_gives_link_budgets_numbers` | OK |
 | `network` | `--offline` | **Settings › Network** › Work offline | `tests/test_network.py` | OK |
@@ -401,6 +414,7 @@ result in another way. No command is CLI only (FA-15).
 | `project import` | none | File › Import project...: the file, the folder, then the report window | `tests/test_cli.py`, `tests/gui/test_project_file_gui.py::test_import_project_reads_the_file_and_shows_its_report_as_a_note_list` | OK |
 | `small-bodies` | `--fetch` `--import` | Tools › Reference Data... › Download..., Import... | `tests/gui/test_data_panel_widget.py` | OK |
 | `gaseous-attenuation` | `--fetch` `--import` | Tools › Reference Data... › Download..., Import... | `tests/test_gaseous_attenuation.py` | OK |
+| `radiation-maps` | `--fetch` `--import` `--accept-licence` | Tools › Reference Data... › Download..., Import...; **Orbit › Radiation belts** › Get electron maps... `--accept-licence` answers the question for a script | `tests/test_trapped_radiation.py` | OK |
 | `ccsds-validate` | none | Tools › Check a CCSDS file... | `tests/test_ccsds_files.py` | OK |
 | `ccsds-export` | `--out` | File › Export orbits as CCSDS... | `tests/test_ccsds_files.py` | OK |
 | `ccsds-import` | `--spacecraft` `--set-epoch` `--out` | **Orbit** › Import CCSDS OPM/OMM... (asks before it moves the scenario epoch) | `tests/gui/test_ccsds_gui.py` | OK |
@@ -415,6 +429,7 @@ result in another way. No command is CLI only (FA-15).
 | `generate-phasing-formation` | `--out` `--chief` `--follower-name` `--template-spacecraft` `--radial-km` `--along-track-km` `--cross-track-km` `--reconfiguration-interval-days` `--tolerance-fraction` `--restore-tolerance-fraction` `--correction-window-days` `--max-drift-days` `--max-delta-semi-major-axis-km` `--station-keeping-target-altitude-km` `--station-keeping-deadband-km` `--thrust-n` `--isp-s` `--propellant-kg` `--eclipse-sunlit-threshold` `--min-on-time-s` `--eccentricity-neutral-burns` `--control-law` | Tools › Scenario › Generate phasing formation...: each option in the dialog | `tests/gui/test_phasing_formation_dialog.py` | OK |
 | `generate-roe-formation` | `--out` `--chief` `--follower-name` `--template-spacecraft` `--roe` `--safe` `--control-law` | Tools › Scenario › Generate ROE formation...: each option in the dialog | `tests/gui/test_roe_formation_dialog.py` | OK |
 | `gui` | none | the app itself | `tests/gui/test_app.py` | OK |
+| `snapshot` | `--at` `--out-dir` `--camera` `--size` `--allow-scripts` | Results › 3D View › Show › Export frames... (numbered PNG files over a span) | `tests/gui/test_mission_view.py::test_snapshot_writes_stills_at_the_times_asked` | OK |
 
 Some flags are for scripts only. The rows above name them:
 

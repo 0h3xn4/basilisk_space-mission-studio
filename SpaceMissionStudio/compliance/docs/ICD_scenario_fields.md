@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `17` |  |
+| `schema_version` | int | `23` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -415,6 +415,23 @@ A group of parts (an assembly: a wing, a payload), placed as one (review slice S
 | `rotation_deg` | list | `[0.0, 0.0, 0.0]` | [deg] roll, pitch, yaw (3-2-1) |
 | `parent` | str | `''` | the group it sits in, or "" for the body frame |
 
+## ModelJointConfig
+
+A hinge of the 3D model (review slice S13, articulation): it turns the ``parts`` and ``groups`` it carries (a group with its parts and subgroups) about the line through ``origin_b_m`` along ``axis_b``, both in the body frame of the model as placed.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `parts` | list | `[]` | names of the parts it carries |
+| `groups` | list | `[]` | names of the groups it carries (their parts and subgroups) |
+| `origin_b_m` | list | `[0.0, 0.0, 0.0]` | [m] a point on the hinge line |
+| `axis_b` | list | `[1.0, 0.0, 0.0]` | [-] the hinge's direction (normalised when used) |
+| `angle_deg` | float | `0.0` | [deg] the deployed model's angle |
+| `stowed_angle_deg` | float / None | `None` | [deg] the stowed configuration's angle; None: as deployed |
+| `min_deg` | float | `-180.0` | [deg] |
+| `max_deg` | float | `180.0` | [deg] |
+| `solar_array` | str | `''` | the SolarArrayConfig it is, or "" |
+
 ## ModelMassPropertiesConfig
 
 Mass properties typed in, or imported from a file, instead of computed from the parts: about the center of mass, in body axes.
@@ -571,6 +588,7 @@ Errors on what the flight software is told, by Basilisk's ``simpleNav`` (its Gau
 | `velocity_step_m_s` | float | `0.0` | [m/s] |
 | `velocity_bound_m_s` | float | `0.0` | [m/s] |
 | `seed` | int / None | `None` |  |
+| `blinded_drift_deg_h` | float | `0.0` | [deg/h] the gyros' drift while blinded; 0: off |
 
 ## ObserverSiteConfig
 
@@ -841,6 +859,23 @@ One sensor instance. ``kind`` is one of :data:`SUPPORTED_SENSOR_KINDS` (see the 
 | `environment_task_rate_s` | float / None | `None` |  |
 | `fsw_task_rate_s` | float / None | `None` |  |
 
+## SloshConfig
+
+One propellant slosh mode (schema 20, ``engine.slosh``; 42 review I42-10, decisions SL-1 to SL-6): the part of a tank's liquid that moves, as an equivalent mechanical model coupled to the hub. ``"spring_mass"`` (Basilisk's ``linearSpringMassDamper``) moves along ``axis_b`` from ``position_b_m`` with ``frequency_hz`` and ``damping_ratio``; ``"pendulum"`` (``sphericalPendulum``) swings on a rod of ``length_m`` from the tank centre ``position_b_m``, resting along ``axis_b``, with a viscous ``damping_n_s_m``. ``mass_kg`` is part of ``SpacecraftConfig.dry_mass_kg``.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `model` | str | `'spring_mass'` | one of SLOSH_MODELS |
+| `mass_kg` | float | `1.0` | [kg] the liquid that sloshes |
+| `position_b_m` | list | `[0.0, 0.0, 0.0]` | [m] rest point (spring) or tank centre |
+| `axis_b` | list | `[1.0, 0.0, 0.0]` | [-] spring axis, or the pendulum's rest direction |
+| `frequency_hz` | float | `0.1` | [Hz] spring-mass: the frequency with the hub held |
+| `damping_ratio` | float | `0.001` | [-] spring-mass: the damping ratio with the hub held |
+| `initial_displacement_m` | float | `0.0` | [m] spring-mass: the offset at the start |
+| `length_m` | float | `0.1` | [m] pendulum: from the tank centre to the mass |
+| `damping_n_s_m` | float | `0.0` | [N*s/m] pendulum: viscous damping of the mass's motion |
+
 ## SolarArrayConfig
 
 A deployed solar array that flexes: a rigid flat panel on a torsional spring-damper hinge at its root (Basilisk's ``hingedRigidBodyStateEffector``, the Allard, Schaub and Piggott hinged panel model of a structure's first flexing mode). Its mass and inertia move with it and act on the hub, so slews and torques excite it and its oscillation shows in the hub's attitude.
@@ -881,7 +916,7 @@ See engine/spaceweather.py and engine/service.py. Real data only (user requireme
 | `source` | str | `'bundled'` | "bundled" / "local_file" |
 | `local_file_path` | str / None | `None` |  |
 | `cache_dir` | str / None | `None` | defaults to engine.spaceweather's own cache dir when None |
-| `atmosphere_model` | str | `'nrlmsise00'` | "nrlmsise00" / "exponential" / "tabular" / "constant" |
+| `atmosphere_model` | str | `'nrlmsise00'` |  |
 | `atmosphere_table` | str | `'us_standard_1976'` |  |
 | `forecast_percentile` | float | `50.0` |  |
 | `msfc_file_path` | str / None | `None` | your own MSFC prediction table; None = the one shipped with the app |
@@ -908,6 +943,7 @@ See engine/spaceweather.py and engine/service.py. Real data only (user requireme
 | `srp_coeff` | float | `1.3` |  |
 | `srp_area_m2` | float | `1.0` |  |
 | `facets` | list | `[]` |  |
+| `facet_shadowing` | bool | `False` |  |
 | `enable_gravity_gradient` | bool | `False` |  |
 | `sensors` | list | `[]` | list[SensorConfig] |
 | `actuators` | list | `[]` | list[ActuatorConfig] |
@@ -921,6 +957,7 @@ See engine/spaceweather.py and engine/service.py. Real data only (user requireme
 | `comms_pointing` | CommsPointingConfig / None | `None` |  |
 | `data_handling` | DataHandlingConfig / None | `None` |  |
 | `solar_arrays` | list | `[]` | SolarArrayConfig: flexible, hinged arrays |
+| `slosh` | list | `[]` | SloshConfig: propellant slosh modes (schema 20); written only when set |
 | `station_keeping` | StationKeepingConfig / None | `None` |  |
 | `geo_station_keeping` | GeoStationKeepingConfig / None | `None` |  |
 | `phasing_keeping` | PhasingKeepingConfig / None | `None` |  |
@@ -957,6 +994,7 @@ A spacecraft's 3D model (see ``spacemissionstudio.model3d``): parts built from s
 | `mass_budget` | MassBudgetConfig / None | `None` |  |
 | `launcher` | LauncherConfig / None | `None` |  |
 | `groups` | list | `[]` | list[ModelGroupConfig]: assemblies (slice S12); written only when set |
+| `joints` | list | `[]` | list[ModelJointConfig]: hinges (slice S13); written only when set |
 
 ## StationKeepingConfig
 

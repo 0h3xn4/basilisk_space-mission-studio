@@ -355,7 +355,7 @@ def test_lifetime_and_propellant_moved_here_from_run_and_budgets(window, qtbot):
     assert workspace.page_of(workspace.propellant_item) is window.budget_scroll
     run_tabs = [window.run_views.tabText(i) for i in range(window.run_views.count())]
     assert "End of Life" not in run_tabs
-    assert "Propellant" not in [window.budgets_views.tabText(i) for i in range(window.budgets_views.count())]
+    assert "budgets" not in window.shell.areas  # the Budgets area went (X-1)
     for command_id, page, crumb in (("analyses.end_of_life", window.lifetime_widget, "Lifetime and disposal"),
                                     ("analyses.budget", window.budget_widget, "Delta-V and propellant")):
         assert window.commands[command_id].area == "orbit"

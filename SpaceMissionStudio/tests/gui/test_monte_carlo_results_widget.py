@@ -383,7 +383,7 @@ def test_run_this_case_is_there_and_disabled_without_a_picked_run(qtbot, tmp_pat
     action.trigger()
     assert asked == [3]
 
-    widget._on_runs_menu(widget.table.view.rect().center())
+    widget.table.view.customContextMenuRequested.emit(widget.table.view.rect().center())  # a right-click
     assert action in widget.runs_menu.actions()
     widget.runs_menu.close()
 

@@ -436,6 +436,7 @@ class OrbitIcWidget(QWidget):
         # let the user keep tweaking" spirit as this app's other
         # generator dialogs (e.g. "Generate Walker constellation...").
         sso_incl_button = QPushButton("Compute Sun-sync inclination for this altitude")
+        self.sso_inclination_button = sso_incl_button
         sso_incl_button.setToolTip(
             "Overwrites Inclination above with the exact value whose J2 secular nodal "
             "regression rate matches the Sun's own apparent motion, computed from the "

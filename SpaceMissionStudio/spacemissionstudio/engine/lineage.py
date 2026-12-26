@@ -208,8 +208,29 @@ RULES: tuple[Rule, ...] = (
          derived_from=("{sc}.attitude_sigma_BN",), function="engine.service._navigation_error_series",
          configured_from=("{sc}_simpleNav/PMatrix", "{sc}_simpleNav/walkBounds"), docs=_DOCS_FSW,
          note="the navigation module's output less the true state"),
+    Rule(rf"^{_SC}\.navigation_error\.believed_(?:attitude_sigma_BN|sun_heading_body)$", "python_post",
+         derived_from=("{sc}.attitude_sigma_BN",), function="engine.service._navigation_error_series",
+         configured_from=("{sc}_simpleNav/PMatrix", "{sc}_simpleNav/walkBounds"), docs=_DOCS_FSW,
+         note="the navigation module's attitude and Sun heading, which the flight software uses"),
+    Rule(rf"^{_SC}\.navigation_error\.(?:all_trackers_blinded|blinding_drift)$", "sms_module",
+         "blinded_navigation.BlindedNavigationModule", "{sc}_blindedNav", function="engine.blinded_navigation",
+         docs=_DOCS_FSW, note="1 while every star tracker is blinded; the attitude error added at the gyros' drift"),
     Rule(rf"^{_SC}\.control_torque$", "basilisk_message", "mrpFeedback.mrpFeedbackConfig", "{sc}_mrpFeedback",
-         "cmdTorqueOutMsg", "torqueRequestBody", docs=_DOCS_FSW),
+         "cmdTorqueOutMsg", "torqueRequestBody", alternate_tags=("{sc}_spinControl", "{sc}_momentumBias"),
+         docs=_DOCS_FSW, note="fsw_mode spinStabilised or momentumBias: engine.attitude_modes' controller writes it"),
+    # Schema 19: spin-stabilised and momentum-bias controllers, control moment gyros.
+    Rule(rf"^{_SC}\.spin\.(?:rate|axis_error|nutation)$", "sms_module", "attitude_modes.SpinController",
+         "{sc}_spinControl", function="engine.attitude_modes", docs=_DOCS_FSW,
+         note="the spin rate, the spin axis's angle from its target, the angle between spin axis and momentum"),
+    Rule(rf"^{_SC}\.momentum_bias\.(?:pitch_error|roll_yaw_error)$", "sms_module",
+         "attitude_modes.MomentumBiasController", "{sc}_momentumBias", function="engine.attitude_modes",
+         docs=_DOCS_FSW, note="the body's angles from the orbit frame: about the wheel axis, and across it"),
+    Rule(rf"^{_SC}\.cmg_(?:gimbal_angles|gimbal_rates|wheel_speeds)$", "basilisk_message",
+         "vscmgStateEffector.VSCMGStateEffector", "{sc}_cmgs", "speedOutMsg", "gimbalAngles", docs=_DOCS_FSW,
+         note="gimbalAngles, gimbalRates or wheelSpeeds, in deg, deg/s or rpm"),
+    Rule(rf"^{_SC}\.cmg_singularity$", "python_post", derived_from=("{sc}.cmg_gimbal_angles",),
+         function="engine.cmg.singularity_measure", docs=_DOCS_FSW,
+         note="det(D1 D1^T) / h_bar^6: near 0 close to a singular gimbal set"),
     Rule(rf"^{_SC}\.rw_speeds$", "basilisk_message", "reactionWheelStateEffector.ReactionWheelStateEffector",
          "{sc}_reactionWheels", "rwSpeedOutMsg", "wheelSpeeds",
          docs=_DOCS_FSW),
@@ -219,11 +240,19 @@ RULES: tuple[Rule, ...] = (
     Rule(rf"^{_SC}\.fuel_mass_remaining$", "basilisk_message", "fuelTank.FuelTank", "{sc}_fuelTank",
          "fuelTankOutMsg", "fuelMass", docs=_DOCS_FSW),
     Rule(rf"^{_SC}\.mtb_dipole_commanded$", "basilisk_message", "mtbMomentumManagement.mtbMomentumManagementConfig",
-         "{sc}_mtbMomentumManagement", "mtbCmdOutMsg", "mtbDipoleCmds", docs=_DOCS_FSW),
+         "{sc}_mtbMomentumManagement", "mtbCmdOutMsg", "mtbDipoleCmds", alternate_tags=("{sc}_momentumBias",),
+         docs=_DOCS_FSW, note="fsw_mode momentumBias: engine.attitude_modes' controller writes the dipoles"),
     # Sensors and actuators, by the device's name ({name}).
     Rule(rf"^{_SC}\.sensor\.(?P<name>[^.]+)\.albedo$", "basilisk_message", "albedo.Albedo", "{sc}_albedo",
          "albOutMsgs", "albedoAtInstrument",
          docs=_DOCS_ENV),
+    # Schema 18 (engine.sensor_models): a GNSS receiver's fix and validity, a fine sun sensor's validity.
+    Rule(rf"^{_SC}\.sensor\.(?P<name>[^.]+)\.(?:position|velocity)$", "sms_module",
+         "sensor_models.GnssReceiverModule", "{sc}_{name}", function="engine.sensor_models", docs=_DOCS_FSW,
+         note="the true state plus noise, held between fixes; NaN without a fix"),
+    Rule(rf"^{_SC}\.sensor\.(?P<name>[^.]+)\.valid$", "sms_module", "", "{sc}_{name}",
+         function="engine.sensor_models", docs=_DOCS_FSW,
+         note="1 when the GNSS receiver has a fix or the fine sun sensor sees the Sun"),
     Rule(rf"^{_SC}\.sensor\.(?P<name>[^.]+)\.accel$", "basilisk_message", "imuSensor.ImuSensor", "{sc}_{name}",
          "sensorOutMsg", "AccelPlatform", docs=_DOCS_FSW),
     Rule(rf"^{_SC}\.sensor\.(?P<name>[^.]+)\.gyro$", "basilisk_message", "imuSensor.ImuSensor", "{sc}_{name}",
@@ -238,8 +267,10 @@ RULES: tuple[Rule, ...] = (
          note="with every tracked body as a shadow: shadows.CombinedEclipse, illuminationFactor; stamped with the "
               "time of the state it read, one step before the tick (audit 2026-12 SIM-06)"),
     Rule(rf"^{_SC}\.atmosphere\.density$", "basilisk_message", "msisAtmosphere.MsisAtmosphere", "msisAtmosphere",
-         "envOutMsgs", "neutralDensity", alternate_tags=("exponentialAtmosphere", "tabularAtmosphere"),
-         docs=_DOCS_ENV, note="the module follows space_weather.atmosphere_model: msis, exponential or tabular"),
+         "envOutMsgs", "neutralDensity",
+         alternate_tags=("exponentialAtmosphere", "tabularAtmosphere", "jacchiaRobertsAtmosphere"), docs=_DOCS_ENV,
+         note="the module follows space_weather.atmosphere_model: msis, exponential, tabular or jacchia_roberts "
+              "(engine.jacchia_roberts, SMS's port of GMAT's)"),
     Rule(rf"^{_SC}\.disturbance\.[a-z_]+$", "sms_module", "disturbance_recorder.DisturbanceRecorder",
          "{sc}Disturbances", function="engine.disturbance_recorder.series", docs=_DOCS_ENV),
     # Power.
@@ -255,6 +286,13 @@ RULES: tuple[Rule, ...] = (
          "spinningBodyOneDOFStateEffector.SpinningBodyOneDOFStateEffector", "{sc}Array_{name}",
          "spinningBodyOutMsg", "theta", docs=_DOCS_LINK,
          note="a state effector of the hub, not a module of the task; theta and thetaDot"),
+    Rule(rf"^{_SC}\.slosh\.(?P<name>[^.]+)\.(?:displacement|angles)$", "sms_module", "slosh.SloshLogger",
+         "{sc}_sloshLogger", function="engine.slosh", docs=_DOCS_LINK,
+         note="reads the state of the mode's state effector ({sc}_slosh_{name}) at the record interval"),
+    Rule(rf"^{_SC}\.facet_shadowing\.(?:flow|sun)_shaded_fraction$", "sms_module",
+         "facet_shadowing.ShadowedFacetForce", "{sc}Drag / {sc}Srp", function="engine.facet_shadowing",
+         docs="docs/user-manual/3d-model.md", note="the facets' area toward the flow or the Sun that the 3D model shades, from the "
+         "lit-fraction table; stamped with the time of the state it read"),
     Rule(rf"^{_SC}\.solar_array\.(?P<name>[^.]+)\.power$", "basilisk_message", "simpleSolarPanel.SimpleSolarPanel",
          "{sc}ArrayPower_{name}", "nodePowerOutMsg", "netPower", docs=_DOCS_LINK,
          note="stamped with the time of the state it read, one step before the tick (audit 2026-12 SIM-06)"),
@@ -321,7 +359,10 @@ SENSOR_KINDS = {
     "coarse_sun_sensor": ("coarseSunSensor.CoarseSunSensor", "cssDataOutMsg", "OutputData"),
     "magnetometer": ("magnetometer.Magnetometer", "tamDataOutMsg", "tam_S"),
     "thermal": ("sensorThermal.SensorThermal", "temperatureOutMsg", "temperature"),
+    "fine_sun_sensor": ("sensor_models.FineSunSensorModule", "", "alpha, beta"),  # an SMS module (schema 18)
 }
+#: Sensor kinds whose series an SMS module logs (engine.sensor_models), not a Basilisk message.
+SMS_MODULE_SENSOR_KINDS = ("fine_sun_sensor",)
 
 _ACCESS_FIELDS = {"has_access": "hasAccess", "slant_range": "slantRange", "elevation": "elevation",
                   "azimuth": "azimuth"}
@@ -505,24 +546,28 @@ def lineage_of(name: str, scenario=None, units: str = "", frame: str = "", journ
         central = getattr(getattr(scenario, "gravity", None), "central_body", "") or ""
         fill = lambda text: text.format(central=central, **groups)  # noqa: E731
         module_class, message, field_name = rule.module_class, rule.message, rule.field
+        producer, function = rule.producer, rule.function
         if rule.pattern.endswith(r"\.sensor\.(?P<name>[^.]+)$"):
-            found = SENSOR_KINDS.get(_sensor_kind(scenario, groups.get("sc", ""), groups.get("name", "")))
+            kind = _sensor_kind(scenario, groups.get("sc", ""), groups.get("name", ""))
+            found = SENSOR_KINDS.get(kind)
             if found is not None:
                 module_class, message, field_name = found
+            if kind in SMS_MODULE_SENSOR_KINDS:
+                producer, function = "sms_module", "engine.sensor_models"
         if ".access_to_" in name and rule.producer == "basilisk_message":
             field_name = _ACCESS_FIELDS[name.rsplit(".", 1)[1]]
         refs = configured_by(journal, _journal_tags(rule, journal, fill, task), scenario, groups.get("sc", ""),
                              groups.get("gs", ""))
         interval = None
-        if rule.producer == "basilisk_message" and scenario is not None:
+        if producer == "basilisk_message" and scenario is not None:
             interval = float(scenario.sim_settings.record_interval_s or 0.0)  # [s]
         derived = tuple(fill(d) for d in rule.derived_from)
         if name.startswith("link.") and rule.function == "engine.links.add_to":
             derived = _link_sources(scenario, groups.get("name", ""))
-        return SeriesLineage(rule.producer, module_class, fill(rule.model_tag), message, field_name,
+        return SeriesLineage(producer, module_class, fill(rule.model_tag), message, field_name,
                              recorder_interval_s=interval, frame=frame, units=units, configured_by=refs,
                              derived_from=derived,
-                             function=("spacemissionstudio." + rule.function) if rule.function else "",
+                             function=("spacemissionstudio." + function) if function else "",
                              docs=rule.docs, note=rule.note)
     return None
 

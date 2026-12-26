@@ -75,12 +75,12 @@ def test_the_step_from_15_to_16_only_sets_the_version():
 
 def test_a_dp87_scenario_saves_and_opens_with_its_integrator(tmp_path):
     """dp87 survives a save and a load."""
+    from spacemissionstudio.schema.base import CURRENT_SCHEMA_VERSION
+
     scenario = _template("01")
     scenario.sim_settings.integrator = "dp87"
     path = tmp_path / "dp87.json"
     path.write_text(scenario_text(scenario), encoding="utf-8")
-    from spacemissionstudio.schema.base import CURRENT_SCHEMA_VERSION
-
     assert json.loads(path.read_text(encoding="utf-8"))["schema_version"] == CURRENT_SCHEMA_VERSION >= 16
     assert load_scenario(path).sim_settings.integrator == "dp87"
 
@@ -265,15 +265,19 @@ def test_the_adaptive_integrators_stay_close_to_a_short_step():
     the start-of-step state, decision MSE-1), and dp87 at 300 s within 20 m
     (measured 7.3 m; it drifted further than rkf78 at 60 s without the
     mid-step state, decision LRI-2). rkf45 at 10 s is within 0.5 m
-    (measured 0.06 m; 2.2 m with the start-of-step state, decision MSE-4)."""
+    (measured 0.06 m; 2.2 m with the start-of-step state, decision MSE-4),
+    and at 60 s within 1 m with its own tolerance (measured 0.05 m; 13.0 m
+    at rkf78's 1e-10, decision RKT-1)."""
     days = 2.0  # [day]
     reference = _leo_run("dp87", 10.0, days)
     dp87_off = float(np.linalg.norm(_leo_run("dp87", 300.0, days) - reference, axis=1).max())  # [m]
     rkf78_off = float(np.linalg.norm(_leo_run("rkf78", 60.0, days) - reference, axis=1).max())  # [m]
     rkf45_off = float(np.linalg.norm(_leo_run("rkf45", 10.0, days) - reference, axis=1).max())  # [m]
+    rkf45_long_off = float(np.linalg.norm(_leo_run("rkf45", 60.0, days) - reference, axis=1).max())  # [m]
     assert rkf78_off < 1.0, rkf78_off
     assert dp87_off < 20.0, dp87_off
     assert rkf45_off < 0.5, rkf45_off
+    assert rkf45_long_off < 1.0, rkf45_long_off
 
 
 @pytest.mark.requires_basilisk
@@ -316,6 +320,32 @@ def test_a_dp87_run_records_its_integrator_and_tolerances():
     assert provenance.integrator_absolute_tolerance == registry.default("dynamics.prince_dormand_absolute_tolerance")
     scenario.configuration = Configuration({"dynamics.prince_dormand_relative_tolerance": 1e-9})
     assert SimulationService(scenario).run().provenance.integrator_relative_tolerance == 1e-9
+
+
+@pytest.mark.requires_basilisk
+def test_an_rkf45_run_takes_its_own_tolerances():
+    """rkf45 runs at its own tolerance parameters, not rkf78's (decision
+    RKT-1): the provenance records them, a project configuration that sets
+    them is recorded, and rkf78's parameter leaves an rkf45 run alone."""
+    from spacemissionstudio.config import registry
+    from spacemissionstudio.config.registry import Configuration
+    from spacemissionstudio.engine.service import SimulationService
+
+    scenario = _template("01")
+    scenario.sim_settings.integrator = "rkf45"
+    scenario.sim_settings.duration_days = 0.01  # [day]
+    provenance = SimulationService(scenario).nominal_provenance()
+    assert provenance.integrator_relative_tolerance == registry.default("dynamics.rkf45_relative_tolerance") == 1e-12
+    assert provenance.integrator_absolute_tolerance == registry.default("dynamics.rkf45_absolute_tolerance")
+    scenario.configuration = Configuration({"dynamics.integrator_relative_tolerance": 1e-9})
+    service = SimulationService(scenario, journal=True)
+    service.build(initialize=False)
+    relative = service.journal.last(scenario.spacecraft[0].name, "integrator.relTol")
+    assert (relative.value, relative.detail) == (1e-12, "dynamics.rkf45_relative_tolerance")
+    assert service.journal.last(scenario.spacecraft[0].name, "integrator.absTol").detail == \
+        "dynamics.rkf45_absolute_tolerance"
+    scenario.configuration = Configuration({"dynamics.rkf45_relative_tolerance": 1e-9})
+    assert SimulationService(scenario).nominal_provenance().integrator_relative_tolerance == 1e-9
 
 
 @pytest.mark.requires_basilisk

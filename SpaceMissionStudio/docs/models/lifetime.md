@@ -49,6 +49,8 @@ orbit-averaged drag step at a time:
 - NRLMSISE-00 (Basilisk's `msisAtmosphere`). The same space-weather file
   that a simulation uses drives it, at MSFC's prediction after the
   observations (at the percentile chosen).
+- Jacchia-Roberts (`engine/jacchia_roberts.py`), from that same file. The
+  Sun's direction comes from the Astronomical Almanac's formula.
 - Basilisk's exponential model. It is far too thin above about 150 km,
   and the estimate says so.
 - The tabular model: one published profile, interpolated linearly as
@@ -74,7 +76,7 @@ that far ahead.
 
 - From the end of a run, the estimate starts from the last state of the
   run, with the propellant that is left (`start_state`).
-- The **Run › End of Life** tab lists that start before it estimates
+- The page **Orbit › Lifetime and disposal** lists that start before it estimates
   (`engine.chained_inputs.lifetime_inputs`, from the same `start_state`):
   - the time of the state;
   - the mean perigee, apogee and inclination;
@@ -172,7 +174,7 @@ Each input says where it came from:
 Where to see the traces:
 
 - `lifetime --explain` prints them.
-- In the app, click **Show calculation** on the **Run › End of Life** tab.
+- In the app, click **Show calculation** on the page **Orbit › Lifetime and disposal**.
   The **Trace** panel opens with the lifetime first.
 - `tests/test_trace.py` computes each figure again from its trace, and
   runs the decay again from its traced inputs.

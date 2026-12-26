@@ -16,7 +16,7 @@
 #
 """Task rates for the environment and the attitude flight software
 (``sim_settings.environment_task_rate_s`` and ``fsw_task_rate_s``,
-schema 17, transparency slices TR-R4-04 to TR-R4-09, decisions TRATE-1 to
+schema 23, transparency slices TR-R4-04 to TR-R4-09, decisions TRATE-1 to
 TRATE-6): the scenario rules, the schema step, the tasks the build makes
 and what goes in them, a run with the rates against one without, the
 flight-software export and SIL rate, and that an empty or equal rate
@@ -91,22 +91,22 @@ def test_the_rates_are_written_only_when_set(tmp_path):
     path = tmp_path / "rates.json"
     path.write_text(scenario_text(scenario), encoding="utf-8")
     saved = json.loads(path.read_text(encoding="utf-8"))
-    assert saved["sim_settings"]["environment_task_rate_s"] == 60.0 and saved["schema_version"] >= 17
+    assert saved["sim_settings"]["environment_task_rate_s"] == 60.0 and saved["schema_version"] >= 23
     loaded = load_scenario(path)
     assert (loaded.sim_settings.environment_task_rate_s, loaded.sim_settings.fsw_task_rate_s) == (60.0, 5.0)
 
 
-def test_the_step_from_16_to_17_only_sets_the_version():
-    """A version 16 file opens as it was (TRATE-1)."""
+def test_the_step_from_22_to_23_only_sets_the_version():
+    """A version 22 file opens as it was (TRATE-1)."""
     from spacemissionstudio.schema import migrations
     from spacemissionstudio.schema.base import CURRENT_SCHEMA_VERSION
 
     data = json.loads(scenario_text(_template("01")))
-    data["schema_version"] = 16
-    assert migrations.MIGRATIONS[16](json.loads(json.dumps(data))) == {**data, "schema_version": 17}
+    data["schema_version"] = 22
+    assert migrations.MIGRATIONS[22](json.loads(json.dumps(data))) == {**data, "schema_version": 23}
     changes: list = []
     migrated = migrations.migrate(json.loads(json.dumps(data)), changes)
-    assert changes == [] and migrated["schema_version"] == CURRENT_SCHEMA_VERSION >= 17
+    assert changes == [] and migrated["schema_version"] == CURRENT_SCHEMA_VERSION >= 23
 
 
 # -- the build -------------------------------------------------------------------------------------------------

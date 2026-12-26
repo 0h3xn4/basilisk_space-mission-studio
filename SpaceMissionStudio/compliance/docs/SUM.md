@@ -95,6 +95,7 @@ The tool lets a mission analyst do the following without writing code:
 | IERS-based Earth orientation files (NAIF PCKs) | `~/.cache/SpaceMissionStudio/earth_orientation/` or the installation's `share/` | Optional. Without them the Earth frame is less accurate and runs say so. `spacemissionstudio earth-orientation --fetch` |
 | 433 Eros ephemeris (NAIF) and shape model | `~/.cache/SpaceMissionStudio/small_bodies/`; the shape in Basilisk's data cache | Optional; only a run around Eros needs them, and it says so without them. `spacemissionstudio small-bodies --fetch` |
 | ITU-R P.676-13 Part 1 data file | `~/.cache/SpaceMissionStudio/itu_p676/` or the installation's `share/` | Optional; only the link budget's gaseous attenuation (`link.atmospheric_loss: itu_r_p676`) needs it. `spacemissionstudio gaseous-attenuation --fetch` |
+| NASA AE8 trapped electron maps | `~/.cache/SpaceMissionStudio/ae8/` | Optional; only the electrons of **Orbit › Radiation belts** need them. Their licence does not let a package contain them. `spacemissionstudio radiation-maps --fetch` |
 | Scenario files (`.json`) | Where you save them | Your data |
 | A scenario's change history (`<name>.history.jsonl`) | Beside the scenario file | Written at each save |
 | Project configuration files (`.yaml`) | Where the scenario's `config_file` names them | Optional; they change the named parameters (HT `project-configuration.md`) |

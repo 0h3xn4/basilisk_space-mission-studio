@@ -149,7 +149,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 17 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 23 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -188,7 +188,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 17,
+  "schema_version": 23,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -210,7 +210,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 
 ##### 5.3.1.2 Versioning
 
-The scenario file's `schema_version` is currently 17.
+The scenario file's `schema_version` is currently 23.
 `schema/migrations.py` upgrades older files on load.
 
 | `schema_version` | Adds | Does not open in |
@@ -227,7 +227,13 @@ The scenario file's `schema_version` is currently 17.
 | 14 | An orbit's `type` `libration_point` with `libration_system` (`sun_earth` or `earth_moon`), `libration_point` (`L1` or `L2`), `libration_family` (`halo` or `lyapunov`), `libration_branch` (`north` or `south`), `libration_amplitude_km` [km] and `libration_phase_deg` [deg]: a halo or planar Lyapunov orbit near a collinear libration point; written only for that type | 2.29.0 or earlier |
 | 15 | A spacecraft's optional `control_design`: the bandwidth `natural_frequency_hz` [Hz], the `damping_ratio` [-] and the `inertia_axis` (`largest`, `mean` or `smallest` moment of inertia) that its attitude gains `control_params` `K` and `P` were worked out from (K = 4 I w_n^2, P = 2 zeta I w_n). The run applies `K` and `P`, which a file with a design must hold; written only when set (decision GD-1) | 2.30.0 or earlier |
 | 16 | The `sim_settings.integrator` value `dp87`: the Prince-Dormand 8(7) embedded Runge-Kutta integrator (Basilisk's `svIntegratorAdaptiveRungeKutta` with 13 stages), for `simulation_mode` `orbit_only` only; with it the eclipse model and the atmosphere read the spacecraft state at mid-step (decisions LRI-1 to LRI-6) | 2.30.0 or earlier |
-| 17 | The optional `sim_settings.environment_task_rate_s` and `sim_settings.fsw_task_rate_s` [s]: the rates of the environment (eclipse, atmosphere, space weather, wind, magnetic field, albedo) and of the attitude flight software, each a whole number of dynamics steps; empty = every dynamics step, in the dynamics task; and the optional `gravity.central_body_order`, the field's order from 0 to its degree, empty = the degree; the `space_weather.atmosphere_table` value `user` with `space_weather.atmosphere_table_file`, a CSV of altitude [km], density [kg/m^3] and optionally temperature [K]; and the `space_weather.atmosphere_model` value `constant` with `space_weather.constant_density_kg_m3` [kg/m^3]. Written only when set (decisions TRATE-1 to TRATE-7, GO-1, AT-1, AT-2) | 2.31.0 or earlier |
+| 17 | A spacecraft's 3D model's optional `joints`: hinges, each with `name`, the `parts` and `groups` it turns, a hinge line (`origin_b_m` [m], `axis_b` [-]), `angle_deg` [deg] (the deployed model's), `stowed_angle_deg` [deg] (the stowed one's, when set), the limits `min_deg` and `max_deg` [deg] and the `solar_array` it is; written only when set (decisions ART-1 to ART-9) | 2.31.0 or earlier |
+| 18 | The sensor kinds `gnss_receiver` (a fix of the position [m] and velocity [m/s] with noise, held for `update_interval_s`, none above `max_altitude_km` or with the antenna `nHat_B` too far from the zenith), `fine_sun_sensor` (two Sun angles [deg] in its field of view) and `accelerometer` (the acceleration that is not gravity [m/s^2]), and a navigation error's optional `blinded_drift_deg_h` [deg/h], the attitude drift while every star tracker is blinded; written only when set (decisions SEN-1 to SEN-8) | 2.31.0 or earlier |
+| 19 | The `fsw_mode` values `spinStabilised` (spins about `fsw_params['spin_axis_b']` at `spin_rate_rpm` and turns that axis toward an inertial direction or the Sun, with thrusters or an ideal torque) and `momentumBias` (one reaction wheel with a bias speed `Omega` holds pitch on a nadir-pointing spacecraft; magnetic torque rods, if any, steady roll and yaw), and the actuator kind `control_moment_gyro` (Basilisk's VSCMG with velocity steering; at least two, with no other control actuators) (decisions ATM-1 to ATM-8) | 2.31.0 or earlier |
+| 20 | The spacecraft list `slosh` of propellant slosh modes: `spring_mass` (Basilisk's linear spring-mass-damper, from a frequency and damping ratio) or `pendulum` (Basilisk's spherical pendulum); their mass is part of `dry_mass_kg` (decisions SL-1 to SL-6) | 2.31.0 or earlier |
+| 21 | The `space_weather.atmosphere_model` value `jacchia_roberts`: GMAT's Jacchia-Roberts atmosphere, ported, driven by the same space weather as `nrlmsise00` (decisions JR-1 to JR-7) | 2.31.0 or earlier |
+| 22 | A spacecraft's `facet_shadowing`: drag and solar radiation pressure on facets that the spacecraft's own 3D model shades (decisions FS-1 to FS-9) | 2.31.0 or earlier |
+| 23 | The optional `sim_settings.environment_task_rate_s` and `sim_settings.fsw_task_rate_s` [s]: the rates of the environment (eclipse, atmosphere, space weather, wind, magnetic field, albedo) and of the attitude flight software, each a whole number of dynamics steps; empty = every dynamics step, in the dynamics task; and the optional `gravity.central_body_order`, the field's order from 0 to its degree, empty = the degree; the `space_weather.atmosphere_table` value `user` with `space_weather.atmosphere_table_file`, a CSV of altitude [km], density [kg/m^3] and optionally temperature [K]; and the `space_weather.atmosphere_model` value `constant` with `space_weather.constant_density_kg_m3` [kg/m^3]. Written only when set (decisions TRATE-1 to TRATE-7, GO-1, AT-1, AT-2) | 2.31.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 3.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1 or 2
@@ -319,15 +325,15 @@ CLI's parser. The commands are:
 
 | Group | Commands |
 |---|---|
-| Scenario and runs | `validate`, `run`, `pipeline`, `runs`, `compare`, `assumptions`, `reproduce`, `monte-carlo`, `history`, `project` |
-| Analyses | `lifetime`, `budget`, `link-budget`, `budgets`, `wheel-jitter`, `model-analyses`, `thermal`, `reentry`, `plan`, `spaceweather-resolve` |
+| Scenario and runs | `validate`, `run`, `pipeline`, `runs`, `compare`, `assumptions`, `reproduce`, `monte-carlo`, `history`, `project`, `export-script`, `import-script` |
+| Analyses | `lifetime`, `budget`, `link-budget`, `budgets`, `wheel-jitter`, `model-analyses`, `thermal`, `reentry`, `radiation-belts`, `plan`, `spaceweather-resolve` |
 | 3D model | `model`, `check-design` |
 | Design | `generate-constellation`, `generate-phasing-formation`, `generate-roe-formation` |
-| Reference data | `kernels-status`, `earth-orientation` (status, `--fetch`, `--import`, `--rollback`), `small-bodies`, `gaseous-attenuation`, `spaceweather-download` |
+| Reference data | `kernels-status`, `earth-orientation` (status, `--fetch`, `--import`, `--rollback`), `small-bodies`, `gaseous-attenuation`, `radiation-maps` (status, `--fetch`, `--import`), `spaceweather-download` |
 | Exchange | `ccsds-validate`, `ccsds-export`, `ccsds-import`, `idm-info`, `idm-import` |
 | Flight software | `export-fsw`, `fsw-status`, `sil`, `control-margins` |
 | Network and plugins | `network`, `plugins` |
-| GUI | `gui` |
+| GUI | `gui`, `snapshot` |
 
 Results and errors go to standard output and standard error. The exit
 status is one of these:
@@ -361,6 +367,7 @@ A run, an analysis and a Monte Carlo batch write the files below.
 | `trace.json` | `run --out-dir`; a reproduction bundle; the app's saved runs | 5.3.3.11 |
 | Calculation report (`calculation_report.md`, `calculation_report.html`) | `run --out-dir DIR --explain`; **Reports › Exports › Calculation report...** | 5.3.3.11 |
 | `pipeline.json` | `run --out-dir`, `monte-carlo --case N --out-dir`; `pipeline --format json` prints the same record | 5.3.3.12 |
+| Script (`.py`) | `export-script SCENARIO --out FILE`; read back by `import-script SCRIPT SCENARIO` | 5.3.3.13 |
 
 ##### 5.3.3.1 Series CSV files
 
@@ -793,6 +800,39 @@ The owner of a module comes from its tag (decision TR-87). Recorders are
 not in the record. A number that JSON cannot hold (NaN, infinite) is
 `null`. A run without a connection graph writes no `pipeline.json`. An
 older run folder has none; nothing reads the file back yet.
+
+##### 5.3.3.13 Script
+
+A scenario as one Python file, UTF-8, `\n` line ends
+(`engine.script_export`, slices TR-R3-01 to TR-R3-04, decisions TR-108
+to TR-111). `export-script` writes it; `import-script` reads its values
+back into a scenario file and never runs it. The parts, in this order:
+
+| Part | Definition |
+|---|---|
+| Header | `#!/usr/bin/env python3`, then `# SpaceMissionStudio script, format 1` (one of the first five lines), the version that made it and how to run it. |
+| Values | The lines between `# >>> SCENARIO VALUES >>>` and `# <<< SCENARIO VALUES <<<`: `SCENARIO = {...}`, the scenario file's content (5.3.1) as a Python literal, and `PARAMETERS = {...}`, the values that the project configuration changes (`{name: value}`). Text in double quotes, numbers exact, an infinity `1e999`, `True`, `False`, `None`. In `SCENARIO` the `code` of each `script_block` command is `"<SCRIPT BLOCK name>"`. |
+| Script blocks | For each `script_block` command, also a disabled one: the lines between `# >>> SCRIPT BLOCK name >>>` and `# <<< SCRIPT BLOCK name <<<`, where `name` is the command's item path (`mission_sequence[2].children[0]`). One line `SCRIPT_BLOCKS["name"] = r'''...'''`: the code with one line break added before and after it, or a plain string literal for code that a raw string cannot hold. |
+| Basilisk calls | The function `build_basilisk()`: the Basilisk calls of the app's build (`engine.script_calls`, TR-R3-06 on, decisions TR-115 to TR-118). A value is read from `SCENARIO` or `PARAMETERS` where the build journal names its source; else it is a literal with a comment. When the build failed as the file was written, the function raises `CallsUnavailable` with the reason. |
+| Run part | Python that runs the values and writes the results as `run --out-dir` does: `python FILE OUT_DIR`. It first compares what `build_basilisk()` builds with the app's build. On a difference it prints each one and ends with exit status 4; `--skip-check` runs without the comparison. |
+| Footer | The last line, `# SHA-256 of the generated text outside the marked blocks: ` and 64 lower-case hex digits: the SHA-256 of the UTF-8 text without the lines inside the marked blocks (the marker lines kept), without the footer, with `\r\n` read as `\n`. |
+
+`import-script` reads each marked block with Python's `ast` module and
+`ast.literal_eval`, and never runs the file. It refuses these files with
+exit status 1 and writes nothing:
+
+- a file without the format line, or with another format;
+- a file without exactly one footer, or with markers that do not pair;
+- a block that holds anything other than the assignments above;
+- a file whose text outside the marked blocks gives another SHA-256
+  ("move custom code into a plugin or a script block").
+
+The values are migrated and validated as a scenario file. A
+`<SCRIPT BLOCK name>` takes the code of its block; other text in `code`
+is kept as code. The scenario keeps the `scenario_id` of the file that
+the values go into. A changed `PARAMETERS` value goes into the
+scenario's project configuration file. A scenario without that file is
+refused. `--dry-run` prints the differences and writes nothing.
 
 #### 5.3.4 CCSDS orbit data messages (ICD-04)
 

@@ -17,6 +17,8 @@ disk on a computer without internet, and undo an update.
 | Earth orientation (IERS-based NAIF Earth PCKs) | The measured rotation of the Earth | NAIF | about 36 MB |
 | 433 Eros ephemeris and shape model | A run around Eros ([small bodies](small-body-navigation.md)) | NAIF and the Basilisk repository; downloaded when you ask | about 5 MB |
 | ITU-R P.676-13, data file Part 1 | The attenuation of the radio link by the gases of the atmosphere, when a project chooses it (`link.atmospheric_loss`) | the ITU; downloaded when you ask | 44 kB |
+| Trapped proton maps AP8 and magnetic field IGRF-14 | The protons of **Orbit › Radiation belts** | in the app (NASA, IAGA) | |
+| Trapped electron maps AE8 | The electrons of **Orbit › Radiation belts** | NASA's package `radbelt` on PyPI; downloaded when you ask | 29 kB |
 
 A run never downloads data. The space weather is always real data: the
 observed record, then the MSFC prediction. The app has no synthetic
@@ -48,7 +50,7 @@ tells you how to get it.
    | **Present** | The file is installed |
    | **Missing** | The file is not installed, or the app cannot read it |
    | **Out of date** | The data of the file end too long ago. Download a newer file |
-   | **Not downloaded** | An optional file that the app gets only when you ask: the Eros files and the ITU-R P.676-13 file |
+   | **Not downloaded** | An optional file that the app gets only when you ask: the Eros files, the ITU-R P.676-13 file and the electron maps |
 
 A **Not downloaded** file is not a problem. Nothing needs it until a
 scenario runs around Eros, or a project sets
@@ -84,7 +86,7 @@ latest CelesTrak space weather and the Earth orientation files.
 At any time, use the **Reference data** window:
 
 1. Click **Download...**.
-2. Choose one of the five downloads:
+2. Choose one of the six downloads:
 
    | Download | What it gets |
    |---|---|
@@ -93,6 +95,7 @@ At any time, use the **Reference data** window:
    | **Earth orientation** | The IERS-based NAIF Earth PCKs |
    | **Small bodies** | 433 Eros: the ephemeris and the shape model |
    | **Gaseous attenuation** | ITU-R P.676-13, data file Part 1 |
+   | **Trapped electron maps** | NASA AE8 MIN and AE8 MAX. The question also shows their licence |
 
    The app asks first. It names the source, the files and their size.
    The default answer is **No**.
@@ -105,16 +108,22 @@ At any time, use the **Reference data** window:
 | `spacemissionstudio earth-orientation --fetch` | The Earth orientation files |
 | `spacemissionstudio small-bodies --fetch` | The Eros files |
 | `spacemissionstudio gaseous-attenuation --fetch` | The ITU-R P.676-13 Part 1 file |
+| `spacemissionstudio radiation-maps --fetch` | The electron maps AE8, after you accept their licence |
 | `spacemissionstudio spaceweather-download` | The CelesTrak space weather |
 
 The app installs the ITU file only if it is the ITU's file, byte for
-byte. Its size and SHA-256 are in the code.
+byte. Its size and SHA-256 are in the code. The same is true of the
+electron maps.
 
 To let the downloads through a firewall, allow these hosts:
-`naif.jpl.nasa.gov`, `raw.githubusercontent.com`, `celestrak.org`,
-`www.nasa.gov` (the solar-activity prediction), `www.itu.int`, and
-`pypi.org` for the install itself. **Settings ›
-Network** lists each host with its purpose.
+
+- `naif.jpl.nasa.gov`, `raw.githubusercontent.com`, `celestrak.org` and
+  `www.itu.int`;
+- `www.nasa.gov`, for the solar-activity prediction;
+- `files.pythonhosted.org`, for the electron maps and the install;
+- `pypi.org`, for the install.
+
+**Settings › Network** lists each host with its purpose.
 
 ## Work offline
 
@@ -124,8 +133,9 @@ Network** lists each host with its purpose.
    `~/.cache/SpaceMissionStudio/earth_orientation/`, or a CelesTrak
    `SW-All.csv`.
 3. On the offline computer, open the **Reference data** window.
-4. Click **Import file...** and choose the kind of file: space weather,
-   Earth orientation, the Eros ephemeris or ITU-R P.676-13 Part 1.
+4. Click **Import file...** and choose the kind of file. The kinds are
+   space weather, Earth orientation, the Eros ephemeris, ITU-R P.676-13
+   Part 1 and the trapped electron maps.
 5. Choose the file.
 6. For the support data (SPICE kernels, gravity, magnetic model, albedo
    maps, atmosphere profiles), copy the folder of Basilisk's own cache.
@@ -133,8 +143,9 @@ Network** lists each host with its purpose.
 
 On the command line, step 4 is one of these:
 `spacemissionstudio earth-orientation --import FILE.bpc`,
-`spacemissionstudio small-bodies --import FILE` or
-`spacemissionstudio gaseous-attenuation --import FILE.txt`.
+`spacemissionstudio small-bodies --import FILE`,
+`spacemissionstudio gaseous-attenuation --import FILE.txt` or
+`spacemissionstudio radiation-maps --import ae8min.asc ae8max.asc`.
 
 Without Earth orientation files, a run uses a simpler model of the
 Earth's rotation, and tells you so. Without the support data, the run
@@ -160,6 +171,7 @@ On the command line: `spacemissionstudio earth-orientation --rollback`.
 | Space-weather downloads | `~/.cache/SpaceMissionStudio/spaceweather/` |
 | Earth orientation | Downloads and imports: `~/.cache/SpaceMissionStudio/earth_orientation/`, used first. The installers also put a copy in the install folder, as new as the installer |
 | ITU-R P.676-13 Part 1 | Downloads and imports: `~/.cache/SpaceMissionStudio/itu_p676/`. The installers do not include it. Get it with **Download...** or `gaseous-attenuation --fetch` |
+| Trapped electron maps AE8 | Downloads and imports: `~/.cache/SpaceMissionStudio/ae8/`. The installers do not include them, because their licence does not permit it |
 | Eros ephemeris | `~/.cache/SpaceMissionStudio/small_bodies/`. The shape model goes in Basilisk's cache, with the support data |
 
 **More detail:** User Manual chapter 2,
