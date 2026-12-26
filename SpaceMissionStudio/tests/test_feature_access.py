@@ -45,8 +45,6 @@ _WITHOUT_FORM = {
     ("NavigationErrorConfig", "sun_step_deg"), ("NavigationErrorConfig", "sun_bound_deg"),
     ("NavigationErrorConfig", "position_step_m"), ("NavigationErrorConfig", "position_bound_m"),
     ("NavigationErrorConfig", "velocity_step_m_s"), ("NavigationErrorConfig", "velocity_bound_m_s"),
-    # The solve has no page until part 2 of targeting (UXR-S6, Solve in the app); set in the file or JSON view.
-    ("SolveConfig", "goals"), ("SolveVariableConfig", "max_step"), ("SolveVariableConfig", "perturbation"),
     # The firmware projects (schema 23): Software › Firmware shows them (slice FIL-09); editing them comes with
     # the wizard (FIL-10). Only the fields whose names no GUI code uses yet are here; the page names the section.
     ("FirmwareProject", "plant"), ("FirmwareProject", "last_build"),
