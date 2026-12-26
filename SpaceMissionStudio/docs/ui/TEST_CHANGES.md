@@ -5806,3 +5806,16 @@ shown alone moves off the button as the app intends.
 - Left out: the two tests that check that a workspace list lines up
   with the Scenario tree. They compare the lists with each other, not
   with a limit.
+
+## The style sheet test shows one main window at a time (2026-12-26)
+
+- `tests/gui/test_theme.py::test_the_style_sheet_parses_without_qt_warnings`
+  closes and deletes the light window before it builds the dark one. The
+  checks stay the same.
+- Before, the test dropped the light window with its Qt half alive. When
+  the garbage collector freed that window, Qt still called its slots, and
+  the test failed with "Slot 'MainWindow::' not found". This happened on
+  PR #568 (Linux) and PR #569 (Windows).
+- A forced collection after the second window is built gives the error
+  every time with the old test (3 of 3 runs), and never with the new one
+  (2 of 2 runs). The app has one main window and keeps it until it ends.

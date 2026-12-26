@@ -265,9 +265,10 @@ def test_the_style_sheet_parses_without_qt_warnings(qtbot, restored_theme):
     the editor dialogs are shown in either theme (the brief's
     "no warnings from Qt about stylesheets"). One window at a time, as
     the app has: the light one is closed and deleted before the dark one
-    is built. With both alive, a queued call reached a window of the
-    other theme now and then ("Slot 'MainWindow::' not found", PR #568
-    on Linux and PR #569 on Windows, 2026-12-26)."""
+    is built. The test used to drop the light window with its Qt half
+    alive. When the garbage collector freed it later, Qt still called its
+    slots ("Slot 'MainWindow::' not found", PR #568 on Linux and PR #569
+    on Windows, 2026-12-26)."""
     from PySide6.QtCore import QCoreApplication, QEvent, qInstallMessageHandler
 
     from spacemissionstudio.gui.main_window import MainWindow
