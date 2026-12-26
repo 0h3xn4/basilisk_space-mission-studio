@@ -393,11 +393,13 @@ def test_the_copied_plan_script_gives_the_pages_plan(qtbot, tmp_path):
 
 def _pages_with_the_button():
     from spacemissionstudio.gui.budget_widget import BudgetWidget
+    from spacemissionstudio.gui.compare_widget import CompareWidget
     from spacemissionstudio.gui.control_margins_page import ControlMarginsPage
     from spacemissionstudio.gui.design_checks_widget import DesignChecksWidget
     from spacemissionstudio.gui.lifetime_widget import LifetimeWidget
     from spacemissionstudio.gui.link_budget_window import LinkBudgetPage
     from spacemissionstudio.gui.model_analyses_widget import ModelAnalysesWidget
+    from spacemissionstudio.gui.monte_carlo_results_widget import MonteCarloResultsWidget
     from spacemissionstudio.gui.plan_widget import PlanWidget
     from spacemissionstudio.gui.reentry_section import ReentrySection
     from spacemissionstudio.gui.thermal_widget import ThermalWidget
@@ -406,7 +408,8 @@ def _pages_with_the_button():
     return [("lifetime", lifetime), ("lifetime_sweep", lifetime.sweep_section), ("budget", BudgetWidget()),
             ("link budget", LinkBudgetPage()), ("design checks", DesignChecksWidget()),
             ("reentry", ReentrySection()), ("thermal", ThermalWidget()), ("model analyses", ModelAnalysesWidget()),
-            ("control margins", ControlMarginsPage()), ("plan", PlanWidget())]
+            ("control margins", ControlMarginsPage()), ("plan", PlanWidget()), ("compare", CompareWidget()),
+            ("monte carlo", MonteCarloResultsWidget())]
 
 
 def _layout_holding(layout, widget):
@@ -450,3 +453,78 @@ def test_the_button_makes_no_page_wider_and_goes_below_its_row_when_narrow(app_l
         assert inside.contains(place), (name, place, inside)
         assert place.width() >= found.sizeHint().width(), name
         top.hide()
+
+
+def test_the_copied_comparison_script_gives_the_compare_pages_figures(qtbot, tmp_path):
+    """The Compare page's script runs both ticked runs again, as they ran,
+    and prints each summary figure of the base and the other run and their
+    difference, as the page shows them (decision TR-135); with one run
+    ticked the button is off and says why."""
+    from datetime import datetime
+
+    from spacemissionstudio import api
+    from spacemissionstudio.gui.compare_widget import CompareWidget
+    from spacemissionstudio.gui.run_history import RunHistory
+
+    pytest.importorskip("Basilisk")
+    path = _TEMPLATES / "02_elliptical_orbit_with_perturbations.json"
+    scenario = api.load(path)
+    scenario.sim_settings.duration_days = 0.05  # [day]
+    first = scenario.to_dict(), api.run(scenario)
+    scenario.spacecraft[0].orbit.semi_major_axis_km += 50.0  # [km]
+    second = scenario.to_dict(), api.run(scenario)
+    history = RunHistory(store_root=tmp_path / "runs")
+    for minute, (values, result) in enumerate((first, second)):
+        history.add(values, result, "2030-01-01T00:00:00", finished=datetime(2026, 12, 26, 9, minute),
+                    scenario_path=str(path))
+    page = CompareWidget()
+    qtbot.addWidget(page)
+    page.set_runs(history.runs, history.runs[-1], None, history.store_root)
+    page.set_checked([1])
+    assert not page.copy_script_button.isEnabled()
+    assert "Tick two or more runs" in page.copy_script_button.toolTip()
+    page.set_checked([1, 2])
+    text = _copied(qtbot, page.copy_script_button)
+    assert "found = api.compare(base_scenario, base_result, scenario, result)" in text
+    printed = _printed(text, tmp_path)
+    base, other = (page._summary(record) for record in page.checked_runs())
+    assert base, "the page shows no figures"
+    for key, figure in base.items():
+        label = f"{figure.label} [{figure.unit}]"
+        assert float(printed[f"{label}, Run 1"]) == pytest.approx(figure.value, rel=1e-9, abs=1e-12), key
+        if key in other:
+            assert float(printed[f"{label}, Run 2"]) == pytest.approx(other[key].value, rel=1e-9, abs=1e-12), key
+
+
+def test_the_copied_monte_carlo_script_gives_the_batchs_spreads(qtbot, tmp_path):
+    """The Monte Carlo page's script runs the batch of the open scenario
+    again and prints the runs, the failed runs and each spacecraft's
+    spreads at the end that the page's tiles show (decision TR-135);
+    with another scenario open the button is off and says why."""
+    from spacemissionstudio import api
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+    from spacemissionstudio.gui.monte_carlo_results_widget import MonteCarloResultsWidget
+
+    pytest.importorskip("Basilisk")
+    scenario = api.load(_TEMPLATES / "25_monte_carlo_orbit_and_drag_dispersions.json")
+    scenario.sim_settings.duration_days = 0.01  # [day]
+    scenario.monte_carlo.num_runs, scenario.monte_carlo.thread_count = 2, 1
+    api.monte_carlo(scenario, tmp_path / "mc")
+    page = MonteCarloResultsWidget()
+    qtbot.addWidget(page)
+    assert page.load_folder(tmp_path / "mc")
+    other = api.load(_TEMPLATES / "25_monte_carlo_orbit_and_drag_dispersions.json")
+    page.compare_with_scenario(other)
+    assert not page.copy_script_button.isEnabled()
+    assert "not this batch's" in page.copy_script_button.toolTip()
+    page.compare_with_scenario(scenario)
+    text = _copied(qtbot, page.copy_script_button)
+    assert "    found = api.monte_carlo(scenario, archive_dir=tempfile.mkdtemp(" in text
+    printed = _printed(text, tmp_path)
+    batch = page.batch
+    assert int(printed["Runs"]) == len(batch.runs)
+    assert int(printed["Failed"]) == len(batch.failed)
+    spread = mcr.final_spread(batch, batch.items[0])
+    assert float(printed["Along-track spread, end [m]"]) == pytest.approx(spread.along_track_m, rel=1e-9)
+    assert float(printed["Radial spread, end [m]"]) == pytest.approx(spread.radial_m, rel=1e-9)
+    assert float(printed["Altitude, end, lowest [m]"]) == pytest.approx(spread.altitude_min_m, rel=1e-9)

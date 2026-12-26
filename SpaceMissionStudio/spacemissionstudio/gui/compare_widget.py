@@ -64,7 +64,7 @@ from ..engine import run_comparison, run_summary, scenario_diff
 from ..engine.series_names import device_column_labels
 from ..schema.fields import readable
 from ..plot_categories import shown as _shown_in
-from . import export_log, plot_page, units
+from . import copy_as_script, export_log, plot_page, units
 from .background_threads import wait_for_pandas
 from .data_table import DataTable, Row
 from .feedback import report
@@ -207,7 +207,9 @@ class CompareWidget(QWidget):
                                       "as 'spacemissionstudio compare --out' writes it.")
         self.export_button.clicked.connect(self.on_export)
         status_row.addWidget(self.export_button, 0, Qt.AlignmentFlag.AlignTop)
-        main_layout.addLayout(status_row)
+        # The ticked runs run again and compared through the API (decision TR-135); below the row when narrow.
+        self.copy_script_button = copy_as_script.button(self, self.script_text)
+        main_layout.addLayout(copy_as_script.row(status_row, self.copy_script_button))
         self._export_worker: _ExportWorker | None = None
         self.views = QTabWidget()
         self.summary_table = _table()
@@ -447,6 +449,36 @@ class CompareWidget(QWidget):
         set_off_reason(self.export_button, not reason, reason)
         self.export_changed.emit()
 
+    # -- Copy as script (decision TR-135) -------------------------------------
+
+    def script_unavailable(self) -> str:
+        """Why Copy as script is off now ("" when it is on)."""
+        runs = self.checked_runs()
+        if len(runs) < 2:
+            return f"Off: {len(runs)} run(s) are ticked. Tick two or more runs to compare them first."
+        if any(r.result is None for r in runs):
+            return "Off: a ticked run could not be read back (see the Log)."
+        return ""
+
+    def script_text(self) -> str | None:
+        """The comparison shown as a Python program (Copy as script): the
+        ticked runs' scenarios run again, as they ran, and ``api.compare``
+        of the oldest with each other one."""
+        from ..engine.analysis_script import ComparedRun, comparison_script
+
+        if self.script_unavailable():
+            return None
+        found = []
+        for record in self.checked_runs():
+            provenance = run_provenance(record) or {}
+            configuration = provenance.get("configuration") if isinstance(provenance, dict) else None
+            overrides = (configuration or {}).get("overrides") or {}
+            parameters = {name: entry.get("value") if isinstance(entry, dict) else entry
+                          for name, entry in sorted(overrides.items())}
+            folder = str(Path(record.scenario_path).parent) if record.scenario_path else None
+            found.append(ComparedRun(_short(record), record.scenario, parameters, folder))
+        return comparison_script(found)
+
     def on_export(self) -> None:
         """Export JSON...: ask for the file, then :meth:`export_comparison`."""
         from PySide6.QtWidgets import QFileDialog
@@ -529,6 +561,8 @@ class CompareWidget(QWidget):
 
     def _refresh(self) -> None:
         self._update_export_button()
+        reason = self.script_unavailable()
+        copy_as_script.turn(self.copy_script_button, not reason, reason or copy_as_script.NO_NUMBERS)
         runs = self.checked_runs()
         for table in (self.summary_table, self.inputs_table, self.environment_table, self.events_table):
             table.clear()

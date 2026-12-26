@@ -17,12 +17,6 @@ started then are in progress for release 2.34.0; they are in "Later".
   `tests/gui/test_field_editability.py` claims the fields of the
   `firmware` section. Done when: `docs/reference/feature-access.md`
   gives each of them a place in the app.
-- **Compare and Monte Carlo: Copy as script.** About 8 hours. After:
-  TR-R3-20. **In progress** (branch claude/project-thread-fo118a, 2026-12-26).
-  Goal: **Copy as script** on the Compare page (two runs side by side)
-  and on the Monte Carlo results page (decision TR-133). The script of
-  the page runs both scenarios and calls `api.compare`, or runs the
-  batch with `api.monte_carlo`. Tests: `tests/gui/test_copy_as_script.py`.
 
 The transparency slices below come after every item above. They
 follow `docs/developer/transparency-design.md`; no slice needs a choice
@@ -445,6 +439,12 @@ release.
   - SW-11 to SW-14: requirement criteria, debug telemetry, a Python test
     API and faults at the SIL boundary
   - I42-23: real-time pacing for SIL runs
+
+- **Compare and Monte Carlo: Copy as script.** Done on
+  `claude/project-thread-fo118a` (2026-12-26). Results › Compare runs
+  the ticked runs again and calls `api.compare`; Results › Monte Carlo
+  runs the batch of its own scenario again with `api.monte_carlo`
+  (decision TR-135). Tests: `tests/gui/test_copy_as_script.py`.
 
 - **TR-R3-22: Documents of R3.** Done on
   `claude/project-thread-fo118a` (2026-12-25). `docs/user-manual/scripts.md`

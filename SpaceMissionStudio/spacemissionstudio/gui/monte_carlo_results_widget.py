@@ -60,7 +60,7 @@ from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QInputDialog, QLabel, QMenu, QPushButton, QSplitter,
                                QToolButton, QVBoxLayout, QWidget)
 
-from . import export_log, trace_affordance
+from . import copy_as_script, export_log, trace_affordance
 from ..config import models
 from ..engine import monte_carlo_requirements as mcreq
 from ..engine import monte_carlo_results as mcr
@@ -196,7 +196,10 @@ class MonteCarloResultsWidget(QWidget):
         header.addWidget(self.add_cases_button)
         self.report_writer = ReportWriter(self)
         self.report_writer.written.connect(self._on_report_written)
-        layout.addLayout(header)
+        # The batch run again through the API (decision TR-135); below the row when the page is narrow.
+        self._batch_scenario = None  # the open scenario when it is the batch's (compare_with_scenario)
+        self.copy_script_button = copy_as_script.button(self, self.script_text)
+        layout.addLayout(copy_as_script.row(header, self.copy_script_button))
 
         self.hint_label = QLabel(_EMPTY_HINT)
         self.hint_label.setWordWrap(True)
@@ -334,6 +337,8 @@ class MonteCarloResultsWidget(QWidget):
                               self.folder.name if self.folder is not None else "from this session")
         self.set_case_problem("")  # a refusal was about the batch shown before
         self.scenario_notes.set_notes([])  # compare_with_scenario says it for the batch shown now
+        self._batch_scenario = None  # compare_with_scenario finds it for the batch shown now
+        self._refresh_script_button()
         self._clear_insight()
         has_batch = batch is not None and bool(batch.runs)
         self.views.setVisible(has_batch)
@@ -851,6 +856,10 @@ class MonteCarloResultsWidget(QWidget):
             if not isinstance(found, str):
                 batch_digest, batch_file = found
                 digest = output_provenance.scenario_sha256(scenario)
+                if digest == batch_digest:
+                    import copy
+
+                    self._batch_scenario = copy.deepcopy(scenario)  # as it is now: later edits are not the batch's
                 if digest != batch_digest:
                     named = f" ({batch_file})" if batch_file else ""
                     notes.append(f"This batch was run with another scenario than the one open: scenario SHA-256 "
@@ -858,6 +867,53 @@ class MonteCarloResultsWidget(QWidget):
                                  "are the batch's, not the open scenario's; Run this case refuses its cases until "
                                  f"the batch's own scenario{named} is open, unchanged.")
         self.scenario_notes.set_notes(notes)
+        self._refresh_script_button()
+
+    # -- Copy as script (decision TR-135) -------------------------------------
+
+    def script_unavailable(self) -> str:
+        """Why Copy as script is off now ("" when it is on)."""
+        batch = self.batch
+        if batch is None or not batch.runs:
+            return copy_as_script.NO_NUMBERS
+        if batch.kind != "orbit":
+            return (f"Off: this is a {batch.kind} batch. Copy as script gives a batch of the scenario's Monte Carlo "
+                    "(api.monte_carlo) again; a thermal batch comes from Results › Thermal, an operations batch "
+                    "from the plan.")
+        if self._batch_scenario is None:
+            return ("Off: the scenario open is not this batch's, or its folder does not record the batch's scenario. "
+                    "Open the batch's own scenario, unchanged, then open the batch again.")
+        return ""
+
+    def _refresh_script_button(self) -> None:
+        reason = self.script_unavailable()
+        copy_as_script.turn(self.copy_script_button, not reason, reason or copy_as_script.NO_NUMBERS)
+
+    def script_text(self) -> str | None:
+        """The batch shown as a Python program (Copy as script): the batch's
+        scenario run again with ``api.monte_carlo`` into a new folder, and
+        the figures of the tiles for each spacecraft."""
+        from ..engine.analysis_script import Figure, analysis_script, value
+
+        if self.script_unavailable():
+            return None
+        figures = [Figure("Runs", "len(found.runs)"), Figure("Failed", "len(found.failed)")]
+        for name in self.batch.items:
+            spread = f"mcr.final_spread(found, {value(name)})"
+            prefix = f"{name}: " if len(self.batch.items) > 1 else ""
+            figures += [Figure(f"{prefix}Along-track spread, end [m]", f"{spread}.along_track_m"),
+                        Figure(f"{prefix}Radial spread, end [m]", f"{spread}.radial_m"),
+                        Figure(f"{prefix}Cross-track spread, end [m]", f"{spread}.cross_track_m"),
+                        Figure(f"{prefix}Altitude, end, lowest [m]", f"{spread}.altitude_min_m"),
+                        Figure(f"{prefix}Altitude, end, highest [m]", f"{spread}.altitude_max_m")]
+        if any(result.max_probability is not None for result in mcreq.evaluate(self.batch)):
+            figures.append(Figure("Requirements met", "sum(1 for r in mcreq.evaluate(found) if r.max_probability "
+                                                      "is not None and r.verdict == mcreq.MET)"))
+        prelude = ["import tempfile", "", "from spacemissionstudio.engine import monte_carlo_requirements as mcreq",
+                   "from spacemissionstudio.engine import monte_carlo_results as mcr"]
+        return analysis_script("the Monte Carlo batch", self._batch_scenario, None, "api.monte_carlo",
+                               {"archive_dir": "tempfile.mkdtemp(prefix='monte_carlo_')", "allow_scripts": "True"},
+                               figures, prelude=prelude, guarded=True)
 
     # -- one case again (plan A3) -------------------------------------------
 
