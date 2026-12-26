@@ -679,6 +679,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         # The pointing budget's errors over the Monte Carlo batch shown (PEB-D, decision PE-43).
         self.monte_carlo_results_widget.batch_shown.connect(self.attitude_workspace.pointing_page.set_batch)
         self.power_workspace = build_power_area(self)  # its Power budget was Budgets › Power (P-1, X-1)
+        self.power_workspace.budgets_edited.connect(self._on_budgets_edited)  # the bus load in the run (B-33)
         # Views that can open in a window of their own (gui.breakout; 2.12.0, decision "Breakout windows"):
         # the same widget moves, so nothing is built twice. They open docked ("Calm by default").
         # The 2D map sits in the 3D View, beside the globe, and opens in its own window on its own (Q3).

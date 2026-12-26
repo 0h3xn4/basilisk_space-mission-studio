@@ -654,8 +654,9 @@ class EquipmentPage(QWidget):
         self.splitter.setStretchFactor(0, 3)
         self.splitter.setStretchFactor(1, 2)
         editor_layout.addWidget(self.splitter, 1)
-        self.notes = set_role(QLabel("The run does not use the budgets yet: it uses the spacecraft's dry mass and "
-                                     "its power budget's bus load."), role="caption")
+        self.notes = set_role(QLabel("The run takes the spacecraft's dry mass, not the list's. It draws the system "
+                                     "modes' power when Power › Power modes says so, else one constant bus load."),
+                              role="caption")
         self.notes.setWordWrap(True)
         editor_layout.addWidget(self.notes)
         self.stack.addWidget(self.editor)
@@ -704,7 +705,7 @@ class EquipmentPage(QWidget):
         elif self.section is None:
             self.empty_state.set_text(
                 "No equipment list", f"{self.spacecraft_name} has no budgets section: no equipment list, system "
-                "modes or power budget. The run does not use it.", "Add Budgets Section")
+                "modes or power budget.", "Add Budgets Section")
             self.stack.setCurrentWidget(self.empty_state)
         else:
             self.stack.setCurrentWidget(self.editor)
@@ -904,6 +905,9 @@ class EquipmentPage(QWidget):
         mode.name = name
         for requirement in self._pointing_requirements():  # a pointing requirement keeps its mode
             requirement.modes = [name if entry == old else entry for entry in requirement.modes]
+        run = self.section.run
+        if run is not None and run.initial_mode == old:  # the run starts in it; its steps follow in set_budgets
+            run.initial_mode = name
 
     def _settings_rows(self) -> list[_Setting]:
         section = self.section

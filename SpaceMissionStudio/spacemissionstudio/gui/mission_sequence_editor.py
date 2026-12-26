@@ -77,6 +77,7 @@ from ..schema.command import (
     SUPPORTED_STOP_CONDITIONS,
     Command,
 )
+from ..schema import power_modes
 from ..durations import duration_text
 from . import units
 from .feedback import ProblemBanner, show_dialog_error, show_toast
@@ -95,6 +96,8 @@ from .widgets import ComboBox, EmptyStack, EmptyState, PreciseDoubleSpinBox, Spi
 # sync if either changes.
 _ASSIGNMENT_CONTROLLER_CHOICES = ("station_keeping", "phasing_keeping", "constant_thrust")
 _ASSIGNMENT_PARAMETER_CHOICES = ("thrust_n", "isp_s")
+# The spacecraft's system mode (schema.power_modes): its value is a mode's name, not a number.
+_POWER, _POWER_PARAMETER = power_modes.TARGET_CONTROLLER, power_modes.TARGET_PARAMETER
 _ASSIGNMENT_PARAMETER_UNITS = {"thrust_n": "N", "isp_s": "s"}  # the New value field's unit, by parameter
 
 # self.stack page order -- "if"/"while" share one page (same params shape:
@@ -133,7 +136,7 @@ _STEP_FIELDS = {
     "lambert_num_rev_spin": "params.num_revolutions", "lambert_max_dist_spin": "params.max_distance_target_m",
     "lambert_min_radius_spin": "params.min_orbit_radius_m", "assignment_spacecraft_combo": "params.target",
     "assignment_controller_combo": "params.target", "assignment_parameter_combo": "params.target",
-    "assignment_value_spin": "params.value", "report_series_list": "params.series",
+    "assignment_value_spin": "params.value", "assignment_mode_combo": "params.value", "report_series_list": "params.series",
     "report_clear_button": "params.series", "condition_edit": "params.condition",
     "script_code_edit": "params.code",
 }
@@ -142,9 +145,10 @@ _STEP_FIELDS = {
 class _CommandEditorDialog(QDialog):
     def __init__(self, command: Command | None = None, parent: QWidget | None = None,
                  spacecraft_names: list[str] | None = None, series_names: list[str] | None = None,
-                 ground_station_names: list[str] | None = None):
+                 ground_station_names: list[str] | None = None, power_modes_of: dict | None = None):
         super().__init__(parent)
         self._spacecraft_names = spacecraft_names or []
+        self._power_modes = power_modes_of or {}  # spacecraft -> its system modes, where its run follows the budget
         self._ground_station_names = ground_station_names or []
         self._series_names = series_names or []
         self.setWindowTitle("Edit command" if command is not None else "New command")
@@ -418,9 +422,13 @@ class _CommandEditorDialog(QDialog):
         self.assignment_spacecraft_combo = ComboBox()
         self.assignment_spacecraft_combo.addItems(self._spacecraft_names)
         self.assignment_controller_combo = ComboBox()
-        self.assignment_controller_combo.addItems(list(_ASSIGNMENT_CONTROLLER_CHOICES))
+        self.assignment_controller_combo.addItems([*_ASSIGNMENT_CONTROLLER_CHOICES, _POWER])
+        self.assignment_controller_combo.setItemData(len(_ASSIGNMENT_CONTROLLER_CHOICES),
+                                                     "The system mode of the power budget the spacecraft is in",
+                                                     Qt.ItemDataRole.ToolTipRole)
         self.assignment_parameter_combo = ComboBox()
         self.assignment_parameter_combo.addItems(list(_ASSIGNMENT_PARAMETER_CHOICES))
+        self.assignment_controller_combo.currentTextChanged.connect(self._show_assignment_parameters)
 
         target = params.get("target", "")
         target_parts = target.split(".") if isinstance(target, str) else []
@@ -445,12 +453,19 @@ class _CommandEditorDialog(QDialog):
         value = params.get("value", 0.0)
         self.assignment_value_spin.setValue(float(value) if isinstance(value, (int, float)) else 0.0)
         form.addRow("New value", self.assignment_value_spin)
+        self.assignment_mode_combo = ComboBox()  # in place of the number, for a system mode
+        self._assignment_mode = value if isinstance(value, str) else ""  # the step's own mode, offered always
+        form.addRow("System mode", self.assignment_mode_combo)
+        self._assignment_form = form
+        self.assignment_spacecraft_combo.currentTextChanged.connect(self._show_assignment_modes)
         self.assignment_parameter_combo.currentTextChanged.connect(self._show_assignment_unit)
+        self._show_assignment_modes()
         self._show_assignment_unit(self.assignment_parameter_combo.currentText())
 
         hint = QLabel(
             "Changes a controller setting mid-mission, e.g. lower thrust for a later phase. "
-            "Specific impulse only changes the propellant used, not the force."
+            "Specific impulse only changes the propellant used, not the force. "
+            "“power” sets the system mode whose load the run draws (Power › Power modes)."
         )
         hint.setWordWrap(True)
         set_role(hint, tone="secondary")
@@ -458,7 +473,28 @@ class _CommandEditorDialog(QDialog):
 
         self.stack.addWidget(page)
 
+    def _show_assignment_parameters(self, controller: str) -> None:
+        """The parameters of ``controller``: the system mode for the power
+        budget, the thrust settings for an orbit controller."""
+        wanted = [_POWER_PARAMETER] if controller == _POWER else list(_ASSIGNMENT_PARAMETER_CHOICES)
+        combo = self.assignment_parameter_combo
+        if [combo.itemText(k) for k in range(combo.count())] != wanted:
+            combo.clear()
+            combo.addItems(wanted)
+
+    def _show_assignment_modes(self, *_args) -> None:
+        """The system modes of the spacecraft picked, and the step's own."""
+        modes = list(self._power_modes.get(self.assignment_spacecraft_combo.currentText(), []))
+        if self._assignment_mode and self._assignment_mode not in modes:
+            modes.append(self._assignment_mode)
+        picked = self.assignment_mode_combo.currentText() or self._assignment_mode
+        self.assignment_mode_combo.clear()
+        self.assignment_mode_combo.addItems(modes)
+        self.assignment_mode_combo.setCurrentIndex(max(0, self.assignment_mode_combo.findText(picked)))
+
     def _show_assignment_unit(self, parameter: str) -> None:
+        self._assignment_form.setRowVisible(self.assignment_mode_combo, parameter == _POWER_PARAMETER)
+        self._assignment_form.setRowVisible(self.assignment_value_spin, parameter != _POWER_PARAMETER)
         self.assignment_value_spin.setSuffix(units.suffix(_ASSIGNMENT_PARAMETER_UNITS.get(parameter, "-")))
 
     def _build_report_page(self, params: dict) -> None:
@@ -603,6 +639,8 @@ class _CommandEditorDialog(QDialog):
                 self.assignment_controller_combo.currentText(),
                 self.assignment_parameter_combo.currentText(),
             ))
+            if self.assignment_parameter_combo.currentText() == _POWER_PARAMETER:
+                return {"target": target, "value": self.assignment_mode_combo.currentText()}
             return {"target": target, "value": self.assignment_value_spin.value()}
         if kind == "report":
             return {"series": self.report_selected_series()}
@@ -639,6 +677,9 @@ class _CommandEditorDialog(QDialog):
             raise ValueError("command: assignment.target must name a spacecraft – add a spacecraft under "
                               "Resources first")
         command = Command(kind=kind, label=label, params=self._collect_params(kind))
+        if power_modes.target_spacecraft(command.params.get("target")) and not command.params.get("value"):
+            raise ValueError("command: no system mode to set – choose the system modes as the run's bus load under "
+                             "Power › Power modes first")
         errors = command.validate("command")
         if errors:
             raise ValueError("\n".join(errors))
@@ -695,6 +736,8 @@ def _sentence(kind: str, p: dict) -> str:
         target = str(p.get("target", ""))
         parts = target.split(".")
         value = p.get("value")
+        if power_modes.target_spacecraft(target) is not None:
+            return f"Put {parts[0]} in system mode {value or '(no mode)'}"
         if len(parts) == 3:
             return f"Set {parts[0]}'s {parts[1].replace('_', ' ')} {parts[2]} to {value:g}"
         return f"Set {target or '(no target)'} to {value}"
@@ -797,6 +840,7 @@ class MissionSequenceEditorWidget(QWidget):
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self._spacecraft_names_provider = None
+        self._power_modes_provider = None
         self._series_names_provider = None
         self._ground_station_names_provider = None
         self._building = False
@@ -919,6 +963,14 @@ class MissionSequenceEditorWidget(QWidget):
 
     def _ground_station_names(self) -> list[str]:
         return sorted(self._ground_station_names_provider()) if self._ground_station_names_provider else []
+
+    def set_power_modes_provider(self, provider) -> None:
+        """``provider`` returns ``{spacecraft: its system modes}`` of the
+        spacecraft whose run follows the power budget."""
+        self._power_modes_provider = provider
+
+    def _power_modes(self) -> dict:
+        return dict(self._power_modes_provider()) if self._power_modes_provider else {}
 
     def set_series_names_provider(self, provider) -> None:
         """``provider`` returns the series names the current scenario will
@@ -1058,7 +1110,8 @@ class MissionSequenceEditorWidget(QWidget):
     def _default_command(self, kind: str) -> Command:
         """A new step of ``kind``, with the form's own defaults."""
         form = _CommandEditorDialog(spacecraft_names=self._spacecraft_names(), series_names=self._series_names(),
-                                    ground_station_names=self._ground_station_names())
+                                    ground_station_names=self._ground_station_names(),
+                                    power_modes_of=self._power_modes())
         form.kind_combo.setCurrentText(kind)
         command = Command(kind=kind, params=form._collect_params(kind))
         form.deleteLater()
@@ -1178,7 +1231,8 @@ class MissionSequenceEditorWidget(QWidget):
             return
         form = _CommandEditorDialog(command=self.command_of(item), spacecraft_names=self._spacecraft_names(),
                                     series_names=self._series_names(),
-                                    ground_station_names=self._ground_station_names())
+                                    ground_station_names=self._ground_station_names(),
+                                    power_modes_of=self._power_modes())
         scope(form, self.path_of(item))  # its fields are this step's (gui.field_paths)
         embed_dialog(form)
         # The kind is fixed once a step exists, and the title above says it.

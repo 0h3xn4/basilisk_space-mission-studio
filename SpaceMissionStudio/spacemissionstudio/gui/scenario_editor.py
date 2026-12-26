@@ -56,6 +56,7 @@ from ..engine.findings import explanation_lines
 from ..engine.value_consequences import consequences
 from ..engine.scenario_checks import plausibility_warnings
 from ..engine.series_names import expected_series_names
+from ..schema import power_modes
 from ..schema.epochs import parse_epoch_utc
 from ..schema.scenario import (
     GravityConfig,
@@ -597,6 +598,7 @@ class ScenarioEditorWidget(QWidget):
             lambda: [gs.name for gs in self.ground_station_list.to_list()]
         )
         self.mission_sequence_editor.set_series_names_provider(self._expected_series_names)
+        self.mission_sequence_editor.set_power_modes_provider(self._run_power_modes)
         self.mission_sequence_editor.changed.connect(self.changed)
         self.mission_sequence_editor.changed.connect(self._show_sequence_length)
         self.epoch_edit.textChanged.connect(self._show_sequence_length)  # an epoch stop counts from it
@@ -1443,9 +1445,32 @@ class ScenarioEditorWidget(QWidget):
         if row is None:
             return False
         config = copy.copy(configs[row])
+        self._follow_renamed_mode(spacecraft, config.budgets, section)
         config.budgets = copy.deepcopy(section)
         self.spacecraft_list.replace_config(row, config)
         return True
+
+    def _follow_renamed_mode(self, spacecraft: str, before, after) -> None:
+        """A system mode renamed between the sections ``before`` and
+        ``after``: the Mission Sequence's steps that set it follow, in the
+        same edit."""
+        renamed = power_modes.renamed_mode(before, after)
+        if renamed is None:
+            return
+        commands = self.mission_sequence_editor.to_command_list()
+        if not power_modes.rename_mode(commands, spacecraft, *renamed):
+            return
+        blocked = self.mission_sequence_editor.blockSignals(True)  # one edit: replace_config tells of it
+        try:
+            self.mission_sequence_editor.from_command_list(commands)
+        finally:
+            self.mission_sequence_editor.blockSignals(blocked)
+
+    def _run_power_modes(self) -> dict:
+        """spacecraft -> its system modes, of those whose run follows the
+        power budget (a power mode step sets one)."""
+        return {sc.name: [mode.name for mode in sc.budgets.modes] for sc in self.spacecraft_list.to_list()
+                if sc.budgets is not None and sc.budgets.run is not None}
 
     def _expected_series_names(self) -> list[str]:
         try:

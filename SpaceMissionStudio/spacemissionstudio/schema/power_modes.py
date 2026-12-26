@@ -105,3 +105,12 @@ def rename_mode(commands, spacecraft: str, old: str, new: str) -> int:
     for command in steps:
         command.params["value"] = new
     return len(steps)
+
+
+def renamed_mode(before, after) -> tuple[str, str] | None:
+    """(old, new) name when the budgets sections ``before`` and ``after``
+    differ by the name of one system mode; None otherwise."""
+    if before is None or after is None or len(before.modes) != len(after.modes):
+        return None
+    changed = [(old.name, new.name) for old, new in zip(before.modes, after.modes) if old.name != new.name]
+    return changed[0] if len(changed) == 1 else None
