@@ -15,8 +15,7 @@ step.** The owner chooses the scope (section 7) before any code.
   section 7 on 2026-11-24; the decisions are final. Section "Pointing
   error budget: scope B built (2026-11-24)", PE-10 to PE-20.
 - **Progress:** section 8.
-- **Backlog:** `BACKLOG.md`, `## Done` (scope B) and `## Later`
-  (scope C).
+- **Backlog:** `BACKLOG.md`, `## Done` (scopes B, C and D).
 - **Base:** `develop` at `7a9a25f` (release 2.14.1).
 
 **Clean room.** The design uses only the public concepts of the ECSS

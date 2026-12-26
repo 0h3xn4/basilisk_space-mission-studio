@@ -5,9 +5,10 @@ item was checked against Basilisk's own source.
 
 ## Dynamics, central bodies and navigation
 
-* **Four integrators.** The app offers Basilisk's `svIntegratorEuler`,
+* **Five integrators.** The app offers Basilisk's `svIntegratorEuler`,
   `svIntegratorRK2`, `svIntegratorRKF45` and `svIntegratorRKF78`
-  (`schema.scenario.SimSettings`, `engine.service._INTEGRATORS`).
+  (`schema.scenario.SimSettings`, `engine.service._INTEGRATORS`). It
+  also offers Prince-Dormand 8(7) (`"dp87"`), for orbit-only runs.
   `"rkf78"` is the default. Basilisk 2.12.0 has more (RK4 and other
   Runge-Kutta variants). The app does not offer them.
 * **Spherical-harmonics gravity for Earth and Mars only**
@@ -46,8 +47,8 @@ item was checked against Basilisk's own source.
     94-95 % of the axis errors in the measured runs, which is a little
     optimistic.
 * **Mars and Jupiter are their system barycentres** (`"mars barycenter"`,
-  `"jupiter barycenter"`). The bundled DE430 ephemeris has no state for
-  the planets themselves. Basilisk gives each barycentre the mass and
+  `"jupiter barycenter"`). The planetary ephemeris (DE430 or DE440) gives no
+  state for the planets themselves. Basilisk gives each barycentre the mass and
   the radius of the planet.
   * The Mars barycentre is about 0.2 m from the centre of Mars (Phobos
     and Deimos).
@@ -122,8 +123,9 @@ item was checked against Basilisk's own source.
 
 * **Monte Carlo dispersions** (User Manual chapter 11) cover the dry
   mass, starting attitude, orbital elements, inertia and body rate. They
-  also cover the drag and SRP coefficients and a scale on the
-  atmospheric density.
+  also cover the drag and SRP coefficients, the propellant mass and the
+  centre of mass. Further, they cover a scale on the atmospheric density
+  and the errors of the burns, thrusters and wheels.
   * The density scale is one number for each run. It is constant for the
     whole run and the same for each spacecraft with drag.
   * Thus a density model's error that changes with time, place or solar
@@ -135,8 +137,10 @@ item was checked against Basilisk's own source.
     perturbation around the nominal orbit. The orbit varies as orbital
     elements instead.
   * The Monte Carlo view keeps only the position and velocity of each run
-    (not the attitude, wheel speeds or other series). To see each series
-    of one case, run it again (**Run this case**, `monte-carlo --case N`).
+    (not the attitude, wheel speeds or other series). With a pointing
+    budget, it also keeps the angle of the attitude error. To see each
+    series of one case, run it again (**Run this case**,
+    `monte-carlo --case N`).
   * **Run this case** needs the batch's own scenario, without changes.
     It also needs the reference data files that the case used in the
     batch. It refuses, for example, a newer space-weather download. It does not
@@ -192,9 +196,8 @@ item was checked against Basilisk's own source.
     exports the table that it shows.
   * `--summarize` reads only the batch folder. It does not compare the
     batch with a scenario.
-  * `--add-cases` is on the command line only. The window shows the
-    bigger batch, but has no command to add cases, and no plot of the
-    convergence.
+  * You can add cases to an orbit batch only (**Add cases...**,
+    `--add-cases`), not to a thermal or operations batch.
 * **The check that a dispersion contains the value of its spacecraft**
   works only while Monte Carlo is on. It covers only the dry mass and
   the drag and SRP coefficients. It does not check the starting attitude. The
@@ -203,7 +206,8 @@ item was checked against Basilisk's own source.
   have none, so the app does not compare them.
 * **Monte Carlo keeps a fixed set of data for each run.** These are the
   position and velocity of each spacecraft, and the Overview figures of
-  the run as its outcomes. The schema has no selection of the series to
+  the run as its outcomes. A pointing budget adds the angle of the
+  attitude error. The schema has no selection of the series to
   keep for each run. A custom outcome (`monte_carlo.outcomes`, decision
   MC-48) keeps one number of another recorded series (for example the
   largest wheel speed), not the series.
@@ -215,12 +219,8 @@ item was checked against Basilisk's own source.
 
 ## Environment models
 
-* **No Earth-albedo or IR radiation pressure, no user-supplied density
-  table.** Users asked for both, and for Jacchia-Roberts. Each answer was
+* **No Earth-albedo or IR radiation pressure on the orbit.** This was
   checked against Basilisk's own source:
-  * Jacchia-Roberts is not in Basilisk. Since schema 21 SMS has GMAT's,
-    ported (`atmosphere_model` `jacchia_roberts`; see
-    [Orbital dynamics & propagation](capabilities.md#orbital-dynamics--propagation)).
   * Basilisk's `earthRadiationModel` module computes the Earth albedo
     and IR flux. Its payload comment names `facetERPDynamicEffector` as
     the module that turns that flux into an orbital force. That module is
@@ -231,19 +231,19 @@ item was checked against Basilisk's own source.
     thrust controllers of this project, and the flux/c * area * Cr
     formula of the solar SRP. This is not done: it is a decision, not a
     gap that nobody saw.
-  * A user-supplied altitude and density table needs a new file-upload
-    concept in the schema and the GUI. The tabular atmosphere
-    (`space_weather.atmosphere_model: tabular`) takes only the three
-    published profiles that Basilisk ships, by one altitude column. It
-    has no latitude, local time or solar activity, and a density of 0
-    beyond the ends of the table
-    ([Environment data](../models/environment-and-data.md#the-atmosphere)).
+* **The tabular atmosphere depends on the altitude only**
+  (`space_weather.atmosphere_model: tabular`). This is so for the three
+  published profiles and for your own table. It has no latitude, local
+  time or solar activity, and a density of 0 beyond the ends of the
+  table
+  ([Environment data](../models/environment-and-data.md#the-atmosphere)).
 
 ## 3D models and the IDM-CIC import
 
 * **3D models (`spacemissionstudio.model3d`).**
   * The facet effectors of Basilisk treat every facet as exposed when it
-    faces the flow or the Sun. One part shading another is not modelled.
+    faces the flow or the Sun. One part shades another only when you turn
+    on [facet shadowing](../user-manual/3d-model.md#facet-shadowing).
     You can leave out the faces where parts touch, for each part.
   * Cylinders, cones and spheres give flat facets that share the true
     curved area (16 by default). Their mass properties are exact.
@@ -380,8 +380,10 @@ item was checked against Basilisk's own source.
     checks (the target is 100 kg and above).
 
   Limits of what is done:
-  * Model parts do not articulate. The checks use the deployed and the
-    stowed configurations, and the run analyses use the deployed one. The
+  * Model parts do not move during a run. A joint of the model gives only
+    its stowed and its deployed angle. The checks use both
+    configurations, and the run analyses use the deployed one. Only the
+    3D View turns the solar arrays that a drive turns. The
     analyses do not follow the deflection of a flexible array (decision
     D-04). There is no mass-property switch at a deployment in the
     Mission Sequence (D-05).
@@ -460,7 +462,8 @@ item was checked against Basilisk's own source.
     for about 0.12 s. The web view is made and Qt WebEngine starts
     (measured offscreen). Later runs reach the view in about 5 ms
     of the GUI thread.
-  * No panels or instrument readouts in the view, no recording to video.
+  * No panels or instrument readouts in the view, and no video file.
+    **Show › Export frames…** writes numbered pictures for a video tool.
   * **Live** (Show in 3D View while running; `engine/live_view.py`):
     the probe samples each spacecraft about 200 times an orbit, in whole
     dynamics steps (never more often than the step). It samples at most
@@ -468,9 +471,10 @@ item was checked against Basilisk's own source.
   * Between samples the view shows the last one. With a large dynamics
     step and a slow pace, the spacecraft moves in jumps. The page is up
     to one tick (50 ms) behind the run.
-  * Live shows only the position, velocity and attitude, the same as the
-    view of the finished run. Equipment, stations and the ground track
-    come from the scenario.
+  * Live shows only the position, velocity and attitude. A solar array
+    with a drive stays at its initial angle; the view of the finished run
+    turns it. Equipment, stations and the ground track come from the
+    scenario.
   * Live does not work in SIL mode (the SIL runner builds its run) or in
     a Monte Carlo batch (separate processes).
   * Pacing only waits. A run slower than its pace runs at its own speed.
@@ -511,9 +515,9 @@ item was checked against Basilisk's own source.
 
 ## Planned, not yet built
 
-The lists above are the map. Examples: magnetometers away from Earth,
-spherical-harmonics gravity for bodies other than Earth and Mars, more
-integrators, and more Monte Carlo data for each run.
+The project's [backlog](../../BACKLOG.md) lists the planned work.
+Examples from the lists above: magnetometers away from Earth, and
+spherical-harmonics gravity for bodies other than Earth and Mars.
 
 ## Known limits of this version
 
