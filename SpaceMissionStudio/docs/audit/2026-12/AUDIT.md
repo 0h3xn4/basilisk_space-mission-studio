@@ -120,7 +120,7 @@ finding says which part). **Thread** is the proposed Phase 2 fix thread (see
 | 31 | CQ-06 | Medium | Golden tests hold Windows to 1 % and see 11 samples of the first 6 hours | code reading | No | Fixed (#442) | F12 |
 | 32 | CQ-07 | Medium | Wall-clock and pixel-exact GUI tests fail on loaded CI runners | CI evidence | No | Fixed (#427) | F3 |
 | 33 | CQ-02 | Medium | `SimulationService.build` is one 1,486-line method (complexity 155) | measured | No | Fixed (#444) | F13 |
-| 34 | CQ-04 | Medium | Import cycles break the documented layering | measured | No | Partly fixed (#446); remaining cycles are listed in tests/test_import_layers.py, which only lets the list shrink | F13 |
+| 34 | CQ-04 | Medium | Import cycles break the documented layering | measured | No | Fixed (#446, #544; #544 merged 2026-12-25, dfc06b6) | F13, P13 |
 | 35 | CQ-09 | Medium | `cli.py` is the least-tested large module (74 %); `plot_categories.py` 76 % | measured | No | Fixed (#442) | F12 |
 | 36 | CQ-03 | Medium | Complexity rule C-7 is not enforced; `compliance/metrics.md` is two months stale | measured, CI evidence | No | Fixed (#442) | F12 |
 | 37 | CQ-08 | Medium | Very large modules and classes (`MainWindow` 241 methods, `schema/scenario.py` 4,901 lines) | measured | No | Fixed (#446); MainWindow 97 methods plus 5 mixins, scenario.py 3,538 lines, cli.py split into commands/ | F13 |
@@ -142,7 +142,7 @@ finding says which part). **Thread** is the proposed Phase 2 fix thread (see
 | 53 | UX-17 | Low | Recent scenarios show only a file name | reproduced | No | Fixed (#438) | F7 |
 | 54 | UX-18 | Low | The "complete" starter template has an empty Budgets area | reproduced | Yes | Fixed (#441) | F11 |
 | 55 | SIM-13 | Low | Stale accuracy claim in `planet_rotation.py` | measured | No | Fixed (#442) | F12 |
-| 56 | CQ-10 | Low | GUI tests drive private slots and attributes, not the controls | measured | No | Partly fixed (#446); 26 calls moved to the controls, the rest shrink by a ratchet test | F13 |
+| 56 | CQ-10 | Low | GUI tests drive private slots and attributes, not the controls | measured | No | Fixed (#446, #544; #544 merged 2026-12-25, dfc06b6): no private handler calls left in GUI tests | F13, P13 |
 | 57 | CQ-11 | Low | Dead and test-only code (incl. `aem_from_result` naming EARTH for every centre) | measured | No | Fixed (#444) | F13 |
 | 58 | CQ-12 | Low | Small duplicated helpers, some already inconsistent (three duration formats) | measured | No | Fixed (#444, #447); one duration format "1 h 30 min", chosen by Burki 2026-12-14 | F13 |
 | 59 | CQ-13 | Low | Coverage does not see spawned child processes or Windows-only branches | measured | No | Fixed (#442) | F12 |
@@ -168,6 +168,7 @@ finding says which part). **Thread** is the proposed Phase 2 fix thread (see
 | 79 | X-04 (HF-O6) | Low | A fresh dev environment gives ~300 false test failures without the support data; non-GUI tests need the Qt libraries; CLAUDE.md does not say so | reproduced | No | Fixed (#440) | F10 |
 | 80 | HF-O1 | Low | `scripts/capture_ux_audit.py` crashes (`breakout.detached_at` gets a `QTreeWidgetItem`) | reproduced | No | Fixed (#442) | F12 |
 | 81 | HF-O5 | Low | Basilisk's data fetcher downloads the NAIF kernels without a hash check (upstream) | code reading | No | Fixed (#440) | F10 |
+| 82 | SIM-14 | Low | The faceted SRP (bsk 2.12.0 binary) pushes with 1368 W/m² at 1 AU; astroConstants, the app and the run record said 1361 | reproduced (force measured) | No | Record and docs fixed, run unchanged (option A, coordinator 2026-12-25; B open for Burki); fixed in #561 | P13 |
 
 ## Findings
 
@@ -262,6 +263,7 @@ reproduction steps are in the source reports.
 - **Proposed fix:** never unpickle a file this call did not write: take old runs from the pickle-free summary (`batch_results.npz` with `allow_pickle=False`, `batch_results.json`); do not join old and new message files by unpickling the old one; test with a poisoned folder (fails today); correct S-04 and say in the manual which batch files are safe to receive. Second layer: an HMAC per pickle with a per-user key.
 - **Decision (partly):** reading old runs from the summary is a fix. Keeping added cases' message files beside the batch's (`<name>.added-<first>.data`) changes the batch folder layout, and the HMAC stops extending another account's batch: both need Burki's decision.
 - **Status (F4):** Fixed (#431, merged 2026-12-12); HMAC deferred. History: old cases now come from the pickle-free summary only; a batch without a summary that holds its cases is refused; only the added cases' own files (this call's output) are unpickled; S-04, the SUM and the manual are corrected; two new tests (a poisoned run file and a poisoned message file) failed before and pass now. Decision (Burki, 2026-12-12): the message-file layout as recommended (`<name>.added-<first>.data`, listed in the provenance; DECISIONS MC-53), built in #431. HMAC: deferred, as recommended. CI on #431 is green. #431 merged into develop 2026-12-12 (Burki approved the merge; 6d7456e): BLD-01 **Fixed (#431)**; HMAC stays deferred.
+- **Status (2026-12-25, P13):** HMAC decided against (AR-7): Basilisk writes the run files, so a key cannot sign them, and a key of your own would not check a received batch. Built instead: run files that are links, owned by another account or world-writable are never unpickled. Fixed (#561).
 
 #### CQ-01: GUI test workers crash in native code on Windows (and Linux); the Windows crash dump never works
 
@@ -316,6 +318,7 @@ reproduction steps are in the source reports.
 - **Status (2026-12-14):** Fixed (#437) for eclipse and panel series. Deferred, not decided: atmosphere density, magnetic field, CSS and power-sink series have the same one-step lag (F9 did not restamp them; the audit only asks to check them and gives no recommendation, and restamping changes output timestamps, so it needs Burki's decision).
 - **Status (2026-12-15, release check):** Checked the four series named above against the module order that `spacemissionstudio pipeline` prints (templates 14, 22, 47). Only the atmosphere density still lags: the atmosphere (priority 390, with the geodetic proxy at 395) runs before the spacecraft (10). Reproduced with Basilisk's exponential atmosphere at the app's priorities: the density stamped t equals the model at r(t − 10 s) to 2e-16, and differs from the model at r(t) by up to 21 % (e = 0.02, 300 km). The magnetic field, magnetometers and coarse sun sensors run after the spacecraft (priority −1), so they read the state of their own tick. The power sinks have no series of their own; their power reaches `battery_net_power`, which is restamped already, and a sink's value comes from modules that ran at the previous tick, so it matches that stamp. Side note, not restamped: the coarse sun sensors and the thermal sensor read the eclipse factor of the previous tick, so their output differs only in the one step at a shadow entry or exit. No golden file holds the density series; the atomic-oxygen exposure analysis (`analyses/exposure.py`) reads it. Restamping density is a results change and goes to Burki by decision card.
 - **Status (2026-12-15):** Fixed (#437, #448). Burki chose "fix density now, then release" (2026-12-15). #448, the 2.26.0 release pull request, stamps the density series one step earlier (decision SIM6-1); a test on template 28 failed before (9.6 % at a 30 s step) and passes after. The drag force and the orbit do not change, and no golden file changes.
+- **Status (2026-12-25, P13):** the lag check is done: CSS and thermal sensor read the eclipse half a step behind (rkf78/dp87/rkf45, mid-step state) or one step behind (fixed-step integrators); recorded as a limitation (AR-8), not changed. Done (#561).
 
 #### SIM-03: "Compute RAAN for LTAN" is off by 0.4° plus up to 4°
 
@@ -334,6 +337,7 @@ reproduction steps are in the source reports.
 - **Proposed fix:** offer "body equator of date (IAU)" as the element frame for non-Earth central bodies; until then say on the Orbit page and in the result series that the elements are Earth-equator J2000 elements.
 - **Decision (partly):** the label is not. A new frame option is a file-format change.
 - **Status (F8, 2026-12-12):** Fixed (#436, merged 2026-12-13). Decided "label now, frame later": Orbit page note for a non-Earth central body, tooltips, manual and glossary. Frame option deferred.
+- **Status (2026-12-25, P13):** Fixed (#561): the frame option is built. **Element plane** `eme2000 | body_equator` (scenario schema 18; decisions EF-1..5), in one PR with BLD-01 and the DEC items.
 
 #### SIM-04: OEM export interpolates across impulsive burns
 
@@ -444,6 +448,7 @@ reproduction steps are in the source reports.
 - **Task, error, consequence:** a colleague who gets a bundle from the app gets less than from the CLI, with no sign that something is missing.
 - **Proposed fix:** one `write_run_folder(...)` called by both; a test that compares the file sets.
 - **Decision:** yes: the GUI bundle gains two files.
+- **Status (2026-12-17):** Fixed (#444, merged 2026-12-14). Burki confirmed the decision as recommended on 2026-12-17, after the merge.
 
 #### CQ-06: golden tests hold Windows to 1 % and see 11 samples of 6 hours
 
@@ -476,6 +481,7 @@ reproduction steps are in the source reports.
 - **Confirmed:** measured (grimp; seven cycles, one of 13 and one of 10 modules).
 - **Proposed fix:** move `Finding` and `value_consequences`' data into `schema/` or a small `core/`; inject the plan executor into `service`; a check registry for `scenario_checks`; an import-linter or grimp test.
 - **Decision:** no.
+- **Status (2026-12-25, P13):** Fixed (#544, merged 2026-12-25, dfc06b6): no import cycles left (`KNOWN_CYCLES` empty), one documented upward import; decisions AR-1..6.
 
 #### CQ-09: `cli.py` is the least-tested large module
 
@@ -521,6 +527,7 @@ reproduction steps are in the source reports.
 | UX-17 | Home › recent scenarios | reproduced | Only a file name ("my22.json"); two `scenario.json` of two studies look the same. Fix: folder and last-saved time. | No |
 | UX-18 | template 23 | reproduced | "Complete small-satellite" template has no budgets. Fix: add a budgets section (golden files rule) or say so in its description. | Yes (template change) |
 | SIM-13 | `engine/planet_rotation.py:31-33` | measured | Says "within 1 mm of Kepler"; measured 0.10 m. Fix: state the measured figure and orbit. | No |
+| SIM-14 | `engine/service.py` `_journal_srp`; `engine/environment_models.py`; `docs/models/constants.md` | reproduced (2026-12-25, from the 42-ideas thread's measurement) | A black 1 m² plate facing the Sun at 1 AU in facetSRPDynamicEffector feels 4.5632e-6 N = 1368 W/m² / c. The cannonball radiationPressure and simpleSolarPanel give 1361 (astroConstants, `constants.SOLAR_FLUX_1AU_W_M2`). The repo's Basilisk source reads 1361 for both, so the binary differs. The build journal recorded 1361 for faceted spacecraft too; tests/test_constants.py only checks the header. Effect of 1368 vs 1361 on faceted runs: template 21 1 cm/day, template 26 9 cm in 2 days. Fix (done): journal names 1368 for faceted spacecraft, docs say a faceted run pushes 0.5 % above 1361, tests/test_srp_flux.py measures all three models. Options: A keep Basilisk's 1368 for faceted runs, documented; B scale the SRP facet areas by 1361/1368 so every run uses 1361 (moves the goldens of the 16 faceted-SRP templates). **Chosen A (coordinator, 2026-12-25); B open for Burki to choose later.** | No |
 | CQ-10 | `tests/gui/` | measured | 180 direct calls of private handlers, 783 private-attribute reads; a disconnected control can stay green (as UX-03 did). Fix: trigger the action or emit the signal when a test is next touched; a few public read-only properties. | No |
 | CQ-11 | `engine/deep_trace.py:251`, `gui/results_widget.py:283`, `engine/ccsds_adm.py:245`, and 19 test-only functions | measured | Dead and test-only code. `aem_from_result` (dead) also writes `"center_name": "EARTH"` for every central body. Fix: delete the dead ones; wire or delete each test-only one; update `SDD_components.md`. | No |
 | CQ-12 | `mrp_to_dcm` ×3, `_sha256` ×5, spin-box factories ×11, `_duration_text` ×3 | measured | Duplicated helpers; one duration reads "1.5 h", "90.0 min" and "1 h 30 min" (related HF-14). Fix: one `engine/attitude.py`, one `sha256`, one field factory, one duration format. | No |
@@ -586,7 +593,7 @@ full or in part. The questions, with a recommendation each:
 | HF-11 | A visible provenance footer on exported images, on by default? | Yes, with a setting to turn it off |
 | HF-13 | Add a geodetic altitude figure? | Label now; figure optional. **Decided 2026-12-12: label only** (#436) |
 | HF-14 | One display unit per quantity (ground station altitude in km)? | Yes, fields convert, file unchanged. **Decided 2026-12-13 as recommended** (#441) |
-| CQ-05 | The GUI bundle gains `command_summary.csv` and `pipeline.json`? | Yes |
+| CQ-05 | The GUI bundle gains `command_summary.csv` and `pipeline.json`? | Yes. **Decided 2026-12-17 as recommended** (Burki; built in #444, merged 2026-12-14) |
 | HF-15 | Commented header with frame, t0 and time scale in each CSV? | Yes, if no consumer breaks on `#` lines. **Decided 2026-12-12 as recommended** (#437) |
 | SIM-08 | Station access from geodetic elevation? | Yes. **Decided 2026-12-12 as recommended** (#437) |
 | SIM-11 | Refuse an inclination outside [0, 180]°, or warn? | Warn. **Decided 2026-12-12 as recommended** (#434) |
