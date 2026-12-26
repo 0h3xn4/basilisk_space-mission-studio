@@ -26,7 +26,9 @@ D-25), which until now only the scenario file's JSON view edited:
   launcher envelope (``model.launcher``);
 - :class:`FacePropertiesTable`: in the part form, a material and
   reflection coefficients per face of the part, in place of the part's
-  (``model.face_properties``).
+  (``model.face_properties``), with the optics thermal takes from that
+  material at the beginning and the end of life (slice S14). An imported
+  mesh's faces are grouped by the axis they face ("+x" to "-z").
 
 Each edits the model it is given in place and emits ``changed``.
 """
@@ -256,17 +258,49 @@ class MaterialsTab(QWidget):
         self.changed.emit()
 
 
+def face_optics(model, material: str) -> str:
+    """The solar absorptance and emissivity that thermal takes from
+    ``material`` (one of the model's own or the library's), at the
+    beginning of life and, for a material with end-of-life optics (thermal
+    review R10), at its end of life: "α 0.2 ε 0.85" or "α 0.2→0.45 ε
+    0.85→0.8 (15 y)". Empty without a material, "?" for a value the
+    material does not have (slice S14, decision OP-4)."""
+    from ..thermal import library as thermal_library
+
+    if not material:
+        return ""
+    own = list(getattr(model, "materials", []) or [])
+    alpha, epsilon = thermal_library.absorptance(material, own), thermal_library.emissivity(material, own)
+    bol = [None if v is None else v.value for v in (alpha, epsilon)]
+    mine = next((m for m in own if m.name == material), None)
+    eol = list(bol)
+    if mine is not None and mine.degrades():
+        eol = [bol[k] if getattr(mine, f"{name}_eol") is None else float(getattr(mine, f"{name}_eol"))
+               for k, name in enumerate(("solar_absorptance", "emissivity"))]
+
+    def shown(k: int) -> str:
+        if bol[k] is None:
+            return "?"
+        return f"{bol[k]:.3g}" if eol[k] == bol[k] else f"{bol[k]:.3g}→{eol[k]:.3g}"
+
+    text = f"α {shown(0)} ε {shown(1)}"
+    if eol != bol and mine is not None and mine.eol_years:
+        text += f" ({float(mine.eol_years):g} y)"
+    return text
+
+
 class FacePropertiesTable(QTableWidget):
     """A part's faces, each with a material and reflection coefficients in
-    place of the part's (blank: the part's); see the module docstring."""
+    place of the part's (blank: the part's), and the optics thermal takes
+    from the face's material; see the module docstring."""
 
     changed = Signal()
 
     def __init__(self, model, part, parent: QWidget | None = None):
-        super().__init__(0, 4, parent)
+        super().__init__(0, 5, parent)
         self._model, self._part = model, part
         self._loading = True
-        self.setHorizontalHeaderLabels(["Face", "Material", "Diffuse", "Specular"])
+        self.setHorizontalHeaderLabels(["Face", "Material", "Diffuse", "Specular", "Optics (BOL→EOL)"])
         self.verticalHeader().setVisible(False)
         set_table_look(self, rows=False)  # the DataTable look (UI audit B9); a material is a drop-down list in its cell
         self.setToolTip("Blank: the part's own material and coefficients. A face's diffuse and specular "
@@ -285,6 +319,10 @@ class FacePropertiesTable(QTableWidget):
             for column, name in ((2, "diffuse_coeff"), (3, "specular_coeff")):
                 value = getattr(entry, name) if entry else None
                 self.setItem(row, column, QTableWidgetItem("" if value is None else f"{value:g}"))
+            optics = QTableWidgetItem()
+            optics.setFlags(optics.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            self.setItem(row, 4, optics)
+            self._show_optics(row, entry.material if entry else "")
         self.itemChanged.connect(lambda item: self._on_edited(self.item(item.row(), 0).text()))
         self.resizeColumnsToContents()
         self._loading = False
@@ -293,11 +331,27 @@ class FacePropertiesTable(QTableWidget):
     def _entry(self, face: str) -> FacePropertyConfig | None:
         return next((f for f in self._model.face_properties if f.part == self._part.name and f.face == face), None)
 
+    def _show_optics(self, row: int, material: str) -> None:
+        """Row ``row``'s optics cell: its face's material's, else the part's."""
+        chosen = material or self._part.material
+        item = self.item(row, 4)
+        blocked = self.blockSignals(True)
+        item.setText(face_optics(self._model, chosen))
+        item.setToolTip(("The face's material: " if material else "The part's material: ") + chosen
+                        + ". Thermal takes the optics at the case's mission age, between these values."
+                        if chosen else "No material: thermal takes the optics from the thermal section.")
+        self.blockSignals(blocked)
+
+    def optics_text(self, face: str) -> str:
+        """The optics cell of ``face``'s row."""
+        return self.item(MODEL_SHAPE_FACES[self._part.shape].index(face), 4).text()
+
     def _on_edited(self, face: str) -> None:
         if self._loading:
             return
         row = MODEL_SHAPE_FACES[self._part.shape].index(face)
         material = self.cellWidget(row, 1).currentData() or ""
+        self._show_optics(row, material)
         values = {}
         for column, name in ((2, "diffuse_coeff"), (3, "specular_coeff")):
             text = self.item(row, column).text().strip().replace(",", ".") if self.item(row, column) else ""

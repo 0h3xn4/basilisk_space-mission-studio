@@ -414,7 +414,9 @@ coefficients of the part.
 - Clear a face that touches another part, for example the face of a box
   on the bus. Then it does not count as exposed.
 - Curved shapes give one facet for each segment, with the true area.
-- An imported mesh gives one facet for each flat plane.
+- An imported mesh gives one facet for each flat plane. Its faces are
+  grouped by the axis of the part that they face most: **+x** to **-z**.
+  You clear them and give them properties by these groups, as for a box.
 - The tab **Surfaces** shows the number of facets and the area seen from
   each axis.
 - In the simulation, the parts shade each other only when you tick
@@ -568,6 +570,11 @@ The part form also gives each part:
 - a **maturity** category and a **subsystem**, for the mass budget;
 - under **Per face**, a material and reflection coefficients for one
   face, in place of those of the part (blank keeps those of the part).
+  The column **Optics (BOL→EOL)** shows the solar absorptance α and the
+  emissivity ε that the thermal analysis takes from that material. For a
+  material with optics at the end of life it shows both ends and the
+  years. Thermal uses the same material for the face, so you set the
+  optics of a face in one place.
 
 When you rename a part, the app renames it everywhere it is named
 (mounts, stowed poses, face properties). You cannot delete a part that
