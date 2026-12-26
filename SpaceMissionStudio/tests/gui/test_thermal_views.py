@@ -134,10 +134,15 @@ def _picture_made(widget) -> bool:
 
 
 @pytest.mark.requires_basilisk
-def test_the_screen_plot_is_made_at_the_view_s_size_in_the_theme_by_a_worker(qtbot, solved, monkeypatch):
+def test_the_screen_plot_is_made_at_the_view_s_size_in_the_theme_by_a_worker(app_look, qtbot, solved, monkeypatch):
     """The temperature plot fills its view without a stretch: its SVG is
     made at the view's size, in Inter and JetBrains Mono on the theme's
-    surface, off the GUI thread; after a resize, a new one at the new size."""
+    surface, off the GUI thread; after a resize, a new one at the new size.
+    In the app's own look (``app_look``): there the heat-flow plot at
+    1000 x 640 is lower than 240 px (239 px on Linux, 229 px on Windows),
+    and its picture was 240 px high. In the look earlier tests in the
+    worker left, the page's least width was over the 1000 px below
+    (1260 px, Windows, PR #540)."""
     from spacemissionstudio.gui import svg_plot, thermal_widget
     from spacemissionstudio.gui.theme import TOKENS
 
@@ -182,16 +187,6 @@ def test_a_view_at_its_least_height_gets_a_picture_of_its_own_height():
     assert render_size(QSize(978, 229)) == QSize(978, 229)
     assert render_size(QSize(978, MIN_HEIGHT_PX)) == QSize(978, MIN_HEIGHT_PX)
     assert render_size(QSize(300, 100)) == QSize(480, MIN_HEIGHT_PX)  # smaller than a layout gives: drawn smaller
-
-
-@pytest.mark.requires_basilisk
-def test_the_screen_plots_are_made_at_the_view_s_size_in_the_app_s_look(qtbot, solved, monkeypatch, app_look):
-    """The test above in the look the app shows (its theme's style and
-    fonts): there the heat-flow plot at 1000 x 640 is lower than 240 px
-    (239 px on Linux, 229 px on Windows), and its picture was 240 px high.
-    The test above measured whatever look earlier tests in its worker had
-    left, so it failed only when one of them had applied the theme."""
-    test_the_screen_plot_is_made_at_the_view_s_size_in_the_theme_by_a_worker(qtbot, solved, monkeypatch)
 
 
 @pytest.mark.requires_basilisk
