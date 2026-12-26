@@ -224,8 +224,8 @@ class ParamForm(QWidget):
         self.advanced_toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.advanced_toggle.setArrowType(Qt.ArrowType.RightArrow)
         self.advanced_toggle.toggled.connect(self._on_advanced_toggled)
+        layout.addWidget(self.advanced_toggle)  # parent it first: shown parentless it would be a window
         self.advanced_toggle.setVisible(show_advanced)
-        layout.addWidget(self.advanced_toggle)
         self.params_edit = QPlainTextEdit("{}")
         self.params_edit.setTabChangesFocus(True)
         self.params_edit.setPlaceholderText('Extra parameters the form above does not cover, e.g. {"key": 1.0}')
