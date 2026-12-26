@@ -121,9 +121,10 @@ def _box_entry(origins, directions, low, high):
     inside = (origins >= low) & (origins <= high)
     t1 = np.where(zero, np.where(inside, -np.inf, np.inf), t1)
     t2 = np.where(zero, np.where(inside, np.inf, -np.inf), t2)
-    near = np.minimum(t1, t2).max(axis=-1)
-    far = np.maximum(t1, t2).min(axis=-1)
-    return near, far
+    near, far = np.minimum(t1, t2), np.maximum(t1, t2)
+    # Column by column: numpy reduces a short last axis ten times slower.
+    return (np.maximum(np.maximum(near[..., 0], near[..., 1]), near[..., 2]),
+            np.minimum(np.minimum(far[..., 0], far[..., 1]), far[..., 2]))
 
 
 # -- the simple shapes ---------------------------------------------------------------------------------------------
@@ -458,25 +459,44 @@ class Scene:
         that face ``face_name`` of ``part_name`` would get other parts
         block. The face's own part is ignored for a convex shape, which
         cannot shade itself on its lit side."""
-        points, normals, weights = self.face_samples(part_name, face_name, samples)
-        s = np.asarray(direction, dtype=float)
-        s = s / np.linalg.norm(s)
-        cosines = normals @ s
-        lit = cosines > 0.0
-        n = len(points)
-        if not lit.any():
-            return FaceShading(0.0, 0.0, n, 0.0)
+        return self.face_shadings(part_name, [(face_name, direction)], samples)[0]
+
+    def face_shadings(self, part_name: str, lights, samples: int = 256) -> list[FaceShading]:
+        """:meth:`face_shading` for each ``(face name, direction)`` of
+        ``lights`` on one part, with all the rays cast at once: one cast
+        costs nearly the same for 24 rays as for a thousand (decision
+        RESP-4)."""
         part = self.parts[self.index(part_name)]
         exclude = () if part.shape == "mesh" else (part_name,)
-        start = points[lit] + normals[lit] * (10.0 * self.epsilon_m)
-        _, which = self.nearest(start, np.broadcast_to(s, start.shape), exclude)
-        light = weights[lit] * cosines[lit]
-        total = float(light.sum())
-        blocked = which >= 0
-        shaded = float(light[blocked].sum()) / total
-        by_part = {self.names[k]: float(light[which == k].sum()) / total for k in np.unique(which[blocked])}
-        count = int(lit.sum())
-        return FaceShading(shaded, count / n, n, math.sqrt(shaded * (1.0 - shaded) / count), by_part)
+        cast = []  # for each light: the face's samples, and the light on each lit one (None: all face away)
+        starts, along = [], []
+        for face_name, direction in lights:
+            points, normals, weights = self.face_samples(part_name, face_name, samples)
+            s = np.asarray(direction, dtype=float)
+            s = s / np.linalg.norm(s)
+            cosines = normals @ s
+            lit = cosines > 0.0
+            if not lit.any():
+                cast.append((len(points), None))
+                continue
+            cast.append((len(points), weights[lit] * cosines[lit]))
+            starts.append(points[lit] + normals[lit] * (10.0 * self.epsilon_m))
+            along.append(np.broadcast_to(s, starts[-1].shape))
+        if starts:
+            _, met = self.nearest(np.concatenate(starts), np.concatenate(along), exclude)
+        found, first = [], 0
+        for n, light in cast:
+            if light is None:
+                found.append(FaceShading(0.0, 0.0, n, 0.0))
+                continue
+            count = len(light)
+            which, first = met[first:first + count], first + count
+            total = float(light.sum())
+            blocked = which >= 0
+            shaded = float(light[blocked].sum()) / total
+            by_part = {self.names[k]: float(light[which == k].sum()) / total for k in np.unique(which[blocked])}
+            found.append(FaceShading(shaded, count / n, n, math.sqrt(shaded * (1.0 - shaded) / count), by_part))
+        return found
 
 
 def scene_from_model(model, derived=None, configuration: str = "deployed", base_dir=None) -> Scene:

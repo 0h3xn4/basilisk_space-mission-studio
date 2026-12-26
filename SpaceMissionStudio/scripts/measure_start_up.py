@@ -24,7 +24,8 @@ Starts the app's window as ``gui/app.py`` does (the theme, then
 ``MainWindow(defer_areas=True)``), once per run, each in a new process,
 and prints, from the start of the process: the imports, the first screen
 built, the first screen painted (the moment the rest of the window starts
-to build) and the whole window built. ``--at-once`` builds the window in
+to build) and the whole window built; then the longest step of the rest,
+which holds the window (decision RESP-6). ``--at-once`` builds the window in
 one step, as before START-1. No start-up question, no recovery check.
 
 The numbers are this machine's, software rendered; compare runs on one
@@ -58,15 +59,20 @@ def _one_start(at_once: bool) -> None:
     from spacemissionstudio.gui import main_window
 
     marks: dict[str, float] = {}
-    finish = main_window.MainWindow.finish_building
+    steps: list[float] = []  # [s] each step of the rest, on the GUI thread
 
-    def timed_finish(window) -> None:
-        if not window.fully_built:
-            marks.setdefault("painted", time.monotonic() - START)
-        finish(window)
-        marks.setdefault("built", time.monotonic() - START)
+    def timed(build):
+        def timed_build(window) -> None:
+            start = time.monotonic()
+            marks.setdefault("painted", start - START)
+            build(window)
+            steps.append(time.monotonic() - start)
+            if window.fully_built:
+                marks.setdefault("built", time.monotonic() - START)
+        return timed_build
 
-    main_window.MainWindow.finish_building = timed_finish
+    for name in ("finish_building", "_build_some_more"):
+        setattr(main_window.MainWindow, name, timed(getattr(main_window.MainWindow, name)))
     imported = time.monotonic() - START
     window = main_window.MainWindow(prompt_startup_fetch=False, check_autosave_recovery=False,
                                     defer_areas=not at_once)
@@ -78,7 +84,7 @@ def _one_start(at_once: bool) -> None:
             marks["painted"] = marks["built"] = time.monotonic() - START
         painted = marks["painted"]
         print(f"imports {imported:.2f} s, first screen {first:.2f} s, painted {painted:.2f} s, "
-              f"whole window {marks['built']:.2f} s", flush=True)
+              f"whole window {marks['built']:.2f} s, longest step {max(steps, default=0.0):.2f} s", flush=True)
         app.quit()
 
     if at_once:

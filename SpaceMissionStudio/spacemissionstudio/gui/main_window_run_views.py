@@ -230,7 +230,10 @@ class RunViewsMixin:
 
     def _on_runs_loaded(self) -> None:
         """The earlier sessions' runs are read (in a worker, M5a): the open
-        scenario's are listed."""
+        scenario's are listed, once there is a list (RESP-6)."""
+        if not self.fully_built:
+            self.when_built(self._on_runs_loaded)
+            return
         self.results_widget.set_runs(self._listed_runs(), self.results_widget._current_run)
         self._refresh_compare_tab()
         self._refresh_history()
