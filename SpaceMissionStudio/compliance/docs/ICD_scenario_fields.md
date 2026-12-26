@@ -1426,7 +1426,7 @@ A spacecraft's thermal model (module docstring).
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `version` | int | `10` |  |
+| `version` | int | `11` |  |
 | `nodes` | list | `[]` | list[ThermalNodeConfig] |
 | `faces` | list | `[]` | list[ThermalFaceConfig] |
 | `conductors` | list | `[]` | list[ThermalConductorConfig] |
@@ -1443,6 +1443,7 @@ A spacecraft's thermal model (module docstring).
 | `generation` | ThermalGenerationConfig / None | `None` | the Generate dialog's kept choices (version 6, MW-01) |
 | `sensors` | list | `[]` | list[ThermalSensorConfig]: thermal sensors on nodes (version 7, R14) |
 | `parameters` | list | `[]` | list[ThermalParameterConfig]: named values (version 9, R12) |
+| `element_moves` | list | `[]` | list[ThermalElementMoveConfig] (version 11, S5) |
 
 ## ThermalDispersionConfig
 
@@ -1466,6 +1467,18 @@ Heat a unit dissipates in a node: ``power_w``, or the power of the power-budget 
 | `power_w` | float / None | `None` | [W] |
 | `source` | str | `''` |  |
 | `profile` | ThermalProfileConfig / None | `None` | the power over time (version 8, R7); None: constant |
+
+## ThermalElementMoveConfig
+
+Chosen elements of a meshed node moved to another meshed node (version 11, thermal coherence review S5, decisions EE-01 and EE-02): ``elements`` are their numbers in ``from_node`` as it is cut, the ``k`` of ``"<from_node> #k"``. ``cut`` is the fingerprint of ``from_node``'s elements when they were picked (``thermal.mesh.fingerprint``): when the node is cut otherwise (another element size or type, another shape), the numbers name other elements, so the solve refuses the move instead of moving them.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `from_node` | str | `required` |  |
+| `node` | str | `required` | where the elements go |
+| `elements` | list | `[]` | [-] their numbers in from_node, from 1 |
+| `cut` | str | `''` | thermal.mesh.fingerprint of from_node's elements as picked |
 
 ## ThermalEnvironmentConfig
 
@@ -1582,7 +1595,7 @@ How a meshed node's parts are cut into elements (decision TM-01): each face into
 | `element_size_m` | float | `0.1` | [m] about this along each edge of an element |
 | `thickness_m` | float / None | `None` | [m] of the conducting shell; None: mass over density and area |
 | `conductivity_w_m_k` | float / None | `None` | [W/(m*K)] of the shell; None: the material's, else Al 6061-T6 |
-| `element_type` | str | `'quad'` | "quad" or "triangle" (version 6) |
+| `element_type` | str | `'quad'` | "quad" or "triangle" (version 6), "imported" (version 11) |
 | `face_sizes_m` | dict | `{}` | [m] "part:face" or "part" -> its element size (version 6) |
 
 ## ThermalMonteCarloConfig
@@ -1639,7 +1652,7 @@ How a dissipation's power changes over time (version 8, thermal review R7): the 
 
 ## ThermalRadiationConfig
 
-Ray-traced radiation (thermal review R8, decision TW-10), each off by default so a model keeps the results of version 3: ``shading`` lowers each face's direct sunlight by the part of it other parts block (rays from ``shading_samples`` points per face toward the Sun); ``exchange`` finds the view factors between the outer faces by Monte Carlo ray tracing (``view_factor_rays`` per face) and solves the grey exchange between them, so a face radiates to space only through what it sees of space and the faces that see one another exchange heat. Solar arrays that flex are not in the ray-traced scene: they neither shade nor are shaded and radiate to space as before.
+Ray-traced radiation (thermal review R8, decision TW-10), each off by default so a model keeps the results of version 3: ``shading`` lowers each face's direct sunlight by the part of it other parts block (rays from ``shading_samples`` points per face toward the Sun); ``exchange`` finds the view factors between the outer faces by Monte Carlo ray tracing (``view_factor_rays`` per face) and solves the grey exchange between them, so a face radiates to space only through what it sees of space and the faces that see one another exchange heat. Version 11 (thermal review R8, decisions RT-01 to RT-04): ``planet_shading`` lowers each face's albedo and planetary infrared by the part of the planet's disc other parts hide; ``arrays`` puts the flexible solar arrays without a drive in the traced scene, at their initial deflection; ``inner_emissivity``, the emissivity of the inside of the parts that hold others, links each part inside one to it by the radiation of a small body in an enclosure. Without ``arrays`` the flexible arrays neither shade nor are shaded and radiate to space as before.
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
@@ -1647,6 +1660,9 @@ Ray-traced radiation (thermal review R8, decision TW-10), each off by default so
 | `exchange` | bool | `False` |  |
 | `shading_samples` | int | `64` | [-] rays per face toward the Sun |
 | `view_factor_rays` | int | `4000` | [-] rays per face for its view factors |
+| `planet_shading` | bool | `False` | albedo and planetary infrared shaded too (version 11) |
+| `arrays` | bool | `False` | flexible arrays without a drive traced too (version 11) |
+| `inner_emissivity` | float / None | `None` | [-] of the holders' inner walls; None: no inner exchange (version 11) |
 
 ## ThermalRadiativeLinkConfig
 

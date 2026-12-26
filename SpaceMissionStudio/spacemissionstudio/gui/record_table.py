@@ -97,6 +97,8 @@ def _text(value, kind: str) -> str:
         return "yes" if value else "no"
     if kind in ("L", "R", "R?"):
         return ", ".join(_number(v) for v in value)
+    if kind == "N":
+        return _ranges(value)
     if kind in ("J", "H"):
         return "" if value in ({}, []) else json.dumps(value)
     if kind == "D":
@@ -129,6 +131,8 @@ def _read(text: str, kind: str, where: str):
             raise ValueError(f"'{text}' is not yes or no")
         if kind == "L":
             return [name.strip() for name in text.split(",") if name.strip()]
+        if kind == "N":
+            return _numbers(text)
         if kind in ("J", "H"):
             return json.loads(text) if text else None
         if kind in ("D", "P", "M"):
@@ -147,6 +151,37 @@ def _read(text: str, kind: str, where: str):
         return float(text)
     except (ValueError, json.JSONDecodeError) as exc:
         raise ValueError(f"thermal.{where}: {exc}") from exc
+
+
+def _ranges(numbers) -> str:
+    """Element numbers as runs: [1, 2, 3, 7] -> "1-3, 7" (S5)."""
+    out, numbers = [], sorted(int(k) for k in numbers)
+    k = 0
+    while k < len(numbers):
+        end = k
+        while end + 1 < len(numbers) and numbers[end + 1] == numbers[end] + 1:
+            end += 1
+        out.append(str(numbers[k]) if end == k else f"{numbers[k]}-{numbers[end]}")
+        k = end + 1
+    return ", ".join(out)
+
+
+def _numbers(text: str) -> list[int]:
+    """"1-3, 7" (or "#1-#3") -> [1, 2, 3, 7]: an "N" cell read (S5)."""
+    found = []
+    for item in text.replace("#", "").split(","):
+        item = item.strip()
+        if not item:
+            continue
+        low, dash, high = item.partition("-")
+        if dash:
+            first, last = int(low), int(high)
+            if last < first or last - first > 100000:
+                raise ValueError(f"'{item}' is not a run 'first-last'")
+            found += list(range(first, last + 1))
+        else:
+            found.append(int(item))
+    return found
 
 
 def _pairs(text: str, kind: str):

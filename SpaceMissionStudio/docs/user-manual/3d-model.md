@@ -235,7 +235,8 @@ spacecraft's mass**.
 ## Import a mesh file
 
 The editor reads Wavefront `.obj`, STL (`.stl`, binary or text) and
-glTF 2.0 (`.gltf` or `.glb`) files. It also reads STEP files (`.step`
+glTF 2.0 (`.gltf` or `.glb`) files. It reads the shell elements of
+Nastran bulk data files (`.bdf` or `.nas`). It also reads STEP files (`.step`
 or `.stp`) when the optional STEP reader is installed (see
 [STEP files](#step-files)).
 
@@ -248,9 +249,10 @@ or `.stp`) when the optional STEP reader is installed (see
    | `.stl` | `solid` (a binary file is one part) | grey |
    | `.gltf`, `.glb` | node with a mesh, placed as in the file | from its material |
    | `.step`, `.stp` | product of the assembly, placed as in the file | from the file |
+   | `.bdf`, `.nas` | shell property (`PID`), named by its HyperMesh or Femap comment | grey |
 
 2. Set the **Units**: metres, millimetres, centimetres or inches.
-   An `.obj` or STL file does not store a unit.
+   An `.obj`, STL or Nastran file does not store a unit.
    A glTF or STEP file is always read in metres.
 3. Set the **Up axis**: **Z up (as the body frame)**, or
    **Y up (most modelling tools)**.
@@ -299,6 +301,21 @@ Choose the up axis as for an `.obj` file. Curved faces become small flat
 facets, at most about 9° apart, so a cylinder has 42 sides. Each time
 the scenario opens, the editor reads the STEP file again in the
 background.
+
+### Nastran files
+
+A Nastran bulk data file brings a structural finite element mesh, so the
+thermal model can use the same mesh. The editor reads the `GRID` points
+and the shell elements `CTRIA3`, `CQUAD4`, `CTRIA6` and `CQUAD8`. Each
+quadrilateral becomes two triangles. Small field, large field and free
+field cards are all read.
+
+The editor names solid and beam elements as left out, because only shells
+make the surface. It refuses a `GRID` in a coordinate system other than
+the basic one, and an `INCLUDE`. Export the model as one file in the basic
+system. To keep the elements as they are in the thermal model, give the
+node the element type **Imported** on the Mesh tab
+([Thermal model](thermal.md)).
 
 To build the model from a concurrent-engineering model of IDM-CIC, click
 **Import IDM-CIC model...** instead

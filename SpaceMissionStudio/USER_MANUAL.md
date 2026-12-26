@@ -3865,9 +3865,29 @@ Each edit cuts the model again after a moment.
   Use this to refine the mesh where the temperatures matter, for example
   on a radiator or at a mounting face.
 
+- **Imported** keeps an imported mesh's own triangles as the elements,
+  for example a finite element mesh from Nastran. Each quadrilateral of
+  the file is two triangles. Only an imported mesh can use it.
+
 The element type, the face sizes and the kept Generate choices make the
 file use thermal section version 6. SpaceMissionStudio 2.29 and earlier
 cannot open such a file. A model that uses none of them saves as before.
+
+Hover over an element in the 3D view to see its number, such as "bus
+#12". To give some elements a temperature of their own, split the node:
+
+1. Select the meshed node in the 3D view or the table.
+2. Under **Element moves**, click **Add element move**. A new node with
+   the same mesh, limits and material gets element #1.
+3. Type the numbers to move in **Elements**, such as `1-4, 9`. The view
+   shows them as "bus 2 (bus #3)".
+
+The moved elements keep their share of the heat capacity. A move
+remembers the cut it was picked on. If the node is cut otherwise later,
+Solve refuses the move, because the numbers now name other elements.
+Check the numbers in the view, then click **Take the current cut**. The
+element moves and the element type **Imported** make the file use
+thermal section version 11.
 
 The model can also use two small thermal models of the run:
 

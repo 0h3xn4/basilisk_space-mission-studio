@@ -795,6 +795,11 @@ NOT_IN_A_FORM: dict[tuple, str] = {
                      "test_a_dissipation_offers_the_wheel_motor_and_a_sensor_reads_a_node)")
        for record, f in (("ThermalConfig", "sensors"), ("ThermalSensorConfig", "name"),
                          ("ThermalSensorConfig", "node"))},
+    **{(record, f): ("the Mesh tab's Element moves table: Add splits a node, the cells and Take the current cut "
+                     "(tests/gui/test_thermal_mesh_tab.py::"
+                     "test_a_split_moves_typed_elements_to_a_new_node_and_the_view_numbers_them)")
+       for record, f in [("ThermalConfig", "element_moves")] + [
+           ("ThermalElementMoveConfig", f) for f in ("name", "from_node", "node", "elements", "cut")]},
     **{(record, f): ("the Parameters table's Add, cells and Remove (tests/gui/test_thermal_parameters_editor.py::"
                      "test_a_parameter_is_added_typed_and_removed)")
        for record, f in [("ThermalConfig", "parameters")] + [
