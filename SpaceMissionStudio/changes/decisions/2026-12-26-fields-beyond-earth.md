@@ -40,3 +40,6 @@
   use the J2 of the field that the run flies. For the four new bodies
   that is the file's J2. Basilisk's `J2_MERCURY`, 60e-6, is 19 % above
   the measured value.
+- **Schema version 32** marks the files that use these fields. No field is
+  new, but the versions before refuse the values. The step only sets the
+  version.

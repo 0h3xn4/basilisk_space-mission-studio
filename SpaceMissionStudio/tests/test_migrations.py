@@ -496,6 +496,15 @@ def test_the_step_from_12_to_13_only_sets_the_version(tmp_path):
     assert scenario.to_dict() == load_scenario(template).to_dict()
 
 
+def test_the_step_from_31_to_32_only_sets_the_version():
+    """Gravity and magnetic fields beyond the Earth (GF-1 to GF-5) add no
+    field to the file: the step changes the version and nothing else, also
+    in a file that has a gravity field."""
+    data = {**_v1_scenario(), "schema_version": 31,
+            "gravity": {"central_body": "mars barycenter", "central_body_degree": 20}}
+    assert MIGRATIONS[31](json.loads(json.dumps(data))) == {**data, "schema_version": 32}
+
+
 def test_a_scenario_id_is_kept_and_left_out_of_the_hash_and_the_diff(tmp_path):
     """The ID is saved and read back, refused when it is not one the app
     writes, and two copies that fly the same have one hash and no input

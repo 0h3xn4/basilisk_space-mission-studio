@@ -13,6 +13,8 @@
   momentum-bias torque rods read a dipole field at the planet's centre,
   Basilisk's `magneticFieldCenteredDipole`. The Moon, Venus, Mars and the
   Sun have no field model and are refused, as before.
+- **The scenario file moves to schema version 32.** Older files open as
+  before. An older version of the app refuses a version 32 file.
 
 ### Fixed
 

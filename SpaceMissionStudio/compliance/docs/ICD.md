@@ -189,7 +189,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 31,
+  "schema_version": 32,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -243,6 +243,7 @@ The scenario file's `schema_version` is currently 31.
 | 29 | The optional `sweep` section: `variables` (each a `value` of `schema.sweep.SWEEPABLE_VALUES`, its `target` spacecraft, ground station or command label, and either `values` or `start`, `stop` and `count`), `design` (`grid` or `paired`), `thread_count` and `point_limit` (400). `spacemissionstudio sweep` flies one run per point; written only when set (decisions PS-1 to PS-8) | 2.32.0 or earlier |
 | 30 | The optional `sim_settings.ephemeris`, the planetary ephemeris the run reads: `DE430` (the default, Basilisk's support data) or `DE440` (NAIF's `de440.bsp`, a consented download checked against its size and SHA-256). Written only when not `DE430` (decisions EPH-1 to EPH-5) | 2.31.0 or earlier |
 | 31 | The optional `solve` section: `variables` (each a `value` of `schema.solve.SOLVABLE_VALUES`, its `target`, and optional `perturbation`, `minimum`, `maximum` and `max_step` in the value's unit), `goals` (each a `command` label, a `spacecraft`, a `quantity` of `schema.solve.GOAL_QUANTITY_NAMES`, a `target` and a `tolerance` in the quantity's unit), `max_iterations` (25) and `thread_count`. `spacemissionstudio solve` finds the values; written only when set (decisions TG-1 to TG-8) | 2.32.0 or earlier |
+| 32 | `gravity.central_body_degree` and `central_body_order` around the Moon (up to 180), Mercury (100), Venus (70) and Jupiter (10); and around Mercury and Jupiter a magnetometer, `magnetic_momentum_management`, `residual_dipole_a_m2` and momentum-bias torque rods. No new field; the versions before refuse these values (decisions GF-1 to GF-5) | 2.33.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 3.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1 or 2

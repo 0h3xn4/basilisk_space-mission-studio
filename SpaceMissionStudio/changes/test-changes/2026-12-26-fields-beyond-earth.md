@@ -19,3 +19,5 @@
 - New: `tests/test_magnetic_dipole.py`, a test of the script of a run
   around the Moon and Mercury in `tests/test_script_export.py`, and one of
   Explain's words in `tests/test_gravity_order.py`.
+- `tests/data/scenario_hashes.json` is recorded again for schema 32, as at
+  every schema step. `tests/test_migrations.py` has a new test of the step.

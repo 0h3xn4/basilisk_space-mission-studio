@@ -17,6 +17,23 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-26: schema version 32, fields beyond the Earth (GF-1 to GF-5)
+
+**No number changes for an existing scenario.** Schema version 32 opens
+spherical-harmonics gravity around the Moon, Mercury, Venus and Jupiter,
+and magnetic devices around Mercury and Jupiter. The versions before refuse
+such a scenario, so no earlier result can differ. Copy as script now also
+passes the order of the gravity field: a script of a scenario with an order
+below its degree flew the full field, and now flies what the app flies.
+
+- The templates change only on their `schema_version` line, and
+  `tests/data/scenario_hashes.json` is recorded again, as at every
+  schema step. The golden files of all templates are byte for byte the
+  same.
+- Checked with `tests/test_gravity_field.py`, `tests/test_magnetic_dipole.py`
+  and the golden comparison. The fields agree with an independent
+  evaluation to 1e-7.
+
 ## 2026-12-26: schema version 31, solving for values (UXR-S6, decision TG-1)
 
 **No number changes for an existing scenario.** Schema version 31 adds
