@@ -88,7 +88,7 @@ def _form_width(form) -> int:
     return max((body.width() for body in bodies), default=form.width())
 
 
-def test_forms_stay_at_a_readable_width(qtbot, window):
+def test_forms_stay_at_a_readable_width(app_look, qtbot, window):
     """The Scenario, Environment and spacecraft forms and the End of Life
     settings are no wider than the content width on a 2560 px window,
     where their pages are about 1500 px wide."""
@@ -125,7 +125,7 @@ def test_the_scenario_form_rows_stay_together_at_the_top(qtbot, window):
     assert description_y < 250  # [px]
 
 
-def test_list_buttons_keep_their_own_width(qtbot, window):
+def test_list_buttons_keep_their_own_width(app_look, qtbot, window):
     """Add / Edit / Remove under the spacecraft, sensor and dispersion
     lists are about a button's width, not a third of a wide page each."""
     editor = window.scenario_editor
@@ -150,7 +150,7 @@ def test_list_buttons_keep_their_own_width(qtbot, window):
     assert 0 < form.sensor_list.add_button.width() < 200  # [px]
 
 
-def test_a_template_row_keeps_its_customize_button_close(qtbot, window):
+def test_a_template_row_keeps_its_customize_button_close(app_look, qtbot, window):
     """A template card is less than two least card widths wide (the wide
     page holds more columns instead). Customize and open... (UI audit B12:
     in the details, a card has no buttons of its own) sits beside Open

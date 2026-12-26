@@ -130,7 +130,7 @@ def test_the_filter_narrows_the_cards_and_says_how_many(home, qtbot):
     assert len(home.grid.visible_cards()) == 51 and home.templates_count.text() == "51"
 
 
-def test_the_cards_fill_the_width_in_columns(home, qtbot):
+def test_the_cards_fill_the_width_in_columns(app_look, home, qtbot):
     """As many columns as the width holds, never a card narrower than its
     least width; the cards follow a resize."""
     from spacemissionstudio.gui.load_scenario_widget import CARD_MIN_WIDTH_PX
@@ -590,7 +590,7 @@ def test_new_blank_scenario_and_open_are_on_home(window, monkeypatch):
     assert window._current_path == picked
 
 
-def test_the_reference_data_card_takes_only_the_height_it_needs(home, qtbot):
+def test_the_reference_data_card_takes_only_the_height_it_needs(app_look, home, qtbot):
     """Above the columns, the card is as tall as its contents; the columns
     take the rest of the page (the harness found the card stretched)."""
     from PySide6.QtWidgets import QApplication

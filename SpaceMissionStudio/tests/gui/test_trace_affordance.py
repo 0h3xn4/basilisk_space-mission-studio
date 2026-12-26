@@ -114,7 +114,7 @@ def test_install_gives_a_widget_the_action_and_finds_it_from_a_child(qtbot):
     assert not trace_affordance.request(QLabel("no number"))
 
 
-def test_a_card_has_the_menu_item_the_key_and_the_icon_on_hover_or_focus(qtbot):
+def test_a_card_has_the_menu_item_the_key_and_the_icon_on_hover_or_focus(app_look, qtbot):
     """TR-R1a-14: an Overview card has the context-menu item, the tooltip
     "Click: how this was computed", and a 16 px calculator icon that shows
     on hover or focus only; a click on the icon shows the card's trace."""
