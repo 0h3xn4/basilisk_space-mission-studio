@@ -127,7 +127,7 @@
   "spacemissionstudio/schema/operations.py [union-attr]": 9,
   "spacemissionstudio/schema/records.py [var-annotated]": 1,
   "spacemissionstudio/schema/scenario.py [arg-type]": 5,
-  "spacemissionstudio/schema/scenario.py [assignment]": 6,
+  "spacemissionstudio/schema/scenario.py [assignment]": 4,
   "spacemissionstudio/schema/scenario.py [attr-defined]": 1,
   "spacemissionstudio/schema/scenario.py [operator]": 3,
   "spacemissionstudio/schema/scenario.py [union-attr]": 2,

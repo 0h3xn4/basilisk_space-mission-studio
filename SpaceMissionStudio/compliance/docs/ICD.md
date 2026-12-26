@@ -149,7 +149,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 23 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 24 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -188,7 +188,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 23,
+  "schema_version": 24,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -210,7 +210,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 
 ##### 5.3.1.2 Versioning
 
-The scenario file's `schema_version` is currently 23.
+The scenario file's `schema_version` is currently 24.
 `schema/migrations.py` upgrades older files on load.
 
 | `schema_version` | Adds | Does not open in |
@@ -233,7 +233,8 @@ The scenario file's `schema_version` is currently 23.
 | 20 | The spacecraft list `slosh` of propellant slosh modes: `spring_mass` (Basilisk's linear spring-mass-damper, from a frequency and damping ratio) or `pendulum` (Basilisk's spherical pendulum); their mass is part of `dry_mass_kg` (decisions SL-1 to SL-6) | 2.31.0 or earlier |
 | 21 | The `space_weather.atmosphere_model` value `jacchia_roberts`: GMAT's Jacchia-Roberts atmosphere, ported, driven by the same space weather as `nrlmsise00` (decisions JR-1 to JR-7) | 2.31.0 or earlier |
 | 22 | A spacecraft's `facet_shadowing`: drag and solar radiation pressure on facets that the spacecraft's own 3D model shades (decisions FS-1 to FS-9) | 2.31.0 or earlier |
-| 23 | The optional `sim_settings.environment_task_rate_s` and `sim_settings.fsw_task_rate_s` [s]: the rates of the environment (eclipse, atmosphere, space weather, wind, magnetic field, albedo) and of the attitude flight software, each a whole number of dynamics steps; empty = every dynamics step, in the dynamics task; and the optional `gravity.central_body_order`, the field's order from 0 to its degree, empty = the degree; the `space_weather.atmosphere_table` value `user` with `space_weather.atmosphere_table_file`, a CSV of altitude [km], density [kg/m^3] and optionally temperature [K]; and the `space_weather.atmosphere_model` value `constant` with `space_weather.constant_density_kg_m3` [kg/m^3]. Written only when set (decisions TRATE-1 to TRATE-7, GO-1, AT-1, AT-2) | 2.31.0 or earlier |
+| 23 | The optional `firmware` section (its own `version` 1): the firmware projects of the firmware-in-the-loop bench. Each project has `id`, `name`, `interface` (`kind` and `version`: a device interface such as `reaction_wheel` 1, or `attitude_fsw` 1), `spacecraft`, `devices` (the wheels' actuator names; empty for each wheel), `rate_hz` [Hz], `source` (`folder`, `include`, `exclude`, `entry` with `init`, `reset`, `step` and `parse`, `include_dirs`, `defines`, `c_standard`, `warnings`, `warnings_as_errors`, `extra_flags`), `plant` (the motor drive values that differ from their defaults), `cases` (`id`, `kind` `bench` or `closed_loop`, `duration_s` [s], `initial_speed`, `profile`, `dispersions`, `runs`, `seed`, `between_runs`, `criteria`, and `faults` of the bench: `kind` `encoder_off`, `encoder_stuck`, `current_bias`, `friction`, `seized` or `bit_flip`, `start_s` and `end_s` [s], `value`, `signal`, `bit`; slice FIL-42) and `last_build`. The interfaces `magnetorquer` 1, `thruster_valve` 1, `sun_sensor` 1, `magnetometer` 1, `imu` 1, `star_tracker` 1, `power` 1, `heater` 1 and `data_handling` 1 drive all of a spacecraft's torque rods, thrusters, Sun sensor cells, or its magnetometer, IMU, star tracker, power section, thermal model's heaters or data store and name no `devices`; their faults add `unit` (the rod, thruster, cell, axis, quaternion element, battery cell, heater's thermistor or partition) and the kinds `magnetometer_off`, `magnetometer_stuck`, `coil_open`, `valve_stuck_closed`, `valve_stuck_open`, `sensor_off` and `sensor_stuck` (slices FIL-30 to FIL-35). An optional `bus` (`kind` `can`, `uart` or `space_packet`, `can_id`, `extended`, `apid`) makes the inputs arrive as frames of that bus, over SIL contract version 2 (slice FIL-43). The optional `sil` list holds requirement criteria and boundary faults for SIL runs: per entry `spacecraft`, `requirement`, `criteria` (as a case's, on the signals `pointing_error_deg`, `rate_error_deg_s`, `wheel_speed_rad_s`, `wheel_speed_fraction`, `wheel_momentum_Nms` and `control_torque_Nm`, without `scale`; slice SW-11) and `faults` (`kind` `frozen`, `dropped`, `bias`, `noise`, `delay`, `dropped_step` or `stuck_command`, `signal`, `start_s` and `end_s` [s], `value`, `steps`, `seed`; slice SW-14). Written only when the scenario has a project or SIL criteria (decisions FWS-1 to FWS-9, SC-1) | 2.31.0 or earlier |
+| 24 | The optional `sim_settings.environment_task_rate_s` and `sim_settings.fsw_task_rate_s` [s]: the rates of the environment (eclipse, atmosphere, space weather, wind, magnetic field, albedo) and of the attitude flight software, each a whole number of dynamics steps; empty = every dynamics step, in the dynamics task; and the optional `gravity.central_body_order`, the field's order from 0 to its degree, empty = the degree; the `space_weather.atmosphere_table` value `user` with `space_weather.atmosphere_table_file`, a CSV of altitude [km], density [kg/m^3] and optionally temperature [K]; and the `space_weather.atmosphere_model` value `constant` with `space_weather.constant_density_kg_m3` [kg/m^3]. Written only when set (decisions TRATE-1 to TRATE-7, GO-1, AT-1, AT-2) | 2.31.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 3.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1 or 2
@@ -331,7 +332,7 @@ CLI's parser. The commands are:
 | Design | `generate-constellation`, `generate-phasing-formation`, `generate-roe-formation` |
 | Reference data | `kernels-status`, `earth-orientation` (status, `--fetch`, `--import`, `--rollback`), `small-bodies`, `gaseous-attenuation`, `radiation-maps` (status, `--fetch`, `--import`), `spaceweather-download` |
 | Exchange | `ccsds-validate`, `ccsds-export`, `ccsds-import`, `idm-info`, `idm-import` |
-| Flight software | `export-fsw`, `fsw-status`, `sil`, `control-margins` |
+| Flight software | `export-fsw`, `fsw-status`, `sil`, `fil`, `control-margins` |
 | Network and plugins | `network`, `plugins` |
 | GUI | `gui`, `snapshot` |
 
@@ -345,7 +346,7 @@ status is one of these:
 | 2 | A required component is missing (Basilisk, or PySide6 and plotly for `gui`), or a usage error (argparse). |
 | 3 | A run or analysis fails. A Monte Carlo batch with a failed run is included. |
 | 4 | An internal error: a fault in SpaceMissionStudio itself. Its traceback is written to the log file. |
-| 5 | The command ran and its check did not pass. `fsw-status`: an export is not current. `sil --max-error`: a residual over the limit. `reproduce`: a series differs by more than `--rtol`. `monte-carlo`: a requirement with an allowed probability is not shown met, when no run failed; also with `--summarize`, which runs nothing. `validate`: an initial state cannot be flown (`orbit.inside_body`, `orbit.escape`, `orbit.perigee_below_surface`). |
+| 5 | The command ran and its check did not pass. `fsw-status`: an export is not current. `sil --max-error`: a residual over the limit. `sil`: a requirement criterion of the scenario (`firmware.sil`) failed or had no value. `fil test`: a case failed or ended in an error. `fil build` and `fil test`: the sources differ from `--expect-sources`. `reproduce`: a series differs by more than `--rtol`. `monte-carlo`: a requirement with an allowed probability is not shown met, when no run failed; also with `--summarize`, which runs nothing. `validate`: an initial state cannot be flown (`orbit.inside_body`, `orbit.escape`, `orbit.perigee_below_surface`). |
 | 6 | `run` ended and wrote its files, but a finding makes its results invalid or partial (`run.reentry_stopped`, `run.reentry_after`, `run.small_body_impact`). It prints `RESULTS AFFECTED:` on standard error. |
 
 #### 5.3.3 Results (ICD-03)
@@ -368,6 +369,8 @@ A run, an analysis and a Monte Carlo batch write the files below.
 | Calculation report (`calculation_report.md`, `calculation_report.html`) | `run --out-dir DIR --explain`; **Reports › Exports › Calculation report...** | 5.3.3.11 |
 | `pipeline.json` | `run --out-dir`, `monte-carlo --case N --out-dir`; `pipeline --format json` prints the same record | 5.3.3.12 |
 | Script (`.py`) | `export-script SCENARIO --out FILE`; read back by `import-script SCRIPT SCENARIO` | 5.3.3.13 |
+| Firmware test evidence (`fil_report.json`, `fil_report.html`, `cases/<id>.csv`) | `fil test --out DIR` | 5.3.3.14 |
+| JUnit XML and Markdown test summary | `sil --junit`, `sil --summary-md`, `fil test --junit`, `fil test --summary-md` | 5.3.3.15 |
 
 ##### 5.3.3.1 Series CSV files
 
@@ -420,6 +423,7 @@ One JSON object per run. Its keys:
 | `scenario_file_migrations` | list | - | Each value that loading an older file changed (table below). |
 | `configuration` | object | - | The project configuration (table below). |
 | `monte_carlo_case` | object | - | Only for a Monte Carlo case run again (table below). Absent for every other run. |
+| `firmware` | object | - | Only for a run with device firmware in the loop (slices FIL-19 and FIL-23): `spacecraft`, `interface` (`kind`, `version`), `dynamics_step_s` (s, the run copy's), `scenario_step_s` (s), `flight_software_period_steps`, `duration_s` (s), `programs` (per wheel: `path`, `sha256`) and `isolation` (the measures in force, as texts). Absent for every other run. |
 
 `effective_defaults`, `device_parameters`, `effective_config_note` and
 `scenario_file_migrations` are the effective configuration
@@ -718,6 +722,29 @@ The `sil --report` JSON (`sil.report.SilReport`) carries `provenance`:
 
 `provenance` is empty in a report written by 1.3.1 or earlier.
 
+With requirement criteria for the spacecraft in the scenario
+(`firmware.sil`, slice SW-11), the report adds `criteria`. It has
+`requirement`, `verdict` (`passed`, `failed` or `error`), `error` (why
+nothing could be judged, else empty) and `rows`. Each row has `metric`,
+`signal`, `comparator`, `limit`, `unit`, `window`, `value`, `margin`,
+`at_s` (s), `verdict` (`passed`, `failed` or `no value`) and `note`.
+Every other report has no `criteria` key. A run with boundary faults
+(slice SW-14) adds `faults`: per fault `kind`, `signal`, `start_s`,
+`end_s`, `value`, `steps`, `seed` and `steps_applied`.
+
+A program that calls `fsw_debug(name, value)` (slice SW-12) writes the
+line `SMSDBG <timeNs> <name> <value>` to its standard output for each
+call. The name has 1 to 63 of the characters `A-Z a-z 0-9 _ .`. The
+value is printed with 17 significant digits. The SIL contract and its
+frames do not change.
+
+The report then adds `debug`: `series` (per name,
+`time_s` in s and `values`), `left_out` and `unreadable`. A run keeps at
+most 64 names and 200,000 values per name, and counts the rest in
+`left_out`. Every other report has no `debug` key. A paced run
+(`--pace`, idea I42-23) adds `pacing`: `factor`, `steps`, `late_steps`
+and `max_lag_s` (s).
+
 ##### 5.3.3.11 trace.json
 
 How a run's numbers were computed, beside its `provenance.json`
@@ -728,7 +755,7 @@ JSON schema (draft 2020-12) is `engine.trace_export.SCHEMA`. Its keys:
 |---|---|---|---|
 | `trace_format` | integer | - | 1. |
 | `figures` | array | - | The run's headline figures (`engine.run_summary.summarize`), one object each (table below). |
-| `lineage` | object | - | What made each series, by the series' name: `producer` (`basilisk_message`, `python_post` or `sms_module`), `module_class`, `model_tag`, `message`, `field`, `task`, `priority`, `task_period_s` (s), `recorder_interval_s` (s), `frame`, `units`, `configured_by`, `derived_from`, `function`, `docs`, `note`. |
+| `lineage` | object | - | What made each series, by the series' name: `producer` (`basilisk_message`, `python_post`, `sms_module` or `external_program`), `module_class`, `model_tag`, `message`, `field`, `task`, `priority`, `task_period_s` (s), `recorder_interval_s` (s), `frame`, `units`, `configured_by`, `derived_from`, `function`, `docs`, `note`, and for an external program its `program_sha256`. |
 | `equations` | object | - | The equation catalogue's entries (`engine.equations`) that the traces name, by their id. |
 
 A figure's keys:
@@ -795,6 +822,7 @@ A module's keys:
 | `device` | string | - | Its device (`hub` for the spacecraft itself); the tag for a shared module. |
 | `shared` | boolean | - | True for a module of no spacecraft: the environment, the ephemerides, the ground stations. |
 | `flight_software` | boolean | - | True for a module of Basilisk's `fswAlgorithms` and for SpaceMissionStudio's own guidance and control modules. |
+| `external_programs` | array, optional | - | Only on a module that runs programs outside the app: the wheel firmware of a closed-loop firmware run (FT23-5). Per program: `wheel`, `program_sha256`, `build_key` (`""` for a program the app did not build) and `interface` (`reaction_wheel v1`). |
 
 The owner of a module comes from its tag (decision TR-87). Recorders are
 not in the record. A number that JSON cannot hold (NaN, infinite) is
@@ -833,6 +861,56 @@ is kept as code. The scenario keeps the `scenario_id` of the file that
 the values go into. A changed `PARAMETERS` value goes into the
 scenario's project configuration file. A scenario without that file is
 refused. `--dry-run` prints the differences and writes nothing.
+
+##### 5.3.3.14 Firmware test report and evidence
+
+The report of a firmware test (`fil.report`, slice FIL-18, design
+section 9.4) and the evidence folder that holds it (design section 9.5).
+`fil_report.json` is one JSON object, format `fil_report` version 1.
+Its keys:
+
+| Key | Type | Unit | Meaning |
+|---|---|---|---|
+| `format`, `version` | string, integer | - | `fil_report` and 1. A reader refuses another format and a newer version. |
+| `summary` | object | - | `project_id`, `project_name`, `scenario`, `interface` (`kind`, `version`, `title`), `spacecraft`, `device`, `rate_hz` (Hz), `build_key`, `program_sha256`, `compiler` (`name`, `kind`, `version`, `target`), `created_utc`, `counts` (`passed`, `failed`, `error`), `host` (`system`, `machine`, `processor`), `not_constant` (texts). |
+| `verdicts` | array | - | One object per criterion: `case`, `requirement`, `metric`, `signal`, `comparator`, `value`, `limit`, `margin` (positive is good), `unit`, `verdict` (`passed`, `failed`, `no value`), `note`, `time_s` (s), `trace` (a trace record of version 2 with the equation `fil.<metric>`). |
+| `cases` | array | - | One object per case: `id`, `title`, `kind`, `requirement`, `duration_s` (s), `verdict` (`passed`, `failed`, `error`), `error`, `criteria` (their count), `series_file`, `steps`, `dropped_steps`, `unwritten_steps`, `limits_applied` (steps per limit), `isolation` (texts), `program_output` (the last 4000 characters), `wheel` (`inertia_kg_m2`, `speed_max_rad_s`, `torque_max_Nm`). A magnetorquer case (slice FIL-30) has `rods` in place of `wheel`: `axes` (each rod's unit axis) and `dipole_max_Am2` (A*m^2); its `limits_applied` counts per rod (`rod 0 saturation`), and each of its `faults` also has `unit`, the rod (null: every rod). A thruster valve case (slice FIL-31) has `thrusters` in place of `wheel`: `names`, `places_m` (m), `directions` (unit vectors) and `thrust_max_N` (N); its `limits_applied` counts per thruster (`thruster 0 open all step`, `thruster 0 valve cycles`), and each of its `faults` has `unit`, the thruster. A Sun sensor case (slice FIL-32) has `sensors` in place of `wheel`: `kind` (the scenario's sensor kind, `coarse_sun_sensor`) and `names`; its `limits_applied` is empty, and each of its `faults` has `unit`, the cell. A magnetometer, IMU or star tracker case has `sensors` too, with the kind `magnetometer`, `imu` or `star_tracker`; its faults' `unit` is the axis, or for a star tracker the quaternion element. A power control case (slice FIL-33) has `sensors` with the kind `power` and the name `power`; its faults' `unit` is the battery cell. A heater control case (slice FIL-34) has `sensors` with the kind `heater` and the names of the thermal model's enabled heaters; its faults' `unit` is the heater's thermistor. A data handling case (slice FIL-35) has `sensors` with the kind `data_handling` and the names of the data store's instruments; its faults' `unit` is the partition. A dispersed case adds `monte_carlo`: `runs`, `seed`, `between_runs`, `passed_runs`, `findings` (texts), `draws` (per run, the value of each spread parameter) and `criteria` (per criterion: `metric`, `signal`, `pass_rate`, `worst_run`, `worst_value`, `percentiles` with `p5`, `p50` and `p95`). Its series, verdicts and values are those of the worst run. A case with series adds `series_lineage`: for each series, the lineage record of `trace.json` (5.3.3.11); the firmware's outputs and telemetry have the producer `external_program` and the program's `program_sha256`. A case with bench faults (slice FIL-42) adds `faults`: per fault `kind`, `start_s`, `end_s` (s), `value`, `signal`, `bit` and `steps_applied` (the steps it acted). |
+| `findings` | array | - | `kind` (`build`, `plant limit`, `configuration`), `case` (`""` for none) and `text`. |
+| `word_size` | object, optional | - | Only with `fil test --also-32-bit` (slice FIL-40): the same cases run with a build of another word size. `bits` (32), `build_key`, `program_sha256`, `compiler` (as in `summary`), `error` (why that build or run could not be made, else `""`), `cases` (per case `id`, `verdict`, `error`) and `verdicts` (per criterion `case`, `metric`, `signal`, `value`, `verdict`). A reader of version 1 without it skips it. |
+
+The folder also holds these files:
+
+| File | Content |
+|---|---|
+| `fil_report.html` | The same report as one HTML page with its style sheet and inline SVG plots: no script, nothing fetched. |
+| `cases/<id>.csv` | The series of each case that ran, one row per device step. The header row names the series; a value that is not finite is empty. |
+| `build.json` | The build record of ICD-09, when the program was built by the app. |
+| `interface/` | The generated header and the interface ICD of the device interface. |
+| `provenance.json` | `cases`: by case id, a `firmware` block with `interface`, `interface_version`, `build_key`, `program_sha256`, `compiler`, `device`, `device_period_s` (s) and `isolation`. |
+| `scenario_as_run.json` | The scenario as run, when the caller gives it. |
+
+A number that JSON cannot hold (NaN, infinite) is `null`. The command
+`fil test --out DIR` writes the folder, and `fil report` reads the
+report back. The app's **Export Evidence...** comes in a later slice.
+
+##### 5.3.3.15 JUnit XML and Markdown test summary
+
+The checks of `sil` and `fil test` as test results for CI (`junit`,
+slice SW-13). The XML has a `testsuites` root with one `testsuite`. It
+has the counts `tests`, `failures`, `errors` and `skipped`, and `time`
+(s). Each check is a `testcase` with `name`, `classname` and `time`. A
+check that did not pass has a `failure` or an `error`, with the first
+line as `message` and the whole text as its content. The program's
+output is in `system-out`.
+
+The `sil` suite has `properties`:
+`spacecraft`, `binary`, `binary_sha256`, `scenario_sha256` and `steps`.
+
+`sil` groups its checks by `classname`. `sil.<spacecraft>` holds
+`--max-error` and a run that failed, and `criteria.<requirement>` the
+scenario's criteria. Each test file's functions have the file's name.
+The `fil test` cases have `fil.<project>.<device>`. The Markdown summary
+is a heading with the verdict, the counts and one table row per check.
 
 #### 5.3.4 CCSDS orbit data messages (ICD-04)
 
@@ -1190,7 +1268,7 @@ When the user chooses them:
 |---|---|---|
 | ICD-01 | T | `tests/test_scenario_schema.py` (incl. `test_load_scenario_rejects_an_unknown_field_naming_it`), `tests/test_migrations.py`, `tests/test_scenario_templates.py`, `tests/test_project_file.py` (the project file: export, import, every refusal) |
 | ICD-02 | T | `tests/test_cli.py` |
-| ICD-03 | T | `tests/test_results.py`, `tests/test_frames.py`, `tests/test_cli.py` (`pipeline.json`) |
+| ICD-03 | T | `tests/test_results.py`, `tests/test_frames.py`, `tests/test_cli.py` (`pipeline.json`), `tests/test_fil_report.py` (`fil_report.json`) |
 | ICD-04 | T | `tests/test_ccsds_odm.py` (Annex G examples, every rule, every ICS keyword), `tests/validation/test_v06_ccsds_oem.py` (exchange with GMAT) |
 | ICD-05 | T | `tests/test_spaceweather.py` |
 | ICD-06 | T | `tests/test_earth_orientation.py`, `tests/test_dependencies.py` |

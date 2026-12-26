@@ -77,14 +77,15 @@ from .base import (CURRENT_SCHEMA_VERSION, MAX_NAME_CHARS, ScenarioValidationErr
                    _prefixed, _require, name_error, problem_text)
 from .epochs import parse_epoch_utc
 from . import budgets as budgets_schema
+from . import firmware as firmware_schema
 from . import operations as operations_schema
 from . import thermal as thermal_schema
 from .budgets import BudgetsConfig
 from .budgets import PointingConfig, SourcedValue  # noqa: F401 -- the section's type hints resolve in this module's namespace
 from .thermal import ThermalConfig
 from .model import (EQUIPMENT_KINDS, FacePropertyConfig, JOINT_ANGLE_LIMIT_DEG, LAUNCHER_SHAPES,  # noqa: F401
-                    LauncherConfig,
-                    MASS_PROPERTIES_SOURCES, MassBudgetConfig, MATERIAL_FIELDS, MaterialConfig, MESH_UNITS,
+                    LauncherConfig, MASS_PROPERTIES_SOURCES, MassBudgetConfig, MATERIAL_FIELDS,
+                    MATERIAL_LIBRARY_FIELDS, MaterialConfig, MaterialLibraryConfig, MESH_UNITS,
                     MESH_UP_AXES, MODEL_DISTRIBUTIONS, MODEL_RUN_ANALYSES, MODEL_SHAPE_DIMENSIONS, MODEL_SHAPE_FACES,
                     MODEL_SHAPES, ModelAnalysesConfig, ModelGroupConfig, ModelJointConfig, ModelMassPropertiesConfig,
                     ModelMeshConfig, ModelPartConfig, MountConfig, MountedEquipmentConfig, ObserverSiteConfig,
@@ -2478,7 +2479,7 @@ class GravityConfig:
     central_body_degree: int = 0  # 0 == point-mass only
     # The highest order of the field's terms, 0 to the degree: 0 keeps the
     # zonal terms only (J2, J3, ...). Empty (the default) = the degree, a
-    # full field. Written only when set (schema 23, decision GO-1).
+    # full field. Written only when set (schema 24, decision GO-1).
     central_body_order: int | None = None
     third_body_perturbers: list = field(default_factory=list)  # e.g. ["sun", "moon"]
     # A small body's gravity from its shape model at constant density
@@ -2638,10 +2639,10 @@ class SpaceWeatherConfig:
     # Your own table of density against altitude for atmosphere_table
     # "user": a CSV file of altitude [km], density [kg/m^3] and optionally
     # temperature [K], absolute or relative to the scenario file. Written
-    # only with that table (schema 23, decision AT-1).
+    # only with that table (schema 24, decision AT-1).
     atmosphere_table_file: str | None = None
     # [kg/m^3] The density everywhere for atmosphere_model "constant".
-    # Written only with that model (schema 23, decision AT-2).
+    # Written only with that model (schema 24, decision AT-2).
     constant_density_kg_m3: float | None = None
 
     def validate(self) -> None:
@@ -3118,7 +3119,7 @@ class SimSettings:
     # albedo; a whole number of dynamics steps. Empty (the default) = every
     # dynamics step, in the dynamics task; longer, they run in a task of
     # their own and hold their values in between (decision TRATE-2).
-    # Written only when set (schema 23).
+    # Written only when set (schema 24).
     environment_task_rate_s: float | None = None
     # [s] How often the attitude flight software runs: guidance, the
     # attitude controller, the wheel and thruster commands, momentum
@@ -3321,6 +3322,12 @@ class Scenario:
     # Doppler, line of sight, margin and data volume, evaluated after the
     # run (engine.links). Written only when there is one.
     links: list = field(default_factory=list)  # list[LinkConfig]
+    # The firmware projects of the firmware-in-the-loop bench
+    # (schema.firmware.FirmwareConfig; schema 23, decision FWS-1): device
+    # firmware and the attitude flight software with their sources,
+    # plants and test cases. None, as every scenario before it, and then
+    # not written.
+    firmware: firmware_schema.FirmwareConfig | None = None
 
     def _validate_small_body(self) -> None:
         """Checks for a run around a small body (``SMALL_BODY_CENTRAL_BODIES``)."""
@@ -3733,6 +3740,7 @@ class Scenario:
         if self.operations is not None:
             _require(isinstance(self.operations, operations_schema.OperationsConfig), "operations must be an object")
             self.operations.validate(self)
+        firmware_schema.validate_section(self.firmware, self)
         validate_links(self.links, [sc.name for sc in self.spacecraft], gs_names,
                        [body for body in self.gravity.third_body_perturbers if body != self.gravity.central_body],
                        SUPPORTED_CENTRAL_BODIES)  # each has a radius in constants (tests/test_links.py)
@@ -3852,6 +3860,7 @@ class Scenario:
             del data["operations"]
         else:
             data["operations"] = operations_schema.compact(data["operations"])
+        firmware_schema.compact_into(data)  # the same (schema 23, decision FWS-1)
         for sc in data["spacecraft"]:
             _compact_spacecraft(sc)
         return data
@@ -3913,9 +3922,11 @@ class Scenario:
                     model_data[name] = _records(cls, model_data.pop(name, []), f"{where}.model.{name}")
                 model_data["groups"] = _records(ModelGroupConfig, model_data.pop("groups", []), f"{where}.model.groups")
                 model_data["joints"] = _records(ModelJointConfig, model_data.pop("joints", []), f"{where}.model.joints")
-                for name, cls in (("mass_budget", MassBudgetConfig), ("launcher", LauncherConfig)):
+                section: type
+                for name, section in (("mass_budget", MassBudgetConfig), ("launcher", LauncherConfig),
+                                      ("material_library", MaterialLibraryConfig)):
                     if model_data.get(name) is not None:
-                        model_data[name] = _record(cls, model_data[name], f"{where}.model.{name}")
+                        model_data[name] = _record(section, model_data[name], f"{where}.model.{name}")
                 sc["model"] = _record(SpacecraftModelConfig, model_data, f"{where}.model")
             if sc.get("model_analyses") is not None:
                 analyses = _fields_of(sc["model_analyses"], f"{where}.model_analyses")
@@ -3956,6 +3967,7 @@ class Scenario:
         if data.get("operations") is not None:
             data["operations"] = operations_schema.from_dict(data["operations"], "operations", _record, _records,
                                                              _fields_of)
+        data["firmware"] = firmware_schema.section_from_dict(data.get("firmware"), _record, _records, _fields_of)
 
         data.update(gravity=gravity, sim_settings=sim_settings, space_weather=space_weather,
                     ground_stations=ground_stations, spacecraft=spacecraft, monte_carlo=monte_carlo,
@@ -4032,7 +4044,7 @@ def _drop_unset_libration_fields(orbit: dict) -> None:
 def _drop_unset_models(data: dict) -> None:
     """Leave out of a scenario dict the model settings that are not set,
     so a file without them saves, and hashes, as before: the environment
-    and flight-software task rates (schema 23, decision TRATE-1), the
+    and flight-software task rates (schema 24, decision TRATE-1), the
     gravity order (GO-1), the table of a non-tabular atmosphere, the file
     of a table that is not your own (AT-1) and the density of a
     non-constant atmosphere (AT-2)."""
@@ -4175,7 +4187,7 @@ def _drop_unset_model_fields(model: dict) -> None:
     for name in ("face_properties", "materials"):
         if name in model:
             model[name] = [_compact(entry) for entry in model[name]]
-    for name in ("mass_budget", "launcher"):
+    for name in ("mass_budget", "launcher", "material_library"):
         if model.get(name) is None:
             model.pop(name, None)
         else:

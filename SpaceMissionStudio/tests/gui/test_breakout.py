@@ -282,6 +282,14 @@ def test_closing_the_scenario_and_quitting_bring_every_view_back(window, qtbot, 
 
 # -- geometry ---------------------------------------------------------------------------------------------
 
+def test_the_thermal_page_is_narrow_enough_for_the_geometry_test(window):
+    """The Thermal page's least width stays well under the 760 px window of
+    the test below, so Windows' wider fonts (about 8 % here) fit too: a row
+    of the Studies page grew it to 778 px there (the correlation row, now
+    two rows)."""
+    assert window.thermal_widget.minimumSizeHint().width() <= 680
+
+
 def test_the_geometry_is_kept_per_view_and_used_again(window):
     """Kept when the view comes back, and the window opens there again;
     written to layout.ini on quit (no move writes the file: a write stops

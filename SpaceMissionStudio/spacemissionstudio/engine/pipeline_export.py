@@ -32,7 +32,10 @@ One JSON object, format 1 (:func:`build`):
   ``rate_hz`` and the count of its ``modules``;
 - ``modules``: each module in execution order, with the keys of
   ``engine.pipeline.snapshot`` and of ``engine.pipeline.with_owners``
-  (decisions TR-86 and TR-87);
+  (decisions TR-86 and TR-87). A module that runs programs outside the
+  app (the wheel firmware of firmware in the loop, FT23-5) also has
+  ``external_programs``: per program ``wheel``, ``program_sha256``,
+  ``build_key`` and ``interface``;
 - ``connections``: each link from an output to an input (``source``,
   ``target``: ``[key, message]``; ``payload``);
 - ``unresolved``: the ``[key, message]`` of each linked input whose source
@@ -104,6 +107,10 @@ SCHEMA: dict = {
                     "inputs": _STRINGS, "outputs": _STRINGS,
                     "payloads": {"type": "object", "additionalProperties": _STRING},
                     "spacecraft": _STRING, "device": _STRING, "shared": _BOOLEAN, "flight_software": _BOOLEAN,
+                    "external_programs": {"type": "array", "items": {
+                        "type": "object", "required": ["wheel", "program_sha256", "build_key", "interface"],
+                        "properties": {key: _STRING for key in ("wheel", "program_sha256", "build_key",
+                                                                "interface")}}},
                 },
             },
         },
@@ -233,13 +240,19 @@ def text(record: dict) -> str:
               for c in record["connections"]] or ["  none"]
     lines += ["", f"Inputs without a source module ({counts['unresolved']}):"]
     lines += [f"  {_endpoint(endpoint)}" for endpoint in record["unresolved"]] or ["  none"]
+    external = [(module["key"], item) for module in record["modules"] for item in module.get("external_programs", ())]
+    if external:
+        lines += ["", f"External programs ({len(external)}):"]
+        lines += [f"  {key}: {item['wheel']}, {item['interface']}, SHA-256 {item['program_sha256'] or '-'}, "
+                  f"build key {item['build_key'] or '-'}" for key, item in external]
     return "\n".join(lines) + "\n"
 
 
 def dot(record: dict) -> str:
     """The record as a Graphviz digraph (DOT text). Each module is a box,
     in a cluster per spacecraft; flight software is rounded; each
-    connection is an edge labelled with its source message; an input
+    connection is an edge labelled with its source message; a module
+    that runs external programs is a component; an input
     without a source module is a dashed edge from the node ``(no
     module)``."""
     lines = ["digraph pipeline {",
@@ -259,6 +272,9 @@ def dot(record: dict) -> str:
                 module["key"], module["class"] or "?", f"{module['task']} {_rate(module['rate_hz'])} Hz, "
                 f"priority {module['priority']}, #{module['index']}"))
             style = ", style=rounded" if module["flight_software"] else ""
+            if module.get("external_programs"):  # programs outside the app (FT23-5)
+                label += "\\nexternal program: " + _escape(", ".join(p["wheel"] for p in module["external_programs"]))
+                style += ", shape=component"
             lines.append(f'{indent}{_quote(module["key"])} [label="{label}"{style}];')
         if owner:
             lines.append("  }")

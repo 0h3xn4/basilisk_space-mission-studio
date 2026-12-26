@@ -1022,6 +1022,7 @@ class _SpacecraftHandle:
     # decision MC-46), and the torque bias between the command and the wheels when requested.
     rw_state_effector: object | None = None
     wheel_torque_bias: object | None = None
+    wheel_plant: object | None = None  # the model of wheel_plants (fil.closed_loop), only when requested
     # The gain and delay between the attitude controller and the actuators (engine.loop_margin), when the
     # control margins analysis asked for them.
     loop_margin: object | None = None
@@ -1173,8 +1174,13 @@ class SimulationService:
     def __init__(self, scenario: Scenario, simulation_class: type | None = None,
                  model_base_dir: str | None = None, record_orientation: bool = False, plan=None,
                  density_scale: bool = False, wheel_torque_bias: tuple = (), journal: bool = False,
-                 loop_margin: dict | None = None):
+                 loop_margin: dict | None = None, wheel_plants: dict | None = None):
         self.scenario = scenario
+        # {spacecraft name: factory}: a model put between that spacecraft's wheel torque command and its wheels,
+        # such as the firmware of firmware in the loop (fil.closed_loop, slice FIL-19). The factory is called as
+        # factory(sim, task_name, tag, wheels, command_msg, rw_state_effector, guid_msg) and returns the model
+        # whose cmdOutMsg the wheels then read (it adds itself to the task). Every other run is built without it.
+        self.wheel_plants_requested = dict(wheel_plants or {})
         # {spacecraft name: (gain, delay in steps)}: a gain and a delay between that spacecraft's attitude
         # controller and its actuators (engine.loop_margin), for the control margins analysis (I42-03).
         self.loop_margin_requested = dict(loop_margin or {})
@@ -3156,6 +3162,9 @@ class SimulationService:
                 handle.wheel_torque_bias = wheel_torque_bias.attach(
                     self.scSim, dyn_task_name, sc_config.name, len(rw_actuators), command_msg,
                     rw_state_effector)
+            self._attach_wheel_plant(dyn_task_name, sc_config.name, handle, rw_actuators, guid_msg,
+                                     mtb_management if sc_config.magnetic_momentum_management is not None
+                                     else rw_motor_torque_mod)
         else:
             thruster_actuators = [a for a in sc_config.actuators if a.kind == "thruster"]
             if thruster_actuators:
@@ -3196,6 +3205,20 @@ class SimulationService:
                 command = self._command_of(fsw_task_name, mrp, guid_msg, sc_config.name, handle)
                 fsw.build_idealized_actuation(self.scSim, dyn_task_name, sc_config.name, sc_object, command)
         return mrp
+
+    def _attach_wheel_plant(self, task_name: str, name: str, handle: _SpacecraftHandle, wheels: list, guid_msg,
+                            command_module) -> None:
+        """Put the requested wheel plant (``wheel_plants``) between the wheel torque command and the wheels:
+        after the torque bias when there is one, so the plant sees the command the wheels would have read."""
+        factory = self.wheel_plants_requested.get(name)
+        if factory is None:
+            return
+        bias: Any = handle.wheel_torque_bias
+        effector: Any = handle.rw_state_effector
+        command_msg = bias.cmdOutMsg if bias is not None else command_module.rwMotorTorqueOutMsg
+        plant: Any = factory(self.scSim, task_name, name, wheels, command_msg, effector, guid_msg)
+        handle.wheel_plant = plant
+        effector.rwMotorCmdInMsg.subscribeTo(plant.cmdOutMsg)
 
     def _command_of(self, task_name: str, mrp, guid_msg, name: str, handle: _SpacecraftHandle):
         """What the actuators read the torque command from: the controller

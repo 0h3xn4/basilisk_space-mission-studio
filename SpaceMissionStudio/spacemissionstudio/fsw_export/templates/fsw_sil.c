@@ -47,6 +47,8 @@ typedef struct {
 
 static FswTransport *activeTransport = NULL;
 static uint32_t nextSeq = 0;
+static uint32_t sessionVersion = FSW_SIL_CONTRACT_VERSION; /* 2 when a port is variable, else 1 */
+static Buffer portScratch = {NULL, 0, 0};                    /* one variable input port's 4 + size bytes */
 
 static uint32_t crc32Of(const uint8_t *data, size_t size)
 {
@@ -120,7 +122,7 @@ static int sendFrame(FswTransport *t, uint32_t type, uint32_t seq, uint64_t time
 {
     uint8_t header[HEADER_SIZE];
     memcpy(header, "SMSL", 4);
-    put16(header + 4, FSW_SIL_CONTRACT_VERSION);
+    put16(header + 4, sessionVersion);
     put16(header + 6, type);
     put32(header + 8, seq);
     put32(header + 12, (uint32_t)size);
@@ -152,9 +154,9 @@ static int receiveFrame(FswTransport *t, uint32_t *type, uint32_t *seq, uint64_t
         return FSW_SIL_PROTOCOL_ERROR;
     }
     version = get16(header + 4);
-    if (version != FSW_SIL_CONTRACT_VERSION) {
+    if (version != sessionVersion) {
         snprintf(error, errorSize, "the simulation speaks SIL contract version %u, this flight software %u",
-                 (unsigned)version, (unsigned)FSW_SIL_CONTRACT_VERSION);
+                 (unsigned)version, (unsigned)sessionVersion);
         return FSW_SIL_PROTOCOL_ERROR;
     }
     *type = get16(header + 6);
@@ -194,8 +196,28 @@ static int appendPort(Buffer *b, const FswPort *port)
     }
     length = (uint8_t)typeLength;
     put32(size, port->size);
-    return append(b, &length, 1) || append(b, port->messageType, typeLength) || append(b, size, 4)
-           || append(b, port->layoutHash, 16);
+    if (append(b, &length, 1) || append(b, port->messageType, typeLength) || append(b, size, 4)
+        || append(b, port->layoutHash, 16)) {
+        return -1;
+    }
+    length = (uint8_t)(port->variable ? 1u : 0u); /* version 2: the port's flags, bit 0 variable */
+    return sessionVersion >= FSW_SIL_CONTRACT_VERSION_VARIABLE ? append(b, &length, 1) : 0;
+}
+
+/* Whether any port is variable: the program then speaks contract version 2. */
+static int anyVariable(void)
+{
+    size_t i;
+    for (i = 0; i < fsw_input_port_count; i++) {
+        if (fsw_input_ports[i].variable) return 1;
+    }
+    for (i = 0; i < fsw_output_port_count; i++) {
+        if (fsw_output_ports[i].variable) return 1;
+    }
+    for (i = 0; i < fsw_telemetry_port_count; i++) {
+        if (fsw_telemetry_ports[i].variable) return 1;
+    }
+    return 0;
 }
 
 static int buildHello(Buffer *b, const char *token)
@@ -230,19 +252,46 @@ static int buildHello(Buffer *b, const char *token)
     return 0;
 }
 
+/* One variable input port at `at`: a written flag, then (when 1) a uint32_t length of at most the port's size
+ * and that many bytes. Writes it as length and bytes, zeros after them; the bytes it took, or 0 when wrong. */
+static size_t applyVariable(const Buffer *payload, size_t at, const FswPort *port, uint64_t timeNs)
+{
+    uint32_t length;
+    if (payload->data[at] == 0u) {
+        return 1u;
+    }
+    if (at + 5u > payload->size) {
+        return 0u;
+    }
+    length = get32(payload->data + at + 1);
+    if (length > port->size || at + 5u + length > payload->size || reserve(&portScratch, 4u + port->size) != 0) {
+        return 0u;
+    }
+    memset(portScratch.data, 0, 4u + port->size);
+    put32(portScratch.data, length);
+    memcpy(portScratch.data + 4, payload->data + at + 5, length);
+    port->write(portScratch.data, timeNs);
+    return 5u + length;
+}
+
 /* Writes the written inputs of a RESET or STEP payload; -1 when its size is wrong. */
 static int applyInputs(const Buffer *payload, uint64_t timeNs)
 {
-    size_t i, at = 0, expected = 0;
-    for (i = 0; i < fsw_input_port_count; i++) {
-        expected += 1u + fsw_input_ports[i].size;
-    }
-    if (payload->size != expected) {
-        return -1;
-    }
+    size_t i, at = 0;
     for (i = 0; i < fsw_input_port_count; i++) {
         const FswPort *port = &fsw_input_ports[i];
-        if (payload->data[at] > 1u) {
+        if (at >= payload->size || payload->data[at] > 1u) {
+            return -1;
+        }
+        if (port->variable) {
+            size_t taken = applyVariable(payload, at, port, timeNs);
+            if (taken == 0u) {
+                return -1;
+            }
+            at += taken;
+            continue;
+        }
+        if (at + 1u + port->size > payload->size) {
             return -1;
         }
         if (payload->data[at] == 1u) {
@@ -250,7 +299,7 @@ static int applyInputs(const Buffer *payload, uint64_t timeNs)
         }
         at += 1u + port->size;
     }
-    return 0;
+    return at == payload->size ? 0 : -1;
 }
 
 static int appendOutputs(Buffer *b, const FswPort *ports, size_t count, Buffer *scratch)
@@ -258,11 +307,21 @@ static int appendOutputs(Buffer *b, const FswPort *ports, size_t count, Buffer *
     size_t i;
     for (i = 0; i < count; i++) {
         uint8_t written;
-        if (reserve(scratch, ports[i].size > 0 ? ports[i].size : 1) != 0) {
+        size_t room = ports[i].size + (ports[i].variable ? 4u : 0u);
+        if (reserve(scratch, room > 0 ? room : 1) != 0) {
             return -1;
         }
-        memset(scratch->data, 0, ports[i].size);
+        memset(scratch->data, 0, room);
         written = (uint8_t)(ports[i].read(scratch->data) ? 1 : 0);
+        if (ports[i].variable) { /* version 2: the flag, then the length and the bytes when written */
+            uint32_t length = get32(scratch->data);
+            length = length < ports[i].size ? length : ports[i].size;
+            put32(scratch->data, length);
+            if (append(b, &written, 1) || (written && append(b, scratch->data, 4u + length))) {
+                return -1;
+            }
+            continue;
+        }
         if (!written) {
             memset(scratch->data, 0, ports[i].size);
         }
@@ -282,6 +341,27 @@ static int fail(FswTransport *t, int status, const char *reason, char *error, si
     return status;
 }
 
+static uint64_t debugTimeNs = 0;
+
+void fsw_debug_set_time(uint64_t timeNs)
+{
+    debugTimeNs = timeNs;
+}
+
+void fsw_debug(const char *name, double value)
+{
+    char clean[64];
+    size_t i = 0;
+
+    for (; name != NULL && name[i] != '\0' && i < sizeof clean - 1; i++) {
+        char c = name[i];
+        int keep = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '.';
+        clean[i] = keep ? c : '_';
+    }
+    clean[i] = '\0';
+    printf("SMSDBG %llu %s %.17g\n", (unsigned long long)debugTimeNs, i ? clean : "_", value);
+}
+
 int fsw_sil_serve(FswTransport *t, const char *token, char *error, size_t errorSize)
 {
     Buffer in = {NULL, 0, 0}, out = {NULL, 0, 0}, scratch = {NULL, 0, 0};
@@ -291,6 +371,7 @@ int fsw_sil_serve(FswTransport *t, const char *token, char *error, size_t errorS
 
     activeTransport = t;
     nextSeq = 0;
+    sessionVersion = anyVariable() ? FSW_SIL_CONTRACT_VERSION_VARIABLE : FSW_SIL_CONTRACT_VERSION;
     if (token == NULL || strlen(token) != TOKEN_LENGTH) {
         status = fail(t, FSW_SIL_PROTOCOL_ERROR, "no 32-character session token in " FSW_SIL_TOKEN_ENV, error,
                       errorSize);
@@ -336,6 +417,7 @@ int fsw_sil_serve(FswTransport *t, const char *token, char *error, size_t errorS
                               errorSize);
                 goto done;
             }
+            fsw_debug_set_time(timeNs);
             fsw_reset(timeNs);
             reset = 1;
             if (sendFrame(t, RESET_ACK, seq, timeNs, NULL, 0) != 0) {
@@ -354,6 +436,7 @@ int fsw_sil_serve(FswTransport *t, const char *token, char *error, size_t errorS
                               errorSize);
                 goto done;
             }
+            fsw_debug_set_time(timeNs);
             started = monotonicNs();
             fsw_step(timeNs);
             elapsed = monotonicNs() - started;
@@ -388,6 +471,9 @@ done:
     free(in.data);
     free(out.data);
     free(scratch.data);
+    free(portScratch.data);
+    portScratch.data = NULL;
+    portScratch.capacity = 0;
     return status;
 }
 

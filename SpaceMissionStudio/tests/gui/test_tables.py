@@ -248,7 +248,7 @@ def test_no_thermal_heading_is_cut(window, qtbot, inspector):
     the page never scrolls sideways."""
     from PySide6.QtWidgets import QScrollArea
 
-    from spacemissionstudio.gui.thermal_editor import RecordTable
+    from spacemissionstudio.gui.record_table import RecordTable
 
     _inspector(window, qtbot, inspector)
     editor = window.scenario_editor
@@ -275,7 +275,8 @@ def test_a_short_thermal_heading_has_its_full_name_on_hover():
     """A heading shortened to fit ("C [J/K]") gives its full name on hover."""
     from PySide6.QtCore import Qt
 
-    from spacemissionstudio.gui.thermal_editor import TABLES, RecordModel
+    from spacemissionstudio.gui.record_table import RecordModel
+    from spacemissionstudio.gui.thermal_editor import TABLES
 
     for _key, _title, _cls, columns in TABLES:
         model = RecordModel(columns)

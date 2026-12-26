@@ -26,7 +26,11 @@ A :class:`SeriesLineage` says who produced a series:
 - ``python_post``: SpaceMissionStudio computed the series in Python after
   the run, from other series (kind D);
 - ``sms_module``: one of SpaceMissionStudio's own Python modules in the
-  simulation logged it (kind E).
+  simulation logged it (kind E);
+- ``external_program``: a program outside the app wrote it, such as the
+  user's device firmware (firmware in the loop, slice FIL-23). The record
+  names the program's SHA-256 (``program_sha256``), the port group
+  (``message``) and the field.
 
 It also names the module class and its ModelTag, the message and field,
 the task, the module's priority, the recorder's interval, the frame, the
@@ -64,7 +68,7 @@ from dataclasses import dataclass, replace
 from . import build_journal
 from .trace import Ref
 
-PRODUCERS = ("basilisk_message", "python_post", "sms_module")
+PRODUCERS = ("basilisk_message", "python_post", "sms_module", "external_program")
 
 _HUB = "spacecraft.Spacecraft"
 _DOCS_RESULTS = "docs/models/reading-results.md"
@@ -98,15 +102,19 @@ class SeriesLineage:
     function: str = ""  # the code that makes or logs it, "module.function"
     docs: str = ""  # its model page
     note: str = ""
+    program_sha256: str = ""  # external_program: the program that wrote it
 
     def to_dict(self) -> dict:
-        return {"producer": self.producer, "module_class": self.module_class, "model_tag": self.model_tag,
-                "message": self.message, "field": self.field, "task": self.task, "priority": self.priority,
-                "task_period_s": self.task_period_s, "recorder_interval_s": self.recorder_interval_s,
-                "frame": self.frame, "units": self.units,
-                "configured_by": [ref.to_dict() for ref in self.configured_by],
-                "derived_from": list(self.derived_from), "function": self.function, "docs": self.docs,
-                "note": self.note}
+        record = {"producer": self.producer, "module_class": self.module_class, "model_tag": self.model_tag,
+                  "message": self.message, "field": self.field, "task": self.task, "priority": self.priority,
+                  "task_period_s": self.task_period_s, "recorder_interval_s": self.recorder_interval_s,
+                  "frame": self.frame, "units": self.units,
+                  "configured_by": [ref.to_dict() for ref in self.configured_by],
+                  "derived_from": list(self.derived_from), "function": self.function, "docs": self.docs,
+                  "note": self.note}
+        if self.program_sha256:  # only an external program's record has it: every other record is as before
+            record["program_sha256"] = self.program_sha256
+        return record
 
     @classmethod
     def from_dict(cls, data: dict) -> SeriesLineage:
@@ -115,7 +123,7 @@ class SeriesLineage:
                    data.get("task_period_s"), data.get("recorder_interval_s"), data.get("frame", ""),
                    data.get("units", ""), tuple(Ref.from_dict(r) for r in data.get("configured_by", ())),
                    tuple(data.get("derived_from", ())), data.get("function", ""), data.get("docs", ""),
-                   data.get("note", ""))
+                   data.get("note", ""), data.get("program_sha256", ""))
 
 
 @dataclass(frozen=True)

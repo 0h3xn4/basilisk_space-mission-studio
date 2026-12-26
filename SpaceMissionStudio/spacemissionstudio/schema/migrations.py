@@ -299,7 +299,18 @@ def _migrate_21_to_22(data: dict) -> dict:
 
 
 def _migrate_22_to_23(data: dict) -> dict:
-    """v22 -> v23: ``sim_settings`` can hold ``environment_task_rate_s``
+    """v22 -> v23: the scenario can have a ``firmware`` section, the
+    firmware projects of the firmware-in-the-loop bench (schema.firmware,
+    decisions FWS-1 to FWS-9). A version 22 file never holds it, and an
+    empty section is not written: the step only sets the version, as the
+    steps to 6 to 22 did. Version 23 marks the files that the versions
+    before it cannot read."""
+    data["schema_version"] = 23
+    return data
+
+
+def _migrate_23_to_24(data: dict) -> dict:
+    """v23 -> v24: ``sim_settings`` can hold ``environment_task_rate_s``
     and ``fsw_task_rate_s``, the rates of the environment and of the
     attitude flight software (transparency R4, decisions TRATE-1 to
     TRATE-7), ``gravity`` can hold ``central_body_order``, the field's
@@ -308,10 +319,10 @@ def _migrate_22_to_23(data: dict) -> dict:
     ``constant_density_kg_m3`` for the model ``constant`` (decision AT-2).
     They are new, optional and written only when set; empty means every
     dynamics step, a full field and the atmospheres as before. A version
-    22 file has none, and nothing else changes: the step only sets the
-    version. Version 23 marks the files that the versions before it cannot
+    23 file has none, and nothing else changes: the step only sets the
+    version. Version 24 marks the files that the versions before it cannot
     read."""
-    data["schema_version"] = 23
+    data["schema_version"] = 24
     return data
 
 
@@ -372,6 +383,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {
     20: _migrate_20_to_21,
     21: _migrate_21_to_22,
     22: _migrate_22_to_23,
+    23: _migrate_23_to_24,
 }
 
 

@@ -62,8 +62,12 @@ from .. import output_provenance
 from .contract import CONTRACT_VERSION, SESSION_VARIABLE, UNKNOWN_DIGEST, PortSpec, SilError
 from .report import Comparator, SilFailure, SilReport, payload_values, timing_histogram, timing_summary
 from .session import Expected, SimulationSide, Timeouts
+from .debug import read_log, without_debug
+from .faults import schedule_for
+from .pacing import Pacer
+from .guidance import GuidanceTap
 from .trace import NoRecorder, recorder, with_trace_log
-from .transport import Listener
+from .transport import Listener, PipeLink
 
 _LOG_TAIL = 4000  # characters of the program's output kept in the report
 
@@ -72,7 +76,7 @@ _LOG_TAIL = 4000  # characters of the program's output kept in the report
 class SilOptions:
     binary: str
     timeouts: Timeouts = field(default_factory=Timeouts)
-    transport: str = "auto"  # "auto", "unix" or "tcp"
+    transport: str = "auto"  # "auto", "unix", "tcp" or "pipe" (slice FIL-06: exports with fsw_transport_pipe.c)
     expected_sha256: str | None = None  # what the user agreed to run; checked again before launch
     # Debug mode (FSW-UX-16): no handshake or step time limit and no deadline (``timeouts`` is not used),
     # and the program's process id and an attach command are given to ``on_started``.
@@ -89,6 +93,12 @@ class SilOptions:
     # Record the run's traces, report and output into this folder (review FSW-UX-11, slice SW-08; sil.trace).
     # None: not recorded.
     trace_dir: str | None = None
+    # Python test files (slice SW-13, sil.testing) the caller runs on the finished run: run_sil does not read
+    # them. The app's SIL form sets them once the user has agreed that their code may run.
+    test_files: tuple[str, ...] = ()
+    # Real-time pacing (idea I42-23, sil.pacing): 1 holds each step to the host's clock, 2 twice as fast.
+    # None: as fast as the program answers.
+    pace: float | None = None
 
     @property
     def debugging(self) -> bool:
@@ -116,6 +126,20 @@ class LiveState:
     result: object  # engine.results.ResultSet
 
 
+@dataclass
+class WheelLoop:
+    """Wheel firmware in the same run (firmware in the loop, slice FIL-19,
+    owner answer Q4): ``plants`` as ``SimulationService(wheel_plants=...)``,
+    on a run copy whose step is the device period. The program still steps
+    at the flight software's period, every ``hold_steps`` device steps, and
+    its configuration digest is checked against ``scenario``, the scenario
+    before the copy."""
+
+    plants: dict
+    hold_steps: int
+    scenario: object
+
+
 class SilCancelled(Exception):
     """The user stopped the run; what was simulated and compared so far."""
 
@@ -139,7 +163,8 @@ class SilRunError(SilError):
 _SIGNAL_WORDS = {"SIGSEGV": "segmentation fault", "SIGHUP": "hang-up", "SIGQUIT": "quit", "SIGALRM": "alarm", "SIGABRT": "abort (a failed assert or abort())",
                  "SIGFPE": "arithmetic exception", "SIGILL": "illegal instruction", "SIGBUS": "bus error",
                  "SIGKILL": "killed", "SIGTERM": "terminated", "SIGTRAP": "trace or breakpoint trap",
-                 "SIGINT": "interrupted", "SIGPIPE": "broken pipe", "SIGSYS": "bad system call"}
+                 "SIGINT": "interrupted", "SIGPIPE": "broken pipe", "SIGSYS": "bad system call",
+                 "SIGXCPU": "processor time limit exceeded", "SIGXFSZ": "file size limit exceeded"}
 # Signal numbers that Linux and macOS share (POSIX); others are read from this system's signal module.
 _POSIX_SIGNALS = {1: "SIGHUP", 2: "SIGINT", 3: "SIGQUIT", 4: "SIGILL", 5: "SIGTRAP", 6: "SIGABRT", 8: "SIGFPE",
                   9: "SIGKILL", 11: "SIGSEGV", 13: "SIGPIPE", 14: "SIGALRM", 15: "SIGTERM"}
@@ -163,7 +188,11 @@ _WINDOWS_STATUS = {0xC0000005: "access violation", 0xC00000FD: "stack overflow",
                    0xC0000374: "heap corruption", 0xC000008E: "floating-point division by zero",
                    0xC0000096: "privileged instruction", 0x80000003: "breakpoint",
                    0xC0000135: "a DLL was not found", 0xC0000139: "an entry point was not found in a DLL",
-                   0xC000013A: "stopped by Ctrl+C"}
+                   0xC000013A: "stopped by Ctrl+C", 0xC0000017: "out of memory",
+                   # ERROR_NOT_ENOUGH_QUOTA or STATUS_QUOTA_EXCEEDED: the exit status of a process past its
+                   # Job Object's time limit (FIL-07); Windows gives either one
+                   0x00000718: "processor time limit exceeded (the Job Object's limit)",
+                   0xC0000044: "processor time limit exceeded (the Job Object's limit)"}
 
 
 def describe_exit_status(code: int | None, platform: str = sys.platform) -> str:
@@ -254,6 +283,61 @@ def _port_specs(graph, ports) -> list[PortSpec]:
                      graph.message_types[p.message_type].hash) for p in ports]
 
 
+def _bridge_step(bridge, time_ns: int) -> None:
+    """One device step of the bridge: a program step, or between program
+    steps (:class:`WheelLoop`) the program's last outputs again."""
+    bridge.device_steps += 1
+    if (bridge.device_steps - 1) % bridge.hold_steps:
+        _write_held(bridge, time_ns)
+    else:
+        bridge._step(time_ns)
+
+
+def _write_held(bridge, time_ns: int) -> None:
+    """The program's last outputs into the modules' output messages, which the actuators read."""
+    for (container, payload, address, size, module_id), data in zip(bridge.writers, bridge.held):
+        ctypes.memmove(address, data, size)
+        container.write(payload, time_ns, module_id)
+
+
+def _exchange(bridge, time_ns: int) -> None:
+    """One program step of the bridge: the RESET first, then the step's
+    inputs out (with the boundary faults, slice SW-14), its answer
+    compared with the reference, and the commands into the plant."""
+    if not bridge.reset_sent:
+        bridge.last_sent = ("reset", 0, bridge.reset_tap.time_ns, list(bridge.reset_tap.payloads))
+        bridge.session.reset(bridge.reset_tap.time_ns, bridge.reset_tap.payloads)
+        bridge.recorder.reset(bridge.reset_tap.time_ns, bridge.reset_tap.payloads)
+        bridge.reset_sent = True
+    inputs = [_bytes_at(a, s) for a, s in bridge.inputs]
+    if bridge.faults:
+        if bridge.faults.skip(time_ns):
+            _write_held(bridge, time_ns)
+            return
+        inputs = bridge.faults.inputs(time_ns, inputs)
+    if bridge.pacer is not None:
+        bridge.pacer.wait(time_ns)
+    bridge.steps_sent += 1
+    bridge.last_sent = ("step", bridge.steps_sent, time_ns, inputs)
+    reply = bridge.session.step(time_ns, inputs)
+    reference = [_bytes_at(a, s) for a, s in bridge.reference]
+    bridge.recorder.step(time_ns, inputs, reply, reference)
+    if reply is None:
+        bridge.report.dropped_steps += 1
+        if len(bridge.report.first_dropped_times_s) < 20:
+            bridge.report.first_dropped_times_s.append(time_ns * 1e-9)
+    else:
+        bridge.comparator.add(time_ns * 1e-9, reply.outputs + reply.telemetry, reference)
+        _stop_if_over(bridge.stop_above, bridge.comparator.step_worst)
+        bridge.round_trips.append(reply.round_trip_ns)
+        bridge.executions.append(reply.execution_ns)
+        outputs = bridge.faults.outputs(time_ns, reply.outputs) if bridge.faults else reply.outputs
+        for i, payload in enumerate(outputs):
+            if payload is not None:
+                bridge.held[i] = payload
+    _write_held(bridge, time_ns)
+
+
 def _make_classes():
     """The Basilisk-side classes, defined only once Basilisk is imported."""
     from Basilisk.architecture import messaging, sysModel
@@ -268,9 +352,15 @@ def _make_classes():
             self.session: SimulationSide | None = None
             self.stop_above: float | None = None
             self.recorder = NoRecorder()
+            self.faults = None
 
-        def configure(self, graph, session, comparator, reset_tap, report, stop_above=None, recorder=None):
+        def configure(self, graph, session, comparator, reset_tap, report, stop_above=None, recorder=None,
+                      hold_steps: int = 1, faults=None, pacer=None):
             self.session, self.comparator, self.reset_tap, self.report = session, comparator, reset_tap, report
+            self.faults = faults  # sil.faults.FaultSchedule, or None (slice SW-14)
+            self.pacer = pacer  # sil.pacing.Pacer, or None: as fast as the program answers (I42-23)
+            self.hold_steps = int(hold_steps)  # device steps per program step (WheelLoop); 1: every step
+            self.device_steps = 0
             self.stop_above = stop_above
             self.recorder = recorder or NoRecorder()
             self.inputs = [graph.input_source[p.name] for p in graph.inputs]
@@ -295,38 +385,13 @@ def _make_classes():
             if self.session is None or self.failure is not None:
                 return
             try:
-                self._step(int(CurrentSimNanos))
+                _bridge_step(self, int(CurrentSimNanos))
             except BaseException as exc:
                 self.failure = exc
                 raise
 
         def _step(self, time_ns: int) -> None:
-            if not self.reset_sent:
-                self.last_sent = ("reset", 0, self.reset_tap.time_ns, list(self.reset_tap.payloads))
-                self.session.reset(self.reset_tap.time_ns, self.reset_tap.payloads)
-                self.recorder.reset(self.reset_tap.time_ns, self.reset_tap.payloads)
-                self.reset_sent = True
-            inputs = [_bytes_at(a, s) for a, s in self.inputs]
-            self.steps_sent += 1
-            self.last_sent = ("step", self.steps_sent, time_ns, inputs)
-            reply = self.session.step(time_ns, inputs)
-            reference = [_bytes_at(a, s) for a, s in self.reference]
-            self.recorder.step(time_ns, inputs, reply, reference)
-            if reply is None:
-                self.report.dropped_steps += 1
-                if len(self.report.first_dropped_times_s) < 20:
-                    self.report.first_dropped_times_s.append(time_ns * 1e-9)
-            else:
-                self.comparator.add(time_ns * 1e-9, reply.outputs + reply.telemetry, reference)
-                _stop_if_over(self.stop_above, self.comparator.step_worst)
-                self.round_trips.append(reply.round_trip_ns)
-                self.executions.append(reply.execution_ns)
-                for i, payload in enumerate(reply.outputs):
-                    if payload is not None:
-                        self.held[i] = payload
-            for (container, payload, address, size, module_id), data in zip(self.writers, self.held):
-                ctypes.memmove(address, data, size)
-                container.write(payload, time_ns, module_id)
+            _exchange(self, time_ns)
 
     class ResetTap(sysModel.SysModel):
         """Last in the task: the inputs once every model has reset."""
@@ -372,7 +437,7 @@ class _Program:
     with a wrapper, which gets this process's terminal."""
 
     def __init__(self, binary: Path, address: str, token: str, wrapper: list[str] | None = None,
-                 log_path: str | None = None):
+                 log_path: str | None = None, popen_options: dict | None = None):
         self.wrapper = list(wrapper or [])
         self.stopped_by_us = False  # killed at the end: its exit status is ours, not the program's
         self._temporary = None
@@ -391,7 +456,7 @@ class _Program:
         output = {} if self.wrapper else {"stdin": subprocess.DEVNULL, "stdout": self._log, "stderr": subprocess.STDOUT}
         # No shell; the path the user confirmed with two fixed arguments, after the wrapper the user typed.
         self.process = subprocess.Popen(self.wrapper + [str(binary), "sil", address],  # noqa: S603
-                                        cwd=str(binary.parent), env=env, **output)
+                                        cwd=str(binary.parent), env=env, **output, **(popen_options or {}))
 
     @property
     def pid(self) -> int:
@@ -433,7 +498,7 @@ class _Program:
                 data = handle.read()
         except (OSError, ValueError):
             return ""
-        return data[-_LOG_TAIL:].decode("utf-8", "replace")
+        return without_debug(data.decode("utf-8", "replace"))[-_LOG_TAIL:]  # debug lines are plotted (SW-12)
 
     def stop(self, wait_s: float | None, should_cancel: Callable[[], bool] | None = None) -> None:
         """Waits ``wait_s`` (None: until it exits or ``should_cancel``) for
@@ -464,13 +529,15 @@ class _Program:
 
 def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir: str | None = None,
             on_progress: Callable | None = None, should_cancel: Callable[[], bool] | None = None,
-            on_started: Callable[[int, str], None] | None = None, on_live: Callable[[LiveState], None] | None = None):
+            on_started: Callable[[int, str], None] | None = None, on_live: Callable[[LiveState], None] | None = None,
+            wheel_loop: WheelLoop | None = None):
     """Runs ``scenario`` with ``spacecraft_name``'s flight software in
     ``options.binary`` (``model_base_dir`` as for ``SimulationService``). Returns ``(ResultSet, SilReport)``; raises
     :class:`SilRunError` (with the report so far and a :class:`SilFailure`) when the run fails, and
     :class:`SilCancelled` when ``should_cancel`` stops it. ``on_started(pid, text)`` is called once the
     program has started, in debug mode with the text of :func:`attach_hint`. ``on_live(LiveState)`` is called
-    with each progress chunk (review FSW-UX-15, slice SW-15)."""
+    with each progress chunk (review FSW-UX-15, slice SW-15). ``wheel_loop`` flies wheel firmware in the
+    same run: ``scenario`` is then its run copy (see :class:`WheelLoop`)."""
     binary = check_binary(options.binary)
     options = with_trace_log(options)
     sha256 = file_sha256(binary)
@@ -489,24 +556,29 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
     run, notes = _sil_copy(scenario, options)
 
     Bridge, ResetTap, simulation_class = _make_classes()
-    service, bridge, graph = _build(run, spacecraft_name, model_base_dir, Bridge, simulation_class)
+    service, bridge, graph = _build(run, spacecraft_name, model_base_dir, Bridge, simulation_class,
+                                    wheel_loop.plants if wheel_loop is not None else None)
+    hold = wheel_loop.hold_steps if wheel_loop is not None else 1
+    rate_ns = graph.rate_ns * hold  # [ns] the program's period
 
     expected = Expected(_port_specs(graph, graph.inputs), _port_specs(graph, graph.outputs),
-                        _port_specs(graph, graph.telemetry), graph.rate_ns)
-    scenario_digest = fsw_config_digest(scenario, spacecraft_name)
+                        _port_specs(graph, graph.telemetry), rate_ns)
+    flown = wheel_loop.scenario if wheel_loop is not None else scenario
+    scenario_digest = fsw_config_digest(flown, spacecraft_name)
     report = SilReport(spacecraft=spacecraft_name, binary=str(binary), binary_sha256=sha256, fsw_name="",
                        fsw_config_digest="", scenario_config_digest=scenario_digest,
-                       contract_version=CONTRACT_VERSION, rate_ns=graph.rate_ns, address_kind="", warnings=notes,
-                       provenance=output_provenance.scenario_record(scenario))
+                       contract_version=CONTRACT_VERSION, rate_ns=rate_ns, address_kind="", warnings=notes,
+                       provenance=output_provenance.scenario_record(flown))
     layouts = {name: mtype.layout for name, mtype in graph.message_types.items()}
+    faults = _faults(flown, spacecraft_name, expected, layouts, report)
     duration_s = run.sim_settings.duration_days * 86400.0  # [s]
-    expected_steps = int(duration_s * 1e9 // graph.rate_ns) + 1
+    expected_steps = int(duration_s * 1e9 // rate_ns) + 1
     comparator = Comparator(expected.outputs, expected.telemetry, layouts, expected_steps)
     reset_tap = ResetTap(graph)
     service.scSim.AddModelToTask(getattr(service, "fsw_task_name", service.dyn_task_name), reset_tap, -10**6)
 
     try:
-        listener = Listener(options.transport)
+        listener = PipeLink() if options.transport == "pipe" else Listener(options.transport)
     except OSError as exc:  # no socket could be opened: a SilError like the rest, not a raw OSError (L23)
         raise SilError(f"could not open the link for the flight software ({options.transport}): {exc}") from exc
     report.address_kind = listener.kind
@@ -518,7 +590,8 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
         raise SilError(f"{binary} changed after you confirmed it (while the simulation was being built); start the "
                        "run again")
     program = _start(binary, listener, token, options, on_started)
-    record = recorder(options, expected, report)
+    record = GuidanceTap(recorder(options, expected, report), expected.inputs,
+                         list(expected.outputs) + list(expected.telemetry), layouts)
 
     def gone() -> str | None:
         reason = program.exit_reason()
@@ -541,7 +614,8 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
             report.warnings.append("not exported from SpaceMissionStudio (no configuration digest)")
         elif hello.config_digest != scenario_digest:
             report.warnings.append("stale export: built from another configuration than this scenario's")
-        bridge.configure(graph, session, comparator, reset_tap, report, options.stop_above, record)
+        bridge.configure(graph, session, comparator, reset_tap, report, options.stop_above, record, hold,
+                         faults, Pacer(options.pace) if options.pace else None)
         service.initialize()
         progress = _with_live(on_progress, on_live, spacecraft_name, comparator, report, expected_steps,
                               options.stop_above)
@@ -558,6 +632,7 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
                 raise SilError(str(bridge.failure)) from None
             raise SilError(f"the simulation failed: {exc}") from None
         _finish(report, bridge, comparator)
+        record.keep(report)
         report.completed = True
         if result.provenance is not None:  # the run flown: the SIL copy, without its sequence or Monte Carlo
             report.provenance["run"] = result.provenance_record()
@@ -568,6 +643,7 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
         session.transport.close()
         # A wrapper (a debugger) may stay open after the program has ended: wait until the engineer quits it.
         program.stop(None if options.wrapper else timeouts.bye_s, cancel)
+        report.debug = read_log(program.log_path)
         return result, report
     except SilError as exc:
         failed = True
@@ -577,6 +653,7 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
         _finish(report, bridge, comparator)
         program.stop(None if options.wrapper else 0.5, cancel)
         report.log_tail = program.log_tail()
+        report.debug = read_log(program.log_path)
         failure = _failure(bridge, program, graph, layouts)
         message = _failure_message(str(exc), failure, program)
         failure.log_path = program.close(keep_log=True)
@@ -617,15 +694,17 @@ def _with_live(on_progress, on_live, spacecraft: str, comparator: Comparator, re
     return progress
 
 
-def _start(binary: Path, listener: Listener, token: str, options: SilOptions,
+def _start(binary: Path, listener, token: str, options: SilOptions,
            on_started: Callable[[int, str], None] | None) -> _Program:
     """The program started (through the wrapper, if any); ``on_started``
     told its process id, with the attach command in debug mode."""
     try:
-        program = _Program(binary, listener.address, token, options.wrapper, options.log_path)
+        program = _Program(binary, listener.address, token, options.wrapper, options.log_path,
+                           listener.popen_options())
     except OSError as exc:
         listener.close()
         raise SilError(f"could not start {binary.name}: {exc}") from None
+    listener.started()
     if on_started is not None:
         on_started(program.pid, attach_hint(program.pid, options.wrapper) if options.debugging else "")
     return program
@@ -650,9 +729,9 @@ def _sil_copy(scenario, options: SilOptions):
     return run, notes
 
 
-def _build(run, spacecraft_name: str, model_base_dir, bridge_class, simulation_class):
+def _build(run, spacecraft_name: str, model_base_dir, bridge_class, simulation_class, wheel_plants=None):
     """The simulation with the bridge after the last flight-software
-    module: ``(service, bridge, graph)``."""
+    module: ``(service, bridge, graph)``. ``wheel_plants`` as the service's."""
     from ..engine.service import SimulationService
     from ..fsw_export.capture import CaptureError, read_graph
 
@@ -663,7 +742,7 @@ def _build(run, spacecraft_name: str, model_base_dir, bridge_class, simulation_c
         del dry
         bridge = bridge_class()
         service = SimulationService(run, simulation_class=simulation_class(last_tag, bridge),
-                                    model_base_dir=model_base_dir)
+                                    model_base_dir=model_base_dir, wheel_plants=wheel_plants)
         service.build(initialize=False)
         if bridge.pending:
             raise SilError(f"the SIL bridge could not be placed after {last_tag}")
@@ -706,8 +785,24 @@ def _failure(bridge, program: _Program, graph, layouts: dict) -> SilFailure:
     return failure
 
 
+def _faults(scenario, spacecraft: str, expected: Expected, layouts: dict, report: SilReport):
+    """The scenario's boundary faults for the run (slice SW-14); a run with
+    faults says so in its first warning."""
+    faults = schedule_for(scenario, spacecraft, expected.inputs, expected.outputs, layouts)
+    if faults:
+        report.warnings.append(f"run with {len(faults.active)} fault(s) at the boundary from the scenario: the "
+                               "residuals show what they changed")
+    return faults
+
+
 def _finish(report: SilReport, bridge, comparator: Comparator) -> None:
     comparator.finish(report)
+    faults = getattr(bridge, "faults", None)
+    if faults:
+        report.faults = faults.rows()
+    pacer = getattr(bridge, "pacer", None)
+    if pacer is not None:
+        report.pacing = pacer.summary()
     report.steps = comparator.steps + report.dropped_steps
     report.late_replies = bridge.session.late_replies if bridge.session is not None else 0
     report.round_trip = timing_summary(getattr(bridge, "round_trips", []))

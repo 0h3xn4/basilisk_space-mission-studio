@@ -2398,7 +2398,7 @@
   "mission_sequence": [],
   "fsw_exports": [],
   "description": "Four links between two terminals each: a 550 km imager sends its data through a relay in geostationary orbit (10 deg E) to Berlin, talks to a twin 480 km behind it on an S-band crosslink, and Berlin commands it directly. One day, orbit only.\n\nEach link gives range, range rate, light time, Doppler shift and rate, whether the two ends see each other, the margin, whether it closes, and the data it carries. The ray to the relay must clear 100 km of atmosphere and the Moon.\n\nWhat to look at:\n- link.leo-to-relay.in_view: the Earth hides the relay for about 40 min of every orbit.\n- link.leo-to-relay.doppler: up to +-660 kHz at 26 GHz, crossing zero once per contact.\n- link.leo-to-relay.margin: 4.7 to 6.7 dB; 2.9 Tbit carried in the day.\n- link.relay-to-ground: a fixed range of 38,610 km, no Doppler and a 20 dB margin all day.\n- link.uplink: four passes, 27 min in all; the Doppler is +-48 kHz at 2.05 GHz.\n\nTry changing:\n- Grazing altitude 0 km on leo-to-relay: the relay is in view 70% of the day instead of 67%.\n- Light time off on leo-to-relay: the range moves by up to 1.06 km and the Doppler by 100 Hz.\n- Data rate 4 Mbit/s on the formation link: the margin falls 6 dB, to about 0 dB.",
-  "schema_version": 23,
+  "schema_version": 24,
   "links": [
     {
       "name": "leo-to-relay",

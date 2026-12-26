@@ -235,7 +235,8 @@ spacecraft's mass**.
 ## Import a mesh file
 
 The editor reads Wavefront `.obj`, STL (`.stl`, binary or text) and
-glTF 2.0 (`.gltf` or `.glb`) files. It also reads STEP files (`.step`
+glTF 2.0 (`.gltf` or `.glb`) files. It reads the shell elements of
+Nastran bulk data files (`.bdf` or `.nas`). It also reads STEP files (`.step`
 or `.stp`) when the optional STEP reader is installed (see
 [STEP files](#step-files)).
 
@@ -248,9 +249,10 @@ or `.stp`) when the optional STEP reader is installed (see
    | `.stl` | `solid` (a binary file is one part) | grey |
    | `.gltf`, `.glb` | node with a mesh, placed as in the file | from its material |
    | `.step`, `.stp` | product of the assembly, placed as in the file | from the file |
+   | `.bdf`, `.nas` | shell property (`PID`), named by its HyperMesh or Femap comment | grey |
 
 2. Set the **Units**: metres, millimetres, centimetres or inches.
-   An `.obj` or STL file does not store a unit.
+   An `.obj`, STL or Nastran file does not store a unit.
    A glTF or STEP file is always read in metres.
 3. Set the **Up axis**: **Z up (as the body frame)**, or
    **Y up (most modelling tools)**.
@@ -299,6 +301,21 @@ Choose the up axis as for an `.obj` file. Curved faces become small flat
 facets, at most about 9° apart, so a cylinder has 42 sides. Each time
 the scenario opens, the editor reads the STEP file again in the
 background.
+
+### Nastran files
+
+A Nastran bulk data file brings a structural finite element mesh, so the
+thermal model can use the same mesh. The editor reads the `GRID` points
+and the shell elements `CTRIA3`, `CQUAD4`, `CTRIA6` and `CQUAD8`. Each
+quadrilateral becomes two triangles. Small field, large field and free
+field cards are all read.
+
+The editor names solid and beam elements as left out, because only shells
+make the surface. It refuses a `GRID` in a coordinate system other than
+the basic one, and an `INCLUDE`. Export the model as one file in the basic
+system. To keep the elements as they are in the thermal model, give the
+node the element type **Imported** on the Mesh tab
+([Thermal model](thermal.md)).
 
 To build the model from a concurrent-engineering model of IDM-CIC, click
 **Import IDM-CIC model...** instead
@@ -527,7 +544,7 @@ The analyses of a run are chosen in the group **Model analyses** on the
 | **Stowed** | The pose of the selected part folded for launch: tick **This part moves for launch (it has a stowed pose)**, then set its position and rotation. The tab also switches the view between the deployed and the stowed configuration. Equipment on a part moves with it |
 | **Groups** | The groups of parts, each with its parts, and the name, group, position and rotation of the selected group. See [Groups of parts](#groups-of-parts) |
 | **Joints** | The hinges of the model, each with what it carries, its hinge line, its limits and its deployed and stowed angles, and the **Deploy** slider. See [Joints](#joints-hinges-that-turn-parts) |
-| **Materials** | The own materials of the model, with their values and their sources. When you rename one, the app renames it in the parts and faces that use it. You cannot delete a material in use |
+| **Materials** | The own materials of the model, with their values and their sources. The values include the conductivity and the optics at the end of life, with the mission age they are reached at. When you rename one, the app renames it in the parts and faces that use it. You cannot delete a material in use |
 | **Budget and launcher** | The mass budget (the margin policy, a system margin in place of the margin of the policy, the mass limit and its source), and the launcher envelope that the stowed configuration must fit: a cylinder, a box or a profile of heights and radii, its separation plane and axis, and its mass and centre-of-mass limits with their source |
 
 About the **Equipment** tab:

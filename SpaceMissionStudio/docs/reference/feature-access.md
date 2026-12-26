@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 240 |
+| OK | 245 |
 | Fixed | 19 |
 | Backlog | 0 |
 | CLI only | 0 |
-| All | 259 |
+| All | 264 |
 
 The audit fixed these items:
 
@@ -86,7 +86,8 @@ their path in the app (decisions FA-11 to FA-14):
 - `reproduce`: **Exports › Reproduce a bundle...**.
 
 "Backlog" has no rows. `pipeline` (TR-R2-12) has its page in the app,
-**Run › Pipeline** (TR-R2-13 to TR-R2-17).
+**Run › Pipeline** (TR-R2-13 to TR-R2-17). `fil build`, `fil test` and
+`fil report` (FIL-21) have **Software › Firmware** (FIL-09).
 
 `project export` and
 `project import` (PROJ-03) got **File › Export project...** and **Import project...** with the
@@ -308,6 +309,7 @@ targets from a CSV or GeoJSON file.
 | Events, mission output | **Timeline** › Export CSV...; **Results › Output** › Export CSV... | [§7](../../USER_MANUAL.md#export-the-results) | `tests/gui/test_export_files.py` | OK |
 | The software area: the projects and the SIL runs | Go › Go to Software (`go.software`, `Ctrl+9`) › Projects, SIL runs | [§16](../../USER_MANUAL.md#16-flight-software-and-software-in-the-loop) | `tests/gui/test_workspaces.py` | OK |
 | Flight software project | Tools › Flight Software (`tools.flight_software`) › Software › Projects › Export... | [§16](../../USER_MANUAL.md#exporting-the-flight-software) | `tests/gui/test_fsw_workbench_widget.py` | OK |
+| Firmware in the loop: your firmware projects, their build and their tests | Tools › Firmware (`tools.firmware`) › **Software › Firmware**; the palette's New firmware test... (`software.new_firmware_test`), Build firmware (`software.build_firmware`) and Run firmware tests (`software.run_firmware_tests`) | [Testing your own firmware](../user-manual/firmware-in-the-loop.md) | `tests/gui/test_firmware_page.py`, `tests/gui/test_firmware_wizard.py` | OK |
 | A run comparison as JSON | File › Export run comparison... (`file.export_comparison`); **Results › Compare** › Export JSON...; Exports › All exports › Run comparison | [§7](../../USER_MANUAL.md#compare-runs) | `tests/gui/test_cli_features_gui.py::test_compare_export_writes_what_compare_out_writes` | OK |
 | A project file (.smsproj): the scenarios of a folder, their files and histories, the last runs on request | File › Export project... (`file.export_project`) | [Send or receive a project](../user-manual/project-file.md#export-a-project) | `tests/gui/test_project_file_gui.py::test_export_project_writes_the_file_project_export_writes` | OK |
 | Read a project file into a folder, with its report | File › Import project... (`file.import_project`) | [Send or receive a project](../user-manual/project-file.md#import-a-project) | `tests/gui/test_project_file_gui.py::test_import_project_reads_the_file_and_shows_its_report_as_a_note_list` | OK |
@@ -392,7 +394,7 @@ result in another way. No command is CLI only (FA-15).
 | `budgets` | `--spacecraft` `--csv` `--explain` `--pointing` `--run` `--store` | **Power › Power budget**; **Spacecraft model › Mass budget**; **Attitude › Pointing budget**; Copy as CSV; the findings with their rules; **Measured from Run N** (the last run; `--run` reads a saved run, `--store` the run store) | `tests/test_budgets_import_and_cli.py` | OK |
 | `wheel-jitter` | `--spacecraft` `--run` `--speed` `--spectrum` | **Attitude › Pointing budget › Add Wheel Jitter** (the estimate per wheel; the check run is for the command line, its result is the same within a few per cent) | `tests/test_wheel_jitter.py` | OK |
 | `model-analyses` | `--spacecraft` `--out` `--tables` `--wheel-margin` | **Spacecraft model › Results** › Save...; Margin on the cyclic momentum (`--wheel-margin`, also on **Attitude › Actuator sizing**) | `tests/test_run_analyses.py` | OK |
-| `thermal` | `--spacecraft` `--case` `--no-sizing` `--out` `--tables` `--generate` `--replace` `--element-size` `--sweep` `--sensitivity` `--relative` `--monte-carlo` | **Run › Thermal**: the case, Size the heaters, Save..., Studies; Thermal model › Generate from the 3D model | `tests/test_thermal_studies.py` | OK |
+| `thermal` | `--spacecraft` `--case` `--no-sizing` `--out` `--tables` `--network` `--generate` `--replace` `--element-size` `--sweep` `--sensitivity` `--relative` `--monte-carlo` `--seek` `--goal` `--measured` `--fit` | **Run › Thermal**: the case, Size the heaters, Save... (Thermal network for other tools...), Studies, Goal seek, Measured temperatures (Compare, Fit); Thermal model › Generate from the 3D model | `tests/test_thermal_studies.py` | OK |
 | `plan opportunities` | `--geometry` `--from-run` `--csv` | **Run › Plan** › Plan (Geometry from the last run); the windows on the Timeline and in Export... | `tests/test_operations_opportunities.py` | OK |
 | `plan schedule` | `--geometry` `--from-run` `--seed` `--iterations` `--plan-out` `--out` | **Run › Plan** › Plan, Save plan..., Export...; the seed and iterations are on **Scenario › Operations › Scheduler** | `tests/test_operations_scheduler.py` | OK |
 | `plan verify` | `--geometry` `--from-run` `--strict` `--out` | **Run › Plan** › Fly and verify; the flags in Problems | `tests/test_operations_flight.py` | OK |
@@ -422,7 +424,11 @@ result in another way. No command is CLI only (FA-15).
 | `idm-import` | `--spacecraft` `--configuration` `--stowed-configuration` `--body-element` `--apply-facets` `--origin` `--devices` `--bus-load` `--solar-panels` `--property-map` `--battery` `--budgets` `--out` | 3D Model... › Import IDM-CIC model...: each option in the dialog | `tests/gui/test_idm_import_dialog.py` | OK |
 | `export-fsw` | `--spacecraft` `--out` `--steps` `--overwrite` `--record` | **Software › Projects** › Export... (recorded in the scenario) | `tests/gui/test_fsw_workbench_widget.py` | OK |
 | `fsw-status` | none | **Software › Projects**: each card's status (up to date, stale) | `tests/gui/test_fsw_workbench_widget.py` | OK |
-| `sil` | `--spacecraft` `--binary` `--transport` `--deadline-ms` `--step-timeout` `--handshake-timeout` `--report` `--residuals-csv` `--max-error` `--debug` `--wrapper` `--trace-dir` | Run Mode › SIL; **Run › Run** (spacecraft, program, options); Software › SIL runs › Save report...; **Run › Run** › Debug mode and Start through (`--debug`, `--wrapper`); Software › SIL runs › Program output › Replay Offline (each run is recorded: `--trace-dir`) | `tests/gui/test_sil_widgets.py` | OK |
+| `fil build` | `--project` `--device` `--compiler` `--expect-sources` | **Software › Firmware** › Build (Ctrl+B there; the palette's Build firmware): the project picked in the list (`--project`), on its first wheel (`--device`), with the compiler of Settings › Firmware (`--compiler`); `--expect-sources` is the command line's alone, for scripted checks | `tests/gui/test_firmware_page.py`, `tests/test_cli_fil.py` | OK |
+| `fil test` | `--project` `--device` `--compiler` `--expect-sources` `--case` `--seed` `--out` `--junit` `--summary-md` `--also-32-bit` | **Software › Firmware** › Tests › Run Tests (Ctrl+Shift+B there; the palette's Run firmware tests): every case of the project with seed 0 (`--case`, `--seed` are the command line's alone); Report › Export Evidence... (`--out`); `--junit` and `--summary-md` are the command line's alone, for CI (slice SW-13); `--also-32-bit` is the command line's alone for now (slice FIL-40) | `tests/gui/test_firmware_page.py`, `tests/test_cli_fil.py` | OK |
+| `fil size` | `--project` `--device` `--target` `--zig` `--max-flash` `--fixed-point` | Command line only for now: the size and the fixed-point checks need zig, which the installers do not carry yet (slice FIL-22) | `tests/test_fil_budget.py`, `tests/test_fil_fixed_point.py` | OK |
+| `fil report` | `--html` | **Software › Firmware** › Report › Open Report... (a saved `fil_report.json`); Export Evidence... writes its HTML page (`--html`) | `tests/gui/test_firmware_page.py`, `tests/test_cli_fil.py` | OK |
+| `sil` | `--spacecraft` `--binary` `--transport` `--deadline-ms` `--step-timeout` `--handshake-timeout` `--report` `--residuals-csv` `--max-error` `--debug` `--wrapper` `--wheel-firmware` `--trace-dir` `--tests` `--junit` `--summary-md` `--pace` | Run Mode › SIL; **Run › Run** (spacecraft, program, options, Pace); Software › SIL runs › Save report...; **Run › Run** › Debug mode and Start through (`--debug`, `--wrapper`); Software › SIL runs › Program output › Replay Offline (each run is recorded: `--trace-dir`); `--wheel-firmware` only on the command line for now (slice FIL-19); the test files and their JUnit and Markdown outputs (`--tests`, `--junit`, `--summary-md`, slice SW-13) are for scripted checks in CI; **Run › Run** › Checks runs one test file after its own tick, and the SIL runs page shows the scenario's criteria verdicts and the checks' | `tests/gui/test_sil_widgets.py` | OK |
 | `spaceweather-resolve` | none | **Scenario › Environment**: the file the run reads, its days, the data file and the notes (Tools › Space-weather file of the run) | `tests/gui/test_cli_features_gui.py::test_the_environment_page_names_the_file_spaceweather_resolve_names` | OK |
 | `spaceweather-download` | `--dataset` | Tools › Reference Data... › Download... › Space weather (the full file) | `tests/test_spaceweather.py` | OK |
 | `generate-constellation` | `--out` `--template-spacecraft` `--total-satellites` `--planes` `--phasing-factor` `--altitude-km` `--inclination-deg` `--pattern` `--eccentricity` `--arg-periapsis-deg` `--raan-offset-deg` `--name-prefix` `--phasing-keeping` `--phasing-control-law` `--append` | Tools › Scenario › Generate Walker constellation...: each option in the dialog | `tests/gui/test_constellation_dialog.py` | OK |
@@ -449,8 +455,8 @@ In the app, the file dialogs do the work of the other `--out` and
 of the scenario file through its widget, as a user does. Then it reads
 the scenario back as Save does.
 
-The file has 680 fields. 577 pass the test. 27 always hold a record and
-pass through that record's fields. 76 are on this list, with their
+The file has 824 fields. 633 pass the test. 30 always hold a record and
+pass through that record's fields. 161 are on this list, with their
 reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 
 | Field | Why the strict test does not change it in a form | Status |
@@ -476,6 +482,7 @@ reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 | `momentum_dumping`, `magnetic_momentum_management` | The tick works, but the validation ties each to the actuators: no template lets the tick alone validate | OK |
 | `kind` of a thermal conductor, `source` of a dissipation, `parts` of a node | The cell offers the values, but each change needs a second cell first | OK |
 | `locked[]` of the operations section (8 fields) | A plan product: Run › Plan locks and unlocks (decision FA-19) | OK |
+| `firmware` and each field of its `projects` (schema 23): among them `plant`, `last_build`, `source` (`defines` and `include_dirs`, which the wizard sets; `extra_flags`, `warnings_as_errors`) and `cases` (`between_runs`, `initial_speed`, `initial_speed_scale`, `profile` with `start_value` and `phase_deg`, `faults` with `unit`, the torque rod or thruster) and `bus` (`kind`, `can_id`, `extended`, `apid`; slice FIL-43) | **Software › Firmware** shows each project, its source settings and its cases (slice FIL-09). **New Firmware Test...** sets what it tests, the folder, the entry functions, include folders, defines and the C standard (slice FIL-10). The rest you edit in the scenario file for now. The `sil` list's requirement criteria (slice SW-11) are judged on every SIL run, and the SIL comparison page shows their verdicts; its boundary faults (slice SW-14) act in every SIL run, and the page's warnings say so | Backlog: the plant, case and criteria editor |
 | `navigation_error.*_step_*`, `*_bound_*` | Only for the names check of `tests/test_feature_access.py`: the Navigation error group makes its fields from the channel list, so the names are not in the code. The strict test changes each one | OK |
 
 ## What the tests check

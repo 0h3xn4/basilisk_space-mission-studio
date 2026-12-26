@@ -34,6 +34,15 @@
   "name": "ground_station, body or spacecraft: its name",
   "vector_n": "inertial: [-] the direction in the inertial frame (J2000), normalised when built"
  },
+ "BenchFault": {
+  "bit": "bit_flip: 0 to 31 of the input's 32-bit word",
+  "end_s": "[s]",
+  "kind": "one of BENCH_FAULT_KINDS",
+  "signal": "bit_flip: one of BIT_FLIP_INPUTS",
+  "start_s": "[s]",
+  "unit": "UNIT_FAULT_KINDS of the rods or thrusters: the one, from 0; None: each",
+  "value": "[A] or [N*m]"
+ },
  "BudgetBusConfig": {
   "converter_efficiency": "[-] ratio in (0, 1]"
  },
@@ -65,6 +74,32 @@
   "power_margins": "list[PowerMarginConfig]",
   "system_power_margin_percent": "[%] 0 to 1000, on the sum of the margined loads"
  },
+ "BusConfig": {
+  "apid": "the space packets' application process identifier: 0 to 2046",
+  "can_id": "the CAN identifier of the frames: 0 to 2047, or 0 to 536870911 when extended",
+  "extended": "a 29-bit CAN identifier",
+  "kind": "one of BUS_KINDS"
+ },
+ "CaseConfig": {
+  "between_runs": "one of BETWEEN_RUNS (design section 9.6)",
+  "criteria": "list[CriterionConfig], at least one",
+  "dispersions": "list[DispersionSpec]; bench cases",
+  "duration_s": "[s]",
+  "faults": "list[BenchFault]; bench cases (slice FIL-42)",
+  "initial_speed": "the wheel's speed at the start: [rad/s], or a fraction with the scale below",
+  "initial_speed_scale": "\"\" (absolute) or \"speed_max\" (a fraction of Omega_max)",
+  "kind": "one of CASE_KINDS",
+  "profile": "list[SegmentConfig]; bench cases",
+  "requirement": "the user's own requirement ID or text",
+  "runs": "[-] runs of a dispersed case",
+  "seed": "the dispersed runs' seed; None draws one at the run"
+ },
+ "CoilParameters": {
+  "coil_resistance_ohm": "[ohm] at 20 degC",
+  "current_lag_s": "[s] the current loop's lag (drive mode 2)",
+  "duty_max": "[-]",
+  "pwm_frequency_hz": "[Hz]"
+ },
  "Command": {
   "children": "nested commands, meaningful ONLY for ``kind in (\"if\", \"while\")`` (the compound/control-block kinds) -- empty for every other kind. A plain ``list[Command]``, not a separate type, so the same tree-walking code (validation, reference-scanning, execution) recurses uniformly regardless of nesting depth.",
   "enabled": "False leaves the command (and its children) out of the run, as if commented out; it is still validated, so enabling it again cannot break the scenario. Saved only when False (``Scenario.to_dict``), so older files load unchanged.",
@@ -94,15 +129,40 @@
   "inertia_axis": "the \"largest\", \"mean\" or \"smallest\" moment of inertia to design on",
   "natural_frequency_hz": "[Hz] the loop's natural frequency (its bandwidth)"
  },
+ "CriterionConfig": {
+  "comparator": "one of COMPARATORS",
+  "metric": "one of METRICS",
+  "options": "the metric's own numbers, e.g. {\"band\": 0.02}",
+  "scale": "one of SCALES: the limit is a fraction of that limit of the wheel or the drive",
+  "signal": "a recorded series, e.g. \"motor_torque_Nm\"; \"\" for the counts",
+  "unit": "the limit's unit, as the report shows it",
+  "window": "[start_s, end_s]"
+ },
  "DataHandlingConfig": {
   "instruments": "InstrumentConfig",
   "storage_capacity_gbit": "[Gbit] 8 Gbit = 1 GB",
   "transmitter_power_w": "[W] DC draw while transmitting; needs SpacecraftConfig.power when > 0"
  },
+ "DataHandlingParameters": {
+  "high_fill_fraction": "[-]",
+  "low_fill_fraction": "[-]",
+  "packet_size_bits": "[bit] 1 KiB"
+ },
  "DetectorConfig": {
   "field_of_view_deg": "[deg] full cone, for polygon coverage",
   "focal_length_mm": "[mm]",
   "pixel_pitch_um": "[um]"
+ },
+ "DeviceGroup": {
+  "actuator": "the actuators' kind in the scenario",
+  "axes": "[-] a fault's unit is one of this many axes; 0: one of the units themselves",
+  "collection": "\"actuators\", \"sensors\", \"power\", \"thermal\" or \"data_handling\"",
+  "device": "the one device's name",
+  "fault_unit": "a fault's unit in words; empty: ``unit``",
+  "maximum": "[-] the interface's array size",
+  "plant": "the plant's parameters",
+  "truth_signals": "what a case's profile may set beside the interface's inputs",
+  "unit": "one of them in words"
  },
  "DispersionConfig": {
   "angle_std_deg": "[deg] \"inertia_kg_m2\": 1-sigma rotation that mixes in off-diagonal terms",
@@ -113,6 +173,21 @@
   "quantity": "one of DISPERSION_QUANTITIES",
   "spacecraft": "must match a SpacecraftConfig.name in this scenario; empty for density_scale (the atmosphere's)",
   "std_deviation": "1-sigma in the quantity's unit (User Manual chapter 11)"
+ },
+ "DispersionSpec": {
+  "bounds": "\"uniform\": [lo, hi] added to the value, in its unit",
+  "kind": "one of DISPERSION_KINDS",
+  "parameter": "a motor drive parameter or one of EXTRA_DISPERSED",
+  "std_deviation": "\"normal\": 1-sigma, in the parameter's unit"
+ },
+ "DriveParameters": {
+  "current_lag_s": "[s] the current loop's lag tau_i",
+  "duty_max": "[-]",
+  "encoder_counts_per_rev": "[counts]",
+  "winding_resistance_ohm": "[ohm]"
+ },
+ "EntryConfig": {
+  "parse": "the bus frame parser; \"\": the generated decoder (slice FIL-43)"
  },
  "FacePropertyConfig": {
   "diffuse_coeff": "[-]",
@@ -125,6 +200,18 @@
   "location_b": "[m] centre of pressure from point B",
   "normal_b": "[-] outward normal, body frame (normalized when built)",
   "specular_coeff": "[-] fraction of sunlight reflected mirror-like"
+ },
+ "FirmwareConfig": {
+  "projects": "list[FirmwareProject]",
+  "sil": "list[SilSetup]; written only when there are some (SW-11, SW-14)"
+ },
+ "FirmwareProject": {
+  "bus": "the inputs arrive as frames of this bus (slice FIL-43); None: as a struct",
+  "cases": "list[CaseConfig]",
+  "devices": "the wheels' actuator names; empty: each wheel",
+  "last_build": "written only when there is one",
+  "plant": "plant values that differ from their defaults (drive or coil)",
+  "rate_hz": "[Hz] the device step; None: the interface's default"
  },
  "FswExportRecord": {
   "config_digest": "64 hex digits (fsw_export.digest.fsw_config_digest)",
@@ -151,7 +238,7 @@
  "GravityConfig": {
   "albedo": "Sunlight the central body reflects onto the coarse sun sensors (Basilisk's albedo module with the body's measured albedo map).",
   "central_body_degree": "0 == point-mass only",
-  "central_body_order": "The highest order of the field's terms, 0 to the degree: 0 keeps the zonal terms only (J2, J3, ...). Empty (the default) = the degree, a full field. Written only when set (schema 23, decision GO-1).",
+  "central_body_order": "The highest order of the field's terms, 0 to the degree: 0 keeps the zonal terms only (J2, J3, ...). Empty (the default) = the degree, a full field. Written only when set (schema 24, decision GO-1).",
   "polyhedral_gravity": "A small body's gravity from its shape model at constant density (Basilisk's polyhedralGravityModel) instead of a point mass.",
   "third_body_perturbers": "e.g. [\"sun\", \"moon\"]"
  },
@@ -162,6 +249,13 @@
   "rx_antenna_gain_dbi": "[dBi] ground station receive antenna gain",
   "system_noise_temp_k": "[K] ground receiver system noise temperature"
  },
+ "HeaterParameters": {
+  "current_fault_fraction": "[-]",
+  "duty_min": "[-]",
+  "fail_safe_duty": "[-]",
+  "step_max_s": "[s] the thermal model's longest step",
+  "stuck_steps": "[-] 0: no check"
+ },
  "HorizonConfig": {},
  "ImportRecord": {
   "details": "{name: text}",
@@ -169,11 +263,35 @@
   "target": "one of IMPORT_TARGETS",
   "values": "{path: number or text}, as imported"
  },
+ "ImuParameters": {
+  "accel_bias_x_m_s2": "[m/s^2] platform frame",
+  "accel_bias_y_m_s2": "[m/s^2]",
+  "accel_bias_z_m_s2": "[m/s^2]",
+  "accel_lsb_m_s2": "[m/s^2] per count",
+  "accel_range_m_s2": "[m/s^2] the accelerometers' full scale",
+  "mount_pitch_deg": "[deg]",
+  "mount_roll_deg": "[deg]",
+  "mount_yaw_deg": "[deg]",
+  "noise_scale": "[-]",
+  "rate_bias_x_rad_s": "[rad/s] platform frame",
+  "rate_bias_y_rad_s": "[rad/s]",
+  "rate_bias_z_rad_s": "[rad/s]",
+  "rate_lsb_rad_s": "[rad/s] per count",
+  "rate_range_rad_s": "[rad/s] the gyros' full scale",
+  "stale_steps": "[-] steps without a new sample before the data is stale"
+ },
  "InstrumentConfig": {
   "data_rate_bps": "[bit/s]",
   "initial_data_gbit": "[Gbit] already in the instrument's memory partition at the start",
   "power_w": "[W] constant electrical draw; needs SpacecraftConfig.power when > 0"
  },
+ "InterfaceFacts": {
+  "default_rate_hz": "[Hz]",
+  "inputs": "an array's elements as name[i]",
+  "max_rate_hz": "[Hz]",
+  "min_rate_hz": "[Hz]"
+ },
+ "InterfaceRef": {},
  "LandmarkNavigationConfig": {
   "camera_mrp_cb": "[-] MRP of the camera frame (boresight +z) relative to the body frame",
   "field_of_view_deg": "[deg] edge to edge along the image's width (x)",
@@ -185,6 +303,9 @@
   "process_noise_mps2_per_sqrt_hz": "[m/s^1.5] spectral density of the filter's white acceleration noise, each axis",
   "resolution_px": "[px] width, height",
   "seed": "landmark placement, pixel noise and the initial error"
+ },
+ "LastBuild": {
+  "time": "ISO 8601 UTC"
  },
  "LauncherConfig": {
   "axis_b": "[-] up the envelope, from the separation plane",
@@ -221,6 +342,12 @@
   "c_gain": "[-] control gain mapping wheel speed error to desired magnetic torque",
   "wheel_speed_biases_rad_s": "[rad/s] one entry per reaction_wheel actuator, in listed order"
  },
+ "MagnetometerParameters": {
+  "mount_pitch_deg": "[deg]",
+  "mount_roll_deg": "[deg]",
+  "mount_yaw_deg": "[deg]",
+  "noise_scale": "[-]"
+ },
  "MassBudgetConfig": {
   "limit_source": "where the limit comes from (a launcher's guide, a port's rating)",
   "mass_limit_kg": "[kg]",
@@ -229,12 +356,21 @@
  },
  "MaterialConfig": {
   "ao_erosion_yield_cm3_atom": "[cm^3/atom]",
+  "conductivity_w_m_k": "[W/(m*K)]",
   "density_kg_m3": "[kg/m^3]",
   "emissivity": "[-]",
+  "emissivity_eol": "[-] at eol_years and after",
+  "eol_years": "[year] mission age at which the EOL optics are reached",
   "heat_of_fusion_j_kg": "[J/kg]",
+  "library": "True: copied from the model's material library file (model.material_library)",
   "melting_temperature_k": "[K]",
   "solar_absorptance": "[-]",
+  "solar_absorptance_eol": "[-] at eol_years and after",
   "specific_heat_j_kg_k": "[J/(kg*K)]"
+ },
+ "MaterialLibraryConfig": {
+  "path": "absolute, or relative to the scenario file",
+  "sha256": "[-] of the file when its materials were copied"
  },
  "ModelAnalysesConfig": {
   "antenna_obstruction": "parts between the antenna and the ground station during passes",
@@ -458,6 +594,12 @@
   "maturity": "a category of the spacecraft's mass policy (\"estimated\" ... \"measured\" for AIAA S-120)",
   "percent": "[%] the margin on an item's effective power, 0 to 1000"
  },
+ "PowerParameters": {
+  "capacity_spread": "[-] the largest cell's capacity less the smallest's, of the mean",
+  "cell_resistance_ohm": "[ohm] each",
+  "cells": "[-] in series, 1 to 8",
+  "sections": "[-] the array's switched sections, 1 to 8"
+ },
  "PresetRecord": {
   "values": "{path: number}, as added"
  },
@@ -528,6 +670,7 @@
   "config_file": "The project configuration file this scenario uses (transparency audit, Phase 3b; spacemissionstudio.config.files): YAML naming parameters and the values the project gives them. Absolute, or relative to the scenario file's folder; None: every parameter has its default.",
   "configuration": "That file, read (config.registry.Configuration): set where the scenario is loaded (load_scenario, the GUI's editor), never saved, left out of the scenario's hash and of comparisons; the run's provenance records the file's SHA-256 and each value it changes.",
   "epoch_utc": "ISO 8601, e.g. \"2030-01-01T00:00:00\" -- single source of truth for time; TAI/TT/ET are DERIVED (see engine/time_system.py), never separately stored, so they cannot drift out of sync with epoch_utc.",
+  "firmware": "The firmware projects of the firmware-in-the-loop bench (schema.firmware.FirmwareConfig; schema 23, decision FWS-1): device firmware and the attitude flight software with their sources, plants and test cases. None, as every scenario before it, and then not written.",
   "fsw_exports": "list[FswExportRecord], at most one per spacecraft",
   "ground_stations": "list[GroundStationConfig]",
   "imports": "list[ImportRecord]",
@@ -544,11 +687,34 @@
   "objective": "one of OBJECTIVES",
   "priority_weights": "'weighted': {\"1\": 100.0, \"2\": 10.0, ...}"
  },
+ "SegmentConfig": {
+  "amplitude": "sine",
+  "end_s": "[s]",
+  "frequency_hz": "[Hz] sine",
+  "kind": "one of SEGMENT_KINDS",
+  "phase_deg": "[deg] sine",
+  "scale": "one of SCALES: values are fractions of that limit",
+  "signal": "an input signal of the interface, e.g. \"cmd_torque_Nm\"",
+  "start_s": "[s] from the case's start",
+  "start_value": "ramp: the value at start_s",
+  "value": "hold and step: the value; ramp: the end value; sine: the offset"
+ },
  "SensorConfig": {
   "mount": "where it sits on the 3D model; written only when set"
  },
+ "SilFault": {
+  "end_s": "[s]",
+  "kind": "one of SIL_FAULT_KINDS",
+  "start_s": "[s]",
+  "steps": "[-] delay"
+ },
+ "SilSetup": {
+  "criteria": "list[CriterionConfig]",
+  "faults": "list[SilFault]",
+  "requirement": "the user's own requirement ID or text"
+ },
  "SimSettings": {
-  "environment_task_rate_s": "[s] How often the environment is refreshed: the eclipse, the atmosphere, the space weather, the wind, the magnetic field and the albedo; a whole number of dynamics steps. Empty (the default) = every dynamics step, in the dynamics task; longer, they run in a task of their own and hold their values in between (decision TRATE-2). Written only when set (schema 23).",
+  "environment_task_rate_s": "[s] How often the environment is refreshed: the eclipse, the atmosphere, the space weather, the wind, the magnetic field and the albedo; a whole number of dynamics steps. Empty (the default) = every dynamics step, in the dynamics task; longer, they run in a task of their own and hold their values in between (decision TRATE-2). Written only when set (schema 24).",
   "fsw_task_rate_s": "[s] How often the attitude flight software runs: guidance, the attitude controller, the wheel and thruster commands, momentum management and the Sun estimator; a whole number of dynamics steps. Empty (the default) = every dynamics step; longer, its commands are held between its runs (decision TRATE-3). Written only when set.",
   "integrator": "see SUPPORTED_INTEGRATORS; \"dp87\" since schema 16",
   "record_interval_s": "[s] How often results are recorded; 0 = every dynamics step. Long runs need this: a 5-year run at a 30 s step is ~5 million samples per series. Controller burn flags record \"fired since the last sample\", so short burns still show; positions, angles and access flags are snapshots, so anything shorter than this (e.g. a ground-station pass) can fall between two samples.",
@@ -580,6 +746,16 @@
   "span_m": "[m] hinge to tip",
   "width_m": "[m] along the hinge"
  },
+ "SourceConfig": {
+  "c_standard": "one of C_STANDARDS",
+  "defines": "{NAME: value}; \"\" defines NAME alone",
+  "exclude": "glob patterns in the folder",
+  "extra_flags": "each checked by c_flags.refusal",
+  "folder": "Relative to the scenario file's folder, or absolute (design section 13.2): a relative path lets the scenario and its code move together.",
+  "include": "glob patterns in the folder",
+  "include_dirs": "relative to the folder",
+  "warnings": "one of WARNING_PROFILES"
+ },
  "SourcedValue": {
   "source": "where the number comes from (a data sheet, a rule); \"TBD\" marks a placeholder",
   "value": "the number, in the unit of the field that holds it; null for a placeholder"
@@ -587,9 +763,9 @@
  "SpaceWeatherConfig": {
   "atmosphere_model": "\"nrlmsise00\" | \"exponential\" | \"tabular\" | \"jacchia_roberts\" (schema 21) | \"constant\" (decision AT-2)",
   "atmosphere_table": "The profile \"tabular\" interpolates (ATMOSPHERE_TABLES); written only with \"tabular\": a scenario without it saves, and hashes, as before.",
-  "atmosphere_table_file": "Your own table of density against altitude for atmosphere_table \"user\": a CSV file of altitude [km], density [kg/m^3] and optionally temperature [K], absolute or relative to the scenario file. Written only with that table (schema 23, decision AT-1).",
+  "atmosphere_table_file": "Your own table of density against altitude for atmosphere_table \"user\": a CSV file of altitude [km], density [kg/m^3] and optionally temperature [K], absolute or relative to the scenario file. Written only with that table (schema 24, decision AT-1).",
   "cache_dir": "defaults to engine.spaceweather's own cache dir when None",
-  "constant_density_kg_m3": "[kg/m^3] The density everywhere for atmosphere_model \"constant\". Written only with that model (schema 23, decision AT-2).",
+  "constant_density_kg_m3": "[kg/m^3] The density everywhere for atmosphere_model \"constant\". Written only with that model (schema 24, decision AT-2).",
   "forecast_percentile": "[%] which of MSFC's predicted percentiles drives the days past the observations: 95 conservative (ESA AD10 Sec. 5.9, operations), 50 nominal (AD10, end of life), 5 low",
   "msfc_file_path": "your own MSFC prediction table; None = the one shipped with the app",
   "source": "\"bundled\" | \"local_file\""
@@ -627,6 +803,7 @@
   "joints": "list[ModelJointConfig]: hinges (slice S13); written only when set",
   "mass_properties": "for \"typed\" and \"imported\"",
   "mass_properties_source": "one of MASS_PROPERTIES_SOURCES",
+  "material_library": "the project library file (R10); written only when set",
   "materials": "list[MaterialConfig]: the model's own",
   "meshes": "list[ModelMeshConfig]",
   "parts": "list[ModelPartConfig]",
@@ -640,6 +817,15 @@
   "max_contact_s_per_day": "[s]",
   "min_soc": "[-] the battery's lowest planned state of charge",
   "star_tracker_exclusion": "keep one star tracker clear of the Sun, Earth and Moon"
+ },
+ "StarTrackerParameters": {
+  "max_age_s": "[s] the oldest frame the firmware may use",
+  "max_jump_deg": "[deg] the largest turn between two frames",
+  "mount_pitch_deg": "[deg]",
+  "mount_roll_deg": "[deg]",
+  "mount_yaw_deg": "[deg]",
+  "noise_scale": "[-]",
+  "norm_tolerance": "[-] the largest |norm - 1| of a frame's quaternion"
  },
  "StationKeepingConfig": {
   "deadband_km": "[km] how far below target_altitude_km before a reboost burn starts",
@@ -657,6 +843,9 @@
   "handover_s": "[s] between two contacts",
   "setup_s": "[s] before each contact",
   "unavailable_utc": "[[start, end], ...]"
+ },
+ "SunSensorParameters": {
+  "noise_scale": "[-]"
  },
  "TargetConfig": {
   "acquisitions": "how many acquisitions are wanted",
@@ -695,6 +884,7 @@
   "cases": "list[ThermalCaseConfig]",
   "conductors": "list[ThermalConductorConfig]",
   "dissipations": "list[ThermalDissipationConfig]",
+  "element_moves": "list[ThermalElementMoveConfig] (version 11, S5)",
   "faces": "list[ThermalFaceConfig]",
   "generation": "the Generate dialog's kept choices (version 6, MW-01)",
   "heat_pipes": "list[ThermalHeatPipeConfig]",
@@ -702,14 +892,23 @@
   "margins": "the worst case's uncertainty, acceptance and qualification margins",
   "monte_carlo": "Phase 2 (T-36)",
   "nodes": "list[ThermalNodeConfig]",
+  "parameters": "list[ThermalParameterConfig]: named values (version 9, R12)",
   "radiation": "opt-in ray-traced shading and face exchange (R8)",
-  "radiative_links": "list[ThermalRadiativeLinkConfig]"
+  "radiative_links": "list[ThermalRadiativeLinkConfig]",
+  "sensors": "list[ThermalSensorConfig]: thermal sensors on nodes (version 7, R14)"
  },
  "ThermalDispersionConfig": {},
  "ThermalDissipationConfig": {
-  "power_w": "[W]"
+  "power_w": "[W]",
+  "profile": "the power over time (version 8, R7); None: constant"
+ },
+ "ThermalElementMoveConfig": {
+  "cut": "thermal.mesh.fingerprint of from_node's elements as picked",
+  "elements": "[-] their numbers in from_node, from 1",
+  "node": "where the elements go"
  },
  "ThermalEnvironmentConfig": {
+  "age_years": "[year] the mission age the optics are taken at (version 10, R10): a material with end-of-life optics (model.materials, eol_years) moves from its beginning-of-life values toward them. None: beginning of life.",
   "albedo": "[-] a constant albedo coefficient (the map's otherwise)",
   "albedo_model": "\"map\" (Basilisk's CERES/TES data) or \"average\"",
   "planet_ir_w_m2": "[W/m^2] outgoing longwave radiation at the top of the atmosphere",
@@ -717,6 +916,7 @@
  },
  "ThermalFaceConfig": {
   "absorptance": "[-] solar",
+  "area_scale": "[-] the faces' radiating area times this (version 9, R12); None: 1",
   "coating": "a library or model material giving absorptance and emissivity",
   "emissivity": "[-] infrared, hemispherical",
   "mli_effective_emittance": "[-] e* of an MLI blanket on the face (T-09)",
@@ -745,9 +945,16 @@
   "operating_c": "[degC] [lowest, highest]"
  },
  "ThermalHeaterConfig": {
+  "control": "version 8 (R7); None: one thermostat on the node",
   "off_c": "[degC]",
   "on_c": "[degC]",
   "power_w": "[W]"
+ },
+ "ThermalHeaterControlConfig": {
+  "backup_c": "[degC] [on, off] of a thermostat in series",
+  "duty": "[-] (0, 1]; None: 1",
+  "mode_c": "{mode: [on degC, off degC]}",
+  "sensor_node": "\"\": the heater's own node"
  },
  "ThermalMarginsConfig": {
   "acceptance_k": "[K] operating range to acceptance range, each side",
@@ -757,7 +964,7 @@
  "ThermalMeshConfig": {
   "conductivity_w_m_k": "[W/(m*K)] of the shell; None: the material's, else Al 6061-T6",
   "element_size_m": "[m] about this along each edge of an element",
-  "element_type": "\"quad\" or \"triangle\" (version 6)",
+  "element_type": "\"quad\" or \"triangle\" (version 6), \"imported\" (version 11)",
   "face_sizes_m": "[m] \"part:face\" or \"part\" -> its element size (version 6)",
   "thickness_m": "[m] of the conducting shell; None: mass over density and area"
  },
@@ -777,12 +984,27 @@
   "specific_heat_table": "[[degC, J/(kg*K)], ...] temperature-dependent (Phase 2)",
   "survival_c": "[degC] [lowest, highest]"
  },
+ "ThermalParameterConfig": {
+  "targets": "paths in the thermal section",
+  "unit": "shown beside the value; the targets' fields keep their own units"
+ },
+ "ThermalProfileConfig": {
+  "factors": "{key: factor [-]} (PROFILE_KEYS)",
+  "repeat_s": "[s] the table's period; None: no repeat",
+  "table": "[[s, -], ...] for kind \"table\""
+ },
  "ThermalRadiationConfig": {
+  "arrays": "flexible arrays without a drive traced too (version 11)",
+  "inner_emissivity": "[-] of the holders' inner walls; None: no inner exchange (version 11)",
+  "planet_shading": "albedo and planetary infrared shaded too (version 11)",
   "shading_samples": "[-] rays per face toward the Sun",
   "view_factor_rays": "[-] rays per face for its view factors"
  },
  "ThermalRadiativeLinkConfig": {
   "effective_area_m2": "[m^2] emittance times area, view factor included"
+ },
+ "ThermalSensorConfig": {
+  "name": "the sensor's name"
  },
  "ThermalSolverConfig": {
   "initial_c": "[degC]",
@@ -794,6 +1016,14 @@
   "source": "what computed or suggested it",
   "time_utc": "ISO 8601 UTC",
   "value": "the value computed or suggested, in the field's own unit"
+ },
+ "ValveParameters": {
+  "close_delay_s": "[s] from the driver's close edge to the valve shut",
+  "min_on_time_s": "[s] the shortest on-time the valve's maker allows",
+  "off_ramp_s": "[s] the thrust's fall once shut (Basilisk's off ramp)",
+  "on_ramp_s": "[s] the thrust's rise once open (Basilisk's on ramp)",
+  "open_delay_s": "[s] from the driver's open edge to the valve open",
+  "tick_s": "[s]"
  },
  "VerificationConfig": {
   "memory_fraction": "[-] of the capacity",

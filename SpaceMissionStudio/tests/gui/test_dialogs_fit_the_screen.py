@@ -134,6 +134,12 @@ def _idm_import(tmp_path):
     return IdmImportDialog(write_idm(tmp_path / "demosat.idm"))
 
 
+def _firmware_wizard(tmp_path):
+    from spacemissionstudio.gui.firmware_wizard import FirmwareWizard
+
+    return FirmwareWizard(_template("07"), str(tmp_path / "scenario.json"))
+
+
 def _project_report(tmp_path):
     from spacemissionstudio.gui.project_file_dialogs import ProjectImportReport
     from spacemissionstudio.project_file import ImportReport
@@ -191,7 +197,9 @@ _FACTORIES = {
                                                                    "SpacecraftTemplateDialog"),
     "roe_formation_dialog.RoeFormationDialog": _formation("roe_formation_dialog", "RoeFormationDialog"),
     "template_wizard.TemplateCustomizeWizard": _wizard("33"),
+    "firmware_wizard.FirmwareWizard": _firmware_wizard,
     "thermal_generate_dialog.GenerateThermalDialog": _thermal_generate,
+    "material_library_dialog.MaterialLibraryDialog": _simple("material_library_dialog", "MaterialLibraryDialog"),
     "spacecraft_editor.SpacecraftEditorDialog": _spacecraft_editor,
     "ground_station_editor.GroundStationEditorDialog": lambda _p: importlib.import_module(
         "spacemissionstudio.gui.ground_station_editor").GroundStationEditorDialog(_template("19").ground_stations[0]),

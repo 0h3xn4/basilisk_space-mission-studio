@@ -112,6 +112,10 @@ class BuildSpec:
     options: FlagOptions = field(default_factory=FlagOptions)
     generated: tuple[str, ...] = ()
     interface: dict = field(default_factory=dict)
+    # Files the app writes into the snapshot next to the user's: ((relative path, text), ...) (slice FIL-12: the
+    # interface header, the glue, the host and the harness). Hashed and keyed like the user's files; a user file of
+    # the same path is refused.
+    extra_files: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass
@@ -136,7 +140,8 @@ class BuildResult:
 
 # ---- the snapshot -------------------------------------------------------------------------------------------
 
-def _left_out(relative: Path) -> bool:
+def left_out(relative: Path) -> bool:
+    """A hidden file or folder, or a file in a ``build*`` folder: not in a snapshot."""
     return any(part.startswith(".") for part in relative.parts) or \
         any(part.lower().startswith("build") for part in relative.parts[:-1])
 
@@ -151,7 +156,7 @@ def snapshot(source_folder: Path, destination: Path, cancelled: Callable[[], boo
     total = 0
     for path in sorted(root.rglob("*")):
         relative = path.relative_to(root)
-        if _left_out(relative):
+        if left_out(relative):
             continue
         if path.is_symlink():
             target = path.resolve()
@@ -178,6 +183,33 @@ def snapshot(source_folder: Path, destination: Path, cancelled: Callable[[], boo
     return hashes
 
 
+def _check_expected(hashes: dict[str, str], expected: dict[str, str]) -> None:
+    """:class:`BuildError` when the snapshot's files differ from ``expected``
+    (``--expect-sources``, design section 12.1), naming the files."""
+    if hashes == expected:
+        return
+    changed = sorted(p for p in hashes.keys() & expected.keys() if hashes[p] != expected[p])
+    parts = [f"{what}: {', '.join(names[:5])}{' ...' if len(names) > 5 else ''}" for what, names in (
+        ("changed", changed), ("new", sorted(hashes.keys() - expected.keys())),
+        ("missing", sorted(expected.keys() - hashes.keys()))) if names]
+    raise BuildError("the sources differ from the expected build record, so nothing is compiled (" + "; ".join(parts)
+                     + ")")
+
+
+def _add_files(destination: Path, files: Sequence[tuple[str, str]], hashes: dict[str, str]) -> None:
+    """Write the app's own ``files`` into the snapshot and hash them."""
+    for relative, text in files:
+        if relative in hashes:
+            raise BuildError(f"{relative} is in the source folder, but the app writes a file of that name: rename "
+                             "or remove yours")
+        target = destination / relative
+        if not target.resolve().is_relative_to(destination.resolve()):
+            raise BuildError(f"{relative} leaves the snapshot")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(text.encode("utf-8"))
+        hashes[relative] = file_sha256(target)
+
+
 # ---- the key ------------------------------------------------------------------------------------------------
 
 def compiler_identity(compiler: Compiler) -> dict:
@@ -193,7 +225,10 @@ def compiler_identity(compiler: Compiler) -> dict:
 
 
 def build_key(hashes: dict[str, str], spec: BuildSpec, compiler: Compiler) -> str:
-    data = {"sources": hashes, "targets": [asdict(t) for t in spec.targets], "options": asdict(spec.options),
+    options = asdict(spec.options)
+    if not options["word_bits"]:  # the computer's own word size: keys as before slice FIL-40
+        del options["word_bits"]
+    data = {"sources": hashes, "targets": [asdict(t) for t in spec.targets], "options": options,
             "interface": spec.interface, "compiler": compiler_identity(compiler), "format": RECORD_FORMAT}
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode("utf-8")).hexdigest()
 
@@ -232,7 +267,7 @@ def _timeout(compiler: Compiler, limit: float) -> float:
 def compile_command(compiler: Compiler, options: FlagOptions, source: str, obj: Path, include_roots: Sequence[Path],
                     defines: Sequence[str] = ()) -> list[str]:
     """One compile of ``source`` (relative to the snapshot) into ``obj``."""
-    target = _compilers.zig_target() if compiler.kind == "zig" else None
+    target = _compilers.zig_target(bits=options.word_bits) if compiler.kind == "zig" else None
     merged = FlagOptions(**{**asdict(options), "defines": tuple(options.defines) + tuple(defines)})
     flags = compile_flags(compiler.msvc_style, merged, include_roots, target)
     if compiler.msvc_style:
@@ -241,7 +276,7 @@ def compile_command(compiler: Compiler, options: FlagOptions, source: str, obj: 
 
 
 def link_command(compiler: Compiler, options: FlagOptions, objects: Sequence[Path], program: Path) -> list[str]:
-    target = _compilers.zig_target() if compiler.kind == "zig" else None
+    target = _compilers.zig_target(bits=options.word_bits) if compiler.kind == "zig" else None
     if compiler.msvc_style:
         return [*compiler.command, "/nologo", *[str(o) for o in objects], f"/Fe{program}",
                 *link_flags(True, options)]
@@ -269,6 +304,32 @@ def read_record(folder: Path) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
+def built_by_app(program: Path | str | None) -> bool:
+    """``program`` is a program of a successful build of the app's own, in
+    the app's data folder, with the SHA-256 its ``build.json`` records
+    (slice FIL-08: such a program needs no "I trust this program" tick;
+    decision FA8-5)."""
+    if program is None:
+        return False
+    try:
+        path = Path(program).resolve()
+        root = _compilers.data_dir().resolve()
+        if not path.is_file() or not path.is_relative_to(root):
+            return False
+        for folder in path.parents:
+            if folder == root or not folder.is_relative_to(root):
+                return False
+            data = read_record(folder)
+            if data is None:
+                continue
+            entries = data.get("programs", {}).values() if data.get("succeeded") else ()
+            return any(isinstance(e, dict) and (folder / str(e.get("path", ""))).resolve() == path
+                       and file_sha256(path) == e.get("sha256") for e in entries)
+    except OSError:
+        return False
+    return False
+
+
 def _reusable(folder: Path, key: str) -> dict | None:
     """The record of a successful build of ``key`` in ``folder`` whose
     programs still have the recorded SHA-256; else None."""
@@ -290,7 +351,7 @@ def _app_version() -> str:
 
 def build(spec: BuildSpec, compiler: Compiler, builds_root: Path, *,
           progress: Callable[[str, float], None] | None = None, cancelled: Callable[[], bool] | None = None,
-          keep: int = KEEP_BUILDS, reuse: bool = True) -> BuildResult:
+          keep: int = KEEP_BUILDS, reuse: bool = True, expected_sources: dict[str, str] | None = None) -> BuildResult:
     """Build ``spec`` with ``compiler`` into ``builds_root/<key>/`` (see the
     module docstring). :class:`BuildError` when it cannot start,
     :class:`.compilers.Cancelled` on cancel; a compile or link that fails
@@ -307,6 +368,8 @@ def build(spec: BuildSpec, compiler: Compiler, builds_root: Path, *,
     if not compiler.usable:
         raise BuildError(f"{compiler.name or compiler.path} did not pass the probe: choose another compiler in "
                          "Settings › Firmware")
+    if spec.options.word_bits == 32 and compiler.msvc_style:
+        raise BuildError(f"{compiler.name} builds no 32-bit program here: a 32-bit build needs zig, GCC or Clang")
     builds_root.mkdir(parents=True, exist_ok=True)
     if sys.platform != "win32":
         os.chmod(builds_root, stat.S_IRWXU)  # 0700 (design section 11.2)
@@ -314,6 +377,9 @@ def build(spec: BuildSpec, compiler: Compiler, builds_root: Path, *,
     try:
         say("Copying the sources into a snapshot", 0.0)
         hashes = snapshot(root, incoming / "src", cancelled)
+        if expected_sources is not None:
+            _check_expected(hashes, expected_sources)
+        _add_files(incoming / "src", spec.extra_files, hashes)
         for target in spec.targets:
             for source in target.sources:
                 if source not in hashes:

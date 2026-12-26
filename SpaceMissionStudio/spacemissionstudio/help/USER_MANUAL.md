@@ -3929,9 +3929,85 @@ Each edit cuts the model again after a moment.
   Use this to refine the mesh where the temperatures matter, for example
   on a radiator or at a mounting face.
 
+- **Imported** keeps an imported mesh's own triangles as the elements,
+  for example a finite element mesh from Nastran. Each quadrilateral of
+  the file is two triangles. Only an imported mesh can use it.
+
 The element type, the face sizes and the kept Generate choices make the
 file use thermal section version 6. SpaceMissionStudio 2.29 and earlier
 cannot open such a file. A model that uses none of them saves as before.
+
+Hover over an element in the 3D view to see its number, such as "bus
+#12". To give some elements a temperature of their own, split the node:
+
+1. Select the meshed node in the 3D view or the table.
+2. Under **Element moves**, click **Add element move**. A new node with
+   the same mesh, limits and material gets element #1.
+3. Type the numbers to move in **Elements**, such as `1-4, 9`. The view
+   shows them as "bus 2 (bus #3)".
+
+The moved elements keep their share of the heat capacity. A move
+remembers the cut it was picked on. If the node is cut otherwise later,
+Solve refuses the move, because the numbers now name other elements.
+Check the numbers in the view, then click **Take the current cut**. The
+element moves and the element type **Imported** make the file use
+thermal section version 11.
+
+The model can also use two small thermal models of the run:
+
+- A dissipation with the source `wheel:<name>` puts the heat of that
+  reaction wheel's motor into the node, as it changes during the run.
+  The wheel needs a motor-thermal model (the `motor_thermal_*` settings
+  of the wheel, as in template 20).
+- **Heat loads › Thermal sensors** ties a thermal sensor of the
+  spacecraft to a node. **Summary** then shows, for each case, the
+  node's temperature beside the sensor's own reading in the run, over
+  the last orbit, and the difference.
+
+These make the file use thermal section version 7. SpaceMissionStudio
+2.30 and earlier cannot open such a file.
+
+A dissipation's **Profile** changes its power over time. The power is
+multiplied by a factor:
+
+- **table**: factors by time from the run's start, such as
+  `0:1, 1800:0` with **Repeat [s]** for a cycle;
+- **eclipse**: `sunlight=1, eclipse=0` switches a unit off in eclipse;
+- **modes**: a factor per pointing mode of the flown plan, such as
+  `target=2, other=1`;
+- **contacts**: `contact=1, other=0` for a transmitter that works only
+  over a ground station.
+
+A heater's control columns change how it switches. **Thermostat node**
+puts the thermostat on another node. **Backup [°C]** adds a second
+thermostat in series that opens above its off value. **Failure** holds
+the main thermostat stuck closed or stuck open, for a failure case.
+**Duty [-]** gives the share of the power that a switched supply
+delivers. **By mode [°C]** sets other set points per pointing mode, such
+as `target=10/15`.
+
+Each case notes the heaters' orbit-average power beside the run's power
+budget. When they take more than its surplus, the case has a finding.
+A profile or a control makes the file use thermal section version 8.
+SpaceMissionStudio 2.30 and earlier cannot open such a file.
+
+On the **Cases** tab, **Parameters** names values that set several
+fields at once. A parameter `radiator_eps` with **Sets**
+`faces[radiator:+x].emissivity, faces[radiator:-x].emissivity` gives
+both faces one emissivity. A case, a sweep or a goal seek changes it as
+`parameters[radiator_eps].value`. On the **Faces** tab, **Area ×**
+scales a face's radiating area, for a radiator larger or smaller than
+the 3D model. Parameters and an area scale make the file use thermal
+section version 9.
+
+**Material library...** edits a file of the project's own materials,
+which several scenarios can share. A material can have end-of-life
+optics with the mission age at which they are reached. **Use in this
+spacecraft** copies the file's materials into the 3D model, and a run
+reads only these copies. **Mission age** on the **Solver** tab, or a
+case's override `environment.age_years`, moves each such material
+toward its end-of-life optics. A mission age makes the file use thermal
+section version 10.
 
 Each table has an Add button that names its row, for example
 **Add node** or **Add heat pipe**. A new row is valid at once. It has a
@@ -3952,8 +4028,15 @@ A new run does not discard a solve. The app keeps the solve of each run
 and spacecraft until you close it or open another scenario. **Kept
 solves** at the right of the strip lists them, for example "Run 3 ·
 microsat-1 · 4 cases · solved 18:40:12Z". Pick one to show it again
-with its run, without a new solve. The app does not save kept solves to
-a file: use **Save...** for that.
+with its run, without a new solve.
+
+A solve on a saved run is also stored in the run's folder. In a later
+session, **Kept solves** lists it as "Run 3, 12:19 · microsat-1 · stored
+with the run". Pick it to read it back and show it with its run, in
+seconds. The status line says when it was solved. It says "Out of date"
+when another version of the app solved it, or when it was solved on
+another scenario than the run's. Press **Solve** for current
+temperatures.
 
 It shows each of these on its own tab:
 
@@ -4006,12 +4089,29 @@ checks of each case in a table. A chip counts the findings, and **Show
 in Problems** opens the panel. Each result exports with its provenance,
 from the one **Save...** menu of the page.
 
+**Save... › Thermal network for other tools...** writes the network
+of the case shown for another thermal tool. You get CSV files for the
+nodes, the conductors and the loads, an ESATAN-style deck and a
+SINDA-style deck. The decks are a starting point: check them in that
+tool.
+
+In the editor, **Import nodes and couplings...** reads nodes and
+conductors back from CSV files in the same columns.
+
 On the same run, without a new Basilisk run, you can do these analyses:
 
 - a sweep of any parameter;
 - a ranking of the parameters by their effect (a one-at-a-time
   sensitivity);
-- a seeded thermal Monte Carlo, which opens in the **Monte Carlo** view.
+- a seeded thermal Monte Carlo, which opens in the **Monte Carlo** view;
+- a goal seek: **Goal** finds the value of the sweep's parameter at
+  which a node's highest, lowest or mean temperature reaches a target.
+  Give the two values to try; the target must lie between their
+  temperatures.
+- a correlation with measured temperatures: **Measured temperatures...**
+  reads a CSV file from a test or from flight. **Compare** gives each
+  column's difference from the case, and **Fit** proposes the value of
+  the parameter chosen above that brings the case closest.
 
 In the **Monte Carlo** view, the **Node limits** tab gives this for
 each node with an operating or survival range:
@@ -4362,11 +4462,12 @@ radiation-belts` does the same. The method is in
 ### Exporting the flight software
 
 The **Software** area on the navigation rail (`Ctrl+9`) holds the
-flight software. Its list at the left has two pages:
+flight software. Its list at the left has three pages:
 
 | Page | What it holds |
 |---|---|
 | **Projects** | A card for each spacecraft: the export of its flight software and its state |
+| **Firmware** | The scenario's firmware projects: their files, builds, test cases and reports |
 | **SIL runs** | The SIL runs of this session, newest first, and the comparison of the run that you pick |
 
 The **Projects** page writes
@@ -4549,6 +4650,104 @@ when the program never wrote a command. Use it as a check in CI. When
 the program wrote no command at all, the summary says "no output written
 by the flight software", not a residual of 0.
 
+**Judge the run against your requirements.** A scenario can hold
+requirement criteria for a spacecraft's SIL runs, in the `sil` list of
+its `firmware` section. Each criterion is a metric of a signal, a
+comparison and a limit. An example: "after 300 s, the pointing error
+stays at most 0.5 deg":
+
+```json
+"firmware": {"version": 1, "sil": [{"spacecraft": "sat-1", "requirement": "ATT-REQ-3",
+  "criteria": [{"metric": "max", "signal": "pointing_error_deg", "comparator": "<=",
+                "limit": 0.5, "unit": "deg", "window": [300, 3600]}]}]}
+```
+
+| Signal | What it is |
+|---|---|
+| `pointing_error_deg` | The attitude error angle, from the guidance message of the run flown |
+| `rate_error_deg_s` | The size of the body rate error |
+| `wheel_speed_rad_s` | The largest wheel speed |
+| `wheel_speed_fraction` | The largest wheel speed as a fraction of that wheel's limit: 1 is saturated |
+| `wheel_momentum_Nms` | The size of the wheels' total angular momentum |
+| `control_torque_Nm` | The size of the commanded torque |
+
+The metrics are those of the firmware test cases that need no command:
+`rise_time`, `overshoot`, `settling_time`, `max_abs`, `min`, `max`,
+`mean`, `change`, `longest_near_zero` and `sign_changes_rate`. The
+window is in seconds from the scenario's start. A verdict table then
+stands above the residuals on the comparison page. The `sil` summary
+lists the same verdicts, and the report keeps them under `criteria`.
+When a criterion fails or has no value, `sil` exits with status 5.
+
+**Test the program against faults.** The same entry can hold `faults`:
+faults at the boundary between the simulation and the program, each on
+a schedule. No plant model is needed.
+
+```json
+"faults": [{"kind": "bias", "signal": "simpleNav_attOutMsg.omega_BN_B[0]", "value": 0.001,
+            "start_s": 30},
+           {"kind": "dropped_step", "start_s": 100, "end_s": 110}]
+```
+
+| Kind | What the program gets |
+|---|---|
+| `frozen` | The input keeps its value at the fault's start |
+| `dropped` | The input port arrives as not written |
+| `bias` | `value` added to the field |
+| `noise` | Gaussian noise with a 1-sigma of `value`; `seed` makes it repeat |
+| `delay` | The input as it was `steps` program steps before |
+| `dropped_step` | No step at all: the plant keeps the last commands |
+| `stuck_command` | The program answers, but the plant gets the command it had at the fault's start |
+
+`signal` names a port, a field (`port.field`) or one element
+(`port.field[0]`); a stuck command names an output port. The fault acts
+from `start_s` to `end_s` (to the end without one). The built-in modules
+still get the true inputs, so the residuals show what each fault
+changed. A run with faults says so in its warnings. The report lists
+each fault with the steps it acted under `faults`.
+
+**Write your own checks in Python.** A test file holds functions named
+`test_<name>(sil)`. `sil --tests FILE` runs the scenario once and calls
+each function with the run. The run's checks read its signals by name:
+the criteria signals above, each result column as
+`result:<series>.<column>` and each residual as `residual:<signal>`.
+
+```python
+def test_the_error_settles(sil):
+    t = sil.await_signal("pointing_error_deg", "<=", 0.5, within_s=600)
+    sil.assert_signal("pointing_error_deg", "<=", 0.5, after_s=t)
+
+def test_the_wheels_stay_below_their_limit(sil):
+    sil.assert_signal("wheel_speed_fraction", "<", 0.9)
+```
+
+`assert_signal` checks every sample of a window (`mode="always"`), one
+sample (`"eventually"`) or the last (`"final"`). `await_signal` gives
+the first time a condition holds. A failed check names the time and the
+value. Running a test file runs its code, so run only files you trust.
+
+In the app, choose the file under Checks on the SIL form, then tick
+that you trust it. After the run, the comparison lists each check's
+verdict under the criteria. The form remembers the file but not the
+tick.
+
+`--junit PATH` writes the criteria, `--max-error` and each test as
+JUnit XML, which CI systems show as test results. `--summary-md PATH`
+writes the same as a Markdown table. `fil test` takes both options too.
+With pytest, add `pytest_plugins = ["spacemissionstudio.sil.pytest_plugin"]`
+to a `conftest.py`. The fixture `sil_run(scenario, spacecraft, binary,
+until_s)` then gives the same run object.
+
+**Watch your own values.** Call `fsw_debug("name", value)` in the
+flight software to watch a value of your own, such as a filter state.
+The harness prints it with the step's time. The comparison's Residuals
+tab then plots each name as `Debug value <name>`.
+
+The summary
+lists the names, and the `--report` JSON keeps the values under
+`debug`. The answers and residuals do not change. Names keep letters,
+digits, `_` and `.`, and other characters become `_`.
+
 When a run fails, `sil` still writes the `--report` and
 `--residuals-csv` files, for the steps run before the failure. The
 report then has `"completed": false`, and its first warning gives the
@@ -4557,6 +4756,13 @@ reason. The error names a crash by its signal or exception, such as
 (0xC0000005)". It gives the time and the step ("at t = 30 s, step 31").
 It lists the inputs of that step and the file with the program's whole
 output.
+
+**Pace the run.** A SIL run goes as fast as the program answers. With
+`--pace 1` (Pace on the form), each step waits for its time on this
+computer's clock, so the run takes as long as the flight. `--pace 2`
+runs twice as fast. A program that cannot keep up falls behind but
+skips no step. The summary and the report (`pacing`) say how many steps
+were late and by how much.
 
 **Debug the program.** `--debug` removes the handshake and step time
 limits and the deadline, so the program can stop at a breakpoint for as
@@ -4695,6 +4901,54 @@ momentum give the wheel momentum that you need, with the margin that
 you set. They also give the time between dumps and the dipole that the
 torque rods need
 ([Analyses built on the 3D model](docs/models/model-analyses.md#actuator-sizing)).
+
+### Testing your own firmware
+
+**Software › Firmware** tests the C code of a device against a model of
+that device (firmware in the loop). The first device is the reaction
+wheel. Your code reads the wheel's command and sensors each step and
+sets its motor drive. The app runs it in its own process, next to the
+simulation, and judges it with test cases.
+
+1. Open **Software › Firmware** (`Ctrl+9`, then **Firmware**).
+2. Click **New Firmware Test...**.
+3. Choose what to test: one wheel, all wheels, or the attitude flight
+   software.
+4. Choose your folder, or click **Create Starter Files**.
+   The starter files build as they are. A file that is there is kept.
+5. Name your entry functions, then click **Next**.
+6. Read the review and the trust text, then click **Create**.
+   The project shows in the list, and the scenario is unsaved.
+7. Click **Build Firmware** (`Ctrl+B`).
+   The **Build** tab shows the compiler, the flags and each warning.
+8. Click **Run Firmware Tests** (`Ctrl+Shift+B`).
+   The **Tests** tab fills as each case ends.
+9. Read the **Report** tab, then click **Export Evidence...**.
+   The first build with zig takes about 40 s, as zig builds its C
+   library once. Later builds and the 15 standard cases take seconds.
+
+A project without cases runs the standard bench cases RW-01 to RW-11
+and the fault cases RW-13 to RW-16.
+They put one wheel on a hub that cannot turn, and send commands from a
+profile. Case RW-12 instead flies the scenario with your firmware on the
+wheels. It passes when the pointing error at the end is at most 1.1
+times that of the scenario's own run. The firmware needs a command
+timeout longer than the scenario's step, or it stops the wheel between
+commands.
+
+A case with spread plant values runs many times. Each criterion then
+shows its pass rate, its worst run and percentiles. The app also checks
+that your code repeats bit for bit and keeps no state across a reset.
+
+Your code runs on your computer with your rights. The app limits its
+memory and processor time and gives it a clean environment. It does not
+stop the code from reading or writing your files: build only code that
+you trust. In a terminal, `spacemissionstudio fil build`, `fil test` and
+`fil report` do the same. `sil --wheel-firmware PROJECT` flies your own
+attitude flight software together with your wheel firmware.
+
+The steps, the interface and the cases are in [Test your own
+firmware](docs/user-manual/firmware-in-the-loop.md).
 
 ## 17. A short glossary
 

@@ -192,6 +192,29 @@ def test_every_module_of_a_template_has_an_owner_or_is_shared(prefix):
 
 
 @pytest.mark.requires_basilisk
+def test_the_snapshot_keeps_every_connection_when_freed_objects_share_an_id(monkeypatch):
+    """Basilisk's message walk marks the objects it has seen by ``id()``.
+    A freed SWIG proxy can share its id with the next one, which then
+    counts as seen: here every id is the same. The snapshot keeps each
+    object alive while the graph is made, so template 01 still has both
+    connections and only the epoch input is unresolved (decision PG-1;
+    CI once lost the SPICE output vector this way)."""
+    from Basilisk.utilities import SimulationBaseClass
+
+    from spacemissionstudio.engine.service import SimulationService
+
+    service = SimulationService(load_scenario(next(p for p in _TEMPLATES if p.name.startswith("01_"))))
+    service.build()
+    monkeypatch.setattr(SimulationBaseClass, "id", lambda obj: 0, raising=False)
+    found = pipeline.snapshot(service.scSim)
+    assert [(c["source"], c["target"]) for c in found["connections"]] == [
+        (["SpiceInterfaceData", "planetStateOutMsgs[0]"], ["midStepOrientation_earth", "planetInMsg"]),
+        (["midStepOrientation_earth", "planetOutMsg"], ["sat-1", "gravField.gravBodies[0].planetBodyInMsg"])]
+    assert found["unresolved"] == [["SpiceInterfaceData", "epochInMsg"]]
+    assert SimulationBaseClass.id(object()) == 0  # the module's own id is back after the snapshot
+
+
+@pytest.mark.requires_basilisk
 def test_template_01_modules_in_execution_order():
     """Template 01 builds three modules in one task, in execution order:
     the SPICE interface, the Earth's mid-step orientation and the

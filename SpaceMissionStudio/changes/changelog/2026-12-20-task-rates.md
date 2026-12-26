@@ -1,7 +1,7 @@
 ### Added
 
 - **The environment and the attitude flight software can run at rates of
-  their own** (scenario schema 23). Scenario › Environment has
+  their own** (scenario schema 24). Scenario › Environment has
   **Environment every** and **Flight software every**, both "Every step"
   by default. A longer rate, a whole number of dynamics steps, puts the
   eclipse, the atmosphere, the space weather, the wind, the magnetic
