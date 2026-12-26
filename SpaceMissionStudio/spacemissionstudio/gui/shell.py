@@ -525,6 +525,14 @@ class NavRail(QFrame):
         self.squeezed = short
         for area_id in self.buttons:
             self._show_label(area_id)
+        # Laid out at once, the rail and the area beside it: left to the event loop, the window first
+        # showed the rail with its names, 29 px wider and with a scroll bar, and the area jumped back
+        # by 39 px a moment later (a 1440 x 900 window, 15 areas; PR #572).
+        widget = self
+        while widget is not None:
+            if widget.layout() is not None:
+                widget.layout().activate()
+            widget = widget.parentWidget()
 
     def _room(self) -> int:
         """[px] the height the rail has: its scroll area's (:class:`RailScroll`),
@@ -570,8 +578,11 @@ class RailScroll(QScrollArea):
         self.verticalScrollBar().rangeChanged.connect(lambda *_: self.updateGeometry())
 
     def _bar(self) -> int:
+        """[px] the scroll bar's width while the rail is taller than its room: from the rail's own
+        least height, which is current at once, not the bar's range, which follows a moment later."""
         bar = self.verticalScrollBar()
-        return bar.sizeHint().width() if bar.maximum() > 0 else 0
+        tall = self.widget().minimumSizeHint().height() > self.viewport().height()
+        return bar.sizeHint().width() if tall else 0
 
     def sizeHint(self) -> QSize:  # noqa: N802 -- Qt API name
         hint = self.widget().sizeHint()

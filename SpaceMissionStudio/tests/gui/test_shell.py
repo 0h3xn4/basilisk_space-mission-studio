@@ -214,6 +214,24 @@ def test_the_rail_collapses_to_icons_and_back(window):
     assert rail.buttons["home"].toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonTextUnderIcon
 
 
+def test_the_rail_has_its_width_from_the_first_frame(app_look, unopened_window, qtbot):
+    """A window too short for the rail's names shows icons only from the
+    start. Before, the rail first showed its names, 29 px wider and with a
+    scroll bar, and squeezed to icons a moment later: the whole area
+    jumped 39 px to the left (1440 x 900, 85 px then 46 px; PR #572)."""
+    from PySide6.QtWidgets import QApplication
+
+    window = unopened_window
+    window.resize(1440, 900)  # [px] too short for the names of the 15 areas
+    window.show()
+    first = window.shell.rail_scroll.width()  # before the event loop runs
+    qtbot.waitExposed(window)
+    for _ in range(3):
+        QApplication.processEvents()
+    assert window.shell.rail.squeezed
+    assert first == window.shell.rail_scroll.width()
+
+
 def test_a_new_window_opens_on_home_and_a_template_opens_the_scenario(unopened_window):
     """A new user's first move is picking a template or a file: the window
     opens on Home; opening a template goes to the Scenario area."""
