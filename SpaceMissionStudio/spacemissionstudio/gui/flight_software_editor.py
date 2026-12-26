@@ -68,6 +68,7 @@ class FlightSoftwareEditor(QWidget):
         self._shown = ""
         body = QWidget()
         column = QVBoxLayout(body)
+        column.setContentsMargins(0, 0, 0, 0)  # the Software area gives its pages theme.PAGE_INSET
         column.setSpacing(SPACE["md"])
         column.addWidget(_note("Modules of Basilisk's flight software in the attitude chain, and further pointing "
                                "modes. Without any, the run flies the app's own chain."))
@@ -101,6 +102,7 @@ class FlightSoftwareEditor(QWidget):
         finish_form(body)
         self._tables = (self.modules.table, self.modes.table, self.transitions.table)
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(_scrolled(body), 1)
         self.bar = _ApplyBar("Check the values and put them into the scenario (Undo takes them back).")
         self.bar.apply_button.clicked.connect(self.apply)

@@ -1,7 +1,7 @@
 {
  "date": "2026-12-26",
  "size": {
-  "sloc_total": 205003,
+  "sloc_total": 205005,
   "sloc_by_package": {
    "(top level)": 7764,
    "analyses": 5094,
@@ -10,7 +10,7 @@
    "engine": 50130,
    "fil": 10243,
    "fsw_export": 2953,
-   "gui": 89993,
+   "gui": 89995,
    "idm": 1477,
    "model3d": 4520,
    "operations": 3732,
@@ -227,7 +227,7 @@
   "requirement_tagged_tests": 140
  },
  "fault_density": {
-  "corrective_commits": 79,
+  "corrective_commits": 80,
   "per_ksloc": 0.39,
   "note": "proxy: commit subjects starting with 'Fix' (no problem-report system yet, H05)"
  }
