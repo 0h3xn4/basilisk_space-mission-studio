@@ -360,6 +360,26 @@ the trapped radiation maps (AP8 in the package, AE8 on request): status, --fetch
 | `--import` | install ae8min.asc and ae8max.asc from disk |
 | `--accept-licence` | with --fetch: accept the licence of the electron maps (NOSA-1.3) without being asked |
 
+## `export-script`
+
+write a scenario as a Python script; its values are in a marked block that import-script reads back
+
+| Argument | Help |
+|---|---|
+| `scenario` |  |
+| `--out` | the script file to write (.py) |
+
+## `import-script`
+
+bring the values of an exported script back into a scenario file (the script is read, never run)
+
+| Argument | Help |
+|---|---|
+| `script` | a script written by export-script |
+| `scenario` | the scenario file that the values go into |
+| `--out` | write the updated scenario here (default: overwrite) |
+| `--dry-run` | print the differences, write nothing |
+
 ## `ccsds-validate`
 
 check CCSDS OPM/OMM/OEM (KVN) files (no Basilisk needed)
@@ -553,3 +573,16 @@ launch the PySide6 GUI shell
 | Argument | Help |
 |---|---|
 | `scenario` | a scenario file to open (what a file manager's Open with passes) |
+
+## `snapshot`
+
+run a scenario and write its 3D view at given times as PNG files, for reports (needs the GUI installed)
+
+| Argument | Help |
+|---|---|
+| `scenario` | the scenario file to run |
+| `--at` | the times of the stills, in seconds from the run's start |
+| `--out-dir` | the folder the PNG files go to |
+| `--camera` | a camera of the 3D view as its list names it, e.g. "Follow ..." (default: Whole orbit) |
+| `--size` | the picture's size in pixels (default 1280x720) |
+| `--allow-scripts` | run the scenario's script_block commands (only for files you trust) |

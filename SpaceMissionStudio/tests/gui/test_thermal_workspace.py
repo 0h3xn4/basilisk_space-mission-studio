@@ -52,8 +52,9 @@ class _Worker(QThread):
 
 @pytest.fixture
 def window(qtbot, monkeypatch, tmp_path):
-    """A main window with template 33 open, its Run only counted and its
-    thermal worker replaced."""
+    """A main window with template 33 open, its thermal worker replaced and
+    its runs counted; a run gets a worker whose thread never starts
+    (``run_driver.unstarted_runs``), so no test here runs Basilisk."""
     from PySide6.QtWidgets import QMessageBox
 
     from spacemissionstudio.gui import autosave, thermal_widget
@@ -64,13 +65,22 @@ def window(qtbot, monkeypatch, tmp_path):
     monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.StandardButton.Discard))
     monkeypatch.setattr(thermal_widget, "_ThermalWorker", _Worker)
     _Worker.analysis, _Worker.started_with = None, []
+    from run_driver import unstarted_runs
+
     runs = []
-    monkeypatch.setattr(MainWindow, "on_run", lambda self, *a: runs.append(True))
+    on_run = MainWindow.on_run
+
+    def counted(self, *args):
+        runs.append(True)
+        return on_run(self, *args)
+
+    monkeypatch.setattr(MainWindow, "on_run", counted)
     w = MainWindow(prompt_startup_fetch=False, check_autosave_recovery=False)
     qtbot.addWidget(w)
     assert w.open_path(_TEMPLATE)
     w.runs = runs
-    return w
+    with unstarted_runs() as w.workers:
+        yield w
 
 
 def _settle(qtbot, ms: int = 50) -> None:
@@ -256,15 +266,16 @@ def test_the_strip_leads_to_the_model_first():
 def test_run_and_solve_runs_then_solves_on_that_run(window, qtbot):
     """Before a run, the strip's next step is Run and solve: it runs, and
     once Run 1 is on the thermal page it solves there, in Thermal › Solve."""
-    from test_run_state import _finish_a_run  # what a finished run leaves behind, without Basilisk
+    from test_run_state import _finish_a_run, _result  # what a finished run leaves behind, without Basilisk
 
     window.show()
     strip = window.thermal_workspace.strip
     _settle(qtbot)
     assert strip.next_button.text() == "Run and solve" and strip.next_button.isEnabled()
     strip.next_button.click()
-    assert window.runs == [True]
-    _finish_a_run(window)
+    assert window.runs == [True] and len(window.workers) == 1
+    window.workers[0].finished_ok.emit(_result(window._last_run_scenario.name, (), 3), None)
+    window.finish_run_end()
     qtbot.waitUntil(lambda: len(_Worker.started_with) == 1, timeout=5000)
     assert window.shell.current_area() == "thermal"
     assert window.thermal_workspace.tree.currentItem() is window.thermal_workspace.solve_item

@@ -31,34 +31,16 @@ PACKAGE = Path(__file__).resolve().parents[1] / "spacemissionstudio"
 NAME = "spacemissionstudio"
 
 #: The import cycles left, each as its set of modules (without the package
-#: name), and why it is there.
-KNOWN_CYCLES = {
-    # schema.operations checks that an activity's equipment is mounted with a
-    # boresight, which only model3d.equipment can place (it needs the model's
-    # geometry); model3d reads the schema's records.
-    frozenset({"model3d.equipment", "model3d.model", "model3d.shapes", "model3d.surfaces", "schema.operations",
-               "schema.references", "schema.scenario"}),
-    # The registry declares the plugins' parameters on first use; a plugin's record reads the registry.
-    frozenset({"config.models", "config.parameters", "config.registry", "plugins"}),
-    # The settings page restarts the app; the app opens the main window, which opens the page.
-    frozenset({"gui.app", "gui.main_window", "gui.settings_page"}),
-    # A long run is a chain of service runs, and the service hands a long run to it.
-    frozenset({"engine.long_run", "engine.service"}),
-    # An IDM-CIC import detects the devices; the detection uses the import's mounting helpers.
-    frozenset({"idm_devices", "idm_import"}),
-    frozenset({"engine.monte_carlo_results", "engine.monte_carlo_statistics"}),
-    frozenset({"operations.analysis", "operations.robustness"}),
-    frozenset({"gui.template_wizard", "gui.wizard_settings"}),
-    frozenset({"gui.live_scene", "gui.mission_view_widget"}),
-}
+#: name), and why it is there. None is left (audit CQ-04, 2026-12-20): a new
+#: cycle moves what both modules need to a lower module, or hands it in.
+KNOWN_CYCLES: set[frozenset] = set()
 
 #: The bottom layer and the package's own leaf modules it may use.
 BOTTOM = ("schema", "config", "hashing")
 
 #: Imports from the bottom layer into a layer above it: (module, imported module).
 KNOWN_UPWARD = {
-    ("schema.operations", "model3d.equipment"),  # see KNOWN_CYCLES
-    ("config.registry", "plugins"),  # the plugins' parameters
+    ("config", "plugins"),  # the package's __init__ declares the installed plugins' parameters on first use
 }
 
 
@@ -177,10 +159,15 @@ def test_the_bottom_layer_imports_no_layer_above_it():
     assert not KNOWN_UPWARD - upward, f"gone: remove them from KNOWN_UPWARD: {sorted(KNOWN_UPWARD - upward)}"
 
 
-def test_the_cycle_check_finds_a_cycle_through_a_local_import():
-    """The graph counts an import inside a function, and a cycle of three."""
+def test_the_cycle_check_finds_a_cycle_through_a_local_import(tmp_path):
+    """The graph counts an import inside a function, and a cycle of three;
+    an import under ``TYPE_CHECKING`` does not count."""
     graph = {"a": {"b": [1]}, "b": {"c": [2]}, "c": {"a": [3]}, "d": {"a": [4]}}
     assert _cycles(graph) == [frozenset({"a", "b", "c"})]
-    tree_module = {"x": PACKAGE / "schema" / "operations.py"}
-    imports = _imports("schema.operations", tree_module["x"], _modules())
-    assert "model3d.equipment" in imports  # imported inside a method
+    module = tmp_path / "operations.py"  # schema/operations.py's import of model3d.equipment, as it was before CQ-04
+    module.write_text("from typing import TYPE_CHECKING\n"
+                      "if TYPE_CHECKING:\n    from ..engine import service\n"
+                      "class OperationsConfig:\n    @staticmethod\n    def _check_devices():\n"
+                      "        from ..model3d.equipment import mounted_items\n", encoding="utf-8")
+    imports = _imports("schema.operations", module, _modules())
+    assert imports == {"model3d.equipment": [7]}  # imported inside a method; the TYPE_CHECKING import left out

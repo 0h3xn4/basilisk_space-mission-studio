@@ -40,7 +40,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import export_log, trace_affordance
+from . import copy_as_script, export_log, trace_affordance
 from .analysis_staleness import NOT_CURRENT, StaleAnalysisBanner, scenario_key
 from .background_threads import start_detached
 from .badges import MUTED, SUCCESS, WARNING, set_badge
@@ -308,7 +308,8 @@ class LifetimeWidget(QWidget):
         self.export_button.setEnabled(False)
         self.export_button.clicked.connect(self._on_export)
         button_row.addWidget(self.export_button)
-        layout.addLayout(button_row)
+        self.copy_script_button = copy_as_script.button(self, self.script_text)
+        layout.addLayout(copy_as_script.row(button_row, self.copy_script_button))
         # Computed for an earlier version of the scenario (audit 2026-12, HF-02): said above the result.
         self.stale_banner = StaleAnalysisBanner("Estimate lifetime")
         self.stale_banner.rerun_requested.connect(self.compute)
@@ -503,6 +504,28 @@ class LifetimeWidget(QWidget):
                                                   options.get("propellant_kg"))
         return analysis_records.write(Path(path), record)
 
+    def script_text(self) -> str | None:
+        """The estimate shown as a Python program (Copy as script): the
+        scenario's values, its run when the estimate starts from the end
+        of the last run, and ``api.lifetime`` with the estimate's options."""
+        from ..engine.analysis_script import Figure, analysis_script, value
+
+        end = self._end_of_life
+        scenario = getattr(self, "_computed_for", None) or self._scenario
+        if end is None or scenario is None:
+            return None
+        arguments = {"spacecraft": value(self._computed_name)}
+        if end.from_end_of_run:
+            arguments["result"] = "result"
+        arguments.update({key: value(item) for key, item in end.options.items()})
+        figures = [Figure("Lifetime [year]", "found.lifetime.lifetime_years"),
+                   Figure("Re-entry (UTC)", "found.lifetime.reentry_utc"),
+                   Figure("Re-entered within the look-ahead", "found.lifetime.reentered")]
+        if end.deorbit is not None:
+            figures.append(Figure("Deorbit burn delta-V [m/s]", "found.deorbit.delta_v_m_s"))
+        return analysis_script("the lifetime estimate", scenario, getattr(scenario, "_base_dir", None),
+                               "api.lifetime", arguments, figures, run=scenario if end.from_end_of_run else None)
+
     def _on_export(self) -> None:
         if self._end_of_life is None:
             return
@@ -584,6 +607,7 @@ class LifetimeWidget(QWidget):
         self.stale_banner.hide()
         self.calculation_button.setEnabled(False)
         set_off_reason(self.export_button, False, _NO_ESTIMATE)
+        set_off_reason(self.copy_script_button, False, _NO_ESTIMATE)
         _clear_layout(self.tiles_row)
         _clear_layout(self.badges_row)
         self.notes_label.set_notes([])
@@ -601,6 +625,7 @@ class LifetimeWidget(QWidget):
         self.results.setVisible(True)
         self.calculation_button.setEnabled(bool(end_of_life.traces))
         self.export_button.setEnabled(True)
+        set_off_reason(self.copy_script_button, True, _NO_ESTIMATE)
         result = end_of_life.lifetime
         self.status_label.setText("From the end of the last run" if end_of_life.from_end_of_run
                                   else "From the start of the scenario")

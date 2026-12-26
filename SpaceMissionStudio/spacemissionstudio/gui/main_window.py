@@ -118,6 +118,7 @@ from .workspace_area import Workspace
 from .workspace_panels import InspectorWidget, LogViewWidget, ProblemsWidget, install_log_view
 from .main_window_layout import LayoutMixin
 from .main_window_exports import ExportsMixin
+from .script_export_dialog import EXPORT_TIP as _SCRIPT_EXPORT_TIP, IMPORT_TIP as _SCRIPT_IMPORT_TIP, ScriptExportMixin
 from .main_window_document import DocumentMixin
 from .main_window_run_views import RunViewsMixin
 from .main_window_run import RunMixin
@@ -135,7 +136,7 @@ from .main_window_support import (  # noqa: E402, F401
     _INSPECTOR_MIN_SCREEN_PX, _retire_worker, events_summary, get_log_file_path)
 
 
-class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMixin, ThermalMixin, QMainWindow):
+class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, RunViewsMixin, RunMixin, ThermalMixin, QMainWindow):
     def __init__(self, prompt_startup_fetch: bool = True, check_autosave_recovery: bool = True, *,
                  defer_areas: bool = False):
         """``defer_areas``: show Home first and build the other areas once
@@ -211,6 +212,7 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
         # Undo and redo (gui.undo_history): one snapshot per settled edit; the first once the editor is built.
         self._history = ScenarioHistory()
         self._restoring_history = False
+        self._pending_save_reasons: list[str] = []  # why the next save changes the file (an imported script)
         self.load_scenario_widget = LoadScenarioWidget()
         self.load_scenario_widget.path_chosen.connect(self._on_load_scenario_path_chosen)
         self.load_scenario_widget.scenario_customized.connect(self._on_load_scenario_customized)
@@ -891,6 +893,13 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             tip="Every change the saves of this scenario recorded, newest first, with the time, the author and the "
                 "reason; filter by spacecraft or field. Read from the history file beside the scenario.",
             keywords=("history", "audit trail", "changes"))
+        # The command line's export-script and import-script (TR-R3-05, decisions TR-112 to TR-114).
+        add("file.export_script", "Export &script...", self.on_export_script, category="File", area="scenario",
+            keywords=("export-script", "python", "script export", "basilisk script", "values block"),
+            tip=_SCRIPT_EXPORT_TIP)
+        add("file.import_script", "Import script &values...", self.on_import_script, category="File",
+            area="scenario", keywords=("import-script", "python", "script values", "values block"),
+            tip=_SCRIPT_IMPORT_TIP)
         # The project file (.smsproj) of the command line's project export and import (PROJ-04).
         add("file.export_project", "Export &project...", self.on_export_project, category="File", area="home",
             keywords=("project export", "smsproj", "share", "archive", "send the scenarios"),
@@ -900,6 +909,10 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
             keywords=("project import", "smsproj", "unpack", "receive"),
             tip="Reads a .smsproj file into a folder you choose, after it checks every file in it; then it shows "
                 "what needs a look. It runs nothing.")
+        add("file.open_ephemeris", "Open &ephemeris as run...", self.on_open_ephemeris_as_run, category="File",
+            area="home", keywords=("oem", "aem", "ccsds", "telemetry", "external trajectory", "compare with real data"),
+            tip="Shows a CCSDS OEM, and an AEM for its attitude, as a run: Results, the 3D view, the map and the "
+                "Timeline, without simulating. Its scenario opens unsaved.")
         add("file.quit", "&Quit", self.close, category="File", area="global",
             shortcut=QKeySequence.StandardKey.Quit,
             tip="Closes SpaceMissionStudio, asking to save first if the scenario has unsaved changes.")
@@ -1445,8 +1458,10 @@ class MainWindow(LayoutMixin, ExportsMixin, DocumentMixin, RunViewsMixin, RunMix
     _SCENARIO_AREAS = ("scenario", "run", "results", "timeline", "reports", "thermal", "software")
     # The commands that need an open scenario: disabled while none is (Settings, Help, New and Open stay).
     # Run and Clear time cursor have their own rules too (_refresh_run_command, _refresh_clear_cursor).
-    _SCENARIO_COMMANDS = ("file.save", "file.save_as", "file.change_history", "run.run", "run.mode.single",
-                          "run.mode.monte_carlo", "run.mode.sil", "run.mode.debug", "run.live_plot", "run.open_monte_carlo",
+    _SCENARIO_COMMANDS = ("file.save", "file.save_as", "file.change_history", "file.export_script",
+                          "file.import_script", "run.run", "run.mode.single",
+                          "run.mode.monte_carlo", "run.mode.sil", "run.mode.debug", "run.live_plot",
+                          "run.open_monte_carlo",
                           "tools.model_3d", "tools.ccsds_export",
                           "analyses.end_of_life", "analyses.budget", "analyses.design_checks",
                           "tools.flight_software", "view.explain", "budgets.add_item", "budgets.remove_item",

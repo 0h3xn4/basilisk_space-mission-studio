@@ -208,7 +208,8 @@ def test_an_edited_radiator_changes_the_solved_temperatures(qtbot):
 
 @pytest.fixture
 def window(qtbot, monkeypatch, tmp_path):
-    """A main window with template 33 open, its Run only counted."""
+    """A main window with template 33 open and its runs counted; a run gets
+    a worker whose thread never starts (``run_driver.unstarted_runs``)."""
     from PySide6.QtWidgets import QMessageBox
 
     from spacemissionstudio.gui import autosave
@@ -217,13 +218,22 @@ def window(qtbot, monkeypatch, tmp_path):
     monkeypatch.setattr(autosave, "_AUTOSAVE_DIR", tmp_path / "autosave")
     monkeypatch.setattr(autosave, "_RECOVERY_FILE", tmp_path / "autosave" / "recovery.json")
     monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.StandardButton.Discard))
+    from run_driver import unstarted_runs
+
     runs = []
-    monkeypatch.setattr(MainWindow, "on_run", lambda self, *a: runs.append(True))
+    on_run = MainWindow.on_run
+
+    def counted(self, *args):
+        runs.append(True)
+        return on_run(self, *args)
+
+    monkeypatch.setattr(MainWindow, "on_run", counted)
     w = MainWindow(prompt_startup_fetch=False, check_autosave_recovery=False)
     qtbot.addWidget(w)
     assert w.open_path(_TEMPLATE)
     w.runs = runs
-    return w
+    with unstarted_runs() as w.workers:
+        yield w
 
 
 def test_the_window_feeds_the_editors_scenario_and_the_empty_page_buttons(window):
@@ -241,7 +251,7 @@ def test_the_window_feeds_the_editors_scenario_and_the_empty_page_buttons(window
     assert not page.solve_button.isEnabled() and "Re-run first" in page.solve_button.toolTip()
     window.show_view(page)
     page.empty_run_button.click()
-    assert window.runs == [True]
+    assert window.runs == [True, True] and len(window.workers) == 1  # _finish_a_run pressed Run first
     page.empty_state.button.click()
     editor = window.scenario_editor
     node = editor._spacecraft_nodes[0]

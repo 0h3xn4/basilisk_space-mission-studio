@@ -630,7 +630,7 @@ def test_run_with_live_plot_clears_previous_result_and_shows_results_tab(window,
     assert window.current_view() is window.results_widget
 
 
-def test_run_finished_preserves_users_series_selection(window):
+def test_run_finished_preserves_users_series_selection(window, start_run):
     """Regression test for an audit finding: _on_run_finished() used to
     call ResultsWidget.set_result(), which unconditionally rebuilds
     the plot catalog and resets the shown plot to the first series -- so the
@@ -647,10 +647,12 @@ def test_run_finished_preserves_users_series_selection(window):
         rs.add(TimeSeries("sat-1.velocity_N", [0.0], ("x", "y", "z"), [[0.0, 0.0, 0.0]], units="m/s"))
         return rs
 
-    window._on_run_progress(_result(), 0.5)
+    _add_valid_spacecraft(window)
+    worker = start_run(window)
+    worker.progress.emit(_result(), 0.5)
     window.results_widget.show_series("sat-1.velocity_N")
 
-    window._on_run_finished(_result())
+    worker.finished_ok.emit(_result(), None)
 
     assert window.results_widget.current_series_name() == "sat-1.velocity_N"
 
@@ -680,23 +682,24 @@ def test_close_while_run_in_progress_is_blocked(window, qtbot, monkeypatch):
     qtbot.waitUntil(lambda: not window._run_worker.isRunning(), timeout=5000)
 
 
-def test_run_progress_updates_results_widget_and_busy_bar(window):
+def test_run_progress_updates_results_widget_and_busy_bar(window, start_run):
     """A progress update plots the partial result and sets the progress bar to
     its fraction."""
     from spacemissionstudio.engine.results import ResultSet, TimeSeries
 
-    window._start_busy("Running test...", determinate=True)
+    _add_valid_spacecraft(window)
+    worker = start_run(window)  # live plot is on: the busy bar shows a fraction
     partial = ResultSet(scenario_name="test")
     partial.add(TimeSeries("sat-1.position_N", [0.0, 1.0], ("x", "y", "z"),
                             [[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]], units="m"))
 
-    window._on_run_progress(partial, 0.5)
+    worker.progress.emit(partial, 0.5)
 
     assert len(window.results_widget.plot_names()) == 1
     assert window._busy_progress.value() == 50
 
 
-def test_run_progress_exception_is_caught_not_propagated(window, monkeypatch):
+def test_run_progress_exception_is_caught_not_propagated(window, monkeypatch, start_run):
     """Real user feedback: running another simulation after a previous
     one "seems to break a lot of things in the GUI" -- the app should
     never crash or get stuck just because something unusual happened.
@@ -708,30 +711,32 @@ def test_run_progress_exception_is_caught_not_propagated(window, monkeypatch):
     """
     from spacemissionstudio.engine.results import ResultSet
 
-    window._start_busy("Running test...", determinate=True)
+    _add_valid_spacecraft(window)
+    worker = start_run(window)
     monkeypatch.setattr(
         window.results_widget, "set_live_result",
         lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")),
     )
 
-    window._on_run_progress(ResultSet(scenario_name="test"), 0.5)  # must not raise
+    worker.progress.emit(ResultSet(scenario_name="test"), 0.5)  # must not raise
 
     assert len(window.run_problems) == 1 and "boom" in window.run_problems[0]
 
 
-def test_run_progress_exception_dialog_shown_only_once_per_run(window, monkeypatch):
+def test_run_progress_exception_dialog_shown_only_once_per_run(window, monkeypatch, start_run):
     """A live-plot error is reported once per run, not once per update, and
     again in the next run."""
     from spacemissionstudio.engine.results import ResultSet
 
-    window._start_busy("Running test...", determinate=True)
+    _add_valid_spacecraft(window)
+    worker = start_run(window)
     monkeypatch.setattr(
         window.results_widget, "set_live_result",
         lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")),
     )
 
     for _ in range(5):
-        window._on_run_progress(ResultSet(scenario_name="test"), 0.5)
+        worker.progress.emit(ResultSet(scenario_name="test"), 0.5)
 
     assert len(window.run_problems) == 1  # not a message-per-chunk storm
 
@@ -739,11 +744,11 @@ def test_run_progress_exception_dialog_shown_only_once_per_run(window, monkeypat
     # confirmed via the same flag on_run() itself resets, not by driving
     # a full real run here.
     window._progress_error_shown = False
-    window._on_run_progress(ResultSet(scenario_name="test"), 0.5)
+    worker.progress.emit(ResultSet(scenario_name="test"), 0.5)
     assert len(window.run_problems) == 2
 
 
-def test_run_finished_exception_still_stops_busy_indicator(window, monkeypatch):
+def test_run_finished_exception_still_stops_busy_indicator(window, monkeypatch, start_run):
     """Same robustness principle as _on_run_progress's own tests, for the
     terminal handler: if displaying a successfully-finished run's results
     ever raises, the busy/Run-disabled state must still clear -- the
@@ -754,35 +759,34 @@ def test_run_finished_exception_still_stops_busy_indicator(window, monkeypatch):
     from spacemissionstudio.gui import main_window as main_window_module
 
     _add_valid_spacecraft(window)  # Run is enabled again only for a scenario that can run (UI-55)
-    window._start_busy("Running test...")
+    worker = start_run(window)
     monkeypatch.setattr(
         window.results_widget, "set_live_result",
         lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")),
     )
     monkeypatch.setattr(main_window_module.QMessageBox, "warning", lambda *a, **k: None)
 
-    window._on_run_finished(ResultSet(scenario_name="test", series={}))  # must not raise
+    worker.finished_ok.emit(ResultSet(scenario_name="test", series={}), None)  # must not raise
 
     assert not window._busy_timer.isActive()
     assert window.run_action.isEnabled()
 
 
-def test_run_cancelled_exception_still_stops_busy_indicator(window, monkeypatch):
+def test_run_cancelled_exception_still_stops_busy_indicator(window, monkeypatch, start_run):
     """An error while showing a cancelled run's result still stops the busy
     indicator, enables Run and disables Abort."""
     from spacemissionstudio.engine.results import ResultSet
     from spacemissionstudio.gui import main_window as main_window_module
 
     _add_valid_spacecraft(window)  # Run is enabled again only for a scenario that can run (UI-55)
-    window._start_busy("Running test...")
-    window.abort_action.setEnabled(True)
+    worker = start_run(window)
     monkeypatch.setattr(
         window.results_widget, "set_live_result",
         lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")),
     )
     monkeypatch.setattr(main_window_module.QMessageBox, "warning", lambda *a, **k: None)
 
-    window._on_run_cancelled(ResultSet(scenario_name="test", series={}))  # must not raise
+    worker.cancelled.emit(ResultSet(scenario_name="test", series={}), None)  # must not raise
 
     assert not window._busy_timer.isActive()
     assert window.run_action.isEnabled()
@@ -828,49 +832,51 @@ def test_on_run_captures_epoch_and_passes_it_to_results_widget(window, monkeypat
     assert window._last_run_epoch_utc == "2031-05-01T00:00:00"
 
 
-def test_run_finished_passes_captured_epoch_to_results_widget(window):
+def test_run_finished_passes_captured_epoch_to_results_widget(window, start_run):
     """A finished run gives the Results page the epoch captured when it
     started."""
     from spacemissionstudio.engine.results import ResultSet, TimeSeries
 
-    window._last_run_epoch_utc = "2032-01-01T00:00:00"
+    _add_valid_spacecraft(window)
+    window.scenario_editor.epoch_edit.setText("2032-01-01T00:00:00")
+    worker = start_run(window)
     result = ResultSet(scenario_name="test")
     result.add(TimeSeries("sat-1.position_N", [0.0, 1.0], ("x", "y", "z"),
                            [[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]], units="m"))
 
-    window._on_run_finished(result)
+    worker.finished_ok.emit(result, None)
 
     assert window.results_widget._epoch_utc == "2032-01-01T00:00:00"
 
 
-def test_run_finished_stops_busy_indicator_and_reenables_actions(window):
+def test_run_finished_stops_busy_indicator_and_reenables_actions(window, start_run):
     """A finished run stops the busy indicator and enables Run and Monte
     Carlo."""
     from spacemissionstudio.engine.results import ResultSet
 
     _add_valid_spacecraft(window)  # Run is enabled again only for a scenario that can run (UI-55)
-    window._start_busy("Running test...")
-    window._on_run_finished(ResultSet(scenario_name="test", series={}))
+    worker = start_run(window)
+    worker.finished_ok.emit(ResultSet(scenario_name="test", series={}), None)
     assert not window._busy_timer.isActive()
     assert window.run_action.isEnabled()
     assert window.monte_carlo_action.isEnabled()
 
 
-def test_run_failed_stops_busy_indicator_and_reenables_actions(window, monkeypatch):
+def test_run_failed_stops_busy_indicator_and_reenables_actions(window, monkeypatch, start_run):
     """A failed run stops the busy indicator and enables Run and Monte
     Carlo."""
     from PySide6.QtWidgets import QMessageBox
 
     monkeypatch.setattr(QMessageBox, "critical", staticmethod(lambda *a, **k: None))
     _add_valid_spacecraft(window)  # Run is enabled again only for a scenario that can run (UI-55)
-    window._start_busy("Running test...")
-    window._on_run_failed("boom")
+    worker = start_run(window)
+    worker.failed.emit("boom")
     assert not window._busy_timer.isActive()
     assert window.run_action.isEnabled()
     assert window.monte_carlo_action.isEnabled()
 
 
-def test_run_failed_dialog_mentions_the_log_file_when_configured(window, monkeypatch):
+def test_run_failed_dialog_mentions_the_log_file_when_configured(window, monkeypatch, start_run):
     """Direct user feedback: a bare error message with nothing else to go
     on (e.g. a raw C++ exception's str()) left no way to actually
     diagnose an unexpected failure -- see logging_setup's own module
@@ -887,7 +893,8 @@ def test_run_failed_dialog_mentions_the_log_file_when_configured(window, monkeyp
     from spacemissionstudio.gui import main_window_support  # the code moved there (audit 2026-12 CQ-08)
     monkeypatch.setattr(main_window_support, "get_log_file_path", lambda: fake_log_path)
 
-    window._on_run_failed("boom")
+    _add_valid_spacecraft(window)
+    start_run(window).failed.emit("boom")
 
     assert len(window.run_problems) == 1
     shown_message = window.run_problems[0]
@@ -896,17 +903,18 @@ def test_run_failed_dialog_mentions_the_log_file_when_configured(window, monkeyp
     assert window.current_view() is window.log_widget
 
 
-def test_run_failed_dialog_omits_the_log_hint_when_logging_was_never_configured(window, monkeypatch):
+def test_run_failed_dialog_omits_the_log_hint_when_logging_was_never_configured(window, monkeypatch, start_run):
     """Without a log file there is no path to name: the message is just the error."""
     from spacemissionstudio.gui import main_window_support  # the code moved there (audit 2026-12 CQ-08)
     monkeypatch.setattr(main_window_support, "get_log_file_path", lambda: None)
 
-    window._on_run_failed("boom")
+    _add_valid_spacecraft(window)
+    start_run(window).failed.emit("boom")
 
     assert window.run_problems == ["Run failed: boom"]
 
 
-def test_monte_carlo_failed_dialog_mentions_the_log_file_when_configured(window, monkeypatch):
+def test_monte_carlo_failed_dialog_mentions_the_log_file_when_configured(window, monkeypatch, start_batch):
     """A failed Monte Carlo batch names the log file, like a failed run."""
     from pathlib import Path
 
@@ -915,7 +923,8 @@ def test_monte_carlo_failed_dialog_mentions_the_log_file_when_configured(window,
     from spacemissionstudio.gui import main_window_support  # the code moved there (audit 2026-12 CQ-08)
     monkeypatch.setattr(main_window_support, "get_log_file_path", lambda: fake_log_path)
 
-    window._on_monte_carlo_failed("boom")
+    _enable_monte_carlo(window)
+    start_batch(window).failed.emit("boom")
 
     assert str(fake_log_path) in window.run_problems[0]
 
@@ -1030,31 +1039,30 @@ def test_run_monte_carlo_asks_consent_for_script_blocks(window, monkeypatch, tmp
     assert window._mc_worker is not None and window._mc_worker.allow_scripts
 
 
-def test_monte_carlo_finished_stops_busy_indicator_and_reenables_actions(window):
+def test_monte_carlo_finished_stops_busy_indicator_and_reenables_actions(window, start_batch):
     """A finished Monte Carlo batch stops the busy indicator and enables both
     run actions."""
-    _add_valid_spacecraft(window)  # Run is enabled again only for a scenario that can run (UI-55)
-    window._start_busy("Running Monte Carlo test...")
-    window._on_monte_carlo_finished([])
+    _enable_monte_carlo(window)  # Run is enabled again only for a scenario that can run (UI-55)
+    start_batch(window).finished_ok.emit([])
     assert not window._busy_timer.isActive()
     assert window.run_action.isEnabled()
     assert window.monte_carlo_action.isEnabled()
 
 
-def test_monte_carlo_finished_with_no_failures_shows_a_toast(window):
+def test_monte_carlo_finished_with_no_failures_shows_a_toast(window, start_batch):
     """Regression guard: found while checking this tab's feedback for
     consistency -- _on_run_finished (the single-run sibling) already
     shows a toast on success, but this Monte Carlo equivalent had none
     at all.
     """
-    window._start_busy("Running Monte Carlo test...")
-    window._on_monte_carlo_finished([])
+    _enable_monte_carlo(window)
+    start_batch(window).finished_ok.emit([])
 
     toasts = getattr(window, "_spacemissionstudio_active_toasts", [])
     assert any("Monte Carlo complete" in t.text() for t in toasts)
 
 
-def test_monte_carlo_finished_with_failures_does_not_show_a_toast(window, monkeypatch):
+def test_monte_carlo_finished_with_failures_does_not_show_a_toast(window, monkeypatch, start_batch):
     """The QMessageBox.warning already shown for a partial failure is
     strong enough feedback on its own -- same reasoning as
     _on_run_failed having no toast alongside its own QMessageBox.critical.
@@ -1062,22 +1070,21 @@ def test_monte_carlo_finished_with_failures_does_not_show_a_toast(window, monkey
     from PySide6.QtWidgets import QMessageBox
 
     monkeypatch.setattr(QMessageBox, "warning", staticmethod(lambda *a, **k: None))
-    window._start_busy("Running Monte Carlo test...")
-    window._on_monte_carlo_finished([2])
+    _enable_monte_carlo(window)
+    start_batch(window).finished_ok.emit([2])
 
     toasts = getattr(window, "_spacemissionstudio_active_toasts", [])
     assert not any("Monte Carlo complete" in t.text() for t in toasts)
 
 
-def test_monte_carlo_failed_stops_busy_indicator_and_reenables_actions(window, monkeypatch):
+def test_monte_carlo_failed_stops_busy_indicator_and_reenables_actions(window, monkeypatch, start_batch):
     """A failed Monte Carlo batch stops the busy indicator and enables both run
     actions."""
     from PySide6.QtWidgets import QMessageBox
 
     monkeypatch.setattr(QMessageBox, "critical", staticmethod(lambda *a, **k: None))
-    _add_valid_spacecraft(window)  # Run is enabled again only for a scenario that can run (UI-55)
-    window._start_busy("Running Monte Carlo test...")
-    window._on_monte_carlo_failed("boom")
+    _enable_monte_carlo(window)  # Run is enabled again only for a scenario that can run (UI-55)
+    start_batch(window).failed.emit("boom")
     assert not window._busy_timer.isActive()
     assert window.run_action.isEnabled()
     assert window.monte_carlo_action.isEnabled()
@@ -1197,25 +1204,28 @@ def test_script_block_confirmation_shows_all_of_a_long_block(window, monkeypatch
     assert f"{len(code)} characters, SHA-256 {hashlib.sha256(code.encode()).hexdigest()}" in seen["details"]
 
 
-def test_run_finished_with_command_summary_shows_mission_output_tab(window):
+def test_run_finished_with_command_summary_shows_mission_output_tab(window, start_run):
     """A finished mission-sequence run switches to Mission Output, which counts
     the commands run."""
     from spacemissionstudio.engine.results import CommandSummary, ReportEntry, ResultSet
 
     summary = CommandSummary(reports=[ReportEntry(label="x", t_s=1.0, values={})], commands_executed=1)
-    window._on_run_finished(ResultSet(scenario_name="test", series={}), summary)
+    _add_valid_spacecraft(window)
+    start_run(window).finished_ok.emit(ResultSet(scenario_name="test", series={}), summary)
     window.finish_run_end()  # M6b: the end of a run is shown in steps; take them
 
     assert window.current_view() is window.mission_output_widget
     assert "1 command run" in window.mission_output_widget.summary_label.text()
 
 
-def test_run_finished_without_command_summary_shows_results_tab(window):
+def test_run_finished_without_command_summary_shows_results_tab(window, start_run):
     """A finished plain run switches to the Results page."""
     from spacemissionstudio.engine.results import ResultSet
 
+    _add_valid_spacecraft(window)
+    worker = start_run(window)
     window.show_view(window.lifetime_widget)  # some page other than the run views
-    window._on_run_finished(ResultSet(scenario_name="test", series={}))
+    worker.finished_ok.emit(ResultSet(scenario_name="test", series={}), None)
     window.finish_run_end()  # M6b: the end of a run is shown in steps; take them
     assert window.current_view() is window.results_widget
 
@@ -1278,24 +1288,26 @@ def test_on_run_monte_carlo_never_enables_abort_action(window, monkeypatch):
     assert not window.abort_action.isEnabled()
 
 
-def test_run_finished_disables_abort_action(window):
+def test_run_finished_disables_abort_action(window, start_run):
     """A finished run disables Abort."""
     from spacemissionstudio.engine.results import ResultSet
 
-    window._start_busy("Running test...")
-    window.abort_action.setEnabled(True)
-    window._on_run_finished(ResultSet(scenario_name="test", series={}))
+    _add_valid_spacecraft(window)
+    worker = start_run(window)
+    assert window.abort_action.isEnabled()
+    worker.finished_ok.emit(ResultSet(scenario_name="test", series={}), None)
     assert not window.abort_action.isEnabled()
 
 
-def test_run_failed_disables_abort_action(window, monkeypatch):
+def test_run_failed_disables_abort_action(window, monkeypatch, start_run):
     """A failed run disables Abort."""
     from PySide6.QtWidgets import QMessageBox
 
     monkeypatch.setattr(QMessageBox, "critical", staticmethod(lambda *a, **k: None))
-    window._start_busy("Running test...")
-    window.abort_action.setEnabled(True)
-    window._on_run_failed("boom")
+    _add_valid_spacecraft(window)
+    worker = start_run(window)
+    assert window.abort_action.isEnabled()
+    worker.failed.emit("boom")
     assert not window.abort_action.isEnabled()
 
 
@@ -1338,21 +1350,21 @@ def test_on_abort_run_is_a_no_op_without_a_running_worker(window):
     assert not window.abort_action.isEnabled()
 
 
-def test_run_cancelled_updates_results_widget_and_status(window):
+def test_run_cancelled_updates_results_widget_and_status(window, start_run):
     """A cancelled run stops the busy indicator, switches Abort off and Run on,
     plots the partial result with the run's epoch on the Results page and says
     the run was cancelled."""
     from spacemissionstudio.engine.results import ResultSet, TimeSeries
 
     _add_valid_spacecraft(window)  # Run is enabled again only for a scenario that can run (UI-55)
-    window._start_busy("Running test...")
-    window.abort_action.setEnabled(True)
-    window._last_run_epoch_utc = "2032-01-01T00:00:00"
+    window.scenario_editor.epoch_edit.setText("2032-01-01T00:00:00")
+    worker = start_run(window)
+    assert window.abort_action.isEnabled()
     partial = ResultSet(scenario_name="test")
     partial.add(TimeSeries("sat-1.position_N", [0.0, 1.0], ("x", "y", "z"),
                             [[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]], units="m"))
 
-    window._on_run_cancelled(partial)
+    worker.cancelled.emit(partial, None)
     window.finish_run_end()  # M6b: the end of a run is shown in steps; take them
 
     assert not window._busy_timer.isActive()
@@ -1364,13 +1376,14 @@ def test_run_cancelled_updates_results_widget_and_status(window):
     assert window.statusBar().currentMessage() == "Run 1 cancelled."
 
 
-def test_run_cancelled_with_command_summary_shows_mission_output_tab(window):
+def test_run_cancelled_with_command_summary_shows_mission_output_tab(window, start_run):
     """A cancelled mission-sequence run switches to Mission Output, which
     counts the commands run."""
     from spacemissionstudio.engine.results import CommandSummary, ReportEntry, ResultSet
 
     summary = CommandSummary(reports=[ReportEntry(label="x", t_s=1.0, values={})], commands_executed=1)
-    window._on_run_cancelled(ResultSet(scenario_name="test", series={}), summary)
+    _add_valid_spacecraft(window)
+    start_run(window).cancelled.emit(ResultSet(scenario_name="test", series={}), summary)
     window.finish_run_end()  # M6b: the end of a run is shown in steps; take them
 
     assert window.current_view() is window.mission_output_widget
@@ -1432,7 +1445,7 @@ def test_autosave_tick_does_nothing_when_not_dirty(window):
     from spacemissionstudio.gui import autosave
 
     assert not window._dirty
-    window._on_autosave_tick()
+    window._autosave_timer.timeout.emit()  # the timer's tick
     assert autosave.read_recovery_file() is None
 
 
@@ -1444,7 +1457,7 @@ def test_autosave_tick_writes_recovery_file_while_dirty(window):
     _add_valid_spacecraft(window)
     assert window._dirty
 
-    window._on_autosave_tick()
+    window._autosave_timer.timeout.emit()  # the timer's tick
 
     info = autosave.read_recovery_file()
     assert info is not None
@@ -1468,7 +1481,7 @@ def test_autosave_tick_skips_silently_when_scenario_currently_invalid(window):
     window.scenario_editor.changed.emit()
     assert window._dirty
 
-    window._on_autosave_tick()  # must not raise
+    window._autosave_timer.timeout.emit()  # the timer's tick; must not raise
 
     assert autosave.read_recovery_file() is None
 
@@ -1480,7 +1493,7 @@ def test_saving_clears_the_recovery_file(window, tmp_path, monkeypatch):
     from spacemissionstudio.gui import autosave
 
     _add_valid_spacecraft(window)
-    window._on_autosave_tick()
+    window._autosave_timer.timeout.emit()  # the timer's tick
     assert autosave.read_recovery_file() is not None
 
     save_path = tmp_path / "scenario.json"
@@ -1498,7 +1511,7 @@ def test_discarding_unsaved_changes_clears_the_recovery_file(window, monkeypatch
     from spacemissionstudio.gui import autosave
 
     _add_valid_spacecraft(window)
-    window._on_autosave_tick()
+    window._autosave_timer.timeout.emit()  # the timer's tick
     assert autosave.read_recovery_file() is not None
 
     monkeypatch.setattr(QMessageBox, "question",
@@ -1736,7 +1749,7 @@ def test_a_running_monte_carlo_batch_can_be_cancelled_and_the_window_closed(wind
     window._mc_worker = None
 
 
-def test_a_run_from_an_unchanged_file_records_the_file_and_an_edited_one_does_not(window, tmp_path):
+def test_a_run_from_an_unchanged_file_records_the_file_and_an_edited_one_does_not(window, tmp_path, start_run):
     """Transparency audit 2b: the run's provenance names the scenario file
     and the SHA-256 of its bytes when the run starts from it unchanged. After
     an edit the file is not the scenario run, so nothing is recorded."""
@@ -1755,8 +1768,7 @@ def test_a_run_from_an_unchanged_file_records_the_file_and_an_edited_one_does_no
         result = ResultSet(scenario_name="mine", provenance=RunProvenance(
             spacemissionstudio_version="test", basilisk_version="test", run_started_utc="-", integrator="rkf78",
             dynamics_task_rate_s=10.0))
-        window._last_run_file = window._unchanged_file_record()
-        window._on_run_finished(result)
+        start_run(window).finished_ok.emit(result, None)  # Run records the file as it starts
         return result.provenance
 
     unchanged = finished_run()
