@@ -155,9 +155,13 @@ class RunWorker(QThread):
 
     def __init__(self, scenario: Scenario, model_base_dir: str | None = None, live: bool = False,
                  parent=None, allow_scripts: bool = False, sil: tuple | None = None, live_feed=None,
-                 case: tuple | None = None, debug=None):
+                 case: tuple | None = None, service_settings: dict | None = None,
+                 debug=None):
         super().__init__(parent)
         self.scenario = scenario
+        # A sweep point's settings of the run's service (engine.sweep_values.SERVICE_VALUES: the density
+        # scale), built in as a sweep builds them (engine.sweep.fly); {} for every other run.
+        self.service_settings = dict(service_settings or {})
         # An engine.run_control.DebugSession: a debug run (decision TR-4). The run is built and run as a plain
         # run with the session's parts added; its stops come as debug_stopped, on the GUI thread.
         self.debug = debug
@@ -242,12 +246,19 @@ class RunWorker(QThread):
                     self.refused.emit(str(exc))
                     return
             else:
-                service = SimulationService(self.scenario, model_base_dir=self.model_base_dir)
+                scale = self.service_settings.get("density_scale")
+                # Only a sweep point of the density scale asks for it: every other run is built as before.
+                extra = {"density_scale": True} if scale is not None else {}
+                service = SimulationService(self.scenario, model_base_dir=self.model_base_dir, **extra)
                 # With the build journal (its public attribute, which build() makes active): the series'
                 # lineage takes configured_by from it (decision TR-99).
                 service.journal = build_journal.BuildJournal()
                 service.live_feed = self.live_feed
                 service.debug = self.debug  # None: a normal run, with no debug part (TR-4)
+                if scale is not None:  # a sweep point of the density scale (engine.sweep.fly)
+                    service.build(initialize=False)
+                    service.density_scale.scale = float(scale)  # [-]
+                    service.initialize()
             if runs_sequence(self.scenario.mission_sequence):
                 from ..engine.mission_engine import MissionEngine, MissionEngineCancelled
 

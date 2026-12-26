@@ -79,6 +79,7 @@ from .epochs import parse_epoch_utc
 from . import budgets as budgets_schema
 from . import firmware as firmware_schema
 from . import operations as operations_schema
+from . import sweep as sweep_schema
 from . import thermal as thermal_schema
 from .budgets import BudgetsConfig
 from .budgets import PointingConfig, SourcedValue  # noqa: F401 -- the section's type hints resolve in this module's namespace
@@ -142,7 +143,7 @@ ALBEDO_MAPS = {"earth": "Earth_ALB_2018_CERES_All_5x5", "mars barycenter": "Mars
 # asked for (audit SIM-02); a run that tracks the central body alone asks
 # for no state from the file.
 PLANETARY_EPHEMERIS_SPAN = ("1550-01-01T00:00:00", "2650-01-24T00:00:00")
-# The planetary ephemerides a run can read (sim_settings.ephemeris, schema 29, decision EPH-1): DE430 from
+# The planetary ephemerides a run can read (sim_settings.ephemeris, schema 30, decision EPH-1): DE430 from
 # Basilisk's support data, DE440 a consented download (engine.ephemerides). DE440 covers 1549-12-31 to
 # 2650-01-25, so the span above holds for both.
 EPHEMERIDES = ("DE430", "DE440")
@@ -3315,7 +3316,7 @@ class SimSettings:
     fsw_task_rate_s: float | None = None
     # The planetary ephemeris the run reads the Sun, Moon and planets from
     # (EPHEMERIDES): "DE430" (the default, Basilisk's) or "DE440" (JPL's of
-    # 2020, a download). Written only when not DE430 (schema 29, decision
+    # 2020, a download). Written only when not DE430 (schema 30, decision
     # EPH-1).
     ephemeris: str = "DE430"
 
@@ -3516,6 +3517,9 @@ class Scenario:
     # Doppler, line of sight, margin and data volume, evaluated after the
     # run (engine.links). Written only when there is one.
     links: list = field(default_factory=list)  # list[LinkConfig]
+    # The parameter sweep (schema 29, decision PS-1): schema.sweep.SweepConfig;
+    # None (the default) saves and hashes as before.
+    sweep: sweep_schema.SweepConfig | None = None
     # The firmware projects of the firmware-in-the-loop bench
     # (schema.firmware.FirmwareConfig; schema 23, decision FWS-1): device
     # firmware and the attitude flight software with their sources,
@@ -3936,9 +3940,7 @@ class Scenario:
         order_errors = report_before_propagate_errors(self.mission_sequence)
         _require(not order_errors, "; ".join(order_errors))
         self._validate_sequence_time()
-        if self.operations is not None:
-            _require(isinstance(self.operations, operations_schema.OperationsConfig), "operations must be an object")
-            self.operations.validate(self)
+        self._validate_optional_sections()
         firmware_schema.validate_section(self.firmware, self)
         validate_links(self.links, [sc.name for sc in self.spacecraft], gs_names,
                        [body for body in self.gravity.third_body_perturbers if body != self.gravity.central_body],
@@ -4038,6 +4040,15 @@ class Scenario:
                              "gravity.third_body_perturbers (it plans burns in the real Sun's and Moon's frame)")
 
     # -- (de)serialization -------------------------------------------------
+    def _validate_optional_sections(self) -> None:
+        """Each set optional section (operations, sweep) is its config
+        record, valid against this scenario."""
+        for name, _module, config_class in _optional_sections():
+            section = getattr(self, name)
+            if section is not None:
+                _require(isinstance(section, config_class), f"{name} must be an object")
+                section.validate(self)
+
     def to_dict(self) -> dict:
         data = asdict(self)
         data["mission_sequence"] = [command_dict(command) for command in self.mission_sequence]
@@ -4063,10 +4074,7 @@ class Scenario:
         for record in data.get("imports", []):  # an import record's details: written only when set
             if not record.get("details"):
                 record.pop("details", None)
-        if data["operations"] is None:  # the same
-            del data["operations"]
-        else:
-            data["operations"] = operations_schema.compact(data["operations"])
+        _compact_optional_sections(data)  # the same: operations, sweep (schema 29, decision PS-1)
         firmware_schema.compact_into(data)  # the same (schema 23, decision FWS-1)
         for sc in data["spacecraft"]:
             _compact_spacecraft(sc)
@@ -4171,9 +4179,7 @@ class Scenario:
         presets = _records(PresetRecord, data.pop("presets", []), "presets")
         imports = _records(ImportRecord, data.pop("imports", []), "imports")
         links = _records(LinkConfig, data.pop("links", []), "links")
-        if data.get("operations") is not None:
-            data["operations"] = operations_schema.from_dict(data["operations"], "operations", _record, _records,
-                                                             _fields_of)
+        _optional_sections_from_dict(data)
         data["firmware"] = firmware_schema.section_from_dict(data.get("firmware"), _record, _records, _fields_of)
 
         data.update(gravity=gravity, sim_settings=sim_settings, space_weather=space_weather,
@@ -4240,6 +4246,32 @@ def _compact(record: dict) -> dict:
     return {key: value for key, value in record.items() if value is not None}
 
 
+def _optional_sections() -> tuple:
+    """The scenario's optional sections, each ``(name, schema module, its
+    config class)``: None (the default) is left out of a saved file, so a
+    scenario without one saves, and hashes, as before."""
+    return (("operations", operations_schema, operations_schema.OperationsConfig),
+            ("sweep", sweep_schema, sweep_schema.SweepConfig))
+
+
+def _optional_sections_from_dict(data: dict) -> None:
+    """Read each optional section that ``data`` sets into its config record,
+    in place."""
+    for name, module, _config_class in _optional_sections():
+        if data.get(name) is not None:
+            data[name] = module.from_dict(data[name], name, _record, _records, _fields_of)
+
+
+def _compact_optional_sections(data: dict) -> None:
+    """Leave each unset optional section out of ``data``, and write each set
+    one in its compact form."""
+    for name, module, _config_class in _optional_sections():
+        if data[name] is None:
+            del data[name]
+        else:
+            data[name] = module.compact(data[name])
+
+
 def _compact_orbit(orbit: dict) -> None:
     """Leave out of a saved orbit what it does not set: the ``libration_*``
     fields of any other orbit, and ``element_frame`` when it is the default
@@ -4275,13 +4307,13 @@ def _drop_unset_models(data: dict) -> None:
     """Leave out of a scenario dict the model settings that are not set,
     so a file without them saves, and hashes, as before: the environment
     and flight-software task rates (schema 27, decision TRATE-1), the
-    default ephemeris (schema 29, EPH-1), the gravity order (GO-1), the table of a non-tabular atmosphere, the file
+    default ephemeris (schema 30, EPH-1), the gravity order (GO-1), the table of a non-tabular atmosphere, the file
     of a table that is not your own (AT-1) and the density of a
     non-constant atmosphere (AT-2)."""
     for key in ("environment_task_rate_s", "fsw_task_rate_s"):
         if data["sim_settings"][key] is None:
             del data["sim_settings"][key]
-    if data["sim_settings"]["ephemeris"] == "DE430":  # the default (schema 29, decision EPH-1)
+    if data["sim_settings"]["ephemeris"] == "DE430":  # the default (schema 30, decision EPH-1)
         del data["sim_settings"]["ephemeris"]
     if data["gravity"]["central_body_order"] is None:
         del data["gravity"]["central_body_order"]

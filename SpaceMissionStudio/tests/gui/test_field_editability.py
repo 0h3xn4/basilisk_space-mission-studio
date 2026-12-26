@@ -142,6 +142,7 @@ class EditorPage:
                 found.append({"general": editor.scenario_page, "environment": editor.environment_page,
                               "spacecraft": editor.spacecraft_page, "stations": editor.ground_station_page,
                               "sequence": editor.mission_sequence_page, "monte_carlo": editor.monte_carlo_page,
+                              "sweep": editor.sweep_page,
                               "assumptions": editor.assumptions_page, "links": editor.links_page}[kind])
         return found
 
@@ -403,6 +404,16 @@ def _third_spacecraft_and_a_second_target(scenario) -> None:
     roe.targets.append(later)
 
 
+def _a_sweep(scenario) -> None:
+    """A sweep of two variables, one a list and one evenly spaced."""
+    from spacemissionstudio.schema.sweep import SweepConfig, SweepVariableConfig
+
+    scenario.sweep = SweepConfig(variables=[
+        SweepVariableConfig(value="orbit.altitude_km", target=scenario.spacecraft[0].name, values=[400.0, 500.0]),
+        SweepVariableConfig(value="spacecraft.dry_mass_kg", target=scenario.spacecraft[0].name, start=50.0,
+                            stop=150.0, count=3)])
+
+
 def _own_atmosphere_table(scenario) -> None:
     """Template 23 with the tabular model on a table of your own, so the
     file field is on and the "user" table is the one chosen (decision
@@ -601,6 +612,8 @@ PAGES: dict[str, tuple] = {
          ("Scenario.links", "LinkConfig")),
     "sequence": ("editor", "46", ("sequence",), None,
          ("Scenario.mission_sequence", "Command")),
+    "sweep": ("editor", "01", ("sweep",), _a_sweep,
+         ("Scenario.sweep", "SweepConfig", "SweepVariableConfig")),
     "monte_carlo": ("editor", "37", ("monte_carlo",), _second_spacecraft,
          ("MonteCarloConfig", "DispersionConfig", "MonteCarloRequirementConfig", "MonteCarloOutcomeConfig")),
     "operations": ("editor", "35", ("operations",), _locks_and_what_ifs,

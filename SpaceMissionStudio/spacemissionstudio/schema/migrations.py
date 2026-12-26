@@ -376,12 +376,21 @@ def _migrate_27_to_28(data: dict) -> dict:
 
 
 def _migrate_28_to_29(data: dict) -> dict:
-    """v28 -> v29: ``sim_settings`` can hold ``ephemeris``, the planetary
+    """v28 -> v29: a scenario can have a ``sweep`` section, a grid of
+    chosen values each flown as a run (UXR-S4, decision PS-1). A version
+    28 file never holds it, and without it nothing changes. Version 29
+    marks the files that the versions before it cannot read."""
+    data["schema_version"] = 29
+    return data
+
+
+def _migrate_29_to_30(data: dict) -> dict:
+    """v29 -> v30: ``sim_settings`` can hold ``ephemeris``, the planetary
     ephemeris the run reads: "DE430" (the default, as before) or "DE440"
     (transparency R4-15, decisions EPH-1 to EPH-5). Written only when not
-    DE430, so a version 28 file has none and reads DE430, as it always
-    did. The step only sets the version, as the steps 6 to 28 did."""
-    data["schema_version"] = 29
+    DE430, so a version 29 file has none and reads DE430, as it always
+    did. The step only sets the version, as the steps 6 to 29 did."""
+    data["schema_version"] = 30
     return data
 
 
@@ -448,6 +457,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {
     26: _migrate_26_to_27,
     27: _migrate_27_to_28,
     28: _migrate_28_to_29,
+    29: _migrate_29_to_30,
 }
 
 

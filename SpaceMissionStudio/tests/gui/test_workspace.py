@@ -98,7 +98,7 @@ def test_the_areas_and_what_they_hold(window):
                                                      "Navigation", "Power", "Communications", "3D model",
                                                      "Thermal model")),
         "Ground stations",
-        "Ground stations > berlin-gs", "Links", "Mission sequence", "Monte Carlo", "Assumptions"]  # Assumptions: Phase 3d
+        "Ground stations > berlin-gs", "Links", "Mission sequence", "Monte Carlo", "Sweep", "Assumptions"]  # Sweep: UXR-S4; Assumptions: Phase 3d
     assert window.shell.page("scenario").header.isAncestorOf(window.scenario_editor.mode_toggle)  # Form · JSON
     # History: M5a; Run: M5b; Thermal: SRS-F-29; Plan: SRS-F-30
     # Budget moved to the Budgets area as Propellant (owner decision Q3, 2026-11-17), then to Orbit (O-2);

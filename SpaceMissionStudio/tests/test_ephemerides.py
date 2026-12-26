@@ -144,14 +144,14 @@ def test_the_choice_is_written_only_when_it_is_not_de430(tmp_path):
     assert info.value.finding.rule_id == "schema.ephemeris"
 
 
-def test_the_step_from_28_to_29_only_sets_the_version():
-    """The migration from 28 to 29 sets only the version and reports no
+def test_the_step_from_29_to_30_only_sets_the_version():
+    """The migration from 29 to 30 sets only the version and reports no
     change."""
-    data = {"schema_version": 28, "name": "x", "sim_settings": {"duration_days": 1.0}}
-    assert migrations.MIGRATIONS[28](json.loads(json.dumps(data))) == {**data, "schema_version": 29}
+    data = {"schema_version": 29, "name": "x", "sim_settings": {"duration_days": 1.0}}
+    assert migrations.MIGRATIONS[29](json.loads(json.dumps(data))) == {**data, "schema_version": 30}
     changes: list = []
     migrated = migrations.migrate(json.loads(json.dumps(data)), changes)
-    assert changes == [] and migrated["schema_version"] == CURRENT_SCHEMA_VERSION >= 29
+    assert changes == [] and migrated["schema_version"] == CURRENT_SCHEMA_VERSION >= 30
 
 
 def test_a_run_outside_the_span_names_the_ephemeris_chosen():

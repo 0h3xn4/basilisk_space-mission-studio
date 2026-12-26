@@ -467,6 +467,15 @@ def _orbit_warnings(scenario) -> list[str]:
     return warnings
 
 
+def unflyable_orbits(scenario) -> list[Finding]:
+    """The initial orbits that cannot be flown (inside the body, below its
+    surface, escaping: ``NOT_FLYABLE_RULES``). A sweep point with one is
+    refused with its text (engine.sweep_values)."""
+    from .findings import not_flyable
+
+    return not_flyable(_orbit_warnings(scenario))
+
+
 def _inclination_warnings(scenario) -> list[str]:
     """An inclination outside 0 to 180 deg: the run flies the equivalent
     orbit, so its results show another inclination (audit SIM-11). Any

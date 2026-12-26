@@ -507,6 +507,10 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
     Rule("schema.name_length", "A name has at most 64 characters.",
          "Names become file names and the first part of series names (audit R8).", "Use a shorter name.",
          override=_REFUSED),
+    Rule("sweep.points", "A parameter sweep makes at most its point limit of points (400 unless "
+         "sweep.point_limit says otherwise, at most 10,000).",
+         "Every point is a whole run: a grid multiplies the values of its variables, and a mistyped count makes "
+         "a sweep of days (decision PS-2).", "Use fewer values, or raise sweep.point_limit.", override=_REFUSED),
     Rule("schema.data_name_length", "A data-handling instrument's name has at most 127 characters.",
          "Basilisk's DataNodeUsageMsgPayload.dataName holds 128 characters, with the terminating null.",
          "Use a shorter name.", override=_REFUSED),
