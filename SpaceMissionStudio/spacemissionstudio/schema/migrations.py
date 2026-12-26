@@ -424,6 +424,15 @@ def _migrate_32_to_33(data: dict) -> dict:
     return data
 
 
+def _migrate_33_to_34(data: dict) -> dict:
+    """v33 -> v34: a spacecraft can have ``earth_radiation_pressure``, the
+    push of the Earth's albedo and infrared (decisions ERP-1 to ERP-8). A
+    version 33 file never holds it, and without it nothing changes. Version
+    34 marks the files that the versions before it cannot read."""
+    data["schema_version"] = 34
+    return data
+
+
 #: Fields this version no longer has, dropped on load whatever the file's
 #: version (step "retired fields"): a spacecraft's and its 3D model's.
 #: Files without them also open in versions that still had them (they had
@@ -491,6 +500,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {
     30: _migrate_30_to_31,
     31: _migrate_31_to_32,
     32: _migrate_32_to_33,
+    33: _migrate_33_to_34,
 }
 
 

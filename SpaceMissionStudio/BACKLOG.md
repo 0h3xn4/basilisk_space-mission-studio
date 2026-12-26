@@ -34,9 +34,6 @@ release.
   - SW-23: a trial of firmware in the Renode emulator
   - SW-24: SIL in Monte Carlo batches
   - SW-25: several spacecraft in one SIL run
-- **Earth albedo and infrared pressure on the orbit.** In progress.
-  Basilisk computes the flux, but has no force model for it
-  (`docs/reference/limitations.md`).
 
 ### Not started
 
@@ -98,6 +95,13 @@ release.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **Earth albedo and infrared pressure on the orbit.** Done in pull
+  request #585 (2026-12-26, for release 2.34.0, scenario schema 34,
+  decisions ERP-1 to ERP-8). Off by default. Basilisk computes the flux,
+  and the app turns it into a force
+  (`docs/models/environment-and-data.md`). Tests:
+  `tests/test_earth_radiation_pressure.py`. Golden files unchanged.
 
 - **System Budget Studio merge, phases 2 to 7.** Done for release 2.34.0
   (2026-12-26). Decisions B-27 to B-40

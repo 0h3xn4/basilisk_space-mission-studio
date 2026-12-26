@@ -151,7 +151,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 33 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 34 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -190,7 +190,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 33,
+  "schema_version": 34,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -212,7 +212,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 
 ##### 5.3.1.2 Versioning
 
-The scenario file's `schema_version` is currently 33.
+The scenario file's `schema_version` is currently 34.
 `schema/migrations.py` upgrades older files on load.
 
 | `schema_version` | Adds | Does not open in |
@@ -246,15 +246,17 @@ The scenario file's `schema_version` is currently 33.
 | 31 | The optional `solve` section: `variables` (each a `value` of `schema.solve.SOLVABLE_VALUES`, its `target`, and optional `perturbation`, `minimum`, `maximum` and `max_step` in the value's unit), `goals` (each a `command` label, a `spacecraft`, a `quantity` of `schema.solve.GOAL_QUANTITY_NAMES`, a `target` and a `tolerance` in the quantity's unit), `max_iterations` (25) and `thread_count`. `spacemissionstudio solve` finds the values; written only when set (decisions TG-1 to TG-8) | 2.32.0 or earlier |
 | 32 | The optional `overrides`, a list of values, messages and modules of the built simulation replaced on purpose: each with `kind` (`value`, `message` or `module`), `target` (its pipeline path), `reason`, and `value`, `file` (a CSV time series) or `plugin`, by kind. Written only when there is one (decisions OV-1 to OV-9) | 2.32.0 or earlier |
 | 33 | The Monte Carlo dispersion quantity `attribute` and a dispersion's optional `target`: one attribute of a module of the built simulation, `<module tag>.<attribute>` as Run › Pipeline names it, drawn `uniform` or `normal` in Basilisk's unit and written after the build. Its `spacecraft` is empty, and `target` is written only when set (decisions MCA-1 to MCA-4) | 2.32.0 or earlier |
+| 34 | A spacecraft's `earth_radiation_pressure`: the push of the sunlight the Earth reflects and of the infrared it emits, from Basilisk's `earthRadiationModel`, on the solar radiation pressure's area and coefficient or facets. Needs `enable_srp` and the Earth as `gravity.central_body`; written only when set (decisions ERP-1 to ERP-8) | 2.33.0 or earlier |
 
-A spacecraft's `budgets` section has its own `version`, currently 3.
-`schema/budgets.py` (`migrate_section`) upgrades a version 1 or 2
+A spacecraft's `budgets` section has its own `version`, currently 4.
+`schema/budgets.py` (`migrate_section`) upgrades a version 1, 2 or 3
 section.
 
 | `budgets` `version` | Adds | Does not open in |
 |---|---|---|
 | 2 | The optional `pointing` error budget | 2.15.0 or earlier |
 | 3 | The pointing budget's optional `attitude_fix_interval_s`, the time between attitude fixes | 2.17.0 or earlier |
+| 4 | The optional `run` (the system modes as the bus load of the run) and `link_tables` (an Eb/N0 value and an attenuation table for the downlink) | 2.33.0 or earlier |
 
 ##### 5.3.1.3 Project configuration
 

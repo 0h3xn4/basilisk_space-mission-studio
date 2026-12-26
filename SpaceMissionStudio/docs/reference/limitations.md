@@ -219,18 +219,20 @@ item was checked against Basilisk's own source.
 
 ## Environment models
 
-* **No Earth-albedo or IR radiation pressure on the orbit.** This was
-  checked against Basilisk's own source:
-  * Basilisk's `earthRadiationModel` module computes the Earth albedo
-    and IR flux. Its payload comment names `facetERPDynamicEffector` as
-    the module that turns that flux into an orbital force. That module is
-    not in this Basilisk build (checked in the source tree and the
-    installed package).
-  * To add this force, the app needs a new force effector, written from
-    the beginning. It would use the same `extForceTorque` pattern as the
-    thrust controllers of this project, and the flux/c * area * Cr
-    formula of the solar SRP. This is not done: it is a decision, not a
-    gap that nobody saw.
+* **The Earth's albedo and infrared pressure is simple.** Since schema
+  34 a spacecraft can feel the Earth's albedo and infrared
+  (`earth_radiation_pressure`; see
+  [Environment data](../models/environment-and-data.md#earth-albedo-and-infrared-pressure)).
+  * Basilisk's `earthRadiationModel` gives the fluxes at its defaults: a
+    constant albedo of 0.3 and infrared of 237 W/m^2, with no albedo map,
+    clouds or seasons.
+  * The infrared pushes with the visible-light coefficients of the
+    surfaces. Facets see each source from one direction, not from the
+    whole visible cap.
+  * The force module is the app's own: the effector that Basilisk's
+    documentation names, `facetERPDynamicEffector`, is not in this
+    Basilisk build. An exported script does not rebuild that module (the
+    check lists it as not shown). It costs about 0.7 ms per dynamics step.
 * **The tabular atmosphere depends on the altitude only**
   (`space_weather.atmosphere_model: tabular`). This is so for the three
   published profiles and for your own table. It has no latitude, local
