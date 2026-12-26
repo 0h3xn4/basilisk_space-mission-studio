@@ -251,7 +251,7 @@ class _EventDetector:
     station (the access message's ``hasAccess``), the eclipse (the
     spacecraft's ``shadowFactor`` below full sunlight), burns (a
     thruster's ``thrustFactor`` above 0, and the Mission Sequence's
-    impulsive burns) and the attitude timeline's entry. Only linked
+    impulsive burns) the attitude timeline's entry and the pointing mode. Only linked
     messages are read."""
 
     def __init__(self, service):
@@ -276,6 +276,9 @@ class _EventDetector:
             timeline = getattr(handle, "attitude_timeline", None)
             if timeline is not None:
                 self._sources.append(("mode", name, "attitude timeline", lambda t=timeline: int(t.active)))
+            manager = getattr(handle, "mode_manager", None)
+            if manager is not None:
+                self._sources.append(("pointing mode", name, "", lambda m=manager: m.names[m.active]))
             self._sources.append(("impulse", name, "impulsive", lambda name=name: len(
                 getattr(service, "_impulsive_burns", {}).get(name, ()))))
 
@@ -300,6 +303,8 @@ class _EventDetector:
                 found.append(RunEvent(BURN_START if now else BURN_END, spacecraft, detail))
             elif kind == "impulse":
                 found.append(RunEvent(BURN_START, spacecraft, detail))
+            elif kind == "pointing mode":
+                found.append(RunEvent(MODE_CHANGE, spacecraft, str(now)))
             else:
                 entry = int(now)  # type: ignore[call-overload]  # the timeline's active entry, -1 for none
                 found.append(RunEvent(MODE_CHANGE, spacecraft, f"entry {entry + 1}" if entry >= 0 else "no entry"))

@@ -4791,13 +4791,15 @@ radiation-belts` does the same. The method is in
 ### Exporting the flight software
 
 The **Software** area on the navigation rail (`Ctrl+9`) holds the
-flight software. Its list at the left has three pages:
+flight software. Its list at the left has five pages:
 
 | Page | What it holds |
 |---|---|
 | **Projects** | A card for each spacecraft: the export of its flight software and its state |
 | **Firmware** | The scenario's firmware projects: their files, builds, test cases and reports |
 | **SIL runs** | The SIL runs of this session, newest first, and the comparison of the run that you pick |
+| **SIL criteria** | What the SIL runs are judged on, their faults and the commands to the program |
+| **Modules and modes** | The modules that you add to a spacecraft's flight software, and its further pointing modes |
 
 The **Projects** page writes
 the attitude flight software of a spacecraft as a standalone C project.
@@ -4887,6 +4889,42 @@ The app refuses these, with the reason: comms pointing (its mode switch
 is Python), and a spacecraft without attitude flight software. Station
 keeping, phasing, formation control and the data-handling gate run in
 Python in the tool. The ICD lists them as not exported.
+
+### Choosing modules and pointing modes
+
+**Software › Modules and modes** adds modules of Basilisk's flight
+software to a spacecraft, and further pointing modes. The spacecraft needs
+an **FSW mode** first. A spacecraft without modules or modes flies as
+before.
+
+To add modules:
+
+1. Pick the spacecraft at the top.
+2. In **Modules, in the order they run**, select **Add module**.
+3. Pick the module, and type its values as `K1=0.04, omega_max=0.01`. The
+   text under the table lists the values, with their units.
+4. Select **Apply**.
+
+A module reads the newest message that it needs from the modules before
+it. If a module has no such message, Apply says which module to add. For
+example, `mrpSteering` needs `rateServoFullNonlinear` after it.
+
+To change the pointing mode during the run:
+
+1. In **Further pointing modes**, add a mode. Give it a name, a pointing
+   mode and its settings, such as `sHatBdyCmd=1 0 0`.
+2. In **Changes of mode**, add a change. Pick the two modes, the signal,
+   the limit and the time that the signal must stay past it.
+3. Select **Apply**.
+
+The spacecraft's own mode is called `nominal`, and `any` is every mode.
+The order of the changes counts: the run makes the first one that applies.
+**Results › Events** shows each time that a further mode is in force.
+
+The C export and SIL take the modules. They do not take further pointing
+modes, because the app switches these in Python. The method and each
+module's values are in
+[A spacecraft's own modules and pointing modes](docs/models/flight-software-and-navigation.md#a-spacecrafts-own-modules-and-pointing-modes).
 
 ### Running the flight software in the loop
 

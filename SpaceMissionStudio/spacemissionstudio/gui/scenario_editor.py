@@ -1430,20 +1430,30 @@ class ScenarioEditorWidget(QWidget):
         if hasattr(self, "operations_editor"):
             self.operations_editor.set_section(self._operations)
 
+    def set_flight_software(self, spacecraft: str, section) -> bool:
+        """Replaces the ``flight_software`` section of the spacecraft named
+        ``spacecraft`` (Software › Modules and modes, slice SW-22; None
+        removes it), as :meth:`set_budgets`."""
+        return self._set_spacecraft_section(spacecraft, "flight_software", section)
+
     def set_budgets(self, spacecraft: str, section) -> bool:
         """Replaces the ``budgets`` section of the spacecraft named
         ``spacecraft`` (the Budgets area's Equipment page; None removes it).
-        The spacecraft's form has no field for it: its page is built again
-        from the new config, as after an edit of its 3D model. The edit is
-        checked, saved and undone as any other. False when there is no
-        such spacecraft."""
+        False when there is no such spacecraft."""
+        return self._set_spacecraft_section(spacecraft, "budgets", section)
+
+    def _set_spacecraft_section(self, spacecraft: str, name: str, section) -> bool:
+        """Replace a section that the spacecraft's form has no field for:
+        its page is built again from the new config, as after an edit of its
+        3D model. The edit is checked, saved and undone as any other. False
+        when there is no such spacecraft."""
         self.flush_forms()  # an edit still waiting in the spacecraft's form goes in first
         configs = self.spacecraft_list.to_list()
         row = next((index for index, config in enumerate(configs) if config.name == spacecraft), None)
         if row is None:
             return False
         config = copy.copy(configs[row])
-        config.budgets = copy.deepcopy(section)
+        setattr(config, name, copy.deepcopy(section))
         self.spacecraft_list.replace_config(row, config)
         return True
 

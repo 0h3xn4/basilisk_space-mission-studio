@@ -254,3 +254,12 @@ def test_a_path_reads_as_its_words_and_unit():
     assert fields.readable("spacecraft[0].inertia_kg_m2[2]") == ("Inertia[2] (Spacecraft 1)", "kg·m²")
     assert fields.readable("name") == ("Name", "")
     assert fields.readable("") == ("", "")
+
+
+def test_each_field_refers_to_a_kind_of_name_or_has_fixed_choices():
+    """No constant of choices is in the table of references, and each
+    choice field gives values."""
+    assert set(fields.REFERENCES.values()) == {"spacecraft", "ground_station", "part", "material"}
+    for name, key in fields.CHOICES:
+        info = next(f for f in fields.fields(fields.record(name)) if f.name == key)
+        assert info.choices and not info.refers, (name, key)

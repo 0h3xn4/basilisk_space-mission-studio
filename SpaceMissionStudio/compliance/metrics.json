@@ -1,29 +1,29 @@
 {
  "date": "2026-12-26",
  "size": {
-  "sloc_total": 197432,
+  "sloc_total": 198457,
   "sloc_by_package": {
-   "(top level)": 7620,
-   "analyses": 4685,
+   "(top level)": 7625,
+   "analyses": 4689,
    "commands": 2911,
    "config": 1733,
-   "engine": 47638,
+   "engine": 48020,
    "fil": 10234,
-   "fsw_export": 2928,
-   "gui": 86826,
+   "fsw_export": 2953,
+   "gui": 87061,
    "idm": 1477,
    "model3d": 4502,
-   "operations": 3699,
+   "operations": 3704,
    "scenarios": 168,
-   "schema": 11961,
+   "schema": 12330,
    "sil": 3479,
    "thermal": 7571
   },
-  "test_sloc": 127505
+  "test_sloc": 127902
  },
  "complexity": {
   "tool": "ruff C901 (mccabe)",
-  "functions": 11973,
+  "functions": 12036,
   "median": 2,
   "max": 50,
   "limit": 15,
@@ -223,7 +223,7 @@
   ]
  },
  "tests": {
-  "test_functions": 6541,
+  "test_functions": 6563,
   "requirement_tagged_tests": 140
  },
  "fault_density": {

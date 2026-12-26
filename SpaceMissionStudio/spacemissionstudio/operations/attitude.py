@@ -148,14 +148,19 @@ class SlewModel:
 
     @classmethod
     def from_controller(cls, inertia_kg_m2: float, k: float, p: float, settle_deg: float,
-                        max_torque_nm: float | None = None, max_momentum_nms: float | None = None) -> SlewModel:
+                        max_torque_nm: float | None = None, max_momentum_nms: float | None = None,
+                        steering_rate_rad_s: float | None = None) -> SlewModel:
         """The closed-loop MRP PD response about one axis (module docstring),
-        integrated for every grid angle at once (RK4)."""
+        integrated for every grid angle at once (RK4).
+        ``steering_rate_rad_s``: the largest rate a steering law of the
+        spacecraft's own chain asks for."""
         theta = np.radians(_SETTLE_GRID_DEG).copy()  # [rad] the error, from each start angle
         rate = np.zeros_like(theta)  # [rad/s]
         settle = math.radians(settle_deg)
         times = np.where(theta <= settle, 0.0, np.nan)
         rate_cap = (max_momentum_nms / inertia_kg_m2) if max_momentum_nms else None  # [rad/s]
+        if steering_rate_rad_s is not None:
+            rate_cap = min(steering_rate_rad_s, rate_cap if rate_cap is not None else math.inf)
 
         def accel(angle, speed):
             torque = -k * np.tan(angle / 4.0) - p * speed  # [N*m] mrpFeedback, sigma = tan(theta/4)
@@ -184,7 +189,8 @@ class SlewModel:
             limits.append(f"{max_torque_nm:.3g} N*m")
         if max_momentum_nms is not None:
             limits.append(f"{max_momentum_nms:.3g} N*m*s")
-        return cls(times, f"MRP feedback K {k:.4g}, P {p:.4g} on {inertia_kg_m2:.4g} kg*m^2"
+        law = "MRP feedback" if steering_rate_rad_s is None else f"steering up to {steering_rate_rad_s:.3g} rad/s,"
+        return cls(times, f"{law} K {k:.4g}, P {p:.4g} on {inertia_kg_m2:.4g} kg*m^2"
                           + (f", wheels {' and '.join(limits)}" if limits else "")
                           + f", settled within {settle_deg:g} deg")
 
@@ -222,14 +228,13 @@ def slew_model(sc, agility, scenario=None) -> SlewModel:
     if agility.source == "limits":
         return SlewModel.from_limits(agility.max_rate_deg_s, agility.max_acceleration_deg_s2)
     from ..config import registry
-    from ..engine.control_gains import default_mrp_gains_for_inertia
+    from ..engine.control_gains import chain_rate_limit_rad_s, loop_gains
     from ..engine.solar_arrays import fsw_inertia_kg_m2
 
     inertia = fsw_inertia_kg_m2(sc)
-    gains = default_mrp_gains_for_inertia(inertia)
-    params = sc.control_params or {}
-    k, p = float(params.get("K", gains["K"])), float(params.get("P", gains["P"]))
     largest = float(np.max(np.linalg.eigvalsh(np.asarray(inertia, dtype=float).reshape(3, 3))))
+    gains, _notes = loop_gains(sc, inertia, largest)
+    k, p = gains["K"], gains["P"]
     torque, momentum = wheel_limits(sc)
     settle = _SETTLE_FRACTION * float(registry.value("results.pointing_converged_deg", scenario))
-    return SlewModel.from_controller(largest, k, p, settle, torque, momentum)
+    return SlewModel.from_controller(largest, k, p, settle, torque, momentum, chain_rate_limit_rad_s(sc))

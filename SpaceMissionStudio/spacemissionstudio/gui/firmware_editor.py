@@ -101,14 +101,16 @@ class RecordList(QWidget):
     """A heading, a :class:`.record_table.RecordTable` and its Add and
     Remove buttons. ``new_record()`` gives the row Add adds."""
 
-    def __init__(self, title: str, cls, columns, new_record, noun: str, parent: QWidget | None = None) -> None:
-        """``new_record`` None: the owner connects Add and Remove itself."""
+    def __init__(self, title: str, cls, columns, new_record, noun: str, parent: QWidget | None = None,
+                 section: str = SECTION) -> None:
+        """``new_record`` None: the owner connects Add and Remove itself. ``section``: what the place of a
+        refused cell starts with."""
         super().__init__(parent)
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(SPACE["sm"])
         column.addWidget(_heading(title))
-        self.table = RecordTable(cls, columns, [], section=SECTION)
+        self.table = RecordTable(cls, columns, [], section=section)
         self.table.setAccessibleName(title)
         column.addWidget(self.table)
         self.add_button = QPushButton(f"Add {noun}")

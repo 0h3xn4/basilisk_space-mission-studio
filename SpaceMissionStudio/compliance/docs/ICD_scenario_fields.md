@@ -411,6 +411,16 @@ One firmware project (design section 13.2).
 | `last_build` | LastBuild / None | `None` | written only when there is one |
 | `bus` | BusConfig / None | `None` | the inputs arrive as frames of this bus (slice FIL-43); None: as a struct |
 
+## FlightSoftwareConfig
+
+A spacecraft's own chain and pointing modes (module docstring).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `chain` | list | `[]` | list[FswModuleConfig], in the order they run |
+| `modes` | list | `[]` | list[FswModeConfig], beside the spacecraft's own fsw_mode |
+| `transitions` | list | `[]` | list[ModeTransitionConfig]; the first that applies is made |
+
 ## FswExportRecord
 
 Where a spacecraft's flight software was last exported (``spacemissionstudio.fsw_export``): the folder, and the configuration hash it was exported with, so the GUI can say when the scenario's flight-software settings have changed since (a stale export). ``parts`` holds one short hash per setting group, to name what changed. The export folder's own ``manifest.json`` holds the full provenance.
@@ -423,6 +433,25 @@ Where a spacecraft's flight software was last exported (``spacemissionstudio.fsw
 | `exported_utc` | str | `''` |  |
 | `basilisk_revision` | str | `''` |  |
 | `parts` | dict | `{}` | setting group -> 16 hex digits |
+
+## FswModeConfig
+
+A further pointing mode: ``fsw_mode`` and ``fsw_params`` as the spacecraft's own.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` | the mode's name, for the changes of mode |
+| `fsw_mode` | str | `required` | the pointing mode |
+| `fsw_params` | dict | `{}` | its settings, as the spacecraft's fsw_params |
+
+## FswModuleConfig
+
+One module of the chain; ``params`` holds the values that differ from the catalogue's defaults.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `module` | str | `required` | the Basilisk module (CHAIN_MODULES) |
+| `params` | dict | `{}` | its values by name; one left out has its default |
 
 ## FuelTankConfig
 
@@ -689,6 +718,19 @@ The project material library file a model's materials come from (thermal review 
 |---|---|---|---|
 | `path` | str | `required` | absolute, or relative to the scenario file |
 | `sha256` | str | `''` | [-] of the file when its materials were copied |
+
+## ModeTransitionConfig
+
+Go to ``to_mode`` when ``signal`` has been ``test`` ``value`` for ``hold_s`` while ``from_mode`` is in force.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `from_mode` | str | `required` | the mode in force before: "nominal" (the spacecraft's own), a mode's name or "any" |
+| `to_mode` | str | `required` | the mode after: "nominal" or a mode's name |
+| `signal` | str | `required` | what the change looks at (MODE_SIGNALS) |
+| `test` | str | `required` | "above" or "below" the value |
+| `value` | float | `required` | the limit, in the signal's unit |
+| `hold_s` | float | `0.0` | [s] how long the signal must stay past the limit |
 
 ## ModelAnalysesConfig
 
@@ -1389,6 +1431,7 @@ See engine/spaceweather.py and engine/service.py. Real data only (user requireme
 | `control_params` | dict | `{}` |  |
 | `control_design` | ControlDesignConfig / None | `None` |  |
 | `attitude_timeline` | list | `[]` |  |
+| `flight_software` | flight_software_schema.FlightSoftwareConfig / None | `None` |  |
 | `power` | PowerConfig / None | `None` |  |
 | `rf_link` | RFLinkConfig / None | `None` |  |
 | `comms_pointing` | CommsPointingConfig / None | `None` |  |

@@ -213,6 +213,12 @@ RULES: dict[str, Rule] = {rule.rule_id: rule for rule in (
          "and damping the design shows.",
          "Open Attitude in the spacecraft's form and press Apply design again, or untick the design to keep the "
          "gains as they are."),
+    Rule("attitude.gains_unused", "The control gains of a spacecraft are read by its attitude controller.",
+         "The spacecraft's own flight software modules hold a controller, which has gains of its own.",
+         "Set the gains in Software > Modules and modes, or untick the control gains in the spacecraft's form."),
+    Rule("attitude.steering_too_fast", "A steering law must be slower than the rate servo that follows it.",
+         "Above K1 = 4 P / I (mrpSteering) or P / I (prvSteering) the attitude does not settle near zero error.",
+         "In Software > Modules and modes, make the steering law's K1 smaller or the rate servo's P larger."),
     Rule("design.fov_obstructed", "A sensor's, camera's or antenna's field of view is clear of the spacecraft's "
          "own parts.", "A part in the field of view blinds a sensor, hides a target or blocks a link in that "
          "direction.", "Move or turn the item or the part, narrow the field of view if the item allows, or accept "

@@ -65,6 +65,7 @@ import dataclasses
 import weakref
 from dataclasses import dataclass, replace
 
+from ..schema.flight_software import torque_label
 from . import build_journal
 from .trace import Ref
 
@@ -343,6 +344,8 @@ RULES: tuple[Rule, ...] = (
          function="engine.fsw", docs=_DOCS_FSW),
     Rule(rf"^{_SC}\.attitude_timeline\.[a-z_]+$", "sms_module", "attitude_timeline.AttitudeTimelineReference",
          "{sc}_attitudeTimeline", function="engine.attitude_timeline", docs=_DOCS_FSW),
+    Rule(rf"^{_SC}\.pointing_modes\.[a-z_]+$", "sms_module", "mode_manager.ModeManager", "{sc}_modeManager",
+         function="engine.mode_manager", docs=_DOCS_FSW),
     Rule(rf"^{_SC}\.optical_navigation\.[a-z_0-9]+$", "basilisk_message", "relativeODuKF.RelativeODuKF",
          "{sc}RelativeODuKF", "filtDataOutMsg", "state", function="engine.optical_navigation.result_series", docs=_DOCS_FSW,
          note="result_series combines the filter's navStateOutMsg and filtDataOutMsg with pixelLine's opNavOutMsg"),
@@ -556,6 +559,18 @@ def _link_sources(scenario, link_name: str) -> tuple[str, ...]:
     return tuple(sources)
 
 
+def _own_chain(rule: Rule, scenario, spacecraft: str) -> Rule:
+    """The rule of the control torque with the module of the spacecraft's
+    own flight software chain that writes it, if one does (slice SW-22)."""
+    config = next((sc for sc in getattr(scenario, "spacecraft", []) if sc.name == spacecraft), None)
+    label = torque_label(getattr(config, "flight_software", None))
+    if not label:
+        return rule
+    kind = label.split("_")[0]
+    return replace(rule, model_tag=f"{{sc}}_{label}", module_class=f"{kind}.{kind}Config",
+                   note="the last controller or filter of the spacecraft's flight software chain (engine.fsw_chain)")
+
+
 def lineage_of(name: str, scenario=None, units: str = "", frame: str = "", journal=None,
                task: str = "") -> SeriesLineage | None:
     """The lineage of the series ``name``, or None when no rule matches.
@@ -568,6 +583,8 @@ def lineage_of(name: str, scenario=None, units: str = "", frame: str = "", journ
         if match is None:
             continue
         groups = {key: value for key, value in match.groupdict().items() if value is not None}
+        if name.endswith(".control_torque"):
+            rule = _own_chain(rule, scenario, groups.get("sc", ""))
         central = getattr(getattr(scenario, "gravity", None), "central_body", "") or ""
         fill = lambda text: text.format(central=central, **groups)  # noqa: E731
         module_class, message, field_name = rule.module_class, rule.message, rule.field

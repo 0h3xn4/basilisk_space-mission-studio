@@ -55,6 +55,7 @@ from types import NoneType, UnionType
 from . import budgets as _budgets
 from . import command as _command
 from . import firmware as _firmware
+from . import flight_software as _flight_software
 from . import operations as _operations
 from . import scenario as _scenario
 from . import solve as _solve
@@ -123,6 +124,9 @@ LIST_ITEMS = {
     ("SweepConfig", "variables"): "SweepVariableConfig",
     ("SolveConfig", "variables"): "SolveVariableConfig",
     ("SolveConfig", "goals"): "SolveGoalConfig",
+    ("FlightSoftwareConfig", "chain"): "FswModuleConfig",
+    ("FlightSoftwareConfig", "modes"): "FswModeConfig",
+    ("FlightSoftwareConfig", "transitions"): "ModeTransitionConfig",
     ("FirmwareConfig", "projects"): "FirmwareProject",
     ("FirmwareConfig", "sil"): "SilSetup",
     ("SilSetup", "criteria"): "CriterionConfig",
@@ -201,6 +205,23 @@ CHOICES = {
     ("AgilityConfig", "source"): "AGILITY_SOURCES",
     ("SchedulerConfig", "objective"): "OBJECTIVES",
     ("WhatIfConfig", "kind"): "WHAT_IF_KINDS",
+    ("SilFault", "kind"): "SIL_FAULT_KINDS",
+    ("BenchFault", "kind"): "BENCH_FAULT_KINDS",
+    ("BenchFault", "signal"): "BIT_FLIP_INPUTS",
+    ("BusConfig", "kind"): "BUS_KINDS",
+    ("SourceConfig", "c_standard"): "C_STANDARDS",
+    ("SourceConfig", "warnings"): "WARNING_PROFILES",
+    ("CaseConfig", "kind"): "CASE_KINDS",
+    ("CaseConfig", "between_runs"): "BETWEEN_RUNS",
+    ("SegmentConfig", "kind"): "SEGMENT_KINDS",
+    ("SegmentConfig", "scale"): "SCALES",
+    ("CriterionConfig", "metric"): "METRICS",
+    ("CriterionConfig", "comparator"): "COMPARATORS",
+    ("DispersionSpec", "kind"): "DISPERSION_KINDS",
+    ("FswModuleConfig", "module"): "CHAIN_MODULE_KINDS",
+    ("FswModeConfig", "fsw_mode"): "SWITCHED_FSW_MODES",
+    ("ModeTransitionConfig", "signal"): "MODE_SIGNAL_NAMES",
+    ("ModeTransitionConfig", "test"): "MODE_TESTS",
 }
 #: What kind of name a field refers to: "spacecraft", "ground_station", "part" or "material".
 REFERENCES = {
@@ -229,19 +250,6 @@ REFERENCES = {
     ("WhatIfConfig", "spacecraft"): "spacecraft",
     ("FirmwareProject", "spacecraft"): "spacecraft",
     ("SilSetup", "spacecraft"): "spacecraft",
-    ("SilFault", "kind"): "SIL_FAULT_KINDS",
-    ("BenchFault", "kind"): "BENCH_FAULT_KINDS",
-    ("BenchFault", "signal"): "BIT_FLIP_INPUTS",
-    ("BusConfig", "kind"): "BUS_KINDS",
-    ("SourceConfig", "c_standard"): "C_STANDARDS",
-    ("SourceConfig", "warnings"): "WARNING_PROFILES",
-    ("CaseConfig", "kind"): "CASE_KINDS",
-    ("CaseConfig", "between_runs"): "BETWEEN_RUNS",
-    ("SegmentConfig", "kind"): "SEGMENT_KINDS",
-    ("SegmentConfig", "scale"): "SCALES",
-    ("CriterionConfig", "metric"): "METRICS",
-    ("CriterionConfig", "comparator"): "COMPARATORS",
-    ("DispersionSpec", "kind"): "DISPERSION_KINDS",
 }
 
 
@@ -250,7 +258,7 @@ def record(name: str) -> type | None:
     ``schema/command.py``'s ``Command``), or None."""
     cls = (getattr(_scenario, name, None) or getattr(_command, name, None) or getattr(_thermal, name, None)
            or getattr(_budgets, name, None) or getattr(_operations, name, None) or getattr(_firmware, name, None)
-           or getattr(_sweep, name, None)
+           or getattr(_sweep, name, None) or getattr(_flight_software, name, None)
            or getattr(_solve, name, None))
     return cls if isinstance(cls, type) and dataclasses.is_dataclass(cls) else None
 
@@ -259,7 +267,7 @@ def constant(name: str):
     """The constant ``name`` of ``schema/scenario.py`` or ``schema/command.py``."""
     return (getattr(_scenario, name, None) or getattr(_command, name, None) or getattr(_thermal, name, None)
             or getattr(_budgets, name, None) or getattr(_operations, name, None) or getattr(_firmware, name, None)
-            or getattr(_sweep, name, None)
+            or getattr(_sweep, name, None) or getattr(_flight_software, name, None)
             or getattr(_solve, name, ()))
 
 

@@ -48,6 +48,8 @@ import pytest
 
 from spacemissionstudio.schema.solve import SolveConfig, SolveGoalConfig, SolveVariableConfig
 from spacemissionstudio.schema import firmware as firmware_schema
+from spacemissionstudio.schema.flight_software import (FlightSoftwareConfig, FswModeConfig, FswModuleConfig,
+                                                      ModeTransitionConfig)
 from spacemissionstudio.schema.scenario import SpaceWeatherConfig
 from spacemissionstudio.schema.thermal import ThermalGenerationConfig, ThermalGenerationPartConfig
 
@@ -923,6 +925,12 @@ NOT_IN_A_FORM: dict[tuple, str] = {
     **{(record, f.name): _firmware_reason(record, f.name)
        for record, cls in _FIRMWARE_RECORDS for f in dataclasses.fields(cls)},
     ("Scenario", "firmware"): _FIRMWARE_SETUP,
+    # A spacecraft's own flight software modules and modes (slice SW-22): a page of the Software area.
+    **{(record, f): ("Software › Modules and modes (tests/gui/test_flight_software_editor.py::"
+                     "test_modules_modes_and_changes_are_edited_and_applied)")
+       for record, f in [("SpacecraftConfig", "flight_software")] + [
+           (cls.__name__, f.name) for cls in (FlightSoftwareConfig, FswModuleConfig, FswModeConfig,
+                                              ModeTransitionConfig) for f in dataclasses.fields(cls)]},
 }
 
 

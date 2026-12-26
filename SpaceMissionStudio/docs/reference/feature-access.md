@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 251 |
+| OK | 252 |
 | Fixed | 19 |
 | Backlog | 1 |
 | CLI only | 0 |
-| All | 271 |
+| All | 272 |
 
 The audit fixed these items:
 
@@ -235,6 +235,7 @@ targets from a CSV or GeoJSON file.
 | Single run | Run › Run Mode › Single run (`run.mode.single`) | [§6](../../USER_MANUAL.md#start-a-run) | `tests/gui/test_run_page.py` | OK |
 | Monte Carlo batch | Run › Run Mode › Monte Carlo (`run.mode.monte_carlo`) | [§11](../../USER_MANUAL.md#run-a-batch) | `tests/gui/test_run_page.py` | OK |
 | Software in the loop | Run › Run Mode › SIL (`run.mode.sil`); **Software › SIL criteria** edits what the runs are judged on, their faults and the commands to the program | [§16](../../USER_MANUAL.md#running-the-flight-software-in-the-loop) | `tests/gui/test_sil_widgets.py`, `tests/gui/test_firmware_editor.py` | OK |
+| Modules and pointing modes of a spacecraft's flight software | **Software › Modules and modes** | [§16](../../USER_MANUAL.md#choosing-modules-and-pointing-modes) | `tests/gui/test_flight_software_editor.py`, `tests/test_fsw_chain.py` | OK |
 | Parameter sweep | Run › Run Mode › Sweep (`run.mode.sweep`); the variables on **Scenario › Sweep** | [§11](../../USER_MANUAL.md#parameter-sweeps) | `tests/gui/test_sweep_gui.py::test_the_sweep_page_edits_the_section_and_counts_the_points` | OK |
 | Debug run (step and inspect) | Run › Debug › Debug run (step and inspect) (`run.mode.debug`) | [§6](../../USER_MANUAL.md#start-a-run) | `tests/gui/test_inspect_panel.py` | OK |
 | Continue a debug run | Run › Debug › Continue (`run.debug.continue`, `F5`) | [§6](../../USER_MANUAL.md#start-a-run) | `tests/gui/test_inspect_panel.py` | OK |
@@ -463,8 +464,8 @@ In the app, the file dialogs do the work of the other `--out` and
 of the scenario file through its widget, as a user does. Then it reads
 the scenario back as Save does.
 
-The file has 824 fields. 633 pass the test. 30 always hold a record and
-pass through that record's fields. 161 are on this list, with their
+The file has 976 fields. 693 pass the test. 27 always hold a record and
+pass through that record's fields. 256 are on this list, with their
 reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 
 | Field | Why the strict test does not change it in a form | Status |
@@ -493,6 +494,7 @@ reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 | `kind` of a thermal conductor, `source` of a dissipation, `parts` of a node | The cell offers the values, but each change needs a second cell first | OK |
 | `locked[]` of the operations section (8 fields) | A plan product: Run › Plan locks and unlocks (decision FA-19) | OK |
 | `firmware` and each field of its `projects` (schema 23): among them `plant`, `last_build`, `source` (`defines`, `include_dirs`, `extra_flags`, `warnings_as_errors`) and `cases` (`between_runs`, `initial_speed`, `initial_speed_scale`, `profile` with `start_value` and `phase_deg`, `faults` with `unit`, the torque rod or thruster) and `bus` (`kind`, `can_id`, `extended`, `apid`; slice FIL-43); the `sil` list with its criteria, `faults` and `commands` (`arguments`) | **New Firmware Test...** adds a project: what it tests, the folder, the entry functions, include folders, defines and the C standard (slice FIL-10). **Software › Firmware › Setup** edits the rest of the project: the source and build settings, the own build (`build` with its `commands` and `program`, slice SW-20), the bus, the plant values and the own cases with their criteria, faults, profile and dispersions; Apply checks them (decision FE-1). **Software › SIL criteria** edits each spacecraft's SIL criteria, boundary faults and commands (decision FE-5). `last_build` is a record Build writes | OK |
+| `flight_software` of a spacecraft (`chain` with `module` and `params`, `modes` with `name`, `fsw_mode` and `fsw_params`, `transitions` with `from_mode`, `to_mode`, `signal`, `test`, `value` and `hold_s`) | **Software › Modules and modes** edits them (slice SW-22), in its own tables and not in the spacecraft's form. `tests/gui/test_flight_software_editor.py` | OK |
 | `navigation_error.*_step_*`, `*_bound_*` | Only for the names check of `tests/test_feature_access.py`: the Navigation error group makes its fields from the channel list, so the names are not in the code. The strict test changes each one | OK |
 
 ## What the tests check

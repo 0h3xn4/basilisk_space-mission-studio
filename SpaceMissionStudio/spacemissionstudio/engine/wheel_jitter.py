@@ -366,8 +366,11 @@ def loop_frequency_hz(sc) -> float | None:
     mean = control_gains.mean_inertia(list(sc.inertia_kg_m2))
     if mean is None:
         return None
-    default = control_gains.default_mrp_gains_for_inertia(list(sc.inertia_kg_m2))
-    gain = _number(sc.control_params.get("K", default["K"]))
+    if getattr(sc, "flight_software", None) is not None:
+        gain = _number(control_gains.loop_gains(sc, list(sc.inertia_kg_m2))[0]["K"])
+    else:
+        default = control_gains.default_mrp_gains_for_inertia(list(sc.inertia_kg_m2))
+        gain = _number(sc.control_params.get("K", default["K"]))
     if gain is None or gain <= 0.0:
         return None
     return math.sqrt(gain / (4.0 * mean)) / (2.0 * math.pi)

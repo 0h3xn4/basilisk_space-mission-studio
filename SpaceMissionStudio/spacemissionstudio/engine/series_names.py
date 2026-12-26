@@ -33,6 +33,7 @@ from __future__ import annotations
 import re
 
 
+from ..schema import flight_software
 from ..schema.scenario import SMALL_BODY_CENTRAL_BODIES, Scenario
 from . import attitude_modes, cmg, facet_shadowing, libration_series, link_budget, slosh
 
@@ -191,6 +192,7 @@ def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
         names += [f"{name}.constant_thrust.propellant_remaining", f"{name}.constant_thrust.delta_v"]
     if sc.comms_pointing is not None:
         names += [f"{name}.comms_pointing.active_mode", f"{name}.comms_pointing.pointing_error_deg"]
+    names += flight_software.series_names(name, sc.flight_software)  # further pointing modes (engine.mode_manager)
     names += _solar_array_series(sc)
     names += slosh.series_names(name, sc)  # propellant slosh (engine.slosh)
     names += facet_shadowing.series_names(name, sc)  # the shaded facets (engine.facet_shadowing)

@@ -4,6 +4,22 @@ Export a spacecraft's attitude flight software as a C project. Or fly
 the simulation with a flight-software program of your own (software in
 the loop, SIL).
 
+## Choose the modules and pointing modes
+
+By default, a spacecraft flies the app's own chain. **Software › Modules
+and modes** changes it:
+
+- **Modules** adds modules of Basilisk's flight software, such as a
+  steering law with a rate servo, or a filter on the torque.
+- **Further pointing modes** and **Changes of mode** switch the pointing
+  during the run. For example, the spacecraft goes to Sun pointing when
+  the battery is below 30 %.
+
+Pick the spacecraft, edit the tables and select **Apply**. The export and
+SIL below take the modules, but not further pointing modes. **More
+detail:** User Manual chapter 16,
+[Choosing modules and pointing modes](../../USER_MANUAL.md#choosing-modules-and-pointing-modes).
+
 ## Export the flight software
 
 **Before you start:** the spacecraft needs an **FSW mode**
