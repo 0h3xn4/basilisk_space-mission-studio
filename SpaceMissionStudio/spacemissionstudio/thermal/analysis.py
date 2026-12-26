@@ -30,6 +30,7 @@ except a case flown at its own epoch, beta angle or attitude
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -228,10 +229,29 @@ def _beta_note(prepared: Prepared, case, env) -> str | None:
     return None
 
 
+def _poses(prepared: Prepared, env, options) -> radiation.Poses | None:
+    """The driven arrays' recorded poses on ``env``'s times, with
+    ``driven_arrays`` (MA-01): the drive angle the run recorded, else the
+    initial one; the hinge angle likewise. None without a driven array."""
+    if not (options.arrays and getattr(options, "driven_arrays", False)):
+        return None
+    driven = [a for a in (getattr(prepared.geometry, "arrays", None) or {}).values()
+              if not radiation.traced_array(a)]
+    if not driven:
+        return None
+    n = len(env.time_s)
+    drive = {a.name: env.drive_rad.get(a.name, np.full(n, math.radians(float(getattr(
+        a, "drive_initial_angle_deg", 0.0))))) for a in driven}
+    hinge = {a.name: env.hinge_rad.get(a.name, np.full(n, math.radians(geometry.hinge_angle_deg(a))))
+             for a in driven}
+    return radiation.Poses(drive, hinge)
+
+
 def _shading(prepared: Prepared, env, options, progress) -> radiation.Shading:
     """The ray-traced lit fractions of ``env`` (R8), cast once per
     environment and ray count."""
-    key = options.shading_samples if not options.arrays else (options.shading_samples, "arrays")
+    poses = _poses(prepared, env, options)
+    key = options.shading_samples if not options.arrays else (options.shading_samples, "arrays", poses is not None)
     if key not in env._shading:
         if env.sun_b is None:
             raise radiation.RadiationError("the run's Sun direction in the body frame is not available")
@@ -239,14 +259,16 @@ def _shading(prepared: Prepared, env, options, progress) -> radiation.Shading:
             progress("ray tracing the shadows on the faces")
         monitoring.report(monitoring.STAGE, "ray tracing the shadows on the faces")
         env._shading[key] = radiation.lit_fractions(prepared.spacecraft.model, prepared.geometry, env.sun_b,
-                                                    env.illumination, options.shading_samples, options.arrays)
+                                                    env.illumination, options.shading_samples, options.arrays,
+                                                    poses)
     return env._shading[key]
 
 
 def _planet_shading(prepared: Prepared, env, options, progress) -> radiation.Shading:
     """The ray-traced share of the planet each face sees (R8 RT-01), cast
     once per environment, ray count and scene."""
-    key = ("planet", options.shading_samples, options.arrays)
+    poses = _poses(prepared, env, options)
+    key = ("planet", options.shading_samples, options.arrays, poses is not None)
     if key not in env._shading:
         if env.nadir_b is None or env.planet_half_angle_rad is None:
             raise radiation.RadiationError("the run's direction to the planet in the body frame is not available")
@@ -255,21 +277,26 @@ def _planet_shading(prepared: Prepared, env, options, progress) -> radiation.Sha
         monitoring.report(monitoring.STAGE, "ray tracing what hides the planet from the faces")
         env._shading[key] = radiation.planet_fractions(prepared.spacecraft.model, prepared.geometry, env.nadir_b,
                                                        env.planet_half_angle_rad, options.shading_samples,
-                                                       options.arrays)
+                                                       options.arrays, poses)
     return env._shading[key]
 
 
-def _view_factors(prepared: Prepared, options, progress) -> radiation.ViewFactors:
+def _view_factors(prepared: Prepared, options, progress, env=None) -> radiation.ViewFactors:
     """The ray-traced view factors between the faces (R8), once per
-    prepared model and ray count."""
+    prepared model and ray count; with driven arrays, once per
+    environment too, averaged over their recorded poses (MA-03)."""
+    poses = _poses(prepared, env, options) if env is not None else None
     key = options.view_factor_rays if not options.arrays else (options.view_factor_rays, "arrays")
-    if key not in prepared.view_factors:
+    store = prepared.view_factors if poses is None else env._shading
+    if poses is not None:
+        key = ("view factors", options.view_factor_rays)
+    if key not in store:
         if progress is not None:
             progress("ray tracing the view factors between the faces")
         monitoring.report(monitoring.STAGE, "ray tracing the view factors between the faces")
-        prepared.view_factors[key] = radiation.view_factors(prepared.spacecraft.model, prepared.geometry,
-                                                            options.view_factor_rays, arrays=options.arrays)
-    return prepared.view_factors[key]
+        store[key] = radiation.view_factors(prepared.spacecraft.model, prepared.geometry, options.view_factor_rays,
+                                            arrays=options.arrays, poses=poses)
+    return store[key]
 
 
 def _ray_traced(prepared: Prepared, net, env, options, progress, thermal=None):
@@ -280,8 +307,7 @@ def _ray_traced(prepared: Prepared, net, env, options, progress, thermal=None):
         arrays = list((getattr(prepared.geometry, "arrays", None) or {}).values())
         left = [a.name for a in arrays if not radiation.traced_array(a)]
         if arrays:
-            notes.append(f"ray tracing: {len(arrays) - len(left)} flexible array(s) traced at their initial "
-                         "deflection" + (f"; driven arrays left out: {', '.join(left)}" if left else ""))
+            notes.append(_arrays_note(len(arrays) - len(left), left, getattr(options, "driven_arrays", False)))
     if options.planet_shading:
         found = _planet_shading(prepared, env, options, progress)
         planet = found.lit
@@ -315,7 +341,7 @@ def _ray_traced(prepared: Prepared, net, env, options, progress, thermal=None):
         else:
             notes.append("ray-traced shading: no face is shaded by another part on this pass")
     if options.exchange:
-        factors = _view_factors(prepared, options, progress)
+        factors = _view_factors(prepared, options, progress, env)
         net, exchange = radiation.apply_exchange(net, factors)
         record["exchange"] = {"rays": factors.rays, "standard_error": round(factors.standard_error, 5),
                               "space_share": {k: round(v, 4) for k, v in exchange.space_share.items()},
@@ -332,6 +358,14 @@ def _ray_traced(prepared: Prepared, net, env, options, progress, thermal=None):
         net, inner, inner_notes = _inner(prepared, net, thermal, options.inner_emissivity)
         record["inner"], notes = inner, notes + inner_notes
     return net, lit, planet, record, notes
+
+
+def _arrays_note(fixed: int, driven: list, traced: bool) -> str:
+    """What the traced scene holds of the flexible arrays (RT-02, MA-01)."""
+    text = f"ray tracing: {fixed} flexible array(s) traced at their initial deflection"
+    if driven and traced:
+        return text + f"; driven arrays traced at their recorded drive angle: {', '.join(driven)}"
+    return text + (f"; driven arrays left out: {', '.join(driven)}" if driven else "")
 
 
 def _inner(prepared: Prepared, net, thermal, emissivity: float):

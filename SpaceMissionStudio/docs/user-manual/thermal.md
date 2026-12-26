@@ -447,7 +447,8 @@ results and the solve takes longer.
 | **Shading** | Each face gets only the sunlight that no other part blocks. Rays leave **Shading rays** points on the face toward the Sun, for each Sun direction of the pass (directions within 1° share one cast). The shading warning goes away |
 | **Exchange** | Finds the view factors between the outer faces, with **View-factor rays** rays from each face, and solves the grey exchange between them. A face radiates to space only through what it sees of space. Nodes whose faces see one another get a radiative link `view a-b` |
 | **Planet shading** | Each face gets only the albedo and planetary infrared from the part of the planet that no other part hides. Rays leave the face toward points spread over the planet's disc, for each nadir direction of the pass (directions within 2° share one cast) |
-| **Arrays** | Puts the flexible solar arrays without a drive in the traced scene, as thin panels at their initial deflection. With **Shading**, **Planet shading** or **Exchange** they shade, are shaded and exchange heat. A Sun-tracking array stays out |
+| **Arrays** | Puts the flexible solar arrays without a drive in the traced scene, as thin panels at their initial deflection. With **Shading**, **Planet shading** or **Exchange** they shade, are shaded and exchange heat. A Sun-tracking array stays out unless **Driven arrays** is on |
+| **Driven arrays** | With **Arrays**, puts the Sun-tracking arrays in the traced scene too, at the drive angle and hinge angle the run recorded at each time. Times whose angles are within 1° (2° for the planet) share one scene. The exchange takes the view factors of poses 30° apart, averaged by the time spent at each |
 | **Inner ε** | The emissivity of the inner walls of the parts that hold others. Each part inside a bus exchanges heat with its wall, and through the wall with the other parts inside. Nodes get a radiative link `inner a-b`. Empty: none |
 
 On the tab **Notes**, each case says which faces lose sunlight (and how
@@ -464,6 +465,11 @@ of its emission that reaches space.
   material's emissivity, else the wall's, and a case note says so.
 - Without **Arrays**, flexible solar arrays are not traced. They do not
   shade, are not shaded and radiate to space as before.
+- A driven array's own faces always follow the drive for their sunlight
+  and infrared, with or without **Driven arrays**. The option adds what
+  the turning array does to the other parts and what they do to it.
+- With **Driven arrays**, the radiative links of the exchange are the
+  mean over the pass. They do not change from one time to the next.
 - The view factors use a fixed random seed, so a model solves the same
   each time. More rays give less noise and a slower solve: template 33
   takes about 2 s more with the defaults.
@@ -477,7 +483,7 @@ On the JSON page:
 A thermal model with radiation turned on saves as version 4 of the
 section. Versions of SpaceMissionStudio before 2.29.0 do not open it.
 **Planet shading**, **Arrays** and **Inner ε** make it version 11, and
-only when they are on.
+only when they are on. **Driven arrays** makes it version 12.
 
 ## Colour the 3D model by temperature
 
@@ -727,7 +733,8 @@ From Python: `api.thermal(scenario, result)` returns the analysis, and
   through a wall's thickness. A lumped node has one temperature.
 - Ray-traced exchange is for lumped models only.
 - No shading between parts unless ray-traced shading is on; a
-  Sun-tracking array is never traced.
+  Sun-tracking array is traced only with **Driven arrays**, and its
+  exchange is averaged over the pass.
 - Diffuse grey optics.
 - No fluid loops, phase-change materials or coolers.
 - The heater power does not come from the battery.
