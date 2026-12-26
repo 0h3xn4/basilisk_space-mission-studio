@@ -463,9 +463,8 @@ class _CommandEditorDialog(QDialog):
         self._show_assignment_unit(self.assignment_parameter_combo.currentText())
 
         hint = QLabel(
-            "Changes a controller setting mid-mission, e.g. lower thrust for a later phase. "
-            "Specific impulse only changes the propellant used, not the force. "
-            "“power” sets the system mode whose load the run draws (Power › Power modes)."
+            "Changes a controller setting mid-mission. Specific impulse changes the propellant used, not the "
+            "force. “power” sets the system mode (Power modes)."
         )
         hint.setWordWrap(True)
         set_role(hint, tone="secondary")

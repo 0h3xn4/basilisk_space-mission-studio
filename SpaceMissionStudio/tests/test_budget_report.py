@@ -23,6 +23,8 @@ from __future__ import annotations
 
 import csv
 import io
+import subprocess
+import sys
 
 import pytest
 
@@ -45,6 +47,8 @@ def _tables(report) -> dict:
 
 
 def test_the_summary_says_what_each_budget_computes(scenario):
+    """The summary's mass, power and link figures are the ones the budgets'
+    own modules give, and the link margin is set against its limit."""
     report = budget_report.build(scenario)
     rows = {(row[1], row[2]): row for row in _tables(report)[("Summary", "")].rows}
     assert rows[("Mass", "Launch mass with margins")][3] == mass_budget(scenario.spacecraft[0]).launch_mass_kg
@@ -56,6 +60,8 @@ def test_the_summary_says_what_each_budget_computes(scenario):
 
 
 def test_a_pointing_budget_is_in_the_report_with_its_contributors():
+    """The pointing section has the result of each requirement, as the
+    pointing budget computes it, and the list of contributors."""
     pointing = api.load(api.template("38_budgets_equipment_power_mass_propellant"))
     report = budget_report.build(pointing)
     budget = api.pointing_budget(pointing)
@@ -81,6 +87,8 @@ def test_an_unknown_number_reads_unknown_and_its_csv_cell_is_empty(scenario):
 
 
 def test_every_table_is_in_the_markdown_and_the_csv(scenario):
+    """Markdown and CSV hold every table of the report under its heading;
+    the CSV has the numbers as computed, and both name the scenario's hash."""
     report = budget_report.build(scenario)
     markdown, rows = budget_report.to_markdown(report), list(csv.reader(io.StringIO(budget_report.to_csv(report))))
     for (section, title), table in _tables(report).items():
@@ -93,6 +101,8 @@ def test_every_table_is_in_the_markdown_and_the_csv(scenario):
 
 
 def test_a_spacecraft_without_budgets_says_what_it_has_none_of():
+    """A spacecraft without a budgets section still has its mass, and the
+    report says which budgets it does not have."""
     plain = api.load(api.template("01_two_body_circular_orbit"))
     text = budget_report.to_markdown(budget_report.build(plain))
     assert "No power budget" in text and "No pointing budget" in text and "No link budget" in text
@@ -100,6 +110,8 @@ def test_a_spacecraft_without_budgets_says_what_it_has_none_of():
 
 
 def test_the_command_writes_each_format_and_refuses_another(tmp_path, capsys):
+    """``budgets --report`` writes a CSV, a Markdown and a PDF file in one
+    call; another ending or an unknown spacecraft is an error."""
     pytest.importorskip("PySide6")
     files = [tmp_path / f"report{ending}" for ending in budget_report.FORMATS]
     options = [word for file in files for word in ("--report", str(file))]
@@ -127,3 +139,17 @@ def test_a_long_report_has_numbered_pages_with_its_text(tmp_path, scenario):
     last = document.getAllText(count - 1).text()
     assert f"{count} / {count}" in last and "Scenario SHA-256" in last
     assert "Budget report" in document.getAllText(0).text()
+
+
+def test_the_pdf_leaves_a_process_that_can_open_windows(tmp_path):
+    """A PDF written before any window makes the application that widgets
+    need: with a ``QGuiApplication``, a window opened later in the same
+    process (a script, a notebook) crashed."""
+    pytest.importorskip("PySide6")
+    code = ("import sys\nfrom spacemissionstudio import api\n"
+            f"api.budget_report(api.load(api.template({TEMPLATE!r})), sys.argv[1])\n"
+            "from PySide6.QtWidgets import QApplication\n"
+            "assert isinstance(QApplication.instance(), QApplication), type(QApplication.instance())\n")
+    done = subprocess.run([sys.executable, "-c", code, str(tmp_path / "report.pdf")], capture_output=True, text=True,
+                          timeout=120)  # [s]
+    assert done.returncode == 0, done.stderr

@@ -120,6 +120,8 @@ def test_no_published_value_beats_the_channel_and_each_is_near_it(name, rate):
 
 
 def test_a_longer_code_and_a_lower_rate_need_less():
+    """The LDPC values fall with a longer block and rise with the code rate,
+    as coding theory says."""
     ldpc = {name: row.required_ebno_db.value for name, row in REFERENCE.items() if name.startswith("LDPC")}
     for rate in ("1/2", "2/3", "4/5"):
         assert ldpc[f"LDPC {rate}, k=1024"] > ldpc[f"LDPC {rate}, k=4096"] > ldpc[f"LDPC {rate}, k=16384"]
@@ -147,6 +149,8 @@ def scenario(tables=None, template="19_sun_pointing_comms_link", minutes: float 
 
 
 def test_without_a_choice_the_link_is_the_same_object():
+    """No tables, or tables that nothing chooses: the downlink is the RF link
+    itself, so no result can change."""
     plain = scenario().spacecraft[0]
     listed = scenario({"ebn0": [ROW], "attenuation": [RAIN]}).spacecraft[0]
     assert link_budget.effective_link(plain) is plain.rf_link
@@ -154,6 +158,8 @@ def test_without_a_choice_the_link_is_the_same_object():
 
 
 def test_the_table_loss_is_linear_between_rows_and_grows_as_the_cosecant_below():
+    """The loss at a row, between two rows and below the first row (as
+    1 / sin(elevation), down to 1 deg) by hand calculation."""
     table = scenario({"attenuation": [RAIN], "use_attenuation": "rain"}).spacecraft[0].budgets.link_tables.attenuation[0]
     loss = link_budget.path_table_loss_db
     assert [loss(table, e) for e in (10.0, 20.0, 30.0, 90.0)] == pytest.approx([4.0, 2.75, 1.5, 0.8])
@@ -204,6 +210,8 @@ def test_the_live_gate_of_the_data_downlink_takes_the_tables_loss():
 
 
 def test_the_budget_at_a_geometry_says_where_its_numbers_come_from():
+    """The link budget without a run takes both entries, names them in its
+    calculation, and asks for the elevation when only a range is given."""
     chosen = scenario({"ebn0": [ROW], "attenuation": [RAIN], "use_ebn0": "conv", "use_attenuation": "rain"})
     found = link_budget.budget_at_geometry(chosen, range_km=1500.0, elevation_deg=20.0)
     traces = found.traces
@@ -233,6 +241,8 @@ def test_the_budget_at_a_geometry_says_where_its_numbers_come_from():
     ({"ebn0": [{**ROW, "error_rate": 0.0}]}, "error_rate must be above 0"),
     ({"ebn0": [ROW, ROW]}, "names must be unique")])
 def test_a_wrong_table_is_refused_by_name(tables, match):
+    """A section with a wrong entry or choice is refused, and the message
+    names what is wrong."""
     with pytest.raises(ScenarioValidationError, match=match):
         scenario(tables)
 
@@ -249,6 +259,8 @@ def test_the_checks_warn_of_a_table_for_another_link():
 
 
 def test_the_tables_save_only_what_they_set_and_load_back():
+    """The tables save without the fields left at their defaults and load
+    back equal."""
     tables = {"ebn0": [ROW], "attenuation": [RAIN], "use_ebn0": "conv"}
     saved = scenario(tables)
     assert saved.to_dict()["spacecraft"][0]["budgets"] == {"version": 4, "link_tables": tables}
