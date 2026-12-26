@@ -15,11 +15,6 @@
 #
 #
 #
-"""Tests for the joints of a spacecraft's 3D model (model editor review
-2026-12, slice S13, articulation): what a joint carries, how it turns
-its parts deployed and stowed, nested joints, the file format and its
-checks, and what follows a renamed or removed part or group."""
-
 """Optical properties per face for imported meshes (model editor review
 2026-12, slice S14, decisions OP-1 to OP-5): a mesh's plane faces are
 grouped by the part-frame axis they face, so a face property, an excluded
