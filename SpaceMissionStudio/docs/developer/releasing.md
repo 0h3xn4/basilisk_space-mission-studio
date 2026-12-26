@@ -1357,6 +1357,16 @@ thermal section goes up to its own version 11. Results of existing rkf45
 runs change slightly (`docs/changes.md`). The space weather is not
 refreshed: no package carries it since #440.
 
+2.32.0 was published on 2026-12-26. Its release pull request #569 was
+merged at 12:26:26 UTC as `2270b6f`, with the tree of its tested head. CI
+on `2270b6f` ([run 51947526253](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/51947526253)) passed at 13:13. The tag
+workflow ([run 51952779758](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/51952779758)) passed the release check and tagged
+`2270b6f` at 13:14:31. The release workflow
+([run 51952873270](https://github.com/0h3xn4/basilisk_space-mission-studio/actions/runs/51952873270)) passed at the first attempt, attached the 11 files and
+published the release at 14:00:09. The record of the
+publication sets the front-page `README.md` to 2.32.0 and replaces 15
+pictures of the documentation.
+
 <!-- check-writing: on -->
 
 ---

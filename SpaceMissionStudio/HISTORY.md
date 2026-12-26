@@ -25873,3 +25873,39 @@ or run your firmware.
 
 The space weather is not refreshed: no package carries it since #440,
 and the app fetches it on its first start.
+
+## Release 2.32.0 published (2026-12-26)
+
+2.32.0 is published:
+<https://github.com/0h3xn4/basilisk_space-mission-studio/releases/tag/spacemissionstudio-v2.32.0>.
+
+- The release pull request #569 was merged at 12:26:26 UTC as `2270b6f`,
+  with a merge commit and the tree of its last head `2dfac7f`. On that
+  head, the pull request's run of "SpaceMissionStudio" (run
+  51941880302) passed. #568 (tests only) landed with it.
+- The run before it (51936671942) failed in one test that dropped a
+  main window without deleting it. The test is corrected. The app's
+  code did not change.
+- CI on `2270b6f` (run 51947526253) passed at 13:13 UTC at its first attempt.
+- The tag workflow (run 51952779758) passed the release check and
+  tagged `spacemissionstudio-v2.32.0` on `2270b6f` at 13:14:31 UTC. The
+  tag is annotated and not signed (tag object `9d2ff27`).
+- The release workflow (run 51952873270) passed at the first attempt.
+  It attached the 11 files and published the release at 14:00:09 UTC.
+  It was never public without its files.
+
+The release was checked after the publication: all 11 files were
+downloaded into an empty folder, their sizes and SHA-256 equal GitHub's,
+and `sha256sum -c` passed for `SHA256SUMS-linux` (4 files),
+`SHA256SUMS-windows` (2) and `SHA256SUMS-sources` (2).
+
+The records: SRelD issue 88 ("How 2.32.0 was tagged and published", the
+change record), `compliance/human_actions.md` H05, the SDP,
+`releasing.md` and the front-page `README.md` (2.32.0).
+
+15 pictures in `docs/images/` are captured again from the released app
+(`scripts/capture_screenshots.py`): the navigation rail with its new
+areas, Orbit and lifetime, the thermal 3D view with its readouts and the
+firmware report. The captions still fit. The IDM import and the
+Customize dialog look the same, so their pictures stay. The PDF editions
+get the new pictures with the next release (decision PDF-22).
