@@ -294,7 +294,7 @@ from ..schema.scenario import (BURN_DISPERSION_QUANTITIES, MAX_MONTE_CARLO_RUNS,
                                WHEEL_DISPERSION_QUANTITIES, DispersionConfig, MonteCarloConfig, Scenario, SimSettings,
                                burn_error_refusal, density_scale_refusal, propellant_refusal, thruster_error_refusal,
                                usable_thread_count, wheel_error_refusal)
-from . import burn_errors, monte_carlo_case, monte_carlo_results, monte_carlo_statistics
+from . import burn_errors, monte_carlo_case, monte_carlo_results, monte_carlo_statistics, pointing_budget
 from .solar_arrays import hub_mass_offset_kg
 from .service import SimulationService, _orbit_ic_to_rv
 
@@ -1066,6 +1066,21 @@ def _execute_sim(sim, allow_scripts: bool = False) -> None:
     service.initialize()
     result, _summary = _fly(service, allow_scripts)
     sim._spacemissionstudio_outcomes = _outcomes_or_none(result, service.scenario.monte_carlo.outcomes)
+    names = pointing_budget.pointing_spacecraft(service.scenario)
+    if names:  # only a batch with a pointing budget keeps the errors (PEB-D, decision PE-38)
+        sim._spacemissionstudio_pointing = _pointing_or_none(result, names)
+
+
+def _pointing_or_none(result, names) -> dict:
+    """:func:`pointing_budget.retained_errors` of ``result``; none (logged)
+    when it cannot be read: the run itself succeeded."""
+    if result is None:
+        return {}
+    try:
+        return pointing_budget.retained_errors(result, names)
+    except Exception:  # noqa: BLE001 -- a series that cannot be read must not fail a run that succeeded
+        _logger.exception("Monte Carlo run finished, but its attitude error series could not be read")
+        return {}
 
 
 def _fly(service, allow_scripts: bool = False) -> tuple:
@@ -1087,6 +1102,8 @@ OUTCOME_UNITS_KEY = "spacemissionstudio_outcome_units"
 DATA_FILES_KEY = "spacemissionstudio_data_files"
 # ... and of the burn errors the Mission Sequence drew, by label (decision MC-42).
 BURN_ERRORS_KEY = "spacemissionstudio_burn_errors"
+# ... and of the attitude error angle of each spacecraft with a pointing budget (PEB-D, decision PE-38).
+POINTING_ERRORS_KEY = "spacemissionstudio_pointing_errors"
 
 
 def _burn_errors_drawn(sim) -> dict[str, float]:
@@ -1166,6 +1183,8 @@ def _retained_outcomes(sim) -> dict:
     if getattr(getattr(sim, "_spacemissionstudio_service", None), "burn_errors", None):
         # Only a batch with burn errors: the data writer makes a file of each key (MC-44).
         retained[BURN_ERRORS_KEY] = _burn_errors_drawn(sim)
+    if hasattr(sim, "_spacemissionstudio_pointing"):  # only a batch with a pointing budget (as MC-44)
+        retained[POINTING_ERRORS_KEY] = sim._spacemissionstudio_pointing
     return retained
 
 
@@ -1420,7 +1439,28 @@ def _joined(old: monte_carlo_results.MonteCarloBatch,
         outcome_units={**old.outcome_units, **new.outcome_units},
         failed_drawn={**old.failed_drawn, **new.failed_drawn},
         data_files=[*_padded(old.data_files, old_count, new.data_files),
-                    *_padded(new.data_files, new_count, old.data_files)])
+                    *_padded(new.data_files, new_count, old.data_files)],
+        **_joined_pointing(old, new))
+
+
+def _joined_pointing(old: monte_carlo_results.MonteCarloBatch, new: monte_carlo_results.MonteCarloBatch) -> dict:
+    """The pointing errors of ``old``'s runs, then ``new``'s, on their common
+    times (``new`` was collected on ``old``'s, :func:`collect_batch`); a
+    side without a spacecraft's errors has rows of NaN (PE-38)."""
+    times, errors, series = {}, {}, {}
+    for name in dict.fromkeys([*old.pointing_errors_rad, *new.pointing_errors_rad]):
+        if name in old.pointing_errors_rad and name in new.pointing_errors_rad:
+            axis = old.pointing_time_s[name][_on_grid(old.pointing_time_s[name], new.pointing_time_s[name])]
+            parts = [side.pointing_errors_rad[name][:, _on_grid(side.pointing_time_s[name], axis)]
+                     for side in (old, new)]
+        else:
+            side = old if name in old.pointing_errors_rad else new
+            axis = side.pointing_time_s[name]
+            blank = np.full((len((new if side is old else old).runs), axis.size), np.nan)
+            parts = [side.pointing_errors_rad[name], blank] if side is old else [blank, side.pointing_errors_rad[name]]
+        times[name], errors[name] = axis, np.concatenate(parts)
+        series[name] = new.pointing_series.get(name) or old.pointing_series.get(name, "")
+    return {"pointing_time_s": times, "pointing_errors_rad": errors, "pointing_series": series}
 
 
 def batch_case_count(archive_dir: str | Path) -> int:
@@ -1502,7 +1542,8 @@ def add_cases(scenario: Scenario, archive_dir: str | Path, count: int, allow_scr
     # batch stays as it was (audit 2026-12 BLD-01 review).
     try:  # read now, while the files are only this call's (S-04)
         added = collect_batch(scenario, adding, first + count, new_failed, mc_config.seed, first_case=first,
-                              grid_s=received.time_s if received.runs else None)
+                              grid_s=received.time_s if received.runs else None,
+                              pointing_grid=received.pointing_time_s or None)
         batch = _joined(received, added)
     except Exception as exc:  # noqa: BLE001 -- any reading problem leaves the batch as it was
         _logger.exception("Monte Carlo cases ran, but they could not be read for the summary")
@@ -1766,7 +1807,8 @@ def unpickle_allowed(path: Path) -> bool:
 
 def collect_batch(scenario: Scenario, archive_dir: str | Path, num_runs: int,
                   failures: list[int], seed: int | None = None, first_case: int = 0,
-                  grid_s: np.ndarray | None = None) -> monte_carlo_results.MonteCarloBatch:
+                  grid_s: np.ndarray | None = None,
+                  pointing_grid: dict | None = None) -> monte_carlo_results.MonteCarloBatch:
     """Every successful run's retained position and velocity, on a shared,
     strided time grid, the values it drew and its outcomes (:func:`run_outcomes`)
     -- read back from the files the calling :func:`run_monte_carlo` or
@@ -1779,7 +1821,8 @@ def collect_batch(scenario: Scenario, archive_dir: str | Path, num_runs: int,
     It reads cases ``first_case`` to ``num_runs`` - 1. With ``grid_s`` (the
     time grid of a batch's summary, in s), it keeps the samples at those
     times instead of its own stride, so that the runs join that summary's
-    (:func:`add_cases`, audit 2026-12 BLD-01).
+    (:func:`add_cases`, audit 2026-12 BLD-01); ``pointing_grid`` does the
+    same for the pointing errors (PEB-D, decision PE-38).
 
     A run that did not finish is failed; what it drew is kept from its
     ``run<N>.json`` (JSON, never a pickle) as ``failed_drawn`` (Monte Carlo
@@ -1788,7 +1831,7 @@ def collect_batch(scenario: Scenario, archive_dir: str | Path, num_runs: int,
     archive_dir = Path(archive_dir)
     mu = _central_body_mu(scenario)
     names = [sc.name for sc in scenario.spacecraft]
-    runs, raw, drawn, outcomes, units, data_files = [], [], [], [], {}, []
+    runs, raw, drawn, outcomes, units, data_files, pointing = [], [], [], [], {}, [], []
     for run in range(first_case, num_runs):
         data_path = archive_dir / f"run{run}.data"
         if run in failures or not data_path.is_file():
@@ -1811,6 +1854,7 @@ def collect_batch(scenario: Scenario, archive_dir: str | Path, num_runs: int,
         outcomes.append({str(key): float(value) for key, value in (custom.get(OUTCOMES_KEY) or {}).items()})
         units.update({str(key): str(unit) for key, unit in (custom.get(OUTCOME_UNITS_KEY) or {}).items()})
         data_files.append(data_file_hashes(custom.get(DATA_FILES_KEY) or {}))
+        pointing.append(custom.get(POINTING_ERRORS_KEY) or {})
         runs.append(run)
     failed = sorted(set(failures) | {run for run in range(first_case, num_runs) if run not in runs})
     failed_drawn = {run: _drawn_values(_run_params(archive_dir, run), scenario, mu) for run in failed}
@@ -1831,9 +1875,45 @@ def collect_batch(scenario: Scenario, archive_dir: str | Path, num_runs: int,
     time_s = raw[0][names[0]][0][rows, 0] / 1e9  # [s] Basilisk records nanoseconds
     positions = {name: np.stack([run_data[name][0][rows, 1:4] for run_data in raw]) for name in names}
     velocities = {name: np.stack([run_data[name][1][rows, 1:4] for run_data in raw]) for name in names}
+    extra.update(_pointing_errors(pointing, pointing_grid))
     return monte_carlo_results.MonteCarloBatch(scenario.name, scenario.gravity.central_body, time_s, runs,
                                                failed, positions, velocities, drawn, scenario.epoch_utc, statistic,
                                                **extra)
+
+
+def _on_grid(times: np.ndarray, grid: np.ndarray) -> np.ndarray:
+    """The indices of ``times`` [s] that are on ``grid`` [s], to the microsecond."""
+    return np.flatnonzero(np.isin(np.round(np.asarray(times, dtype=float) * 1e6), np.round(grid * 1e6)))
+
+
+def _pointing_errors(retained: list, grid: dict | None = None) -> dict:
+    """The batch's pointing error fields (PEB-D, decision PE-38) from each
+    run's retained errors (``pointing_budget.retained_errors``): per
+    spacecraft, the first run's times cut to the shortest run (or, with
+    ``grid``, a summary's own times, so added cases join it), each run's
+    angle on them, NaN for a run without the series."""
+    names = list(dict.fromkeys(name for row in retained for name in row))
+    times, errors, series = {}, {}, {}
+    for name in names:
+        rows = [row.get(name) for row in retained]
+        found = [row for row in rows if row and len(row.get("time_s", ()))]
+        if not found:
+            continue
+        if grid is not None and name in grid:
+            axis = np.asarray(grid[name], dtype=float)
+        else:
+            length = min(len(row["time_s"]) for row in found)
+            axis = np.asarray(found[0]["time_s"][:length], dtype=float)
+        table = np.full((len(rows), axis.size), np.nan)
+        for k, row in enumerate(rows):
+            if not row:
+                continue
+            at = _on_grid(axis, np.asarray(row["time_s"], dtype=float))
+            values = np.asarray(row["error_rad"], dtype=float)[_on_grid(row["time_s"], axis)]
+            if values.size == at.size:
+                table[k, at] = values
+        times[name], errors[name], series[name] = axis, table, str(found[0].get("series", ""))
+    return {"pointing_time_s": times, "pointing_errors_rad": errors, "pointing_series": series} if times else {}
 
 
 # -- One case again (Monte Carlo plan A3) -------------------------------------

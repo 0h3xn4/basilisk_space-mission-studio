@@ -16,6 +16,7 @@
 #
 """Tests for gui.sensor_actuator_editor.SensorActuatorListWidget."""
 
+import dataclasses
 import html
 import json
 
@@ -608,6 +609,8 @@ def test_every_catalog_entry_applies_and_validates(qtbot, entry_index):
                                        "maxMomentum": 100.0})
         devices = {"actuators": [config, wheel],
                    "magnetic_momentum_management": MagneticMomentumManagementConfig(wheel_speed_biases_rad_s=[0.0])}
+    if entry.kind == "control_moment_gyro":  # CMGs come at least in pairs (decision ATM-6)
+        devices = {"actuators": [config, dataclasses.replace(config, name="device-2")], "fsw_mode": "inertial3D"}
     SpacecraftConfig(name="sat-1", orbit=orbit, **devices).validate()
 
 

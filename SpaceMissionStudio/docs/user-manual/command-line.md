@@ -45,7 +45,7 @@ reason.
 
 ```console
 $ spacemissionstudio validate spacemissionstudio/scenarios/templates/22_starter_first_leo_satellite.json
-OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 18, epoch 2030-01-01T08:30:00
+OK: '22 - Starter: your first LEO satellite' -- 1 spacecraft, schema version 28, epoch 2030-01-01T08:30:00
 ```
 
 The options of `run`:
@@ -127,7 +127,7 @@ run records them (`scenario_file_migrations`):
 
 ```console
 $ spacemissionstudio validate old.json
-OK: 'old' -- 1 spacecraft, schema version 18, epoch 2030-01-01T00:00:00
+OK: 'old' -- 1 spacecraft, schema version 28, epoch 2030-01-01T00:00:00
 MIGRATED: schema 1 -> 2: space_weather.source 'celestrak' -> 'synthetic'
 MIGRATED: schema 2 -> 3: space_weather.source 'synthetic' -> 'bundled'
 ```
@@ -234,6 +234,7 @@ the app and shows the same report
 | `assumptions [scenario.json]` | The named parameters: value, unit and source, and which ones the configuration file of the scenario changes. Options: `--changed`, `--area`, `--yaml` (the file of defaults). See [Change a parameter](project-configuration.md) |
 | `history scenario.json` | The change history of the scenario, newest first: who changed what, when and why. Options: `--spacecraft`, `--field`. It only reads. See [The change history](change-history.md) |
 | `project export folder`, `project import file.smsproj folder` | All the scenarios of a folder, with the files they name, in one project file, and back. Options of `export`: `--out`, `--results` (the last run of each scenario). See [Send or receive a project](project-file.md) |
+| `snapshot scenario.json --at 0 600 3600` | Runs the scenario and writes the 3D view at each time (seconds from the start) as a PNG file. Options: `--out-dir` (default `stills`), `--camera` (a name from the camera list of the 3D view, such as `Follow sat-1`), `--size WIDTHxHEIGHT` (default `1280x720`), `--allow-scripts`. It needs the app installed. See [Export frames](3d-view.md#export-frames) |
 | `plugins` | The plugins installed: the parameters, rules and models of each one, and the plugins that could not load (exit status 5). See [Add your own models and rules](plugins.md) |
 
 ```console
@@ -362,7 +363,11 @@ See [Orbit files](orbit-files.md).
 | `export-fsw scenario.json --spacecraft sat-1 --out dir` | Writes the attitude flight software as a C project. `--steps N`: the flight-software steps to record for its tests (200 by default). `--overwrite` replaces an earlier export. `--record` records the export in the scenario file |
 | `fsw-status scenario.json` | Tells whether the recorded exports are up to date |
 | `control-margins scenario.json` | What the attitude gains give (natural frequency, damping, settling time) and the predicted delay margin, then the gain and delay margins found by running the scenario again with a gain and a delay in the loop. Options: `--spacecraft`, `--gains-only` (no runs), `--max-gain` (default 10), `--min-gain` (default 0.25), `--out FILE.json`. In the app: **Attitude › Control margins** |
-| `sil scenario.json --spacecraft sat-1 --binary prog` | Runs an external flight-software program in the loop. Options: `--transport auto\|unix\|tcp`; `--deadline-ms` (a later answer counts as a dropped step); `--step-timeout` (default 10 s) and `--handshake-timeout` (default 30 s); `--report` and `--residuals-csv` (also written when the run fails); `--max-error`; `--debug` (no time limits, the process ID and an attach command); `--wrapper "gdb --args"` (start the program through a debugger or checker); `--trace-dir DIR` (record the run's traces, report and output, to replay it offline) |
+| `sil scenario.json --spacecraft sat-1 --binary prog` | Runs an external flight-software program in the loop. Options: `--transport auto\|unix\|tcp\|pipe` (`pipe`: two inherited pipes, no socket; exports with `generated/fsw_transport_pipe.c`); `--deadline-ms` (a later answer counts as a dropped step); `--step-timeout` (default 10 s) and `--handshake-timeout` (default 30 s); `--report` and `--residuals-csv` (also written when the run fails); `--max-error`; `--debug` (no time limits, the process ID and an attach command); `--wrapper "gdb --args"` (start the program through a debugger or checker); `--trace-dir DIR` (record the run's traces, report and output, to replay it offline); `--wheel-firmware PROJECT` (also fly that firmware project on the spacecraft's wheels: the app builds it for each wheel, and the run steps at its rate). The scenario's requirement criteria for the spacecraft (`firmware.sil`) are judged on every run, and its boundary faults act in every run. `--tests FILE...` runs Python test files on the run (each `test_<name>(sil)` function gets the run); `--junit PATH` and `--summary-md PATH` write the checks for CI. `--pace FACTOR` holds each step to the host's clock (1 is real time) |
+| `fil build scenario.json` | Builds a firmware project of the scenario with your C compiler. It prints the build key, the program and its SHA-256. For the attitude flight software, it builds `fsw_adapter_host` and prints the `sil` command that flies it. Options: `--project ID`, `--device WHEEL`, `--compiler COMMAND`, `--expect-sources build.json` (refuse the build when the source files differ from that build record) |
+| `fil test scenario.json` | Builds the firmware or reuses its build, then runs its cases. A project without cases runs the standard bench cases of its interface. A closed-loop case flies the scenario with the firmware on each wheel of the project, so `fil test` builds it for each wheel first. Not yet for the attitude flight software: fly it with `sil --wheel-firmware`. Options: those of `fil build`, `--case ID` (repeat for more), `--seed N`, `--out DIR` (write the report, its HTML page, a CSV file per case and the build record), `--junit PATH` and `--summary-md PATH` (each case as JUnit XML and as a Markdown table, for CI), `--also-32-bit` (also build a 32-bit program and run the same cases with it; the report shows both verdicts, and a 32-bit case that fails also gives exit status 5) |
+| `fil size scenario.json` | Compiles the project's own C files for a microcontroller with zig, not linked, and prints their code and data sizes. `--target` picks `cortex-m0plus`, `cortex-m3`, `cortex-m4` (the default), `cortex-m7` or `riscv32`; `--zig PATH` gives the zig; `--max-flash BYTES` exits with status 5 above it. `--fixed-point` also lists the implicit conversions (`-Wconversion -Wdouble-promotion`) and each floating-point function the code calls, and exits with status 5 when there is any; its default target is `cortex-m0plus`, which has no floating-point unit |
+| `fil report fil_report.json` | Prints a firmware test report. `--html FILE` writes its HTML page |
 
 The `sil --report` file also has a `provenance` section. It holds the
 tool and Basilisk versions, the SHA-256 of the scenario, the time, and
@@ -395,7 +400,7 @@ A script can tell from the exit code what happened:
 | 2 | A component is missing (Basilisk, a SPICE kernel for `kernels-status`, PySide6 for `gui`), or the command line is wrong |
 | 3 | The run or the analysis failed. This includes a Monte Carlo batch in which a run failed |
 | 4 | An internal error of SpaceMissionStudio. Report it with the log file that it names |
-| 5 | The command ran, but its check did not pass: `fsw-status` found an export that is not up to date, `sil --max-error` found a residual over the limit, `reproduce` found a series that is different, a Monte Carlo requirement is not shown met, `plugins` found a plugin that did not load, or `validate` found an initial state that cannot be flown (`CHECK FAILED`) |
+| 5 | The command ran, but its check did not pass: `fsw-status` found an export that is not up to date, `sil --max-error` found a residual over the limit, `sil` found a requirement criterion of the scenario that failed or had no value, `fil test` found a case that failed or ended in an error, `fil build` or `fil test` found sources that differ from `--expect-sources`, `reproduce` found a series that is different, a Monte Carlo requirement is not shown met, `plugins` found a plugin that did not load, or `validate` found an initial state that cannot be flown (`CHECK FAILED`) |
 | 6 | `run` ran, but a finding makes its results invalid or partial: a re-entry or an impact on a small body (`RESULTS AFFECTED:`). Its files are written |
 
 ## From Python

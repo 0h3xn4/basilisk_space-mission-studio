@@ -89,9 +89,11 @@ from .schema.scenario import PHASING_CONTROL_LAWS, ROE_CONTROL_LAWS
 from .commands.analyses import (cmd_budget, cmd_control_margins, cmd_lifetime, cmd_link_budget, cmd_radiation_belts,
                                 cmd_reentry)
 from .commands.design import cmd_budgets, cmd_check_design, cmd_model, cmd_model_analyses, cmd_thermal, cmd_wheel_jitter
+from .commands.firmware import add_fil_command
 from .commands.generators import cmd_generate_constellation, cmd_generate_phasing_formation, cmd_generate_roe_formation
 from .commands.monte_carlo import _monte_carlo_processes_arg, _monte_carlo_runs_arg, cmd_monte_carlo
 from .commands.planning import cmd_plan
+from .commands.views import _seconds_arg, _size_arg, cmd_snapshot
 from .commands.support import (EXIT_CHECK_FAILED, EXIT_INTERNAL_ERROR, EXIT_RESULTS_AFFECTED,  # noqa: F401
                                _copy_own_files, _load_hashed, _output_folder_error, _print_run_warnings, _save,
                                _saved_runs, _write_run_outputs)
@@ -615,6 +617,19 @@ def _rtol_arg(text: str) -> float:
     value = _finite_float_arg(text)
     if value < 0.0:
         raise argparse.ArgumentTypeError(f"{text!r}: 0 or more")
+    return value
+
+
+def _pace_arg(text: str) -> float:
+    """A SIL pace (sil.pacing): 1 real time, 2 twice as fast."""
+    from .sil.pacing import MAX_FACTOR, MIN_FACTOR
+
+    try:
+        value = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r}: a number, such as 1 for real time") from None
+    if not MIN_FACTOR <= value <= MAX_FACTOR:
+        raise argparse.ArgumentTypeError(f"{text!r}: from {MIN_FACTOR:g} to {MAX_FACTOR:g}")
     return value
 
 
@@ -1202,7 +1217,7 @@ def cmd_sil(args: argparse.Namespace) -> int:
     timeouts = Timeouts(handshake_s=args.handshake_timeout, step_s=args.step_timeout,
                         deadline_s=args.deadline_ms * 1e-3 if args.deadline_ms else None)
     options = SilOptions(str(args.binary), timeouts, args.transport, debug=debug, wrapper=wrapper,
-                         trace_dir=str(args.trace_dir) if args.trace_dir else None)
+                         trace_dir=str(args.trace_dir) if args.trace_dir else None, pace=args.pace)
 
     def started(pid: int, text: str) -> None:
         if not text:
@@ -1218,7 +1233,8 @@ def cmd_sil(args: argparse.Namespace) -> int:
         # handler, not SIG_IGN, so the wrapper itself starts with the default action.
         previous_sigint = signal.signal(signal.SIGINT, lambda signum, frame: None)
     try:
-        _, report = run_sil(scenario, args.spacecraft, options, on_started=started)
+        result, report = _sil_runner(args, scenario, run_sil)(scenario, args.spacecraft, options,
+                                                              on_started=started)
     except SilRunError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         _print_sil_failure(exc.failure)
@@ -1231,6 +1247,7 @@ def cmd_sil(args: argparse.Namespace) -> int:
             # What the run measured before it failed, for the CI log and its artifacts (FSW-UX-08).
             print("\n".join(exc.report.summary_lines()))
             _write_sil_outputs(args, exc.report, partial=True)  # the reason is the JSON's first warning
+            _sil_failed_run(args, exc.report, str(exc))
         return 1
     except SilError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
@@ -1240,13 +1257,40 @@ def cmd_sil(args: argparse.Namespace) -> int:
     finally:
         if previous_sigint is not None:
             signal.signal(signal.SIGINT, previous_sigint)
+    return _sil_verdict(args, scenario, result, report)
+
+
+def _sil_verdict(args: argparse.Namespace, scenario, result, report) -> int:
+    """A completed SIL run: its requirement criteria judged (FSW review
+    slice SW-11), the summary printed, the outputs written, the test files
+    run (slice SW-13); exit status 5 when a check did not pass."""
+    from .commands import sil_tests
+    from .fil.sil_checks import apply as judge_sil
+
+    judge_sil(report, scenario, result)
     print("\n".join(report.summary_lines()))
     _write_sil_outputs(args, report, partial=False)
-    if args.max_error is not None and (report.max_abs_error > args.max_error or report.signals_missing):
-        print(f"FAIL: largest residual {report.max_abs_error:.6g} is over {args.max_error:g}"
-              if report.max_abs_error > args.max_error else "FAIL: some outputs were never written", file=sys.stderr)
-        return EXIT_CHECK_FAILED
-    return 0
+    cases = sil_tests.checks(args, scenario, result, report)
+    sil_tests.write_outputs(args, report, cases)
+    failed = sil_tests.failures(cases)
+    sil_tests.print_failures(failed)
+    return EXIT_CHECK_FAILED if failed else 0
+
+
+def _sil_failed_run(args: argparse.Namespace, report, message: str) -> None:
+    from .commands.sil_tests import failed_run
+
+    failed_run(args, report, message)
+
+
+def _sil_runner(args: argparse.Namespace, scenario, run_sil):
+    """``run_sil``, or with ``--wheel-firmware`` the run that also flies that
+    firmware on the wheels (slice FIL-19)."""
+    if not args.wheel_firmware:
+        return run_sil
+    from .commands.firmware import wheel_sil_runner
+
+    return wheel_sil_runner(args, scenario)
 
 
 def _print_sil_failure(failure) -> None:
@@ -1561,6 +1605,9 @@ def _add_design_commands(subparsers) -> None:
                            help="with --pointing: also the absolute, mean and relative performance errors measured "
                                 "from saved run N ('runs' lists them), beside the budget's values")
     p_budgets.add_argument("--store", type=Path, default=None, help="the run store's folder (default: the app's)")
+    p_budgets.add_argument("--batch", type=Path, metavar="DIR", default=None,
+                           help="with --pointing: also the absolute, mean and relative performance errors over the "
+                                "Monte Carlo batch in DIR (its summary), by each requirement's interpretation")
     p_budgets.set_defaults(func=cmd_budgets)
 
     p_jitter = subparsers.add_parser("wheel-jitter", help="the pointing jitter of a spacecraft's reaction wheel "
@@ -1597,6 +1644,9 @@ def _add_design_commands(subparsers) -> None:
     p_thermal.add_argument("--tables", type=Path, metavar="DIR",
                            help="write the tables and the temperature and heat-flow series as CSV and their plots "
                            "as SVG, with provenance")
+    p_thermal.add_argument("--network", type=Path, metavar="DIR",
+                           help="write each case's thermal network for other tools: nodes, conductors and loads as "
+                           "CSV, an ESATAN-style deck (.d) and a SINDA-style deck (.sinda)")
     p_thermal.add_argument("--generate", type=Path, metavar="OUT_JSON",
                            help="write the scenario with a thermal model generated from each 3D model; no run")
     p_thermal.add_argument("--replace", action="store_true", help="with --generate: replace an existing thermal model")
@@ -1612,6 +1662,18 @@ def _add_design_commands(subparsers) -> None:
                            "infrared) up and down by --relative")
     p_thermal.add_argument("--relative", type=float, default=0.1, help="the sensitivity's step, a fraction of each "
                            "value (default 0.1)")
+    p_thermal.add_argument("--seek", metavar="PATH=LOW,HIGH",
+                           help="goal seek in the first --case: the value of a parameter between LOW and HIGH at "
+                           "which --goal is met (e.g. faces[radiator].emissivity=0.2,0.9)")
+    p_thermal.add_argument("--goal", metavar="NODE:max|min|mean=DEGC",
+                           help="with --seek: a node's highest, lowest or mean temperature to reach (e.g. "
+                           "battery:max=30)")
+    p_thermal.add_argument("--measured", type=Path, metavar="CSV",
+                           help="compare the first --case with temperatures measured in a test or in flight: a "
+                           "time_s or time_utc column, then a column per node or thermal sensor in degC")
+    p_thermal.add_argument("--fit", action="append", metavar="PATH=LOW,HIGH",
+                           help="with --measured: fit a parameter between LOW and HIGH so the case comes closest "
+                           "to the measurements (repeatable; proposes values, changes no file)")
     p_thermal.add_argument("--monte-carlo", type=Path, metavar="DIR",
                            help="run the thermal model's monte_carlo section and save the batch in DIR (the Monte "
                            "Carlo view opens it)")
@@ -1950,7 +2012,9 @@ def _add_exchange_commands(subparsers) -> None:
     p_sil.add_argument("--binary", type=Path, required=True,
                        help="the program: an export's fsw_host or fsw_adapter_host, or any program following "
                             "SIL_CONTRACT.md; it is run as <binary> sil <address>")
-    p_sil.add_argument("--transport", choices=("auto", "unix", "tcp"), default="auto")
+    p_sil.add_argument("--transport", choices=("auto", "unix", "tcp", "pipe"), default="auto",
+                       help="the link: auto (a Unix socket, TCP on Windows), unix, tcp, or pipe (two inherited "
+                            "pipes, no socket; programs exported or built by this version and later)")
     p_sil.add_argument("--deadline-ms", type=_finite_float_arg, default=None,
                        help="an answer later than this counts as a dropped step (default: none, pure lock-step)")
     p_sil.add_argument("--step-timeout", type=_finite_float_arg, default=10.0, help="seconds without any answer before failing")
@@ -1966,10 +2030,23 @@ def _add_exchange_commands(subparsers) -> None:
     p_sil.add_argument("--wrapper", metavar="COMMAND",
                        help="start the program through this command, such as \"gdb --args\", \"lldb --\" or "
                             "\"valgrind\"; implies --debug; the command gets this terminal")
+    p_sil.add_argument("--wheel-firmware", metavar="PROJECT", default=None,
+                       help="also fly this firmware project on the spacecraft's wheels: the app builds it for each "
+                            "wheel, and the run steps at its rate (firmware in the loop, slice FIL-19)")
     p_sil.add_argument("--trace-dir", type=Path, default=None, metavar="DIR",
                        help="record the run in DIR, also when it fails: inputs.trace, outputs.trace and "
                             "reference.trace (the export's trace format), report.json and fsw.log; replay it with "
                             "<binary> replay DIR/inputs.trace DIR/replayed.trace --expect DIR/outputs.trace")
+    p_sil.add_argument("--pace", type=_pace_arg, default=None, metavar="FACTOR",
+                       help="hold each step to the host's clock: 1 is real time, 2 twice as fast; without it the "
+                            "run goes as fast as the program answers")
+    p_sil.add_argument("--tests", type=Path, nargs="+", default=None, metavar="FILE",
+                       help="Python test files: each test_<name>(sil) function gets the run (SilRun) and checks it; "
+                            "running them runs their code")
+    p_sil.add_argument("--junit", type=Path, default=None, metavar="PATH",
+                       help="write the checks (criteria, --max-error, --tests) as JUnit XML, also when the run fails")
+    p_sil.add_argument("--summary-md", type=Path, default=None, metavar="PATH",
+                       help="write the checks as a Markdown table (for a CI job summary)")
     p_sil.set_defaults(func=cmd_sil)
 
 
@@ -2099,6 +2176,21 @@ def _add_gui_command(subparsers) -> None:
                        help="a scenario file to open (what a file manager's Open with passes)")
     p_gui.set_defaults(func=cmd_gui)
 
+    p_snapshot = subparsers.add_parser("snapshot", help="run a scenario and write its 3D view at given times as "
+                                                        "PNG files, for reports (needs the GUI installed)")
+    p_snapshot.add_argument("scenario", type=Path, help="the scenario file to run")
+    p_snapshot.add_argument("--at", type=_seconds_arg, nargs="+", required=True, metavar="SECONDS",
+                            help="the times of the stills, in seconds from the run's start")
+    p_snapshot.add_argument("--out-dir", type=Path, default=Path("stills"), help="the folder the PNG files go to")
+    p_snapshot.add_argument("--camera", default="",
+                            help="a camera of the 3D view as its list names it, e.g. \"Follow ...\" (default: "
+                                 "Whole orbit)")
+    p_snapshot.add_argument("--size", type=_size_arg, default=(1280, 720), metavar="WIDTHxHEIGHT",
+                            help="the picture's size in pixels (default 1280x720)")
+    p_snapshot.add_argument("--allow-scripts", action="store_true",
+                            help="run the scenario's script_block commands (only for files you trust)")
+    p_snapshot.set_defaults(func=cmd_snapshot)
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="spacemissionstudio", description=_HELP_DESCRIPTION,
@@ -2115,6 +2207,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_analysis_commands(subparsers)
     _add_data_commands(subparsers)
     _add_exchange_commands(subparsers)
+    add_fil_command(subparsers)
     _add_space_weather_commands(subparsers)
     _add_generator_commands(subparsers)
     _add_gui_command(subparsers)

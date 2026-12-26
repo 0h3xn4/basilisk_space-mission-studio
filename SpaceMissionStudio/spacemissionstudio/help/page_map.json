@@ -70,7 +70,9 @@
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
    "part": "chapter 20, Build a 3D model of your spacecraft",
-   "sections": {}
+   "sections": {
+    "facet-shadowing": "Facet shadowing"
+   }
   },
   "docs/user-manual/README.md": {
    "pdf": "SMS-HOWTO.pdf",
@@ -125,7 +127,7 @@
   "docs/user-manual/orbit-files.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 31, Exchange orbits with other tools (CCSDS and TLE)",
+   "part": "chapter 32, Exchange orbits with other tools (CCSDS and TLE)",
    "sections": {}
   },
   "docs/user-manual/plugins.md": {
@@ -161,7 +163,7 @@
   "docs/user-manual/reference-data.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 32, Manage the reference data, and work offline",
+   "part": "chapter 33, Manage the reference data, and work offline",
    "sections": {
     "work-offline": "Work offline"
    }

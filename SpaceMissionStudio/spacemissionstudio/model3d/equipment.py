@@ -147,8 +147,11 @@ def mounted_items(sc, configuration: str = "deployed") -> list[MountedItem]:
     for sensor in sc.sensors:
         mount = getattr(sensor, "mount", None)
         params = sensor.params or {}
-        boresight = params.get("nHat_B") if sensor.kind in ("coarse_sun_sensor", "thermal") else None
-        fov = params.get("fov_deg") if sensor.kind == "coarse_sun_sensor" else None
+        boresight = (params.get("nHat_B") if sensor.kind in ("coarse_sun_sensor", "thermal", "fine_sun_sensor",
+                                                             "gnss_receiver") else None)
+        fov = params.get("fov_deg") if sensor.kind in ("coarse_sun_sensor", "fine_sun_sensor") else None
+        if sensor.kind == "fine_sun_sensor" and fov is None:
+            fov = 120.0  # [deg] engine.sensor_models.DEFAULT_FSS_FOV_DEG
         if mount is None and boresight is None:
             continue
         position, direction = _place(model, mount, None, boresight, configuration)
@@ -166,6 +169,8 @@ def mounted_items(sc, configuration: str = "deployed") -> list[MountedItem]:
             position, boresight = params.get("rWB_B"), params.get("gsHat_B")
         elif actuator.kind == "magnetic_torque_rod":
             boresight = params.get("gtHat_B")
+        elif actuator.kind == "control_moment_gyro":
+            position, boresight = params.get("position_b"), params.get("gimbal_axis_b")
         if mount is None and actuator.kind != "thruster":
             continue
         placed_position, direction = _place(model, mount, position, boresight, configuration)

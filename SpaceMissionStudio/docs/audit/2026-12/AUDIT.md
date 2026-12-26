@@ -337,7 +337,7 @@ reproduction steps are in the source reports.
 - **Proposed fix:** offer "body equator of date (IAU)" as the element frame for non-Earth central bodies; until then say on the Orbit page and in the result series that the elements are Earth-equator J2000 elements.
 - **Decision (partly):** the label is not. A new frame option is a file-format change.
 - **Status (F8, 2026-12-12):** Fixed (#436, merged 2026-12-13). Decided "label now, frame later": Orbit page note for a non-Earth central body, tooltips, manual and glossary. Frame option deferred.
-- **Status (2026-12-25, P13):** Fixed (#561): the frame option is built. **Element plane** `eme2000 | body_equator` (scenario schema 18; decisions EF-1..5), in one PR with BLD-01 and the DEC items.
+- **Status (2026-12-25, P13):** Fixed (#561): the frame option is built. **Element plane** `eme2000 | body_equator` (scenario schema 28; decisions EF-1..5), in one PR with BLD-01 and the DEC items.
 
 #### SIM-04: OEM export interpolates across impulsive burns
 

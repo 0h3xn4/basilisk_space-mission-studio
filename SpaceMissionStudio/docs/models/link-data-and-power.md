@@ -212,6 +212,39 @@ closed** is in view with a margin of at least `link.required_margin_db`.
 start has the link closed. A long run continues it from segment to
 segment.
 
+**A body-fixed antenna** (schema 25, decision XL-7) at a spacecraft end
+has `tx_antenna_boresight_b` (or `rx_`) in the body frame and a
+half-power beamwidth `theta_3dB`. The boresight turns into the inertial
+frame with the nearest sample of the spacecraft's recorded attitude:
+
+    b_N    = [BN]^T b / |b|                                         [-]
+    angle  = acos(b_N . u)                                          [deg]
+    L_p    = min(L_max, k (angle / theta_3dB)^2)                    [dB]
+
+- `u` is the unit vector from that end to the other (the light-time
+  geometry above).
+- `k` is `link.pointing_loss_coeff_db` (12) and `L_max` is
+  `link.max_pointing_loss_db`, as for a spacecraft's own downlink.
+- The margin subtracts the loss of both ends, recorded as
+  `link.<name>.pointing_loss`.
+
+**Store-and-forward** (decision XL-8): a link with `forward_from` sends
+only the data that came in over that link. On each recording interval
+`[t_k-1, t_k]`:
+
+    in_k   = V_src(t_k) - V_src(t_k-1)                              [bit]
+    out_k  = min(R dt closed(t_k-1), S_k-1 + in_k)                  [bit]
+    S_k    = S_k-1 + in_k - out_k                                   [bit]
+
+- `V_src` is the source link's data volume, interpolated onto this
+  link's samples, and `R` is this link's `data_rate_bps`.
+- The data volume adds up `out_k`; `link.<name>.stored` is `S`.
+- A run in segments makes both again over the whole run, so the store
+  carries over.
+
+**Link contacts** (decision XL-9) are the Timeline's events of a link:
+each span where `link_closed` is 1, with the data volume sent in it.
+
 The idea comes from the review of NASA's 42 simulator (idea I42-17).
 The method uses public equations only: no 42 code or data.
 
@@ -221,7 +254,9 @@ The method uses public equations only: no 42 code or data.
 - the Doppler shift against `-f v / c`;
 - range and range rate on straight-line motion;
 - the margin against the link budget's own equation;
-- the blocking by the central body and the Moon.
+- the blocking by the central body and the Moon;
+- the pointing loss of a body-fixed antenna turned 0, 15 and 90 deg;
+- store-and-forward against hand-worked totals.
 
 ## Data handling
 

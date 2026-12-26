@@ -10,5 +10,5 @@
 
   The run's element series, Monte Carlo element spreads and
   generated constellations and formations use the same plane. The
-  scenario file moves to schema version 17 (`orbit.element_frame`);
+  scenario file moves to schema version 28 (`orbit.element_frame`);
   older files open unchanged, and their results do not move.

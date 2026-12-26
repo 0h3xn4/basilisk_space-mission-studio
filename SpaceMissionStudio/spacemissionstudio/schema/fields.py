@@ -54,6 +54,7 @@ from types import NoneType, UnionType
 
 from . import budgets as _budgets
 from . import command as _command
+from . import firmware as _firmware
 from . import operations as _operations
 from . import scenario as _scenario
 from . import thermal as _thermal
@@ -71,6 +72,9 @@ LIST_ITEMS = {
     ("ThermalConfig", "dissipations"): "ThermalDissipationConfig",
     ("ThermalConfig", "heaters"): "ThermalHeaterConfig",
     ("ThermalConfig", "cases"): "ThermalCaseConfig",
+    ("ThermalConfig", "sensors"): "ThermalSensorConfig",
+    ("ThermalConfig", "parameters"): "ThermalParameterConfig",
+    ("ThermalConfig", "element_moves"): "ThermalElementMoveConfig",
     ("ThermalMonteCarloConfig", "dispersions"): "ThermalDispersionConfig",
     ("ThermalGenerationConfig", "parts"): "ThermalGenerationPartConfig",
     ("BudgetsConfig", "buses"): "BudgetBusConfig",
@@ -114,6 +118,15 @@ LIST_ITEMS = {
     ("OperationsConfig", "spacecraft"): "SpacecraftPlanningConfig",
     ("OperationsConfig", "locked"): "LockedActivityConfig",
     ("OperationsConfig", "what_if"): "WhatIfConfig",
+    ("FirmwareConfig", "projects"): "FirmwareProject",
+    ("FirmwareConfig", "sil"): "SilSetup",
+    ("SilSetup", "criteria"): "CriterionConfig",
+    ("SilSetup", "faults"): "SilFault",
+    ("FirmwareProject", "cases"): "CaseConfig",
+    ("CaseConfig", "criteria"): "CriterionConfig",
+    ("CaseConfig", "profile"): "SegmentConfig",
+    ("CaseConfig", "dispersions"): "DispersionSpec",
+    ("CaseConfig", "faults"): "BenchFault",
 }
 #: A field's fixed choices: the constant of ``schema/scenario.py`` the validation checks it against.
 CHOICES = {
@@ -202,6 +215,21 @@ REFERENCES = {
     ("LockedActivityConfig", "station"): "ground_station",
     ("WhatIfConfig", "station"): "ground_station",
     ("WhatIfConfig", "spacecraft"): "spacecraft",
+    ("FirmwareProject", "spacecraft"): "spacecraft",
+    ("SilSetup", "spacecraft"): "spacecraft",
+    ("SilFault", "kind"): "SIL_FAULT_KINDS",
+    ("BenchFault", "kind"): "BENCH_FAULT_KINDS",
+    ("BenchFault", "signal"): "BIT_FLIP_INPUTS",
+    ("BusConfig", "kind"): "BUS_KINDS",
+    ("SourceConfig", "c_standard"): "C_STANDARDS",
+    ("SourceConfig", "warnings"): "WARNING_PROFILES",
+    ("CaseConfig", "kind"): "CASE_KINDS",
+    ("CaseConfig", "between_runs"): "BETWEEN_RUNS",
+    ("SegmentConfig", "kind"): "SEGMENT_KINDS",
+    ("SegmentConfig", "scale"): "SCALES",
+    ("CriterionConfig", "metric"): "METRICS",
+    ("CriterionConfig", "comparator"): "COMPARATORS",
+    ("DispersionSpec", "kind"): "DISPERSION_KINDS",
 }
 
 
@@ -209,14 +237,14 @@ def record(name: str) -> type | None:
     """The record class ``name`` of ``schema/scenario.py`` (or
     ``schema/command.py``'s ``Command``), or None."""
     cls = (getattr(_scenario, name, None) or getattr(_command, name, None) or getattr(_thermal, name, None)
-           or getattr(_budgets, name, None) or getattr(_operations, name, None))
+           or getattr(_budgets, name, None) or getattr(_operations, name, None) or getattr(_firmware, name, None))
     return cls if isinstance(cls, type) and dataclasses.is_dataclass(cls) else None
 
 
 def constant(name: str):
     """The constant ``name`` of ``schema/scenario.py`` or ``schema/command.py``."""
     return (getattr(_scenario, name, None) or getattr(_command, name, None) or getattr(_thermal, name, None)
-            or getattr(_budgets, name, None) or getattr(_operations, name, ()))
+            or getattr(_budgets, name, None) or getattr(_operations, name, None) or getattr(_firmware, name, ()))
 
 
 @cache
@@ -592,7 +620,10 @@ _WORDS = {"raan": "RAAN", "ltan": "LTAN", "tle": "TLE", "fsw": "FSW", "rw": "RW"
 _LABELS = {"semi_major_axis_km": "Semi-major axis", "arg_periapsis_deg": "Argument of periapsis",
            "true_anomaly_deg": "True anomaly", "epoch_utc": "Epoch (UTC)", "dry_mass_kg": "Dry mass",
            "duration_days": "Duration", "dynamics_task_rate_s": "Dynamics step",
-           "record_interval_s": "Record every", "central_body": "Central body"}
+           "record_interval_s": "Record every", "central_body": "Central body",
+           "environment_task_rate_s": "Environment every", "fsw_task_rate_s": "Flight software every",
+           "central_body_order": "Order", "atmosphere_table_file": "Table file",
+           "constant_density_kg_m3": "Constant density"}
 
 
 def _words(name: str) -> str:

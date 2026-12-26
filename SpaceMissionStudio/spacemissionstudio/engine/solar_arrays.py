@@ -53,6 +53,12 @@ spring and damper, its frame S2 the S above at drive angle 0
 (``engine.array_drive``). Its flexing is recorded from
 ``spinningBodyOutMsgs[1]``, the same message type as the hinged
 effector's, so every series of a fixed array keeps its name and meaning.
+A two-axis drive (decision SAD-9) gives body 2 a reference angle, the
+drive's tip: its spring and damper then act on the panel's angle less
+the tip, and the run records the tip as ``drive_elevation`` and the
+flexing about it as ``deflection``. A Sun-tracking drive with a
+``drive_power_w`` and a battery draws that power through a
+``simplePowerSink`` of its own (decision SAD-10).
 
 Everything above the Basilisk import inside :func:`build_solar_arrays` is
 Basilisk-free, for ``engine.monte_carlo`` and the GUI.
@@ -69,6 +75,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from ..schema.scenario import SUN_TRACKING_DRIVES
 from . import array_drive, build_journal
 
 
@@ -112,13 +119,17 @@ def arrays_mass_kg(sc_config) -> float:
 
 def hub_mass_offset_kg(sc_config) -> float:
     """What ``engine.service`` puts in ``hub.mHub`` beyond ``dry_mass_kg``:
-    the station-keeping, GEO station-keeping and constant-thrust propellant,
-    less the flexible arrays (a state effector's mass is its own)."""
+    the station-keeping, GEO and libration station-keeping and constant-thrust
+    propellant, less the flexible arrays and the slosh masses
+    (``engine.slosh``; a state effector's mass is its own)."""
     offset = 0.0
-    for block in (sc_config.station_keeping, sc_config.geo_station_keeping, sc_config.constant_thrust):
+    for block in (sc_config.station_keeping, sc_config.geo_station_keeping, sc_config.libration_station_keeping,
+                  sc_config.constant_thrust):
         if block is not None:
             offset += block.propellant_kg
-    return offset - arrays_mass_kg(sc_config)
+    from . import slosh
+
+    return offset - arrays_mass_kg(sc_config) - slosh.mass_kg(sc_config)
 
 
 def hub_mass_kg(sc_config) -> float:
@@ -127,14 +138,18 @@ def hub_mass_kg(sc_config) -> float:
 
 
 def fsw_inertia_kg_m2(sc_config) -> list[float]:
-    """The hub's inertia plus each undeflected array's, about the body
-    origin, row-major -- the inertia the flight software uses."""
+    """The hub's inertia plus each undeflected array's and each slosh
+    mass's at rest (``engine.slosh``), about the body origin, row-major --
+    the inertia the flight software uses."""
     total = np.asarray(sc_config.inertia_kg_m2, dtype=float).reshape(3, 3)
     for array in sc_config.solar_arrays:
         dcm = dcm_hb(array)  # theta = 0: S = H
         centre = np.asarray(array.hinge_position_b, dtype=float) + array.span_m / 2.0 * _unit(array.deploy_direction_b)
         about_centre = dcm.T @ plate_inertia_kg_m2(array) @ dcm
         total = total + about_centre + array.mass_kg * (float(centre @ centre) * np.eye(3) - np.outer(centre, centre))
+    from . import slosh
+
+    total = total + slosh.inertia_kg_m2(sc_config)
     return [float(v) for v in total.reshape(-1)]
 
 
@@ -149,6 +164,7 @@ class SolarArrayHandle:
     bodies: list = field(default_factory=list)  # each array's state effector, hinged or spinning (with a drive)
     drive_recorders: list = field(default_factory=list)  # the drive angle (HingedRigidBodyMsg); None without a drive
     drives: list = field(default_factory=list)  # engine.array_drive.SolarArrayDrive; None unless it tracks the Sun
+    elevation_recorders: list = field(default_factory=list)  # a two-axis drive's tip reference; None otherwise
 
 
 def build_solar_arrays(scSim, task_name: str, tag: str, sc_config, sc_object, record, battery=None,
@@ -167,11 +183,16 @@ def build_solar_arrays(scSim, task_name: str, tag: str, sc_config, sc_object, re
     handle = SolarArrayHandle()
     for index, array in enumerate(sc_config.solar_arrays):
         at = f"spacecraft[{sc_index}].solar_arrays[{index}]"
-        drive_recorder = drive = None
+        drive_recorder = drive = elevation_recorder = None
         if array.has_drive:
             effector, config_log_msg, drive_recorder, drive = _build_driven(
-                scSim, task_name, tag, array, sc_object, record, sun_state_msg, at, handle, record_interval_s)
+                scSim, task_name, tag, array, sc_object, record, sun_state_msg, at, handle, record_interval_s, links)
             flex_msg = effector.spinningBodyOutMsgs[1]
+            if drive is not None and drive.twoAxis:
+                elevation_recorder = record(drive.elevationRefOutMsg)
+                scSim.AddModelToTask(task_name, elevation_recorder)
+            if drive is not None and battery is not None and array.drive_power_w > 0.0:
+                _add_drive_power(scSim, task_name, tag, array, battery, handle, at)
         else:
             effector = hingedRigidBodyStateEffector.HingedRigidBodyStateEffector()
             effector.ModelTag = f"{tag}Array_{array.name}"
@@ -212,16 +233,38 @@ def build_solar_arrays(scSim, task_name: str, tag: str, sc_config, sc_object, re
         handle.bodies.append(effector)
         handle.drive_recorders.append(drive_recorder)
         handle.drives.append(drive)
+        handle.elevation_recorders.append(elevation_recorder)
     return handle
 
 
+def _add_drive_power(scSim, task_name: str, tag: str, array, battery, handle: SolarArrayHandle, at: str) -> None:
+    """The drive's own draw (SAD-10): a ``simplePowerSink`` of
+    ``-drive_power_w`` on the battery, all the run long (the drive tracks
+    all the run long)."""
+    from Basilisk.simulation import simplePowerSink
+
+    sink = simplePowerSink.SimplePowerSink()
+    sink.ModelTag = f"{tag}ArrayDrivePower_{array.name}"
+    sink.nodePowerOut = -float(array.drive_power_w)  # [W] a load
+    scSim.AddModelToTask(task_name, sink, 50)  # before the battery (40), as the bus load
+    battery.addPowerNodeToModel(sink.nodePowerOutMsg)
+    if build_journal.enabled():
+        build_journal.record(sink, "nodePowerOut", sink.nodePowerOut, build_journal.FIELD,
+                             f"{at}.drive_power_w (a load: negative)", unit="W")
+        build_journal.record(battery, "addPowerNodeToModel", f"{sink.ModelTag}.nodePowerOutMsg", build_journal.FIELD,
+                             f"{at}.drive_power_w")
+    handle.effectors.append(sink)
+
+
 def _build_driven(scSim, task_name: str, tag: str, array, sc_object, record, sun_state_msg, at: str,
-                  handle: SolarArrayHandle, record_interval_s: float):
+                  handle: SolarArrayHandle, record_interval_s: float, links: dict | None = None):
     """The ``spinningBodyTwoDOFStateEffector`` of an array with a drive
     (module docstring), its rate command (a :class:`engine.array_drive.
     SolarArrayDrive` when it tracks the Sun) or the lock that holds it,
-    and a recorder of the drive angle. Returns ``(effector, the panel's
-    config log message, drive recorder, drive module or None)``."""
+    and a recorder of the drive angle. ``links``: the journal's name of
+    ``sun_state_msg`` as ``"sun"`` (see :func:`build_solar_arrays`).
+    Returns ``(effector, the panel's config log message, drive recorder,
+    drive module or None)``."""
     from Basilisk.architecture import messaging
     from Basilisk.simulation import spinningBodyTwoDOFStateEffector
 
@@ -242,7 +285,8 @@ def _build_driven(scSim, task_name: str, tag: str, array, sc_object, record, sun
     effector.k1, effector.c1 = 0.0, array_drive.rate_damping(array)  # a rate loop (engine.array_drive)
     effector.k2, effector.c2 = hinge_stiffness_damping(array)
     effector.theta1Init = math.radians(array.drive_initial_angle_deg)  # [rad]
-    effector.theta2Init = math.radians(array.initial_deflection_deg)  # [rad]
+    # [rad] a two-axis drive's tip and the flexing about it (SAD-9)
+    effector.theta2Init = math.radians(array.initial_deflection_deg + _initial_tip_deg(array))
     effector.theta2DotInit = math.radians(array.initial_rate_deg_s)  # [rad/s]
     name = f"{tag}Array{array.name}"  # each array's states its own (Basilisk's default names count effectors)
     effector.nameOfTheta1State, effector.nameOfTheta1DotState = f"{name}Theta1", f"{name}Theta1Dot"
@@ -251,7 +295,7 @@ def _build_driven(scSim, task_name: str, tag: str, array, sc_object, record, sun
     # In the task too, unlike the hinged effector: its UpdateState reads the reference and writes its messages.
     scSim.AddModelToTask(task_name, effector, array_drive.EFFECTOR_PRIORITY)
     drive = None
-    if array.drive == "sun_tracking":
+    if array.drive in SUN_TRACKING_DRIVES:
         drive = array_drive.SolarArrayDrive(f"{tag}ArrayDrive_{array.name}", array, record_interval_s)
         drive.scStateInMsg.subscribeTo(sc_object.scStateOutMsg)
         drive.sunInMsg.subscribeTo(sun_state_msg)
@@ -259,6 +303,8 @@ def _build_driven(scSim, task_name: str, tag: str, array, sc_object, record, sun
         drive.panelStateInMsg.subscribeTo(effector.spinningBodyConfigLogOutMsgs[1])
         scSim.AddModelToTask(task_name, drive, array_drive.PRIORITY)
         effector.spinningBodyRefInMsgs[0].subscribeTo(drive.refOutMsg)
+        if drive.twoAxis:  # the panel's spring and damper act about the tip (SAD-9)
+            effector.spinningBodyRefInMsgs[1].subscribeTo(drive.elevationRefOutMsg)
         handle.effectors.append(drive)
     else:  # held at its initial angle: the drive locked, the panel still flexes
         lock = messaging.ArrayEffectorLockMsgPayload()
@@ -268,9 +314,16 @@ def _build_driven(scSim, task_name: str, tag: str, array, sc_object, record, sun
         handle.effectors.append(lock_msg)  # kept alive: the effector reads it every step
     if build_journal.enabled():
         _journal_driven(effector, drive, array, at)
+        if drive is not None:
+            _journal_drive_links(effector, drive, sc_object, (links or {}).get("sun"))
     drive_recorder = record(effector.spinningBodyOutMsgs[0])
     scSim.AddModelToTask(task_name, drive_recorder)
     return effector, effector.spinningBodyConfigLogOutMsgs[1], drive_recorder, drive
+
+
+def _initial_tip_deg(array) -> float:
+    """[deg] A two-axis drive's tip at the start; 0 for any other array."""
+    return array.drive_initial_elevation_deg if array.drive == "sun_tracking_two_axis" else 0.0
 
 
 def _journal_driven(effector, drive, array, at: str) -> None:
@@ -281,6 +334,8 @@ def _journal_driven(effector, drive, array, at: str) -> None:
     plate = f"{at}.mass_kg, {at}.span_m, {at}.width_m"
     record(effector, "mass1", effector.mass1, default, "engine.solar_arrays: the drive has no mass of its own",
            unit="kg")
+    record(effector, "IS1PntSc1_S1", [list(row) for row in effector.IS1PntSc1_S1], default,
+           "engine.solar_arrays: the drive has no inertia of its own", unit="kg*m^2")
     record(effector, "r_S1B_B", [float(row[0]) for row in effector.r_S1B_B], field_kind, f"{at}.hinge_position_b",
            unit="m")
     record(effector, "dcm_S10B", [list(row) for row in effector.dcm_S10B], field_kind,
@@ -305,8 +360,9 @@ def _journal_driven(effector, drive, array, at: str) -> None:
            unit="N*m*s/rad")
     record(effector, "theta1Init", effector.theta1Init, field_kind, f"{at}.drive_initial_angle_deg (deg to rad)",
            unit="rad")
-    record(effector, "theta2Init", effector.theta2Init, field_kind, f"{at}.initial_deflection_deg (deg to rad)",
-           unit="rad")
+    record(effector, "theta2Init", effector.theta2Init, field_kind,
+           (f"{at}.initial_deflection_deg, {at}.drive_initial_elevation_deg (their sum, deg to rad)"
+            if array.drive == "sun_tracking_two_axis" else f"{at}.initial_deflection_deg (deg to rad)"), unit="rad")
     record(effector, "theta2DotInit", effector.theta2DotInit, field_kind,
            f"{at}.initial_rate_deg_s (deg/s to rad/s)", unit="rad/s")
     if drive is None:
@@ -318,6 +374,34 @@ def _journal_driven(effector, drive, array, at: str) -> None:
         record(drive, "axisB", [float(v) for v in drive.axisB], field_kind, f"{at}.deploy_direction_b (unit)")
         record(drive, "normalB", [float(v) for v in drive.normalB], field_kind,
                f"{at}.normal_b (unit, perpendicular to the deploy direction)")
+        if drive.endStops is not None:
+            record(drive, "endStops", [float(v) for v in drive.endStops], field_kind,
+                   f"{at}.drive_min_angle_deg, {at}.drive_max_angle_deg (deg to rad)", unit="rad")
+        record(drive, "twoAxis", drive.twoAxis, field_kind, f"{at}.drive (sun_tracking_two_axis)")
+        record(drive, "elevationLimitRad", drive.elevationLimitRad, field_kind,
+               f"{at}.drive_elevation_limit_deg (deg to rad; used by a two-axis drive only)", unit="rad")
+        record(drive, "elevationInitRad", drive.elevationInitRad, field_kind,
+               f"{at}.drive_initial_elevation_deg (deg to rad; used by a two-axis drive only)", unit="rad")
+        if drive.twoAxis:
+            record(effector, "spinningBodyRefInMsgs[1]", f"{drive.ModelTag}.elevationRefOutMsg",
+                   build_journal.ENGINE_DEFAULT, "engine.array_drive: the panel flexes about the drive's tip")
+
+
+def _journal_drive_links(effector, drive, sc_object, sun: str | None) -> None:
+    """Record in the build journal the messages between a Sun-tracking
+    array's drive and its effector, and the drive's inputs (``sun``: the
+    journal's name of the Sun's state message, None when it has none)."""
+    record, default = build_journal.record, build_journal.ENGINE_DEFAULT
+    record(drive, "scStateInMsg", f"{sc_object.ModelTag}.scStateOutMsg", default,
+           "engine.solar_arrays: the spacecraft's attitude, for the Sun in the body frame")
+    if sun:
+        record(drive, "sunInMsg", sun, default, "engine.solar_arrays: the Sun's position")
+    record(drive, "angleInMsg", f"{effector.ModelTag}.spinningBodyOutMsgs[0]", default,
+           "engine.solar_arrays: the drive angle (body 1)")
+    record(drive, "panelStateInMsg", f"{effector.ModelTag}.spinningBodyConfigLogOutMsgs[1]", default,
+           "engine.solar_arrays: the panel's own state, for its Sun angle (body 2)")
+    record(effector, "spinningBodyRefInMsgs[0]", f"{drive.ModelTag}.refOutMsg", default,
+           "engine.array_drive: the drive's rate command")
 
 
 def _journal_effector(effector, at: str) -> None:

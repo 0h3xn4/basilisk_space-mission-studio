@@ -46,7 +46,9 @@ from .workspace_panels import field_label
 
 #: Device kinds (``SensorConfig.kind``, ``ActuatorConfig.kind``) as the
 #: forms name them: the IDM-CIC import's names, and the thermal sensor.
-DEVICE_KIND_LABELS = {**KIND_LABELS, "thermal": "Thermal sensor"}
+DEVICE_KIND_LABELS = {**KIND_LABELS, "thermal": "Thermal sensor", "gnss_receiver": "GNSS receiver",
+                      "fine_sun_sensor": "Fine sun sensor", "accelerometer": "Accelerometer",
+                      "control_moment_gyro": "Control moment gyro"}
 #: Guidance modes (``SpacecraftConfig.fsw_mode``): the names the
 #: Overview and the run summaries use.
 GUIDANCE_MODE_LABELS = dict(FSW_MODE_NAMES)
@@ -61,7 +63,8 @@ AREA_LABELS = {
     "propellant_budget": "Propellant budget", "lifetime": "Orbital lifetime", "power": "Power",
     "link": "RF link", "data_handling": "Data handling", "results": "Results", "dynamics": "Dynamics",
     "space_weather": "Space weather", "tle": "TLE", "orbit_control": "Orbit control",
-    "geo_station_keeping": "GEO station keeping", "roe_formation": "ROE formation",
+    "geo_station_keeping": "GEO station keeping", "libration_station_keeping": "Libration station keeping",
+    "roe_formation": "ROE formation",
     "flight_software": "Flight software", "navigation": "Navigation", "checks": "Scenario checks",
     "explain": "Scenario explanation", "monte_carlo": "Monte Carlo", "analyses": "Model analyses",
     "reentry": "Re-entry",
@@ -119,6 +122,7 @@ PARAMETER_LABELS = {
     "data_handling.explainer_pass_minutes": "Pass length for the explanation",
     "results.sma_window_orbits": "Mean semi-major axis window",
     "results.umbra_sunlight_fraction": "Umbra sunlight fraction",
+    "results.proximity_event_range_m": "Close approach range",
     "results.pointing_converged_deg": "Pointing converged below",
     "results.battery_critical_fraction": "Battery critical fraction",
     "dynamics.integrator_relative_tolerance": "Integrator relative tolerance",
@@ -145,6 +149,9 @@ PARAMETER_LABELS = {
     "geo_station_keeping.fit_interval_s": "East-west fit interval",
     "geo_station_keeping.drift_stop_fraction": "Drift stop fraction",
     "geo_station_keeping.ns_completion_fraction": "North-south completion fraction",
+    "libration_station_keeping.interval_fraction": "Burn interval, e-folding times",
+    "libration_station_keeping.horizon_efolds": "Targeted crossing, e-folding times ahead",
+    "libration_station_keeping.prediction_steps_per_period": "Prediction samples per period",
     "roe_formation.holding_check_fraction": "Holding check interval",
     "roe_formation.glide_orbits": "Glide-in orbits",
     "roe_formation.direct_dl_factor": "Direct along-track correction factor",
