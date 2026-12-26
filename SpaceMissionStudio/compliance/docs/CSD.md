@@ -58,7 +58,7 @@ for the tool's inputs, results and exchanged data.
 
 It was prepared during the ECSS/CCSDS audit. Remediation R02 implemented
 the frame and time layer, and R14 wrote this document. It applies to
-versions 1.1.0 to 2.31.0 of the tool. The change record gives what each
+versions 1.1.0 to 2.32.0 of the tool. The change record gives what each
 later version changed in the frames and the time scales.
 
 ## 2 Applicable and reference documents (A.2.1<2>)

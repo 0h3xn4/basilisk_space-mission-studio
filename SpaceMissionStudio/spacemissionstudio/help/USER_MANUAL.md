@@ -4278,7 +4278,7 @@ The model can also use two small thermal models of the run:
   the last orbit, and the difference.
 
 These make the file use thermal section version 7. SpaceMissionStudio
-2.30 and earlier cannot open such a file.
+2.31.0 and earlier cannot open such a file.
 
 A dissipation's **Profile** changes its power over time. The power is
 multiplied by a factor:
@@ -4302,7 +4302,7 @@ as `target=10/15`.
 Each case notes the heaters' orbit-average power beside the run's power
 budget. When they take more than its surplus, the case has a finding.
 A profile or a control makes the file use thermal section version 8.
-SpaceMissionStudio 2.30 and earlier cannot open such a file.
+SpaceMissionStudio 2.31.0 and earlier cannot open such a file.
 
 On the **Cases** tab, **Parameters** names values that set several
 fields at once. A parameter `radiator_eps` with **Sets**

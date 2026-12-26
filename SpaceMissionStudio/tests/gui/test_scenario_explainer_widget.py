@@ -183,7 +183,7 @@ def test_set_scenario_none_after_rich_hides_everything(qtbot):
     assert widget._table.isHidden()
 
 
-def test_table_is_not_cut_off_in_a_narrow_pane(qtbot):
+def test_table_is_not_cut_off_in_a_narrow_pane(app_look, qtbot):
     """In a narrow pane the table scrolls sideways; its height must then
     include the scroll bar, or the last row is hidden behind it."""
     from pathlib import Path

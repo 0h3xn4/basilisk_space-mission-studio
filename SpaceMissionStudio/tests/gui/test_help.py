@@ -189,7 +189,7 @@ def test_one_chapter_at_a_time_with_its_sections_in_the_contents(qtbot):
     assert dialog.chapter_label.text() == dialog.chapters[row].title
 
 
-def test_the_reading_column_is_centred_and_never_wider_than_its_measure(qtbot, monkeypatch):
+def test_the_reading_column_is_centred_and_never_wider_than_its_measure(app_look, qtbot, monkeypatch):
     """At a wide window the page keeps READING_WIDTH_PX and sits in the
     middle of the space beside the contents; at a narrow one it fills it."""
     from PySide6.QtCore import QRect
