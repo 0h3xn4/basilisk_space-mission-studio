@@ -472,14 +472,6 @@ About 176 hours. Python overrides only from installed plugins (TR-5).
 
 ## Later
 
-### Compare and Monte Carlo: Copy as script
-
-The Compare page (two runs side by side) and the Monte Carlo results
-page have no **Copy as script** yet (decision TR-133). Their runs export
-as scripts themselves; a script of the page would run both scenarios
-and call `api.compare`, or run the batch with `api.monte_carlo`. About
-8 hours.
-
 ### Pipeline view: outputs that Basilisk's graph misses
 
 `engine.pipeline.snapshot` takes Basilisk's `GetMessageConnectionGraph`,
@@ -624,6 +616,12 @@ owner has answered the plan's open questions.
   - SW-11 to SW-14: requirement criteria, debug telemetry, a Python test
     API and faults at the SIL boundary
   - I42-23: real-time pacing for SIL runs
+
+- **Compare and Monte Carlo: Copy as script.** Done on
+  `claude/project-thread-fo118a` (2026-12-26). Results › Compare runs
+  the ticked runs again and calls `api.compare`; Results › Monte Carlo
+  runs the batch of its own scenario again with `api.monte_carlo`
+  (decision TR-135). Tests: `tests/gui/test_copy_as_script.py`.
 
 - **TR-R3-22: Documents of R3.** Done on
   `claude/project-thread-fo118a` (2026-12-25). `docs/user-manual/scripts.md`

@@ -123,6 +123,18 @@ page's options, and prints each number that the page shows, with its
 label. The button is off until the page has numbers. On the plan page
 it gives the plan as scheduled, so it is off after you edit the plan.
 
+**Results › Compare** and **Results › Monte Carlo** have the button too.
+On Compare, the script runs each ticked run again. It uses the values
+and the project parameters of each run. Then it compares the oldest
+ticked run with each other run (`api.compare`). It prints each figure
+of the summary and each event, as the page shows them.
+
+On Monte Carlo, the script runs the batch again (`api.monte_carlo`)
+into a new folder. It prints the runs, the failed runs and the spreads
+at the end of each spacecraft. The button is on only while the scenario
+open is the batch's own, unchanged: its SHA-256 must be the one that
+the batch recorded. A thermal or operations batch has no script.
+
 ## From the command line
 
 ```bash
