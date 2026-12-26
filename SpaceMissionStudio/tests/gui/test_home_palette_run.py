@@ -431,7 +431,7 @@ def test_about_is_a_themed_window_with_the_versions_the_licence_and_the_links(wi
     assert not dialog.isVisible()
 
 
-def test_a_confirmation_shows_the_theme_caution_sign_not_a_question_mark(qapp):
+def test_a_confirmation_shows_the_theme_caution_sign_not_a_question_mark(app_look):
     """A confirmation (Qt's question box, which every confirmation of the
     app uses) shows the theme's caution sign: the same image as the
     warning's, the Lucide triangle in the caution colour, at the theme's
@@ -447,10 +447,12 @@ def test_a_confirmation_shows_the_theme_caution_sign_not_a_question_mark(qapp):
     fusion = QStyleFactory.create("Fusion").standardIcon(
         QStyle.StandardPixmap.SP_MessageBoxQuestion).pixmap(MESSAGE_ICON_PX).toImage()
     assert question == caution and question != fusion.convertToFormat(question.format())
-    assert style.pixelMetric(QStyle.PixelMetric.PM_MessageBoxIconSize) == MESSAGE_ICON_PX
-    if isinstance(qapp.style(), AppStyle):  # the app's style (set by apply_theme): a question box shows it
-        box = QMessageBox(QMessageBox.Icon.Question, "Unsaved changes", "Save them?")
-        assert box.iconPixmap().toImage() == caution.convertToFormat(box.iconPixmap().toImage().format())
+    # In the app's look the style sheet gives the size (decision RESP-2), and a question box shows the sign.
+    box = QMessageBox(QMessageBox.Icon.Question, "Unsaved changes", "Save them?")
+    assert box.style().pixelMetric(QStyle.PixelMetric.PM_MessageBoxIconSize, None, box) == MESSAGE_ICON_PX
+    shown = box.iconPixmap().toImage()
+    assert (shown.width(), shown.height()) == (MESSAGE_ICON_PX, MESSAGE_ICON_PX)
+    assert shown == caution.convertToFormat(shown.format())
 
 
 # -- UI-50: Problems with an error and warnings ------------------------------------------------------

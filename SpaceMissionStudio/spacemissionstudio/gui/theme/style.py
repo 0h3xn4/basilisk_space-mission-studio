@@ -34,6 +34,14 @@ warning, never Qt's "?"; a warning the same sign; an error the critical
 sign; a note the info sign. Each is a Lucide icon in its status token,
 drawn at :data:`MESSAGE_ICON_PX`.
 
+**No method here that Qt calls while it draws** (decision RESP-2):
+``pixelMetric`` and ``styleHint`` are called hundreds of times for one
+repaint, and each call of a Python override waits for Python's
+interpreter lock, which a calculation in a worker thread holds. What
+those two gave is in the style sheet instead (theme/qss.py): a combo box's
+list below its field (``combobox-popup``) and the size of a message box's
+icon (``icon-size``). Qt reads both without Python.
+
 Set by :func:`theme.apply_theme`; the style sheet goes on top of it.
 """
 
@@ -43,9 +51,8 @@ from PySide6.QtWidgets import QComboBox, QDialog, QLabel, QProxyStyle, QStyle
 
 from . import combo, dialogs, tooltips
 from .icons import icon
-from .typography import SPACE
+from .typography import MESSAGE_ICON_PX  # noqa: F401 -- the size the icons are drawn at, set in the style sheet
 
-MESSAGE_ICON_PX = SPACE["xxl"]  # [px] a message box's icon: 32 px, two lines of its text
 # A message box's icon: (Lucide name, token). A confirmation names what it does and its
 # consequence (docs/DESIGN.md, "Messages"): it is a caution, not a question mark.
 MESSAGE_ICONS = {
@@ -77,13 +84,3 @@ class AppStyle(QProxyStyle):
         if named is not None:
             return icon(*named)
         return super().standardIcon(standard_icon, option, widget)
-
-    def pixelMetric(self, metric, option=None, widget=None):  # noqa: N802 -- Qt's name
-        if metric == QStyle.PixelMetric.PM_MessageBoxIconSize:
-            return MESSAGE_ICON_PX
-        return super().pixelMetric(metric, option, widget)
-
-    def styleHint(self, hint, option=None, widget=None, return_data=None):  # noqa: N802 -- Qt's name
-        if hint == QStyle.StyleHint.SH_ComboBox_Popup:
-            return 0  # a list below the field, not a menu over it
-        return super().styleHint(hint, option, widget, return_data)
