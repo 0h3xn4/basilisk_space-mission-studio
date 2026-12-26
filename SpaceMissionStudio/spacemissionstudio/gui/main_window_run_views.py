@@ -32,6 +32,10 @@ from ..engine.findings import level as warning_level
 from ..engine.findings import results_affected
 from ..schema.scenario import Scenario
 from .feedback import show_toast
+from .override_dialog import OverrideMessageDialog
+from .override_dialog import OverrideModuleDialog
+from .override_dialog import OverrideValueDialog
+from .override_dialog import value_text as override_value_text
 from .run_history_view import HistoryEntry
 from .run_history_view import run_entry
 from .run_history_view import utc_text
@@ -319,3 +323,64 @@ class RunViewsMixin:
         reason = ("" if self._scenario_open and self.time_cursor.time_s is not None
                   else "No time cursor is set. Click a plot or the Timeline to set one.")
         self.commands.set_available("run.clear_cursor", reason)
+
+    def _save_override_from(self, dialog, target: str, saved: str) -> None:
+        """After an override dialog closed with Save or Remove override: the
+        scenario's override of ``target`` changes; a toast says so."""
+        if dialog.removed:
+            self.scenario_editor.remove_override(target)
+            show_toast(self, f"The override of {target} is removed. The next run builds it as before.")
+            return
+        override = dialog.override()
+        if override is not None:
+            self.scenario_editor.set_override(override)
+            show_toast(self, saved)
+
+    def _override_message(self, picked: dict) -> None:
+        """Run › Pipeline's **Drive from a file...** (slice TR-R6-17,
+        decision OV-22): the message dialog for the picked output, from the
+        scenario's override of it when there is one."""
+        if not self._scenario_open:
+            show_toast(self, "Open a scenario to override a message in it.", kind="error")
+            return
+        target = f"{picked['tag']}.{picked['message']}"
+        existing = next((o for o in self.scenario_editor.overrides() if o.target == target), None)
+        base_dir = self._scenario_dir()
+        dialog = OverrideMessageDialog(target, picked["payload"], existing, str(base_dir) if base_dir else None, self)
+        if dialog.exec():
+            self._save_override_from(dialog, target, f"{target} is driven from {dialog.file_edit.text().strip()} "
+                                                     "in the next run.")
+
+    def _override_module(self, module: dict) -> None:
+        """Run › Pipeline's **Replace with a plugin...** (slice TR-R6-17,
+        decision OV-23): the module dialog with the loaded plugins'
+        functions, from the scenario's override of it when there is one."""
+        from .. import plugins
+
+        if not self._scenario_open:
+            show_toast(self, "Open a scenario to replace a module in it.", kind="error")
+            return
+        target = module["tag"]
+        existing = next((o for o in self.scenario_editor.overrides() if o.target == target), None)
+        dialog = OverrideModuleDialog(module, plugins.available_module_overrides(),
+                                      set(module.get("read_outputs", ())), existing, self)
+        if dialog.exec():
+            self._save_override_from(dialog, target, f"{target} is replaced by {dialog.choice_box.currentData()} "
+                                                     "in the next run. Run asks before its code runs.")
+
+    def _override_value(self, entry: dict) -> None:
+        """Run › Pipeline's **Override...** (slice TR-R6-15, decision
+        OV-18): the dialog for the picked journal entry, starting from the
+        scenario's override of it when there is one; Save puts the value
+        override in the scenario (an edit: Undo takes it back), Remove
+        override takes it out."""
+        if not self._scenario_open:
+            show_toast(self, "Open a scenario to override a value in it.", kind="error")
+            return
+        target = f"{entry['module']}.{entry['attribute']}"
+        existing = next((o for o in self.scenario_editor.overrides() if o.target == target), None)
+        dialog = OverrideValueDialog(entry, existing, self)
+        if dialog.exec():
+            override = dialog.override()
+            self._save_override_from(dialog, target, f"{target} is overridden: the next run sets "
+                                     f"{override_value_text(override.value) if override is not None else ''}.")

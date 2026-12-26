@@ -839,22 +839,20 @@ file without a layout keeps the layout on the screen.
 
 ### Open a view in its own window
 
-Three large views can open in a window of their own: **Results › 3D
-View**, the thermal page (**Thermal › Results**) and the **Budgets** area. Put the window beside
-the main window or on a second screen. The 2D map of the 3D View can also open alone
-([The 2D map](#the-2d-map)).
+Two large views can open in a window of their own: **Results › 3D
+View** and the thermal page (**Thermal › Results**). Put the window
+beside the main window or on a second screen. The 2D map of the 3D View
+can also open alone ([The 2D map](#the-2d-map)).
 
 1. Show the view.
 2. Press `Ctrl+Shift+D`. Or click **Open in own window**, the last
    button of the row above the view.
-   For Budgets, the button is at the right of the tabs.
 
 **View › Own Windows** has the same commands:
 
 - **Open in own window**: the view shown;
 - **Open 3D View in own window**;
 - **Open Thermal in own window**;
-- **Open Budgets in own window**;
 - **Open map in own window**.
 
 The command palette (`Ctrl+K`, type "own window") has them too.
@@ -874,13 +872,9 @@ The command palette (`Ctrl+K`, type "own window") has them too.
   the main window. On Wayland the desktop puts the window in position.
   Only its size stays.
 * The window has the same theme. The main shortcuts work there too:
-  `Ctrl+K`, `Ctrl+S`, `Ctrl+R`, `Esc` (**Cancel run**) and, for Budgets,
-  the Budgets keys.
+  `Ctrl+K`, `Ctrl+S`, `Ctrl+R`, `Esc` (**Cancel run**).
 * Each view starts in the main window. When no scenario is open, and
   when you quit, each view goes back.
-* Budgets in its own window counts as shown. The app computes it after
-  each edit, and **Remove equipment item** and **Copy as CSV** act on
-  it. Its **Spacecraft** list goes with it.
 
 | Keys | Does |
 |---|---|
@@ -1727,7 +1721,7 @@ note says so.
 ### Tables of results
 
 The tables of **Results** (**Output**, the Monte Carlo runs, the summary,
-inputs and events of **Compare**) and the **Budgets** pages work in the
+inputs and events of **Compare**) and of the budgets work in the
 same way:
 
 - `Ctrl+C` copies the selected rows, or each row shown, as tab-separated
@@ -1826,8 +1820,15 @@ a graph ([The pipeline of a run](#the-pipeline-of-a-run)).
   one spacecraft at a time; the table lists every module.
 - **The module inspector:** click a module. It shows the facts of the
   module, its messages and **Open model page**. **Parameters as built**
-  lists each setting with its value, unit and source: a scenario field,
-  a parameter, an engine default or a Basilisk default.
+  lists each setting with its value, unit and source. The source is a
+  scenario field, a parameter, an engine default, a Basilisk default or
+  an override.
+- **Overrides:** the inspector's **Override...**, **Drive from a
+  file...** and **Replace with a plugin...** replace a value, a message
+  or the module, with a reason. Each override is marked in the table,
+  the graph and the inspector. The how-to
+  [Override a value, a message or a module](docs/user-manual/overrides.md)
+  gives each step.
 
 A Monte Carlo case and a run over 100 days keep no build journal, so
 their modules have no parameters as built. The how-to
@@ -2671,7 +2672,7 @@ the same summary.
 ### What can vary
 
 What can vary, for each spacecraft alone (the density scale is for the
-full atmosphere):
+full atmosphere, and an attribute is a module's):
 
 | Quantity | Varies | Kinds |
 |---|---|---|
@@ -2690,6 +2691,7 @@ full atmosphere):
 | `wheel_torque_bias` | a constant torque [N·m] added to each reaction wheel's commanded torque: each wheel draws its own, once per run | normal, uniform |
 | `propellant_mass_kg` | the propellant in the spacecraft's fuel tank at the start [kg], from 0 to the tank's capacity | uniform, normal |
 | `center_of_mass_b_m` | the hub's centre of mass, each axis [m], on top of the configured one | normal, uniform |
+| `attribute` | one attribute of a module of the built simulation, as Run › Pipeline names it (`sat-1_mrpFeedback.K`), in Basilisk's unit, in place of the value as built | uniform, normal |
 
 The rules:
 
@@ -2733,6 +2735,15 @@ The rules:
   numbers in the order of the run: "sat-1 burn 1 magnitude error [%]",
   "sat-1 burn 1 direction error [deg]". A run that fails before a burn
   has no value for it.
+- An attribute names no spacecraft: its **Attribute** field holds the
+  target. The attribute must hold one number with a fraction, not an
+  element of a list. A scenario draws each attribute once at most, and
+  never one that an override sets. The Runs table names the draw by its
+  target
+  ([Override a value, a message or a module](docs/user-manual/overrides.md)).
+- The form's **Writes** row lists the Basilisk paths that the dispersion
+  sets in each run, as each run's `runN.json` names them. When the batch
+  cannot draw the dispersion, the row gives the reason.
 
 ### Parameter sweeps
 
@@ -2838,6 +2849,26 @@ that command. The how-to page
 [Solve for burns and other values](docs/user-manual/solve.md) has an
 example.
 
+To set one up, open **Scenario › Solve** and tick **Solve for values**.
+Under **Variables**, **Add** gives the first burn's first component; its
+form opens under the list. Tick **Perturbation**, **Minimum**,
+**Maximum** or **Largest step** to set one. Under **Goals**, **Add**
+gives a goal after the last labelled command. Pick its command,
+spacecraft and quantity, and give its target and tolerance.
+
+To run it, pick **Solve** in the run mode beside **Run**, and press
+**Run**. **Results › Solve** opens and lists each run as it ends. When
+the solve ends it shows:
+
+- the variables: where each started, what was found, and the change;
+- the goals: target, achieved, tolerance, and whether each is met;
+- every run in the order flown, with its largest miss in tolerances;
+- **Apply solved values**, offered when every goal is met. It writes the
+  values into the scenario as one edit, which **Undo** takes back;
+- **Export JSON...**, which writes the solve record.
+
+**Cancel** stops the solve; the tables then show the best run so far.
+
 The scenario's `solve` section holds:
 
 - `variables`: each a `value` from the list below and its `target`.
@@ -2857,9 +2888,10 @@ so a step usually costs one run. A step that does not lower the largest
 miss is halved, up to three times. The solve ends when every goal is
 within its tolerance, when no step helps, or after `max_iterations`.
 
-`spacemissionstudio solve` prints each run and then the values found.
-Nothing changes in the scenario: `--apply FILE` writes the scenario with
-the solved values, and only when every goal is met.
+The same runs from the command line: `spacemissionstudio solve` prints
+each run and then the values found. Nothing changes in the scenario:
+`--apply FILE` writes the scenario with the solved values, and only when
+every goal is met.
 
 The values are those of the sweep that move a spacecraft. They are the
 orbit values and the burn components. Also the Lambert time of flight, a
@@ -5170,7 +5202,8 @@ The limits:
 - The navigation inputs are what the `simpleNav` of the simulation
   gives. This is the true state, or the true state with the navigation
   error of the spacecraft ([Navigation error](#navigation-error)).
-- There is one rate group, the dynamics step.
+- There is one rate group. Its rate is the dynamics step, or **Flight
+  software every [s]** when you set it ([Environment](#environment)).
 - The payloads are in the byte order of the host.
 
 ### Control margins
@@ -5338,7 +5371,7 @@ document works in this way:
 
 | To do this | Read |
 |---|---|
-| Learn from more templates | [`spacemissionstudio/scenarios/templates/README.md`](spacemissionstudio/scenarios/templates/README.md) tells what each of the 48 templates teaches |
+| Learn from more templates | [`spacemissionstudio/scenarios/templates/README.md`](spacemissionstudio/scenarios/templates/README.md) tells what each of the 51 templates teaches |
 | Use the app from Python | [The Python API](docs/api.md) (`spacemissionstudio.api`) loads, checks and runs a scenario, and computes lifetimes, budgets and comparisons from a script. [`examples/`](examples/README.md) builds a scenario in code, runs templates, writes a Mission Sequence, sweeps a parameter and reads the summary of a Monte Carlo batch |
 | Use a terminal | [Use the command line](docs/user-manual/command-line.md) lists each command |
 | Install it on another computer, or fix an installation that does not work | [Getting started](docs/getting-started.md) and [Troubleshooting](docs/troubleshooting.md) |

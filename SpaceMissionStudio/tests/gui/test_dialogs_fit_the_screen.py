@@ -194,6 +194,14 @@ _FACTORIES = {
         {"spacecraft": ["sat-1"], "ground_station": [], "command": []},
         importlib.import_module("spacemissionstudio.schema.sweep").SweepVariableConfig(
             value="orbit.altitude_km", target="sat-1", values=[400.0, 500.0])),
+    "solve_editor._VariableForm": lambda _p: importlib.import_module("spacemissionstudio.gui.solve_editor")._VariableForm(
+        {"spacecraft": ["sat-1"], "command": [("Raise burn", "maneuver")]},
+        importlib.import_module("spacemissionstudio.schema.solve").SolveVariableConfig(
+            "maneuver.delta_v_x_m_s", "Raise burn")),
+    "solve_editor._GoalForm": lambda _p: importlib.import_module("spacemissionstudio.gui.solve_editor")._GoalForm(
+        {"spacecraft": ["sat-1"], "command": [("Coast", "propagate")]},
+        importlib.import_module("spacemissionstudio.schema.solve").SolveGoalConfig(
+            "Coast", "sat-1", "radius_km", 6900.0, 0.5)),
     "startup_fetch_dialog.StartupFetchDialog": _simple("startup_fetch_dialog", "StartupFetchDialog"),
     "sensor_actuator_editor._ItemEditorDialog": _sensor_dialog,
     "facet_editor.BoxFacetDialog": _simple("facet_editor", "BoxFacetDialog"),
@@ -220,6 +228,15 @@ _FACTORIES = {
     "project_file_dialogs.ProjectImportReport": _project_report,
     "script_export_dialog.ScriptImportDialog": _script_import,
     "frame_export.ExportFramesDialog": _simple("frame_export", "ExportFramesDialog", 5400.0, 541, str(Path.home())),
+    "override_dialog.OverrideValueDialog": _simple("override_dialog", "OverrideValueDialog", {
+        "module": "sat-1", "attribute": "hub.r_BcB_B", "value": [0.0, 0.0, 0.25], "source": "basilisk_default",
+        "unit": "m"}),
+    "override_dialog._OverrideDialog": _simple("override_dialog", "_OverrideDialog", "Override", "Why.", None, None),
+    "override_dialog.OverrideMessageDialog": lambda p: importlib.import_module(
+        "spacemissionstudio.gui.override_dialog").OverrideMessageDialog(
+            "sat-1_hillPoint.attRefOutMsg", "AttRefMsgPayload", base_dir=str(p)),
+    "override_dialog.OverrideModuleDialog": _simple("override_dialog", "OverrideModuleDialog", {
+        "tag": "sat-1_hillPoint", "inputs": ["transNavInMsg"], "outputs": ["attRefOutMsg"]}, [], {"attRefOutMsg"}),
 }
 
 

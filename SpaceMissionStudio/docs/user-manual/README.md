@@ -16,7 +16,7 @@ the navigation rail, or press `F1`. New to the app? Read
 | Build a mission of your own | [Build your own scenario](build-your-own-scenario.md) |
 | Edit the scenario as text, with completion, help, rename and quick fixes | [The JSON page](../../USER_MANUAL.md#edit-the-scenario-as-text-the-json-page) (**Scenario › JSON**) |
 | Read the plots, the events and the exports | [Read the results](read-the-results.md) |
-| Show the 3D View, Thermal or Budgets in a window of its own | [Open a view in its own window](../../USER_MANUAL.md#open-a-view-in-its-own-window) (`Ctrl+Shift+D`) |
+| Show the 3D View, Thermal or the map in a window of its own | [Open a view in its own window](../../USER_MANUAL.md#open-a-view-in-its-own-window) (`Ctrl+Shift+D`) |
 | Do the work without the GUI | [Use the command line](command-line.md) |
 | Fly a scenario for each value of an input, and compare the outcomes | [Sweep a value over a range](sweep.md) |
 | Find the burns or other values that meet goals after labelled commands | [Solve for burns and other values](solve.md) |
@@ -25,6 +25,7 @@ the navigation rail, or press `F1`. New to the app? Read
 | Send all the scenarios of a folder as one file, or receive one | [Send or receive a project](project-file.md) |
 | Export a scenario as a Python script, change its values, bring them back | [Scenario scripts](scripts.md) |
 | Add the models, checks and parameters of your organization | [Add your own models and rules](plugins.md) |
+| Replace a value, a message or a module of the simulation, with a reason | [Override a value, a message or a module](overrides.md) |
 | See how a number was computed, or run a result again | [Show calculation](../models/README.md), [Reproduce a result](command-line.md#reproduce-a-result) |
 | Write a Python script | [The Python API](../api.md) |
 

@@ -2434,3 +2434,62 @@ def test_a_batch_with_a_pointing_budget_keeps_each_runs_attitude_error_and_added
 
     (measured,) = pointing_budget.batch_measured_indices(scenario.spacecraft[0], grown)
     assert measured.runs == 3 and measured.interpretation == "temporal" and measured.value_rad is not None
+
+
+# -- Any module attribute (schema 33, transparency R6-19, decisions MCA-1 to MCA-4) ----------
+
+def test_a_batch_draws_a_module_attribute_and_names_it_by_its_path(tmp_path):
+    """An "attribute" dispersion draws one attribute of a module that Run ›
+    Pipeline shows (here mrpFeedback's gain K) in Basilisk's unit; each run
+    writes its draw there, and the batch's drawn values name it by its
+    path. A target the build does not make, or an attribute that does not
+    hold one number with a fraction, stops the run's sim with the reason."""
+    import json
+
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+    from spacemissionstudio.engine.monte_carlo import MonteCarloError, _create_sim, run_monte_carlo
+
+    scenario = _template_07_with([], num_runs=3)
+    scenario.monte_carlo.dispersions.append(DispersionConfig(spacecraft="", quantity="attribute", kind="uniform",
+                                                             bounds=[0.05, 0.09], target="sat-1_mrpFeedback.K"))
+    scenario.validate()
+    assert run_monte_carlo(scenario, scenario.monte_carlo, tmp_path) == []
+    batch = mcr.load(tmp_path)
+    gains = [drawn["sat-1_mrpFeedback.K"] for drawn in batch.drawn]
+    assert len(set(gains)) == 3 and all(0.05 <= k <= 0.09 for k in gains)
+    for k, gain in enumerate(gains):
+        params = json.loads((tmp_path / f"run{k}.json").read_text())
+        assert float(params["get_module_sat_1_mrpFeedback().K"]) == pytest.approx(gain)
+    for target, why in (("nowhere.K", "the build makes no module 'nowhere'"),
+                        ("sat-1_mrpFeedback.controlLawType", "only an attribute that holds one number with a "
+                                                             "fraction"),
+                        ("sat-1_mrpFeedback.nothing", "has no attribute 'nothing'")):
+        scenario.monte_carlo.dispersions[-1].target = target
+        with pytest.raises(MonteCarloError, match=why):  # each run's sim is made so; the batch lists it as failed
+            _create_sim(scenario)
+
+
+# -- The paths each dispersion writes (transparency R6-20, decisions MCP-1 and MCP-2) -----------------
+
+
+def test_the_written_paths_are_those_the_batch_builds_with_the_object_in_words():
+    """written_paths lists one path per wheel, the attribute's own path, and
+    the two orbit vectors; path_object says what each accessor gives. A
+    dispersion the batch refuses raises its reason."""
+    from spacemissionstudio.engine import monte_carlo
+
+    scenario = _template_07_wheels()
+    wheels = DispersionConfig("sat-1", "wheel_coulomb_friction", "uniform", bounds=[0.0, 1.0e-4])
+    paths = monte_carlo.written_paths(wheels, scenario)
+    assert paths == [f"get_wheels_sat_1().ReactionWheelData[{i}].fCoulomb" for i in range(4)]
+    assert monte_carlo.path_object(paths[0], wheels) == "the reaction wheel effector of sat-1"
+    attribute = DispersionConfig("", "attribute", "normal", mean=0.07, std_deviation=0.01,
+                                 target="sat-1_mrpFeedback.K")
+    assert monte_carlo.written_paths(attribute, scenario) == ["get_module_sat_1_mrpFeedback().K"]
+    assert monte_carlo.path_object("get_module_sat_1_mrpFeedback().K", attribute) == "the module sat-1_mrpFeedback"
+    orbit = DispersionConfig("sat-1", "orbit_elements", "normal", element_spread={"true_anomaly_deg": 0.1})
+    assert monte_carlo.written_paths(orbit, scenario) == ["get_spacecraft_sat_1().hub.r_CN_NInit",
+                                                          "get_spacecraft_sat_1().hub.v_CN_NInit"]
+    thrusters = DispersionConfig("sat-1", "thruster_force_error", "normal", mean=0.0, std_deviation=1.0)
+    with pytest.raises(monte_carlo.MonteCarloError, match="thruster"):
+        monte_carlo.written_paths(thrusters, scenario)

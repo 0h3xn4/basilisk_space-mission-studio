@@ -93,6 +93,7 @@ LIST_ITEMS = {
     ("Scenario", "presets"): "PresetRecord",
     ("Scenario", "imports"): "ImportRecord",
     ("Scenario", "links"): "LinkConfig",
+    ("Scenario", "overrides"): "OverrideConfig",
     ("MonteCarloConfig", "dispersions"): "DispersionConfig",
     ("MonteCarloConfig", "requirements"): "MonteCarloRequirementConfig",
     ("MonteCarloConfig", "outcomes"): "MonteCarloOutcomeConfig",

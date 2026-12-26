@@ -45,8 +45,6 @@ _WITHOUT_FORM = {
     ("NavigationErrorConfig", "sun_step_deg"), ("NavigationErrorConfig", "sun_bound_deg"),
     ("NavigationErrorConfig", "position_step_m"), ("NavigationErrorConfig", "position_bound_m"),
     ("NavigationErrorConfig", "velocity_step_m_s"), ("NavigationErrorConfig", "velocity_bound_m_s"),
-    # The solve has no page until part 2 of targeting (UXR-S6, Solve in the app); set in the file or JSON view.
-    ("SolveConfig", "goals"), ("SolveVariableConfig", "max_step"), ("SolveVariableConfig", "perturbation"),
     # The firmware projects (schema 23): the wizard (FIL-10) and Software › Firmware › Setup edit them
     # (decision FE-1); the last build is a record the build writes, not an input.
     ("FirmwareProject", "last_build"),

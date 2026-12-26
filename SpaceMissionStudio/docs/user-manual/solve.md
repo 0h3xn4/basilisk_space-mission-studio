@@ -9,6 +9,19 @@ met.
 A goal is judged right after a labelled Mission Sequence command, so
 give the commands labels first.
 
+## In the app
+
+1. Open **Scenario › Solve** and tick **Solve for values**.
+2. Under **Variables**, press **Add** and pick the **Value** and what it
+   belongs to. Tick **Largest step** or a limit to set one.
+3. Under **Goals**, press **Add**. Pick the command, the spacecraft and
+   the quantity, and give the target and tolerance.
+4. Pick **Solve** in the run mode beside **Run**, then press **Run**.
+5. Read **Results › Solve**: the values found, the goals, and every run.
+
+**Apply solved values** writes the values into the scenario as one
+edit; **Undo** takes it back. It is offered only when every goal is met.
+
 ## Write the solve section
 
 This is GMAT's Hohmann transfer sample, `Ex_HohmannTransfer.script`,

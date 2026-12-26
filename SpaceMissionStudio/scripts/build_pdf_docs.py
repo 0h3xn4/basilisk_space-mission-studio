@@ -212,7 +212,7 @@ DOCUMENTS = {
         + tuple(Chapter(f"docs/user-manual/{name}.md") for name in (
             "run-a-template", "customize-a-template", "build-your-own-scenario", "read-the-results", "trace-a-number",
             "see-the-pipeline", "step-and-inspect",
-            "command-line", "scripts", "project-configuration", "change-history", "project-file", "plugins",
+            "command-line", "scripts", "project-configuration", "change-history", "project-file", "plugins", "overrides",
             "mission-sequence",
             "orbit-keeping-and-formations", "roe-formation", "optical-navigation", "small-body-navigation",
             "attitude-and-hardware", "3d-model", "idm-cic", "model-analyses", "power-link-and-data", "budgets",

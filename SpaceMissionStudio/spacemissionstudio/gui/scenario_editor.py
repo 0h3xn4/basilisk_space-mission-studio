@@ -83,6 +83,7 @@ from .ground_station_editor import GroundStationListWidget
 from .link_editor import LinkListWidget
 from .mission_sequence_editor import MissionSequenceEditorWidget
 from .monte_carlo_editor import MonteCarloGroupWidget, dispersion_nominals
+from .solve_editor import SolveGroupWidget
 from .sweep_editor import SweepGroupWidget
 from .operations_editor import OperationsEditor, default_section
 from .problem_location import (GROUND_STATION, JSON_VIEW, MISSION_SEQUENCE, OPERATIONS, PROPAGATION, SCENARIO,
@@ -250,6 +251,7 @@ class ScenarioEditorWidget(QWidget):
         QVBoxLayout(self.mission_sequence_page).addWidget(self._build_mission_sequence_group())
         self.monte_carlo_page = _page(self._build_monte_carlo_group(), top=True)
         self.sweep_page = _page(self._build_sweep_group(), top=True)  # schema 29 (UXR-S4)
+        self.solve_page = _page(self._build_solve_group(), top=True)  # schema 31 (UXR-S6)
         # The project configuration (transparency plan, Phase 3d): its own
         # table scrolls, so the page is not put in a scroll area.
         self.assumptions_page = AssumptionsPage()
@@ -275,6 +277,7 @@ class ScenarioEditorWidget(QWidget):
         self.mission_sequence_item = tree.add_page("Mission sequence", self.mission_sequence_page)
         self.monte_carlo_item = tree.add_page("Monte Carlo", self.monte_carlo_page)
         self.sweep_item = tree.add_page("Sweep", self.sweep_page)
+        self.solve_item = tree.add_page("Solve", self.solve_page)
         self.assumptions_item = tree.add_page("Assumptions", self.assumptions_page)
         # Scenario › Operations (decision FA-18): its node while the scenario has the section.
         self.operations_editor = OperationsEditor(
@@ -409,12 +412,12 @@ class ScenarioEditorWidget(QWidget):
         self._fsw_exports: list = []  # FswExportRecord list, kept as loaded (see set_fsw_exports)
         self._firmware = None  # the firmware section (schema 23), kept as loaded (see set_firmware)
         self._operations = None  # schema.operations.OperationsConfig, kept as loaded (see set_operations)
-        self._solve = None  # schema.solve.SolveConfig, kept as loaded: no page edits it yet (schema 31)
         # The computed and overridden values (ValueMark list, Phase 5b): set by
         # a form's compute buttons and Give a reason..., kept with every edit.
         self._value_marks: list = []
         self._presets: list = []  # PresetRecord list: spacecraft made from a preset (Phase 5b)
         self._imports: list = []  # ImportRecord list: values read from a file (Phase 8c)
+        self._overrides: list = []  # OverrideConfig list, kept as loaded (schema 32, decision OV-16)
         # The project configuration file the scenario names: the Assumptions
         # page sets it (and the JSON view); read again at each to_scenario().
         self._config_file: str | None = None
@@ -609,14 +612,63 @@ class ScenarioEditorWidget(QWidget):
         self.monte_carlo_group = MonteCarloGroupWidget()
         self.monte_carlo_group.changed.connect(self.changed)
         self.monte_carlo_group.set_series_names_provider(self._expected_series_names)
+        self.monte_carlo_group.set_paths_source(self._dispersion_paths)
         self._refresh_monte_carlo_spacecraft_names()
         return self.monte_carlo_group
+
+    def _dispersion_paths(self, dispersion) -> tuple[list, str]:
+        """The Basilisk paths ``dispersion`` writes in each run, with what
+        each accessor gives, or the reason the batch cannot draw it
+        (TR-R6-20, decision MCP-1)."""
+        from ..engine.monte_carlo import path_object, written_paths
+
+        try:
+            paths = written_paths(dispersion, self.draft_scenario())
+        except Exception as exc:  # noqa: BLE001 -- shown as the reason; the run refuses it the same way
+            return [], str(exc)
+        return [(path, path_object(path, dispersion)) for path in paths], ""
 
     def _build_sweep_group(self) -> SweepGroupWidget:
         self.sweep_group = SweepGroupWidget()
         self.sweep_group.changed.connect(self.changed)
         self.sweep_group.outcomes_requested.connect(lambda: self.page_tree.tree.setCurrentItem(self.monte_carlo_item))
         return self.sweep_group
+
+    def _build_solve_group(self) -> SolveGroupWidget:
+        self.solve_group = SolveGroupWidget()
+        self.solve_group.changed.connect(self.changed)
+        return self.solve_group
+
+    def _refresh_solve_targets(self) -> None:
+        """What a solve variable and goal can name: the spacecraft and the
+        labelled commands as they are now."""
+        from ..schema.sweep import labelled_commands
+
+        commands = labelled_commands(self.mission_sequence_editor.to_command_list())
+        self.solve_group.set_targets([sc.name for sc in self.spacecraft_list.to_list()],
+                                     [(label, command.kind) for label, command in commands.items()])
+
+    def apply_solved_values(self, values: dict) -> int | None:
+        """Write a solve's ``values`` (``{variable key: value}``) into the
+        edited scenario as one edit, which Undo takes back (decision TG-5);
+        the number written, or None when the scenario no longer has every
+        variable the values name."""
+        from ..engine import sweep_values
+        from ..engine.sweep_values import SweepValueError
+
+        self.flush_forms()
+        scenario = self._draft_scenario()
+        config = scenario.solve
+        if config is None or any(variable.key() not in values for variable in config.variables):
+            return None
+        try:
+            for variable in config.variables:
+                sweep_values.write(scenario, variable.value, variable.target, float(values[variable.key()]), {})
+        except SweepValueError:
+            return None
+        self.from_scenario(scenario)
+        self.changed.emit()
+        return len(config.variables)
 
     def _refresh_sweep_targets(self) -> None:
         """What a sweep variable can name: the spacecraft, the stations and
@@ -715,6 +767,8 @@ class ScenarioEditorWidget(QWidget):
     def _on_page_shown(self, page) -> None:
         if page is self.sweep_page:
             self._refresh_sweep_targets()
+        if page is self.solve_page:
+            self._refresh_solve_targets()
         node = self._node_of(page)
         if node is not None and node.form is None:
             self._build_form(node)
@@ -941,13 +995,20 @@ class ScenarioEditorWidget(QWidget):
                 self.sweep_group.from_dataclass(sweep)
             from ..schema import solve as solve_schema  # a solve's variables and goals follow (schema 31)
 
-            solve_schema.rename(self._solve, "spacecraft" if kind == "spacecraft" else "ground_station",
-                                node.config.name, config.name)
+            solve = self.solve_group.to_dataclass()
+            if solve is not None:
+                solve_schema.rename(solve, "spacecraft" if kind == "spacecraft" else "ground_station",
+                                    node.config.name, config.name)
+                self.solve_group.from_dataclass(solve)
             from ..schema import links as links_schema  # a link's ends follow too (schema 12)
 
             renamed = copy.deepcopy(self.link_list.to_list())
             if links_schema.rename(renamed, node.config.name, config.name):
                 self.link_list.from_list(renamed)
+            from ..schema import overrides as overrides_schema  # an override's module follows (schema 32)
+
+            overrides_schema.rename(self._overrides, "spacecraft" if kind == "spacecraft" else "ground_station",
+                                    node.config.name, config.name, [sc.name for sc in self.spacecraft_list.to_list()])
         node.config = config
         self._applying = True
         try:
@@ -1077,7 +1138,7 @@ class ScenarioEditorWidget(QWidget):
         analysis, which MainWindow adds)."""
         return page in (self.scenario_page, self.environment_page, self.spacecraft_page, self.ground_station_page,
                         self.links_page, self.mission_sequence_page, self.monte_carlo_page, self.sweep_page,
-                        self.assumptions_page,
+                        self.solve_page, self.assumptions_page,
                         self.json_page) or self._node_of(page) is not None or self.operations_editor.owns(page)
 
     def _show_node(self, nodes: list, row: int):
@@ -1326,13 +1387,14 @@ class ScenarioEditorWidget(QWidget):
         )
         scenario.operations = copy.deepcopy(self._operations)
         scenario.sweep = copy.deepcopy(self.sweep_group.to_dataclass())
-        scenario.solve = copy.deepcopy(self._solve)
+        scenario.solve = copy.deepcopy(self.solve_group.to_dataclass())
         scenario.firmware = copy.deepcopy(self._firmware)
         # A mark goes with what it marked: a spacecraft removed, an orbit given another way.
         scenario.value_marks = [copy.copy(mark) for mark in live_value_marks(scenario, self._value_marks)]
         names = {sc.name for sc in scenario.spacecraft}
         scenario.presets = [copy.copy(record) for record in self._presets if record.spacecraft in names]
         scenario.imports = [copy.copy(record) for record in self._imports if record.spacecraft in names]
+        scenario.overrides = [copy.deepcopy(override) for override in self._overrides]
         return scenario
 
     @property
@@ -1374,6 +1436,34 @@ class ScenarioEditorWidget(QWidget):
     def operations(self):
         """The operations section as edited (a copy; None when the scenario has none)."""
         return copy.deepcopy(self._operations)
+
+    def overrides(self) -> list:
+        """The scenario's overrides as edited (copies; schema 32)."""
+        return [copy.deepcopy(override) for override in self._overrides]
+
+    def set_override(self, override) -> None:
+        """Puts ``override`` in the scenario's overrides, in place of the
+        one with the same target, else at the end (Run › Pipeline's
+        Override..., slice TR-R6-15)."""
+        self.flush_forms()
+        kept = next((index for index, old in enumerate(self._overrides) if old.target == override.target), None)
+        if kept is None:
+            self._overrides.append(copy.deepcopy(override))
+        else:
+            self._overrides[kept] = copy.deepcopy(override)
+        self.changed.emit()
+        self.revalidate()
+
+    def remove_override(self, target: str) -> bool:
+        """Removes the override of ``target``; True when there was one."""
+        self.flush_forms()
+        count = len(self._overrides)
+        self._overrides = [override for override in self._overrides if override.target != target]
+        if len(self._overrides) == count:
+            return False
+        self.changed.emit()
+        self.revalidate()
+        return True
 
     def has_operations(self) -> bool:
         return self._operations is not None
@@ -1525,12 +1615,14 @@ class ScenarioEditorWidget(QWidget):
         self._operations = copy.deepcopy(getattr(scenario, "operations", None))
         self.operations_editor.set_section(self._operations)
         self.sweep_group.from_dataclass(copy.deepcopy(getattr(scenario, "sweep", None)))
-        self._solve = copy.deepcopy(getattr(scenario, "solve", None))
+        self.solve_group.from_dataclass(copy.deepcopy(getattr(scenario, "solve", None)))
         self._refresh_sweep_targets()
+        self._refresh_solve_targets()
         self._firmware = copy.deepcopy(getattr(scenario, "firmware", None))
         self._value_marks = [copy.copy(mark) for mark in scenario.value_marks]
         self._presets = [copy.copy(record) for record in scenario.presets]
         self._imports = [copy.copy(record) for record in scenario.imports]
+        self._overrides = [copy.deepcopy(override) for override in getattr(scenario, "overrides", [])]
         self._config_file = scenario.config_file
         self._scenario_id = scenario.scenario_id
         self.assumptions_page.set_config_file(scenario.config_file)
@@ -1602,6 +1694,8 @@ class ScenarioEditorWidget(QWidget):
             return self.monte_carlo_group.problem_text(text)
         if text.startswith("sweep"):
             return self.sweep_group.problem_text(text)
+        if text.startswith("solve"):
+            return self.solve_group.problem_text(text)
         if location is None:
             return text
         if location.area == PROPAGATION and self._environment_form is not None:
@@ -1781,7 +1875,7 @@ class ScenarioEditorWidget(QWidget):
         if self.operations_editor.owns_widget(box):
             return "Operations"
         for page, owner in ((self.environment_page, "Environment"), (self.monte_carlo_page, "Monte Carlo"),
-                            (self.sweep_page, "Sweep")):
+                            (self.sweep_page, "Sweep"), (self.solve_page, "Solve")):
             if page.isAncestorOf(box):
                 return owner
         return "Scenario"
