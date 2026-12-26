@@ -2,320 +2,26 @@
 
 ## Next release
 
-Monte Carlo phase C is done (MC-C1a to MC-C5b in "Done"), and so are
-the transparency releases R1a, R1b, R2 and R3 (their slices are in
-"Done").
+Transparency R1a to R5 are done, and so is Monte Carlo phase C (their
+slices are in "Done"). On 2026-12-26 the owner decided to release
+2.33.0 with what is merged or in test. The planned items that nobody had
+started then are in progress for release 2.34.0; they are in "Later".
+
+- **FIL-09b: The firmware section's form.** About 24 hours. After:
+  FIL-43. **In progress** (branch claude/project-thread-knjwe8, 2026-12-26).
+  Goal: **Software › Firmware** edits what only the scenario file and
+  the JSON page can change today. These are a project's plant values,
+  its own cases (profile, dispersions, criteria and faults) and its
+  `bus`. They are also the requirement criteria and the boundary faults
+  of the `sil` list. Files: `gui/firmware_page.py`. Tests:
+  `tests/gui/test_field_editability.py` claims the fields of the
+  `firmware` section. Done when: `docs/reference/feature-access.md`
+  gives each of them a place in the app.
 
 The transparency slices below come after every item above. They
 follow `docs/developer/transparency-design.md`; no slice needs a choice
 of the owner. A slice runs only when each slice in its "After:" is in
 "Done".
-
-### Transparency R4: model options in the app
-
-About 176 hours. The golden files stay identical with the defaults.
-
-- **TR-R4-01: Dynamics model page: integrator and tolerances.** About 8
-  hours. After: none. Goal: Scenario › **Dynamics model** (the
-  Propagation setup, extended): the integrator and its tolerances,
-  written into the project file as the Assumptions page does. Files:
-  `gui/propagation_setup_dialog.py`. Tests:
-  `tests/gui/test_propagation_setup.py`; field editability. Done when:
-  the tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
-
-- **TR-R4-02: Dynamics model page: step and recording.** About 8 hours.
-  After: TR-R4-01. Goal: Step and recording interval on the page with
-  their units and checks. Files: `gui/propagation_setup_dialog.py`.
-  Tests: `tests/gui/test_propagation_setup.py`. Done when: the tests
-  above pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated.
-
-- **TR-R4-03: Force-model summary and Not modelled.** About 8 hours.
-  After: TR-R4-02. Goal: A summary of each force term per spacecraft
-  with links to its fields, and a **Not modelled** list (relativity,
-  tides, albedo pressure on the orbit, ...), also in Explain. Files:
-  `gui/propagation_setup_dialog.py`, `engine/scenario_explainer.py`.
-  Tests: `tests/test_scenario_explainer.py`. Done when: the tests above
-  pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated.
-
-- **TR-R4-04: Task rates: schema step.** About 8 hours. After: none.
-  Goal: Optional `sim_settings` rates for environment and flight
-  software; schema version step and migration; the default is one rate
-  (golden files unchanged). Files: `schema/scenario.py`,
-  `schema/migrations.py`. Tests: `tests/test_migrations.py`. Done when:
-  the tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated; ICD-01 updated.
-
-- **TR-R4-05: Task rates: the build.** About 8 hours. After: TR-R4-04.
-  Goal: The build puts environment and flight software modules in their
-  own tasks at their rates when set. Files: `engine/service.py`. Tests:
-  `tests/test_record_interval.py`-style test; golden files unchanged
-  with the default. Done when: the tests above pass; the checks of
-  `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-
-- **TR-R4-06: Task rates: flight software.** About 8 hours. After:
-  TR-R4-05. Goal: `engine/fsw.py` at its own rate; message timing
-  checked. Files: `engine/fsw.py`. Tests: `tests/test_fsw_*`. Done when:
-  the tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
-
-- **TR-R4-07: Task rates: SIL timing.** About 8 hours. After: TR-R4-06.
-  Goal: The SIL timing check of `fsw_export/capture.py` follows the
-  flight software's rate. Files: `fsw_export/capture.py`, `sil/`. Tests:
-  `tests/test_sil*.py`. Done when: the tests above pass; the checks of
-  `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-
-- **TR-R4-08: Task rates: in the app.** About 8 hours. After: TR-R4-07.
-  Goal: The rates on the Dynamics model page. Files:
-  `gui/propagation_setup_dialog.py`. Tests: field editability. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated.
-
-- **TR-R4-09: Task rates: golden check and tests.** About 8 hours.
-  After: TR-R4-08. Goal: A multi-rate test scenario; every golden file
-  unchanged. Files: `tests/`. Tests: the tests. Done when: the tests
-  above pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated.
-
-- **TR-R4-10: Gravity order below degree: the file.** About 8 hours.
-  After: none. Goal: A truncated coefficient file for order below
-  degree, hashed in the provenance. Files: `engine/gravity_field.py`.
-  Tests: `tests/test_gravity_field.py`. Done when: the tests above pass;
-  the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R4-11: Gravity order: schema and page.** About 8 hours. After:
-  TR-R4-10. Goal: The order field (default = degree, golden files
-  unchanged) and its control. Files: `schema/scenario.py`,
-  `gui/propagation_setup_dialog.py`. Tests:
-  `tests/test_gravity_field.py`; field editability. Done when: the tests
-  above pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated.
-
-- **TR-R4-12: User atmosphere table.** About 8 hours. After: none. Goal:
-  A user table of density against altitude, read and hashed like the
-  bundled tables. Files: `engine/atmosphere_tables.py`. Tests:
-  `tests/test_atmosphere_tables.py`. Done when: the tests above pass;
-  the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R4-13: Constant density.** About 8 hours. After: TR-R4-12. Goal:
-  A constant density model, on the page. Files:
-  `engine/environment_models.py`. Tests:
-  `tests/test_environment_models.py`. Done when: the tests above pass;
-  the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R4-14: Ephemeris: DE440 download.** About 8 hours. After: none.
-  Goal: DE440 as a consented download in the Reference data window (the
-  network rules of `network.py`). Files: `engine/kernels.py`,
-  `engine/reference_data.py`. Tests: `tests/test_network*.py`,
-  `tests/test_offline.py`. Done when: the tests above pass; the checks
-  of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-
-- **TR-R4-15: Ephemeris: choice in the scenario.** About 8 hours. After:
-  TR-R4-14. Goal: The ephemeris choice (DE430 default) in the scenario;
-  the run loads it; provenance hashes it. Files: `schema/scenario.py`,
-  `engine/service.py`. Tests: `tests/test_service_*`. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
-
-- **TR-R4-16: Ephemeris: in the app.** About 8 hours. After: TR-R4-15.
-  Goal: The choice on the page, with the download if missing. Files:
-  `gui/propagation_setup_dialog.py`. Tests: field editability. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated.
-
-- **TR-R4-17: Plot views: ECEF.** About 8 hours. After: none. Goal:
-  Post-processing to ECEF for position and velocity series. Files:
-  `engine/frames.py`, `plot_categories.py`. Tests:
-  `tests/test_frames.py`. Done when: the tests above pass; the checks of
-  `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-
-- **TR-R4-18: Plot views: RTN/LVLH.** About 8 hours. After: TR-R4-17.
-  Goal: Post-processing to RTN/LVLH. Files: `engine/frames.py`. Tests:
-  `tests/test_frames.py`. Done when: the tests above pass; the checks of
-  `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
-  updated.
-
-- **TR-R4-19: Plot views in the app.** About 8 hours. After: TR-R4-18.
-  Goal: A frame choice on the plots. Files: `gui/results_widget.py`.
-  Tests: `tests/gui/test_results_widget.py`. Done when: the tests above
-  pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated.
-
-- **TR-R4-20: A selectable model in place.** About 8 hours. After:
-  TR-R4-03. Goal: A page that uses a selectable model
-  (`config/models.py`) offers the choice where it is used. Files: the
-  pages of the three choices. Tests: `tests/gui/`. Done when: the tests
-  above pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated.
-
-- **TR-R4-21: Documents of R4.** About 8 hours. After: TR-R4-09,
-  TR-R4-11, TR-R4-13, TR-R4-16, TR-R4-19, TR-R4-20. Goal:
-  `docs/models/dynamics-run-control.md`, the User Manual, feature
-  access, decisions. Files: those documents. Tests:
-  `tests/test_writing_style.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated; R4 done.
-
-### Transparency R5: step and inspect in a debug run
-
-About 176 hours. A separate debug-run mode; a normal run does not change (TR-4).
-
-- **TR-R5-01: Debug run mode.** About 8 hours. After: TR-R2-12. Goal:
-  Run › **Debug Run** (a separate mode, TR-4): the same build plus the
-  debug parts; a normal run unchanged (a test checks no debug part is
-  built). Files: `engine/run_control.py`, `engine/service.py`,
-  `gui/run_page.py`. Tests: `tests/test_run_control.py`. Done when: the
-  tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
-
-- **TR-R5-02: Pause and continue.** About 8 hours. After: TR-R5-01.
-  Goal: Pause at the next task step; continue; the series equal an
-  uninterrupted run (bitwise). Files: `engine/run_control.py`,
-  `engine/service.py`. Tests: `tests/test_run_control.py`. Done when:
-  the tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
-
-- **TR-R5-03: Step and run to.** About 8 hours. After: TR-R5-02. Goal:
-  Step one task step; run to a time, the next event or the next mission
-  command. Files: `engine/run_control.py`, `engine/mission_engine.py`.
-  Tests: `tests/test_run_control.py`. Done when: the tests above pass;
-  the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R5-04: Segmented runs and cancel.** About 8 hours. After:
-  TR-R5-03. Goal: Pause and step across segments of a long run; cancel
-  while paused. Files: `engine/long_run.py`, `engine/run_control.py`.
-  Tests: `tests/test_run_control.py`. Done when: the tests above pass;
-  the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R5-05: Inspect: message reader.** About 8 hours. After: TR-R5-02,
-  TR-R2-10. Goal: While paused, read each message's payload with units
-  and producer, on the worker thread (Basilisk is not thread-safe).
-  Files: `engine/run_control.py`. Tests: `tests/test_run_control.py`.
-  Done when: the tests above pass; the checks of `CLAUDE.md` pass;
-  golden files unchanged; CHANGELOG and decisions updated.
-
-- **TR-R5-06: Inspect: states.** About 8 hours. After: TR-R5-05. Goal:
-  Spacecraft states from the dynamics manager. Files:
-  `engine/run_control.py`. Tests: `tests/test_run_control.py`. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated.
-
-- **TR-R5-07: Inspect: request queue.** About 8 hours. After: TR-R5-06.
-  Goal: A request queue between the GUI and the worker. Files:
-  `gui/run_worker.py`. Tests: `tests/gui/test_run_worker.py`. Done when:
-  the tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
-
-- **TR-R5-08: Watch probe.** About 8 hours. After: TR-R5-01. Goal:
-  `engine/watch_probe.py`: a `SysModel` added at build in a debug run
-  only; no-op without watches. Files: `engine/watch_probe.py`. Tests:
-  `tests/test_watch_probe.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R5-09: Watch: fields.** About 8 hours. After: TR-R5-08. Goal:
-  Watch any field of a message; values kept per step. Files:
-  `engine/watch_probe.py`. Tests: `tests/test_watch_probe.py`. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated.
-
-- **TR-R5-10: Watch: live plot.** About 8 hours. After: TR-R5-09. Goal:
-  A live plot of the watched fields. Files: `gui/inspect_panel.py`.
-  Tests: `tests/gui/test_inspect_panel.py`. Done when: the tests above
-  pass; the checks of `CLAUDE.md` pass; golden files unchanged;
-  CHANGELOG and decisions updated.
-
-- **TR-R5-11: Breakpoints: time and event.** About 8 hours. After:
-  TR-R5-03. Goal: Breakpoints at a time or on an event (pass, eclipse,
-  mode change, burn) with Basilisk terminal events, told apart from the
-  mission engine's by `occurCounter`. Files: `engine/run_control.py`,
-  `engine/mission_engine.py`. Tests: `tests/test_run_control.py`: stops
-  at the first step where it holds. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R5-12: Breakpoints: conditions.** About 8 hours. After: TR-R5-11,
-  TR-R5-09. Goal: A condition on a field (above, below, crosses); the
-  cost per step shown. Files: `engine/run_control.py`. Tests:
-  `tests/test_run_control.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R5-13: Breakpoints: list and persistence.** About 8 hours. After:
-  TR-R5-12. Goal: The breakpoints list, saved with the debug session
-  (not in the scenario). Files: `engine/run_control.py`,
-  `gui/inspect_panel.py`. Tests: `tests/gui/test_inspect_panel.py`. Done
-  when: the tests above pass; the checks of `CLAUDE.md` pass; golden
-  files unchanged; CHANGELOG and decisions updated.
-
-- **TR-R5-14: Run controls in the app.** About 8 hours. After: TR-R5-03.
-  Goal: **Pause**, **Step**, **Run to...**, **Continue** (F6, F10, F5),
-  in the Run page and the palette. Files: `gui/run_page.py`,
-  `gui/main_window.py`. Tests: reachability; design rules. Done when:
-  the tests above pass; the checks of `CLAUDE.md` pass; golden files
-  unchanged; CHANGELOG and decisions updated.
-
-- **TR-R5-15: Inspect panel.** About 8 hours. After: TR-R5-07, TR-R5-14.
-  Goal: The Inspect panel: messages, payloads (`ValueSheet`), states.
-  Files: `gui/inspect_panel.py`. Tests:
-  `tests/gui/test_inspect_panel.py`. Done when: the tests above pass;
-  the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R5-16: Breakpoints in the app.** About 8 hours. After: TR-R5-13,
-  TR-R5-15. Goal: Add, edit and remove breakpoints; a stop shows where
-  and why. Files: `gui/inspect_panel.py`. Tests:
-  `tests/gui/test_inspect_panel.py`. Done when: the tests above pass;
-  the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R5-17: Decision logs of the controllers.** About 8 hours. After:
-  TR-R5-01. Goal: In a debug run only (TR-4): each SpaceMissionStudio
-  controller's `DecisionLog` (the rule fired, the values compared), the
-  kind E traces moved from R1a. Files: `engine/orbit_maintenance.py`,
-  `engine/geo_station_keeping.py`, `engine/data_handling.py`. Tests:
-  `tests/test_orbit_maintenance.py`: a burn's decision names its rule.
-  Done when: the tests above pass; the checks of `CLAUDE.md` pass;
-  golden files unchanged; CHANGELOG and decisions updated.
-
-- **TR-R5-18: Decision logs in the trace.** About 8 hours. After:
-  TR-R5-17, TR-R1a-16. Goal: A sample of a logged series in a debug run
-  shows the decision in its trace. Files: `engine/point_trace.py`.
-  Tests: `tests/test_point_trace.py`. Done when: the tests above pass;
-  the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R5-19: Set a value while paused.** About 8 hours. After:
-  TR-R5-15. Goal: Set a state or a message value while paused, recorded
-  in the run's provenance. Files: `engine/run_control.py`. Tests:
-  `tests/test_run_control.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R5-20: Replayed Monte Carlo cases.** About 8 hours. After:
-  TR-R5-16. Goal: Step and inspect in a replayed case (a single run).
-  Files: `engine/monte_carlo_case.py`. Tests:
-  `tests/test_monte_carlo*.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated.
-
-- **TR-R5-21: Documents of R5.** About 8 hours. After: TR-R5-18,
-  TR-R5-19, TR-R5-20. Goal: `docs/user-manual/step-and-inspect.md`, the
-  User Manual, feature access, decisions. Files: those documents. Tests:
-  `tests/test_writing_style.py`. Done when: the tests above pass; the
-  checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
-  decisions updated; R5 done.
 
 ### Transparency R6: override anything
 
@@ -328,6 +34,7 @@ About 176 hours. Python overrides only from installed plugins (TR-5).
   `tests/test_migrations.py`. Done when: the tests above pass; the
   checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
   decisions updated; ICD-01 updated.
+  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
 
 - **TR-R6-02: Overrides as value marks.** About 8 hours. After:
   TR-R6-01. Goal: Each override is a value mark; Explain and provenance
@@ -335,6 +42,7 @@ About 176 hours. Python overrides only from installed plugins (TR-5).
   Tests: `tests/test_value_marks.py`. Done when: the tests above pass;
   the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
   decisions updated.
+  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
 
 - **TR-R6-03: Message from a file: reader.** About 8 hours. After:
   TR-R6-01. Goal: Read a CSV time series for a message's payload type,
@@ -342,6 +50,7 @@ About 176 hours. Python overrides only from installed plugins (TR-5).
   `tests/test_overrides.py`. Done when: the tests above pass; the checks
   of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
   updated.
+  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
 
 - **TR-R6-04: Message playback module.** About 8 hours. After: TR-R6-03.
   Goal: `MessagePlayback` SysModel writes a stand-alone message of the
@@ -349,6 +58,7 @@ About 176 hours. Python overrides only from installed plugins (TR-5).
   `tests/test_overrides.py`. Done when: the tests above pass; the checks
   of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
   updated.
+  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
 
 - **TR-R6-05: Consumers subscribed again.** About 8 hours. After:
   TR-R6-04, TR-R2-01. Goal: The consumers subscribe to the playback
@@ -357,6 +67,7 @@ About 176 hours. Python overrides only from installed plugins (TR-5).
   `tests/test_overrides.py`. Done when: the tests above pass; the checks
   of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
   updated.
+  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
 
 - **TR-R6-06: Payload type check.** About 8 hours. After: TR-R6-05.
   Goal: Refuse a file whose payload type differs, naming both types;
@@ -365,12 +76,14 @@ About 176 hours. Python overrides only from installed plugins (TR-5).
   `tests/test_overrides.py`. Done when: the tests above pass; the checks
   of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
   updated.
+  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
 
 - **TR-R6-07: Message overrides: end to end.** About 8 hours. After:
   TR-R6-06. Goal: A template run with an attitude reference from a file.
   Files: `tests/test_overrides.py`. Tests: the test. Done when: the
   tests above pass; the checks of `CLAUDE.md` pass; golden files
   unchanged; CHANGELOG and decisions updated.
+  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
 
 - **TR-R6-08: Plugin API: add_module_override.** About 8 hours. After:
   TR-R6-01. Goal: `plugins.py`: a plugin declares a module override
@@ -378,12 +91,14 @@ About 176 hours. Python overrides only from installed plugins (TR-5).
   `tests/test_plugins.py`. Done when: the tests above pass; the checks
   of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
   updated.
+  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
 
 - **TR-R6-09: Adapter module: inputs.** About 8 hours. After: TR-R6-08.
   Goal: An adapter SysModel reads the replaced module's input messages.
   Files: `engine/overrides.py`. Tests: `tests/test_overrides.py`. Done
   when: the tests above pass; the checks of `CLAUDE.md` pass; golden
   files unchanged; CHANGELOG and decisions updated.
+  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
 
 - **TR-R6-10: Adapter module: outputs.** About 8 hours. After: TR-R6-09.
   Goal: It writes the replaced module's output payload from the plugin
@@ -391,6 +106,7 @@ About 176 hours. Python overrides only from installed plugins (TR-5).
   `tests/test_overrides.py`. Done when: the tests above pass; the checks
   of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
   updated.
+  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
 
 - **TR-R6-11: Force models through extForceTorque.** About 8 hours.
   After: TR-R6-10. Goal: A plugin's force or torque model through
@@ -398,6 +114,7 @@ About 176 hours. Python overrides only from installed plugins (TR-5).
   `engine/service.py`. Tests: `tests/test_overrides.py`. Done when: the
   tests above pass; the checks of `CLAUDE.md` pass; golden files
   unchanged; CHANGELOG and decisions updated.
+  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
 
 - **TR-R6-12: Consent and records.** About 8 hours. After: TR-R6-11.
   Goal: The script-block consent applies; the plugin and its version go
@@ -405,12 +122,14 @@ About 176 hours. Python overrides only from installed plugins (TR-5).
   `engine/results.py`. Tests: `tests/test_overrides.py`. Done when: the
   tests above pass; the checks of `CLAUDE.md` pass; golden files
   unchanged; CHANGELOG and decisions updated.
+  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
 
 - **TR-R6-13: Module overrides: end to end.** About 8 hours. After:
   TR-R6-12. Goal: A template run with a plugin's guidance module. Files:
   `tests/test_overrides.py`. Tests: the test. Done when: the tests above
   pass; the checks of `CLAUDE.md` pass; golden files unchanged;
   CHANGELOG and decisions updated.
+  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
 
 - **TR-R6-14: Module overrides: errors.** About 8 hours. After:
   TR-R6-13. Goal: A plugin function that raises stops the run with the
@@ -418,6 +137,7 @@ About 176 hours. Python overrides only from installed plugins (TR-5).
   Tests: `tests/test_overrides.py`. Done when: the tests above pass; the
   checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
   decisions updated.
+  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
 
 - **TR-R6-15: Edit effective defaults in place.** About 8 hours. After:
   TR-R2-16, TR-R6-02. Goal: In the module inspector, **Override...** on
@@ -427,6 +147,7 @@ About 176 hours. Python overrides only from installed plugins (TR-5).
   `tests/gui/test_pipeline_view.py`. Done when: the tests above pass;
   the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
   decisions updated.
+  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
 
 - **TR-R6-16: Override from the Trace panel.** About 8 hours. After:
   TR-R6-15, TR-R1a-12. Goal: **Override...** on an input of a trace.
@@ -434,6 +155,7 @@ About 176 hours. Python overrides only from installed plugins (TR-5).
   `tests/gui/test_calculation_panel.py`. Done when: the tests above
   pass; the checks of `CLAUDE.md` pass; golden files unchanged;
   CHANGELOG and decisions updated.
+  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
 
 - **TR-R6-17: Message and module overrides in the app.** About 8 hours.
   After: TR-R6-07, TR-R6-13, TR-R6-15. Goal: Choose a file or a plugin
@@ -441,6 +163,7 @@ About 176 hours. Python overrides only from installed plugins (TR-5).
   `gui/pipeline_view.py`. Tests: `tests/gui/test_pipeline_view.py`. Done
   when: the tests above pass; the checks of `CLAUDE.md` pass; golden
   files unchanged; CHANGELOG and decisions updated.
+  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
 
 - **TR-R6-18: Marks in views and traces.** About 8 hours. After:
   TR-R6-17. Goal: Each override is marked in the views, the provenance,
@@ -448,6 +171,7 @@ About 176 hours. Python overrides only from installed plugins (TR-5).
   `engine/results.py`. Tests: `tests/`. Done when: the tests above pass;
   the checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
   decisions updated.
+  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
 
 - **TR-R6-19: Monte Carlo: disperse any attribute.** About 8 hours.
   After: TR-R6-15. Goal: A dispersion of any module attribute shown in
@@ -455,6 +179,7 @@ About 176 hours. Python overrides only from installed plugins (TR-5).
   `tests/test_monte_carlo.py`. Done when: the tests above pass; the
   checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
   decisions updated.
+  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
 
 - **TR-R6-20: Monte Carlo: the paths shown.** About 8 hours. After:
   TR-R6-19. Goal: The Monte Carlo page shows the Basilisk path each
@@ -462,6 +187,7 @@ About 176 hours. Python overrides only from installed plugins (TR-5).
   Tests: `tests/gui/`. Done when: the tests above pass; the checks of
   `CLAUDE.md` pass; golden files unchanged; CHANGELOG and decisions
   updated.
+  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
 
 - **TR-R6-21: Documents of R6.** About 8 hours. After: TR-R6-18,
   TR-R6-20. Goal: `docs/user-manual/overrides.md`, the User Manual,
@@ -469,85 +195,85 @@ About 176 hours. Python overrides only from installed plugins (TR-5).
   `tests/test_writing_style.py`. Done when: the tests above pass; the
   checks of `CLAUDE.md` pass; golden files unchanged; CHANGELOG and
   decisions updated; R6 done.
+  **In progress** (branch claude/project-thread-fwqykg, 2026-12-26).
 
 ## Later
 
-### Pipeline view: outputs that Basilisk's graph misses
+Not for an unattended run. The project's backlog check of 2026-12-26
+compared the backlog, the known limitations and the December 2026
+reviews with the code. It found no other item that is not built than
+those here and in "Next release".
 
-`engine.pipeline.snapshot` takes Basilisk's `GetMessageConnectionGraph`,
-which walks the modules with a set of `id()` values of short-lived
-objects and can skip a module's outputs when an id is used again
-(decision TR-131). The script check no longer uses it. The Pipeline
-view should find the outputs itself in the same way, and the flaw
-should be reported to Basilisk (an outside post needs the owner).
+### In progress for release 2.34.0
 
-### From the December 2026 reviews: not built yet
+The owner decided on 2026-12-26 that these planned items go into release
+2.34.0. The rebuild of the app's own part in C++ starts after that
+release.
 
-The reviews of December 2026 proposed these slices. The owner approved
-the workspace slices (2026-12-19). The others need a pull request each,
-and a decision where they change a file format or results. The
-project's backlog inventory of 2026-12-20 lists every item with its
-size and source.
+- **Magnetometers and gravity beyond Earth (LIM-1).** In progress.
+  Magnetometers work around Earth only. Spherical-harmonics gravity is
+  for Earth and Mars only.
+- **System Budget Studio merge, phases 2 to 7.** In progress. The owner
+  accepted the plan on 2026-11-17
+  (`docs/developer/system-budget-merge-design.md`). Phase 1 is in 2.11.0.
+  The phases left:
+  - phase 2: the power modes become a load in the run, switched by the
+    mission sequence;
+  - phase 3: Eb/N0 and attenuation tables for the link budget;
+  - phase 4: the hold power of each attitude mode in its power mode;
+  - phase 5: one budget report in CSV and Markdown (PDF and XLSX are
+    decided then);
+  - phase 6: the import of a System Budget Studio project;
+  - phase 7: a last System Budget Studio release, then its repository is
+    archived.
+- **Flight software and SIL, SW-17 to SW-25.** In progress. Later ideas of
+  the December 2026 review. SW-16, a flight software period of its own,
+  is done (TR-R4-06 and TR-R4-07).
+  - SW-17: C++ and Python starters for the SIL contract
+  - SW-18: a machine-readable interface document (JSON, XTCE)
+  - SW-19: timed commands to the program, and events back
+  - SW-20: your own build system (Make, CMake); needs a security decision
+  - SW-21: telemetry to COSMOS, Yamcs or Open MCT
+  - SW-22: a composer for the flight software chain, with a mode manager
+  - SW-23: a trial of firmware in the Renode emulator
+  - SW-24: SIL in Monte Carlo batches
+  - SW-25: several spacecraft in one SIL run
+- **Earth albedo and infrared pressure on the orbit.** In progress.
+  Basilisk computes the flux, but has no force model for it
+  (`docs/reference/limitations.md`).
+- **Solar arrays that a drive turns, in the thermal model.** In progress.
+  Today neither their heat nor their shading follows the drive.
+- **Dose behind a shield** from the trapped radiation belts. In progress.
+  It needs the shielding and a transport model.
 
-- **Workspaces, wave 3.** Lifetime and delta-V pages move into Orbit
-  (O-2). Each workspace borrows its design sections (A-2, P-2, C-2, O-3,
-  M-3). An actuator sizing page (A-3) and an energy balance page (P-3).
-  Results pages per workspace (A-4, P-4, C-3, O-4, M-4). Then the
-  Budgets area and Results › Model Analyses go (X-1).
-- **Thermal.** Interactive plots (TH-10). Time-varying loads and heater
-  control (R7). A project material library (R10). Network exchange with
-  other thermal tools (R11). Named parameters and goal seek (R12).
-  Correlation with measured temperatures (R13). Sensors and wheel
-  motors tied to nodes (R14). Element editing and FE mesh import (S5).
-  The solve kept with the run (S6). Ray tracing for arrays, albedo and
-  inner faces.
-- **3D model editor.** Joints and deployment (S13). Optical properties
-  per face, shared with thermal (S14). glTF export with STK metadata
-  (S15). Part labels, section planes, a grid and move handles in the
-  view. Default masses of new parts.
-- **Flight software and SIL.** Later ideas: SW-16 to SW-25.
-- **Ideas from 42.** More sensor types (I42-07). Star tracker blinding
-  in the loop (I42-08). Spin and momentum-bias attitude (I42-09).
-  Propellant slosh (I42-10). Control moment gyros (I42-11). The
-  Jacchia-Roberts atmosphere from GMAT (I42-14). Drag and SRP with
-  self-shadowing (I42-16). True and on-board vectors in the 3D view
-  (I42-19). Frames from the 3D view (I42-20). A heliocentric view
-  (I42-21). An external trajectory shown as a run (I42-22). Real-time pacing for SIL (I42-23).
-- **Follow-ups of finished features.** Dose behind a shield from the
-  trapped radiation belts. Station keeping, Lissajous orbits
-  and L3 to L5 for libration orbits. Keep-out corridors and a rendezvous
-  planner for proximity operations. Antenna patterns and
-  store-and-forward for links. End stops, two axes and drive power for
-  array drives. Flexible modes for wheel jitter.
-- **Audit remnants.** The last import cycles (CQ-04) and private-slot
-  test calls (CQ-10), both held by ratchet tests. An element frame on
-  the central body's equator (SIM-07). A signature for Monte Carlo
-  batches (BLD-01; see "Known limits" in
-  `docs/reference/limitations.md`).
+### Not started
 
-### Earlier items
+- **More integrators, and more data of each Monte Carlo run.** The other
+  Runge-Kutta variants of Basilisk, and a choice of the series that a
+  batch keeps for each run.
 
-- **Monte Carlo: an envelope for an orbit batch.** MC-C4 (decision
-  MC-50) gives the thermal and operations batches an envelope. The same
-  for an orbit batch's altitude and offsets.
-- **Monte Carlo: add cases and see the convergence in the window.**
-  MC-C3 (decision MC-49) adds `monte-carlo --add-cases` and the
-  convergence on the command line. An "Add cases..." command on Results ›
-  Monte Carlo and a plot of each requirement's estimate and bound
-  against the number of cases.
-- **Monte Carlo custom outcomes: the series from a list.** The Monte
-  Carlo page's Custom outcomes form takes a typed series name (decision
-  MC-48). A list of the series that the spacecraft records, to pick
-  from.
+### Drop unless a user asks
 
-Not for an unattended run: these wait until phase A is done and the
-owner has answered the plan's open questions.
+- Sliding joints in the 3D model. Today a joint is a hinge.
+- Faces on both sides of an open single-layer mesh (decision OP-3).
+- Burns of a planned rendezvous flown in the run. Results › Relative
+  Motion plans them only.
+- A thermal margin per node. Today the margins are per spacecraft.
+- Lengths shown in mm in the 3D model editor. You can already type
+  "12 mm".
 
-- A pointing error budget, scope D: scope C's indices over a Monte Carlo
-  batch, the index at the requirement's probability over the runs
-  (`docs/developer/pointing-error-budget-design.md` section 4). After
-  scope C (done: PEB-C1 to PEB-C3, decisions PE-27 to PE-37).
+### Parked, blocked or waiting for an answer
 
+- **SIM-14, option B: one solar flux.** The pressure on a spacecraft with
+  facets uses the 1368 W/m² of Basilisk's binary, and the rest of the
+  app 1361 W/m². This is documented (option A, chosen). To use 1361 for
+  all changes the results of 16 templates.
+- **A report to Basilisk.** Its `GetMessageConnectionGraph` can skip a
+  module's outputs when Python uses an `id()` again (decision TR-131).
+  The app works around it (decision PG-1). A post outside the project
+  needs the owner.
+- **CIC ephemeris and attitude export.** It needs a description of the
+  CIC formats.
 - PDF editions: the owner's questions (decision PDF-14). Does the
   release attach the PDFs (today they are built on request into
   `build/pdf/`)? Does a restructured document get a new issue number
@@ -555,8 +281,8 @@ owner has answered the plan's open questions.
   DRD (the coding standard, the dependability and safety analysis, the
   security analysis) get PDFs too (in `LEFT_OUT` today)? About 2 hours
   for each yes. The owner answered the first question on 2026-12-01:
-  the release attaches the PDFs (REL-PDF-01 and REL-PDF-02 in "Next
-  release"), and the PDFs are in the repository, in `docs/pdf/`
+  the release attaches the PDFs (REL-PDF-01 and REL-PDF-02 in
+  "Done"), and the PDFs are in the repository, in `docs/pdf/`
   (decisions PDF-20 to PDF-23).
 
 - **NEPTUNE as a second orbit propagator: parked by the owner on
@@ -576,6 +302,103 @@ owner has answered the plan's open questions.
     10.4), above all the NRLMSISE-00, JB2008 and HWM07 code.
 
 ## Done
+
+- **Transparency R5: step and inspect in a debug run.** Done in pull
+  requests #543 (`e958e642`) and #557 (`79e3ffb1`), 2026-12-25, in
+  release 2.32.0. Decisions DR-1 to DR-27. How-to:
+  `docs/user-manual/step-and-inspect.md`. Tests:
+  `tests/test_run_control.py`, `tests/test_watch_probe.py`,
+  `tests/gui/test_inspect_panel.py`. Golden files unchanged. The slices
+  of #543:
+  - TR-R5-01: Debug run mode
+  - TR-R5-02: Pause and continue
+  - TR-R5-03: Step and run to
+  - TR-R5-04: Segmented runs and cancel
+  - TR-R5-05: Inspect: message reader
+  - TR-R5-06: Inspect: states
+  - TR-R5-07: Inspect: request queue
+  - TR-R5-08: Watch probe
+  - TR-R5-09: Watch: fields
+  - TR-R5-10: Watch: live plot
+  - TR-R5-11: Breakpoints: time and event
+  - TR-R5-12: Breakpoints: conditions
+  - TR-R5-13: Breakpoints: list and persistence
+  - TR-R5-14: Run controls in the app
+  - TR-R5-15: Inspect panel
+  - TR-R5-16: Breakpoints in the app
+  - TR-R5-20: Replayed Monte Carlo cases
+
+  The slices of #557:
+  - TR-R5-17: Decision logs of the controllers
+  - TR-R5-18: Decision logs in the trace
+  - TR-R5-19: Set a value while paused
+  - TR-R5-21: Documents of R5
+
+- **Transparency R4: model options in the app.** Done in three pull
+  requests. The golden files stay identical with the defaults.
+
+  #537 (`bdb873a0`, 2026-12-25, release 2.31.0, decisions PF-1 to PF-6).
+  Tests: `tests/test_plot_frames.py`, `tests/gui/test_plot_frame_choice.py`:
+  - TR-R4-17: Plot views: ECEF
+  - TR-R4-18: Plot views: RTN/LVLH
+  - TR-R4-19: Plot views in the app
+
+  #551 (`fabbca2d`, 2026-12-26, release 2.32.0, scenario schema 27,
+  decisions DM-1 to DM-5, TRATE-1 to TRATE-7, GO-1, AT-1 and AT-2).
+  Tests: `tests/gui/test_dynamics_model.py`, `tests/test_task_rates.py`,
+  `tests/test_gravity_order.py`, `tests/test_user_atmosphere.py`:
+  - TR-R4-01: Dynamics model page: integrator and tolerances
+  - TR-R4-02: Dynamics model page: step and recording
+  - TR-R4-03: Force-model summary and Not modelled
+  - TR-R4-04: Task rates: schema step
+  - TR-R4-05: Task rates: the build
+  - TR-R4-06: Task rates: flight software
+  - TR-R4-07: Task rates: SIL timing
+  - TR-R4-08: Task rates: in the app
+  - TR-R4-09: Task rates: golden check and tests
+  - TR-R4-10: Gravity order below degree: the file
+  - TR-R4-11: Gravity order: schema and page
+  - TR-R4-12: User atmosphere table
+  - TR-R4-13: Constant density
+
+  #571 (`ebcc4361`, 2026-12-26, scenario schema 30, decisions EPH-1 to
+  EPH-5 and MIP-1 to MIP-4). Tests: `tests/test_ephemerides.py`,
+  `tests/gui/test_model_choice.py`:
+  - TR-R4-14: Ephemeris: DE440 download
+  - TR-R4-15: Ephemeris: choice in the scenario
+  - TR-R4-16: Ephemeris: in the app
+  - TR-R4-20: A selectable model in place
+  - TR-R4-21: Documents of R4
+
+- **Parameter sweeps and solving for values.** Sweeps in #570
+  (`187548a9`, 2026-12-26, scenario schema 29, decisions PS-1 to PS-12).
+  The solver and the `solve` command in #575 (`c7fec2cb`, 2026-12-26,
+  scenario schema 31, decisions TG-1 to TG-8). The Solve page is pull
+  request #579.
+
+- **The slices of the December 2026 reviews.** Done 2026-12-20 to
+  2026-12-26, each with its decisions in `docs/DECISIONS.md`:
+  - Workspaces, wave 3 (O-2 to O-4, A-2 to A-4, P-2 to P-4, C-2, C-3,
+    M-3, M-4, X-1): #542 and #546
+  - Thermal (TH-10, R7, R10 to R14, S5, S6 and the rest of R8): #538,
+    #549 and #562. The meshed models of #492 cover R9
+  - 3D model editor (the rest of S4, S13 to S15, default masses): #536,
+    #548 and #563
+  - Ideas from 42 (I42-07 to I42-11, I42-14, I42-16, I42-19 to
+    I42-22): #545. The trapped radiation belts (I42-15): #555
+  - Follow-ups for libration orbits, proximity operations, links, wheel
+    jitter, array drives and template 03, and the pointing error budget
+    over a Monte Carlo batch (scope D): #559, merged with #551
+  - Audit remnants: #544 (CQ-04, CQ-10) and #561 (SIM-07, BLD-01 and the
+    rest)
+
+- **Monte Carlo: orbit envelopes, Add cases and the series list.** Done
+  in #541 (`4b4d4f9c`, 2026-12-25, release 2.31.0, decisions MC-54 to
+  MC-57). Tests: `tests/test_monte_carlo_results.py`,
+  `tests/gui/test_monte_carlo_results_widget.py`.
+
+- **Pipeline view: outputs that Basilisk's graph missed.** Done in #549
+  (`f84b35b7`, 2026-12-26, decision PG-1).
 
 - **Firmware in the loop, phase 1 and the later device slices.** Done
   in pull request #540 (2026-12-25), with the SIL slices SW-11 to SW-14
