@@ -257,7 +257,11 @@ _VOLATILE_PROVENANCE = {"run_started_utc", "dependency_versions", "data_files", 
 # number from its trace; the baseline records the numbers.
 # And a lifetime's options (since Phase 9): the ones this capture passed
 # itself (max_years, drag_coeff), so inputs, not outputs.
-_MACHINE_FIELDS = {"data_files", "delta_v_trace", "propellant_trace", "traces", "trace", "related", "options"}
+# And a Mission Sequence's command states (since UXR-S6): the integrator's
+# state after each labelled command, kept for a solve's goals. The series
+# recorded here hold the run itself; tests/test_solve.py checks the states.
+_MACHINE_FIELDS = {"data_files", "delta_v_trace", "propellant_trace", "traces", "trace", "related", "options",
+                   "command_states"}
 
 
 def template_paths() -> list[Path]:
