@@ -205,11 +205,12 @@ def test_the_saved_runs_read_during_the_build_wait_for_the_results_page(qtbot, m
     rest is built. They are listed once the Results page is there, and do
     not make the window build the rest at once."""
     window = _window(qtbot, monkeypatch, defer=True)
-    window._on_runs_loaded()
-    assert not window.fully_built
     listed = []
     monkeypatch.setattr(type(window), "_refresh_history", lambda self: listed.append(self.fully_built))
     window.show()
+    qtbot.waitUntil(lambda: "run_history" in vars(window), timeout=10_000)
+    window.run_history.loaded.emit()
+    assert not window.fully_built
     qtbot.waitUntil(lambda: True in listed, timeout=30_000)
     assert window.fully_built
 

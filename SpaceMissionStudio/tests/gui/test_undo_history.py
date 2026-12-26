@@ -122,7 +122,7 @@ def _two_spacecraft(window):
     editor.from_scenario(dataclasses.replace(scenario, spacecraft=[*scenario.spacecraft, second]))
     window._history.reset(window._editor_state())
     for node in editor._spacecraft_nodes:
-        editor._on_page_shown(node.holder)
+        editor.page_tree.show_page(node.holder)
         node.form.build_sections()
     return editor
 
@@ -157,7 +157,7 @@ def test_undo_builds_the_form_of_what_it_changes(window):
     _settle(window)
     assert editor.to_scenario().spacecraft[0].dry_mass_kg == mass + 5.0
     window.undo_action.trigger()
-    editor._on_page_shown(first.holder)
+    editor.page_tree.show_page(first.holder)
     assert first.form.dry_mass_kg.value() == mass and editor.to_scenario().spacecraft[0].dry_mass_kg == mass
     assert second.form is kept
 
@@ -183,5 +183,5 @@ def test_undo_builds_a_form_with_a_wrong_entry_again(window):
     node.form.dry_mass_kg.setValue(mass + 5.0)
     assert node.debounce.waiting()
     window._restore_history(state, "Undone.")
-    editor._on_page_shown(node.holder)
+    editor.page_tree.show_page(node.holder)
     assert node.form is not kept and node.form.dry_mass_kg.value() == mass
