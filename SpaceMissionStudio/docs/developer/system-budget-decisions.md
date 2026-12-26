@@ -362,3 +362,208 @@ area in the main window.
 **Why:** the owner's answer to Q2 of
 `windows-views-design.md`; the page in its own window is the one the
 user sees.
+
+## B-27 The run can draw the system modes, and by default it does not (2026-12-26)
+
+**Chosen:** `budgets.run` is a new optional part of the section. When it
+is set, the bus load of the run comes from the static power budget. It is
+the average source power of the system mode that the spacecraft is in,
+with or without the margins. It replaces `power.bus_idle_power_w` as the
+draw of the same Basilisk power sink.
+
+Without `budgets.run` the run is as before, so B-14 stays true for it. The
+section's own version goes from 3 to 4. The scenario's version does not
+change.
+
+**Alternatives:** draw the modes in every run that has them; one power
+sink for each item.
+
+**Why:** a run must not change its result because a scenario has a budget
+section. The items of one mode are on one battery, so one sink with their
+sum gives the same result. The budget already computes that sum. An
+older app refuses a version 4 section and does not fly it with the wrong
+load.
+
+## B-28 The Mission Sequence switches the mode (2026-12-26)
+
+**Chosen:** an `assignment` command with the controller `power` and the
+parameter `mode` puts a spacecraft in a system mode from that time on. The
+steps follow a renamed mode. A step that names an unknown mode is an error
+in Problems.
+
+**Alternatives:** a new command kind; the scenario rules of System Budget
+Studio (eclipse, pass, site).
+
+**Why:** the plan says that the power modes follow the Mission Sequence.
+The assignment already sets values of a spacecraft at a time, with its
+targets and its conditions.
+
+## B-29 An unknown load stops the run (2026-12-26)
+
+**Chosen:** a run that can use a mode with an unknown load does not start,
+and `budget.run_unknown_load` says so before. Only the modes that the run
+uses count: the first one and those of the Mission Sequence.
+
+**Why:** Q5 of the plan says that a run never starts with a placeholder in
+an input it uses. A mode that no step uses is no input.
+
+## B-30 A load drawn twice is a finding (2026-12-26)
+
+**Chosen:** the run still draws the instruments, the transmitter, comms
+pointing, the array drives and the planned activities. When one of them
+has a power and the run follows the budget, `budget.run_counted_twice`
+names it. The run starts.
+
+**Alternatives:** leave those loads out of the run by itself.
+
+**Why:** nothing ties an item of the list to an instrument, so the app
+cannot know if both are the same unit.
+
+## B-31 The hold power per attitude mode (2026-12-26)
+
+**Chosen:** `budgets.run.pointing_loads` gives an attitude mode a power on
+a bus. It adds to the system mode while the spacecraft holds that attitude
+mode. It goes through the converter and the distribution loss, and with
+`margins` it has the system margin. It has no unit margin. An attitude
+mode without an entry adds nothing; if another mode has one,
+`budget.run_no_hold_power` says so.
+
+**Alternatives:** a system mode for each pair of system mode and attitude
+mode.
+
+**Why:** the hold power depends on the attitude mode only, so one number
+for each is enough. It is not an item of the list and has no maturity, so
+no unit margin applies.
+
+## B-32 Every tool takes the same load (2026-12-26)
+
+**Chosen:** the operations planner, the thermal model, the firmware bench
+and Energy balance read the load from `engine/power_modes.py`. The planner
+adds the change of the hold power for each activity that it places. The
+thermal model and the bench take one number for the run: the load at its
+start.
+
+**Why:** a plan that the run does not repeat is wrong. The thermal model's
+bus heat is one number for a case, and the start is the only mode that
+every run has.
+
+## B-33 The choice is on Power › Power modes (2026-12-26)
+
+**Chosen:** a panel at the top of Power › Power modes holds the choice, the
+margins and the hold powers. The panel edits a copy of the section, as the
+other budget pages do.
+
+**Alternatives:** fields in the spacecraft's Power section.
+
+**Why:** the page shows the modes that you choose from.
+
+## B-34 An Eb/N0 row holds one value with its source (2026-12-26)
+
+**Chosen:** a row of `budgets.link_tables.ebn0` has a name, the modulation
+and coding as text, and an error rate of bits or frames. Its Eb/N0 is a
+sourced value. Eb is the energy per information bit.
+
+The button for the published values gives 18 rows:
+
+- uncoded BPSK, from its closed form;
+- seven codes from ECSS-E-ST-50-01C (2008), Table D-2;
+- nine LDPC codes from JPL's IPN Progress Report 42-184 (2011), Table 2.
+
+**Alternatives:** a curve for each code, with the error rate as an input;
+rows for DVB-S2.
+
+**Why:** the link needs one number, and the published tables give one per
+error rate. The column of ECSS for a frame error rate of 1e-6 is left out.
+It gives a lower Eb/N0 for the concatenated code than at 1e-4, so its
+reading is in doubt. The plan sets DVB-S2 aside until there is a sourced
+copy of ETSI EN 302 307-1.
+
+The two documents were read through a web reader. Thus the tests check the
+values with calculations of their own. These are the closed form, a union
+bound, a count of symbol errors and the capacity of the channel.
+
+## B-35 An attenuation table is a loss over elevation (2026-12-26)
+
+**Chosen:** a table has a name, a source, an optional frequency, whether it
+includes the gases, and rows of elevation and loss. Between the rows the
+loss is linear. Above the last row it is the last row's. Below the first
+row it grows as 1 / sin(elevation), down to 1 degree. Its loss adds to the
+one of `link.atmospheric_loss`. Three findings say when the frequency
+differs by more than 10 %, when the gases count twice, and when a station
+works below the first row.
+
+**Alternatives:** the first row's loss below it; an error below it; a model
+of rain (ITU-R P.618).
+
+**Why:** both rules give at least the loss of a real path, so the margin is
+never too good. The first row's loss held constant would be too low. The
+owner discarded the rain model (section 8 of the plan).
+
+## B-36 The downlink names the entry that it uses (2026-12-26)
+
+**Chosen:** `use_ebn0` and `use_attenuation` name one entry each. Empty is
+the link as before. The choice holds for every budget of the spacecraft's
+`rf_link`. A name that is not in the table, an entry that is a placeholder,
+or a spacecraft without a downlink is an error. The scenario's `links` keep
+their own `required_ebno_db`.
+
+**Alternatives:** use a table as soon as it has a row; a choice for each
+ground station.
+
+**Why:** a table can hold values for a comparison, and a run must not
+change because one was typed. `rf_link` has one required Eb/N0 for all
+stations, so the row has the same reach.
+
+## B-37 A page of its own under Comms (2026-12-26)
+
+**Chosen:** Comms › Eb/N0 and attenuation holds the two choices and the
+tables. The choices offer only the entries that can be used.
+
+**Alternatives:** more fields in the spacecraft's Communications section.
+
+**Why:** the section is one long form, and three tables do not fit in it.
+
+## B-38 One report for all budgets (2026-12-26)
+
+**Chosen:** `analyses/budget_report.py` collects the mass, power, pointing
+and link budgets of each spacecraft from the modules that the app shows,
+and computes nothing itself. The summary is first, and the findings and the
+provenance are last. File › Export budget report..., `budgets --report` and
+`api.budget_report` write it. The link budget is at each station's minimum
+elevation. The delta-V and propellant budget has its own exports and is not
+in the report, because most of its figures need a run.
+
+**Alternatives:** one file for each budget.
+
+**Why:** the plan asks for one report. Copy as CSV already gives each
+budget alone (B-25).
+
+## B-39 CSV, Markdown and PDF (2026-12-26)
+
+**Chosen:** the ending of the file gives the format. Qt makes the PDF
+(`gui/report_pdf.py`), so there is no new dependency. The project's
+coordinator (an assistant) chose these three formats, not the owner. The
+owner can ask for XLSX or DOCX later.
+
+**Alternatives:** CSV and Markdown only; XLSX with openpyxl and DOCX with
+python-docx.
+
+**Why:** a review needs a file that prints the same everywhere, and Qt is
+in the app already. The CSV opens in every spreadsheet.
+
+## B-40 The old tool is gone, and the project import is dropped (2026-12-26)
+
+**Chosen:** the owner deleted the repository of System Budget Studio and
+said that nothing is left of it. So:
+
+- phase 6, the import of its projects, is dropped;
+- the reference cases that were not ported yet are lost. The 17 cases of
+  the static power budget and the 250 kg example stay in the tests
+  (`tests/test_power_budget_reference.py`, `tests/data/budgets/`);
+- the tests check the parts that have no old reference case against
+  published standards and hand calculations;
+- the documents name the tool in the past tense, without a link.
+
+**Why:** no document here describes its project files, and there is no
+project left to test an import with. An import built from memory would be a
+guess.

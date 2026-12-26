@@ -48,7 +48,7 @@ duration.
 | `propagate` | Coasts until a stop condition: a duration, an epoch or an event |
 | `maneuver` | An instant burn: a delta-V in the frame `inertial`, `vnb` (velocity, normal, binormal) or `rtn` (radial, along-track, normal) |
 | `lambert_transfer` | Calculates the burn that gets to a target position after a set time, and applies it |
-| `assignment` | Sets a value, for example a field of a spacecraft |
+| `assignment` | Sets a value, for example a field of a spacecraft, or the system mode of its power budget ([Use the system modes in a run](budgets.md#use-the-system-modes-in-a-run)) |
 | `report` | Records the quantities that you choose at this time. **Results › Output** shows them |
 | `if`, `while` | Runs the commands in it when, or while, a condition is true |
 | `script_block` | Runs your own Python code (see below) |

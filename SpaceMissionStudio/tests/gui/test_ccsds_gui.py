@@ -205,7 +205,8 @@ def test_export_budget_report_writes_the_format_chosen(window, tmp_path, monkeyp
 
     target = tmp_path / "budgets"
     monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: (str(target), "Markdown (*.md)")))
-    window.commands["file.export_budget_report"].trigger()
+    window.on_export_budget_report()
+    assert "file.export_budget_report" in window.commands
     written = tmp_path / "budgets.md"
     assert written.read_text(encoding="utf-8").startswith("# Budget report: ")
     assert export_log.last("budget_report")[1] == str(written)

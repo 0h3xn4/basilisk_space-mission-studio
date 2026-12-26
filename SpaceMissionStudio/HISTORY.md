@@ -25909,3 +25909,29 @@ areas, Orbit and lifetime, the thermal 3D view with its readouts and the
 firmware report. The captions still fit. The IDM import and the
 Customize dialog look the same, so their pictures stay. The PDF editions
 get the new pictures with the next release (decision PDF-22).
+
+## System Budget Studio merge: phases 2 to 7 (2026-12-26)
+
+Burki asked for the rest of the accepted merge plan. System Budget
+Studio's repository was deleted by then, and nothing is left of it. So
+phase 3 has a design of its own, phase 6 (the import of its projects) is
+dropped, and phase 7 is only the text in the documents.
+
+- **Phases 2 and 4:** `budgets.run` makes the system modes of the power
+  budget the bus load of the run, with a hold power for each attitude
+  mode (`engine/power_modes.py`, Power › Power modes, the Mission Sequence
+  controller `power`).
+- **Phase 3:** `budgets.link_tables` holds Eb/N0 values and attenuation
+  tables, and the downlink uses the entries that it names
+  (`engine/link_tables.py`, Comms › Eb/N0 and attenuation). The published
+  values were read from ECSS-E-ST-50-01C and JPL's IPN Progress Report
+  42-184 through a web reader, and the tests check them by calculation.
+- **Phase 5:** one budget report as CSV, Markdown and PDF
+  (`analyses/budget_report.py`, `gui/report_pdf.py`).
+
+Two defects of the new code were found by its own tests before the pull
+request: the scheduler did not count the hold power, and a run with a data
+downlink stopped when an attenuation table was chosen. Both are corrected.
+
+No golden file changed. The decisions are B-27 to B-40
+(`docs/developer/system-budget-decisions.md`).

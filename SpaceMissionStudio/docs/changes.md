@@ -17,6 +17,25 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-26: budgets section version 4, the run's use of the budgets (decisions B-27, B-36)
+
+**No number changes for an existing scenario.** Version 4 of the
+`budgets` section adds two optional parts: `run` (the system modes as the
+run's bus load) and `link_tables` (an Eb/N0 value and an attenuation table
+for the downlink). A section without them runs as before. The scenario's
+own schema version does not change.
+
+- Templates 03, 23, 26 and 38 have a `budgets` section. They change only
+  on its `version` line, and `tests/data/scenario_hashes.json` has their
+  new hashes. The golden files of all templates are byte for byte the
+  same.
+- An older app refuses a version 4 section.
+- The operations planner's battery prediction counts the hold power of
+  each activity, but only for a spacecraft whose run draws the system
+  modes.
+- Checked with `tests/test_power_modes.py`, `tests/test_link_tables.py`,
+  `tests/test_scenario_hashes.py`, the golden files and the full suite.
+
 ## 2026-12-26: schema version 31, solving for values (UXR-S6, decision TG-1)
 
 **No number changes for an existing scenario.** Schema version 31 adds

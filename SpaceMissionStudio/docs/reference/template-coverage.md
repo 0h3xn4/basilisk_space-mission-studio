@@ -115,6 +115,9 @@ Every other feature has a template.
 | Model analyses in a run: disturbance torques, shading | Attitude › Actuator sizing, Power › Results | 32 |
 | Thermal analysis | Run › Thermal | 33, 34 |
 | Pointing error budget | Attitude › Pointing budget, `budgets --pointing` | 38 |
+| The system modes as the run's load, hold power per attitude mode | Power › Power modes | No template: with it, the results of the templates that have a budget (03, 23, 26, 38) would change. Choose it in one of them |
+| Eb/N0 table and attenuation table of a downlink | Comms › Eb/N0 and attenuation | No template, for the same reason. Choose one in 19 or 26 |
+| Budget report (PDF, Markdown, CSV) | File › Export budget report..., `budgets --report` | any template; 26 and 38 have the most to show |
 
 ## Navigation
 

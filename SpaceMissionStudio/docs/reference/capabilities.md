@@ -332,17 +332,23 @@ zero. The section gives these results:
   `api.power_budget`). It gives the duty-cycle average. For each item,
   subsystem and bus, it gives the load, the load with unit and system
   margins, the power at the source and the peak. This is the
-  calculation of System Budget Studio, checked against its 17 reference
-  cases and its 250 kg example;
+  calculation of System Budget Studio, the tool that came before, checked
+  against its 17 reference cases and its 250 kg example;
 - **the mass budget** (**Spacecraft model › Design checks**): each item whose mass
   is not in the 3D model is a line. The line has the S-120 growth
   allowance of its maturity;
 - **the IDM-CIC import** fills it from the power modes and system modes
   of the model (`idm-import --budgets`);
 - **findings** for placeholders, items that a mode leaves out, missing
-  margins, duty cycles that do not add up, and unknown masses.
+  margins, duty cycles that do not add up, and unknown masses;
+- **the bus load of a run**, when you choose it: the load of the system
+  mode, with a hold power for each attitude mode;
+- **an Eb/N0 value and an attenuation table for the downlink**, when you
+  choose them, with published values for the common codes;
+- **one budget report** of the mass, power, pointing and link budgets, as
+  PDF, Markdown or CSV (`budgets --report`, `api.budget_report`).
 
-No run uses the section yet. Template 38 has a complete section to try.
+Without those choices, no run uses the section. Template 38 has a complete section to try.
 See [Equipment list and power budget](../user-manual/budgets.md).
 
 ### Operations planning
