@@ -145,13 +145,16 @@ def test_build_then_run_tests_fill_the_tabs_and_the_evidence_reads_back(qtbot, h
     case_id = project.cases[0].id
     assert page.cases.cell(0, 0) == case_id and page.cases.cell(0, 5) == "passed"
     assert page.status("wheel-fw") == "Passed" and page.shown_report is not None
+    assert page.tabs.tabText(page.tabs.currentIndex()) == "Report"
     assert page.summary.value("Cases") == "1 passed, 0 failed, 0 with errors"
     assert page.verdicts.row_count() == len(project.cases[0].criteria)
     page.verdicts.view.selectRow(0)
     qtbot.waitUntil(lambda: page.plot.svg() != "", timeout=5000)
     written = page.export_evidence(tmp_path / "evidence")
     assert (tmp_path / "evidence" / "fil_report.json").is_file() and len(written) > 3
+    page.tabs.setCurrentIndex(0)
     assert page.open_report(tmp_path / "evidence" / "fil_report.json") == ""
+    assert page.tabs.tabText(page.tabs.currentIndex()) == "Report"
     assert page.verdicts.row_count() == len(project.cases[0].criteria) and not page.export_button.isEnabled()
 
 

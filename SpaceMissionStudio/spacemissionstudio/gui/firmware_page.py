@@ -336,7 +336,8 @@ class FirmwarePage(QWidget):
         self.tabs.addTab(self.setup, SETUP_TAB)
         self.tabs.addTab(self._build_tab(), BUILD_TAB)
         self.tabs.addTab(self._tests_tab(), TESTS_TAB)
-        self.tabs.addTab(self._report_tab(), REPORT_TAB)
+        self.report_page = self._report_tab()
+        self.tabs.addTab(self.report_page, REPORT_TAB)
         column.addWidget(self.tabs, 1)
         return page
 
@@ -783,7 +784,7 @@ class FirmwarePage(QWidget):
         self.job_line.setText(f"{counts['passed']} passed, {counts['failed']} failed, {counts['error']} with errors.")
         if self._project is not None and self._project.id == project.id:
             self.show_report(report, results)
-            self.tabs.setCurrentIndex(self.tabs.indexOf(self.tabs.widget(3)))
+            self.tabs.setCurrentWidget(self.report_page)
 
     def _spacecraft(self, project):
         return next(sc for sc in self._scenario.spacecraft if sc.name == project.spacecraft)
@@ -819,7 +820,7 @@ class FirmwarePage(QWidget):
             self.report_note.setText(f"Cannot show {path.name}: {exc}")
             return str(exc)
         self.tabs.setEnabled(True)
-        self.tabs.setCurrentIndex(3)
+        self.tabs.setCurrentWidget(self.report_page)
         self.show_report(report, None)
         return ""
 
