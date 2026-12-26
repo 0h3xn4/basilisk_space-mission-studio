@@ -7,3 +7,6 @@
   have no Scenario form now names Run › Pipeline's module inspector and
   its tests (decisions OV-18, OV-22 and OV-23). Only the reason text
   changed.
+- `tests/gui/test_dialogs_fit_the_screen.py`: `_FACTORIES` has the four
+  override dialogs, so they are checked on a 1280 x 720 screen like every
+  other dialog. Nothing is checked less.
