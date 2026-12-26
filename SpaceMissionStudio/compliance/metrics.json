@@ -19,7 +19,7 @@
    "sil": 2803,
    "thermal": 7571
   },
-  "test_sloc": 123687
+  "test_sloc": 123768
  },
  "complexity": {
   "tool": "ruff C901 (mccabe)",
@@ -235,7 +235,7 @@
   ]
  },
  "tests": {
-  "test_functions": 6355,
+  "test_functions": 6356,
   "requirement_tagged_tests": 140
  },
  "fault_density": {
