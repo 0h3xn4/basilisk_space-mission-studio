@@ -556,7 +556,7 @@ _FIELD_PATHS = {
     "srp_coeff": "srp_coeff",
     "srp_area_m2": "srp_area_m2",
     "facet_shadowing_check": "facet_shadowing",
-    "earth_radiation_check": "earth_radiation_pressure",
+    "earth_radiation_pressure_check": "earth_radiation_pressure",
     "gravity_gradient_check": "enable_gravity_gradient",
     "power_group": "power",
     "panel_area_m2": "power.panel_area_m2",
@@ -918,14 +918,14 @@ class SpacecraftEditorDialog(QDialog):
             "drag area above but for sunlight pressure instead of atmosphere."
         )
         drag_srp_form.addRow("SRP cross-section area [m^2]", self.srp_area_m2)
-        self.earth_radiation_check = QCheckBox("Add the Earth's albedo and infrared pressure")
-        self.earth_radiation_check.setToolTip(
+        self.earth_radiation_pressure_check = QCheckBox("Add the Earth's albedo and infrared pressure")
+        self.earth_radiation_pressure_check.setToolTip(
             "Adds the push of the sunlight that the Earth reflects and of the infrared it emits, on the same "
             "area and coefficient (or facets) as the solar pressure (Basilisk's Earth radiation model). About a "
             "third of the solar pressure in a low orbit. Needs solar radiation pressure and the Earth as the "
             "central body.")
-        self.earth_radiation_check.setChecked(bool(config.earth_radiation_pressure) if config else False)
-        drag_srp_form.addRow(self.earth_radiation_check)
+        self.earth_radiation_pressure_check.setChecked(bool(config.earth_radiation_pressure) if config else False)
+        drag_srp_form.addRow(self.earth_radiation_pressure_check)
         layout.addWidget(drag_srp_group)
 
         facet_group = self.facet_group = QGroupBox("Surface facets (attitude-dependent drag / SRP)")
@@ -2638,7 +2638,7 @@ class SpacecraftEditorDialog(QDialog):
             srp_area_m2=self.srp_area_m2.value(),
             facets=[] if self._orbit_only else self.facet_table.to_list(),
             facet_shadowing=not self._orbit_only and self.facet_shadowing_check.isChecked(),
-            earth_radiation_pressure=self.earth_radiation_check.isChecked(),
+            earth_radiation_pressure=self.earth_radiation_pressure_check.isChecked(),
             solar_arrays=[] if self._orbit_only else self.solar_array_table.to_list(),
             slosh=[] if self._orbit_only else self.slosh_table.to_list(),
             enable_gravity_gradient=self.gravity_gradient_check.isChecked(),

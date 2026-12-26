@@ -42,13 +42,13 @@ def test_the_earth_radiation_switch_shows_and_gives_back_the_value(qtbot):
     original = _spacecraft()
     dialog = SpacecraftEditorDialog(original)
     qtbot.addWidget(dialog)
-    assert not dialog.earth_radiation_check.isChecked()
-    dialog.earth_radiation_check.setChecked(True)
+    assert not dialog.earth_radiation_pressure_check.isChecked()
+    dialog.earth_radiation_pressure_check.setChecked(True)
     assert dialog.to_dataclass().earth_radiation_pressure is True
 
     pushed = copy.deepcopy(original)
     pushed.earth_radiation_pressure = True
     again = SpacecraftEditorDialog(pushed)
     qtbot.addWidget(again)
-    assert again.earth_radiation_check.isChecked()
+    assert again.earth_radiation_pressure_check.isChecked()
     assert again.to_dataclass().earth_radiation_pressure is True
