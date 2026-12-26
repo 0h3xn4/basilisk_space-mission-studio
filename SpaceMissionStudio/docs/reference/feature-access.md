@@ -477,6 +477,7 @@ reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 | `parts[].shape`, `mission_sequence[].kind` | Chosen in Add's menu, which offers each value; an item keeps it | OK |
 | `parts[].color` | The colour button opens the colour dialog, which its own test drives | OK |
 | `mission_sequence[].children` | Add inside and Remove on the step picked; its own test drives them | OK |
+| `element_frame` of an orbit | Element plane converts the elements as it switches, so the other fields change with it; its own test drives it | OK |
 | `stowed[].part`, `face_properties[].face`, `power_margins[].maturity` | The row's key: the part picked, the face or the category of the row | OK |
 | `power_margins[]`, `buses[]` of a budgets section | A margin needs two cells to go (its value and its source), a bus the bus row picked; their own tests drive them | OK |
 | `policy` of a mass budget, `envelope` of a launcher | The library has one policy, and no sourced envelope yet (decision D-11 of the model analyses) | OK |

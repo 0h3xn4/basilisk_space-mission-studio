@@ -534,6 +534,7 @@
  },
  "OrbitIC": {
   "anomaly_type": "one of ANOMALY_TYPES",
+  "element_frame": "one of ELEMENT_FRAMES: \"eme2000\" or \"body_equator\" (schema 28)",
   "libration_amplitude_km": "[km]",
   "libration_branch": "halo only: one of LIBRATION_BRANCHES",
   "libration_family": "one of LIBRATION_FAMILIES",
@@ -726,7 +727,7 @@
  },
  "SimSettings": {
   "environment_task_rate_s": "[s] How often the environment is refreshed: the eclipse, the atmosphere, the space weather, the wind, the magnetic field and the albedo; a whole number of dynamics steps. Empty (the default) = every dynamics step, in the dynamics task; longer, they run in a task of their own and hold their values in between (decision TRATE-2). Written only when set (schema 27).",
-  "ephemeris": "The planetary ephemeris the run reads the Sun, Moon and planets from (EPHEMERIDES): \"DE430\" (the default, Basilisk's) or \"DE440\" (JPL's of 2020, a download). Written only when not DE430 (schema 28, decision EPH-1).",
+  "ephemeris": "The planetary ephemeris the run reads the Sun, Moon and planets from (EPHEMERIDES): \"DE430\" (the default, Basilisk's) or \"DE440\" (JPL's of 2020, a download). Written only when not DE430 (schema 29, decision EPH-1).",
   "fsw_task_rate_s": "[s] How often the attitude flight software runs: guidance, the attitude controller, the wheel and thruster commands, momentum management and the Sun estimator; a whole number of dynamics steps. Empty (the default) = every dynamics step; longer, its commands are held between its runs (decision TRATE-3). Written only when set.",
   "integrator": "see SUPPORTED_INTEGRATORS; \"dp87\" since schema 16",
   "record_interval_s": "[s] How often results are recorded; 0 = every dynamics step. Long runs need this: a 5-year run at a 30 s step is ~5 million samples per series. Controller burn flags record \"fired since the last sample\", so short burns still show; positions, angles and access flags are snapshots, so anything shorter than this (e.g. a ground-station pass) can fall between two samples.",

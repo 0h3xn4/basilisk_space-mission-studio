@@ -202,7 +202,7 @@ When you rename a part or a group, its joints follow. When you delete
 the last part of a joint, the joint goes too. The handles and the
 **Place** row move a part where it is placed, at joint angle 0.
 
-A model with joints is saved with schema version 17, which older
+A model with joints needs schema version 17 or later, which older
 versions of the app cannot open.
 
 ## Look at the model

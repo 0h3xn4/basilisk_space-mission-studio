@@ -208,7 +208,9 @@ its index.
   orbit, or over the run when it is shorter.
 - **Analytical worst cases:** `T_gg = 3 mu / (2 r^3) (I_max - I_min)`,
   `T_srp = P A (1 + q) L`, `T_aero = F L` and `T_m = m B`, with the
-  values of the section above.
+  values of the section above. `P` is 1361 W/m^2 over the speed of
+  light. A run with facets pushes with 1368 W/m^2, 0.5 % more
+  ([constants](constants.md), audit SIM-14).
 - **Momentum needed about an axis:** `H_req = |H(t_k) - H(t_0)|`, the
   largest over any whole orbit, with `H` the running integral of the
   total torque; over the run when it is shorter than an orbit.
