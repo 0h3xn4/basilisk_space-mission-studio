@@ -118,3 +118,37 @@ def test_every_test_job_takes_its_reference_data_through_the_action():
                              text), name
     assert uses == {"spacemissionstudio.yml": 2, "spacemissionstudio-crash-loop.yml": 2,
                     "spacemissionstudio-latest-deps.yml": 1}
+
+
+@pytest.mark.skipif(not _ACTION.is_file(), reason="the repository's actions are not here")
+def test_every_installer_build_gets_the_cached_reference_data_and_may_do_without():
+    """CI-10: each job that runs packaging/bundle_python.py (the Windows
+    installer, the release's .deb and setup program) runs the action first
+    and gives its folders to the build step. The action and the install
+    before it may fail: the build then downloads, as before."""
+    jobs = 0
+    for name in ("spacemissionstudio-windows-installer.yml", "spacemissionstudio-release.yml"):
+        text = (_GITHUB / "workflows" / name).read_text(encoding="utf-8")
+        for build in ("packaging\\bundle_python.py", "packaging/build_deb.sh"):
+            for match in re.finditer(re.escape(build), text):
+                step = text[text.rindex("      - name:", 0, match.start()):match.start()]
+                job = text[[head.start() for head in re.finditer(r"\n  [a-z_-]+:\n", text[:match.start()])][-1]:
+                           match.start()]
+                action = job.rindex("uses: ./.github/actions/sms-reference-data")
+                assert "SMS_SUPPORT_DATA_SEED: ${{ steps.reference.outputs.support_data }}" in step, (name, build)
+                assert "SMS_EARTH_ORIENTATION_SEED: ${{ steps.reference.outputs.earth_orientation }}" in step
+                before = job[job.rindex("      - name:", 0, action):action]
+                assert "id: reference" in before and "continue-on-error: true" in before, (name, build)
+                tool = job[job.index("id: tool"):action]
+                assert "continue-on-error: true" in tool, (name, build)
+                jobs += 1
+    assert jobs == 3
+
+
+@pytest.mark.skipif(not _ACTION.is_file(), reason="the repository's actions are not here")
+def test_the_action_gives_its_folders_to_the_step_after_it():
+    """The release and installer builds read the folders from the action's
+    outputs (CI-10)."""
+    text = _ACTION.read_text(encoding="utf-8")
+    assert "value: ${{ steps.where.outputs.support_data }}" in text
+    assert "value: ${{ steps.where.outputs.earth_orientation }}" in text
