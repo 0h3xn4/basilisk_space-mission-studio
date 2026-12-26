@@ -241,7 +241,7 @@ def test_the_problems_table_has_the_data_table_look(window, qtbot):
 # -- the thermal editor ----------------------------------------------------------------------------
 
 @pytest.mark.parametrize("inspector", _INSPECTOR)
-def test_no_thermal_heading_is_cut(window, qtbot, inspector):
+def test_no_thermal_heading_is_cut(app_look, window, qtbot, inspector):
     """Template 33's thermal editor, each tab, the Inspector open and
     closed: every heading of every table shows whole; a table wider than
     the page scrolls itself and is as tall as its rows and its scroll bar;
