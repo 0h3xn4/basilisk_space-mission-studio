@@ -190,6 +190,10 @@ _FACTORIES = {
         "spacemissionstudio.gui.monte_carlo_editor")._OutcomeEditorDialog(
             ["sat-1"], importlib.import_module("spacemissionstudio.schema.scenario").MonteCarloOutcomeConfig(
                 "peak_rate", "sat-1", "body_rate_omega_BN_B", "maximum_magnitude")),
+    "sweep_editor._VariableForm": lambda _p: importlib.import_module("spacemissionstudio.gui.sweep_editor")._VariableForm(
+        {"spacecraft": ["sat-1"], "ground_station": [], "command": []},
+        importlib.import_module("spacemissionstudio.schema.sweep").SweepVariableConfig(
+            value="orbit.altitude_km", target="sat-1", values=[400.0, 500.0])),
     "startup_fetch_dialog.StartupFetchDialog": _simple("startup_fetch_dialog", "StartupFetchDialog"),
     "sensor_actuator_editor._ItemEditorDialog": _sensor_dialog,
     "facet_editor.BoxFacetDialog": _simple("facet_editor", "BoxFacetDialog"),
