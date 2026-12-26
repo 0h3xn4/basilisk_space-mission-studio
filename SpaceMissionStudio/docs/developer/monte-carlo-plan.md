@@ -7,8 +7,8 @@ investigation, a design and a plan. No code changed in this step.
 
 - **Decisions:** `docs/DECISIONS.md`, section "Monte Carlo plan
   (2026-11-21)", decisions MC-1 to MC-10.
-- **Backlog:** `BACKLOG.md`. Phase A is under "Next release"; phases B
-  and C are under "Later".
+- **Backlog:** `BACKLOG.md`. Phases A, B and C are done, and so are the
+  items that phase C left (decisions MC-54 to MC-57).
 - **Base:** `develop` at `93eb298` (release 2.13.1), Basilisk 2.12.0
   from PyPI. Every Basilisk line cited below was read in the installed
   2.12.0 wheel (`Basilisk/utilities/MonteCarlo/`), not only in `../src`.
