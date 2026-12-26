@@ -22,7 +22,7 @@ from controls import press_ok  # OK through its button (audit CQ-10)
 pytestmark = pytest.mark.requires_gui
 
 
-def test_description_label_wraps_instead_of_blowing_up_dialog_width(qtbot):
+def test_description_label_wraps_instead_of_blowing_up_dialog_width(app_look, qtbot):
     """Regression guard for the same real bug fixed in
     phasing_formation_dialog.py (found via an actual user screenshot of
     that dialog) -- this dialog copied the identical top-description

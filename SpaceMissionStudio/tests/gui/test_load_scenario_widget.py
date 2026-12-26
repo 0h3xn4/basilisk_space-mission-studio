@@ -307,7 +307,7 @@ def test_content_is_wrapped_in_a_resizable_scroll_area(qtbot):
     assert widget.description_label in content.findChildren(type(widget.description_label))
 
 
-def test_description_label_is_never_squeezed_below_its_needed_height(qtbot):
+def test_description_label_is_never_squeezed_below_its_needed_height(app_look, qtbot):
     """A real window resized/maximized smaller than this tab's natural
     content height must not reproduce the overlapping-text bug: the
     QScrollArea should scroll instead of shrinking description_label
@@ -362,7 +362,7 @@ def test_description_renders_headings_and_bullets(qtbot):
     assert "<p" in html_text and "Summary line." in html_text
 
 
-def test_selected_templates_title_and_description_are_visible_without_scrolling_the_tab(qtbot):
+def test_selected_templates_title_and_description_are_visible_without_scrolling_the_tab(app_look, qtbot):
     """The description used to sit below the 20-row list, off-screen."""
     from PySide6.QtWidgets import QApplication
 
@@ -411,7 +411,7 @@ def test_the_selected_templates_title_stays_readable(qtbot, restored_theme):
     assert row.title_label.font().weight() >= QFont.Weight.DemiBold
 
 
-def test_every_customize_button_is_inside_the_list(qtbot):
+def test_every_customize_button_is_inside_the_list(app_look, qtbot):
     """In the main window the template grid is narrower than when its cards
     were first laid out; the cards follow it, so each card stays inside the
     grid instead of past its right edge, and the details' Customize and

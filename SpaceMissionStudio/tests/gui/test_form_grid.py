@@ -247,7 +247,7 @@ def test_the_scenario_areas_first_form_is_general_and_starts_at_the_inset(window
 
 # -- UI-18: the tree's width -------------------------------------------------------------------
 
-def test_the_scenario_tree_shows_its_longest_node_whole(window, qtbot):
+def test_the_scenario_tree_shows_its_longest_node_whole(app_look, window, qtbot):
     """At 1280 x 720 every node of the tree, the sections of a spacecraft
     ("Power / propulsion / link budget") included, has room for its whole
     name; the tree stays narrower than a third of the window."""
@@ -475,7 +475,7 @@ def test_the_monte_carlo_page_keeps_its_lines_at_the_top(window, qtbot):
 
 # -- UI-13: the thermal editor -----------------------------------------------------------------
 
-def test_the_thermal_editor_fits_the_page(window, qtbot):
+def test_the_thermal_editor_fits_the_page(app_look, window, qtbot):
     """Template 33's 3D model section at 1280 x 720: the thermal editor's
     tab row shows every tab whole (it was cut at "Mon"), its tables are
     model/view grids without grid lines, as tall as their rows, a table
@@ -546,7 +546,7 @@ def test_the_thermal_tables_edit_in_place_and_keep_each_record(qtbot):
 
 # -- UI-53: the third bodies -------------------------------------------------------------------
 
-def test_the_third_bodies_are_check_boxes_in_the_form(window, qtbot):
+def test_the_third_bodies_are_check_boxes_in_the_form(app_look, window, qtbot):
     """No framed box in the form: the list has no frame and the form's
     background, a row per body at the table-row height, and no scroll bar
     (it is as tall as its rows)."""
