@@ -186,7 +186,7 @@ def build_solar_arrays(scSim, task_name: str, tag: str, sc_config, sc_object, re
         drive_recorder = drive = elevation_recorder = None
         if array.has_drive:
             effector, config_log_msg, drive_recorder, drive = _build_driven(
-                scSim, task_name, tag, array, sc_object, record, sun_state_msg, at, handle, record_interval_s)
+                scSim, task_name, tag, array, sc_object, record, sun_state_msg, at, handle, record_interval_s, links)
             flex_msg = effector.spinningBodyOutMsgs[1]
             if drive is not None and drive.twoAxis:
                 elevation_recorder = record(drive.elevationRefOutMsg)
@@ -257,12 +257,14 @@ def _add_drive_power(scSim, task_name: str, tag: str, array, battery, handle: So
 
 
 def _build_driven(scSim, task_name: str, tag: str, array, sc_object, record, sun_state_msg, at: str,
-                  handle: SolarArrayHandle, record_interval_s: float):
+                  handle: SolarArrayHandle, record_interval_s: float, links: dict | None = None):
     """The ``spinningBodyTwoDOFStateEffector`` of an array with a drive
     (module docstring), its rate command (a :class:`engine.array_drive.
     SolarArrayDrive` when it tracks the Sun) or the lock that holds it,
-    and a recorder of the drive angle. Returns ``(effector, the panel's
-    config log message, drive recorder, drive module or None)``."""
+    and a recorder of the drive angle. ``links``: the journal's name of
+    ``sun_state_msg`` as ``"sun"`` (see :func:`build_solar_arrays`).
+    Returns ``(effector, the panel's config log message, drive recorder,
+    drive module or None)``."""
     from Basilisk.architecture import messaging
     from Basilisk.simulation import spinningBodyTwoDOFStateEffector
 
@@ -312,6 +314,8 @@ def _build_driven(scSim, task_name: str, tag: str, array, sc_object, record, sun
         handle.effectors.append(lock_msg)  # kept alive: the effector reads it every step
     if build_journal.enabled():
         _journal_driven(effector, drive, array, at)
+        if drive is not None:
+            _journal_drive_links(effector, drive, sc_object, (links or {}).get("sun"))
     drive_recorder = record(effector.spinningBodyOutMsgs[0])
     scSim.AddModelToTask(task_name, drive_recorder)
     return effector, effector.spinningBodyConfigLogOutMsgs[1], drive_recorder, drive
@@ -381,6 +385,23 @@ def _journal_driven(effector, drive, array, at: str) -> None:
         if drive.twoAxis:
             record(effector, "spinningBodyRefInMsgs[1]", f"{drive.ModelTag}.elevationRefOutMsg",
                    build_journal.ENGINE_DEFAULT, "engine.array_drive: the panel flexes about the drive's tip")
+
+
+def _journal_drive_links(effector, drive, sc_object, sun: str | None) -> None:
+    """Record in the build journal the messages between a Sun-tracking
+    array's drive and its effector, and the drive's inputs (``sun``: the
+    journal's name of the Sun's state message, None when it has none)."""
+    record, default = build_journal.record, build_journal.ENGINE_DEFAULT
+    record(drive, "scStateInMsg", f"{sc_object.ModelTag}.scStateOutMsg", default,
+           "engine.solar_arrays: the spacecraft's attitude, for the Sun in the body frame")
+    if sun:
+        record(drive, "sunInMsg", sun, default, "engine.solar_arrays: the Sun's position")
+    record(drive, "angleInMsg", f"{effector.ModelTag}.spinningBodyOutMsgs[0]", default,
+           "engine.solar_arrays: the drive angle (body 1)")
+    record(drive, "panelStateInMsg", f"{effector.ModelTag}.spinningBodyConfigLogOutMsgs[1]", default,
+           "engine.solar_arrays: the panel's own state, for its Sun angle (body 2)")
+    record(effector, "spinningBodyRefInMsgs[0]", f"{drive.ModelTag}.refOutMsg", default,
+           "engine.array_drive: the drive's rate command")
 
 
 def _journal_effector(effector, at: str) -> None:

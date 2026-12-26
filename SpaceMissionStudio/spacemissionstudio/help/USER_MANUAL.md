@@ -3162,7 +3162,7 @@ side by side.
 Sun-tracking arrays need `sun` in the third bodies of the gravity, and
 files that use a drive need SpaceMissionStudio 2.30.0 or later (schema
 version 11). End stops, two axes and drive power need schema version
-20.
+26.
 
 Not modelled: more than one mode for each panel, twist, and panels that
 deploy during the run. Nor are hard stops that the panel can strike, or
