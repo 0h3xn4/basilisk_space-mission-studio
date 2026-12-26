@@ -59,13 +59,13 @@ from pathlib import Path
 
 from PySide6.QtCore import QFileSystemWatcher, QSettings, QTimer
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
-                               QLineEdit, QPushButton, QSpinBox, QVBoxLayout, QWidget)
+                               QLineEdit, QPushButton, QVBoxLayout, QWidget)
 
 from ..sil.program import is_python
 from ..sil.telemetry_link import DEFAULT_INTERVAL_S
 from .sil_others import OtherPrograms
 from .theme import SPACE, set_role
-from .widgets import ComboBox, PreciseDoubleSpinBox
+from .widgets import ComboBox, PreciseDoubleSpinBox, SpinBox
 
 _WATCH_DEBOUNCE_MS = 250  # a build writes many files: look once it pauses
 _MANUAL_SECTION = 'User Manual, "Running the flight software in the loop"'
@@ -258,7 +258,7 @@ class SilRunDialog(QDialog):
         form.addRow("Pace", self.pace_spin)
         # The run's messages as CCSDS packets for ground software on this computer (slice SW-21, sil.telemetry_link).
         telemetry_row = QHBoxLayout()
-        self.telemetry_spin = QSpinBox()
+        self.telemetry_spin = SpinBox()
         self.telemetry_spin.setRange(0, 65535)
         self.telemetry_spin.setSpecialValueText("Off")
         self.telemetry_spin.setToolTip("A UDP port of this computer (127.0.0.1). The run sends its messages there as "

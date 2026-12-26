@@ -108,7 +108,8 @@ def test_a_batch_with_the_exported_program_is_the_batch_without_it(program, tmp_
     assert cli.main([*case, "--sil", f"sat-1={program}"]) == 0
     text = capsys.readouterr().out
     value = loop.outcomes[2]["sat-1.sil_max_pointing_error_deg"]
-    assert "case 2 of the Monte Carlo batch" in text and f"{value:.5g}" in text
+    assert "case 2 of the Monte Carlo batch" in text
+    assert f"value {value:.6g}\n" in text  # as sil.report prints it
 
 
 @_C
