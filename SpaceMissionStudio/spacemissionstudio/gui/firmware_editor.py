@@ -577,6 +577,7 @@ class SilEditor(QWidget):
         self._shown = ""
         body = QWidget()
         column = QVBoxLayout(body)
+        column.setContentsMargins(0, 0, 0, 0)  # the Software area gives its pages theme.PAGE_INSET
         column.setSpacing(SPACE["md"])
         column.addWidget(_note("What a spacecraft's SIL runs are judged on and the faults they run with. A SIL run "
                                "reads them from the scenario: Apply puts them there."))
@@ -601,6 +602,7 @@ class SilEditor(QWidget):
         column.addStretch(1)
         finish_form(body)
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(_scrolled(body), 1)
         self.bar = _ApplyBar("Check the criteria and faults and put them into the scenario (Undo takes them back).")
         self.bar.apply_button.clicked.connect(self.apply)
