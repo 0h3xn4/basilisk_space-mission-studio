@@ -217,7 +217,7 @@ DOCUMENTS = {
             "orbit-keeping-and-formations", "roe-formation", "optical-navigation", "small-body-navigation",
             "attitude-and-hardware", "3d-model", "idm-cic", "model-analyses", "power-link-and-data", "budgets",
             "thermal", "operations", "monte-carlo", "lifetime-and-budget", "3d-view", "flight-software-and-sil",
-            "orbit-files", "reference-data")),
+            "firmware-in-the-loop", "orbit-files", "reference-data")),
     ),
     "models": Document(
         key="models",
@@ -233,7 +233,8 @@ DOCUMENTS = {
             "reading-results", "dynamics-run-control",
             "environment-and-data", "orbit-control", "roe-formation", "flight-software-and-navigation",
             "pre-run-checks", "explain", "monte-carlo-statistics", "model-analyses", "wheel-jitter",
-            "trapped-radiation", "reentry", "thermal", "operations", "materials", "scenario-limits", "value-marks", "constants")),
+            "trapped-radiation", "reentry", "thermal", "firmware-in-the-loop", "operations", "materials",
+            "scenario-limits", "value-marks", "constants")),
     ),
     "reference": Document(
         key="reference",

@@ -17,6 +17,20 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-25: schema version 23, the firmware projects (firmware in the loop slice FIL-11, decisions FWS-1 to FWS-10)
+
+**No number changes** (the golden files of templates 01 to 50 are byte
+for byte the same: no template has a firmware project). Schema version
+23 adds the optional section `firmware`, written only when the scenario
+has a project.
+
+- The templates change only on their `schema_version` line. As at
+  every schema step, that line changes each template's saved text and
+  `scenario_sha256` (`tests/data/scenario_hashes.json` is recorded
+  again, 100 values).
+- Checked with `tests/test_fil_schema.py`, `tests/test_migrations.py`,
+  `tests/test_scenario_hashes.py` and the full suite.
+
 ## 2026-12-25: rkf45 takes its own tolerance, 1e-12 (decision RKT-1)
 
 **rkf45 runs move slightly; no template uses rkf45, so no example result

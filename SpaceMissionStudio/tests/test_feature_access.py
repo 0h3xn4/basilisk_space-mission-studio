@@ -45,6 +45,19 @@ _WITHOUT_FORM = {
     ("NavigationErrorConfig", "sun_step_deg"), ("NavigationErrorConfig", "sun_bound_deg"),
     ("NavigationErrorConfig", "position_step_m"), ("NavigationErrorConfig", "position_bound_m"),
     ("NavigationErrorConfig", "velocity_step_m_s"), ("NavigationErrorConfig", "velocity_bound_m_s"),
+    # The firmware projects (schema 23): Software › Firmware shows them (slice FIL-09); editing them comes with
+    # the wizard (FIL-10). Only the fields whose names no GUI code uses yet are here; the page names the section.
+    ("FirmwareProject", "plant"), ("FirmwareProject", "last_build"),
+    ("SourceConfig", "defines"), ("SourceConfig", "extra_flags"), ("SourceConfig", "include_dirs"),
+    ("SourceConfig", "warnings_as_errors"),
+    ("CaseConfig", "between_runs"), ("CaseConfig", "initial_speed"), ("CaseConfig", "initial_speed_scale"),
+    ("SegmentConfig", "phase_deg"), ("SegmentConfig", "start_value"),
+    # The SIL boundary faults (slice SW-14): edited in the file; the SIL page's warnings say a run had them.
+    ("SilSetup", "faults"),
+    # The bench faults (slice FIL-42): edited in the file, as the cases are; the report lists them.
+    ("CaseConfig", "faults"),
+    # The bus frames (slice FIL-43): edited in the file, as the cases are.
+    ("BusConfig", "can_id"), ("BusConfig", "apid"),
 }
 
 

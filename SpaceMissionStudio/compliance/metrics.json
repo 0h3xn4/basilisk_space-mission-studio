@@ -1,29 +1,29 @@
 {
  "date": "2026-12-26",
  "size": {
-  "sloc_total": 174099,
+  "sloc_total": 186959,
   "sloc_by_package": {
-   "(top level)": 7405,
+   "(top level)": 7540,
    "analyses": 4684,
-   "commands": 2034,
+   "commands": 2513,
    "config": 1696,
-   "engine": 43862,
-   "fil": 1444,
-   "fsw_export": 1996,
-   "gui": 82029,
+   "engine": 43939,
+   "fil": 10018,
+   "fsw_export": 2064,
+   "gui": 83285,
    "idm": 1477,
    "model3d": 4502,
    "operations": 3699,
    "scenarios": 165,
-   "schema": 9679,
-   "sil": 1869,
+   "schema": 11016,
+   "sil": 2803,
    "thermal": 7558
   },
-  "test_sloc": 115579
+  "test_sloc": 121981
  },
  "complexity": {
   "tool": "ruff C901 (mccabe)",
-  "functions": 10436,
+  "functions": 11306,
   "median": 2,
   "max": 50,
   "limit": 15,
@@ -106,10 +106,6 @@
    ],
    [
     "spacemissionstudio/schema/operations.py::OperationsConfig.validate",
-    21
-   ],
-   [
-    "spacemissionstudio/sil/runner.py::_make_classes",
     21
    ],
    [
@@ -243,12 +239,12 @@
   ]
  },
  "tests": {
-  "test_functions": 5964,
+  "test_functions": 6279,
   "requirement_tagged_tests": 140
  },
  "fault_density": {
   "corrective_commits": 62,
-  "per_ksloc": 0.36,
+  "per_ksloc": 0.33,
   "note": "proxy: commit subjects starting with 'Fix' (no problem-report system yet, H05)"
  }
 }
