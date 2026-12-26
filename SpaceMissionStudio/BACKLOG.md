@@ -43,9 +43,9 @@ rebuild of the app's own part in C++ starts after that release.
 
   Check Basilisk's MuJoCo dynamics (`Basilisk.simulation.mujoco`) first.
   The bsk 2.12.0 package has it, with MuJoCo 3.11.0. A first trial on
-  Linux ran a hub with a hinged arm, and the hub moved in reaction. Not
-  checked yet: Windows, contact, the accuracy, how it works with the
-  app's own effectors, and its licence and notices in the installers.
+  Linux ran a hub with a hinged arm, and the hub moved in reaction. Its
+  licence, Apache-2.0, allows it. Not checked yet: Windows, contact, the
+  accuracy, and how it works with the app's own effectors.
 
 ### Drop unless a user asks
 
