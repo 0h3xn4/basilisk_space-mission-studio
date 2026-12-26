@@ -26,7 +26,8 @@ import os
 import sys
 
 from PySide6.QtCore import QBuffer, QIODevice, QMarginsF, QRectF, QSizeF, Qt
-from PySide6.QtGui import QGuiApplication, QPageLayout, QPageSize, QPainter, QPdfWriter, QTextDocument
+from PySide6.QtGui import QPageLayout, QPageSize, QPainter, QPdfWriter, QTextDocument
+from PySide6.QtWidgets import QApplication
 
 from ..engine.trace_report import blocks_html
 from .theme.fonts import load_fonts
@@ -40,10 +41,10 @@ _application = None  # keeps the application this module started
 
 def _ensure_application() -> None:
     global _application
-    if QGuiApplication.instance() is None:
+    if QApplication.instance() is None:
         if sys.platform.startswith("linux") and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
             os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")  # no screen: draw off screen
-        _application = QGuiApplication([])
+        _application = QApplication([])  # not a QGuiApplication: a window may open later in this process
 
 
 def pdf_bytes(blocks: list[tuple], title: str) -> bytes:

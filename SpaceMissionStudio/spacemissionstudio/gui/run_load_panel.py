@@ -34,6 +34,7 @@ from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QVBoxLayout, QWidg
 from ..engine import power_modes
 from ..schema.budgets import PointingLoadConfig, RunPowerConfig
 from .budgets_area import Column, EditableTable, clone, number_text, with_source, with_value
+from .field_paths import scope, tag_fields
 from .theme import SPACE, set_role
 from .widgets import ComboBox
 
@@ -85,6 +86,10 @@ class RunLoadPanel(QWidget):
         self.holds_table.setMaximumHeight(140)  # [px] its heading and three rows; the power modes keep the room
         self.holds_table.model.edited.connect(self._commit)
         layout.addWidget(self.holds_table)
+        # Each field's place in the spacecraft's budgets (gui.field_paths); this panel is the scope
+        # spacecraft[i].budgets of the spacecraft it shows (set_spacecraft).
+        tag_fields(self, {"mode_combo": "run.initial_mode", "margins_check": "run.margins",
+                          "holds_table": "run.pointing_loads"})
         self.mode_combo.currentIndexChanged.connect(self._on_mode)
         self.margins_check.toggled.connect(self._on_margins)
 
@@ -100,6 +105,8 @@ class RunLoadPanel(QWidget):
         self._section = clone(section) if usable else None
         if not usable:
             return
+        crafts = [sc.name for sc in scenario.spacecraft] if scenario is not None else []
+        scope(self, f"spacecraft[{crafts.index(spacecraft.name)}].budgets" if spacecraft.name in crafts else "")
         run = section.run
         self._showing = True
         try:

@@ -45,6 +45,7 @@ from ..schema.budgets import (
     SourcedValue,
 )
 from .budgets_area import Column, EditableTable, clone, number_text, unique_name, with_source, with_value
+from .field_paths import own_tag, scope, tag, tag_fields
 from .theme import SPACE, icon, set_role
 from .widgets import ComboBox, EmptyState
 from .workspace_kit import SpacecraftPicker
@@ -131,6 +132,12 @@ class LinkTablesPage(QWidget):
         splitter.setStretchFactor(1, 2)
         editor.addWidget(splitter, 1)
         self.stack.addWidget(self.editor)
+        # Each table and choice's place in the spacecraft's budgets (gui.field_paths); this page is the scope
+        # spacecraft[i].budgets of the spacecraft it shows (refresh), and _show_rows tags the rows of a table.
+        tag_fields(self, {"ebn0_combo": "link_tables.use_ebn0", "attenuation_combo": "link_tables.use_attenuation",
+                          "ebn0_table": "link_tables.ebn0", "tables_table": "link_tables.attenuation"})
+        for table in (self.ebn0_table, self.tables_table):  # a table's empty state adds to its table
+            tag(table.empty.button, own_tag(table))
         self.picker.picked_changed.connect(lambda _name: self.refresh())
         self.ebn0_table.model.edited.connect(self._commit)
         self.tables_table.model.edited.connect(self._commit)
@@ -166,6 +173,8 @@ class LinkTablesPage(QWidget):
         name = self.picker.picked()
         sc = next((sc for sc in self._draft.spacecraft if sc.name == name), None) if self._draft is not None else None
         self._name = name if sc is not None else ""
+        names = [craft.name for craft in self._draft.spacecraft] if self._draft is not None else []
+        scope(self, f"spacecraft[{names.index(name)}].budgets" if name in names else "")
         if sc is None or sc.rf_link is None:
             self._section = None
             self.empty_state.set_text(*(
@@ -260,6 +269,9 @@ class LinkTablesPage(QWidget):
         self.rows_table.setVisible(table is not None)
         if table is None:
             return
+        rows_path = f"link_tables.attenuation[{self.tables_table.current_row()}].rows"
+        for widget in (self.rows_table, self.rows_table.empty.button):
+            tag(widget, rows_path)
         self.rows_table.title_label.setText(f"Loss over elevation: {table.name}")
         self.rows_table.set_rows(table.rows, [
             Column("Elevation [deg]", lambda r: r[0], lambda r, v: self._put_cell(r, 0, v), "number"),

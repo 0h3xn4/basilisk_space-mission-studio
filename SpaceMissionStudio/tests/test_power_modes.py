@@ -202,6 +202,8 @@ def refused(match: str, *args, **kwargs) -> None:
 
 
 def test_a_wrong_choice_is_refused():
+    """An unknown mode, a mode step without ``budgets.run``, two hold powers
+    for one attitude mode, and a run without a power system are refused."""
     name = name_of(built())
     refused("initial_mode 'safe' is not a system mode", {"initial_mode": "safe"})
     refused("does not follow its power budget", sequence=[switch(name, "imaging")])
@@ -230,6 +232,8 @@ def test_an_unknown_load_a_run_needs_stops_it_and_is_never_zero():
 
 
 def test_the_checks_warn_of_a_load_counted_twice_and_a_missing_hold_power():
+    """The findings name a load the run draws besides the system mode, and an
+    attitude mode without a hold power when another mode has one."""
     scenario = api.load(api.template("19_sun_pointing_comms_link")).to_dict()
     scenario["spacecraft"][0]["budgets"] = fx.section(
         run={"initial_mode": "nominal", "pointing_loads": [hold("station", 3.0)]})
@@ -239,6 +243,8 @@ def test_the_checks_warn_of_a_load_counted_twice_and_a_missing_hold_power():
 
 
 def test_renaming_a_mode_renames_the_steps_that_set_it():
+    """A renamed system mode is renamed in the steps of its own spacecraft
+    and not in those of another."""
     name = name_of(built())
     scenario = built({"initial_mode": "nominal"}, sequence=[coast(4), switch(name, "imaging")])
     assert rename_mode(scenario.mission_sequence, name, "imaging", "observing") == 1
@@ -247,6 +253,7 @@ def test_renaming_a_mode_renames_the_steps_that_set_it():
 
 
 def test_the_section_saves_its_run_and_loads_it_back():
+    """``budgets.run`` saves without its defaults and loads back equal."""
     run = {"initial_mode": "nominal", "pointing_loads": [hold("sunSafePoint", 3.0)]}
     scenario = built(run)
     saved = scenario.to_dict()["spacecraft"][0]["budgets"]["run"]
