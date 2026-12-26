@@ -38,6 +38,7 @@ from spacemissionstudio.schema.flight_software import (
     chain_labels,
     chain_problem,
 )
+from spacemissionstudio.schema.migrations import migrate
 
 _TEMPLATES = Path(__file__).resolve().parents[1] / "spacemissionstudio" / "scenarios" / "templates"
 _WHEELS = _TEMPLATES / "07_attitude_pointing_with_adcs_hardware.json"
@@ -304,3 +305,14 @@ def test_the_events_the_lineage_and_the_controls_read_out_name_the_modes_and_mod
         lineage.lineage_of(f"{name}.pointing_modes.mode", scenario))
     summary = scenario_explainer._spacecraft_control_summary(scenario.spacecraft[0])
     assert "modules mrpSteering > rateServoFullNonlinear" in summary and "inertial (Inertial hold)" in summary
+
+
+def test_a_version_31_file_reads_as_32_unchanged():
+    """The 31 -> 32 step sets the version and adds none of the new optional parts."""
+    data = {"schema_version": 31, "name": "x", "spacecraft": [{"name": "sat-1"}],
+            "firmware": {"version": 1, "projects": [{"id": "p", "source": {"folder": "fw"}}],
+                         "sil": [{"spacecraft": "sat-1", "criteria": []}]}}
+    migrated = migrate(copy.deepcopy(data))
+    assert migrated.pop("schema_version") >= 32
+    del data["schema_version"]
+    assert migrated == data

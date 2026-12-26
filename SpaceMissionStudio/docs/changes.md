@@ -17,6 +17,20 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-26: schema version 32, the later flight software items (SW-19, SW-20, SW-22)
+
+**No number changes for an existing scenario.** Schema version 32 adds
+three optional parts to the scenario file: a spacecraft's
+`flight_software` (its own modules and pointing modes), the `commands` of
+a software-in-the-loop entry, and a firmware project's own `build`
+commands. A scenario without them saves and runs as before.
+
+- The templates change only on their `schema_version` line, and
+  `tests/data/scenario_hashes.json` is recorded again, as at every
+  schema step. The golden files are byte for byte the same.
+- Checked with `tests/test_fsw_chain.py`, `tests/test_sil.py`,
+  `tests/test_golden_outputs.py` and `tests/test_scenario_hashes.py`.
+
 ## 2026-12-26: schema version 31, solving for values (UXR-S6, decision TG-1)
 
 **No number changes for an existing scenario.** Schema version 31 adds
