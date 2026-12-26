@@ -246,14 +246,38 @@ def _print_power_budget_csv(budget) -> None:
     writer.writerows({k: ("" if v is None else v) for k, v in row.items()} for row in rows)
 
 
+def _write_budget_report(scenario, spacecraft: str | None, paths: list) -> int:
+    """The budget report into each of ``paths``: its ending gives the format."""
+    from ..analyses import budget_report, common
+
+    try:
+        report = budget_report.build(scenario, spacecraft)
+        for path in paths:
+            print(f"wrote {budget_report.write(report, path)}")
+    except (common.AnalysisError, ValueError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    except ImportError as exc:
+        print(f"ERROR: a PDF needs PySide6 (pip install -e '.[gui]'); .csv and .md do not -- {exc}", file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print(f"ERROR: cannot write the report: {exc}", file=sys.stderr)
+        return 3
+    return 0
+
+
 def cmd_budgets(args: argparse.Namespace) -> int:
     """The static power budget of a spacecraft's ``budgets`` section per
     system mode (analyses.power_budget): the totals, each bus, the
-    duty-cycle average and the findings; ``--csv`` prints the totals as CSV."""
+    duty-cycle average and the findings; ``--csv`` prints the totals as CSV.
+    ``--report`` writes every budget of every spacecraft (or of
+    ``--spacecraft``) to a file instead (analyses.budget_report)."""
     loaded = _load_hashed(args.scenario)
     if isinstance(loaded, int):
         return loaded
     scenario, _file_record = loaded
+    if getattr(args, "report", None):
+        return _write_budget_report(scenario, args.spacecraft, args.report)
     from ..analyses import common, power_budget
 
     try:

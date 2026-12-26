@@ -195,6 +195,26 @@ def test_export_orbits_writes_a_conforming_opm_per_spacecraft(window, tmp_path):
     assert window.commands["tools.ccsds_export"].category == "Tools"
 
 
+def test_export_budget_report_writes_the_format_chosen(window, tmp_path, monkeypatch):
+    """File › Export budget report... writes the file in the format of its
+    ending, the dialog's when none was typed; Exports › All exports records
+    it, and a folder that is not there is reported, not raised."""
+    from PySide6.QtWidgets import QFileDialog
+
+    from spacemissionstudio.gui import export_log
+
+    target = tmp_path / "budgets"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: (str(target), "Markdown (*.md)")))
+    window.commands["file.export_budget_report"].trigger()
+    written = tmp_path / "budgets.md"
+    assert written.read_text(encoding="utf-8").startswith("# Budget report: ")
+    assert export_log.last("budget_report")[1] == str(written)
+    scenario = window.scenario_editor.to_scenario()
+    assert window.export_budget_report(scenario, tmp_path / "budgets.pdf")
+    assert (tmp_path / "budgets.pdf").read_bytes().startswith(b"%PDF-")
+    assert not window.export_budget_report(scenario, tmp_path / "missing" / "budgets.csv")
+
+
 def test_the_check_dialog_lists_each_issue(window, tmp_path):
     """Tools › Check a CCSDS file...: a conforming OPM says so with no
     issue; a broken one lists its errors with their clauses."""

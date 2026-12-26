@@ -186,6 +186,7 @@ the static power budget of a spacecraft's budgets section per system mode: loads
 | `--run` | with --pointing: also the absolute, mean and relative performance errors measured from saved run N ('runs' lists them), beside the budget's values |
 | `--store` | the run store's folder (default: the app's) |
 | `--batch` | with --pointing: also the absolute, mean and relative performance errors over the Monte Carlo batch in DIR (its summary), by each requirement's interpretation |
+| `--report` | write the mass, power, pointing and link budgets of every spacecraft (or of --spacecraft) to FILE instead: .csv, .md or .pdf; give it again for another format |
 
 ## `wheel-jitter`
 

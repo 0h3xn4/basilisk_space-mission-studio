@@ -132,8 +132,13 @@ def _cell(text: str) -> str:
 
 def markdown(record: dict, title: str = "", provenance: dict | None = None) -> str:
     """The report as Markdown."""
+    return blocks_markdown(blocks(record, title, provenance))
+
+
+def blocks_markdown(report: list[tuple]) -> str:
+    """The blocks of a report (:func:`blocks`) as Markdown."""
     lines: list[str] = []
-    for block in blocks(record, title, provenance):
+    for block in report:
         kind = block[0]
         if kind in ("h1", "h2", "h3"):
             lines += ["#" * int(kind[1]) + " " + block[1], ""]
@@ -152,11 +157,18 @@ def markdown(record: dict, title: str = "", provenance: dict | None = None) -> s
 
 def html(record: dict, title: str = "", provenance: dict | None = None) -> str:
     """The report as one offline HTML page (no script, nothing fetched)."""
+    return blocks_html(blocks(record, title, provenance),
+                       f"Calculation report: {title}" if title else "Calculation report")
+
+
+def blocks_html(report: list[tuple], title: str, style: str = _STYLE) -> str:
+    """The blocks of a report (:func:`blocks`) as one offline HTML page
+    named ``title``, with the style sheet ``style``."""
     escape = _html.escape
     parts = ["<!DOCTYPE html>", '<html lang="en">', "<head>", '<meta charset="utf-8">',
-             f"<title>{escape(f'Calculation report: {title}' if title else 'Calculation report')}</title>",
-             f"<style>{_STYLE}</style>", "</head>", "<body>"]
-    for block in blocks(record, title, provenance):
+             f"<title>{escape(title)}</title>",
+             f"<style>{style}</style>", "</head>", "<body>"]
+    for block in report:
         kind = block[0]
         if kind in ("h1", "h2", "h3", "p"):
             parts.append(f"<{kind}>{escape(block[1])}</{kind}>")

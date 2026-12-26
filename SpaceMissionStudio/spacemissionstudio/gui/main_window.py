@@ -1060,6 +1060,11 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
             area="scenario", keywords=("OPM", "OMM", "orbit file"),
             tip="Write each spacecraft's starting orbit as a CCSDS OPM (an OMM for a TLE spacecraft), for another "
                 "flight-dynamics tool.")
+        self.budget_report_action = add(
+            "file.export_budget_report", "Export bu&dget report...", self.on_export_budget_report, category="File",
+            area="scenario", keywords=("mass", "power", "pointing", "link", "PDF", "Markdown", "CSV"),
+            tip="Write the mass, power, pointing and link budgets of every spacecraft to one file: PDF, Markdown or "
+                "CSV.")
         self.ccsds_check_action = add(
             "tools.ccsds_check", "Check a CCSDS &file...", self.on_check_ccsds_file, category="Tools",
             area="reports", keywords=("OPM", "OMM", "OEM", "validate"),
@@ -1500,7 +1505,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
                           "run.mode.monte_carlo", "run.mode.sweep", "run.mode.sil", "run.mode.debug",
                           "run.live_plot",
                           "run.open_monte_carlo",
-                          "tools.model_3d", "tools.ccsds_export",
+                          "tools.model_3d", "tools.ccsds_export", "file.export_budget_report",
                           "analyses.end_of_life", "analyses.budget", "analyses.design_checks",
                           "tools.flight_software", "view.explain", "budgets.add_item", "budgets.remove_item",
                           "budgets.copy_csv", "view.window.3d_view", "view.window.thermal",

@@ -38,6 +38,10 @@ from .widgets import show_window
 from .main_window_support import (_FILE_FILTER, _RUN_GOING, _run_logger)
 
 
+#: The formats of the budget report in the save dialog, with their file endings.
+_REPORT_FILTERS = {"PDF (*.pdf)": ".pdf", "Markdown (*.md)": ".md", "CSV (*.csv)": ".csv"}
+
+
 class ExportsMixin:
     """Exports and imports: CCSDS orbits, the run comparison, the link budget window, space weather, reproduction bundles and project folders."""
 
@@ -78,6 +82,40 @@ class ExportsMixin:
                kind="success")
         return written
 
+    def on_export_budget_report(self) -> None:
+        """File › Export budget report... (``budgets --report``): every
+        budget of every spacecraft in the format of the file chosen."""
+        try:
+            scenario = self.scenario_editor.to_scenario()
+        except ScenarioValidationError as exc:
+            self._open_problem(f"Cannot export the budgets: {self.scenario_editor.problem_display(str(exc))}",
+                               str(exc))
+            return
+        if not scenario.spacecraft:
+            self.show_view(self.scenario_editor)
+            show_toast(self, "Add a spacecraft first: there is no budget to export", kind="info")
+            return
+        path, chosen = QFileDialog.getSaveFileName(self, "Export the budget report", "budget_report.pdf",
+                                                   ";;".join(_REPORT_FILTERS))
+        if path:
+            if not Path(path).suffix:  # typed without an ending: the format picked in the dialog
+                path += _REPORT_FILTERS.get(chosen, ".pdf")
+            self.export_budget_report(scenario, Path(path))
+
+    def export_budget_report(self, scenario, path: Path) -> bool:
+        """Write ``scenario``'s budget report to ``path``; False when it
+        failed, which is reported."""
+        from ..analyses import budget_report
+
+        try:
+            budget_report.write(budget_report.build(scenario), path)
+        except (OSError, ValueError) as exc:
+            report(self, f"Could not export the budget report to {path}: {exc}")
+            return False
+        export_log.record("budget_report", path)
+        report(self, f"Wrote the budget report to {path}", kind="success")
+        return True
+
     def on_check_ccsds_file(self) -> None:
         """Check a CCSDS file... (Tools; ``ccsds-validate``)."""
         from .ccsds_dialogs import FILE_FILTER
@@ -101,6 +139,9 @@ class ExportsMixin:
             return
         if key == "ccsds_orbits":
             self.on_export_ccsds_orbits()
+            return
+        if key == "budget_report":
+            self.on_export_budget_report()
             return
         if key == "calculation_report":  # made on the Exports page itself
             self.exports_page.report_button.setFocus()
