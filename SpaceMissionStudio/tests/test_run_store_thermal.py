@@ -68,6 +68,33 @@ def test_a_run_saved_again_keeps_its_stored_solve_and_an_index_ignores_it(tmp_pa
     assert index.run_id == saved.run_id
 
 
+def test_a_stored_solve_held_for_a_moment_by_another_process_still_reads(tmp_path, monkeypatch):
+    """On Windows a virus scanner can hold a file just renamed into place,
+    and opening it fails for a moment. The solve then reads once the file
+    is free; a file that stays refused raises as before (STORE-1)."""
+    from pathlib import Path
+
+    saved = _run(tmp_path)
+    run_store.save_thermal(tmp_path, saved.run_id, "sat", {"format": 1}, _ARRAYS)
+    monkeypatch.setattr(run_store, "_SHARING_RETRY", True)  # as on Windows
+    monkeypatch.setattr(run_store, "_SHARING_PAUSE_S", 0.0)
+    read_text, refusals = Path.read_text, []
+
+    def held(self, *args, **kwargs):
+        if self.suffix == ".json" and self.parent.name == "thermal" and len(refusals) < 2:
+            refusals.append(self)
+            raise PermissionError(13, "Permission denied", str(self))
+        return read_text(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", held)
+    record, arrays = run_store.load_thermal(tmp_path, saved.run_id, "sat")
+    assert len(refusals) == 2 and record["format"] == 1 and set(arrays) == set(_ARRAYS)
+    monkeypatch.setattr(run_store, "_SHARING_TRIES", 2)  # refused every time: as before
+    refusals.clear()
+    with pytest.raises(run_store.RunStoreError, match="does not read: .*Permission denied"):
+        run_store.load_thermal(tmp_path, saved.run_id, "sat")
+
+
 def test_storing_with_a_run_that_is_not_there_is_refused(tmp_path):
     """A run id this store did not write, or a run deleted, is refused."""
     with pytest.raises(run_store.RunStoreError, match="not a run of this store"):

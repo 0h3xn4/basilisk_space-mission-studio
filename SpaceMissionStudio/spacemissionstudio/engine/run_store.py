@@ -64,6 +64,8 @@ import logging
 import os
 import re
 import shutil
+import sys
+import time
 import zipfile
 from dataclasses import dataclass, field, fields
 from datetime import datetime
@@ -414,6 +416,33 @@ def save_thermal(root: str | Path, run_id: str, spacecraft: str, record: dict, a
         raise RunStoreError(f"could not store the thermal solve of {spacecraft} with {run_id}: {exc}") from exc
 
 
+# On Windows another process, such as a virus scanner, can hold a file
+# that was just renamed into place for a moment: opening it then fails with
+# a permission error (STORE-1).
+_SHARING_RETRY = sys.platform == "win32"
+_SHARING_TRIES = 10
+_SHARING_PAUSE_S = 0.1  # [s] so a held file is given up to about a second
+
+
+def _read_shared(read):
+    """``read()``, tried again for a moment while another process holds the
+    file on Windows. A file that stays refused raises as before."""
+    for attempt in range(_SHARING_TRIES):
+        try:
+            return read()
+        except PermissionError:
+            if not _SHARING_RETRY or attempt == _SHARING_TRIES - 1:
+                raise
+            time.sleep(_SHARING_PAUSE_S)
+    raise AssertionError("unreachable")  # pragma: no cover
+
+
+def _npz_arrays(path: Path) -> dict:
+    """Every array of the ``.npz`` file ``path``, read whole and closed."""
+    with np.load(path, allow_pickle=False) as found:
+        return {name: found[name] for name in found.files}
+
+
 def load_thermal(root: str | Path, run_id: str, spacecraft: str) -> tuple[dict, dict] | None:
     """``(record, arrays)`` of ``spacecraft``'s stored thermal solve with
     run ``run_id``, or None when there is none. A stored solve that does
@@ -428,9 +457,8 @@ def load_thermal(root: str | Path, run_id: str, spacecraft: str) -> tuple[dict, 
     try:
         if path.stat().st_size > MAX_THERMAL_JSON_BYTES:
             raise RunStoreError(f"{run_id}: the stored thermal solve of {spacecraft} is too large to read")
-        record = json.loads(path.read_text(encoding="utf-8"))
-        with np.load(data, allow_pickle=False) as found:
-            arrays = {name: found[name] for name in found.files}
+        record = json.loads(_read_shared(lambda: path.read_text(encoding="utf-8")))
+        arrays = _read_shared(lambda: _npz_arrays(data))
     except (OSError, EOFError, ValueError, zipfile.BadZipFile) as exc:
         raise RunStoreError(f"{run_id}: the stored thermal solve of {spacecraft} does not read: {exc}") from exc
     if not isinstance(record, dict) or record.get("spacecraft") != spacecraft:
