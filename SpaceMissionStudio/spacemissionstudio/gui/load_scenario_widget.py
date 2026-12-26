@@ -802,8 +802,8 @@ class LoadScenarioWidget(QWidget):
         # Tutorials and help, out of the way (rule 3); MainWindow gives it its commands (set_learn_actions).
         self.learn = LearnSection()
         self.learn.hide_requested.connect(self._on_hide_learn)
+        column.addWidget(self.learn)  # parent it first: shown parentless it would be a window
         self.learn.setVisible(not home_settings.learn_hidden())
-        column.addWidget(self.learn)
 
         self.start_scroll = QScrollArea()
         self.start_scroll.setObjectName("homeStart")
