@@ -178,7 +178,9 @@ boom. The parts are placed as usual: that is the joint at 0°.
    The hinge point starts at the position of the first part.
 3. Set the **Hinge point** and the **Hinge direction** in the body frame.
    Or take them from a solar array with **Solar array**. Its root hinge
-   folds the panel. Its drive axis turns it to the Sun.
+   folds the panel. Its drive axis turns it to the Sun. The joint then
+   names the array, and **Results › 3D View** turns the parts it carries
+   with the array's drive.
 4. Set the **Limits** and the **Deployed angle**.
 5. When the parts fold for launch, tick **Moves for launch** and set the
    **Stowed angle**.
@@ -200,7 +202,7 @@ When you rename a part or a group, its joints follow. When you delete
 the last part of a joint, the joint goes too. The handles and the
 **Place** row move a part where it is placed, at joint angle 0.
 
-A model with joints is saved with schema version 17, which older
+A model with joints needs schema version 17 or later, which older
 versions of the app cannot open.
 
 ## Look at the model

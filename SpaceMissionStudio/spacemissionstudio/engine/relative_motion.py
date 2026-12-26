@@ -47,10 +47,36 @@ the Clohessy-Wiltshire (Hill) coordinates (Clohessy and Wiltshire 1960,
 *J. Aerospace Sci.* 27(9)); the tests check both against that solution.
 This module is written from those published equations, not from any
 other simulator's code (42 licence rule, I42-13).
+
+**Approach zones** (decision PX-9), view settings like the keep-out
+sphere: an *approach ellipsoid* with its own semi-axis on each Hill axis
+(the International Space Station's is 2 x 1 x 1 km along-track, radial
+and cross-track, NASA SSP 50808), and an *approach corridor*, a cone
+about one axis that a deputy inside the keep-out sphere should stay in.
+
+**The rendezvous planner** (decision PX-10) is the textbook two-impulse
+transfer of the Clohessy-Wiltshire equations (Curtis, *Orbital Mechanics
+for Engineering Students*, section 7.5; Vallado, *Fundamentals of
+Astrodynamics and Applications*, section 6.8): from the deputy's state at
+a time, the first burn puts it on the arc that reaches a target point in
+the chief's frame after the transfer time, and the second burn stops it
+there. With the state transition matrix of the solution split into
+:math:`\Phi_{rr}, \Phi_{rv}, \Phi_{vr}, \Phi_{vv}`:
+
+.. math::
+
+    \dot\rho_0^+ = \Phi_{rv}^{-1}(\rho_T - \Phi_{rr}\rho_0), \qquad
+    \Delta v_1 = \dot\rho_0^+ - \dot\rho_0, \qquad
+    \Delta v_2 = -(\Phi_{vr}\rho_0 + \Phi_{vv}\dot\rho_0^+)
+
+It assumes a circular chief and a close deputy, as the equations do; the
+mean motion is the chief's frame rate at the start, :math:`|h_c|/|r_c|^2`.
+It plans, it doesn't fly: nothing goes into the scenario or the run.
 """
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from dataclasses import field
 
@@ -66,6 +92,19 @@ AXIS_LABELS = {"radial": "R-bar (radial)", "along_track": "V-bar (along-track)",
                "cross_track": "H-bar (cross-track)"}
 #: The keep-out sphere a new view starts with [m].
 DEFAULT_KEEP_OUT_M = 200.0  # [m]
+#: The approach ellipsoid a new view starts with: radial, along-track,
+#: cross-track semi-axes [m] (the space station's, NASA SSP 50808).
+DEFAULT_ELLIPSOID_M = (1000.0, 2000.0, 1000.0)  # [m]
+#: The approach corridor's axes: key -> (unit vector in the Hill frame, label).
+CORRIDOR_AXES: dict[str, tuple[tuple[float, float, float], str]] = {
+    "-vbar": ((0.0, -1.0, 0.0), "Along-track, from behind (-V-bar)"),
+    "+vbar": ((0.0, 1.0, 0.0), "Along-track, from ahead (+V-bar)"),
+    "-rbar": ((-1.0, 0.0, 0.0), "Radial, from below (-R-bar)"),
+    "+rbar": ((1.0, 0.0, 0.0), "Radial, from above (+R-bar)"),
+}
+#: The corridor's half-angle a new view starts with [deg].
+DEFAULT_CORRIDOR_HALF_ANGLE_DEG = 10.0  # [deg]
+_PLAN_SAMPLES = 200  # [-] points on a planned transfer's arc
 
 
 class RelativeMotionError(ValueError):
@@ -130,6 +169,119 @@ def clohessy_wiltshire(rho0, rho_dot0, mean_motion: float, t_s) -> tuple[np.ndar
     return np.stack([x, y, z], axis=-1), np.stack([vx, vy, vz], axis=-1)
 
 
+@dataclass(frozen=True)
+class ApproachEllipsoid:
+    """The approach ellipsoid about the chief: a semi-axis [m] on each Hill axis."""
+
+    radial_m: float
+    along_track_m: float
+    cross_track_m: float
+
+    def __post_init__(self) -> None:
+        if not all(math.isfinite(a) and a > 0.0 for a in self.semi_axes):
+            raise RelativeMotionError("Each semi-axis of the approach ellipsoid must be greater than 0 m.")
+
+    @property
+    def semi_axes(self) -> tuple[float, float, float]:
+        return (float(self.radial_m), float(self.along_track_m), float(self.cross_track_m))
+
+    def inside(self, position_H: np.ndarray) -> np.ndarray:
+        """Which of the ``(n, 3)`` relative positions [m] are inside."""
+        scaled = np.atleast_2d(position_H) / np.asarray(self.semi_axes)
+        return np.einsum("ni,ni->n", scaled, scaled) < 1.0
+
+
+@dataclass(frozen=True)
+class ApproachCorridor:
+    """A cone about one Hill axis (a key of :data:`CORRIDOR_AXES`) of
+    ``half_angle_deg`` [deg], with its tip at the chief."""
+
+    axis: str
+    half_angle_deg: float
+
+    def __post_init__(self) -> None:
+        if self.axis not in CORRIDOR_AXES:
+            raise RelativeMotionError(f"No approach corridor along {self.axis!r}.")
+        if not 0.0 < self.half_angle_deg < 90.0:
+            raise RelativeMotionError("The corridor's half-angle must be between 0 and 90 deg.")
+
+    @property
+    def unit(self) -> np.ndarray:
+        return np.asarray(CORRIDOR_AXES[self.axis][0])
+
+    def within(self, position_H: np.ndarray) -> np.ndarray:
+        """Which of the ``(n, 3)`` relative positions [m] are inside the cone
+        (the chief's own position counts as inside)."""
+        rho = np.atleast_2d(position_H)
+        rng = np.linalg.norm(rho, axis=1)
+        along = rho @ self.unit
+        return along >= rng * math.cos(math.radians(self.half_angle_deg))
+
+
+@dataclass
+class TransferPlan:
+    """A two-impulse rendezvous (module docstring): burns [m/s] in the
+    chief's Hill frame (radial, along-track, cross-track) and the arc."""
+
+    start_s: float  # [s] since the epoch
+    transfer_s: float  # [s]
+    target_H: np.ndarray  # (3,) [m]
+    first_burn_H: np.ndarray  # (3,) [m/s]
+    second_burn_H: np.ndarray  # (3,) [m/s]
+    mean_motion: float  # [rad/s]
+    time_s: np.ndarray  # (k,) [s] since the epoch, along the arc
+    position_H: np.ndarray  # (k, 3) [m]
+
+    @property
+    def total_delta_v(self) -> float:
+        return float(np.linalg.norm(self.first_burn_H) + np.linalg.norm(self.second_burn_H))  # [m/s]
+
+
+def _cw_blocks(n: float, t: float) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """``Phi_rr, Phi_rv, Phi_vr, Phi_vv`` of the Clohessy-Wiltshire solution
+    after ``t`` [s] (the same equations as :func:`clohessy_wiltshire`)."""
+    s, c = math.sin(n * t), math.cos(n * t)
+    rr = np.array([[4 - 3 * c, 0, 0], [6 * (s - n * t), 1, 0], [0, 0, c]])
+    rv = np.array([[s / n, 2 * (1 - c) / n, 0], [-2 * (1 - c) / n, (4 * s - 3 * n * t) / n, 0], [0, 0, s / n]])
+    vr = np.array([[3 * n * s, 0, 0], [6 * n * (c - 1), 0, 0], [0, 0, -n * s]])
+    vv = np.array([[c, 2 * s, 0], [-2 * s, 4 * c - 3, 0], [0, 0, c]])
+    return rr, rv, vr, vv
+
+
+def plan_two_impulse(rho0, rho_dot0, target_H, mean_motion: float, transfer_s: float,
+                     start_s: float = 0.0) -> TransferPlan:
+    """The two-impulse transfer from ``rho0`` [m], ``rho_dot0`` [m/s] to
+    ``target_H`` [m], stopping there, in ``transfer_s`` [s] (module
+    docstring). Raises :class:`RelativeMotionError` where the burns are not
+    defined: a transfer of a whole number of orbits (in the orbit plane) or
+    of half orbits that has to move the cross-track position."""
+    rho0, rho_dot0, target = (np.asarray(v, dtype=float).reshape(3) for v in (rho0, rho_dot0, target_H))
+    n, t = float(mean_motion), float(transfer_s)
+    if not (math.isfinite(n) and n > 0.0):
+        raise RelativeMotionError("The chief's orbit has no mean motion to plan with.")
+    if not (math.isfinite(t) and t > 0.0):
+        raise RelativeMotionError("The transfer time must be greater than 0 s.")
+    rr, rv, vr, vv = _cw_blocks(n, t)
+    aim = target - rr @ rho0
+    in_plane = rv[:2, :2]
+    if abs(np.linalg.det(in_plane)) * n * n < 1e-6:
+        raise RelativeMotionError("A transfer of a whole number of orbits can't be planned with two burns: "
+                                  "pick another transfer time.")
+    v_plus = np.empty(3)
+    v_plus[:2] = np.linalg.solve(in_plane, aim[:2])
+    if abs(rv[2, 2]) * n > 1e-9:
+        v_plus[2] = aim[2] / rv[2, 2]
+    elif abs(aim[2]) < 1e-6:  # [m] half orbits bring the cross-track motion back by themselves
+        v_plus[2] = rho_dot0[2]
+    else:
+        raise RelativeMotionError("A transfer of a whole number of half orbits can't change the cross-track "
+                                  "position: pick another transfer time.")
+    arrival = vr @ rho0 + vv @ v_plus
+    arc_t = np.linspace(0.0, t, _PLAN_SAMPLES)
+    arc, _velocity = clohessy_wiltshire(rho0, v_plus, n, arc_t)
+    return TransferPlan(float(start_s), t, target, v_plus - rho_dot0, -arrival, n, float(start_s) + arc_t, arc)
+
+
 @dataclass
 class KeepOutPass:
     """One stay of the deputy inside the keep-out sphere: first and last
@@ -151,6 +303,7 @@ class RelativeMotion:
     velocity_H: np.ndarray  # (n, 3) [m/s] seen in the turning frame
     resampled: bool = False  # the deputy's samples were interpolated onto the chief's times
     notes: list[str] = field(default_factory=list)
+    frame_rate: np.ndarray | None = None  # (n,) [rad/s] the Hill frame's rate, |h_c| / |r_c|^2
 
     @property
     def range_m(self) -> np.ndarray:
@@ -172,8 +325,19 @@ class RelativeMotion:
 
     def keep_out_passes(self, radius_m: float) -> list[KeepOutPass]:
         """Each run of samples inside the sphere of ``radius_m`` [m]."""
+        return self._passes(self.range_m < radius_m)
+
+    def ellipsoid_passes(self, ellipsoid: ApproachEllipsoid) -> list[KeepOutPass]:
+        """Each run of samples inside the approach ellipsoid."""
+        return self._passes(ellipsoid.inside(self.position_H))
+
+    def corridor_violations(self, radius_m: float, corridor: ApproachCorridor) -> list[KeepOutPass]:
+        """Each run of samples inside the keep-out sphere of ``radius_m`` [m]
+        but outside the approach corridor (decision PX-9)."""
+        return self._passes((self.range_m < radius_m) & ~corridor.within(self.position_H))
+
+    def _passes(self, inside: np.ndarray) -> list[KeepOutPass]:
         rng = self.range_m
-        inside = rng < radius_m
         passes: list[KeepOutPass] = []
         if not inside.any():
             return passes
@@ -183,14 +347,15 @@ class RelativeMotion:
                                       float(rng[start:stop].min())))
         return passes
 
-    def summary(self, keep_out_m: float) -> list[tuple[str, float, str]]:
-        """The headline values, ``(name, value, unit)``, in SI units."""
+    def summary(self, keep_out_m: float, ellipsoid: ApproachEllipsoid | None = None,
+                corridor: ApproachCorridor | None = None) -> list[tuple[str, float, str]]:
+        """The headline values, ``(name, value, unit)``, in SI units; the
+        approach ellipsoid's and the corridor's rows only when given."""
         t_min, r_min = self.closest_approach()
         rng = self.range_m
         passes = self.keep_out_passes(keep_out_m)
-        inside_s = float(sum(p.end_s - p.start_s for p in passes))
         span = np.ptp(self.position_H, axis=0) if len(self.time_s) else np.zeros(3)
-        return [
+        rows = [
             ("Closest approach", r_min, "m"),
             ("Closest approach at", t_min, "s"),
             ("Greatest range", float(rng.max()), "m"),
@@ -199,8 +364,28 @@ class RelativeMotion:
             ("Along-track span", float(span[1]), "m"),
             ("Cross-track span", float(span[2]), "m"),
             ("Keep-out entries", float(len(passes)), "-"),
-            ("Time inside keep-out", inside_s, "s"),
+            ("Time inside keep-out", _time_in(passes), "s"),
         ]
+        if ellipsoid is not None:
+            inside = self.ellipsoid_passes(ellipsoid)
+            rows += [("Approach ellipsoid entries", float(len(inside)), "-"),
+                     ("Time inside approach ellipsoid", _time_in(inside), "s")]
+        if corridor is not None:
+            outside = self.corridor_violations(keep_out_m, corridor)
+            rows += [("Corridor violations", float(len(outside)), "-"),
+                     ("Time outside the corridor", _time_in(outside), "s")]
+        return rows
+
+    def plan_rendezvous(self, start_s: float, transfer_s: float, target_H) -> TransferPlan:
+        """The two-impulse transfer (:func:`plan_two_impulse`) from the
+        deputy's state at ``start_s`` [s] (linear between samples) to
+        ``target_H`` [m] in ``transfer_s`` [s]."""
+        if self.frame_rate is None:
+            raise RelativeMotionError("This relative motion has no frame rate to plan with.")
+        t0 = float(np.clip(start_s, self.time_s[0], self.time_s[-1]))
+        velocity = np.array([np.interp(t0, self.time_s, self.velocity_H[:, k]) for k in range(3)])
+        rate = float(np.interp(t0, self.time_s, self.frame_rate))
+        return plan_two_impulse(self.at(t0), velocity, target_H, rate, transfer_s, t0)
 
     def series(self) -> list[TimeSeries]:
         """The relative states as series (for a CSV export or a plot);
@@ -287,7 +472,29 @@ def relative_motion(result: ResultSet, chief: str, deputy: str) -> RelativeMotio
     if len(tc) == 0:
         raise RelativeMotionError("The run recorded no states.")
     rho, rho_dot = hill_states(rc, vc, rd, vd)
-    return RelativeMotion(chief, deputy, tc, rho, rho_dot, resampled, notes)
+    rate = np.linalg.norm(_cross(rc, vc), axis=1) / np.einsum("ni,ni->n", rc, rc)  # [rad/s]
+    return RelativeMotion(chief, deputy, tc, rho, rho_dot, resampled, notes, rate)
+
+
+def _time_in(passes: list[KeepOutPass]) -> float:
+    return float(sum(p.end_s - p.start_s for p in passes))  # [s]
+
+
+def pair_range(result: ResultSet, first: str, second: str) -> tuple[np.ndarray, np.ndarray]:
+    """(the times of ``first``'s position series [s], the distance between
+    the two spacecraft there [m]): the range of the Hill frame, which a
+    rotation doesn't change, from the inertial positions alone. Where
+    ``second`` was recorded at other times its position is interpolated
+    linearly; outside its record the range is NaN."""
+    a = result.series[f"{first}.position_N"]
+    b = result.series[f"{second}.position_N"]
+    t = np.asarray(a.time_s, dtype=float)
+    ra = np.asarray(a.data, dtype=float)
+    tb = np.asarray(b.time_s, dtype=float)
+    rb = np.asarray(b.data, dtype=float)
+    if tb.shape != t.shape or not np.array_equal(tb, t):
+        rb = np.stack([np.interp(t, tb, rb[:, k], left=np.nan, right=np.nan) for k in range(3)], axis=1)
+    return t, np.linalg.norm(rb[:, :3] - ra[:, :3], axis=1)
 
 
 def _state(series: dict, name: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:

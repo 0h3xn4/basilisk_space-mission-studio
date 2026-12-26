@@ -919,7 +919,8 @@ def oem_from_result(result, epoch_utc: str, central_body: str, spacecraft: Seque
         header = dict(kwargs)
         provenance = getattr(result, "provenance", None)
         if provenance is not None and "comments" not in header:
-            header["comments"] = provenance.summary_lines()  # provenance on every output (UX/UI guidelines)
+            # Provenance on every output (UX/UI guidelines), led by the GUI's STALE mark (DEC-11546).
+            header["comments"] = result.stale_lines() + provenance.summary_lines()
         messages[name] = write_oem(segments, **header)
     return messages
 

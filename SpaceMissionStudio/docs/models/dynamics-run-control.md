@@ -35,8 +35,8 @@ Basilisk's:
   130 km at the default 10 s step, 1.05 km at 1 s, 10 m at 0.1 s and
   0.9 m at 0.03 s. Euler: 8 900 km even at 0.1 s.
 
-  The run's energy check (`conservation_tolerance`, 1 %) catches Euler
-  but not RK2. So the pre-run checks flag RK2 above
+  The run's energy check for these two
+  (`conservation_tolerance_fixed_step`, 1 %) catches Euler but not RK2. So the pre-run checks flag RK2 above
   `checks.long_step_rk2_s` (0.03 s, `step.low_order`) and Euler at every
   step (`step.euler`) ([Pre-run checks](pre-run-checks.md)).
 - **RKF45 (`rkf45`) and RKF78 (`rkf78`, the default)** are adaptive. They
@@ -281,11 +281,16 @@ momentum exactly. Two-body only means:
 
 The check takes the specific orbital energy and the angular momentum at
 each sample. When one of them drifts from its first value by more than
-`conservation_tolerance` (1 %), the run gives a warning.
+the tolerance, the run gives a warning. The tolerance depends on the
+integrator (decision DEC-11445):
 
-- The check finds a numerical blow-up, for example a step that is too
-  long.
-- It is not a grade of the integrator's accuracy, which is much finer.
+- `conservation_tolerance` (1e-6) for RKF45, RKF78 and DP87. A drift of
+  1e-6 is about 14 m of semi-major axis at 7000 km. Thirty two-body days
+  drifted 2.7e-7 with RKF78 at a 600 s step and 1.5e-10 with DP87 at
+  900 s. So the warning means a real loss of accuracy, for example a
+  long run at a long step.
+- `conservation_tolerance_fixed_step` (1 %) for Euler and RK2. This
+  finds a numerical blow-up only; the pre-run checks grade their steps.
 
 ## The pipeline
 
@@ -408,7 +413,8 @@ Each rule is a named parameter, `dynamics.<name>`.
 | `reentry_check_s` | 21 600 | [s] | The re-entry check's interval while perigees are high | SpaceMissionStudio's own choice |
 | `reentry_near_perigee_km` | 200 | [km] | The perigee below which the checks come often | SpaceMissionStudio's own choice |
 | `reentry_near_check_s` | 300 | [s] | The re-entry check's interval near re-entry: the precision of the re-entry time | SpaceMissionStudio's own choice |
-| `conservation_tolerance` | 0.01 | [-] | The energy and momentum drift a two-body run warns at | SpaceMissionStudio's own choice |
+| `conservation_tolerance` | 1e-6 | [-] | The energy and momentum drift a two-body run with rkf45, rkf78 or dp87 warns at | SpaceMissionStudio's measurement (decision DEC-11445): thirty two-body days drifted 2.7e-7 with rkf78 at a 600 s step |
+| `conservation_tolerance_fixed_step` | 0.01 | [-] | The energy and momentum drift a two-body run with euler or rk2 warns at | SpaceMissionStudio's own choice |
 
 **Not parameters:**
 

@@ -117,6 +117,36 @@ def test_03_geo_slot_is_held_in_longitude_and_inclination():
     assert starts == [3, 2]  # [east-west, north-south]
 
 
+
+@pytest.mark.slow
+def test_03_budgets_after_the_run():
+    """Template 03's budgets (follow-up FU-TD): 17 items in three modes, in
+    service 1.68 kW of load and 2.37 kW at the source with margins; the
+    run's 45 days scaled to 15 years take about 550 m/s and 145 kg, 500 m/s
+    of it north-south, and 9 m/s to a graveyard orbit 253 km up. "About":
+    the burns are few, so Earth orientation data move the run's figures
+    (546 m/s and 143 kg with them, 552 m/s and 145 kg without, as here)."""
+    from spacemissionstudio.analyses.power_budget import power_budget
+    from spacemissionstudio.engine import propellant_budget
+
+    scenario = _template("03")
+    sc = scenario.spacecraft[0]
+    assert len(sc.budgets.equipment) == 17 and all(item.mass_in_model for item in sc.budgets.equipment)
+    assert sum(item.mass_kg.value for item in sc.budgets.equipment) == pytest.approx(sc.dry_mass_kg)  # [kg]
+    power = power_budget(sc)
+    assert power.complete and power.findings == []
+    assert [m.mode for m in power.modes] == ["service", "station keeping", "safe"]
+    service = power.mode("service")
+    assert service.average.load_w == pytest.approx(1676.5)  # [W]
+    assert service.average.source_margined_w == pytest.approx(2373.7, abs=0.1)  # [W]
+    budget = propellant_budget.compute_budget(scenario, "geo-sat-1", result=_run(scenario))
+    rows = {row.contributor: row for row in budget.rows}
+    assert budget.total_delta_v_m_s == pytest.approx(549.0, abs=4.0)  # [m/s]
+    assert budget.total_propellant_kg == pytest.approx(144.2, abs=1.2)  # [kg]
+    assert rows["Out-of-plane orbit control"].delta_v_m_s == pytest.approx(505.0, abs=8.0)  # [m/s]
+    assert rows["Graveyard orbit (+253 km)"].delta_v_m_s == pytest.approx(9.19, abs=0.01)  # [m/s]
+    assert not any("percentile" in note for note in budget.notes)
+
 def test_04_two_stations_see_the_constellation_about_33_times_a_day():
     """Template 04's stations in Berlin and Santiago de Chile (template
     detail wave 2): about 33 passes a day at each, a satellite in view about
@@ -1437,3 +1467,55 @@ def test_50_halo_orbit_holds_for_three_months_then_drifts_away():
     longer = _run(_template("50"), duration_days=150.0)
     departed = next(w for w in longer.warnings if w.rule.rule_id == "libration.departed")
     assert "t = 130." in str(departed)
+
+
+def test_51_sun_tracking_arrays_do_what_the_description_says():
+    """Template 51 (decisions SAD-8 to SAD-10): wing-1 (one axis) settles 17
+    deg off the Sun, wing-2 (two axes) at 0 deg with a tip of up to 18 deg;
+    wing-2 reaches its +170 deg stop at 38 min, in eclipse, and faces the Sun
+    again at 51 min, before the eclipse ends at 58 min, and reaches the stop
+    again at 2.3 hours; it makes 1365 Wh to wing-1's 1306 Wh, and both flex
+    by less than 0.4 deg."""
+    result = _run(_template("51"))
+    wing = "track-sat.solar_array.wing-{}.{}".format
+    one, two = (np.degrees(result.series[wing(n, "sun_angle")].data[:, 0]) for n in (1, 2))
+    t = result.series[wing(1, "sun_angle")].time_s
+    assert np.median(one[t > 600.0]) == pytest.approx(17.0, abs=0.5)
+    assert np.median(two[t > 600.0]) < 0.1
+    tip = np.degrees(result.series[wing(2, "drive_elevation")].data[:, 0])
+    assert tip.min() == pytest.approx(-18.0, abs=0.5) and tip.max() <= 0.0
+    angle = result.series[wing(2, "drive_angle")]
+    at_stop = angle.time_s[np.abs(np.degrees(angle.data[:, 0]) - 170.0) < 0.05]
+    assert at_stop[0] / 60.0 == pytest.approx(38.0, abs=1.0)
+    assert at_stop[-1] / 3600.0 == pytest.approx(2.3, abs=0.05)
+    away = (two > 5.0) & (t > 600.0)
+    back = t[1:][np.diff(away.astype(int)) == -1]
+    assert back[0] / 60.0 == pytest.approx(51.0, abs=1.0)
+    light = result.series["track-sat.eclipse.illumination_factor"]
+    sunrise = light.time_s[1:][np.diff((light.data[:, 0] > 0.5).astype(int)) == 1]
+    assert sunrise[0] / 60.0 == pytest.approx(58.0, abs=1.0)
+    energy = [np.trapezoid(result.series[wing(n, "power")].data[:, 0], result.series[wing(n, "power")].time_s) / 3600.0
+              for n in (1, 2)]  # [Wh]
+    assert energy == [pytest.approx(1306.0, rel=0.01), pytest.approx(1365.0, rel=0.01)]
+    for n in (1, 2):
+        assert np.degrees(np.abs(result.series[wing(n, "deflection")].data[:, 0])).max() < 0.4
+
+
+def test_51_try_changing_the_stops_and_the_elevation_limit():
+    """Template 51's "Try changing": with stops at -180 and 180 deg wing-2
+    still turns back at 41 min and 2.3 hours; with a 10 deg elevation limit
+    it stays 7 deg off the Sun."""
+    wide = _template("51")
+    wing = wide.spacecraft[0].solar_arrays[1]
+    wing.drive_min_angle_deg, wing.drive_max_angle_deg = -180.0, 180.0
+    result = _run(wide)
+    angle = result.series["track-sat.solar_array.wing-2.drive_angle"]
+    rate = np.degrees(np.diff(np.unwrap(angle.data[:, 0])) / np.diff(angle.time_s))  # [deg/s]
+    back = (rate < -0.4).astype(int)
+    starts = angle.time_s[1:-1][np.diff(back) == 1]
+    assert starts / 60.0 == pytest.approx([40.7, 136.3], abs=1.0)
+    limited = _template("51")
+    limited.spacecraft[0].solar_arrays[1].drive_elevation_limit_deg = 10.0
+    result = _run(limited)
+    sun = result.series["track-sat.solar_array.wing-2.sun_angle"]
+    assert np.median(np.degrees(sun.data[sun.time_s > 600.0, 0])) == pytest.approx(7.0, abs=0.3)

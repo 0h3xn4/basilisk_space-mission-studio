@@ -72,7 +72,8 @@ replaces its own stored copies once the user actually clicks OK.
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QDoubleValidator
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -93,12 +94,17 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..config import files, registry
+from ..config.registry import ConfigError
 from ..engine import atmosphere_tables, scenario_checks
+from ..engine.scenario_explainer import FORCE_HEADERS
 from ..schema.scenario import (
     ALBEDO_MAPS,
     ATMOSPHERE_MODELS,
     ATMOSPHERE_TABLES,
     GRAVITY_FIELDS,
+    INTEGRATOR_TOLERANCE_PARAMETERS,
+    MAX_CONSTANT_DENSITY_KG_M3,
     MAX_GRAVITY_DEGREE,
     SMALL_BODY_CENTRAL_BODIES,
     SPACE_WEATHER_ATMOSPHERE_MODELS,
@@ -116,7 +122,9 @@ from .feedback import ProblemBanner, bring_into_view, clear_field_error, clear_o
 from .problem_location import PROPAGATION, locate
 from .space_weather_file import SpaceWeatherFileView
 from .theme import PAGE_INSET, ROW_HEIGHT, set_role
-from .widgets import ComboBox, PreciseDoubleSpinBox, RowHeightDelegate, SpinBox, finish_form, own_tooltip, set_off_reason
+from .value_sheet import NoteList, ValueTable
+from .widgets import (ComboBox, NumberField, PreciseDoubleSpinBox, RowHeightDelegate, SpinBox, finish_form, own_tooltip,
+                      set_off_reason)
 
 # The Source choices as the form shows them; the scenario file keeps the values (audit 2026-12 UX-15).
 SPACE_WEATHER_SOURCE_LABELS = {"bundled": "Bundled with the app", "local_file": "Your own file"}
@@ -141,7 +149,18 @@ _NOT_MSIS = ("Off: only NRLMSISE-00 and Jacchia-Roberts read space weather. Choo
              "model to set it.")
 
 
+_FIXED_STEP = ("Off: {integrator} takes fixed steps, without an error tolerance. Choose rkf45, rkf78 or dp87 to "
+               "set one.")
+_NO_CONFIGURATION = ("Off: the tolerances are parameters of the project configuration. Name or create a "
+                     "configuration file on Scenario › Assumptions to change them here.")
+
+
 class PropagationSetupDialog(QDialog):
+    # A tolerance was written into the project configuration file (slice TR-R4-01).
+    configuration_edited = Signal()
+    # A force's Go to: the scenario field that sets it (slice TR-R4-03).
+    field_requested = Signal(str)
+
     def __init__(self, gravity: GravityConfig, sim_settings: SimSettings, space_weather: SpaceWeatherConfig,
                  parent=None, embedded: bool = False):
         super().__init__(parent)
@@ -192,6 +211,7 @@ class PropagationSetupDialog(QDialog):
         content_layout.addWidget(self._build_gravity_group(gravity))
         content_layout.addWidget(self._build_sim_settings_group(sim_settings))
         content_layout.addWidget(self._build_space_weather_group(space_weather))
+        content_layout.addWidget(self._build_force_model_group())
         self.duration_days_spin.valueChanged.connect(self.space_weather_file.refresh)
         content_layout.addStretch(1)
 
@@ -273,6 +293,19 @@ class PropagationSetupDialog(QDialog):
             "Explain (Scenario › Overview) notes when the degree leaves out more than the SRP acceleration (4.2.1b)."
         )
         form.addRow("Degree/order", self.central_body_degree_spin)
+        # The order below the degree (slice TR-R4-11, decision GO-1): "Same as degree" (-1, stored as empty) is a
+        # full field, as before; 0 keeps the zonal terms only.
+        self.central_body_order_spin = SpinBox()
+        self.central_body_order_spin.setRange(-1, self.central_body_degree_spin.value())
+        self.central_body_order_spin.setSpecialValueText("Same as degree")
+        self.central_body_order_spin.setValue(-1 if gravity.central_body_order is None else gravity.central_body_order)
+        self.central_body_order_spin.setToolTip(
+            "The highest order of the field's terms, from 0 to the degree. 0 keeps the zonal terms only "
+            "(J2, J3, ...), which depend on latitude alone; a higher order adds the terms that depend on longitude "
+            "too. Same as degree is the full field.")
+        self.central_body_degree_spin.valueChanged.connect(
+            lambda degree: self.central_body_order_spin.setMaximum(max(degree, 0)))
+        form.addRow("Order", self.central_body_order_spin)
 
         self.polyhedral_gravity_check = QCheckBox("Gravity from the shape model (small bodies)")
         self.polyhedral_gravity_check.setChecked(gravity.polyhedral_gravity)
@@ -361,8 +394,9 @@ class PropagationSetupDialog(QDialog):
                       "Choose one of them as the central body, then tick Enable spherical-harmonics gravity.")
         else:
             reason = "Off: the central body is a point mass. Tick Enable spherical-harmonics gravity to set it."
-        set_off_reason(self.central_body_degree_spin, self.enable_harmonics_check.isEnabledTo(self)
-                       and self.enable_harmonics_check.isChecked(), reason)
+        for spin in (self.central_body_degree_spin, self.central_body_order_spin):
+            set_off_reason(spin, self.enable_harmonics_check.isEnabledTo(self)
+                           and self.enable_harmonics_check.isChecked(), reason)
 
     def _on_harmonics_toggled(self, checked: bool) -> None:
         self._show_degree()
@@ -450,6 +484,33 @@ class PropagationSetupDialog(QDialog):
         self.record_note.hide()
         form.addRow("", self.record_note)
 
+        # The rates of the environment and of the attitude flight software (slice TR-R4-08): empty (shown
+        # as "Every step") runs them at every dynamics step, in the dynamics task (decision TRATE-1).
+        self.environment_rate_spin = PreciseDoubleSpinBox()
+        self.fsw_rate_spin = PreciseDoubleSpinBox()
+        for spin, value in ((self.environment_rate_spin, sim_settings.environment_task_rate_s),
+                            (self.fsw_rate_spin, sim_settings.fsw_task_rate_s)):
+            spin.setRange(0.0, 86400.0)
+            spin.setDecimals(3)
+            spin.setSingleStep(10.0)
+            spin.setSpecialValueText("Every step")
+            spin.setValue(value or 0.0)
+        self.environment_rate_spin.setToolTip(
+            "How often the eclipse, the atmosphere, the space weather, the wind, the magnetic field and the "
+            "albedo are worked out: a whole number of dynamics steps. In between they keep their last value, "
+            "so a run is faster and an eclipse edge or a density change shows later. Every step is the default.")
+        self.fsw_rate_spin.setToolTip(
+            "How often the attitude flight software runs (guidance, the controller, the wheel and thruster "
+            "commands, momentum management, the Sun estimator): a whole number of dynamics steps. The "
+            "actuators keep its last command in between, as on a real computer. Every step is the default.")
+        form.addRow("Environment every [s]", self.environment_rate_spin)
+        form.addRow("Flight software every [s]", self.fsw_rate_spin)
+        self.task_rate_note = QLabel("")
+        self.task_rate_note.setWordWrap(True)
+        set_role(self.task_rate_note, tone="caution")
+        self.task_rate_note.hide()
+        form.addRow("", self.task_rate_note)
+
         self.integrator_combo = ComboBox()
         self.integrator_combo.addItems(SUPPORTED_INTEGRATORS)
         self.integrator_combo.setCurrentText(sim_settings.integrator)
@@ -470,6 +531,26 @@ class PropagationSetupDialog(QDialog):
         self.integrator_note.hide()
         form.addRow("", self.integrator_note)
 
+        # The adaptive integrators' error tolerances (slice TR-R4-01): parameters of the project
+        # configuration (config.parameters dynamics.*), shown with the value in effect and written into the
+        # configuration file the scenario names, as Scenario › Assumptions writes it.
+        self._configuration = None  # gui.assumptions_page.AssumptionsPage: file_path() and overrides()
+        self.relative_tolerance_edit = QLineEdit()
+        self.absolute_tolerance_edit = QLineEdit()
+        for edit, which in ((self.relative_tolerance_edit, 0), (self.absolute_tolerance_edit, 1)):
+            validator = QDoubleValidator(1e-14, 1e-2, 20, edit)  # [-] the widest bounds of the four parameters
+            validator.setNotation(QDoubleValidator.Notation.ScientificNotation)
+            edit.setValidator(validator)
+            edit.editingFinished.connect(lambda w=which: self._on_tolerance_edited(w))
+        form.addRow("Relative tolerance", self.relative_tolerance_edit)
+        form.addRow("Absolute tolerance", self.absolute_tolerance_edit)
+        self.tolerance_note = QLabel("")
+        self.tolerance_note.setWordWrap(True)
+        set_role(self.tolerance_note, tone="secondary")
+        form.addRow("", self.tolerance_note)
+        self.integrator_combo.currentTextChanged.connect(self._show_tolerances)
+        self._show_tolerances()
+
         self.seed_spin = SpinBox()
         self.seed_spin.setRange(0, 2 ** 31 - 1)
         self.seed_spin.setValue(sim_settings.seed)
@@ -481,10 +562,128 @@ class PropagationSetupDialog(QDialog):
         form.addRow("Random seed", self.seed_spin)
 
         for signal in (self.task_rate_spin.valueChanged, self.record_interval_spin.valueChanged,
-                       self.integrator_combo.currentTextChanged):
+                       self.integrator_combo.currentTextChanged, self.environment_rate_spin.valueChanged,
+                       self.fsw_rate_spin.valueChanged):
             signal.connect(self._update_step_notes)
         self._update_step_notes()
         return group
+
+    def set_configuration(self, configuration) -> None:
+        """Where the tolerances are read and written: ``configuration`` (the
+        Assumptions page) gives ``file_path()`` (the project configuration
+        file, or None) and ``overrides()`` (the values it sets)."""
+        self._configuration = configuration
+        self._show_tolerances()
+
+    def tolerance_parameters(self) -> tuple[str, str] | None:
+        """The registry names of the chosen integrator's (relative, absolute)
+        tolerances, or None for a fixed-step integrator."""
+        names = INTEGRATOR_TOLERANCE_PARAMETERS.get(self.integrator_combo.currentText())
+        return None if names is None else (f"dynamics.{names[0]}", f"dynamics.{names[1]}")
+
+    def _show_tolerances(self, *_args) -> None:
+        """The tolerances in effect for the chosen integrator; editable when
+        the scenario names a configuration file."""
+        names = self.tolerance_parameters()
+        edits = (self.relative_tolerance_edit, self.absolute_tolerance_edit)
+        path = self._configuration.file_path() if self._configuration is not None else None
+        overrides = self._configuration.overrides() if self._configuration is not None else {}
+        if names is None:
+            for edit in edits:
+                edit.setText("")
+                set_off_reason(edit, False, _FIXED_STEP.format(integrator=self.integrator_combo.currentText()))
+            self.tolerance_note.setText("")
+            self.tolerance_note.hide()
+            return
+        for edit, name in zip(edits, names):
+            edit.setText(files.format_value(registry.effective(name, overrides)))
+            own_tooltip(edit, f"{registry.parameter(name).controls} Parameter {name}.")
+            set_off_reason(edit, path is not None, _NO_CONFIGURATION)
+        changed = [name for name in names if name in overrides]
+        self.tolerance_note.setText(
+            f"Set in {path.name}." if changed and path is not None else
+            "The defaults; a value set here goes into the project configuration file." if path is not None else
+            "The defaults. Name a configuration file on Scenario › Assumptions to change them.")
+        self.tolerance_note.show()
+
+    def _on_tolerance_edited(self, which: int) -> None:
+        """Writes the typed tolerance into the configuration file; a value the
+        parameter refuses puts the one in effect back, with the reason."""
+        names = self.tolerance_parameters()
+        path = self._configuration.file_path() if self._configuration is not None else None
+        if names is None or path is None:
+            return
+        edit = (self.relative_tolerance_edit, self.absolute_tolerance_edit)[which]
+        name = names[which]
+        overrides = self._configuration.overrides()
+        try:
+            value = float(edit.text())
+        except ValueError:
+            self._show_tolerances()
+            return
+        if value == registry.effective(name, overrides):
+            return
+        try:
+            files.set_value(path, name, value)
+        except ConfigError as exc:
+            self._show_tolerances()
+            self.tolerance_note.setText(_sentence(str(exc)))
+            return
+        self.configuration_edited.emit()  # the Assumptions page reads the file again, then set_configuration
+
+    def _build_force_model_group(self) -> QGroupBox:
+        """The force model (slice TR-R4-03): each force per spacecraft with its
+        model and a Go to the field that sets it, and what the run does not
+        model. Filled by :meth:`set_force_model`."""
+        group = QGroupBox("Force model")
+        layout = QVBoxLayout(group)
+        self.force_table = ValueTable("", [*FORCE_HEADERS, ""])  # the last column: each row's Go to
+        layout.addWidget(self.force_table)
+        self._force_paths: list[str] = []
+        self.force_go_buttons: list[QPushButton] = []
+        self.not_modelled_label = set_role(QLabel("Not modelled"), role="caption")
+        layout.addWidget(self.not_modelled_label)
+        self.not_modelled_list = NoteList("note", [])
+        layout.addWidget(self.not_modelled_list)
+        self.force_model_empty = QLabel("Shown once the scenario can be read.")
+        set_role(self.force_model_empty, tone="secondary")
+        layout.addWidget(self.force_model_empty)
+        self.force_table.hide()
+        self.not_modelled_label.hide()
+        self.not_modelled_list.hide()
+        return group
+
+    def set_force_model(self, terms, not_modelled: list[str]) -> None:
+        """``terms``: ``engine.scenario_explainer.ForceTerm`` list (None: the
+        scenario cannot be read now); ``not_modelled``: one line each."""
+        has_terms = terms is not None
+        self.force_model_empty.setVisible(not has_terms)
+        self.force_table.setVisible(has_terms)
+        self.not_modelled_label.setVisible(has_terms and bool(not_modelled))
+        self.not_modelled_list.setVisible(has_terms and bool(not_modelled))
+        if not has_terms:
+            return
+        self._force_paths = [term.path for term in terms]
+        self.force_table.set_rows([term.row() for term in terms])
+        self.force_table.wrap_column(2)  # the model: never wider than the page
+        self.force_go_buttons = []
+        for row, term in enumerate(terms):
+            button = set_role(QPushButton("Go to"), variant="ghost")
+            button.setToolTip(f"Show the field that sets it ({term.path})")
+            button.setAccessibleName(f"Go to {term.force} of {term.spacecraft}")
+            button.clicked.connect(lambda _checked=False, r=row: self.request_force_field(r))
+            self.force_table.grid.addWidget(button, row + 1, len(FORCE_HEADERS))
+            self.force_go_buttons.append(button)
+        self.not_modelled_list.set_notes(list(not_modelled))
+
+    def force_rows(self) -> list[list[str]]:
+        """The force model's rows as shown (for tests and the Explain match)."""
+        return self.force_table.rows
+
+    def request_force_field(self, row: int) -> None:
+        """Go to the field of force ``row`` (its Go to)."""
+        if 0 <= row < len(self._force_paths):
+            self.field_requested.emit(self._force_paths[row])
 
     def _update_step_notes(self, *_args) -> None:
         """Under the integrator and 'Record every': the warnings Problems
@@ -495,6 +694,16 @@ class PropagationSetupDialog(QDialog):
                                 (self.record_note, scenario_checks.recording_rounded_warnings(settings))):
             label.setVisible(bool(warnings))
             label.setText(_sentence(warnings[0]) if warnings else "")
+        # A rate must be a whole number of dynamics steps (decision TRATE-1): said here, as the fields
+        # are edited, before OK refuses it.
+        step_ns = max(1, round(settings.dynamics_task_rate_s * 1e9))  # [ns]
+        wrong = [title for title, rate in (("environment", settings.environment_task_rate_s),
+                                           ("flight software", settings.fsw_task_rate_s))
+                 if rate is not None and (round(rate * 1e9) < step_ns or round(rate * 1e9) % step_ns)]
+        self.task_rate_note.setVisible(bool(wrong))
+        self.task_rate_note.setText(
+            f"The {' and '.join(wrong)} rate must be a whole number of dynamics steps "
+            f"({settings.dynamics_task_rate_s:g} s, {2 * settings.dynamics_task_rate_s:g} s, ...)." if wrong else "")
 
     def _build_space_weather_group(self, space_weather: SpaceWeatherConfig) -> QGroupBox:
         # "&&", not "&": Qt treats a single "&" in a QGroupBox title as a
@@ -538,7 +747,8 @@ class PropagationSetupDialog(QDialog):
         self._atmosphere_model_items = [("NRLMSISE-00 (real space weather)", "nrlmsise00"),
                                          ("Exponential (simple, no space weather)", "exponential"),
                                          ("Tabular (a published profile, no space weather)", "tabular"),
-                                         ("Jacchia-Roberts (GMAT's, real space weather)", "jacchia_roberts")]
+                                         ("Jacchia-Roberts (GMAT's, real space weather)", "jacchia_roberts"),
+                                         ("Constant (one density everywhere)", "constant")]
         for label, _value in self._atmosphere_model_items:
             self.atmosphere_model_combo.addItem(label)
         self.atmosphere_model_combo.setCurrentIndex(
@@ -560,6 +770,13 @@ class PropagationSetupDialog(QDialog):
         self.atmosphere_table_combo = ComboBox()
         self._atmosphere_table_items = list(ATMOSPHERE_TABLES)
         for name in self._atmosphere_table_items:
+            if name == atmosphere_tables.USER:  # a table of your own (decision AT-1)
+                self.atmosphere_table_combo.addItem("Your own table (a file)")
+                self.atmosphere_table_combo.setItemData(
+                    self.atmosphere_table_combo.count() - 1,
+                    "A CSV or text file: altitude [km], density [kg/m^3] and optionally temperature [K] per row.",
+                    Qt.ItemDataRole.ToolTipRole)
+                continue
             table = atmosphere_tables.table(name)
             self.atmosphere_table_combo.addItem(f"{table.title} ({table.bottom_km:g} to {table.top_km:g} km)")
             self.atmosphere_table_combo.setItemData(self.atmosphere_table_combo.count() - 1,
@@ -571,7 +788,30 @@ class PropagationSetupDialog(QDialog):
         self.atmosphere_table_combo.setToolTip(
             "The profile the tabular model interpolates: density by altitude only, the same everywhere and at "
             "every time, and 0 above its top. Basilisk ships these tables; hover an item for its source.")
+        self.atmosphere_table_combo.currentIndexChanged.connect(self._on_atmosphere_table_changed)
         form.addRow("Atmosphere table", self.atmosphere_table_combo)
+
+        table_file_row = QHBoxLayout()
+        self.atmosphere_table_file_edit = QLineEdit(space_weather.atmosphere_table_file or "")
+        self.atmosphere_table_file_edit.setPlaceholderText("only used with Your own table")
+        self.atmosphere_table_file_edit.setToolTip(
+            "Your atmosphere table: a CSV or text file with one row per altitude: the altitude [km], the "
+            "density [kg/m^3] and optionally the temperature [K]. Altitudes rise from row to row; a header line "
+            "and lines starting with # are skipped. Drag is 0 outside the table. A relative path is read from "
+            "the scenario file's folder.")
+        self.atmosphere_table_file_browse_button = QPushButton("Browse...")
+        self.atmosphere_table_file_browse_button.clicked.connect(self._on_browse_atmosphere_table_file)
+        table_file_row.addWidget(self.atmosphere_table_file_edit)
+        table_file_row.addWidget(self.atmosphere_table_file_browse_button)
+        form.addRow("Table file", table_file_row)
+
+        # The constant atmosphere's density (decision AT-2): 0 leaves it unset.
+        self.constant_density_spin = NumberField("kg/m^3", 0.0, MAX_CONSTANT_DENSITY_KG_M3, decimals=0,
+                                                 value=space_weather.constant_density_kg_m3 or 0.0)
+        self.constant_density_spin.setToolTip(
+            "The density the constant atmosphere gives at every altitude and time [kg/m^3], e.g. 1e-12 near "
+            "400 km. For checks and teaching: drag with no altitude or solar dependence.")
+        form.addRow("Constant density", self.constant_density_spin)
 
         # Display labels; the scenario file keeps "bundled" and "local_file" (audit 2026-12 UX-15).
         self.space_weather_source_combo = ComboBox()
@@ -678,6 +918,22 @@ class PropagationSetupDialog(QDialog):
         set_off_reason(self.atmosphere_table_combo, self._selected_atmosphere_model() == "tabular",
                        "Off: the atmosphere model is not the tabular one. Choose Tabular as the Atmosphere model "
                        "to pick a table.")
+        set_off_reason(self.constant_density_spin, self._selected_atmosphere_model() == "constant",
+                       "Off: the atmosphere model is not the constant one. Choose Constant as the Atmosphere model "
+                       "to give a density.")
+        self._on_atmosphere_table_changed(self.atmosphere_table_combo.currentIndex())
+
+    def _selected_atmosphere_table(self) -> str:
+        return self._atmosphere_table_items[self.atmosphere_table_combo.currentIndex()]
+
+    def _on_atmosphere_table_changed(self, _index: int) -> None:
+        """The table file and its Browse...: on for the tabular model with Your own table."""
+        tabular = self._selected_atmosphere_model() == "tabular"
+        reason = ("Off: the atmosphere model is not the tabular one. Choose Tabular as the Atmosphere model and "
+                  "Your own table as the Atmosphere table to give a file." if not tabular else
+                  "Off: the Atmosphere table is a published one. Choose Your own table to give a file.")
+        for widget in (self.atmosphere_table_file_edit, self.atmosphere_table_file_browse_button):
+            set_off_reason(widget, tabular and self._selected_atmosphere_table() == atmosphere_tables.USER, reason)
 
     def _show_local_file(self, source: str) -> None:
         """The local file and its Browse...: on for a space-weather model with the local_file source."""
@@ -726,6 +982,12 @@ class PropagationSetupDialog(QDialog):
         if path:
             self.msfc_file_edit.setText(path)
 
+    def _on_browse_atmosphere_table_file(self) -> None:
+        path, _filter = QFileDialog.getOpenFileName(self, "Select an atmosphere table", "",
+                                                    "Tables (*.csv *.txt *.dat);;All files (*)")
+        if path:
+            self.atmosphere_table_file_edit.setText(path)
+
     def _on_browse_local_file(self) -> None:
         path, _filter = QFileDialog.getOpenFileName(self, "Select a CelesTrak space-weather file", "",
                                                     "Space weather (*.txt *.csv)")
@@ -738,6 +1000,10 @@ class PropagationSetupDialog(QDialog):
             central_body=self.central_body(),
             central_body_degree=(
                 self.central_body_degree_spin.value() if self.enable_harmonics_check.isChecked() else 0
+            ),
+            central_body_order=(
+                self.central_body_order_spin.value()
+                if self.enable_harmonics_check.isChecked() and self.central_body_order_spin.value() >= 0 else None
             ),
             third_body_perturbers=self._checked_third_bodies(),
             polyhedral_gravity=self.polyhedral_gravity_check.isChecked(),
@@ -761,6 +1027,8 @@ class PropagationSetupDialog(QDialog):
             integrator=self.integrator_combo.currentText(),
             record_interval_s=self.record_interval_spin.value(),
             seed=self.seed_spin.value(),
+            environment_task_rate_s=self.environment_rate_spin.value() or None,
+            fsw_task_rate_s=self.fsw_rate_spin.value() or None,
         )
 
     def to_space_weather(self) -> SpaceWeatherConfig:
@@ -769,7 +1037,9 @@ class PropagationSetupDialog(QDialog):
             local_file_path=self.local_file_edit.text().strip() or None,
             cache_dir=self.cache_dir_edit.text().strip() or None,
             atmosphere_model=self._selected_atmosphere_model(),
-            atmosphere_table=self._atmosphere_table_items[self.atmosphere_table_combo.currentIndex()],
+            atmosphere_table=self._selected_atmosphere_table(),
+            atmosphere_table_file=self.atmosphere_table_file_edit.text().strip() or None,
+            constant_density_kg_m3=self.constant_density_spin.value() or None,
             forecast_percentile=self._forecast_items[self.forecast_percentile_combo.currentIndex()][1],
             msfc_file_path=self.msfc_file_edit.text().strip() or None,
         )
@@ -789,10 +1059,13 @@ class PropagationSetupDialog(QDialog):
     # Where a propagation field's widget is (docs/ux-audit.md U-12).
     _FIELD_WIDGETS = {"gravity.central_body": "central_body_combo",
                       "gravity.central_body_degree": "central_body_degree_spin",
+                      "gravity.central_body_order": "central_body_order_spin",
                       "gravity.third_body_perturbers": "third_body_list",
                       "sim_settings.duration_days": "duration_days_spin",
                       "sim_settings.dynamics_task_rate_s": "task_rate_spin",
                       "sim_settings.record_interval_s": "record_interval_spin",
+                      "sim_settings.environment_task_rate_s": "environment_rate_spin",
+                      "sim_settings.fsw_task_rate_s": "fsw_rate_spin",
                       "sim_settings.integrator": "integrator_combo",
                       "sim_settings.seed": "seed_spin",
                       "space_weather.source": "space_weather_source_combo",
@@ -800,6 +1073,8 @@ class PropagationSetupDialog(QDialog):
                       "space_weather.cache_dir": "cache_dir_edit",
                       "space_weather.atmosphere_model": "atmosphere_model_combo",
                       "space_weather.atmosphere_table": "atmosphere_table_combo",
+                      "space_weather.atmosphere_table_file": "atmosphere_table_file_edit",
+                      "space_weather.constant_density_kg_m3": "constant_density_spin",
                       "space_weather.forecast_percentile": "forecast_percentile_combo",
                       "space_weather.msfc_file_path": "msfc_file_edit"}
 

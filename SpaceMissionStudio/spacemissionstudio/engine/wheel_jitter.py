@@ -47,10 +47,39 @@ whatever the speed (decision WJ-2). The speed sets only the period,
 contributor into its windows. The phase of ``w2_0`` does not change
 ``a_k``. The control loop is left out (WJ-3): its torque at the wheel's
 frequency is small while that frequency is well above the loop's natural
-frequency; :func:`wheel_jitter` notes a wheel within ten times of it.
-Flexible appendages and the wheel's own gyroscopic coupling are left out
-too: the hub alone (``inertia_kg_m2``) gives the larger swing above an
-appendage's first mode.
+frequency; :func:`wheel_jitter` notes a wheel within ten times of it. The
+wheel's own gyroscopic coupling is left out too.
+
+**Flexible solar arrays** (decision WJ-9). With ``solar_arrays`` and a
+known speed, the hub swings with the arrays' first modes: each array is
+its hinged panel (``engine.solar_arrays``: inertia ``J_q`` about the hinge
+line ``h``, spring ``k``, damper ``c``), undeflected, at its initial drive
+angle. About body point B, at the torque's frequency ``w``::
+
+    [-w^2 J      -w^2 D      ] [phi]   [T]
+    [-w^2 D^T     K - w^2 J_q + i w C] [q  ] = [0],   T = u - i v,
+
+with ``J`` the hub's and the undeflected arrays' inertia (the flight
+software's, ``engine.solar_arrays.fsw_inertia_kg_m2``), ``D_i = I_c h + m
+r_c x (h x s)`` the coupling of array ``i`` (``I_c`` the panel's inertia
+about its centre ``r_c``, ``s`` from the hinge to the centre) and ``q``
+the hinge angles. The amplitude about each axis is ``|phi_k|``. Far below
+the arrays' modes this is the rigid spacecraft's swing (``J``), far above
+them that of the spacecraft with each panel free to turn on its hinge;
+near a coupled mode it is larger than either, by as much as the damping
+allows. The hub's translation is left out (the
+arrays' mass moves the centre of mass a little). Without arrays, or
+without a speed, the swing is the rigid hub's, as above.
+
+**Harmonics** (decision WJ-10). A wheel's params can list harmonics as
+``U_harmonics``: ``[[h, U_s, U_d], ...]``, each a torque of the same form
+at ``h`` times the speed with its own imbalance coefficients (the
+harmonic model of reaction wheel disturbances measured on a test stand:
+a coefficient times the speed squared, at a fixed ratio to the speed).
+The rigid hub swings by ``|I^-1 (u_h - i v_h)| / h^2`` for each, again
+whatever the speed; with flexible arrays the frequency ``h`` times the
+speed sets it. Basilisk's ``JitterSimple`` has the fundamental only, so
+``engine.wheel_jitter_run`` measures that alone.
 
 **The imbalance** of a wheel (:func:`wheel_imbalance`): its params
 ``U_s`` and ``U_d`` when given (WJ-1), else the values that Basilisk's
@@ -64,8 +93,9 @@ management when it is set and not zero, else the wheel's starting speed
 
 **In the pointing budget** (:func:`jitter_contributors`, WJ-5): one
 periodic, sinusoidal performance contributor per wheel with an imbalance,
-its amplitude per body axis as the spread [arcsec] and its period
-(a placeholder while the speed is not known), each value with its source.
+and one more per harmonic, its amplitude per body axis as the spread
+[arcsec] and its period (a placeholder while the speed is not known), each
+value with its source.
 
 Pure Python and NumPy: no Basilisk, no Qt. ``engine.wheel_jitter_run``
 measures the same jitter in a short Basilisk run.
@@ -86,6 +116,8 @@ ARCSEC_PER_RAD = 648000.0 / math.pi
 RPM_PER_RAD_S = 30.0 / math.pi
 #: The params keys of a reaction wheel that hold its imbalance (Basilisk's names): static [kg*m], dynamic [kg*m^2].
 STATIC_KEY, DYNAMIC_KEY = "U_s", "U_d"
+#: The params key of a wheel's harmonics (WJ-10): ``[[ratio to the speed, U_s [kg*m], U_d [kg*m^2]], ...]``.
+HARMONICS_KEY = "U_harmonics"
 #: [-] A wheel frequency below this many times the attitude loop's natural frequency gets a note (WJ-3).
 LOOP_FACTOR = 10.0
 
@@ -122,9 +154,26 @@ class WheelImbalance:
     speed_rpm: float | None  # [rpm] the speed the jitter is computed at
     speed_source: str
 
+    harmonics: tuple = ()  # ((ratio, U_s [kg*m], U_d [kg*m^2]), ...) from params U_harmonics (WJ-10)
+
     @property
     def has_imbalance(self) -> bool:
-        return self.static_kg_m > 0.0 or self.dynamic_kg_m2 > 0.0
+        return self.static_kg_m > 0.0 or self.dynamic_kg_m2 > 0.0 or bool(self.harmonics)
+
+
+@dataclass(frozen=True)
+class HarmonicJitter:
+    """The swing one harmonic of a wheel gives (WJ-10): its ratio to the
+    speed, its amplitude about each body axis [rad] and its period [s]
+    (None without a speed)."""
+
+    ratio: float
+    amplitude_rad: tuple  # (x, y, z) [rad]
+    period_s: float | None
+
+    @property
+    def amplitude_arcsec(self) -> tuple:
+        return tuple(value * ARCSEC_PER_RAD for value in self.amplitude_rad)
 
 
 @dataclass(frozen=True)
@@ -138,6 +187,8 @@ class WheelJitter:
     torque_nm: float | None  # [N*m] the imbalance torque's amplitude about the centre of mass at the speed
     period_s: float | None  # [s] 60 / rpm
     notes: tuple  # tuple[str]
+    harmonics: tuple = ()  # HarmonicJitter, one per harmonic of the wheel (WJ-10)
+    flexible: bool = False  # True: the swing includes the solar arrays' flexing (WJ-9)
 
     @property
     def wheel(self) -> str:
@@ -229,19 +280,23 @@ def wheel_imbalance(sc) -> list[WheelImbalance]:
                 sources.append(f"none: {where}.{key} is not given")
         source = sources[0] if sources[0] == sources[1] or not sources[1] else f"{sources[0]}; {sources[1]}"
         position = params.get("rWB_B", [0.0, 0.0, 0.0])
+        harmonics = tuple((float(h), float(cs), float(cd)) for h, cs, cd in params.get(HARMONICS_KEY, ()))
         found.append(WheelImbalance(wheel.name, tuple(float(v) for v in _unit(params["gsHat_B"])),
                                     tuple(float(v) for v in position), values[0], values[1], source, rpm,
-                                    speed_source))
+                                    speed_source, harmonics))
     return found
 
 
-def torque_vectors(imbalance: WheelImbalance, center_of_mass_m) -> tuple:
+def torque_vectors(imbalance: WheelImbalance, center_of_mass_m, coefficients: tuple | None = None) -> tuple:
     """``(u, v)`` [N*m per (rad/s)^2]: the imbalance torque about the
-    centre of mass is ``Omega^2 (u cos(Omega t) + v sin(Omega t))``."""
+    centre of mass is ``Omega^2 (u cos(Omega t) + v sin(Omega t))``; with
+    ``coefficients`` ``(U_s, U_d)`` those of a harmonic instead."""
+    static, dynamic = coefficients if coefficients is not None else (imbalance.static_kg_m,
+                                                                     imbalance.dynamic_kg_m2)
     w2, w3 = across(imbalance.spin_axis)
     arm = np.asarray(imbalance.position_m, dtype=float) - np.asarray(center_of_mass_m, dtype=float)
-    u = imbalance.static_kg_m * np.cross(arm, w2) + imbalance.dynamic_kg_m2 * w2
-    v = imbalance.static_kg_m * np.cross(arm, w3) + imbalance.dynamic_kg_m2 * w3
+    u = static * np.cross(arm, w2) + dynamic * w2
+    v = static * np.cross(arm, w3) + dynamic * w3
     return u, v
 
 
@@ -254,6 +309,51 @@ def amplitude_rad(imbalance: WheelImbalance, inertia_kg_m2, center_of_mass_m) ->
     u, v = torque_vectors(imbalance, center_of_mass_m)
     a, b = np.linalg.solve(inertia, u), np.linalg.solve(inertia, v)
     return tuple(float(x) for x in np.hypot(a, b))
+
+
+def _array_terms(sc) -> list:
+    """``(D, J_q, k, c)`` of each solar array of ``sc``, undeflected at its
+    initial drive angle (WJ-9): its coupling to the hub's rotation about
+    body point B [kg*m^2], its inertia about the hinge line, its hinge
+    spring and damper."""
+    from .array_drive import turned_normal
+    from .solar_arrays import hinge_inertia_kg_m2, hinge_stiffness_damping, plate_inertia_kg_m2
+
+    terms = []
+    for array in sc.solar_arrays:
+        d = _unit(array.deploy_direction_b)
+        n = _unit(array.normal_b)
+        n = turned_normal(d, (n - d * float(d @ n)) / np.linalg.norm(n - d * float(d @ n)),
+                          math.radians(array.drive_initial_angle_deg))
+        frame = np.vstack([-d, np.cross(n, -d), n])  # rows h1, h2 (the hinge line), h3, as dcm_hb
+        hinge = frame[1]
+        arm = 0.5 * array.span_m * d  # [m] from the hinge to the centre
+        centre = np.asarray(array.hinge_position_b, dtype=float) + arm  # [m] from B
+        about_centre = frame.T @ plate_inertia_kg_m2(array) @ frame
+        coupling = about_centre @ hinge + array.mass_kg * np.cross(centre, np.cross(hinge, arm))
+        stiffness, damping = hinge_stiffness_damping(array)
+        terms.append((coupling, hinge_inertia_kg_m2(array), stiffness, damping))
+    return terms
+
+
+def flexible_amplitude_rad(sc, u, v, omega_rad_s: float) -> tuple:
+    """[rad] The hub's swing about each body axis under the torque
+    ``u cos(w t) + v sin(w t)`` [N*m] at ``omega_rad_s`` with the solar
+    arrays flexing (module docstring, WJ-9)."""
+    from .solar_arrays import fsw_inertia_kg_m2
+
+    terms = _array_terms(sc)
+    size = 3 + len(terms)
+    w2 = omega_rad_s * omega_rad_s
+    matrix = np.zeros((size, size), dtype=complex)
+    matrix[:3, :3] = -w2 * np.asarray(fsw_inertia_kg_m2(sc), dtype=float).reshape(3, 3)
+    for index, (coupling, inertia, stiffness, damping) in enumerate(terms):
+        row = 3 + index
+        matrix[:3, row] = matrix[row, :3] = -w2 * coupling
+        matrix[row, row] = stiffness - w2 * inertia + 1j * omega_rad_s * damping
+    load = np.zeros(size, dtype=complex)
+    load[:3] = np.asarray(u, dtype=float) - 1j * np.asarray(v, dtype=float)
+    return tuple(float(x) for x in np.abs(np.linalg.solve(matrix, load)[:3]))
 
 
 def loop_frequency_hz(sc) -> float | None:
@@ -294,13 +394,45 @@ def wheel_jitter(sc) -> list[WheelJitter]:
                              "the value is on the safe side")
         else:
             notes.append(f"the speed of {imbalance.wheel} is not known, so its period is TBD")
-        found.append(WheelJitter(imbalance, amplitude_rad(imbalance, sc.inertia_kg_m2, sc.center_of_mass_b_m),
-                                 torque, period, tuple(notes)))
+        flexible = bool(sc.solar_arrays) and period is not None
+        if imbalance.static_kg_m > 0.0 or imbalance.dynamic_kg_m2 > 0.0:
+            swing = _swing(sc, imbalance, None, 1.0, period)
+        else:
+            swing = (0.0, 0.0, 0.0)
+        harmonics = tuple(HarmonicJitter(ratio, _swing(sc, imbalance, (static, dynamic), ratio, period),
+                                         None if period is None else period / ratio)
+                          for ratio, static, dynamic in imbalance.harmonics)
+        if flexible and period is not None:  # (flexible already says the period is known)
+            rigid = amplitude_rad(imbalance, sc.inertia_kg_m2, sc.center_of_mass_b_m)
+            if max(swing) > max(rigid) * 1.0001:
+                notes.append(f"{imbalance.wheel}: the solar arrays' flexing raises the swing to "
+                             f"{max(swing) / max(rigid):.3g} times the hub's alone at {1.0 / period:.3g} Hz")
+        elif sc.solar_arrays:
+            notes.append(f"{imbalance.wheel}: without a speed the swing is the hub's alone; the solar arrays' "
+                         "flexing is left out")
+        found.append(WheelJitter(imbalance, swing, torque, period, tuple(notes), harmonics, flexible))
     return found
 
 
-def contributor_name(wheel: str) -> str:
-    return f"{wheel} imbalance jitter"
+def _swing(sc, imbalance: WheelImbalance, coefficients: tuple | None, ratio: float, period: float | None) -> tuple:
+    """[rad] The swing about each axis of the wheel's fundamental
+    (``coefficients`` None, ``ratio`` 1) or of one harmonic: with the
+    solar arrays flexing when ``sc`` has them and the speed is known, else
+    the rigid hub's, ``|I^-1 (u - i v)| / ratio^2``."""
+    u, v = torque_vectors(imbalance, sc.center_of_mass_b_m, coefficients)
+    if sc.solar_arrays and period is not None:
+        omega = 2.0 * math.pi / period  # [rad/s] the wheel's speed
+        frequency = ratio * omega  # [rad/s] the torque's
+        return flexible_amplitude_rad(sc, omega * omega * u, omega * omega * v, frequency)
+    inertia = np.asarray(sc.inertia_kg_m2, dtype=float).reshape(3, 3)
+    a, b = np.linalg.solve(inertia, u), np.linalg.solve(inertia, v)
+    return tuple(float(x) / (ratio * ratio) for x in np.hypot(a, b))
+
+
+def contributor_name(wheel: str, ratio: float | None = None) -> str:
+    """The contributor's name: ``"rw-1 imbalance jitter"``, and for a
+    harmonic ``"rw-1 imbalance jitter at 2x speed"``."""
+    return f"{wheel} imbalance jitter" if ratio is None else f"{wheel} imbalance jitter at {ratio:g}x speed"
 
 
 def contributor(sc, jitter: WheelJitter):
@@ -309,9 +441,15 @@ def contributor(sc, jitter: WheelJitter):
     from ..schema.budgets import POINTING_AXES, PointingContributorConfig, SourcedValue
 
     imbalance = jitter.imbalance
-    source = (f"computed: rigid-hub swing under the imbalance of {imbalance.wheel} (U_s {imbalance.static_kg_m:g} "
-              f"kg*m, U_d {imbalance.dynamic_kg_m2:g} kg*m^2; {imbalance.source}), hub inertia "
-              f"{sc.name}.inertia_kg_m2, above the attitude loop's bandwidth (engine.wheel_jitter)")
+    if jitter.flexible:
+        source = (f"computed: swing of the hub with the solar arrays flexing under the imbalance of "
+                  f"{imbalance.wheel} (U_s {imbalance.static_kg_m:g} kg*m, U_d {imbalance.dynamic_kg_m2:g} kg*m^2; "
+                  f"{imbalance.source}) at {imbalance.speed_rpm:g} rpm, hub inertia {sc.name}.inertia_kg_m2 and "
+                  f"{sc.name}.solar_arrays (engine.wheel_jitter)")
+    else:
+        source = (f"computed: rigid-hub swing under the imbalance of {imbalance.wheel} (U_s "
+                  f"{imbalance.static_kg_m:g} kg*m, U_d {imbalance.dynamic_kg_m2:g} kg*m^2; {imbalance.source}), "
+                  f"hub inertia {sc.name}.inertia_kg_m2, above the attitude loop's bandwidth (engine.wheel_jitter)")
     spread = {axis: SourcedValue(float(f"{value:.6g}"), source) for axis, value in zip(POINTING_AXES,
                                                                                  jitter.amplitude_arcsec)}
     if jitter.period_s is not None:
@@ -322,11 +460,41 @@ def contributor(sc, jitter: WheelJitter):
                                      distribution="sinusoidal", spread_arcsec=spread, period_s=period)
 
 
+def harmonic_contributor(sc, jitter: WheelJitter, harmonic: HarmonicJitter):
+    """The pointing contributor of one harmonic of a wheel (WJ-10)."""
+    from ..schema.budgets import POINTING_AXES, PointingContributorConfig, SourcedValue
+
+    imbalance = jitter.imbalance
+    source = (f"computed: {_hub_words(jitter)} under harmonic {harmonic.ratio:g} of {imbalance.wheel} "
+              f"({sc.name}.actuators[{imbalance.wheel}].params.{HARMONICS_KEY}) (engine.wheel_jitter)")
+    spread = {axis: SourcedValue(float(f"{value:.6g}"), source) for axis, value in zip(POINTING_AXES,
+                                                                                 harmonic.amplitude_arcsec)}
+    if harmonic.period_s is not None:
+        period = SourcedValue(harmonic.period_s, f"computed: 60 / ({imbalance.speed_rpm:g} rpm x {harmonic.ratio:g}); "
+                                                 f"{imbalance.speed_source}")
+    else:
+        period = SourcedValue(None, "TBD")
+    return PointingContributorConfig(contributor_name(imbalance.wheel, harmonic.ratio), kind="performance",
+                                     behaviour="periodic", distribution="sinusoidal", spread_arcsec=spread,
+                                     period_s=period)
+
+
+def _hub_words(jitter: WheelJitter) -> str:
+    return ("swing of the hub with the solar arrays flexing, at the speed" if jitter.flexible
+            else "rigid-hub swing, above the attitude loop's bandwidth")
+
+
 def jitter_contributors(sc, pointing) -> list:
-    """The contributors of ``sc``'s wheels with an imbalance that
-    ``pointing`` does not hold yet (by name)."""
+    """The contributors of ``sc``'s wheels with an imbalance, and of their
+    harmonics, that ``pointing`` does not hold yet (by name)."""
     names = {c.name for c in pointing.contributors}
-    return [contributor(sc, jitter) for jitter in wheel_jitter(sc) if contributor_name(jitter.wheel) not in names]
+    found = []
+    for jitter in wheel_jitter(sc):
+        if max(jitter.amplitude_rad) > 0.0 and contributor_name(jitter.wheel) not in names:
+            found.append(contributor(sc, jitter))
+        found += [harmonic_contributor(sc, jitter, harmonic) for harmonic in jitter.harmonics
+                  if contributor_name(jitter.wheel, harmonic.ratio) not in names]
+    return found
 
 
 def report_lines(sc) -> list[str]:
@@ -345,11 +513,20 @@ def report_lines(sc) -> list[str]:
         rows.append((jitter.wheel, _text(imbalance.speed_rpm), _text(jitter.frequency_hz),
                      f"{imbalance.static_kg_m:.4g}", f"{imbalance.dynamic_kg_m2:.4g}", _text(jitter.torque_nm))
                     + tuple(f"{value:.4g}" for value in jitter.amplitude_arcsec))
+        for harmonic, (_, static, dynamic) in zip(jitter.harmonics, imbalance.harmonics):
+            frequency = None if harmonic.period_s is None else 1.0 / harmonic.period_s
+            rows.append((f"  x{harmonic.ratio:g}", "", _text(frequency), f"{static:.4g}", f"{dynamic:.4g}", "")
+                        + tuple(f"{value:.4g}" for value in harmonic.amplitude_arcsec))
     widths = [max(len(row[k]) for row in rows) for k in range(len(header))]
     for row in rows:
         lines.append("  " + "  ".join(cell.ljust(w) if k == 0 else cell.rjust(w)
                                       for k, (cell, w) in enumerate(zip(row, widths))).rstrip())
-    lines.append("  amplitude of the swing about each body axis, rigid hub above the attitude loop's bandwidth")
+    if any(jitter.flexible for jitter in jitters):
+        lines.append("  amplitude of the swing about each body axis, the hub with the solar arrays flexing")
+    else:
+        lines.append("  amplitude of the swing about each body axis, rigid hub above the attitude loop's bandwidth")
+    if any(jitter.harmonics for jitter in jitters):
+        lines.append("  rows x<h>: the wheel's harmonic at h times its speed (params U_harmonics)")
     for jitter in jitters:
         lines.append(f"  {jitter.wheel}: imbalance from {jitter.imbalance.source}; speed from "
                      f"{jitter.imbalance.speed_source}")

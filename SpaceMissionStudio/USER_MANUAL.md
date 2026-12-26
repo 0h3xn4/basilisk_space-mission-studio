@@ -411,7 +411,7 @@ category, or choose the template that you need:
 | Maneuvers and Mission Sequence | 08, 16, 46 | Mission Sequences: an impulsive burn, a Lambert transfer; assignments, a loop, a check and a script block |
 | Attitude and control | 06, 07, 41, 15, 10, 11, 17, 12, 13, 14, 47, 21 | Attitude control, ideal and with real hardware; velocity pointing with a magnetometer and navigation errors; pointing at the Moon; gravity-gradient torque; thrusters for pointing and the propellant they use; unloading wheels with thrusters or torque rods; finding the Sun with sun sensors; sensor faults; surface torques from a facet model |
 | Power, communications and data | 19, 26, 49 | Power and a radio link working together; data from instrument to ground; links through a relay, with Doppler |
-| Spacecraft model, thermal and budgets | 28, 43, 32, 38, 27, 20, 33, 34, 48 | A 3D model and the mass properties from its parts; cylinders, spheres and an imported mesh; equipment mounted, with fields of view, a plume and the mass budget checked; an equipment list with the power, mass, pointing and propellant budgets; flexible wings swinging in a turn; sensor and wheel-motor temperatures; a thermal model in hot, cold and safe-mode cases; flexible arrays in the thermal model; a detailed 39-node thermal model with begin- and end-of-life cases |
+| Spacecraft model, thermal and budgets | 28, 43, 32, 38, 27, 51, 20, 33, 34, 48 | A 3D model and the mass properties from its parts; cylinders, spheres and an imported mesh; equipment mounted, with fields of view, a plume and the mass budget checked; an equipment list with the power, mass, pointing and propellant budgets; flexible wings swinging in a turn; wings on Sun-tracking drives, one with two axes and end stops; sensor and wheel-motor temperatures; a thermal model in hot, cold and safe-mode cases; flexible arrays in the thermal model; a detailed 39-node thermal model with begin- and end-of-life cases |
 | Operations planning | 35, 36 | A week of planned operations: targets, passes and calibrations scheduled against the battery, the memory and a contact budget, flown and checked in the simulation; three spacecraft sharing two stations |
 | Uncertainty (Monte Carlo) | 09, 25, 37, 44 | Monte Carlo batches: mass, orbit insertion, drag; requirements, statistics and sensitivity; attitude, inertia, body rate, SRP and density |
 | Deep space and navigation | 50, 30, 31 | A halo orbit around the Sun-Earth L2 point and why it needs station keeping; estimating an orbit around Mars from camera images of the planet; flying around asteroid Eros with its shape's gravity and navigating from its landmarks |
@@ -1364,9 +1364,9 @@ of the **Problems** panel, with the run as their object. Examples:
 - a re-entry;
 - no more propellant;
 - the forecast space weather that the run read;
-- an orbit-only run whose energy or angular momentum drifts by more
-  than 1 % (`dynamics.conservation_tolerance`). Try a smaller dynamics
-  step or a higher-order integrator.
+- a two-body run whose energy or angular momentum drifts by more than
+  1e-6 (`dynamics.conservation_tolerance`; 1 % with euler or rk2). Try
+  a smaller dynamics step or a higher-order integrator.
 
 Hold the pointer on a row to see the rule of the warning. The rule tells
 what it found against its limit, why it is important, and the fix. Double-click the
@@ -2211,6 +2211,8 @@ draws these items:
   * arrows to the Sun, to nadir and along its velocity;
   * the fields of view of its instruments and the plumes of its
     thrusters;
+  * its solar arrays turned by their drives, where a joint of the
+    model names the array ([Sun-tracking arrays](#sun-tracking-arrays));
 * the ground stations: a glyph with the name of the station. The glyph
   is a triangle on a mast, with an outline so that it shows on clouds
   and ice. Also:
@@ -2766,8 +2768,8 @@ The **Environment** page holds these settings:
 degree 180. That of Mars goes up to degree 80.
 
 **Atmosphere model**: NRLMSISE-00 with real space weather, the simple
-exponential model, **Tabular**, or **Jacchia-Roberts** (GMAT's model, with
-the same space weather as NRLMSISE-00). **Tabular** uses one of the
+exponential model, **Tabular**, **Jacchia-Roberts** (GMAT's model, with
+the same space weather as NRLMSISE-00) or **Constant**. **Tabular** uses one of the
 published profiles that Basilisk contains (**Atmosphere table**).
 There is no drag above the top of the profile:
 
@@ -2776,6 +2778,21 @@ There is no drag above the top of the profile:
 | US Standard Atmosphere 1976 | 86 km |
 | Earth-GRAM 2016 | 200 km |
 | NRLMSISE-00 | 499.5 km |
+
+**Your own table** (the last **Atmosphere table**) reads the file in
+**Table file**. It is a CSV or text file with one row per altitude.
+Each row gives the altitude [km], the density [kg/m^3] and, if you
+like, the temperature [K]. The altitudes must rise from row to row, and
+a header line and lines that start with `#` are skipped. As with the
+published profiles, there is no drag outside the table.
+
+A relative path is read from the folder of the scenario file. The run
+records the file's hash in its provenance.
+
+**Constant** gives one density, **Constant density** [kg/m^3], at every
+altitude and time, for example 1e-12 near 400 km. Use it to check a
+result by hand or to teach: drag then has no altitude or solar
+dependence. A lifetime estimate with it only shows the scale.
 
 See [Environment data](docs/models/environment-and-data.md).
 Template 42 flies the tabular model and compares it with the others.
@@ -2811,6 +2828,28 @@ condition stops"). **Overview** shows the same.
   for long runs, of months to ten years (see below).
 * Euler and RK2 use fixed steps. They are much less accurate for an
   orbit (see below).
+
+**Relative tolerance** and **Absolute tolerance**, under
+**Integrator**, show the tolerances of the integrator in effect. They
+are parameters of the project configuration. When the scenario names a
+configuration file (**Scenario › Assumptions**), type a value here and
+the app writes it into that file, as **Assumptions** does. Without a
+file the fields show the defaults and stay off. Euler and RK2 have no
+tolerance.
+
+**Force model.** The **Force model** part of the page lists each force
+of the run. First come the gravity of the central body and of the third
+bodies, for all spacecraft. Then, for each spacecraft, come drag, solar
+radiation pressure and, with attitude, the gravity-gradient torque.
+Each row gives the model as you set it (for example "GGM03S, degree and
+order 8" or "NRLMSISE-00, cannonball, Cd 2.2, 1 m²"). **Go to** opens
+the field that sets it.
+
+**Not modelled** lists the forces that the scenario switches off. Then
+it lists what no run of the app models. These are general relativity,
+tides, albedo and infrared pressure on the orbit, thermal re-radiation,
+outgassing and thermospheric winds. **Explain** shows
+the same lists in its Simulation section.
 
 With rkf78 (the default), keep the dynamics step at 60 s or less. Above
 60 s the orbit loses accuracy, and **Problems** says so. A test ran one
@@ -2852,6 +2891,33 @@ any other interval up to whole steps: 45 s at a 30 s step records every
 60 s. **Problems** and a note under the field
 say so. The provenance of the run gives both values
 (`record_interval_s` and `effective_record_interval_s`).
+
+**Order** (under **Degree/order**, "Same as degree" by default) stops
+the gravity field at an order below its degree. Order 0 keeps the
+zonal terms only (J2, J3, ...), which depend on latitude alone. Explain
+and the force table name it, for example "GGM03S, degree 10, order 0".
+
+**Environment every [s]** and **Flight software every [s]** (both
+"Every step" by default) let two groups of models run less often than
+the dynamics. The environment is the eclipse, the atmosphere, the space
+weather, the wind, the magnetic field and the albedo. The flight
+software is the guidance, the attitude controller, the wheel and
+thruster commands, momentum management and the Sun estimator. Each rate
+must be a whole number of dynamics steps; a note under the fields says
+so while you type.
+
+Between its runs a group keeps its last values. An eclipse edge or a
+change of density shows up to one rate later. The actuators keep the
+last command, as on a real flight computer. The sensors, the actuators,
+the orbit controllers and the gravity stay at the dynamics step.
+
+The plots of the group (sunlight, density, albedo, commanded torques
+and dipoles) have one sample per run of the group. The flight-software
+export and SIL use the flight software's rate. The control margins
+analysis takes it as the sample time. A test ran ten minutes of
+template 23 at a 1 s step, the environment every 6 s and the flight
+software every 3 s. It took two thirds of the time, and the orbit moved
+less than 1 mm.
 
 **The epoch and the ephemeris.** The positions of the Sun, the Moon and
 the planets come from the planetary ephemeris DE430. A run with any of
@@ -2916,19 +2982,33 @@ used), and the form tells why.
 * Cartesian position and velocity;
 * a TLE, the format in which the orbits of tracked satellites are
   published;
-* a libration-point orbit: a halo or planar Lyapunov orbit near L1 or
-  L2 of the Sun-Earth or Earth-Moon system (see below).
+* a libration-point orbit near L1 to L5 of the Sun-Earth or Earth-Moon
+  system: a halo, planar Lyapunov, Lissajous or short-period orbit (see
+  below).
 
 **The frame of the elements.** The classical elements and the
 Cartesian state are in EME2000 (SPICE J2000): Earth's mean equator and
-equinox of J2000, centred on the central body. This is so for every
-central body, and for the `orbit_elements` result series.
+equinox of J2000, centred on the central body. The Cartesian state is
+always in EME2000.
 
-Around Mars, the Moon or Eros, the inclination is not measured from the
-body's own equator. Mars' pole is 37° from Earth's. Thus an orbit around
-Mars with an inclination of 90° and a RAAN of 0° is 66° from Mars'
-equator, not polar. For an orbit over the poles of the body, turn the
-plane to its pole by hand. Template 31 does this for Eros (RAAN 11.35°).
+Around another body than the Earth, **Element plane** chooses what the
+inclination, the RAAN and the argument of periapsis are measured from:
+
+* **Earth's equator (EME2000)**, the default. Mars' pole is 37° from
+  Earth's. An orbit around Mars with an inclination of 90° and a RAAN
+  of 0° is then 66° from Mars' equator, not polar.
+* **The body's equator at the epoch.** Its pole is the body's IAU
+  rotation pole at the scenario epoch (`pck00010`). The RAAN is counted
+  from where the body's equator crosses Earth's. An inclination of 90°
+  is then polar to the body.
+
+When you switch the plane, the app converts the elements, so the orbit
+stays where it was; the line under the box says so. The run's
+`orbit_elements` series use the same plane as the inputs, and its
+provenance names the frame (E for the body's equator). A Monte Carlo
+spread of the elements and a constellation or formation built from the
+orbit use that plane too. Template 31 keeps EME2000 elements turned to
+Eros' pole by hand (RAAN 11.35°).
 
 Use the form of the data that you have. When you change the form, the
 app asks first:
@@ -2951,36 +3031,79 @@ form. Then set:
 
 * **System:** Sun-Earth or Earth-Moon. The Sun-Earth system uses the
   Earth-Moon barycentre as its smaller body.
-* **Point:** L1 (between the two bodies) or L2 (beyond the smaller
-  body). The Sun-Earth points are about 1.5 million km from the Earth;
-  the Earth-Moon points about 58,000 km (L1) and 64,000 km (L2) from
-  the Moon.
+* **Point:** L1 lies between the two bodies, L2 beyond the smaller
+  body and L3 beyond the larger body. L4 is 60° ahead of the smaller
+  body on its orbit, L5 60° behind it. The Sun-Earth L1 and L2 are about 1.5
+  million km from the Earth. The Earth-Moon L1 and L2 are about
+  58,000 km and 64,000 km from the Moon.
 * **Orbit family:** **Halo** (a three-dimensional orbit, as SOHO, Gaia
-  and JWST fly) or **Planar Lyapunov** (an orbit in the plane of the
-  two bodies' orbit).
+  and JWST fly; L1 and L2), **Planar Lyapunov** (an orbit in the plane
+  of the two bodies' orbit; L1, L2 and L3), **Lissajous** (a
+  three-dimensional orbit that never quite repeats, as WMAP and Planck
+  flew; L1 and L2) or **Short-period planar** (L4 and L5). A point
+  offers only the families it has.
 * **Halo branch:** **Northern** puts the largest out-of-plane distance
   above that plane, **Southern** below it.
-* **Amplitude [km]:** for a halo, its largest distance from the point
-  out of that plane. For a Lyapunov orbit, its largest distance from the
-  point along the line through the two bodies.
+* **Amplitude [km]:** for a halo or a Lissajous orbit, its largest
+  distance from the point out of that plane. For a Lyapunov orbit, its
+  largest distance from the point along the line through the two
+  bodies. For a short-period orbit, its largest distance from the point.
+* **In-plane amplitude [km]** (Lissajous only): its largest distance
+  from the point in that plane, across the line through the bodies.
 * **Start phase [deg]:** where the run starts on the orbit, as a part of
   one period. 0° is where the orbit crosses the plane through the two
-  bodies at right angles, on the side away from the smaller body.
+  bodies at right angles, on the side away from the smaller body. Around
+  L4 and L5, 0° is where the orbit is farthest from the point. For a
+  Lissajous orbit, it is the phase of the in-plane motion.
+* **Out-of-plane phase [deg]** (Lissajous only): the phase of the
+  motion out of the plane. 0° starts at the largest distance above it.
 
 The app finds the periodic orbit in the circular restricted three-body
 problem with published methods. Richardson's third-order solution
 (1980) is the first guess, then Howell's differential correction
-(1984) makes it periodic. It then puts the orbit on the real Sun's and Moon's positions
-(DE430) at the scenario epoch, and the run propagates it with real
-gravity. The run needs the Earth as central body and the Sun (Sun-Earth)
+(1984) makes it periodic. Around L4 and L5, the linear solution is the
+first guess. A Lissajous orbit starts from the linear solution, and a
+multiple-shooting correction makes four revolutions of it continuous
+(Howell and Pernicka, 1988). L3 has no halo orbits near it, and the
+long-period orbits around L4 and L5 take centuries, so the app does not
+offer them.
+
+The app then puts the orbit on the real Sun's and Moon's positions
+(DE430) at the scenario epoch. The run propagates it with real gravity. The run needs the Earth as central body and the Sun (Sun-Earth)
 or the Moon (Earth-Moon) in **Third bodies**; add both for the most
 realistic run. The amplitude is at the two bodies' mean distance, and
 the start state scales with their real distance at the epoch.
 
 These orbits are unstable. Without station keeping a spacecraft leaves
 its orbit, typically within one revolution. That is about half a year
-for the Sun-Earth points, and about two weeks for the Earth-Moon points. The app
-does not plan station keeping yet.
+for the Sun-Earth points, and about two weeks for the Earth-Moon points.
+Orbits around the Sun-Earth L4 and L5 are stable. Around the Earth-Moon
+L4 and L5, the Sun's pull moves the spacecraft far from the small orbit
+that it starts on.
+
+**Libration station keeping** (on **Orbit control and propulsion**)
+holds an orbit around L1, L2 or L3. At each planned time it makes the
+smallest burn after which the next crossing of the x-z plane is square.
+That crossing comes at least one e-folding time ahead: the time in which
+an error grows by a factor of e. The app predicts the crossing with the
+real Earth, Moon and Sun from the ephemeris, so the burns only remove
+the error that grows. This method is the x-axis crossing control of
+Howell and Pernicka (1993).
+
+| Field | Meaning |
+|---|---|
+| Thrust, Thruster Isp | The thruster that flies each burn |
+| Propellant available | The tank; the run stops the burns when it is empty |
+| Smallest burn | A planned burn smaller than this is skipped |
+| Burn interval | Time between planned burns; **Automatic** is half the e-folding time |
+
+The run needs the Sun and the Moon in **Third bodies**. Its results add
+`<name>.libration_station_keeping.delta_v`, `.propellant_remaining` and
+`.burn_on`. Over one year, a 300,000 km Sun-Earth L2 halo used about
+4.4 m/s with hydrazine. A 15,000 km Earth-Moon L2 halo used about 14 m/s
+in 90 days; 6 m/s of it was the first burn. The prediction leaves out
+solar pressure and the Earth's oblateness, and the next burn corrects
+them.
 
 The results add `<name>.libration.position_R` and
 `<name>.libration.distance`. The first is the position from the point
@@ -2988,6 +3111,12 @@ on the rotating axes. Its x runs from the larger body to the smaller,
 and z along their orbit's angular momentum. A note gives the periodic orbit's
 period. A warning gives the time when the spacecraft went farther than
 1.5 times the orbit's largest distance from the point.
+
+**Results › Libration Orbit** shows the run in the frame that turns with
+the two bodies, with the three-body orbit that it started on. It shows
+in 3D or on one of the planes x-y, x-z and y-z. Beside it are the
+orbit's period and size, and the run's closest and farthest distance
+from the point. The time cursor marks the spacecraft's place.
 
 **Flat plates.** On the **Mass and drag** page, **Surface facets** describes the
 spacecraft as flat plates. **Box + solar array...** adds a bus and an
@@ -3015,6 +3144,10 @@ swings, and its motion pushes back on the attitude.
 | Drive | **fixed** (the default) or **Sun tracking**: see "Sun-tracking arrays" below |
 | Drive max rate | The fastest the drive turns, in deg/s (0.5 by default) |
 | Drive initial angle | The drive's angle at the start, about "Extends toward" (right hand); a fixed array is held turned by it |
+| Min stop, Max stop | In deg, within 180: a Sun-tracking drive turns only between them; both empty for none |
+| Elevation limit | Two axes only: the farthest the drive tips the array about its hinge line, in deg (60 by default) |
+| Initial elevation | Two axes only: the tip at the start, in deg |
+| Drive power | What the drive draws from the battery while it tracks the Sun, in W |
 
 * **Dry mass includes the arrays.** The hub gets the remaining mass.
   Set the inertia of the spacecraft to that of the hub alone. The
@@ -3068,16 +3201,49 @@ For an array with a drive, the run also records
 Sun-tracking array, it records `.sun_angle`, the angle between the cell
 side and the Sun. Both are in the **Attitude** plots. The power, and the thermal model's faces of
 the array, follow the turned panel. Long runs carry the drive angle from
-segment to segment. The 3D view shows the model as built: its parts do
-not turn with the drive (or bend with the hinge).
+segment to segment.
+
+**In the 3D view.** Give the array a joint in the 3D model that carries
+its parts. Click its **Solar array** button to take the hinge from the
+array ([3D model](docs/user-manual/3d-model.md)). **Results › 3D View** then
+turns those parts with the recorded drive angle, about the deploy
+direction through the hinge. A two-axis drive also tips them by the
+recorded tip. Template 51 has a joint at each wing.
+
+The model must show the array at drive angle 0, with its cells along
+the cell normal. The view does not show the flexing of the panel. A live
+run shows the array at its initial angle. If no joint names a driven
+array, a note says so and the array stays as built.
+
+**End stops.** A drive with end stops turns only between them. Of the
+angles that face the Sun best, it heads for the one between the stops;
+when none is between them, it goes to the stop nearer that angle and
+waits there. It never turns across the gap outside the stops, so it may
+go the long way round. Without end stops it turns without end (a slip
+ring).
+
+**Two axes.** Set **Drive** to **Sun tracking (two axes)** to add a
+second axis at the root of the array. It tips the array about its hinge
+line. The cells can then face the Sun even when the Sun is far from
+across the first axis. The tip stays within **Elevation limit** and
+turns no faster than **Drive max rate**. The panel flexes about the
+tip: the run records the tip as `<sc>.solar_array.<array>.drive_elevation`,
+and `.deflection` is then the flexing about the tip.
+
+**Drive power.** With a power budget, a Sun-tracking drive with a
+**Drive power** draws that power from the battery all the run long.
+
+Template 51 shows a one-axis drive and a two-axis drive with end stops
+side by side.
 
 Sun-tracking arrays need `sun` in the third bodies of the gravity, and
 files that use a drive need SpaceMissionStudio 2.30.0 or later (schema
-version 11).
+version 11). End stops, two axes and drive power need schema version
+26.
 
 Not modelled: more than one mode for each panel, twist, and panels that
-deploy during the run. Nor are two-axis drives, end stops, and the
-drive's own power draw.
+deploy during the run. Nor are hard stops that the panel can strike, or
+a drive power that changes as it steps.
 
 ### Attitude timeline
 
@@ -3374,12 +3540,32 @@ are the Clohessy-Wiltshire coordinates.
 | **View** | **Chief-centred 3D**: the deputy's path around the chief, with the keep-out sphere. **V-bar / R-bar**: the orbit plane, along-track to the right, radial up. **V-bar / H-bar**: seen from above. **Range** over time |
 | **Keep-out radius** | The sphere around the chief that the deputy must stay out of. A view setting, kept with the app's settings, not in the scenario |
 | **Save CSV...** | The relative position, velocity, range and range rate, with the run's provenance beside the file |
+| **Approach ellipsoid** | A wider zone around the chief, with its own semi-axis on each axis. It starts at 1 x 2 x 1 km (radial, along-track, cross-track), the space station's size. A view setting |
+| **Approach corridor** | A cone about one axis of the chief, with its half-angle. Inside the keep-out sphere the deputy should stay in it. A view setting |
+| **Rendezvous plan** | Two burns that take the deputy to a target point near the chief and stop it there, in the transfer time. It plans only: nothing goes into the scenario |
 
 The sheet on the left gives the closest approach and its time (UTC),
 the greatest range and the range at the end. It also gives the span on
 each axis, and how often and how long the deputy was inside the
 keep-out sphere. The
 time cursor of the plots and the Timeline moves the deputy's marker.
+
+With the approach ellipsoid on, the sheet counts its entries and the
+time inside it. With the corridor on, it counts each stretch inside the
+keep-out sphere but outside the cone. The views draw the ellipsoid
+dotted and the corridor's edges. A corridor along R-bar is not drawn in
+the V-bar / H-bar view, where its axis points out of the page.
+
+The rendezvous plan starts at the time cursor, or at the start of the
+run without one. It uses the Clohessy-Wiltshire equations: a circular
+chief and a close deputy. The sheet gives each burn in size and in the
+chief's frame (radial, along-track, cross-track), and their sum. The
+views draw the planned arc dashed. A transfer of a whole number of
+orbits has no answer, and the notes say so.
+
+The Timeline lists a **close approach** while two spacecraft are nearer
+than 1 km, once for each pair. Each one gives the least range in it.
+Change the distance with the parameter `results.proximity_event_range_m`.
 
 Measured on template 29 (impulsive law, 4 days): the closest approach
 is 281 m. The greatest range is 4.50 km, while the follower moves to
@@ -3593,6 +3779,23 @@ recorded positions and velocities:
 * A link closes when it is in view and its margin is at least
   `link.required_margin_db`.
 
+The third column of the form holds two options:
+
+* **Antenna fixed to the body**, at a spacecraft end: its boresight in
+  the body frame and its half-power beamwidth. The gain then falls with
+  the angle between the boresight and the other end, by 12 (angle /
+  beamwidth)² dB, at most `link.max_pointing_loss_db`. The run's
+  attitude gives the angle, so an orbit-only run can't use it. The
+  series `link.<name>.pointing_loss` gives the loss of both ends.
+* **Forwards**: the link sends only the data that its transmitter
+  received over another link and has not sent yet. That link's receiver
+  must be this link's transmitter. The series `link.<name>.stored` gives
+  the data waiting on the relay, and the data volume counts only what
+  was sent.
+
+The Timeline lists a **link contact** each time a link closes, with the
+data sent in it.
+
 The **Plots** catalog shows each link's series under `Link <name>`.
 Template 49 shows a relay in geostationary orbit, a formation crosslink
 and an uplink. See
@@ -3601,9 +3804,9 @@ for the equations.
 
 Not modelled:
 
-- antenna pointing and patterns on a link (the gains are fixed);
+- antenna patterns beyond the main lobe (the loss stops at its cap);
 - relativistic Doppler terms (about 1 Hz at S band in low Earth orbit);
-- data that a relay stores and forwards: each link counts its own data.
+- a limit on what a relay can store.
 
 ### Operations planning
 
@@ -4146,6 +4349,12 @@ number has a source or reads **TBD**. The app guesses no number.
   [Wheel imbalance jitter](docs/models/wheel-jitter.md).
   `spacemissionstudio wheel-jitter` prints the same numbers. With
   `--run`, it also measures them in a short Basilisk run.
+- With flexible solar arrays and a known speed, the swing includes the
+  arrays' first modes. Near a mode it can be many times larger, and a
+  note says how much.
+- Harmonics of a wheel (params `U_harmonics`, a list of
+  `[ratio, U_s, U_d]`) each add a contributor of their own, for example
+  "rw-1 imbalance jitter at 2x speed".
 - **Time between attitude fixes [s]** and its **Source** are under the
   title. Empty is TBD. **Add Scenario Sensors** reads the time when it
   adds a gyroscope. A contributor in the list keeps its value.
@@ -4215,6 +4424,23 @@ values are upper bounds. The relative value is not a bound. The tooltip
 of a status gives its notes. On the command line: add `--run N` for
 saved run N. The rules are in `docs/models/reading-results.md` and
 `docs/DECISIONS.md` (PE-27 to PE-37).
+
+**Measured over the Monte Carlo batch**, below, does the same over the
+runs of the batch that **Results › Monte Carlo** shows. A batch keeps the
+attitude error of each run when the scenario has a pointing budget. Each
+requirement's interpretation decides how the runs combine:
+
+- **Temporal**: each run's own value at the probability. The table shows
+  the worst run and how many runs do not meet the limit. It also gives
+  an upper bound on that share (Clopper-Pearson).
+- **Ensemble**: at each time, the value at the probability over the
+  runs. The table shows the largest over time.
+- **Mixed**: every sample of every run together.
+
+A crashed run counts as not meeting the requirement. On the command
+line: add `--batch DIR` for the batch in folder DIR. The rules are in
+`docs/models/reading-results.md` and `docs/DECISIONS.md` (PE-38 to
+PE-43).
 
 ### The delta-V and propellant budget
 

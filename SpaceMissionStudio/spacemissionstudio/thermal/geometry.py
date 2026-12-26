@@ -147,9 +147,18 @@ def array_parts(spacecraft) -> list:
             for a in (getattr(spacecraft, "solar_arrays", None) or [])]
 
 
+def hinge_angle_deg(array) -> float:
+    """[deg] The panel's angle about its hinge line at the start: the
+    initial deflection, plus a two-axis drive's initial tip (decision
+    SAD-9)."""
+    tip = (float(getattr(array, "drive_initial_elevation_deg", 0.0))
+           if getattr(array, "drive", "fixed") == "sun_tracking_two_axis" else 0.0)
+    return float(array.initial_deflection_deg) + tip
+
+
 def _array_facets(array) -> list[ThermalFacet]:
     e, n = array_axes(array)
-    theta = np.radians(float(array.initial_deflection_deg))
+    theta = np.radians(hinge_angle_deg(array))
     tip = np.cos(theta) * e + np.sin(theta) * n
     normal = np.cos(theta) * n - np.sin(theta) * e
     centre = np.asarray(array.hinge_position_b, dtype=float) + 0.5 * float(array.span_m) * tip
@@ -192,7 +201,7 @@ def articulated_normals(facets: list[ThermalFacet], arrays: dict, deflection_rad
         if not facet.array or (facet.array not in deflection_rad and facet.array not in drive_rad):
             continue
         array = arrays[facet.array]
-        theta = np.asarray(deflection_rad.get(facet.array, np.full(count, np.radians(array.initial_deflection_deg))),
+        theta = np.asarray(deflection_rad.get(facet.array, np.full(count, np.radians(hinge_angle_deg(array)))),
                            dtype=float)[:, None]
         e, n = array_axes(array, drive_rad.get(facet.array))
         cells = np.cos(theta) * n - np.sin(theta) * e

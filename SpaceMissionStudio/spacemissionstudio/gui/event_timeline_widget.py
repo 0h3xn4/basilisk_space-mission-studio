@@ -88,7 +88,9 @@ _MIN_BAR_PX = 2  # [px] a short event on a long run stays visible
 
 _MODEL_WORDS = {"blinding": ("sensor blinding", "sensor blindings"),
                 "obstruction": ("antenna obstruction", "antenna obstructions"),
-                "visible": ("visible pass", "visible passes")}
+                "visible": ("visible pass", "visible passes"),
+                "close approach": ("close approach", "close approaches"),
+                "link contact": ("link contact", "link contacts")}
 
 
 def _plural(kind: str, count: int) -> str:

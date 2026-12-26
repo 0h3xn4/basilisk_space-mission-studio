@@ -142,6 +142,12 @@ interval between the samples.
   phasing and ROE controllers.
 - **Downlink:** a window in which the link closes and data went down,
   with how much.
+- **Close approach:** two spacecraft are nearer than
+  `proximity_event_range_m` (1 km), once for each pair. The range is the
+  distance between their positions, the same as Results › Relative
+  Motion shows. A spacecraft recorded at other times is interpolated
+  linearly onto the first one's samples. The detail gives the least
+  range sampled.
 
 ### How each event was found
 
@@ -167,7 +173,9 @@ interval between the samples.
     window, less by the sample before it;
   - the highest elevation of a pass, at its sample;
   - the lowest sunlight of an eclipse at its sample, and umbra or
-    penumbra against `umbra_sunlight_fraction`.
+    penumbra against `umbra_sunlight_fraction`;
+  - the least range of a close approach, with both positions at its
+    sample.
 
 The extraction and the trace use the same rules (`_BURN_SOURCES`,
 `_MODE_SOURCES` and the `_on_*` functions).
@@ -218,7 +226,7 @@ correction.
 |---|---|---|---|
 | A re-entry, the run stopped | `run.reentry_stopped` | a spacecraft is below the run's re-entry altitude | `dynamics.reentry_altitude_km` ([Dynamics](dynamics-run-control.md)) |
 | A re-entry in the recorded series | `run.reentry_after` | a recorded altitude is below it, the run not stopped | `dynamics.reentry_altitude_km` |
-| Energy or angular momentum drifted | `run.energy_drift`, `run.momentum_drift` | a two-body-only run drifts by more than the tolerance | `dynamics.conservation_tolerance` |
+| Energy or angular momentum drifted | `run.energy_drift`, `run.momentum_drift` | a two-body-only run drifts by more than the tolerance | `dynamics.conservation_tolerance`, `dynamics.conservation_tolerance_fixed_step` |
 | A small-body impact | `run.small_body_impact` | a spacecraft is inside the small body's shape | none |
 | Propellant ran out | `run.propellant_depleted` | station keeping's propellant runs out | none |
 | The space weather read | `space_weather.daily_forecast`, `space_weather.monthly_forecast`, `space_weather.msfc_prediction`, `space_weather.msfc_repeated` | the run reads a forecast, a prediction or MSFC's repeated months | `space_weather.msfc_repeat_months` for the repeat ([Environment data](environment-and-data.md)) |
@@ -271,8 +279,32 @@ full is left out. A run shorter than one window is "not measured".
 - The angle is the flight software's view. With navigation errors it
   differs from the true error by the knowledge error.
 - One run gives the temporal view. An ensemble or mixed requirement
-  needs the runs of a Monte Carlo batch (not yet built).
+  needs the runs of a Monte Carlo batch (below).
 - Knowledge, drift and reproducibility are not measured.
+
+### Pointing errors over a Monte Carlo batch
+
+A batch of a scenario with a pointing budget keeps each run's attitude
+error angle, per spacecraft, in its summary (decision PE-38). It keeps
+it at the stride of the position samples, at most 2000 samples a run.
+Added cases are kept at the same times. The same rules give each run's
+values (absolute, mean or relative). The requirement's statistical
+interpretation decides how the runs combine (PE-39):
+
+| Interpretation | Value over the batch |
+|---|---|
+| Temporal | each run's own value at the probability; the batch shows the worst run |
+| Ensemble | at each time, the value at the probability over the runs; the batch shows the largest over time |
+| Mixed | every sample of every run together, the value at the probability |
+
+- A crashed run counts as not meeting the requirement: as an error
+  larger than any limit (PE-40). A run without the series is not judged.
+- For a temporal requirement, k of the N runs judged exceed the limit.
+  The upper bound on that share is Clopper-Pearson at the requirement's
+  probability as confidence (PE-41).
+- For an ensemble requirement, the runs are compared sample by sample,
+  over the shortest run.
+- The limits of one run carry over (PE-29, PE-36, decision PE-43).
 
 ## Rules and parameters
 
@@ -289,6 +321,7 @@ Each rule is a named parameter, `results.<name>`.
 | `umbra_sunlight_fraction` | 0.01 | [-] | The lowest sunlight below which an eclipse is umbra | SpaceMissionStudio's own choice |
 | `pointing_converged_deg` | 5 | [deg] | The dashboard's converged pointing error | SpaceMissionStudio's own choice |
 | `battery_critical_fraction` | 0 | [-] | The share of capacity at or below which the overview marks the battery critical | SpaceMissionStudio's own choice |
+| `proximity_event_range_m` | 1000 | [m] | The range below which two spacecraft make a close approach on the Timeline | SpaceMissionStudio's own choice (decision PX-11): the space station's approach ellipsoid is 1 km on its short axes |
 
 ## Assumptions
 

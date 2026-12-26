@@ -38,6 +38,12 @@ from collections.abc import Sequence
 
 import numpy as np
 
+# The first line of every export of a run whose scenario differs from the
+# editor's (``ResultSet.scenario_matches_editor`` False, audit HF-05 (b)):
+# the image footer, the OEM's COMMENT lines and each CSV's ``# `` lines
+# (decision DEC-11546).
+STALE_LINE = "STALE: the scenario in the editor was changed after this run"
+
 
 def output_path(out_dir: str | Path, file_name: str) -> Path:
     """``out_dir / file_name`` for a file name built from a scenario's names,
@@ -278,8 +284,20 @@ class TimeSeries:
 # spacecraft/scenario; every perturbation/thrust source is excluded
 # there specifically because it would make a real, non-conserved energy
 # change look like a false positive here).
-# The tolerance is the parameter dynamics.conservation_tolerance (1 %), which a
-# project configuration can change.
+# The tolerance is the parameter dynamics.conservation_tolerance (1e-6) for the
+# adaptive integrators and dynamics.conservation_tolerance_fixed_step (1 %) for
+# euler and rk2 (engine.service.conservation_tolerance, decision DEC-11445); a
+# project configuration can change both.
+
+
+def _fraction_text(fraction: float) -> str:
+    """A drift [-] as a percentage from 0.1 %, else as a number: "2.5%", "3.1e-06"."""
+    return f"{fraction:.1%}" if fraction >= 1e-3 else f"{fraction:.1e}"
+
+
+def _limit_text(tolerance: float) -> str:
+    """A tolerance [-] as in :func:`_fraction_text`, without trailing zeros: "1%", "1e-06"."""
+    return f"{tolerance * 100.0:g}%" if tolerance >= 1e-3 else f"{tolerance:g}"
 
 
 def conservation_drift_warnings(name: str, mu: float, r_m: np.ndarray, v_m: np.ndarray,
@@ -304,8 +322,9 @@ def conservation_drift_warnings(name: str, mu: float, r_m: np.ndarray, v_m: np.n
     from ..config import registry
     from .findings import Finding
 
-    energy_tol = registry.default("dynamics.conservation_tolerance") if energy_tol is None else energy_tol  # [-]
-    momentum_tol = registry.default("dynamics.conservation_tolerance") if momentum_tol is None else momentum_tol
+    blow_up = registry.default("dynamics.conservation_tolerance_fixed_step")  # [-] 1 %, when the caller gives none
+    energy_tol = blow_up if energy_tol is None else energy_tol  # [-]
+    momentum_tol = blow_up if momentum_tol is None else momentum_tol
     warnings: list[str] = []
     if r_m.shape[0] < 2:
         return warnings
@@ -318,18 +337,18 @@ def conservation_drift_warnings(name: str, mu: float, r_m: np.ndarray, v_m: np.n
     energy_drift = float(np.max(np.abs(specific_energy - specific_energy[0]))) / energy_scale
     if energy_drift > energy_tol:
         warnings.append(Finding(
-            f"{name}: orbital energy drifted {energy_drift:.1%} (limit {energy_tol * 100.0:g}%) -- "
+            f"{name}: orbital energy drifted {_fraction_text(energy_drift)} (limit {_limit_text(energy_tol)}) -- "
             "try a smaller dynamics step or a higher-order integrator",
-            "run.energy_drift", actual=f"{energy_drift:.1%}", limit=f"{energy_tol * 100.0:g}%",
+            "run.energy_drift", actual=_fraction_text(energy_drift), limit=_limit_text(energy_tol),
         ))
 
     momentum_scale = max(float(h_mag[0]), 1e-12)
     momentum_drift = float(np.max(np.abs(h_mag - h_mag[0]))) / momentum_scale
     if momentum_drift > momentum_tol:
         warnings.append(Finding(
-            f"{name}: angular momentum drifted {momentum_drift:.1%} (limit {momentum_tol * 100.0:g}%) -- "
+            f"{name}: angular momentum drifted {_fraction_text(momentum_drift)} (limit {_limit_text(momentum_tol)}) -- "
             "try a smaller dynamics step or a higher-order integrator",
-            "run.momentum_drift", actual=f"{momentum_drift:.1%}", limit=f"{momentum_tol * 100.0:g}%",
+            "run.momentum_drift", actual=_fraction_text(momentum_drift), limit=_limit_text(momentum_tol),
         ))
     return warnings
 
@@ -398,12 +417,21 @@ class ResultSet:
             record["scenario_matches_editor"] = bool(self.scenario_matches_editor)
         return record
 
+    def stale_lines(self) -> list[str]:
+        """``[STALE_LINE]`` when the GUI marked this run older than the
+        editor's scenario (``scenario_matches_editor`` False, audit HF-05
+        (b), decision DEC-11546), else none: the command line and the API
+        never set the mark."""
+        return [STALE_LINE] if self.scenario_matches_editor is False else []
+
     def csv_comments(self, name: str) -> list[str]:
         """The ``# `` lines a series' CSV starts with, so that a file sent
         alone says its time scale, epoch and frame (audit 2026-12 HF-15):
         the series and its unit, ``time_s`` as TDB seconds since t0 with t0
-        in UTC, and the frame when the series has one. None without
-        :attr:`provenance` (a hand-built result: the file is as before)."""
+        in UTC, and the frame when the series has one; first
+        :meth:`stale_lines` when the GUI marked the run older than the
+        editor. None without :attr:`provenance` (a hand-built result: the
+        file is as before)."""
         provenance = self.provenance
         if provenance is None:
             return []
@@ -414,7 +442,7 @@ class ResultSet:
         frame = provenance.series_frames.get(name, "")
         if frame:
             lines.append(f"frame: {_frame_text(frame, provenance)}")
-        return [line.encode("ascii", "replace").decode("ascii") for line in lines]
+        return [line.encode("ascii", "replace").decode("ascii") for line in self.stale_lines() + lines]
 
     def export_csv(self, out_dir: str | Path, progress=None) -> dict[str, Path]:
         """Write one CSV per series into ``out_dir`` (created if needed),

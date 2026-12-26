@@ -171,26 +171,53 @@ def test_the_semi_major_axis_help_gives_the_right_altitude_and_period(widget):
     assert abs(period - period_min) < 0.05  # [min]
 
 
-def test_the_frame_note_warns_that_elements_around_another_body_are_earth_equator_elements(widget):
-    """Around Mars, the Moon or Eros the classical elements are still
-    measured from Earth's mean equator of J2000, so the Orbit page says so
-    for a non-Earth central body, and the inclination's help does too
-    (audit 2026-12 SIM-07: an inclination of 90 deg around Mars is 66 deg
-    from Mars' equator)."""
+def test_the_frame_note_says_what_the_elements_are_measured_from_around_another_body(widget):
+    """Around Mars, the Moon or Eros the Orbit page offers Element plane and
+    says that a 90 deg inclination on Earth's equator is not polar to the
+    body (audit 2026-12 SIM-07); around the Earth neither shows."""
     assert "Earth's mean equator" in widget.inc_deg.toolTip()
-    assert "whatever the central body" in widget.inc_deg.toolTip()
+    assert "Element plane" in widget.inc_deg.toolTip() or "body's equator" in widget.inc_deg.toolTip()
     body = {"value": "earth"}
     widget.set_central_body_provider(lambda: body["value"])
     widget.refresh_frame_note()
-    assert widget.body_frame_note.isHidden()
+    assert widget.body_frame_note.isHidden() and widget.element_frame_combo.isHidden()
     body["value"] = "mars barycenter"
     widget.refresh_frame_note()
-    assert not widget.body_frame_note.isHidden()
+    assert not widget.body_frame_note.isHidden() and not widget.element_frame_combo.isHidden()
     text = widget.body_frame_note.text()
     assert "Mars" in text and "Earth's equator" in text and "not polar" in text
+    assert widget.element_frame_combo.itemText(1) == "Mars's equator at the epoch"
     body["value"] = "earth"
     widget.refresh_frame_note()
-    assert widget.body_frame_note.isHidden()
+    assert widget.body_frame_note.isHidden() and widget.element_frame_combo.isHidden()
+
+
+@pytest.mark.requires_basilisk
+def test_switching_the_element_plane_converts_the_elements_and_keeps_the_orbit(widget):
+    """Audit 2026-12 SIM-07: picking Mars's equator in Element plane turns
+    the same orbit's elements into Mars-equator elements (an EME2000
+    inclination of 90 deg is about 55 deg there), says so under the box,
+    and the orbit saves with its plane; loading an orbit sets the plane
+    without converting it again."""
+    from spacemissionstudio.engine import orbit_conversion
+    from spacemissionstudio.schema.scenario import OrbitIC
+
+    widget.set_central_body_provider(lambda: "mars barycenter")
+    widget.set_epoch_provider(lambda: "2030-01-01T00:00:00")
+    typed = OrbitIC(type="classical_elements", semi_major_axis_km=3890.0, eccentricity=0.0, inclination_deg=90.0,
+                    raan_deg=30.0, arg_periapsis_deg=0.0, true_anomaly_deg=10.0)
+    widget.from_dataclass(typed)
+    before = orbit_conversion.state_km(typed, "mars barycenter", "2030-01-01T00:00:00")
+    widget.element_frame_combo.setCurrentIndex(widget.element_frame_combo.findData("body_equator"))
+    orbit = widget.to_dataclass()
+    assert orbit.element_frame == "body_equator"
+    assert abs(orbit.inclination_deg - 90.0) > 10.0
+    assert "converted" in widget.element_frame_status.text() and "did not move" in widget.element_frame_status.text()
+    after = orbit_conversion.state_km(orbit, "mars barycenter", "2030-01-01T00:00:00")
+    assert max(abs(a - b) for a, b in zip(before[0] + before[1], after[0] + after[1])) < 1e-6
+    widget.from_dataclass(typed)  # an EME2000 orbit loaded: the plane follows it, the values are the typed ones
+    assert widget.element_frame_combo.currentData() == "eme2000"
+    assert widget.inc_deg.value() == pytest.approx(90.0)
 
 
 def test_the_ltan_help_states_mean_solar_time_and_j2000(widget):
@@ -222,4 +249,31 @@ def test_libration_branch_is_only_for_halos_and_amplitude_follows_the_system(wid
     assert not widget.libration_branch.isEnabled()
     widget.libration_system.setCurrentIndex(widget.libration_system.findData("earth_moon"))
     assert widget.libration_amplitude_km.value() == 15000.0
+    widget.to_dataclass().validate()
+
+
+def test_a_point_offers_only_its_families_and_a_lissajous_orbit_shows_its_own_fields(widget):
+    """FU-LP (LP-15 to LP-17): L4 offers the short-period family only, L3 the planar Lyapunov one; a
+    Lissajous orbit round trips its in-plane amplitude and out-of-plane phase, whose rows show only for it."""
+    from spacemissionstudio.schema.scenario import OrbitIC
+
+    orbit = OrbitIC(type="libration_point", libration_system="sun_earth", libration_point="L1",
+                    libration_family="lissajous", libration_amplitude_km=150000.0,
+                    libration_y_amplitude_km=400000.0, libration_phase_deg=30.0, libration_z_phase_deg=120.0)
+    widget.from_dataclass(orbit)
+    assert widget.to_dataclass() == orbit
+    form = widget._libration_form
+    assert form.isRowVisible(widget.libration_y_amplitude_km) and form.isRowVisible(widget.libration_z_phase_deg)
+    widget.libration_point.setCurrentIndex(widget.libration_point.findData("L4"))
+    assert widget.libration_family.currentData() == "short_period"
+    model = widget.libration_family.model()
+    enabled = {widget.libration_family.itemData(row): model.item(row).isEnabled()
+               for row in range(widget.libration_family.count())}
+    assert enabled == {"halo": False, "lyapunov": False, "lissajous": False, "short_period": True}
+    assert not form.isRowVisible(widget.libration_y_amplitude_km)
+    short = widget.to_dataclass()
+    assert short.libration_y_amplitude_km is None
+    short.validate()
+    widget.libration_point.setCurrentIndex(widget.libration_point.findData("L3"))
+    assert widget.libration_family.currentData() == "lyapunov"
     widget.to_dataclass().validate()

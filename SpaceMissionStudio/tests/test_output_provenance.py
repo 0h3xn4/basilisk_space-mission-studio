@@ -132,3 +132,35 @@ def test_a_run_older_than_the_editor_is_marked_stale():
     assert result.provenance_record()["scenario_matches_editor"] is False
     lines = output_provenance.footer_lines(result.provenance_dict(), scenario_name="s")
     assert lines[0] == "STALE: the scenario in the editor was changed after this run" and len(lines) == 3
+
+
+def test_an_oem_and_a_csv_of_a_run_older_than_the_editor_say_so(tmp_path):
+    """Audit HF-05 (b), decision DEC-11546: the OEM's COMMENT lines and each
+    CSV's ``# `` lines start with the STALE line when the GUI marked the run
+    older than the editor; without the mark (the command line) they do not."""
+    import numpy as np
+
+    from spacemissionstudio.engine import ccsds_odm
+    from spacemissionstudio.engine.results import STALE_LINE, ResultSet, RunProvenance, TimeSeries
+
+    result = ResultSet("s", provenance=RunProvenance("3.0.0", "2.12.0", "2026-12-01T00:00:00Z", "rk4", 10.0))
+    time_s = np.array([0.0, 10.0, 20.0])
+    result.add(TimeSeries("sat-1.position_N", time_s, ("x", "y", "z"),
+                          np.array([[7.0e6, 0.0, 0.0], [7.0e6, 7.5e4, 0.0], [7.0e6, 1.5e5, 0.0]]), units="m"))
+    result.add(TimeSeries("sat-1.velocity_N", time_s, ("x", "y", "z"), np.tile([0.0, 7.5e3, 0.0], (3, 1)),
+                          units="m/s"))
+
+    def oem_comments():
+        text = ccsds_odm.oem_from_result(result, "2030-01-01T00:00:00", "earth", ["sat-1"])["sat-1"]
+        return [line[len("COMMENT "):] for line in text.splitlines() if line.startswith("COMMENT ")]
+
+    assert STALE_LINE not in oem_comments()
+    assert STALE_LINE not in result.csv_comments("sat-1.position_N")
+    result.scenario_matches_editor = True
+    assert STALE_LINE not in oem_comments()
+    result.scenario_matches_editor = False
+    assert oem_comments()[0] == STALE_LINE
+    assert result.csv_comments("sat-1.position_N")[0] == STALE_LINE
+    written = result.export_csv(tmp_path)
+    assert written["sat-1.position_N"].read_text().splitlines()[0] == f"# {STALE_LINE}"
+    assert output_provenance.footer_lines(result.provenance_dict())[0] == STALE_LINE

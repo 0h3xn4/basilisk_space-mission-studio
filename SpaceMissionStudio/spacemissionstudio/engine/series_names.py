@@ -41,10 +41,26 @@ _ELEMENTS = ("semi_major_axis", "eccentricity", "inclination", "raan", "arg_peri
 
 def _array_drive_series(name: str, array) -> list[str]:
     """A solar array's drive series (schema 11, engine.array_drive): its
-    angle with a drive, and its Sun angle when it tracks the Sun."""
+    angle with a drive, its Sun angle when it tracks the Sun, and its tip
+    with two axes (SAD-9)."""
     names = [f"{name}.solar_array.{array.name}.drive_angle"] if array.has_drive else []
-    if array.drive == "sun_tracking":
+    if array.drive in ("sun_tracking", "sun_tracking_two_axis"):
         names.append(f"{name}.solar_array.{array.name}.sun_angle")
+    if array.drive == "sun_tracking_two_axis":
+        names.append(f"{name}.solar_array.{array.name}.drive_elevation")
+    return names
+
+
+def _solar_array_series(sc) -> list[str]:
+    """Each flexible solar array's deflection, its power with a power
+    model, and its drive's series (:func:`_array_drive_series`)."""
+    names = []
+    for array in sc.solar_arrays:
+        prefix = f"{sc.name}.solar_array.{array.name}"
+        names += [f"{prefix}.deflection", f"{prefix}.deflection_rate"]
+        if array.generates_power and sc.power is not None:
+            names.append(f"{prefix}.power")
+        names += _array_drive_series(sc.name, array)
     return names
 
 
@@ -149,6 +165,8 @@ def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
         names += [f"{name}.geo_station_keeping.{part}"
                   for part in ("longitude", "inclination", "burn_on", "propellant_remaining", "delta_v",
                                "east_west.delta_v", "north_south.delta_v")]
+    if sc.libration_station_keeping is not None:
+        names += [f"{name}.libration_station_keeping.{part}" for part in ("burn_on", "propellant_remaining", "delta_v")]
     if sc.phasing_keeping is not None:
         names += [f"{name}.phasing_keeping.{part}"
                   for part in ("separation_error", "state", "delta_v", "relative_semi_major_axis")]
@@ -173,11 +191,7 @@ def _spacecraft_series(scenario: Scenario, sc) -> list[str]:
         names += [f"{name}.constant_thrust.propellant_remaining", f"{name}.constant_thrust.delta_v"]
     if sc.comms_pointing is not None:
         names += [f"{name}.comms_pointing.active_mode", f"{name}.comms_pointing.pointing_error_deg"]
-    for array in sc.solar_arrays:
-        names += [f"{name}.solar_array.{array.name}.deflection", f"{name}.solar_array.{array.name}.deflection_rate"]
-        if array.generates_power and sc.power is not None:
-            names.append(f"{name}.solar_array.{array.name}.power")
-        names += _array_drive_series(name, array)
+    names += _solar_array_series(sc)
     names += slosh.series_names(name, sc)  # propellant slosh (engine.slosh)
     names += facet_shadowing.series_names(name, sc)  # the shaded facets (engine.facet_shadowing)
     if sc.data_handling is not None:

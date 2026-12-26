@@ -35,7 +35,7 @@ if TYPE_CHECKING:
     from ..schema.scenario import OrbitIC
 
 
-def orbit_ic_to_rv(mu: float, orbit: OrbitIC, epoch_utc: str | None = None):
+def orbit_ic_to_rv(mu: float, orbit: OrbitIC, epoch_utc: str | None = None, central_body: str | None = None):
     """(r_N, v_N) [m], [m/s] from a schema.OrbitIC, for any of its four
     forms. ``orbit.validate()`` is assumed to have already been called
     (Scenario.validate() does this) -- this function trusts the fields for
@@ -48,6 +48,11 @@ def orbit_ic_to_rv(mu: float, orbit: OrbitIC, epoch_utc: str | None = None):
     (:mod:`engine.libration`) needs ``epoch_utc``: its state is placed on the
     Sun's and the Moon's positions then, read from the ephemeris; ``mu`` is
     not used for it.
+
+    Elements with ``orbit.element_frame`` "body_equator" (audit 2026-12
+    SIM-07, decision EF-1) are referred to ``central_body``'s equator at
+    ``epoch_utc`` (:mod:`engine.body_frames`); both are needed then, and the
+    state is rotated into N.
     """
     if orbit.type == "classical_elements":
         from Basilisk.utilities import orbitalMotion  # here: importing this module needs no Basilisk
@@ -68,7 +73,19 @@ def orbit_ic_to_rv(mu: float, orbit: OrbitIC, epoch_utc: str | None = None):
             oe.f = orbitalMotion.E2f(eccentric_anomaly, orbit.eccentricity)
         else:
             oe.f = np.radians(orbit.true_anomaly_deg)
-        return orbitalMotion.elem2rv(mu, oe)
+        r, v = orbitalMotion.elem2rv(mu, oe)
+        if getattr(orbit, "element_frame", "eme2000") == "body_equator":
+            from . import body_frames
+
+            if central_body is None:
+                raise SimulationServiceError("body-equator elements need the central body: they are referred to "
+                                             "its equator")
+            try:
+                dcm = body_frames.element_dcm(orbit, central_body, epoch_utc)
+            except body_frames.BodyFrameError as exc:
+                raise SimulationServiceError(f"orbit.element_frame: {exc}") from exc
+            r, v = dcm @ np.asarray(r, dtype=float), dcm @ np.asarray(v, dtype=float)
+        return r, v
 
     if orbit.type == "cartesian":
         r_N = np.array(orbit.position_km, dtype=float) * 1000.0
@@ -93,7 +110,9 @@ def orbit_ic_to_rv(mu: float, orbit: OrbitIC, epoch_utc: str | None = None):
         try:
             return libration.initial_state(str(orbit.libration_system), str(orbit.libration_point),
                                            str(orbit.libration_family), float(orbit.libration_amplitude_km or 0.0),
-                                           orbit.libration_branch, orbit.libration_phase_deg, epoch_utc)
+                                           orbit.libration_branch, orbit.libration_phase_deg, epoch_utc,
+                                           y_amplitude_km=orbit.libration_y_amplitude_km,
+                                           z_phase_deg=orbit.libration_z_phase_deg)
         except libration.LibrationError as exc:
             raise SimulationServiceError(f"libration-point orbit: {exc}") from exc
 

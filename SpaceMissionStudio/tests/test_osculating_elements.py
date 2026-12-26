@@ -26,6 +26,7 @@ which does not have one) -- engine.service imports Basilisk at module
 level.
 """
 
+from types import SimpleNamespace
 import numpy as np
 import pytest
 
@@ -192,6 +193,7 @@ def _service_stub():
     service.mu = _MU_EARTH
     service.mean_elements_req, service.mean_elements_j2 = 6378137.0, 1.0826e-3  # [m], [-]
     service._element_cache = {}
+    service.scenario = SimpleNamespace(spacecraft=[])  # no spacecraft record: the elements stay EME2000 (SIM-07)
     return service
 
 

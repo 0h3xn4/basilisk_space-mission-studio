@@ -898,3 +898,124 @@ def test_a_mean_or_relative_error_without_a_window_says_why():
     assert "stability time or observation period" in no_relative_window.notes[0]
     short = pb.measure(_requirement(index="mean", window_s=60.0), series)
     assert short.status == pb.NOT_MEASURED and "shorter than one window of 60 s" in short.notes[0]
+
+
+# -- the indices over a Monte Carlo batch (scope D, PEB-D, PE-38 to PE-43) ------------------------------------------
+
+def _batch_errors(rows_arcsec, step_s=1.0):
+    """(time_s, errors_rad) of a batch: one row per run [arcsec], NaN for a run without the series."""
+    rows = np.asarray(rows_arcsec, dtype=float)
+    return np.arange(rows.shape[1]) * step_s, pb.arcsec_to_rad(1.0) * rows
+
+
+def test_the_temporal_index_over_a_batch_is_the_worst_runs_own_value():
+    """Three runs of 1 to 100 arcsec scaled by 1, 2 and 3: at 0.95 each
+    run's APE is 95, 190 and 285 arcsec; the batch shows the worst, 285
+    (run 7), with the count of runs over the 200 arcsec limit (1 of 3) and
+    the exact bound of 1/3 at 0.95 as confidence (PE-39, PE-41)."""
+    from spacemissionstudio.engine.monte_carlo_requirements import clopper_pearson_upper
+
+    base = np.arange(1.0, 101.0)
+    time_s, errors = _batch_errors([base, 2 * base, 3 * base])
+    measured = pb.batch_measure(_requirement(limit=200.0, probability=0.95), time_s, errors, [3, 5, 7], 0, "sc.e")
+    assert pb.rad_to_arcsec(measured.value_rad) == pytest.approx(285.0, rel=1e-12) and measured.worst_run == 7
+    assert (measured.runs, measured.not_met, measured.samples) == (3, 1, 100)
+    assert measured.bound == pytest.approx(clopper_pearson_upper(1, 3, 0.95), rel=1e-12)
+    assert measured.status == pb.NOT_MET and pb.rad_to_arcsec(measured.margin_rad) == pytest.approx(-85.0)
+    loose = pb.batch_measure(_requirement(limit=300.0, probability=0.95), time_s, errors, [3, 5, 7], 0)
+    assert loose.status == pb.MET and loose.not_met == 0
+
+
+def test_the_ensemble_and_mixed_indices_over_a_batch():
+    """Ten runs, sample j of run k = k + 10 j arcsec (j = 0..4): at 0.9 the
+    ensemble value at time j is the 9th of 10 runs, 8 + 10 j; the largest
+    over time is 48. Mixed pools the 50 samples (0 to 49 arcsec): the
+    45th smallest is 44 arcsec (PE-39)."""
+    rows = [[k + 10.0 * j for j in range(5)] for k in range(10)]
+    time_s, errors = _batch_errors(rows)
+    ensemble = pb.batch_measure(_requirement(limit=50.0, probability=0.9, interpretation="ensemble"), time_s,
+                                errors, list(range(10)), 0)
+    assert pb.rad_to_arcsec(ensemble.value_rad) == pytest.approx(48.0, rel=1e-12)
+    assert ensemble.status == pb.MET and ensemble.not_met is None and ensemble.bound is None
+    mixed = pb.batch_measure(_requirement(limit=40.0, probability=0.9, interpretation="mixed"), time_s, errors,
+                             list(range(10)), 0)
+    assert pb.rad_to_arcsec(mixed.value_rad) == pytest.approx(44.0, rel=1e-12) and mixed.status == pb.NOT_MET
+    assert any(note.startswith("mixed:") for note in mixed.notes)
+
+
+def test_crashed_runs_count_as_not_meeting_and_a_run_without_the_series_is_not_judged():
+    """PE-40: a crashed run is an error larger than any limit. Temporal: it
+    is one of the runs not met (k), so a batch whose runs all meet the
+    limit is not met. Ensemble at 0.9 with 9 runs and 1 crash: the 10th of
+    10 members is the crash, so the 9th (the largest real value) shows; with
+    2 crashes of 10 the value at the probability is a crash: no value, not
+    met. A run without the series (NaN) is left out of N."""
+    rows = [[float(k)] * 4 for k in range(1, 10)] + [[np.nan] * 4]
+    time_s, errors = _batch_errors(rows)
+    temporal = pb.batch_measure(_requirement(limit=100.0, probability=0.9), time_s, errors, list(range(10)), 1)
+    assert (temporal.runs, temporal.crashed, temporal.not_met) == (10, 1, 1) and temporal.status == pb.NOT_MET
+    assert any("1 crashed run(s)" in note for note in temporal.notes)
+    ensemble = pb.batch_measure(_requirement(limit=100.0, probability=0.9, interpretation="ensemble"), time_s,
+                                errors, list(range(10)), 1)
+    assert pb.rad_to_arcsec(ensemble.value_rad) == pytest.approx(9.0, rel=1e-12) and ensemble.status == pb.MET
+    two = pb.batch_measure(_requirement(limit=100.0, probability=0.9, interpretation="ensemble"), time_s,
+                           errors[:8], list(range(8)), 2)
+    assert two.value_rad is None and two.status == pb.NOT_MET
+    assert any("crashed runs are more than" in note for note in two.notes)
+
+
+def test_a_batch_index_without_its_inputs_says_why():
+    """No series in the batch, a knowledge requirement, a TBD probability,
+    runs shorter than one window: no value, and a note."""
+    time_s, errors = _batch_errors([[1.0, 2.0, 3.0]])
+    none = pb.batch_measure(_requirement(), None, None, [0], 0)
+    assert none.status == pb.NOT_MEASURED and "run the batch again" in none.notes[0]
+    assert pb.batch_measure(_requirement(kind="knowledge"), time_s, errors, [0], 0).status == pb.NOT_MEASURED
+    assert pb.batch_measure(_requirement(probability=None), time_s, errors, [0], 0).status == pb.TBD
+    short = pb.batch_measure(_requirement(index="mean", window_s=60.0), time_s, errors, [0], 0)
+    assert short.status == pb.NOT_MEASURED and "longer than one window of 60 s" in short.notes[0]
+
+
+def test_the_batch_indices_of_a_spacecraft_round_trip_through_the_summary(tmp_path):
+    """A batch summary keeps each run's error angle (PE-38): saved and read
+    back, the section's requirements get their temporal values beside the
+    budget; the text and CSV forms carry them. A summary without the
+    errors gives "not measured"."""
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+
+    data = json.loads(json.dumps(_POINTING))
+    sc = _section_with_pointing(data).spacecraft[0]
+    time_s, errors = _batch_errors([np.arange(1.0, 101.0), np.arange(2.0, 202.0, 2.0)])
+    t = np.linspace(0.0, 10.0, 3)
+    batch = mcr.MonteCarloBatch("B", "earth", t, [0, 1], [], {}, {}, [{}, {}],
+                                pointing_time_s={sc.name: time_s}, pointing_errors_rad={sc.name: errors},
+                                pointing_series={sc.name: f"{sc.name}.plan.pointing_error_deg"})
+    mcr.save(batch, tmp_path)
+    loaded = mcr.load(tmp_path)
+    np.testing.assert_array_equal(loaded.pointing_errors_rad[sc.name], errors)
+    measured = pb.batch_measured_indices(sc, loaded)
+    assert [m.requirement for m in measured] == ["APE x", "APE cone"]
+    assert all(pb.rad_to_arcsec(m.value_rad) == pytest.approx(190.0, rel=1e-12) for m in measured)
+    assert pb.rad_to_arcsec(measured[0].budget_rad) == pytest.approx(29.59963985, rel=1e-9)
+    lines = pb.batch_lines(measured, "mc")
+    assert lines[0].startswith("Measured over the Monte Carlo batch mc") and "plan.pointing_error_deg" in lines[0]
+    rows = pb.batch_csv_rows(measured)
+    assert rows[0][:2] == ("requirement", "index") and len(rows) == 3
+    plain = mcr.MonteCarloBatch("B", "earth", t, [0, 1], [], {}, {}, [{}, {}])
+    assert all(m.status == pb.NOT_MEASURED for m in pb.batch_measured_indices(sc, plain))
+
+
+def test_a_run_keeps_its_errors_strided_to_the_summarys_samples():
+    """PE-38: a run keeps every k-th sample of its error angle so that at
+    most MAX_SAMPLES stay; a spacecraft without the series is left out; the
+    scenario's spacecraft with a pointing requirement are the ones kept."""
+    from spacemissionstudio.engine import monte_carlo_results as mcr
+
+    kept = pb.retained_errors(_run(np.arange(5000.0)), ["sc", "other"])
+    assert list(kept) == ["sc"] and kept["sc"]["series"] == "sc.plan.pointing_error_deg"
+    assert len(kept["sc"]["time_s"]) == len(kept["sc"]["error_rad"]) <= mcr.MAX_SAMPLES
+    assert kept["sc"]["time_s"][:2] == [0.0, 3.0]  # stride 3 for 5000 samples
+    data = json.loads(json.dumps(_POINTING))
+    scenario = _section_with_pointing(data)
+    assert pb.pointing_spacecraft(scenario) == [scenario.spacecraft[0].name]
+    assert pb.pointing_spacecraft(fx.scenario()) == []

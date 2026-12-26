@@ -483,9 +483,10 @@ def _array_pieces(array, size):
 
 def _array_frame(array) -> tuple[np.ndarray, np.ndarray]:
     """``(rotation, hinge)`` placing :func:`_array_pieces` at the array's
-    initial deflection and initial drive angle (schema 11)."""
+    initial deflection and initial drive angle (schema 11), and a two-axis
+    drive's initial tip (decision SAD-9)."""
     e, n = geometry_module.array_axes(array)
-    theta = math.radians(float(array.initial_deflection_deg))
+    theta = math.radians(geometry_module.hinge_angle_deg(array))
     tip = math.cos(theta) * e + math.sin(theta) * n
     normal = math.cos(theta) * n - math.sin(theta) * e
     across = np.cross(tip, normal)

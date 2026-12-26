@@ -24,6 +24,10 @@ as the Monte Carlo lists).
 A link's ends are picked from the scenario's spacecraft and ground
 stations, so the list needs their names (:meth:`LinkListWidget.set_terminals`)
 and the third bodies that can block it (:meth:`LinkListWidget.set_third_bodies`).
+
+The third column (schema 25, decisions XL-7 and XL-8) holds a body-fixed
+antenna at each spacecraft end (boresight in the body frame, half-power
+beamwidth) and the link whose data this one forwards.
 """
 
 from __future__ import annotations
@@ -66,14 +70,21 @@ FIELD_WIDGETS = {"name_edit": "name", "transmitter_combo": "transmitter", "recei
                  "system_noise_temp_k": "system_noise_temp_k", "data_rate_mbps": "data_rate_bps",
                  "implementation_loss_db": "implementation_loss_db", "required_ebno_db": "required_ebno_db",
                  "light_time_check": "light_time", "grazing_altitude_km": "grazing_altitude_km",
-                 "occulting_list": "occulting_bodies"}
+                 "occulting_list": "occulting_bodies",
+                 "tx_boresight_check": "tx_antenna_boresight_b", "tx_boresight_x": "tx_antenna_boresight_b[0]",
+                 "tx_boresight_y": "tx_antenna_boresight_b[1]", "tx_boresight_z": "tx_antenna_boresight_b[2]",
+                 "tx_beamwidth_deg": "tx_antenna_beamwidth_deg",
+                 "rx_boresight_check": "rx_antenna_boresight_b", "rx_boresight_x": "rx_antenna_boresight_b[0]",
+                 "rx_boresight_y": "rx_antenna_boresight_b[1]", "rx_boresight_z": "rx_antenna_boresight_b[2]",
+                 "rx_beamwidth_deg": "rx_antenna_beamwidth_deg", "forward_combo": "forward_from"}
+_NO_FORWARD = "Nothing: sends at its data rate"
 
 
 class LinkEditorDialog(QDialog):
     """One link's form (shown under the list, :class:`InlineForm`)."""
 
     def __init__(self, item: LinkConfig, spacecraft: list, stations: list, third_bodies: list,
-                 parent: QWidget | None = None):
+                 parent: QWidget | None = None, other_links: list | None = None):
         super().__init__(parent)
         self.setWindowTitle("Edit link")
         layout = QVBoxLayout(self)
@@ -107,8 +118,9 @@ class LinkEditorDialog(QDialog):
         self.tx_power_w.setToolTip("Transmitter RF output power.")
         form.addRow("Transmit power [W]", self.tx_power_w)
         self.tx_antenna_gain_dbi = precise_spin(-50.0, 100.0, item.tx_antenna_gain_dbi, decimals=2, step=1.0)
-        self.tx_antenna_gain_dbi.setToolTip("Transmit antenna gain toward the receiver; the antennas are taken as "
-                                            "pointed at each other (no pattern, no pointing loss).")
+        self.tx_antenna_gain_dbi.setToolTip("Transmit antenna gain toward the receiver: its peak gain with a "
+                                            "body-fixed antenna, else the antennas are taken as pointed at each "
+                                            "other (no pointing loss).")
         form.addRow("Transmit antenna gain [dBi]", self.tx_antenna_gain_dbi)
         self.rx_antenna_gain_dbi = precise_spin(-50.0, 100.0, item.rx_antenna_gain_dbi, decimals=2, step=1.0)
         self.rx_antenna_gain_dbi.setToolTip("Receive antenna gain toward the transmitter.")
@@ -170,12 +182,65 @@ class LinkEditorDialog(QDialog):
         holder_layout.addWidget(self.occulting_list)
         holder_layout.addWidget(self.no_bodies_label)
         right.addRow("Also blocked by", holder)
+        third = QFormLayout()
+        for end, word, default in (("tx", "Transmit", [0.0, 0.0, 1.0]), ("rx", "Receive", [0.0, 0.0, 1.0])):
+            self._antenna_rows(third, item, end, word, default)
+        self.forward_combo = ComboBox()
+        self.forward_combo.addItem(_NO_FORWARD, userData=None)
+        for name in other_links or []:
+            self.forward_combo.addItem(f"Data received over {name}", userData=name)
+        if item.forward_from is not None and self.forward_combo.findData(item.forward_from) < 0:
+            self.forward_combo.addItem(f"{item.forward_from} (not found in this scenario)", userData=item.forward_from)
+        self.forward_combo.setCurrentIndex(max(self.forward_combo.findData(item.forward_from), 0))
+        self.forward_combo.setToolTip("Store and forward: the link sends only the data its transmitter received "
+                                      "over the chosen link and has not sent yet (that link's receiver must be "
+                                      "this link's transmitter).")
+        third.addRow("Forwards", self.forward_combo)
         columns = QHBoxLayout()
         columns.addLayout(form)
         columns.addLayout(right)
+        columns.addLayout(third)
         layout.addLayout(columns)
         finish_form(self)
         self.resize(self.sizeHint())
+
+    def _antenna_rows(self, form: QFormLayout, item: LinkConfig, end: str, word: str, default: list) -> None:
+        """A body-fixed antenna at one end: a check box, the boresight in the
+        body frame and the half-power beamwidth (decision XL-7)."""
+        boresight = getattr(item, f"{end}_antenna_boresight_b")
+        check = QCheckBox("Fixed to the body")
+        check.setChecked(boresight is not None)
+        check.setToolTip("Off: the antenna points at the other end (no pointing loss). On: it is fixed to its "
+                         "spacecraft, and the gain falls with the angle between its boresight and the other end, "
+                         "read from the run's attitude. Only for a spacecraft end, with attitude.")
+        setattr(self, f"{end}_boresight_check", check)
+        form.addRow(f"{word} antenna", check)
+        row = QHBoxLayout()
+        values = boresight if boresight is not None else default
+        for axis, value in zip("xyz", values, strict=True):
+            spin = precise_spin(-1.0, 1.0, float(value), decimals=3, step=0.1)
+            spin.setToolTip(f"The boresight's {axis} component in the body frame (normalized when used).")
+            setattr(self, f"{end}_boresight_{axis}", spin)
+            row.addWidget(spin)
+        form.addRow("Boresight (body)", row)
+        beamwidth = getattr(item, f"{end}_antenna_beamwidth_deg")
+        spin = precise_spin(0.1, 180.0, float(beamwidth if beamwidth is not None else 30.0), decimals=1, step=1.0)
+        spin.setToolTip("The antenna's half-power (3 dB) beamwidth; the gain falls by 12 (angle / beamwidth)² dB.")
+        setattr(self, f"{end}_beamwidth_deg", spin)
+        form.addRow("Beamwidth [deg]", spin)
+
+        def enable(on: bool, end: str = end) -> None:
+            for name in ("boresight_x", "boresight_y", "boresight_z", "beamwidth_deg"):
+                getattr(self, f"{end}_{name}").setEnabled(on)
+
+        check.toggled.connect(enable)
+        enable(check.isChecked())
+
+    def _antenna(self, end: str) -> tuple[list | None, float | None]:
+        if not getattr(self, f"{end}_boresight_check").isChecked():
+            return None, None
+        return ([getattr(self, f"{end}_boresight_{axis}").value() for axis in "xyz"],
+                getattr(self, f"{end}_beamwidth_deg").value())
 
     @staticmethod
     def _terminal_combo(current: str, spacecraft: list, stations: list) -> ComboBox:
@@ -207,6 +272,8 @@ class LinkEditorDialog(QDialog):
         name = self.name_edit.text().strip()
         if not name:
             raise ValueError("a link needs a name")
+        tx_boresight, tx_beamwidth = self._antenna("tx")
+        rx_boresight, rx_beamwidth = self._antenna("rx")
         return LinkConfig(name=name, transmitter=self.transmitter_combo.currentData(),
                           receiver=self.receiver_combo.currentData(),
                           frequency_hz=file_value(self.frequency_ghz), tx_power_w=self.tx_power_w.value(),
@@ -218,7 +285,10 @@ class LinkEditorDialog(QDialog):
                           required_ebno_db=self.required_ebno_db.value(),
                           light_time=self.light_time_check.isChecked(),
                           grazing_altitude_km=self.grazing_altitude_km.value(),
-                          occulting_bodies=self.checked_bodies())
+                          occulting_bodies=self.checked_bodies(),
+                          tx_antenna_boresight_b=tx_boresight, tx_antenna_beamwidth_deg=tx_beamwidth,
+                          rx_antenna_boresight_b=rx_boresight, rx_antenna_beamwidth_deg=rx_beamwidth,
+                          forward_from=self.forward_combo.currentData())
 
 
 def link_text(item: LinkConfig, spacecraft: list) -> str:
@@ -320,7 +390,9 @@ class LinkListWidget(QWidget):
         self.changed.emit()
 
     def _form_for(self, row: int) -> LinkEditorDialog:
-        form = LinkEditorDialog(self._items[row], self._spacecraft, self._stations, self._third_bodies, parent=self)
+        others = [item.name for index, item in enumerate(self._items) if index != row]
+        form = LinkEditorDialog(self._items[row], self._spacecraft, self._stations, self._third_bodies, parent=self,
+                                other_links=others)
         tag_fields(form, FIELD_WIDGETS)
         return form
 

@@ -276,37 +276,42 @@ parameters:
   # Limits: 0 to 1 [-]
   # results.battery_critical_fraction: 0.0  # [-]
 
+  # The Timeline lists a close approach while two spacecraft of the run are nearer than this.
+  # Source: SpaceMissionStudio's own choice (decision PX-11). 1 km: the space station's approach ellipsoid is 1 km on its short axes (NASA SSP 50808), where proximity operations begin; a formation flying wider sets it here.
+  # Limits: 0.1 to 1e+09 [m]
+  # results.proximity_event_range_m: 1000.0  # [m]
+
   # -- dynamics --------------------------------------------------------------
 
   # The relative error tolerance of the rkf78 integrator (rkf45 and dp87 have their own).
   # Source: SpaceMissionStudio's own choice (audit E3). Basilisk's 1e-4 let a 300 s step pass unrefined: a one-day two-body run was 384 m off Kepler's solution; at 1e-10 it is 11 m. Steps of 30 s or less are unaffected.
   # Limits: 1e-14 to 0.001 [-]
-  # dynamics.integrator_relative_tolerance: 1e-10  # [-]
+  # dynamics.integrator_relative_tolerance: 1.0e-10  # [-]
 
   # The absolute error tolerance of the rkf78 integrator, one value for every state.
   # Source: Basilisk's default.
   # Limits: 1e-14 to 0.01 [m, m/s, rad]
-  # dynamics.integrator_absolute_tolerance: 1e-08  # [m, m/s, rad]
+  # dynamics.integrator_absolute_tolerance: 1.0e-08  # [m, m/s, rad]
 
   # The relative error tolerance of the rkf45 integrator.
   # Source: SpaceMissionStudio's measurement (decision RKT-1, 2026-12-25). Ten days of a 700 km Sun-synchronous orbit with degree-8 gravity, drag, SRP, the Sun and the Moon, against dp87 at a 10 s step: at 1e-10, the rkf78 value, rkf45 was 286 m off at a 30 s step and 305 m at 60 s; at 1e-12, 2.5 m and 1.5 m. At 10 s both were 1.2 m off.
   # Limits: 1e-14 to 0.001 [-]
-  # dynamics.rkf45_relative_tolerance: 1e-12  # [-]
+  # dynamics.rkf45_relative_tolerance: 1.0e-12  # [-]
 
   # The absolute error tolerance of the rkf45 integrator, one value for every state.
   # Source: Basilisk's default.
   # Limits: 1e-14 to 0.01 [m, m/s, rad]
-  # dynamics.rkf45_absolute_tolerance: 1e-08  # [m, m/s, rad]
+  # dynamics.rkf45_absolute_tolerance: 1.0e-08  # [m, m/s, rad]
 
   # The relative error tolerance of the Prince-Dormand 8(7) integrator (dp87).
   # Source: SpaceMissionStudio's measurement (decision LRI-3, 2026-12-19). Ten days of two-body flight at 7000 km with a 600 s dynamics step, against Kepler's solution: 24 m off at 1e-10, 0.40 m at 1e-12, for about 1.5 times the work.
   # Limits: 1e-14 to 0.001 [-]
-  # dynamics.prince_dormand_relative_tolerance: 1e-12  # [-]
+  # dynamics.prince_dormand_relative_tolerance: 1.0e-12  # [-]
 
   # The absolute error tolerance of the Prince-Dormand 8(7) integrator (dp87), one value for every state.
   # Source: Basilisk's default.
   # Limits: 1e-14 to 0.01 [m, m/s]
-  # dynamics.prince_dormand_absolute_tolerance: 1e-08  # [m, m/s]
+  # dynamics.prince_dormand_absolute_tolerance: 1.0e-08  # [m, m/s]
 
   # A run stops (or, without drag, warns) once a spacecraft's altitude is below this: the run's re-entry.
   # Source: SpaceMissionStudio's own choice. Not the lifetime's 120 km (lifetime.reentry_altitude_km): that one is on the orbit-averaged perigee, this one on the simulated altitude, at which the run can no longer be integrated sensibly.
@@ -333,10 +338,15 @@ parameters:
   # Limits: 1 to 21600 [s]
   # dynamics.reentry_near_check_s: 300.0  # [s]
 
-  # A two-body run warns when its orbital energy or angular momentum drifts by more than this fraction.
-  # Source: SpaceMissionStudio's own choice. 1 %: a check for a numerical blow-up, not a grade of the integrator's accuracy.
+  # A two-body run with an adaptive integrator (rkf45, rkf78, dp87) warns when its orbital energy or angular momentum drifts by more than this fraction.
+  # Source: SpaceMissionStudio's measurement. 1e-6, about 14 m of semi-major axis at 7000 km (decision DEC-11445). Thirty two-body days drifted 2.7e-7 with rkf78 at a 600 s step, 1.3e-7 with rkf45 at 300 s and 1.5e-10 with dp87 at 900 s; the templates drift 1e-12 or less.
   # Limits: 1e-12 to 1 [-]
-  # dynamics.conservation_tolerance: 0.01  # [-]
+  # dynamics.conservation_tolerance: 1.0e-06  # [-]
+
+  # A two-body run with euler or rk2 warns when its orbital energy or angular momentum drifts by more than this fraction.
+  # Source: SpaceMissionStudio's own choice. 1 %: a check for a numerical blow-up. The pre-run checks step.euler and step.low_order grade these integrators' steps.
+  # Limits: 1e-12 to 1 [-]
+  # dynamics.conservation_tolerance_fixed_step: 0.01  # [-]
 
   # -- space_weather ---------------------------------------------------------
 
@@ -400,6 +410,23 @@ parameters:
   # Source: SpaceMissionStudio's own choice. Nine tenths: otherwise the inclination's short-period wobble would ask for a touch-up at every node.
   # Limits: 0.1 to 1 [-]
   # geo_station_keeping.ns_completion_fraction: 0.9  # [-]
+
+  # -- libration_station_keeping ---------------------------------------------
+
+  # With an automatic burn interval, libration station keeping plans a burn every this fraction of the orbit's e-folding time (the time in which an error grows by a factor of e), and at most every quarter period.
+  # Source: SpaceMissionStudio's measurement (decision LP-20). Half: on a 300,000 km Sun-Earth L2 halo (e-folding time 24.6 days) a year cost 3.1, 3.4, 4.4 and 6.2 m/s at 3, 6, 12.3 and 24 days; shorter intervals save a little delta-V for many more burns.
+  # Limits: 0.01 to 2 [-]
+  # libration_station_keeping.interval_fraction: 0.5  # [-]
+
+  # Libration station keeping targets the first crossing of the rotating x-z plane at least this many e-folding times after the burn (at most half a period).
+  # Source: SpaceMissionStudio's measurement (decision LP-19). One e-folding time: a nearer crossing hardly depends on the burn, and a farther one makes the prediction's model errors grow by e for each e-folding time more.
+  # Limits: 0.1 to 5 [-]
+  # libration_station_keeping.horizon_efolds: 1.0  # [-]
+
+  # The ephemeris samples over one period of the orbit for the station keeping's prediction (RK4 takes two steps per sample).
+  # Source: SpaceMissionStudio's own choice. 400: about 11 hours on a Sun-Earth halo and 1 hour on an Earth-Moon one, far shorter than the motion's own time scales.
+  # Limits: 50 to 5000 [-], integer
+  # libration_station_keeping.prediction_steps_per_period: 400  # [-]
 
   # -- roe_formation ---------------------------------------------------------
 

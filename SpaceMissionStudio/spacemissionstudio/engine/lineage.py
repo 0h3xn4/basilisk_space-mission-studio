@@ -294,6 +294,16 @@ RULES: tuple[Rule, ...] = (
          "spinningBodyOneDOFStateEffector.SpinningBodyOneDOFStateEffector", "{sc}Array_{name}",
          "spinningBodyOutMsg", "theta", docs=_DOCS_LINK,
          note="a state effector of the hub, not a module of the task; theta and thetaDot"),
+    Rule(rf"^{_SC}\.solar_array\.(?P<name>[^.]+)\.drive_angle$", "basilisk_message",
+         "spinningBodyTwoDOFStateEffector.SpinningBodyTwoDOFStateEffector", "{sc}Array_{name}",
+         "spinningBodyOutMsgs[0]", "theta", docs=_DOCS_LINK,
+         note="body 1, the drive about the deploy direction (engine.array_drive), wrapped to -180..180 deg"),
+    Rule(rf"^{_SC}\.solar_array\.(?P<name>[^.]+)\.sun_angle$", "sms_module", "array_drive.SolarArrayDrive",
+         "{sc}ArrayDrive_{name}", function="engine.array_drive", docs=_DOCS_LINK,
+         note="the angle between the cell side and the Sun, logged by the drive at each record time"),
+    Rule(rf"^{_SC}\.solar_array\.(?P<name>[^.]+)\.drive_elevation$", "sms_module", "array_drive.SolarArrayDrive",
+         "{sc}ArrayDrive_{name}", message="elevationRefOutMsg", field="theta", function="engine.array_drive",
+         docs=_DOCS_LINK, note="a two-axis drive's tip, the reference of the panel's hinge (decision SAD-9)"),
     Rule(rf"^{_SC}\.slosh\.(?P<name>[^.]+)\.(?:displacement|angles)$", "sms_module", "slosh.SloshLogger",
          "{sc}_sloshLogger", function="engine.slosh", docs=_DOCS_LINK,
          note="reads the state of the mode's state effector ({sc}_slosh_{name}) at the record interval"),
@@ -317,6 +327,9 @@ RULES: tuple[Rule, ...] = (
     Rule(rf"^{_SC}\.geo_station_keeping\.(?:east_west\.|north_south\.)?[a-z_]+$", "sms_module",
          "geo_station_keeping.GeoStationKeepingController", "{sc}GeoStationKeeping",
          function="engine.geo_station_keeping", docs=_DOCS_ORBIT),
+    Rule(rf"^{_SC}\.libration_station_keeping\.[a-z_]+$", "sms_module",
+         "libration_station_keeping.LibrationStationKeepingController", "{sc}LibrationStationKeeping",
+         function="engine.libration_station_keeping", docs=_DOCS_ORBIT),
     Rule(rf"^{_SC}\.phasing_keeping\.[a-z_]+$", "sms_module", "orbit_maintenance.PhasingKeepingController",
          "{sc}PhasingKeeping", function="engine.orbit_maintenance", alternate_tags=("{sc}FormationControl",),
          docs=_DOCS_ORBIT, note="a mean-element control law: formation_control.FormationControlBridge"),
@@ -356,7 +369,7 @@ RULES: tuple[Rule, ...] = (
     # Links between two terminals (schema 12, decision XL-1): computed after the run from both ends' states;
     # derived_from comes from the scenario's link (_link_sources).
     Rule(r"^link\.(?P<name>[^.]+)\.(?:range|range_rate|light_time|doppler|doppler_rate|in_view|margin|link_closed"
-         r"|data_volume)$", "python_post", function="engine.links.add_to", docs=_DOCS_LINK,
+         r"|data_volume|pointing_loss|stored)$", "python_post", function="engine.links.add_to", docs=_DOCS_LINK,
          note="links[{name}]: its two ends' recorded positions and velocities, a ground end's pass, and the "
               "ephemerides of its occulting bodies"),
 )
@@ -536,6 +549,10 @@ def _link_sources(scenario, link_name: str) -> tuple[str, ...]:
         else:
             sources += [f"{end}.station.position_N", f"{end}.access_to_{owner}.has_access"]
     sources += [f"ephemeris.{body}.position_N" for body in link.occulting_bodies]
+    for end in link.antenna_ends:  # a body-fixed antenna turns with its spacecraft (decision XL-7)
+        sources.append(f"{link.transmitter if end == 'tx' else link.receiver}.attitude_sigma_BN")
+    if link.forward_from is not None:  # store-and-forward: the data it relays (decision XL-8)
+        sources.append(f"link.{link.forward_from}.data_volume")
     return tuple(sources)
 
 
@@ -587,7 +604,8 @@ def for_result(result, scenario=None, snapshot: dict | None = None, journal=None
     from the build ``journal`` when given."""
     from . import frames
 
-    series_frames = frames.series_frames(result.series)
+    series_frames = frames.series_frames(result.series,
+                                         frames.body_equator_spacecraft(scenario) if scenario is not None else ())
     modules = (snapshot or {}).get("modules", {})
     out = {}
     for name, series in result.series.items():

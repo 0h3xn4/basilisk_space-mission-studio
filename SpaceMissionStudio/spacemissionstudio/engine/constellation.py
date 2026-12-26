@@ -227,6 +227,8 @@ def generate_walker_constellation(request: WalkerConstellationRequest,
                 arg_periapsis_deg=request.arg_periapsis_deg,
                 anomaly_type="mean",
                 mean_anomaly_deg=mean_anomaly_deg,
+                # Around another body the pattern keeps the template's plane of reference (SIM-07).
+                element_frame=_element_frame(template.orbit),
             )
             if j2 > 0.0:
                 sc.orbit = osculating_orbit(sc.orbit, radius_km * 1000.0, j2)
@@ -328,7 +330,14 @@ def osculating_orbit(mean_orbit: OrbitIC, req_m: float, j2: float) -> OrbitIC:
         arg_periapsis_deg=float(math.degrees(osculating.omega) % 360.0),
         anomaly_type="true",
         true_anomaly_deg=float(math.degrees(osculating.f) % 360.0),
+        element_frame=mean_orbit.element_frame,
     )
+
+
+def _element_frame(orbit: OrbitIC) -> str:
+    """The plane of reference of ``orbit``'s elements (audit 2026-12 SIM-07):
+    a generated orbit keeps it; a template not given by elements has EME2000."""
+    return orbit.element_frame if orbit.type == "classical_elements" else "eme2000"
 
 
 class SeparationSchedule:
