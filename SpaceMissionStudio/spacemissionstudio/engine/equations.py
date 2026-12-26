@@ -38,6 +38,7 @@ from dataclasses import dataclass
 _BUDGET = "docs/models/propellant-budget.md#how-each-number-was-computed"
 _LIFETIME = "docs/models/lifetime.md#how-each-figure-was-computed"
 _LINK = "docs/models/link-data-and-power.md#how-each-figure-was-computed"
+_LINK_TABLES = "docs/models/link-data-and-power.md#the-link-tables-budgetslink_tables"
 _GASES = "docs/models/link-data-and-power.md#the-atmospheric-gases-atmospheric_loss"
 _DEGRADATION = "docs/models/link-data-and-power.md#solar-array-degradation-degradation"
 _DATA = "docs/models/link-data-and-power.md#data-handling"
@@ -160,6 +161,8 @@ _ENTRIES = (
              "ITU-R P.676-13 Annex 2, eqs. (29) to (37)", _GASES),
     Equation("link.atmospheric_loss_plugin", "Atmospheric gases, a plugin's model", "A_gas = model(f, theta)",
              "A_gas", "[dB]", "the plugin's references", _GASES),
+    Equation("link.path_attenuation_table", "Attenuation table", "A_table = the rows, linear in the elevation",
+             "A_table", "[dB]", "the table's own source (budgets.link_tables)", _LINK_TABLES),
     Equation("link.received_power", "Received power", "C = EIRP - FSPL - L_point - A_gas + G_rx", "C", "[dBW]",
              "the link equation", _LINK),
     Equation("link.noise_density", "Noise density", "N0 = 10 log10(k_B) + 10 log10(T_sys)", "N0", "[dBW/Hz]",

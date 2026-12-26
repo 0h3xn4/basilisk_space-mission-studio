@@ -123,8 +123,8 @@ class _DownlinkGate(sysModel.SysModel):
                                    for station in stations]  # [dB]
         self.requiredMarginDb = link_budget.rule("required_margin_db", scenario)  # [dB]
         # The atmosphere's loss at an elevation (link.atmospheric_loss), set up once (ITU-R P.676's zenith
-        # terms, or a plugin's model). None: no such term.
-        self.atmosphericLoss = link_budget.atmospheric_loss_function(rf_link, scenario)
+        # terms, or a plugin's model), and the chosen attenuation table's (budgets.link_tables). None: neither.
+        self.atmosphericLoss = link_budget.elevation_loss_function(rf_link, scenario)
         self.stationLatitudes = station_latitudes or [None] * len(stations)  # [rad] (geocentric, geodetic)
         self.logThinner = LogThinner(record_interval_s)
         self.decisionLog: Any = None  # a debug run's engine.decision_log.DecisionLog (TR-R5-17); None otherwise
@@ -300,7 +300,7 @@ def build_link_gate(scSim, task_name: str, tag: str, sc_config, sc_object, stati
     ``access_links`` (the journal's name of each station's access message)
     are for the build journal only."""
     latitudes = [station_latitudes.get(station.name) for station in stations] if station_latitudes else None
-    gate = _DownlinkGate(sc_config.rf_link, stations, antenna_boresight_b(sc_config), record_interval_s, scenario,
+    gate = _DownlinkGate(link_budget.effective_link(sc_config), stations, antenna_boresight_b(sc_config), record_interval_s, scenario,
                          latitudes)
     gate.ModelTag = f"{tag}DownlinkGate"
     gate.scStateInMsg.subscribeTo(sc_object.scStateOutMsg)
@@ -430,8 +430,14 @@ def _journal_gate(gate, sc_config, sc_index: int, stations, access_links: dict) 
            f"{at}.rf_link, {station_paths} (engine.link_budget.margin_at_one_metre_db)", unit="dB")
     record(gate, "requiredMarginDb", gate.requiredMarginDb, build_journal.PARAMETER, "link.required_margin_db",
            unit="dB")
-    record(gate, "atmosphericLoss", None if gate.atmosphericLoss is None else "ITU-R P.676 or a plugin's model",
-           build_journal.PARAMETER, "link.atmospheric_loss")
+    table = getattr(gate.rfLink, "path_table", None)
+    if table is None:
+        record(gate, "atmosphericLoss", None if gate.atmosphericLoss is None else "ITU-R P.676 or a plugin's model",
+               build_journal.PARAMETER, "link.atmospheric_loss")
+    else:
+        record(gate, "atmosphericLoss", f"attenuation table {table.name!r}, added to link.atmospheric_loss "
+               f"{link_budget.atmospheric_model(gate.scenario)}", build_journal.FIELD,
+               f"{at}.budgets.link_tables.use_attenuation")
     record(gate, "rfLink", None if gate.rfLink is None else asdict(gate.rfLink), build_journal.FIELD,
            f"{at}.rf_link (the gate takes the pointing loss from the antenna in the run)")
     if any(latitude is not None for latitude in gate.stationLatitudes):

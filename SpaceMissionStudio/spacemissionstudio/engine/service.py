@@ -4236,7 +4236,7 @@ class SimulationService:
                 if sc_config.comms_pointing is not None else None
             for gs_config in self.scenario.ground_stations:
                 result.add(link_budget.link_margin_series(
-                    result, gs_config.name, sc_config.name, sc_config.rf_link, gs_config,
+                    result, gs_config.name, sc_config.name, link_budget.effective_link(sc_config), gs_config,
                     comms_pointing_target_ground_station=comms_target, scenario=self.scenario,
                 ))
         for key, recorder in getattr(self, "_analysis_recorders", {}).items():

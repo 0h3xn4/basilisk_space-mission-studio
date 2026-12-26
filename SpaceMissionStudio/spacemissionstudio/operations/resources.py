@@ -295,18 +295,26 @@ class SpacecraftModel:
     def bus_load(self, activities: list, timeline: list) -> np.ndarray:
         """The bus load at each sample [W]: ``power.bus_idle_power_w``, or
         when the run follows the power budget the load of the system mode it
-        starts in plus the hold power of the planned pointing (as
-        :meth:`panel_cosine` reads it). The Mission Sequence's mode changes
-        are not in the plan."""
+        starts in plus the hold power of the planned pointing. The Mission
+        Sequence's mode changes are not in the plan."""
         n = len(self.t)
         if not power_modes.follows_budget(self.sc):
             return np.full(n, float(self.sc.power.bus_idle_power_w))
         loads = power_modes.run_loads(self.sc)
         load = np.full(n, loads.load_w(loads.initial_mode, self.settings.default_pointing))
         for activity, entry in zip(activities, timeline):
-            k0, k1 = self.index(entry["point_from_s"]), self.index(activity.occupied[1])
-            load[k0:k1 + 1] = loads.load_w(loads.initial_mode, activity.pointing)
+            load += self.hold_change(activity, entry)
         return load
+
+    def hold_change(self, activity, entry: dict):
+        """What ``activity``'s pointing draws more than the default mode's at
+        each sample [W], from the start of its slew to its end (a share of a
+        step as :func:`overlap`); 0 without hold powers."""
+        if not power_modes.follows_budget(self.sc) or not self.sc.budgets.run.pointing_loads:
+            return 0.0
+        loads = power_modes.run_loads(self.sc)
+        change = loads.hold_w(activity.pointing) - loads.hold_w(self.settings.default_pointing)
+        return change * overlap(self.t, self.step, entry["point_from_s"], activity.occupied[1])
 
     def link_fraction(self, activity, start: float, end: float) -> np.ndarray:
         """The share of each step a contact downlinks: inside it and where
@@ -317,12 +325,13 @@ class SpacecraftModel:
         share = overlap(self.t, self.step, start, end)
         station = next(g for g in self.scenario.ground_stations if g.name == activity.station)
         required = float(registry.value("link.required_margin_db", self.scenario))
+        rf_link = link_budget.effective_link(self.sc)
         view = self.geometry.views.get((station.name, self.sc.name))
         if view is None:
             view = self.geometry.view(self.sc.name, station.latitude_deg, station.longitude_deg, station.altitude_m)
         for k in np.flatnonzero(share > 0.0):
             try:
-                margin = link_budget.link_budget_breakdown(float(view.range_m[k]), self.sc.rf_link, station, 0.0,
+                margin = link_budget.link_budget_breakdown(float(view.range_m[k]), rf_link, station, 0.0,
                                                            scenario=self.scenario,
                                                            elevation_deg=float(view.elevation_deg[k])).margin_db
             except (ValueError, ZeroDivisionError):

@@ -38,6 +38,8 @@ the communications work in one place, with the side list of
   Communications section (RF link, data handling, comms pointing),
   borrowed (:class:`.workspace_kit.SectionBorrower`), so an edit there is
   an edit of the scenario. **Edit radio and data** opens it.
+* **Eb/N0 and attenuation**: the tables of the downlink and the entries
+  its link budgets use (:mod:`gui.link_tables_page`, decision B-37).
 * **Results** (slice C-3): the run's Link and Data plots (the Results
   Plots view, moved in), its passes, downlinks and antenna obstructions on
   a Timeline, **Link margins** (every RF link's margin over the run,
@@ -52,6 +54,7 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QLabel, QScrollArea, QVBoxLayout, QWidget
 
 from .data_table import DataTable, Row
+from .link_tables_page import LinkTablesPage
 from .theme import SPACE, set_role
 from .value_sheet import ValueSheet
 from .widgets import connect_while_alive
@@ -71,10 +74,12 @@ GROUND_STATIONS_PAGE = "Ground stations"
 LINKS_PAGE = "Links"
 RADIO_PAGE = "Spacecraft radio and data"
 RADIO_SECTION = "Communications"  # the spacecraft form's section (W0-1) that the radio page borrows
+LINK_TABLES_PAGE = "Eb/N0 and attenuation"
 LINK_BUDGET_PAGE = "Link budget"
 RESULTS_PAGE = "Results"
 #: The page titles in the list's order: the order of the work.
-PAGES = (OVERVIEW_PAGE, GROUND_STATIONS_PAGE, LINKS_PAGE, RADIO_PAGE, LINK_BUDGET_PAGE, RESULTS_PAGE)
+PAGES = (OVERVIEW_PAGE, GROUND_STATIONS_PAGE, LINKS_PAGE, RADIO_PAGE, LINK_TABLES_PAGE, LINK_BUDGET_PAGE,
+         RESULTS_PAGE)
 RESULT_GROUPS = ("Link", "Data")
 RESULT_KINDS = ("pass", "downlink", "obstruction")
 MARGINS_TAB = "Link margins"
@@ -297,6 +302,7 @@ class CommsWorkspace(Workspace):
     (``main_window_comms``)."""
 
     add_spacecraft_requested = Signal()  # Spacecraft radio and data's empty state
+    budgets_edited = Signal(str, object)  # (spacecraft, section): the Eb/N0 and attenuation page's edit
 
     def __init__(self, stations: QScrollArea, links: QScrollArea, link_budget: QWidget,
                  parent: QWidget | None = None) -> None:
@@ -313,6 +319,7 @@ class CommsWorkspace(Workspace):
         self.links_page = BorrowedScenarioPage(LINKS_PAGE, links)
         self.radio_page = BorrowedSectionPage(RADIO_SECTION, tip="The spacecraft whose radio and data the page "
                                                                  "shows")
+        self.link_tables_page = LinkTablesPage()
         self.link_budget_page = link_budget
         self.results_page = SubjectResultsPage(RESULT_GROUPS, RESULT_KINDS, "The link and data plots and the "
                                                "passes, downlinks and antenna obstructions of the run shown.")
@@ -328,11 +335,14 @@ class CommsWorkspace(Workspace):
         self.stations_item = self.add_page(GROUND_STATIONS_PAGE, self.stations_page)
         self.links_item = self.add_page(LINKS_PAGE, self.links_page)
         self.radio_item = self.add_page(RADIO_PAGE, self.borrower.add(self.radio_page))
+        self.link_tables_item = self.add_page(LINK_TABLES_PAGE, self.link_tables_page)
         self.link_budget_item = self.add_page(LINK_BUDGET_PAGE, link_budget)
         self.results_item = self.add_tabs_page(RESULTS_PAGE, self.results_page, self.results_page.tabs,
                                                keys=self.results_page.keys())
         self.tree.setCurrentItem(self.overview_item)
         self.radio_page.empty_state.button.clicked.connect(self.add_spacecraft_requested)
+        self.link_tables_page.budgets_edited.connect(self.budgets_edited)
+        self.link_tables_page.radio_requested.connect(self.show_radio)
         self.overview_page.edit_requested.connect(self.show_radio)  # in the area since C-2
         connect_while_alive(self.results_page.tabs.currentChanged, self._fill_margins_if_shown)
         self.page_shown.connect(self._fill_margins_if_shown)
@@ -350,13 +360,16 @@ class CommsWorkspace(Workspace):
         for page in self.borrowed_pages():
             page.release()
 
-    def set_scenario(self, scenario, problems: bool = False, names: list[str] | None = None) -> None:
+    def set_scenario(self, scenario, problems: bool = False, names: list[str] | None = None, draft=None) -> None:
         """The scenario in the editor (None: none open, or with ``problems``
         one that does not validate); ``names``: its spacecraft as edited,
-        valid or not (the radio page's picker; None: the scenario's)."""
+        valid or not (the radio page's picker; None: the scenario's);
+        ``draft``: the scenario as edited, valid or not (Eb/N0 and
+        attenuation edits it either way; None: ``scenario``)."""
         self._scenario, self._problems = scenario, problems
         self.overview_page.set_scenario(scenario, problems)
         self.link_budget_page.set_scenario(scenario)
+        self.link_tables_page.set_scenario(draft if draft is not None else scenario)
         if names is None:
             names = [spacecraft.name for spacecraft in scenario.spacecraft] if scenario is not None else []
         self.radio_page.set_names(names)

@@ -169,7 +169,12 @@ def test_a_flown_plan_draws_the_hold_power_of_the_pointing_it_is_in():
     scenario.validate()
     scenario.spacecraft[0].control_params = {"K": 1.0, "P": 8.0}  # [N*m], [N*m*s]
     scenario.sim_settings.record_interval_s = 5.0
-    planning = analysis.plan(scenario)
+    planning, schedulers = analysis.prepare(scenario), []
+    analysis.schedule(planning, schedulers.append)
+    # The scheduler adds each activity's hold power step by step: the same loads as the finished plan's profile.
+    state = schedulers[0].states["eo-sat"]
+    assert np.allclose(state.load, state.model.evaluate(state.activities).load_w, rtol=1e-12)
+    assert state.load.max() > (4.0 + 30.0) / chain - 1e-9
     result = analysis.fly(scenario, planning.plan)
     load, mode = result.series["eo-sat.power.bus_load"], result.series["eo-sat.plan.mode"]
     flown_mode = mode.data[np.clip(np.searchsorted(mode.time_s, load.time_s), 0, len(mode.time_s) - 1), 0]

@@ -44,6 +44,18 @@ One actuator instance. ``kind`` is one of :data:`SUPPORTED_ACTUATOR_KINDS`. See 
 | `params` | dict | `{}` |  |
 | `mount` | MountConfig / None | `None` | where it sits on the 3D model; written only when set |
 
+## AttenuationTableConfig
+
+What the path takes from a link at each elevation (decision B-35): gases, rain, clouds or all, whatever its source states.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `source` | str | `required` | where the rows come from; "TBD" marks a placeholder |
+| `rows` | list | `[]` | [[elevation deg, loss dB], ...], elevations rising |
+| `frequency_hz` | float / None | `None` | [Hz] the frequency the rows are for; absent: not stated |
+| `includes_gases` | bool | `False` | the rows hold the gases' loss: link.atmospheric_loss would count it twice |
+
 ## AttitudeEntryConfig
 
 One entry of a spacecraft's attitude timeline (``SpacecraftConfig.attitude_timeline``, ``fsw_mode "attitudeTimeline"``; ``engine.attitude_timeline``, decisions AT-1 to AT-6).
@@ -144,6 +156,7 @@ A spacecraft's equipment list, system modes and power budget numbers (module doc
 | `modes` | list | `[]` | list[BudgetModeConfig] |
 | `pointing` | PointingConfig / None | `None` | the pointing error budget (version 2 on); absent: none |
 | `run` | RunPowerConfig / None | `None` | the run draws the system modes' loads (version 4 on); absent: it does not |
+| `link_tables` | LinkTablesConfig / None | `None` | the downlink's Eb/N0 and attenuation tables (version 4 on) |
 
 ## BusConfig
 
@@ -337,6 +350,19 @@ The plant parameters of design section 8.4, with their defaults (a small wheel l
 | `current_step_A` | float | `0.001` |  |
 | `encoder_counts_per_rev` | int | `1024` | [counts] |
 | `temperature_degC` | float | `20.0` |  |
+
+## EbnoRequirementConfig
+
+One row of the Eb/N0 table (decision B-34): the Eb/N0 a modulation and coding need for an error rate, ``Eb`` the energy per information bit.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `modulation` | str | `required` | for the reader, e.g. "BPSK" |
+| `coding` | str | `required` | for the reader, e.g. "convolutional 1/2, K=7"; "none" for uncoded |
+| `error_rate` | float | `required` | [-] the error rate the value is for, above 0 and below 1 |
+| `required_ebno_db` | SourcedValue | `required` | [dB] energy per information bit over the noise density |
+| `error_kind` | str | `'ber'` | "ber" (bits) or "fer" (frames, codewords) |
 
 ## EntryConfig
 
@@ -613,6 +639,17 @@ Station keeping on a libration-point orbit (``engine.libration_station_keeping``
 | `propellant_kg` | float | `required` | [kg] initial propellant, on top of dry_mass_kg |
 | `min_delta_v_m_s` | float | `0.0` | [m/s] smaller planned burns are skipped |
 | `maneuver_interval_days` | float / None | `None` |  |
+
+## LinkTablesConfig
+
+The Eb/N0 and attenuation tables of the spacecraft's downlink, and the entry of each that its ``rf_link`` uses (merge phase 3, decisions B-34 to B-37). With neither chosen the link is as without the tables.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `ebn0` | list | `[]` | list[EbnoRequirementConfig] |
+| `attenuation` | list | `[]` | list[AttenuationTableConfig] |
+| `use_ebn0` | str | `''` | the row in place of rf_link.required_ebno_db; "": that number |
+| `use_attenuation` | str | `''` | the table whose loss the downlink takes; "": none |
 
 ## MagneticMomentumManagementConfig
 

@@ -42,6 +42,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from ..engine import link_budget
 from ..schema.operations import TargetConfig
 from . import targets as target_files
 from .geometry import PlanningGeometry, StationView
@@ -256,8 +257,6 @@ def _parabola_peak(t: np.ndarray, values: np.ndarray, k: int) -> tuple[float, fl
 def _margins(item: Pass, rf_link, station, scenario, lowest_deg: float) -> tuple[float, float]:
     """Predicted Eb/N0 margin [dB] at the pass's lowest usable elevation and
     at its peak, with the antenna on the station (``engine.link_budget``)."""
-    from ..engine import link_budget
-
     out = []
     for elevation in (lowest_deg, item.max_elevation_deg):
         distance = float(np.interp(elevation, *_monotonic(item.elevation_deg, item.range_m)))
@@ -316,7 +315,8 @@ def find(scenario, geometry: PlanningGeometry, timebase) -> Opportunities:
             continue
         sc = spacecraft[settings.spacecraft]
         for gs in stations.values():
-            passes += station_passes(geometry, gs, section.station(gs.name), sc.name, sc.rf_link, scenario)
+            passes += station_passes(geometry, gs, section.station(gs.name), sc.name,
+                                     link_budget.effective_link(sc), scenario)
     passes.sort(key=lambda p: (p.aos_s, p.station, p.spacecraft))
     windows.sort(key=lambda w: (w.start_s, w.target, w.spacecraft))
     return Opportunities(windows, passes, eclipses(geometry), polygons, list(geometry.notes))

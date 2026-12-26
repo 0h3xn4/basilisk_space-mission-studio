@@ -24,6 +24,12 @@
   "max_rate_deg_s": "[deg/s] 'limits'",
   "source": "one of AGILITY_SOURCES"
  },
+ "AttenuationTableConfig": {
+  "frequency_hz": "[Hz] the frequency the rows are for; absent: not stated",
+  "includes_gases": "the rows hold the gases' loss: link.atmospheric_loss would count it twice",
+  "rows": "[[elevation deg, loss dB], ...], elevations rising",
+  "source": "where the rows come from; \"TBD\" marks a placeholder"
+ },
  "AttitudeEntryConfig": {
   "ground_station": "pass_start, pass_end: the station whose passes start the entry",
   "primary_axis_b": "[-] body frame, normalised when built",
@@ -69,6 +75,7 @@
   "buses": "list[BudgetBusConfig]",
   "distribution_loss": "[-] ratio in [0, 1), lost between source and loads",
   "equipment": "list[BudgetEquipmentConfig]",
+  "link_tables": "the downlink's Eb/N0 and attenuation tables (version 4 on)",
   "modes": "list[BudgetModeConfig]",
   "pointing": "the pointing error budget (version 2 on); absent: none",
   "power_margins": "list[PowerMarginConfig]",
@@ -186,6 +193,13 @@
   "duty_max": "[-]",
   "encoder_counts_per_rev": "[counts]",
   "winding_resistance_ohm": "[ohm]"
+ },
+ "EbnoRequirementConfig": {
+  "coding": "for the reader, e.g. \"convolutional 1/2, K=7\"; \"none\" for uncoded",
+  "error_kind": "\"ber\" (bits) or \"fer\" (frames, codewords)",
+  "error_rate": "[-] the error rate the value is for, above 0 and below 1",
+  "modulation": "for the reader, e.g. \"BPSK\"",
+  "required_ebno_db": "[dB] energy per information bit over the noise density"
  },
  "EntryConfig": {
   "parse": "the bus frame parser; \"\": the generated decoder (slice FIL-43)"
@@ -346,6 +360,12 @@
   "tx_antenna_boresight_b": "A body-fixed antenna at a spacecraft end (schema 25, decision XL-7): its boresight in the body frame and its half-power beamwidth [deg], both or neither. The gain toward the other end then falls by link.pointing_loss_coeff_db * (angle / beamwidth)^2 dB, at most link.max_pointing_loss_db, the angle read from the run's attitude. None: the antenna points at the other end (no loss), as before.",
   "tx_antenna_gain_dbi": "[dBi] transmit antenna gain toward the receiver",
   "tx_power_w": "[W] transmitter RF output power"
+ },
+ "LinkTablesConfig": {
+  "attenuation": "list[AttenuationTableConfig]",
+  "ebn0": "list[EbnoRequirementConfig]",
+  "use_attenuation": "the table whose loss the downlink takes; \"\": none",
+  "use_ebn0": "the row in place of rf_link.required_ebno_db; \"\": that number"
  },
  "LockedActivityConfig": {},
  "MagneticMomentumManagementConfig": {

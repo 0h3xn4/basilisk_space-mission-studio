@@ -79,9 +79,14 @@ class RunLoads:
 
     def load_w(self, mode: str, attitude_mode: str | None = None) -> float:
         """The bus load in ``mode`` while ``attitude_mode`` is held [W]."""
-        return known(self.modes[mode], f"system mode {mode!r}") + (
-            known(self.holds[attitude_mode], f"attitude mode {attitude_mode!r}")
-            if attitude_mode in self.holds else 0.0)
+        return known(self.modes[mode], f"system mode {mode!r}") + self.hold_w(attitude_mode)
+
+    def hold_w(self, attitude_mode: str | None) -> float:
+        """The hold power of ``attitude_mode`` at the source [W]; 0 for one
+        without an entry."""
+        if attitude_mode not in self.holds:
+            return 0.0
+        return known(self.holds[attitude_mode], f"attitude mode {attitude_mode!r}")
 
 
 def known(load_w: float | None, what: str) -> float:

@@ -84,7 +84,7 @@ from . import solve as solve_schema
 from . import sweep as sweep_schema
 from . import thermal as thermal_schema
 from .budgets import BudgetsConfig
-from .budgets import PointingConfig, RunPowerConfig, SourcedValue  # noqa: F401 -- the section's type hints resolve in this module's namespace
+from .budgets import LinkTablesConfig, PointingConfig, RunPowerConfig, SourcedValue  # noqa: F401 -- the section's type hints resolve in this module's namespace
 from .thermal import ThermalConfig
 from .model import (EQUIPMENT_KINDS, FacePropertyConfig, JOINT_ANGLE_LIMIT_DEG, LAUNCHER_SHAPES,  # noqa: F401
                     LauncherConfig, MASS_PROPERTIES_SOURCES, MassBudgetConfig, MATERIAL_FIELDS,

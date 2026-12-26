@@ -248,6 +248,7 @@ class MissionDashboardWidget(QWidget):
         self.fspl_label = QLabel(NO_VALUE)
         self.pointing_loss_label = QLabel(NO_VALUE)
         self.atmospheric_loss_label = QLabel(NO_VALUE)  # shown with link.atmospheric_loss chosen only
+        self.path_loss_label = QLabel(NO_VALUE)  # shown with a chosen attenuation table only (budgets.link_tables)
         self.received_power_label = QLabel(NO_VALUE)
         self.noise_label = QLabel(NO_VALUE)
         self.cn0_label = QLabel(NO_VALUE)
@@ -265,6 +266,7 @@ class MissionDashboardWidget(QWidget):
         for text, value_label in (("EIRP", self.eirp_label), ("Free-space path loss", self.fspl_label),
                                   ("Antenna pointing loss", self.pointing_loss_label),
                                   ("Atmospheric gases", self.atmospheric_loss_label),
+                                  ("Attenuation table", self.path_loss_label),
                                   ("Received power", self.received_power_label), ("Noise (N0)", self.noise_label),
                                   ("C/N0", self.cn0_label), ("Eb/N0", self.ebno_label)):
             row_label = QLabel(f"{text}:")
@@ -273,6 +275,7 @@ class MissionDashboardWidget(QWidget):
             rf_form.addRow(row_label, value_label)
         self._rf_form = rf_form
         rf_form.setRowVisible(self.atmospheric_loss_label, False)
+        rf_form.setRowVisible(self.path_loss_label, False)
         self.calculation_button = QPushButton("Show calculation")
         self.calculation_button.setToolTip("How the link budget at the time cursor was computed: each figure's "
                                            "equation, its inputs and their sources")
@@ -297,6 +300,7 @@ class MissionDashboardWidget(QWidget):
         for label, key in ((self.margin_label, "margin"), (self.link_status_badge, "closes"),
                            (self.eirp_label, "eirp"), (self.fspl_label, "fspl"),
                            (self.pointing_loss_label, "pointing_loss"), (self.atmospheric_loss_label, "atmospheric_loss"),
+                           (self.path_loss_label, "path_attenuation"),
                            (self.received_power_label, "received"), (self.noise_label, "n0"),
                            (self.cn0_label, "cn0"), (self.ebno_label, "ebno")):
             trace_affordance.install(label, lambda key=key: self.explanation(key), show, icon_shown=False)
@@ -558,7 +562,9 @@ class MissionDashboardWidget(QWidget):
         self._rf_form.setRowVisible(self.atmospheric_loss_label, atmospheric)
         self.slant_range_label.setText(f"{slant_range_m / 1000.0:,.1f} km" if slant_range_m is not None else NO_VALUE)
 
-        rf_link = sc_config.rf_link if sc_config is not None else None
+        rf_link = link_budget.effective_link(sc_config) if sc_config is not None else None
+        path_table = getattr(rf_link, "path_table", None) is not None
+        self._rf_form.setRowVisible(self.path_loss_label, path_table)
         gs_config = None
         if self._scenario is not None and gs_name is not None:
             gs_config = next((gs for gs in self._scenario.ground_stations if gs.name == gs_name), None)
@@ -578,7 +584,7 @@ class MissionDashboardWidget(QWidget):
                          if rf_link is not None and gs_config is not None else None)
         self.what_if_button.setEnabled(self._what_if is not None)
         if rf_link is not None and gs_config is not None and slant_range_m is not None \
-                and has_access and is_comms_mode and (elevation_deg is not None or not atmospheric):
+                and has_access and is_comms_mode and (elevation_deg is not None or not (atmospheric or path_table)):
             try:
                 breakdown = link_budget.link_budget_breakdown(
                     slant_range_m, rf_link, gs_config, pointing_error_deg or 0.0, self._scenario, elevation_deg
@@ -600,7 +606,7 @@ class MissionDashboardWidget(QWidget):
 
         if breakdown is None:
             for label in (self.eirp_label, self.fspl_label, self.pointing_loss_label, self.atmospheric_loss_label,
-                          self.received_power_label, self.noise_label, self.cn0_label,
+                          self.path_loss_label, self.received_power_label, self.noise_label, self.cn0_label,
                           self.ebno_label, self.margin_label):
                 label.setText(NO_VALUE)
             if has_access is None:
@@ -625,6 +631,7 @@ class MissionDashboardWidget(QWidget):
         self.fspl_label.setText(f"{breakdown.fspl_db:.2f} dB")
         self.pointing_loss_label.setText(f"{breakdown.pointing_loss_db:.2f} dB")
         self.atmospheric_loss_label.setText(f"{breakdown.atmospheric_loss_db:.2f} dB")
+        self.path_loss_label.setText(f"{breakdown.path_table_loss_db:.2f} dB")
         self.received_power_label.setText(f"{breakdown.received_dbw:.2f} dBW")
         self.noise_label.setText(f"{breakdown.n0_dbw_hz:.2f} dBW/Hz")
         self.cn0_label.setText(f"{breakdown.cn0_db_hz:.2f} dB-Hz")
