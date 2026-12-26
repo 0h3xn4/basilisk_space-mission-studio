@@ -208,6 +208,10 @@ def test_every_spacecraft_field_has_a_place(qtbot):
     dialog = SpacecraftEditorDialog(simulation_mode="full_attitude")
     qtbot.addWidget(dialog)
     assert [f.name for f in dataclasses.fields(SpacecraftConfig) if dialog.field_widget(f.name) is None] == []
+    # The flight software section's entries, edited in Software › Modules and modes.
+    assert {dialog.field_widget(f"flight_software{part}") for part in (
+        "", ".chain", ".chain[0].module", ".modes[1].name", ".modes[0].fsw_params", ".transitions[0].value",
+    )} == {dialog.fsw_mode_combo}
 
 
 def test_editing_a_marked_dialog_field_clears_its_error(qtbot):

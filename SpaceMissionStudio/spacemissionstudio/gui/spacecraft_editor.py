@@ -335,6 +335,9 @@ _FIELD_WIDGETS = {"name": "name_edit", "libration_station_keeping.maneuver_inter
                   "facets": "facet_table", "solar_arrays": "solar_array_table", "slosh": "slosh_table", "sensors": "sensor_list",
                   "actuators": "actuator_list", "model": "open_model_button", "fsw_params": "fsw_param_form",
                   "control_params": "control_param_form",
+                  # Edited in Software › Modules and modes, which is off while the scenario does not validate: a
+                  # problem of the section leads to the pointing mode that it builds on.
+                  "flight_software": "fsw_mode_combo",
                   "power.panel_normal_b": "panel_normal_x", "rf_link.frequency_hz": "frequency_ghz",
                   "rf_link.data_rate_bps": "data_rate_mbps", "rf_link.tx_power_w": "tx_power_w",
                   "rf_link.tx_antenna_gain_dbi": "tx_antenna_gain_dbi",

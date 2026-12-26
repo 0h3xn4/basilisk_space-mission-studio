@@ -57,6 +57,9 @@ set -e
 mkdir -p out
 make -f Makefile CC="${CC}"
 """
+#: Judged on the host's timing, not on the firmware: RW-11's dropped steps (a 10 ms deadline on a busy CI
+#: runner), as in test_fil_rw_cases. Its step time is still checked.
+_HOST_TIMED = {("RW-11", "dropped_steps")}
 _WITH_CMAKE = ["cmake -S . -B out/work -DCMAKE_BUILD_TYPE=Release", "cmake --build out/work --config Release"]
 
 
@@ -120,8 +123,14 @@ def test_the_projects_own_build_makes_a_program_that_passes_the_same_cases(home,
         pytest.skip("a Makefile and a shell script for a POSIX shell")
     path = _scenario(tmp_path, commands)
     before = sorted(p.name for p in (tmp_path / "fw").iterdir())
-    assert cli.main(["fil", "test", str(path), "--run-build-commands"]) == 0, capsys.readouterr().err
-    assert "built wheel-fw for rw-1" in capsys.readouterr().out
+    status = cli.main(["fil", "test", str(path), "--run-build-commands", "--out", str(home / "evidence")])
+    said = capsys.readouterr()
+    assert status in (0, 5) and "built wheel-fw for rw-1" in said.out, said.err
+    report = json.loads((home / "evidence" / "fil_report.json").read_text(encoding="utf-8"))
+    failing = [v for v in report["verdicts"]
+               if v["verdict"] != "passed" and (v["case"], v["metric"]) not in _HOST_TIMED]
+    assert failing == [] and report["summary"]["counts"]["error"] == 0, said.out
+    assert {"RW-01", "RW-11", "RW-16"} <= {case["id"] for case in report["cases"]}
     assert sorted(p.name for p in (tmp_path / "fw").iterdir()) == before
     (file,) = home.glob("projects/wheel-fw-*/builds/*/build.json")
     record = json.loads(file.read_text(encoding="utf-8"))
