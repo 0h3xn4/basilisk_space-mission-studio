@@ -79,6 +79,7 @@ from .epochs import parse_epoch_utc
 from . import budgets as budgets_schema
 from . import firmware as firmware_schema
 from . import operations as operations_schema
+from . import solve as solve_schema
 from . import sweep as sweep_schema
 from . import thermal as thermal_schema
 from .budgets import BudgetsConfig
@@ -3520,6 +3521,9 @@ class Scenario:
     # The parameter sweep (schema 29, decision PS-1): schema.sweep.SweepConfig;
     # None (the default) saves and hashes as before.
     sweep: sweep_schema.SweepConfig | None = None
+    # Values to solve for and goals to meet (schema 31, decision TG-1):
+    # schema.solve.SolveConfig; None (the default) saves and hashes as before.
+    solve: solve_schema.SolveConfig | None = None
     # The firmware projects of the firmware-in-the-loop bench
     # (schema.firmware.FirmwareConfig; schema 23, decision FWS-1): device
     # firmware and the attitude flight software with their sources,
@@ -4041,7 +4045,7 @@ class Scenario:
 
     # -- (de)serialization -------------------------------------------------
     def _validate_optional_sections(self) -> None:
-        """Each set optional section (operations, sweep) is its config
+        """Each set optional section (operations, sweep, solve) is its config
         record, valid against this scenario."""
         for name, _module, config_class in _optional_sections():
             section = getattr(self, name)
@@ -4074,7 +4078,7 @@ class Scenario:
         for record in data.get("imports", []):  # an import record's details: written only when set
             if not record.get("details"):
                 record.pop("details", None)
-        _compact_optional_sections(data)  # the same: operations, sweep (schema 29, decision PS-1)
+        _compact_optional_sections(data)  # the same: operations, sweep (schema 29, PS-1), solve (schema 31, TG-1)
         firmware_schema.compact_into(data)  # the same (schema 23, decision FWS-1)
         for sc in data["spacecraft"]:
             _compact_spacecraft(sc)
@@ -4251,7 +4255,8 @@ def _optional_sections() -> tuple:
     config class)``: None (the default) is left out of a saved file, so a
     scenario without one saves, and hashes, as before."""
     return (("operations", operations_schema, operations_schema.OperationsConfig),
-            ("sweep", sweep_schema, sweep_schema.SweepConfig))
+            ("sweep", sweep_schema, sweep_schema.SweepConfig),
+            ("solve", solve_schema, solve_schema.SolveConfig))
 
 
 def _optional_sections_from_dict(data: dict) -> None:

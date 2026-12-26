@@ -20,7 +20,7 @@ Top-level scenario object (the JSON file's root).
 | `mission_sequence` | list | `[]` | list[Command] |
 | `fsw_exports` | list | `[]` | list[FswExportRecord], at most one per spacecraft |
 | `description` | str | `''` |  |
-| `schema_version` | int | `30` |  |
+| `schema_version` | int | `31` |  |
 | `scenario_id` | str | `''` |  |
 | `config_file` | str / None | `None` |  |
 | `configuration` | object | `None` |  |
@@ -30,6 +30,7 @@ Top-level scenario object (the JSON file's root).
 | `operations` | operations_schema.OperationsConfig / None | `None` |  |
 | `links` | list | `[]` | list[LinkConfig] |
 | `sweep` | sweep_schema.SweepConfig / None | `None` |  |
+| `solve` | solve_schema.SolveConfig / None | `None` |  |
 | `firmware` | firmware_schema.FirmwareConfig / None | `None` |  |
 
 ## ActuatorConfig
@@ -1259,6 +1260,42 @@ A deployed solar array that flexes: a rigid flat panel on a torsional spring-dam
 | `drive_elevation_limit_deg` | float | `60.0` | [deg] two-axis: the farthest it tips |
 | `drive_initial_elevation_deg` | float | `0.0` | [deg] two-axis: the tip at the start, about the hinge line |
 | `drive_power_w` | float | `0.0` | [W] drawn from the battery while the drive tracks |
+
+## SolveConfig
+
+The solve: its variables, its goals and how it runs.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `variables` | list | `[]` | list[SolveVariableConfig], at least one |
+| `goals` | list | `[]` | list[SolveGoalConfig], at least one |
+| `max_iterations` | int | `25` | tries at most before it stops without a solution |
+| `thread_count` | int | `1` | processes a try's runs fly in, at most one per CPU is used |
+
+## SolveGoalConfig
+
+What the state must be right after a labelled command.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `command` | str | `required` | the label of a Mission Sequence command |
+| `spacecraft` | str | `required` | whose state |
+| `quantity` | str | `required` | one of GOAL_QUANTITY_NAMES, e.g. "radius_km" |
+| `target` | float | `required` | the value it must have, in the quantity's unit |
+| `tolerance` | float | `required` | met when within this of the target, in the quantity's unit; > 0 |
+
+## SolveVariableConfig
+
+A value the solve may change, with how far it may move.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `value` | str | `required` | one of SOLVABLE_VALUES, e.g. "maneuver.delta_v_x_m_s" |
+| `target` | str / None | `None` | the spacecraft or command label it belongs to; none for a run value |
+| `perturbation` | float / None | `None` | the change that measures its effect, in its unit; None: by its size |
+| `minimum` | float / None | `None` | the least it may take, in its unit; None: the value's own range |
+| `maximum` | float / None | `None` | the most it may take, in its unit; None: the value's own range |
+| `max_step` | float / None | `None` | the most it may change in one try, in its unit; None: no limit |
 
 ## SourceConfig
 

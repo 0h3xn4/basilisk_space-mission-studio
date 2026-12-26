@@ -409,6 +409,7 @@ class ScenarioEditorWidget(QWidget):
         self._fsw_exports: list = []  # FswExportRecord list, kept as loaded (see set_fsw_exports)
         self._firmware = None  # the firmware section (schema 23), kept as loaded (see set_firmware)
         self._operations = None  # schema.operations.OperationsConfig, kept as loaded (see set_operations)
+        self._solve = None  # schema.solve.SolveConfig, kept as loaded: no page edits it yet (schema 31)
         # The computed and overridden values (ValueMark list, Phase 5b): set by
         # a form's compute buttons and Give a reason..., kept with every edit.
         self._value_marks: list = []
@@ -938,6 +939,10 @@ class ScenarioEditorWidget(QWidget):
                 sweep_schema.rename(sweep, "spacecraft" if kind == "spacecraft" else "ground_station",
                                     node.config.name, config.name)
                 self.sweep_group.from_dataclass(sweep)
+            from ..schema import solve as solve_schema  # a solve's variables and goals follow (schema 31)
+
+            solve_schema.rename(self._solve, "spacecraft" if kind == "spacecraft" else "ground_station",
+                                node.config.name, config.name)
             from ..schema import links as links_schema  # a link's ends follow too (schema 12)
 
             renamed = copy.deepcopy(self.link_list.to_list())
@@ -1321,6 +1326,7 @@ class ScenarioEditorWidget(QWidget):
         )
         scenario.operations = copy.deepcopy(self._operations)
         scenario.sweep = copy.deepcopy(self.sweep_group.to_dataclass())
+        scenario.solve = copy.deepcopy(self._solve)
         scenario.firmware = copy.deepcopy(self._firmware)
         # A mark goes with what it marked: a spacecraft removed, an orbit given another way.
         scenario.value_marks = [copy.copy(mark) for mark in live_value_marks(scenario, self._value_marks)]
@@ -1519,6 +1525,7 @@ class ScenarioEditorWidget(QWidget):
         self._operations = copy.deepcopy(getattr(scenario, "operations", None))
         self.operations_editor.set_section(self._operations)
         self.sweep_group.from_dataclass(copy.deepcopy(getattr(scenario, "sweep", None)))
+        self._solve = copy.deepcopy(getattr(scenario, "solve", None))
         self._refresh_sweep_targets()
         self._firmware = copy.deepcopy(getattr(scenario, "firmware", None))
         self._value_marks = [copy.copy(mark) for mark in scenario.value_marks]
