@@ -263,8 +263,12 @@ def test_every_file_the_style_sheet_references_exists(restored_theme):
 def test_the_style_sheet_parses_without_qt_warnings(qtbot, restored_theme):
     """No Qt style sheet warning while the main window, a scenario and
     the editor dialogs are shown in either theme (the brief's
-    "no warnings from Qt about stylesheets")."""
-    from PySide6.QtCore import qInstallMessageHandler
+    "no warnings from Qt about stylesheets"). One window at a time, as
+    the app has: the light one is closed and deleted before the dark one
+    is built. With both alive, a queued call reached a window of the
+    other theme now and then ("Slot 'MainWindow::' not found", PR #568
+    on Linux and PR #569 on Windows, 2026-12-26)."""
+    from PySide6.QtCore import QCoreApplication, QEvent, qInstallMessageHandler
 
     from spacemissionstudio.gui.main_window import MainWindow
     from spacemissionstudio.gui.theme import apply_theme
@@ -276,12 +280,18 @@ def test_the_style_sheet_parses_without_qt_warnings(qtbot, restored_theme):
         for mode in ("light", "dark"):
             apply_theme(restored_theme, mode)
             window = MainWindow(prompt_startup_fetch=False, check_autosave_recovery=False)
-            qtbot.addWidget(window)
-            window.show()
-            assert window.open_path(next(templates.glob("19_*.json")))
-            window.scenario_editor.show_spacecraft(0)
-            for area in window.shell.page_areas():
-                window.shell.show_area(area.id)
+            try:
+                window.show()
+                assert window.open_path(next(templates.glob("19_*.json")))
+                window.scenario_editor.show_spacecraft(0)
+                for area in window.shell.page_areas():
+                    window.shell.show_area(area.id)
+                    restored_theme.processEvents()
+            finally:
+                window._mark_clean()  # nothing to ask on close
+                window.close()
+                window.deleteLater()
+                QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
                 restored_theme.processEvents()
     finally:
         qInstallMessageHandler(previous)
