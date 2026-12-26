@@ -88,7 +88,9 @@ _MIN_BAR_PX = 2  # [px] a short event on a long run stays visible
 
 _MODEL_WORDS = {"blinding": ("sensor blinding", "sensor blindings"),
                 "obstruction": ("antenna obstruction", "antenna obstructions"),
-                "visible": ("visible pass", "visible passes")}
+                "visible": ("visible pass", "visible passes"),
+                "close approach": ("close approach", "close approaches"),
+                "link contact": ("link contact", "link contacts")}
 
 
 def _plural(kind: str, count: int) -> str:
@@ -510,7 +512,6 @@ class EventTimelineWidget(QWidget):
             box.setChecked(True)
             set_role(box, series=str(KIND_SLOTS[kind]))  # a swatch of the kind's colour
             box.toggled.connect(self._apply_filter)
-            box.setVisible(self._shows(kind))
             controls.addWidget(box)
             self.kind_boxes[kind] = box
         # The model analyses' events (blinding, obstruction, visible), shown only in a run that has them.
@@ -552,7 +553,9 @@ class EventTimelineWidget(QWidget):
         self.export_button.setToolTip("The events shown in the table, with a provenance file beside them.")
         self.export_button.clicked.connect(self._on_export)
         controls.addWidget(self.export_button)
-        layout.addLayout(controls)
+        layout.addLayout(controls)  # parent it first: shown parentless it would be a window
+        for kind in event_model.KINDS:
+            self.kind_boxes[kind].setVisible(self._shows(kind))
 
         filters = QHBoxLayout()
         self.search = QLineEdit()

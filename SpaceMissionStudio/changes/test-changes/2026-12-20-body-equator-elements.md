@@ -14,7 +14,7 @@
   (the note now names Element plane); new
   `test_switching_the_element_plane_converts_the_elements_and_keeps_the_orbit`.
 - `tests/data/scenario_hashes.json` recorded again: the templates move
-  to `schema_version` 17, nothing else in them changes.
+  to `schema_version` 28, nothing else in them changes.
 - `tests/gui/test_field_editability.py`: `orbit.element_frame` joins
   `NOT_IN_A_FORM`, with the test that drives Element plane. A switch
   converts the other elements, so the strict one-field probe cannot

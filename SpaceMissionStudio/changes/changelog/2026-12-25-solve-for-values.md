@@ -12,5 +12,5 @@
   the scenario with them. On GMAT's Hohmann transfer sample it finds
   the two-body Hohmann burns within 0.002 m/s. A Mission Sequence run
   now also keeps each spacecraft's state after every labelled command.
-  The scenario file moves to schema version 20 (`solve`); older files
+  The scenario file moves to schema version 30 (`solve`); older files
   open unchanged, and their results do not move.

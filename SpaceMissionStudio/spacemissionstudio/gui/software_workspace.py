@@ -26,8 +26,9 @@ features in one place, with the side list of :mod:`gui.workspace_area`
   A SIL run still starts from Run in SIL mode (one Run, ux-audit U-18):
   **Prepare a SIL run** opens it.
 
-Build, Tests and Report (the firmware-in-the-loop plan, decision FIL-6)
-come as further pages.
+* **Firmware**: the scenario's firmware projects, built and tested
+  (:class:`.firmware_page.FirmwarePage`, slice FIL-09; decision FIL-6
+  as review SW-10 changed it).
 """
 
 from __future__ import annotations
@@ -43,6 +44,7 @@ from .theme import ROW_HEIGHT, set_role
 from .workspace_area import Workspace
 
 PROJECTS_PAGE = "Projects"
+FIRMWARE_PAGE = "Firmware"
 SIL_RUNS_PAGE = "SIL runs"
 _HEADERS = ("Finished (UTC)", "Spacecraft", "Outcome", "Steps", "Dropped steps")
 _NUMERIC = (3, 4)
@@ -167,7 +169,7 @@ class SilRunsPage(QWidget):
 
 
 class SoftwareWorkspace(Workspace):
-    """The Software area's pages: Projects and SIL runs (Control margins are
+    """The Software area's pages: Projects, Firmware and SIL runs (Control margins are
     in the Attitude area, decision AW-6)."""
 
     def __init__(self, flight_software_widget, parent: QWidget | None = None) -> None:
@@ -176,4 +178,8 @@ class SoftwareWorkspace(Workspace):
         self.sil_runs_page = SilRunsPage(flight_software_widget.comparison)
         flight_software_widget.sil_result.connect(self.sil_runs_page.add_run)
         self.projects_item = self.add_page(PROJECTS_PAGE, flight_software_widget)
+        from .firmware_page import FirmwarePage
+
+        self.firmware_page = FirmwarePage()
+        self.firmware_item = self.add_page(FIRMWARE_PAGE, self.firmware_page)
         self.sil_runs_item = self.add_page(SIL_RUNS_PAGE, self.sil_runs_page)

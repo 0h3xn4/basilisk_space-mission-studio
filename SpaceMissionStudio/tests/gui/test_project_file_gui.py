@@ -226,7 +226,7 @@ def test_an_import_into_a_folder_with_other_files_is_refused(window, qtbot, tmp_
         assert project_file.MANIFEST in zf.namelist()
 
 
-def test_a_long_import_folder_is_cut_in_its_middle_and_kept_whole_in_its_tooltip(qtbot, tmp_path):
+def test_a_long_import_folder_is_cut_in_its_middle_and_kept_whole_in_its_tooltip(app_look, qtbot, tmp_path):
     """Audit 2026-12 VC-02 (Windows CI): the import report showed its
     folder on one line, and a long folder (Windows' temporary folders are
     long) made the dialog 882 px wide, wider than a 1280 x 720 screen at

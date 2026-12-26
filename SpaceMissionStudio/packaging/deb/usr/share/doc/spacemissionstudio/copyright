@@ -121,6 +121,19 @@ License: public-domain
  The sources and credits are in the NASA_IMAGES.txt file next to the
  images.
 
+Files: opt/spacemissionstudio/compiler/zig/*
+Copyright: Zig contributors; the LLVM Project; Rich Felker and the musl
+ contributors; the Linux kernel's authors
+License: MIT and Apache-2.0 WITH LLVM-exception and GPL-2.0-only WITH Linux-syscall-note
+ The C compiler of firmware in the loop: zig 0.17.1 from the ziglang wheel
+ on PyPI, cut to static musl programs (packaging/bundle_zig.py, slice
+ FIL-22). zig is MIT; its executable holds LLVM, Clang and LLD, and
+ lib/include holds Clang's headers (Apache-2.0 WITH LLVM-exception); musl
+ is MIT; the kernel's user headers in lib/libc/include/*-linux-any are
+ GPL-2.0-only WITH Linux-syscall-note, which lets programs use them. No
+ glibc or other LGPL file is in the tree. Every text is in
+ /usr/share/doc/spacemissionstudio/compiler/NOTICES.txt.
+
 License: ISC
  Permission to use, copy, modify, and/or distribute this software for any
  purpose with or without fee is hereby granted, provided that the above

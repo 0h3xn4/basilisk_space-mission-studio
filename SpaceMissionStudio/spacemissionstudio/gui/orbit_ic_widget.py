@@ -45,7 +45,8 @@ from PySide6.QtWidgets import (
 
 from ..engine import orbit_conversion, tle
 from ..engine.orbit_design import DEFAULT_LTAN_HOUR, raan_for_ltan_deg, sun_synchronous_inclination_deg
-from ..schema.scenario import (ANOMALY_TYPES, LIBRATION_BRANCHES, LIBRATION_FAMILIES, LIBRATION_MAX_AMPLITUDE_KM,
+from ..schema.scenario import (ANOMALY_TYPES, LIBRATION_BRANCHES, LIBRATION_FAMILIES, LIBRATION_FAMILY_POINTS,
+                               LIBRATION_MAX_AMPLITUDE_KM,
                                LIBRATION_POINTS, LIBRATION_SYSTEMS, ORBIT_IC_TYPES, OrbitIC)
 from .feedback import report
 from .field_text import body_label
@@ -71,7 +72,8 @@ _TYPE_LABELS = {
 # with four types the control would otherwise be the widest thing on the spacecraft page (decision LP-12).
 _TYPE_BUTTON_LABELS = {"tle": "TLE"}
 _LIBRATION_SYSTEM_LABELS = {"sun_earth": "Sun-Earth", "earth_moon": "Earth-Moon"}
-_LIBRATION_FAMILY_LABELS = {"halo": "Halo", "lyapunov": "Planar Lyapunov"}
+_LIBRATION_FAMILY_LABELS = {"halo": "Halo", "lyapunov": "Planar Lyapunov", "lissajous": "Lissajous",
+                            "short_period": "Short-period planar"}
 _LIBRATION_BRANCH_LABELS = {"north": "Northern", "south": "Southern"}
 # A typical amplitude [km] for each system, set when the amplitude typed is too large for the system picked.
 LIBRATION_DEFAULT_AMPLITUDE_KM = {"sun_earth": 300_000.0, "earth_moon": 15_000.0}
@@ -140,6 +142,8 @@ _FIELD_PATHS = {
     "libration_branch": "libration_branch",
     "libration_amplitude_km": "libration_amplitude_km",
     "libration_phase_deg": "libration_phase_deg",
+    "libration_y_amplitude_km": "libration_y_amplitude_km",
+    "libration_z_phase_deg": "libration_z_phase_deg",
 }
 
 
@@ -459,7 +463,7 @@ class OrbitIcWidget(QWidget):
         set_role(self.body_frame_note, tone="caution")
         self.body_frame_note.setVisible(False)
         form.addRow(self.body_frame_note)
-        # The plane the elements are measured from (schema 17, audit 2026-12 SIM-07): shown only around
+        # The plane the elements are measured from (schema 28, audit 2026-12 SIM-07): shown only around
         # another body than the Earth. A switch converts the elements, so the orbit stays where it was.
         self.element_frame_combo = ComboBox()
         for frame, text in element_frame_labels("earth").items():
@@ -644,13 +648,18 @@ class OrbitIcWidget(QWidget):
         for point in LIBRATION_POINTS:
             self.libration_point.addItem(point, userData=point)
         self.libration_point.setToolTip(
-            "L1 lies between the two bodies, L2 beyond the smaller one, on the line through both.")
+            "L1 lies between the two bodies, L2 beyond the smaller one and L3 beyond the larger one, on the line "
+            "through both. L4 leads the smaller body by 60° on its orbit, L5 trails it.")
         self.libration_family = ComboBox()
         for family in LIBRATION_FAMILIES:
             self.libration_family.addItem(_LIBRATION_FAMILY_LABELS[family], userData=family)
         self.libration_family.setToolTip(
-            "Halo: a three-dimensional periodic orbit around the point (as SOHO, JWST and Gaia fly).\n"
-            "Planar Lyapunov: a periodic orbit in the plane of the two bodies' orbit.")
+            "Halo: a three-dimensional periodic orbit around L1 or L2 (as SOHO, JWST and Gaia fly).\n"
+            "Planar Lyapunov: a periodic orbit in the plane of the two bodies' orbit, around L1, L2 or L3.\n"
+            "Lissajous: a three-dimensional orbit around L1 or L2 that never quite repeats (as WMAP and Planck "
+            "flew), with its own in-plane and out-of-plane sizes.\n"
+            "Short-period planar: a periodic orbit around L4 or L5 in the plane of the two bodies' orbit.\n"
+            "A point offers only the families it has.")
         self.libration_branch = ComboBox()
         for branch in LIBRATION_BRANCHES:
             self.libration_branch.addItem(_LIBRATION_BRANCH_LABELS[branch], userData=branch)
@@ -660,27 +669,42 @@ class OrbitIcWidget(QWidget):
         self.libration_amplitude_km = _spin(1.0, max(LIBRATION_MAX_AMPLITUDE_KM.values()), decimals=1,
                                             step=1000.0, value=LIBRATION_DEFAULT_AMPLITUDE_KM["sun_earth"])
         self.libration_amplitude_km.setToolTip(
-            "The orbit's size: for a halo its largest distance from the point out of the plane of the two "
-            "bodies' orbit, for a planar Lyapunov orbit its largest distance from the point along the line "
-            "through both bodies. At the bodies' mean distance; the run scales it with their real distance at "
-            "the epoch.")
+            "The orbit's size: for a halo or a Lissajous orbit its largest distance from the point out of the "
+            "plane of the two bodies' orbit, for a planar Lyapunov orbit its largest distance from the point along "
+            "the line through both bodies, for a short-period orbit its largest distance from the point. At the "
+            "bodies' mean distance; the run scales it with their real distance at the epoch.")
+        self.libration_y_amplitude_km = _spin(1.0, max(LIBRATION_MAX_AMPLITUDE_KM.values()), decimals=1,
+                                              step=1000.0, value=LIBRATION_DEFAULT_AMPLITUDE_KM["sun_earth"])
+        self.libration_y_amplitude_km.setToolTip(
+            "Lissajous only: the orbit's largest distance from the point in the plane of the two bodies' orbit, "
+            "across the line through both.")
         self.libration_phase_deg = _spin(0.0, 360.0, decimals=2, step=10.0)
         self.libration_phase_deg.setToolTip(
             "Where on the orbit the spacecraft starts, as a fraction of one period in degrees: 0° is where the "
             "orbit crosses the plane through the two bodies, perpendicular to their orbit, on the side away from "
-            "the smaller body; 180° is half a period later.")
+            "the smaller body; 180° is half a period later. Around L4 and L5, 0° is where the orbit is farthest "
+            "from the point. Lissajous: the phase of the in-plane motion at the start.")
+        self.libration_z_phase_deg = _spin(0.0, 360.0, decimals=2, step=10.0)
+        self.libration_z_phase_deg.setToolTip(
+            "Lissajous only: the phase of the out-of-plane motion at the start. 0° starts at the largest "
+            "distance above the plane, 90° crossing it downward.")
         form.addRow("System", self.libration_system)
         form.addRow("Point", self.libration_point)
         form.addRow("Orbit family", self.libration_family)
         form.addRow("Halo branch", self.libration_branch)
         form.addRow("Amplitude [km]", self.libration_amplitude_km)
+        form.addRow("In-plane amplitude [km]", self.libration_y_amplitude_km)
         form.addRow("Start phase [deg]", self.libration_phase_deg)
+        form.addRow("Out-of-plane phase [deg]", self.libration_z_phase_deg)
+        self._libration_form = form
         note = QLabel(
-            "SpaceMissionStudio finds the periodic orbit in the circular restricted three-body problem "
-            "(Richardson's third-order guess, then Howell's differential correction) and starts it on the real "
+            "SpaceMissionStudio finds the orbit in the circular restricted three-body problem (Richardson's "
+            "third-order guess and Howell's differential correction; a Lissajous orbit by multiple shooting over "
+            "four revolutions) and starts it on the real "
             "Sun's and Moon's positions at the scenario epoch. The run needs the Earth as central body and the "
             "Sun (Sun-Earth) or the Moon (Earth-Moon) as third body. These orbits are unstable: without station "
-            "keeping the spacecraft leaves the orbit, typically within one revolution.")
+            "keeping the spacecraft leaves the orbit, typically within one revolution. Orbits around L4 and L5 "
+            "are stable.")
         note.setWordWrap(True)
         set_role(note, tone="secondary")
         form.addRow(note)
@@ -693,14 +717,34 @@ class OrbitIcWidget(QWidget):
             combo.currentIndexChanged.connect(self.changed)
         self.libration_system.currentIndexChanged.connect(self._on_libration_system_changed)
         self.libration_point.currentIndexChanged.connect(self._on_libration_system_changed)
+        self.libration_point.currentIndexChanged.connect(self._sync_libration_families)
         self.libration_family.currentIndexChanged.connect(self._sync_libration_branch)
-        for box in (self.libration_amplitude_km, self.libration_phase_deg):
+        for box in (self.libration_amplitude_km, self.libration_phase_deg, self.libration_y_amplitude_km,
+                    self.libration_z_phase_deg):
             box.valueChanged.connect(self.changed)
+        self._sync_libration_families()
         self._sync_libration_branch()
         self.stack.addWidget(page)
 
     def _sync_libration_branch(self, *_args) -> None:
-        self.libration_branch.setEnabled(self.libration_family.currentData() == "halo")
+        family = self.libration_family.currentData()
+        self.libration_branch.setEnabled(family == "halo")
+        for box in (self.libration_y_amplitude_km, self.libration_z_phase_deg):
+            self._libration_form.setRowVisible(box, family == "lissajous")
+
+    def _sync_libration_families(self, *_args) -> None:
+        """Only the families the point has can be picked (LP-15 to LP-17); a family the point has not
+        becomes its first."""
+        point = self.libration_point.currentData()
+        model = self.libration_family.model()
+        for row in range(self.libration_family.count()):
+            item = model.item(row)
+            if item is not None:
+                item.setEnabled(point in LIBRATION_FAMILY_POINTS[self.libration_family.itemData(row)])
+        if point not in LIBRATION_FAMILY_POINTS.get(self.libration_family.currentData(), ()):
+            first = next(row for row in range(self.libration_family.count())
+                         if point in LIBRATION_FAMILY_POINTS[self.libration_family.itemData(row)])
+            self.libration_family.setCurrentIndex(first)
 
     def _on_libration_system_changed(self, *_args) -> None:
         """An amplitude too large for the system and point picked becomes that system's typical one."""
@@ -708,8 +752,10 @@ class OrbitIcWidget(QWidget):
         point = self.libration_point.currentData()
         if system is None or point is None:
             return
-        if self.libration_amplitude_km.value() > LIBRATION_MAX_AMPLITUDE_KM[(system, point)]:
-            self.libration_amplitude_km.setValue(LIBRATION_DEFAULT_AMPLITUDE_KM[system])
+        limit = LIBRATION_MAX_AMPLITUDE_KM[(system, point)]
+        for box in (self.libration_amplitude_km, self.libration_y_amplitude_km):
+            if box.value() > limit:
+                box.setValue(min(LIBRATION_DEFAULT_AMPLITUDE_KM[system], limit / 2.0))
 
     def _refresh_tle_status(self) -> None:
         """TLE epoch and its distance from the scenario epoch, or the format
@@ -796,6 +842,9 @@ class OrbitIcWidget(QWidget):
                 libration_branch=self.libration_branch.currentData(),
                 libration_amplitude_km=self.libration_amplitude_km.value(),
                 libration_phase_deg=self.libration_phase_deg.value(),
+                **({"libration_y_amplitude_km": self.libration_y_amplitude_km.value(),
+                    "libration_z_phase_deg": self.libration_z_phase_deg.value()}
+                   if self.libration_family.currentData() == "lissajous" else {}),
             )
         return OrbitIC(type=orbit_type, tle_line1=self.tle_line1.text(), tle_line2=self.tle_line2.text())
 
@@ -836,13 +885,16 @@ class OrbitIcWidget(QWidget):
             self.tle_line2.setText(orbit.tle_line2 or "")
         elif orbit.type == "libration_point":
             for combo, value in ((self.libration_system, orbit.libration_system),
-                                 (self.libration_point, orbit.libration_point),
+                                 (self.libration_point, orbit.libration_point),  # before the family it allows
                                  (self.libration_family, orbit.libration_family),
                                  (self.libration_branch, orbit.libration_branch or "north")):
                 found = combo.findData(value)
                 combo.setCurrentIndex(found if found >= 0 else 0)
             self.libration_amplitude_km.setValue(orbit.libration_amplitude_km or 0.0)
             self.libration_phase_deg.setValue(orbit.libration_phase_deg or 0.0)
+            if orbit.libration_family == "lissajous":
+                self.libration_y_amplitude_km.setValue(orbit.libration_y_amplitude_km or 0.0)
+                self.libration_z_phase_deg.setValue(orbit.libration_z_phase_deg or 0.0)
 
 
 def describe_orbit(orbit: OrbitIC | None) -> str:
@@ -857,6 +909,10 @@ def describe_orbit(orbit: OrbitIC | None) -> str:
     if orbit.type == "libration_point":
         from ..engine.libration_series import describe
 
+        if orbit.libration_family == "lissajous":
+            return f"{describe(orbit)}, amplitudes {orbit.libration_y_amplitude_km or 0.0:,.1f} km in plane and " \
+                   f"{orbit.libration_amplitude_km:,.1f} km out of it, phases {orbit.libration_phase_deg:.2f}° and " \
+                   f"{orbit.libration_z_phase_deg:.2f}°"
         return f"{describe(orbit)}, amplitude {orbit.libration_amplitude_km:,.1f} km, start phase " \
                f"{orbit.libration_phase_deg:.2f}°"
     if orbit.type == "cartesian":
@@ -887,8 +943,12 @@ def orbit_rows(orbit: OrbitIC | None) -> list[tuple[str, str, str]]:
                 ("Orbit family", _LIBRATION_FAMILY_LABELS.get(orbit.libration_family, str(orbit.libration_family)), "")]
         if orbit.libration_family == "halo":
             rows.append(("Halo branch", _LIBRATION_BRANCH_LABELS.get(orbit.libration_branch, ""), ""))
-        rows += [("Amplitude", f"{orbit.libration_amplitude_km or 0.0:,.1f}", "km"),
-                 ("Start phase", f"{orbit.libration_phase_deg or 0.0:.2f}", "°")]
+        rows.append(("Amplitude", f"{orbit.libration_amplitude_km or 0.0:,.1f}", "km"))
+        if orbit.libration_family == "lissajous":
+            rows.append(("In-plane amplitude", f"{orbit.libration_y_amplitude_km or 0.0:,.1f}", "km"))
+        rows.append(("Start phase", f"{orbit.libration_phase_deg or 0.0:.2f}", "°"))
+        if orbit.libration_family == "lissajous":
+            rows.append(("Out-of-plane phase", f"{orbit.libration_z_phase_deg or 0.0:.2f}", "°"))
         return rows
     if orbit.type == "cartesian":
         rows = [(f"Position {axis}", f"{value:.3f}", "km") for axis, value in zip("xyz", orbit.position_km)]

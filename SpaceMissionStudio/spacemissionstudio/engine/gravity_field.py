@@ -78,36 +78,49 @@ def body_tag(name: str) -> str:
     return f"gravBody.{name}"
 
 
-def field_model(path: Path, degree: int, body_radius_m: float, body_gm_m3_s2: float):
+def field_model(path: Path, degree: int, body_radius_m: float, body_gm_m3_s2: float, order: int | None = None):
     """``(model, field)``: Basilisk's ``SphericalHarmonicsGravityModel`` of
     ``path`` to ``degree``, with each degree-n coefficient scaled by
     ``(R_file / body_radius_m)^n`` so that evaluated with the body's radius
     it gives the file's field. The model's radius and GM are set to the
-    body's, as Basilisk sets them when the simulation initialises."""
+    body's, as Basilisk sets them when the simulation initialises.
+    ``order`` below ``degree`` sets every coefficient of a higher order to
+    0 (``order`` 0: the zonal terms only; decision GO-1); None keeps them
+    all, as before."""
     c_bar, s_bar, gm_file, radius_file = loadGravFromFileToList(str(path), degree)
     ratio = radius_file / body_radius_m  # [-]
+    top = degree if order is None else order
+
+    def kept(row, n):
+        return [value * ratio ** n if m <= top else 0.0 for m, value in enumerate(row)]
+
     model = SphericalHarmonicsGravityModel()
-    model.cBar = [[value * ratio ** n for value in row] for n, row in enumerate(c_bar)]
-    model.sBar = [[value * ratio ** n for value in row] for n, row in enumerate(s_bar)]
+    if order is None:  # the same lists as before the order existed, value for value
+        model.cBar = [[value * ratio ** n for value in row] for n, row in enumerate(c_bar)]
+        model.sBar = [[value * ratio ** n for value in row] for n, row in enumerate(s_bar)]
+    else:
+        model.cBar = [kept(row, n) for n, row in enumerate(c_bar)]
+        model.sBar = [kept(row, n) for n, row in enumerate(s_bar)]
     model.maxDeg = degree
     model.radEquator = body_radius_m  # [m]
     model.muBody = body_gm_m3_s2  # [m^3/s^2]
     return model, GravityField(Path(path), radius_file, gm_file)
 
 
-def attach(central_body, body_name: str, degree: int) -> GravityField:
+def attach(central_body, body_name: str, degree: int, order: int | None = None) -> GravityField:
     """Give ``central_body`` (a Basilisk ``GravBodyData``) its field to
-    ``degree``; returns what was attached. ``body_name`` must be one of
-    :data:`FIELD_FILES` (the schema refuses others)."""
+    ``degree`` and ``order`` (None: the degree); returns what was attached.
+    ``body_name`` must be one of :data:`FIELD_FILES` (the schema refuses
+    others)."""
     path = kernels.cached_path(FIELD_FILES[body_name])
-    model, field = field_model(path, degree, central_body.radEquator, central_body.mu)
+    model, field = field_model(path, degree, central_body.radEquator, central_body.mu, order)
     central_body.gravityModel = model
     if build_journal.enabled():
-        _journal(body_tag(body_name), model, field, degree)
+        _journal(body_tag(body_name), model, field, degree, order)
     return field
 
 
-def _journal(tag: str, model, field: GravityField, degree: int) -> None:
+def _journal(tag: str, model, field: GravityField, degree: int, order: int | None = None) -> None:
     """Record in the build journal the model that :func:`attach` set on
     the body ``tag``."""
     record = build_journal.record
@@ -115,6 +128,8 @@ def _journal(tag: str, model, field: GravityField, degree: int) -> None:
     record(tag, "gravityModel.maxDeg", model.maxDeg, build_journal.FIELD, "gravity.central_body_degree")
     coefficients = (f"{field.path.name} to degree {degree}, each degree-n term times "
                     f"(R_file / R_body)^n, R_file = {field.reference_radius_m} m (SRelD K-04)")
+    if order is not None and order < degree:
+        coefficients += f"; the terms of order above {order} set to 0 (gravity.central_body_order)"
     for attribute in ("gravityModel.cBar", "gravityModel.sBar"):
         record(tag, attribute, field.path.name, build_journal.ENGINE_DEFAULT,
                f"engine.gravity_field.FIELD_FILES: {coefficients}")

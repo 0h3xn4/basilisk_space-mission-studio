@@ -108,6 +108,11 @@ computer that wrote the baseline disagreed on 22 templates, Windows on all
   #372, with NASA MSFC's December 2026 prediction); one sample near
   0.54 mrad/s took the difference. They have the same tolerance as
   template 27's, and no other series but 23's has a wider one.
+- Template 51's torque rods solve the same ill-conditioned field-rod
+  system: on Linux CI its commanded dipoles moved by up to 3.58e-6 and its
+  wheel speeds by 1.04e-6 of their scale on one commit, where the
+  development machine that recorded them and an earlier CI run matched
+  within 1e-6 (PR 559). Both have the same tolerance as template 27's.
 - On another standard library (another platform: the baseline is written
   on Linux), every number is held to :data:`CROSS_LIBRARY_DEFAULT_TOLERANCE`
   (1e-5, measured on Windows, audit CQ-06), and the templates in
@@ -161,6 +166,8 @@ AMPLIFIED_SERIES = {
     ("27_flexible_solar_arrays.json", "rw_speeds"): 1e-5,  # [-] 1.04e-6 measured
     ("33_microsat_thermal.json", "rw_speeds"): 1e-5,  # [-] 1.19e-6 measured
     ("23_starter_complete_small_satellite.json", "rw_speeds"): 1e-5,  # [-] 2.6e-6 measured (PR #471)
+    ("51_sun_tracking_solar_arrays.json", "mtb_dipole_commanded"): 1e-5,  # [-] 3.58e-6 measured (PR 559)
+    ("51_sun_tracking_solar_arrays.json", "rw_speeds"): 1e-5,  # [-] 1.04e-6 measured (PR 559)
 }
 # On another C++ standard library (platform) than the one that recorded the
 # baseline (module docstring): 7.6e-4 measured, in a switching controller.

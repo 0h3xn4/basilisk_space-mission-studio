@@ -43,7 +43,7 @@ import numpy as np
 
 from spacemissionstudio.model3d import model as model3d
 from spacemissionstudio.model3d.stock import StockModel
-from spacemissionstudio.schema.model import ModelMassPropertiesConfig
+from spacemissionstudio.schema.model import ModelJointConfig, ModelMassPropertiesConfig
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "spacemissionstudio" / "scenarios" / "templates"
 
@@ -344,6 +344,25 @@ def flexible_wings(sc):
     return m
 
 
+def tracking_wings(sc):
+    """Template 51's 300 kg satellite: template 27's hub held in the orbit
+    frame, its two wings (2.4 x 1.0 m) hinged at the +-z faces, along the
+    orbit normal, with their cells up (+x) at drive angle 0. Each wing's
+    hinge is a joint that names its array (:func:`array_joints`), so
+    Results › 3D View turns the wing with its drive (decision SAD-11)."""
+    m = _model(sc, drag_coeff=_FACET_CD)
+    for array, side in zip(sc.solar_arrays, ("+", "-")):
+        m.wings(array.span_m, array.width_m, deploy="z", normal="+x", panels=1, root_gap_m=0.0, counts=False,
+                sides=(side,), names=(array.name, array.name), mass_kg=array.mass_kg)
+    m.body_cells("+x", sc.power.panel_area_m2)
+    m.sun_sensor("css-1", (1.0, 0.0, 0.0), at=m.on_face("+x", (0.45, 0.45)))
+    m.star_tracker("-y", offset=(-0.3, 0.4), boresight=(0.0, -0.6, 0.8))
+    m.patch("-x", 0.2, offset=(0.3, 0.3))
+    x, y, z = m.size_m
+    _flight_detail(m, sc, boom_face="+y", boom_offset=(0.25 * x, -0.25 * z))
+    return m
+
+
 def roe_sat(sc):
     """Template 29's 150 kg satellites (a 1.2 x 1.2 x 1.5 m bus): two wings,
     an electric thruster on -x and an inter-satellite patch on +x."""
@@ -455,6 +474,7 @@ BUILDERS = {
     "47": {"*": fault_microsat},
     "49": {"relay-geo": t03, "*": lambda sc: microsat(sc)},
     "50": {"*": leo_classic},
+    "51": {"*": tracking_wings},
 }
 
 # Templates whose run must keep the spacecraft's own flat-plate (cannonball)
@@ -462,6 +482,25 @@ BUILDERS = {
 # coefficient, which a facet model does not use. A spacecraft with drag and
 # solar pressure both off does not apply its facets either.
 KEEP_CANNONBALL = {"44"}
+
+
+def array_joints(sc) -> list:
+    """A joint at each solar array's hinge, along its hinge line, carrying
+    the part named as the array and naming the array (decision SAD-11): at
+    angle 0 it moves nothing, and Results › 3D View turns the part with
+    the array's drive."""
+    joints = []
+    for array in sc.solar_arrays:
+        e = np.asarray(array.deploy_direction_b, dtype=float)
+        n = np.asarray(array.normal_b, dtype=float)
+        joints.append(ModelJointConfig(name=f"{array.name} hinge", parts=[array.name],
+                                       origin_b_m=[float(v) for v in array.hinge_position_b],
+                                       axis_b=[float(v) for v in np.cross(e, n)], solar_array=array.name))
+    return joints
+
+
+# Templates whose model gets a joint at each solar array's hinge (array_joints).
+ARRAY_JOINTS = {"51"}
 
 
 def model_for(number: str, sc):
@@ -483,6 +522,8 @@ def model_for(number: str, sc):
             inertia_kg_m2=list(np.ravel(sc.inertia_kg_m2)))
     else:
         model = builder(sc).build(sc.inertia_kg_m2)
+    if number in ARRAY_JOINTS:
+        model.joints = array_joints(sc)
     if number in KEEP_CANNONBALL or not (sc.enable_drag or sc.enable_srp):
         model.apply_facets = False  # nothing for facets to shape: they would only be unused (facets.unused)
     return model

@@ -137,7 +137,7 @@ class ControlMargins:
     """The margins of one spacecraft's attitude loop."""
 
     spacecraft: str
-    step_s: float  # [s] the flight software step (the integration time step)
+    step_s: float  # [s] the flight software step (its own rate, or the integration time step)
     gain_k: float  # [N*m]
     gain_p: float  # [N*m*s]
     responses: list = field(default_factory=list)  # control_gains.AxisResponse per axis
@@ -254,7 +254,7 @@ def prepare(scenario, name: str) -> ControlMargins:
     sc = next(s for s in scenario.spacecraft if s.name == name)
     inertia = fsw_inertia_kg_m2(sc)
     gains = control_gains.applied_gains(sc.control_params, inertia)
-    result = ControlMargins(name, float(scenario.sim_settings.dynamics_task_rate_s), gains["K"], gains["P"])
+    result = ControlMargins(name, scenario.sim_settings.fsw_rate_s(), gains["K"], gains["P"])  # TRATE-5
     result.responses = control_gains.gain_response(sc.control_params, inertia)
     result.predictions = [p for p in (predicted_delay_margin(axis, gains["K"], gains["P"], float(inertia[k]))
                                       for axis, k in (("x", 0), ("y", 4), ("z", 8))) if p is not None]

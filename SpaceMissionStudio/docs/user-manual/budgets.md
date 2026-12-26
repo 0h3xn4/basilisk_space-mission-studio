@@ -403,6 +403,40 @@ relative value is not a bound: an error that only turns in direction
 does not change the angle. One run gives the temporal view only. The
 rules are in [Reading a run's results](../models/reading-results.md#pointing-errors-measured-from-a-run).
 
+### The errors over a Monte Carlo batch
+
+A batch shows how the errors spread over many runs. With `--batch DIR`,
+the command also measures the performance errors over the Monte Carlo
+batch in folder DIR (its summary):
+
+```console
+$ spacemissionstudio budgets scenario.json --pointing --batch runs/batch-1
+```
+
+A table follows the budget. Per requirement, it gives the
+interpretation and the runs judged. The value over the batch stands
+beside the value of the budget, with its margin and status. With `--csv`, these rows come last, after a
+blank row. In the app, **Attitude › Pointing budget** shows the same
+table for the batch that **Results › Monte Carlo** shows, under
+**Measured over the Monte Carlo batch**.
+
+- The batch keeps each run's attitude error when the scenario has a
+  pointing budget. The runs must record the error: a Mission Plan or
+  comms pointing records it. A batch made before 2.31 gives **not measured**: run
+  it again.
+- **Temporal**: each run's own value at the probability over its time.
+  **Worst run** names the worst run. **Not met** counts the runs over
+  the limit (k of N). **Upper bound** bounds that share
+  (Clopper-Pearson at the requirement's probability).
+- **Ensemble**: at each time, the value at the probability over the
+  runs. The table shows the largest over time.
+- **Mixed**: every sample of every run together, the value at the
+  probability.
+- A crashed run counts as not meeting the requirement. When the crashed
+  runs are more than the probability allows, the status is **not met**.
+- Within a run, the absolute, mean and relative values follow the rules
+  above, with the same limits.
+
 ## What the checks say
 
 The **Problems** panel lists what the section leaves unknown:

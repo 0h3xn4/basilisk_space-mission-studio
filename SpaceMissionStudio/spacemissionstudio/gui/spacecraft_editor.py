@@ -82,6 +82,7 @@ from ..schema.scenario import (
     DataHandlingConfig,
     FuelTankConfig,
     GeoStationKeepingConfig,
+    LibrationStationKeepingConfig,
     InstrumentConfig,
     LandmarkNavigationConfig,
     MagneticMomentumManagementConfig,
@@ -108,6 +109,7 @@ from .data_handling_editor import GainTableWidget, InstrumentTableWidget
 from .roe_formation_editor import RoeTargetTableWidget
 from .facet_editor import FacetTableWidget
 from .gain_design import GainDesignGroup
+from .slosh_editor import SloshTableWidget
 from .solar_array_editor import SolarArrayTableWidget
 from .field_text import field_title, labelled, mode_label
 from .field_paths import tag, tag_fields
@@ -181,6 +183,36 @@ _FSW_MODE_PARAM_SPECS: dict[str, list[_FswParamSpec]] = {
                       label="Pointing axis"),
     ],
     "attitudeTimeline": [],  # its entries are attitude_timeline, edited in gui.attitude_timeline_editor
+    # Schema 19 (engine.attitude_modes): every key optional, its default the example.
+    "spinStabilised": [
+        _FswParamSpec("spin_axis_b", False, [0.0, 0.0, 1.0], "body axis the spacecraft spins about, unit vector "
+                      "[-] – best the axis of largest inertia", label="Spin axis"),
+        _FswParamSpec("spin_rate_rpm", False, 5.0, "spin rate held about the spin axis [rpm]", label="Spin rate"),
+        _FswParamSpec("point_spin_axis_at_sun", False, False, "true: turn the spin axis toward the Sun instead of "
+                      "the inertial target", label="Point the spin axis at the Sun"),
+        _FswParamSpec("spin_axis_target_n", False, [0.0, 0.0, 1.0], "inertial direction for the spin axis, unit "
+                      "vector [-]", label="Spin axis target (inertial)"),
+        _FswParamSpec("precession_time_constant_s", False, 600.0, "time constant of turning the spin axis [s]",
+                      label="Precession time constant"),
+        _FswParamSpec("nutation_time_constant_s", False, 60.0, "time constant of nutation damping [s]",
+                      label="Nutation damping time constant"),
+        _FswParamSpec("spin_rate_time_constant_s", False, 300.0, "time constant of the spin rate control [s]",
+                      label="Spin rate time constant"),
+        _FswParamSpec("max_torque_nm", False, 0.0, "largest commanded torque [N*m] – 0: no limit",
+                      label="Max torque"),
+    ],
+    "momentumBias": [
+        _FswParamSpec("nadir_axis_b", False, [0.0, 0.0, 1.0], "body axis kept toward the central body, unit "
+                      "vector [-] – at right angles to the bias wheel's axis", label="Nadir axis"),
+        _FswParamSpec("pitch_time_constant_s", False, 60.0, "time constant of the wheel's pitch control [s]",
+                      label="Pitch time constant"),
+        _FswParamSpec("roll_yaw_time_constant_s", False, 600.0, "time constant of the torque rods' roll and yaw "
+                      "control [s]", label="Roll/yaw time constant"),
+        _FswParamSpec("nutation_time_constant_s", False, 120.0, "time constant of the torque rods' nutation damping "
+                      "[s]", label="Nutation damping time constant"),
+        _FswParamSpec("wheel_speed_time_constant_s", False, 3000.0, "time constant of the torque rods' hold on the "
+                      "wheel's bias speed [s]", label="Wheel speed hold time constant"),
+    ],
 }
 
 # One line per mode, shown under the mode combo.
@@ -193,6 +225,8 @@ _FSW_MODE_SUMMARIES: dict = {
     "locationPointing": "Points a body axis at a ground station or a celestial body.",
     "attitudeTimeline": "Follows a list of pointing entries, each started at a time or by an event "
                         "(eclipse, a pass, periapsis, apoapsis).",
+    "spinStabilised": "Spins about one axis and turns that axis toward a target, with thrusters or an ideal torque.",
+    "momentumBias": "Holds nadir with one biased wheel for pitch; torque rods, if fitted, steady roll and yaw.",
 }
 
 _TARGET_BODY_CHOICES = ["moon", "sun", "earth", "mars barycenter", "venus", "jupiter barycenter"]
@@ -222,8 +256,9 @@ _CONTROL_PARAM_SPECS: list[_FswParamSpec] = [
 # The modes in the FSW mode field: the single-target modes, then the attitude timeline, which
 # combines them, then target pointing with its own target fields (as SUPPORTED_FSW_MODES, but the
 # timeline before locationPointing).
-_FSW_MODE_ORDER = [m for m in SUPPORTED_FSW_MODES if m not in ("attitudeTimeline", "locationPointing")] + [
-    "attitudeTimeline", "locationPointing"]
+_FSW_MODE_ORDER = [m for m in SUPPORTED_FSW_MODES
+                   if m not in ("attitudeTimeline", "locationPointing", "spinStabilised", "momentumBias")] + [
+    "attitudeTimeline", "locationPointing", "spinStabilised", "momentumBias"]
 
 
 def _fsw_template_params(fsw_mode: str | None) -> dict:
@@ -289,14 +324,15 @@ _ORBIT_WIDGETS = {"type": "type_combo", "semi_major_axis_km": "sma_km", "eccentr
                   "anomaly_type": "anomaly_type_combo", "true_anomaly_deg": "anomaly_deg",
                   "mean_anomaly_deg": "anomaly_deg", "position_km": "pos_x_km", "velocity_km_s": "vel_x_km_s",
                   "tle_line1": "tle_line1", "tle_line2": "tle_line2"}
-_SECTION_PREFIXES = {"station_keeping": "sk_", "geo_station_keeping": "geo_", "comms_pointing": "cp_",
+_SECTION_PREFIXES = {"station_keeping": "sk_", "geo_station_keeping": "geo_", "libration_station_keeping": "lsk_",
+                     "comms_pointing": "cp_",
                      "constant_thrust": "ct_", "phasing_keeping": "pk_", "roe_formation": "roe_", "momentum_dumping": "md_",
                      "optical_navigation": "on_", "landmark_navigation": "ln_",
                      "magnetic_momentum_management": "mmm_", "fuel_tank": "ft_", "rf_link": "rf_",
                      "data_handling": "dh_", "budgets": "budgets_", "control_design": "gd_"}
-_FIELD_WIDGETS = {"name": "name_edit", "attitude_timeline": "timeline_editor", "propellant_budget": "budget_group", "inertia_kg_m2": "ixx", "center_of_mass_b_m": "com_x", "sigma_bn_init": "sigma1",
+_FIELD_WIDGETS = {"name": "name_edit", "libration_station_keeping.maneuver_interval_days": "lsk_interval_days", "attitude_timeline": "timeline_editor", "propellant_budget": "budget_group", "inertia_kg_m2": "ixx", "center_of_mass_b_m": "com_x", "sigma_bn_init": "sigma1",
                   "omega_bn_b_init_rad_s": "omega1", "enable_gravity_gradient": "gravity_gradient_check",
-                  "facets": "facet_table", "solar_arrays": "solar_array_table", "sensors": "sensor_list",
+                  "facets": "facet_table", "solar_arrays": "solar_array_table", "slosh": "slosh_table", "sensors": "sensor_list",
                   "actuators": "actuator_list", "model": "open_model_button", "fsw_params": "fsw_param_form",
                   "control_params": "control_param_form",
                   "power.panel_normal_b": "panel_normal_x", "rf_link.frequency_hz": "frequency_ghz",
@@ -398,9 +434,11 @@ _FIELD_PATHS = {
     "dh_instruments": "data_handling.instruments",
     "mmm_wheel_speed_biases": "magnetic_momentum_management.wheel_speed_biases_rad_s",
     "nav_seed": "navigation_error.seed",
+    "nav_blinded_drift": "navigation_error.blinded_drift_deg_h",
     "facet_table": "facets",
     "remove_model_button": "model",
     "solar_array_table": "solar_arrays",
+    "slosh_table": "slosh",
     "dry_mass_kg": "dry_mass_kg",
     "com_x": "center_of_mass_b_m[0]",
     "com_y": "center_of_mass_b_m[1]",
@@ -438,6 +476,12 @@ _FIELD_PATHS = {
     "geo_thrust_n": "geo_station_keeping.thrust_n",
     "geo_isp_s": "geo_station_keeping.isp_s",
     "geo_propellant_kg": "geo_station_keeping.propellant_kg",
+    "libration_station_keeping_group": "libration_station_keeping",
+    "lsk_thrust_n": "libration_station_keeping.thrust_n",
+    "lsk_isp_s": "libration_station_keeping.isp_s",
+    "lsk_propellant_kg": "libration_station_keeping.propellant_kg",
+    "lsk_min_delta_v_m_s": "libration_station_keeping.min_delta_v_m_s",
+    "lsk_interval_days": "libration_station_keeping.maneuver_interval_days",
     "phasing_keeping_group": "phasing_keeping",
     "pk_reconfiguration_interval_days": "phasing_keeping.reconfiguration_interval_days",
     "pk_tolerance_fraction": "phasing_keeping.tolerance_fraction",
@@ -511,6 +555,7 @@ _FIELD_PATHS = {
     "enable_srp_check": "enable_srp",
     "srp_coeff": "srp_coeff",
     "srp_area_m2": "srp_area_m2",
+    "facet_shadowing_check": "facet_shadowing",
     "gravity_gradient_check": "enable_gravity_gradient",
     "power_group": "power",
     "panel_area_m2": "power.panel_area_m2",
@@ -884,6 +929,12 @@ class SpacecraftEditorDialog(QDialog):
         self.facet_table = FacetTableWidget()
         self.facet_table.from_list(config.facets if config else self._fresh.get("facets", []))
         facet_layout.addWidget(self.facet_table)
+        self.facet_shadowing_check = QCheckBox("Shadow the facets with the 3D model")
+        self.facet_shadowing_check.setToolTip(
+            "Each facet pushes only with the part of it that the model's other parts leave open to the Sun or "
+            "to the flow. Needs a 3D model and facets taken from it.")
+        self.facet_shadowing_check.setChecked(bool(config.facet_shadowing) if config else False)
+        facet_layout.addWidget(self.facet_shadowing_check)
         layout.addWidget(facet_group)
         layout.addStretch(1)
 
@@ -1177,8 +1228,8 @@ class SpacecraftEditorDialog(QDialog):
         self.power_needs_attitude.button.setToolTip(
             "Set Scenario › General › Simulation mode to Full attitude (Undo brings Orbit only back).")
         self.power_needs_attitude.button.clicked.connect(self.attitude_mode_requested)
+        layout.addWidget(self.power_needs_attitude)  # parent it first: shown parentless it would be a window
         self.power_needs_attitude.setVisible(self._orbit_only)
-        layout.addWidget(self.power_needs_attitude)
 
         power0 = config.power if config else None
         self.power_group = QGroupBox("Power budget (solar panel + battery)")
@@ -1257,6 +1308,19 @@ class SpacecraftEditorDialog(QDialog):
         self.solar_array_table.from_list(config.solar_arrays if config else [])
         array_layout.addWidget(self.solar_array_table)
         layout.addWidget(array_group)
+
+        slosh_group = self.slosh_group = QGroupBox("Propellant slosh")
+        slosh_group.setToolTip("Liquid that moves in a tank: a spring-mass or pendulum mode on the body. Needs "
+                               "full-attitude mode and an rkf45/rkf78 integrator.")
+        slosh_layout = QVBoxLayout(slosh_group)
+        slosh_hint = QLabel("Optional: thrust, slews and spin make the liquid move and push back on the body. "
+                            "See the model page Flight software and navigation, Propellant slosh.")
+        slosh_hint.setWordWrap(True)
+        slosh_layout.addWidget(slosh_hint)
+        self.slosh_table = SloshTableWidget()
+        self.slosh_table.from_list(config.slosh if config else [])
+        slosh_layout.addWidget(self.slosh_table)
+        layout.addWidget(slosh_group)
 
         self._build_budgets_summary(layout, config)
         layout.addStretch(1)
@@ -1740,6 +1804,38 @@ class SpacecraftEditorDialog(QDialog):
         geo_form.addRow("Propellant available [kg]", self.geo_propellant_kg)
         layout.addWidget(self.geo_station_keeping_group)
 
+        # Station keeping on a libration-point orbit (follow-up FU-LP, decisions LP-19 to LP-22).
+        lsk0 = config.libration_station_keeping if config else None
+        self.libration_station_keeping_group = QGroupBox("Libration station keeping (orbits around L1, L2, L3)")
+        self.libration_station_keeping_group.setCheckable(True)
+        self.libration_station_keeping_group.setToolTip(
+            "Holds a libration-point orbit: at each planned time the smallest burn after which the orbit's next "
+            "crossing of the rotating x-z plane is square, predicted with the real Earth, Moon and Sun. Needs a "
+            "libration-point orbit around L1, L2 or L3, and the Sun and Moon as gravity bodies."
+        )
+        self.libration_station_keeping_group.setChecked(lsk0 is not None)
+        lsk_form = QFormLayout(self.libration_station_keeping_group)
+        self.lsk_thrust_n = _spin(1.0e-4, 1.0e3, decimals=4, step=0.5, value=lsk0.thrust_n if lsk0 else 1.0)
+        self.lsk_isp_s = _spin(1.0, 1.0e5, decimals=1, step=10.0, value=lsk0.isp_s if lsk0 else 220.0)
+        self.lsk_isp_s.setToolTip("~220 s for hydrazine; electric thrusters are 1500 s and more.")
+        self.lsk_propellant_kg = _spin(0.0, 1.0e5, decimals=3, step=1.0,
+                                       value=lsk0.propellant_kg if lsk0 else 20.0)
+        self.lsk_min_delta_v_m_s = _spin(0.0, 100.0, decimals=4, step=0.01,
+                                         value=lsk0.min_delta_v_m_s if lsk0 else 0.0)
+        self.lsk_min_delta_v_m_s.setToolTip("A planned burn smaller than this is skipped.")
+        self.lsk_interval_days = _spin(0.0, 365.0, decimals=2, step=1.0,
+                                       value=(lsk0.maneuver_interval_days or 0.0) if lsk0 else 0.0)
+        self.lsk_interval_days.setSpecialValueText("Automatic")
+        self.lsk_interval_days.setToolTip(
+            "Time between planned burns. Automatic: half the time in which the orbit's error grows by a factor "
+            "of e (about 12 days on a Sun-Earth L2 halo, about 1 day on an Earth-Moon one).")
+        lsk_form.addRow("Thrust [N]", self.lsk_thrust_n)
+        lsk_form.addRow("Thruster Isp [s]", self.lsk_isp_s)
+        lsk_form.addRow("Propellant available [kg]", self.lsk_propellant_kg)
+        lsk_form.addRow("Smallest burn [m/s]", self.lsk_min_delta_v_m_s)
+        lsk_form.addRow("Burn interval [days]", self.lsk_interval_days)
+        layout.addWidget(self.libration_station_keeping_group)
+
         # Independent of station keeping above -- its own propellant
         # budget/tank (see ConstantThrustConfig's docstring). Available in
         # EITHER simulation mode (not restricted to orbit_only): a
@@ -2103,8 +2199,8 @@ class SpacecraftEditorDialog(QDialog):
         form.addRow("Section version", self.budgets_version)
         form.addRow(set_role(QLabel("Edit the section in the Budgets area (Ctrl+5). The run does not use it."),
                              tone="secondary"))
+        layout.addWidget(self.budgets_group)  # parent it first: shown parentless it would be a window
         self.budgets_group.setVisible(budgets is not None)
-        layout.addWidget(self.budgets_group)
 
     # Groups orbit_only turns off and hides, each once its section is built:
     # (attribute, turn off, hide). momentum_dumping, magnetic_momentum_
@@ -2125,7 +2221,7 @@ class SpacecraftEditorDialog(QDialog):
     _ORBIT_ONLY_GROUPS = (("power_group", True, True), ("momentum_dumping_group", True, True),
                           ("magnetic_momentum_management_group", True, True), ("fuel_tank_group", True, True),
                           ("comms_pointing_group", True, True), ("navigation_error_group", True, True),
-                          ("solar_array_group", False, True),
+                          ("solar_array_group", False, True), ("slosh_group", False, True),
                           ("facet_group", False, True), ("model_analyses_group", True, True),
                           ("thermal_group", True, True))
 
@@ -2255,6 +2351,8 @@ class SpacecraftEditorDialog(QDialog):
         if top == "navigation_error" and len(parts) == 2:
             if leaf == "seed":
                 return self.nav_seed
+            if leaf == "blinded_drift_deg_h":
+                return self.nav_blinded_drift
             spins = self.nav_spins.get(leaf.split("_")[0])
             if spins is not None:
                 return spins[0] if "_step_" in leaf else spins[1]
@@ -2509,6 +2607,7 @@ class SpacecraftEditorDialog(QDialog):
             data_handling=self._data_handling_to_dataclass(),
             station_keeping=self._station_keeping_to_dataclass(),
             geo_station_keeping=self._geo_station_keeping_to_dataclass(),
+            libration_station_keeping=self._libration_station_keeping_to_dataclass(),
             phasing_keeping=self._phasing_keeping_to_dataclass(),
             roe_formation=self._roe_formation_to_dataclass(),
             optical_navigation=self._optical_navigation_to_dataclass(),
@@ -2529,7 +2628,9 @@ class SpacecraftEditorDialog(QDialog):
             srp_coeff=self.srp_coeff.value(),
             srp_area_m2=self.srp_area_m2.value(),
             facets=[] if self._orbit_only else self.facet_table.to_list(),
+            facet_shadowing=not self._orbit_only and self.facet_shadowing_check.isChecked(),
             solar_arrays=[] if self._orbit_only else self.solar_array_table.to_list(),
+            slosh=[] if self._orbit_only else self.slosh_table.to_list(),
             enable_gravity_gradient=self.gravity_gradient_check.isChecked(),
         )
         config.validate()  # raises ScenarioValidationError with a specific message on anything bad
@@ -2641,12 +2742,13 @@ class SpacecraftEditorDialog(QDialog):
         self.thermal_needs_attitude.button.setToolTip(
             "Set Scenario › General › Simulation mode to Full attitude (Undo brings Orbit only back).")
         self.thermal_needs_attitude.button.clicked.connect(self.attitude_mode_requested)
+        layout.addWidget(self.thermal_needs_attitude)  # parent it first: shown parentless it would be a window
         self.thermal_needs_attitude.setVisible(self._orbit_only)
-        layout.addWidget(self.thermal_needs_attitude)
         from .thermal_editor import ThermalGroup
 
         config = self._init_config
         self.thermal_group = ThermalGroup(config.thermal if config else None, self._thermal_target, self._base_dir)
+        self.thermal_group.model_changed.connect(self.model_edited)  # the material library linked (R10)
         layout.addWidget(self.thermal_group)
         layout.addStretch(1)
 
@@ -2822,6 +2924,7 @@ class SpacecraftEditorDialog(QDialog):
             self.actuator_list.from_list(config.actuators)
             self.facet_table.from_list(config.facets)
             self.solar_array_table.from_list(config.solar_arrays)
+            self.slosh_table.from_list(config.slosh)
         if config.fuel_tank is not None:
             for box, value in zip((self.ft_tank_pos_x, self.ft_tank_pos_y, self.ft_tank_pos_z),
                                   config.fuel_tank.tank_position_b_m, strict=True):
@@ -2976,6 +3079,18 @@ class SpacecraftEditorDialog(QDialog):
             propellant_kg=self.geo_propellant_kg.value(),
         )
 
+    def _libration_station_keeping_to_dataclass(self) -> LibrationStationKeepingConfig | None:
+        if not self.libration_station_keeping_group.isChecked():
+            return None
+        interval = self.lsk_interval_days.value()
+        return LibrationStationKeepingConfig(
+            thrust_n=self.lsk_thrust_n.value(),
+            isp_s=self.lsk_isp_s.value(),
+            propellant_kg=self.lsk_propellant_kg.value(),
+            min_delta_v_m_s=self.lsk_min_delta_v_m_s.value(),
+            maneuver_interval_days=interval if interval > 0.0 else None,
+        )
+
     def _constant_thrust_to_dataclass(self) -> ConstantThrustConfig | None:
         if not self.constant_thrust_group.isChecked():
             return None
@@ -3037,6 +3152,18 @@ class SpacecraftEditorDialog(QDialog):
         self.nav_seed.setAccessibleName("Random seed")
         grid.addWidget(QLabel("Random seed"), len(self._NAV_ROWS) + 1, 0)
         grid.addWidget(self.nav_seed, len(self._NAV_ROWS) + 1, 1)
+        # Star tracker blinding in the loop (schema 18, 42 review I42-08, engine.blinded_navigation).
+        self.nav_blinded_drift = _spin(0.0, 3600.0, decimals=3, step=0.1,
+                                       value=nav0.blinded_drift_deg_h if nav0 is not None else 0.0)
+        self.nav_blinded_drift.setSuffix(units.suffix("deg/h"))
+        self.nav_blinded_drift.setSpecialValueText("Off")
+        self.nav_blinded_drift.setToolTip(
+            "While every star tracker with exclusion angles is blinded, the attitude the flight software "
+            "reads turns away from the truth at this rate (the gyros' drift); it is corrected when a tracker "
+            "sees stars again. Off (0): blinding does not change the navigation.")
+        self.nav_blinded_drift.setAccessibleName("Drift while blinded")
+        grid.addWidget(QLabel("Drift while blinded"), len(self._NAV_ROWS) + 2, 0)
+        grid.addWidget(self.nav_blinded_drift, len(self._NAV_ROWS) + 2, 1)
 
     def _navigation_error_to_dataclass(self) -> NavigationErrorConfig | None:
         if not self.navigation_error_group.isChecked():
@@ -3048,7 +3175,8 @@ class SpacecraftEditorDialog(QDialog):
             values[f"{channel}_step_{suffix}"] = step.value()
             values[f"{channel}_bound_{suffix}"] = bound.value()
         seed = self.nav_seed.value()
-        return NavigationErrorConfig(seed=None if seed < 0 else seed, **values)
+        return NavigationErrorConfig(seed=None if seed < 0 else seed, blinded_drift_deg_h=self.nav_blinded_drift.value(),
+                                     **values)
 
     def _magnetic_momentum_management_to_dataclass(self) -> MagneticMomentumManagementConfig | None:
         if not self.magnetic_momentum_management_group.isChecked():

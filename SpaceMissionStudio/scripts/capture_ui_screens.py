@@ -341,6 +341,7 @@ def capture(out: Path, theme: str) -> int:
     from spacemissionstudio.gui.propagation_setup_dialog import PropagationSetupDialog
     from spacemissionstudio.gui.roe_formation_dialog import RoeFormationDialog
     from spacemissionstudio.gui.sensor_actuator_editor import SensorActuatorListWidget, _ItemEditorDialog
+    from spacemissionstudio.gui.firmware_wizard import FirmwareWizard
     from spacemissionstudio.gui.sil_dialog import SilRunDialog
     from spacemissionstudio.gui.spacecraft_editor import SpacecraftEditorDialog
     from spacemissionstudio.gui.spacecraft_template_dialog import SpacecraftTemplateDialog
@@ -391,6 +392,7 @@ def capture(out: Path, theme: str) -> int:
     dialog_shot(RoeFormationDialog(names, parent=window, spacecraft=scenario.spacecraft), "dialog_roe_formation",
                 size=(820, 640))
     dialog_shot(SilRunDialog(sc.name, parent=window), "dialog_sil_run", size=(820, 600))
+    dialog_shot(FirmwareWizard(scenario, None, parent=window), "dialog_new_firmware_test", size=(820, 600))  # FIL-25
     dialog_shot(StartupFetchDialog(window), "dialog_startup_fetch", size=(760, 520))
     dialog_shot(CommandPalette(window.palette_entries(), window), "dialog_command_palette", size=(720, 520))
     window.on_keyboard_shortcuts()  # Settings > Keyboard since M2a, no longer a dialog

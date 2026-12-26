@@ -68,7 +68,7 @@ def test_every_template_has_a_card_with_its_type_orbit_and_first_sentence(home):
     from spacemissionstudio.schema import load_scenario
 
     files = sorted(_TEMPLATES.glob("*.json"))
-    assert len(files) == 50
+    assert len(files) == 51
     assert [card.path for card in home.cards] == files
     for card, path in zip(home.cards, files):
         scenario = load_scenario(path)
@@ -123,14 +123,14 @@ def test_the_filter_narrows_the_cards_and_says_how_many(home, qtbot):
     home.filter_edit.setText("monte carlo")
     shown = home.grid.visible_cards()
     assert {card.name[:2] for card in shown} == {"09", "25", "34", "37", "44", "48"}
-    assert home.templates_count.text() == "6 of 50"
+    assert home.templates_count.text() == "6 of 51"
     home.filter_edit.setText("no such template anywhere")
     assert home.grid.visible_cards() == [] and home.grid.empty_label.isVisible()
     home.filter_edit.clear()
-    assert len(home.grid.visible_cards()) == 50 and home.templates_count.text() == "50"
+    assert len(home.grid.visible_cards()) == 51 and home.templates_count.text() == "51"
 
 
-def test_the_cards_fill_the_width_in_columns(home, qtbot):
+def test_the_cards_fill_the_width_in_columns(app_look, home, qtbot):
     """As many columns as the width holds, never a card narrower than its
     least width; the cards follow a resize."""
     from spacemissionstudio.gui.load_scenario_widget import CARD_MIN_WIDTH_PX
@@ -590,7 +590,7 @@ def test_new_blank_scenario_and_open_are_on_home(window, monkeypatch):
     assert window._current_path == picked
 
 
-def test_the_reference_data_card_takes_only_the_height_it_needs(home, qtbot):
+def test_the_reference_data_card_takes_only_the_height_it_needs(app_look, home, qtbot):
     """Above the columns, the card is as tall as its contents; the columns
     take the rest of the page (the harness found the card stretched)."""
     from PySide6.QtWidgets import QApplication

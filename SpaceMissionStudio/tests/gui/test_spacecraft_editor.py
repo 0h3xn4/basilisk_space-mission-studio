@@ -79,7 +79,7 @@ def test_long_description_labels_wrap_instead_of_blowing_up_dialog_width(qtbot):
     assert all(w.wordWrap() for w in description_labels)
 
 
-def test_dialog_natural_size_stays_reasonable(qtbot):
+def test_dialog_natural_size_stays_reasonable(app_look, qtbot):
     """A loose upper bound, not a pixel-exact check: guards against the
     whole-dialog-height blowing up again (it briefly reached ~1450px
     tall before the per-tab QScrollArea fix -- see the test above) without
@@ -94,7 +94,7 @@ def test_dialog_natural_size_stays_reasonable(qtbot):
     assert dialog.sizeHint().height() < 800
 
 
-def test_dialog_opens_at_a_usable_size_not_just_a_reasonable_upper_bound(qtbot):
+def test_dialog_opens_at_a_usable_size_not_just_a_reasonable_upper_bound(app_look, qtbot):
     """Regression test for a real bug, found from a user screenshot: with
     no explicit resize() anywhere in this class, the dialog opened so
     small that even its own first tab's Name/Dry mass rows were clipped
@@ -2073,7 +2073,7 @@ def test_unticked_control_gains_show_the_gains_the_engine_applies(qtbot):
     assert dialog.to_dataclass().control_params == {"P": 2.0}
 
 
-def test_unticked_control_gains_show_four_significant_figures_and_their_unit(qtbot):
+def test_unticked_control_gains_show_four_significant_figures_and_their_unit(app_look, qtbot):
     """Audit 2026-12 VC-11: the unticked K field showed
     0.07388888888888889 and cut off its unit, beside a legend that said
     0.07389. The fields show the legend's four significant figures, whole,
@@ -2098,7 +2098,7 @@ def test_unticked_control_gains_show_four_significant_figures_and_their_unit(qtb
     assert "K" not in dialog.to_dataclass().control_params
 
 
-def test_the_pointing_parameters_legend_wraps_rather_than_widen_the_page(qtbot):
+def test_the_pointing_parameters_legend_wraps_rather_than_widen_the_page(app_look, qtbot):
     """Audit 2026-12 VC-01 (Windows CI): with the Inspector at its full
     320 px, the Attitude control page scrolled sideways at 1280 x 720. Its
     "Unticked parameters use the default..." legend kept one line beside

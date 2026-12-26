@@ -741,6 +741,24 @@ def test_every_template_has_every_module_in_its_calls(eros_files_if_installed):
     assert missing == {}
 
 
+def test_a_sun_tracking_array_drive_is_made_from_its_array_and_wired_to_its_effector():
+    """Template 51's drives (decisions SAD-1 to SAD-10) are made by
+    ``array_drive.SolarArrayDrive`` from their arrays, read the spacecraft,
+    the Sun and their effector, and command it; the two-axis drive also
+    sets the tip. The check finds every module and no difference."""
+    path = api.template("51_sun_tracking_solar_arrays")
+    text = se.export(load_scenario(path), path.parent, path.name)
+    assert ('track_sat_array_drive_wing_1 = array_drive.SolarArrayDrive("track-satArrayDrive_wing-1", '
+            "scenario.spacecraft[0].solar_arrays[0],") in text
+    assert "track_sat_array_drive_wing_1.angleInMsg.subscribeTo(track_sat_array_wing_1.spinningBodyOutMsgs[0])" in text
+    assert "track_sat_array_wing_1.spinningBodyRefInMsgs[0].subscribeTo(track_sat_array_drive_wing_1.refOutMsg)" in text
+    assert ("track_sat_array_wing_2.spinningBodyRefInMsgs[1].subscribeTo("
+            "track_sat_array_drive_wing_2.elevationRefOutMsg)") in text
+    report = _check(text, path.parent)
+    assert report.ok, report.differences
+    assert report.modules_not_shown == []
+
+
 def test_the_recorders_are_made_by_the_apps_record_function_where_the_app_adds_them():
     """Each recorder of the app's build is in the calls: the app's record
     function at sim_settings.record_interval_s, on the message it records,

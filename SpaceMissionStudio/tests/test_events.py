@@ -246,3 +246,44 @@ def test_a_real_leo_run_writes_eclipses_that_match_the_orbit(tmp_path):
     assert starts[1] - starts[0] == pytest.approx(period_s, rel=0.005)
     for row in rows[:2]:  # the third is cut off by the end of the run
         assert 0.85 * longest_s < float(row["duration_s"]) < longest_s + 30.0  # [s]
+
+
+def _flyby(names=("lead", "wing", "far")):
+    """Three spacecraft on straight lines: wing passes lead at 300 m
+    closest (t = 240 s), far stays 50 km away; wing was recorded every 30 s."""
+    result = ResultSet("proximity")
+    offsets = {"lead": lambda t: np.zeros((t.size, 3)),
+               "wing": lambda t: np.stack([np.full(t.size, 300.0), 10.0 * (t - 240.0), np.zeros(t.size)], axis=1),
+               "far": lambda t: np.tile([0.0, 0.0, 5e4], (t.size, 1))}
+    base = np.array([7e6, 0.0, 0.0])
+    for name in names:
+        t = np.arange(0.0, 571.0, 30.0) if name == "wing" else _T
+        r = base + offsets[name](t)
+        result.add(TimeSeries(f"{name}.position_N", t, ("x", "y", "z"), r, units="m"))
+        result.add(TimeSeries(f"{name}.velocity_N", t, ("x", "y", "z"), np.tile([0.0, 7500.0, 0.0], (t.size, 1)),
+                              units="m/s"))
+    return result
+
+
+def test_two_spacecraft_nearer_than_the_proximity_range_make_a_close_approach():
+    """A close approach (decision PX-11) is a span where two spacecraft are
+    nearer than results.proximity_event_range_m (1 km), once per pair, with
+    the least sampled range; a spacecraft recorded at other times is
+    interpolated; its trace gives the rule, the samples and both positions."""
+    result = _flyby()
+    found = [e for e in events.extract_events(result) if e.kind == events.PROXIMITY]
+    assert len(found) == 1
+    event = found[0]
+    assert (event.spacecraft, event.other, event.row) == ("lead", "wing", "wing - lead")
+    # |y| = 10 (t - 240) < 954 m while 145 s < t < 335 s: samples 180, 240, 300 on lead's minute grid
+    assert (event.start_s, event.end_s) == (150.0, 330.0)
+    assert event.quantity("closest_range") == pytest.approx(300.0)
+    assert event.detail == "closest 300.0 m"
+    traces = events.trace_of(result, event)
+    assert "results.proximity_event_range_m" in traces[0].equation and traces[0].value == pytest.approx(180.0)
+    assert traces[1].quantity == "Closest range" and traces[1].value == pytest.approx(300.0)
+    assert traces[1].equation_id == "events.closest_range"
+    assert events.PROXIMITY not in events.missing_kinds(result)
+    alone = _flyby(("lead",))
+    assert "two spacecraft" in events.missing_kinds(alone)[events.PROXIMITY]
+    assert not [e for e in events.extract_events(alone) if e.kind == events.PROXIMITY]

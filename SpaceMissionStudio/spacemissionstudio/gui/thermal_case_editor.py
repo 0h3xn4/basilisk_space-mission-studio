@@ -71,7 +71,8 @@ _FIELDS = {"absorptance": ("absorptance", "-"), "emissivity": ("emissivity", "-"
            "capacitance_j_k": ("heat capacity", "J/K"), "mass_kg": ("mass", "kg"),
            "specific_heat_j_kg_k": ("specific heat", "J/(kg·K)"), "initial_c": ("initial temperature", "degC"),
            "solar_flux_w_m2": ("solar flux", "W/m²"), "planet_ir_w_m2": ("planetary infrared", "W/m²"),
-           "albedo": ("albedo", "-"), "albedo_model": ("albedo model", "")}
+           "albedo": ("albedo", "-"), "albedo_model": ("albedo model", ""),
+           "age_years": ("mission age of the optics", "year")}
 #: The fields a case can change, per kind of record, in the order the picker lists them.
 _CASE_FIELDS = {
     "faces": ("absorptance", "emissivity", "mli_effective_emittance", "coating"),
@@ -85,7 +86,7 @@ _PATH = re.compile(r"^(?P<kind>\w+)(?:\[(?P<name>[^\]]*)\])?\.(?P<field>\w+)$")
 _CONDUCTOR_FIELDS = {"value": ("conductance_w_k",),
                      "material": ("conductivity_w_m_k", "length_m", "section_m2"),
                      "contact": ("contact_area_m2", "contact_coefficient_w_m2_k")}
-_ENVIRONMENT = ("solar_flux_w_m2", "albedo", "planet_ir_w_m2", "albedo_model")
+_ENVIRONMENT = ("solar_flux_w_m2", "albedo", "planet_ir_w_m2", "albedo_model", "age_years")
 
 
 def case_parameters(thermal) -> list[str]:
