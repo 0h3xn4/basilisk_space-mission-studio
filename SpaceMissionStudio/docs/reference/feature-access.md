@@ -60,11 +60,11 @@ The counts of the rows of the tables below
 
 | Status | Rows |
 |---|---|
-| OK | 251 |
+| OK | 254 |
 | Fixed | 19 |
-| Backlog | 1 |
+| Backlog | 0 |
 | CLI only | 0 |
-| All | 271 |
+| All | 273 |
 
 The audit fixed these items:
 
@@ -85,8 +85,7 @@ their path in the app (decisions FA-11 to FA-14):
 - `link-budget`: **Comms › Link budget** (**Tools › Link budget at a geometry...**);
 - `reproduce`: **Exports › Reproduce a bundle...**.
 
-"Backlog" has one row: `solve`, whose page comes with part 2 of
-targeting (UXR-S6). `pipeline` (TR-R2-12) has its page in the app,
+"Backlog" has no rows. `pipeline` (TR-R2-12) has its page in the app,
 **Run › Pipeline** (TR-R2-13 to TR-R2-17). `fil build`, `fil test` and
 `fil report` (FIL-21) have **Software › Firmware** (FIL-09).
 
@@ -236,6 +235,7 @@ targets from a CSV or GeoJSON file.
 | Monte Carlo batch | Run › Run Mode › Monte Carlo (`run.mode.monte_carlo`) | [§11](../../USER_MANUAL.md#run-a-batch) | `tests/gui/test_run_page.py` | OK |
 | Software in the loop | Run › Run Mode › SIL (`run.mode.sil`) | [§16](../../USER_MANUAL.md#running-the-flight-software-in-the-loop) | `tests/gui/test_sil_widgets.py` | OK |
 | Parameter sweep | Run › Run Mode › Sweep (`run.mode.sweep`); the variables on **Scenario › Sweep** | [§11](../../USER_MANUAL.md#parameter-sweeps) | `tests/gui/test_sweep_gui.py::test_the_sweep_page_edits_the_section_and_counts_the_points` | OK |
+| Solve for values (targeting) | Run › Run Mode › Solve (`run.mode.solve`); the variables and goals on **Scenario › Solve** | [§11](../../USER_MANUAL.md#solving-for-values-targeting) | `tests/gui/test_solve_gui.py::test_the_solve_page_edits_its_variables_and_goals` | OK |
 | Debug run (step and inspect) | Run › Debug › Debug run (step and inspect) (`run.mode.debug`) | [§6](../../USER_MANUAL.md#start-a-run) | `tests/gui/test_inspect_panel.py` | OK |
 | Continue a debug run | Run › Debug › Continue (`run.debug.continue`, `F5`) | [§6](../../USER_MANUAL.md#start-a-run) | `tests/gui/test_inspect_panel.py` | OK |
 | Pause a debug run | Run › Debug › Pause (`run.debug.pause`, `F6`) | [§6](../../USER_MANUAL.md#start-a-run) | `tests/gui/test_inspect_panel.py` | OK |
@@ -298,6 +298,7 @@ targets from a CSV or GeoJSON file.
 | Run one case again | Run › Run this case (`run.monte_carlo_case`, `Ctrl+Shift+R`) | [§11](../../USER_MANUAL.md#run-one-case-again) | `tests/gui/test_monte_carlo_results_widget.py::test_the_main_window_runs_a_case_again_or_says_why_not` | OK |
 | Requirements, statistics, sensitivity | **Results › Monte Carlo** › Requirements, Statistics, Sensitivity | [§11](../../USER_MANUAL.md#the-monte-carlo-view) | `tests/gui/test_monte_carlo_results_widget.py::test_the_sensitivity_tab_sorts_the_correlations_by_size` | OK |
 | A sweep's points: table, chart, Export CSV, Fly this point | **Results › Sweep** (Open sweep... reads a folder) | [§11](../../USER_MANUAL.md#parameter-sweeps) | `tests/gui/test_sweep_gui.py::test_run_in_sweep_mode_shows_the_points_draws_them_exports_and_flies_one_again` | OK |
+| A solve's runs, values and goals; Apply solved values, Export JSON | **Results › Solve** | [§11](../../USER_MANUAL.md#solving-for-values-targeting) | `tests/gui/test_solve_gui.py::test_run_in_solve_mode_lists_the_runs_and_apply_writes_the_values_as_one_undoable_edit` | OK |
 | The batch report and the runs table | **Results › Monte Carlo** › Export report..., Export table CSV... | [§11](../../USER_MANUAL.md#the-report-of-a-batch) | `tests/gui/test_monte_carlo_results_widget.py::test_export_report_asks_for_the_file_and_its_format` | OK |
 
 ## Import and export
@@ -394,7 +395,7 @@ result in another way. No command is CLI only (FA-15).
 | `reproduce` | `--out-dir` `--rtol` `--allow-scripts` | Exports › Reproduce a bundle... (File menu): the check, the run with progress and Cancel, the report, both runs in Results › Compare; script blocks run only after the dialog (`--allow-scripts`). The new run is kept in Run › History, not in a folder (`--out-dir`); the tolerance is the default 1e-6 (`--rtol` is for scripts) | `tests/gui/test_cli_features_gui.py::test_reproduce_a_bundle_prints_reproduces_lines_and_compares_the_runs` | OK |
 | `monte-carlo` | `--archive-dir` `--overwrite` `--allow-scripts` `--case` `--out-dir` `--runs` `--processes` `--add-cases` `--summarize` `--csv` `--report` | Run Mode › Monte Carlo (archive folder on **Run › Run**, runs and processes in **Scenario › Monte Carlo**); Run this case; Open Monte Carlo results...; Export table CSV..., Export report...; `--add-cases` is for the command line only (decision MC-49) | `tests/test_monte_carlo_report.py` | OK |
 | `sweep` | `--out` `--overwrite` `--processes` `--allow-scripts` `--csv` `--summarize` `--point` `--out-dir` | Run Mode › Sweep (the folder on **Run › Run**, the variables on **Scenario › Sweep**); **Results › Sweep**: Open sweep..., Export CSV..., Fly this point | `tests/gui/test_sweep_gui.py::test_run_in_sweep_mode_shows_the_points_draws_them_exports_and_flies_one_again` | OK |
-| `solve` | `--processes` `--allow-scripts` `--apply` `--json` | none yet: the Solve page comes in part 2 of targeting | `tests/test_solve.py` | Backlog: part 2 of targeting (UXR-S6) builds its place in the app |
+| `solve` | `--processes` `--allow-scripts` `--apply` `--json` | Run Mode › Solve (the variables and goals on **Scenario › Solve**); **Results › Solve**: Apply solved values, Export JSON... | `tests/gui/test_solve_gui.py::test_run_in_solve_mode_lists_the_runs_and_apply_writes_the_values_as_one_undoable_edit` | OK |
 | `lifetime` | `--spacecraft` `--deorbit-perigee-km` `--max-years` `--forecast-percentile` `--drag-coeff` `--out` `--explain` | **Orbit › Lifetime and disposal**: its fields, Export JSON..., Show calculation | `tests/test_lifetime.py` | OK |
 | `model` | `--spacecraft` `--apply` `--export-obj` `--export-gltf` `--export-stk-gltf` | Tools › 3D Model...; Apply the model; Export mesh... (glTF for STK) | `tests/test_model3d.py` | OK |
 | `check-design` | `--spacecraft` `--samples` `--explain` `--out` `--tables` | **Spacecraft model › Design checks**: Check, Save...; each finding's rule; the samples are the parameter in **Scenario › Assumptions** | `tests/test_design_checks.py` | OK |
@@ -483,7 +484,6 @@ reason. The test keeps the list (`NOT_IN_A_FORM`) and the code in step.
 | `parts[].color` | The colour button opens the colour dialog, which its own test drives | OK |
 | `mission_sequence[].children` | Add inside and Remove on the step picked; its own test drives them | OK |
 | `element_frame` of an orbit | Element plane converts the elements as it switches, so the other fields change with it; its own test drives it | OK |
-| `solve` (`variables`, `goals`, `max_iterations`, `thread_count`; a variable's `value`, `target`, `perturbation`, `minimum`, `maximum`, `max_step`; a goal's `command`, `spacecraft`, `quantity`, `target`, `tolerance`) | Set in the scenario file or its JSON view; the Solve page comes with part 2 of targeting | Backlog: the Solve page is part 2 of targeting (UXR-S6) |
 | `stowed[].part`, `face_properties[].face`, `power_margins[].maturity` | The row's key: the part picked, the face or the category of the row | OK |
 | `power_margins[]`, `buses[]` of a budgets section | A margin needs two cells to go (its value and its source), a bus the bus row picked; their own tests drive them | OK |
 | `policy` of a mass budget, `envelope` of a launcher | The library has one policy, and no sourced envelope yet (decision D-11 of the model analyses) | OK |

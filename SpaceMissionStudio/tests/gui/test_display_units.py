@@ -60,6 +60,7 @@ _NO_UNIT = {
     "Number of runs": "a count",
     "Processes": "a count",
     "Point limit": "a count of sweep points (decision PS-1)",
+    "Step limit": "a count of solve steps (decision TG-4)",
     "Batch seed": "a seed",
     "Degree/order": "a count",
     "Order": "the order of the gravity field, a count (decision GO-1)",

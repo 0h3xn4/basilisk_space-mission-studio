@@ -46,7 +46,6 @@ from pathlib import Path
 
 import pytest
 
-from spacemissionstudio.schema.solve import SolveConfig, SolveGoalConfig, SolveVariableConfig
 from spacemissionstudio.schema import firmware as firmware_schema
 from spacemissionstudio.schema.scenario import SpaceWeatherConfig
 from spacemissionstudio.schema.thermal import ThermalGenerationConfig, ThermalGenerationPartConfig
@@ -143,7 +142,7 @@ class EditorPage:
                 found.append({"general": editor.scenario_page, "environment": editor.environment_page,
                               "spacecraft": editor.spacecraft_page, "stations": editor.ground_station_page,
                               "sequence": editor.mission_sequence_page, "monte_carlo": editor.monte_carlo_page,
-                              "sweep": editor.sweep_page,
+                              "sweep": editor.sweep_page, "solve": editor.solve_page,
                               "assumptions": editor.assumptions_page, "links": editor.links_page}[kind])
         return found
 
@@ -415,6 +414,19 @@ def _a_sweep(scenario) -> None:
                             stop=150.0, count=3)])
 
 
+def _a_solve(scenario) -> None:
+    """A solve of the burn with every optional limit set, and a goal after
+    the coast; a second spacecraft, so the goal can name another."""
+    from spacemissionstudio.schema.solve import SolveConfig, SolveGoalConfig, SolveVariableConfig
+
+    _second_spacecraft(scenario)
+
+    scenario.solve = SolveConfig(
+        variables=[SolveVariableConfig("maneuver.delta_v_x_m_s", "Prograde raise burn", perturbation=0.01,
+                                       minimum=0.0, maximum=100.0, max_step=5.0)],
+        goals=[SolveGoalConfig("Coast after burn", scenario.spacecraft[0].name, "radius_km", 6900.0, 0.5)])
+
+
 def _own_atmosphere_table(scenario) -> None:
     """Template 23 with the tabular model on a table of your own, so the
     file field is on and the "user" table is the one chosen (decision
@@ -615,6 +627,8 @@ PAGES: dict[str, tuple] = {
          ("Scenario.mission_sequence", "Command")),
     "sweep": ("editor", "01", ("sweep",), _a_sweep,
          ("Scenario.sweep", "SweepConfig", "SweepVariableConfig")),
+    "solve": ("editor", "08", ("solve",), _a_solve,
+         ("Scenario.solve", "SolveConfig", "SolveVariableConfig", "SolveGoalConfig")),
     "monte_carlo": ("editor", "37", ("monte_carlo",), _second_spacecraft,
          ("MonteCarloConfig", "DispersionConfig", "MonteCarloRequirementConfig", "MonteCarloOutcomeConfig")),
     "operations": ("editor", "35", ("operations",), _locks_and_what_ifs,
@@ -890,13 +904,6 @@ NOT_IN_A_FORM: dict[tuple, str] = {
     **{("LockedActivityConfig", f): "Run › Plan's Lock writes it from the plan (decision FA-19; "
                                     "tests/gui/test_plan_page.py::test_lock_unlock_delete_and_move)"
        for f in ("id", "spacecraft", "activity", "start_utc", "end_utc", "target", "station", "request")},
-    # The solve has no page until part 2 of targeting (UXR-S6, Solve in the app); set in the file or JSON view.
-    **{(record, f): ("the solve is set in the scenario file or its JSON view until its page comes with part 2 of "
-                     "targeting (UXR-S6); the section reads back as written "
-                     "(tests/test_solve.py::test_a_solve_section_saves_compact_and_loads_the_same)")
-       for record, f in [("Scenario", "solve")] + [("SolveConfig", f.name) for f in dataclasses.fields(SolveConfig)]
-       + [("SolveVariableConfig", f.name) for f in dataclasses.fields(SolveVariableConfig)]
-       + [("SolveGoalConfig", f.name) for f in dataclasses.fields(SolveGoalConfig)]},
     # The firmware projects (schema 23): their page comes with the firmware tab and its wizard.
     **{(record, f.name): "the Firmware tab will edit it (backlog item \"FIL-09: The Firmware tab\")"
        for record, cls in _FIRMWARE_RECORDS for f in dataclasses.fields(cls)},

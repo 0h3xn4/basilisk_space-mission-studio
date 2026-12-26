@@ -89,7 +89,7 @@ def test_the_menus_put_the_commands_where_people_look_for_them(window):
     assert [text for text, _action in _items(window.menus["Edit"])] == ["Undo", "Redo", "Settings..."]
     assert "Time Cursor" in [text for text, _action in _items(window.menus["Go"])]
     assert [text for text, _action in _items(window.menus["Run Mode"])] == [
-        "Single run", "Monte Carlo", "Sweep", "SIL (flight software in the loop)"]
+        "Single run", "Monte Carlo", "Sweep", "Solve", "SIL (flight software in the loop)"]
     assert [text for text, _action in _items(window.menus["Help"])][0] == "User Manual"
 
 
