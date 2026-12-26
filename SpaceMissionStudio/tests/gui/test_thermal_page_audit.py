@@ -117,7 +117,7 @@ def test_the_notes_say_each_thing_once_with_the_window_s_units(qtbot, solved):
 
 
 @pytest.mark.requires_basilisk
-def test_each_case_s_solution_is_a_table_and_the_status_is_one_short_line(qtbot, solved):
+def test_each_case_s_solution_is_a_table_and_the_status_is_one_short_line(app_look, qtbot, solved):
     """The status line was a sentence of every case's start and the beta
     angle (two lines at 1280 px). Now it says how many cases were solved;
     each case's start and checks are a value table, one value a cell, and
@@ -174,7 +174,7 @@ def test_the_summary_gives_each_node_its_status_behind_an_icon(qtbot, solved):
 # -- UI-21: Heat flows ---------------------------------------------------------------------------------------
 
 @pytest.mark.requires_basilisk
-def test_the_node_picker_is_a_compact_row_of_labels_and_lists(qtbot, solved):
+def test_the_node_picker_is_a_compact_row_of_labels_and_lists(app_look, qtbot, solved):
     """The spacecraft, case and node lists sit beside their labels at a
     drop-down list's width (the spacecraft list was 480 px wide)."""
     from spacemissionstudio.gui.theme import FIELD_WIDTH
@@ -188,7 +188,7 @@ def test_the_node_picker_is_a_compact_row_of_labels_and_lists(qtbot, solved):
 
 
 @pytest.mark.requires_basilisk
-def test_heat_flows_give_the_table_the_room_once_a_node_is_picked(qtbot, solved):
+def test_heat_flows_give_the_table_the_room_once_a_node_is_picked(app_look, qtbot, solved):
     """With a node picked the table showed two rows at 1280 x 720. Now it
     is as tall as its rows, as far as the plot's least height leaves room."""
     from spacemissionstudio.gui.thermal_widget import _FLOW_PLOT_MIN_PX
@@ -468,7 +468,7 @@ def _window(qtbot, monkeypatch, solved):
 
 # -- the page's least width (B11 CI on Windows) --------------------------------------------------------
 
-def test_no_tab_makes_the_page_wider_than_its_header(qtbot, solved):
+def test_no_tab_makes_the_page_wider_than_its_header(app_look, qtbot, solved):
     """No tab of the solved page needs more width than the header row
     (Spacecraft, Size the heaters, Solve, Save...): a tab wider than that
     widened the page and its own window. On Windows, with its wider fonts,

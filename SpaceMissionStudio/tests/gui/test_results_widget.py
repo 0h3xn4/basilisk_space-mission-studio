@@ -1179,7 +1179,7 @@ def test_the_access_timeline_is_offered_only_with_access_series(widget):
     assert ACCESS_TIMELINE not in widget.plot_names() + widget.shown_plots()
     assert widget.figure.layout.title.text == "sat-1: Inertial Position (EME2000)"
 
-def test_results_tab_fits_a_narrow_pane(widget):
+def test_results_tab_fits_a_narrow_pane(app_look, widget):
     """A one-line provenance label and a wide toolbar used to force the tab
     to ~780 px, wider than a typical right-hand pane."""
     from spacemissionstudio.engine.results import RunProvenance

@@ -422,7 +422,7 @@ def _layout_holding(layout, widget):
     return None
 
 
-def test_the_button_makes_no_page_wider_and_goes_below_its_row_when_narrow(qtbot):
+def test_the_button_makes_no_page_wider_and_goes_below_its_row_when_narrow(app_look, qtbot):
     """The button adds nothing to a page's least width (the visual comfort
     rule: no page wider than before at 1280 x 720 and 150 %); on a page
     too narrow for the row and the button, the button sits whole below

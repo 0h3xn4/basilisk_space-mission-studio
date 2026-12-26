@@ -28,7 +28,7 @@ from controls import press_ok  # OK through its button (audit CQ-10)
 pytestmark = pytest.mark.requires_gui
 
 
-def test_description_label_wraps_instead_of_blowing_up_dialog_width(qtbot):
+def test_description_label_wraps_instead_of_blowing_up_dialog_width(app_look, qtbot):
     """Regression guard for a real bug, found via an actual user
     screenshot: the top description QLabel had no setWordWrap(True), so
     Qt sized it (and the whole dialog) to fit its entire paragraph on
