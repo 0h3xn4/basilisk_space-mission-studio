@@ -150,7 +150,7 @@ is data that it writes.
 
 | ID | Interface | Direction | Format | Standard | Owner module |
 |---|---|---|---|---|---|
-| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 29 | `spacemissionstudio.schema` |
+| ICD-01 | Scenario file | In and out | JSON (UTF-8); project configuration in YAML; project file `.smsproj` (ZIP, 5.3.1.4) | The app's own, `schema_version` 30 | `spacemissionstudio.schema` |
 | ICD-02 | Command-line interface | In and out | Command and arguments; text output; exit status | The app's own (RD5) | `spacemissionstudio.cli` |
 | ICD-03 | Results | Out; `reproduce`, `monte-carlo --case` and `--summarize` read some of them | CSV, JSON, NPZ, Markdown | The app's own | `spacemissionstudio.engine` |
 | ICD-04 | CCSDS orbit data messages | In and out | KVN text | CCSDS 502.0-B-3 (AD2) | `spacemissionstudio.engine.ccsds_odm` |
@@ -189,7 +189,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 ```json
 {
   "name": "LEO example",
-  "schema_version": 29,
+  "schema_version": 30,
   "epoch_utc": "2030-01-01T00:00:00",
   "spacecraft": [
     {
@@ -211,7 +211,7 @@ A minimal scenario file. Every other field takes its default (RD1):
 
 ##### 5.3.1.2 Versioning
 
-The scenario file's `schema_version` is currently 29.
+The scenario file's `schema_version` is currently 30.
 `schema/migrations.py` upgrades older files on load.
 
 | `schema_version` | Adds | Does not open in |
@@ -241,6 +241,7 @@ The scenario file's `schema_version` is currently 29.
 | 27 | The optional `sim_settings.environment_task_rate_s` and `sim_settings.fsw_task_rate_s` [s]: the rates of the environment (eclipse, atmosphere, space weather, wind, magnetic field, albedo) and of the attitude flight software, each a whole number of dynamics steps; empty = every dynamics step, in the dynamics task; and the optional `gravity.central_body_order`, the field's order from 0 to its degree, empty = the degree; the `space_weather.atmosphere_table` value `user` with `space_weather.atmosphere_table_file`, a CSV of altitude [km], density [kg/m^3] and optionally temperature [K]; and the `space_weather.atmosphere_model` value `constant` with `space_weather.constant_density_kg_m3` [kg/m^3]. Written only when set (decisions TRATE-1 to TRATE-7, GO-1, AT-1, AT-2) | 2.31.0 or earlier |
 | 28 | A `classical_elements` orbit's optional `element_frame`: `eme2000` (the default) or `body_equator`, elements measured from the central body's equator at the scenario epoch (its IAU pole from SPICE `pck00010`), around the Sun, Mercury, Venus, the Moon, Mars, Jupiter or Eros; written only when `body_equator` (decisions EF-1 to EF-5) | 2.31.0 or earlier |
 | 29 | The optional `sweep` section: `variables` (each a `value` of `schema.sweep.SWEEPABLE_VALUES`, its `target` spacecraft, ground station or command label, and either `values` or `start`, `stop` and `count`), `design` (`grid` or `paired`), `thread_count` and `point_limit` (400). `spacemissionstudio sweep` flies one run per point; written only when set (decisions PS-1 to PS-8) | 2.32.0 or earlier |
+| 30 | The optional `sim_settings.ephemeris`, the planetary ephemeris the run reads: `DE430` (the default, Basilisk's support data) or `DE440` (NAIF's `de440.bsp`, a consented download checked against its size and SHA-256). Written only when not `DE430` (decisions EPH-1 to EPH-5) | 2.31.0 or earlier |
 
 A spacecraft's `budgets` section has its own `version`, currently 3.
 `schema/budgets.py` (`migrate_section`) upgrades a version 1 or 2
@@ -336,7 +337,7 @@ CLI's parser. The commands are:
 | Analyses | `lifetime`, `budget`, `link-budget`, `budgets`, `wheel-jitter`, `model-analyses`, `thermal`, `reentry`, `radiation-belts`, `plan`, `spaceweather-resolve` |
 | 3D model | `model`, `check-design` |
 | Design | `generate-constellation`, `generate-phasing-formation`, `generate-roe-formation` |
-| Reference data | `kernels-status`, `earth-orientation` (status, `--fetch`, `--import`, `--rollback`), `small-bodies`, `gaseous-attenuation`, `radiation-maps` (status, `--fetch`, `--import`), `spaceweather-download` |
+| Reference data | `kernels-status`, `earth-orientation` (status, `--fetch`, `--import`, `--rollback`), `small-bodies`, `ephemeris`, `gaseous-attenuation`, `radiation-maps` (status, `--fetch`, `--import`), `spaceweather-download` |
 | Exchange | `ccsds-validate`, `ccsds-export`, `ccsds-import`, `idm-info`, `idm-import` |
 | Flight software | `export-fsw`, `fsw-status`, `sil`, `fil`, `control-margins` |
 | Network and plugins | `network`, `plugins` |

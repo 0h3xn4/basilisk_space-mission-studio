@@ -209,6 +209,8 @@ class ScenarioEditorWidget(QWidget):
     mode_changed = Signal(bool)
     # The scenario has an operations section (Scenario › Operations) or not.
     operations_presence_changed = Signal(bool)
+    # A reference-data download a page asks for (engine.reference_data.DOWNLOADS key, decision EPH-3).
+    download_requested = Signal(str)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -455,8 +457,20 @@ class ScenarioEditorWidget(QWidget):
         form.set_configuration(self.assumptions_page)
         form.configuration_edited.connect(self._on_dynamics_configuration_edited)
         form.field_requested.connect(self._on_force_field_requested)
+        form.download_requested.connect(self.download_requested)
         self._show_sequence_length()
         self._show_force_model(self._draft_scenario())
+
+    def refresh_reference_data(self) -> None:
+        """The reference data were read again: the Environment page's note on
+        a missing ephemeris follows (decision EPH-3)."""
+        if self._environment_form is not None:
+            self._environment_form.refresh_ephemeris_note()
+
+    def reread_configuration(self) -> None:
+        """A page wrote the project configuration file (a model chosen in
+        place, slice TR-R4-20): read it again, as after a tolerance."""
+        self._on_dynamics_configuration_edited()
 
     def _on_dynamics_configuration_edited(self) -> None:
         """A tolerance on the Environment page went into the configuration

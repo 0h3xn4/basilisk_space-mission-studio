@@ -94,6 +94,7 @@ At any time, use the **Reference data** window:
    | **Space weather** | Observed F10.7 and Ap, and the 45-day forecast |
    | **Earth orientation** | The IERS-based NAIF Earth PCKs |
    | **Small bodies** | 433 Eros: the ephemeris and the shape model |
+   | **Planetary ephemeris DE440** | JPL's DE440 (`de440.bsp`, 114 MiB), for runs with **Ephemeris** DE440 |
    | **Gaseous attenuation** | ITU-R P.676-13, data file Part 1 |
    | **Trapped electron maps** | NASA AE8 MIN and AE8 MAX. The question also shows their licence |
 
@@ -107,13 +108,14 @@ At any time, use the **Reference data** window:
 | `spacemissionstudio kernels-status` | The support data |
 | `spacemissionstudio earth-orientation --fetch` | The Earth orientation files |
 | `spacemissionstudio small-bodies --fetch` | The Eros files |
+| `spacemissionstudio ephemeris --fetch` | The planetary ephemeris DE440 |
 | `spacemissionstudio gaseous-attenuation --fetch` | The ITU-R P.676-13 Part 1 file |
 | `spacemissionstudio radiation-maps --fetch` | The electron maps AE8, after you accept their licence |
 | `spacemissionstudio spaceweather-download` | The CelesTrak space weather |
 
 The app installs the ITU file only if it is the ITU's file, byte for
 byte. Its size and SHA-256 are in the code. The same is true of the
-electron maps.
+electron maps, the Eros ephemeris and DE440 (NAIF's files).
 
 To let the downloads through a firewall, allow these hosts:
 
@@ -134,8 +136,8 @@ To let the downloads through a firewall, allow these hosts:
    `SW-All.csv`.
 3. On the offline computer, open the **Reference data** window.
 4. Click **Import file...** and choose the kind of file. The kinds are
-   space weather, Earth orientation, the Eros ephemeris, ITU-R P.676-13
-   Part 1 and the trapped electron maps.
+   space weather, Earth orientation, the Eros ephemeris, DE440, ITU-R
+   P.676-13 Part 1 and the trapped electron maps.
 5. Choose the file.
 6. For the support data (SPICE kernels, gravity, magnetic model, albedo
    maps, atmosphere profiles), copy the folder of Basilisk's own cache.
@@ -144,6 +146,7 @@ To let the downloads through a firewall, allow these hosts:
 On the command line, step 4 is one of these:
 `spacemissionstudio earth-orientation --import FILE.bpc`,
 `spacemissionstudio small-bodies --import FILE`,
+`spacemissionstudio ephemeris --import de440.bsp`,
 `spacemissionstudio gaseous-attenuation --import FILE.txt` or
 `spacemissionstudio radiation-maps --import ae8min.asc ae8max.asc`.
 
@@ -173,6 +176,7 @@ On the command line: `spacemissionstudio earth-orientation --rollback`.
 | ITU-R P.676-13 Part 1 | Downloads and imports: `~/.cache/SpaceMissionStudio/itu_p676/`. The installers do not include it. Get it with **Download...** or `gaseous-attenuation --fetch` |
 | Trapped electron maps AE8 | Downloads and imports: `~/.cache/SpaceMissionStudio/ae8/`. The installers do not include them, because their licence does not permit it |
 | Eros ephemeris | `~/.cache/SpaceMissionStudio/small_bodies/`. The shape model goes in Basilisk's cache, with the support data |
+| Planetary ephemeris DE440 | `~/.cache/SpaceMissionStudio/ephemerides/`. The installers do not include it. DE430 comes with the support data |
 
 **More detail:** User Manual chapter 2,
 [Fetch or update the reference data](../../USER_MANUAL.md#fetch-or-update-the-reference-data).

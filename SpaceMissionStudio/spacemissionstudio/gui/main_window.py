@@ -472,6 +472,8 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self.scenario_explainer_widget.model_requested.connect(self.open_3d_model_of)
         self.lifetime_widget = LifetimeWidget()
         self.budget_widget = BudgetWidget()
+        self.budget_widget.set_configuration(self.scenario_editor.assumptions_page)  # the margin policy (TR-R4-20)
+        self.budget_widget.configuration_edited.connect(self.scenario_editor.reread_configuration)
         self.design_checks_widget = DesignChecksWidget()  # the 3D model's design checks (model analyses)
         self.thermal_widget = ThermalWidget()  # the thermal analysis of the last run (SRS-F-29)
         self.plan_widget = PlanWidget()  # the operations plan of the scenario (SRS-F-30)
@@ -737,6 +739,8 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
         self._set_scenario_open(False)  # the landing page: Home, with nothing open
         self._restore_splitters()
         self.data_panel_widget.refreshed.connect(self._on_reference_data_read)
+        self.data_panel_widget.refreshed.connect(self.scenario_editor.refresh_reference_data)
+        self.scenario_editor.download_requested.connect(self._download_reference_data)
         self.data_panel_widget.read_failed.connect(self.status_items.show_data_read_failure)
         self.load_scenario_widget.reference_card.fetched.connect(self.data_panel_widget.refresh_in_background)
         # The files are read in a worker once the window is up (M9: 1.5 s
@@ -1676,6 +1680,12 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
     def _show_data_panel(self) -> None:
         self.data_panel_widget.refresh_in_background()  # the dialog shows at once, the table follows
         self.show_view(self.data_panel_widget)
+
+    def _download_reference_data(self, key: str) -> None:
+        """A page asked for a download (decision EPH-3): Reference data shows
+        and asks first, naming the source, the files and the size."""
+        self._show_data_panel()
+        self.data_panel_widget.download(key)
 
     def _on_reference_data_read(self) -> None:
         """The reference data panel read the files: the status bar's summary, from the same list."""

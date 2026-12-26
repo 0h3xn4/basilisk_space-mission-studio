@@ -858,6 +858,32 @@ def cmd_small_bodies(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_ephemeris(args: argparse.Namespace) -> int:
+    """Status of the planetary ephemeris DE440 (sim_settings.ephemeris);
+    --fetch downloads it from NAIF (network: only when asked), --import
+    installs a copy from disk. DE430 comes with the support data."""
+    from .engine import ephemerides as eph
+
+    ephemeris = eph.DE440
+    try:
+        if args.fetch:
+            print(f"Downloading {ephemeris.file_name} ({ephemeris.size_bytes / 2 ** 20:.0f} MiB) from {ephemeris.url} ...")
+            eph.fetch(ephemeris.name)
+        elif args.import_file:
+            eph.import_file(args.import_file, ephemeris.name)
+    except eph.EphemerisError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    found = eph.installed(ephemeris.name)
+    if found is None:
+        print(f"{ephemeris.name}: missing ({ephemeris.file_name})")
+        print("Run 'spacemissionstudio ephemeris --fetch' (needs internet), or --import the file.")
+        return 1
+    print(f"{ephemeris.name}: {Path(found.path).name}  {found.size_bytes / 2 ** 20:.0f} MiB  sha256 {found.sha256[:16]}  "
+          f"from {found.source}")
+    return 0
+
+
 def cmd_gaseous_attenuation(args: argparse.Namespace) -> int:
     """Status of ITU-R P.676-13's data file Part 1 (link.atmospheric_loss:
     itu_r_p676); --fetch downloads it from the ITU (network: only when
@@ -1881,6 +1907,16 @@ def _add_data_commands(subparsers) -> None:
     small_action.add_argument("--import", dest="import_file", type=Path, metavar="FILE",
                               help="install the Eros ephemeris kernel eros_1900_2100.bsp from disk")
     p_small.set_defaults(func=cmd_small_bodies)
+
+    p_ephemeris = subparsers.add_parser("ephemeris",
+                                        help="the planetary ephemeris DE440 (sim_settings.ephemeris): status, --fetch, "
+                                             "--import")
+    ephemeris_action = p_ephemeris.add_mutually_exclusive_group()
+    ephemeris_action.add_argument("--fetch", action="store_true",
+                                  help="download de440.bsp (114 MiB) from NAIF (internet)")
+    ephemeris_action.add_argument("--import", dest="import_file", type=Path, metavar="FILE",
+                                  help="install de440.bsp from disk")
+    p_ephemeris.set_defaults(func=cmd_ephemeris)
 
     p_gases = subparsers.add_parser("gaseous-attenuation",
                                     help="ITU-R P.676-13's data file Part 1 (link.atmospheric_loss): status, --fetch, "

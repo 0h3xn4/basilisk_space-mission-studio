@@ -143,6 +143,10 @@ ALBEDO_MAPS = {"earth": "Earth_ALB_2018_CERES_All_5x5", "mars barycenter": "Mars
 # asked for (audit SIM-02); a run that tracks the central body alone asks
 # for no state from the file.
 PLANETARY_EPHEMERIS_SPAN = ("1550-01-01T00:00:00", "2650-01-24T00:00:00")
+# The planetary ephemerides a run can read (sim_settings.ephemeris, schema 30, decision EPH-1): DE430 from
+# Basilisk's support data, DE440 a consented download (engine.ephemerides). DE440 covers 1549-12-31 to
+# 2650-01-25, so the span above holds for both.
+EPHEMERIDES = ("DE430", "DE440")
 # The span the small bodies' ephemeris kernels cover (eros_1900_2100.bsp), UTC.
 SMALL_BODY_EPHEMERIS_SPAN = {"eros": ("1900-01-01T00:00:00", "2100-01-01T00:00:00")}
 # Central bodies optical navigation can use: the ones Basilisk's
@@ -3310,6 +3314,11 @@ class SimSettings:
     # Empty (the default) = every dynamics step; longer, its commands are
     # held between its runs (decision TRATE-3). Written only when set.
     fsw_task_rate_s: float | None = None
+    # The planetary ephemeris the run reads the Sun, Moon and planets from
+    # (EPHEMERIDES): "DE430" (the default, Basilisk's) or "DE440" (JPL's of
+    # 2020, a download). Written only when not DE430 (schema 30, decision
+    # EPH-1).
+    ephemeris: str = "DE430"
 
     # NOTE: gravity-field degree/order lives on GravityConfig.central_body_degree,
     # not here -- an earlier draft of this schema had a second,
@@ -3395,6 +3404,9 @@ class SimSettings:
                   f"sim_settings.integrator {self.integrator!r} must be one of {SUPPORTED_INTEGRATORS}")
         _require(isinstance(self.seed, int) and not isinstance(self.seed, bool) and 0 <= self.seed < 2 ** 31,
                   "sim_settings.seed must be a whole number from 0 to 2147483647")
+        _require(self.ephemeris in EPHEMERIDES,
+                 f"sim_settings.ephemeris {self.ephemeris!r} must be one of {', '.join(map(repr, EPHEMERIDES))}",
+                 "schema.ephemeris", actual=f"{self.ephemeris!r}", limit=", ".join(EPHEMERIDES))
 
 
 @dataclass
@@ -3547,7 +3559,7 @@ class Scenario:
         except OverflowError:
             end = datetime.max
         _require(first <= start and end <= last,
-                  f"scenario.epoch_utc: the planetary ephemeris (DE430) that gives {', '.join(others)} covers "
+                  f"scenario.epoch_utc: the planetary ephemeris ({self.sim_settings.ephemeris}) that gives {', '.join(others)} covers "
                   f"{first:%Y-%m-%d} to {last:%Y-%m-%d}; this run goes from {start:%Y-%m-%d} to {end:%Y-%m-%d} -- "
                   "check the epoch's year, or remove the third bodies",
                   "schema.ephemeris_span", actual=f"{start:%Y-%m-%d} to {end:%Y-%m-%d}",
@@ -4295,12 +4307,14 @@ def _drop_unset_models(data: dict) -> None:
     """Leave out of a scenario dict the model settings that are not set,
     so a file without them saves, and hashes, as before: the environment
     and flight-software task rates (schema 27, decision TRATE-1), the
-    gravity order (GO-1), the table of a non-tabular atmosphere, the file
+    default ephemeris (schema 30, EPH-1), the gravity order (GO-1), the table of a non-tabular atmosphere, the file
     of a table that is not your own (AT-1) and the density of a
     non-constant atmosphere (AT-2)."""
     for key in ("environment_task_rate_s", "fsw_task_rate_s"):
         if data["sim_settings"][key] is None:
             del data["sim_settings"][key]
+    if data["sim_settings"]["ephemeris"] == "DE430":  # the default (schema 30, decision EPH-1)
+        del data["sim_settings"]["ephemeris"]
     if data["gravity"]["central_body_order"] is None:
         del data["gravity"]["central_body_order"]
     weather = data["space_weather"]

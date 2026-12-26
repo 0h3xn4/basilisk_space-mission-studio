@@ -31,6 +31,7 @@ this list:
 | Space weather (CelesTrak; NASA MSFC's solar-cycle prediction) | celestrak.org, www.nasa.gov (only when the package has no MSFC table) | the same, and `spaceweather-download` |
 | Earth orientation files | naif.jpl.nasa.gov | the same, and `earth-orientation --fetch` |
 | Small-body ephemerides (433 Eros) | naif.jpl.nasa.gov | **Download...**, `small-bodies --fetch` |
+| Planetary ephemeris DE440 | naif.jpl.nasa.gov | **Download...**, `ephemeris --fetch`, **Download DE440...** on Scenario › Environment |
 | ITU-R P.676 tables | www.itu.int | **Download...**, `gaseous-attenuation --fetch` |
 | Trapped electron maps AE8 (NASA's package on PyPI) | files.pythonhosted.org | **Download...**, **Orbit › Radiation belts › Get electron maps...**, `radiation-maps --fetch` |
 
