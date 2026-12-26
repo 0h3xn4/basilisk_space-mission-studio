@@ -175,7 +175,7 @@ class RunProvenance:
     models: dict[str, object] = field(default_factory=dict)
     plugins: list = field(default_factory=list)  # the plugins loaded (spacemissionstudio.plugins), when any
     # The scenario's overrides as the build applied them (engine.overrides,
-    # schema 31, decision OV-8): kind, target, reason and, by kind, the
+    # schema 32, decision OV-8): kind, target, reason and, by kind, the
     # value before and after, or the file with its SHA-256 and the readers
     # subscribed again. Empty without overrides, and in a record from before.
     overrides: list = field(default_factory=list)
@@ -512,6 +512,20 @@ class ReportEntry:
 
 
 @dataclass
+class CommandState:
+    """The exact state of every spacecraft right after a labelled
+    Mission Sequence command ran (the last time it ran, for a command
+    inside a ``while``): what a goal of a solve is judged on
+    (``engine.solve``, UXR-S6). Read from each spacecraft's own
+    integrator state, not from a recorder, so it is the state at that
+    instant and not the last sample before it."""
+
+    t_s: float  # [s] elapsed mission time when the command finished
+    position_m: dict[str, np.ndarray]  # [m] by spacecraft name, relative to the central body, inertial axes
+    velocity_m_s: dict[str, np.ndarray]  # [m/s] by spacecraft name, the same frame
+
+
+@dataclass
 class CommandSummary:
     """Everything a ``mission_sequence`` run produced beyond the raw
     :class:`ResultSet`: one :class:`ReportEntry` per executed ``report``
@@ -525,6 +539,8 @@ class CommandSummary:
 
     reports: list[ReportEntry] = field(default_factory=list)
     commands_executed: int = 0
+    # {label: CommandState} of each labelled command that ran (UXR-S6).
+    command_states: dict[str, CommandState] = field(default_factory=dict)
 
     def export_csv(self, path: str | Path) -> Path:
         """Writes every :class:`ReportEntry` to one CSV at ``path``, long

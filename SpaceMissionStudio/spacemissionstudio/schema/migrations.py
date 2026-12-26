@@ -395,22 +395,32 @@ def _migrate_29_to_30(data: dict) -> dict:
 
 
 def _migrate_30_to_31(data: dict) -> dict:
-    """v30 -> v31: a scenario can hold ``overrides``, values, messages and
-    modules of the built simulation replaced on purpose, each with its
-    reason (transparency R6-01, decision OV-1). The list is new and
-    optional, so a version 30 file has none and builds as before. The step
-    only sets the version, as the steps 6 to 30 did."""
+    """v30 -> v31: a scenario can have a ``solve`` section, values to find
+    so that goals are met right after labelled Mission Sequence commands
+    (UXR-S6, decision TG-1). A version 30 file never holds it, and without
+    it nothing changes. Version 31 marks the files that the versions
+    before it cannot read."""
     data["schema_version"] = 31
     return data
 
 
 def _migrate_31_to_32(data: dict) -> dict:
-    """v31 -> v32: a Monte Carlo dispersion can draw a module attribute,
+    """v31 -> v32: a scenario can hold ``overrides``, values, messages and
+    modules of the built simulation replaced on purpose, each with its
+    reason (transparency R6-01, decision OV-1). The list is new and
+    optional, so a version 31 file has none and builds as before. The step
+    only sets the version, as the steps 6 to 31 did."""
+    data["schema_version"] = 32
+    return data
+
+
+def _migrate_32_to_33(data: dict) -> dict:
+    """v32 -> v33: a Monte Carlo dispersion can draw a module attribute,
     quantity ``attribute`` with its ``target`` as Run › Pipeline names it
     (transparency R6-19, decision MCA-1). Both are new and optional, so a
-    version 31 file has none and runs as before. The step only sets the
-    version, as the steps 6 to 31 did."""
-    data["schema_version"] = 32
+    version 32 file has none and runs as before. The step only sets the
+    version, as the steps 6 to 32 did."""
+    data["schema_version"] = 33
     return data
 
 
@@ -480,6 +490,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {
     29: _migrate_29_to_30,
     30: _migrate_30_to_31,
     31: _migrate_31_to_32,
+    32: _migrate_32_to_33,
 }
 
 

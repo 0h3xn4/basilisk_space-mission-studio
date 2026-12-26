@@ -216,7 +216,7 @@ DOCUMENTS = {
             "mission-sequence",
             "orbit-keeping-and-formations", "roe-formation", "optical-navigation", "small-body-navigation",
             "attitude-and-hardware", "3d-model", "idm-cic", "model-analyses", "power-link-and-data", "budgets",
-            "thermal", "operations", "monte-carlo", "sweep", "lifetime-and-budget", "3d-view", "flight-software-and-sil",
+            "thermal", "operations", "monte-carlo", "sweep", "solve", "lifetime-and-budget", "3d-view", "flight-software-and-sil",
             "firmware-in-the-loop", "orbit-files", "reference-data")),
     ),
     "models": Document(

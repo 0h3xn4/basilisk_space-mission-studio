@@ -2436,7 +2436,7 @@ def test_a_batch_with_a_pointing_budget_keeps_each_runs_attitude_error_and_added
     assert measured.runs == 3 and measured.interpretation == "temporal" and measured.value_rad is not None
 
 
-# -- Any module attribute (schema 32, transparency R6-19, decisions MCA-1 to MCA-4) ----------
+# -- Any module attribute (schema 33, transparency R6-19, decisions MCA-1 to MCA-4) ----------
 
 def test_a_batch_draws_a_module_attribute_and_names_it_by_its_path(tmp_path):
     """An "attribute" dispersion draws one attribute of a module that Run ›

@@ -187,12 +187,12 @@ def find_spacecraft_references(scenario: Scenario, name: str) -> list[Reference]
     refs.extend(Reference(path=path, resource_kind="spacecraft", name=name)
                 for path in firmware.references(getattr(scenario, "firmware", None), name))
 
-    from . import overrides  # an override's module (schema 31)
+    from . import overrides  # an override's module (schema 32)
 
     refs.extend(Reference(path=path, resource_kind="spacecraft", name=name)
                 for path in overrides.references(getattr(scenario, "overrides", None), "spacecraft", name,
                                                  [sc.name for sc in scenario.spacecraft]))
-    refs.extend(Reference(path=path, resource_kind="spacecraft", name=name)  # an attribute draw's module (schema 32)
+    refs.extend(Reference(path=path, resource_kind="spacecraft", name=name)  # an attribute draw's module (schema 33)
                 for path in overrides.dispersion_references(scenario.monte_carlo.dispersions, "spacecraft", name,
                                                             [sc.name for sc in scenario.spacecraft]))
     return refs
@@ -256,7 +256,7 @@ def find_ground_station_references(scenario: Scenario, name: str) -> list[Refere
 
     refs.extend(Reference(path=path, resource_kind="ground_station", name=name)
                 for path in links.references(getattr(scenario, "links", None), name))
-    from . import overrides  # an override's module (schema 31)
+    from . import overrides  # an override's module (schema 32)
 
     refs.extend(Reference(path=path, resource_kind="ground_station", name=name)
                 for path in overrides.references(getattr(scenario, "overrides", None), "ground_station", name))

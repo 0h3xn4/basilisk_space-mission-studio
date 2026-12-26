@@ -119,6 +119,18 @@ fly a scenario once per point of its sweep section and keep each point's outcome
 | `--point` | with --summarize: fly point N of the sweep again as a plain run |
 | `--out-dir` | with --point: the folder to write the point's results to, as 'run --out-dir' (default: results) |
 
+## `solve`
+
+find the values of a scenario's solve section that meet its goals
+
+| Argument | Help |
+|---|---|
+| `scenario` | the scenario file, with a solve section |
+| `--processes` | fly N runs at once when measuring, instead of the scenario's solve.thread_count, for this solve only (at most one per CPU is used) |
+| `--allow-scripts` | run the Mission Sequence's script_block commands in every try (unrestricted Python: only for files you trust and have read) |
+| `--apply` | when every goal is met, write the scenario with the solved values to FILE (it may be the scenario file itself) |
+| `--json` | write the solve (every run, the values found and the goals achieved) as JSON to FILE |
+
 ## `lifetime`
 
 estimate when a spacecraft re-enters (orbit-averaged drag)

@@ -2,7 +2,7 @@
 
 | ID | Decision | Rationale |
 |---|---|---|
-| OV-1 | `overrides` is a list in the scenario. Each entry has `kind` (`value`, `message`, `module`), `target` (the pipeline path), `reason` (required) and one source by kind: `value`, `file` or `plugin`. The file writes only the source of its kind, and the list only when there is one (schema 31). | The design's TR-R6-01 shape; one source per entry leaves no doubt what replaces the target, and older files stay as they are. |
+| OV-1 | `overrides` is a list in the scenario. Each entry has `kind` (`value`, `message`, `module`), `target` (the pipeline path), `reason` (required) and one source by kind: `value`, `file` or `plugin`. The file writes only the source of its kind, and the list only when there is one (schema 32). | The design's TR-R6-01 shape; one source per entry leaves no doubt what replaces the target, and older files stay as they are. |
 | OV-2 | A value override sets the attribute after the whole build, before `InitializeSimulation()`. The attribute must hold a number, or a list of numbers of the same length; a whole number takes a whole number. The value is read back after it is set. | The override replaces what the scenario's fields built; the read-back catches an attribute that SWIG takes in another form. |
 | OV-3 | One override per target, and no value or message override inside a module that a module override replaces. | Two overrides of one target leave it unclear which one ran. |
 | OV-4 | A rename of a spacecraft or a ground station renames the targets of its modules: the tag forms of `engine.pipeline.owner_of`, the longest spacecraft name first. | The overrides stay on the same modules after a rename, as the other references do. |

@@ -1,6 +1,6 @@
 ### Added
 
-- **Overrides in the scenario (schema 31):** the new `overrides` list
+- **Overrides in the scenario (schema 32):** the new `overrides` list
   replaces a value, a message or a module of the built simulation.
   Each override has its reason. A value override sets a module's
   attribute (`sat-1_mrpFeedback.K`) after the build. A message override

@@ -726,7 +726,7 @@ def _value_marks_section(scenario) -> ExplanationSection | None:
 
 
 def override_lines(overrides) -> list[str]:
-    """One line per override of the scenario (schema 31, decision OV-8):
+    """One line per override of the scenario (schema 32, decision OV-8):
     what it replaces, with what, and why."""
     lines = []
     for override in overrides:

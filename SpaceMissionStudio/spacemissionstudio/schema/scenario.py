@@ -79,6 +79,7 @@ from .epochs import parse_epoch_utc
 from . import budgets as budgets_schema
 from . import firmware as firmware_schema
 from . import operations as operations_schema
+from . import solve as solve_schema
 from . import sweep as sweep_schema
 from . import thermal as thermal_schema
 from .budgets import BudgetsConfig
@@ -103,7 +104,7 @@ from .formations import (LandmarkNavigationConfig, OpticalNavigationConfig, PHAS
 from .references import rename_in_value_marks  # noqa: F401 -- re-exported
 from .links import LINK_KINDS, LinkConfig, validate_links  # noqa: F401 -- re-exported (schema 12, decision XL-1)
 from .links import compact as compact_link
-from .overrides import OVERRIDE_KINDS, OverrideConfig, validate_overrides  # noqa: F401 -- re-exported (schema 31, OV-1)
+from .overrides import OVERRIDE_KINDS, OverrideConfig, validate_overrides  # noqa: F401 -- re-exported (schema 32, OV-1)
 from .overrides import is_attribute_path
 from .tle_format import TLEError, check_lines
 from .command import Command, command_dict, report_before_propagate_errors, runs_sequence
@@ -457,7 +458,7 @@ PERCENT_ERROR_QUANTITIES = ("burn_magnitude_error", "thruster_force_error")
 # DispersionConfig.spacecraft is empty, and one draw per run scales the density that every spacecraft
 # with drag reads (engine.density_scale).
 ATMOSPHERE_DISPERSION_QUANTITIES = ("density_scale",)
-# A module attribute as Run › Pipeline names it (``DispersionConfig.target``; schema 32, decision MCA-1):
+# A module attribute as Run › Pipeline names it (``DispersionConfig.target``; schema 33, decision MCA-1):
 # no spacecraft, the value written absolutely in Basilisk's unit.
 ATTRIBUTE_DISPERSION_QUANTITIES = ("attribute",)
 # The atmosphere models a density scale applies to (decision MC-37): it scales the density each model
@@ -2899,7 +2900,7 @@ class DispersionConfig:
     # [-] or deg; elements left out are not dispersed
     element_spread: dict | None = None  # "orbit_elements": {element key: spread}
     angle_std_deg: float | None = None  # [deg] "inertia_kg_m2": 1-sigma rotation that mixes in off-diagonal terms
-    # "attribute": the module attribute, "<module tag>.<attribute>" as Run › Pipeline names it (schema 32,
+    # "attribute": the module attribute, "<module tag>.<attribute>" as Run › Pipeline names it (schema 33,
     # decision MCA-1); its bounds, mean and std_deviation are in Basilisk's unit of it. Written only when set.
     target: str = ""
 
@@ -3541,6 +3542,9 @@ class Scenario:
     # The parameter sweep (schema 29, decision PS-1): schema.sweep.SweepConfig;
     # None (the default) saves and hashes as before.
     sweep: sweep_schema.SweepConfig | None = None
+    # Values to solve for and goals to meet (schema 31, decision TG-1):
+    # schema.solve.SolveConfig; None (the default) saves and hashes as before.
+    solve: solve_schema.SolveConfig | None = None
     # The firmware projects of the firmware-in-the-loop bench
     # (schema.firmware.FirmwareConfig; schema 23, decision FWS-1): device
     # firmware and the attitude flight software with their sources,
@@ -3550,7 +3554,7 @@ class Scenario:
 
     # Values, messages and modules of the built simulation replaced on
     # purpose, each with its reason (schema.overrides.OverrideConfig;
-    # schema 31, transparency R6-01, decision OV-1). The build applies them
+    # schema 32, transparency R6-01, decision OV-1). The build applies them
     # (engine.overrides). Written only when there is one.
     overrides: list = field(default_factory=list)  # list[OverrideConfig]
 
@@ -4000,7 +4004,7 @@ class Scenario:
         return True
 
     def _validate_attribute_dispersion(self, dispersion) -> None:
-        """A dispersion of a module attribute (schema 32, decision MCA-2):
+        """A dispersion of a module attribute (schema 33, decision MCA-2):
         at most one per target, and none of a target that an override sets
         or of a module that a module override replaces, since the draw
         would write over the override."""
@@ -4097,7 +4101,7 @@ class Scenario:
 
     # -- (de)serialization -------------------------------------------------
     def _validate_optional_sections(self) -> None:
-        """Each set optional section (operations, sweep) is its config
+        """Each set optional section (operations, sweep, solve) is its config
         record, valid against this scenario."""
         for name, _module, config_class in _optional_sections():
             section = getattr(self, name)
@@ -4122,7 +4126,7 @@ class Scenario:
             del data["monte_carlo"]["outcomes"]
         if data["monte_carlo"]["sampling"] == "random":  # the same (schema 9, decision MC-52)
             del data["monte_carlo"]["sampling"]
-        for key in ("value_marks", "presets", "imports", "links", "overrides"):  # the same (overrides: schema 31)
+        for key in ("value_marks", "presets", "imports", "links", "overrides"):  # the same (overrides: schema 32)
             if not data[key]:
                 del data[key]
         for record in data.get("links", []):  # a link's schema 25 fields: written only when set (XL-7, XL-8)
@@ -4131,7 +4135,7 @@ class Scenario:
         for record in data.get("imports", []):  # an import record's details: written only when set
             if not record.get("details"):
                 record.pop("details", None)
-        _compact_optional_sections(data)  # the same: operations, sweep (schema 29, decision PS-1)
+        _compact_optional_sections(data)  # the same: operations, sweep (schema 29, PS-1), solve (schema 31, TG-1)
         firmware_schema.compact_into(data)  # the same (schema 23, decision FWS-1)
         for sc in data["spacecraft"]:
             _compact_spacecraft(sc)
@@ -4309,7 +4313,8 @@ def _optional_sections() -> tuple:
     config class)``: None (the default) is left out of a saved file, so a
     scenario without one saves, and hashes, as before."""
     return (("operations", operations_schema, operations_schema.OperationsConfig),
-            ("sweep", sweep_schema, sweep_schema.SweepConfig))
+            ("sweep", sweep_schema, sweep_schema.SweepConfig),
+            ("solve", solve_schema, solve_schema.SolveConfig))
 
 
 def _optional_sections_from_dict(data: dict) -> None:
@@ -4362,7 +4367,7 @@ def _drop_unset_libration_fields(orbit: dict) -> None:
 
 
 def _compact_overrides(records: list) -> None:
-    """Each override written with its own source only (schema 31,
+    """Each override written with its own source only (schema 32,
     decision OV-1): the empty ``value``, ``file`` and ``plugin`` left out."""
     for record in records:
         for key, empty in (("value", None), ("file", ""), ("plugin", "")):
@@ -4384,7 +4389,7 @@ def _drop_unset_models(data: dict) -> None:
         del data["sim_settings"]["ephemeris"]
     if data["gravity"]["central_body_order"] is None:
         del data["gravity"]["central_body_order"]
-    for dispersion in data["monte_carlo"]["dispersions"]:  # an attribute dispersion's target only (schema 32)
+    for dispersion in data["monte_carlo"]["dispersions"]:  # an attribute dispersion's target only (schema 33)
         if not dispersion["target"]:
             del dispersion["target"]
     weather = data["space_weather"]

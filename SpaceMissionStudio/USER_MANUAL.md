@@ -2845,6 +2845,65 @@ series. `spacemissionstudio sweep --summarize DIR --point N` flies a
 point again as a normal run; it gives the same outcomes, as a run is the
 same for the same scenario. Cancel (`Ctrl+C`) keeps the finished points.
 
+### Solving for values (targeting)
+
+A solve finds values that meet goals: for example the two burns of a
+transfer that reach a radius and then a circular orbit. A goal names a
+labelled Mission Sequence command, a spacecraft and a quantity, with its
+target and tolerance. It is judged on the spacecraft's state right after
+that command. The how-to page
+[Solve for burns and other values](docs/user-manual/solve.md) has an
+example.
+
+The scenario's `solve` section holds:
+
+- `variables`: each a `value` from the list below and its `target`.
+  Optional, in the value's unit: a `perturbation` (the change that
+  measures its effect), a `minimum`, a `maximum` and a `max_step` (its
+  largest step);
+- `goals`: each a `command` label, a `spacecraft`, a `quantity` from the
+  second table, a `target` and a `tolerance` in the quantity's unit;
+- `max_iterations` (25): the steps it takes at most;
+- `thread_count`: the runs that fly at the same time when it measures.
+
+Every try flies the whole scenario as a run, from its start. The solver
+measures how each goal moves with each variable: one run per variable.
+Then it takes a Newton step on the misses, each scaled by its tolerance.
+After a step it updates that measure without new runs (Broyden's rule),
+so a step usually costs one run. A step that does not lower the largest
+miss is halved, up to three times. The solve ends when every goal is
+within its tolerance, when no step helps, or after `max_iterations`.
+
+`spacemissionstudio solve` prints each run and then the values found.
+Nothing changes in the scenario: `--apply FILE` writes the scenario with
+the solved values, and only when every goal is met.
+
+The values are those of the sweep that move a spacecraft. They are the
+orbit values and the burn components. Also the Lambert time of flight, a
+propagate duration, the dry mass, the propellant, the drag and SRP
+values, and the epoch shift.
+
+| Quantity | Meaning | Unit |
+|---|---|---|
+| `radius_km` | Distance from the central body | km |
+| `altitude_km` | Distance less the body's equatorial radius | km |
+| `speed_km_s` | Speed | km/s |
+| `position_x_km`, `position_y_km`, `position_z_km` | Position, inertial axes of the run | km |
+| `semi_major_axis_km` | Semi-major axis | km |
+| `eccentricity` | Eccentricity | - |
+| `inclination_deg` | Inclination | deg |
+| `raan_deg` | RAAN | deg |
+| `arg_periapsis_deg` | Argument of periapsis | deg |
+| `true_anomaly_deg` | True anomaly | deg |
+| `periapsis_altitude_km` | Periapsis altitude | km |
+| `apoapsis_altitude_km` | Apoapsis altitude | km |
+
+The elements are osculating two-body elements about the central body,
+with the gravitational parameter of the run. An angle misses its target
+the short way round: 359 deg is 2 deg from 1 deg. A propagate that stops
+on an event stops on the step after it. So a goal at that command sees
+the state up to one dynamics step late. A smaller step makes it closer.
+
 ## 12. The scenario pages, one by one
 
 This chapter describes each node of the scenario tree, in the order of

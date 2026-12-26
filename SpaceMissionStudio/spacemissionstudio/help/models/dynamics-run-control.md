@@ -371,7 +371,7 @@ modules, the tasks that run them, and the messages between them.
 ### Overrides
 
 The scenario's `overrides` list replaces parts of the built pipeline on
-purpose (schema 31, decisions OV-1 to OV-9, `engine/overrides.py`).
+purpose (schema 32, decisions OV-1 to OV-9, `engine/overrides.py`).
 Each override names its target as Run › Pipeline does, and gives its
 reason. The build applies them last, before the simulation starts.
 

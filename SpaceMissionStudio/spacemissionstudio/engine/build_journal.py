@@ -74,7 +74,7 @@ FIELD = "field"
 PARAMETER = "parameter"
 ENGINE_DEFAULT = "engine_default"
 BASILISK_DEFAULT = "basilisk_default"
-OVERRIDE = "override"  # one of scenario.overrides (schema 31, decision OV-8); detail: "overrides[i]: <reason>"
+OVERRIDE = "override"  # one of scenario.overrides (schema 32, decision OV-8); detail: "overrides[i]: <reason>"
 SOURCE_KINDS = (FIELD, PARAMETER, ENGINE_DEFAULT, BASILISK_DEFAULT, OVERRIDE)
 
 

@@ -887,5 +887,5 @@
   "mission_sequence": [],
   "fsw_exports": [],
   "description": "Velocity pointing with navigation errors. A 150 kg microsatellite on wheels keeps its body y axis along the velocity and z along the orbit normal. Its datasheet hardware: a star tracker, a gyro, six sun sensors, a magnetometer and four wheels in a pyramid.\n\nWhat to look at:\n- It starts tipped; the wheels turn it onto the velocity within about 10 minutes.\n- Navigation Error plots: each error random-walks within its bound (attitude 24 arcsec, rate 4.5e-6 rad/s per axis).\n- The attitude plots show the truth: within about 0.015 deg of the velocity frame, more from the rate error than the attitude error.\n- The controller damps a rate that is not there: a rate error of w turns it by about 4 x P/K x w.\n- mag-1 (the MM200 of the device catalogue) reads the Earth's field, 19 to 50 uT over the orbit.\n\nTry changing:\n- Untick Navigation error: the pointing error drops below 0.01 deg.\n- Rate step 0.0005 and bound 0.005 deg/s: the pointing error grows to about 0.24 deg.\n- Eccentricity 0.05: velocity pointing then leaves the local vertical by the flight-path angle.\n\nNote:\n- The errors are the datasheet ones: the ASTRO APS's 8 arcsec and the ARIETIS-NS's 1.5e-6 rad/s, bounded at 3 sigma. Seed 41 repeats them.",
-  "schema_version": 32
+  "schema_version": 33
 }
