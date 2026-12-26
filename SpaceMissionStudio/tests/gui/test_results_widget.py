@@ -1654,3 +1654,50 @@ def test_the_provenance_line_names_the_values_used_in_place_of_computed_ones(wid
     assert ("spacecraft[sat-1].orbit.inclination_deg: overridden, 98 in place of 97.87 (the launcher's orbit)"
             in widget.provenance_label.toolTip())
     assert "raan_deg" not in widget.provenance_label.toolTip()
+
+
+def _display_indices_one_by_one(values, max_points):
+    """The rule of ``_display_indices``, one stretch after the other (its form before decision RESP-3)."""
+    n = len(values)
+    edges = np.linspace(0, n, (max_points - 2) // 2 + 1).astype(int)
+    keep = [0, n - 1]
+    finite = np.where(np.isfinite(values), values, np.nan)
+    for start, end in zip(edges[:-1], edges[1:]):
+        chunk = finite[start:end]
+        if np.all(np.isnan(chunk)):
+            keep.append(start)
+            continue
+        keep += [start + int(np.nanargmin(chunk)), start + int(np.nanargmax(chunk))]
+    return np.unique(np.asarray(keep))
+
+
+@pytest.mark.parametrize("n", [201, 299, 1000, 4321])
+def test_a_long_line_is_thinned_to_the_same_points_in_one_step(n):
+    """Min-max thinning works on all stretches at once and keeps the same
+    samples as one stretch after the other: with ties, gaps, whole
+    stretches of gaps and infinities. A loop took 70 ms for each line on
+    every update of a live plot (decision RESP-3), so the number of calls
+    must not grow with the number of stretches."""
+    import sys
+
+    from spacemissionstudio.gui.results_widget import _display_indices
+
+    rng = np.random.default_rng(n)
+    walk = rng.normal(size=n).cumsum()
+    gaps = np.where(rng.random(n) < 0.3, np.nan, walk)
+    gaps[n // 4:n // 2] = np.nan
+    ends = walk.copy()
+    ends[::17], ends[5::17] = np.inf, -np.inf
+    for values in (walk, np.round(walk), gaps, ends, rng.random(n) > 0.5, np.full(n, np.nan)):
+        assert list(_display_indices(values, 200)) == list(_display_indices_one_by_one(values, 200))
+    calls = [0]
+
+    def count(_frame, event, _arg):
+        calls[0] += event in ("call", "c_call")
+
+    sys.setprofile(count)
+    try:
+        _display_indices(walk, 200)
+    finally:
+        sys.setprofile(None)
+    assert calls[0] < 99  # the number of stretches

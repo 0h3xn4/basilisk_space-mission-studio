@@ -44,7 +44,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from . import icons
-from .typography import BORDER, CONTROL_HEIGHT, FOCUS_RING, MONO_FONT_FAMILY, RADIUS, SIZE, SPACE, WEIGHT
+from .typography import (
+    BORDER, CONTROL_HEIGHT, FOCUS_RING, MESSAGE_ICON_PX, MONO_FONT_FAMILY, RADIUS, SIZE, SPACE, WEIGHT,
+)
 
 _STATUSES = ("critical", "serious", "caution", "normal", "standby", "off")
 
@@ -395,6 +397,7 @@ QComboBox::down-arrow {{
 }}
 QComboBox::down-arrow:disabled {{ image: url({chevron_down_off}); }}
 QComboBox {{ combobox-popup: 0; }}
+QMessageBox {{ icon-size: {px(MESSAGE_ICON_PX)}; }}
 QComboBox QAbstractItemView {{
     background-color: {t['bg.raised']};
     border: {px(BORDER)} solid {t['border.subtle']};

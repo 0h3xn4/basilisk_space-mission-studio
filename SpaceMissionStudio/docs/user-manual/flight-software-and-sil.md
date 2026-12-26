@@ -172,7 +172,8 @@ a run with `--trace-dir DIR`.
 
 ## Limits
 
-- One rate group: the dynamics step.
+- One rate group: the dynamics step, or **Flight software every [s]** of
+  **Scenario › Environment**.
 - SIL does not run the mission sequence or Monte Carlo.
 - The payloads are in the byte order of the host.
 - The link is a Unix-domain socket on Linux, and TCP on 127.0.0.1 on
