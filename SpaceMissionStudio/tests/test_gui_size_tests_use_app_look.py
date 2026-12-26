@@ -28,6 +28,9 @@ _GUI_TESTS = Path(__file__).resolve().parent / "gui"
 _LOOKS = {"app_look"}  # a fixture that gives the app's look; others that use it are found below
 _SIZE = re.compile(r"(minimumSizeHint|sizeHint\(\)|\.width\(\)|\.height\(\)|fontMetrics|horizontalAdvance|"
                    r"boundingRect|geometry\(\)|\.size\(\)|lines\(\))")
+# A check that holds or not by the look alone: a scroll bar with room to scroll, a text cut short.
+_FIT = re.compile(r"ScrollBar\(\)\.(maximum|isVisible)\(\)|elided|[Ss]crolls?_?[Ss]ideways|scrolling")
+_CHECK = re.compile(r"^\s*(assert\b|return\b|pytest\.fail|.*waitUntil)")
 # Tests that measure no look-dependent size: a height above 0, or a pixel's colour.
 _NOT_LOOK_DEPENDENT = {
     "test_formation_diagram_widget.py::test_setting_a_diagram_gives_the_widget_real_height",
@@ -66,18 +69,39 @@ def _themed(fixtures: dict[str, tuple[str, set[str]]]) -> set[str]:
     return themed
 
 
+def _measures(body: str) -> bool:
+    """A check in ``body`` compares a size with a limit, or asks whether something scrolls or is cut."""
+    return any(_CHECK.match(line) and ((_SIZE.search(line) and re.search(r"[<>]", line)) or _FIT.search(line))
+               for line in body.splitlines()[1:])
+
+
+def _measuring_helpers(helpers: dict[str, str]) -> set[str]:
+    """The module's helper functions that measure, or call one that does."""
+    found = {name for name, body in helpers.items() if _measures(body)}
+    grew = True
+    while grew:
+        grew = False
+        for name, body in helpers.items():
+            if name not in found and any(re.search(rf"\b{other}\(", body) for other in found):
+                found.add(name)
+                grew = True
+    return found
+
+
 def _measuring_tests_without_the_look() -> list[str]:
     conftest = _fixtures((_GUI_TESTS / "conftest.py").read_text(encoding="utf-8"))
     found = []
     for path in sorted(_GUI_TESTS.glob("test_*.py")):
         source = path.read_text(encoding="utf-8")
         themed = _themed({**conftest, **_fixtures(source)})
-        for node in ast.parse(source).body:
-            if not (isinstance(node, ast.FunctionDef) and node.name.startswith("test_")):
+        functions = [node for node in ast.parse(source).body if isinstance(node, ast.FunctionDef)]
+        bodies = {node.name: ast.get_source_segment(source, node) or "" for node in functions}
+        measuring = _measuring_helpers({name: body for name, body in bodies.items() if not name.startswith("test_")})
+        for node in functions:
+            if not node.name.startswith("test_"):
                 continue
-            body = ast.get_source_segment(source, node) or ""
-            measures = any(line.strip().startswith("assert") and _SIZE.search(line) and re.search(r"[<>]", line)
-                           for line in body.splitlines())
+            body = bodies[node.name]
+            measures = _measures(body) or any(re.search(rf"\b{helper}\(", body) for helper in measuring)
             if measures and not ({a.arg for a in node.args.args} & themed) and "apply_theme" not in body:
                 found.append(f"{path.name}::{node.name}")
     return found

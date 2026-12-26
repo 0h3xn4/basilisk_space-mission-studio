@@ -324,7 +324,7 @@ def test_the_generator_buttons_open_the_scenarios_generators_and_stay_in_the_are
         assert alone.buttons[key].toolTip().startswith("Off: a formation follows a spacecraft.")
 
 
-def test_the_orbit_list_has_the_scenario_trees_rows_and_edge(window, qtbot):
+def test_the_orbit_list_has_the_scenario_trees_rows_and_edge(app_look, window, qtbot):
     """As every workspace list (WK-14): the Scenario tree's row height,
     flush with the area's edge."""
     window.resize(1440, 900)  # [px]
