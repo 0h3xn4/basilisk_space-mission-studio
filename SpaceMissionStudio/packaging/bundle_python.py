@@ -59,6 +59,21 @@ platform's binary wheels::
 
 The archive is downloaded once into ``--cache`` and always checked against
 its pinned SHA-256; ``--archive`` uses a file already on disk instead.
+
+Two environment variables give files already on disk to the download
+steps (decision CI-10; the release and installer workflows set them from
+the Actions cache of ``.github/actions/sms-reference-data``):
+
+* ``SMS_SUPPORT_DATA_SEED``: a Basilisk support-data cache. Each file in
+  it that matches its checksum (Basilisk's registry, else
+  ``kernels.KNOWN_SHA256``) is used; the rest is downloaded.
+* ``SMS_EARTH_ORIENTATION_SEED``: a folder the Earth orientation command
+  installed into. Its files are used, after a check against the SHA-256
+  of its manifest, only when NAIF does not answer.
+
+The bundled files are the same either way: the support data have fixed
+checksums, and the Earth orientation files are NAIF's, downloaded this
+week or, in an outage, before.
 """
 
 from __future__ import annotations
@@ -321,6 +336,43 @@ def make_readable(folder: Path) -> None:
         path.chmod(path.stat().st_mode | (0o555 if path.is_dir() else 0o444))
 
 
+#: The environment variables that give files already on disk to the download steps (CI-10).
+SUPPORT_DATA_SEED = "SMS_SUPPORT_DATA_SEED"
+EARTH_ORIENTATION_SEED = "SMS_EARTH_ORIENTATION_SEED"
+
+
+def warn(message: str) -> None:
+    """A warning in the build log; a GitHub Actions annotation in a workflow run."""
+    prefix = "::warning::" if os.environ.get("GITHUB_ACTIONS") == "true" else "warning: "
+    print(prefix + message, flush=True)
+
+
+def seed_support_data(python: Path, cache: Path) -> None:
+    """Copy the files of ``SMS_SUPPORT_DATA_SEED`` that match their checksums
+    into the empty download cache ``cache``; Basilisk's fetch then
+    downloads only the others."""
+    seed = os.environ.get(SUPPORT_DATA_SEED, "")
+    if seed and Path(seed).is_dir():
+        print(run_python(python, _SUPPORT_DATA_SEED, {"SMS_SEED_FROM": seed, "SMS_SEED_TO": str(cache)}).strip(),
+              flush=True)
+
+
+def add_earth_orientation(python: Path) -> Path:
+    """Fetch the Earth orientation files into the bundled Python's
+    ``earth_orientation.SYSTEM_DIR``. When NAIF does not answer, install
+    those of ``SMS_EARTH_ORIENTATION_SEED`` instead, checked against their
+    SHA-256, with a warning. Returns the folder."""
+    try:
+        return Path(run_download(python, _EOP_FETCH).strip())
+    except StepFailed as exc:
+        seed = os.environ.get(EARTH_ORIENTATION_SEED, "")
+        if not (seed and Path(seed).is_dir()):
+            raise
+        warn(f"NAIF did not answer ({str(exc).splitlines()[0]}); the Earth orientation files come from {seed}, "
+             "as NAIF published them when they were downloaded")
+        return Path(run_python(python, _EOP_FROM_SEED, {"SMS_SEED_FROM": seed}).strip())
+
+
 def add_support_data(python: Path, dest: Path) -> list:
     """Fetch the support data and the Earth orientation files into the
     bundled Python; return their records for the manifest."""
@@ -328,11 +380,12 @@ def add_support_data(python: Path, dest: Path) -> list:
         # Basilisk's own fetch (registry checksums) into an empty cache,
         # then moved to the folder dataFetcher.find_local_support_data()
         # finds: a "supportData" folder in a parent of the Basilisk package.
+        seed_support_data(python, Path(scratch))
         site = Path(run_download(python, _SUPPORT_DATA_FETCH, {"BSK_SUPPORT_DATA_CACHE": scratch}).strip())
         target = site / "supportData"
         shutil.move(str(Path(scratch) / "supportData"), str(target))
     make_readable(target)
-    eop_dir = Path(run_download(python, _EOP_FETCH).strip())
+    eop_dir = add_earth_orientation(python)
     make_readable(eop_dir)
     return [{"path": path.relative_to(dest).as_posix(),
              "size_bytes": path.stat().st_size, "sha256": sha256_of(path)}
@@ -347,6 +400,66 @@ failed = [s for s in kernels.ensure_kernels() if not s.available]
 if failed:
     raise SystemExit("support data not fetched: " + "; ".join(f"{s.filename}: {s.error}" for s in failed))
 print(Path(dataFetcher.__file__).resolve().parents[3])
+"""
+
+#: Copies each support-data file of SMS_SEED_FROM (a Basilisk download cache) that
+#: matches its checksum into SMS_SEED_TO, at the same relative path.
+_SUPPORT_DATA_SEED = """
+import hashlib, os, shutil
+from pathlib import Path
+from Basilisk.utilities.supportDataTools import dataFetcher
+from spacemissionstudio.engine import kernels
+seed, cache = Path(os.environ["SMS_SEED_FROM"]), Path(os.environ["SMS_SEED_TO"])
+used, refused = 0, []
+for data_file in kernels.ALL_SUPPORT_DATA_FILES:
+    rel = dataFetcher.relpath(data_file)
+    source = seed / rel
+    expected = dataFetcher.POOCH.registry.get(rel) or kernels.KNOWN_SHA256.get(data_file.value)
+    if not source.is_file() or not expected:
+        continue
+    algorithm, _, digest = expected.rpartition(":")
+    found = hashlib.new(algorithm or "sha256")
+    with source.open("rb") as stream:
+        for block in iter(lambda: stream.read(1 << 20), b""):
+            found.update(block)
+    if found.hexdigest() != digest.lower():
+        refused.append(data_file.value)
+        continue
+    (cache / rel).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, cache / rel)
+    used += 1
+print(f"{used} support-data files from {seed} match their checksums and are used"
+      + (f"; not used (checksum differs): {', '.join(refused)}" if refused else ""))
+"""
+
+#: Installs the Earth orientation files of SMS_SEED_FROM (a folder the Earth orientation command
+#: installed into) into SYSTEM_DIR, each checked against the SHA-256 of its manifest, with its source.
+_EOP_FROM_SEED = """
+import hashlib, json, os, shutil
+from pathlib import Path
+from spacemissionstudio.engine import earth_orientation
+seed = Path(os.environ["SMS_SEED_FROM"])
+target = Path(os.environ.get("SMS_SEED_TO") or earth_orientation.SYSTEM_DIR)
+target.mkdir(parents=True, exist_ok=True)
+staged = []
+try:
+    for entry in json.loads((seed / "manifest.json").read_text(encoding="utf-8")):
+        source = seed / Path(entry["path"]).name
+        if hashlib.sha256(source.read_bytes()).hexdigest() != entry["sha256"]:
+            raise SystemExit(f"{source}: its SHA-256 is not the one its manifest recorded")
+        part = target / (source.name + ".part")
+        shutil.copyfile(source, part)
+        comment = source.with_suffix(".cmt")
+        staged.append((source.name, part, comment.read_text(encoding="utf-8") if comment.exists() else "",
+                       entry["source"]))
+    if not staged:
+        raise SystemExit(f"{seed} holds no Earth orientation files")
+    earth_orientation._install(target, staged)
+finally:
+    for _name, part, _comment, _source in staged:
+        if part.exists():
+            part.unlink()
+print(target)
 """
 
 _EOP_FETCH = """
