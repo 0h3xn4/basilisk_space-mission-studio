@@ -1499,7 +1499,7 @@ class MainWindow(LayoutMixin, ExportsMixin, ScriptExportMixin, DocumentMixin, Ru
     # Run and Clear time cursor have their own rules too (_refresh_run_command, _refresh_clear_cursor).
     _SCENARIO_COMMANDS = ("file.save", "file.save_as", "file.change_history", "file.export_script",
                           "file.import_script", "run.run", "run.mode.single",
-                          "run.mode.monte_carlo", "run.mode.sweep", "run.mode.sil", "run.mode.debug",
+                          "run.mode.monte_carlo", "run.mode.sweep", "run.mode.solve", "run.mode.sil", "run.mode.debug",
                           "run.live_plot",
                           "run.open_monte_carlo",
                           "tools.model_3d", "tools.ccsds_export",
