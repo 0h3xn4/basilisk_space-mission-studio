@@ -203,10 +203,12 @@ def test_place_command_puts_a_late_command_before_the_next_entry_of_its_menu(qap
 
 # -- the side lists (WK-14) ---------------------------------------------------------------------------------------
 
-def test_every_workspace_list_has_the_scenario_trees_rows_and_edge(window, qtbot):
+def test_every_workspace_list_has_the_scenario_trees_rows_and_edge(app_look, window, qtbot):
     """The Software and Thermal lists, filled at start-up before the style
     reached them, had 16 px rows against the Scenario tree's 24 px; they
-    sat inset in a box, the Scenario tree flush with the area's edge."""
+    sat inset in a box, the Scenario tree flush with the area's edge.
+    Measured from the area's edge, in the app's own look, as the Orbit
+    list's test: the rail is wider for a moment after a scenario opens."""
     window.resize(1440, 900)  # [px]
     window.show()
     qtbot.waitExposed(window)
@@ -215,12 +217,12 @@ def test_every_workspace_list_has_the_scenario_trees_rows_and_edge(window, qtbot
     tree = window.scenario_editor.page_tree.tree
     qtbot.waitUntil(lambda: tree.visualItemRect(tree.topLevelItem(0)).height() > 0)
     height = tree.visualItemRect(tree.topLevelItem(0)).height()
-    left = tree.mapTo(window, tree.rect().topLeft())
+    left = tree.mapTo(window.shell.stack, tree.rect().topLeft())
     for area in ("software", "thermal", "attitude"):
         window.shell.show_area(area)
         listed = getattr(window, f"{area}_workspace").tree
         qtbot.waitUntil(lambda listed=listed: listed.visualItemRect(listed.topLevelItem(0)).height() == height)
-        assert listed.mapTo(window, listed.rect().topLeft()) == left
+        assert listed.mapTo(window.shell.stack, listed.rect().topLeft()) == left
 
 
 # -- the kit's pages ----------------------------------------------------------------------------------------------
