@@ -33,6 +33,7 @@ from collections.abc import Sequence
 import numpy as np
 
 from ..fsw_export.model import leaves
+from .commands import report_lines as command_lines
 from .contract import PortSpec
 
 MAX_SAMPLES = 5000  # residual time-series samples kept per signal
@@ -159,6 +160,12 @@ class SilReport:
     # Real-time pacing of the run (sil.pacing, idea I42-23): factor, steps, late_steps, max_lag_s [s].
     # Written into the JSON only for a paced run.
     pacing: dict = field(default_factory=dict)
+    # The commands sent to the program and what it answered, and the events it reported (sil.commands, slice
+    # SW-19): time_s, name, arguments, accepted, text; time_s, severity, name, text. Written into the JSON only
+    # when there were some.
+    commands: list = field(default_factory=list)
+    events: list = field(default_factory=list)
+    events_left_out: int = 0  # events beyond the number kept
     # The guidance message at each step (sil.guidance; slice SW-11): {"time_s", "sigma_BR", "omega_BR_B",
     # "source"}, arrays. In memory only, for judging the criteria: the JSON is as before.
     guidance: dict = field(default_factory=dict)
@@ -241,6 +248,7 @@ class SilReport:
             lines.append(f"    {s.name:<56} max {s.max_abs_error:.6g}{_unit_text(s)} at t = {s.time_of_max_s:.6g} s, "
                          f"rms {s.rms_error:.3g}{_unit_text(s)}{missing}")
         lines += self.criteria_lines()
+        lines += command_lines(self.commands, self.events, self.events_left_out)
         lines += self.debug_lines()
         if self.pacing:
             lines.append(f"  paced at {self.pacing['factor']:g}x real time: {self.pacing['late_steps']} of "
@@ -275,6 +283,9 @@ class SilReport:
             del data["faults"]
         if not self.criteria:
             del data["criteria"]
+        for name in ("commands", "events", "events_left_out"):
+            if not getattr(self, name):
+                del data[name]
         if not self.debug:
             del data["debug"]
         if not self.pacing:

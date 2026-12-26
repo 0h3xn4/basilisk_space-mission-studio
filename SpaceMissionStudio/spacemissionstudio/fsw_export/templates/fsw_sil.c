@@ -16,7 +16,7 @@
  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 */
 
-/* The SIL contract, version 1, flight-software side (fsw_sil.h, SIL_CONTRACT.md). */
+/* The SIL contract, versions 1 to 3, flight-software side (fsw_sil.h, SIL_CONTRACT.md). */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,7 +37,12 @@
 #define TOKEN_LENGTH 32u
 #define DIGEST_LENGTH 64u
 
-enum { HELLO = 1, HELLO_ACK = 2, RESET = 3, RESET_ACK = 4, STEP = 5, OUTPUT = 6, ERROR_FRAME = 7, BYE = 8 };
+enum { HELLO = 1, HELLO_ACK = 2, RESET = 3, RESET_ACK = 4, STEP = 5, OUTPUT = 6, ERROR_FRAME = 7, BYE = 8,
+       COMMAND = 9, COMMAND_ACK = 10, EVENT = 11 };
+
+#define MAX_COMMAND_ARGUMENTS 16u
+#define MAX_COMMANDS 1024u
+#define MAX_STEP_EVENTS 256u
 
 typedef struct {
     uint8_t *data;
@@ -47,8 +52,15 @@ typedef struct {
 
 static FswTransport *activeTransport = NULL;
 static uint32_t nextSeq = 0;
-static uint32_t sessionVersion = FSW_SIL_CONTRACT_VERSION; /* 2 when a port is variable, else 1 */
+static uint32_t sessionVersion = FSW_SIL_CONTRACT_VERSION; /* 3 with commands, 2 with a variable port, else 1 */
 static Buffer portScratch = {NULL, 0, 0};                    /* one variable input port's 4 + size bytes */
+
+static const FswCommand *commandTable = NULL;
+static size_t commandCount = 0;
+static FswCommandHandler commandHandler = NULL;
+static int commandsSet = 0;
+static Buffer eventQueue = {NULL, 0, 0}; /* the step's events: time (8), payload size (4), payload */
+static uint32_t eventsQueued = 0;
 
 static uint32_t crc32Of(const uint8_t *data, size_t size)
 {
@@ -204,7 +216,37 @@ static int appendPort(Buffer *b, const FswPort *port)
     return sessionVersion >= FSW_SIL_CONTRACT_VERSION_VARIABLE ? append(b, &length, 1) : 0;
 }
 
-/* Whether any port is variable: the program then speaks contract version 2. */
+/* A length byte and the first 255 bytes of the text (NULL: none). */
+static int appendShort(Buffer *b, const char *text)
+{
+    size_t size = text != NULL ? strlen(text) : 0;
+    uint8_t length = (uint8_t)(size < 255u ? size : 255u);
+    return append(b, &length, 1) || (length > 0 && append(b, text, length)) ? -1 : 0;
+}
+
+/* The commands at the end of a version 3 HELLO. */
+static int appendCommands(Buffer *b)
+{
+    uint8_t field[2];
+    size_t i;
+    if (commandCount > MAX_COMMANDS) {
+        return -1;
+    }
+    put16(field, (uint32_t)commandCount);
+    if (append(b, field, 2)) {
+        return -1;
+    }
+    for (i = 0; i < commandCount; i++) {
+        uint8_t arguments = (uint8_t)commandTable[i].argumentCount;
+        if (commandTable[i].argumentCount > MAX_COMMAND_ARGUMENTS || appendShort(b, commandTable[i].name)
+            || append(b, &arguments, 1) || appendShort(b, commandTable[i].description)) {
+            return -1;
+        }
+    }
+    return 0;
+}
+
+/* Whether any port is variable: the program then speaks contract version 2 or later. */
 static int anyVariable(void)
 {
     size_t i;
@@ -249,7 +291,7 @@ static int buildHello(Buffer *b, const char *token)
     for (i = 0; i < fsw_telemetry_port_count; i++) {
         if (appendPort(b, &fsw_telemetry_ports[i])) return -1;
     }
-    return 0;
+    return sessionVersion >= FSW_SIL_CONTRACT_VERSION_COMMANDS ? appendCommands(b) : 0;
 }
 
 /* One variable input port at `at`: a written flag, then (when 1) a uint32_t length of at most the port's size
@@ -362,6 +404,122 @@ void fsw_debug(const char *name, double value)
     printf("SMSDBG %llu %s %.17g\n", (unsigned long long)debugTimeNs, i ? clean : "_", value);
 }
 
+void fsw_set_commands(const FswCommand *commands, size_t count, FswCommandHandler handler)
+{
+    commandTable = commands;
+    commandCount = commands != NULL ? count : 0;
+    commandHandler = handler;
+    commandsSet = 1;
+}
+
+static void printEvent(uint32_t severity, const char *name, int nameSize, const char *text, int textSize)
+{
+    static const char *const words[] = {"debug", "info", "warning", "error"};
+    printf("event %s %.*s%s%.*s\n", words[severity & 3u], nameSize, name, textSize > 0 ? ": " : "", textSize, text);
+}
+
+void fsw_event(FswSeverity severity, const char *name, const char *text)
+{
+    uint8_t head[13];
+    size_t start = eventQueue.size;
+    const char *what = name != NULL ? name : "";
+    const char *body = text != NULL ? text : "";
+    size_t bodySize = strlen(body) < 2000u ? strlen(body) : 2000u;
+
+    if (activeTransport == NULL) { /* replay, or a program without the simulation */
+        printEvent((uint32_t)severity, what, (int)strlen(what), body, (int)bodySize);
+        return;
+    }
+    if (eventsQueued == MAX_STEP_EVENTS) {
+        severity = FSW_EVENT_WARNING;
+        what = "events_lost";
+        body = "more than 256 events in one step";
+        bodySize = strlen(body);
+    } else if (eventsQueued > MAX_STEP_EVENTS) {
+        return;
+    }
+    put64(head, debugTimeNs);
+    put32(head + 8, 0);
+    head[12] = (uint8_t)((uint32_t)severity & 3u);
+    if (append(&eventQueue, head, 13) || appendShort(&eventQueue, what) || append(&eventQueue, body, bodySize)) {
+        eventQueue.size = start; /* out of memory: this event is lost, the run goes on */
+        return;
+    }
+    put32(eventQueue.data + start + 8, (uint32_t)(eventQueue.size - start - 12u));
+    eventsQueued++;
+}
+
+/* Sends the events since the last answer, before the next one; prints them in a version 1 or 2 session. */
+static int sendEvents(FswTransport *t)
+{
+    size_t at = 0;
+    int status = 0;
+    while (at < eventQueue.size && status == 0) {
+        const uint8_t *event = eventQueue.data + at;
+        uint32_t size = get32(event + 8);
+        if (sessionVersion >= FSW_SIL_CONTRACT_VERSION_COMMANDS) {
+            status = sendFrame(t, EVENT, nextSeq++, get64(event), event + 12, size);
+        } else {
+            printEvent(event[12], (const char *)event + 14, event[13], (const char *)event + 14 + event[13],
+                       (int)(size - 2u - event[13]));
+        }
+        at += 12u + size;
+    }
+    eventQueue.size = 0;
+    eventsQueued = 0;
+    return status;
+}
+
+int fsw_run_command(uint64_t timeNs, const char *name, const double *arguments, uint32_t count, char *reply,
+                    size_t replySize)
+{
+    size_t i;
+    reply[0] = '\0';
+    for (i = 0; i < commandCount; i++) {
+        if (strcmp(commandTable[i].name, name) == 0) {
+            if (commandTable[i].argumentCount != count || commandHandler == NULL) {
+                snprintf(reply, replySize, "takes %u numbers, got %u", (unsigned)commandTable[i].argumentCount,
+                         (unsigned)count);
+                return 1;
+            }
+            return commandHandler(timeNs, name, arguments, count, reply, replySize);
+        }
+    }
+    snprintf(reply, replySize, "unknown command");
+    return 1;
+}
+
+/* Runs a COMMAND frame's command and answers it; 0, or the session's end status with the reason. */
+static int serveCommand(FswTransport *t, uint32_t seq, uint64_t timeNs, const Buffer *in, char *error,
+                        size_t errorSize)
+{
+    char name[256], reply[512];
+    double arguments[MAX_COMMAND_ARGUMENTS] = {0.0};
+    uint8_t answer[1 + sizeof reply];
+    uint32_t i, count;
+    size_t length = in->size > 0 ? in->data[0] : 0u;
+
+    if (in->size < length + 2u || in->data[length + 1u] > MAX_COMMAND_ARGUMENTS
+        || in->size != length + 2u + 8u * in->data[length + 1u]) {
+        return fail(t, FSW_SIL_PROTOCOL_ERROR, "COMMAND has the wrong size", error, errorSize);
+    }
+    memcpy(name, in->data + 1, length);
+    name[length] = '\0';
+    count = in->data[length + 1u];
+    for (i = 0; i < count; i++) {
+        uint64_t bits = get64(in->data + length + 2u + 8u * i);
+        memcpy(&arguments[i], &bits, 8);
+    }
+    fsw_debug_set_time(timeNs);
+    answer[0] = (uint8_t)(fsw_run_command(timeNs, name, arguments, count, reply, sizeof reply) == 0 ? 0 : 1);
+    reply[sizeof reply - 1u] = '\0';
+    memcpy(answer + 1, reply, strlen(reply));
+    if (sendEvents(t) != 0 || sendFrame(t, COMMAND_ACK, seq, timeNs, answer, 1u + strlen(reply)) != 0) {
+        return fail(t, FSW_SIL_LINK_FAILED, "cannot send COMMAND_ACK", error, errorSize);
+    }
+    return 0;
+}
+
 int fsw_sil_serve(FswTransport *t, const char *token, char *error, size_t errorSize)
 {
     Buffer in = {NULL, 0, 0}, out = {NULL, 0, 0}, scratch = {NULL, 0, 0};
@@ -371,11 +529,18 @@ int fsw_sil_serve(FswTransport *t, const char *token, char *error, size_t errorS
 
     activeTransport = t;
     nextSeq = 0;
+    eventQueue.size = 0;
+    eventsQueued = 0;
     sessionVersion = anyVariable() ? FSW_SIL_CONTRACT_VERSION_VARIABLE : FSW_SIL_CONTRACT_VERSION;
     if (token == NULL || strlen(token) != TOKEN_LENGTH) {
         status = fail(t, FSW_SIL_PROTOCOL_ERROR, "no 32-character session token in " FSW_SIL_TOKEN_ENV, error,
                       errorSize);
         goto done;
+    }
+    fsw_debug_set_time(0);
+    fsw_init(); /* before HELLO, which carries the commands it declares */
+    if (commandsSet) {
+        sessionVersion = FSW_SIL_CONTRACT_VERSION_COMMANDS;
     }
     if (buildHello(&out, token) != 0 || sendFrame(t, HELLO, nextSeq++, 0, out.data, out.size) != 0) {
         status = fail(t, FSW_SIL_LINK_FAILED, "cannot send HELLO", error, errorSize);
@@ -398,7 +563,6 @@ int fsw_sil_serve(FswTransport *t, const char *token, char *error, size_t errorS
         status = fail(t, FSW_SIL_PROTOCOL_ERROR, "expected HELLO_ACK after HELLO", error, errorSize);
         goto done;
     }
-    fsw_init();
 
     for (;;) {
         status = receiveFrame(t, &type, &seq, &timeNs, &in, error, errorSize);
@@ -420,7 +584,7 @@ int fsw_sil_serve(FswTransport *t, const char *token, char *error, size_t errorS
             fsw_debug_set_time(timeNs);
             fsw_reset(timeNs);
             reset = 1;
-            if (sendFrame(t, RESET_ACK, seq, timeNs, NULL, 0) != 0) {
+            if (sendEvents(t) != 0 || sendFrame(t, RESET_ACK, seq, timeNs, NULL, 0) != 0) {
                 status = fail(t, FSW_SIL_LINK_FAILED, "cannot send RESET_ACK", error, errorSize);
                 goto done;
             }
@@ -447,8 +611,13 @@ int fsw_sil_serve(FswTransport *t, const char *token, char *error, size_t errorS
                 status = fail(t, FSW_SIL_LINK_FAILED, "out of memory", error, errorSize);
                 goto done;
             }
-            if (sendFrame(t, OUTPUT, seq, timeNs, out.data, out.size) != 0) {
+            if (sendEvents(t) != 0 || sendFrame(t, OUTPUT, seq, timeNs, out.data, out.size) != 0) {
                 status = fail(t, FSW_SIL_LINK_FAILED, "cannot send OUTPUT", error, errorSize);
+                goto done;
+            }
+        } else if (type == COMMAND && reset && sessionVersion >= FSW_SIL_CONTRACT_VERSION_COMMANDS) {
+            status = serveCommand(t, seq, timeNs, &in, error, errorSize);
+            if (status != 0) {
                 goto done;
             }
         } else if (type == BYE) {
@@ -474,6 +643,10 @@ done:
     free(portScratch.data);
     portScratch.data = NULL;
     portScratch.capacity = 0;
+    free(eventQueue.data);
+    eventQueue.data = NULL;
+    eventQueue.size = 0;
+    eventQueue.capacity = 0;
     return status;
 }
 

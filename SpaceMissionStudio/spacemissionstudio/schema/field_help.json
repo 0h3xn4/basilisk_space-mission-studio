@@ -716,6 +716,10 @@
  "SensorConfig": {
   "mount": "where it sits on the 3D model; written only when set"
  },
+ "SilCommand": {
+  "arguments": "[-] numbers, in the units the program expects",
+  "time_s": "[s] from the scenario's start"
+ },
  "SilFault": {
   "end_s": "[s]",
   "kind": "one of SIL_FAULT_KINDS",
@@ -723,6 +727,7 @@
   "steps": "[-] delay"
  },
  "SilSetup": {
+  "commands": "list[SilCommand]",
   "criteria": "list[CriterionConfig]",
   "faults": "list[SilFault]",
   "requirement": "the user's own requirement ID or text"

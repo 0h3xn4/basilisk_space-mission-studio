@@ -63,6 +63,7 @@ from .contract import CONTRACT_VERSION, SESSION_VARIABLE, UNKNOWN_DIGEST, PortSp
 from .report import Comparator, SilFailure, SilReport, payload_values, timing_histogram, timing_summary
 from .session import Expected, SimulationSide, Timeouts
 from .debug import read_log, without_debug
+from .commands import CommandPlan, event_rows
 from .faults import schedule_for
 from .pacing import Pacer
 from .guidance import GuidanceTap
@@ -318,6 +319,7 @@ def _exchange(bridge, time_ns: int) -> None:
         inputs = bridge.faults.inputs(time_ns, inputs)
     if bridge.pacer is not None:
         bridge.pacer.wait(time_ns)
+    bridge.commands.send(bridge.session, time_ns)
     bridge.steps_sent += 1
     bridge.last_sent = ("step", bridge.steps_sent, time_ns, inputs)
     reply = bridge.session.step(time_ns, inputs)
@@ -354,11 +356,13 @@ def _make_classes():
             self.stop_above: float | None = None
             self.recorder = NoRecorder()
             self.faults = None
+            self.commands = CommandPlan()
 
         def configure(self, graph, session, comparator, reset_tap, report, stop_above=None, recorder=None,
-                      hold_steps: int = 1, faults=None, pacer=None):
+                      hold_steps: int = 1, faults=None, pacer=None, commands=None):
             self.session, self.comparator, self.reset_tap, self.report = session, comparator, reset_tap, report
             self.faults = faults  # sil.faults.FaultSchedule, or None (slice SW-14)
+            self.commands = commands or CommandPlan()  # sil.commands (slice SW-19)
             self.pacer = pacer  # sil.pacing.Pacer, or None: as fast as the program answers (I42-23)
             self.hold_steps = int(hold_steps)  # device steps per program step (WheelLoop); 1: every step
             self.device_steps = 0
@@ -610,13 +614,18 @@ def run_sil(scenario, spacecraft_name: str, options: SilOptions, model_base_dir:
                                  should_stop=cancel)
         hello = session.handshake()
         report.fsw_name = hello.name
+        report.contract_version = hello.version
         report.fsw_config_digest = hello.config_digest
         if hello.config_digest == UNKNOWN_DIGEST:
             report.warnings.append("not exported from SpaceMissionStudio (no configuration digest)")
         elif hello.config_digest != scenario_digest:
             report.warnings.append("stale export: built from another configuration than this scenario's")
+        commands = _commands(flown, spacecraft_name)
+        note = commands.check(hello)
+        if note:
+            report.warnings.append(note)
         bridge.configure(graph, session, comparator, reset_tap, report, options.stop_above, record, hold,
-                         faults, Pacer(options.pace) if options.pace else None)
+                         faults, Pacer(options.pace) if options.pace else None, commands)
         service.initialize()
         progress = _with_live(on_progress, on_live, spacecraft_name, comparator, report, expected_steps,
                               options.stop_above)
@@ -796,6 +805,13 @@ def _faults(scenario, spacecraft: str, expected: Expected, layouts: dict, report
     return faults
 
 
+def _commands(scenario, spacecraft: str) -> CommandPlan:
+    """The scenario's commands to ``spacecraft``'s program (slice SW-19)."""
+    section = getattr(scenario, "firmware", None)
+    setup = section.sil_setup(spacecraft) if section is not None else None
+    return CommandPlan(setup.commands if setup is not None else ())
+
+
 def _finish(report: SilReport, bridge, comparator: Comparator) -> None:
     comparator.finish(report)
     faults = getattr(bridge, "faults", None)
@@ -804,6 +820,10 @@ def _finish(report: SilReport, bridge, comparator: Comparator) -> None:
     pacer = getattr(bridge, "pacer", None)
     if pacer is not None:
         report.pacing = pacer.summary()
+    report.commands = bridge.commands.rows
+    bridge.commands.write(bridge.recorder.folder)
+    if bridge.session is not None:
+        report.events, report.events_left_out = event_rows(bridge.session.events), bridge.session.events_left_out
     report.steps = comparator.steps + report.dropped_steps
     report.late_replies = bridge.session.late_replies if bridge.session is not None else 0
     report.round_trip = timing_summary(getattr(bridge, "round_trips", []))

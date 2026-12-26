@@ -158,6 +158,15 @@ spacemissionstudio sil scenario.json --spacecraft sat-1 --binary build/fsw_adapt
     --wrapper "gdb --args"
 ```
 
+## Commands and events
+
+A scenario can send commands to your program at given times: the
+`commands` list of its `firmware.sil` entry. Your program declares the
+commands it takes, and can report events back. After the run, the tab
+**Commands and events** of the comparison lists both. User Manual
+chapter 16 shows an example, and `ADAPTER_GUIDE.md` in the export shows
+the code.
+
 ## Replay a run offline
 
 The app records each SIL run, also a failed one. It keeps the newest 10

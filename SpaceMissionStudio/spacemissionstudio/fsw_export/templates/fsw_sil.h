@@ -17,7 +17,7 @@
 */
 
 /*
- * The flight-software side of the SIL contract, version 1 (SIL_CONTRACT.md):
+ * The flight-software side of the SIL contract, versions 1 to 3 (SIL_CONTRACT.md):
  * HELLO with the ports, then RESET and one STEP per simulation step, each
  * answered, until BYE. It drives whatever implements fsw_scheduler.h and
  * fsw_ports.h: the exported Basilisk modules, or your own code through the
@@ -36,6 +36,8 @@
 #define FSW_SIL_CONTRACT_VERSION 1u
 /*! The version a program with a variable-length port speaks: it adds those ports to version 1. */
 #define FSW_SIL_CONTRACT_VERSION_VARIABLE 2u
+/*! The version a program that takes commands or reports events speaks (fsw_set_commands). */
+#define FSW_SIL_CONTRACT_VERSION_COMMANDS 3u
 /*! @brief The environment variable the simulation passes its session token in. */
 #define FSW_SIL_TOKEN_ENV "SMS_SIL_TOKEN"
 

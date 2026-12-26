@@ -21,10 +21,11 @@ runs it. It needs Python 3.9 or later and nothing else::
 
     python fsw_starter.py info
         the ports, their payload types, sizes and layout hashes
-    python fsw_starter.py replay IN.trace OUT.trace [--expect FILE] [--rtol R] [--atol A]
+    python fsw_starter.py replay IN.trace OUT.trace [--expect FILE] [--rtol R] [--atol A] [--commands FILE]
         feeds a recorded input trace through the flight software and, with
         --expect, compares its answers with a recorded run (exit status 1
-        when a value is out of tolerance)
+        when a value is out of tolerance); --commands sends a recorded run's
+        commands at the same steps
     python fsw_starter.py sil ADDRESS
         runs it in the loop; SpaceMissionStudio starts it so
 
@@ -44,8 +45,11 @@ import zlib
 
 HEADER = struct.Struct("<4sHHIIQI")
 VERSION = 1
+COMMAND_VERSION = 3  # what a class with COMMANDS speaks: commands and events
+MAX_STEP_EVENTS = 256
+SEVERITIES = ("debug", "info", "warning", "error")
 MAX_PAYLOAD = 16 * 1024 * 1024  # [byte]
-HELLO, HELLO_ACK, RESET, RESET_ACK, STEP, OUTPUT, ERROR, BYE = range(1, 9)
+HELLO, HELLO_ACK, RESET, RESET_ACK, STEP, OUTPUT, ERROR, BYE, COMMAND, COMMAND_ACK, EVENT = range(1, 12)
 SESSION_VARIABLE = "SMS_SIL_TOKEN"
 #: Exit statuses, as fsw_host's: the run ended, refused, link lost, wrong frame.
 DONE, REFUSED, LINK_FAILED, PROTOCOL_ERROR = 0, 3, 4, 5
@@ -164,6 +168,26 @@ def debug(name, value):
     print(f"SMSDBG {_step_time_ns} {clean} {float(value):.17g}", flush=True)
 
 
+_events = []  # of the step being run: (time [ns], severity, name, text)
+
+
+def event(severity, name, text=""):
+    """Reports an event for this step, such as a mode change: ``severity``
+    is one of :data:`SEVERITIES`. The class needs ``COMMANDS`` (it may be
+    empty); without it, or in a replay, the event is only printed."""
+    level = SEVERITIES.index(severity)
+    if len(_events) < MAX_STEP_EVENTS:
+        _events.append((_step_time_ns, level, str(name), str(text)))
+    elif len(_events) == MAX_STEP_EVENTS:
+        _events.append((_step_time_ns, 2, "events_lost", f"more than {MAX_STEP_EVENTS} events in one step"))
+
+
+def _print_events():
+    for _, level, name, text in _events:
+        print(f"event {SEVERITIES[level]} {name}" + (f": {text}" if text else ""), flush=True)
+    _events.clear()
+
+
 class _Runner:
     """The flight software with its ports: one reset or step at a time, on
     lists of payload bytes (None: not written)."""
@@ -181,14 +205,27 @@ class _Runner:
         global _step_time_ns
         _step_time_ns = time_ns
         self.inputs._write(blocks)
-        self.software.reset(self.inputs, time_ns * 1e-9)
+        self.software.reset(self.inputs, time_ns / 1e9)
+
+    def command(self, time_ns, name, arguments):
+        """``(taken, text)``: the class's ``command`` returns None when it
+        took the command, or a text why not."""
+        global _step_time_ns
+        _step_time_ns = time_ns
+        wanted = (getattr(self.make, "COMMANDS", None) or {}).get(name)
+        if wanted is None:
+            return False, "unknown command"
+        if len(arguments) != wanted:
+            return False, f"takes {wanted} numbers, got {len(arguments)}"
+        refusal = self.software.command(name, arguments, time_ns / 1e9)
+        return refusal is None, "" if refusal is None else str(refusal)
 
     def step(self, time_ns, blocks):
         global _step_time_ns
         _step_time_ns = time_ns
         self.inputs._write(blocks)
         started = time.perf_counter_ns()
-        self.software.step(self.inputs, self.outputs, time_ns * 1e-9)
+        self.software.step(self.inputs, self.outputs, time_ns / 1e9)
         elapsed = time.perf_counter_ns() - started  # [ns]
         return elapsed, self.outputs._read()
 
@@ -269,29 +306,38 @@ def _connect(address):
 
 
 class _Session:
-    def __init__(self, link):
+    def __init__(self, link, version=VERSION):
         self.link = link
+        self.version = version
         self.sequence = 0
 
     def send(self, kind, seq, time_ns, payload=b""):
         try:
-            self.link.send(HEADER.pack(b"SMSL", VERSION, kind, seq, len(payload), time_ns, zlib.crc32(payload))
+            self.link.send(HEADER.pack(b"SMSL", self.version, kind, seq, len(payload), time_ns, zlib.crc32(payload))
                            + payload)
         except OSError as exc:
             raise SilError(LINK_FAILED, f"cannot send to the simulation: {exc}") from None
 
-    def start(self, kind, payload=b""):
-        self.send(kind, self.sequence, 0, payload)
+    def start(self, kind, payload=b"", time_ns=0):
+        self.send(kind, self.sequence, time_ns, payload)
         self.sequence += 1
+
+    def send_events(self):
+        """The events since the last answer, before the next one."""
+        if self.version < COMMAND_VERSION:
+            _print_events()
+        for time_ns, level, name, text in _events:
+            self.start(EVENT, bytes([level]) + _short(name) + text.encode("utf-8")[:2000], time_ns)
+        _events.clear()
 
     def receive(self):
         try:
             magic, version, kind, seq, length, time_ns, crc = HEADER.unpack(self.link.receive(HEADER.size))
             if magic != b"SMSL":
                 raise SilError(PROTOCOL_ERROR, "received a frame without the SMSL magic")
-            if version != VERSION:
+            if version != self.version:
                 raise SilError(PROTOCOL_ERROR, f"the simulation speaks SIL contract version {version}, this flight "
-                                               f"software {VERSION}")
+                                               f"software {self.version}")
             if length > MAX_PAYLOAD:
                 raise SilError(PROTOCOL_ERROR, f"frame payload of {length} bytes is over the limit")
             payload = self.link.receive(length) if length else b""
@@ -305,11 +351,11 @@ class _Session:
 
 
 def _short(text):
-    data = text.encode("utf-8")
+    data = text.encode("utf-8")[:255]
     return bytes([len(data)]) + data
 
 
-def _hello(token, name, ports):
+def _hello(token, name, ports, commands):
     title = name.encode("utf-8")
     groups = (ports.INPUTS, ports.OUTPUTS, ports.TELEMETRY)
     out = [token.encode("ascii"), struct.pack("<H", len(title)), title, ports.CONFIG_DIGEST.encode("ascii"),
@@ -317,8 +363,22 @@ def _hello(token, name, ports):
     for group in groups:
         for port in group:
             out += [_short(port.name), _short(port.message_type), struct.pack("<I", port.size),
-                    port.layout_hash.encode("ascii")]
+                    port.layout_hash.encode("ascii"), b"\x00" if commands is not None else b""]
+    if commands is not None:  # version 3: the commands the class takes
+        out.append(struct.pack("<H", len(commands)))
+        out += [_short(command) + bytes([count]) + _short("") for command, count in commands.items()]
     return b"".join(out)
+
+
+def _command(payload):
+    """``(name, numbers)`` of a COMMAND."""
+    try:
+        end = 1 + payload[0]
+        name, count = payload[1:end].decode("utf-8"), payload[end]
+        arguments = list(struct.unpack(f"<{count}d", payload[end + 1:]))
+    except (IndexError, struct.error, UnicodeDecodeError):
+        raise SilError(PROTOCOL_ERROR, "COMMAND has the wrong size") from None
+    return name, arguments
 
 
 def _split(ports, data):
@@ -340,11 +400,12 @@ def _join(ports, blocks):
 
 
 def _serve(link, token, name, make, ports):
-    session = _Session(link)
+    commands = getattr(make, "COMMANDS", None)
+    session = _Session(link, VERSION if commands is None else COMMAND_VERSION)
     try:
         if len(token) != 32:
             raise SilError(PROTOCOL_ERROR, f"no 32-character session token in {SESSION_VARIABLE}")
-        session.start(HELLO, _hello(token, name, ports))
+        session.start(HELLO, _hello(token, name, ports, commands))
         kind, *_ = session.receive()
         if kind != HELLO_ACK:
             raise SilError(PROTOCOL_ERROR, "expected HELLO_ACK after HELLO")
@@ -357,10 +418,16 @@ def _serve(link, token, name, make, ports):
                     runner.start()  # a second RESET starts the flight software over
                 runner.reset(time_ns, _split(ports.INPUTS, payload))
                 has_reset = True
+                session.send_events()
                 session.send(RESET_ACK, seq, time_ns)
             elif kind == STEP and has_reset:
                 elapsed, blocks = runner.step(time_ns, _split(ports.INPUTS, payload))
+                session.send_events()
                 session.send(OUTPUT, seq, time_ns, struct.pack("<Q", elapsed) + _join(answered, blocks))
+            elif kind == COMMAND and has_reset and session.version >= COMMAND_VERSION:
+                taken, text = runner.command(time_ns, *_command(payload))
+                session.send_events()
+                session.send(COMMAND_ACK, seq, time_ns, bytes([0 if taken else 1]) + text.encode("utf-8")[:2000])
             elif kind == BYE:
                 session.send(BYE, seq, time_ns)
                 return DONE
@@ -433,10 +500,34 @@ def _difference(port, actual, expected, rtol, atol):
     return worst, ok
 
 
+def _read_commands(path):
+    """``[(time [ns], name, numbers)]`` of a recorded run's commands.txt."""
+    if path is None:
+        return []
+    try:
+        with open(path, encoding="ascii") as handle:
+            rows = [line.split() for line in handle if line.strip()]
+        return [(int(row[0]), row[1], [float(v) for v in row[3:3 + int(row[2])]]) for row in rows]
+    except (OSError, ValueError, IndexError) as exc:
+        raise SystemExit(f"cannot read the commands in {path}: {exc}") from None
+
+
+def _replay_step(runner, commands, time_ns, blocks):
+    """One step's answer, after the commands due at it."""
+    while commands and commands[0][0] <= time_ns:
+        _, name, numbers = commands.pop(0)
+        taken, text = runner.command(time_ns, name, numbers)
+        print(f"command at {time_ns / 1e9:.9g} s: {name} {'taken' if taken else 'refused'}"
+              + (f": {text}" if text else ""))
+    answer = runner.step(time_ns, blocks)[1]
+    _print_events()
+    return time_ns, answer
+
+
 def _replay(arguments, make, ports):
     if len(arguments) < 2 or len(arguments) % 2:
-        raise SystemExit("usage: replay IN.trace OUT.trace [--expect FILE] [--rtol R] [--atol A]")
-    options = {"--expect": None, "--rtol": "1e-9", "--atol": "1e-12"}
+        raise SystemExit("usage: replay IN.trace OUT.trace [--expect FILE] [--rtol R] [--atol A] [--commands FILE]")
+    options = {"--expect": None, "--rtol": "1e-9", "--atol": "1e-12", "--commands": None}
     for key, value in zip(arguments[2::2], arguments[3::2]):
         if key not in options:
             raise SystemExit(f"unknown option {key}")
@@ -452,7 +543,9 @@ def _replay(arguments, make, ports):
         raise SystemExit("the traces hold too few records")
     runner = _Runner(make, ports)
     runner.reset(*rows[0])
-    answers = [(time_ns, runner.step(time_ns, blocks)[1]) for time_ns, blocks in rows[1:]]
+    _print_events()
+    commands = _read_commands(options["--commands"])
+    answers = [_replay_step(runner, commands, time_ns, blocks) for time_ns, blocks in rows[1:]]
     _write_trace(arguments[1], answered, answers)
     print(f"replayed {len(answers)} steps")
     if expected is None:
@@ -493,7 +586,8 @@ def main(make, ports, name):
     if arguments[:1] == ["replay"]:
         sys.exit(_replay(arguments[1:], make, ports))
     if len(arguments) != 2 or arguments[0] != "sil":
-        sys.exit("usage: info | replay IN.trace OUT.trace [--expect FILE] [--rtol R] [--atol A] | sil ADDRESS")
+        sys.exit("usage: info | replay IN.trace OUT.trace [--expect FILE] [--rtol R] [--atol A] "
+                 "[--commands FILE] | sil ADDRESS")
     try:
         link = _connect(arguments[1])
         try:

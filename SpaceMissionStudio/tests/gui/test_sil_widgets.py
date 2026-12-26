@@ -700,6 +700,26 @@ def test_a_recorded_run_replays_offline_from_the_comparison(qtbot, tmp_path):
     assert "changed after the run" in replay.status_label.text() and replay.output_view.isHidden()
 
 
+def test_the_panel_lists_the_commands_and_events_of_a_run(qtbot):
+    """The tab shows only for a run that has some (slice SW-19), with the
+    command before the event it caused."""
+    from spacemissionstudio.gui.sil_comparison_widget import SilComparisonWidget
+
+    panel = SilComparisonWidget()
+    qtbot.addWidget(panel)
+    tab = panel.views.indexOf(panel.messages_page)
+    report = _report()
+    panel.show_report(report)
+    assert panel.views.tabText(tab) == "Commands and events" and not panel.views.isTabVisible(tab)
+    report.commands = [{"time_s": 5.0, "name": "set_mode", "arguments": [2.0], "accepted": True, "text": ""}]
+    report.events = [{"time_s": 5.0, "severity": "warning", "name": "mode", "text": "now 2"}]
+    panel.show_report(report)
+    table = panel.messages_page.table
+    assert panel.views.isTabVisible(tab) and table.row_count() == 2
+    assert [table.cell(0, k) for k in range(5)] == ["5", "Command", "set_mode", "2", "Taken"]
+    assert [table.cell(1, k) for k in range(5)] == ["5", "Event, warning", "mode", "", "now 2"]
+
+
 def test_the_form_names_the_python_and_cpp_starters(tmp_path):
     """**Kind** tells an export's Python or C++ starter from another
     export's, and says who runs a Python file (slice SW-17)."""

@@ -127,6 +127,7 @@ LIST_ITEMS = {
     ("FirmwareConfig", "sil"): "SilSetup",
     ("SilSetup", "criteria"): "CriterionConfig",
     ("SilSetup", "faults"): "SilFault",
+    ("SilSetup", "commands"): "SilCommand",
     ("FirmwareProject", "cases"): "CaseConfig",
     ("CaseConfig", "criteria"): "CriterionConfig",
     ("CaseConfig", "profile"): "SegmentConfig",

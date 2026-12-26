@@ -5052,6 +5052,32 @@ still get the true inputs, so the residuals show what each fault
 changed. A run with faults says so in its warnings. The report lists
 each fault with the steps it acted under `faults`.
 
+**Command the program during the run.** The same entry can hold
+`commands`, such as a mode change in the middle of a manoeuvre:
+
+```json
+"commands": [{"time_s": 600, "name": "set_mode", "arguments": [2]},
+             {"time_s": 900, "name": "set_gain", "arguments": [0.4, 12]}]
+```
+
+The program gets each command right before its first step at or after
+`time_s`. It must declare the commands it takes: a call in C or C++, a
+class attribute in Python. The section "Commands and events" of the
+export's `ADAPTER_GUIDE.md` shows each. A run with an unknown command,
+or with the wrong number of arguments, stops before its first step.
+
+The program can refuse a command and give the reason, which does not
+stop the run. The program can also report events, such as a mode change
+or a limit passed.
+
+After the run, the comparison's tab **Commands and events** lists both
+in the order of time. The `sil` summary prints them, and the report
+keeps them under `commands` and `events`. **Replay Offline** sends the
+commands of the recorded run again.
+
+An export's own program takes no commands. Its run leaves them out and
+says so in a warning.
+
 **Write your own checks in Python.** A test file holds functions named
 `test_<name>(sil)`. `sil --tests FILE` runs the scenario once and calls
 each function with the run. The run's checks read its signals by name:
@@ -5069,8 +5095,10 @@ def test_the_wheels_stay_below_their_limit(sil):
 
 `assert_signal` checks every sample of a window (`mode="always"`), one
 sample (`"eventually"`) or the last (`"final"`). `await_signal` gives
-the first time a condition holds. A failed check names the time and the
-value. Running a test file runs its code, so run only files you trust.
+the first time a condition holds. `await_event("mode_changed",
+within_s=700)` gives the first time the program reported an event, and
+`assert_no_event(severity="error")` checks that it reported none. A
+failed check names the time and the value. Running a test file runs its code, so run only files you trust.
 
 In the app, choose the file under Checks on the SIL form, then tick
 that you trust it. After the run, the comparison lists each check's

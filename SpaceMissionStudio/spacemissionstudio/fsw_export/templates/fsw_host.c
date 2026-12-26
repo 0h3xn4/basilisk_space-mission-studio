@@ -22,9 +22,11 @@
  *   fsw_host info
  *       the ports, their payload types, sizes and layout hashes
  *   fsw_host replay <inputs.trace> <outputs.trace> [--expect <expected.trace>] [--rtol R] [--atol A]
+ *                   [--commands <commands.txt>]
  *       feeds a recorded input trace through the flight software, writes every
  *       output and telemetry port to <outputs.trace>, and with --expect compares
- *       them with a recorded run (exit status 1 if any value is out of tolerance)
+ *       them with a recorded run (exit status 1 if any value is out of tolerance); --commands sends a recorded
+ *       run's commands at the same steps
  *   fsw_host sil <address>
  *       runs the flight software software-in-the-loop: connects to the simulation at
  *       <address> (unix:<path>, tcp:127.0.0.1:<port> or pipe:<read>,<write>) and serves the SIL contract
@@ -78,7 +80,53 @@ static void *allocate(size_t size)
     return block;
 }
 
-static int replay(const char *inputPath, const char *outputPath, const char *expectPath, double rtol, double atol)
+/* The commands of a recorded run: lines "<time [ns]> <name> <count> <numbers>", in the order of time. */
+typedef struct {
+    FILE *file;
+    int waiting; /* whether the fields below hold the next command */
+    unsigned long long timeNs;
+    char name[256];
+    unsigned count;
+    double arguments[16];
+} CommandFile;
+
+static int nextCommand(CommandFile *commands)
+{
+    unsigned i;
+    commands->waiting = 0;
+    if (fscanf(commands->file, "%llu %255s %u", &commands->timeNs, commands->name, &commands->count) != 3) {
+        return feof(commands->file) ? 0 : -1;
+    }
+    if (commands->count > 16) {
+        return -1;
+    }
+    for (i = 0; i < commands->count; i++) {
+        if (fscanf(commands->file, "%lf", &commands->arguments[i]) != 1) {
+            return -1;
+        }
+    }
+    commands->waiting = 1;
+    return 0;
+}
+
+/* Runs each command due at the step; -1 when the file is not one of commands. */
+static int sendCommands(CommandFile *commands, uint64_t timeNs)
+{
+    char reply[512];
+    while (commands->waiting && commands->timeNs <= timeNs) {
+        int refused = fsw_run_command(timeNs, commands->name, commands->arguments, commands->count, reply,
+                                      sizeof reply);
+        printf("command at %.9g s: %s %s%s%s\n", (double)timeNs * 1.0e-9, commands->name,
+               refused ? "refused" : "taken", reply[0] ? ": " : "", reply);
+        if (nextCommand(commands) != 0) {
+            return -1;
+        }
+    }
+    return 0;
+}
+
+static int replay(const char *inputPath, const char *outputPath, const char *expectPath, const char *commandPath,
+                  double rtol, double atol)
 {
     const FswPort *in[MAX_PORTS], *out[MAX_PORTS];
     void *inData[MAX_PORTS] = {NULL}, *outData[MAX_PORTS] = {NULL}, *expData[MAX_PORTS] = {NULL};
@@ -91,6 +139,7 @@ static int replay(const char *inputPath, const char *outputPath, const char *exp
     FswTrace inputs = {NULL, 0, 0, 0}, outputs = {NULL, 0, 0, 0}, expected = {NULL, 0, 0, 0};
     uint64_t timeNs, expTimeNs;
     int status, result = 2;
+    CommandFile commands = {NULL, 0, 0, {0}, 0, {0.0}};
 
     if (nIn > MAX_PORTS || nOut > MAX_PORTS) {
         fprintf(stderr, "fsw_host: more than %d ports\n", MAX_PORTS);
@@ -111,6 +160,11 @@ static int replay(const char *inputPath, const char *outputPath, const char *exp
     }
     if (inputs.recordCount == 0) {
         fprintf(stderr, "fsw_host: %s has no reset record\n", inputPath);
+        goto done;
+    }
+    if (commandPath != NULL
+        && ((commands.file = fopen(commandPath, "r")) == NULL || nextCommand(&commands) != 0)) {
+        fprintf(stderr, "fsw_host: cannot read the commands in %s\n", commandPath);
         goto done;
     }
     if (expectPath != NULL
@@ -142,6 +196,10 @@ static int replay(const char *inputPath, const char *outputPath, const char *exp
             }
         }
         fsw_debug_set_time(timeNs);
+        if (sendCommands(&commands, timeNs) != 0) {
+            fprintf(stderr, "fsw_host: cannot read the commands in %s\n", commandPath);
+            goto done;
+        }
         fsw_step(timeNs);
         for (i = 0; i < nOut; i++) {
             outWritten[i] = (uint8_t)(out[i]->read(outData[i]) ? 1 : 0);
@@ -191,6 +249,9 @@ static int replay(const char *inputPath, const char *outputPath, const char *exp
         result = failures ? 1 : 0;
     }
 done:
+    if (commands.file != NULL) {
+        fclose(commands.file);
+    }
     fsw_trace_close(&inputs);
     fsw_trace_close(&outputs);
     fsw_trace_close(&expected);
@@ -243,7 +304,7 @@ static int sil(const char *address)
 
 int main(int argc, char **argv)
 {
-    const char *expect = NULL;
+    const char *expect = NULL, *commands = NULL;
     double rtol = 1.0e-9, atol = 1.0e-12;
     int i;
     if (argc >= 2 && strcmp(argv[1], "info") == 0) {
@@ -260,6 +321,8 @@ int main(int argc, char **argv)
             }
             if (strcmp(argv[i], "--expect") == 0) {
                 expect = argv[i + 1];
+            } else if (strcmp(argv[i], "--commands") == 0) {
+                commands = argv[i + 1];
             } else if (strcmp(argv[i], "--rtol") == 0 || strcmp(argv[i], "--atol") == 0) {
                 if (parseTolerance(argv[i + 1], strcmp(argv[i], "--rtol") == 0 ? &rtol : &atol) != 0) {
                     fprintf(stderr, "fsw_host: %s %s is not a number >= 0\n", argv[i], argv[i + 1]);
@@ -270,11 +333,11 @@ int main(int argc, char **argv)
                 return 2;
             }
         }
-        return replay(argv[2], argv[3], expect, rtol, atol);
+        return replay(argv[2], argv[3], expect, commands, rtol, atol);
     }
     fprintf(stderr, "usage: fsw_host info\n"
                     "       fsw_host replay <inputs.trace> <outputs.trace> [--expect <expected.trace>]"
-                    " [--rtol R] [--atol A]\n"
+                    " [--rtol R] [--atol A] [--commands <commands.txt>]\n"
                     "       fsw_host sil <unix:path | tcp:127.0.0.1:port>\n");
     return 2;
 }

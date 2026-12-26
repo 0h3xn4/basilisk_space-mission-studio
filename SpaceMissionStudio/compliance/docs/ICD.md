@@ -742,6 +742,13 @@ Every other report has no `criteria` key. A run with boundary faults
 (slice SW-14) adds `faults`: per fault `kind`, `signal`, `start_s`,
 `end_s`, `value`, `steps`, `seed` and `steps_applied`.
 
+A run that sent commands (slice SW-19) adds `commands`: per command
+`time_s` (s, of the step), `name`, `arguments`, `accepted` and `text`. A
+program that reported events adds `events`: per event `time_s` (s),
+`severity` (`debug`, `info`, `warning` or `error`), `name` and `text`. At
+most 10,000 events are kept; `events_left_out` counts the rest. Every
+other report has none of the three keys.
+
 A program that calls `fsw_debug(name, value)` (slice SW-12) writes the
 line `SMSDBG <timeNs> <name> <value>` to its standard output for each
 call. The name has 1 to 63 of the characters `A-Z a-z 0-9 _ .`. The
@@ -1139,7 +1146,7 @@ Each frame is a 28-byte little-endian header and a payload. The header
 | Offset [byte] | Size [byte] | Field |
 |---|---|---|
 | 0 | 4 | Magic, the ASCII bytes `SMSL` |
-| 4 | 2 | Contract version: 1 |
+| 4 | 2 | Contract version: 1, 2 (a port of variable length) or 3 (commands and events) |
 | 6 | 2 | Frame type |
 | 8 | 4 | Sequence number |
 | 12 | 4 | Payload length in bytes |
@@ -1150,7 +1157,7 @@ The frames and their payloads:
 
 | Frame | From | Payload |
 |---|---|---|
-| `HELLO` | Flight software | The token, name, configuration digest, step and every port (name, message type, size, 16-hex-digit layout hash). |
+| `HELLO` | Flight software | The token, name, configuration digest, step and every port (name, message type, size, 16-hex-digit layout hash). In version 3 also the commands it takes (name, how many numbers, description). |
 | `HELLO_ACK` | Simulation | Empty. |
 | `RESET` | Simulation | A written flag and the raw payload per input port. |
 | `RESET_ACK` | Flight software | Empty. |
@@ -1158,6 +1165,12 @@ The frames and their payloads:
 | `OUTPUT` | Flight software | The program's execution time, and a written flag and the raw payload per output and telemetry port. |
 | `ERROR` | Either | The reason. |
 | `BYE` | Simulation, then flight software | Empty. |
+| `COMMAND` (version 3) | Simulation | A command's name and up to 16 numbers, sent before the step it is due at. |
+| `COMMAND_ACK` (version 3) | Flight software | 0 (taken) or 1 (refused), and a text. |
+| `EVENT` (version 3) | Flight software | The severity (0 debug, 1 info, 2 warning, 3 error), a name and a text. It has no answer. |
+
+The program chooses the version in its `HELLO`. A version 1 or 2 session
+has no `COMMAND`, `COMMAND_ACK` or `EVENT` frame.
 
 Errors: on any of these, `ERROR` carries the reason, and the run stops:
 
@@ -1180,6 +1193,7 @@ newest 10 runs. Only the user can open the folder.
 | `reference.trace` | Trace kind 2: what the modules of the simulation computed for each step. |
 | `report.json` | The run's report, as `sil --report` writes it. |
 | `fsw.log` | The program's whole output. It is not written with a wrapper, which gets the terminal. |
+| `commands.txt` | The commands sent, one line each: the step's time [ns], the name, how many numbers and the numbers. Only when there were some. `replay --commands` reads it. |
 
 The trace files use the export's trace format (ICD-09). The header
 holds the record count of the steps written, also of a run that stopped.

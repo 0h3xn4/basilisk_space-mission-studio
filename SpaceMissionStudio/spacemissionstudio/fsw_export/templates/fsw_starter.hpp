@@ -28,7 +28,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
+#include <initializer_list>
 #include <memory>
+#include <string>
+#include <vector>
 
 extern "C" {
 #include "fsw_adapter.h"
@@ -49,6 +52,9 @@ static FswAdapterOutputFlags &outputsWritten = fsw_adapter_outputs_written;
 static FswAdapterTelemetry &telemetry = fsw_adapter_telemetry;
 static FswAdapterTelemetryFlags &telemetryWritten = fsw_adapter_telemetry_written;
 
+static std::vector<FswCommand> commands;
+static bool commandsSet = false;
+
 /*! @brief What your class implements; one object lives per run. */
 class FlightSoftware {
 public:
@@ -63,7 +69,30 @@ public:
      * @param time_s the simulation time [s]
      */
     virtual void step(double time_s) = 0;
+    /*!
+     * @brief Runs a command of setCommands(), right before the step it is due at.
+     * @param name the command's name
+     * @param arguments its numbers, as many as you declared
+     * @param time_s the simulation time [s]
+     * @return empty when taken, else the reason why not
+     */
+    virtual std::string command(const std::string &name, const std::vector<double> &arguments, double time_s)
+    {
+        (void)arguments;
+        (void)time_s;
+        return "no command " + name;
+    }
 };
+
+/*!
+ * @brief Declares the commands your class takes; call it in its constructor. It also turns on fsw_event(),
+ * so call it with {} for events alone. The names must be literals.
+ */
+inline void setCommands(std::initializer_list<FswCommand> list)
+{
+    commands.assign(list.begin(), list.end());
+    commandsSet = true;
+}
 
 /*! @brief Runs `call` and ends the program, telling the simulation why, when it throws. */
 template <typename Call> void guarded(Call call)
@@ -87,20 +116,34 @@ template <typename Call> void guarded(Call call)
 /*! @brief Defines what the C harness calls, on one object of `Class` (a fsw::FlightSoftware). */
 #define FSW_FLIGHT_SOFTWARE(Class) \
     static std::unique_ptr<fsw::FlightSoftware> fswStarterObject; \
+    static int fswStarterCommand(uint64_t timeNs, const char *name, const double *arguments, uint32_t count, \
+                                 char *reply, size_t replySize) \
+    { \
+        std::string refusal; \
+        fsw::guarded([&] { \
+            refusal = fswStarterObject->command(name, std::vector<double>(arguments, arguments + count), \
+                                                static_cast<double>(timeNs) / 1.0e9); \
+        }); \
+        std::snprintf(reply, replySize, "%s", refusal.c_str()); \
+        return refusal.empty() ? 0 : 1; \
+    } \
     const char fsw_config_digest[] = \
         "0000000000000000000000000000000000000000000000000000000000000000"; \
     extern "C" void fsw_init(void) \
     { \
         fsw_adapter_clear(); \
         fsw::guarded([] { fswStarterObject.reset(new Class()); }); \
+        if (fsw::commandsSet) { \
+            fsw_set_commands(fsw::commands.data(), fsw::commands.size(), fswStarterCommand); \
+        } \
     } \
     extern "C" void fsw_reset(uint64_t timeNs) \
     { \
-        fsw::guarded([timeNs] { fswStarterObject->reset(static_cast<double>(timeNs) * 1.0e-9); }); \
+        fsw::guarded([timeNs] { fswStarterObject->reset(static_cast<double>(timeNs) / 1.0e9); }); \
     } \
     extern "C" void fsw_step(uint64_t timeNs) \
     { \
-        fsw::guarded([timeNs] { fswStarterObject->step(static_cast<double>(timeNs) * 1.0e-9); }); \
+        fsw::guarded([timeNs] { fswStarterObject->step(static_cast<double>(timeNs) / 1.0e9); }); \
     }
 
 #endif

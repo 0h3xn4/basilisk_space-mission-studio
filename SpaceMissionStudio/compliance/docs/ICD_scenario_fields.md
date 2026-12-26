@@ -1177,6 +1177,16 @@ One sensor instance. ``kind`` is one of :data:`SUPPORTED_SENSOR_KINDS` (see the 
 | `params` | dict | `{}` |  |
 | `mount` | MountConfig / None | `None` | where it sits on the 3D model; written only when set |
 
+## SilCommand
+
+One command to the program of a SIL run (FSW review slice SW-19): ``name`` with its ``arguments``, sent right before the first flight-software step at or after ``time_s``. The program declares the commands it takes; the run checks them before it starts.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `time_s` | float | `required` | [s] from the scenario's start |
+| `name` | str | `required` |  |
+| `arguments` | list | `[]` | [-] numbers, in the units the program expects |
+
 ## SilFault
 
 One fault at the SIL boundary on a schedule (FSW review slice SW-14): ``kind`` on ``signal`` from ``start_s`` to ``end_s`` (None: to the end), in seconds from the scenario's start. ``signal`` names an input port, a field or one element of it (an output port for ``stuck_command``; "" for ``dropped_step``). ``value`` is the bias or the noise's 1-sigma, in the field's unit; ``steps`` the delay in program steps; ``seed`` the noise's.
@@ -1193,7 +1203,7 @@ One fault at the SIL boundary on a schedule (FSW review slice SW-14): ``kind`` o
 
 ## SilSetup
 
-What a SIL run of one spacecraft is judged on and the faults it is run with (FSW review slices SW-11 and SW-14). Each criterion is ``metric(signal) comparator limit`` on a series of :data:`SIL_SIGNALS`, its window in seconds from the scenario's start. Each fault is a :class:`SilFault`.
+What a SIL run of one spacecraft is judged on, the faults it is run with and the commands its program gets (FSW review slices SW-11, SW-14 and SW-19). Each criterion is ``metric(signal) comparator limit`` on a series of :data:`SIL_SIGNALS`, its window in seconds from the scenario's start. Each fault is a :class:`SilFault`, each command a :class:`SilCommand`.
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
@@ -1201,6 +1211,7 @@ What a SIL run of one spacecraft is judged on and the faults it is run with (FSW
 | `criteria` | list | `[]` | list[CriterionConfig] |
 | `requirement` | str | `''` | the user's own requirement ID or text |
 | `faults` | list | `[]` | list[SilFault] |
+| `commands` | list | `[]` | list[SilCommand] |
 
 ## SimSettings
 

@@ -150,6 +150,44 @@ other character becomes `_`. The harness in `generated/fsw_sil.c`
 implements `fsw_debug`. On the target, give your own version, or an
 empty one.
 
+## Commands and events
+
+Your flight software can take commands from the scenario and report
+events back. Declare the commands in `fsw_init`:
+
+```c
+static int onCommand(uint64_t timeNs, const char *name, const double *arguments,
+                     uint32_t count, char *reply, size_t replySize)
+{
+    if (arguments[0] > 2.0) {
+        snprintf(reply, replySize, "no such mode");
+        return 1;                                   /* refused */
+    }
+    mode = (int)arguments[0];
+    fsw_event(FSW_EVENT_INFO, "mode_changed", "by command");
+    return 0;                                       /* taken */
+}
+
+static const FswCommand commands[] = {{"set_mode", 1, "0 safe, 1 idle, 2 science"}};
+/* in fsw_init(): */ fsw_set_commands(commands, 1, onCommand);
+```
+
+- The harness calls `onCommand` right before the step the command is due
+  at.
+- `fsw_set_commands` also turns events on. For events alone, call it with
+  `NULL, 0, NULL`.
+- In Python, fill `COMMANDS` and write the method `command` of the
+  starter's class. It returns `None` when it took the command, or the
+  reason why not. `sms_sil.event("info", "name", "text")` reports an
+  event.
+- In C++, call `fsw::setCommands` in the constructor and override
+  `command`. It returns an empty text when it took the command.
+
+The scenario holds the commands to send, with their times:
+`firmware.sil[].commands`. `replay --commands commands.txt` sends the
+commands of a recorded run at the same steps. On the target, call the
+handler from your own command link, and give your own `fsw_event`.
+
 ## Ground tools
 
 `icd.json` holds the interfaces of `ICD.md` as data, for scripts.
