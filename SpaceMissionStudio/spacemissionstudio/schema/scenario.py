@@ -83,8 +83,8 @@ from .budgets import BudgetsConfig
 from .budgets import PointingConfig, SourcedValue  # noqa: F401 -- the section's type hints resolve in this module's namespace
 from .thermal import ThermalConfig
 from .model import (EQUIPMENT_KINDS, FacePropertyConfig, JOINT_ANGLE_LIMIT_DEG, LAUNCHER_SHAPES,  # noqa: F401
-                    LauncherConfig,
-                    MASS_PROPERTIES_SOURCES, MassBudgetConfig, MATERIAL_FIELDS, MaterialConfig, MESH_UNITS,
+                    LauncherConfig, MASS_PROPERTIES_SOURCES, MassBudgetConfig, MATERIAL_FIELDS,
+                    MATERIAL_LIBRARY_FIELDS, MaterialConfig, MaterialLibraryConfig, MESH_UNITS,
                     MESH_UP_AXES, MODEL_DISTRIBUTIONS, MODEL_RUN_ANALYSES, MODEL_SHAPE_DIMENSIONS, MODEL_SHAPE_FACES,
                     MODEL_SHAPES, ModelAnalysesConfig, ModelGroupConfig, ModelJointConfig, ModelMassPropertiesConfig,
                     ModelMeshConfig, ModelPartConfig, MountConfig, MountedEquipmentConfig, ObserverSiteConfig,
@@ -3835,9 +3835,11 @@ class Scenario:
                     model_data[name] = _records(cls, model_data.pop(name, []), f"{where}.model.{name}")
                 model_data["groups"] = _records(ModelGroupConfig, model_data.pop("groups", []), f"{where}.model.groups")
                 model_data["joints"] = _records(ModelJointConfig, model_data.pop("joints", []), f"{where}.model.joints")
-                for name, cls in (("mass_budget", MassBudgetConfig), ("launcher", LauncherConfig)):
+                section: type
+                for name, section in (("mass_budget", MassBudgetConfig), ("launcher", LauncherConfig),
+                                      ("material_library", MaterialLibraryConfig)):
                     if model_data.get(name) is not None:
-                        model_data[name] = _record(cls, model_data[name], f"{where}.model.{name}")
+                        model_data[name] = _record(section, model_data[name], f"{where}.model.{name}")
                 sc["model"] = _record(SpacecraftModelConfig, model_data, f"{where}.model")
             if sc.get("model_analyses") is not None:
                 analyses = _fields_of(sc["model_analyses"], f"{where}.model_analyses")
@@ -4076,7 +4078,7 @@ def _drop_unset_model_fields(model: dict) -> None:
     for name in ("face_properties", "materials"):
         if name in model:
             model[name] = [_compact(entry) for entry in model[name]]
-    for name in ("mass_budget", "launcher"):
+    for name in ("mass_budget", "launcher", "material_library"):
         if model.get(name) is None:
             model.pop(name, None)
         else:

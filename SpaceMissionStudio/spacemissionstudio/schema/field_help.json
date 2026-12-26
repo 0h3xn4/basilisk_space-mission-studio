@@ -228,12 +228,21 @@
  },
  "MaterialConfig": {
   "ao_erosion_yield_cm3_atom": "[cm^3/atom]",
+  "conductivity_w_m_k": "[W/(m*K)]",
   "density_kg_m3": "[kg/m^3]",
   "emissivity": "[-]",
+  "emissivity_eol": "[-] at eol_years and after",
+  "eol_years": "[year] mission age at which the EOL optics are reached",
   "heat_of_fusion_j_kg": "[J/kg]",
+  "library": "True: copied from the model's material library file (model.material_library)",
   "melting_temperature_k": "[K]",
   "solar_absorptance": "[-]",
+  "solar_absorptance_eol": "[-] at eol_years and after",
   "specific_heat_j_kg_k": "[J/(kg*K)]"
+ },
+ "MaterialLibraryConfig": {
+  "path": "absolute, or relative to the scenario file",
+  "sha256": "[-] of the file when its materials were copied"
  },
  "ModelAnalysesConfig": {
   "antenna_obstruction": "parts between the antenna and the ground station during passes",
@@ -622,6 +631,7 @@
   "joints": "list[ModelJointConfig]: hinges (slice S13); written only when set",
   "mass_properties": "for \"typed\" and \"imported\"",
   "mass_properties_source": "one of MASS_PROPERTIES_SOURCES",
+  "material_library": "the project library file (R10); written only when set",
   "materials": "list[MaterialConfig]: the model's own",
   "meshes": "list[ModelMeshConfig]",
   "parts": "list[ModelPartConfig]",
@@ -697,14 +707,18 @@
   "margins": "the worst case's uncertainty, acceptance and qualification margins",
   "monte_carlo": "Phase 2 (T-36)",
   "nodes": "list[ThermalNodeConfig]",
+  "parameters": "list[ThermalParameterConfig]: named values (version 9, R12)",
   "radiation": "opt-in ray-traced shading and face exchange (R8)",
-  "radiative_links": "list[ThermalRadiativeLinkConfig]"
+  "radiative_links": "list[ThermalRadiativeLinkConfig]",
+  "sensors": "list[ThermalSensorConfig]: thermal sensors on nodes (version 7, R14)"
  },
  "ThermalDispersionConfig": {},
  "ThermalDissipationConfig": {
-  "power_w": "[W]"
+  "power_w": "[W]",
+  "profile": "the power over time (version 8, R7); None: constant"
  },
  "ThermalEnvironmentConfig": {
+  "age_years": "[year] the mission age the optics are taken at (version 10, R10): a material with end-of-life optics (model.materials, eol_years) moves from its beginning-of-life values toward them. None: beginning of life.",
   "albedo": "[-] a constant albedo coefficient (the map's otherwise)",
   "albedo_model": "\"map\" (Basilisk's CERES/TES data) or \"average\"",
   "planet_ir_w_m2": "[W/m^2] outgoing longwave radiation at the top of the atmosphere",
@@ -712,6 +726,7 @@
  },
  "ThermalFaceConfig": {
   "absorptance": "[-] solar",
+  "area_scale": "[-] the faces' radiating area times this (version 9, R12); None: 1",
   "coating": "a library or model material giving absorptance and emissivity",
   "emissivity": "[-] infrared, hemispherical",
   "mli_effective_emittance": "[-] e* of an MLI blanket on the face (T-09)",
@@ -740,9 +755,16 @@
   "operating_c": "[degC] [lowest, highest]"
  },
  "ThermalHeaterConfig": {
+  "control": "version 8 (R7); None: one thermostat on the node",
   "off_c": "[degC]",
   "on_c": "[degC]",
   "power_w": "[W]"
+ },
+ "ThermalHeaterControlConfig": {
+  "backup_c": "[degC] [on, off] of a thermostat in series",
+  "duty": "[-] (0, 1]; None: 1",
+  "mode_c": "{mode: [on degC, off degC]}",
+  "sensor_node": "\"\": the heater's own node"
  },
  "ThermalMarginsConfig": {
   "acceptance_k": "[K] operating range to acceptance range, each side",
@@ -772,12 +794,24 @@
   "specific_heat_table": "[[degC, J/(kg*K)], ...] temperature-dependent (Phase 2)",
   "survival_c": "[degC] [lowest, highest]"
  },
+ "ThermalParameterConfig": {
+  "targets": "paths in the thermal section",
+  "unit": "shown beside the value; the targets' fields keep their own units"
+ },
+ "ThermalProfileConfig": {
+  "factors": "{key: factor [-]} (PROFILE_KEYS)",
+  "repeat_s": "[s] the table's period; None: no repeat",
+  "table": "[[s, -], ...] for kind \"table\""
+ },
  "ThermalRadiationConfig": {
   "shading_samples": "[-] rays per face toward the Sun",
   "view_factor_rays": "[-] rays per face for its view factors"
  },
  "ThermalRadiativeLinkConfig": {
   "effective_area_m2": "[m^2] emittance times area, view factor included"
+ },
+ "ThermalSensorConfig": {
+  "name": "the sensor's name"
  },
  "ThermalSolverConfig": {
   "initial_c": "[degC]",

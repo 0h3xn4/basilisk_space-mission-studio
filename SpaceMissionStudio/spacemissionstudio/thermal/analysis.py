@@ -37,7 +37,8 @@ import numpy as np
 
 from ..schema import thermal as thermal_schema
 from . import cases as cases_module
-from . import checks, environment, geometry, margins, meshed, network, radiation, results, solver
+from . import checks, environment, geometry, library, margins, meshed, network, radiation, results, schedules, solver
+from . import tie_ins
 from . import progress as monitoring
 
 
@@ -196,6 +197,21 @@ def _iso(epoch) -> str:
 _BETA_NOTE_K = 10.0  # [deg] a hot or cold case's |beta| this far from the year's extreme gets a note
 
 
+def _age_note(sc, age_years: float | None) -> str | None:
+    """What the mission age of the optics does in a case (R10): which
+    materials it moves toward their end-of-life optics, or that none has
+    any (the optics stay at beginning of life)."""
+    if not age_years:
+        return None
+    materials = list(sc.model.materials) if sc.model is not None else []
+    names = library.degrading(materials)
+    if not names:
+        return (f"mission age {age_years:g} years: no material of the model has end-of-life optics, so the optics "
+                "are those at beginning of life")
+    shares = ", ".join(f"{m.name} {library.age_fraction(m, age_years):.0%}" for m in materials if m.degrades())
+    return f"mission age {age_years:g} years: optics moved toward end of life ({shares} of the way)"
+
+
 def _beta_note(prepared: Prepared, case, env) -> str | None:
     """A note for a hot or cold preset flown at the run's beta when the
     year's extreme |beta| is far from it (TH-04)."""
@@ -276,11 +292,14 @@ def _ray_traced(prepared: Prepared, net, env, options, progress):
 
 
 def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_heaters: bool = True,
-               step_check: bool = True, thermal=None, progress: Callable[[str], None] | None = None
-               ) -> results.CaseResult:
+               step_check: bool = True, thermal=None, progress: Callable[[str], None] | None = None,
+               stored=None) -> results.CaseResult:
     """Solve ``case`` on ``prepared`` (``thermal``: the section to start
     from, the spacecraft's by default). A case flown at its own epoch,
-    beta angle or attitude is solved on its own pass (R6)."""
+    beta angle or attitude is solved on its own pass (R6). ``stored``
+    (``(solver.Solution, sized heater powers)`` of an earlier solve of the
+    same case, S6) replaces the solve and the sizing: everything else is
+    built again from them, as the solve built it."""
     sc = prepared.spacecraft
     _remesh(prepared, thermal if thermal is not None else sc.thermal)
     env, flown = prepared.environment, None
@@ -307,9 +326,20 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
                                          environment_config.planet_ir_w_m2, environment_config.albedo_model,
                                          shading=lit)
     loads = solver.loads(net, env.time_s, solar, albedo, infrared)
+    loads.internal_w, tie_notes = tie_ins.internal_loads(net, sc, prepared.result, env.time_s,
+                                                         own_pass=flown is not None)
+    profiled, loads.mode, schedule_notes = schedules.scheduled_loads(
+        net, sc.name, prepared.result, env.time_s, env.illumination, own_pass=flown is not None,
+        run_time_s=prepared.environment.time_s)
+    if profiled is not None:  # the profiled dissipations (R7) beside the wheel motors (R14)
+        loads.internal_w = profiled if loads.internal_w is None else loads.internal_w + profiled
+    tie_notes += schedule_notes
     config = resolved.thermal.solver
-    solution = solver.solve(net, loads, config, env.period_s, step_check=step_check)
-    sized = {}
+    if stored is not None:  # a stored solve shown again (S6): its temperatures, not a new solve
+        solution, sized = stored
+        size_heaters = False
+    else:
+        solution, sized = solver.solve(net, loads, config, env.period_s, step_check=step_check), {}
     if size_heaters:
         for heater in net.heaters:
             monitoring.report(monitoring.STAGE, f"sizing heater {heater.name}")
@@ -322,6 +352,10 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
     if beta_note is not None:
         notes.append(beta_note)
     notes.extend(ray_notes)
+    notes.extend(tie_notes)
+    age_note = _age_note(sc, resolved.thermal.environment.age_years)
+    if age_note is not None:
+        notes.append(age_note)
     if net.unassigned:
         notes.append(f"faces in no node, left out: {', '.join(net.unassigned[:8])}")
     if groups is not None:
@@ -330,6 +364,7 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
         solved = results.summarise_meshed(case.name, notes, net, groups, loads, solution, env.period_s, sc.name, sized,
                                           uncertainty_k=resolved.thermal.uncertainty_k(),
                                           mesh=prepared.geometry.mesh)
+        solved.solved = solution  # per element: solution is per named node (S6 stores this one)
     else:
         solved = results.summarise(case.name, notes, net, loads, solution, env.period_s, sc.name, sized,
                                    uncertainty_k=resolved.thermal.uncertainty_k())
@@ -338,7 +373,15 @@ def solve_case(prepared: Prepared, case: thermal_schema.ThermalCaseConfig, size_
                      "attitude": (flown.attitude if flown is not None and flown.attitude else sc.fsw_mode) or "",
                      "beta_min_deg": float(np.min(env.beta_deg)), "beta_max_deg": float(np.max(env.beta_deg))}
     solved.radiation = ray_record
+    budget_note, budget_finding = schedules.heater_budget(solved, sc.name, prepared.result, env.period_s)
+    if budget_note is not None:
+        solved.notes.append(budget_note)
+    if budget_finding is not None:
+        solved.findings.append(budget_finding)
     solved.sunlight, solved.period_s = (env.time_s, env.illumination), float(env.period_s)
+    solved.sensors = tie_ins.sensor_readings(solved, resolved.thermal, sc, prepared.result,
+                                             results.orbit_window(solved.time_s, env.period_s),
+                                             own_pass=flown is not None)
     return solved
 
 

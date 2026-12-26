@@ -194,12 +194,17 @@ run the scenario and solve each spacecraft's thermal model (nominal, hot and col
 | `--no-sizing` | do not size the heaters (faster) |
 | `--out` | write the record (one spacecraft) |
 | `--tables` | write the tables and the temperature and heat-flow series as CSV and their plots as SVG, with provenance |
+| `--network` | write each case's thermal network for other tools: nodes, conductors and loads as CSV, an ESATAN-style deck (.d) and a SINDA-style deck (.sinda) |
 | `--generate` | write the scenario with a thermal model generated from each 3D model; no run |
 | `--replace` | with --generate: replace an existing thermal model |
 | `--element-size` | with --generate: cut each part into elements of about M metres (default: suggested from the model's size) |
 | `--sweep` | solve the first --case (default nominal) at each value of a parameter (e.g. faces[radiator].absorptance=0.1,0.2,0.3); repeatable |
 | `--sensitivity` | one-at-a-time sensitivity of the first --case: each parameter (comma-separated paths; default: every face's optics, conductances, dissipation, heaters, sunlight and infrared) up and down by --relative |
 | `--relative` | the sensitivity's step, a fraction of each value (default 0.1) |
+| `--seek` | goal seek in the first --case: the value of a parameter between LOW and HIGH at which --goal is met (e.g. faces[radiator].emissivity=0.2,0.9) |
+| `--goal` | with --seek: a node's highest, lowest or mean temperature to reach (e.g. battery:max=30) |
+| `--measured` | compare the first --case with temperatures measured in a test or in flight: a time_s or time_utc column, then a column per node or thermal sensor in degC |
+| `--fit` | with --measured: fit a parameter between LOW and HIGH so the case comes closest to the measurements (repeatable; proposes values, changes no file) |
 | `--monte-carlo` | run the thermal model's monte_carlo section and save the batch in DIR (the Monte Carlo view opens it) |
 
 ## `plan`

@@ -39,7 +39,7 @@ from PySide6.QtWidgets import (QComboBox, QFormLayout, QGroupBox, QHBoxLayout, Q
 
 from ..config import envelopes as envelope_library
 from ..config import materials as library
-from ..schema.scenario import (LAUNCHER_SHAPES, MATERIAL_FIELDS, MODEL_SHAPE_FACES, FacePropertyConfig,
+from ..schema.scenario import (LAUNCHER_SHAPES, MATERIAL_FIELDS, MATERIAL_LIBRARY_FIELDS, MODEL_SHAPE_FACES, FacePropertyConfig,
                                LauncherConfig, MassBudgetConfig, MaterialConfig)
 from .model_equipment_tabs import _OptionalNumber, _Vector
 from .field_paths import scope, tag, tag_fields
@@ -57,7 +57,12 @@ _MATERIAL_LABELS = {"density_kg_m3": ("Density", "kg/m³", 1.0e5, 1), "melting_t
                     "heat_of_fusion_j_kg": ("Heat of fusion", "J/kg", 1.0e8, 0),
                     "specific_heat_j_kg_k": ("Specific heat", "J/(kg·K)", 1.0e5, 1),
                     "emissivity": ("Emissivity", "", 1.0, 3), "solar_absorptance": ("Solar absorptance", "", 1.0, 3),
-                    "ao_erosion_yield_cm3_atom": ("AO erosion yield", "×10⁻²⁴ cm³/atom", 1.0e4, 3)}
+                    "ao_erosion_yield_cm3_atom": ("AO erosion yield", "×10⁻²⁴ cm³/atom", 1.0e4, 3),
+                    # The project material library's (thermal review R10), editable here too (ML-09).
+                    "conductivity_w_m_k": ("Conductivity", "W/(m·K)", 1.0e4, 2),
+                    "solar_absorptance_eol": ("Solar absorptance at end of life", "", 1.0, 3),
+                    "emissivity_eol": ("Emissivity at end of life", "", 1.0, 3),
+                    "eol_years": ("End of life reached at", "years", 100.0, 1)}
 # The erosion yield is shown in units of 1e-24 cm^3/atom (Kapton H's is 3.0 of them): the stored value is the
 # shown one divided by this, so 3.0 is stored as exactly 3e-24.
 _PER_UNIT = {"ao_erosion_yield_cm3_atom": 1.0e24}
@@ -128,7 +133,7 @@ class MaterialsTab(QWidget):
         self.name_edit.editingFinished.connect(self._on_name_edited)
         form.addRow("Name", self.name_edit)
         self.fields = {}
-        for name, _unit in MATERIAL_FIELDS:
+        for name, _unit in MATERIAL_FIELDS + MATERIAL_LIBRARY_FIELDS:
             label, unit, maximum, decimals = _MATERIAL_LABELS[name]
             box = _OptionalNumber(unit, 0.0, maximum, 0.0, decimals=decimals)
             box.changed.connect(self._on_edited)

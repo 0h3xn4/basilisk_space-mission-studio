@@ -665,7 +665,12 @@ PAGES: dict[str, tuple] = {
           "ModelPartConfig.in_surface_model", "ModelPartConfig.excluded_faces", "ModelPartConfig.drag_coeff",
           "ModelPartConfig.specular_coeff", "ModelPartConfig.diffuse_coeff", "ModelPartConfig.material",
           "ModelPartConfig.maturity", "ModelPartConfig.subsystem", "ModelMassPropertiesConfig",
-          "MountedEquipmentConfig", "PartPoseConfig", "MaterialConfig", "MassBudgetConfig.limit_source",
+          "MountedEquipmentConfig", "PartPoseConfig", "MaterialConfig.name", "MaterialConfig.density_kg_m3",
+          "MaterialConfig.melting_temperature_k", "MaterialConfig.heat_of_fusion_j_kg",
+          "MaterialConfig.specific_heat_j_kg_k", "MaterialConfig.emissivity", "MaterialConfig.solar_absorptance",
+          "MaterialConfig.ao_erosion_yield_cm3_atom", "MaterialConfig.source", "MaterialConfig.conductivity_w_m_k",
+          "MaterialConfig.solar_absorptance_eol", "MaterialConfig.emissivity_eol", "MaterialConfig.eol_years",
+          "MassBudgetConfig.limit_source",
           "LauncherConfig.shape", "LauncherConfig.diameter_m", "LauncherConfig.height_m",
           "LauncherConfig.origin_b_m", "LauncherConfig.axis_b", "LauncherConfig.mass_limit_kg",
           "LauncherConfig.com_height_limit_m", "LauncherConfig.com_lateral_limit_m", "LauncherConfig.source",
@@ -770,6 +775,24 @@ NOT_IN_A_FORM: dict[tuple, str] = {
     ("BudgetsConfig", "buses"): "Add Bus adds one; Remove Bus removes the bus row picked (tests/gui/"
                                 "test_budgets_area.py::test_add_and_remove_items_modes_and_buses)",
     ("MassBudgetConfig", "policy"): "the library has one policy (aiaa_s120_2006): the choice offers it",
+    ("MaterialConfig", "library"): "set when the material library window copies its materials into the model",
+    **{(record, f): ("written by the material library window's Link (tests/gui/test_material_library_window.py::"
+                     "test_a_typed_library_is_saved_and_linked_to_the_model)")
+       for record, f in (("SpacecraftModelConfig", "material_library"), ("MaterialLibraryConfig", "path"),
+                         ("MaterialLibraryConfig", "sha256"))},
+    **{(record, f): ("cells of the Heat loads tables, typed as text (tests/gui/test_thermal_heater_control_editor.py::"
+                     "test_profile_and_control_cells_round_trip)")
+       for record, f in [("ThermalDissipationConfig", "profile")] + [
+           ("ThermalProfileConfig", f) for f in ("kind", "factors", "table", "repeat_s")] + [
+           ("ThermalHeaterControlConfig", f) for f in ("sensor_node", "backup_c", "failure", "duty", "mode_c")]},
+    **{(record, f): ("the Sensors table's Add and cells (tests/gui/test_thermal_tie_ins_editor.py::"
+                     "test_a_dissipation_offers_the_wheel_motor_and_a_sensor_reads_a_node)")
+       for record, f in (("ThermalConfig", "sensors"), ("ThermalSensorConfig", "name"),
+                         ("ThermalSensorConfig", "node"))},
+    **{(record, f): ("the Parameters table's Add, cells and Remove (tests/gui/test_thermal_parameters_editor.py::"
+                     "test_a_parameter_is_added_typed_and_removed)")
+       for record, f in [("ThermalConfig", "parameters")] + [
+           ("ThermalParameterConfig", f) for f in ("name", "value", "unit", "targets")]},
     ("LauncherConfig", "envelope"): "no launcher's envelope is sourced yet (decision D-11 of the model analyses): "
                                     "the choice offers Custom only",
     ("SpaceWeatherConfig", "source"): "\"local_file\" needs a file chosen in a file dialog "

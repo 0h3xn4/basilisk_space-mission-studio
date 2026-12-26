@@ -1,29 +1,29 @@
 {
- "date": "2026-12-25",
+ "date": "2026-12-26",
  "size": {
-  "sloc_total": 162392,
+  "sloc_total": 173304,
   "sloc_by_package": {
-   "(top level)": 7234,
-   "analyses": 4101,
-   "commands": 1893,
-   "config": 1495,
-   "engine": 39081,
+   "(top level)": 7405,
+   "analyses": 4684,
+   "commands": 2034,
+   "config": 1696,
+   "engine": 43862,
    "fil": 1444,
    "fsw_export": 1996,
-   "gui": 78335,
-   "idm": 1464,
-   "model3d": 4345,
+   "gui": 81820,
+   "idm": 1477,
+   "model3d": 4354,
    "operations": 3699,
    "scenarios": 165,
-   "schema": 9298,
+   "schema": 9593,
    "sil": 1869,
-   "thermal": 5973
+   "thermal": 7206
   },
-  "test_sloc": 109655
+  "test_sloc": 115049
  },
  "complexity": {
   "tool": "ruff C901 (mccabe)",
-  "functions": 9751,
+  "functions": 10401,
   "median": 2,
   "max": 50,
   "limit": 15,
@@ -221,10 +221,6 @@
     16
    ],
    [
-    "spacemissionstudio/commands/design.py::cmd_thermal",
-    16
-   ],
-   [
     "spacemissionstudio/engine/monte_carlo.py::_create_sim",
     16
    ],
@@ -247,11 +243,11 @@
   ]
  },
  "tests": {
-  "test_functions": 5674,
+  "test_functions": 5940,
   "requirement_tagged_tests": 140
  },
  "fault_density": {
-  "corrective_commits": 48,
+  "corrective_commits": 52,
   "per_ksloc": 0.3,
   "note": "proxy: commit subjects starting with 'Fix' (no problem-report system yet, H05)"
  }

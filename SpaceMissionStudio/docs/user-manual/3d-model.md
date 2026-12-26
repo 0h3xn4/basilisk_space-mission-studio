@@ -527,7 +527,7 @@ The analyses of a run are chosen in the group **Model analyses** on the
 | **Stowed** | The pose of the selected part folded for launch: tick **This part moves for launch (it has a stowed pose)**, then set its position and rotation. The tab also switches the view between the deployed and the stowed configuration. Equipment on a part moves with it |
 | **Groups** | The groups of parts, each with its parts, and the name, group, position and rotation of the selected group. See [Groups of parts](#groups-of-parts) |
 | **Joints** | The hinges of the model, each with what it carries, its hinge line, its limits and its deployed and stowed angles, and the **Deploy** slider. See [Joints](#joints-hinges-that-turn-parts) |
-| **Materials** | The own materials of the model, with their values and their sources. When you rename one, the app renames it in the parts and faces that use it. You cannot delete a material in use |
+| **Materials** | The own materials of the model, with their values and their sources. The values include the conductivity and the optics at the end of life, with the mission age they are reached at. When you rename one, the app renames it in the parts and faces that use it. You cannot delete a material in use |
 | **Budget and launcher** | The mass budget (the margin policy, a system margin in place of the margin of the policy, the mass limit and its source), and the launcher envelope that the stowed configuration must fit: a cylinder, a box or a profile of heights and radii, its separation plane and axis, and its mass and centre-of-mass limits with their source |
 
 About the **Equipment** tab:

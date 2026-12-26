@@ -104,8 +104,11 @@ each part its material.
 
    | Tab | Table | What to give |
    |---|---|---|
-   | **Heat loads** | **Dissipation** | The heat of each unit: a power in W, or the name of a power-budget load to follow (`bus`, `comms`, `transmitter`, `instrument:<name>`) |
+   | **Heat loads** | **Dissipation** | The heat of each unit: a power in W, or the name of a power-budget load to follow (`bus`, `comms`, `transmitter`, `instrument:<name>`), or `wheel:<name>`: the heat that the motor of a reaction wheel with a motor-thermal model gives its mount during the run |
+   | **Heat loads** | **Dissipation** › **Profile** | The power over time, as factors on it: a **table** of `time:factor` pairs from the run's start (with **Repeat [s]**), **eclipse** (`sunlight=1, eclipse=0`), **modes** of the flown plan (`target=2, other=1`) or ground **contacts** (`contact=1, other=0`). Blank: constant |
    | **Heat loads** | **Heaters** | The node, the power, and the on and off temperatures of the thermostat |
+   | **Heat loads** | **Heaters** › control columns | **Thermostat node** (another node), **Backup [°C]** (a thermostat in series that opens above its off value), **Failure** (stuck closed or stuck open, for a failure case), **Duty [-]** (the share of the power delivered), **By mode [°C]** (`target=10/15`: set points per pointing mode of the flown plan). Blank: one thermostat on the heater's node |
+   | **Heat loads** | **Thermal sensors** | A thermal sensor of the spacecraft and the node that it reads. **Summary** then compares the node with the sensor's own reading in the run |
    | **Couplings** | **Heat pipes** | The two nodes, the conductance in W/K and the operating range |
    | **Couplings** | **Radiative links** | An effective area between two nodes, when two inner surfaces see each other |
    | **Nodes** | Each node | Its **Operating [°C]** and **Survival [°C]** ranges: double-click the cell and give the lowest and the highest temperature; clear the box for no range |
@@ -204,6 +207,58 @@ A path names each record by its name: `faces[bus:+x].absorptance`,
 `nodes[battery].capacitance_j_k`, `heaters[battery heater A].on_c`,
 `environment.albedo`.
 
+### Name a value that sets several fields
+
+Under **Parameters** on the tab **Cases**, a parameter has a name, a
+value, a unit and the fields that it **Sets**. A parameter
+`radiator_eps` that sets `faces[radiator:+x].emissivity` and
+`faces[radiator:-x].emissivity` gives both faces one emissivity. A case,
+a sweep or a goal seek changes it by its path,
+`parameters[radiator_eps].value`. The Studies list offers the named
+parameters first, and leaves out the fields that they set.
+
+On the tab **Faces**, **Area ×** scales the radiating area of a face.
+Use it for a radiator that is larger or smaller than the 3D model. It
+is 1 by default.
+
+Parameters and an area scale make the file use thermal section version
+9. SpaceMissionStudio 2.30 and earlier cannot open such a file.
+
+### Share materials and end-of-life optics in a library
+
+**Material library...**, above the tabs, opens the project's own
+materials. A library is one file (`.materials.json`) that several
+scenarios can share. Each material has its optics at the beginning of
+life (**α BOL**, **ε BOL**). It can have them at the end of life too
+(**α EOL**, **ε EOL**), with the mission age at which they are reached
+(**EOL reached at**). It can also have a conductivity, a specific heat, a
+density and the other fields of a model's material, and a source.
+
+1. Click **Add material** and type its values and where they come from.
+2. Click **Save as...** and choose the file.
+3. Click **Use in this spacecraft**.
+   The 3D model gets a copy of each material of the file. The Material
+   and Coating cells offer them.
+
+A run reads only the copies, never the file. When another scenario
+changes the file, the window says which materials differ. **Use in this
+spacecraft** again brings the copies up to date. **Unlink** keeps the
+copies as the model's own materials.
+
+On the tab **Solver**, **Mission age** sets the age the optics are taken
+at. Each material with end-of-life optics moves linearly from its
+beginning-of-life values toward them, and keeps its end-of-life values
+after their age. Blank is the beginning of life. A case sets it with the
+override `environment.age_years`, for example a hot case at end of life:
+
+```json
+{"name": "hot EOL", "preset": "hot", "overrides": {"environment.age_years": 7}}
+```
+
+The notes of the case say how far each material has moved. A mission age
+makes the file use thermal section version 10. SpaceMissionStudio 2.30
+and earlier cannot open such a file.
+
 ### Fly a case at its own epoch, beta angle or attitude
 
 The orbit and the epoch of the run set the beta angle, the angle of the
@@ -256,7 +311,7 @@ list:
 | **Cases** | The cases, the Monte Carlo, the margins and the solver settings |
 | **Solve** | Solve the last run and follow the solve |
 | **Results** | The temperatures, findings, plots and the 3D model |
-| **Studies** | Sweeps, sensitivity and Monte Carlo |
+| **Studies** | Sweeps, goal seek, correlation, sensitivity and Monte Carlo |
 
 A strip over the pages shows the four steps: **Model**, **Run**,
 **Solve** and **Results**. Each step shows its state by an icon and a
@@ -290,7 +345,7 @@ next step, for example **Run and solve**.
 | **Summary** | **Worst case per node** first: the coldest and the hottest temperature of each node over every case, with the case that gives each, the margins to the operating range and the **Status** ([Margins for a review](#margins-for-a-review)). Then **Summary per case**: the minimum, maximum and mean of each node in each case, its operating range, its margins to that range, and its **Status**: **Within limits**, **Below operating**, **Above operating**, **Below survival**, **Above survival** or **No limits**, each with an icon. The pointer on a status gives the operating and survival ranges |
 | **Heaters and radiators** | The duty, energy, orbit-average and sized power of the heaters, and the heat that the radiators reject |
 | **3D model** | The parts in the colour of their temperatures ([Colour the 3D model by temperature](#colour-the-3d-model-by-temperature)) |
-| **Studies** | Sweeps, sensitivity and Monte Carlo ([Study the case](#study-the-case-sweeps-sensitivity-monte-carlo)) |
+| **Studies** | Sweeps, goal seek, correlation, sensitivity and Monte Carlo ([Study the case](#study-the-case-sweeps-goal-seek-correlation-sensitivity-monte-carlo)) |
 | **Notes** | The table **Solution per case**: how each case started, the orbits that it needed to repeat itself, the residual and throughput of the energy balance, and how much half the time step changes the temperatures. Also the beta angle over the run, and the notes: the source of the environment of each case, and the values that a case overrides. A note for several cases shows once, with their names |
 
 **Sized power** is the smallest constant heater power that holds the
@@ -329,6 +384,14 @@ The app keeps the last eight solves of the session, one per run and
 spacecraft. A new run does not lose the solve of the run before it.
 Click **Kept solves** on the strip and pick one to show it again, with
 its run. The kept solves go when you open another scenario.
+
+A solve on a saved run is also stored in the run's folder, in
+`thermal/`. In a later session, **Kept solves** lists it as stored with
+the run. Pick it to show it again, built from the stored temperatures
+without a new solve. The status line says "Stored with the run" and
+when it was solved. It also says "Out of date" when another version of
+the app solved it, or another scenario than the run's. Press **Solve**
+for current temperatures.
 
 ### Margins for a review
 
@@ -484,7 +547,7 @@ The list offers the cases only when the thermal result belongs to the
 run that the 3D View shows. A run shown while it runs has no
 temperatures: the thermal analysis runs after the run.
 
-## Study the case: sweeps, sensitivity, Monte Carlo
+## Study the case: sweeps, goal seek, correlation, sensitivity, Monte Carlo
 
 On the tab **Studies**, each study solves the case shown again, on the
 same run. Basilisk does not run again, so a study takes seconds.
@@ -508,6 +571,54 @@ that it was made on an earlier solve; run it again to update it.
 **Export table as CSV...**, beside the study buttons, writes it (with
 its provenance; it is off until you run a study). **Save... ›
 Everything to a folder...** puts it in `thermal.json` and in a CSV file.
+
+### Goal seek
+
+**Goal** finds the value of a parameter at which a node reaches a
+temperature. For example: the radiator emissivity that holds the
+battery at 30 degC at most in the hot case.
+
+1. Choose the **Parameter** in the list, as for a sweep.
+2. Choose the node, and its highest, lowest or mean temperature.
+3. Type the target in degC.
+4. Type the lowest and the highest value of the parameter to try.
+   The target must lie between the temperatures at these two values.
+   If not, the study stops and says so, with both temperatures.
+5. Click **Seek**.
+   The line above the table gives the value found and the temperature
+   that it gives. The table gives each solve: the value tried and the
+   temperature that it gave.
+
+The search stops within 0.1 K of the target or after 16 solves.
+
+### Compare with measured temperatures and fit
+
+**Measured temperatures...** reads a CSV file from a thermal vacuum test
+or from flight telemetry. The first column is `time_s` (seconds from the
+start of the case's pass) or `time_utc`. Each other column is a node or
+a thermal sensor, in degC, or in K with `[K]` after its name. A blank
+cell is a missing sample.
+
+```
+time_s,battery,radiator [K]
+0,18.2,251.3
+600,18.9,
+1200,19.4,249.8
+```
+
+1. Click **Compare**.
+   The table gives the differences of each column in K, predicted less
+   measured: mean, standard deviation, largest and RMS. The line above gives
+   the RMS of all samples, and the columns and samples left out.
+2. To fit, choose the **Parameter** above, as for a sweep.
+3. Type the lowest and the highest value the fit may give it.
+4. Click **Fit**.
+   The table gives each solve with its RMS. The line gives the value
+   proposed, and the RMS before and after. The thermal model does not
+   change: type the value in the model if you accept it.
+
+The fit stops after at most 40 solves. On the command line,
+`--fit` can be given several times to fit several parameters at once.
 
 ### Sensitivity
 
@@ -555,6 +666,8 @@ On the command line:
 spacemissionstudio thermal scenario.json --case hot --sweep "faces[radiator].absorptance=0.1,0.2,0.3"
 spacemissionstudio thermal scenario.json --sensitivity --relative 0.2
 spacemissionstudio thermal scenario.json --monte-carlo mc_folder/
+spacemissionstudio thermal scenario.json --case hot --seek "faces[radiator].emissivity=0.2,0.9" --goal "battery:max=30"
+spacemissionstudio thermal scenario.json --case hot --measured tvac.csv --fit "faces[radiator].emissivity=0.3,0.95"
 ```
 
 With `--monte-carlo`, the command also prints the node limits table.
@@ -570,6 +683,7 @@ Click **Save...** in the top row. Its menu has each export of the page:
 |---|---|
 | **Everything to a folder...** | `thermal.json` (the record: the inputs, the results of each case, the findings, the provenance), the tables and each series as CSV, and the plots as SVG and PNG. Each file has a `.provenance.json` beside it. **Exports › All exports** lists it |
 | **Temperature plot as SVG...**, **Temperature plot as PNG...** | The temperature plot of the case and node shown, at 900 x 420 on white |
+| **Thermal network for other tools...** | The network of the case shown, as another thermal tool reads it: `_nodes.csv` (capacitance, internal heat, radiation to space as ε·A, initial temperature, ranges), `_conductors.csv` (`GL` in W/K, `GR` as ε·A·F in m², a `GR` to `SPACE` per node), `_loads.csv` (the absorbed and internal heat over time), an ESATAN-style deck (`.d`) and a SINDA-style deck (`.sinda`). The decks are a starting point: check them in that tool |
 
 The tables include `thermal_worst_case.csv`, the worst case per node
 with the margins.
@@ -579,6 +693,22 @@ On the command line:
 ```
 spacemissionstudio thermal scenario.json --case cold --out thermal.json --tables thermal/
 ```
+
+`--network DIR` writes the same network files for each case solved.
+
+To bring nodes and conductors from another tool, click **Import nodes
+and couplings...** beside **Generate from the 3D model** in the
+editor. Choose a nodes file, a conductors file or both, in the columns
+of the export.
+
+A node needs `node` and `capacitance_j_k`. A conductor
+needs `node_a`, `node_b` and `value`, with `type` `GL` or `GR`.
+
+A node
+with the name of a node in the model keeps its parts and takes the
+file's capacitance and ranges. A new name adds a node. A conductor with
+the name of one in the model replaces it. The faces give the radiation
+to space, so a `GR` to `SPACE` is not imported.
 
 From Python: `api.thermal(scenario, result)` returns the analysis, and
 `api.thermal_model(scenario)` makes the section

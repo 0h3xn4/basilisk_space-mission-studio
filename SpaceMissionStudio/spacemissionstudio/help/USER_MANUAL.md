@@ -3869,6 +3869,62 @@ The element type, the face sizes and the kept Generate choices make the
 file use thermal section version 6. SpaceMissionStudio 2.29 and earlier
 cannot open such a file. A model that uses none of them saves as before.
 
+The model can also use two small thermal models of the run:
+
+- A dissipation with the source `wheel:<name>` puts the heat of that
+  reaction wheel's motor into the node, as it changes during the run.
+  The wheel needs a motor-thermal model (the `motor_thermal_*` settings
+  of the wheel, as in template 20).
+- **Heat loads › Thermal sensors** ties a thermal sensor of the
+  spacecraft to a node. **Summary** then shows, for each case, the
+  node's temperature beside the sensor's own reading in the run, over
+  the last orbit, and the difference.
+
+These make the file use thermal section version 7. SpaceMissionStudio
+2.30 and earlier cannot open such a file.
+
+A dissipation's **Profile** changes its power over time. The power is
+multiplied by a factor:
+
+- **table**: factors by time from the run's start, such as
+  `0:1, 1800:0` with **Repeat [s]** for a cycle;
+- **eclipse**: `sunlight=1, eclipse=0` switches a unit off in eclipse;
+- **modes**: a factor per pointing mode of the flown plan, such as
+  `target=2, other=1`;
+- **contacts**: `contact=1, other=0` for a transmitter that works only
+  over a ground station.
+
+A heater's control columns change how it switches. **Thermostat node**
+puts the thermostat on another node. **Backup [°C]** adds a second
+thermostat in series that opens above its off value. **Failure** holds
+the main thermostat stuck closed or stuck open, for a failure case.
+**Duty [-]** gives the share of the power that a switched supply
+delivers. **By mode [°C]** sets other set points per pointing mode, such
+as `target=10/15`.
+
+Each case notes the heaters' orbit-average power beside the run's power
+budget. When they take more than its surplus, the case has a finding.
+A profile or a control makes the file use thermal section version 8.
+SpaceMissionStudio 2.30 and earlier cannot open such a file.
+
+On the **Cases** tab, **Parameters** names values that set several
+fields at once. A parameter `radiator_eps` with **Sets**
+`faces[radiator:+x].emissivity, faces[radiator:-x].emissivity` gives
+both faces one emissivity. A case, a sweep or a goal seek changes it as
+`parameters[radiator_eps].value`. On the **Faces** tab, **Area ×**
+scales a face's radiating area, for a radiator larger or smaller than
+the 3D model. Parameters and an area scale make the file use thermal
+section version 9.
+
+**Material library...** edits a file of the project's own materials,
+which several scenarios can share. A material can have end-of-life
+optics with the mission age at which they are reached. **Use in this
+spacecraft** copies the file's materials into the 3D model, and a run
+reads only these copies. **Mission age** on the **Solver** tab, or a
+case's override `environment.age_years`, moves each such material
+toward its end-of-life optics. A mission age makes the file use thermal
+section version 10.
+
 Each table has an Add button that names its row, for example
 **Add node** or **Add heat pipe**. A new row is valid at once. It has a
 free name, the first nodes and a small value for each number. For
@@ -3888,8 +3944,15 @@ A new run does not discard a solve. The app keeps the solve of each run
 and spacecraft until you close it or open another scenario. **Kept
 solves** at the right of the strip lists them, for example "Run 3 ·
 microsat-1 · 4 cases · solved 18:40:12Z". Pick one to show it again
-with its run, without a new solve. The app does not save kept solves to
-a file: use **Save...** for that.
+with its run, without a new solve.
+
+A solve on a saved run is also stored in the run's folder. In a later
+session, **Kept solves** lists it as "Run 3, 12:19 · microsat-1 · stored
+with the run". Pick it to read it back and show it with its run, in
+seconds. The status line says when it was solved. It says "Out of date"
+when another version of the app solved it, or when it was solved on
+another scenario than the run's. Press **Solve** for current
+temperatures.
 
 It shows each of these on its own tab:
 
@@ -3942,12 +4005,29 @@ checks of each case in a table. A chip counts the findings, and **Show
 in Problems** opens the panel. Each result exports with its provenance,
 from the one **Save...** menu of the page.
 
+**Save... › Thermal network for other tools...** writes the network
+of the case shown for another thermal tool. You get CSV files for the
+nodes, the conductors and the loads, an ESATAN-style deck and a
+SINDA-style deck. The decks are a starting point: check them in that
+tool.
+
+In the editor, **Import nodes and couplings...** reads nodes and
+conductors back from CSV files in the same columns.
+
 On the same run, without a new Basilisk run, you can do these analyses:
 
 - a sweep of any parameter;
 - a ranking of the parameters by their effect (a one-at-a-time
   sensitivity);
-- a seeded thermal Monte Carlo, which opens in the **Monte Carlo** view.
+- a seeded thermal Monte Carlo, which opens in the **Monte Carlo** view;
+- a goal seek: **Goal** finds the value of the sweep's parameter at
+  which a node's highest, lowest or mean temperature reaches a target.
+  Give the two values to try; the target must lie between their
+  temperatures.
+- a correlation with measured temperatures: **Measured temperatures...**
+  reads a CSV file from a test or from flight. **Compare** gives each
+  column's difference from the case, and **Fit** proposes the value of
+  the parameter chosen above that brings the case closest.
 
 In the **Monte Carlo** view, the **Node limits** tab gives this for
 each node with an operating or survival range:

@@ -2707,6 +2707,7 @@ class SpacecraftEditorDialog(QDialog):
 
         config = self._init_config
         self.thermal_group = ThermalGroup(config.thermal if config else None, self._thermal_target, self._base_dir)
+        self.thermal_group.model_changed.connect(self.model_edited)  # the material library linked (R10)
         layout.addWidget(self.thermal_group)
         layout.addStretch(1)
 

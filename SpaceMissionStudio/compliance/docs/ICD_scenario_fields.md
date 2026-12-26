@@ -386,6 +386,20 @@ A material of the user's own, beside the library's (``config.materials``). Every
 | `solar_absorptance` | float / None | `None` | [-] |
 | `ao_erosion_yield_cm3_atom` | float / None | `None` | [cm^3/atom] |
 | `source` | str | `''` |  |
+| `conductivity_w_m_k` | float / None | `None` | [W/(m*K)] |
+| `solar_absorptance_eol` | float / None | `None` | [-] at eol_years and after |
+| `emissivity_eol` | float / None | `None` | [-] at eol_years and after |
+| `eol_years` | float / None | `None` | [year] mission age at which the EOL optics are reached |
+| `library` | bool / None | `None` | True: copied from the model's material library file (model.material_library) |
+
+## MaterialLibraryConfig
+
+The project material library file a model's materials come from (thermal review R10): its path, and the SHA-256 of the file when its materials were last copied into the model. The model keeps the copies (``materials`` with ``library: true``), so a run never reads the file; the editor says when the file and the copies differ.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `path` | str | `required` | absolute, or relative to the scenario file |
+| `sha256` | str | `''` | [-] of the file when its materials were copied |
 
 ## ModelAnalysesConfig
 
@@ -989,6 +1003,7 @@ A spacecraft's 3D model (see ``spacemissionstudio.model3d``): parts built from s
 | `mass_budget` | MassBudgetConfig / None | `None` |  |
 | `launcher` | LauncherConfig / None | `None` |  |
 | `groups` | list | `[]` | list[ModelGroupConfig]: assemblies (slice S12); written only when set |
+| `material_library` | MaterialLibraryConfig / None | `None` | the project library file (R10); written only when set |
 | `joints` | list | `[]` | list[ModelJointConfig]: hinges (slice S13); written only when set |
 
 ## StationKeepingConfig
@@ -1045,7 +1060,7 @@ A spacecraft's thermal model (module docstring).
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
-| `version` | int | `6` |  |
+| `version` | int | `10` |  |
 | `nodes` | list | `[]` | list[ThermalNodeConfig] |
 | `faces` | list | `[]` | list[ThermalFaceConfig] |
 | `conductors` | list | `[]` | list[ThermalConductorConfig] |
@@ -1060,6 +1075,8 @@ A spacecraft's thermal model (module docstring).
 | `margins` | ThermalMarginsConfig / None | `None` | the worst case's uncertainty, acceptance and qualification margins |
 | `radiation` | ThermalRadiationConfig / None | `None` | opt-in ray-traced shading and face exchange (R8) |
 | `generation` | ThermalGenerationConfig / None | `None` | the Generate dialog's kept choices (version 6, MW-01) |
+| `sensors` | list | `[]` | list[ThermalSensorConfig]: thermal sensors on nodes (version 7, R14) |
+| `parameters` | list | `[]` | list[ThermalParameterConfig]: named values (version 9, R12) |
 
 ## ThermalDispersionConfig
 
@@ -1074,7 +1091,7 @@ One parameter a thermal Monte Carlo draws (Phase 2, T-36): its ``path`` (as an o
 
 ## ThermalDissipationConfig
 
-Heat a unit dissipates in a node: ``power_w``, or the power of the power-budget load ``source`` names (``bus``, ``comms``, ``transmitter``, ``instrument:<name>``; T-11).
+Heat a unit dissipates in a node: ``power_w``, or the power of the power-budget load ``source`` names (``bus``, ``comms``, ``transmitter``, ``instrument:<name>``; T-11), constant or changed over time by ``profile`` (version 8, R7).
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
@@ -1082,6 +1099,7 @@ Heat a unit dissipates in a node: ``power_w``, or the power of the power-budget 
 | `node` | str | `required` |  |
 | `power_w` | float / None | `None` | [W] |
 | `source` | str | `''` |  |
+| `profile` | ThermalProfileConfig / None | `None` | the power over time (version 8, R7); None: constant |
 
 ## ThermalEnvironmentConfig
 
@@ -1093,6 +1111,7 @@ The environment the base model is solved in; None takes the run's (the solar flu
 | `albedo` | float / None | `None` | [-] a constant albedo coefficient (the map's otherwise) |
 | `planet_ir_w_m2` | float / None | `None` | [W/m^2] outgoing longwave radiation at the top of the atmosphere |
 | `albedo_model` | str | `'map'` | "map" (Basilisk's CERES/TES data) or "average" |
+| `age_years` | float / None | `None` |  |
 
 ## ThermalFaceConfig
 
@@ -1108,6 +1127,7 @@ A face of a part (``face`` "" for every face of the part, or a face group such a
 | `emissivity` | float / None | `None` | [-] infrared, hemispherical |
 | `mli_effective_emittance` | float / None | `None` | [-] e* of an MLI blanket on the face (T-09) |
 | `radiator` | bool | `False` |  |
+| `area_scale` | float / None | `None` | [-] the faces' radiating area times this (version 9, R12); None: 1 |
 
 ## ThermalGenerationConfig
 
@@ -1153,7 +1173,7 @@ A heat pipe as a high conductance between two nodes while its hotter end is with
 
 ## ThermalHeaterConfig
 
-A thermostatic heater: on below ``on_c``, off above ``off_c`` (hysteresis), ``power_w`` while on. Sizing finds the least power that holds the node at or above ``on_c`` (T-12).
+A thermostatic heater: on below ``on_c``, off above ``off_c`` (hysteresis), ``power_w`` while on. Sizing finds the least power that holds the node at or above ``on_c`` (T-12). ``control`` (version 8, R7) adds a thermostat elsewhere, a backup, a failure, a duty cycle and set points per mode.
 
 | Field | Type | Default | Unit / note |
 |---|---|---|---|
@@ -1163,6 +1183,19 @@ A thermostatic heater: on below ``on_c``, off above ``off_c`` (hysteresis), ``po
 | `on_c` | float | `required` | [degC] |
 | `off_c` | float | `required` | [degC] |
 | `enabled` | bool | `True` |  |
+| `control` | ThermalHeaterControlConfig / None | `None` | version 8 (R7); None: one thermostat on the node |
+
+## ThermalHeaterControlConfig
+
+How a heater is switched beyond one thermostat on its own node (version 8, thermal review R7): the thermostat on ``sensor_node``; a ``backup_c`` ``[on, off]`` thermostat in series, which opens when a stuck-closed thermostat would overheat the node; a ``failure`` of the main thermostat (:data:`THERMOSTAT_FAILURES`, for a failure case); a ``duty`` cycle (the share of ``power_w`` delivered while on, as a switched supply averages it); and ``mode_c`` ``{mode: [on, off]}``, set points per pointing mode of the flown plan (:data:`PLAN_MODES`).
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `sensor_node` | str | `''` | "": the heater's own node |
+| `backup_c` | list / None | `None` | [degC] [on, off] of a thermostat in series |
+| `failure` | str | `''` |  |
+| `duty` | float / None | `None` | [-] (0, 1]; None: 1 |
+| `mode_c` | dict / None | `None` | {mode: [on degC, off degC]} |
 
 ## ThermalMarginsConfig
 
@@ -1216,6 +1249,28 @@ A node: one temperature with a heat capacity. It owns the external faces of ``pa
 | `initial_c` | float / None | `None` | [degC] for start "fixed" |
 | `mesh` | ThermalMeshConfig / None | `None` | cut into elements (TM-01); None: lumped |
 
+## ThermalParameterConfig
+
+A named value of the thermal model (version 9, thermal review R12): it sets every field of ``targets`` (paths, as a case's overrides name them, such as ``faces[radiator].emissivity``) to ``value``. A case, a sweep, a sensitivity, a Monte Carlo or a goal seek varies it by the path ``parameters[<name>].value``, which moves all its targets at once.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` |  |
+| `value` | float | `required` |  |
+| `targets` | list | `[]` | paths in the thermal section |
+| `unit` | str | `''` | shown beside the value; the targets' fields keep their own units |
+
+## ThermalProfileConfig
+
+How a dissipation's power changes over time (version 8, thermal review R7): the power times a factor [-]. ``kind`` "table": ``table`` ``[[time [s], factor], ...]`` from the run's start, linear between rows, repeated every ``repeat_s`` (else the last factor holds); "eclipse": ``factors`` ``{"sunlight": f, "eclipse": f}`` (partial shadow in between); "modes": a factor per pointing mode of the flown plan (:data:`PLAN_MODES`, ``"other"`` for the rest); "contacts": ``{"contact": f, "other": f}``, by any ground station's access. A key left out has the factor 1.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `kind` | str | `required` |  |
+| `factors` | dict / None | `None` | {key: factor [-]} (PROFILE_KEYS) |
+| `table` | list / None | `None` | [[s, -], ...] for kind "table" |
+| `repeat_s` | float / None | `None` | [s] the table's period; None: no repeat |
+
 ## ThermalRadiationConfig
 
 Ray-traced radiation (thermal review R8, decision TW-10), each off by default so a model keeps the results of version 3: ``shading`` lowers each face's direct sunlight by the part of it other parts block (rays from ``shading_samples`` points per face toward the Sun); ``exchange`` finds the view factors between the outer faces by Monte Carlo ray tracing (``view_factor_rays`` per face) and solves the grey exchange between them, so a face radiates to space only through what it sees of space and the faces that see one another exchange heat. Solar arrays that flex are not in the ray-traced scene: they neither shade nor are shaded and radiate to space as before.
@@ -1237,6 +1292,15 @@ Radiation between two nodes, ``sigma * eA * (Ta^4 - Tb^4)`` with ``effective_are
 | `a` | str | `required` |  |
 | `b` | str | `required` |  |
 | `effective_area_m2` | float | `required` | [m^2] emittance times area, view factor included |
+
+## ThermalSensorConfig
+
+A thermal sensor of the spacecraft (``kind`` "thermal") that reads a node (version 7, thermal review R14): the solve reports the node's temperature beside the sensor's own reading over the run.
+
+| Field | Type | Default | Unit / note |
+|---|---|---|---|
+| `name` | str | `required` | the sensor's name |
+| `node` | str | `required` |  |
 
 ## ThermalSolverConfig
 

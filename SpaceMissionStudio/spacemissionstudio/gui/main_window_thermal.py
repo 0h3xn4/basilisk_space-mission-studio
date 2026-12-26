@@ -15,8 +15,8 @@
 #
 #
 """The Thermal area's workflow (thermal coherence review S2, TC-07/08/09):
-its strip, its next step, the solves kept for the session, and the editor
-shown there.
+its strip, its next step, the solves kept for the session and those stored
+with saved runs (S6, KS-01 to KS-07), and the editor shown there.
 
 Part of :class:`gui.main_window.MainWindow` (a mixin of it, as
 :mod:`gui.main_window_run_views`): it uses the window's attributes. The
@@ -25,16 +25,20 @@ widgets are in :mod:`gui.thermal_workspace`, the kept solves in
 
 from __future__ import annotations
 
+import logging
 import weakref
 
 from PySide6.QtCore import QEvent, QObject, QTimer
 
+from .background_threads import start_detached
 from .feedback import show_toast
-from .thermal_solves import SolveStore
+from .thermal_solves import ReplayWorker, SolveStore, StoredSolve, StoreWorker
 from .thermal_workspace import workflow
 
 #: Run and solve: the run that solves once it is on the thermal page ("Run 5").
 _RUN_PREFIX = "Run "
+
+_logger = logging.getLogger("spacemissionstudio.gui.thermal")
 
 
 def _run_number(name: str) -> int | None:
@@ -69,6 +73,9 @@ class ThermalMixin:
         and the run (called once both are built)."""
         workspace, page = self.thermal_workspace, self.thermal_widget
         self.thermal_solves = SolveStore()
+        self._thermal_stored: dict[str, list[str]] = {}  # S6: saved run id -> the spacecraft with a stored solve
+        self._thermal_to_store: list = []  # solves of runs still being saved: stored once the run is (KS-01)
+        self._thermal_replaying = False
         self._thermal_solve_after = ""  # Run and solve: the run ("Run 5") that solves when the page has it
         self._thermal_findings = (None, 0)  # (the analysis counted, its findings)
         self._thermal_strip_timer = QTimer(self)
@@ -124,7 +131,8 @@ class ThermalMixin:
                                     "Off: Run cannot start now. The top bar's Run says why.",
                                     problems=workspace.problems())
         kept = self.thermal_solves.kept(self._open_serial)
-        workspace.set_workflow(steps, next_step, kept, next((k for k in kept if k.analysis is analysis), None))
+        shown = next((k for k in kept if analysis is not None and k.analysis is analysis), None)
+        workspace.set_workflow(steps, next_step, kept + self._stored_thermal_solves(kept), shown)
 
     def _solve_after_run(self, state: dict) -> None:
         """Run and solve: its run is on the thermal page, so solve it there
@@ -205,12 +213,15 @@ class ThermalMixin:
     # -- the kept solves (TC-09) -----------------------------------------------------------------------------------
 
     def _on_thermal_analysis_changed(self, analysis, _result) -> None:
-        """A solve shown is kept; a page cleared shows the solve kept for
-        its run and spacecraft, if there is one."""
+        """A solve shown is kept, and stored with its run when the run is
+        saved (S6); a page cleared shows the solve kept for its run and
+        spacecraft, if there is one."""
         if analysis is not None:
             snapshot = self.thermal_widget.solve_snapshot()
             if snapshot is not None:
                 self.thermal_solves.keep(snapshot, self._open_serial)
+                if not snapshot.stored_note:  # a solve shown from its run's store is not stored again
+                    self._store_thermal_solve(snapshot)
         else:
             self._thermal_kept_timer.start()
         self._thermal_strip_later()
@@ -226,7 +237,10 @@ class ThermalMixin:
 
     def restore_thermal_solve(self, snapshot) -> bool:
         """Kept solves: ``snapshot`` on the thermal page again, with its run,
-        then Thermal › Results."""
+        then Thermal › Results. A solve stored with a saved run is read back
+        first, in a worker (S6)."""
+        if isinstance(snapshot, StoredSolve):
+            return self._show_stored_thermal_solve(snapshot)
         if not self.thermal_widget.restore_solve(snapshot):
             show_toast(self, f"Could not show the solve of {snapshot.run_name}: a solve is running, or its "
                              "spacecraft is not in that run", kind="warning")
@@ -236,3 +250,98 @@ class ThermalMixin:
         show_toast(self, f"Showing the kept solve of {snapshot.spacecraft} on {snapshot.run_name}. Solve again "
                          "solves on that run.", kind="info")
         return True
+
+    # -- stored with the run (S6) ----------------------------------------------------------------------------------
+
+    def _run_record_of(self, result):
+        """The kept run (gui.run_history.RunRecord) whose series ``result`` is."""
+        return next((r for r in self.run_history.runs if r._result is not None and r._result is result), None)
+
+    def _store_thermal_solve(self, snapshot) -> None:
+        """Store ``snapshot`` with its run, in a worker (KS-01); a run still
+        being saved stores it once saved, a run kept for this session only
+        never."""
+        root = self.run_history.store_root
+        record = self._run_record_of(snapshot.result)
+        if root is None or record is None:
+            return
+        if record.saved is None:
+            if self.run_history.is_saving(record):
+                self._thermal_to_store = [s for s in self._thermal_to_store if not (
+                    s.result is snapshot.result and s.spacecraft == snapshot.spacecraft)] + [snapshot]
+            return
+        worker = StoreWorker(root, record.saved.run_id, snapshot)  # no parent (K-44)
+        worker.done.connect(self._on_thermal_solve_stored)
+        start_detached(worker)
+
+    def _store_waiting_thermal_solves(self, record) -> None:
+        """A run's save ended: store the solves that waited for it."""
+        waiting = [s for s in self._thermal_to_store if s.result is record._result]
+        self._thermal_to_store = [s for s in self._thermal_to_store if s not in waiting]
+        if record.saved is not None:
+            for snapshot in waiting:
+                self._store_thermal_solve(snapshot)
+
+    def _on_thermal_solve_stored(self, snapshot, error: str) -> None:
+        record = self._run_record_of(snapshot.result)
+        if error:
+            _logger.warning("The thermal solve of %s on %s is not stored with the run: %s", snapshot.spacecraft,
+                            snapshot.run_name, error)
+            return
+        if record is not None and record.saved is not None:
+            names = self._thermal_stored.setdefault(record.saved.run_id, [])
+            if snapshot.spacecraft not in names:
+                names.append(snapshot.spacecraft)
+            _logger.info("Thermal solve of %s stored with %s", snapshot.spacecraft, record.name)
+        self._thermal_strip_later()
+
+    def _stored_thermal_solves(self, kept: list) -> list:
+        """The solves stored with the open scenario's saved runs that are
+        not kept in this session (KS-05), newest run first."""
+        from ..engine import run_store
+
+        root = self.run_history.store_root
+        if root is None:
+            return []
+        entries = []
+        for record in reversed(self._listed_runs()):
+            if record.saved is None:
+                continue
+            run_id = record.saved.run_id
+            if run_id not in self._thermal_stored:  # read once per run: a folder listing
+                try:
+                    self._thermal_stored[run_id] = run_store.thermal_spacecraft(root, run_id)
+                except OSError:
+                    self._thermal_stored[run_id] = []
+            for name in self._thermal_stored[run_id]:
+                if not any(k.result is record._result and k.spacecraft == name for k in kept
+                           if record._result is not None):
+                    entries.append(StoredSolve(record, name))
+        return entries
+
+    def _show_stored_thermal_solve(self, entry) -> bool:
+        """Read ``entry`` (a StoredSolve) back and replay it in a worker
+        (KS-02); the page shows it once it is ready."""
+        if self._thermal_replaying or self.thermal_widget.page_state()["solving"]:
+            show_toast(self, "Could not show the stored solve now: a solve is running or another one is being read",
+                       kind="warning")
+            return False
+        self._thermal_replaying = True
+        worker = ReplayWorker(self.run_history.store_root, entry, self._scenario_dir())  # no parent (K-44)
+        worker.done.connect(self._on_thermal_solve_replayed)
+        show_toast(self, f"Reading the solve of {entry.spacecraft} stored with {entry.record.name}...", kind="info")
+        start_detached(worker)
+        return True
+
+    def _on_thermal_solve_replayed(self, entry, snapshot, error: str) -> None:
+        self._thermal_replaying = False
+        if snapshot is None:
+            _logger.warning("The stored thermal solve of %s on %s does not show: %s", entry.spacecraft,
+                            entry.record.name, error)
+            show_toast(self, f"Could not show the solve stored with {entry.record.name}: {error}", kind="warning")
+            return
+        if not self.restore_thermal_solve(snapshot):
+            return
+        if "Out of date" in snapshot.stored_note:
+            show_toast(self, f"The solve stored with {entry.record.name} is out of date: see the thermal page's "
+                             "status line. Solve again for current temperatures.", kind="warning")
