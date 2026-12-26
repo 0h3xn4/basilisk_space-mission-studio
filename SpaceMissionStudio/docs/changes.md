@@ -17,6 +17,24 @@ case; and how it was checked.
 
 Newest first.
 
+## 2026-12-26: schema version 29, the parameter sweep (UXR-S4, decision PS-1)
+
+**No number changes for an existing scenario.** Schema version 29 adds
+the optional `sweep` section and the command `spacemissionstudio sweep`,
+which flies one run per point of the section. A scenario without the
+section saves and runs as before.
+
+- The templates change only on their `schema_version` line, and
+  `tests/data/scenario_hashes.json` is recorded again, as at every
+  schema step. The golden files of templates 01 to 50 are byte for
+  byte the same.
+- A sweep point is a plain run of the scenario with its values written
+  in. Its outcomes are those of a Monte Carlo run of the same scenario.
+  `tests/test_sweep.py` checks that a point flown again gives the
+  outcomes the sweep kept.
+- Checked with `tests/test_sweep.py`, `tests/test_scenario_hashes.py`
+  and the full suite.
+
 ## 2026-12-26: schema version 28, orbit elements on the central body's equator (audit SIM-07, decision EF-1)
 
 **No number changes for an existing scenario.** Schema version 28 adds

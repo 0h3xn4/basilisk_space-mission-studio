@@ -109,7 +109,7 @@
   "docs/user-manual/lifetime-and-budget.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 28, Know when it comes down, and how much propellant it needs",
+   "part": "chapter 29, Know when it comes down, and how much propellant it needs",
    "sections": {}
   },
   "docs/user-manual/operations.md": {
@@ -127,7 +127,7 @@
   "docs/user-manual/orbit-files.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 32, Exchange orbits with other tools (CCSDS and TLE)",
+   "part": "chapter 33, Exchange orbits with other tools (CCSDS and TLE)",
    "sections": {}
   },
   "docs/user-manual/plugins.md": {
@@ -163,7 +163,7 @@
   "docs/user-manual/reference-data.md": {
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
-   "part": "chapter 33, Manage the reference data, and work offline",
+   "part": "chapter 34, Manage the reference data, and work offline",
    "sections": {
     "work-offline": "Work offline"
    }
@@ -200,6 +200,12 @@
    "pdf": "SMS-HOWTO.pdf",
    "document": "How-to Guide",
    "part": "chapter 7, Step and inspect a run",
+   "sections": {}
+  },
+  "docs/user-manual/sweep.md": {
+   "pdf": "SMS-HOWTO.pdf",
+   "document": "How-to Guide",
+   "part": "chapter 28, Sweep a value over a range (parameter sweep)",
    "sections": {}
   },
   "docs/user-manual/thermal.md": {

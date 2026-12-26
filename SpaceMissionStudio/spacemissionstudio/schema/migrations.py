@@ -375,6 +375,15 @@ def _migrate_27_to_28(data: dict) -> dict:
     return data
 
 
+def _migrate_28_to_29(data: dict) -> dict:
+    """v28 -> v29: a scenario can have a ``sweep`` section, a grid of
+    chosen values each flown as a run (UXR-S4, decision PS-1). A version
+    28 file never holds it, and without it nothing changes. Version 29
+    marks the files that the versions before it cannot read."""
+    data["schema_version"] = 29
+    return data
+
+
 #: Fields this version no longer has, dropped on load whatever the file's
 #: version (step "retired fields"): a spacecraft's and its 3D model's.
 #: Files without them also open in versions that still had them (they had
@@ -437,6 +446,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {
     25: _migrate_25_to_26,
     26: _migrate_26_to_27,
     27: _migrate_27_to_28,
+    28: _migrate_28_to_29,
 }
 
 

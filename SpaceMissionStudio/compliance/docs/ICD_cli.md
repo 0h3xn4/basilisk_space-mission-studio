@@ -103,6 +103,22 @@ run a Monte Carlo batch and archive retained results
 | `--csv` | write the batch's Runs table (its first spacecraft's) as CSV to FILE, with FILE.provenance.json beside it |
 | `--report` | write the batch report to FILE: JSON for a .json file, Markdown for a .md file (the settings, dispersions, requirements, outcome statistics, sensitivity, crashed runs and provenance) |
 
+## `sweep`
+
+fly a scenario once per point of its sweep section and keep each point's outcomes
+
+| Argument | Help |
+|---|---|
+| `scenario` | the scenario file, with a sweep section (not with --summarize) |
+| `--out` | the folder to keep the sweep in (empty or new, or an earlier sweep with --overwrite; default sweep_results) |
+| `--overwrite` | replace an earlier sweep in --out |
+| `--processes` | fly N points at once instead of the scenario's sweep.thread_count, for this sweep only (at most one per CPU is used) |
+| `--allow-scripts` | run the Mission Sequence's script_block commands in every point (unrestricted Python: only for files you trust and have read) |
+| `--csv` | write the points table as CSV to FILE, with FILE.provenance.json beside it |
+| `--summarize` | fly nothing: show the sweep kept in DIR (give no scenario) |
+| `--point` | with --summarize: fly point N of the sweep again as a plain run |
+| `--out-dir` | with --point: the folder to write the point's results to, as 'run --out-dir' (default: results) |
+
 ## `lifetime`
 
 estimate when a spacecraft re-enters (orbit-averaged drag)
