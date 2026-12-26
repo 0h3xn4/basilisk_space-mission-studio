@@ -178,7 +178,7 @@ def test_the_page_grid_has_no_empty_cell():
     assert "span" not in grid_css(TOKENS, 2, 2, True, 1)
 
 
-def test_the_toolbar_is_one_row_when_the_pane_is_wide(widget, qtbot):
+def test_the_toolbar_is_one_row_when_the_pane_is_wide(app_look, widget, qtbot):
     widget.set_result(_result())
     widget.resize(1900, 700)
     qtbot.waitUntil(lambda: widget.toolbar.height() <= widget.layout_combo.sizeHint().height() + 8)

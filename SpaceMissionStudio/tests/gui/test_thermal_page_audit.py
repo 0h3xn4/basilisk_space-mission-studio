@@ -211,7 +211,7 @@ def test_heat_flows_give_the_table_the_room_once_a_node_is_picked(app_look, qtbo
 
 @pytest.mark.requires_basilisk
 @pytest.mark.parametrize("inspector", [True, False], ids=["inspector", "no-inspector"])
-def test_no_thermal_table_scrolls_sideways_at_1280(qtbot, monkeypatch, solved, inspector):
+def test_no_thermal_table_scrolls_sideways_at_1280(app_look, qtbot, monkeypatch, solved, inspector):
     """Heat flows, Summary and Heaters and radiators fit the page at 1280 x
     720 with the Inspector open or closed (the flows and the summary
     scrolled sideways beside the Inspector)."""
@@ -564,12 +564,17 @@ def _sweep_widths(window, page) -> str:
 
 @pytest.mark.requires_basilisk
 @pytest.mark.parametrize("inspector", [True, False], ids=["inspector", "no-inspector"])
-def test_the_sweep_table_fits_the_page_at_1280(qtbot, monkeypatch, solved, inspector):
+def test_the_sweep_table_fits_the_page_at_1280(app_look, qtbot, monkeypatch, solved, inspector):
     """Studies: the sweep's table (a column for each node's minimum and
     maximum) scrolled sideways at 1280 x 720. Each heading is now the
     node's name over "min" or "max" over "[°C]": the table fits the page
     with the Inspector open or closed, no heading is cut and every value
-    is whole. A failure prints the widths measured."""
+    is whole. A failure prints the widths measured. In the app's own look
+    (``app_look``): in the look an earlier test left, the run page was
+    1091 px at its least beside the Inspector and scrolled sideways
+    (Windows, PR #559 on 24a551c). Before audit 2026-12 VC-01 the Timeline
+    page became wider once the analysis had limit events and squeezed the
+    Inspector, which gave the sweep table its room (PR #384)."""
     window, page = _window(qtbot, monkeypatch, solved)
     window.side_dock.setVisible(inspector)
     page.choose_parameter("faces[radiator].emissivity")
@@ -597,13 +602,3 @@ def test_the_sweep_table_fits_the_page_at_1280(qtbot, monkeypatch, solved, inspe
     window._mark_clean()
 
 
-@pytest.mark.requires_basilisk
-def test_the_sweep_table_fits_beside_the_inspector_in_the_app_s_look(qtbot, monkeypatch, solved, app_look):
-    """The test above, in the look the app shows. Before audit 2026-12
-    VC-01 the Timeline page became wider once the analysis had limit
-    events and squeezed the Inspector, which gave the sweep table its
-    room (and scrolled sideways on Windows CI when that came late, PR
-    #384). Pages now scroll inside the window, so the Inspector keeps its
-    width and the table may scroll inside itself, its headings and values
-    whole."""
-    test_the_sweep_table_fits_the_page_at_1280(qtbot, monkeypatch, solved, True)
