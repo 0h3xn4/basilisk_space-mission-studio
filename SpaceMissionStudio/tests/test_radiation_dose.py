@@ -93,12 +93,14 @@ def test_the_table_shows_krad():
 
 @pytest.mark.parametrize("years", [0.0, -1.0, 1000.0, float("nan")])
 def test_a_mission_length_that_makes_no_sense_is_an_error(years):
+    """0, less, more than 100 years and not a number."""
     with pytest.raises(shielding_dose.ShieldingDoseError, match="years"):
         radiation_dose.dose(_found(electrons=False), years=years)
 
 
 @pytest.mark.parametrize("thickness", [0.0, 0.01, 101.0, float("nan")])
 def test_a_shield_outside_the_range_is_an_error(thickness):
+    """0.05 to 100 mm; one wrong thickness of several is enough."""
     with pytest.raises(shielding_dose.ShieldingDoseError, match="0.05 to 100 mm"):
         radiation_dose.checked_thickness([1.0, thickness])
 

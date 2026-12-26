@@ -463,9 +463,13 @@ and shows their output.
   [RF link, data handling and power](../models/link-data-and-power.md).
 - **Trapped radiation belts:** the flux and the fluence of the protons
   along the orbit (NASA AP8), on a map with the South Atlantic Anomaly.
-  The electrons (AE8) need a download, because of their licence. Flux
-  only, no dose. See
+  The electrons (AE8) need a download, because of their licence. See
   [Trapped radiation belts](../models/trapped-radiation.md).
+- **Radiation dose behind a shield:** the dose of these trapped
+  particles behind aluminium, for each thickness, in silicon and ten
+  other materials (NIST SHIELDOSE-2). Solar particles and cosmic rays
+  are not in it. See
+  [Radiation dose behind a shield](../models/radiation-dose.md).
 - **Onboard data handling:** instruments fill a memory, and a
   transmitter empties it while the link to a station is closed. The gain
   pattern of a patch antenna applies to the real attitude (template 26,

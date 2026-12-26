@@ -18,6 +18,7 @@ disk on a computer without internet, and undo an update.
 | 433 Eros ephemeris and shape model | A run around Eros ([small bodies](small-body-navigation.md)) | NAIF and the Basilisk repository; downloaded when you ask | about 5 MB |
 | ITU-R P.676-13, data file Part 1 | The attenuation of the radio link by the gases of the atmosphere, when a project chooses it (`link.atmospheric_loss`) | the ITU; downloaded when you ask | 44 kB |
 | Trapped proton maps AP8 and magnetic field IGRF-14 | The protons of **Orbit › Radiation belts** | in the app (NASA, IAGA) | |
+| Depth-dose tables of SHIELDOSE-2 | **Orbit › Radiation belts › Dose** | in the app (NIST) | |
 | Trapped electron maps AE8 | The electrons of **Orbit › Radiation belts** | NASA's package `radbelt` on PyPI; downloaded when you ask | 29 kB |
 
 A run never downloads data. The space weather is always real data: the

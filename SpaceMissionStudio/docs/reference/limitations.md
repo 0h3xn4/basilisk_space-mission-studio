@@ -352,13 +352,24 @@ item was checked against Basilisk's own source.
 * **The flux on Orbit › Radiation belts is a long-term average.** It
   is good to about a factor of 2. At the edges of the belts and in low
   orbits, the error can be larger.
-  * There are no storms, no solar particles, no cosmic rays and no dose.
+  * There are no storms, no solar particles and no cosmic rays.
   * The electron maps (AE8) are not in the app. The user downloads them,
     because their licence does not let the app contain them.
   * The maps are read in the magnetic field that they were made with. So
     the South Atlantic Anomaly shows where it was in 1960 or 1970.
   * For the Earth only.
     See [Trapped radiation belts](../models/trapped-radiation.md).
+* **The dose on Orbit › Radiation belts › Dose is of the trapped
+  particles only.** It has the accuracy of the flux.
+  * Solar particle events and cosmic rays are not in it. In high and
+    polar orbits they can add a large part.
+  * Without the electron maps, it is the dose of the protons only. The
+    app then shows no total.
+  * The shield is aluminium, with one thickness on all sides. The other
+    parts of the spacecraft are not counted.
+  * The nuclear reactions of the protons are left out. That is a few
+    percent up to 40 mm, and more than 10 % behind 100 mm.
+    See [Radiation dose behind a shield](../models/radiation-dose.md).
 
 ## Analyses built on the 3D model
 
@@ -369,10 +380,10 @@ item was checked against Basilisk's own source.
     of Basilisk's facet effectors. It holds the force over each dynamics
     step and keeps moving parts in their deployed state. It leaves out
     light reflected from part to part and the flow's thermal spread.
-  * Radiation doses and effects. **Orbit › Radiation belts** gives the
-    flux of the trapped particles
-    ([Trapped radiation belts](../models/trapped-radiation.md)). A dose
-    needs the shielding and a transport model.
+  * Radiation effects, and a dose with the shielding of the 3D model.
+    **Orbit › Radiation belts › Dose** gives the dose behind aluminium
+    of one thickness
+    ([Radiation dose behind a shield](../models/radiation-dose.md)).
   * Structural analysis (the stiffness and the fundamental frequencies
     are not checked against a launcher).
   * Plume physics (the plume check is a cone of the user's half-angle).

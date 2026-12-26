@@ -172,6 +172,27 @@
       ]
     },
     {
+      "name": "NIST depth-dose tables of SHIELDOSE-2",
+      "version": "2.10 (1994)",
+      "licence": "LicenseRef-NIST-public-work",
+      "copyright": "None claimed in the USA: a work of NIST. Seltzer, S.M., 1994, Updated calculations for routine space-shielding radiation dose estimates: SHIELDOSE-2, NISTIR 5477. Changes: NIST_TABLES.txt",
+      "holder": "National Institute of Standards and Technology (NIST)",
+      "url": "https://nvlpubs.nist.gov/nistpubs/Legacy/IR/nistir5477.pdf",
+      "type": "data",
+      "licence_basis": "NISTIR 5477: 'The software for SHIELDOSE-2 should be considered as open'; https://www.nist.gov/open/license, read 2026-12-26; docs/legal/DATA_TERMS.md item 14; NIST_TABLES.txt beside the files",
+      "redistribution": "NIST: works of its employees are not subject to copyright in the USA, and may be used, copied, changed and distributed elsewhere with an acknowledgement and a note of changes",
+      "redistribution_status": "verified",
+      "text_source": "docs/legal/DATA_TERMS.md",
+      "match": [
+        "*spacemissionstudio/data/radiation/protbas2.txt",
+        "*spacemissionstudio/data/radiation/elbrbas2.txt",
+        "*spacemissionstudio/data/radiation/NIST_TABLES.txt"
+      ],
+      "licence_match": [
+        "*spacemissionstudio/data/radiation/NIST_TABLES.txt"
+      ]
+    },
+    {
       "name": "CPython",
       "version": "3.14.8",
       "licence": "PSF-2.0 AND Python-2.0 AND CNRI-Python",

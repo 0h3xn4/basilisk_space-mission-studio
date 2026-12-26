@@ -4759,7 +4759,7 @@ NASA. It is for runs around the Earth only.
    orbit. This takes some seconds.
 3. Choose the **Particle**, and the energy at **Above**.
 
-The page has three parts:
+The tab **Flux** has three parts:
 
 - **The map** shows the flux of all the particles above the energy, at
   the mean altitude of the run, with the ground track. In a low orbit it
@@ -4784,12 +4784,36 @@ the source, the size and the licence, and asks. Without these maps, the
 page works for protons and says that the electrons are missing.
 
 The maps are averages, good to about a factor of 2. They have no storms
-and no solar particles. The page gives flux and fluence, not dose.
+and no solar particles.
 
-**Save...** writes the record with the choices, the maps, the results
-and the provenance. On the command line, `spacemissionstudio
-radiation-belts` does the same. The method is in
-[Trapped radiation belts](docs/models/trapped-radiation.md).
+The tab **Dose** gives the dose of these particles behind an aluminium
+shield:
+
+- **Dose in** is the material that takes up the dose. The default is
+  silicon, for electronics.
+- **Shield shape** is **Centre of a solid sphere** by default. It gives
+  the most dose: the particles come from all directions through the same
+  thickness. With the two slabs, they come from one side only.
+- **Aluminium** is the thickness of the shield, from 0.05 to 100 mm. You
+  can also click in the chart to set it.
+- **Mission** is the number of years. The dose of each year is the same.
+
+The values at the top are for the selected thickness. The chart and the
+table show the dose behind each thickness. The dose of the protons, the
+electrons and the X-rays are apart. The X-rays come from the electrons
+that stop in the shield.
+
+**The dose is of the trapped particles only.** Solar particle events and
+cosmic rays are not in it. In high and polar orbits they can add a large
+part. **Without the electron maps there is no total dose**, because the
+electrons are most of the dose behind a thin shield in many orbits. The
+notes under the table say what the estimate leaves out.
+
+**Save...** and **Save dose...** write the record with the choices, the
+maps, the results and the provenance. On the command line, `spacemissionstudio
+radiation-belts` and `spacemissionstudio radiation-dose` do the same. The
+methods are in [Trapped radiation belts](docs/models/trapped-radiation.md) and
+[Radiation dose behind a shield](docs/models/radiation-dose.md).
 
 ## 16. Flight software and software in the loop
 

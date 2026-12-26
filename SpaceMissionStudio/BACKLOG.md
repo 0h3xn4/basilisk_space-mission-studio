@@ -521,9 +521,11 @@ size and source.
   self-shadowing (I42-16). True and on-board vectors in the 3D view
   (I42-19). Frames from the 3D view (I42-20). A heliocentric view
   (I42-21). An external trajectory shown as a run (I42-22). Real-time pacing for SIL (I42-23).
-- **Follow-ups of finished features.** Dose behind a shield from the
-  trapped radiation belts. Station keeping, Lissajous orbits
-  and L3 to L5 for libration orbits. Keep-out corridors and a rendezvous
+- **Follow-ups of finished features.** For the radiation dose behind a
+  shield (DOSE-1 to DOSE-10): solar protons, and the thickness in each
+  direction from the 3D model. A review of clause 9 of ECSS-E-ST-10-04C,
+  which the tailoring leaves out: it needs the standard's text.
+  Station keeping, Lissajous orbits and L3 to L5 for libration orbits. Keep-out corridors and a rendezvous
   planner for proximity operations. Antenna patterns and
   store-and-forward for links. End stops, two axes and drive power for
   array drives. Flexible modes for wheel jitter.

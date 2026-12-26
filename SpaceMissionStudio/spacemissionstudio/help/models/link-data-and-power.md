@@ -352,8 +352,10 @@ same way:
     (`displacement_damage_dose_per_year_mev_g`). Use the
     displacement-damage-dose output of SPENVIS for the orbit.
     SpaceMissionStudio gives the flux of the
-    [radiation belts](trapped-radiation.md), but no dose, so there is no
-    default. The app refuses a run with this model and no dose.
+    [radiation belts](trapped-radiation.md) and the ionizing
+    [dose behind a shield](radiation-dose.md). It does not give the
+    displacement damage dose, so there is no default. The app refuses a
+    run with this model and no dose.
   - **C = 0.199** and **D_x = 1.2e9 MeV/g** (`dose_fit_c`,
     `dose_fit_dx_mev_g`) are the paper's fit to Emcore ATJ and Spectrolab
     triple-junction cells (its Figures 7 and 8; D_x is the proton value).

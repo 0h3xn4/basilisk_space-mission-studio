@@ -109,6 +109,7 @@ GROUP_4 = (
     "docs/models/orbit-control.md",
     "docs/models/pre-run-checks.md",
     "docs/models/propellant-budget.md",
+    "docs/models/radiation-dose.md",
     "docs/models/reading-results.md",
     "docs/models/reentry.md",
     "docs/models/roe-formation.md",

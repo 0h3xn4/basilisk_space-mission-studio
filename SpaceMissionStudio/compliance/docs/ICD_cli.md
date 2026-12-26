@@ -311,6 +311,24 @@ the trapped protons and electrons (NASA AP8 and AE8) along a spacecraft's orbit:
 | `--field {map,date}` | the magnetic field the maps are read in: their own, of 1960 or 1970 (default), or the run date's (too much flux in low orbits) |
 | `--out` | also write the record: choices, maps, spectra, notes, provenance |
 
+## `radiation-dose`
+
+the dose of the trapped protons and electrons behind an aluminium shield, per thickness (NIST SHIELDOSE-2 tables)
+
+| Argument | Help |
+|---|---|
+| `scenario` |  |
+| `--spacecraft` | spacecraft name (default: the first) |
+| `--run` | use saved run N of this scenario ('runs' lists them; default: run the scenario now) |
+| `--store` | the run store's folder (default: the app's) |
+| `--solar {worst,minimum,maximum}` | solar activity: worst takes AP8 MIN and AE8 MAX, the maps with more flux (default) |
+| `--field {map,date}` | the magnetic field the maps are read in: their own, of 1960 or 1970 (default), or the run date's (too much flux in low orbits) |
+| `--material {silicon,silicon-dioxide,gallium-arsenide,aluminium,graphite,lithium-fluoride,calcium-fluoride,water,tissue,bone,air}` | what the dose is in: silicon (default), silicon-dioxide, gallium-arsenide, aluminium, graphite, lithium-fluoride, calcium-fluoride, water, tissue, bone or air |
+| `--shape {sphere,slab,medium}` | the shield: the centre of a solid sphere, from all sides (default), behind a slab, or inside a thick slab, both from one side |
+| `--shield` | thicknesses of aluminium [mm], 0.05 to 100 (default: 18 of them) |
+| `--years` | length of the mission [yr], at the run's mean flux (default: 1) |
+| `--out` | also write the record: choices, dose per thickness, notes, provenance |
+
 ## `network`
 
 the network policy: offline or online, what each download may contact, the log; --offline on/off
