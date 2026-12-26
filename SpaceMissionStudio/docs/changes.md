@@ -45,6 +45,9 @@ magnetic devices around Mercury or Jupiter. The file has no new field.
 - The Walker and formation generators use the J2 of the field that the
   run flies (decision GF-5). For the Moon, Venus, Mercury and Jupiter that is
   the J2 of the new files.
+- **Copy as script** now also passes the order of the gravity field. A
+  script of a scenario with an order below its degree flew the full
+  field; it now flies what the app flies.
 - Checked with `tests/test_gravity_field.py`,
   `tests/test_magnetic_dipole.py` and the full suite.
 
