@@ -343,7 +343,7 @@ def test_the_run_views_empty_states_lead_to_their_action(window, qapp, monkeypat
     assert opened == ["19_sun_pointing_comms_link.json"]
 
 
-def test_a_long_palette_entry_neither_scrolls_sideways_nor_hides_the_keys(qtbot):
+def test_a_long_palette_entry_neither_scrolls_sideways_nor_hides_the_keys(app_look, qtbot):
     """A template's entry with its category is longer than the palette is
     wide: its name is elided, the list does not scroll sideways, and the
     keys of a command stay whole at the right (they were cut, FA-10)."""

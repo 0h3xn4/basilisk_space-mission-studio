@@ -334,7 +334,7 @@ def test_choosing_a_node_and_resizing_leave_the_gui_thread_free(qtbot, solved):
 
 
 @pytest.mark.requires_basilisk
-def test_the_main_window_holds_the_page_and_still_fits_1280_by_720(qtbot, monkeypatch, solved):
+def test_the_main_window_holds_the_page_and_still_fits_1280_by_720(app_look, qtbot, monkeypatch, solved):
     """Run › Thermal is the page itself, no scroll area around it; with a
     result and its 3D model shown, the window still fits 1280 x 720, and
     the findings reach the Problems panel."""

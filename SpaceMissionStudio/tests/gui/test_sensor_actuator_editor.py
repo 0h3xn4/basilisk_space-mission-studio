@@ -373,7 +373,7 @@ def test_thruster_position_vector_row_has_no_normalize_button(qtbot):
     assert len(t_hat_row_widget.findChildren(QPushButton)) == 1, "tHat_B (a direction) must keep its Normalize button"
 
 
-def test_item_editor_dialog_opens_at_least_at_its_size_hint(qtbot):
+def test_item_editor_dialog_opens_at_least_at_its_size_hint(app_look, qtbot):
     """See test_constellation_dialog.py's sizeHint test for why. This
     dialog opens a little larger than its hint, so the parameter form and
     the device card are readable without scrolling."""

@@ -140,7 +140,7 @@ def test_a_later_area_slots_into_its_place_on_the_rail(qtbot):
         shell.register("home", "house", "Home", QLabel("again"), 9)
 
 
-def test_a_hidden_area_that_becomes_wider_widens_the_area_stack_at_once(qtbot):
+def test_a_hidden_area_that_becomes_wider_widens_the_area_stack_at_once(app_look, qtbot):
     """The area stack is as wide as its widest page, hidden pages too, but
     Qt ignores a size change of a hidden widget. A hidden page that became
     wider left the window laid out for the old width until some other

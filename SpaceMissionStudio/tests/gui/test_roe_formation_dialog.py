@@ -62,7 +62,7 @@ def test_defaults_are_a_passively_safe_helix(qtbot):
     assert dialog.problem() == ""
 
 
-def test_description_label_wraps(qtbot):
+def test_description_label_wraps(app_look, qtbot):
     """A one-line description label would size the dialog to the whole
     paragraph (see test_phasing_formation_dialog.py's regression)."""
     from PySide6.QtWidgets import QLabel
