@@ -450,9 +450,9 @@ class DataTable(QWidget):
         self.empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         empty_layout.addWidget(self.empty_label)
         self.empty_button = QPushButton(action or "")  # secondary: the top bar's Run is the one accent (UI-03)
-        self.empty_button.setVisible(action is not None)
         self.empty_button.clicked.connect(self.action_requested)
-        empty_layout.addWidget(self.empty_button, 0, Qt.AlignmentFlag.AlignHCenter)
+        empty_layout.addWidget(self.empty_button, 0, Qt.AlignmentFlag.AlignHCenter)  # parent it first: shown parentless it would be a window
+        self.empty_button.setVisible(action is not None)
         empty_layout.addStretch(1)
         self.stack.addWidget(self.empty)
 

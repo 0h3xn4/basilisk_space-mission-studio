@@ -1220,8 +1220,8 @@ class SpacecraftEditorDialog(QDialog):
         self.power_needs_attitude.button.setToolTip(
             "Set Scenario › General › Simulation mode to Full attitude (Undo brings Orbit only back).")
         self.power_needs_attitude.button.clicked.connect(self.attitude_mode_requested)
+        layout.addWidget(self.power_needs_attitude)  # parent it first: shown parentless it would be a window
         self.power_needs_attitude.setVisible(self._orbit_only)
-        layout.addWidget(self.power_needs_attitude)
 
         power0 = config.power if config else None
         self.power_group = QGroupBox("Power budget (solar panel + battery)")
@@ -2159,8 +2159,8 @@ class SpacecraftEditorDialog(QDialog):
         form.addRow("Section version", self.budgets_version)
         form.addRow(set_role(QLabel("Edit the section in the Budgets area (Ctrl+5). The run does not use it."),
                              tone="secondary"))
+        layout.addWidget(self.budgets_group)  # parent it first: shown parentless it would be a window
         self.budgets_group.setVisible(budgets is not None)
-        layout.addWidget(self.budgets_group)
 
     # Groups orbit_only turns off and hides, each once its section is built:
     # (attribute, turn off, hide). momentum_dumping, magnetic_momentum_
@@ -2701,8 +2701,8 @@ class SpacecraftEditorDialog(QDialog):
         self.thermal_needs_attitude.button.setToolTip(
             "Set Scenario › General › Simulation mode to Full attitude (Undo brings Orbit only back).")
         self.thermal_needs_attitude.button.clicked.connect(self.attitude_mode_requested)
+        layout.addWidget(self.thermal_needs_attitude)  # parent it first: shown parentless it would be a window
         self.thermal_needs_attitude.setVisible(self._orbit_only)
-        layout.addWidget(self.thermal_needs_attitude)
         from .thermal_editor import ThermalGroup
 
         config = self._init_config
